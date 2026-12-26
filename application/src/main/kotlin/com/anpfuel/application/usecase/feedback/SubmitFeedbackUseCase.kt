@@ -53,7 +53,10 @@ class SubmitFeedbackUseCase(
     private val flagProvider: FeedbackFlagProvider,
     private val gateway: FeedbackGateway,
     private val outbox: FeedbackOutboxPort,
+    private val delivery: StationFeedbackDelivery? = null,
 ) {
+    val offlineEnabled get() = delivery != null
+
     suspend fun rate(
         accountId: String,
         stationId: String,
@@ -108,6 +111,10 @@ class SubmitFeedbackUseCase(
         requireTarget(stationId, product)
         val clean = requireCommentText(text)
         requireOpId(opId)
+        if (delivery != null) {
+            return delivery.submit(accountId.trim(), StationFeedbackCommand(opId, StationFeedbackCommand.Kind.COMMENT,
+                stationId.trim(), product.trim(), 0, clean))
+        }
         return try {
             val receipt = gateway.submitComment(accountId.trim(), stationId.trim(), product.trim(), clean)
             FeedbackWriteOutcome.Commented(receipt)
@@ -189,12 +196,18 @@ class SubmitFeedbackUseCase(
         commentId: String,
         choice: String,
         opId: String,
+        expectedRevision: Int = 0,
     ): FeedbackWriteOutcome {
         if (!flagProvider.isEnabled()) return FeedbackWriteOutcome.Disabled
         if (accountId.isBlank()) return FeedbackWriteOutcome.LoginRequired
         if (commentId.isBlank()) throw DomainException("comment_id is blank")
         if (choice != VOTE_VALID && choice != VOTE_INVALID) throw DomainException("vote must be VALID or INVALID")
         requireOpId(opId)
+        if (delivery != null) {
+            if (expectedRevision <= 0) return FeedbackWriteOutcome.Rejected(FeedbackRejectKind.STALE_REVISION, "Reload the comment")
+            return delivery.submit(accountId.trim(), StationFeedbackCommand(opId, StationFeedbackCommand.Kind.VOTE,
+                commentId.trim(), "", expectedRevision, choice))
+        }
         return try {
             val receipt = gateway.vote(accountId.trim(), commentId.trim(), choice)
             FeedbackWriteOutcome.Voted(receipt, receipt.tally)
@@ -229,6 +242,7 @@ class SubmitFeedbackUseCase(
         commentId: String,
         reason: String,
         opId: String,
+        expectedRevision: Int = 0,
     ): FeedbackWriteOutcome {
         if (!flagProvider.isEnabled()) return FeedbackWriteOutcome.Disabled
         if (accountId.isBlank()) return FeedbackWriteOutcome.LoginRequired
@@ -239,6 +253,11 @@ class SubmitFeedbackUseCase(
             throw DomainException("report reason exceeds $MAX_REPORT_REASON_SCALARS chars")
         }
         requireOpId(opId)
+        if (delivery != null) {
+            if (expectedRevision <= 0) return FeedbackWriteOutcome.Rejected(FeedbackRejectKind.STALE_REVISION, "Reload the comment")
+            return delivery.submit(accountId.trim(), StationFeedbackCommand(opId, StationFeedbackCommand.Kind.REPORT,
+                commentId.trim(), "", expectedRevision, clean))
+        }
         return try {
             gateway.report(accountId.trim(), commentId.trim(), clean)
             FeedbackWriteOutcome.Reported

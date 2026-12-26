@@ -10,6 +10,7 @@ android {
     compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
+        buildConfigField("boolean", "STATION_FEEDBACK_OFFLINE_ENABLED", providers.gradleProperty("stationFeedbackOfflineEnabled").orElse("false").get().toBooleanStrict().toString())
         buildConfigField("boolean", "ENTERPRISE_NOTICE_COUNT_ENABLED", providers.gradleProperty("enterpriseNoticeCountEnabled").orElse("false").get().toBooleanStrict().toString())
         buildConfigField("boolean", "ENTERPRISE_RETURNS_ENABLED", providers.gradleProperty("enterpriseReturnsEnabled").orElse("false").get().toBooleanStrict().toString())
         buildConfigField("boolean", "QUALITY_CACHE_ENABLED", providers.gradleProperty("qualityCacheEnabled").orElse("true").get().toBooleanStrict().toString())

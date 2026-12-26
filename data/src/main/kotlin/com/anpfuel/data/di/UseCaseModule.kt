@@ -1030,10 +1030,12 @@ object UseCaseModule {
         flagProvider: FeedbackFlagProvider,
         gateway: FeedbackGateway,
         outbox: FeedbackOutboxPort,
+        delivery: com.anpfuel.data.repository.DurableStationFeedback,
     ): SubmitFeedbackUseCase = SubmitFeedbackUseCase(
         flagProvider = flagProvider,
         gateway = gateway,
         outbox = outbox,
+        delivery = delivery.takeIf { com.anpfuel.data.worker.StationFeedbackWorker.installed },
     )
 
     @Provides
