@@ -2,7 +2,10 @@ package adapters
 
 import (
 	"context"
+	"errors"
 	"fmt"
+
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/directory"
@@ -57,7 +60,7 @@ func (c RegistryCanonicalizer) SetStatus(ctx context.Context, stationID, status 
 }
 
 // SetInitialLocality fills source-backed locality without overwriting conflicting
-// canonical evidence. A conflict is visible to the importer for operator review.
+// canonical evidence: that is registry.ErrLocalityConflict for the importer.
 func (c RegistryCanonicalizer) SetInitialLocality(ctx context.Context, stationID, municipality, state string) error {
 	uid, err := mustUUID(stationID)
 	if err != nil {
@@ -66,8 +69,11 @@ func (c RegistryCanonicalizer) SetInitialLocality(ctx context.Context, stationID
 	_, err = directory.New(c.Repo.pool).SetInitialRegistryLocality(ctx, directory.SetInitialRegistryLocalityParams{
 		ID: uid, MunicipalityCode: pgtype.Text{String: municipality, Valid: true}, State: pgtype.Text{String: state, Valid: true},
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return registry.ErrLocalityConflict
+	}
 	if err != nil {
-		return fmt.Errorf("registry: locality projection conflict/unavailable: %w", err)
+		return fmt.Errorf("registry: locality projection unavailable: %w", err)
 	}
 	return nil
 }

@@ -86,7 +86,10 @@ publication without repeating per-row staging. Unbound legacy or incomplete
 inputs still receive full admission. Tampering or missing membership refuses
 recovery rather than claiming completion.
 The owned loader publishes and verifies idempotently; unrelated curated facts
-are not overwritten. A name-only metadata change invalidates the enterprise
+are not overwritten. A city corrected by hand stays and is counted in
+`kept_cities`; more than 1% of the stations hold the edition with
+`city-conflicts`. To accept the city of ANP instead, write it in the station by
+hand and let the next run publish the rest of its facts. A name-only metadata change invalidates the enterprise
 export fingerprint and therefore regenerates the static portal.
 
 ## Installation and resources

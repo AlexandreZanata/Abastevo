@@ -31,6 +31,10 @@ import (
 
 func main() {
 	if err := run(); err != nil {
+		if errors.Is(err, registry.ErrCityConflicts) {
+			// The supervisor of the daily refresh reads the reason from here.
+			fmt.Println("refused=city-conflicts")
+		}
 		fmt.Fprintln(os.Stderr, "station-load:", err)
 		os.Exit(1)
 	}
@@ -83,7 +87,7 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		fmt.Printf("verification=complete registry_assertions=%d preserved_curated=%d run=%s\n", report.Reconciled, report.Skipped, report.RunID)
+		fmt.Printf("verification=complete registry_assertions=%d preserved_curated=%d kept_cities=%d run=%s\n", report.Reconciled, report.Skipped, report.KeptCities, report.RunID)
 		return nil
 	}
 	var reports map[string]registry.Report
@@ -118,7 +122,7 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		fmt.Printf("publication=complete registry_assertions=%d preserved_curated=%d run=%s source=station-prep coordinates=unreviewed\n", publication.Reconciled, publication.Skipped, publication.RunID)
+		fmt.Printf("publication=complete registry_assertions=%d preserved_curated=%d kept_cities=%d run=%s source=station-prep coordinates=unreviewed\n", publication.Reconciled, publication.Skipped, publication.KeptCities, publication.RunID)
 	}
 	return nil
 }

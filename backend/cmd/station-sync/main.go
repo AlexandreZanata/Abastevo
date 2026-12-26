@@ -217,7 +217,7 @@ func (b *countsBuffer) Write(p []byte) (int, error) {
 }
 func (b *countsBuffer) counts() map[string]uint64 {
 	result := map[string]uint64{}
-	allowed := map[string]bool{"input": true, "accepted": true, "duplicates": true, "quarantined": true, "rejected": true, "registry_assertions": true, "preserved_curated": true}
+	allowed := map[string]bool{"input": true, "accepted": true, "duplicates": true, "quarantined": true, "rejected": true, "registry_assertions": true, "preserved_curated": true, "kept_cities": true}
 	for _, token := range strings.Fields(b.String()) {
 		key, value, ok := strings.Cut(token, "=")
 		if ok && allowed[key] {

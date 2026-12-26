@@ -8,7 +8,7 @@ DEPLOYED (bounded staging acceptance). This does not certify G25/G09 or the outs
 - B-BR-SYNC02: downloads stream to owned disk under byte/deadline/redirect bounds. The Rust child prepares one bounded snapshot; the Go loader validates/publishes it. Children run serially under one resource envelope. No source rows, DSNs or response bodies in logs.
 - B-BR-SYNC03: unchanged source/reference/pipeline fingerprint verifies the last prepared publication in the DB and skips preparation/writes. Durable pending metadata and exact frozen files survive process death; retry resumes that batch before fetching another. Success is recorded only after publication. Failure preserves last success and canonical/history data.
 - B-BR-SYNC04: CronJob Forbid plus an exclusive OS lock on the shared Abastevo state directory prevents overlapping processes; no foreign directory cleanup. Snapshot identity/hash/timestamp are immutable on resume. Only owned temporary/previous artifacts may be removed; no persistent DB facts are deleted.
-- B-BR-SYNC05: source-backed name/address refresh may update the canonical projection only if its current values match previously published prepared evidence, or already match the new facts. Curated name/address differences are preserved and explicitly counted. Locality (municipality/UF) follows the same source-owned rule (amended 2026-11-14): an official correction replaces a canonical locality that equals previously published source evidence from a completed run; a locality that came from the weekly survey gives way too (B-BR-STATION-SURVEY-05); a curated or otherwise unproven locality difference still fails visibly. No price, profile claims, status, reviewed coordinates, photo/media or community facts are overwritten. Missing rows never imply closure.
+- B-BR-SYNC05: source-backed name/address refresh may update the canonical projection only if its current values match previously published prepared evidence, or already match the new facts. Curated name/address differences are preserved and explicitly counted. Locality (municipality/UF) follows the same source-owned rule (amended 2026-11-14): an official correction replaces a canonical locality that equals previously published source evidence from a completed run; a locality that came from the weekly survey gives way too (B-BR-STATION-SURVEY-05). A locality that no completed source ever published was corrected by hand: the station keeps that city, together with the name and address that it has, because the address of the edition is of the other city. The rest is published and the run counts the station in `kept_cities`. That holds for up to 1% of the stations; with more the edition is held with `city-conflicts` and nothing of it is published. No price, profile claims, status, reviewed coordinates, photo/media or community facts are overwritten. Missing rows never imply closure.
 - B-BR-SYNC06: already published unchanged assertions are not republished. Successful verification accounts the full eligible membership and zero unpublished rows. New/changed facts create or update queryable station/profile projections through owning ports, with replay and failure recovery. A row's checksum covers the facts of its station, not the names or address file that brought them, so a run stores an assertion only for a station that changed. Every new edition still adds one membership row for each station and moves the facts clock of each `directory_stations` row. A new month of the RFB source changes the observation date of every sourced name and stores one full set of named rows.
 - B-BR-SYNC07: the real VPS load test uses actual HTTPS alongside the bounded sync job, frozen workload/latency budgets and existing host/service guard. Only Abastevo Jobs/cron configuration/binaries may change; preserve existing API/worker/media containers and data when their executable bytes do not need replacement. Never roll an emptyDir media pod merely to refresh identical source.
 
@@ -19,7 +19,7 @@ DEPLOYED (bounded staging acceptance). This does not certify G25/G09 or the outs
 
 BUC-SYNC01: a daily unchanged edition is verified without preparing/inserting another batch.
 BUC-SYNC02: failure after prepare/load/partial publication resumes exact files and stable IDs.
-BUC-SYNC03: a changed source-owned name/address or locality becomes readable; curated name/address differences remain intact and are counted; a curated or unproven locality conflict causes a visible failure.
+BUC-SYNC03: a changed source-owned name/address or locality becomes readable; curated name/address differences remain intact and are counted; a city corrected by hand stays and is counted, and too many of them hold the edition.
 BUC-SYNC04: duplicate workers, oversized/redirected/malformed sources, cancellation and missing DB evidence fail safely.
 BUC-SYNC05: mixed HTTP+sync run records CPU/RSS/time/accounting and stops on shared-host pressure without changing other systems.
 BUC-SYNC06: an edition held on one day and a good one on the next day: the second is published without anybody touching the state.
@@ -46,7 +46,7 @@ application table or unavailable coordinates/price facts.
 Unchanged downloads invoke the loader's read-only manifest/publication check.
 A changed edition loads immutable per-edition membership and publishes only
 missing or differing canonical facts; facts reverting to an earlier checksum
-still refresh. SQL protects curated name/address pairs and locality conflicts.
+still refresh. SQL protects curated name/address pairs and localities.
 No schema migration is needed; schema53 and existing API remain compatible.
 
 Tests: Go unit/race/vet plus sqlc generate/vet; real VPS PostgreSQL18.6/PostGIS
@@ -89,7 +89,7 @@ whole national job for these existing curated projections would block legitimate
 updates. B-BR-SYNC05 therefore records curated name/address preservation as an
 explicit `preserved_curated` count, while retaining the raw official assertion
 and publishing other rows. It never chooses another value or changes community
-facts. Locality conflict still refuses publication. The read-only daily check
+facts. The read-only daily check
 verifies all source-owned projections and separately counts preserved curated
 facts; it does not mislabel them as equal. Missing DB/manifest evidence remains
 a failure. Tests must prove this before any live mutation/job activation.
@@ -295,8 +295,8 @@ municipality 3110301/MG by five consecutive completed ANP editions moved to
 difference, so the whole publication failed. `SetInitialRegistryLocality` now
 also replaces a canonical municipality/UF that equals a completed source
 assertion for that station (same evidence predicates as the name/address
-`source_*_owned` checks). Curated or unproven localities still return no row
-and fail the publication visibly. Genuine RED reproduced the production error;
+`source_*_owned` checks). Curated or unproven localities still return no row:
+the station keeps its city, as B-BR-SYNC05 says. Genuine RED reproduced the production error;
 `TestPreparedRefreshFollowsSourceOwnedLocalityAndRefusesCurated` covers same-UF
-and cross-UF corrections plus the curated refusal, and the existing publication
-test keeps its negative against a curated locality.
+and cross-UF corrections plus the refusal when every station conflicts, and
+`TestACorrectedCityIsKeptAndTheRestIsPublished` the limit of 1%.

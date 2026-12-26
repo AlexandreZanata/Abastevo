@@ -28,6 +28,9 @@ type ReconReport struct {
 	RunID      string
 	Reconciled int64
 	Skipped    int64
+	// KeptCities counts the stations whose city was corrected by hand and is not
+	// the one of the edition.
+	KeptCities int64
 }
 
 // stationStatusFor maps staged auth evidence to the station projection.
