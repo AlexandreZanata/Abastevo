@@ -130,11 +130,16 @@ func TestLoginCarriesTheCode(t *testing.T) {
 	if w := serve(t, handler, loginRequest(`{"key":"`+testKey+`","code":"`+strings.Repeat("1", 65)+`"}`)); w.Code != 400 {
 		t.Fatalf("long code %d", w.Code)
 	}
-	for err, code := range map[error]string{domain.ErrCodeRequired: "admin.code-required", domain.ErrCodeRefused: "admin.code-refused"} {
+	asked := 0
+	handler.CodeAsked = func(*http.Request) { asked++ }
+	for err, code := range map[error]string{domain.ErrCodeRequired: "admin.code-required", domain.ErrCodeRefused: "admin.code-refused", domain.ErrDenied: "admin.denied"} {
 		store.loginErr = err
 		w := serve(t, handler, loginRequest(`{"key":"`+testKey+`"}`))
-		if w.Code != 403 || !strings.Contains(w.Body.String(), code) || len(w.Result().Cookies()) != 0 {
+		if (w.Code == 403) != (err != domain.ErrDenied) || !strings.Contains(w.Body.String(), code) || len(w.Result().Cookies()) != 0 {
 			t.Fatalf("%d %s", w.Code, w.Body.String())
 		}
+	}
+	if asked != 1 {
+		t.Fatalf("a code was asked for %d times", asked)
 	}
 }

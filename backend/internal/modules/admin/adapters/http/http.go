@@ -42,6 +42,9 @@ type Handler struct {
 	CursorSecret []byte
 	// Pending counts the work that waits for each power (BUC-BO-07).
 	Pending []PendingWork
+	// CodeAsked, when set, learns that a login with the right key was asked for
+	// the code of the second factor.
+	CodeAsked func(*http.Request)
 }
 
 func (h Handler) RegisterRoutes(r chi.Router) {
@@ -177,6 +180,9 @@ func (h Handler) login(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := h.Service.LoginWithCode(r.Context(), key, code, hashIP(rawIP), r.Header.Get("X-Request-ID"))
 	if err != nil {
+		if h.CodeAsked != nil && errors.Is(err, domain.ErrCodeRequired) {
+			h.CodeAsked(r)
+		}
 		writeAdminServiceError(w, r, err)
 		return
 	}

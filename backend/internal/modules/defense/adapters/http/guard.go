@@ -169,10 +169,15 @@ func (g *Guard) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		rec := &recorder{ResponseWriter: w}
-		finished := false
+		finished, asked := false, false
+		if v.kind == Entry {
+			r = r.WithContext(context.WithValue(r.Context(), codeAsked{}, &asked))
+		}
 		defer func() {
 			status := rec.status
 			switch {
+			case asked:
+				status = http.StatusOK // the first of two steps
 			case status == 0:
 				status = silent(r, finished)
 			case status == http.StatusServiceUnavailable && w.Header().Get("Retry-After") != "":
@@ -227,6 +232,17 @@ func (g *Guard) AccountMade(r *http.Request) {
 		}
 	}()
 	g.Engine.Record(g.Now(), domain.Event{Region: "unknown", Signals: domain.AccountMade, Counted: true})
+}
+
+type codeAsked struct{}
+
+// CodeAsked says that an entry had the right key and asks for the code of the
+// second factor. The answer is 403, but nothing was refused: the panel repeats
+// the login with the code (B-BR-BO-65).
+func CodeAsked(r *http.Request) {
+	if asked, ok := r.Context().Value(codeAsked{}).(*bool); ok {
+		*asked = true
+	}
 }
 
 // further is the cursor of a further page of a list. The name can be encoded

@@ -39,6 +39,8 @@ func newBench(t *testing.T, mode domain.Mode) *bench {
 				return Ignored
 			case path == "/login":
 				return Proof
+			case strings.HasPrefix(path, "/entry"):
+				return Entry
 			case method == http.MethodPost:
 				return Write
 			case strings.HasPrefix(path, "/v1/stations/"):
@@ -296,6 +298,31 @@ func TestAccountsOfAnEntryCount(t *testing.T) {
 		t.Fatal("not counted")
 	}
 	(*Guard)(nil).AccountMade(httptest.NewRequest("GET", "/login", nil))
+}
+
+// B-BR-BO-65: a right key that still needs its code was not refused.
+func TestTheFirstStepOfAnEntryIsNotRefused(t *testing.T) {
+	b := newBench(t, domain.Observe)
+	b.router.Post("/entry", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) })
+	b.router.Post("/entry/first", func(w http.ResponseWriter, r *http.Request) {
+		CodeAsked(r)
+		w.WriteHeader(http.StatusForbidden)
+	})
+	for range 20 {
+		if w := b.send("POST", "/entry/first", "203.0.113.9"); w.Code != http.StatusForbidden {
+			t.Fatalf("the answer changed to %d", w.Code)
+		}
+	}
+	if i := b.open(domain.AdminAttempt); i != nil {
+		t.Fatalf("%+v", i)
+	}
+	for range 4 {
+		b.send("POST", "/entry", "203.0.113.9")
+	}
+	if i := b.open(domain.AdminAttempt); i == nil || i.Count != 4 || b.failed != 0 {
+		t.Fatalf("%+v, %d failures", i, b.failed)
+	}
+	CodeAsked(httptest.NewRequest("POST", "/entry", nil)) // the defence is off
 }
 
 func TestAFailureOfTheDefenceLetsTheRequestPass(t *testing.T) {
