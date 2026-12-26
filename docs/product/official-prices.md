@@ -435,7 +435,10 @@ without an account and removable by the driver.
 
 Enter integer centavos per litre or a percentage with up to two decimals,
 for a full station identity or an exact trimmed case-insensitive brand, a
-fuel, payment method and inclusive local expiry date. An undated quote
+fuel, payment method and inclusive local expiry date. ANP labels BRANCA
+and BANDEIRA BRANCA identify independent sellers. Suppress the brand
+option for these labels and ignore previously saved brand offers for them.
+A discount attached to the individual station still applies. An undated quote
 cannot win. Display collection dates even when sorting by savings. Invalid,
 expired or nonmatching offers do not apply. Round the final price per litre
 half up to centavos and use the lowest positive result without stacking.

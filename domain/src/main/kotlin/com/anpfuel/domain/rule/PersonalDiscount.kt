@@ -5,7 +5,14 @@ import java.time.LocalDate
 
 enum class DiscountPayment { CASH, PIX, CREDIT, DEBIT, APP, FUEL_CARD, AGREEMENT }
 
-data class PumpPrice(val id: String, val brand: String?, val cents: Long, val date: LocalDate?)
+data class PumpPrice(val id: String, val brand: String?, val cents: Long, val date: LocalDate?) {
+    /** These ANP categories cover unrelated independent sellers. */
+    val discountBrand = brand?.trim()?.takeUnless { it.isEmpty() || independent.matches(it) }
+
+    private companion object {
+        val independent = Regex("""(?:BANDEIRA[\s\p{Zs}]+)?BRANCA""", RegexOption.IGNORE_CASE)
+    }
+}
 
 data class PersonalDiscount(
     val target: String,
@@ -18,7 +25,7 @@ data class PersonalDiscount(
     val percent: Boolean,
 ) {
     fun matches(quote: PumpPrice): Boolean = target.isNotBlank() && if (byBrand) {
-        target.trim().equals(quote.brand?.trim(), ignoreCase = true)
+        target.trim().equals(quote.discountBrand, ignoreCase = true)
     } else {
         target == quote.id
     }

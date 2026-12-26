@@ -223,8 +223,8 @@ private fun EditDiscount(
     back: () -> Unit,
 ) {
     val quote = requireNotNull(row.pump)
-    val brand = quote.brand?.takeIf { it.isNotBlank() }
-    var byBrand by remember { mutableStateOf(false) }
+    val brand = quote.discountBrand
+    var byBrand by remember(brand) { mutableStateOf(false) }
     var percent by remember { mutableStateOf(false) }
     var amount by remember(percent) { mutableStateOf("") }
     var expiry by remember { mutableStateOf("") }

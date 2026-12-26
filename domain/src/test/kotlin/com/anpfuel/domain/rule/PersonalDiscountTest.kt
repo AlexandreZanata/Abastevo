@@ -67,4 +67,16 @@ class PersonalDiscountTest {
         assertFalse(DiscountComparison.eligible(FuelProduct.CNG))
         assertNull(compare(emptyList(), listOf(station.copy(date = today.plusDays(1)))).single().net)
     }
+
+    @Test fun unbrandedStationsCannotShareOffersButKeepIndividualDiscounts() {
+        for (label in listOf("BRANCA", "bRaNcA", " BANDEIRA BRANCA ", "bandeira   branca")) {
+            val row = station.copy(brand = label)
+            val shared = percent.copy(target = label)
+            assertFalse(shared.matches(row))
+            assertNull(compare(listOf(shared), listOf(row)).single().personal)
+            assertEquals(555L, compare(listOf(shared, flat), listOf(row)).single().personal)
+            assertNull(compare(listOf(shared, flat), listOf(row.copy(id = "b"))).single().personal)
+        }
+        assertTrue(percent.copy(target = "Rede Branca").matches(station.copy(brand = "REDE BRANCA")))
+    }
 }
