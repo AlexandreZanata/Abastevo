@@ -51,6 +51,8 @@ has the commands, from choosing the copy to the two open files, `db.dump` and
    must explain this accurately (SECURITY_PRIVACY).
 5. Run retention expiry (P07-T05 sweeper) so transient rows older than
    their caps do not survive through the backup.
+   With an external storage in use, also remove the
+   [files that the restored database does not know](backup.md#photos-in-an-external-storage).
 6. Rebuild projections that depend on unlinked rows (community
    consensus jobs drain through the worker; verify current-price
    reads before opening traffic).
