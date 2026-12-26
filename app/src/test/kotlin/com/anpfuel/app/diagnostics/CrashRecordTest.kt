@@ -4,6 +4,32 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class CrashRecordTest {
+    @Test fun `system crash never belongs to an earlier installation or update`() {
+        assertFalse(currentInstallExit(10, 11))
+        assertFalse(currentInstallExit(10, 0))
+        assertTrue(currentInstallExit(11, 11))
+        assertTrue(currentInstallExit(12, 11))
+    }
+
+    @Test fun `expired and disabled files are removed before any consent decision`() {
+        val file = java.io.File.createTempFile("pending", ".test")
+        try {
+            val now = DAY_MS * 3
+            file.writeText("{}")
+            assertTrue(file.setLastModified(now - 1000))
+            cleanPending(file, now, enabled = true)
+            assertTrue(file.exists())
+            cleanPending(file, now, enabled = false)
+            assertFalse(file.exists())
+            file.writeText("{}")
+            assertTrue(file.setLastModified(now - DAY_MS))
+            cleanPending(file, now, enabled = true)
+            assertFalse(file.exists())
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test fun `native startup failure does not inherit an earlier managed exception`() {
         assertFalse(matchesManagedExit(10L, 20L, native = true))
         assertTrue(matchesManagedExit(10L, 20L, native = false))

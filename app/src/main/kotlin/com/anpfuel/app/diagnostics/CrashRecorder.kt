@@ -36,6 +36,12 @@ internal object CrashRecorder {
 
     private fun pending(context: Context) = File(context.noBackupFilesDir, "crash-pending")
 
+    fun cleanBeforeConsent(context: Context) {
+        runCatching {
+            cleanPending(pending(context), System.currentTimeMillis(), BuildConfig.CRASH_REPORTS_ENABLED)
+        }
+    }
+
     fun install(context: Context) {
         if (!BuildConfig.CRASH_REPORTS_ENABLED) return
         val system = Thread.getDefaultUncaughtExceptionHandler() ?: return
@@ -68,9 +74,11 @@ internal object CrashRecorder {
                 if (file.exists()) check(file.delete())
             }
             val exit = if (Build.VERSION.SDK_INT >= 30) runCatching {
+                val lastUpdate = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
                 context.getSystemService(ActivityManager::class.java)
                     ?.getHistoricalProcessExitReasons(context.packageName, 0, 8)
                     ?.firstOrNull { it.processName == context.packageName }
+                    ?.takeIf { currentInstallExit(it.timestamp, lastUpdate) }
                     ?.takeIf { it.reason == ApplicationExitInfo.REASON_CRASH ||
                         it.reason == ApplicationExitInfo.REASON_CRASH_NATIVE }
                     ?.let { it.timestamp to (it.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) }

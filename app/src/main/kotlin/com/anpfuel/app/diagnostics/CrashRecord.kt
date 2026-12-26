@@ -19,3 +19,10 @@ internal fun offerCrash(now: Long, exit: Long, lastOffer: Long): Boolean =
 /** Do not associate a previous managed trace with a newer native crash. */
 internal fun matchesManagedExit(written: Long, exit: Long?, native: Boolean): Boolean =
     written > 0 && (exit == null || written > exit || (!native && exit - written < 60_000L))
+
+internal fun currentInstallExit(exit: Long, lastUpdate: Long): Boolean =
+    lastUpdate > 0 && exit >= lastUpdate
+
+internal fun cleanPending(file: java.io.File, now: Long, enabled: Boolean) {
+    if (file.exists() && (!enabled || !offerCrash(now, file.lastModified(), 0L))) file.delete()
+}
