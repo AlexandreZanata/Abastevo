@@ -2,7 +2,7 @@
 //!
 //! Usage:
 //!   prepare_national_matches --api DIR --osm references.ndjson \
-//!     --registry assertions.jsonl --output DIR --observed-at RFC3339 \
+//!     --registry assertions.jsonl --malha municipalities.geojson --output DIR --observed-at RFC3339 \
 //!     [--published-at RFC3339] [--fetched-at RFC3339] \
 //!     [--max-distance-m 50] [--max-cnpj-distance-m 200] \
 //!     [--generation ID] [--reviewer NAME] [--max-map-assertions 10000]
@@ -30,6 +30,7 @@ fn main() {
     let api = value(&args, "--api").unwrap_or_else(|| fail("--api is required"));
     let osm = value(&args, "--osm").unwrap_or_else(|| fail("--osm is required"));
     let registry = value(&args, "--registry").unwrap_or_else(|| fail("--registry is required"));
+    let malha = value(&args, "--malha").unwrap_or_else(|| fail("--malha is required"));
     let output = value(&args, "--output").unwrap_or_else(|| fail("--output is required"));
     let observed_at =
         value(&args, "--observed-at").unwrap_or_else(|| fail("--observed-at is required"));
@@ -72,6 +73,7 @@ fn main() {
         Path::new(&api),
         Path::new(&osm),
         Path::new(&registry),
+        Path::new(&malha),
         Path::new(&output),
         &options,
     )
