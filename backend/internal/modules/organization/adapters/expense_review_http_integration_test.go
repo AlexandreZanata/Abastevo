@@ -155,6 +155,9 @@ func TestDirectExpenseReviewAndCorrectionThroughCompanyHTTP(t *testing.T) {
 	if told := decisionNotices(t, fx, id, author.member); told != "EXPENSE RETURNED 1 1 1" {
 		t.Fatal("notice of the returned expense", told)
 	}
+	returns := base + "mine/returns/list"
+	returnNotice := checkMyReturn(t, fx, call, author, driver, returns, id, returned["reason"].(string))
+	check("EnterpriseOwnReturnsPage", call(author, returns, empty, 200, "", ""))
 	if mine := call(author, base+"mine/list", empty, 200, "", "")["items"].([]any); len(mine) != 1 || mine[0].(map[string]any)["expense_id"] != id {
 		t.Fatal("return missing on author queue")
 	}
@@ -174,6 +177,9 @@ func TestDirectExpenseReviewAndCorrectionThroughCompanyHTTP(t *testing.T) {
 	}
 	reopened := transition(period.ActionReopen, locked, "Synthetic receipt correction")
 	corrected := call(author, resubmit, correction, 200, "", "")
+	if len(call(author, returns, map[string]any{"notice_id": returnNotice}, 200, "", "")["items"].([]any)) != 0 {
+		t.Fatal("old notice opened a resubmitted expense")
+	}
 	check("EnterpriseExpenseReviewResult", corrected)
 	if corrected["revision"] != float64(2) || corrected["sequence"] != float64(4) || corrected["state"] != "SUBMITTED" {
 		t.Fatal("resubmit did not create a new revision")
@@ -260,9 +266,66 @@ func TestDirectExpenseReviewAndCorrectionThroughCompanyHTTP(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// The original approval and the second rejection must both stay absent.
+	if len(call(author, returns, empty, 200, "", "")["items"].([]any)) != 0 {
+		t.Fatal("rejection or approval became actionable")
+	}
+	returnExpense := func(id string, sequence int) {
+		t.Helper()
+		path := base + id + "/review/decide"
+		call(owner, path, decision("OPEN", sequence), 200, "", "")
+		giveBack := decision("RETURN", sequence+1)
+		giveBack["reason"] = "Synthetic missing receipt"
+		call(owner, path, giveBack, 200, "", "")
+	}
+	third := submit(now.Add(2 * time.Microsecond))
+	returnExpense(third, 1)
+	firstNotice := checkMyReturn(t, fx, call, author, driver, returns, third, "Synthetic missing receipt")
+	correction["operation_id"] = onboardingID(t)
+	call(author, base+third+"/mine/resubmit", correction, 200, "", "")
+	returnExpense(third, 4)
+	if len(call(author, returns, map[string]any{"notice_id": firstNotice}, 200, "", "")["items"].([]any)) != 0 {
+		t.Fatal("superseded notice opened a later decision for the same expense")
+	}
+	fourth := submit(now.Add(3 * time.Microsecond))
+	returnExpense(fourth, 1)
+	firstReturns := call(author, returns, map[string]any{"limit": 1}, 200, "", "")
+	check("EnterpriseOwnReturnsPage", firstReturns)
+	returnCursor := firstReturns["next_cursor"].(string)
+	if returnCursor == "" {
+		t.Fatal("missing continuation")
+	}
+	continuation := map[string]any{"limit": 1, "cursor": returnCursor}
+	call(driver, returns, continuation, 400, "MALFORMED", "")
+	call(author, base+"mine/list", continuation, 400, "MALFORMED", "")
+	call(author, returns, map[string]any{"limit": 2, "cursor": returnCursor}, 400, "MALFORMED", "")
+	call(author, returns, map[string]any{"notice_id": firstNotice, "cursor": returnCursor}, 400, "MALFORMED", "")
+	lastReturns := call(author, returns, continuation, 200, "", "")
+	a, b := firstReturns["items"].([]any), lastReturns["items"].([]any)
+	if len(a) != 1 || len(b) != 1 || lastReturns["next_cursor"] != "" ||
+		a[0].(map[string]any)["record_id"] != min(third, fourth) || b[0].(map[string]any)["record_id"] != max(third, fourth) {
+		t.Fatal("returns lost, duplicated or misordered an expense")
+	}
+
+	// Expire the original session without revoking the account family.
+	if _, err := x.f.Admin.Exec(t.Context(), `UPDATE company_web_sessions SET
+    authenticated_at=authenticated_at-interval '9 hours',created_at=created_at-interval '9 hours',
+    last_seen_at=last_seen_at-interval '9 hours',expires_at=expires_at-interval '9 hours' WHERE family_id=$1`, x.syncFixtureState.person.auth.Session.FamilyID); err != nil {
+		t.Fatal(err)
+	}
+	call(author, returns, empty, 401, "UNAUTHENTICATED", "")
+	author = incidentLogin(t, x.syncFixtureState.person, router)
+	if len(call(author, returns, empty, 200, "", "")["items"].([]any)) != 2 {
+		t.Fatal("valid login lost returns")
+	}
 	if _, err := x.f.Admin.Exec(t.Context(), `UPDATE company_web_sessions SET revoked_at=clock_timestamp() WHERE id=$1`, owner.session); err != nil {
 		t.Fatal(err)
 	}
 	call(owner, queue, empty, 401, "UNAUTHENTICATED", "")
 	call(owner, decide, approve, 401, "UNAUTHENTICATED", "")
+
+	if err := unitSchemaExec(t, fx.legalFixtureState, `UPDATE org_memberships SET state='ENDED',end_reason='OFFBOARDED',revision=revision+1 WHERE org_id=$1 AND id=$2`, org, author.member); err != nil {
+		t.Fatal(err)
+	}
+	call(author, returns, empty, 404, "NOT_FOUND", "")
 }

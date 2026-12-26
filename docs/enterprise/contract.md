@@ -9755,7 +9755,8 @@ operator path; it does not enable anything by itself.
   lists the notices of the selected company and membership only, through the same self
   routes as the panel (B-BR-EMP-218). The app writes each sentence from the registered
   kind and its references, in the language of the app. A notice carries no amount, person
-  or vehicle, opens no page and gives no access; it says where to look. A kind that this
+  or vehicle and gives no access. It can offer an explicit, separately
+  authorized lookup for a returned record under BUC-EMP-425A. A kind that this
   version of the app does not know stays in the list with a neutral text, and a known kind
   with other fields refuses the answer. The list is asked only when the member opens it or
   asks again, stays in memory with the time of the consultation, and leaves with the
@@ -9768,6 +9769,19 @@ operator path; it does not enable anything by itself.
   record. A repeated delivery of the decision tells nothing again, and a refused decision
   tells nothing. An approval tells nothing, and neither does the decision about an
   amendment, because the approved record keeps its state. The member may mute this kind.
+- **B-BR-EMP-865 — Returns to the original author.** Each own return list
+  uses the matching record's own read permission in the selected company.
+  Only the current author sees a fueling, a direct expense or a field trip
+  whose latest decision is RETURNED. An amendment, rejection, resubmission
+  or approval is absent. Each item exposes only its ID, reason and instant.
+  The private list accepts an optional notice ID to resolve that specific
+  return, checking the recipient, category and exact operation in addition
+  to authorship. An outdated or unrelated notice resolves to no item. Muting
+  notices never removes a returned record from the ordinary list. The notice
+  alone grants no access and carries no new data.
+- **BUC-EMP-428 — An outdated return notice.** A driver corrects and resends
+  an expense. Opening its old notice no longer shows the previous reason,
+  even if a reviewer subsequently returns the same expense again.
 - **BUC-EMP-420 — One photo, two vehicles.** A driver sends the same pump photo with a
   fueling of the truck and, a day later, with an expense of the van. Carla opens the
   expense and reads that a fueling of 21/12 for R$ 324,50 has the same receipt. She opens
@@ -11302,6 +11316,23 @@ operator path; it does not enable anything by itself.
   notificações" and on the closed menu group around it, as "99+" above 99. Zero,
   a failed request or a malformed answer shows nothing. An ended session returns
   to the sign-in like any other request.
+- **B-BR-EMP-855A — Android company inbox.** In a build with
+  `-PenterpriseNoticeCountEnabled=true`, a confirmed company menu may consult
+  the current member's count on its active channel without loading a list.
+  Follow the panel cap, refresh after a list or confirmed read, hide an absent
+  or invalid count, and discard any answer for a different company, membership,
+  account, background or session. No timer, notification, file or personal inbox.
+- **BUC-EMP-425A — Check a returned record on Android.** In a build with
+  `-PenterpriseReturnsEnabled=true`, open notices and choose a record type under
+  "Returned to me". Only that author's current returns are available, in stable
+  record order. Opening a row asks its own author review route again. An explicit tap
+  on a returned decision can request the record by notice ID, followed by the
+  same independent review. No link or notice field grants access. An empty or
+  changed result cannot open another record. Keep private reasons in memory
+  under the same lifecycle and membership checks as the inbox. Both switches
+  default to false. Enable the second only after verifying all three author
+  list and detail routes on the intended backend. Rebuild without the switch
+  to withdraw these entry points.
 - **B-BR-EMP-856 — A newer kind of notice does not break the panel.** A notice
   whose kind the open panel does not know is listed as "Aviso", asks the person
   to reload the page, can be marked read and never follows a link. Its preference

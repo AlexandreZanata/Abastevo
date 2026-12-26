@@ -131,6 +131,9 @@ func TestTripReviewThroughComposedCompanyHTTP(t *testing.T) {
 		t.Fatal("HTTP decision history", entries, audits)
 	}
 	checkOwn("RETURNED", "Informe o motivo da parada", 1, 3)
+	returns := base + "/mine/returns/list"
+	returnNotice := checkMyReturn(t, fx, call, driver, other, returns, trip, "Informe o motivo da parada")
+	call(auditor, returns, map[string]any{}, 403, "FORBIDDEN", "trip.trip.start")
 	resubmit := x.submitOp(t, d, trip, 1, at.Add(95*time.Minute), nil)
 	for range 2 {
 		ack, err := x.process(t, d, resubmit)
@@ -139,6 +142,9 @@ func TestTripReviewThroughComposedCompanyHTTP(t *testing.T) {
 		}
 	}
 	checkOwn("SUBMITTED", "", 2, 4)
+	if len(call(driver, returns, map[string]any{"notice_id": returnNotice}, 200, "", "")["items"].([]any)) != 0 {
+		t.Fatal("stale notice opened a trip")
+	}
 	call(owner, decide, decision(2, "REJECT", "Registro incompleto", onboardingID(t)), 200, "", "")
 	checkOwn("REJECTED", "Registro incompleto", 2, 6)
 	if told := decisionNotices(t, fx, trip, driver.member); told != "TRIP RETURNED 1 1 1, TRIP REJECTED 1 1 1" {
@@ -149,6 +155,7 @@ func TestTripReviewThroughComposedCompanyHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	call(driver, mine, map[string]any{}, 401, "UNAUTHENTICATED", "")
+	call(driver, returns, map[string]any{}, 401, "UNAUTHENTICATED", "")
 
 	// The ADMIN author holds trip.trip.review and still cannot decide its own trip.
 	own, _ := x.completed(t, x.syncFixtureState, at.Add(2*time.Hour))

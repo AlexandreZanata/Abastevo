@@ -242,6 +242,7 @@ var auditorPositiveRoutes = []string{
 	"/v1/orgs/{org_id}/employees/{employee_id}/driver-profile/read",
 	"/v1/orgs/{org_id}/employees/{employee_id}/read",
 	"/v1/orgs/{org_id}/expenses/mine/list",
+	"/v1/orgs/{org_id}/expenses/mine/returns/list",
 	"/v1/orgs/{org_id}/expenses/{expense_id}/mine/read",
 	"/v1/orgs/{org_id}/fleet/assets/list",
 	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/assignments/list",
@@ -260,6 +261,7 @@ var auditorPositiveRoutes = []string{
 	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/unit-allocations/list",
 	"/v1/orgs/{org_id}/fleet/assignments/mine/list",
 	"/v1/orgs/{org_id}/fleet/suppliers/names/list",
+	"/v1/orgs/{org_id}/fuelings/mine/returns/list",
 	"/v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read",
 	"/v1/orgs/{org_id}/intelligence/consumption/read",
 	"/v1/orgs/{org_id}/intelligence/findings/list",
@@ -359,6 +361,11 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	}
 	// Even an organization-wide read grant on the own-submission routes
 	// returns only this membership's records. No signed receipt exists here.
+	for _, path := range []string{"/v1/orgs/{org_id}/expenses/mine/returns/list", "/v1/orgs/{org_id}/fuelings/mine/returns/list"} {
+		if mine := call(path, map[string]any{}, 200, "", "")["items"].([]any); len(mine) != 0 {
+			t.Fatal("auditor has a foreign return")
+		}
+	}
 	if mine := call("/v1/orgs/{org_id}/expenses/mine/list", map[string]any{"history": true}, 200, "", "")["items"].([]any); len(mine) != 0 {
 		t.Fatal("auditor has a foreign expense")
 	}
@@ -557,7 +564,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 308 || positive != 52 || denied != 256 {
+	if len(routes) != 311 || positive != 54 || denied != 257 {
 		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
 	}
 

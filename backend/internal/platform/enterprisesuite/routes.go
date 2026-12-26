@@ -572,6 +572,10 @@ func Register(router chi.Router, o Options) error {
 	}
 	// B-BR-EMP-845: the author reads that a record was returned or rejected.
 	decisions := reviewpg.DecisionNotices{Notices: noticeStore}
+	returns := reviewpg.ReturnStore{Pool: o.Pool, Authority: periodAuthority}
+	if err := reviewweb.RegisterReturns(router, returns, cookies, gateway, access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Now: time.Now}); err != nil {
+		return err
+	}
 
 	// EMP-TRIP-004 (EDR-222): the reviewer read and decision on a stored
 	// trip, structural grants through the trip's stored snapshot.
