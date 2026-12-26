@@ -178,6 +178,26 @@ func TestCheckRemovesItsFilesWhenItIsInterrupted(t *testing.T) {
 	}
 }
 
+// A write can be stored although its answer never arrives.
+func TestCheckRemovesAFileWhoseAnswerWasLost(t *testing.T) {
+	quickRetries(t)
+	bucket := (&storagetest.Bucket{Expires: oneDay}).Start(t)
+	bucket.Before(func(r *http.Request) int {
+		if r.Method != http.MethodPut {
+			return 0
+		}
+		bucket.Store(strings.TrimPrefix(r.URL.Path, "/"+storagetest.Name+"/"), "synthetic")
+		return -1
+	})
+	ready, said := checked(t, context.Background(), serviceOf(bucket))
+	if ready || len(said) != 1 || said[StepWrite].Level != Failed || bucket.Requests(http.MethodPut) == 0 {
+		t.Fatalf("ready %v: %+v", ready, said)
+	}
+	if files := bucket.Files(); len(files) != 0 {
+		t.Errorf("left behind: %v", files)
+	}
+}
+
 // The time to remove the files begins with their removal: a slow service must
 // not use it up before.
 func TestCheckRemovesItsFilesAfterSlowSteps(t *testing.T) {
