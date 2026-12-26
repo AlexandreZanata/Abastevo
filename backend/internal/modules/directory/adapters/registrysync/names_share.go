@@ -86,7 +86,8 @@ func reportedStations(dir string) int {
 	return report.Rows
 }
 
-// filledNames counts the active companies with a trade name.
+// filledNames counts the active companies with a trade name. The preparer leaves
+// out one with a zero byte.
 func filledNames(manifest string) (int, error) {
 	_, descriptor, err := readNameDescriptor(manifest)
 	if err != nil {
@@ -109,7 +110,7 @@ func filledNames(manifest string) (int, error) {
 			if json.Unmarshal(lines.Bytes(), &row) != nil {
 				return 0, fmt.Errorf("invalid minimized name row")
 			}
-			if row.Active && strings.TrimSpace(row.Trade) != "" {
+			if row.Active && strings.TrimSpace(row.Trade) != "" && !strings.Contains(row.Trade, "\x00") {
 				filled++
 			}
 		}
