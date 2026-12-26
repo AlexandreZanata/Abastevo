@@ -554,3 +554,12 @@ continue the weekly price history rules of
 The prototype is isolated under `landing/prototype/` and is not part of
 `landing/scripts/build.mjs` or `dist/`. Removing it leaves the existing landing,
 guides, legal pages and store state untouched.
+
+### City history on fuel pages (B-BR-HIST-20)
+
+The existing Portuguese fuel × city URL also shows the monthly table of
+B-BR-HIST-19 when the export has at least 26 eligible weeks for that pair.
+Use the same weighted monthly calculation and explicit gaps, up to the
+104-week export limit. No new city URL, indexing exception or extra history
+source is introduced. The current survey gate and the shorter chart remain
+independent of this table.
