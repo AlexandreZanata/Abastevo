@@ -147,7 +147,7 @@ def plan(stations, week):
     # Refusals are part of the contract as well.
     singles += ["/v1/stations?limit=0", "/v1/stations?cursor=broken", "/v1/stations/not-an-id", f"/v1/stations/{NOBODY}", f"/v1/stations/{NOBODY}/prices",
                 "/v1/stations/nearby", "/v1/stations/nearby?lat=95&lon=0", "/v1/stations/by-cnpj/00000000000000", "/v1/prices/ranking",
-                "/v1/community/feed", "/v1/community/drivers/zzzz-zzzz-zzzz", f"/v1/observations/{NOBODY}", f"/v1/forum/posts/{NOBODY}",
+                "/v1/feedback/capabilities", "/v1/community/feed", "/v1/community/drivers/zzzz-zzzz-zzzz", f"/v1/observations/{NOBODY}", f"/v1/forum/posts/{NOBODY}",
                 f"/v1/forum/comments/{NOBODY}/replies", f"/v1/charging/places/{NOBODY}", f"/v1/quality/actions/{NOBODY}", f"/v1/quality/sanctions/{NOBODY}",
                 f"/v1/feedback/comments/{NOBODY}/replies", f"/v1/feedback/comments/{NOBODY}/tally", f"/v1/revendas/proposals/{NOBODY}",
                 f"/v1/charging/catalog/{'0' * 64}/offer/derived-database-offer.json", "/v1/contributors/me/observations", "/v1/privacy/training-consent",
