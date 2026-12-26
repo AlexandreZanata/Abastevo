@@ -35,6 +35,8 @@ fun SurveyWeekChipAction(
     onWeekChanged: () -> Unit,
     modifier: Modifier = Modifier,
     hasTrailingAction: Boolean = false,
+    /** The week of what the screen shows, when it is not the week of the averages. */
+    shownWeek: SurveyWeek? = null,
     activeSurveyWeekViewModel: ActiveSurveyWeekViewModel = hiltViewModel(),
     trigger: @Composable (
         surveyWeek: SurveyWeek,
@@ -72,8 +74,9 @@ fun SurveyWeekChipAction(
     if (!uiState.isLoaded) {
         placeholder(chipModifier)
     } else {
-        uiState.surveyWeek?.let { surveyWeek ->
-            trigger(surveyWeek, uiState.isLatest, uiState.isStale, { sheetVisible = true }, chipModifier)
+        val sameWeek = shownWeek == null || shownWeek == uiState.surveyWeek
+        (shownWeek ?: uiState.surveyWeek)?.let { surveyWeek ->
+            trigger(surveyWeek, sameWeek && uiState.isLatest, sameWeek && uiState.isStale, { sheetVisible = true }, chipModifier)
         }
     }
 

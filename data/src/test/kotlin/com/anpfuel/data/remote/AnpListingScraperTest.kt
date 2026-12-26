@@ -64,8 +64,8 @@ class AnpListingScraperTest {
         val latestEntry = catalog.first()
 
         assertEquals(latestWeek, latestEntry.surveyWeek)
-        assertTrue(latestEntry.summaryUrl.contains("resumo_semanal_lpc_2026-06-07_2026-06-13"))
-        assertTrue(latestEntry.stationUrl.contains("revendas_lpc_2026-06-07_2026-06-13"))
+        assertTrue(latestEntry.summaryUrl.orEmpty().contains("resumo_semanal_lpc_2026-06-07_2026-06-13"))
+        assertTrue(latestEntry.stationUrl.orEmpty().contains("revendas_lpc_2026-06-07_2026-06-13"))
     }
 
     @Test

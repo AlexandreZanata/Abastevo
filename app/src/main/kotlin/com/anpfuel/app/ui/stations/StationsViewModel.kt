@@ -63,6 +63,8 @@ data class StationsUiState(
     val municipality: String? = null,
     val state: BrazilianState? = null,
     val surveyWeek: SurveyWeek? = null,
+    /** A newer week whose stations did not come yet; the list says which week it shows. */
+    val awaitedWeek: SurveyWeek? = null,
     val stations: List<StationPriceUiModel> = emptyList(),
     val searchQuery: String = "",
     val searchNoMatch: String? = null,
@@ -881,6 +883,7 @@ class StationsViewModel @Inject constructor(
                             municipality = outcome.municipality,
                             state = outcome.state,
                             surveyWeek = outcome.surveyWeek,
+                            awaitedWeek = outcome.awaitedWeek,
                             selectedFuelProduct = outcome.fuelProduct,
                             searchQuery = query,
                             searchNoMatch = if (noMatch) trimmed else null,

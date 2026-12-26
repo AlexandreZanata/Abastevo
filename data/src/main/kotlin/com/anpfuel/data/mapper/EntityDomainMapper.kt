@@ -86,7 +86,7 @@ object EntityDomainMapper {
         PriceSurvey.restore(
             id = DomainId.from(entity.id),
             surveyWeek = SurveyWeek.fromIsoDates(entity.startDate, entity.endDate),
-            summaryImportedAt = Instant.ofEpochMilli(entity.summaryImportedAt),
+            summaryImportedAt = entity.summaryImportedAt.takeIf { it != SurveyWeekEntity.NO_SUMMARY }?.let(Instant::ofEpochMilli),
             stationImportedAt = entity.stationImportedAt?.let(Instant::ofEpochMilli),
         )
 
@@ -167,8 +167,7 @@ object EntityDomainMapper {
             id = priceSurvey.id.value,
             startDate = priceSurvey.surveyWeek.startDate.toString(),
             endDate = priceSurvey.surveyWeek.endDate.toString(),
-            summaryImportedAt = priceSurvey.summaryImportedAt?.toEpochMilli()
-                ?: error("PriceSurvey summaryImportedAt is required"),
+            summaryImportedAt = priceSurvey.summaryImportedAt?.toEpochMilli() ?: SurveyWeekEntity.NO_SUMMARY,
             stationImportedAt = priceSurvey.stationImportedAt?.toEpochMilli(),
         )
 

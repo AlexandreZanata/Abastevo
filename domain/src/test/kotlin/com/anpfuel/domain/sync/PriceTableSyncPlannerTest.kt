@@ -118,17 +118,13 @@ class PriceTableSyncPlannerTest {
     }
 
     @Test
-    fun resolveTablesForSyncReturnsEmptyWhenSummaryMissing() {
+    fun resolvesStationOnlyWhenSummaryFileMissing() {
         val latestWeekTables = listOf(
             table(weekA, PriceTableType.STATION_DETAIL, "station"),
         )
 
-        val resolved = PriceTableSyncPlanner.resolveTablesForSync(
-            weekTables = latestWeekTables,
-            syncStationDetail = true,
-        )
-
-        assertTrue(resolved.isEmpty())
+        assertEquals(latestWeekTables, PriceTableSyncPlanner.resolveTablesForSync(latestWeekTables, syncStationDetail = true))
+        assertTrue(PriceTableSyncPlanner.resolveTablesForSync(latestWeekTables, syncStationDetail = false).isEmpty())
     }
 
     private fun table(

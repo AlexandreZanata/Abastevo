@@ -5,7 +5,8 @@ import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
 
 /**
- * Selects which discovered [PriceTable] files belong to the latest survey week (UC-001).
+ * Selects which discovered [PriceTable] files belong to the latest survey week (UC-001). A week with only one of its
+ * two files gives that one.
  */
 object PriceTableSyncPlanner {
 
@@ -25,17 +26,7 @@ object PriceTableSyncPlanner {
         syncStationDetail: Boolean,
     ): List<PriceTable> {
         val summary = weekTables.firstOrNull { it.tableType == PriceTableType.WEEKLY_SUMMARY }
-            ?: return emptyList()
-
-        if (!syncStationDetail) {
-            return listOf(summary)
-        }
-
         val station = weekTables.firstOrNull { it.tableType == PriceTableType.STATION_DETAIL }
-        return if (station == null) {
-            listOf(summary)
-        } else {
-            listOf(summary, station)
-        }
+        return listOfNotNull(summary, station.takeIf { syncStationDetail })
     }
 }

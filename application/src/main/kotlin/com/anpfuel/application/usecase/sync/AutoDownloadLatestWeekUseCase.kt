@@ -3,6 +3,7 @@ package com.anpfuel.application.usecase.sync
 import com.anpfuel.application.error.AppError
 import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.event.SyncRequestSource
+import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.repository.PriceTableRepository
 import com.anpfuel.domain.repository.UserPreferencesRepository
 import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
@@ -50,11 +51,7 @@ class AutoDownloadLatestWeekUseCase(
                     ?: return AutoDownloadLatestWeekOutcome.Failed(AppError.SyncParseError)
 
                 val latestWeek = latestEntry.surveyWeek
-                val importedSurvey = priceTableRepository.findPriceSurveyByWeek(latestWeek)
-                if (
-                    preferences.activeSurveyWeek == latestWeek &&
-                    importedSurvey?.hasSummaryData == true
-                ) {
+                if (preferences.activeSurveyWeek == latestWeek && !missesAFile(latestEntry, preferences.syncStationDetail)) {
                     return AutoDownloadLatestWeekOutcome.UpToDate
                 }
 
@@ -87,5 +84,16 @@ class AutoDownloadLatestWeekUseCase(
                 }
             }
         }
+    }
+
+    /**
+     * True when a listed file of the week is not on the phone: ANP may publish the stations days after the averages.
+     * A station file that was downloaded once and could not be used is not downloaded again by itself.
+     */
+    private suspend fun missesAFile(entry: SurveyWeekCatalogEntry, syncStationDetail: Boolean): Boolean {
+        val survey = priceTableRepository.findPriceSurveyByWeek(entry.surveyWeek)
+        if (entry.summaryUrl != null && survey?.hasSummaryData != true) return true
+        val stations = entry.stationUrl?.takeIf { syncStationDetail && survey?.hasStationData != true } ?: return false
+        return priceTableRepository.findPriceTableByUrl(stations)?.checksum == null
     }
 }

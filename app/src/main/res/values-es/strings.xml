@@ -315,6 +315,8 @@
     <string name="week_picker_weekly_summary_line">Precios promedio semanales: Brasil, regiones, estados y municipios</string>
     <string name="week_picker_station_detail_line">Precios por estación minorista (combustibles automotrices y GLP P13)</string>
     <string name="week_picker_updated_at">Actualizado %1$s</string>
+    <string name="week_picker_only_averages">Por ahora, solo el promedio de la ciudad</string>
+    <string name="week_picker_only_stations">Por ahora, solo los precios por estación</string>
     <string name="week_picker_operational_note">Nota: %1$s</string>
     <string name="week_picker_operational_note_banner">Nota operativa</string>
     <string name="week_picker_operational_note_expand">Expandir nota operativa</string>
@@ -385,6 +387,7 @@
     <string name="stations_sort_by_price">Ordenado por precio (menor primero)</string>
     <string name="stations_tap_to_navigate_hint">Toque una estación: detalles, precios y rutas.</string>
     <string name="stations_download_prompt">Los precios por estación aún no están en este dispositivo. Descargue el archivo de estaciones de la ANP de esta semana para comparar precios por estación.</string>
+    <string name="stations_awaited_week">Los precios por estación de la semana %1$s aún no llegaron. Estos son de la semana %2$s.</string>
     <string name="stations_download_action">Descargar precios por estación</string>
     <string name="stations_empty">Ninguna estación reportó este combustible en la ciudad seleccionada esta semana.</string>
     <string name="stations_brand_label">Marca: %1$s</string>

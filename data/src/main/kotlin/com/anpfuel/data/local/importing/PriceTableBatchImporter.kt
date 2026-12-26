@@ -7,6 +7,7 @@ import com.anpfuel.data.local.catalog.MunicipalityCatalogSeeder
 import com.anpfuel.data.local.dao.AveragePriceDao
 import com.anpfuel.data.local.dao.StationPriceDao
 import com.anpfuel.data.local.dao.SurveyWeekDao
+import com.anpfuel.data.local.entity.SurveyWeekEntity
 import com.anpfuel.data.local.model.FuelRowCount
 import com.anpfuel.data.mapper.EntityDomainMapper
 import com.anpfuel.domain.valueobject.DomainId
@@ -51,12 +52,8 @@ class PriceTableBatchImporter(
             val weekId = DomainId.forSurveyWeek(surveyWeek).value
             val rows = reader.averages(file, surveyWeek, averagePriceDao.countByFuelInLastWeekBeside(weekId).byFuel())
             database.withTransaction {
-                surveyWeekDao.insert(
-                    EntityDomainMapper.toSurveyWeekEntity(
-                        surveyWeek = surveyWeek,
-                        summaryImportedAt = System.currentTimeMillis(),
-                    ),
-                )
+                ensureWeek(surveyWeek)
+                surveyWeekDao.markSummaryImported(weekId, System.currentTimeMillis())
                 rows.chunked(BATCH_SIZE).forEach { averagePriceDao.insertAll(it) }
             }
 
@@ -94,6 +91,7 @@ class PriceTableBatchImporter(
         return try {
             val rows = reader.stations(file, surveyWeek, stationPriceDao.countByFuelInLastWeekBeside(weekId).byFuel())
             database.withTransaction {
+                ensureWeek(surveyWeek)
                 rows.chunked(BATCH_SIZE).forEach { stationPriceDao.insertAll(it) }
                 surveyWeekDao.updateStationImportedAt(
                     id = weekId,
@@ -116,6 +114,11 @@ class PriceTableBatchImporter(
             throw error
         }
     }
+
+    /** The two files of a week come in any order, and each may be the only one. */
+    private suspend fun ensureWeek(surveyWeek: SurveyWeek) = surveyWeekDao.insert(
+        EntityDomainMapper.toSurveyWeekEntity(surveyWeek = surveyWeek, summaryImportedAt = SurveyWeekEntity.NO_SUMMARY),
+    )
 
     private fun List<FuelRowCount>.byFuel(): Map<FuelProduct, Int> = buildMap {
         for (count in this@byFuel) {

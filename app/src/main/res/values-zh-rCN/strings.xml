@@ -315,6 +315,8 @@
     <string name="week_picker_weekly_summary_line">每周平均价格：巴西、地区、州和市镇</string>
     <string name="week_picker_station_detail_line">各零售加油站价格（车用燃油和 LPG P13）</string>
     <string name="week_picker_updated_at">更新于 %1$s</string>
+    <string name="week_picker_only_averages">目前只有城市平均价</string>
+    <string name="week_picker_only_stations">目前只有各加油站价格</string>
     <string name="week_picker_operational_note">备注：%1$s</string>
     <string name="week_picker_operational_note_banner">运营备注</string>
     <string name="week_picker_operational_note_expand">展开运营备注</string>
@@ -385,6 +387,7 @@
     <string name="stations_sort_by_price">按价格排序（从低到高）</string>
     <string name="stations_tap_to_navigate_hint">点击加油站查看详情、价格和路线。</string>
     <string name="stations_download_prompt">此设备上尚无加油站级别价格。下载本周 ANP 加油站文件以按站点比较价格。</string>
+    <string name="stations_awaited_week">%1$s 这一周的各加油站价格尚未到达。当前显示的是 %2$s 这一周的价格。</string>
     <string name="stations_download_action">下载加油站价格</string>
     <string name="stations_empty">所选城市本周没有加油站报告此燃油价格。</string>
     <string name="stations_brand_label">品牌：%1$s</string>

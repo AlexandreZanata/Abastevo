@@ -38,12 +38,13 @@ class PriceSurveyTest {
     }
 
     @Test
-    fun markStationImportedRequiresSummaryFirst() {
+    fun stationsMayComeWithoutTheAverages() {
         val survey = PriceSurvey.create(surveyWeek)
 
-        assertThrows(DomainException::class.java) {
-            survey.markStationImported(Instant.parse("2026-06-14T11:00:00Z"))
-        }
+        survey.markStationImported(Instant.parse("2026-06-14T11:00:00Z"))
+
+        assertTrue(survey.hasStationData)
+        assertFalse(survey.hasSummaryData)
     }
 
     @Test

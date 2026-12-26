@@ -10,6 +10,7 @@ import java.time.LocalDate
 /**
  * Groups ANP listing links under week section headers (Phase 12.2.1–12.2.5).
  * Uses gov.br week-block boundaries (date-range header → next header) for reliable grouping.
+ * A week appears also when only one of its two files is listed (B-BR-APP-SURVEY-04).
  */
 internal object AnpListingWeekCatalogParser {
 
@@ -74,13 +75,12 @@ internal object AnpListingWeekCatalogParser {
             }
         }
 
-        val resolvedSummaryUrl = summaryUrl ?: return null
-        val resolvedStationUrl = stationUrl ?: return null
+        if (summaryUrl == null && stationUrl == null) return null
 
         return SurveyWeekCatalogEntry.create(
             surveyWeek = surveyWeek,
-            summaryUrl = resolvedSummaryUrl,
-            stationUrl = resolvedStationUrl,
+            summaryUrl = summaryUrl,
+            stationUrl = stationUrl,
             publishedAt = listOfNotNull(summaryPublishedAt, stationPublishedAt).maxOrNull(),
             operationalNote = parseOperationalNote(section),
         )

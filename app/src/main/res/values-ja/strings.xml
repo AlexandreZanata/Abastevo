@@ -315,6 +315,8 @@
     <string name="week_picker_weekly_summary_line">週次平均価格：ブラジル、地域、州、自治体</string>
     <string name="week_picker_station_detail_line">小売スタンド別価格（自動車用燃料およびLPG P13）</string>
     <string name="week_picker_updated_at">更新 %1$s</string>
+    <string name="week_picker_only_averages">現時点では都市の平均のみ</string>
+    <string name="week_picker_only_stations">現時点ではスタンド別の価格のみ</string>
     <string name="week_picker_operational_note">注記：%1$s</string>
     <string name="week_picker_operational_note_banner">運用上の注記</string>
     <string name="week_picker_operational_note_expand">運用上の注記を展開</string>
@@ -385,6 +387,7 @@
     <string name="stations_sort_by_price">価格順（安い順）</string>
     <string name="stations_tap_to_navigate_hint">スタンドをタップすると、詳細・価格・ルートを確認できます。</string>
     <string name="stations_download_prompt">スタンド別価格はこのデバイスにまだありません。この週のANPスタンドファイルをダウンロードして、スタンド別に価格を比較してください。</string>
+    <string name="stations_awaited_week">%1$s の週のスタンド別価格はまだ届いていません。表示しているのは %2$s の週の価格です。</string>
     <string name="stations_download_action">スタンド価格をダウンロード</string>
     <string name="stations_empty">選択した都市で、この週にこの燃料を報告したスタンドはありません。</string>
     <string name="stations_brand_label">ブランド：%1$s</string>

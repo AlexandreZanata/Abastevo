@@ -1,5 +1,6 @@
 package com.anpfuel.app.ui.weekpicker
 
+import androidx.annotation.StringRes
 import com.anpfuel.app.ui.designsystem.fitsDialogWindow
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.app.ui.components.skeletonShimmer
@@ -616,11 +617,22 @@ fun WeekPickerRow(
                     )
                 }
             }
+            entry.onlyFileText()?.let { text ->
+                Text(text = stringResource(text), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            }
             entry.operationalNote?.let { note ->
                 OperationalNoteBanner(note = note)
             }
         }
     }
+}
+
+/** What a week has when ANP lists only one of its two files. */
+@StringRes
+internal fun SurveyWeekCatalogEntry.onlyFileText(): Int? = when {
+    stationUrl == null -> R.string.week_picker_only_averages
+    summaryUrl == null -> R.string.week_picker_only_stations
+    else -> null
 }
 
 @Preview(showBackground = true)

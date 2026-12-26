@@ -200,7 +200,7 @@ from the server, such as the ranking and the price radar, follow the server colu
 |-------------|--------|-------------|----------------|--------|
 | Address of the page | Uses the second root; another one is held | No new week | No new week | No new week |
 | Name of a file under its week | Follows the link | Needs a name with `revendas` or `resumo` and the dates, or the usual link text | The same | Needs the usual link text, or a name of before October 2026 |
-| Only one of the two files is there | Needs only the station file | The week does not appear | The week does not appear | The week does not appear |
+| Only one of the two files is there | Needs only the station file | Shows what the file has, and says what is missing | The week does not appear | The week does not appear |
 | Order of the columns, or a column in the middle | Same prices | Same prices | Reads by position: may show a wrong number | Reads by position: may show a wrong number |
 | A needed column with another name, or twice | Held | Refused | Reads by position: may show a wrong number | Reads by position: may show a wrong number |
 | Header on another row | Same prices | Same prices | Lower: refuses the station file. Higher: loses rows | Lower: same prices. Higher: loses rows |

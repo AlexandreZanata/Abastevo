@@ -70,6 +70,19 @@ class FirstSurveyDownloadTest {
     }
 
     @Test
+    fun theFirstSurveyIsTheNewestOneWithAverages() = runTest {
+        onImport(older, LATEST) { completed }
+        val download = download()
+        val stationsOnly = latest.copy(summaryUrl = null)
+        coEvery { discover() } returns DiscoverSurveyWeekCatalogOutcome.Success(listOf(stationsOnly, older))
+        download.start()
+
+        assertEquals(FirstSurveyPhase.READY, download.awaitSettled().phase)
+        assertEquals(older, download.state.value.selected)
+        assertEquals(listOf(older), download.state.value.catalog)
+    }
+
+    @Test
     fun withAutomaticUpdatesOffNothingDownloadsBeforeAWeekIsChosen() = runTest {
         onImport(older, SPECIFIC) { completed }
         val download = download(automatic = false)

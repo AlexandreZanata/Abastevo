@@ -72,11 +72,14 @@ class FirstSurveyDownload(
                 publish(FirstSurveyState(FirstSurveyPhase.FAILED, error = outcome.error))
 
             is DiscoverSurveyWeekCatalogOutcome.Success -> {
-                val found = FirstSurveyState(FirstSurveyPhase.NEEDS_CHOICE, catalog = outcome.catalog)
-                if (userPreferencesRepository.getPreferences().autoDownloadLatestWeek) {
-                    importWeek(found.importing(outcome.catalog.first(), SurveyWeekSelectionMode.LATEST), publish)
-                } else {
-                    publish(found)
+                // The first screen shows averages, so a week that has only the stations cannot be the first one.
+                val catalog = outcome.catalog.filter { it.summaryUrl != null }
+                val found = FirstSurveyState(FirstSurveyPhase.NEEDS_CHOICE, catalog = catalog)
+                when {
+                    catalog.isEmpty() -> publish(found.failed(AppError.SyncParseError))
+                    userPreferencesRepository.getPreferences().autoDownloadLatestWeek ->
+                        importWeek(found.importing(catalog.first(), SurveyWeekSelectionMode.LATEST), publish)
+                    else -> publish(found)
                 }
             }
         }

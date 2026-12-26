@@ -186,6 +186,48 @@ class SyncPriceTablesUseCaseTest {
     }
 
     @Test
+    fun aWeekWithOneListedFileIsStored() = runTest {
+        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(syncStationDetail = true)
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } returns null
+        coEvery { priceTableSyncGateway.downloadPriceTable(any()) } answers { firstArg() }
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } returns summaryImportPayload()
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } returns stationImportPayload()
+
+        for (only in latestWeekTables()) {
+            coEvery { priceTableSyncGateway.discoverPriceTables() } returns listOf(only)
+            val result = useCase.invoke(SyncRequestSource.MANUAL)
+
+            assertEquals(SyncJobOutcome.SUCCESS, result.outcome, only.tableType.name)
+            assertEquals(1, result.events.filterIsInstance<PriceTableImported>().size)
+        }
+    }
+
+    @Test
+    fun oneFileThatFailsDoesNotHoldTheOther() = runTest {
+        val (summary, stations) = latestWeekTables()
+        coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(syncStationDetail = true)
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } returns null
+        coEvery { priceTableSyncGateway.discoverPriceTables() } returns listOf(summary, stations)
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } returns stationImportPayload()
+
+        // The averages cannot be read.
+        coEvery { priceTableSyncGateway.downloadPriceTable(any()) } answers { firstArg() }
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } throws IllegalStateException("price-order")
+        val refused = useCase.invoke(SyncRequestSource.MANUAL)
+        assertEquals(SyncJobOutcome.PARTIAL, refused.outcome)
+        assertEquals(AppError.SyncParseError, refused.error)
+
+        // The averages cannot be downloaded.
+        coEvery { priceTableSyncGateway.downloadPriceTable(summary) } throws IOException("HTTP 404")
+        val missing = useCase.invoke(SyncRequestSource.MANUAL)
+        assertEquals(SyncJobOutcome.PARTIAL, missing.outcome)
+        assertEquals(AppError.SyncNetworkError, missing.error)
+
+        coVerify(exactly = 2) { priceTableSyncGateway.importStationDetail(any()) }
+        assertEquals(SyncJobState.IDLE, syncState)
+    }
+
+    @Test
     fun recoversOrphanedActiveSyncStateBeforeStartingSync() = runTest {
         syncState = SyncJobState.DISCOVERING
         val discovered = latestWeekTables()

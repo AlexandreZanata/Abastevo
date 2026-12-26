@@ -433,6 +433,8 @@
     <string name="week_picker_weekly_summary_line">Preços médios semanais: Brasil, regiões, estados e municípios</string>
     <string name="week_picker_station_detail_line">Preços por posto revendedor (combustíveis automotivos e GLP P13)</string>
     <string name="week_picker_updated_at">Atualizado em %1$s</string>
+    <string name="week_picker_only_averages">Por enquanto, só a média da cidade</string>
+    <string name="week_picker_only_stations">Por enquanto, só os preços por posto</string>
     <string name="week_picker_operational_note">Nota: %1$s</string>
     <string name="week_picker_operational_note_title">Aviso operacional</string>
     <string name="week_picker_operational_note_banner">Nota operacional</string>
@@ -508,6 +510,7 @@
     <string name="station_detail_unknown_date">Data de coleta desconhecida.</string>
     <string name="station_detail_disputed">Em disputa na comunidade — trate com cautela.</string>
     <string name="stations_download_prompt">Os preços por posto ainda não estão neste dispositivo. Baixe o arquivo de postos da ANP desta semana para comparar preços por estabelecimento.</string>
+    <string name="stations_awaited_week">Os preços por posto da semana %1$s ainda não chegaram. Estes são da semana %2$s.</string>
     <string name="stations_download_action">Baixar preços por posto</string>
     <string name="stations_empty">Nenhum posto informou este combustível na cidade selecionada nesta semana.</string>
     <string name="stations_brand_label">Bandeira: %1$s</string>

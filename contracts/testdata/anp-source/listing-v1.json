@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "about": "Synthetic pages of the ANP listing, for the apps. A page gives exactly these weeks, newest first, with the address of each file or null. A week needs only one of its two files, and a link without a week above it belongs to none. The links of the pages are relative to the listing_url of source-v1.json.",
+  "pages": [
+    {
+      "id": "one-file-weeks",
+      "html": "<ul><li><a href='arquivos-lpc/2026/resumo_semanal_lpc_2026-05-17_2026-05-23.xlsx'>Preços médios semanais</a></li></ul><h3>07/06/2026 a 13/06/2026</h3><ul><li><a href='arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx'>Preços por posto revendedor</a></li></ul><h3>31/05/2026 a 06/06/2026</h3><ul><li><a href='arquivos-lpc/2026/resumo_semanal_lpc_2026-05-31_2026-06-06.xlsx'>Preços médios semanais</a></li></ul><h3>24/05/2026 a 30/05/2026</h3><p>A pesquisa desta semana foi adiada.</p>",
+      "weeks": [
+        {"start": "2026-06-07", "end": "2026-06-13", "summary": null, "stations": "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx"},
+        {"start": "2026-05-31", "end": "2026-06-06", "summary": "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/resumo_semanal_lpc_2026-05-31_2026-06-06.xlsx", "stations": null}
+      ]
+    }
+  ]
+}

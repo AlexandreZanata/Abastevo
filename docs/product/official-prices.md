@@ -207,6 +207,14 @@ weeks on the phone stay as they are.
   rows count. The averages and the stations are two files, each judged alone and
   stored whole or not at all.
 
+- **B-BR-APP-SURVEY-04.** A week needs only one of its two files. The week
+  picker says which one it has, and a file that ANP publishes later is downloaded
+  by itself. The averages and the stations each show the newest week that has
+  them, with its dates: when the newest averages have no stations yet, the list
+  keeps the last stations and says so. An older week that the driver chose stays.
+  The first week of a new installation has averages, because the first screen
+  shows them.
+
 The names, the limits and the reason codes are the ones of the server. Both apps
 prove them with the files of `contracts/testdata/anp-source/cases/app-cases-v1.json`.
 

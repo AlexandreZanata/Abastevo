@@ -33,6 +33,7 @@ class StationsListKeysTest {
     fun `header slots are unique`() {
         val slots = listOf(
             StationsListKeys.OFFLINE_BANNER,
+            StationsListKeys.AWAITED_WEEK,
             StationsListKeys.FUEL_LABEL,
             StationsListKeys.FUEL_SELECTOR,
             StationsListKeys.SEARCH,
