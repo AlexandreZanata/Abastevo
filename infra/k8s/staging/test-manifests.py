@@ -606,6 +606,24 @@ class StagingManifests(unittest.TestCase):
         # helpdesk/ has no rule: the retention of B-BR-HELP-10 removes it.
         self.assertEqual(self.lifecycle_days(),{"q/":1,"f/":1,"org/":1,"claims/":1,"training/":1,"helpdesk-q/":1})
 
+    def test_external_bucket_has_the_rules_and_only_the_rights_it_needs(self):
+        # B-BR-M07: an external service follows the rules of the own storage, and
+        # its one key can do what the product does and nothing else.
+        folder=ROOT.parent.parent/"object-storage"
+        rules=json.loads((folder/"lifecycle.json").read_text())["Rules"]
+        self.assertEqual({r["Filter"]["Prefix"]:r["Expiration"]["Days"] for r in rules},self.lifecycle_days())
+        for rule in rules:
+            self.assertEqual((set(rule),rule["Status"],set(rule["Filter"]),set(rule["Expiration"])),
+                ({"ID","Status","Filter","Expiration"},"Enabled",{"Prefix"},{"Days"}))
+        bucket,files="arn:aws:s3:::BUCKET-NAME","arn:aws:s3:::BUCKET-NAME/*"
+        access=json.loads((folder/"access-policy.json").read_text())["Statement"]
+        self.assertEqual([(s["Effect"],s["Action"],s["Resource"]) for s in access],[
+            ("Allow",["s3:ListBucket"],[bucket]),
+            ("Allow",["s3:GetObject","s3:PutObject","s3:DeleteObject"],[files])])
+        [refusal]=json.loads((folder/"bucket-policy.json").read_text())["Statement"]
+        self.assertEqual((refusal["Effect"],refusal["Principal"],refusal["Action"],refusal["Resource"],refusal["Condition"]),
+            ("Deny","*","s3:*",[bucket,files],{"Bool":{"aws:SecureTransport":"false"}}))
+
     def test_render_keeps_shell_variables(self):
         paths=[ROOT/n for n in ("api-deployment.yaml","storage-deployment.yaml","storage-configmap.yaml","storage-service.yaml","storage-networkpolicy.yaml")]
         keys=set()
