@@ -26,6 +26,7 @@ these permissions that the owner creates and edits.
 | `companies.read`, `companies.manage`, `companies.support` | Company list and pilots waiting; approval, suspension and reactivation; support requests |
 | `coins.review`, `coins.manage` | [Coin](community/coins.md) totals, review queue, photos and decisions; program state and suspension of one account |
 | `usage.read` | Usage funnel |
+| `sources.read` | [State of the data sources](../operations/source-health.md), for administrators; `audit.read` does not open it |
 | `audit.read` | Audit |
 
 Team management and ending every session belong to the owner and are not

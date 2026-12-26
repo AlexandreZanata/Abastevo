@@ -420,6 +420,10 @@ export class AdminApi {
     return this.request<UsageReport>('GET', `/v1/admin/usage?days=${days}`);
   }
 
+  async dataSources(): Promise<DataSource[]> {
+    return (await this.request<{ items: DataSource[] }>('GET', '/v1/admin/sources')).items;
+  }
+
   async stationFacts(id: string): Promise<StationFacts> {
     return this.request<StationFacts>('GET', `/v1/stations/${encodeURIComponent(id)}`);
   }
@@ -758,6 +762,17 @@ export interface UsageReport {
   time_zone: string;
   active_paid_accounts: number;
   days: UsageDay[];
+}
+
+export interface DataSource {
+  source: string;
+  state: string | null;
+  reason: string;
+  since: string | null;
+  data_on: string | null;
+  failed_days: number;
+  hand_made: boolean;
+  checked_at: string | null;
 }
 
 export interface AuditPage {

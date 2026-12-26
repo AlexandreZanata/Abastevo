@@ -411,6 +411,22 @@
   vertical-align: bottom;
 }
 
+/* The list of the sources is words, not numbers. */
+.sources-table th,
+.sources-table td {
+  text-align: left;
+  vertical-align: top;
+}
+
+.sources-table tbody th,
+.sources-table td:nth-child(3) {
+  white-space: normal;
+}
+
+.sources-table td:nth-child(3) {
+  min-width: 16rem;
+}
+
 /* Home: numbers to act on first, then what was done and the month. */
 .admin-title {
   display: flex;

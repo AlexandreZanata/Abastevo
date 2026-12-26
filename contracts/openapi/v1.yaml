@@ -14346,6 +14346,29 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/admin/sources:
+    get:
+      tags:
+      - admin
+      summary: How each data source is
+      description: >-
+        B-BR-HEALTH-10. Every source of the catalogue with what the last daily
+        check found, in the order of the catalogue. Needs `sources.read`. The
+        list only reads and has no address, file or price.
+      operationId: adminDataSources
+      responses:
+        '200':
+          description: State of the sources. A source that was never checked has a null state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDataSourceList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/admin/grants/{id}/revoke:
     post:
       tags:
@@ -59084,6 +59107,26 @@ components:
               premium_catalog_reads: {type: integer, format: int64, minimum: 0}
               purchase_verifications: {type: integer, format: int64, minimum: 0}
               accounts_created: {type: integer, format: int64, minimum: 0}
+    AdminDataSourceList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [source, state, reason, since, data_on, failed_days, hand_made, checked_at]
+            properties:
+              source: {type: string, description: 'Identity of the source in the catalogue.'}
+              state: {type: [string, 'null'], enum: [HEALTHY, LATE, CHANGED, UNREACHABLE, HELD, 'OFF', null]}
+              reason: {type: string, description: 'Stable code of the reason, or empty.'}
+              since: {type: [string, 'null'], format: date, description: 'First day of this state.'}
+              data_on: {type: [string, 'null'], format: date, description: 'Day of the newest data, when the source has one.'}
+              failed_days: {type: integer, minimum: 0, description: 'Checks in a row without an answer.'}
+              hand_made: {type: boolean, description: 'A person renews this source.'}
+              checked_at: {type: [string, 'null'], format: date-time}
     AdminGrantList:
       type: object
       additionalProperties: false
@@ -59382,7 +59425,7 @@ components:
           items:
             $ref: '#/components/schemas/AdminAuditEvent'
         next_cursor: {type: string}
-    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, accounts.names, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, coins.review, coins.manage, helpdesk.read, helpdesk.reply, usage.read, audit.read]}
+    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, accounts.names, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, coins.review, coins.manage, helpdesk.read, helpdesk.reply, usage.read, sources.read, audit.read]}
     AdminOverview:
       type: object
       additionalProperties: false

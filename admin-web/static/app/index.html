@@ -1072,6 +1072,31 @@
         </div>
       </section>
     </div>
+    <div class="admin-view" id="view-sources" hidden>
+      <div class="admin-view-heading">
+        <h1 class="lp-title">Fontes de dados</h1>
+        <p class="lp-lead">De onde vêm os preços, os postos e as tabelas, e como cada fonte estava na verificação diária.</p>
+      </div>
+      <section class="admin-card" aria-labelledby="sources-title">
+        <h2 id="sources-title">Situação de cada fonte</h2>
+        <p id="sources-status" role="status"></p>
+        <p id="sources-error" class="error" role="alert"></p>
+        <div class="usage-table-wrap" tabindex="0" role="region" aria-labelledby="sources-title">
+          <table class="usage-table sources-table">
+            <thead>
+              <tr>
+                <th scope="col">Fonte</th>
+                <th scope="col">Situação</th>
+                <th scope="col">Motivo</th>
+                <th scope="col">Dado mais novo</th>
+                <th scope="col">Assim desde</th>
+              </tr>
+            </thead>
+            <tbody id="sources-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
     <div class="admin-view" id="view-affiliates" hidden>
       <div class="admin-view-heading">
         <h1 class="lp-title">Afiliados</h1>
