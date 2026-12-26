@@ -49,6 +49,13 @@ func PublishPreparedRegistry(ctx context.Context, store *PGStore, ports Prepared
 	if _, err := cityConflicts(ctx, store, uid); err != nil {
 		return report, err
 	}
+	// Not with the load: a refused edition says nothing about the lines of a station.
+	if _, err := store.Q.LinkPreparedSupersedes(ctx, uid); err != nil {
+		return report, err
+	}
+	if _, err := store.Q.RestorePreparedAssertions(ctx, uid); err != nil {
+		return report, err
+	}
 	after, _ := mustUUID("00000000-0000-0000-0000-000000000000")
 	for {
 		page, err := store.Q.ListPreparedRegistryPage(ctx, directory.ListPreparedRegistryPageParams{RunID: uid, AfterID: after})

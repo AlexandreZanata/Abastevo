@@ -130,7 +130,7 @@ const countPreparedCuratedFacts = `-- name: CountPreparedCuratedFacts :one
 SELECT count(*) FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id=a.id
 JOIN directory_stations s ON s.id=a.station_id
 WHERE m.run_id= $1 AND a.source='station-prep' AND a.municipality_code IS NOT NULL
- AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND a.superseded_by IS NULL
+ AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND m.supersedes_checksum = ''
  AND (s.display_name IS DISTINCT FROM a.display_name OR s.address IS DISTINCT FROM a.address)
 `
 
@@ -144,7 +144,7 @@ func (q *Queries) CountPreparedCuratedFacts(ctx context.Context, runID pgtype.UU
 const countPreparedPublicationRows = `-- name: CountPreparedPublicationRows :one
 SELECT count(*) FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id=a.id
 WHERE m.run_id = $1 AND a.source='station-prep' AND a.municipality_code IS NOT NULL
-  AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND a.superseded_by IS NULL
+  AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND m.supersedes_checksum = ''
 `
 
 func (q *Queries) CountPreparedPublicationRows(ctx context.Context, runID pgtype.UUID) (int64, error) {
@@ -193,7 +193,7 @@ const countUnpublishedPreparedRows = `-- name: CountUnpublishedPreparedRows :one
 SELECT count(*) FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id=a.id
 WHERE m.run_id = $1 AND a.source='station-prep' AND a.municipality_code IS NOT NULL
   AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL
- AND a.superseded_by IS NULL AND (a.station_id IS NULL OR EXISTS (
+ AND m.supersedes_checksum = '' AND (a.station_id IS NULL OR EXISTS (
  SELECT 1 FROM directory_stations s JOIN registry_source_runs r ON r.id= $1
  WHERE s.id=a.station_id AND (s.municipality_code IS DISTINCT FROM a.municipality_code OR s.state IS DISTINCT FROM a.state
  OR s.facts_source_clock IS NULL OR s.facts_source_clock<r.finished_at
@@ -981,8 +981,9 @@ WHERE m.run_id = $1 AND m.assertion_id = older.id
   AND older.superseded_by IS DISTINCT FROM newer.id AND older.id <> newer.id
 `
 
-// The newest edition says which line of a station is the current one, so the link
-// of an earlier edition gives way. Every edition keeps its own in the membership.
+// The published edition says which line of a station is the current one, so the
+// link of an earlier edition gives way. Every edition keeps its own in the
+// membership, and that one decides what is published.
 func (q *Queries) LinkPreparedSupersedes(ctx context.Context, runID pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, linkPreparedSupersedes, runID)
 	if err != nil {
@@ -1175,7 +1176,7 @@ FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id = a.
 WHERE m.run_id = $1 AND a.id > $2
   AND a.municipality_code IS NOT NULL AND a.state IS NOT NULL
   AND a.source = 'station-prep' AND a.latitude IS NULL AND a.longitude IS NULL
- AND a.superseded_by IS NULL AND (a.station_id IS NULL OR EXISTS (
+ AND m.supersedes_checksum = '' AND (a.station_id IS NULL OR EXISTS (
  SELECT 1 FROM directory_stations s JOIN registry_source_runs r ON r.id= $1
  WHERE s.id=a.station_id AND (s.municipality_code IS DISTINCT FROM a.municipality_code OR s.state IS DISTINCT FROM a.state
  OR s.facts_source_clock IS NULL OR s.facts_source_clock<r.finished_at

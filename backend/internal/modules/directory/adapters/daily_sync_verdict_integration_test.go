@@ -272,6 +272,38 @@ func TestAStationFollowsTheNewestOfItsLines(t *testing.T) {
 	}
 }
 
+// An edition that the database refuses says nothing about the lines of the last good
+// one, although it was loaded.
+func TestARefusedEditionLeavesTheLinesOfTheGoodOne(t *testing.T) {
+	days := newRefreshDays(t)
+	file := anpFile(";", nil)
+	good := file + strings.NewReplacer("01/03/2024", "01/05/2024", "POSTO 5;", "POSTO DE MAIO;").Replace(strings.Split(file, "\n")[6]) + "\n"
+	days.today = good
+	if err := days.run(); err != nil {
+		t.Fatal(err)
+	}
+	var older, newer string
+	if err := days.pool.QueryRow(t.Context(), "SELECT min(checksum) FILTER (WHERE display_name='POSTO 5'), min(checksum) FILTER (WHERE display_name='POSTO DE MAIO') FROM registry_assertions WHERE source_key=$1", syntheticCNPJ(5)).Scan(&older, &newer); err != nil {
+		t.Fatal(err)
+	}
+	if older <= newer {
+		t.Fatal("this test needs an older line with the greater checksum: give the newer one another name")
+	}
+	days.correct("3509502", 10, 11, 12)
+	days.today = file
+	if err := days.run(); err == nil || days.said("anp-registry") != "held city-conflicts" {
+		t.Fatal(err, days.said("anp-registry"))
+	}
+	days.correct("3515004", 10, 11, 12)
+	days.today = good
+	if err := days.run(); err != nil || days.said("anp-registry") != "ok" {
+		t.Fatal(err, days.said("anp-registry"))
+	}
+	if name, _ := days.station(5); name != "POSTO DE MAIO" {
+		t.Error("the refused edition changed the station:", name)
+	}
+}
+
 // Only the preparer reads the dates. When no line has a known one, the edition is
 // refused like any other, and the next one enters.
 func TestAnEditionWithoutOneUsefulLineGivesWay(t *testing.T) {

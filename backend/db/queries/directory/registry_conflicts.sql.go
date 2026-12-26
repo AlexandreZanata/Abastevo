@@ -18,7 +18,7 @@ JOIN registry_assertions a ON a.id = m.assertion_id
 JOIN directory_identifiers i ON i.kind = 'CNPJ' AND i.valid_to IS NULL AND i.normalized_value = a.source_key
 JOIN directory_stations s ON s.id = i.station_id
 WHERE m.run_id = $1 AND a.source = 'station-prep' AND a.municipality_code IS NOT NULL
-  AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND a.superseded_by IS NULL
+  AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND m.supersedes_checksum = ''
   AND s.locality_survey_start IS NULL
   AND NOT ((s.municipality_code IS NULL OR s.municipality_code = a.municipality_code)
     AND (s.state IS NULL OR s.state = a.state))

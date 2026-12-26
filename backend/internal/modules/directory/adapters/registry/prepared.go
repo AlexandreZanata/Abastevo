@@ -263,12 +263,6 @@ func LoadPreparedBatch(ctx context.Context, pool *pgxpool.Pool, raw []byte, open
 			if dangling != 0 {
 				return nil, fmt.Errorf("registry: dangling supersedes")
 			}
-			if _, err := store.Q.LinkPreparedSupersedes(ctx, uid); err != nil {
-				return nil, err
-			}
-			if _, err := store.Q.RestorePreparedAssertions(ctx, uid); err != nil {
-				return nil, err
-			}
 			if err := store.FinishRun(ctx, report.RunID, "complete", report.Accepted, report.Duplicates, report.Rejected, ""); err != nil {
 				return nil, err
 			}
