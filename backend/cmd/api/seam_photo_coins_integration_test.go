@@ -31,7 +31,8 @@ type seam struct {
 	target *e2e.Target
 }
 
-func newSeam(t *testing.T) seam {
+// change may give the API and the worker other settings than the stack does.
+func newSeam(t *testing.T, change ...func(env []string) []string) seam {
 	t.Helper()
 	ownerDSN, owner := migratedDatabase(t, "api_seam")
 	login := newRuntimeLogin(t, owner)
@@ -57,7 +58,11 @@ func newSeam(t *testing.T) seam {
 		t.Fatal(err)
 	}
 	target := &e2e.Target{Stack: stack, Operator: operator}
-	api, env := startAPIProcess(t, login.dsn(t, ownerDSN), stack.Env()...)
+	settings := stack.Env()
+	for _, apply := range change {
+		settings = apply(settings)
+	}
+	api, env := startAPIProcess(t, login.dsn(t, ownerDSN), settings...)
 	startWorkerProcess(t, env, pool)
 	target.API = api.base
 	s := seam{coinsAPI: coinsAPI{owner: pool, stack: stack}, t: t, target: target}
