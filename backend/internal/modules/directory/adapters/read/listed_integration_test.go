@@ -194,6 +194,11 @@ func TestListsKeepTheirIndexes(t *testing.T) {
 		FROM generate_series(1::bigint, 40000) AS n`); err != nil {
 		t.Fatal(err)
 	}
+	// With the default target the planner sees a random part of the rows, and one
+	// sample in about 25 makes the rare name look common.
+	if _, err := pool.Exec(t.Context(), `ALTER TABLE directory_stations ALTER COLUMN public_search_name SET STATISTICS 1000`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := pool.Exec(t.Context(), `ANALYZE directory_stations`); err != nil {
 		t.Fatal(err)
 	}
