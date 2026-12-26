@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted on 2026-12-26 by request of the owner. Ships off: the files stay in the
-own storage until the owner switches.
+Proposed. Ships off: the files stay in the own storage until the owner accepts this
+record and switches.
 
 ## Context
 
