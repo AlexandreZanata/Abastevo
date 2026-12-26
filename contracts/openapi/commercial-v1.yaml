@@ -372,7 +372,11 @@ paths:
 
         logistics systems to mirror the catalog without full crawls. It has every station,
 
-        also the suspended and revoked ones, with its `status`. Requires `stations.read`.
+        also the suspended and revoked ones, with its `status`. A station that was put back
+
+        after a suspension or revocation comes again, in the place of that moment instead of
+
+        the one of its `created_at`. Requires `stations.read`.
 
         '
       parameters:

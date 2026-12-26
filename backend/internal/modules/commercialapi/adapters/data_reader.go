@@ -50,9 +50,6 @@ type Station struct {
 	CurrentRevision  *string        `json:"current_revision_id"`
 	CreatedAt        *string        `json:"created_at,omitempty"`
 	Attribution      string         `json:"attribution"`
-	// createdAt keeps the microseconds that CreatedAt drops: a cursor needs
-	// them, because one import creates many stations in the same second.
-	createdAt time.Time
 }
 
 type Coords struct {
@@ -389,8 +386,7 @@ func scanStation(row pgx.Row, includeCreated bool, extra ...any) (Station, error
 		}
 	}
 	if includeCreated && !created.IsZero() {
-		st.createdAt = created.UTC()
-		ts := st.createdAt.Format(time.RFC3339)
+		ts := created.UTC().Format(time.RFC3339)
 		st.CreatedAt = &ts
 	}
 	return st, nil
@@ -552,7 +548,9 @@ func (r *DataReader) NearbyStations(ctx context.Context, lat, lon float64, radiu
 	return items, next, nil
 }
 
-// StationChanges returns incremental station catalog changes ordered by (created_at, id).
+// StationChanges returns every station in the order in which it was created or,
+// for one that an operator put back in the lists (B-BR-D14), put back: a client
+// that has it as delisted learns the new status.
 func (r *DataReader) StationChanges(ctx context.Context, since time.Time, state string, limit int, hasCursor bool, afterAt time.Time, afterID string) ([]Station, string, error) {
 	if _, err := r.CheckSourceRights(ctx, "S-ESP-01"); err != nil {
 		return nil, "", err
@@ -561,17 +559,24 @@ func (r *DataReader) StationChanges(ctx context.Context, since time.Time, state 
 		return nil, "", ErrBadInput
 	}
 	rows, err := r.Pool.Query(ctx, `
+		WITH put_back AS (
+			SELECT target_id, max(at) AS at FROM admin_audit_events
+			WHERE action = 'admin.station.reactivate' AND target_type = 'station'
+			GROUP BY target_id
+		)
 		SELECT s.id, s.display_name, s.legal_name, s.address_source, s.address,
 		       s.municipality_code, s.state, s.status,
 		       ST_AsText(s.current_point), s.current_quality, s.current_revision_id::text,
 		       (SELECT i.normalized_value FROM directory_identifiers i
 		         WHERE i.station_id = s.id AND i.kind = 'CNPJ' AND i.valid_to IS NULL LIMIT 1),
-		       s.created_at
+		       s.created_at, changed.at
 		FROM directory_stations s
-		WHERE s.created_at >= $1
+		LEFT JOIN put_back b ON b.target_id = s.id::text
+		CROSS JOIN LATERAL (SELECT GREATEST(s.created_at, b.at) AS at) changed
+		WHERE changed.at >= $1
 		  AND ($2 = '' OR s.state = $2)
-		  AND ($3::boolean = FALSE OR (s.created_at, s.id::text) > ($4::timestamptz, $5::text))
-		ORDER BY s.created_at ASC, s.id::text ASC
+		  AND ($3::boolean = FALSE OR (changed.at, s.id::text) > ($4::timestamptz, $5::text))
+		ORDER BY changed.at ASC, s.id::text ASC
 		LIMIT $6
 	`, since.UTC(), state, hasCursor, afterAt.UTC(), afterID, limit+1)
 	if err != nil {
@@ -579,21 +584,24 @@ func (r *DataReader) StationChanges(ctx context.Context, since time.Time, state 
 	}
 	defer rows.Close()
 	items := make([]Station, 0)
+	next, position := "", "" // of the last row of the page
 	for rows.Next() {
-		st, err := scanStation(rows, true)
+		var changed time.Time
+		st, err := scanStation(rows, true, &changed)
 		if err != nil {
 			return nil, "", ErrUnavailable
 		}
+		// One row more than the page says that there is another page.
+		if len(items) == limit {
+			next = position
+			break
+		}
 		items = append(items, st)
+		// Every digit: one import creates many stations in the same second.
+		position = changed.UTC().Format(time.RFC3339Nano) + "|" + st.ID
 	}
 	if rows.Err() != nil {
 		return nil, "", ErrUnavailable
-	}
-	next := ""
-	if len(items) > limit {
-		items = items[:limit]
-		last := items[limit-1]
-		next = last.createdAt.Format(time.RFC3339Nano) + "|" + last.ID
 	}
 	return items, next, nil
 }

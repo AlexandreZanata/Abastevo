@@ -1390,6 +1390,34 @@ func (q *Queries) PreparedDanglingSupersedes(ctx context.Context, runID pgtype.U
 	return count, err
 }
 
+const repeatRegistryAssertion = `-- name: RepeatRegistryAssertion :exec
+INSERT INTO registry_run_assertions (run_id, assertion_id)
+SELECT $1::uuid, a.id FROM registry_assertions a
+WHERE a.source = $2 AND a.source_key = $3 AND a.checksum = $4
+  AND a.run_id <> $1::uuid AND (a.auth_state <> 'unknown' OR a.station_id IS NULL)
+ON CONFLICT (run_id, assertion_id) DO NOTHING
+`
+
+type RepeatRegistryAssertionParams struct {
+	RunID     pgtype.UUID `json:"run_id"`
+	Source    string      `json:"source"`
+	SourceKey string      `json:"source_key"`
+	Checksum  string      `json:"checksum"`
+}
+
+// An edition that says word for word what an earlier one said leaves no second
+// assertion. The membership keeps that this edition says it too (B-BR-D14). A
+// published row without a word on the authorisation has nothing to say again.
+func (q *Queries) RepeatRegistryAssertion(ctx context.Context, arg RepeatRegistryAssertionParams) error {
+	_, err := q.db.Exec(ctx, repeatRegistryAssertion,
+		arg.RunID,
+		arg.Source,
+		arg.SourceKey,
+		arg.Checksum,
+	)
+	return err
+}
+
 const restorePreparedAssertions = `-- name: RestorePreparedAssertions :execrows
 UPDATE registry_assertions a SET superseded_by = NULL
 FROM registry_run_assertions m
@@ -1672,22 +1700,28 @@ func (q *Queries) TransformPoint(ctx context.Context, arg TransformPointParams) 
 }
 
 const updateStationStatus = `-- name: UpdateStationStatus :execrows
-UPDATE directory_stations
+UPDATE directory_stations AS s
 SET status = $1
-WHERE id = $2 AND status <> $1
-  -- Revocation sticks: a sourced suspended/revoked status is never
-  -- cleared back to active by a later snapshot; reactivation is an
-  -- audited operator decision, not an import side effect.
-  AND NOT (status IN ('suspended', 'revoked') AND $1 = 'active')
+WHERE s.id = $2 AND s.status <> $1
+  -- Revocation sticks: a sourced suspended/revoked status is never cleared back
+  -- to active by a later snapshot; an operator does it (ReactivateStation).
+  AND NOT (s.status IN ('suspended', 'revoked') AND $1 = 'active')
+  -- What the registry had already said by then is settled (B-BR-D14).
+  AND NOT EXISTS (
+    SELECT 1 FROM admin_audit_events AS e
+    JOIN registry_source_runs AS r ON r.id = $3
+    WHERE e.action = 'admin.station.reactivate' AND e.target_type = 'station' AND e.target_id = s.id::text
+      AND (e.after->>'registry_read_until')::timestamptz >= r.finished_at)
 `
 
 type UpdateStationStatusParams struct {
 	Status string      `json:"status"`
 	ID     pgtype.UUID `json:"id"`
+	RunID  pgtype.UUID `json:"run_id"`
 }
 
 func (q *Queries) UpdateStationStatus(ctx context.Context, arg UpdateStationStatusParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateStationStatus, arg.Status, arg.ID)
+	result, err := q.db.Exec(ctx, updateStationStatus, arg.Status, arg.ID, arg.RunID)
 	if err != nil {
 		return 0, err
 	}

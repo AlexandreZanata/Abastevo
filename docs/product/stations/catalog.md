@@ -8,7 +8,7 @@ Catalog fuel retailers independently of participation in ANP's price survey. A b
 
 The initial public catalog accepts records whose identity/address and authorization evidence satisfy the frozen P25 policy. Community-only suggestions remain private to their submitter and authorized operators until reviewed. P27 freezes a separate reviewed-unverified publication policy before any such visibility; no unverified suggestion is automatically published by this plan. A station without reviewed coordinates can be text-searchable; it cannot claim precise proximity or routing.
 
-## B-BR-D01–D13
+## B-BR-D01–D14
 
 - **D01 — Source separation:** Directory owns stable station identity, source assertions and reviewed location. Official owns dated ANP price observations; Community owns submitted prices and consensus. Catalog insertion creates neither a price nor trust, and never fabricates an ANP price-survey observation.
 - **D02 — Identity and succession:** Validate full branch CNPJ as text using existing numeric/alphanumeric rules. Use SIMP/authorization as additional source identifiers after their scopes are verified. Enforce unique active identifiers transactionally; retain validity history. Different identifiers at one address, or nearby points, are review candidates, never automatic merges. Any succession, duplicate consolidation or identifier reassignment needs an audited, reversible decision preserving references to prices/social facts.
@@ -23,8 +23,16 @@ The initial public catalog accepts records whose identity/address and authorizat
 - **D11 — License and representations:** Record storage/redistribution/attribution rights per source before enabling it. OSM and commercial-provider assertions retain provenance and may require separate storage/views; physical separation alone does not settle license obligations. No copying of a restricted provider into an unrestricted permanent catalog. Partner messages require agreed authority and independent authorization verification.
 - **D12 — Measured freshness:** Distinguish opening-to-source delay, source-publication-to-fetch delay, eligibility-to-catalog delay and human-review age. The proposed 24–48-hour objective begins when a record has sufficient validated evidence for publication; it is not a national inauguration SLA. Define eligibility/exclusions before measurement; report unresolved/quarantined records separately so the objective cannot hide backlog. A photo or membership fee never accelerates trust.
 - **D13 — Delisted stations:** A station with the stored status `suspended` or `revoked` is delisted: it leaves the public lists, city lists, search, map and rankings. Its own page, the lookup by CNPJ, prices, history, favourites and shared links keep answering, so an installed app never gets a 404 for a station it saved. No other value delists a station: an unknown status stays listed until this rule names it. Every list reads the current status, so a station that becomes `active` returns without another step. A count, average, minimum or maximum that is computed together with a list covers the listed stations only.
+- **D14 — Putting a station back:** The registry has the last word, and an operator corrects its mistakes.
+  - An edition or act counts for every station it names, also when it repeats an earlier row word for word: one that says `suspended` or `revoked` delists the station. None lists a delisted station again, also when it says that the station is authorised. An edition that does not name the station, or that says nothing about the authorisation, changes no status (D05).
+  - Only an operator puts a delisted station back, with [`ops directory reactivate`](../../operations/registry-runs.md#put-a-station-back). The decision and its audit record are written together: operator, reason, the status before and after, and what the registry said.
+  - While the newest word of the registry is `suspended` or `revoked`, the command says so and writes only when the operator names that word.
+  - A station without a CNPJ of its own now stays delisted: no edition could name it, so nothing would take it off the lists again.
+  - Being put back is no exemption: the first edition or act that ends after what the operator read, and refuses the station, delists it again. What the operator had read is settled: a run of that time that is read later, or once more, changes nothing.
 
 ## Delisted stations by surface (B-BR-D13)
+
+A station that was put back (B-BR-D14) shows again on every surface that it had left. Search, rankings, map data and the partner lists have it within minutes, as the copies in memory and the caches expire; the static overlay needs a new map release, and the public site a new export.
 
 | Surface | Delisted station |
 | --- | --- |
@@ -32,7 +40,7 @@ The initial public catalog accepts records whose identity/address and authorizat
 | `GET /v1/prices/ranking`, which also feeds the city price radar and the price questions of the apps | Leaves the list, the counts and the city and state means |
 | `GET /v1/map/assertions` and the static map overlay | The assertions of the station leave, named by its id or by its CNPJ; a charger or reference place beside it stays. The overlay follows at its next build |
 | Partner API: `/v1/data/stations`, `/nearby`, `/benchmarks/ranking` and the benchmarks | Leaves the lists and the figures |
-| Partner API: `/v1/data/stations/changes` | Stays with its `status`: a client mirrors the catalogue with it |
+| Partner API: `/v1/data/stations/changes` | Stays with its `status`: a client mirrors the catalogue with it. A station that was put back comes again |
 | City samples of Pauta | Leaves, like on the public page of the city; a city with fewer than five listed stations is not offered |
 | Public site: city and state pages, rankings, summaries, search files, CSV downloads, sitemap | Leaves at the next export. Its own page and the page of its city keep answering ([B-BR-SEO-70](../../enterprise/portal-routes.md)) |
 | Regional series of companies | A dataset revision prepared from now on counts the listed stations, like the public summaries; a prepared revision does not change |

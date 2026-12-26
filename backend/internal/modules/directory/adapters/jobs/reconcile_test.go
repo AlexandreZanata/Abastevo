@@ -73,7 +73,7 @@ func (f *fakeCanon) RecordReviewedPoint(_ context.Context, _ string, _, _ float6
 	return nil
 }
 
-func (f *fakeCanon) SetStatus(_ context.Context, station, status string) error {
+func (f *fakeCanon) SetStatus(_ context.Context, station, status, _ string) error {
 	if f.status == nil {
 		f.status = map[string]string{}
 	}

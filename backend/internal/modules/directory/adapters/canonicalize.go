@@ -47,16 +47,32 @@ func (c RegistryCanonicalizer) RecordReviewedPoint(ctx context.Context, stationI
 	return err
 }
 
-func (c RegistryCanonicalizer) SetStatus(ctx context.Context, stationID, status string) error {
-	stationUUID, err := mustUUID(stationID)
+// SetStatus takes the station before it delists it, so an operator who puts it
+// back at the same time decides before or after the run and never in the middle
+// (B-BR-D14). A run that authorises the station has nothing to meet: it lists
+// nobody again.
+func (c RegistryCanonicalizer) SetStatus(ctx context.Context, stationID, status, runID string) error {
+	station, err := mustUUID(stationID)
 	if err != nil {
 		return err
 	}
-	_, err = directory.New(c.Repo.pool).UpdateStationStatus(ctx, directory.UpdateStationStatusParams{
-		ID:     stationUUID,
-		Status: status,
+	run, err := mustUUID(runID)
+	if err != nil {
+		return err
+	}
+	change := directory.UpdateStationStatusParams{ID: station, Status: status, RunID: run}
+	if status == "active" {
+		_, err = directory.New(c.Repo.pool).UpdateStationStatus(ctx, change)
+		return err
+	}
+	return pgx.BeginFunc(ctx, c.Repo.pool, func(tx pgx.Tx) error {
+		q := directory.New(tx)
+		if _, err := q.LockStationStatus(ctx, station); err != nil {
+			return err
+		}
+		_, err := q.UpdateStationStatus(ctx, change)
+		return err
 	})
-	return err
 }
 
 // SetInitialLocality fills source-backed locality without overwriting conflicting

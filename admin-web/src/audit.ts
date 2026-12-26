@@ -7,6 +7,7 @@ const NAMES: Record<string, string> = {
   'admin.login': 'Entrada no painel',
   'admin.login.failed': 'Entrada recusada',
   'admin.logout': 'Saída do painel',
+  'admin.station.reactivate': 'Posto recolocado nas listas',
   'admin.second_factor.begin': 'Verificação em duas etapas iniciada',
   'admin.second_factor.confirm': 'Verificação em duas etapas ativada',
   'admin.second_factor.disable': 'Verificação em duas etapas desativada',
