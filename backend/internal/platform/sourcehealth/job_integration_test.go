@@ -254,3 +254,24 @@ func TestTheTablesRefuseEverythingButCodes(t *testing.T) {
 		}
 	}
 }
+
+// An act or a file may be named with any mark; the name never keeps a source without
+// its check of the day.
+func TestAnEditionWithAnyMarkIsSaved(t *testing.T) {
+	w := newWorld(t)
+	for i, tc := range []struct{ edition, want string }{
+		{"Portaria SUROC 22/2026", "Portaria SUROC 22/2026"},
+		{"Portaria SUROC 23/2026 (retificada)", "Portaria SUROC 23/2026 -retificada-"},
+		{"Resolução ANTT nº 6.076, de 2027; +5%", "Resolu-o ANTT n- 6.076- de 2027- -5-"},
+		{strings.Repeat("(1) ", 40), strings.Repeat("-1- ", 15)},
+	} {
+		w.now = w.now.AddDate(0, 0, 1)
+		w.signals[Freight] = Signal{Served: true, EditionOn: date("2026-12-01"), Edition: tc.edition}
+		if err := w.job.Handle(t.Context(), jobs.Job{}); err != nil {
+			t.Errorf("%q: %v", tc.edition, err)
+		}
+		if got := w.check(Freight); got.Edition != tc.want || !got.On.Equal(date("2026-12-11").AddDate(0, 0, i)) {
+			t.Errorf("%q was saved as %q on %s", tc.edition, got.Edition, got.On.Format(time.DateOnly))
+		}
+	}
+}

@@ -68,7 +68,7 @@ func lastChecks(ctx context.Context, db queries.DBTX, source string, day time.Ti
 func save(ctx context.Context, db queries.DBTX, check Check) error {
 	return queries.New(db).SaveCheck(ctx, queries.SaveCheckParams{
 		Source: check.Source, CheckedOn: dateOf(check.On), State: string(check.State), Reason: check.Reason, Since: dateOf(check.Since),
-		Edition: plain(check.Edition, 60), EditionOn: dateOf(check.EditionOn), Detail: plain(check.Detail, maxDetailBytes),
+		Edition: plain(noName, check.Edition, 60), EditionOn: dateOf(check.EditionOn), Detail: plain(noDetail, check.Detail, maxDetailBytes),
 		Answer: check.Answer, Failure: check.Failure, FailedDays: int32(check.FailedDays),
 		CheckedAt: pgtype.Timestamptz{Time: check.CheckedAt, Valid: true},
 	})
@@ -98,11 +98,15 @@ const reportPatience = 48 * time.Hour
 
 func dateOf(day time.Time) pgtype.Date { return pgtype.Date{Time: day, Valid: !day.IsZero()} }
 
-var unplain = regexp.MustCompile(`[^0-9A-Za-z .,:;%+()/_-]+`)
+// What the database refuses in the name of an edition and in a detail.
+var (
+	noName   = regexp.MustCompile(`[^0-9A-Za-z .:/_-]+`)
+	noDetail = regexp.MustCompile(`[^0-9A-Za-z .,:;%+()/_-]+`)
+)
 
 // plain keeps what the database accepts: no line break and no word of a source.
-func plain(text string, limit int) string {
-	text = unplain.ReplaceAllString(text, "-")
+func plain(refused *regexp.Regexp, text string, limit int) string {
+	text = refused.ReplaceAllString(text, "-")
 	return text[:min(len(text), limit)]
 }
 
