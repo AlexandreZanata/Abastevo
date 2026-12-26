@@ -8,15 +8,14 @@ import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.data.enterprise.CompanyAccessClient
 import com.anpfuel.data.enterprise.EnterpriseInvitationHttpGateway
 import com.anpfuel.data.remote.ApiEnvironment
+import com.anpfuel.data.remote.OkHttpClientFactory
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 import javax.inject.Named
 import javax.inject.Singleton
-import okhttp3.OkHttpClient
 
 /** The UI ceremony and cookie transport do not activate protected enterprise persistence. */
 @Module
@@ -24,7 +23,7 @@ import okhttp3.OkHttpClient
 object EnterpriseInvitationModule {
     @Provides @Singleton
     fun companyClient(@Named("apiOrigin") environment: ApiEnvironment, sessions: AuthSessionStore, auth: AuthFlow, fence: EnterpriseSessionFence): CompanyAccessClient =
-        CompanyAccessClient(OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).build(),
+        CompanyAccessClient(OkHttpClientFactory.createForPrivateApi(),
             environment.origin, sessions, auth, fence)
 
     @Provides
