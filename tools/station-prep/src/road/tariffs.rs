@@ -3,7 +3,7 @@ use super::text::{br_decimal, fold, html_tables, iso_date, strip_tags};
 use super::{refuse, RoadError};
 use std::collections::{BTreeMap, BTreeSet};
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
 pub struct Price {
     pub car: Option<i64>,
     pub moto: Option<i64>,
@@ -13,7 +13,7 @@ pub struct Price {
     pub axle_weekend: Option<i64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct OperatorTariff {
     pub date: String,
     /// One value for every plaza of the concession.

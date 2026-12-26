@@ -10,9 +10,11 @@ Usage: python3 -I road_cost_sources.py NEW_RAW_DIR
 Then review run.json (act in force, dates, map edition) by hand and run
 extract_road_network and prepare_road_costs.
 """
-import concurrent.futures
+import datetime
 import hashlib
+import http.client
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -20,6 +22,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from zoneinfo import ZoneInfo
 
 TABLE = Path(__file__).resolve().with_suffix(".json")
 HOSTS = {
@@ -31,7 +34,6 @@ HOSTS = {
     "www.gov.br",
 }
 AGENT = "Mozilla/5.0 (compatible; open-data-research/1.0)"
-WORKERS = 4
 
 
 class SourceError(Exception):
@@ -70,6 +72,7 @@ def fetch(url, opener=None):
     try:
         return opener(request, timeout=90)
     except urllib.error.HTTPError as error:
+        error.close()
         raise SourceError(f"HTTP status {error.code}") from None
     except (urllib.error.URLError, OSError):
         raise SourceError("transport failed") from None
@@ -89,15 +92,85 @@ def check_body(name, body, contains):
         raise SourceError("the expected content is missing")
 
 
+class NoRedirects(urllib.request.HTTPRedirectHandler):
+    """A redirect requires reviewing a new source address."""
+
+    def redirect_request(self, *args):
+        raise SourceError("redirect needs source review")
+
+
+def single_request(request, timeout):
+    return urllib.request.build_opener(NoRedirects()).open(request, timeout=timeout)
+
+
+def check_day():
+    return datetime.datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+
+
+def daily(row, day, cache, opener=single_request):
+    """Reserve each URL before I/O. A failed request counts and is never retried."""
+    address = row["url"]
+    check_address(address)
+    key = hashlib.sha256(address.encode()).hexdigest()
+    slot = cache / day.isoformat() / key
+    slot.parent.mkdir(parents=True, exist_ok=True)
+    body_file = slot / "body"
+    proof = slot / "sha256"
+    limit = row["max_bytes"]
+    try:
+        slot.mkdir()
+        owner = True
+    except FileExistsError:
+        owner = False
+    if not owner:
+        if not proof.is_file() or not body_file.is_file():
+            raise SourceError("request already attempted today")
+        with body_file.open("rb") as stream:
+            body = stream.read(limit + 1)
+        if hashlib.sha256(body).hexdigest() != proof.read_text(encoding="ascii"):
+            raise SourceError("daily download failed verification")
+    else:
+        try:
+            with fetch(address, opener) as response:
+                if response.status != 200:
+                    raise SourceError(f"HTTP status {response.status}")
+                body = response.read(limit + 1)
+                length = response.getheader("Content-Length")
+                if length is not None and int(length) != len(body):
+                    raise SourceError("incomplete or oversized response")
+        except (OSError, http.client.HTTPException, ValueError):
+            raise SourceError("transport failed") from None
+    if len(body) > limit:
+        raise SourceError("larger than the reviewed limit")
+    check_body(row["file"], body, row.get("contains", ""))
+    if owner:
+        body_file.write_bytes(body)
+        proof.write_text(hashlib.sha256(body).hexdigest(), encoding="ascii")
+    return body
+
+
+def cache_dir():
+    return Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "abastevo" / "road-costs"
+
+
+def watched(name):
+    return name.startswith("tariffs/") or name in {
+        "antt_plazas.csv", "freight_act.html", "aneel_flags.csv", "aneel_flag_values.csv", "aneel_b1.json"
+    }
+
+
 def acquire(row, directory, opener=None):
     """Write one source, or raise; a refused body never reaches the disk."""
     name = row["file"]
     try:
-        with fetch(row["url"], opener) as response:
-            body = response.read(row["max_bytes"] + 1)
-        if len(body) > row["max_bytes"]:
-            raise SourceError("larger than the reviewed limit")
-        check_body(name, body, row.get("contains", ""))
+        if watched(name):
+            body = daily(row, check_day(), cache_dir(), opener or single_request)
+        else:
+            with fetch(row["url"], opener) as response:
+                body = response.read(row["max_bytes"] + 1)
+            if len(body) > row["max_bytes"]:
+                raise SourceError("larger than the reviewed limit")
+            check_body(name, body, row.get("contains", ""))
     except SourceError as error:
         raise SourceError(f"{name}: {error}") from None
     target = directory / name
@@ -126,9 +199,9 @@ def main(arguments):
     directory = Path(arguments[0])
     rows = load_table()
     directory.mkdir()
-    with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
-        for name, size, digest in pool.map(lambda row: acquire(row, directory), rows):
-            print(f"{digest[:16]} {size:>9} {name}")
+    for row in rows:
+        name, size, digest = acquire(row, directory)
+        print(f"{digest[:16]} {size:>9} {name}")
     page = (directory / "antt_map.html").read_text(encoding="utf-8", errors="replace")
     (directory / "antt_concessions.json").write_text(
         json.dumps(concessions(page), ensure_ascii=False, indent=1), encoding="utf-8"

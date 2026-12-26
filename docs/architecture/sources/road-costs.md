@@ -75,3 +75,62 @@ For an early announcement, put just the next monthly flag in
 and review the source here. When refreshing the ANEEL tables, include the
 current flag in `energy.json` and retire the announcement and its manifest
 entry together. Never infer a new flag from the absence of a publication.
+
+## B-BR-ROAD-13 / BUC-ROAD-13 — Edition review
+
+A daily check compares published federal toll dates and prices, the freight
+act and its coefficients, and the ANEEL flag month and surcharge with the
+reviewed snapshot. Compare the publisher's freight index as well as the
+pinned act. A new reference needs an operator to confirm the text and dates.
+A missing table, unexpected redirect, failed request or unrecognized page is
+unavailable. It cannot announce a new edition. Reuse at most one request per
+source address per Brasília day, including failures and concurrent runs.
+
+Prepare changes in a new local directory. Reuse the full snapshot parsers,
+retain pending flag announcements, record a diff and refuse any loss of more
+than one fifth of the existing toll IDs or federal tariffs. Publication always
+requires human review and a separate pull request.
+
+### Daily check and local staging
+
+Build the existing preparer once, then run the check from the repository root.
+Use a single persistent cache and the same operator account for both commands.
+
+```sh
+cargo build --locked --release --manifest-path tools/station-prep/Cargo.toml --bin prepare_road_costs
+python3 -I tools/station-prep/scripts/road_cost_refresh.py NEW_CHECK_DIR
+python3 -I tools/station-prep/scripts/road_cost_refresh.py NEW_REVIEW_DIR --stage REVIEWED_RAW_DIR NETWORK_FILE
+```
+
+The check runs on demand. It does not install a scheduled job or enable a
+server feature. The full acquisition command and the check share
+`$XDG_CACHE_HOME/abastevo/road-costs` (default `~/.cache/abastevo/road-costs`)
+for the watched addresses. Keep today's reservations even after a failure.
+Older days may be archived after review. Redirects require an address review.
+There is one serial request per concession URL and each other watched URL.
+
+Read `report.json`. A valid unchanged source has status `same`. Status
+`new` asks for review. It covers a later federal tariff page or missing
+published price, a different ANTT plaza file, a changed tariff input without
+a mapped plaza, a newer SUROC reference on the ANTT freight policy page, a
+changed act table or a new flag. The policy page must identify a dated
+SUROC act. If its layout changes or it no longer names the act, review
+the page manually. The tool reports `unavailable` and blocks staging.
+The check exits 2 for unavailable inputs and 1 for a failed run. There is
+no inference from the age of a table. Inspect the separate results even
+when another source is unavailable.
+
+For a new freight reference, verify the act, publication and effective dates
+with ANTT and update the reviewed act URL in `road_cost_sources.json` and
+the corresponding facts in `road_cost_run.json` before staging. The tool
+does not follow links supplied by a page or guess an effective date.
+Use the previously reviewed raw bundle, including the extracted PBEV text,
+and the corresponding local road network. Verify the network's origin
+against the reviewed OSM digest before use. Staging verifies the reused
+raw files against the manifest, fetches B1 distributor data and rebuilds
+the catalogs and graph. Check `edition.diff`, `route-checks.json`, the
+source dates and digest changes. Only `candidate/` has passed the checks.
+An `unverified/` directory after an error must never be published. Confirm
+that the existing and next energy flags are still correct and follow the
+preparation steps above, including tests and mobile seeds. Keep the live
+snapshot unchanged until approval.
