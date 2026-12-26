@@ -309,6 +309,14 @@ func TestAnAPIBesideAStandby(t *testing.T) {
 		}
 	})
 
+	// B-BR-D14: the first answer too, because the copy may be late.
+	t.Run("sends a station that comes back to the primary", func(t *testing.T) {
+		in := directory.ReactivationRequest{StationID: "a0000000-0000-4000-8000-000000000001", Reason: "synthetic reason"}
+		if _, err := directory.NewRepository(standby).ReactivateStation(t.Context(), in, nil); !errors.Is(err, directoryapp.ErrReadOnlyCopy) {
+			t.Fatalf("err=%v", err)
+		}
+	})
+
 	visits := func(pool *pgxpool.Pool) (count int64) {
 		t.Helper()
 		if err := pool.QueryRow(t.Context(), "SELECT coalesce(sum(count),0)::bigint FROM usage_daily_counts WHERE step='visit:guide'").Scan(&count); err != nil {
