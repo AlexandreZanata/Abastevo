@@ -26,3 +26,24 @@ the oldest overdue instant to the retention worker.
 BUC-CRASH-01. Launch after a crash, inspect the disclosure and decline or
 send. On another crash before a stable launch the next process must still
 start without a repeating modal. Admins see only accepted sanitized groups.
+
+BUC-CRASH-02. On a disposable offline Android emulator with no accounts,
+install a fresh debug build with `-PcrashReportsEnabled=true` and the
+matching test APK. Launch the debug app without opening any personal data.
+Run the following from that emulator shell. Keep the original PID to identify
+the managed crash even if the test runner stops a new process during setup.
+
+```sh
+pid=$(pidof com.anpfuel.app.debug)
+test -n "$pid" || exit 1
+am crash com.anpfuel.app.debug
+while test "$(pidof com.anpfuel.app.debug)" = "$pid"; do sleep 1; done
+am instrument -w -e crashedPid "$pid" -e class com.anpfuel.app.diagnostics.CrashAfterExitTest \
+  -e checkExit first com.anpfuel.app.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Repeat the crash and use `-e checkExit repeat` within the same day.
+Require a managed OS exit record on API 30+, a sanitized local stack on
+both versions and a single offer across both launches. The test consumes
+the offer without showing a dialog or contacting the service. A stock
+build must pass the same test with no argument and no diagnostic.
