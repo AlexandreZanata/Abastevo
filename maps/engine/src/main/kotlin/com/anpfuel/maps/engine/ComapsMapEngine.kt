@@ -631,8 +631,9 @@ class ComapsMapEngine(
                 state == RoutingInfo.RoutingSessionState.RouteNeedsRebuild ||
                 state == RoutingInfo.RoutingSessionState.RouteBuilding ||
                 state == RoutingInfo.RoutingSessionState.NoValidRoute
-            val resumed = reroute.rebuilding && state == RoutingInfo.RoutingSessionState.OnRoute
-            if (reroute.update(offRoute, !resumed && match?.offRoute == true, nowNanos)) {
+            val onRoute = state == RoutingInfo.RoutingSessionState.OnRoute
+            val resumed = reroute.rebuilding && onRoute
+            if (reroute.update(offRoute, !resumed && match?.offRoute == true, nowNanos, onRoute)) {
                 return GuidanceFeed(progress = progress, rerouteRecoverable = true, routeRevision = routeRevision)
             }
             if (resumed) {
@@ -660,7 +661,7 @@ class ComapsMapEngine(
                 routeRevision = routeRevision,
                 matchingRoad = matched,
                 cameraZoom = match?.zoom?.takeIf { matched },
-                deviation = !resumed && match?.offRoute == true,
+                deviation = reroute.pauseForDeviation,
             )
         } catch (_: Exception) {
             GuidanceFeed(null, routeRevision = routeRevision, unreliableFix = true)

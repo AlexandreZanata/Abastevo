@@ -100,6 +100,18 @@ void crossings() {
     assert(n.bind({point(0), point(0, 80), point(80, 80), point(80), point(0), point(0, -100)}, 420));
     assert(close(feed(n, 1, point(0)).traveled, 0));
     assert(feed(n, 2, point(0, -5)).traveled < 10);
+    // A noisy start near the end of a loop must not lock progress to the final street.
+    const std::vector<Point> loop{point(0), point(100), point(100, 100), point(0, 100), point(0, 10)};
+    assert(n.bind(loop, 390));
+    const auto origin = n.update({point(0, 9), 10, 0, 0, second}, second);
+    assert(origin && origin->snapped && close(origin->traveled, 0));
+    for (int t = 2; t <= 9; ++t) {
+        auto f = feed(n, t, point(10 * (t - 1)));
+        assert(f.snapped && !f.offRoute && close(f.traveled, (t - 1) * 10));
+    }
+    // A first fix far from the origin can still acquire an intermediate leg.
+    assert(n.bind(loop, 390));
+    assert(close(feed(n, 1, point(100, 60)).traveled, 160));
     // The angle crosses true north and the road crosses the longitude seam.
     assert(n.bind({point(2), point(0, 30), point(2, 60)}, 60));
     assert(feed(n, 1, point(2), 10, 358).bearing > 350);

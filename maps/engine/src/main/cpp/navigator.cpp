@@ -171,9 +171,14 @@ std::optional<Frame> Navigator::update(const Fix& fix, int64_t now) {
     const double since = (fix.nanos - lastSnap_) / static_cast<double>(second);
     const double pace = std::min(maxSpeed, 12 + 1.8 * std::max(speed_, fix.speed));
     const double reach = pace * since + 2 * fix.accuracy + 5;
-    const double end = lastSnap_ ? std::min(length_, along_ + reach) : length_;
-    const auto match = nearest(fix, along_, end);
     const double snap = std::clamp(fix.accuracy * 1.5, 12.0, 32.0);
+    // A loop can end closer to a noisy first fix than its start. While the
+    // origin is plausible, search the departure corridor before later visits.
+    // A first fix received mid-trip still searches the full route.
+    const bool atStart = !lastSnap_ && distance(segments_.front().start, fix.position) <= snap;
+    const double end = atStart ? std::min(length_, 2 * snap) :
+                       lastSnap_ ? std::min(length_, along_ + reach) : length_;
+    const auto match = nearest(fix, along_, end);
     const double outside = std::max(25.0, fix.accuracy * 2);
     if (dt > 15) streak_ = 0;
     deviation(match.lateral > outside, match.lateral <= snap, fix.nanos);

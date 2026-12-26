@@ -21,7 +21,9 @@ and voice remain consistent. A single existing preview needs no graph search.
 Use the app's NavigationFixPolicy. Reject duplicate or decreasing monotonic
 timestamps, speeds above 90 m/s and displacements above 90 m/s plus both
 accuracy radii and 5 m of slack. Rejected samples must leave all state intact.
-Use the first usable projection and then search only the reachable part of
+If the first usable fix is within snapping range of the origin, prefer the
+departure corridor (two snap radii) over later visits to the same street.
+Otherwise allow acquisition mid-route. Then search only the reachable part of
 the current directed path. Motionless jitter must not increase progress.
 Display distance is scaled to the preview length. Completion cannot go
 backwards. Rebind on a rebuilt route. Arrival remains the route engine's call.
@@ -29,7 +31,9 @@ backwards. Rebind on a rebuilt route. Arrival remains the route engine's call.
 Show the observed position outside the snap tolerance. Three consecutive
 outside observations over at least 1.5 s confirm a deviation. Two close
 observations at least 0.5 s apart restore snapping. Hold progress during the
-deviation. Smooth heading around true north and adapt guidance framing to
+deviation. If only the matcher reports a deviation and three consecutive fresh
+SDK updates over at least two seconds confirm OnRoute, resume the native
+instructions and progress. A native detour always takes precedence. Smooth heading around true north and adapt guidance framing to
 speed. Look ahead along the road up to the last vertex. Keep all fixes and
 geometry in memory only. Clear on cancellation, replacement and teardown.
 Never log or persist a route or a fix.
