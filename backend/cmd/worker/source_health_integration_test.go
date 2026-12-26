@@ -476,9 +476,10 @@ func TestTheQualityImportsOnAndOff(t *testing.T) {
 	w.published("pmqc", "pmqc-assay-v1", "2026-09", "2026-10-01")
 	w.published("sanctions", "sanction-v1", "2025", "2026-10-01")
 	w.published("enforcement", "enforcement-v1", "2026-10", "2026-10-01")
+	// A year typed wrong must not keep the source healthy for decades.
 	w.exec(`INSERT INTO quality_assays (id, revision_id, sample_ref, assay_ref, source_cnpj, observed_on, fuel, result_text, unit, conformity, evidence_ref, fingerprint)
 		SELECT gen_random_uuid(), revision_id, 's', 'a', '00000000000000', day::date, 'ETHANOL', 'synthetic', '', 'CONFORMING', 'synthetic', md5(day) || md5(day)
-		FROM quality_current_revisions, (VALUES ('2026-08-30'), ('2026-09-28')) AS d(day) WHERE source = 'pmqc'`)
+		FROM quality_current_revisions, (VALUES ('2026-08-30'), ('2026-09-28'), ('2062-09-28')) AS d(day) WHERE source = 'pmqc'`)
 	w.exec(`INSERT INTO quality_native_fine_revisions (revision_id, report_year, extraction_month) SELECT revision_id, 2025, '2025-02' FROM quality_current_revisions WHERE source = 'sanctions'`)
 	checks = w.nextDay()
 	for id, day := range map[string]string{sourcehealth.Quality: "2026-09-28", sourcehealth.Fines: "2025-02-01", sourcehealth.Enforcement: "2026-10-01"} {

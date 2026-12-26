@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/quality"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/domain"
@@ -33,7 +34,9 @@ func (r *Reader) SourceDay(ctx context.Context, now time.Time, source, stream st
 	day := SourceDay{Published: true, Edition: lease.Edition}
 	switch stream {
 	case domain.StreamPMQCAssay:
-		sample, err := quality.New(r.pool).NewestSampleDay(ctx, revision)
+		sample, err := quality.New(r.pool).NewestSampleDay(ctx, quality.NewestSampleDayParams{
+			RevisionID: revision, PublishedOn: pgtype.Date{Time: lease.PublishedAt.UTC(), Valid: true},
+		})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return SourceDay{}, err
 		}

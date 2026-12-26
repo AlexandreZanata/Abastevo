@@ -13,12 +13,21 @@ import (
 
 const newestSampleDay = `-- name: NewestSampleDay :one
 
-SELECT observed_on FROM quality_assays WHERE revision_id = $1 ORDER BY observed_on DESC LIMIT 1
+SELECT observed_on FROM quality_assays
+WHERE revision_id = $1 AND observed_on <= $2
+ORDER BY observed_on DESC
+LIMIT 1
 `
 
+type NewestSampleDayParams struct {
+	RevisionID  pgtype.UUID `json:"revision_id"`
+	PublishedOn pgtype.Date `json:"published_on"`
+}
+
 // What the daily source check reads of the quality sources (B-BR-HEALTH-04).
-func (q *Queries) NewestSampleDay(ctx context.Context, revisionID pgtype.UUID) (pgtype.Date, error) {
-	row := q.db.QueryRow(ctx, newestSampleDay, revisionID)
+// No sample was taken after its file was published here: such a day is a typing error.
+func (q *Queries) NewestSampleDay(ctx context.Context, arg NewestSampleDayParams) (pgtype.Date, error) {
+	row := q.db.QueryRow(ctx, newestSampleDay, arg.RevisionID, arg.PublishedOn)
 	var observed_on pgtype.Date
 	err := row.Scan(&observed_on)
 	return observed_on, err
