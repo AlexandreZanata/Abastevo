@@ -107,6 +107,64 @@ final class PortableAuthFlowTests: XCTestCase {
         }
     }
 
+    static func reusesAccessToken(skew: Int64, elapsed: Int64) throws -> Bool {
+        let store = IosKeychainSecretStore(useMemoryOnly: true)
+        let clock = StubClock(), api = StubAuthApi()
+        clock.now += skew
+        let flow = AuthFlow(ports: AuthPorts(store: store, keys: store, clock: clock, nonces: StubNonce(), api: api))
+        _ = flow.loginWithKey(rawKey: "example-key")
+        let initial = try XCTUnwrap(store.load())
+        api.refreshResult = .ok(PortableAuth.Session(
+            familyId: initial.familyId, accountId: initial.accountId,
+            accessToken: "renewed", refreshToken: "rotated",
+            accessExpiresAt: initial.accessExpiresAt + elapsed, absoluteExpiresAt: initial.absoluteExpiresAt
+        ))
+        clock.now += elapsed
+        guard case .ok(let refreshed) = flow.refreshSession(), let refreshed else {
+            XCTFail("a permitted renewal did not return a session")
+            return false
+        }
+        return refreshed.accessToken == initial.accessToken
+    }
+
+    func testOnlyAnExpiredFamilyCanRestoreTheSameAccountByKey() throws {
+        for refusal in [PortableAuth.Verdict.sessionRevoked, PortableAuth.Verdict.sessionReuse,
+                        PortableAuth.Verdict.sessionExpired, PortableAuth.unavailable] {
+            let store = IosKeychainSecretStore(useMemoryOnly: true)
+            let clock = StubClock(), api = StubAuthApi()
+            let flow = AuthFlow(ports: AuthPorts(store: store, keys: store, clock: clock, nonces: StubNonce(), api: api))
+            _ = flow.loginWithKey(rawKey: "example-key")
+            let initial = try XCTUnwrap(store.load())
+            api.refreshResult = .err(refusal)
+            clock.now += 901
+            let result = flow.refreshSession()
+            if refusal == PortableAuth.Verdict.sessionExpired {
+                XCTAssertEqual(result, .ok(initial))
+                XCTAssertNotNil(store.loadKey())
+            } else {
+                XCTAssertEqual(result, .err(refusal))
+                XCTAssertEqual(store.loadKey() != nil, refusal == PortableAuth.unavailable)
+            }
+        }
+    }
+
+    func testTwoRejectionsOfOneTokenRotateTheSessionOnlyOnce() throws {
+        let store = IosKeychainSecretStore(useMemoryOnly: true)
+        let clock = StubClock(), api = StubAuthApi()
+        let flow = AuthFlow(ports: AuthPorts(store: store, keys: store, clock: clock, nonces: StubNonce(), api: api))
+        _ = flow.loginWithKey(rawKey: "example-key")
+        let first = try XCTUnwrap(store.load())
+        let rotated = PortableAuth.Session(
+            familyId: first.familyId, accountId: first.accountId, accessToken: "rotated", refreshToken: "rotated-refresh",
+            accessExpiresAt: first.accessExpiresAt, absoluteExpiresAt: first.absoluteExpiresAt
+        )
+        api.refreshResult = .ok(rotated)
+        XCTAssertEqual(flow.refreshSession(rejectedAccess: first.accessToken), .ok(rotated))
+        api.refreshResult = .err(PortableAuth.Verdict.sessionRevoked)
+        XCTAssertEqual(flow.refreshSession(rejectedAccess: first.accessToken), .ok(rotated))
+        XCTAssertEqual(flow.refreshSession(rejectedAccess: rotated.accessToken), .err(PortableAuth.Verdict.sessionRevoked))
+    }
+
     func testKeyLoginAndLogoutClearsLocalAuth() {
         let store = IosKeychainSecretStore(useMemoryOnly: true)
         let clock = StubClock()

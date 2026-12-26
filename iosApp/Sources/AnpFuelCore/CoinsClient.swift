@@ -156,12 +156,25 @@ public final class CoinsClient: CoinsGateway, CommunityMissionsGateway {
         guard !owner.isEmpty, let scope = client.transport.ownerScope(), scope.hasPrefix("account:\(owner):") else {
             throw CoinsFailure.sessionRequired
         }
-        let response = try await client.ownerPost(
-            path: path, expectedScope: scope, requiresDeviceProof: signed, idempotencyKey: operation, requiresSameSessionFamily: true
-        ) { session in
-            DeviceIdentityWire.encode(body.merging(["family_id": session.familyId, "access_token": session.accessToken]) { _, own in own })
+        var sentAccess: String?
+        func send(rejected: String? = nil) async throws -> Data {
+            let response = try await client.ownerPost(
+                path: path, expectedScope: scope, requiresDeviceProof: signed, idempotencyKey: operation,
+                requiresSameSessionFamily: true, rejectedAccess: rejected
+            ) { session in
+                sentAccess = session.accessToken
+                return DeviceIdentityWire.encode(body.merging(["family_id": session.familyId, "access_token": session.accessToken]) { _, own in own })
+            }
+            return response.body
         }
-        return response.body
+        do {
+            return try await send()
+        } catch let failure as SignedTransportError {
+            // Only the session-only reads can be asked again, once, with a new token.
+            guard !signed, case .refused(status: 401, _, _) = failure, let sentAccess else { throw failure }
+            guard !isOffline() else { throw CoinsFailure.offline }
+            return try await send(rejected: sentAccess)
+        }
     }
 
     // MARK: Community reads

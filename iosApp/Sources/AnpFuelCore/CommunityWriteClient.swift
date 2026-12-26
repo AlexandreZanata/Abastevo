@@ -522,11 +522,11 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
     }
 
     func ownerSession(
-        expectedScope: String, expectedFamilyId: String? = nil
+        expectedScope: String, expectedFamilyId: String? = nil, rejectedAccess: String? = nil
     ) async throws -> PortableAuth.Session {
         guard expectedScope.hasPrefix("account:") else { throw CommunityWriteError.signInRequired }
         try transport.requireOwnerScope(expectedScope)
-        guard let session = await sessions.liveSession(),
+        guard let session = try await sessions.renewedSession(rejectedAccess: rejectedAccess),
               expectedScope.hasPrefix("account:\(session.accountId):"),
               expectedFamilyId == nil || session.familyId == expectedFamilyId else {
             throw CommunityWriteError.signInRequired
@@ -551,9 +551,11 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
         requiresDeviceProof: Bool,
         idempotencyKey: String? = nil,
         requiresSameSessionFamily: Bool = false,
+        rejectedAccess: String? = nil,
         buildBody: (PortableAuth.Session) -> Data?
     ) async throws -> SignedHttpResponse {
-        let session = try await ownerSession(expectedScope: expectedScope)
+        let session = try await ownerSession(expectedScope: expectedScope, rejectedAccess: rejectedAccess)
+        guard session.accessToken != rejectedAccess else { throw CommunityWriteError.signInRequired }
         guard let body = buildBody(session) else { throw CommunityWriteError.invalid("community.invalid-request") }
         if requiresDeviceProof {
             return try await transport.signedRequest(

@@ -1680,12 +1680,7 @@
         "PortableIdTime",
         "PublicName",
         "SignedRequestTransport"
-      ],
-      "reviewed": {
-        "change": "82b27d5ab2a6",
-        "as": "pending",
-        "why": "Sign-out and account erasure also remove the helpdesk files kept on the device, once the iPhone keeps them."
-      }
+      ]
     },
     "rules-privacy": {
       "android": [
@@ -2114,12 +2109,7 @@
       ],
       "suites": [
         "PublicReadCache"
-      ],
-      "reviewed": {
-        "change": "7c64008b0129",
-        "as": "not for iOS",
-        "why": "The Android debug build can point its shared API origin at HTTPS loopback for isolated instrumentation. Release origin selection is unchanged."
-      }
+      ]
     },
     "rules-company": {
       "android": [
@@ -3235,13 +3225,6 @@
       "what": "Apply the largest valid non-stacking personal discount by station or brand, exclude independent brands, and rank dated quotes by net savings after detour.",
       "risk": "medium",
       "since": "9a26d7fc2"
-    },
-    {
-      "unit": "rules-account",
-      "state": "pending",
-      "risk": "high",
-      "since": "d1c5b0d69",
-      "what": "A renewal without a connection is not a server failure, and the life of a session counts from its arrival, so a wrong phone clock neither ends nor keeps it."
     },
     {
       "unit": "rules-account",

@@ -209,6 +209,10 @@ public final class AuthFlow: @unchecked Sendable {
 
     private let ports: AuthPorts
     private var spentNonces: Set<String> = []
+    private static let refreshMargin: Int64 = 60
+    private static let maxClockRepair: UInt64 = 86_400
+    /// In memory and under the auth lock. Never persist a phone time as a server expiry.
+    private var arrival: (access: String, at: Int64)?
 
     public init(ports: AuthPorts) {
         self.ports = ports
@@ -421,11 +425,12 @@ public final class AuthFlow: @unchecked Sendable {
         return session
     }
 
-    public func refreshSession() -> AuthApiResult<PortableAuth.Session?> {
+    /// A refused access token is stale even when the local clock says it is fresh.
+    public func refreshSession(rejectedAccess: String? = nil) -> AuthApiResult<PortableAuth.Session?> {
         return ports.lock.withLock {
             guard let session = ports.store.load() else { return .ok(nil) }
             let now = ports.clock.nowEpochSeconds()
-            if PortableAuth.isAccessLive(session, nowEpochSeconds: now) && session.accessExpiresAt - now > 60 {
+            if session.accessToken != rejectedAccess && isFresh(session, now: now) {
                 return .ok(session)
             }
             let backup = ports.keys.loadKey()
@@ -631,10 +636,30 @@ public final class AuthFlow: @unchecked Sendable {
         }
     }
 
+    private func isFresh(_ session: PortableAuth.Session, now: Int64) -> Bool {
+        if let arrival, arrival.access == session.accessToken {
+            let age = now.subtractingReportingOverflow(arrival.at)
+            return !age.overflow && age.partialValue >= 0 &&
+                age.partialValue < PortableAuth.accessTTLSeconds - Self.refreshMargin
+        }
+        let remaining = session.accessExpiresAt.subtractingReportingOverflow(now)
+        return !remaining.overflow && remaining.partialValue > Self.refreshMargin &&
+            PortableAuth.isAccessLive(session, nowEpochSeconds: now)
+    }
+
     private func persistSession(_ session: PortableAuth.Session) -> Bool {
         do {
+            let now = ports.clock.nowEpochSeconds()
             try ports.store.save(session)
-            return ports.store.load() == session
+            guard ports.store.load() == session else { return false }
+            arrival = nil
+            let expected = now.addingReportingOverflow(PortableAuth.accessTTLSeconds)
+            let difference = expected.partialValue.subtractingReportingOverflow(session.accessExpiresAt)
+            if !expected.overflow, !difference.overflow,
+               (UInt64(Self.refreshMargin)...Self.maxClockRepair).contains(difference.partialValue.magnitude) {
+                arrival = (session.accessToken, now)
+            }
+            return true
         } catch {
             return false
         }
@@ -659,6 +684,7 @@ public final class AuthFlow: @unchecked Sendable {
     }
 
     private func clearLocalAuth() -> Bool {
+        arrival = nil
         var success = true
         do { try ports.store.clear() } catch { success = false }
         do { try ports.keys.clearKey() } catch { success = false }

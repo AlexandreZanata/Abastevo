@@ -135,6 +135,17 @@ private fun signup(flow: AuthFlow, email: String = "case-01@example.invalid"): P
     return login.value.session
 }
 
+/** The shared parity vectors exercise the real refresh code through these test ports. */
+internal fun reusesAccessToken(phoneSkew: Long, elapsed: Long): Boolean {
+    val clock = FakeClock(1_000_000L + phoneSkew)
+    val auth = AuthFlow(AuthPorts(FakeStore(), FakeKeys(), clock, FakeNonces(), FakeApi()))
+    val session = signup(auth)
+    clock.now += elapsed
+    val result = auth.refreshSession()
+    check(result is AuthApiResult.Ok)
+    return result.value?.accessToken == session.accessToken
+}
+
 class PortableAuthFlowTest {
 
     @Test
