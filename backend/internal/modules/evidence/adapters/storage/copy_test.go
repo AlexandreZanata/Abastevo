@@ -163,6 +163,25 @@ func TestCopyWaitsForAServiceThatFailsForAMoment(t *testing.T) {
 	}
 }
 
+// AWS answers 409 to a conditional write that met another request for the same
+// name, for example the first attempt that it is still working on, and asks to
+// repeat it.
+func TestCopyRepeatsAWriteThatMetAnother(t *testing.T) {
+	quickRetries(t)
+	source, target := filled(t), (&storagetest.Bucket{}).Start(t)
+	var met atomic.Bool
+	target.Before(func(r *http.Request) int {
+		if r.Method == http.MethodPut && met.CompareAndSwap(false, true) {
+			return http.StatusConflict
+		}
+		return 0
+	})
+	report, err := Copy(context.Background(), serviceOf(source), serviceOf(target), false, nil)
+	if err != nil || !report.Total().Complete() || !maps.Equal(source.Files(), target.Files()) {
+		t.Fatalf("%+v, %v", report.Total(), err)
+	}
+}
+
 func TestCopyStopsAndContinuesLater(t *testing.T) {
 	quickRetries(t)
 	source, target := filled(t), (&storagetest.Bucket{}).Start(t)

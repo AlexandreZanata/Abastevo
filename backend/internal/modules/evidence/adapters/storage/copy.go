@@ -284,14 +284,15 @@ func absent(err error) bool {
 }
 
 // patiently repeats what a service may accept a moment later: a connection
-// that failed, a limit of requests, an error of its own. Anything else will
-// not change by waiting.
+// that failed, a limit of requests, a write that met another one for the same
+// name, an error of its own. Anything else will not change by waiting.
 func patiently(ctx context.Context, send func() error) error {
 	for _, wait := range retryWaits {
 		err := send()
 		var status *StatusError
 		if errors.As(err, &status) {
-			if status.Status != http.StatusTooManyRequests && (status.Status < 500 || status.Status == http.StatusNotImplemented) {
+			passing := status.Status == http.StatusTooManyRequests || status.Status == http.StatusConflict
+			if !passing && (status.Status < 500 || status.Status == http.StatusNotImplemented) {
 				return err
 			}
 		} else if !errors.Is(err, errTransport) {
