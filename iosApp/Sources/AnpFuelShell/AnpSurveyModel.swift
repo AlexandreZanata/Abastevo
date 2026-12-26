@@ -514,9 +514,16 @@ public final class AnpSurveyModel: ObservableObject {
             isCheckingLatest = false
             catalog = entries
             reloadState()
-            guard !host.isOfflineSimulation, let latest = entries.first else {
+            let scope = preferences.scope(host.selectedMunicipality?.state, explicitDetail: false)
+            let wanted = AnpOfficialRules.newestFiles(entries, stations: scope != nil)
+            guard !host.isOfflineSimulation, let latest = wanted.last else {
                 report(String(localized: "anp.sync.offline"))
                 return
+            }
+            for older in wanted.dropLast() where !service.missingFiles(older, scope: scope, automatic: false).isEmpty {
+                runSync(older, automatic: false, activateOnSuccess: false)
+                _ = await syncTask?.value
+                try Task.checkCancellation()
             }
             // Reuse the importer's integrity check even when a manifest already exists.
             runSync(latest, automatic: false, activateOnSuccess: followsLatest, manualLatest: true)
@@ -582,15 +589,16 @@ public final class AnpSurveyModel: ObservableObject {
         let discovered = try? await service.discoverCatalog(automatic: true)
         isCheckingLatest = false
         guard !Task.isCancelled, automaticRefreshEnabled, initial == preferences, city == host.selectedMunicipality,
-              !isSyncing, !isLoadingCatalog, let entries = discovered, let latest = entries.first else { return }
+              !isSyncing, !isLoadingCatalog, let entries = discovered else { return }
         catalog = entries
-        if service.missingFiles(latest, scope: scope, automatic: true).isEmpty {
-            reloadState()
-            return
+        let wanted = AnpOfficialRules.newestFiles(entries, stations: scope != nil)
+        let missing = wanted.filter { !service.missingFiles($0, scope: scope, automatic: true).isEmpty }
+        if missing.isEmpty { reloadState() }
+        for entry in missing where !Task.isCancelled {
+            runSync(entry, automatic: true, activateOnSuccess: followsLatest && entry.week == wanted.last?.week)
+            guard let transfer = syncTask, syncingWeekId == entry.week.id else { return }
+            _ = await withTaskCancellationHandler(operation: { await transfer.value }, onCancel: { transfer.cancel() })
         }
-        runSync(latest, automatic: true, activateOnSuccess: followsLatest)
-        guard let transfer = syncTask, syncingWeekId == latest.week.id else { return }
-        _ = await withTaskCancellationHandler(operation: { await transfer.value }, onCancel: { transfer.cancel() })
     }
 
     private func runSync(

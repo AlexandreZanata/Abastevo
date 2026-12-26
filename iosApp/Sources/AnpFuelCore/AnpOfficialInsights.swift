@@ -119,6 +119,22 @@ public enum AnpOfficialRules {
         return manifests.filter(\.hasStationData).map(\.week).max() ?? displayWeek(activeWeekId: activeWeekId, manifests: manifests)
     }
 
+    /// B-BR-APP-SURVEY-04: what an update brings, the newest week last: the newest averages and the newest stations. They
+    /// are of two weeks while ANP has only one file of the newest one, and the older week gives only the other file
+    /// (Android `PriceTableSyncPlanner.selectLatestTables`).
+    public static func newestFiles(_ catalog: [AnpSurveyCatalogEntry], stations: Bool) -> [AnpSurveyCatalogEntry] {
+        let averages = catalog.filter { $0.summaryUrl != nil }.max { $0.week < $1.week }
+        let detail = stations ? catalog.filter { $0.stationUrl != nil }.max { $0.week < $1.week } : nil
+        guard let averages, let detail, averages.week != detail.week else { return [averages ?? detail].compactMap { $0 } }
+        let (older, newer) = averages.week < detail.week ? (averages, detail) : (detail, averages)
+        let otherFile = AnpSurveyCatalogEntry(
+            week: older.week, summaryUrl: older == averages ? older.summaryUrl : nil,
+            stationUrl: older == averages ? nil : older.stationUrl,
+            publishedOnIso: older.publishedOnIso, operationalNote: older.operationalNote
+        )
+        return [otherFile, newer]
+    }
+
     /// The week that the map asks the server for. A chosen week without any file on the device gives way to the one of
     /// the averages: when a file cannot be used here, the server may not have the week either.
     public static func mapWeek(activeWeekId: String, manifests: [AnpWeekManifest]) -> AnpSurveyWeekRef? {

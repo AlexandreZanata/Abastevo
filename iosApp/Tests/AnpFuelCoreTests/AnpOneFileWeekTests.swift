@@ -59,6 +59,26 @@ final class AnpOneFileWeekTests: XCTestCase {
         XCTAssertEqual(AnpOfficialRules.mapWeek(activeWeekId: third.id, manifests: []), third)
     }
 
+    // MARK: Which files are brought (Android `PriceTableSyncPlannerTest`)
+
+    func testAWeekWithOneFileLeavesTheOtherOneToTheWeekBeforeIt() {
+        func older(_ summary: String?, _ stations: String?) -> AnpSurveyCatalogEntry {
+            AnpSurveyCatalogEntry(week: second, summaryUrl: summary, stationUrl: stations, publishedOnIso: "2026-06-09", operationalNote: "n")
+        }
+        func newest(_ summary: String?, _ stations: String?, wanted: Bool = true) -> [AnpSurveyCatalogEntry] {
+            let listed = AnpSurveyCatalogEntry(week: third, summaryUrl: summary, stationUrl: stations)
+            return AnpOfficialRules.newestFiles([listed, older("summary", "stations")], stations: wanted)
+        }
+        XCTAssertEqual(newest("s", "r").map(\.week), [third])
+        XCTAssertEqual(newest(nil, "r").dropLast(), [older("summary", nil)])
+        XCTAssertEqual(newest("s", nil).dropLast(), [older(nil, "stations")])
+        XCTAssertEqual([newest(nil, "r"), newest("s", nil)].map { $0.last?.week }, [third, third])
+        // Without the prices by station, the newest week has nothing for this device yet.
+        XCTAssertEqual(newest(nil, "r", wanted: false).map(\.week), [second])
+        XCTAssertEqual(newest("s", nil, wanted: false).map(\.week), [third])
+        XCTAssertTrue(AnpOfficialRules.newestFiles([], stations: true).isEmpty)
+    }
+
     // MARK: What is said about a newer week (Android `NewerSurveyWeekRuleTest`)
 
     func testANewerWeekIsToldWhileTheLastGoodOneStays() {
