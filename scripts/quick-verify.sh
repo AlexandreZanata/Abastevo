@@ -93,6 +93,14 @@ python3 -m unittest discover -s "$ROOT/scripts/app_tutorial" -p 'test_*.py'
 python3 "$ROOT/scripts/app_tutorial/tutorial_contract.py" validate
 python3 "$ROOT/scripts/app_tutorial/tutorial_contract.py" stale --report-only
 
+echo "== offline road navigation and vehicle marker =="
+bash "$ROOT/maps/engine/test-navigation.sh"
+python3 -B -m unittest discover -s "$ROOT/scripts/maps" -p 'test_navigation_vehicle.py'
+
+echo "== local visual library =="
+python3 -B -m unittest discover -s "$ROOT/scripts/visual_library" -p 'test_*.py'
+python3 -B "$ROOT/scripts/visual_library" check
+
 echo "== documentation links =="
 python3 "$ROOT/scripts/check-doc-links.py" --self-test
 python3 "$ROOT/scripts/check-doc-links.py"
