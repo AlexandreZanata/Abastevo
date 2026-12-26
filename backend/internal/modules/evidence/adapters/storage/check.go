@@ -315,6 +315,8 @@ func reason(err error, permission string) string {
 	switch {
 	case errors.Is(err, errTransport):
 		return "the service cannot be reached: look at its address, the DNS, the certificate and the way out of this server"
+	case errors.Is(err, ErrNoBucket):
+		return "the bucket does not exist"
 	case !errors.As(err, &status):
 		return err.Error()
 	case status.Status/100 == 3 || status.Status == http.StatusBadRequest:
@@ -322,7 +324,7 @@ func reason(err error, permission string) string {
 	case status.Status == http.StatusForbidden:
 		return fmt.Sprintf("the key, its secret or the clock of this server is wrong, or the key lacks the permission %s (answer 403)", permission)
 	case status.Status == http.StatusNotFound:
-		return "the bucket does not exist (answer 404)"
+		return "the endpoint is not the plain address of the service: it must not have the name of the bucket (answer 404)"
 	}
 	return fmt.Sprintf("the service answered %d; try again later", status.Status)
 }

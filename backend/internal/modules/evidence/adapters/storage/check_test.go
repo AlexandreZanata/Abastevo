@@ -87,6 +87,10 @@ func TestCheckNamesEachProblem(t *testing.T) {
 		"a redirect to a region": {prepare: answer(301, func(*http.Request) bool { return true }), failed: []string{StepWrite}, text: "region"},
 		"another secret":         {service: func(s *Service) { s.Credentials.SecretAccessKey = "other" }, failed: []string{StepWrite}, text: "s3:PutObject"},
 		"another bucket":         {service: func(s *Service) { s.Bucket = "somebody-else" }, failed: []string{StepWrite}, text: "does not exist"},
+		// https://BUCKET.s3.REGION… stores and reads files, one level too deep.
+		"the bucket in the endpoint": {prepare: answer(404, func(r *http.Request) bool {
+			return r.URL.Query().Has("list-type") && !unsigned(r)
+		}), failed: []string{StepList}, text: "must not have the name of the bucket"},
 		"nobody answers":         {prepare: answer(-1, func(*http.Request) bool { return true }), failed: []string{StepWrite}, text: "cannot be reached"},
 		"a service out of order": {prepare: answer(503, func(*http.Request) bool { return true }), failed: []string{StepWrite}, text: "503"},
 		"changed bytes":          {bucket: &storagetest.Bucket{Alters: true}, failed: []string{StepRead}, text: "changes the bytes"},

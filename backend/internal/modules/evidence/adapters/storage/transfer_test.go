@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/storage/storagetest"
 )
 
 func TestGetEnforcesBound(t *testing.T) {
@@ -194,5 +196,31 @@ func TestDeletionThatLeavesAnOlderVersionIsAFailure(t *testing.T) {
 				t.Fatalf("a file that is still stored counts as deleted: %v", err)
 			}
 		})
+	}
+}
+
+// S3 answers 404 for a missing file and for a missing bucket. With a wrong name
+// in the settings every deletion would count, while the files stay where they are.
+func TestAMissingBucketIsNotAMissingFile(t *testing.T) {
+	bucket, ctx := (&storagetest.Bucket{}).Start(t), context.Background()
+	in := PresignInput{Endpoint: bucket.URL, Bucket: storagetest.Name, Key: "driver-photos/someone.jpg", Namespace: DriverPhotoPrefix, Region: storagetest.Region}
+	cred := Credentials{AccessKeyID: storagetest.AccessKey, SecretAccessKey: storagetest.SecretKey}
+	if err := DeleteConfirmed(ctx, nil, in, cred); err != nil {
+		t.Fatalf("a missing file: %v", err)
+	}
+	in.Bucket = "mistyped-photos"
+	if err := DeleteConfirmed(ctx, nil, in, cred); !errors.Is(err, ErrNoBucket) {
+		t.Errorf("a deletion in a bucket that does not exist: %v", err)
+	}
+	address, err := PresignGET(in, cred)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Callers read a 404 as "this file is gone" and give up on it.
+	if _, err = Get(ctx, nil, address.URL, 64); !errors.Is(err, ErrNoBucket) || absent(err) {
+		t.Errorf("a read in a bucket that does not exist: %v", err)
+	}
+	if _, err = Open(ctx, nil, address.URL, 0, 1, 1); !errors.Is(err, ErrNoBucket) {
+		t.Errorf("a stream from a bucket that does not exist: %v", err)
 	}
 }

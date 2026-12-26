@@ -16,6 +16,9 @@ var (
 	// ErrVersioned marks a bucket that keeps the bytes of a deleted object as
 	// an older version: nothing there is ever erased.
 	ErrVersioned = errors.New("storage: the bucket keeps older versions of deleted objects")
+	// ErrNoBucket marks a 404 for the whole bucket, which says nothing about a
+	// file: the settings are wrong, or the bucket is gone.
+	ErrNoBucket = errors.New("storage: the bucket does not exist")
 	// errTransport hides the cause, which would repeat the signed URL.
 	errTransport = errors.New("storage: transport unavailable")
 )
@@ -113,20 +116,22 @@ func Put(ctx context.Context, client *http.Client, rawURL, contentType string, b
 
 // Delete removes one object by presigned URL. A missing key succeeds:
 // idempotent deletion converges repeated sweeps, and the store marker is
-// the source of truth, not the transport response.
+// the source of truth, not the transport response. A missing bucket fails.
 func Delete(ctx context.Context, client *http.Client, rawURL string) error {
 	resp, err := sendRepeatable(ctx, client, http.MethodDelete, rawURL, http.Header{}, nil)
 	if err != nil {
 		return err
 	}
-	if resp.StatusCode/100 != 2 && resp.StatusCode != http.StatusNotFound {
-		return statusError(resp)
+	if resp.StatusCode/100 != 2 {
+		if err := statusError(resp); !absent(err) {
+			return err
+		}
 	}
 	return versionKept(resp)
 }
 
 // sendRepeatable sends a PUT or a DELETE whose repetition does no harm and
-// returns the answer with its body already read. Go never replays one on its
+// returns the answer with the start of its body already read. Go never replays one on its
 // own, so a pooled keep-alive connection the provider just closed fails it.
 //
 // Two layers repeat it. The empty Idempotency-Key tells net/http that this
@@ -152,8 +157,9 @@ func sendRepeatable(ctx context.Context, client *http.Client, method, rawURL str
 			}
 			continue
 		}
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 32<<10))
+		start, _ := io.ReadAll(io.LimitReader(resp.Body, 32<<10))
 		_ = resp.Body.Close()
+		resp.Body = io.NopCloser(bytes.NewReader(start))
 		return resp, nil
 	}
 }
@@ -167,7 +173,15 @@ func versionKept(resp *http.Response) error {
 	return nil
 }
 
+// statusError keeps nothing of the body. It only looks there for what a 404 is
+// about; the answer to a HEAD has no body and cannot say it.
 func statusError(resp *http.Response) error {
+	if resp.StatusCode == http.StatusNotFound {
+		start, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
+		if bytes.Contains(start, []byte("<Code>NoSuchBucket</Code>")) {
+			return ErrNoBucket
+		}
+	}
 	return &StatusError{Status: resp.StatusCode}
 }
 

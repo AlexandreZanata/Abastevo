@@ -101,6 +101,11 @@ func TestListAndVersioningOnRealStorage(t *testing.T) {
 	if err := DeleteConfirmed(ctx, nil, in, testCreds()); err != nil {
 		t.Fatalf("a bucket without versioning: %v", err)
 	}
+	mistyped := in
+	mistyped.Bucket = "mistyped"
+	if err := DeleteConfirmed(ctx, nil, mistyped, testCreds()); !errors.Is(err, ErrNoBucket) {
+		t.Fatalf("a deletion in a bucket that does not exist: %v", err)
+	}
 	service.store(t, "helpdesk-q/part", []byte("other prefix"))
 	service.configure(t, "versioning", `<VersioningConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Status>Enabled</Status></VersioningConfiguration>`)
 	if err := DeleteConfirmed(ctx, nil, in, testCreds()); !errors.Is(err, ErrVersioned) {
