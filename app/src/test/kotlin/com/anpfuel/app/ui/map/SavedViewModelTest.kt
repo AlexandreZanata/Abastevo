@@ -24,12 +24,15 @@ class SavedViewModelTest {
     private val export = mockk<ExportExchangeUseCase>()
     private val recorder = mockk<TrackRecordingUseCase>()
     private val owner = SavedOwner("guest", "o")
+    private val owners = mockk<SavedOwnerResolver>()
     private lateinit var vm: SavedViewModel
 
     @BeforeEach fun setUp() {
         Dispatchers.setMain(dispatcher)
         coEvery { list() } returns SavedOverview(owner, emptyList(), emptyList(), null)
-        vm = SavedViewModel(list, toggle, plan, delete, import, export, recorder)
+        coEvery { owners.current() } returns owner
+        vm = SavedViewModel(list, toggle, plan, delete, import, export, recorder, owners)
+        vm.exchangeDispatcher = dispatcher
     }
     @AfterEach fun tearDown() { Dispatchers.resetMain() }
 
@@ -76,5 +79,28 @@ class SavedViewModelTest {
         coEvery { recorder.stop(true) } returns null
         vm.finishRecording(save = true)
         assertEquals("recording-discarded", vm.ui.value.message)
+    }
+
+    @Test fun `a document selected after a session change cannot export the previous account`() {
+        coEvery { export(any(), any(), any()) } returns byteArrayOf(1, 2)
+        vm.prepareExport(ExchangeFormat.GPX)
+        val pending = requireNotNull(vm.ui.value.export)
+        coEvery { owners.current() } returns SavedOwner("other", "o")
+        var opened = false
+        vm.writeDocument(pending) { opened = true; java.io.ByteArrayOutputStream() }
+        assertFalse(opened)
+        assertNull(vm.ui.value.export)
+        assertEquals("owner-scope-changed", vm.ui.value.message)
+    }
+
+    @Test fun `confirmation of a deleted import never crosses accounts`() {
+        val bytes = byteArrayOf(3)
+        coEvery { import(bytes, false) } throws SavedValidationException("deleted-records-present")
+        vm.importFile(bytes)
+        coEvery { owners.current() } returns SavedOwner("other", "o")
+        vm.importFile(bytes, confirmDeleted = true)
+        coVerify(exactly = 0) { import(any(), true) }
+        assertNull(vm.ui.value.pendingDeletedImport)
+        assertEquals("owner-scope-changed", vm.ui.value.message)
     }
 }

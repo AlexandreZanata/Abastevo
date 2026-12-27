@@ -154,6 +154,7 @@ fun MapScreen(
     onAddTollExpense: (vehicleId: String, centavos: Long) -> Unit = { _, _ -> },
     onAddVehicle: () -> Unit = {},
     mapStartupFailed: Boolean = false,
+    onOpenSaved: (() -> Unit)? = null,
 ) {
     var embeddedStartupFailed by remember { mutableStateOf(false) }
     val startupFailed = if (mapContent == null) embeddedStartupFailed else mapStartupFailed
@@ -584,6 +585,7 @@ fun MapScreen(
                     },
                     onRetry = viewModel::retry,
                     onOpenDownloads = onOpenDownloads,
+                    onOpenSaved = onOpenSaved,
                     onOpenRoute = if (planner != null) { { addressTarget = null; showRoute = true } } else null,
                     periodContent = { periodContent { viewModel.refreshAvailability() } },
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

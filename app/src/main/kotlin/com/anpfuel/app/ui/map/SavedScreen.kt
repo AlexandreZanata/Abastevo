@@ -6,18 +6,23 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,6 +38,7 @@ import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.application.usecase.mapsaved.ExchangeFormat
 import com.anpfuel.domain.map.saved.SavedBounds
+import com.anpfuel.domain.map.saved.SavedOwner
 import com.anpfuel.domain.map.saved.SavedTripKind
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -65,6 +71,7 @@ private fun messageText(code: String?): String? = when (code) {
  * MAP-25 saved places/trips: private, local-only list with explicit import/export through the system
  * file chooser and an explicit, owner-scoped track recorder. No file is read until the user picks it.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SavedScreen(
     onBack: () -> Unit,
@@ -76,115 +83,129 @@ fun SavedScreen(
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val serviceState by TripRecordingServiceState.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(Unit) { viewModel.refresh() }
-    LaunchedEffect(serviceState.active, serviceState.points) { viewModel.refresh() }
+    val resolver = context.applicationContext.contentResolver
+    // A point count tick is not a reason to reload every stored trip and place.
+    LaunchedEffect(serviceState.active) { viewModel.refresh() }
 
+    var pickingFor by remember { mutableStateOf<SavedOwner?>(null) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            val bytes = try {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    val out = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(16 * 1024)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        out.write(buffer, 0, read)
-                        if (out.size() > SavedBounds.MAX_FILE_BYTES) return@use null
-                    }
-                    out.toByteArray()
-                }
-            } catch (_: Exception) { null }
-            if (bytes == null) viewModel.importFile(ByteArray(SavedBounds.MAX_FILE_BYTES + 1)) else viewModel.importFile(bytes)
-        }
+        val owner = pickingFor
+        pickingFor = null
+        if (uri != null && owner != null) viewModel.readDocument(owner) { resolver.openInputStream(uri) }
     }
     val pending = ui.export
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
-        var result = "export-failed"
         if (uri != null && pending != null) {
-            result = try {
-                context.contentResolver.openOutputStream(uri)?.use { it.write(pending.bytes) }
-                "export-done"
-            } catch (_: Exception) { "export-failed" }
+            viewModel.writeDocument(pending) { resolver.openOutputStream(uri, "wt") }
+        } else {
+            viewModel.exportConsumed(null)
         }
-        viewModel.exportConsumed(result)
     }
-    LaunchedEffect(pending) { pending?.let { exporter.launch(it.fileName) } }
+    LaunchedEffect(pending) {
+        if (pending != null && pending.claimPicker()) {
+            try {
+                exporter.launch(pending.fileName)
+            } catch (_: android.content.ActivityNotFoundException) {
+                viewModel.exportConsumed("export-failed")
+            }
+        }
+    }
 
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
             val name = "Trip " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
-            ContextCompat.startForegroundService(context, TripRecordingService.startIntent(context, name))
+            try {
+                ContextCompat.startForegroundService(context, TripRecordingService.startIntent(context, name))
+            } catch (_: IllegalStateException) {
+                viewModel.exportConsumed("recording-failed")
+            } catch (_: SecurityException) {
+                viewModel.exportConsumed("no-permission")
+            }
         } else {
             viewModel.exportConsumed("no-permission")
         }
     }
 
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    LazyColumn(
+        modifier.fillMaxSize().testTag(if (ui.loading) "saved-loading" else "saved-list"),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.map25_title), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.map25_privacy), style = MaterialTheme.typography.bodySmall)
-        messageText(ui.message ?: serviceState.error)?.let {
-            Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("saved-message"))
-        }
+        item("controls") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.map25_title), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.map25_privacy), style = MaterialTheme.typography.bodySmall)
+                messageText(ui.message ?: serviceState.error)?.let {
+                    Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("saved-message"))
+                }
 
-        val recording = ui.recording
-        Text(stringResource(R.string.map25_recording_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.map25_recording_notice), style = MaterialTheme.typography.bodySmall)
-        if (recording == null) {
-            Button(
-                onClick = {
-                    val needed = buildList {
-                        add(Manifest.permission.ACCESS_FINE_LOCATION)
-                        if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+                val recording = ui.recording
+                Text(stringResource(R.string.map25_recording_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.map25_recording_notice), style = MaterialTheme.typography.bodySmall)
+                if (recording == null) {
+                    Button(
+                        onClick = {
+                            val needed = buildList {
+                                add(Manifest.permission.ACCESS_FINE_LOCATION)
+                                if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            permissions.launch(needed.toTypedArray())
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("saved-record-start"),
+                    ) { Text(stringResource(R.string.map25_record_start)) }
+                } else {
+                    Text(stringResource(R.string.map25_recording_active, if (serviceState.active) serviceState.points else recording.pointCount), modifier = Modifier.testTag("saved-recording-state"))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                if (serviceState.active) context.startService(TripRecordingService.stopIntent(context, save = true))
+                                else viewModel.finishRecording(save = true)
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("saved-record-stop"),
+                        ) { Text(stringResource(R.string.map25_record_stop_save)) }
+                        OutlinedButton(
+                            onClick = {
+                                if (serviceState.active) context.startService(TripRecordingService.stopIntent(context, save = false))
+                                else viewModel.finishRecording(save = false)
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("saved-record-discard"),
+                        ) { Text(stringResource(R.string.map25_record_discard)) }
                     }
-                    permissions.launch(needed.toTypedArray())
-                },
-                modifier = Modifier.heightIn(min = 48.dp).testTag("saved-record-start"),
-            ) { Text(stringResource(R.string.map25_record_start)) }
-        } else {
-            Text(stringResource(R.string.map25_recording_active, recording.pointCount), modifier = Modifier.testTag("saved-recording-state"))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = {
-                        if (serviceState.active) context.startService(TripRecordingService.stopIntent(context, save = true))
-                        else viewModel.finishRecording(save = true)
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("saved-record-stop"),
-                ) { Text(stringResource(R.string.map25_record_stop_save)) }
-                OutlinedButton(
-                    onClick = {
-                        if (serviceState.active) context.startService(TripRecordingService.stopIntent(context, save = false))
-                        else viewModel.finishRecording(save = false)
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("saved-record-discard"),
-                ) { Text(stringResource(R.string.map25_record_discard)) }
+                }
+
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        enabled = ui.owner != null,
+                        onClick = {
+                            pickingFor = ui.owner
+                            try {
+                                importer.launch(arrayOf("*/*"))
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                pickingFor = null
+                                viewModel.exportConsumed("file-unavailable")
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("saved-import"),
+                    ) { Text(stringResource(R.string.map25_import)) }
+                    OutlinedButton(
+                        onClick = { viewModel.prepareExport(ExchangeFormat.GPX) },
+                        enabled = ui.places.isNotEmpty() || ui.trips.isNotEmpty(),
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("saved-export-gpx"),
+                    ) { Text(stringResource(R.string.map25_export_gpx)) }
+                    OutlinedButton(
+                        onClick = { viewModel.prepareExport(ExchangeFormat.KML) },
+                        enabled = ui.places.isNotEmpty() || ui.trips.isNotEmpty(),
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("saved-export-kml"),
+                    ) { Text(stringResource(R.string.map25_export_kml)) }
+                }
+
+                Text(stringResource(R.string.map25_places), style = MaterialTheme.typography.titleMedium)
+                if (ui.places.isEmpty()) Text(stringResource(R.string.map25_empty), style = MaterialTheme.typography.bodySmall)
             }
         }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = { importer.launch(arrayOf("*/*")) },
-                modifier = Modifier.heightIn(min = 48.dp).testTag("saved-import"),
-            ) { Text(stringResource(R.string.map25_import)) }
-            OutlinedButton(
-                onClick = { viewModel.prepareExport(ExchangeFormat.GPX) },
-                enabled = ui.places.isNotEmpty() || ui.trips.isNotEmpty(),
-                modifier = Modifier.heightIn(min = 48.dp).testTag("saved-export-gpx"),
-            ) { Text(stringResource(R.string.map25_export_gpx)) }
-            OutlinedButton(
-                onClick = { viewModel.prepareExport(ExchangeFormat.KML) },
-                enabled = ui.places.isNotEmpty() || ui.trips.isNotEmpty(),
-                modifier = Modifier.heightIn(min = 48.dp).testTag("saved-export-kml"),
-            ) { Text(stringResource(R.string.map25_export_kml)) }
-        }
-
-        Text(stringResource(R.string.map25_places), style = MaterialTheme.typography.titleMedium)
-        if (ui.places.isEmpty()) Text(stringResource(R.string.map25_empty), style = MaterialTheme.typography.bodySmall)
-        ui.places.forEach { place ->
-            Row(Modifier.fillMaxWidth().testTag("saved-place-${place.id}"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(place.name, modifier = Modifier.weight(1f).padding(top = 12.dp))
+        items(ui.places, key = { "place-${it.id}" }) { place ->
+            FlowRow(Modifier.fillMaxWidth().testTag("saved-place-${place.id}"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(place.name, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
                 TextButton(onClick = { viewModel.prepareExport(ExchangeFormat.GPX, placeId = place.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.map25_export_one))
                 }
@@ -197,9 +218,11 @@ fun SavedScreen(
             }
         }
 
-        Text(stringResource(R.string.map25_trips), style = MaterialTheme.typography.titleMedium)
-        if (ui.trips.isEmpty()) Text(stringResource(R.string.map25_empty), style = MaterialTheme.typography.bodySmall)
-        ui.trips.forEach { trip ->
+        item("trips") {
+            Text(stringResource(R.string.map25_trips), style = MaterialTheme.typography.titleMedium)
+            if (ui.trips.isEmpty()) Text(stringResource(R.string.map25_empty), style = MaterialTheme.typography.bodySmall)
+        }
+        items(ui.trips, key = { "trip-${it.id}" }) { trip ->
             val kind = stringResource(
                 when (trip.kind) {
                     SavedTripKind.ROUTE_PLAN -> R.string.map25_kind_plan
@@ -207,8 +230,8 @@ fun SavedScreen(
                     SavedTripKind.IMPORTED_TRACK -> R.string.map25_kind_imported
                 },
             )
-            Row(Modifier.fillMaxWidth().testTag("saved-trip-${trip.id}"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${trip.name} · $kind · ${stringResource(R.string.map25_points, trip.pointCount)}", modifier = Modifier.weight(1f).padding(top = 12.dp))
+            FlowRow(Modifier.fillMaxWidth().testTag("saved-trip-${trip.id}"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${trip.name} · $kind · ${stringResource(R.string.map25_points, trip.pointCount)}", modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
                 if (trip.kind == SavedTripKind.ROUTE_PLAN) {
                     TextButton(
                         onClick = { onOpenTrip(trip.id) },
@@ -223,8 +246,10 @@ fun SavedScreen(
                 }
             }
         }
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("saved-back")) {
-            Text(stringResource(R.string.map_downloads_ok))
+        item("back") {
+            Button(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("saved-back")) {
+                Text(stringResource(R.string.map_downloads_ok))
+            }
         }
     }
 

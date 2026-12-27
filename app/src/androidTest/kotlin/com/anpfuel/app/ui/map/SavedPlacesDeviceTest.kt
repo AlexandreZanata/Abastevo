@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -60,7 +62,7 @@ class SavedPlacesDeviceTest {
         vm = SavedViewModel(
             ListSavedUseCase(store, owners), ToggleStationFavoriteUseCase(store, owners), SaveRoutePlanUseCase(store, owners),
             DeleteSavedUseCase(store, owners), ImportExchangeUseCase(store, owners), ExportExchangeUseCase(store, owners),
-            TrackRecordingUseCase(store, owners),
+            TrackRecordingUseCase(store, owners), owners,
         )
     }
 
@@ -90,20 +92,23 @@ class SavedPlacesDeviceTest {
         }
         compose.runOnIdle { sheetVm.select(marker, MapPriceSource.ANP) }
         compose.waitForIdle()
+        compose.onNodeWithTag("map-sheet-favorite").performScrollTo()
         compose.onNodeWithText(text(R.string.map25_favorite_add)).assertIsDisplayed()
         compose.onNodeWithTag("map-sheet-favorite").performScrollTo().performClick()
-        compose.waitUntil(5_000) { runBlocking { store.stationFavorite(guest, stationId) } != null }
+        compose.waitUntil(5_000) { stationId in vm.ui.value.favoriteStationIds && runBlocking { store.stationFavorite(guest, stationId) } != null }
+        compose.onNodeWithTag("map-sheet-favorite").performScrollTo()
         compose.onNodeWithText(text(R.string.map25_favorite_remove)).assertIsDisplayed()
         assertEquals("Posto Sintético", runBlocking { store.stationFavorite(guest, stationId)!!.name })
         // Another account does not see it.
         assertNull(runBlocking { store.stationFavorite(SavedOwner("acct-b", origin), stationId) })
         compose.onNodeWithTag("map-sheet-favorite").performScrollTo().performClick()
-        compose.waitUntil(5_000) { runBlocking { store.stationFavorite(guest, stationId) } == null }
+        compose.waitUntil(5_000) { stationId !in vm.ui.value.favoriteStationIds && runBlocking { store.stationFavorite(guest, stationId) } == null }
+        compose.onNodeWithTag("map-sheet-favorite").performScrollTo()
         compose.onNodeWithText(text(R.string.map25_favorite_add)).assertIsDisplayed()
     }
 
     private fun gpx(vararg names: String) = GeoExchange.writeGpx(
-        names.mapIndexed { i, n -> SavedPlace(String.format("00000000-0000-4000-8000-%012d", i + 1), SavedPlaceKind.PLACE, n, GeoPoint(i.toLong() + 1, 1), null, SavedSourceKind.MANUAL, null, null, 0) },
+        names.mapIndexed { i, n -> SavedPlace(String.format(java.util.Locale.ROOT, "00000000-0000-4000-8000-%012d", i + 1), SavedPlaceKind.PLACE, n, GeoPoint(i.toLong() + 1, 1), null, SavedSourceKind.MANUAL, null, null, 0) },
         emptyList(),
     )
 
@@ -120,14 +125,19 @@ class SavedPlacesDeviceTest {
         // A valid file imports, a second identical import is recognised.
         compose.runOnIdle { vm.importFile(gpx("Casa", "Trabalho")) }
         compose.waitUntil(5_000) { runBlocking { store.places(guest) }.size == 2 }
+        compose.waitUntil(5_000) { vm.ui.value.places.size == 2 }
+        compose.onNodeWithTag("saved-list").performScrollToNode(androidx.compose.ui.test.hasText("Casa"))
         compose.onNodeWithText("Casa").assertIsDisplayed()
+        compose.onNodeWithTag("saved-list").performScrollToNode(hasTestTag("saved-record-start"))
         compose.runOnIdle { vm.importFile(gpx("Casa", "Trabalho")) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("saved-message").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { vm.ui.value.message == "import-already" }
+        compose.onNodeWithTag("saved-list").performScrollToNode(hasTestTag("saved-message"))
         compose.onNodeWithText(text(R.string.map25_msg_import_already)).assertIsDisplayed()
         assertEquals(2, runBlocking { store.places(guest) }.size)
         // Delete through the UI, then a different file naming the deleted id asks for confirmation.
         val casa = runBlocking { store.places(guest) }.first { it.name == "Casa" }
-        compose.onNodeWithTag("saved-delete-place-${casa.id}").performScrollTo().performClick()
+        compose.onNodeWithTag("saved-list").performScrollToNode(hasTestTag("saved-delete-place-${casa.id}"))
+        compose.onNodeWithTag("saved-delete-place-${casa.id}").assertIsDisplayed().performClick()
         compose.waitUntil(5_000) { runBlocking { store.places(guest) }.size == 1 }
         compose.runOnIdle { vm.importFile(gpx("Casa", "Trabalho", "Extra")) }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("saved-reimport-confirm").fetchSemanticsNodes().isNotEmpty() }
@@ -136,20 +146,42 @@ class SavedPlacesDeviceTest {
         compose.waitUntil(5_000) { runBlocking { store.places(guest) }.size == 3 }
     }
 
+    @Test fun largeCollectionAtDoubleFontOnlyComposesNearbyItemsAndKeepsDeleteReachable() {
+        compose.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f),
+            ) {
+                SavedScreen(onBack = {}, viewModel = vm)
+            }
+        }
+        val bytes = gpx(*Array(100) { "Local ${it + 1}" })
+        compose.runOnIdle { vm.importFile(bytes) }
+        compose.waitUntil(15_000) { vm.ui.value.places.size == 100 }
+        val last = vm.ui.value.places.last()
+        val tag = "saved-delete-place-${last.id}"
+        compose.onNodeWithTag(tag).assertDoesNotExist()
+        compose.onNodeWithTag("saved-list").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag(tag).assertIsDisplayed().performClick()
+        compose.waitUntil(5_000) { vm.ui.value.places.size == 99 }
+        assertTrue(runBlocking { store.places(guest) }.none { it.id == last.id })
+    }
+
     @Test fun accountSwitchShowsOnlyThatOwnersItemsAndExportsOnlyTheirs() {
         runBlocking {
             store.savePlace(guest, SavedPlace("00000000-0000-4000-8000-000000000001", SavedPlaceKind.PLACE, "Do visitante", GeoPoint(1, 1), null, SavedSourceKind.MANUAL, null, null, 0))
             store.savePlace(SavedOwner("acct-a", origin), SavedPlace("00000000-0000-4000-8000-000000000002", SavedPlaceKind.PLACE, "Da conta A", GeoPoint(2, 2), null, SavedSourceKind.MANUAL, null, null, 0))
         }
         compose.setContent { SavedScreen(onBack = {}, viewModel = vm) }
-        compose.waitUntil(5_000) {
-            compose.onAllNodesWithTag("saved-place-00000000-0000-4000-8000-000000000001").fetchSemanticsNodes().isNotEmpty()
-        }
+        compose.waitUntil(5_000) { vm.ui.value.places.singleOrNull()?.name == "Do visitante" }
+        compose.onNodeWithTag("saved-list").performScrollToNode(hasTestTag("saved-place-00000000-0000-4000-8000-000000000001"))
         compose.onNodeWithText("Do visitante").assertIsDisplayed()
         assertEquals(0, compose.onAllNodesWithTag("saved-place-00000000-0000-4000-8000-000000000002").fetchSemanticsNodes().size)
         signedIn = "acct-a"
         compose.runOnIdle { vm.refresh() }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("saved-place-00000000-0000-4000-8000-000000000002").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { vm.ui.value.places.singleOrNull()?.name == "Da conta A" }
+        compose.onNodeWithTag("saved-list").performScrollToNode(hasTestTag("saved-place-00000000-0000-4000-8000-000000000002"))
+        compose.onNodeWithText("Da conta A").assertIsDisplayed()
         assertEquals(0, compose.onAllNodesWithTag("saved-place-00000000-0000-4000-8000-000000000001").fetchSemanticsNodes().size)
         compose.runOnIdle { vm.prepareExport(ExchangeFormat.GPX) }
         compose.waitUntil(5_000) { vm.ui.value.export != null }

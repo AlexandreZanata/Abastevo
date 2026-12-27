@@ -55,7 +55,7 @@ class MapOfflineJourneyInstrumentedTest {
 
     private fun openMap() {
         compose.waitUntil(30_000) {
-            compose.onAllNodesWithContentDescription(text(R.string.nav_map), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription(text(R.string.nav_map), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
         compose.onNodeWithContentDescription(text(R.string.nav_map), useUnmergedTree = true).performClick()
         compose.waitUntil(60_000) { engine.isInitialized() && engine.isRenderingReady() }
@@ -128,6 +128,12 @@ class MapOfflineJourneyInstrumentedTest {
         assertTrue(poi.all { it.name.isNotBlank() })
 
         // 4. Real route sheet: search result as origin, coordinates as destination.
+        if (compose.onAllNodesWithTag("native-route-open").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("map-controls-toggle").performClick()
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("native-route-open").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("native-route-open").performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.map22_origin), substring = false).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.map22_search_hint)).performTextInput("Barão do Serro Azul")

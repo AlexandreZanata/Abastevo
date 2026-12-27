@@ -91,8 +91,12 @@ class ImportExchangeUseCase(
 ) {
     /** Parsing is pure and finishes (or refuses) before any storage; the whole file lands in the current owner only. */
     suspend operator fun invoke(bytes: ByteArray, confirmDeleted: Boolean = false): ImportReport {
-        val content = GeoExchange.parse(bytes, nowMillis(), newId)
-        return owners.scoped { store.importContent(it, content, confirmDeleted, nowMillis()) }
+        return owners.scoped { owner ->
+            val content = GeoExchange.parse(bytes, nowMillis(), newId)
+            val importedAt = nowMillis()
+            if (owners.current() != owner) throw SavedValidationException("owner-scope-changed")
+            store.importContent(owner, content, confirmDeleted, importedAt)
+        }
     }
 }
 

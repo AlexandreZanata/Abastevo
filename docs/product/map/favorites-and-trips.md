@@ -63,3 +63,15 @@ confirmation -> record a short track with explicit start/stop -> export it.
 The native iOS client stores private saved places and imported routes or tracks within the current account or guest and API origin. The app purges the departing protected scope on logout, account deletion or an origin switch. Imports are local and atomic, converge on the canonical content identifier, and require explicit restoration of a previously deleted record.
 
 The exporter writes GPX 1.1. The GPX reader accepts UTF-8 within 5 MiB, 64 levels and 200,000 elements and refuses DTDs, external entities, unsafe processing instructions, unknown formats and coordinates or point counts beyond the existing bounds. The caller previews an import and chooses whether to share an export that can disclose private locations. Device acceptance covers Files import and sharing, restart and owner isolation. GPX exports contain saved places and imported routes or tracks.
+
+B-BR-MAP25-06 (reachability): expanded map controls open saved places and
+trips, including when location is denied. The list composes visible entries
+on demand, wraps actions at large font sizes and keeps each action at least
+48 dp tall. Opening a route plan restores its ordered waypoints through the
+owner-scoped loader. A recorded or imported track never opens as a plan.
+
+B-BR-MAP25-07 (document handling): document streams and exchange parsing
+run off the UI thread. Refuse unavailable, empty, truncated by a read error
+or oversized inputs. Report success only after writing and closing a real
+output stream. A failed export must not silently duplicate a pending export
+when the screen is recreated. A cancelled picker clears pending state.

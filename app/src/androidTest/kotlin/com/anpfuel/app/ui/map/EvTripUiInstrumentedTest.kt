@@ -6,11 +6,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
@@ -157,6 +160,9 @@ class EvTripUiInstrumentedTest {
     @Test
     fun electricPlanShowsAlternativeReplansFromFailureAndSaves() {
         SharedPreferencesMapCameraStore(compose.activity).save(MapCamera(-25.43, -49.27, 13))
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithContentDescription(text(R.string.nav_map), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
         compose.onNodeWithContentDescription(text(R.string.nav_map), useUnmergedTree = true).performClick()
         compose.waitUntil(45_000) {
             MapEngineHolder.engine.isInitialized() && MapEngineHolder.engine.isRenderingReady()
@@ -173,6 +179,12 @@ class EvTripUiInstrumentedTest {
         val altPoint = geometry[(geometry.size * 48 / 100).coerceIn(1, geometry.lastIndex - 1)]
         seedVehicle()
         seedCharging(primaryPoint, altPoint)
+        if (compose.onAllNodesWithTag("native-route-open").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("map-controls-toggle").performClick()
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("native-route-open").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("native-route-open").performScrollTo().performClick()
 
         compose.onNodeWithText(text(R.string.map22_origin), substring = false).performScrollTo().performClick()
@@ -218,11 +230,18 @@ class EvTripUiInstrumentedTest {
         compose.waitUntil(15_000) {
             compose.onAllNodesWithTag("native-route-close").fetchSemanticsNodes().isEmpty()
         }
-        compose.onNodeWithTag("map-open-saved").performClick()
-        compose.waitUntil(15_000) {
-            compose.onAllNodesWithTag("saved-open-trip").fetchSemanticsNodes().isNotEmpty()
+        if (compose.onAllNodesWithTag("map-open-saved").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("map-controls-toggle").performClick()
         }
-        compose.onAllNodesWithTag("saved-open-trip")[0].performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("map-open-saved").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("map-open-saved").performScrollTo().performClick()
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("saved-list").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("saved-list").performScrollToNode(hasTestTag("saved-open-trip"))
+        compose.onAllNodesWithTag("saved-open-trip")[0].assertIsDisplayed().performClick()
         compose.waitUntil(20_000) {
             compose.onAllNodesWithTag("native-route-close").fetchSemanticsNodes().isNotEmpty()
         }

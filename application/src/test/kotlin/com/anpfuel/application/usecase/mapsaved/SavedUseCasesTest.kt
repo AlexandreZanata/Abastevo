@@ -100,6 +100,19 @@ class SavedUseCasesTest {
         assertEquals(1, store.imports)
     }
 
+    @Test fun `a switch during parsing cannot redirect an import into the new account`() = runTest {
+        account = "acct-a"
+        val bytes = """<gpx><wpt lat="1" lon="1"><name>Synthetic</name></wpt></gpx>""".toByteArray()
+        val import = ImportExchangeUseCase(store, owners, { account = "acct-b"; 1L }, ::id)
+        try {
+            import(bytes)
+            fail("expected scope change")
+        } catch (error: SavedValidationException) {
+            assertEquals("owner-scope-changed", error.code)
+        }
+        assertEquals(0, store.imports)
+    }
+
     @Test fun `import ignores any owner claim in the file and lands in the current owner`() = runTest {
         account = "acct-a"
         val file = """<gpx><wpt lat="1" lon="1"><name>x</name><extensions><abv:owner>acct-b</abv:owner><abv:id>${id()}</abv:id></extensions></wpt></gpx>"""

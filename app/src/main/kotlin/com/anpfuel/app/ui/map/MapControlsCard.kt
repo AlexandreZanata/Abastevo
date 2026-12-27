@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -80,6 +81,7 @@ internal fun MapControlsCard(
     assistantAction: (@Composable () -> Unit)? = null,
     pinDate: java.time.LocalDate? = null,
     pinFailure: Boolean = false,
+    onOpenSaved: (() -> Unit)? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -240,6 +242,17 @@ internal fun MapControlsCard(
                                     Icon(Icons.Default.Route, null, Modifier.size(20.dp))
                                     Spacer(Modifier.size(10.dp))
                                     Text(stringResource(R.string.map22_title))
+                                }
+                            }
+                            if (onOpenSaved != null) {
+                                OutlinedButton(
+                                    onClick = onOpenSaved,
+                                    shape = MaterialTheme.shapes.medium,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("map-open-saved"),
+                                ) {
+                                    Icon(Icons.Default.Bookmark, null, Modifier.size(20.dp))
+                                    Spacer(Modifier.size(10.dp))
+                                    Text(stringResource(R.string.map25_title))
                                 }
                             }
                             if (cityLocationUnknown) {

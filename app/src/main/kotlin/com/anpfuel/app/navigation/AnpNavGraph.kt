@@ -400,7 +400,7 @@ fun AnpNavGraph(
             androidx.compose.runtime.LaunchedEffect(tripId) { planViewModel.load(tripId) }
             MapDestination(navController, mapDiscovery, mapReady, mapStartupFailed, trip, onBottomOverlayInsetChanged = { mapBottomOverlayInset = it })
         }
-        composable("map/saved") {
+        composable(Routes.MAP_SAVED) {
             com.anpfuel.app.ui.map.SavedScreen(
                 onOpenPremium = { navController.navigate(Routes.PREMIUM) },
                 onBack = { navController.popBackStack() },
@@ -991,6 +991,7 @@ private fun MapDestination(
             },
             onAddChargingSite = { navController.navigate(Routes.SUGGEST_CHARGING) },
             onOpenDownloads = { navController.navigate("map/downloads") },
+            onOpenSaved = { navController.navigate(Routes.MAP_SAVED) { launchSingleTop = true } },
             onReportStation = { stationId, fuel ->
                 try {
                     if (fuel == "CHARGING") {
