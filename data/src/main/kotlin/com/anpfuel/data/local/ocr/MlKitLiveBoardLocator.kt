@@ -1,12 +1,12 @@
 package com.anpfuel.data.local.ocr
 
+import android.content.Context
 import android.media.Image
+import androidx.annotation.WorkerThread
 import com.anpfuel.domain.portable.FuelBoardFraming
 import com.anpfuel.domain.portable.LiveBoardZoom
 import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 
@@ -19,7 +19,8 @@ import kotlinx.coroutines.asExecutor
 object MlKitLiveBoardLocator {
     private val analysis = Dispatchers.Default.asExecutor()
 
-    fun open(): Session = Session(TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS))
+    @WorkerThread
+    fun open(context: Context): Session = Session(localTextClients.open(context))
 
     /** One recognizer for one camera session; close it with the camera. */
     class Session internal constructor(private val recognizer: TextRecognizer) : AutoCloseable {
