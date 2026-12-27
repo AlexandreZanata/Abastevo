@@ -2,6 +2,7 @@ package com.anpfuel.application.usecase.sync
 
 import com.anpfuel.application.error.AppError
 import com.anpfuel.application.mapper.SurveyWeekCatalogMapper
+import com.anpfuel.domain.event.PriceTableImported
 import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.event.SyncRequestSource
 import com.anpfuel.domain.model.PriceTable
@@ -76,7 +77,7 @@ class AutoDownloadLatestWeekUseCase(
                     }
 
                     is SelectWeekAndSyncResult.Success -> {
-                        if (syncResult.syncResult.outcome == SyncJobOutcome.FAILED) {
+                        if (syncResult.syncResult.broughtNothing(weekWasActive = preferences.activeSurveyWeek == latestWeek)) {
                             AutoDownloadLatestWeekOutcome.Failed(
                                 syncResult.syncResult.error ?: AppError.SyncNetworkError,
                             )
@@ -94,6 +95,11 @@ class AutoDownloadLatestWeekUseCase(
             }
         }
     }
+
+    /** A partial sync of a week that was already active, without one stored file, changed nothing for the driver. */
+    private fun SyncPriceTablesResult.broughtNothing(weekWasActive: Boolean): Boolean =
+        outcome == SyncJobOutcome.FAILED ||
+            (outcome == SyncJobOutcome.PARTIAL && weekWasActive && events.none { it is PriceTableImported })
 
     /**
      * True when a listed file is not on the phone: ANP may publish the stations days after the averages. A station file

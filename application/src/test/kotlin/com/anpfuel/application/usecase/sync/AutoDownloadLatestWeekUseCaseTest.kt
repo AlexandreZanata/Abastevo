@@ -1,6 +1,7 @@
 package com.anpfuel.application.usecase.sync
 
 import com.anpfuel.application.error.AppError
+import com.anpfuel.domain.event.PriceTableImported
 import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.event.SyncRequestSource
 import com.anpfuel.domain.model.PriceSurvey
@@ -161,6 +162,33 @@ class AutoDownloadLatestWeekUseCaseTest {
         val outcome = useCase()
 
         assertInstanceOf(AutoDownloadLatestWeekOutcome.Success::class.java, outcome)
+    }
+
+    /** The week was already on the screen, so an update that brought no file has nothing to call done. */
+    @Test
+    fun anUpdateOfTheActiveWeekThatBringsNoFileIsFailed() = runTest {
+        coEvery { discoverSurveyWeekCatalogUseCase() } returns DiscoverSurveyWeekCatalogOutcome.Success(listOf(latestEntry))
+        coEvery { priceTableRepository.findPriceSurveyByWeek(latestWeek) } returns importedSurvey(latestWeek, stations = false)
+        coEvery { priceTableRepository.findPriceTableByUrl(any()) } returns null
+        val nothing = SyncPriceTablesResult(SyncJobOutcome.PARTIAL, AppError.SyncParseError)
+        val averages = nothing.copy(
+            events = listOf(
+                PriceTableImported.create(
+                    PriceTableImported.Payload(DomainId.forSurveyWeek(latestWeek), PriceTableType.WEEKLY_SUMMARY, rowCount = 1),
+                ),
+            ),
+        )
+        suspend fun outcomeOf(result: SyncPriceTablesResult, active: SurveyWeek?): AutoDownloadLatestWeekOutcome {
+            coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(activeSurveyWeek = active)
+            coEvery { selectWeekAndSyncUseCase(any(), any(), any()) } returns SelectWeekAndSyncResult.Success(result)
+            return useCase()
+        }
+
+        assertEquals(AutoDownloadLatestWeekOutcome.Failed(AppError.SyncParseError), outcomeOf(nothing, active = latestWeek))
+        assertEquals(AutoDownloadLatestWeekOutcome.Success(averages), outcomeOf(averages, active = latestWeek))
+        // The saved week became the active one: the driver sees newer prices.
+        val older = SurveyWeek.fromIsoDates("2026-05-31", "2026-06-06")
+        assertEquals(AutoDownloadLatestWeekOutcome.Success(nothing), outcomeOf(nothing, active = older))
     }
 
     @Test

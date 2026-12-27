@@ -132,7 +132,9 @@ file fails: that file stays pending, and the sync is partial. The selected week
 must be visible before the completion event can schedule vehicle price alerts,
 including when only one file was imported. The prior selection stays when
 nothing of the chosen week is saved and nothing arrives, or when the download is
-cancelled. Downloading a workbook for later use keeps the active week.
+cancelled. Downloading a workbook for later use keeps the active week. When the
+newest week was already the active one and an update stores no file, the update
+failed, and the settings screen says so.
 
 When the summary is imported and its URL has a saved checksum, successfully
 importing only the outstanding station file completes the sync. This operation
