@@ -3,16 +3,23 @@ package com.anpfuel.app.ui.settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -34,11 +41,19 @@ class MapEngineCreditsTest {
         compose.onNodeWithTag("map-engine-credits").assertIsDisplayed().performClick()
         compose.onNodeWithText(activity.getString(R.string.map_attribution)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(MAP_ENGINE_SOURCE).performScrollTo().assertIsDisplayed()
+        val loading = activity.getString(R.string.state_loading)
+        val message = compose.onNodeWithTag("map-engine-notice", useUnmergedTree = true)
+        message.performScrollTo()
         compose.waitUntil(10_000) {
-            runCatching { compose.onNodeWithText(notice).fetchSemanticsNode() }.isSuccess
+            message.fetchSemanticsNode().config[SemanticsProperties.Text].single().text != loading
         }
-        compose.onNodeWithText(notice).performScrollTo().assertIsDisplayed()
+        val layouts = mutableListOf<TextLayoutResult>()
+        message.performScrollTo().assertIsDisplayed().assertTextEquals(notice)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        assertFalse("The notice overflows its layout", layout.hasVisualOverflow)
+        assertEquals(notice.length, layout.getLineEnd(layout.lineCount - 1))
         compose.onNodeWithText(activity.getString(R.string.action_dismiss)).assertIsDisplayed().performClick()
-        compose.onNodeWithTag("map-engine-notice").assertDoesNotExist()
+        message.assertDoesNotExist()
     }
 }

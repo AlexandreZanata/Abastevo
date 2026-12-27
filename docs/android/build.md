@@ -157,6 +157,15 @@ failed or skipped method. An intact report must pass. The named cases are in
 [the device selection](../../scripts/android/device_tests.py) and the negative
 controls run with `python3 -m unittest discover -s scripts/android`.
 
+#### BUC-NAV-10 · Read the complete map notice offline
+
+With double-size text, open the credits and scroll to the attribution and
+source link. Locate the notice by its stable identifier. Only the loading
+message may delay the comparison. A missing node, read error or changed
+text must fail with its own diagnostic. Compare the entire notice, including
+whitespace, with the packaged file. Check that the layout reaches its end
+without overflow and that dismissal remains visible.
+
 ## Release build (signed)
 
 Debug builds are unsigned and suitable for local testing. Release builds require a keystore and signing config.
