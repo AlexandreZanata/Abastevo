@@ -143,6 +143,32 @@ class TrainingConsentDeviceTest {
         compose.runOnIdle {assertEquals(0,decisions)}
     }
 
+    @Test fun doubleFontKeepsTheDocumentAndTheDecisionReachableWithoutConsent() {
+        var decisions = 0
+        compose.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f),
+            ) {
+                AnpFuelTheme(dynamicColor = false) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        TrainingConsentContent(
+                            ConsentHostState(true, caller, document),
+                            TrainingConsentUiState.Content(false, null, null, null, 0, false, false),
+                            { _, _, _ -> decisions++ }, {}, {},
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText(text(R.string.privacy_read_terms)).performScrollTo().performClick()
+        compose.onNodeWithText(document.text).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.privacy_accept_record)).performScrollTo().assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.privacy_finish_reading)).performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText(document.text).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, decisions) }
+    }
+
     private fun containsDialogWindow(view:View):Boolean {
         if(view is DialogWindowProvider) return true
         if(view is ViewGroup) for(i in 0 until view.childCount) {
