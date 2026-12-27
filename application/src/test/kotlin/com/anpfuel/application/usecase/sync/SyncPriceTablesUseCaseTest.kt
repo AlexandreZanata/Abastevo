@@ -2,6 +2,8 @@ package com.anpfuel.application.usecase.sync
 
 import com.anpfuel.application.error.AppError
 import com.anpfuel.application.sync.SyncExecutionLock
+import com.anpfuel.application.usecase.price.GetShownSurveyWeekUseCase
+import com.anpfuel.application.usecase.price.ShownSurveyWeek
 import com.anpfuel.application.usecase.settings.ApplyStationDetailRetentionUseCase
 import com.anpfuel.domain.event.DomainEvent
 import com.anpfuel.domain.event.PriceTableDiscovered
@@ -21,6 +23,7 @@ import com.anpfuel.domain.repository.PriceTableRepository
 import com.anpfuel.domain.repository.PriceTableSyncGateway
 import com.anpfuel.domain.repository.SyncJobRepository
 import com.anpfuel.domain.repository.UserPreferencesRepository
+import com.anpfuel.domain.rule.NewerSurveyWeek
 import com.anpfuel.domain.state.SyncJobState
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.PriceTableType
@@ -547,6 +550,37 @@ class SyncPriceTablesUseCaseTest {
         // The stations are still asked for the next time.
         coVerify(exactly = 0) { priceTableRepository.saveDiscoveredPriceTable(match { it.tableType == PriceTableType.STATION_DETAIL && it.checksum != null }) }
         coVerify(exactly = 2) { userPreferencesRepository.selectSurveyWeek(surveyWeek) }
+    }
+
+    /** B-BR-APP-SURVEY-05 */
+    @Test
+    fun aNewestWeekThatTheConnectionDidNotBringIsToldWithoutChangingTheChoice() = runTest {
+        val pick = manualPicker(withStations = true)
+        val remembered = mutableListOf<PriceTable>()
+        coEvery { priceTableSyncGateway.downloadPriceTable(any()) } throws IOException("No connection")
+        coEvery { priceTableRepository.findPriceTableByUrl(any()) } answers { remembered.find { it.sourceUrl == firstArg() } }
+        coEvery { priceTableRepository.saveDiscoveredPriceTable(any()) } answers { remembered += firstArg<PriceTable>() }
+        coEvery { priceTableRepository.getDownloadedPriceTables() } answers { remembered.toList() }
+        coEvery { priceTableRepository.getImportedPriceSurveys() } returns listOf(
+            PriceSurvey.restore(DomainId.forSurveyWeek(previousWeek), previousWeek, Instant.EPOCH, Instant.EPOCH),
+        )
+
+        repeat(2) {
+            assertInstanceOf(
+                SelectWeekAndSyncResult.Failed::class.java,
+                pick(entry, SurveyWeekSelectionMode.LATEST, SyncRequestSource.SCHEDULED),
+            )
+        }
+
+        assertEquals(listOf(summaryUrl to null, stationUrl to null), remembered.map { it.sourceUrl to it.checksum })
+        assertEquals(
+            ShownSurveyWeek(
+                week = previousWeek,
+                newer = NewerSurveyWeek(surveyWeek, NewerSurveyWeek.Reason.UNREADABLE),
+            ),
+            GetShownSurveyWeekUseCase(userPreferencesRepository, priceTableRepository, syncJobRepository)(),
+        )
+        coVerify(exactly = 0) { userPreferencesRepository.selectSurveyWeek(any()) }
     }
 
     @Test

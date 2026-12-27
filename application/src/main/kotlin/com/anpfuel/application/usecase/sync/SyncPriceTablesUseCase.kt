@@ -190,6 +190,7 @@ class SyncPriceTablesUseCase(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
+                rememberUnreachable(table, error)
                 lastFailure = error
                 null
             }
@@ -237,7 +238,15 @@ class SyncPriceTablesUseCase(
         return completeSync(outcome, lastError, events, weekImportedOrActivated = summaryImported || activation != null)
     }
 
-    /** Only a file that was read and refused is remembered: a sync that stopped before says nothing of it. */
+    /** B-BR-APP-SURVEY-05: without a checksum the file is still to come, and the screens can say which week it is of. */
+    private suspend fun rememberUnreachable(table: PriceTable, error: Throwable) {
+        if (AppErrorResolver.fromThrowable(error) != AppError.SyncNetworkError) return
+        if (priceTableRepository.findPriceTableByUrl(table.sourceUrl) == null) {
+            priceTableRepository.saveDiscoveredPriceTable(table.copy(checksum = null))
+        }
+    }
+
+    /** Only a file that was read and refused gets its checksum here: an import that stopped before says nothing of it. */
     private suspend fun importTable(table: PriceTable): PriceTableImported.Payload = try {
         when (table.tableType) {
             PriceTableType.WEEKLY_SUMMARY -> priceTableSyncGateway.importWeeklySummary(table)

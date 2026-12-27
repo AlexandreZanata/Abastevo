@@ -147,7 +147,9 @@ files are independent: one that fails does not hold the other one, and the file
 that was stored makes its week available. Save a checksum after its own import
 is confirmed or after that file was read and refused, never for a download or a
 write that stopped. On retry, a saved checksum must match that same workbook and
-its locally imported dataset. When no file of the week is on the device, the
+its locally imported dataset. A file that the connection did not bring is
+remembered without a checksum: it stays pending, and its week can be told
+([B-BR-APP-SURVEY-05](#reading-the-files-of-anp)). When no file of the week is on the device, the
 previous selection stays.
 
 **B-BR-WEEK-STATIONS-01 / BUC-WEEK-STATIONS-01 (UC-007).** The rows of a
@@ -272,7 +274,8 @@ weeks on the phone stay as they are.
   and the dates are always the ones of the prices below them, also in the week
   chip and on the map. When the averages of a newer week could not be downloaded
   or used, or only its stations came, the home screen says in one sentence what
-  happened and which week is shown. It says nothing while the file is on its way
+  happened and which week is shown, also when nothing of the newer week came and
+  the chosen week did not change. It says nothing while the file is on its way
   or when the driver went back to an older week. With the automatic update on, a
   refused summary is asked for again at every start of the app and once a day; a
   refused station file only when the driver updates by hand. A file that stopped

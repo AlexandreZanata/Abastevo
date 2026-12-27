@@ -20,25 +20,25 @@ data class NewerSurveyWeek(val week: SurveyWeek, val reason: Reason) {
 object NewerSurveyWeekRule {
 
     /**
-     * [downloaded] are the files that reached the phone, stored or not. Nothing is said when the driver went back to an
-     * older week, nor before the first week is stored.
+     * [requested] are the files that were asked for: stored, refused or, without a checksum, not downloaded. Nothing is
+     * said when the driver went back to an older week, nor before the first week is stored.
      */
     fun find(
         activeSurveyWeek: SurveyWeek?,
         importedSurveys: List<PriceSurvey>,
-        downloaded: List<PriceTable>,
+        requested: List<PriceTable>,
     ): NewerSurveyWeek? {
         val shown = DefaultSurveyWeekRule.selectDefault(importedSurveys) ?: return null
         if (ActiveSurveyWeekRule.resolveDisplayWeek(activeSurveyWeek, importedSurveys) != shown) return null
 
-        val refused = downloaded.filter { it.tableType == PriceTableType.WEEKLY_SUMMARY && it.checksum != null }
+        val unreadable = requested.filter { it.tableType == PriceTableType.WEEKLY_SUMMARY }
             .map { NewerSurveyWeek(it.surveyWeek, NewerSurveyWeek.Reason.UNREADABLE) }
         val onlyStations = importedSurveys.filterNot { it.hasSummaryData }
             .map { NewerSurveyWeek(it.surveyWeek, NewerSurveyWeek.Reason.ONLY_STATIONS) }
         val neverArrived = listOfNotNull(activeSurveyWeek)
             .map { NewerSurveyWeek(it, NewerSurveyWeek.Reason.UNREADABLE) }
         // For one week the first reason counts.
-        return (refused + onlyStations + neverArrived)
+        return (unreadable + onlyStations + neverArrived)
             .filter { it.week.endDate > shown.endDate }
             .maxByOrNull { it.week.endDate }
     }

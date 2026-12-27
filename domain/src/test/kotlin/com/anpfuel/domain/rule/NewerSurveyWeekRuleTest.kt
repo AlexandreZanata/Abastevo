@@ -28,6 +28,13 @@ class NewerSurveyWeekRuleTest {
     }
 
     @Test
+    fun aNewerWeekThatTheConnectionDidNotBringIsToldWhileTheChoiceStays() {
+        val found = NewerSurveyWeekRule.find(shown, stored, listOf(summary(newest).copy(checksum = null), summary(shown)))
+
+        assertEquals(NewerSurveyWeek(newest, Reason.UNREADABLE), found)
+    }
+
+    @Test
     fun aChosenNewestWeekWithoutAnyFileIsTold() {
         assertEquals(NewerSurveyWeek(newest, Reason.UNREADABLE), NewerSurveyWeekRule.find(newest, stored, emptyList()))
     }
