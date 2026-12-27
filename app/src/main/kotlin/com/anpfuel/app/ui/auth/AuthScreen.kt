@@ -33,9 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -111,7 +109,6 @@ fun AuthRoute(
     }
     BackHandler(enabled = canReturnToEntry || canCancelEdit, onBack = onBack)
     SecureAccountWindow()
-    var showDeleteConfirm by remember { mutableStateOf(false) }
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -150,7 +147,7 @@ fun AuthRoute(
                     SignedInAccountContent(
                         state = state,
                         viewModel = viewModel,
-                        onDelete = { showDeleteConfirm = true; viewModel.onDeletionAsked() },
+                        onDelete = { viewModel.onDeletionAsked(state.accountId) },
                         googleEnabled = googleEnabled,
                     )
                     Button(onClick = onNavigateBack, modifier = Modifier.fillMaxWidth()) {
@@ -168,16 +165,6 @@ fun AuthRoute(
                 }
             }
         }
-    }
-    if (showDeleteConfirm) {
-        ConfirmAccountDeletion(
-            coins = viewModel.coinsToErase.collectAsStateWithLifecycle().value,
-            onDismiss = { showDeleteConfirm = false },
-            onConfirm = {
-                showDeleteConfirm = false
-                viewModel.onDeleteAccount()
-            },
-        )
     }
 }
 

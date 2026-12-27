@@ -14,6 +14,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -50,6 +51,7 @@ class ProfileHeaderViewModel @Inject constructor(
 
     private var currentAccountId: String? = null
     private var loadedBytesRef: ByteArray? = null
+    private var decodeJob: Job? = null
     private var avatarJob: Job? = null
     private var premiumJob: Job? = null
     private var lastPremiumFailureAtMillis: Long = 0L
@@ -58,31 +60,27 @@ class ProfileHeaderViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             photoCache.version.collect {
-                val accountId = sessions.load()?.accountId ?: return@collect
-                if (accountId == currentAccountId) {
-                    applyCachedOwner(accountId)
-                }
+                val accountId = currentAccountId ?: return@collect
+                if (sessions.load()?.accountId == accountId) applyCachedOwner(accountId) else resetOwner(null)
             }
         }
     }
 
+    private fun resetOwner(accountId: String?) {
+        avatarJob?.cancel()
+        premiumJob?.cancel()
+        decodeJob?.cancel()
+        currentAccountId = accountId
+        loadedBytesRef = null
+        lastPremiumFailureAtMillis = 0L
+        lastAvatarFailureAtMillis = 0L
+        mutable.value = ProfileHeaderUiState()
+    }
+
     fun refresh() {
         val accountId = sessions.load()?.accountId
-        if (accountId == null) {
-            currentAccountId = null
-            loadedBytesRef = null
-            avatarJob?.cancel()
-            premiumJob?.cancel()
-            mutable.value = ProfileHeaderUiState()
-            return
-        }
-        if (currentAccountId != accountId) {
-            currentAccountId = accountId
-            loadedBytesRef = null
-            lastPremiumFailureAtMillis = 0L
-            lastAvatarFailureAtMillis = 0L
-            mutable.value = ProfileHeaderUiState()
-        }
+        if (currentAccountId != accountId) resetOwner(accountId)
+        if (accountId == null) return
         val now = System.currentTimeMillis()
         applyCachedOwner(accountId)
         maybeFetchOwner(accountId, now)
@@ -90,21 +88,28 @@ class ProfileHeaderViewModel @Inject constructor(
     }
 
     private fun applyCachedOwner(accountId: String) {
-        val snapshot = photoCache.getOwnerSnapshot(accountId) ?: return
-        val bytes = snapshot.photoBytes?.takeIf { snapshot.profile.hasPhoto }
-        if (bytes === loadedBytesRef && mutable.value.hasPhoto == snapshot.profile.hasPhoto) return
-        if (bytes == null) {
-            loadedBytesRef = null
-            mutable.value = mutable.value.copy(avatarBitmap = null, hasPhoto = snapshot.profile.hasPhoto)
-            return
-        }
-        viewModelScope.launch {
-            val decoded = runCatching { codec.display(bytes, thumbnail = false) }.getOrNull()
-            if (sessions.load()?.accountId != accountId) return@launch
-            if (decoded != null) {
-                loadedBytesRef = bytes
-                mutable.value = mutable.value.copy(avatarBitmap = decoded, hasPhoto = true)
+        val snapshot = photoCache.getOwnerSnapshot(accountId)
+        val hasPhoto = snapshot?.profile?.hasPhoto == true
+        val bytes = snapshot?.photoBytes?.takeIf { hasPhoto }
+        if (bytes === loadedBytesRef && mutable.value.hasPhoto == hasPhoto) return
+        decodeJob?.cancel()
+        loadedBytesRef = bytes
+        mutable.value = mutable.value.copy(avatarBitmap = null, hasPhoto = hasPhoto)
+        if (bytes == null) return
+        decodeJob = viewModelScope.launch {
+            val decoded = try {
+                codec.display(bytes, thumbnail = false)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
             }
+            ensureActive()
+            if (sessions.load()?.accountId != accountId || photoCache.getOwnerSnapshot(accountId)?.photoBytes !== bytes) {
+                return@launch
+            }
+            if (decoded == null) loadedBytesRef = null
+            mutable.value = mutable.value.copy(avatarBitmap = decoded)
         }
     }
 
@@ -122,15 +127,19 @@ class ProfileHeaderViewModel @Inject constructor(
                 } else {
                     drivers.mine().profile
                 }
+                ensureActive()
                 if (sessions.load()?.accountId != accountId) return@launch
                 if (profile.hasPhoto && photoCache.getOwnerSnapshot(accountId)?.photoBytes == null) {
                     drivers.photo(profile)
                 }
+                ensureActive()
                 if (sessions.load()?.accountId != accountId) return@launch
                 applyCachedOwner(accountId)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                ensureActive()
+                if (sessions.load()?.accountId != accountId) return@launch
                 lastAvatarFailureAtMillis = System.currentTimeMillis()
             }
         }
@@ -147,12 +156,15 @@ class ProfileHeaderViewModel @Inject constructor(
         premiumJob = viewModelScope.launch {
             try {
                 val snapshot = premiumStatus.invoke()
+                ensureActive()
                 if (sessions.load()?.accountId != accountId || snapshot.accountId != accountId) return@launch
                 premiumCache.put(snapshot, System.currentTimeMillis())
                 mutable.value = mutable.value.copy(isPremium = snapshot.status.canUsePaidCapabilities)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                ensureActive()
+                if (sessions.load()?.accountId != accountId) return@launch
                 lastPremiumFailureAtMillis = System.currentTimeMillis()
                 mutable.value = mutable.value.copy(isPremium = false)
             }

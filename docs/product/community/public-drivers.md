@@ -67,6 +67,11 @@ pixels per side. Only the pixels inside the square are encoded; the rest of the
 selection never leaves the device. The preview shows that exact square, and
 B-BR-DRIVER-PHOTO-01 still governs publication.
 
+When Perfil reopens, keep only the current owner's latest photo. Replacing
+or removing it invalidates a decode in progress. A failed request for a
+previous owner must never delay a new owner's photo or Premium check or
+clear a badge the server already verified for that new owner.
+
 B-BR-DRIVER-PHOTO-06. A published photo stays available until its owner
 replaces or removes it, moderation removes it or the account is deleted. No
 storage lifecycle expires `driver-photos/` objects; only the cleanup pass of

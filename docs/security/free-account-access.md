@@ -234,6 +234,19 @@ an established provider flow that issues a session:
   after deletion at the latest. The queue keeps no account, subject or
   email.
 
+B-BR-EMP-783 and SEC04-D. A pending Android sign-out belongs to the
+displayed owner. If that account changes, skip the pending send and purge,
+close the prompt and reload the current session. Check the expected owner
+under the auth lock before clearing credentials or revoking a session.
+Continue to erase the original owner's local queue before signing out.
+
+BUC-A04. An Android deletion confirmation belongs to the displayed account.
+A change of owner or sign-out invalidates the dialog and any outstanding
+wallet answer. Confirm once. Before issuing a deletion, check the expected
+owner inside the same operation lock as session refresh and deletion. A
+mismatch must never delete or clear the replacement account. Refreshing a
+token for the same account preserves the confirmation.
+
 For account deletion, the iOS client requires a deletion receipt with
 `status: deleted` and `erasure_requested: true` before it confirms the request
 and purges the local owner data. A transport failure keeps local data

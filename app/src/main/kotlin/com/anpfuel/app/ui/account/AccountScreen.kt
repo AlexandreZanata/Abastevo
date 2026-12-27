@@ -115,7 +115,6 @@ fun AccountScreen(
     LaunchedEffect(authState.step, authState.profile) {
         authViewModel.resumePublicNameConfirmation()
     }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
     var showDriverPhoto by rememberSaveable { mutableStateOf(false) }
     if (showDriverPhoto) {
         // B-BR-DRIVER-PHOTO-05: the same page as Community › Contributor ranking › My public profile.
@@ -242,21 +241,11 @@ fun AccountScreen(
             SignedInAccountContent(
                 state = authState,
                 viewModel = authViewModel,
-                onDelete = { showDeleteConfirm = true; authViewModel.onDeletionAsked() },
+                onDelete = { authViewModel.onDeletionAsked(authState.accountId) },
                 googleEnabled = googleEnabled,
                 onOpenDriverPhoto = { showDriverPhoto = true },
             )
         }
-    }
-    if (showDeleteConfirm) {
-        ConfirmAccountDeletion(
-            coins = authViewModel.coinsToErase.collectAsStateWithLifecycle().value,
-            onDismiss = { showDeleteConfirm = false },
-            onConfirm = {
-                showDeleteConfirm = false
-                authViewModel.onDeleteAccount()
-            },
-        )
     }
 }
 
@@ -269,6 +258,14 @@ internal fun SignedInAccountContent(
     googleEnabled: Boolean = BuildConfig.GOOGLE_SERVER_CLIENT_ID.isNotBlank(),
     onOpenDriverPhoto: (() -> Unit)? = null,
 ) {
+    val deletion by viewModel.deletionQuestion.collectAsStateWithLifecycle()
+    deletion?.takeIf { it.accountId == state.accountId }?.let { question ->
+        ConfirmAccountDeletion(
+            coins = viewModel.coinsToErase.collectAsStateWithLifecycle().value,
+            onDismiss = { viewModel.dismissDeletion(question) },
+            onConfirm = { viewModel.onDeleteAccount(question) },
+        )
+    }
     val signOut by viewModel.signOutQuestion.collectAsStateWithLifecycle()
     signOut?.let { SignOutDialog(it, viewModel::onSignOutSend, viewModel::onSignOutLeave, viewModel::onSignOutCancel) }
     Text(
@@ -334,7 +331,7 @@ internal fun SignedInAccountContent(
             ProfileActionRow(
                 icon = Icons.Default.Logout,
                 title = stringResource(R.string.auth_logout),
-                onClick = viewModel::onLogout,
+                onClick = { viewModel.onLogout(state.accountId) },
             )
             HorizontalDivider()
             ProfileActionRow(
