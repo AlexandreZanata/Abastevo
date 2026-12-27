@@ -600,7 +600,7 @@
       "reviewed": {
         "change": "b7b407721505",
         "as": "pending",
-        "why": "Check the vehicle position at low speeds, stable zoom, fresh turns after signal loss and recoverable recalculation. Reserve a visible road area in landscape."
+        "why": "Distinguish same-named route search choices by locality when available. Verify that the selected point keeps its locality in the route editor."
       }
     },
     "navigation": {
@@ -2822,6 +2822,13 @@
       "what": "Check the vehicle position at low speeds, stable zoom, fresh turns after signal loss and recoverable recalculation. Reserve a visible road area in landscape.",
       "risk": "high",
       "since": "79cd10795"
+    },
+    {
+      "unit": "map",
+      "state": "pending",
+      "what": "Distinguish same-named route search choices by locality when available. Verify that the selected point keeps its locality in the route editor.",
+      "risk": "medium",
+      "since": "30d3f7933"
     },
     {
       "unit": "map",
