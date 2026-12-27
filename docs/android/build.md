@@ -142,8 +142,9 @@ scripts/android/emulator.sh stop
 
 CI must see passing device results for both first use and a returning driver.
 A successful first launch cannot stand in for reaching a station offline. Check
-each named method for the station handoff, the route preview and turn list,
-the narrow-screen EV planner and the packaged map credits. These screens use
+each named method for the station handoff, the company address after a
+rotation, the route preview and turn list, the narrow-screen EV planner and
+the packaged map credits. These screens use
 synthetic data and require neither a map download nor an external application.
 
 #### BUC-NAV-09 · Detect a partial Android device report

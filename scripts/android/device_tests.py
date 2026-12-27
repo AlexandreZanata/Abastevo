@@ -27,6 +27,10 @@ APP_JOURNEYS = {
         'cardWithoutAFix',
         'cardWithDeniedPermission',
     ),
+    'com.anpfuel.app.ui.map.CompanyAddressRouteTest': (
+        'aCompanyAddressSurvivesRotationAndIsGoneAfterProcessDeath',
+        'aPublicStationAddressAlsoReturnsAfterProcessDeath',
+    ),
     'com.anpfuel.app.ui.map.MapRouteOverlayInstrumentedTest': (
         'deniedLocationAnnouncesFailureAndRequiresExplicitBrowserFallbackAtDoubleFontSize',
         'missingMapUsesTheSameRegionNameAsDownloadsWithoutInventingAnEstimate',

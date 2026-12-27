@@ -28,7 +28,7 @@ class SelectionTests(unittest.TestCase):
         self.assertLessEqual(migrations, device_tests.selected('data'))
 
     def test_offline_route_and_accessibility_screens_run_on_the_phone(self):
-        for name in ('map.HomeRouteHandoffTest', 'map.MapRouteOverlayInstrumentedTest',
+        for name in ('map.HomeRouteHandoffTest', 'map.CompanyAddressRouteTest', 'map.MapRouteOverlayInstrumentedTest',
                      'map.EvTripSectionAccessibilityTest', 'map.RouteSearchSectionInstrumentedTest',
                      'settings.MapEngineCreditsTest'):
             self.assertIn('com.anpfuel.app.ui.' + name, device_tests.APP)
