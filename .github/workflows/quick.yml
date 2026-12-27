@@ -95,6 +95,16 @@ jobs:
             sudo apt-get install -y -qq --no-install-recommends python3-yaml
           }
           python3 -c 'import yaml; print("PyYAML", yaml.__version__)'
+      - name: Ensure distribution cryptography for the map data reader
+        # scripts/maps/map_data.py checks the signature of a map distribution.
+        # Install the Ubuntu package only when absent.
+        if: matrix.part == 'repository'
+        run: |
+          python3 -c 'import cryptography' 2>/dev/null || {
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends python3-cryptography
+          }
+          python3 -c 'import cryptography; print("cryptography", cryptography.__version__)'
       - name: Bounded integration gate
         run: make quick-verify PART=${{ matrix.part }}
       - name: What the iPhone app still lacks
