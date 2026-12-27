@@ -1,6 +1,7 @@
 package com.anpfuel.maps.engine
 
 import com.anpfuel.domain.routing.GuidancePolicy
+import com.anpfuel.domain.routing.NavigationFixPolicy
 
 /** A matcher disagreement may precede an SDK rebuild, but cannot by itself replace the road geometry. */
 internal class RerouteClock {
@@ -33,7 +34,7 @@ internal class RerouteClock {
         if (!deviation || !onRoute || rebuild || !advanced) {
             confirmations = 0
         } else {
-            if (confirmations == 0 || nowNanos - lastConfirmation !in 1..CONFIRMATION_WINDOW_NANOS) {
+            if (confirmations == 0 || nowNanos - lastConfirmation !in 1..NavigationFixPolicy.MAX_AGE_NANOS) {
                 firstConfirmation = nowNanos
                 confirmations = 0
             }

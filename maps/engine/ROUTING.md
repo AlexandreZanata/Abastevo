@@ -61,11 +61,13 @@ outside observations over at least 1.5 s confirm a deviation. Two close
 observations at least 0.5 s apart restore snapping. Hold progress during the
 deviation. If only the matcher reports a deviation and three consecutive fresh
 SDK updates over at least two seconds confirm OnRoute, resume the native
-instructions and progress. A stopped car cannot give that confirmation, since
-its progress does not advance. While it is below 1 m/s, the SDK reports OnRoute
-and the observed position is within max(30 m, accuracy) of the road, keep the
-instruction on screen instead of counting towards a failed recalculation. That
-is the SDK's own matching limit. Beyond it the old instruction could belong to
+instructions and progress. Updates count as consecutive up to the 15 s
+freshness limit, because some devices report a position only every few seconds.
+A stopped car cannot give that confirmation, since its progress does not
+advance. While it is below 1 m/s, the SDK reports OnRoute and the observed
+position is within max(30 m, accuracy) of the road, keep the instruction on
+screen instead of counting towards a failed recalculation. That is the SDK's
+own matching limit. Beyond it the old instruction could belong to
 another street, so the pause stays. The position of a stopped car can also
 settle behind the place it reached. Measure its distance to the last 100 m of
 road already driven as well, without moving progress back. A native detour

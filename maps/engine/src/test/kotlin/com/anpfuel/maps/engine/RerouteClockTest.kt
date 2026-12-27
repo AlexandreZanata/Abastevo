@@ -68,6 +68,27 @@ class RerouteClockTest {
         assertTrue(paused(14, 25.5))
     }
 
+    @Test fun slowPositionUpdatesAlsoEndAFalseDeviation() {
+        val millisecond = 1_000_000L
+        for (interval in listOf(1_000L, 2_000L, 2_100L, 3_000L, 5_000L, 15_000L)) {
+            val timer = RerouteClock()
+            fun paused(i: Long): Boolean {
+                timer.update(false, true, i * interval * millisecond, onRoute = true, nativePercent = i.toDouble())
+                return timer.pauseForDeviation
+            }
+            assertTrue(paused(1), "$interval ms")
+            assertTrue(paused(2), "$interval ms")
+            assertFalse(paused(3), "$interval ms")
+            assertFalse(paused(4), "$interval ms")
+        }
+        // One millisecond past the freshness limit is a lost signal.
+        val timer = RerouteClock()
+        for (i in 1L..10L) {
+            timer.update(false, true, i * 15_001L * millisecond, onRoute = true, nativePercent = i.toDouble())
+            assertTrue(timer.pauseForDeviation)
+        }
+    }
+
     @Test fun aStoppedCarOnTheRouteNeverReachesTheFailedRecalculation() {
         val timer = RerouteClock()
         val second = 1_000_000_000L
