@@ -266,6 +266,20 @@ void cameraBands() {
     }
 }
 
+// The camera keeps this zoom beside the line, so it must follow the speed there too.
+void zoomBesideTheLine() {
+    Navigator n;
+    assert(n.bind({point(0), point(5000)}, 5000));
+    assert(feed(n, 1, point(4), 4).zoom == 18);
+    int last = 18;
+    for (int t = 2; t <= 40; ++t) {
+        const auto f = feed(n, t, point(4 + 28 * (t - 1), 16), 28);
+        assert(!f.snapped && !f.offRoute && f.zoom <= last);
+        last = f.zoom;
+    }
+    assert(last == 15);
+}
+
 void retracedStreet() {
     auto replay = [](int seconds, int speed, int bearing, int east = 58) {
         Navigator n;
@@ -477,6 +491,7 @@ int main(int argc, char**) {
     stoppedBehindItsProgress();
     courseContinuity();
     cameraBands();
+    zoomBesideTheLine();
     retracedStreet();
     firstMovingFixPrefersEarlierParallelPassageWithMatchingCourse();
     relocation();

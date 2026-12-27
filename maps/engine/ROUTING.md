@@ -67,12 +67,12 @@ A stopped car cannot give that confirmation, since its progress does not
 advance. While it is below 1 m/s, the SDK reports OnRoute and the observed
 position is within max(30 m, accuracy) of the road, keep the instruction on
 screen instead of counting towards a failed recalculation. That is the SDK's
-own matching limit. Beyond it the old instruction could belong to
-another street, so the pause stays. The position of a stopped car can also
-settle behind the place it reached. Measure its distance to the last 100 m of
-road already driven as well, without moving progress back. A native detour
-always takes precedence. Smooth heading around true north and adapt guidance
-framing to speed. Look ahead along the road up to the last vertex.
+own matching limit. Beyond it the old instruction could belong to another
+street, so the pause stays. The position of a stopped car can also settle
+behind the place it reached. Measure its distance to the last 100 m of road
+already driven as well, without moving progress back. A native detour always
+takes precedence. Smooth heading around true north and adapt guidance framing
+to speed. Look ahead along the road up to the last vertex.
 
 When a moving fix projects exactly onto a junction shared by consecutive
 edges, the outgoing edge owns the turn. Keep a fix just before it on the
@@ -266,11 +266,11 @@ fix, a pause or a replacement therefore restores the visible directions and
 speaks its own cue. Never ask for a cue for a refused, superseded or expired
 fix, for a road replaced while waiting, or during a pause, because an unspoken
 cue is lost. The exception is a rebuild in progress. There the SDK only
-answers with its recalculation notice, which is discarded. Stop speech that belongs to the previous road before speaking on the
-new one. Never resurface a cached progress snapshot past its freshness limit.
-Preserve the completed share of the trip when switching between native and
-matched progress. After a rebuild, scale only the remaining share from the
-new road position.
+answers with its recalculation notice, which is discarded. Stop speech that
+belongs to the previous road before speaking on the new one. Never resurface a
+cached progress snapshot past its freshness limit. Preserve the completed share
+of the trip when switching between native and matched progress. After a
+rebuild, scale only the remaining share from the new road position.
 Reject invalid native percentages, distances or times before updating this
 share. The SDK alone announces arrival.
 
@@ -278,6 +278,11 @@ At rest, displacement within the combined uncertainty of the last anchor
 and current fix cannot advance the car. Preserve its heading without a
 credible moving sample. Use a one metre per second margin around automatic
 zoom transitions to prevent alternating camera commands near a threshold.
+Keep the zoom for the current speed when the car leaves the snap radius too.
+Only the camera centre changes to the observed position. A fixed zoom there
+would alternate with the speed zoom beside a line drawn some metres off, and
+the last zoom would stay wrong after a change of speed. Use a fixed level only
+without a matcher.
 When two visits to a retraced street are within snapping range, prefer the
 earlier one unless movement and course both support reaching the reverse leg
 in the elapsed time. Where accuracy distinguishes a separate return carriageway,
@@ -286,9 +291,9 @@ score that lane independently.
 BUC-NAV-06. Replay a missed turn, identical SDK status, signal gaps, a route
 replacement with and without a callback, stale fixes across that replacement,
 a car stopped for 90 s on the road, beside it and behind its last progress, and
-a return leg after missed samples. Verify that the first
-reliable update restores visual instructions and speaks the cue the SDK gives
-for that position, also when the next turn on a new road is already close.
+a return leg after missed samples. Verify that the first reliable update
+restores visual instructions and speaks the cue the SDK gives for that
+position, also when the next turn on a new road is already close.
 Stop, a change of user, a disabled provider and a road replaced during the
 wait must speak nothing. Progress never retreats and stopping clears all
 guidance state. Check both the C++ matcher contracts and Kotlin session tests,
