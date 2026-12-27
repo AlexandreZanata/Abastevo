@@ -2,6 +2,8 @@ package com.anpfuel.data.repository
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.anpfuel.data.local.AccountRows
+import com.anpfuel.data.local.AnpFuelDatabase
 import com.anpfuel.data.local.preferences.DriverDayStore
 import com.anpfuel.data.remote.ApiEnvironment
 import com.anpfuel.domain.map.saved.SavedOwner
@@ -14,8 +16,9 @@ import javax.inject.Singleton
 import kotlinx.coroutines.runBlocking
 
 /**
- * What this phone keeps for one account and does not need to send: price alerts, day estimates, saved places,
- * route plans and recorded trips. It goes away only when the server erased the account. Signing out keeps it.
+ * What this phone keeps for one account: price alerts, day estimates, saved places, route plans, recorded trips,
+ * driver records and entries that were still to be sent. It goes away only when the server erased the account.
+ * Signing out keeps it.
  */
 @Singleton
 class ErasedAccountData internal constructor(
@@ -29,6 +32,7 @@ class ErasedAccountData internal constructor(
         @Named("apiOrigin") environment: ApiEnvironment,
         radars: PriceRadarStore,
         saved: SavedPrivateStore,
+        database: AnpFuelDatabase,
     ) : this(
         environment.origin,
         { context.getSharedPreferences("erased_accounts_v1", Context.MODE_PRIVATE) },
@@ -36,6 +40,7 @@ class ErasedAccountData internal constructor(
             { owner -> radars.erase(owner) },
             { owner -> check(DriverDayStore.erase(context, owner.owner)) { "day estimates kept" } },
             { owner -> saved.clearOwner(owner) },
+            { owner -> AccountRows.erase(database, owner.owner, owner.origin) },
         ),
     )
 

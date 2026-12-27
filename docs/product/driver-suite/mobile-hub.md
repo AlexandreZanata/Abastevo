@@ -108,4 +108,5 @@ the saved calculation. Offer a way to clear it. Never sync or back it up.
 What was typed and not saved survives rotation and leaving the page, in memory
 only, per vehicle and for the account that typed it; another account never sees
 it. When the server confirms that an account was deleted, erase its saved
-calculations for every vehicle. Signing out keeps them.
+calculations, shifts, earnings, payouts, goals, ledger entries and unsent
+records for every vehicle. Signing out keeps them.
