@@ -3,12 +3,15 @@ package com.anpfuel.maps.engine
 import com.anpfuel.domain.routing.NavigationFix
 import com.anpfuel.domain.routing.NavigationFixPolicy
 import com.anpfuel.domain.routing.NavigationProgress
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 
 /** Main-thread session. Only the read-only, speech-free snapshot crosses threads. */
 internal class GuidanceContinuity {
     private class Snapshot(val timestamp: Long, val progress: NavigationProgress)
 
     @Volatile private var snapshot: Snapshot? = null
+    private var interruption = 0L
     private var lastFix: NavigationFix? = null
     private var muteNext = false
     private var completed = 0.0
@@ -28,12 +31,47 @@ internal class GuidanceContinuity {
         return true
     }
 
+    /**
+     * The pinned SDK posts routing work from a worker back to Main. Reading
+     * inside the JNI submission call necessarily observes the previous fix.
+     * Give that queue a turn without blocking Main or relying on a visible
+     * surface. The SDK has no per-fix acknowledgement. Keep the read inside
+     * the first 200 ms extrapolation period under normal scheduling.
+     */
+    suspend fun awaitNativeUpdate(
+        fix: NavigationFix,
+        ready: () -> Boolean = { true },
+        clock: () -> Long,
+    ): Boolean {
+        val epoch = interruption
+        fun current() = lastFix === fix && interruption == epoch
+        try {
+            // A moving fix can still be in flight after one window. Sample
+            // only progress while waiting. A stopped car or quantized SDK
+            // position can legitimately stay unchanged, so bound the wait.
+            for (attempt in 1..4) {
+                delay(40L)
+                if (!current()) return false
+                if (!hasFreshFix(clock())) {
+                    interrupt()
+                    return false
+                }
+                if (ready()) break
+            }
+        } catch (cancelled: CancellationException) {
+            if (current()) interrupt()
+            throw cancelled
+        }
+        return current()
+    }
+
     fun hasFreshFix(nowNanos: Long): Boolean {
         val accepted = lastFix ?: return false
         return nowNanos - accepted.elapsedRealtimeNanos in 0..NavigationFixPolicy.MAX_AGE_NANOS
     }
 
     fun interrupt() {
+        interruption++
         snapshot = null
         muteNext = true
     }
@@ -95,6 +133,7 @@ internal class GuidanceContinuity {
     }
 
     fun reset() {
+        interruption++
         snapshot = null
         lastFix = null
         muteNext = false

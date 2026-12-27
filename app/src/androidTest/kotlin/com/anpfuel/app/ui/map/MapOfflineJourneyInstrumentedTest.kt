@@ -23,6 +23,8 @@ import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -197,9 +199,8 @@ class MapOfflineJourneyInstrumentedTest {
         assertTrue("guidance starts offline", started)
         try {
             val now = android.os.SystemClock.elapsedRealtimeNanos()
-            var feed: com.anpfuel.maps.engine.GuidanceFeed? = null
-            instrumentation.runOnMainSync {
-                feed = engine.feedGuidanceFix(NavigationFix(-25.4295, -49.2719, 5f, System.currentTimeMillis(), now), now)
+            val feed = runBlocking(Dispatchers.Main.immediate) {
+                engine.feedGuidanceFix(NavigationFix(-25.4295, -49.2719, 5f, System.currentTimeMillis(), now), now)
             }
             assertNotNull("a good synthetic fix advances native guidance", feed?.progress)
         } finally {

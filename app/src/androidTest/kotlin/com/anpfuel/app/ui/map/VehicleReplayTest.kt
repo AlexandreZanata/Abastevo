@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -32,6 +33,8 @@ import kotlin.math.hypot
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -110,6 +113,7 @@ class VehicleReplayTest {
             var matches = 0
             var recentered = false
             var captured = false
+            val immediateTurns = mutableSetOf<String>()
             loop@ for ((a, b) in preview.geometry.zipWithNext()) {
                 val dy = b.latitude - a.latitude
                 val dx = (b.longitude - a.longitude) * cos(Math.toRadians(a.latitude))
@@ -128,11 +132,13 @@ class VehicleReplayTest {
                         4f, System.currentTimeMillis(), timestamp, speedMetersPerSecond = (meters / n).toFloat(),
                         bearingDegrees = if (course == 0f) 360f else course,
                     )
-                    instrumentation.runOnMainSync {
+                    runBlocking(Dispatchers.Main.immediate) {
                         val feed = checkNotNull(engine.feedGuidanceFix(fix, timestamp))
                         if (feed.matchingRoad) matches++
                         state.value = state.value.advance(feed, System.currentTimeMillis())
                     }
+                    // Advance Compose even on fixes without a screenshot.
+                    compose.waitForIdle()
                     count++
                     if (count == 12) assertTrue("car matched the street geometry", matches >= 5)
                     if (count < 12 || state.value.progress == null || state.value.instructionsPaused) continue
@@ -140,7 +146,15 @@ class VehicleReplayTest {
                         compose.onNodeWithTag("guidance-recenter").performClick()
                         recentered = true
                     }
-                    if (count % 2 != 0) continue
+                    val progress = checkNotNull(state.value.progress)
+                    if (progress.turnMeters < 1 && progress.direction != "NO_TURN") {
+                        compose.onNodeWithTag("guidance-turn-distance", useUnmergedTree = true)
+                            .assertIsDisplayed().assertTextEquals(app.getString(com.anpfuel.app.R.string.drive_now))
+                        immediateTurns.add(progress.nextStreet)
+                    }
+                    if (captured && immediateTurns.size >= 2) break@loop
+                    if (captured || count % 2 != 0) continue
+                    compose.waitForIdle()
                     val image = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
                     try {
                         if (!renderedVehicleOnRoute(readFrame(image), image.width, image.height)) continue
@@ -151,13 +165,14 @@ class VehicleReplayTest {
                             assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, out))
                         }
                         captured = true
-                        break@loop
+                        if (immediateTurns.size >= 2) break@loop
                     } finally {
                         image.recycle()
                     }
                 }
             }
             assertTrue("expected the vehicle and route in one live map frame after $count fixes", captured)
+            assertTrue("both distinct intersections must display the immediate cue", immediateTurns.size >= 2)
             assertTrue(state.value.progress != null && !state.value.instructionsPaused)
             compose.onNodeWithTag("guidance-overview").performClick()
             compose.onNodeWithTag("guidance-recenter").performClick()

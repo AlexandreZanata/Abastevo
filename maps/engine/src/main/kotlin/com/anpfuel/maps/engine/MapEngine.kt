@@ -132,7 +132,8 @@ interface MapEngine : com.anpfuel.domain.routing.NativeRoutePlanner {
     fun cancelSearch()
     override fun cancelRoute()
     fun startGuidance(request: com.anpfuel.domain.routing.NativeRouteRequest): Boolean = false
-    fun feedGuidanceFix(
+    /** Call on Main. Cancel a pending update on loss of signal, stop or a newer fix. */
+    suspend fun feedGuidanceFix(
         fix: com.anpfuel.domain.routing.NavigationFix,
         nowNanos: Long,
     ): GuidanceFeed? = null

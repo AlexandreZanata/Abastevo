@@ -28,13 +28,17 @@ import com.anpfuel.application.usecase.guidance.GuidanceRuntime
 import com.anpfuel.domain.routing.GuidancePolicy
 import com.anpfuel.domain.routing.NativeRouteRequest
 import com.anpfuel.domain.routing.NavigationFix
-import com.anpfuel.domain.routing.NavigationFixPolicy
 import com.anpfuel.domain.routing.RoadAvoidance
 import com.anpfuel.domain.routing.RoutePoint
+import com.anpfuel.maps.engine.GuidanceFeed
 import com.anpfuel.maps.engine.MapEngine
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /**
@@ -58,6 +62,8 @@ class GuidanceService : Service() {
     private val leaseEpoch = java.util.concurrent.atomic.AtomicInteger()
     private var locationManager: LocationManager? = null
     private var listener: LocationListenerCompat? = null
+    private var pendingFixNanos = 0L
+    private var pendingFix: Job? = null
     private var lastFixNanos: Long = 0L
     // A provider can stay enabled while emitting no data (e.g. in a tunnel).
     private val watchSignal = object : Runnable {
@@ -73,7 +79,8 @@ class GuidanceService : Service() {
                 stopSelf()
                 return
             }
-            if (SystemClock.elapsedRealtimeNanos() - lastFixNanos > NavigationFixPolicy.MAX_AGE_NANOS) {
+            val pending = pendingFixNanos.takeIf { pendingFix?.isActive == true }
+            if (guidanceSignalExpired(SystemClock.elapsedRealtimeNanos(), lastFixNanos, pending)) {
                 signalLost()
             }
             mainHandler.postDelayed(this, 2_000L)
@@ -81,6 +88,7 @@ class GuidanceService : Service() {
     }
 
     private fun signalLost() {
+        pendingFix?.cancel()
         if (run == null || GuidanceServiceState.current().gpsLost) return
         voice.pause()
         GuidanceServiceState.update { it.pauseSignal(lost = true) }
@@ -338,6 +346,8 @@ class GuidanceService : Service() {
     }
 
     private fun stopLocationUpdates() {
+        pendingFix?.cancel()
+        pendingFix = null
         val previous = listener ?: return
         listener = null
         val manager = locationManager ?: return
@@ -347,6 +357,7 @@ class GuidanceService : Service() {
 
     private fun onFix(location: Location) {
         val current = run ?: return
+        pendingFix?.cancel()
         val nowNanos = SystemClock.elapsedRealtimeNanos()
         val fix = NavigationFix(
             latitude = location.latitude,
@@ -370,9 +381,33 @@ class GuidanceService : Service() {
             }
             return
         }
-        // LocationManagerCompat delivers this listener on Main. Do not queue
-        // a second callback behind a more recent fix or a stop request.
-        val feed = runCatching { engine.feedGuidanceFix(fix, nowNanos) }.getOrNull()
+        // Submit immediately on Main, then let the SDK deliver the position
+        // back to Main. Only this run's latest live fix may publish or speak.
+        pendingFixNanos = fix.elapsedRealtimeNanos
+        pendingFix = ioScope.launch(Dispatchers.Main.immediate) {
+            val feed = try {
+                engine.feedGuidanceFix(fix, SystemClock.elapsedRealtimeNanos())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            ensureActive()
+            if (run !== current) return@launch
+            if (!current.checkOwner()) {
+                stopGuidance("owner-changed")
+                stopSelf()
+                return@launch
+            }
+            if (guidanceSignalExpired(SystemClock.elapsedRealtimeNanos(), fix.elapsedRealtimeNanos)) {
+                signalLost()
+                return@launch
+            }
+            applyFeed(fix, feed)
+        }
+    }
+
+    private fun applyFeed(fix: NavigationFix, feed: GuidanceFeed?) {
         if (feed == null || feed.unreliableFix) {
             voice.pause()
             GuidanceServiceState.update { it.pauseSignal(lost = false) }

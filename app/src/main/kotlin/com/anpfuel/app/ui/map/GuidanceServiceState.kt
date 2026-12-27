@@ -1,10 +1,15 @@
 package com.anpfuel.app.ui.map
 
+import com.anpfuel.domain.routing.NavigationFixPolicy
 import com.anpfuel.domain.routing.NavigationProgress
 import com.anpfuel.maps.engine.GuidanceFeed
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+internal fun guidanceSignalExpired(now: Long, accepted: Long, pending: Long? = null): Boolean =
+    now - accepted !in 0..NavigationFixPolicy.MAX_AGE_NANOS &&
+        (pending == null || now - pending !in 0..NavigationFixPolicy.MAX_AGE_NANOS)
 
 data class GuidanceUiState(
     val active: Boolean = false,

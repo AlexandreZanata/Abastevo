@@ -658,9 +658,10 @@ class ComapsMapEngine(
         }
     }
 
-    override fun feedGuidanceFix(fix: NavigationFix, nowNanos: Long): GuidanceFeed? {
+    override suspend fun feedGuidanceFix(fix: NavigationFix, nowNanos: Long): GuidanceFeed? {
         check(Looper.myLooper() == Looper.getMainLooper()) { "Guidance requires Main" }
         if (!guiding) return null
+        val receivedAt = SystemClock.elapsedRealtimeNanos()
         if (!continuity.hasFreshFix(nowNanos)) {
             reroute.interrupt()
             driveCamera.invalidate()
@@ -674,10 +675,14 @@ class ComapsMapEngine(
             }
             // The renderer owns the exact screen projection. Never move the raw
             // position onto the planned road before the SDK checks for a detour.
+            val generation = guidanceGeneration
             val revision = routeRevision
             val match = navigator.update(fix, nowNanos)
             if (navigator.isBound && match == null) return rejectGuidanceFix()
             val heading = fix.sdkCourse(match, reroute.needsGeometry)
+            val before = if (fix.speedMetersPerSecond > 0f && match?.snapped == true && !reroute.needsGeometry) {
+                Framework.nativeGetRouteFollowingInfo()?.completionPercent
+            } else null
             NavigationFixBridge.forward(
                 fix.timeMillis,
                 fix.latitude,
@@ -687,13 +692,29 @@ class ComapsMapEngine(
                 fix.speedMetersPerSecond,
                 heading,
             )
+            var latest: RoutingInfo? = null
+            val valid = continuity.awaitNativeUpdate(
+                fix,
+                ready = {
+                    val info = Framework.nativeGetRouteFollowingInfo()
+                    latest = info
+                    before == null || info?.routingSessionState != RoutingInfo.RoutingSessionState.OnRoute ||
+                        info.completionPercent != before
+                },
+                clock = { nowNanos + (SystemClock.elapsedRealtimeNanos() - receivedAt) },
+            )
+            if (!guiding || generation != guidanceGeneration) return null
+            if (revision != routeRevision) {
+                return GuidanceFeed(null, routeRevision = routeRevision, deviation = true)
+            }
+            if (!valid) return null
             if (Framework.nativeIsRouteFinished()) {
                 continuity.interrupt()
                 return GuidanceFeed(null, arrived = true, routeRevision = routeRevision)
             }
 
             // Drain the native queue once per update, even when the cue is unsafe to publish.
-            val info = Framework.nativeGetRouteFollowingInfo()
+            val info = latest
             val notifications = Framework.nativeGenerateNotifications(true).orEmpty().toList()
             if (info == null) {
                 continuity.interrupt()
@@ -738,6 +759,8 @@ class ComapsMapEngine(
                 matchingRoad = snapped != null,
                 cameraZoom = snapped?.zoom,
             )
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             rejectGuidanceFix()
         }

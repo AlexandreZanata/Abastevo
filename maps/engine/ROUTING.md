@@ -37,6 +37,15 @@ increase progress.
 Display distance is scaled to the preview length. Completion cannot go
 backwards. Rebind on a rebuilt route. Arrival remains the route engine's call.
 
+Forward each accepted fix once. The SDK updates its position asynchronously
+on the main queue. Yield that queue before reading arrival, the next turn
+and speech. Do not block the UI or require a second fix to see the first.
+A superseded or expired fix, loss of signal, new route, stop or change
+of owner must not publish late instructions. Consume speech at most once.
+A watchdog tick during the wait may not discard a fresh recovery sample.
+Provider shutdown still interrupts immediately. A rebuild during the wait
+means recalculation, not signal loss. Recheck freshness after the owner check.
+
 Show the observed position outside the snap tolerance. Three consecutive
 outside observations over at least 1.5 s confirm a deviation. Two close
 observations at least 0.5 s apart restore snapping. Hold progress during the
@@ -109,6 +118,13 @@ and arrival estimate. Verify that no old voice cue plays on recovery. Stop
 from the foreground notification as well as from the app. Without an
 available local voice, follow the visual instructions. For an optional
 [assistant search](../../docs/android/map-assistant.md), finish guidance first.
+
+In the offline replay compare the turn at the first two intersections with
+the engine's post-update reading for that same position. At a turn the
+driver should see the immediate cue when the distance is zero. Synchronize
+the screen before sampling it. A projected position between two fixes can
+legitimately show a different maneuver. Test interruption during the wait
+and make sure the earlier update cannot restore directions or speech.
 
 ### Repeatable comparison
 

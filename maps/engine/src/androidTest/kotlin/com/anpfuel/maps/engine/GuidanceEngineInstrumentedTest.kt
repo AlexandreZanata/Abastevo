@@ -27,6 +27,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -125,7 +127,7 @@ class GuidanceEngineInstrumentedTest {
                 speedMetersPerSecond = (hypot(east, north) * 111_195).toFloat().coerceAtMost(8f),
                 bearingDegrees = course.toFloat())
         }
-        fun send(sample: NavigationFix): GuidanceFeed = compose.runOnUiThread {
+        fun send(sample: NavigationFix): GuidanceFeed = runBlocking(Dispatchers.Main.immediate) {
             checkNotNull(engine.feedGuidanceFix(sample, sample.elapsedRealtimeNanos))
         }
         fun advance(point: RoutePoint): GuidanceFeed {

@@ -2,6 +2,12 @@ package com.anpfuel.maps.engine
 
 import com.anpfuel.domain.routing.NavigationFix
 import com.anpfuel.domain.routing.NavigationProgress
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
@@ -14,6 +20,70 @@ class GuidanceContinuityTest {
 
     private fun progress(percent: Double) =
         NavigationProgress(100.0, 20, 50.0, percent, "TurnLeft", "Street", "OnRoute", listOf("Turn"))
+
+    @Test fun queuedNativeTurnIsReadOnceBeforeAnotherLocationIsNeeded() = runTest {
+        val fix = NavigationFix(0.0, 0.0, 3f, 1L, second)
+        assertTrue(session.accept(fix, second))
+        var turn = 3.0
+        var reads = 0
+        launch {
+            delay(5)
+            turn = 0.0
+            delay(195)
+            turn = 780.0 // subsequent extrapolation beyond the intersection
+        }
+        val pending = async(start = CoroutineStart.UNDISPATCHED) {
+            if (!session.awaitNativeUpdate(fix) { second }) return@async null
+            reads++
+            session.publish(progress(10.0).copy(turnMeters = turn), null)
+        }
+        assertFalse(pending.isCompleted)
+        val update = checkNotNull(pending.await())
+        assertEquals(0.0, update.turnMeters)
+        assertEquals(1, reads)
+        assertEquals(listOf("Turn"), update.notifications)
+        assertTrue(checkNotNull(session.read(second)).notifications.isEmpty())
+    }
+
+    @Test fun slowNativeWorkerStillPublishesTheTurnBeforeTheNextExtrapolation() = runTest {
+        val fix = NavigationFix(0.0, 0.0, 3f, 1L, second)
+        assertTrue(session.accept(fix, second))
+        var turn = 3.0
+        launch {
+            delay(60)
+            turn = 0.0
+            delay(140)
+            turn = 780.0
+        }
+        assertTrue(session.awaitNativeUpdate(fix, { turn != 3.0 }) { second })
+        assertEquals(0.0, turn)
+    }
+
+    @Test fun interruptedFixCannotReadOrDrainTheNextNativeCue() = runTest {
+        val fix = NavigationFix(0.0, 0.0, 3f, 1L, second)
+        val next = NavigationFix(0.0, 0.0, 3f, 1L, 2 * second)
+        for (change in listOf("newer", "duplicate", "gap", "reroute", "reset", "expired", "cancel")) {
+            session.reset()
+            assertTrue(session.accept(fix, second))
+            var now = second
+            var read = false
+            val pending = async(start = CoroutineStart.UNDISPATCHED) {
+                if (session.awaitNativeUpdate(fix) { now }) read = true
+            }
+            when (change) {
+                "newer" -> assertTrue(session.accept(next, 2 * second))
+                "duplicate" -> assertFalse(session.accept(fix, second))
+                "gap" -> session.interrupt()
+                "reroute" -> session.replacement()
+                "reset" -> { session.reset(); assertTrue(session.accept(fix, second)) }
+                "expired" -> now = 16 * second + 1
+                "cancel" -> pending.cancel(CancellationException("GPS lost"))
+            }
+            pending.join()
+            assertFalse(read, change)
+            assertNull(session.read(now), change)
+        }
+    }
 
     @Test fun measuredNorthRemainsDistinctFromNoCourseOnTheSdkBridge() {
         fun fix(course: Float, available: Boolean) = NavigationFix(

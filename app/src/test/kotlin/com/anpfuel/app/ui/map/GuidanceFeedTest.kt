@@ -12,6 +12,19 @@ class GuidanceFeedTest {
         streetAfterTurn = "Rua B", routeRevision = 1, matchingRoad = true,
     )
 
+    @Test fun watchdogDoesNotCancelTheFirstFreshFixAfterATunnel() {
+        val second = 1_000_000_000L
+        val now = 20 * second
+        val approaching = now - 10_000_000L
+        assertTrue(guidanceSignalExpired(now, second))
+        assertFalse(guidanceSignalExpired(now, second, approaching))
+        assertTrue(guidanceSignalExpired(now, second, 5 * second - 1))
+        assertTrue(guidanceSignalExpired(now, second, now + 1))
+        assertFalse(guidanceSignalExpired(now, 5 * second))
+        assertTrue(guidanceSignalExpired(now + 1, 5 * second))
+        assertFalse(guidanceSignalExpired(now, approaching))
+    }
+
     @Test fun freshSampleOnlyRevivesInstructionsWithANewEstimate() {
         val active = GuidanceUiState(active = true, gpsLost = true).advance(prompt, 10_000)
         assertEquals(135_000L, active.etaEpochMillis)
