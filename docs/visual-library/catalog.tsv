@@ -11833,3 +11833,4 @@ AV-011803	add	android	compose	AccountArchiveCard	app/src/main/kotlin/com/anpfuel
 AV-011804	add	ios	swiftui	AccountArchivePanel	iosApp/Sources/AnpFuelShell/AccountExportViews.swift
 AV-011805	add	android	compose	GuidanceCameraControls	app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt
 AV-011806	add	android	compose	MapEngineCreditsRow	app/src/main/kotlin/com/anpfuel/app/ui/settings/MapEngineCredits.kt
+AV-001300	move	android	compose	WholeScreenWindow	app/src/main/kotlin/com/anpfuel/app/ui/components/WholeScreenWindow.kt
