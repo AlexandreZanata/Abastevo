@@ -53,6 +53,13 @@ class MapOfflineJourneyInstrumentedTest {
         }
     }
 
+    private fun openDownloads() {
+        compose.waitUntil(45_000) {
+            compose.onAllNodesWithTag("map-open-downloads").fetchSemanticsNodes().size == 1
+        }
+        compose.onNodeWithTag("map-open-downloads").performScrollTo().assertIsDisplayed().performClick()
+    }
+
     private fun openMap() {
         compose.waitUntil(30_000) {
             compose.onAllNodesWithContentDescription(text(R.string.nav_map), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
@@ -79,7 +86,7 @@ class MapOfflineJourneyInstrumentedTest {
     @Test fun onlinePhaseDownloadsAndPublishesThroughTheProductionUi() {
         assumeTrue("online phase only", phase() == "online")
         openMap()
-        compose.onNodeWithTag("map-open-downloads").performClick()
+        openDownloads()
         compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("map-download-update").fetchSemanticsNodes().isNotEmpty()
         }
@@ -115,7 +122,7 @@ class MapOfflineJourneyInstrumentedTest {
         viewport(-25.4295, -49.2719)
         compose.waitUntil(60_000) { engine.isDownloadedMapAtScreenCenter() }
         assertTrue("regional map registered after restart", engine.downloadedMapsCount() >= 3)
-        compose.onNodeWithTag("map-open-downloads").performClick()
+        openDownloads()
         waitText(text(R.string.map_published))
         compose.onNodeWithTag("map-download-back").performScrollTo().performClick()
 
