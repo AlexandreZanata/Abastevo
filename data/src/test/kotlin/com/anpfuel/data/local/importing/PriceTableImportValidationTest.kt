@@ -270,6 +270,23 @@ class PriceTableImportValidationTest {
         }
     }
 
+    /** Sheets of ANP carry hundreds of rows with only borders, also between prices. They say nothing about the file. */
+    @Test fun rowsWithoutValuesAreNotPrices(@TempDir dir: File) {
+        val header = row(10, "CNPJ", "MUNICÍPIO", "ESTADO", "PRODUTO", "UNIDADE DE MEDIDA", "PREÇO DE REVENDA", "DATA DA COLETA")
+        fun price(number: Int, price: String?) =
+            row(number, SYNTHETIC_CNPJ, "Synthetic", "SP", "GASOLINA COMUM", "R$/l", price, "2026-06-08")
+        fun blanks(numbers: IntRange) = numbers.joinToString("") {
+            """<row r="$it" s="1" customFormat="1"><c r="A$it" s="1"/><c r="F$it" t="str"><v>   </v></c></row>"""
+        }
+        fun prices(rows: String) = SurveyFileReader()
+            .stations(File(dir, "blank.xlsx").also { writeSheet(it, "POSTOS REVENDEDORES", header + rows) }, stationWeek, emptyMap())
+            .map { it.price }
+
+        assertEquals(listOf(5.5, 5.999), prices(price(11, "5.50") + blanks(12..160) + price(161, "5.999") + blanks(162..467)))
+        // A row with any value is judged: without its price it is a mistake of the file.
+        refused("quarantine-share") { prices(price(11, "5.50") + price(12, null)) }
+    }
+
     @Test fun emptyDetailNeverMarksAWeekAsAvailable() {
         every { stations.parse(file, any()) } returns Unit
         refused("empty") { importer.importStationDetail(file, stationWeek) }
