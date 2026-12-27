@@ -62,11 +62,12 @@ func TestTrackingNativeSourceFixture(t *testing.T) {
 	x := tripFixtureOn(t, selfIntakeFixture(t))
 	x.f.GrantReferenceFeed(t)
 	nativeTripReviewGrants(t, x)
+	// Use the same grants as tracking intake for live positions and geofence effects.
+	trackingGrants(t, x.legalFixtureState)
 	role := pgx.Identifier{x.f.RuntimeRole}.Sanitize()
 	for _, grant := range []string{
 		"GRANT SELECT,INSERT ON org_trip_events,org_trip_held_events TO " + role,
-		"GRANT SELECT ON org_tracking_policies TO " + role,
-		"GRANT SELECT,INSERT ON org_tracking_sessions,org_tracking_transitions,org_tracking_segments,org_tracking_summaries TO " + role,
+		"GRANT SELECT,INSERT ON org_tracking_summaries TO " + role,
 		"GRANT SELECT,INSERT,UPDATE ON job_queue TO " + role,
 		"GRANT SELECT,INSERT,UPDATE ON identity_rate_windows,identity_contributors,identity_keys,identity_challenges,identity_idempotency,account_contributor_bindings,account_binding_audit,account_session_refresh_history TO " + role + "; GRANT SELECT,INSERT ON community_driver_aliases TO " + role,
 	} {
