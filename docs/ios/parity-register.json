@@ -618,7 +618,7 @@
       "reviewed": {
         "change": "23a3f6706b24",
         "as": "pending",
-        "why": "Match stale-signal, reroute and speech interruption behavior with native iPhone guidance. Verify the current turn at intersections, drop late updates after stop or replacement and recheck the owner before publishing."
+        "why": "Match stale-signal, reroute and speech interruption behavior with native iPhone guidance. Verify the current turn at intersections, drop late updates after stop or replacement and recheck the owner before publishing. At shared vertices take the outgoing edge without turning early or changing the stationary lock."
       }
     },
     "map-downloads": {
@@ -2868,6 +2868,13 @@
       "what": "Match stale-signal, reroute and speech interruption behavior with native iPhone guidance. Verify the current turn at intersections, drop late updates after stop or replacement and recheck the owner before publishing.",
       "risk": "high",
       "since": "09342cf29"
+    },
+    {
+      "unit": "navigation",
+      "state": "pending",
+      "what": "Match stale-signal, reroute and speech interruption behavior with native iPhone guidance. Verify the current turn at intersections, drop late updates after stop or replacement and recheck the owner before publishing. At shared vertices take the outgoing edge without turning early or changing the stationary lock.",
+      "risk": "high",
+      "since": "55bb797aa"
     },
     {
       "unit": "navigation",

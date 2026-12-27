@@ -53,6 +53,11 @@ deviation. If only the matcher reports a deviation and three consecutive fresh
 SDK updates over at least two seconds confirm OnRoute, resume the native
 instructions and progress. A native detour always takes precedence. Smooth heading around true north and adapt guidance framing to
 speed. Look ahead along the road up to the last vertex.
+
+When a moving fix projects exactly onto a junction shared by consecutive
+edges, the outgoing edge owns the turn. Keep a fix just before it on the
+incoming edge. Honor the permitted distance window, the stationary lock
+and the final endpoint. Do not widen the turn to a proximity radius.
 When a moving fix leaves the snap radius without a measured course, keep
 the last known heading. Do not interpolate from an unknown heading on
 first acquisition. Preserve zero as the missing-course sentinel when
@@ -103,6 +108,11 @@ The test requires regional files and is separate from the empty-emulator CI
 selection. Never include the fixtures in a release APK.
 
 ## BUC-NAV-02 · Follow a trip
+
+Replay a right turn at each degree of approach. Compare a moving fix
+one centimeter before the junction with one exactly at it. Only the
+second advances to the next edge and starts smoothing its new bearing.
+Repeat with a zero-length leg and check the last point stays on the road.
 
 Download the whole region first. Plan a drive and check the endpoint and
 approximate entrances. Use the route editor to compare avoiding a toll or

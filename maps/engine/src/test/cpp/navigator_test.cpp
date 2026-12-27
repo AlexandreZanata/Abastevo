@@ -84,6 +84,32 @@ void progress() {
     assert(close(finish.percent, 100) && close(finish.remaining, 0) && close(finish.lookAhead, 0));
 }
 
+void sharedJunctions() {
+    for (int degrees = 1; degrees <= 360; ++degrees) {
+        double angle = degrees * std::acos(-1.0) / 180;
+        double x = std::sin(angle), y = std::cos(angle);
+        auto corner = point(10 * x, 10 * y);
+        auto end = point(10 * (x + y), 10 * (y - x));
+        int outgoing = (degrees + 89) % 360 + 1;
+        for (bool duplicate : {false, true}) {
+            std::vector<Point> road{point(0), corner};
+            if (duplicate) road.push_back(corner);
+            road.push_back(end);
+            Navigator n;
+            assert(n.bind(road, 20));
+            assert(feed(n, 1, point(0), 10, degrees).segment == 0);
+            auto before = feed(n, 2, point(9.99 * x, 9.99 * y), 10, degrees);
+            assert(before.snapped && before.segment == 0 && before.percent < 50);
+            auto at = feed(n, 3, corner, 2, outgoing);
+            int next = duplicate ? 2 : 1;
+            assert(at.snapped && at.segment == next && close(at.percent, 50));
+            assert(std::abs(std::remainder(at.bearing - outgoing, 360.0)) < 20);
+            auto arrival = feed(n, 4, end, 10, outgoing);
+            assert(arrival.snapped && arrival.segment == next && close(arrival.percent, 100));
+        }
+    }
+}
+
 void crossings() {
     Navigator n;
     assert(n.bind({point(0), point(100), point(0), point(0, 100)}, 300));
@@ -328,6 +354,7 @@ int main(int argc, char**) {
     graph();
     validation();
     progress();
+    sharedJunctions();
     crossings();
     hysteresis();
     stationaryCar();

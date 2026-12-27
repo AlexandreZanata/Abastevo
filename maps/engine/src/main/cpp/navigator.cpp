@@ -165,7 +165,11 @@ Navigator::Projection Navigator::nearest(const Fix& f, double lower, double uppe
         const double y = (f.position.lat - s->start.lat) * scaleY;
         const double dx = s->delta.lon * s->scaleX;
         const double dy = s->delta.lat * scaleY;
-        const double local = std::clamp((x * dx + y * dy) / s->length,
+        // The dot product divided by hypot can land one ulp short even at the
+        // exact endpoint. Preserve the shared prefix used by at() without
+        // pulling any earlier fix into a turn or widening the search window.
+        const double projection = x == dx && y == dy ? s->length : (x * dx + y * dy) / s->length;
+        const double local = std::clamp(projection,
                                         std::clamp(lower - s->prefix, 0.0, s->length),
                                         std::clamp(upper - s->prefix, 0.0, s->length));
         const double t = local / s->length;
