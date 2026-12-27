@@ -179,7 +179,8 @@ instant, a window of about 40 ms.
 If the primary has been isolated and its final portal state is independently
 available, a follower with the cold copy enabled can [restore the generated
 pages](portal-releases.md#use-the-cold-copy-during-takeover) before takeover.
-When the final state cannot be proven, leave the portal to the worker.
+The sudden loss of the primary together with its disk is not covered by that
+copy: the final state cannot be proven, so leave the portal to the worker.
 
 On the follower:
 

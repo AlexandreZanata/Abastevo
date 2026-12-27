@@ -251,6 +251,35 @@ final class SavedMapStoreTests: XCTestCase {
         }
     }
 
+    func testANewPersonalTripReplacesTheOlderPlanAndACompanyTripLeavesItAlone() throws {
+        try withDirectory { directory in
+            let owner = try scope(accountA)
+            let store = SavedMapStore(directory: directory)
+            let older = try recoveryRequest("Older trip")
+            let next = try recoveryRequest("Next trip")
+
+            func starts(_ plan: GuidanceRecovery?, company: Bool = false) throws -> GuidanceRecovery? {
+                let offered = try store.replaceGuidance(with: plan, companyTrip: company, in: owner)
+                XCTAssertEqual(try SavedMapStore(directory: directory).guidance(in: owner), offered)
+                return offered
+            }
+            func ends(company: Bool = false) throws -> GuidanceRecovery? { try starts(nil, company: company) }
+
+            XCTAssertEqual(try starts(older), older)
+            XCTAssertEqual(try starts(nil, company: true), older)
+            XCTAssertEqual(try ends(company: true), older)
+            XCTAssertEqual(try starts(next, company: true), older, "A company trip never saves its own plan.")
+
+            XCTAssertNil(try starts(nil), "A handoff from Home is personal, replaces the older trip and is not saved.")
+            XCTAssertNil(try ends())
+
+            XCTAssertEqual(try starts(older), older)
+            XCTAssertEqual(try starts(next), next)
+            XCTAssertNil(try ends())
+            XCTAssertNil(try ends(company: true))
+        }
+    }
+
     func testGuidanceRejectsCopiedTruncatedAndUnwritableFiles() throws {
         try withDirectory { directory in
             let store = SavedMapStore(directory: directory)
@@ -295,9 +324,9 @@ final class SavedMapStoreTests: XCTestCase {
         }
     }
 
-    private func recoveryRequest() throws -> GuidanceRecovery {
+    private func recoveryRequest(_ label: String = "Place") throws -> GuidanceRecovery {
         try XCTUnwrap(GuidanceRecovery(
-            manualOrigin: nil, stops: [], destination: EvRoutePoint(latitude: 1, longitude: 1, label: "Place"),
+            manualOrigin: nil, stops: [], destination: EvRoutePoint(latitude: 1, longitude: 1, label: label),
             avoidsTolls: false, avoidsMotorways: true, approximateEntrance: false, unsupportedRoads: false, company: false
         ))
     }

@@ -416,3 +416,11 @@ entries. Validation includes future drafts. Glossary entries use the same
 review and date gates, with 100–250 words, a guide, a data page and a
 primary source per definition. This adds no new data source or product
 permission under G-D07 to G-D09.
+
+After publication keep `datePublished` and `humanReviewedOn` as they are:
+they record the approval that released the text. When a person reviews and
+changes the text, set `correctedOn` to that day. The page, its structured
+data, the sitemap and the index page then show it as the update date.
+When only the sources are consulted again, move `checkedOn`, which changes
+the date printed under the sources and nothing else. Both dates must fall
+between publication and the day of the build, on a reviewed entry.

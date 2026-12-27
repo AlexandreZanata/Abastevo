@@ -18,13 +18,19 @@ def git(*args):
 
 
 def history():
-    """Protect committed rows, including commits already on a PR branch."""
+    """Protect every row that the base of this branch published.
+
+    Rows added by this branch are its own until it is merged. After a merge gave their serials to other rows, sync
+    registers them again after the rows of the base. When HEAD is part of origin/main, its rows are published and
+    are compared with the previous commit as well. Without origin/main only the previous commit is known.
+    """
     text = (ROOT / BOOK).read_text(encoding="utf-8") if (ROOT / BOOK).exists() else HEADER
+    head = git("rev-parse", "HEAD").stdout.strip()
     base = git("merge-base", "HEAD", "origin/main")
-    refs = ["HEAD", "HEAD^"]
-    if base.returncode == 0:
-        refs.append(base.stdout.strip())
-    for ref in dict.fromkeys(refs):
+    refs = [base.stdout.strip()] if base.returncode == 0 else []
+    if refs in ([], [head]):
+        refs.append("HEAD^")
+    for ref in refs:
         if git("cat-file", "-e", f"{ref}:{BOOK}").returncode == 0:
             previous = git("show", f"{ref}:{BOOK}")
             previous.check_returncode()
