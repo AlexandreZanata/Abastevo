@@ -29,7 +29,8 @@ class SelectionTests(unittest.TestCase):
 
     def test_offline_route_and_accessibility_screens_run_on_the_phone(self):
         for name in ('map.HomeRouteHandoffTest', 'map.MapRouteOverlayInstrumentedTest',
-                     'map.EvTripSectionAccessibilityTest', 'settings.MapEngineCreditsTest'):
+                     'map.EvTripSectionAccessibilityTest', 'map.RouteSearchSectionInstrumentedTest',
+                     'settings.MapEngineCreditsTest'):
             self.assertIn('com.anpfuel.app.ui.' + name, device_tests.APP)
 
     def test_emulator_exercises_platform_map_signing_and_offline_verification(self):

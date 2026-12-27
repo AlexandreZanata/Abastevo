@@ -561,7 +561,7 @@ class ComapsMapEngine(
                 collected.clear()
                 for (result in results) {
                     if (result.lat == 0.0 && result.lon == 0.0) continue
-                    collected += MapSearchResult(result.name, result.lat, result.lon)
+                    collected += MapSearchResult(result.name, result.lat, result.lon, result.description?.region)
                 }
             }
 

@@ -6,7 +6,20 @@ import android.view.View
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 
-data class MapSearchResult(val name: String, val latitude: Double, val longitude: Double)
+data class MapSearchResult(
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val region: String? = null,
+) {
+    /** The SDK may omit the address for suggestions and some offline features. */
+    val displayName: String
+        get() {
+            val locality = region.orEmpty().trim()
+            return if (locality.isEmpty() || locality.equals(name.trim(), ignoreCase = true)) name
+            else "$name · $locality"
+        }
+}
 
 data class MapRouteInfo(val distance: Double, val unit: String, val seconds: Int)
 

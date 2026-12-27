@@ -254,8 +254,9 @@ internal fun RouteSearchSection(
         Text(stringResource(R.string.map_no_results), modifier = Modifier.testTag("native-route-no-results"))
     }
     state.results.forEach { result ->
-        TextButton(onClick = { onPick(RoutePoint(result.latitude, result.longitude, result.name.take(512))) }) {
-            Text(result.name)
+        val label = result.displayName
+        TextButton(onClick = { onPick(RoutePoint(result.latitude, result.longitude, label.take(512))) }) {
+            Text(label)
         }
     }
 }

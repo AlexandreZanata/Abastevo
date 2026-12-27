@@ -182,6 +182,21 @@ BUC-MAP-ROUTE. Select A, then B before A resolves. Verify B is the only route
 target. With location denied, use a manual origin or open another navigator.
 Return to the map and verify the destination and preview are still present.
 
+### B-BR-NAV-08 · Distinguish places that share a name
+
+When the offline index supplies a locality, show it with the street or place
+both in the choices and on the selected route point. Keep the SDK order.
+Do not choose silently or infer a locality from the last map position. A
+missing locality must leave the original name usable.
+
+#### BUC-NAV-11 · Pick the intended street offline
+
+With two streets of the same name in different localities, choose the second
+one and verify the label and point belong together. After restarting in
+airplane mode, confirm the rendered center before and after visiting
+Downloads. Require a street near the expected center and select it by the
+complete label in the route sheet. A different city is not a substitute.
+
 ## Native iOS MapKit guidance
 
 A reviewed pin or eligible Apple place can open a MapKit driving preview with an explicit origin or a requested fresh fix. The app uses the provider's route and maneuver text. After Start, guidance admits finite fixes at up to 50 m accuracy and a monotonic age of up to 15 seconds. Three distinct admitted fixes beyond the greater of 30 m and twice the reported accuracy trigger a reroute. Automatic reroutes back off: the next one waits 15 seconds, doubling up to 2 minutes while they keep coming within 3 minutes; the person's explicit retry is immediate. A result received more than 60 seconds after rerouting began is refused and the screen offers recovery. Arrival requires two fixes at 25 m accuracy or better, with both the remaining route distance and the fix-to-endpoint distance at 20 m or less.

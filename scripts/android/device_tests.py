@@ -38,6 +38,11 @@ APP_JOURNEYS = {
     'com.anpfuel.app.ui.map.EvTripSectionAccessibilityTest': (
         'fieldsAndPlanRemainUsableAtTwoHundredPercentFontOnANarrowScreen',
     ),
+    'com.anpfuel.app.ui.map.RouteSearchSectionInstrumentedTest': (
+        'matchingStreetNamesShowTheirLocalitiesAndKeepTheSelectedPoint',
+        'anAddressWithoutAPositionAsksTheDriverToChoose',
+        'aSearchThatFindsNothingSaysSo',
+    ),
     'com.anpfuel.app.ui.settings.MapEngineCreditsTest': (
         'creditsExposePackagedNoticeAndSourceOfflineAtDoubleFontSize',
     ),

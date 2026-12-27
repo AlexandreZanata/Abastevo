@@ -3,6 +3,8 @@ package com.anpfuel.app.ui.map
 import android.content.Context
 import android.net.ConnectivityManager
 import android.provider.Settings
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,6 +22,7 @@ import java.net.Socket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -74,6 +77,22 @@ class MapOfflineJourneyInstrumentedTest {
         compose.runOnIdle { engine.setViewport(lat, lon, 15) }
     }
 
+    private fun nearFixture(latitude: Double, longitude: Double): Boolean =
+        abs(latitude + 25.43) < 0.05 && abs(longitude + 49.27) < 0.05
+
+    // A registered regional file does not prove that the rendered camera is in this city.
+    private fun awaitFixtureCenter() {
+        compose.waitUntil(60_000) {
+            compose.runOnIdle {
+                val shown = engine.liveView()?.center
+                val search = engine.currentCenter()
+                engine.isRenderingReady() &&
+                    shown != null && nearFixture(shown.latitude, shown.longitude) &&
+                    search != null && nearFixture(search.latitude, search.longitude)
+            }
+        }
+    }
+
     private fun search(query: String): List<com.anpfuel.maps.engine.MapSearchResult> {
         val found = AtomicReference<List<com.anpfuel.maps.engine.MapSearchResult>>()
         val done = CountDownLatch(1)
@@ -123,17 +142,28 @@ class MapOfflineJourneyInstrumentedTest {
         openMap()
         viewport(-25.4295, -49.2719)
         compose.waitUntil(60_000) { engine.isDownloadedMapAtScreenCenter() }
+        awaitFixtureCenter()
         assertTrue("regional map registered after restart", engine.downloadedMapsCount() >= 3)
         openDownloads()
         waitText(text(R.string.map_published))
         compose.onNodeWithTag("map-download-back").performScrollTo().performClick()
 
         // 3. Offline browse/search/POI: real features, names and coordinates.
+        awaitFixtureCenter()
+        val searchStarted = android.os.SystemClock.elapsedRealtime()
         val street = search("Barão do Serro Azul")
+        val elapsed = android.os.SystemClock.elapsedRealtime() - searchStarted
         assertTrue("street search returns features", street.isNotEmpty())
-        assertTrue(street.any { kotlin.math.abs(it.latitude + 25.43) < 0.05 && kotlin.math.abs(it.longitude + 49.27) < 0.05 })
+        val nearby = street.filter { nearFixture(it.latitude, it.longitude) }
+        assertTrue("expected a local street among ${street.size} results in ${elapsed}ms", nearby.isNotEmpty())
+        val choices = street.take(50)
+        val origin = choices.firstOrNull { result ->
+            result.name.equals("Rua Barão do Serro Azul", ignoreCase = true) &&
+                nearFixture(result.latitude, result.longitude) &&
+                choices.none { it.displayName == result.displayName && !nearFixture(it.latitude, it.longitude) }
+        }?.displayName ?: throw AssertionError("expected an unambiguous local street in the route results")
         val poi = search("Praça Tiradentes")
-        assertTrue("named place search returns features: $poi", poi.isNotEmpty())
+        assertTrue("named place search returns features", poi.isNotEmpty())
         assertTrue(poi.all { it.name.isNotBlank() })
 
         // 4. Real route sheet: search result as origin, coordinates as destination.
@@ -148,10 +178,11 @@ class MapOfflineJourneyInstrumentedTest {
         compose.onNodeWithText(text(R.string.map22_search_hint)).performTextInput("Barão do Serro Azul")
         // The route sheet is the last composed Search button (map shell has two more).
         compose.onAllNodesWithText(text(R.string.map_search)).onLast().performScrollTo().performClick()
-        compose.waitUntil(30_000) {
-            compose.onAllNodesWithText(street.first().name, substring = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onAllNodesWithText(street.first().name, substring = true).onFirst().performScrollTo().performClick()
+        val resultButton = hasText(origin) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        compose.waitUntil(30_000) { compose.onAllNodes(resultButton).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(resultButton).onFirst().performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("${text(R.string.map22_origin)}: ${origin.take(512)}")
+            .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(text(R.string.map22_destination), substring = false).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.map22_latitude)).performTextInput("-25.4222")
         compose.onNodeWithText(text(R.string.map22_longitude)).performTextInput("-49.2640")
@@ -162,10 +193,7 @@ class MapOfflineJourneyInstrumentedTest {
                 compose.onAllNodesWithTag("native-route-error").fetchSemanticsNodes().isNotEmpty()
         }
         if (compose.onAllNodesWithTag("native-route-preview").fetchSemanticsNodes().isEmpty()) {
-            fail(
-                "offline route must preview; first street result=${street.first()}; sheet=" +
-                    compose.onAllNodes(isRoot()).onLast().printToString(maxDepth = 14).take(3000),
-            )
+            fail("offline route must preview after choosing from ${nearby.size} local matches")
         }
         compose.onNodeWithTag("native-route-preview").performScrollTo().assertIsDisplayed()
 
@@ -193,7 +221,7 @@ class MapOfflineJourneyInstrumentedTest {
         val latch = CountDownLatch(1)
         instrumentation.runOnMainSync { assertTrue(engine.buildRoute(request) { built.set(it); latch.countDown() }) }
         assertTrue(latch.await(60, TimeUnit.SECONDS))
-        assertTrue("offline route ready: ${built.get()}", built.get() is NativeRouteResult.Ready)
+        assertTrue("offline route ready", built.get() is NativeRouteResult.Ready)
         var started = false
         instrumentation.runOnMainSync { started = engine.startGuidance(request) }
         assertTrue("guidance starts offline", started)
@@ -211,7 +239,7 @@ class MapOfflineJourneyInstrumentedTest {
         viewport(-27.5949, -48.5482)
         val missing = search("Rua Felipe Schmidt")
         assertTrue(
-            "no street-level feature may appear for the missing region: $missing",
+            "no street-level feature may appear for the missing region",
             missing.none { kotlin.math.abs(it.latitude + 27.59) < 0.1 && kotlin.math.abs(it.longitude + 48.55) < 0.1 },
         )
     }
