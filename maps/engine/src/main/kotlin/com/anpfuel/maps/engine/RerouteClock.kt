@@ -22,6 +22,7 @@ internal class RerouteClock {
         nowNanos: Long,
         onRoute: Boolean = false,
         nativePercent: Double? = null,
+        stationary: Boolean = false,
     ): Boolean {
         // The SDK retains OnRoute while counting missed fixes. Its unrounded
         // completion percentage must also advance to overrule a deviation.
@@ -39,7 +40,9 @@ internal class RerouteClock {
             lastConfirmation = nowNanos
             confirmations++
         }
-        pauseForDeviation = deviation &&
+        // A stopped car makes no progress to confirm. Trust the SDK while it keeps the car on the route.
+        val held = stationary && onRoute && !rebuild
+        pauseForDeviation = deviation && !held &&
             (confirmations < 3 || nowNanos - firstConfirmation < CONFIRMATION_WINDOW_NANOS)
         // Rebuilds can pass through RouteNotStarted before the next OnRoute.
         rebuilding = rebuild || (rebuilding && !onRoute)

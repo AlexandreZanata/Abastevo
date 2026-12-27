@@ -61,8 +61,16 @@ outside observations over at least 1.5 s confirm a deviation. Two close
 observations at least 0.5 s apart restore snapping. Hold progress during the
 deviation. If only the matcher reports a deviation and three consecutive fresh
 SDK updates over at least two seconds confirm OnRoute, resume the native
-instructions and progress. A native detour always takes precedence. Smooth heading around true north and adapt guidance framing to
-speed. Look ahead along the road up to the last vertex.
+instructions and progress. A stopped car cannot give that confirmation, since
+its progress does not advance. While it is below 1 m/s, the SDK reports OnRoute
+and the observed position is within max(30 m, accuracy) of the road, keep the
+instruction on screen instead of counting towards a failed recalculation. That
+is the SDK's own matching limit. Beyond it the old instruction could belong to
+another street, so the pause stays. The position of a stopped car can also
+settle behind the place it reached. Measure its distance to the last 100 m of
+road already driven as well, without moving progress back. A native detour
+always takes precedence. Smooth heading around true north and adapt guidance
+framing to speed. Look ahead along the road up to the last vertex.
 
 When a moving fix projects exactly onto a junction shared by consecutive
 edges, the outgoing edge owns the turn. Keep a fix just before it on the
@@ -275,7 +283,8 @@ score that lane independently.
 
 BUC-NAV-06. Replay a missed turn, identical SDK status, signal gaps, a route
 replacement with and without a callback, stale fixes across that replacement,
-a stationary car and a return leg after missed samples. Verify that the first
+a car stopped for 90 s on the road, beside it and behind its last progress, and
+a return leg after missed samples. Verify that the first
 reliable update restores visual instructions and speaks the cue the SDK gives
 for that position, also when the next turn on a new road is already close.
 Stop, a change of user, a disabled provider and a road replaced during the

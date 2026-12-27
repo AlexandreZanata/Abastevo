@@ -14,6 +14,7 @@ constexpr double radians = 3.141592653589793 / 180;
 constexpr double earth = 6371008.8;
 constexpr double scaleY = radians * earth;
 constexpr double maxSpeed = 90;
+constexpr double settledRoad = 100;
 constexpr int64_t second = 1000000000;
 
 double wrap(double value) {
@@ -299,8 +300,13 @@ std::optional<Frame> Navigator::update(const Fix& fix, int64_t now, bool relocat
     // Until a passage is chosen, measure the distance to the whole road.
     const auto match = place ? *place : relocated_ ? nearest(fix, 0, length_) : nearest(fix, along_, end);
     const double outside = std::max(25.0, fix.accuracy * 2);
+    double lateral = match.lateral;
+    if (lastSnap_ && !relocated_ && fix.speed < 1) {
+        // The position of a stopped car can settle behind the held progress. That is still the road.
+        lateral = std::min(lateral, nearest(fix, std::max(0.0, along_ - settledRoad), along_).lateral);
+    }
     if (dt > 15) streak_ = 0;
-    deviation(match.lateral > outside, match.lateral <= snap, fix.nanos);
+    deviation(lateral > outside, match.lateral <= snap, fix.nanos);
     const bool snapped = !relocated_ && !off_ && match.lateral <= snap;
     if (snapped) {
         const bool stationary = !place && lastSnap_ && fix.speed < 1.0 &&
@@ -339,7 +345,7 @@ std::optional<Frame> Navigator::update(const Fix& fix, int64_t now, bool relocat
     const double fraction = along_ / length_;
     const double traveled = fraction * meters_;
     return Frame{position, camera, heading_.value_or(0), speed_, meters_ - traveled, traveled, 100 * fraction,
-                 match.lateral, ahead, zoom_, road.index, off_, snapped, heading_.has_value()};
+                 lateral, ahead, zoom_, road.index, off_, snapped, heading_.has_value()};
 }
 
 } // namespace road

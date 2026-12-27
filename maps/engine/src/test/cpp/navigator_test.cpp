@@ -197,6 +197,33 @@ void stationaryCar() {
     assert(!reacquired.snapped && close(reacquired.bearing, moving.bearing));
 }
 
+// B-BR-NAV-02: the position of a car at rest can settle behind the place it reached.
+void stoppedBehindItsProgress() {
+    const auto stop = [](double back, double aside, double speed) {
+        Navigator n;
+        assert(n.bind({point(0), point(5000)}, 5000));
+        for (int t = 1; t <= 20; ++t) assert(feed(n, t, point(12 * t), 12).snapped);
+        Frame last{};
+        for (int t = 21; t <= 110; ++t) {
+            const double settled = std::min(1.0, (t - 20) / 12.0);
+            const auto f = n.update({point(240 - back * settled, aside * settled), 12, speed, 0, t * second}, t * second);
+            assert(f && f->traveled >= 240 - 0.1);
+            last = *f;
+        }
+        return last;
+    };
+    for (double back : {0.0, 30.0, 45.0, 90.0}) {
+        const auto rest = stop(back, 0, 0);
+        assert(!rest.offRoute && close(rest.traveled, 240) && close(rest.lateral, 0));
+        assert(close(rest.position.lon * degree, back > 18 ? 240 - back : 240));
+    }
+    // The distance to the road still counts, and so does a place far behind or a moving car.
+    const auto aside = stop(45, 40, 0);
+    assert(aside.offRoute && close(aside.lateral, 40));
+    assert(stop(160, 0, 0).offRoute);
+    assert(stop(45, 0, 3).offRoute);
+}
+
 void courseContinuity() {
     Navigator n;
     assert(n.bind({point(0), point(500)}, 500));
@@ -447,6 +474,7 @@ int main(int argc, char**) {
     crossings();
     hysteresis();
     stationaryCar();
+    stoppedBehindItsProgress();
     courseContinuity();
     cameraBands();
     retracedStreet();

@@ -753,7 +753,7 @@ class ComapsMapEngine(
             val current = match?.takeIf { revision == routeRevision }
             val expired = reroute.update(
                 rebuilding, !onRoute || current?.offRoute == true,
-                fix.elapsedRealtimeNanos, onRoute, progress.completionPercent,
+                fix.elapsedRealtimeNanos, onRoute, progress.completionPercent, fix.isStoppedBeside(current),
             )
             val snapped = current?.takeIf { onRoute && it.snapped && !it.offRoute }
             updateGuidanceCamera(fix, snapped)

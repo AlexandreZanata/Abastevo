@@ -33,6 +33,17 @@ internal fun NavigationFix.sdkCourse(match: RoadGuidance?, needsGeometry: Boolea
     return if (speedMetersPerSecond < 1f && heading > 0f) heading else measured
 }
 
+/**
+ * A car below 1 m/s cannot prove by its progress that it follows the road.
+ * Within the SDK's own matching limit the current instruction still applies.
+ * Either the reported or the smoothed speed may say that it is at rest.
+ */
+internal fun NavigationFix.isStoppedBeside(match: RoadGuidance?): Boolean = match != null &&
+    minOf(speedMetersPerSecond.toDouble(), match.speedMetersPerSecond) < 1.0 &&
+    match.lateralMeters <= maxOf(SDK_MATCHING_METERS, accuracyMeters.toDouble())
+
+private const val SDK_MATCHING_METERS = 30.0
+
 /** One active car preview per owner. Rebind on rebuild and close on teardown. */
 class DynamicRoadNavigator : AutoCloseable {
     // Every native call, including disposal, runs under this instance's monitor.
