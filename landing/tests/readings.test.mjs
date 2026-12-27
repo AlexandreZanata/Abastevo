@@ -1,36 +1,19 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { build } from '../scripts/build.mjs';
 import { checkDist } from '../scripts/check.mjs';
 import { publicationDay } from '../scripts/content/readings.mjs';
 import { loadSite, renderSitemap } from '../scripts/content/site.mjs';
+import { readingFixture } from './fixtures/readings.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const origin = 'https://127.0.0.1';
-const directory = path.join(root, 'content/leituras');
 
 function fixture(t) {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'readings-'));
-  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
-  const readingsDir = path.join(base, 'content');
-  fs.cpSync(directory, readingsDir, { recursive: true });
-  const read = (name) => JSON.parse(fs.readFileSync(path.join(readingsDir, name + '.json'), 'utf8'));
-  const articles = read('artigos');
-  const glossary = read('glossario');
-  const save = () => {
-    for (const [name, data] of [['artigos', articles], ['glossario', glossary]]) {
-      fs.writeFileSync(path.join(readingsDir, name + '.json'), JSON.stringify(data));
-    }
-  };
-  const options = { readingsDir, projectRoot: root, outDir: path.join(base, 'out'), origin };
-  const publish = () => {
-    for (const item of [...articles, ...glossary]) item.humanReviewedOn = item.datePublished;
-    save();
-  };
-  return { articles, glossary, save, publish, options };
+  const { readingsDir, outDir, ...data } = readingFixture(t);
+  return { ...data, options: { readingsDir, projectRoot: root, outDir, origin } };
 }
 
 test('only human-reviewed articles due in São Paulo reach pages, previews and sitemap', (t) => {
@@ -77,27 +60,31 @@ test('late builds cannot release a missing review or assume historical source ri
   assert.ok(routes().includes('/artigos/' + articles[23].slug + '/'));
 });
 
-test('a bad date, overloaded week, lost source or broken guide fails even for a future draft', (t) => {
-  const { articles, glossary, save, options } = fixture(t);
-  const validate = () => loadSite(root, options);
-  const last = articles.at(-1);
-  const date = last.datePublished;
-  last.datePublished = '2027-02-29';
-  save();
-  assert.throws(validate, /datePublished/);
-  last.datePublished = articles[1].datePublished;
-  save();
-  assert.throws(validate, /cadence/);
-  last.datePublished = date;
-  const sources = last.sources;
-  last.sources = [sources[0]];
-  save();
-  assert.throws(validate, /sources/);
-  last.sources = sources;
-  glossary[0].guide = '/guias/sem-destino/';
-  save();
-  assert.throws(validate, /guide/);
-});
+for (const approved of [false, true]) {
+  test(`a bad date, overloaded week, lost source or broken guide fails in ${approved ? 'an approved calendar' : 'a future draft'}`, (t) => {
+    const { articles, glossary, save, publish, options } = fixture(t);
+    if (approved) publish();
+    const validate = () => loadSite(root, options);
+    const last = articles.at(-1);
+    last.humanReviewedOn = null;
+    const date = last.datePublished;
+    last.datePublished = '2027-02-29';
+    save();
+    assert.throws(validate, /datePublished/);
+    last.datePublished = articles[1].datePublished;
+    save();
+    assert.throws(validate, /cadence/);
+    last.datePublished = date;
+    const sources = last.sources;
+    last.sources = [sources[0]];
+    save();
+    assert.throws(validate, /sources/);
+    last.sources = sources;
+    glossary[0].guide = '/guias/sem-destino/';
+    save();
+    assert.throws(validate, /guide/);
+  });
+}
 
 test('a reviewed calendar renders every eligible article and term in a valid public bundle', (t) => {
   const { articles, glossary, publish, options } = fixture(t);

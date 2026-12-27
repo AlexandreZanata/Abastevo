@@ -8,6 +8,8 @@ import { buildSite } from '../scripts/build.mjs';
 import { checkDist } from '../scripts/check.mjs';
 import { loadLocales } from '../scripts/content/i18n.mjs';
 import { defaultRoadsDir, loadRoadData } from '../scripts/content/road-data.mjs';
+import { loadSite, renderSitemap } from '../scripts/content/site.mjs';
+import { dueReadings, readingStages } from './fixtures/readings.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const translationsDir = path.join(root, 'tests', 'fixtures', 'i18n');
@@ -287,7 +289,7 @@ test('multilingual check: broken hreflang and lang fail the dist check', () => {
   }
 });
 
-test('production locales: every translation is AI-reviewed, fresh and emitted with hreflang', () => {
+test('production locales: every translation is AI-reviewed, fresh and emitted with hreflang', (t) => {
   const outDir = path.join(os.tmpdir(), 'abastevo-i18n-production-' + Math.random().toString(36).slice(2, 8));
   const production = {
     en: {
@@ -367,9 +369,19 @@ test('production locales: every translation is AI-reviewed, fresh and emitted wi
     }
 
     // The registry flags alone, with no test override, emit both locales.
-    buildSite({ projectRoot: root, outDir, canonicalOrigin: origin, storeState: 'prelaunch' });
+    // Short articles and glossary terms join the pt-BR set as their dates arrive.
+    const stages = readingStages(t);
+    const { today } = stages[0];
+    buildSite({ projectRoot: root, outDir, canonicalOrigin: origin, storeState: 'prelaunch', today });
     const sitemap = read(outDir, 'sitemap.xml');
-    assert.equal((sitemap.match(/<url>/g) || []).length, 76 + states.length + brands.length + routes.length, 'sitemap adds exactly the indexable locale pages to the pt-BR set');
+    const fixed = 76 + states.length + brands.length + routes.length;
+    for (const stage of stages) {
+      const readings = dueReadings(stage);
+      const listed = renderSitemap(loadSite(root, { readingsDir: stage.readingsDir, today: stage.today }), origin);
+      assert.equal((listed.match(/<url>/g) || []).length, fixed + readings.length, `sitemap adds exactly the due readings and the indexable locale pages to the pt-BR set: ${stage.name}`);
+      for (const route of readings) assert.ok(listed.includes(`<loc>${origin}${route}</loc>`), `sitemap lists ${route}: ${stage.name}`);
+      if (stage === stages[0]) assert.equal(listed, sitemap, 'the build writes the sitemap of the committed files');
+    }
     for (const [code, route] of routes) {
       const html = read(outDir, `${route.slice(1)}index.html`);
       assert.ok(sitemap.includes(`<loc>${origin}${route}</loc>`), `sitemap lists ${route}`);
