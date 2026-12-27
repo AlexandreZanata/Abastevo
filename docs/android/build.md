@@ -135,8 +135,12 @@ scripts/android/emulator.sh stop
 - The phone runs in airplane mode. The signed map tests use a loopback server, a temporary Ed25519 key and synthetic
   packages. AndroidKeyStore signs on devices that support signing only. The app's native verifier checks those signatures
   and rejects modified inputs. The test removes its own alias after each case.
-- `scripts/android/device_tests.py` holds the selection and the reason for each class of `:data` that is left out. The map
-  engine, navigation, recognition of photos, private company fixtures and time limits still need a real phone.
+- `scripts/android/device_tests.py` holds the selection and the reason for each class that is left out. The map engine,
+  navigation, recognition of photos, private company fixtures, GPS, the network and time limits stay outside it, and so
+  does the whole `:maps:engine` module, which has no part in the workflow. Run those by hand.
+- A new class of `:data` runs by itself. A new class of `:app` or `:maps:engine` must be added to the selection or to the
+  list of classes left out, with a reason. Until then the quick verification fails and names it. Add a class to the
+  selection only when it passes on the virtual phone without network.
 
 ### B-BR-NAV-07 · Require proof of each named offline journey
 
