@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Exactly one message code is shown; the UI maps codes to localized text (never raw exception text). */
 data class SavedUiState(
@@ -65,6 +66,8 @@ class SavedViewModel @Inject constructor(
             } catch (error: SavedValidationException) {
                 if (error.code == "owner-scope-changed") {
                     _ui.value = SavedUiState(loading = false, message = error.code)
+                    // Read the list of whoever is signed in now, or the screen stays empty with its actions off.
+                    if (code != LOAD_FAILED) refresh()
                 } else {
                     _ui.update { it.copy(message = error.code) }
                 }
@@ -74,7 +77,7 @@ class SavedViewModel @Inject constructor(
         }
     }
 
-    fun refresh() = guarded("load-failed") {
+    fun refresh() = guarded(LOAD_FAILED) {
         refreshLock.withLock {
             val overview = list()
             _ui.update { previous ->
@@ -177,6 +180,12 @@ class SavedViewModel @Inject constructor(
 
     fun exportConsumed(message: String?) = _ui.update { it.copy(export = null, message = message) }
 
+    /** Compares with the stored session, because a screen that was just recreated has not read its list yet. */
+    internal fun startRecording(asked: SavedOwner, start: () -> Unit) = guarded("recording-failed") {
+        checkOwner(asked)
+        withContext(Dispatchers.Main) { start() }
+    }
+
     /** Confirm only the interrupted row that the person was shown. */
     fun finishRecording(owner: SavedOwner, id: String, save: Boolean) = guarded("recording-failed") {
         checkOwner(owner)
@@ -186,4 +195,8 @@ class SavedViewModel @Inject constructor(
     }
 
     fun clearMessage() = _ui.update { it.copy(message = null) }
+
+    private companion object {
+        const val LOAD_FAILED = "load-failed"
+    }
 }

@@ -97,6 +97,36 @@ class SavedViewModelTest {
         assertEquals("owner-scope-changed", vm.ui.value.message)
     }
 
+    @Test fun `a document picked while the screen was recreated is imported before the list is read again`() {
+        val file = byteArrayOf(5, 6)
+        coEvery { import(any(), any()) } returns ImportReport(1, 0, 0, false)
+        assertNull(vm.ui.value.owner)
+        vm.readDocument(owner) { file.inputStream() }
+        coVerify(exactly = 1) { import(match { it.contentEquals(file) }, false) }
+        assertEquals("import-done", vm.ui.value.message)
+
+        coEvery { owners.current() } returns SavedOwner("other", "o")
+        var opened = false
+        vm.readDocument(owner) { opened = true; file.inputStream() }
+        assertFalse(opened)
+        coVerify(exactly = 1) { import(any(), any()) }
+    }
+
+    @Test fun `the permission answer starts the recording only for the account that asked`() {
+        assertNull(vm.ui.value.owner)
+        var started = 0
+        vm.startRecording(owner) { started++ }
+        assertEquals(1, started)
+
+        val other = SavedOwner("other", "o")
+        coEvery { owners.current() } returns other
+        coEvery { list() } returns SavedOverview(other, emptyList(), emptyList(), null)
+        vm.startRecording(owner) { started++ }
+        assertEquals(1, started)
+        assertEquals("owner-scope-changed", vm.ui.value.message)
+        assertEquals(other, vm.ui.value.owner)
+    }
+
     @Test fun `a recording that no service continues is shown as interrupted`() {
         coEvery { list() } returns SavedOverview(owner, emptyList(), emptyList(), RecordingState("track", "Guest", 1, 40))
         try {

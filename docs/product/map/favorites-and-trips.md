@@ -83,4 +83,6 @@ B-BR-MAP25-07 (document handling): document streams and exchange parsing
 run off the UI thread. Refuse unavailable, empty, truncated by a read error
 or oversized inputs. Report success only after writing and closing a real
 output stream. A failed export must not silently duplicate a pending export
-when the screen is recreated. A cancelled picker clears pending state.
+when the screen is recreated. A cancelled picker clears pending state. The answer of
+the file chooser and of the recording permission survives recreation of the screen and
+is compared with the stored session, not with a list that is still loading.
