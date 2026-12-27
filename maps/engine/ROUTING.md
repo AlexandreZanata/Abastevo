@@ -21,6 +21,16 @@ and voice remain consistent. A single existing preview needs no graph search.
 Use the app's NavigationFixPolicy. Reject duplicate or decreasing monotonic
 timestamps, speeds above 90 m/s and displacements above 90 m/s plus both
 accuracy radii and 5 m of slack. Rejected samples must leave the position and progress intact.
+A wrong first position or a frozen sensor must not lock the trip to that place.
+Accept the third displaced fix in a row when each one is valid by itself and
+lies within the same displacement limit and the 15 s freshness limit of the one
+before it. A fix that agrees with the last accepted one starts the count again,
+so a single jump or positions that alternate between two places never move the
+car. After such a relocation the matcher keeps the current leg as its
+reference. It takes the first passage from that leg onward that is within the
+snap radius and agrees with the measured course, and only then an earlier one.
+A stopped car beside two passages of the same street has no course. Show its
+observed position until it moves instead of choosing a leg.
 If the first usable fix is within snapping range of the origin, prefer the
 departure corridor (two snap radii) over later visits to the same street.
 For a moving first fix shared by two close parallel legs, prefer the earlier
@@ -75,6 +85,7 @@ saved browsing camera untouched. Resume browsing updates after guidance.
 
 Replay generated fixes over both synthetic paths and a real offline CoMaps
 preview. Check order, repeated junctions, turns, duplicates, stale fixes,
+a first position 3 km away, a position frozen for a minute, a single jump,
 camera movement, distance, deviation recovery, missing routes and disposal.
 Report timings and counts only. Benchmark results depend on hardware.
 

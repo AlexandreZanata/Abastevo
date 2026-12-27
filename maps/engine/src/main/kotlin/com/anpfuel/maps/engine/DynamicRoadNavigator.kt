@@ -57,13 +57,14 @@ class DynamicRoadNavigator : AutoCloseable {
         return isBound
     }
 
+    /** Set [relocated] only for a displaced fix that the session accepted after repeated agreement. */
     @Synchronized
-    fun update(fix: NavigationFix, nowNanos: Long): RoadGuidance? {
+    fun update(fix: NavigationFix, nowNanos: Long, relocated: Boolean = false): RoadGuidance? {
         if (!isBound || !NavigationFixPolicy.accepts(fix, nowNanos)) return null
         val accepted = NavigationJni.advance(
             handle, fix.latitude, fix.longitude, fix.accuracyMeters.toDouble(),
             fix.speedMetersPerSecond.toDouble(), fix.matchingCourseDegrees,
-            fix.elapsedRealtimeNanos, nowNanos, output,
+            fix.elapsedRealtimeNanos, nowNanos, relocated, output,
         )
         return if (accepted) RoadGuidance(output) else null
     }
@@ -119,7 +120,7 @@ private object NavigationJni {
     external fun destroy(handle: Long)
     external fun advance(
         handle: Long, lat: Double, lon: Double, accuracy: Double, speed: Double, bearing: Double,
-        timestamp: Long, now: Long, output: DoubleArray,
+        timestamp: Long, now: Long, relocated: Boolean, output: DoubleArray,
     ): Boolean
 
     external fun fastest(

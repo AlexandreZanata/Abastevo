@@ -141,6 +141,54 @@ class GuidanceContinuityTest {
         assertEquals(progress(1.0), session.publish(progress(1.0), null))
     }
 
+    /** Metres along the equator. */
+    private fun at(time: Long, meters: Double, accuracy: Float = 5f) =
+        session.accept(NavigationFix(0.0, meters / 111_195.0, accuracy, 1L, time * second), time * second)
+
+    @Test fun theThirdAgreeingFixReplacesAWrongFirstPosition() {
+        assertTrue(at(1, 3000.0, accuracy = 30f))
+        assertFalse(session.relocated)
+        assertFalse(at(2, 20.0))
+        assertFalse(at(3, 40.0))
+        assertFalse(session.relocated)
+        assertTrue(at(4, 60.0))
+        assertTrue(session.relocated)
+        assertEquals(listOf("Turn"), checkNotNull(session.publish(progress(2.0), null)).notifications)
+        // Only the relocation itself is marked. The new position is the reference from here on.
+        assertTrue(at(5, 80.0))
+        assertFalse(session.relocated)
+        assertFalse(at(6, 3000.0))
+    }
+
+    @Test fun theThirdAgreeingFixReplacesAFrozenPosition() {
+        for (time in 1L..60L) assertTrue(at(time, 0.0))
+        assertFalse(at(61, 1300.0))
+        assertFalse(at(62, 1322.0))
+        assertTrue(at(63, 1344.0))
+        assertTrue(session.relocated)
+    }
+
+    @Test fun jumpsAlternatingPositionsAndOldAgreementNeverMoveTheCar() {
+        assertTrue(at(1, 0.0))
+        // One jump between good fixes starts the count again every time.
+        for (time in 2L..40L) assertEquals(time % 3 == 0L, at(time, if (time % 3 == 0L) 10.0 * time else 5000.0))
+        assertTrue(at(41, 410.0))
+        // Two places 6 km apart do not agree with each other.
+        for (time in 42L..61L) assertFalse(at(time, if (time % 2 == 0L) 9000.0 else -9000.0))
+        session.reset()
+        assertTrue(at(1, 0.0))
+        // A repeated timestamp, an imprecise sample and a gap beyond the freshness limit do not add up.
+        assertFalse(at(2, 5000.0))
+        assertFalse(at(2, 5000.0))
+        assertFalse(at(3, 5000.0, accuracy = 60f))
+        assertFalse(at(4, 5000.0))
+        assertFalse(at(20, 5010.0))
+        assertFalse(at(21, 5020.0))
+        session.reset()
+        assertTrue(at(22, 5030.0))
+        assertFalse(session.relocated)
+    }
+
     @Test fun aSupersededFixDoesNotSilenceTheCueOfTheFixThatReplacesIt() = runTest {
         val first = NavigationFix(0.0, 0.0, 3f, 1L, second)
         val next = NavigationFix(0.0, 0.0, 3f, 1L, second + 20_000_000L)

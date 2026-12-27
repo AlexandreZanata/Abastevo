@@ -688,7 +688,7 @@ class ComapsMapEngine(
             // position onto the planned road before the SDK checks for a detour.
             val generation = guidanceGeneration
             val revision = routeRevision
-            val match = navigator.update(fix, nowNanos)
+            val match = navigator.update(fix, nowNanos, continuity.relocated)
             if (navigator.isBound && match == null) return rejectGuidanceFix()
             val heading = fix.sdkCourse(match, reroute.needsGeometry)
             val before = if (fix.speedMetersPerSecond > 0f && match?.snapped == true && !reroute.needsGeometry) {

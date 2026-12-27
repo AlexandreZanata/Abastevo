@@ -13,21 +13,45 @@ internal class GuidanceContinuity {
     @Volatile private var snapshot: Snapshot? = null
     private var interruption = 0L
     private var lastFix: NavigationFix? = null
+    private var displaced: NavigationFix? = null
+    private var agreeing = 0
+
+    /** The last accepted fix replaced a wrong or frozen position instead of continuing from it. */
+    var relocated = false
+        private set
     private var completed = 0.0
     private var roadOrigin: Double? = 0.0
     private var tripOrigin = 0.0
 
     fun accept(fix: NavigationFix, nowNanos: Long): Boolean {
         val previous = lastFix
-        if (!NavigationFixPolicy.acceptsGuidance(fix, nowNanos, previous)) {
+        relocated = !NavigationFixPolicy.acceptsGuidance(fix, nowNanos, previous)
+        if (relocated && !confirmsDisplacement(fix, nowNanos)) {
+            relocated = false
             interrupt()
             return false
         }
+        displaced = null
         if (previous != null && nowNanos - previous.elapsedRealtimeNanos > NavigationFixPolicy.MAX_AGE_NANOS) {
             interrupt()
         }
         lastFix = fix
         return true
+    }
+
+    /** A lone jump or alternating positions never agree. An unusable sample does not count. */
+    private fun confirmsDisplacement(fix: NavigationFix, nowNanos: Long): Boolean {
+        val reference = lastFix ?: return false
+        if (fix.elapsedRealtimeNanos <= reference.elapsedRealtimeNanos ||
+            !NavigationFixPolicy.acceptsGuidance(fix, nowNanos, null)) return false
+        val before = displaced
+        if (before != null && fix.elapsedRealtimeNanos <= before.elapsedRealtimeNanos) return false
+        val agrees = before != null &&
+            fix.elapsedRealtimeNanos - before.elapsedRealtimeNanos <= NavigationFixPolicy.MAX_AGE_NANOS &&
+            NavigationFixPolicy.acceptsGuidance(fix, nowNanos, before)
+        agreeing = if (agrees) agreeing + 1 else 1
+        displaced = fix
+        return agreeing >= RELOCATION_FIXES
     }
 
     /**
@@ -134,8 +158,14 @@ internal class GuidanceContinuity {
         interruption++
         snapshot = null
         lastFix = null
+        displaced = null
+        relocated = false
         completed = 0.0
         roadOrigin = 0.0
         tripOrigin = 0.0
+    }
+
+    private companion object {
+        const val RELOCATION_FIXES = 3
     }
 }
