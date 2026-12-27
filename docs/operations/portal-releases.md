@@ -214,6 +214,14 @@ revoked identities. Rebuild the retained current assets and publish only a
 fully verified tree with the usual atomic switch. If that evidence is absent,
 use the ordinary worker rebuild. Never try a previous archive.
 
+**The cold copy does not cover the sudden loss of the primary.** The copy
+opens only with the final `state.json` and the `current` pointer of the
+primary, and the follower holds neither of them as proof. When the primary
+and its disk disappear together, the copy stays closed even if it is complete
+and recent, and the portal is without its generated pages until the worker
+has built them again. The copy helps when the primary failed but its disk can
+still be read, or when both files were taken after it was isolated.
+
 ### Install the archive copy on a pair
 
 This host tool is **off** by default. A release does not install the host
@@ -294,7 +302,8 @@ worker's configured site URL and mode. Continue the takeover and resume the
 timers once roles are correct. Confirm portal responses at the local edge.
 
 If the primary disk is unavailable or freshness is uncertain, skip the
-archive. Let the worker rebuild. On a refusal, keep the cold root offline,
+archive: this is the sudden loss that the copy does not cover. Let the worker
+rebuild. On a refusal, keep the cold root offline,
 inspect the cause and use the ordinary rebuild. Do not switch links by hand.
 To stop copying, set `COPY_PORTAL_ARCHIVE=no` on both hosts and return the
 timers to their prior settings. This does not withdraw a live release.
