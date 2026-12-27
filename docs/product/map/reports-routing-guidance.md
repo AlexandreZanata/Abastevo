@@ -231,6 +231,12 @@ external navigation. Ask for a manual origin when a fresh fix is unavailable.
 For an address alone show the destination query until the driver picks a match.
 Never save a private trip handoff.
 
+On the iPhone the plan offered after an interruption belongs to the person.
+Starting any personal trip, a handoff from Home included, replaces the plan
+of the older one, and ending it leaves nothing to offer. Whether a trip may
+open another maps app does not matter here. A company trip never saves that
+plan, never erases it and never offers it as its own.
+
 BUC-MAP-ROUTE-HOME (iPhone). Tap the station on the tank estimate, background
 the app while the directory or the entrance is loading, then resume without
 location access. Keep the station and offer manual origin selection. Restore
