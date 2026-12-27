@@ -2,7 +2,19 @@ package com.anpfuel.data.remote
 
 import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
+import java.time.DayOfWeek
+import java.time.temporal.TemporalAdjusters
 import org.jsoup.nodes.Element
+
+/**
+ * B-BR-ANP-DATE-01: ANP surveys from Sunday to Saturday. Seven days typed from another weekday are a mistake of the
+ * page, and the middle day says which week it is, as on the server. The rows of the file still have to be of that week.
+ */
+internal fun SurveyWeek.fromSundayToSaturday(): SurveyWeek {
+    if (startDate.plusDays(6) != endDate) return this
+    val sunday = startDate.plusDays(3).with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY))
+    return SurveyWeek(startDate = sunday, endDate = sunday.plusDays(6))
+}
 
 /** One file that the listing links under a week. */
 internal class AnpListingFile(val url: String, val link: Element)
@@ -69,7 +81,7 @@ internal object AnpListingWeekHeaderParser {
         return try {
             val startDate = AnpBrazilianDateParser.parseDate(match.groupValues[1]) ?: return null
             val endDate = AnpBrazilianDateParser.parseDate(match.groupValues[2]) ?: return null
-            SurveyWeek(startDate = startDate, endDate = endDate)
+            SurveyWeek(startDate = startDate, endDate = endDate).fromSundayToSaturday()
         } catch (_: Exception) {
             null
         }

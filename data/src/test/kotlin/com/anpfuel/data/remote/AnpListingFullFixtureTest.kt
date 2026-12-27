@@ -1,6 +1,8 @@
 package com.anpfuel.data.remote
 
 import com.anpfuel.domain.valueobject.PriceTableType
+import com.anpfuel.domain.valueobject.SurveyWeek
+import java.time.DayOfWeek
 import okhttp3.OkHttpClient
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -55,6 +57,27 @@ class AnpListingFullFixtureTest {
 
         assertTrue(priceTables.count { it.tableType == PriceTableType.WEEKLY_SUMMARY } >= 30)
         assertTrue(priceTables.count { it.tableType == PriceTableType.STATION_DETAIL } >= 30)
+    }
+
+    /** B-BR-ANP-DATE-01: ANP typed two headings of November 2025, and the names of one of them, from Monday to Sunday. */
+    @Test
+    fun everyFullWeekOfTheFixtureRunsFromSundayToSaturday() {
+        val html = AnpFixtureFiles.readFullListingHtml()
+
+        val catalog = scraper.parseSurveyWeekCatalogFromHtml(html)
+
+        assertEquals(emptyList<SurveyWeek>(), catalog.map { it.surveyWeek }.filter { it.inclusiveDayCount == 7L && it.startDate.dayOfWeek != DayOfWeek.SUNDAY })
+        val files = catalog.associate { it.surveyWeek to listOf(it.summaryUrl, it.stationUrl).map { url -> url?.substringAfterLast('/') } }
+        assertEquals(
+            listOf("resumo_semanal_lpc-17112025-a-23112025.xlsx", "revendas_lpc-17112025-a-23112025.xlsx"),
+            files[SurveyWeek.fromIsoDates("2025-11-16", "2025-11-22")],
+        )
+        assertEquals(
+            listOf("resumo_semanal_lpc-4.xlsx", "revendas_lpc-4.xlsx"),
+            files[SurveyWeek.fromIsoDates("2025-11-23", "2025-11-29")],
+        )
+        assertEquals(catalog.size, catalog.distinctBy { it.surveyWeek }.size)
+        assertEquals(catalog.size, AnpListingVisibleWeekParser.countCompleteVisibleWeekBlocks(html))
     }
 
     @Test

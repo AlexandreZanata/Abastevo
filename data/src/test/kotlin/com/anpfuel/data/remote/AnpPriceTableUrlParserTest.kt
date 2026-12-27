@@ -127,7 +127,8 @@ class AnpPriceTableUrlParserTest {
 
         val priceTable = requireNotNull(AnpPriceTableUrlParser.toPriceTable(url))
 
-        assertEquals(SurveyWeek.fromIsoDates("2025-11-17", "2025-11-23"), priceTable.surveyWeek)
+        // ANP typed Monday to Sunday in the name of the file of this week.
+        assertEquals(SurveyWeek.fromIsoDates("2025-11-16", "2025-11-22"), priceTable.surveyWeek)
     }
 
     @Test

@@ -13,6 +13,8 @@ import com.anpfuel.data.parser.WeeklySummarySheetParser
 import com.anpfuel.data.parser.dto.AveragePriceRow
 import com.anpfuel.data.parser.dto.StationPriceRow
 import com.anpfuel.data.remote.AnpFileDownloader
+import com.anpfuel.data.remote.AnpFixtureFiles
+import com.anpfuel.data.remote.AnpListingScraper
 import com.anpfuel.data.repository.PriceTableSyncGatewayImpl
 import com.anpfuel.domain.model.PriceTable
 import com.anpfuel.domain.valueobject.DomainId
@@ -34,6 +36,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertSame
@@ -93,15 +96,7 @@ class PriceTableImportValidationTest {
         val start = LocalDate.of(2026, 10, 25)
         val week = SurveyWeek(start, start.plusDays(6))
         val otherWeek = SurveyWeek(start.plusWeeks(1), start.plusDays(13))
-        val workbook = File(dir, "summary.xlsx")
-        val serial = start.toEpochDay() - LocalDate.of(1899, 12, 30).toEpochDay()
-        writeSheet(
-            workbook, "MUNICIPIOS",
-            row(
-                10, "DATA INICIAL", "DATA FINAL", "ESTADO", "MUNICÍPIO", "PRODUTO", "NÚMERO DE POSTOS PESQUISADOS",
-                "UNIDADE DE MEDIDA", "PREÇO MÉDIO REVENDA", "PREÇO MÍNIMO REVENDA", "PREÇO MÁXIMO REVENDA",
-            ) + row(11, "$serial", "${serial + 6}", "SP", "Synthetic", "GASOLINA COMUM", "1", "R$/l", "5.50", "5.40", "5.60"),
-        )
+        val workbook = summaryWorkbook(dir, start)
         assertEquals(start, WeeklySummarySheetParser().parseToList(workbook).single().startDate)
         val seeder = mockk<MunicipalityCatalogSeeder>()
         val beforeWrite = WriteBarrier("Stop before real persistence")
@@ -118,6 +113,30 @@ class PriceTableImportValidationTest {
         assertSame(beforeWrite, assertThrows(WriteBarrier::class.java) {
             runBlocking { gateway.importWeeklySummary(catalog.copy(surveyWeek = week)) }
         })
+    }
+
+    /** B-BR-ANP-DATE-01: the saved page has the two headings that ANP typed from Monday to Sunday in November 2025. */
+    @Test fun aWeekUnderAMistypedHeadingImportsItsOwnWorkbooks(@TempDir dir: File) {
+        val catalog = AnpListingScraper(OkHttpClient()).parseSurveyWeekCatalogFromHtml(AnpFixtureFiles.readFullListingHtml())
+        for (sunday in listOf(LocalDate.of(2025, 11, 16), LocalDate.of(2025, 11, 23))) {
+            val entry = catalog.single { sunday in it.surveyWeek.startDate..it.surveyWeek.endDate }
+            val summary = PriceTable.create(entry.surveyWeek, PriceTableType.WEEKLY_SUMMARY, checkNotNull(entry.summaryUrl))
+            val seeder = mockk<MunicipalityCatalogSeeder>()
+            val beforeWrite = WriteBarrier("Stop before real persistence")
+            coEvery { seeder.seedIfEmpty() } throws beforeWrite
+            fun gateway(week: LocalDate) = gatewayOf(importerOf(mockk(), seeder), summary, summaryWorkbook(dir, week))
+
+            assertSame(beforeWrite, assertThrows(WriteBarrier::class.java) {
+                runBlocking { gateway(sunday).importWeeklySummary(summary) }
+            })
+            refused("other-week") { gateway(sunday.minusWeeks(1)).importWeeklySummary(summary) }
+
+            val inside = stationWorkbook(dir, null, "$sunday", "${sunday.plusDays(6)}")
+            assertEquals(2, SurveyFileReader().stations(inside, entry.surveyWeek, stored = emptyMap()).size)
+            refused("other-week") {
+                SurveyFileReader().stations(stationWorkbook(dir, null, "${sunday.minusDays(1)}"), entry.surveyWeek, stored = emptyMap())
+            }
+        }
     }
 
     @Test fun stationRowsWithoutCollectionDatesCannotPublishAWeek(@TempDir dir: File) {
@@ -206,6 +225,17 @@ class PriceTableImportValidationTest {
         coVerify(exactly = 0) { weeks.updateStationImportedAt(any(), any()) }
         coVerify(exactly = 0) { audit.append(ImportAuditAction.IMPORTED, any(), any(), any()) }
         coVerify(atLeast = 1) { audit.append(ImportAuditAction.FAILED, stationWeekId, any(), any()) }
+    }
+
+    /** The averages of one city in the week that starts on [start]. */
+    private fun summaryWorkbook(dir: File, start: LocalDate): File {
+        val serial = start.toEpochDay() - LocalDate.of(1899, 12, 30).toEpochDay()
+        val header = row(
+            10, "DATA INICIAL", "DATA FINAL", "ESTADO", "MUNICÍPIO", "PRODUTO", "NÚMERO DE POSTOS PESQUISADOS",
+            "UNIDADE DE MEDIDA", "PREÇO MÉDIO REVENDA", "PREÇO MÍNIMO REVENDA", "PREÇO MÁXIMO REVENDA",
+        )
+        val city = row(11, "$serial", "${serial + 6}", "SP", "Synthetic", "GASOLINA COMUM", "1", "R$/l", "5.50", "5.40", "5.60")
+        return File(dir, "summary.xlsx").also { writeSheet(it, "MUNICIPIOS", header + city) }
     }
 
     private fun stationWorkbook(dir: File, heading: String?, vararg dates: String?): File {

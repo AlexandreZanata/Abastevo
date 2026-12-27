@@ -56,13 +56,17 @@ class AnpListingVisibleWeekParserTest {
     fun aNameWithTheWrongDatesOnlyFillsAMissingFileOfAWeekThatItTouches() {
         val heading = "<h3>20/12/2026 a 26/12/2026</h3>"
         fun file(kind: String, dates: String) = """<a href="$folder/${kind}_$dates.xlsx">Planilha</a>"""
-        val mistyped = file("resumo_semanal_lpc", "2026_12_19-2026_12_25") + file("revendas_lpc", "2026_12_19-2026_12_25")
+        val mistyped = file("resumo_semanal_lpc", "2026_12_20-2026_12_25") + file("revendas_lpc", "2026_12_20-2026_12_25")
 
         assertEquals(WeekCatalogComparison(1, 1, 1), AnpListingWeekCatalogComparator.compare(heading + mistyped))
-        assertEquals("$folder/resumo_semanal_lpc_2026_12_19-2026_12_25.xlsx", only(heading + mistyped).summaryUrl)
+        assertEquals("$folder/resumo_semanal_lpc_2026_12_20-2026_12_25.xlsx", only(heading + mistyped).summaryUrl)
 
         val right = file("revendas_lpc", "2026_12_20-2026_12_26")
         assertEquals("$folder/revendas_lpc_2026_12_20-2026_12_26.xlsx", only(heading + mistyped + right).stationUrl)
+
+        // Seven days from Saturday to Friday name this same week, so the first link stays.
+        val shifted = file("revendas_lpc", "2026_12_19-2026_12_25")
+        assertEquals("$folder/revendas_lpc_2026_12_19-2026_12_25.xlsx", only(heading + shifted + right).stationUrl)
 
         val past = file("resumo_semanal_lpc", "2026_12_13-2026_12_19") + file("revendas_lpc", "2026_12_13-2026_12_19")
         assertEquals(WeekCatalogComparison(1, 0, 0), AnpListingWeekCatalogComparator.compare(heading + past))

@@ -47,7 +47,7 @@ object AnpPriceTableUrlParser {
         val parsed = parseUrlMetadata(normalizedUrl) ?: return null
 
         return try {
-            val surveyWeek = SurveyWeek.fromIsoDates(parsed.startDate, parsed.endDate)
+            val surveyWeek = SurveyWeek.fromIsoDates(parsed.startDate, parsed.endDate).fromSundayToSaturday()
             PriceTable.create(
                 id = priceTableId(normalizedUrl),
                 surveyWeek = surveyWeek,

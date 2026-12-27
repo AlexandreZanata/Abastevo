@@ -51,6 +51,12 @@ The heading says the week of a file, whatever the name of the file
 A section may carry a link whose name says other dates. It fills a file that
 the section does not link otherwise, and only when the two weeks share a day,
 because some sections of the official page also link files of past weeks.
+ANP surveys from Sunday to Saturday. Seven days that start on another weekday
+are a typing mistake, in a heading or in the name of a file: they mean the week
+of their middle day, the same rule as on the server. In November 2025 ANP typed
+17/11/2025 a 23/11/2025 and 24/11/2025 a 30/11/2025 above the files of the
+weeks that started on 16 and 23 November. The rows of the workbook still decide
+whether the file is of that week. A shorter period stays as it is.
 Retain the link-text fallback for irregular historical filenames within the
 same section. A date range split by a link still ends the preceding section
 even when the new heading cannot be joined.
