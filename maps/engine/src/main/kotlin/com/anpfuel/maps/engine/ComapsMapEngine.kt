@@ -80,7 +80,7 @@ class ComapsMapEngine(
     private var backgroundTap: (() -> Unit)? = null
     private var overlayListener: ((MapOverlaySelection) -> Unit)? = null
     private var placePageListener: PlacePageActivationListener? = null
-    private var searchListener: SearchListener? = null
+    private var searchSession: OfflineSearchSession? = null
     private val routePlanner = ComapsRoutePlanner { initialized }
     private var overlayCategory = -1L
     /** Bumped by camera commands that may zoom or rotate (B-BR-MAP-FOCUS-02). */
@@ -550,44 +550,55 @@ class ComapsMapEngine(
         query: String,
         onResult: (List<MapSearchResult>) -> Unit,
     ): Boolean {
-        if (!initialized) return false
+        if (!initialized || publication.publishing) return false
         cancelSearch()
-        val timestamp = ++searchGeneration
-        val collected = mutableListOf<MapSearchResult>()
+        val center = currentCenter()
+        val zoom = lastViewport?.zoom ?: 13
+        val searchContext = context.applicationContext
+        val handler = Handler(Looper.getMainLooper())
+        val sdk = SearchEngine.INSTANCE
+        lateinit var session: OfflineSearchSession
         val listener = object : SearchListener {
             override fun onResultsUpdate(results: Array<SearchResult>, resultTimestamp: Long) {
-                if (searchListener !== this || resultTimestamp != timestamp) return
-                // SDK updates are complete snapshots, not append-only pages.
-                collected.clear()
-                for (result in results) {
-                    if (result.lat == 0.0 && result.lon == 0.0) continue
-                    collected += MapSearchResult(result.name, result.lat, result.lon, result.description?.region)
-                }
+                if (searchSession !== session || resultTimestamp != searchGeneration) return
+                session.update(resultTimestamp, results.mapNotNull { result ->
+                    if (result.lat == 0.0 && result.lon == 0.0) null
+                    else MapSearchResult(result.name, result.lat, result.lon, result.description?.region)
+                })
             }
 
             override fun onResultsEnd(resultTimestamp: Long) {
-                if (searchListener !== this || resultTimestamp != timestamp) return
-                SearchEngine.INSTANCE.removeListener(this)
-                if (searchListener === this) searchListener = null
-                onResult(collected.toList())
+                if (searchSession === session) session.end(resultTimestamp)
             }
         }
-        searchListener = listener
-        SearchEngine.INSTANCE.addListener(listener)
-        val center = currentCenter()
-        val zoom = lastViewport?.zoom ?: 13
-        if (center != null) {
-            runCatching { Framework.nativeSetSearchViewport(center.latitude, center.longitude, zoom) }
-        }
-        return SearchEngine.INSTANCE.search(
-            context,
-            query,
-            false,
-            timestamp,
-            center != null,
-            center?.latitude ?: 0.0,
-            center?.longitude ?: 0.0,
+        session = OfflineSearchSession(
+            now = SystemClock::elapsedRealtime,
+            nextTicket = { ++searchGeneration },
+            launch = { ticket ->
+                initialized && !publication.publishing && launchOfflineLookup(
+                    setViewport = {
+                        if (center != null) Framework.nativeSetSearchViewport(center.latitude, center.longitude, zoom)
+                    },
+                    submit = {
+                        sdk.search(
+                            searchContext, query, false, ticket, center != null,
+                            center?.latitude ?: 0.0, center?.longitude ?: 0.0,
+                        )
+                    },
+                )
+            },
+            schedule = { delay, task -> handler.postDelayed(task, delay) },
+            unschedule = { handler.removeCallbacks(it) },
+            detach = { cancelNative ->
+                searchSession = null
+                sdk.removeListener(listener)
+                if (cancelNative) sdk.cancel()
+            },
+            deliver = onResult,
         )
+        searchSession = session
+        sdk.addListener(listener)
+        return session.start()
     }
 
     override fun buildRoute(request: NativeRouteRequest, onResult: (NativeRouteResult) -> Unit): Boolean {
@@ -1189,9 +1200,9 @@ class ComapsMapEngine(
     }
 
     override fun cancelSearch() {
-        searchListener?.let { SearchEngine.INSTANCE.removeListener(it) }
-        searchListener = null
-        if (initialized) SearchEngine.INSTANCE.cancel()
+        val active = searchSession
+        if (active != null) active.cancel()
+        else if (initialized) SearchEngine.INSTANCE.cancel()
     }
 
     override fun cancelRoute() {

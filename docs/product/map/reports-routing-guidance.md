@@ -197,6 +197,25 @@ airplane mode, confirm the rendered center before and after visiting
 Downloads. Require a street near the expected center and select it by the
 complete label in the route sheet. A different city is not a substitute.
 
+### B-BR-NAV-09 · Recover a slow offline lookup
+
+The pinned search engine can end normally with partial results after its
+eight-second soft deadline. Elapsed time alone does not prove truncation.
+For a slow result below the SDK's 30-place limit, allow one further local
+lookup with the same text and reference point if at least eight seconds
+remain before 28 seconds total. Reserve the last two seconds of the existing
+30-second UI deadline for delivery. Never extend that deadline or require
+network access. Return one completed snapshot in SDK order. Keep the first
+if the second cannot start, stalls or returns fewer options. A cancellation
+or replacement makes all earlier callbacks ineligible.
+
+#### BUC-NAV-12 · Keep the local street available after a cold start
+
+Check a first snapshot with one distant result after 9.6 seconds, followed
+by a snapshot with a nearby namesake. Check refusal, late signals, timeout,
+cancellation and fast distant-only queries independently. Preserve the
+airplane-mode journey, local street assertion and explicit user selection.
+
 ## Native iOS MapKit guidance
 
 A reviewed pin or eligible Apple place can open a MapKit driving preview with an explicit origin or a requested fresh fix. The app uses the provider's route and maneuver text. After Start, guidance admits finite fixes at up to 50 m accuracy and a monotonic age of up to 15 seconds. Three distinct admitted fixes beyond the greater of 30 m and twice the reported accuracy trigger a reroute. Automatic reroutes back off: the next one waits 15 seconds, doubling up to 2 minutes while they keep coming within 3 minutes; the person's explicit retry is immediate. A result received more than 60 seconds after rerouting began is refused and the screen offers recovery. Arrival requires two fixes at 25 m accuracy or better, with both the remaining route distance and the fix-to-endpoint distance at 20 m or less.
