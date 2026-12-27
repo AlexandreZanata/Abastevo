@@ -331,6 +331,8 @@ function setupTrip(form: HTMLFormElement, strings: RoadStrings): void {
     const mine = ++turn;
     const [from, to] = route;
     const legs: [City, City][] = returning?.checked ? [[from, to], [to, from]] : [[from, to]];
+    // Vehicle changes can only reprice a complete set of current legs.
+    trips = [];
     button.disabled = true;
     message(say('loading'));
     try {

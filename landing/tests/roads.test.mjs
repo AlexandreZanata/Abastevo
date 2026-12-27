@@ -313,7 +313,7 @@ function roadElement() {
 
 function mountCalculator(kind, fields, combos = []) {
   const doc = {
-    getElementById: () => ({ textContent: JSON.stringify({ decimal: ',', data: {} }) }),
+    getElementById: () => ({ textContent: JSON.stringify({ decimal: ',', data: {}, tools: { trip: { loading: 'Loading' } } }) }),
     createElement: roadElement,
     querySelectorAll: selector => selector === `form[data-road-${kind}]` ? [form] : [],
   };
@@ -384,7 +384,8 @@ test('B-BR-ROAD-03 city search prepares the list once and shares only the pendin
     return { input, list, ownerDocument: { createElement: roadElement }, querySelector: selector => selector.startsWith('input') ? input : list };
   });
   const returning = roadElement();
-  const { form, button } = mountCalculator('trip', { veiculo: roadElement(), ida_e_volta: returning }, combos);
+  const fields = { veiculo: roadElement(), ida_e_volta: returning };
+  const { form, button, result } = mountCalculator('trip', fields, combos);
   combos[0].input.dispatchEvent(new Event('focus'));
   await settle();
   for (const [index, name] of ['curitiba', 'sao paulo'].entries()) {
@@ -407,4 +408,46 @@ test('B-BR-ROAD-03 city search prepares the list once and shares only the pendin
   for (const { reply } of calls) reply(new Response(null, { status: 404 }));
   await settle();
   assert.equal(button.disabled, false);
+
+  await t.test('B-BR-ROAD-05 changing vehicle while a round trip loads cannot redraw the previous one-way trip', async t => {
+    calls.length = 0;
+    class Input extends EventTarget {}
+    const original = globalThis.HTMLInputElement;
+    globalThis.HTMLInputElement = Input;
+    t.after(() => {
+      if (original) globalThis.HTMLInputElement = original;
+      else delete globalThis.HTMLInputElement;
+    });
+    fields.distancia = new Input();
+    fields.pedagio = new Input();
+    fields.veiculo.value = 'CAR';
+    const oneWay = { distance_m: 408000, roads: [], tolls: [toll()] };
+    returning.checked = false;
+    returning.dispatchEvent(new Event('change'));
+    calls[0].reply(Response.json(oneWay));
+    await settle();
+    assert.equal(fields.pedagio.value, '10,00');
+
+    returning.checked = true;
+    returning.dispatchEvent(new Event('change'));
+    fields.pedagio.value = '12,50';
+    fields.veiculo.value = 'MOTORCYCLE';
+    fields.veiculo.dispatchEvent(new Event('change'));
+    assert.equal(fields.pedagio.value, '12,50', 'no old toll overwrites the manual value');
+    assert.equal(result.children[0].textContent, 'Loading');
+    assert.equal(button.disabled, true);
+    assert.equal(calls.length, 3, 'changing vehicle needs no extra fetch');
+    calls[2].reply(Response.json({ ...oneWay, distance_m: 410000, tolls: [toll({ moto: 300 })] }));
+    await settle();
+    assert.equal(result.children[0].textContent, 'Loading');
+    calls[1].reply(Response.json(oneWay));
+    await settle();
+    assert.equal(button.disabled, false);
+    assert.equal(fields.distancia.value, '409');
+    assert.equal(fields.pedagio.value, '8,00', 'both legs use the newly selected motorcycle');
+    fields.veiculo.value = 'CAR';
+    fields.veiculo.dispatchEvent(new Event('change'));
+    assert.equal(fields.pedagio.value, '20,00', 'completed legs can still be repriced locally');
+    assert.equal(calls.length, 3);
+  });
 });

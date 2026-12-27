@@ -171,7 +171,9 @@ manually. Never share the current browser URL, calculator values or results.
   they are pending. An edit invalidates the previous display, even if a local
   value changed and the URL stayed the same. A new submission after success
   or failure queries the API again. Both city fields search the same index
-  prepared from the public list.
+  prepared from the public list. Changing the vehicle during a route lookup
+  keeps the loading message visible. The selected vehicle is applied once
+  all requested legs have arrived.
 - Do not ship personal data, real contributor locations or production photos.
 
 See [product](../docs/product/) and [docs index](../docs/README.md).
