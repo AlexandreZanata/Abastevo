@@ -59,6 +59,8 @@ class ProfileEditScreenTest {
             ),
         )
         compose.onNodeWithText("Ana").assertIsDisplayed()
+        // The roles follow the consent controls and can be below the fold.
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("roles-list")
         compose.onNodeWithText("Suporte").assertIsDisplayed()
     }
 
