@@ -19,6 +19,16 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    def do_POST(self):
+        # Hold the synthetic provider reply until Playwright has finished the click.
+        # The real callback posts the credential and closes the popup synchronously.
+        if self.path != "/synthetic-provider":
+            return self.send_error(404)
+        if not self.server.release_provider.wait(timeout=20):
+            return self.send_error(504)
+        self.send_response(204)
+        self.end_headers()
+
     def log_message(self, *args):
         pass
 
@@ -30,6 +40,7 @@ def check():
                         "import {build} from './scripts/build.mjs'; build({outDir: process.argv[1], "
                         "googleClient:'browser.apps.googleusercontent.com'});", str(out)], cwd=ROOT, check=True)
         server = Server(("127.0.0.1", 0), functools.partial(Handler, directory=tmp))
+        server.release_provider = threading.Event()
         base = "http://127.0.0.1:" + str(server.server_address[1])
         threading.Thread(target=server.serve_forever, daemon=True).start()
         with contextlib.ExitStack() as stack:
@@ -65,7 +76,12 @@ def check():
                       const button = document.createElement('button');
                       button.textContent = 'Synthetic';
                       button.dataset.digest = options.nonce;
-                      button.onclick = () => options.callback({credential:'synthetic.id.token'});
+                      button.onclick = async event => {
+                        if (!event.isTrusted) throw new Error('Expected a real click');
+                        const reply = await fetch('/synthetic-provider', {method:'POST'});
+                        if (!reply.ok) throw new Error('Provider did not confirm');
+                        options.callback({credential:'synthetic.id.token'});
+                      };
                       element.appendChild(button);
                     }
                   }}};
@@ -82,15 +98,23 @@ def check():
             with ctx.expect_page() as launch:
                 page.click("#google-login")
             child = launch.value
-            digest = child.get_by_text("Synthetic").get_attribute("data-digest", timeout=10000)
+            child.on("pageerror", lambda error: errors.append(error))
+            provider = child.get_by_role("button", name="Synthetic", exact=True)
+            digest = provider.get_attribute("data-digest", timeout=10000)
             assert child.evaluate("!window.opener && !location.hash")
             assert child.locator("#account-key").count() == 0
-            with page.expect_response(lambda r: r.url.endswith("/providers/login")):
-                child.get_by_text("Synthetic").click()
+            login_url = base + "/v1/accounts/providers/login"
+            with page.expect_response(login_url) as login, child.expect_event("close", timeout=20000):
+                provider.click()
+                server.release_provider.set()
+            assert child.is_closed()
+            assert login.value.request.method == "POST" and login.value.status == 401
             assert page.input_value("#account-key") == ""
             assert not errors and not blocked and len(calls) == 2
+            assert calls[0] == ("/v1/org-access/session/read", {})
             path, body = calls[-1]
             assert path == "/v1/accounts/providers/login" and body["purpose"] == "company_web"
+            assert body["provider"] == "google" and body["id_token"] == "synthetic.id.token"
             assert hashlib.sha256(body["nonce"].encode()).hexdigest() == digest
             assert set(body) == {"purpose", "provider", "id_token", "nonce"}
             assert "synthetic-never-forward" not in str(calls)
