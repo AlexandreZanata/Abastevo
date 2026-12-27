@@ -104,8 +104,8 @@ itself and stays visible.
 | Step | User action | System response |
 |------|-------------|-----------------|
 | 1 | Taps the **Survey week** chip, settings, or **Choose ANP week** on an empty Home | Opens week picker (full screen or bottom sheet) |
-| 2 | Taps **Use latest week** | Targets the newest catalog week for sync (UC-001). For a returning driver, activates the week once the summary is ready. |
-| 3 | Selects historical week (e.g. `31/05–06/06/2026`) | Uses the saved summary offline or requests the selected week from the catalog. |
+| 2 | Taps **Use latest week** | Targets the newest catalog week for sync (UC-001). For a returning driver, activates the week once one of its files is on the phone. |
+| 3 | Selects historical week (e.g. `31/05–06/06/2026`) | Uses the saved week offline or requests the selected week from the catalog. |
 | 4 | Sync completes | Home/prices reflect selected week; chip shows range + “Latest” badge when applicable |
 | 5 | Returns later with cached week | Skips picker; chip allows one-tap week change globally |
 

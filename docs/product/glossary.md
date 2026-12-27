@@ -215,15 +215,16 @@ Shared enum values:
 **AND** do not trigger UC-001 until a week is selected
 
 ### BR-019 — Active Survey Week
-**GIVEN** user selected week W and summary data for W is imported  
-**WHEN** any price screen resolves the display week  
+**GIVEN** user selected week W and the file that a screen shows, the averages or the stations, is imported for W  
+**WHEN** that screen resolves the display week  
 **THEN** use W instead of BR-006 default-latest  
 **AND** keep W until user changes `activeSurveyWeek` or clears cache
 
 ### BR-020 — Auto-Download Latest Survey Week
 **GIVEN** `autoDownloadLatestWeek` is enabled (default: `true`)  
 **WHEN** the app cold-starts after onboarding or background sync runs\
-**THEN** discover the ANP catalog, set `activeSurveyWeek` to the newest entry, and trigger UC-001 for that week  
+**THEN** discover the ANP catalog and trigger UC-001 for its newest files  
+**AND** set `activeSurveyWeek` to the newest week once one of its files is on the phone ([B-BR-APP-SURVEY-04](official-prices.md#reading-the-files-of-anp))  
 **AND** skip the week picker unless the user disabled this preference.
 
 **On first setup**, download the newest survey without asking, show its dates and let the driver change it ([first setup](official-prices.md#first-setup-one-question-b-br-first-01)). A confirmed earlier week takes precedence for that import. Keep the automatic update preference unchanged.
