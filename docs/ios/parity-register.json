@@ -2266,7 +2266,12 @@
         "EnterpriseTrackingPolicy",
         "EnterpriseTrackingSampler",
         "EnterpriseTrackingSession"
-      ]
+      ],
+      "reviewed": {
+        "change": "d0d869ddc9b3",
+        "as": "pending",
+        "why": "Match Android collector lifecycle behavior across session changes, device interruptions, restart and recovery. Verify with native iPhone device tests before acceptance."
+      }
     },
     "rules-company-fuelings": {
       "android": [
@@ -3557,6 +3562,13 @@
       "what": "Preserve previously saved preferences when selecting the initial language. Avoid automatic downloads when the preference is unreadable.",
       "risk": "medium",
       "since": "79cd10795"
+    },
+    {
+      "unit": "rules-company-tracking",
+      "state": "pending",
+      "what": "Match Android collector lifecycle behavior across session changes, device interruptions, restart and recovery. Verify with native iPhone device tests before acceptance.",
+      "risk": "high",
+      "since": "8d59836c1"
     }
   ],
   "look": {
