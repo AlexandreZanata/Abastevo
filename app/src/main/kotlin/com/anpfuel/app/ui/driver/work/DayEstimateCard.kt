@@ -37,9 +37,9 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun DayEstimateCard(vehicleId: String, vm: DriverWorkViewModel) {
-    var store by remember(vehicleId, vm.estimateScope) { mutableStateOf<DriverDayStore?>(null) }
-    if (store == null) {
-        OutlinedButton(onClick = { store = vm.openEstimate(vehicleId) }, modifier = Modifier.fillMaxWidth()) {
+    val estimate = vm.estimate
+    if (estimate == null) {
+        OutlinedButton(onClick = { vm.openEstimate(vehicleId) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.estimate_today))
         }
         return
@@ -47,7 +47,8 @@ internal fun DayEstimateCard(vehicleId: String, vm: DriverWorkViewModel) {
     val locale = LocalConfiguration.current.locales[0]
     val mark = if (DecimalFormatSymbols.getInstance(locale).decimalSeparator == ',') ',' else '.'
     var calendar by remember { mutableStateOf(EstimateCalendar(ZonedDateTime.now())) }
-    var day by remember { mutableStateOf(calendar.today) }
+    val draft = estimate.draft
+    val day = draft.day
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { calendar = EstimateCalendar(ZonedDateTime.now()) }
     LaunchedEffect(calendar) {
         delay(calendar.millisUntilTomorrow)
@@ -56,23 +57,27 @@ internal fun DayEstimateCard(vehicleId: String, vm: DriverWorkViewModel) {
     val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
     WorkSection(stringResource(R.string.estimate_today), stringResource(R.string.estimate_intro)) {
         for (date in calendar.choices(day)) {
-            FilterChip(selected = day == date, enabled = true, onClick = { day = date }, label = { Text(date.format(format)) })
+            FilterChip(selected = day == date, enabled = true, onClick = { draft.choose(date) }, label = { Text(date.format(format)) })
         }
-        key(day, mark) { EstimateFields(requireNotNull(store), day, mark) }
+        key(draft, day, mark) { EstimateFields(estimate.store, day, mark, draft) }
     }
 }
 
 @Composable
-internal fun EstimateFields(store: DriverDayStore, day: LocalDate, mark: Char) {
-    var input by remember { mutableStateOf<DayInput?>(null) }
-    LaunchedEffect(store) { input = store.load(day, mark) ?: DayInput() }
-    val values = input ?: return
+internal fun EstimateFields(
+    store: DriverDayStore,
+    day: LocalDate,
+    mark: Char,
+    draft: DayEstimateDraft = remember { DayEstimateDraft(day) },
+) {
+    LaunchedEffect(store) { if (draft.input(mark) == null) draft.show(store.load(day, mark) ?: DayInput(), mark) }
+    val values = draft.input(mark) ?: return
     val coroutine = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<Int?>(null) }
     fun edit(next: DayInput) {
         if (saving) return
-        input = next
+        draft.type(next)
         message = null
     }
     fun save(next: DayInput?) {
@@ -80,7 +85,7 @@ internal fun EstimateFields(store: DriverDayStore, day: LocalDate, mark: Char) {
         saving = true
         coroutine.launch {
             val success = store.save(day, mark, next)
-            if (success && next == null) input = DayInput()
+            if (success && next == null) draft.show(DayInput(), mark) else if (success) draft.saved()
             message = if (!success) R.string.estimate_failed else if (next == null) null else R.string.estimate_saved
             saving = false
         }
