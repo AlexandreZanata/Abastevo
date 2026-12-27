@@ -84,7 +84,7 @@ type OwnReturnsRow struct {
 	RecordedAt pgtype.Timestamptz `json:"recorded_at"`
 }
 
-// B-BR-EMP-865. A past RETURN ceases to be actionable as soon as a newer
+// B-BR-EMP-870. A past RETURN ceases to be actionable as soon as a newer
 // entry exists. In particular, a resubmission invalidates the old notice
 // even if the next decision returns the same record again.
 func (q *Queries) OwnReturns(ctx context.Context, arg OwnReturnsParams) ([]OwnReturnsRow, error) {

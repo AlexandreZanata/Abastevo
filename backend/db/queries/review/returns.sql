@@ -1,5 +1,5 @@
 -- name: OwnReturns :many
--- B-BR-EMP-865. A past RETURN ceases to be actionable as soon as a newer
+-- B-BR-EMP-870. A past RETURN ceases to be actionable as soon as a newer
 -- entry exists. In particular, a resubmission invalidates the old notice
 -- even if the next decision returns the same record again.
 WITH current_returns AS (

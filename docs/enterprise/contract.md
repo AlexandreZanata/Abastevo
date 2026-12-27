@@ -9760,7 +9760,7 @@ operator path; it does not enable anything by itself.
   record. A repeated delivery of the decision tells nothing again, and a refused decision
   tells nothing. An approval tells nothing, and neither does the decision about an
   amendment, because the approved record keeps its state. The member may mute this kind.
-- **B-BR-EMP-865 — Returns to the original author.** Each own return list
+- **B-BR-EMP-870 — Returns to the original author.** Each own return list
   uses the matching record's own read permission in the selected company.
   Only the current author sees a fueling, a direct expense or a field trip
   whose latest decision is RETURNED. An amendment, rejection, resubmission
@@ -9770,7 +9770,7 @@ operator path; it does not enable anything by itself.
   to authorship. An outdated or unrelated notice resolves to no item. Muting
   notices never removes a returned record from the ordinary list. The notice
   alone grants no access and carries no new data.
-- **BUC-EMP-428 — An outdated return notice.** A driver corrects and resends
+- **BUC-EMP-431 — An outdated return notice.** A driver corrects and resends
   an expense. Opening its old notice no longer shows the previous reason,
   even if a reviewer subsequently returns the same expense again.
   If a new return intervenes between listing and opening the expense,

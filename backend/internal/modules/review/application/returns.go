@@ -10,7 +10,7 @@ import (
 )
 
 // ReturnPolicy binds a source to its own-record permission. A user with
-// only one permission must never see a mixed queue (B-BR-EMP-865).
+// only one permission must never see a mixed queue (B-BR-EMP-870).
 func ReturnPolicy(record string) access.Policy {
 	p := access.Policy{Capability: "organizations", Effect: access.Read}
 	switch record {

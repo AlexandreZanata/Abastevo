@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// B-BR-EMP-865. The record type is fixed by the route. No caller-supplied
+// B-BR-EMP-870. The record type is fixed by the route. No caller-supplied
 // author, URL or company identifier can become a selector.
 func TestOwnReturnsClosedPrivateContract(t *testing.T) {
 	doc := loadSpec(t)
