@@ -39,6 +39,7 @@ import com.anpfuel.domain.map.saved.*
 import com.anpfuel.domain.portable.PortableAuth
 import com.anpfuel.maps.engine.MapOverlayMarker
 import com.anpfuel.maps.engine.MapStationLocationQuality
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -77,6 +78,9 @@ class SavedPlacesDeviceTest {
             DeleteSavedUseCase(store, owners), ImportExchangeUseCase(store, owners), ExportExchangeUseCase(store, owners),
             TrackRecordingUseCase(store, owners), owners,
         )
+        // With the test rule the screen is told on the thread that writes the state. Off the main thread that
+        // write can meet a frame and be lost, which the dispatcher of a real window does not allow.
+        vm.exchangeDispatcher = Dispatchers.Main
     }
 
     @After fun finish() { db.close() }

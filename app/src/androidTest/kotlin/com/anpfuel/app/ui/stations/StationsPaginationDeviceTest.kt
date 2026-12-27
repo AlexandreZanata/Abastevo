@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.model.StationPriceUiModel
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.typeWithoutKeyboard
 import com.anpfuel.domain.discovery.ServerStation
 import com.anpfuel.domain.discovery.StationLocationQuality
 import com.anpfuel.domain.rule.PumpPrice
@@ -88,8 +89,9 @@ class StationsPaginationDeviceTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(button))
         compose.onNodeWithText(button).performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText(field).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText(field).performTextInput("41,5")
-        compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Synthetic priced")) and !hasAnyDescendant(hasText(field)))
+        compose.onNodeWithText(field).typeWithoutKeyboard("41,5")
+        // The list, not the sheet. On a small screen none of its priced rows may be composed at this point.
+        compose.onNode(hasScrollToIndexAction() and !hasAnyDescendant(hasText(field)))
             .performScrollToIndex(50)
         compose.onNodeWithText("41,5").assertIsDisplayed()
     }

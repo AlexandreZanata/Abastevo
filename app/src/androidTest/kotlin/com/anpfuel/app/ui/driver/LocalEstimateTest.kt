@@ -19,6 +19,7 @@ import com.anpfuel.app.ui.stations.DiscountDraft
 import com.anpfuel.app.ui.stations.PersonalDiscountsButton
 import com.anpfuel.app.ui.stations.PersonalDiscountsSheet
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.typeWithoutKeyboard
 import com.anpfuel.data.local.preferences.DriverDayStore
 import com.anpfuel.data.local.preferences.PersonalDiscountStore
 import com.anpfuel.domain.driver.DayInput
@@ -91,11 +92,11 @@ class LocalEstimateTest {
         }
         compose.onNodeWithText(text(R.string.discount_open)).performClick()
         waitFor(text(R.string.detour_volume))
-        compose.onNodeWithText(text(R.string.detour_volume)).performTextInput("41,5")
+        compose.onNodeWithText(text(R.string.detour_volume)).typeWithoutKeyboard("41,5")
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(1)
         compose.onNodeWithText(text(R.string.discount_edit)).performClick()
         waitFor(text(R.string.discount_expiry))
-        compose.onNodeWithText(text(R.string.detour_distance)).performScrollTo().performTextInput("7,25")
+        compose.onNodeWithText(text(R.string.detour_distance)).performScrollTo().typeWithoutKeyboard("7,25")
 
         restoration.emulateSavedInstanceStateRestore()
         waitFor("7,25")
