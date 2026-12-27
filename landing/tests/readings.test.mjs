@@ -123,17 +123,18 @@ test('a correction or a later source check needs a published, reviewed text and 
   const { articles, publish, save, options } = fixture(t);
   publish([articles[0], articles[1]]);
   const [article, , draft] = articles;
-  const { datePublished, checkedOn } = article;
+  const { datePublished } = article;
+  const before = new Date(Date.parse(datePublished) - 864e5).toISOString().slice(0, 10);
   options.today = '2027-02-01';
   const load = (item, fields) => {
-    const before = { ...item };
+    const original = { ...item };
     Object.assign(item, fields);
     save();
     try {
       return loadSite(root, options).registry.get(`/artigos/${item.slug}/`);
     } finally {
       for (const key of Object.keys(fields)) delete item[key];
-      Object.assign(item, before);
+      Object.assign(item, original);
     }
   };
 
@@ -145,7 +146,7 @@ test('a correction or a later source check needs a published, reviewed text and 
   assert.equal(load(article, { correctedOn: options.today }).lastmod, options.today);
   assert.equal(load(article, { correctedOn: null }).lastmod, datePublished);
 
-  for (const correctedOn of ['2027-02-02', checkedOn, '2027-02-30', 'ontem', '']) {
+  for (const correctedOn of ['2027-02-02', before, '2027-02-30', 'ontem', '']) {
     assert.throws(() => load(article, { correctedOn }), /correction date/, String(correctedOn));
   }
   assert.throws(() => load(article, { checkedOn: '2027-02-02' }), /source date/);
