@@ -13,6 +13,10 @@ import com.anpfuel.domain.forum.ForumPostSummary
 import com.anpfuel.domain.forum.ForumSourceAttribution
 import io.mockk.coEvery
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -84,6 +88,85 @@ class ForumFeedViewModelTest {
     @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    private fun page(post: ForumPostSummary, cursor: String?) =
+        ForumFeedPage(listOf(post), cursor, "snapshot", "2026-11-05T12:00:00Z")
+
+    @Test
+    fun selectingAFilterWhileLoadingAnotherPageRestoresPagination() = runTest(dispatcher) {
+        val vm = ForumFeedViewModel(getForumCategories, getForumFeed)
+        advanceUntilIdle()
+        val deferred = CompletableDeferred<ForumFeedPage>()
+        coEvery { getForumFeed(any(), any(), any(), "cursor-1", any()) } coAnswers { deferred.await() }
+        vm.loadMore()
+        runCurrent()
+        assertTrue(vm.state.value.loadingMore)
+        val filters = ForumFeedFilters(uf = "SP")
+        coEvery { getForumFeed(any(), any(), any(), null, filters) } returns page(samplePost2, "new")
+        vm.updateFilters(filters)
+        runCurrent()
+        assertFalse(vm.state.value.loadingMore)
+        coEvery { getForumFeed(any(), any(), any(), "new", filters) } returns page(samplePost1, null)
+        vm.loadMore()
+        advanceUntilIdle()
+        assertEquals(listOf(samplePost2, samplePost1), vm.state.value.items)
+        assertNull(vm.state.value.nextCursor)
+    }
+
+    @Test
+    fun delayedRefreshSuccessOrFailureKeepsTheSelectedCategoryAndItsPage() = runTest(dispatcher) {
+        for (failure in listOf(false, true)) {
+            coEvery { getForumFeed(any(), any(), any(), any(), any()) } returns page(samplePost1, "first")
+            val vm = ForumFeedViewModel(getForumCategories, getForumFeed)
+            advanceUntilIdle()
+            val deferred = CompletableDeferred<ForumFeedPage>()
+            coEvery { getForumFeed(any(), any(), any(), any(), any()) } coAnswers {
+                withContext(NonCancellable) { deferred.await() }
+            }
+            vm.refresh()
+            runCurrent()
+            coEvery { getForumFeed(any(), any(), any(), any(), any()) } returns page(samplePost2, "active")
+            vm.selectCategory(ForumCategory.FUELS)
+            runCurrent()
+            if (failure) deferred.completeExceptionally(ForumException.Disabled("disabled"))
+            else deferred.complete(page(samplePost1, "retired"))
+            advanceUntilIdle()
+            assertFalse(vm.state.value.refreshing)
+            assertEquals(listOf(samplePost2), vm.state.value.items)
+            assertEquals("active", vm.state.value.nextCursor)
+            assertNull(vm.state.value.error)
+        }
+    }
+
+    @Test
+    fun latePageFromAPreviousFilterCannotAppendToTheNewList() = runTest(dispatcher) {
+        val vm = ForumFeedViewModel(getForumCategories, getForumFeed)
+        advanceUntilIdle()
+        val deferred = CompletableDeferred<ForumFeedPage>()
+        coEvery { getForumFeed(any(), any(), any(), "cursor-1", any()) } coAnswers {
+            withContext(NonCancellable) { deferred.await() }
+        }
+        vm.loadMore()
+        runCurrent()
+        coEvery { getForumFeed(any(), any(), any(), any(), any()) } returns page(samplePost2, "active")
+        vm.selectCategory(ForumCategory.FUELS)
+        runCurrent()
+        deferred.complete(page(samplePost1, "retired"))
+        advanceUntilIdle()
+        assertEquals(listOf(samplePost2), vm.state.value.items)
+        assertEquals("active", vm.state.value.nextCursor)
+    }
+
+    @Test
+    fun anUnchangedCursorStopsPagination() = runTest(dispatcher) {
+        val vm = ForumFeedViewModel(getForumCategories, getForumFeed)
+        advanceUntilIdle()
+        vm.loadMore()
+        vm.loadMore()
+        advanceUntilIdle()
+        assertNull(vm.state.value.nextCursor)
+        assertEquals(listOf(samplePost1), vm.state.value.items)
     }
 
     @Test

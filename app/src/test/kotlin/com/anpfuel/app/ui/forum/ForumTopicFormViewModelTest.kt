@@ -15,6 +15,10 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -99,6 +103,151 @@ class ForumTopicFormViewModelTest {
             sessionStore = store,
             savedStateHandle = savedStateHandle,
         )
+    }
+
+    private fun newDraft() = createViewModel().also {
+        it.updateTitle("New topic")
+        it.updateBodyText("Sample message")
+        it.updateCategory(ForumCategory.FUELS)
+    }
+
+    @Test
+    fun aDraftStartedByAVisitorSurvivesTheFirstSignInAndRetiresOnSignOut() = runTest(dispatcher) {
+        every { sessionStore.load() } returns null
+        val vm = newDraft()
+        vm.submit()
+        assertTrue(vm.state.value.requireAuthPrompt)
+        every { sessionStore.load() } returns sampleSession
+        vm.checkSessionConsistency()
+        assertEquals("Sample message", vm.state.value.bodyText)
+        assertFalse(vm.state.value.isSubmitting)
+        vm.updatePublicAlias("Driver")
+        every { sessionStore.load() } returns null
+        vm.checkSessionConsistency()
+        assertTrue(vm.state.value.bodyText.isEmpty())
+        assertTrue(vm.state.value.publicAlias.isEmpty())
+        every { sessionStore.load() } returns sampleSession.copy(accountId = "other")
+        vm.checkSessionConsistency()
+        assertFalse(vm.state.value.isDirty)
+        assertTrue(vm.state.value.title.isEmpty())
+    }
+
+    @Test
+    fun theOwnerReadAndTheDeleteConfirmationBelongToTheDisplayedAccount() = runTest(dispatcher) {
+        val delayed = CompletableDeferred<ForumTopicReceipt>()
+        coEvery { getOwnerTopic(sampleTopicId) } coAnswers { withContext(NonCancellable) { delayed.await() } }
+        val vm = createViewModel(sampleTopicId)
+        runCurrent()
+        every { sessionStore.load() } returns sampleSession.copy(accountId = "other")
+        vm.checkSessionConsistency()
+        delayed.complete(sampleReceipt)
+        advanceUntilIdle()
+        assertTrue(vm.state.value.title.isEmpty())
+        assertFalse(vm.state.value.isLoading)
+        assertTrue(vm.state.value.notFoundError)
+
+        every { sessionStore.load() } returns sampleSession
+        coEvery { getOwnerTopic(sampleTopicId) } returns sampleReceipt
+        coEvery { removeForumTopic(any(), any(), any()) } returns sampleReceipt
+        val editor = createViewModel(sampleTopicId)
+        advanceUntilIdle()
+        editor.confirmRemove()
+        every { sessionStore.load() } returns sampleSession.copy(accountId = "other")
+        editor.executeRemove()
+        advanceUntilIdle()
+        coVerify(exactly = 0) { removeForumTopic(any(), any(), any()) }
+        assertFalse(editor.state.value.showDeleteDialog)
+        assertFalse(editor.state.value.isRemoved)
+    }
+
+    @Test
+    fun removalNeedsOneLiveConfirmationAndReusesTheOperationForAnUnchangedRetry() = runTest(dispatcher) {
+        coEvery { getOwnerTopic(sampleTopicId) } returns sampleReceipt
+        val operations = mutableListOf<String>()
+        coEvery { removeForumTopic(any(), any(), capture(operations)) } throws ForumException.Offline("offline") andThen sampleReceipt
+        val vm = createViewModel(sampleTopicId)
+        advanceUntilIdle()
+        vm.confirmRemove()
+        vm.dismissDeleteDialog()
+        vm.executeRemove()
+        advanceUntilIdle()
+        assertTrue(operations.isEmpty())
+        vm.confirmRemove()
+        vm.executeRemove()
+        advanceUntilIdle()
+        assertEquals(ForumActionError.Offline, vm.state.value.actionError)
+        vm.confirmRemove()
+        vm.executeRemove()
+        vm.executeRemove()
+        advanceUntilIdle()
+        assertEquals(2, operations.size)
+        assertEquals(operations.first(), operations.last())
+        assertTrue(vm.state.value.isRemoved)
+    }
+
+    @Test
+    fun theFormChecksTheWholeIbgeCodeAndStateBeforeSending() = runTest(dispatcher) {
+        val vm = newDraft()
+        vm.updateUf("SP")
+        for (code in listOf("35503", "35503080", "35503x08", "4106902")) {
+            vm.updateMunicipalityIbge(code)
+            vm.submit()
+            advanceUntilIdle()
+            assertEquals(ForumTopicValidationError.REGION_INVALID, vm.state.value.validationError)
+            assertEquals(code, vm.state.value.municipalityIbge)
+            assertEquals("Sample message", vm.state.value.bodyText)
+        }
+        coVerify(exactly = 0) { submitForumTopic(any(), any(), any(), any(), any(), any(), any(), any()) }
+        vm.updateMunicipalityIbge("3550308")
+        assertNull(vm.state.value.validationError)
+        coEvery { submitForumTopic(any(), any(), any(), any(), any(), any(), any(), any()) } returns sampleReceipt
+        vm.submit()
+        advanceUntilIdle()
+        assertEquals(sampleReceipt, vm.state.value.submissionReceipt)
+    }
+
+    @Test
+    fun retriesReuseTheIntentUntilAnOptionalFieldChanges() = runTest(dispatcher) {
+        val operations = mutableListOf<String>()
+        coEvery {
+            submitForumTopic(any(), any(), any(), capture(operations), any(), any(), any(), any())
+        } throws ForumException.Offline("offline")
+        val vm = newDraft()
+        fun attempt() { vm.submit(); runCurrent() }
+        attempt()
+        attempt()
+        assertEquals(2, operations.size)
+        assertEquals(operations[0], operations[1])
+        vm.updateUf("SP")
+        attempt()
+        vm.updateMunicipalityIbge("3550308")
+        attempt()
+        vm.updateFuelProduct("ETHANOL")
+        attempt()
+        vm.updatePublicAlias("Driver")
+        attempt()
+        assertEquals(5, operations.toSet().size)
+    }
+
+    @Test
+    fun aSingleSubmissionCompletesOnlyForTheOwnerOfTheDraft() = runTest(dispatcher) {
+        val delayed = CompletableDeferred<ForumTopicReceipt>()
+        coEvery { submitForumTopic(any(), any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+            withContext(NonCancellable) { delayed.await() }
+        }
+        val vm = newDraft()
+        vm.submit()
+        runCurrent()
+        vm.submit()
+        runCurrent()
+        every { sessionStore.load() } returns sampleSession.copy(accountId = "other")
+        vm.checkSessionConsistency()
+        delayed.complete(sampleReceipt)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { submitForumTopic(any(), any(), any(), any(), any(), any(), any(), any()) }
+        assertNull(vm.state.value.submissionReceipt)
+        assertFalse(vm.state.value.isSubmitting)
+        assertTrue(vm.state.value.title.isEmpty())
     }
 
     @Test
@@ -236,7 +385,10 @@ class ForumTopicFormViewModelTest {
         assertFalse(vm.state.value.showDiscardDialog)
         assertEquals("Modificado", vm.state.value.title)
 
-        // Confirm discard resets and executes pop
+        // A dismissed confirmation is spent. Open a new one before discarding.
+        vm.confirmDiscard { popped = true }
+        assertFalse(popped)
+        vm.onBackPressed { popped = true }
         vm.confirmDiscard { popped = true }
         assertTrue(popped)
         assertFalse(vm.state.value.showDiscardDialog)
