@@ -174,9 +174,10 @@ class SavedViewModel @Inject constructor(
 
     fun exportConsumed(message: String?) = _ui.update { it.copy(export = null, message = message) }
 
-    /** Discards a recording left unfinished by an interrupted process or a stopped service. */
-    fun finishRecording(save: Boolean) = guarded("recording-failed") {
-        val saved = recorder.stop(save)
+    /** Confirm only the interrupted row that the person was shown. */
+    fun finishRecording(owner: SavedOwner, id: String, save: Boolean) = guarded("recording-failed") {
+        checkOwner(owner)
+        val saved = recorder.finishInterrupted(owner, id, save)
         refresh()
         _ui.update { it.copy(message = if (save && saved != null) "recording-saved" else "recording-discarded") }
     }

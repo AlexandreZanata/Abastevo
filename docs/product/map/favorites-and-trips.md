@@ -51,7 +51,10 @@ guidance never starts recording and recording never starts at boot or from a map
 view. Fixes follow the guidance quality policy (finite, accuracy <= 50 m, fresh).
 Points are appended to an owner-scoped local row; stopping saves a RECORDED_TRACK,
 discarding deletes it. Process death never restarts recording; an interrupted
-recording is offered for explicit save or discard.
+recording is offered for explicit save or discard. On Android the foreground
+service binds fixes and stop actions to the owner and recording ID accepted at
+start. Changing owner ends acquisition and leaves interrupted tracks available
+to their own owner. Recovery requires the same owner and ID shown on screen.
 
 BUC-MAP25: save a station -> restart -> appears only for its owner -> logout/other
 account/guest isolation -> export GPX/KML -> malicious file refused with no row -> import

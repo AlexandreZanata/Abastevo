@@ -1940,9 +1940,9 @@
         "SavedMapStore"
       ],
       "reviewed": {
-        "change": "fcbc6c03c3fa",
+        "change": "db5eb9be065f",
         "as": "pending",
-        "why": "Preserve consistency of saved route points and include monotonic sample checks, road matching, signal loss and reroute recovery on iPhone."
+        "why": "Keep GPS recording tied to its original account and trip. On account change, stop location updates and allow only explicit recovery of the selected interrupted trip."
       }
     },
     "rules-charging": {
@@ -3487,6 +3487,13 @@
       "what": "Preserve consistency of saved route points and include monotonic sample checks, road matching, signal loss and reroute recovery on iPhone.",
       "risk": "high",
       "since": "79cd10795"
+    },
+    {
+      "unit": "rules-map",
+      "state": "pending",
+      "what": "Keep GPS recording tied to its original account and trip. On account change, stop location updates and allow only explicit recovery of the selected interrupted trip.",
+      "risk": "high",
+      "since": "91e725dd4"
     },
     {
       "unit": "rules-notifications",

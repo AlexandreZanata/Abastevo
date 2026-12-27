@@ -76,8 +76,12 @@ class SavedViewModelTest {
     }
 
     @Test fun `finishing a recording reports saved only when a track was stored`() {
-        coEvery { recorder.stop(true) } returns null
-        vm.finishRecording(save = true)
+        val interrupted = RecordingState("track", "Guest", 1, 0)
+        coEvery { list() } returns SavedOverview(owner, emptyList(), emptyList(), interrupted)
+        vm.refresh()
+        coEvery { recorder.finishInterrupted(owner, interrupted.id, true) } returns null
+        vm.finishRecording(owner, interrupted.id, save = true)
+        coVerify(exactly = 1) { recorder.finishInterrupted(owner, interrupted.id, true) }
         assertEquals("recording-discarded", vm.ui.value.message)
     }
 
@@ -101,6 +105,19 @@ class SavedViewModelTest {
         vm.importFile(bytes, confirmDeleted = true)
         coVerify(exactly = 0) { import(any(), true) }
         assertNull(vm.ui.value.pendingDeletedImport)
+        assertEquals("owner-scope-changed", vm.ui.value.message)
+    }
+
+    @Test fun `a delayed recovery uses the owner displayed before the dispatcher resumed`() = runTest {
+        val interrupted = RecordingState("track", "Guest", 1, 3)
+        coEvery { list() } returns SavedOverview(owner, emptyList(), emptyList(), interrupted)
+        vm.refresh()
+        vm.exchangeDispatcher = StandardTestDispatcher(testScheduler)
+        vm.finishRecording(owner, interrupted.id, save = false)
+        coEvery { owners.current() } returns SavedOwner("other", "o")
+        runCurrent()
+        coVerify(exactly = 0) { recorder.stop(any(), any()) }
+        coVerify(exactly = 0) { recorder.finishInterrupted(any(), any(), any()) }
         assertEquals("owner-scope-changed", vm.ui.value.message)
     }
 }

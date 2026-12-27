@@ -111,18 +111,25 @@ fun SavedScreen(
         }
     }
 
+    var recordingFor by remember { mutableStateOf<SavedOwner?>(null) }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
+        val owner = recordingFor
+        recordingFor = null
+        if (owner == null || owner != ui.owner) {
+            viewModel.refresh()
+        } else if (grants[Manifest.permission.ACCESS_FINE_LOCATION] != true) {
+            viewModel.exportConsumed("no-permission")
+        } else if (Build.VERSION.SDK_INT >= 33 && grants[Manifest.permission.POST_NOTIFICATIONS] != true) {
+            viewModel.exportConsumed("notification-blocked")
+        } else {
             val name = "Trip " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
             try {
-                ContextCompat.startForegroundService(context, TripRecordingService.startIntent(context, name))
+                ContextCompat.startForegroundService(context, TripRecordingService.startIntent(context, name, owner))
             } catch (_: IllegalStateException) {
                 viewModel.exportConsumed("recording-failed")
             } catch (_: SecurityException) {
                 viewModel.exportConsumed("no-permission")
             }
-        } else {
-            viewModel.exportConsumed("no-permission")
         }
     }
 
@@ -139,12 +146,15 @@ fun SavedScreen(
                     Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("saved-message"))
                 }
 
+                val displayedOwner = ui.owner
                 val recording = ui.recording
                 Text(stringResource(R.string.map25_recording_title), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.map25_recording_notice), style = MaterialTheme.typography.bodySmall)
-                if (recording == null) {
+                if (recording == null || displayedOwner == null) {
                     Button(
+                        enabled = displayedOwner != null && !serviceState.active && recordingFor == null,
                         onClick = {
+                            recordingFor = displayedOwner
                             val needed = buildList {
                                 add(Manifest.permission.ACCESS_FINE_LOCATION)
                                 if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
@@ -158,15 +168,15 @@ fun SavedScreen(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = {
-                                if (serviceState.active) context.startService(TripRecordingService.stopIntent(context, save = true))
-                                else viewModel.finishRecording(save = true)
+                                if (serviceState.active) context.startService(TripRecordingService.stopIntent(context, save = true, id = recording.id))
+                                else viewModel.finishRecording(displayedOwner, recording.id, save = true)
                             },
                             modifier = Modifier.heightIn(min = 48.dp).testTag("saved-record-stop"),
                         ) { Text(stringResource(R.string.map25_record_stop_save)) }
                         OutlinedButton(
                             onClick = {
-                                if (serviceState.active) context.startService(TripRecordingService.stopIntent(context, save = false))
-                                else viewModel.finishRecording(save = false)
+                                if (serviceState.active) context.startService(TripRecordingService.stopIntent(context, save = false, id = recording.id))
+                                else viewModel.finishRecording(displayedOwner, recording.id, save = false)
                             },
                             modifier = Modifier.heightIn(min = 48.dp).testTag("saved-record-discard"),
                         ) { Text(stringResource(R.string.map25_record_discard)) }

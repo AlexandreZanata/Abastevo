@@ -27,6 +27,8 @@ class SavedUseCasesTest {
         val recordings = HashMap<SavedOwner, Triple<String, String, MutableList<TripPoint>>>()
         var imports = 0
         var onAccess: () -> Unit = {}
+        var onRecordingRead: () -> Unit = {}
+        var onStarted: () -> Unit = {}
         override suspend fun places(owner: SavedOwner) = places.filterKeys { it.first == owner }.values.toList().also { onAccess() }
         override suspend fun stationFavorite(owner: SavedOwner, stationId: String) = places(owner).firstOrNull { it.stationId == stationId }
         override suspend fun savePlace(owner: SavedOwner, place: SavedPlace): SavedPlace { places[owner to place.id] = place; return place }
@@ -43,9 +45,11 @@ class SavedUseCasesTest {
         }
         override suspend fun startRecording(owner: SavedOwner, id: String, name: String, nowMillis: Long): Boolean {
             if (recordings.containsKey(owner)) return false
-            recordings[owner] = Triple(id, name, mutableListOf()); return true
+            recordings[owner] = Triple(id, name, mutableListOf())
+            onStarted()
+            return true
         }
-        override suspend fun recording(owner: SavedOwner) = recordings[owner]?.let { RecordingState(it.first, it.second, 0, it.third.size) }
+        override suspend fun recording(owner: SavedOwner) = recordings[owner]?.let { RecordingState(it.first, it.second, 0, it.third.size) }.also { onRecordingRead() }
         override suspend fun appendRecording(owner: SavedOwner, id: String, points: List<TripPoint>): Int {
             val r = recordings[owner]?.takeIf { it.first == id } ?: throw SavedValidationException("recording-missing")
             r.third += points; return r.third.size
@@ -154,5 +158,150 @@ class SavedUseCasesTest {
         recorder.onFix(fix(-26.0), now)
         assertNull(recorder.stop(save = false))
         assertEquals(1, store.trips.size)
+    }
+
+    @Test fun `a recording follows its initial owner during fixes and stop`() = runTest {
+        val guest = owners.current()
+        val interrupted = id()
+        store.startRecording(guest, interrupted, "Guest", 0)
+        account = "acct-a"
+        val user = owners.current()
+        val recorder = TrackRecordingUseCase(store, owners, { 9 }, ::id)
+        assertTrue(recorder.start("Active"))
+        assertEquals(1, recorder.onFix(fix(-25.0), 10_000_000_000L))
+        account = null
+        val update = runCatching { recorder.onFix(fix(-25.001), 10_000_000_000L) }
+        runCatching { recorder.stop(false) }
+        assertEquals(interrupted, store.recording(guest)?.id)
+        assertEquals(0, store.recording(guest)?.pointCount)
+        assertEquals(1, store.recording(user)?.pointCount)
+        assertEquals("owner-scope-changed", (update.exceptionOrNull() as? SavedValidationException)?.code)
+    }
+
+    @Test fun `a stop before the next fix can finish only the original recording`() = runTest {
+        val guest = owners.current()
+        val interrupted = id()
+        store.startRecording(guest, interrupted, "Guest", 0)
+        account = "acct-a"
+        val recorder = TrackRecordingUseCase(store, owners, { 9 }, ::id)
+        assertTrue(recorder.start("Active"))
+        account = null
+        val stop = runCatching { recorder.stop(true) }
+        assertEquals(interrupted, store.recording(guest)?.id)
+        assertEquals("owner-scope-changed", (stop.exceptionOrNull() as? SavedValidationException)?.code)
+    }
+
+    @Test fun `an owner change during a recording read leaves its point count intact`() = runTest {
+        val recorder = TrackRecordingUseCase(store, owners, { 9 }, ::id)
+        val guest = owners.current()
+        assertTrue(recorder.start("Guest"))
+        store.onRecordingRead = { account = "acct-a" }
+        val update = runCatching { recorder.onFix(fix(-25.0), 10_000_000_000L) }
+        assertEquals("owner-scope-changed", (update.exceptionOrNull() as? SavedValidationException)?.code)
+        assertEquals(0, store.recording(guest)?.pointCount)
+        assertNull(store.recording(owners.current()))
+    }
+
+    @Test fun `owner change without a pending track also ends acquisition`() = runTest {
+        val recorder = TrackRecordingUseCase(store, owners, { 9 }, ::id)
+        assertTrue(recorder.start("Guest"))
+        account = "acct-a"
+        val update = runCatching { recorder.onFix(fix(-25.0), 10_000_000_000L) }
+        assertEquals("owner-scope-changed", (update.exceptionOrNull() as? SavedValidationException)?.code)
+        account = null
+        assertNull(recorder.onFix(fix(-25.001), 10_000_000_000L))
+        assertEquals(0, recorder.state()?.pointCount)
+    }
+
+    @Test fun `a restarted service needs an explicit start before accepting fixes or a stop`() = runTest {
+        val recorder = TrackRecordingUseCase(store, owners, { 9 }, ::id)
+        assertTrue(recorder.start("Guest"))
+        assertEquals(1, recorder.onFix(fix(-25.0), 10_000_000_000L))
+        val interrupted = recorder.state()
+        val restarted = TrackRecordingUseCase(store, owners, { 9 }, ::id)
+        assertNull(restarted.onFix(fix(-25.001), 10_000_000_000L))
+        assertNull(restarted.stop(false))
+        assertEquals(interrupted, restarted.state())
+    }
+
+    @Test fun `a new recording under the same owner requires its own explicit start`() = runTest {
+        val recorder = TrackRecordingUseCase(store, owners, { 9 }, ::id)
+        val guest = owners.current()
+        assertTrue(recorder.start("First"))
+        val before = requireNotNull(recorder.state())
+        store.finishRecording(guest, before.id, false, 1)
+        val next = id()
+        store.startRecording(guest, next, "Next", 2)
+        val update = runCatching { recorder.onFix(fix(-25.0), 10_000_000_000L) }
+        assertTrue(update.exceptionOrNull() is SavedValidationException)
+        assertEquals(0, store.recording(guest)?.pointCount)
+        assertEquals(next, store.recording(guest)?.id)
+    }
+
+    @Test fun `starting after permission requires the owner who requested it`() = runTest {
+        val recorder = TrackRecordingUseCase(store, owners, { 9 }, ::id)
+        val guest = owners.current()
+        account = "acct-a"
+        val start = runCatching { recorder.start("Guest", guest) }
+        assertEquals("owner-scope-changed", (start.exceptionOrNull() as? SavedValidationException)?.code)
+        assertTrue(store.recordings.isEmpty())
+        assertFalse(recorder.isCurrent())
+    }
+
+    @Test fun `owner notification retires the active acquisition before another fix arrives`() = runTest {
+        val recorder = TrackRecordingUseCase(store, owners, { 9 }, ::id)
+        assertTrue(recorder.start("Guest"))
+        assertTrue(recorder.isCurrent())
+        account = "acct-a"
+        val signal = runCatching { recorder.isCurrent() }
+        assertEquals("owner-scope-changed", (signal.exceptionOrNull() as? SavedValidationException)?.code)
+        account = null
+        assertFalse(recorder.isCurrent())
+        assertNull(recorder.onFix(fix(-25.0), 10_000_000_000L))
+        assertEquals(0, recorder.state()?.pointCount)
+    }
+
+    @Test fun `after restart only the matching owner and recording can recover the saved points`() = runTest {
+        val recorder = TrackRecordingUseCase(store, owners, { 9 }, ::id)
+        val guest = owners.current()
+        assertTrue(recorder.start("Guest"))
+        assertEquals(1, recorder.onFix(fix(-25.0), 10_000_000_000L))
+        val interrupted = requireNotNull(recorder.state())
+        val restarted = TrackRecordingUseCase(store, owners, { 9 }, ::id)
+        account = "acct-a"
+        val staleOwner = runCatching { restarted.finishInterrupted(guest, interrupted.id, false) }
+        assertEquals("owner-scope-changed", (staleOwner.exceptionOrNull() as? SavedValidationException)?.code)
+        account = null
+        val staleId = runCatching { restarted.finishInterrupted(guest, id(), false) }
+        assertEquals("recording-missing", (staleId.exceptionOrNull() as? SavedValidationException)?.code)
+        assertEquals(interrupted, restarted.state())
+        val saved = requireNotNull(restarted.finishInterrupted(guest, interrupted.id, true))
+        assertEquals(1, saved.points.size)
+        assertEquals(interrupted.id, saved.id)
+        assertNull(restarted.state())
+    }
+
+    @Test fun `changing owner during acquisition leaves the initial row interrupted`() = runTest {
+        val recorder = TrackRecordingUseCase(store, owners, { 9 }, ::id)
+        val guest = owners.current()
+        store.onStarted = { account = "acct-a" }
+        val result = runCatching { recorder.start("Guest", guest) }
+        assertEquals("owner-scope-changed", (result.exceptionOrNull() as? SavedValidationException)?.code)
+        assertFalse(recorder.isCurrent())
+        assertNull(recorder.state())
+        account = null
+        assertNull(recorder.onFix(fix(-25.0), 10_000_000_000L))
+        assertEquals(0, recorder.state()?.pointCount)
+    }
+
+    @Test fun `a delayed discard applies only to the displayed recording`() = runTest {
+        val recorder = TrackRecordingUseCase(store, owners, { 9 }, ::id)
+        val previous = id()
+        assertTrue(recorder.start("Guest"))
+        assertEquals(1, recorder.onFix(fix(-25.0), 10_000_000_000L))
+        val active = recorder.state()
+        val result = runCatching { recorder.stop(false, previous) }
+        assertEquals("recording-missing", (result.exceptionOrNull() as? SavedValidationException)?.code)
+        assertEquals(active, recorder.state())
     }
 }
