@@ -112,7 +112,10 @@ for both. The calculator starts from the same car, with both values.
 - An axle count without a column uses the next lower column, or the next
   higher when there is none (art. 5, paragraph 5).
 - The mandatory empty return, when it applies, is 92% of CCD x return distance
-  (art. 5, paragraph 6).
+  (art. 5, paragraph 6). In a city-to-city estimate use the reverse route with
+  the same toll preference. For a single typed distance use that distance for
+  each direction. The outbound displacement and loading charge stay unchanged.
+  See the [ANTT guidance on empty returns](https://www.gov.br/antt/pt-br/assuntos/cargas/ciot-para-todos-1/perguntas-frequentes/perguntas-frequentes-ciot/).
 - Tolls are always added on top (art. 3, paragraph 3) and shown apart. Profit,
   taxes and administration are not part of the floor and the screen says so.
 - The diesel cost is information about the trip, never added to the floor.

@@ -317,17 +317,9 @@ func (s *Service) Freight(ctx context.Context, q FreightQuestion) (FreightAnswer
 		answer.Totals = domain.SumTolls(trip.Tolls, class, false)
 		answer.Toll = answer.Totals.Amount
 	}
-	var err error
-	answer.Quote, err = s.floor.Quote(domain.FreightRequest{
-		DistanceMeters: answer.DistanceMeters, Axles: q.Axles, Cargo: q.Cargo,
-		Combination: q.Combination, HighPerformance: q.HighPerformance, EmptyReturn: q.EmptyReturn,
-	})
-	if err != nil {
-		return FreightAnswer{}, ErrInvalid
-	}
-	driven := answer.DistanceMeters
+	var back int64
 	if q.EmptyReturn {
-		back := answer.DistanceMeters
+		back = answer.DistanceMeters
 		if answer.Trip != nil {
 			trip, err := s.Trip(ctx, q.To, q.From, q.AvoidTolls)
 			if err != nil {
@@ -337,10 +329,17 @@ func (s *Service) Freight(ctx context.Context, q FreightQuestion) (FreightAnswer
 			tolls := domain.SumTolls(trip.Tolls, class, false)
 			answer.Return = &tolls
 		}
-		driven += back
+	}
+	var err error
+	answer.Quote, err = s.floor.Quote(domain.FreightRequest{
+		DistanceMeters: answer.DistanceMeters, Axles: q.Axles, Cargo: q.Cargo,
+		Combination: q.Combination, HighPerformance: q.HighPerformance, EmptyReturnMeters: back,
+	})
+	if err != nil {
+		return FreightAnswer{}, ErrInvalid
 	}
 	if q.DieselPriceMilli > 0 {
-		energy, err := domain.TripCostRequest{DistanceMeters: driven, KmLTenths: q.DieselKmLTenths, PriceMilli: q.DieselPriceMilli}.Energy()
+		energy, err := domain.TripCostRequest{DistanceMeters: answer.DistanceMeters + back, KmLTenths: q.DieselKmLTenths, PriceMilli: q.DieselPriceMilli}.Energy()
 		if err != nil {
 			return FreightAnswer{}, ErrInvalid
 		}

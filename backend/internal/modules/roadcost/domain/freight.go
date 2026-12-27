@@ -54,7 +54,8 @@ type FreightRequest struct {
 	Cargo           string
 	Combination     bool
 	HighPerformance bool
-	EmptyReturn     bool
+	// EmptyReturnMeters is zero for a one-way quote.
+	EmptyReturnMeters int64
 }
 
 // FreightQuote is the floor before tolls.
@@ -69,7 +70,9 @@ type FreightQuote struct {
 
 // Quote applies B-BR-ROAD-06. Every part is rounded half up to the centavo.
 func (f FreightFloor) Quote(req FreightRequest) (FreightQuote, error) {
-	if req.DistanceMeters <= 0 || req.DistanceMeters > MaxDistanceMeters || req.Axles < MinAxles || req.Axles > MaxAxles {
+	if req.DistanceMeters <= 0 || req.DistanceMeters > MaxDistanceMeters ||
+		req.EmptyReturnMeters < 0 || req.EmptyReturnMeters > MaxDistanceMeters ||
+		req.Axles < MinAxles || req.Axles > MaxAxles {
 		return FreightQuote{}, ErrUnsupportedFreight
 	}
 	for _, table := range f.Tables {
@@ -91,9 +94,7 @@ func (f FreightFloor) Quote(req FreightRequest) (FreightQuote, error) {
 				Displacement: divRound(req.DistanceMeters*cell.CCDE4, 100_000),
 				Loading:      cell.CC,
 			}
-			if req.EmptyReturn {
-				quote.EmptyReturn = divRound(req.DistanceMeters*cell.CCDE4*92, 10_000_000)
-			}
+			quote.EmptyReturn = divRound(req.EmptyReturnMeters*cell.CCDE4*92, 10_000_000)
 			quote.Floor = quote.Displacement + quote.Loading + quote.EmptyReturn
 			return quote, nil
 		}
