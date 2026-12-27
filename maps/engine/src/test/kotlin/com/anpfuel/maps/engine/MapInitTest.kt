@@ -107,6 +107,27 @@ class MapInitTest {
         assertEquals(null, vm.state.value.initError)
     }
 
+    @Test fun `a view left without a surface offers retry and one that drew is kept`() {
+        val engine = InitFakeEngine()
+        val vm = MapViewModel(engine, FakeStore())
+        val (activity, _) = contexts()
+        vm.ensureInitialized(activity)
+        vm.newMapView(activity)
+        vm.onSurfaceMissing()
+        // The message and its button only show while the map is not ready.
+        assertFalse(vm.state.value.ready)
+        assertEquals("map-surface-failed", vm.state.value.initError)
+        engine.surfaces.last().first()
+        assertFalse(vm.state.value.rendered)
+        vm.retryInit(activity)
+        assertEquals(null, vm.state.value.initError)
+        vm.newMapView(activity)
+        engine.surfaces.last().first()
+        vm.onSurfaceMissing()
+        assertTrue(vm.state.value.ready && vm.state.value.rendered)
+        assertEquals(null, vm.state.value.initError)
+    }
+
     @Test fun `ensureInitialized starts engine once on the application context`() {
         val engine = InitFakeEngine()
         val vm = MapViewModel(engine, FakeStore())

@@ -96,13 +96,18 @@ class MapViewModel @Inject constructor(
             if (host != null && host.surfaceAttempt == attempt) {
                 host._state.update { it.copy(rendered = it.ready) }
             }
-        }, onFailure = {
-            val host = owner.get()
-            if (host != null && host.surfaceAttempt == attempt) {
-                host.surfaceAttempt++
-                host._state.update { it.copy(ready = false, rendered = false, initError = "map-surface-failed") }
-            }
-        })
+        }, onFailure = { owner.get()?.onSurfaceFailed(attempt) })
+    }
+
+    private fun onSurfaceFailed(attempt: Long) {
+        if (surfaceAttempt != attempt) return
+        surfaceAttempt++
+        _state.update { it.copy(ready = false, rendered = false, initError = "map-surface-failed") }
+    }
+
+    /** B-BR-MAP-SURFACE-02: the system gave the current view no surface to draw on. */
+    fun onSurfaceMissing() {
+        if (!disposed && _state.value.ready && !_state.value.rendered) onSurfaceFailed(surfaceAttempt)
     }
 
     fun onEngineReady() {

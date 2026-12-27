@@ -17,6 +17,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.view.SurfaceView
 import android.view.View
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,7 +34,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -51,6 +54,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 /**
@@ -229,6 +233,18 @@ private fun MapHostContent(
         // A replaced View may have cleared the last surface during composition.
         onReady?.invoke(state.rendered && vm.state.value.rendered)
     }
+    var mapView by remember { mutableStateOf<View?>(null) }
+    LaunchedEffect(vm, lifecycleOwner, mapView, active, state.ready, state.rendered) {
+        val surface = mapView as? SurfaceView
+        if (surface != null && active && state.ready && !state.rendered) {
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                // Compose may keep a request of the map view to itself, so the window is asked.
+                if (!awaitMapSurface({ surface.holder.surface.isValid }, { surface.rootView.invalidate() })) {
+                    vm.onSurfaceMissing()
+                }
+            }
+        }
+    }
     LaunchedEffect(state.ready, state.camera, active) {
         val cam = state.camera
         if (active && state.ready && cam != null) {
@@ -280,6 +296,7 @@ private fun MapHostContent(
                 factory = { ctx ->
                     vm.newMapView(ctx).also { view ->
                         view.visibility = if (active) View.VISIBLE else View.INVISIBLE
+                        mapView = view
                     }
                 },
                 update = { view ->
