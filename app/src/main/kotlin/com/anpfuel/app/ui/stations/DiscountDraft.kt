@@ -1,5 +1,6 @@
 package com.anpfuel.app.ui.stations
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,6 +27,7 @@ internal class DiscountForm {
     var distances by mutableStateOf(emptyMap<String, String>())
     var editing by mutableStateOf<String?>(null)
     private val offers = mutableMapOf<Pair<String, DiscountPayment>, OfferForm>()
+    private val detours = mutableMapOf<String, MutableState<String>>()
 
     /** The price near the driver belongs to one payment condition. */
     fun choose(next: DiscountPayment) {
@@ -34,8 +36,10 @@ internal class DiscountForm {
         near = ""
     }
 
-    fun offer(station: String): OfferForm =
-        offers.getOrPut(station to payment) { OfferForm(distances[station].orEmpty()) }
+    /** The discount belongs to one payment condition; the distance to the station does not. */
+    fun offer(station: String): OfferForm = offers.getOrPut(station to payment) {
+        OfferForm(detours.getOrPut(station) { mutableStateOf("") })
+    }
 
     /** Closes the sheet and keeps what was typed. */
     fun close() {
@@ -45,13 +49,13 @@ internal class DiscountForm {
 }
 
 /** The offer being typed for one station and payment condition. */
-internal class OfferForm(distance: String) {
+internal class OfferForm(detour: MutableState<String>) {
     var byBrand by mutableStateOf(false)
     var percent by mutableStateOf(false)
         private set
     var amount by mutableStateOf("")
     var expiry by mutableStateOf("")
-    var extra by mutableStateOf(distance)
+    var extra by detour
 
     /** Centavos and percent are different numbers. */
     fun choosePercent(next: Boolean) {

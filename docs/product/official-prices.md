@@ -499,5 +499,6 @@ the detour as more expensive, with its positive amount, never as a saving.
 
 What was typed stays while the station list exists, including after rotation
 and after closing the sheet. It is kept in memory for the account that typed
-it; another account starts empty. Back leaves the offer editor first, then
-the sheet.
+it; another account starts empty. A discount belongs to one payment condition;
+the detour distance belongs to the station and is the same under all of them.
+Back leaves the offer editor first, then the sheet.

@@ -71,6 +71,18 @@ class DiscountDraftTest {
     }
 
     @Test
+    fun `the detour distance of a station is the same under every payment condition`() {
+        val form = DiscountForm()
+        form.offer("one").extra = "5"
+        form.choose(DiscountPayment.PIX)
+        assertEquals("5", form.offer("one").extra)
+        form.offer("one").extra = "7"
+        form.choose(DiscountPayment.CASH)
+        assertEquals("7", form.offer("one").extra)
+        assertEquals("", form.offer("two").extra)
+    }
+
+    @Test
     fun `another account starts with an empty sheet`() = runBlocking {
         var signedIn: String? = null
         val sessions = mockk<AuthSessionStore> {
