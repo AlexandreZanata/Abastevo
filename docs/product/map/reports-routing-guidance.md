@@ -284,13 +284,15 @@ a fresh build. Do not let a prior preview start a different route.
 The added avoidance belongs to the comparison, not to the driver: never save
 it, and drop it when the comparison ends, also when both routes are ready.
 Only a tap on a restriction chip changes the driver's choice, starting from
-the restrictions shown on screen.
+the restrictions shown on screen. A plan that the driver saves by name keeps
+the restrictions of the route on screen.
 
 B-BR-MAP22-STOP. Cancel in the planner ends the calculation, not the plan:
 origin, destination and stops stay, also for a company address. During a
 comparison it brings back the route that was ready. Closing the planner only
 stops the calculation and starts no other. Dismissing the route on the map is
-what discards a company address or a trip.
+what discards a company address or a trip. A trip is also discarded when the
+map screen closes.
 
 B-BR-MAP23-07. Suspend the ETA, matched-road flag and both turns together
 when the provider goes quiet, the sample is unreliable or a route is being
