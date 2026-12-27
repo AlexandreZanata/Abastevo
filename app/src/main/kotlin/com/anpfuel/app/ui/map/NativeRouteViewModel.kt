@@ -1,6 +1,7 @@
 package com.anpfuel.app.ui.map
 
 import android.content.Context
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.SavedStateHandle
@@ -63,7 +64,26 @@ class NativeRouteViewModel @Inject constructor(
     private var originJob: Job? = null
     private var entranceJob: Job? = null
     private var searchDeadline: Job? = null
+    private val heldAddress = mutableStateOf<MapRouteTarget?>(null)
+    private var lostPrivateRoute = saved.get<Boolean>(PRIVATE_ROUTE) == true
+
+    /** The company address of the open planner, in memory only. The saved state learns that there is one, never which. */
+    internal var privateAddress: MapRouteTarget?
+        get() = heldAddress.value
+        set(target) {
+            heldAddress.value = target
+            markPrivateRoute()
+        }
+
+    /** True once after the process ended with a company address or a trip open. None of it can come back. */
+    internal fun takeLostPrivateRoute(): Boolean = lostPrivateRoute.also { lostPrivateRoute = false }
+
+    private fun markPrivateRoute() {
+        saved[PRIVATE_ROUTE] = heldAddress.value != null || transientAddress || state.value.tripPreview
+    }
+
     init {
+        saved[PRIVATE_ROUTE] = false
         val coordinates = saved.get<ArrayList<String>>("route-coordinates").orEmpty()
         val labels = saved.get<ArrayList<String>>("route-labels").orEmpty()
         val points = coordinates.mapIndexedNotNull { index, raw -> runCatching {
@@ -114,6 +134,7 @@ class NativeRouteViewModel @Inject constructor(
                 error = if (destination != null && target == null) "invalid" else null,
             )
         }
+        markPrivateRoute()
         persist()
         if (station && target != null && stationUuid != null && repository != null) {
             entranceJob = viewModelScope.launch {
@@ -190,7 +211,13 @@ class NativeRouteViewModel @Inject constructor(
         if(index !in list.indices || other !in list.indices) return
         invalidate();val item=list.removeAt(index);list.add(other,item);state.update { it.copy(stops=list) };persist()
     }
-    fun avoidance(option:RoadAvoidance) { invalidate();state.update { it.copy(avoid=if(option in it.avoid) it.avoid-option else it.avoid+option) };persist() }
+    fun avoidance(option:RoadAvoidance) {
+        // The chips show the restrictions on screen, which can be those of a comparison.
+        val shown = state.value.avoid
+        invalidate()
+        state.update { it.copy(avoid = if (option in shown) shown - option else shown + option) }
+        persist()
+    }
     fun search(context:Context, query:String) {
         stopSearch(); val token=searchGeneration
         if(query.trim().length !in 2..256) { state.update { it.copy(results=emptyList(),searching=false) };return }
@@ -248,7 +275,6 @@ class NativeRouteViewModel @Inject constructor(
                         state.update {
                             it.copy(building = false, preview = preview, error = null, missingMaps = emptyList(), suggestedRoute = suggested)
                         }
-                        if (previous != null) persist()
                     }
                 }
                 is NativeRouteResult.Failed -> {
@@ -278,6 +304,7 @@ class NativeRouteViewModel @Inject constructor(
             stops = cleaned.drop(1).dropLast(1),
             avoid = avoid,
         )
+        markPrivateRoute()
         persist()
     }
     fun cancelOriginLookup() {
@@ -286,11 +313,28 @@ class NativeRouteViewModel @Inject constructor(
 
     fun fail(reason:String) { state.update { it.copy(error=reason) } }
     fun stopSearch() { ++searchGeneration;searchDeadline?.cancel();engine.cancelSearch();state.update { it.copy(searching=false,results=emptyList(),noResults=false) } }
+    /** Ends the calculation and the search. The points stay, also those of a company address or a trip. */
+    fun stopCalculation() {
+        invalidate()
+        stopSearch()
+    }
+
+    /** The stop button. A comparison goes back to the route it started from, which the engine has to build again. */
+    fun stopOrRestore(language: String) {
+        if (state.value.previousRoute == null) stopCalculation()
+        else {
+            stopSearch()
+            restorePrevious(language)
+        }
+    }
+
+    /** Leaves the planner: a company address or a trip is forgotten. */
     fun cancel() {
         invalidate()
         stopSearch()
         if (state.value.tripPreview || transientAddress) state.value = NativeRouteUi()
         transientAddress = false
+        markPrivateRoute()
     }
     private fun invalidate(keepEntrance: Boolean = false) {
         ++generation
@@ -306,7 +350,7 @@ class NativeRouteViewModel @Inject constructor(
             it.copy(
                 building = false, findingOrigin = false, preview = null, error = null, missingMaps = emptyList(),
                 checkingEntrance = keepEntrance && it.checkingEntrance,
-                avoid = if (it.preview == null) it.previousRoute?.avoid ?: it.avoid else it.avoid,
+                avoid = it.previousRoute?.avoid ?: it.avoid,
                 previousRoute = null, suggestedRoute = null,
             )
         }
@@ -326,4 +370,8 @@ class NativeRouteViewModel @Inject constructor(
         saved["route-labels"]=ArrayList(points.map { it.label })
     }
     override fun onCleared() { cancel();super.onCleared() }
+
+    private companion object {
+        const val PRIVATE_ROUTE = "route-private"
+    }
 }

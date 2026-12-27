@@ -179,7 +179,10 @@ fun MapScreen(
     var routeOnMap by rememberSaveable { mutableStateOf(false) }
     var requestOrigin by rememberSaveable { mutableStateOf(false) }
     // Kept with showRoute: a recreated screen would reopen the sheet without its destination.
-    var addressTarget by rememberSaveable(stateSaver = pendingStationSaver) { mutableStateOf<MapRouteTarget?>(null) }
+    val savedAddress = rememberSaveable(stateSaver = pendingStationSaver) { mutableStateOf<MapRouteTarget?>(null) }
+    var addressTarget by remember(planner, savedAddress) {
+        if (planner == null) savedAddress else RouteTargetState(planner::privateAddress, savedAddress)
+    }
     val destinationQuery = (addressTarget as? MapRouteTarget.Address)?.query.orEmpty()
     var searchText by rememberSaveable { mutableStateOf("") }
     var pendingStart by remember { mutableStateOf<NativeRouteRequest?>(null) }
@@ -283,6 +286,16 @@ fun MapScreen(
         requestOrigin = true
     }
 
+    // Close what would reopen empty, or on an older route, now that the private part is gone.
+    LaunchedEffect(planner) {
+        if (planner == null) return@LaunchedEffect
+        if (planner.takeLostPrivateRoute() || routeOnMap && planner.ui.value.destination == null) {
+            requestOrigin = false
+            showRoute = false
+            routeOnMap = false
+        }
+    }
+
     LaunchedEffect(requestOrigin, mapReady) {
         if (requestOrigin && mapReady) {
             requestOrigin = false
@@ -350,7 +363,7 @@ fun MapScreen(
             addressTarget = null
             if (planner.ui.value.preview != null) routeOnMap = true
         },
-        onDownloads = { showRoute = false; onOpenDownloads() },
+        onDownloads = { showRoute = false; addressTarget = null; onOpenDownloads() },
         onSavePlan = saved?.let { vm -> { name, points, avoid -> vm.saveRoutePlan(name, points, avoid) } },
         savedMessage = savedUi?.message,
         initialDestinationQuery = destinationQuery,
@@ -558,7 +571,20 @@ fun MapScreen(
                     onSelectSource = viewModel::selectSource,
                     searchQuery = searchText,
                     assistantAction = if (discovery != null && discUi != null) {
-                        { MapAssistantAction(discovery = discovery, ui = discUi) }
+                        {
+                            MapAssistantAction(
+                                discovery = discovery,
+                                ui = discUi,
+                                // The driver picks the station even when only one matches: a suggestion never opens a route.
+                                onSearchCity = { name ->
+                                    searchText = name
+                                    discovery.onSuggestedName(discUi.municipalityCode, name) { searched, results ->
+                                        searchText = searched
+                                        showSearchResults = results.isNotEmpty()
+                                    }
+                                },
+                            )
+                        }
                     } else null,
                     onSearchQueryChanged = { value ->
                         searchText = value

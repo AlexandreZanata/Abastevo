@@ -1,6 +1,8 @@
 package com.anpfuel.app.ui.map
 
+import android.content.Context
 import android.content.Intent
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
@@ -8,15 +10,27 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.domain.discovery.NearbyServerStation
+import com.anpfuel.domain.discovery.ServerStation
+import com.anpfuel.domain.discovery.ServerStationPage
+import com.anpfuel.domain.discovery.StationLocationQuality
+import com.anpfuel.domain.repository.ServerStationGateway
+import com.anpfuel.maps.engine.MapEngine
+import com.anpfuel.maps.engine.MapOverlayCluster
 import com.anpfuel.maps.engine.MapOverlayMarker
+import com.anpfuel.maps.engine.MapOverlaySelection
+import com.anpfuel.maps.engine.MapRouteInfo
+import com.anpfuel.maps.engine.MapSearchResult
 import com.anpfuel.maps.engine.MapStationLocationQuality
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,6 +74,7 @@ class MapAssistantInstrumentedTest {
         val transfers = mutableListOf<Pair<AssistantTarget, String>>()
         val copies = mutableListOf<String>()
         val selections = mutableListOf<MapOverlayMarker>()
+        val citySearches = mutableListOf<String>()
         compose.setContent {
             AnpFuelTheme(darkTheme = false) {
                 MapAssistantSheet(
@@ -67,6 +82,7 @@ class MapAssistantInstrumentedTest {
                     onShare = { app, message -> transfers.add(app to message); false },
                     onCopy = { copies.add(it) },
                     onSelect = { selections.add(it) },
+                    onSearchCity = { citySearches.add(it) },
                     onDismiss = {},
                 )
             }
@@ -107,7 +123,14 @@ class MapAssistantInstrumentedTest {
         val rejected = compose.onNodeWithText(compose.activity.getString(R.string.map_assistant_invalid))
         rejected.assertExists()
         compose.onNodeWithTag("assistant-match-0").assertDoesNotExist()
-        enterAndSearch("ABAST: Posto Aurora")
+        enterAndSearch("ABAST: Posto\nAurora")
+        rejected.assertExists()
+        compose.onNodeWithTag("assistant-search-city").assertDoesNotExist()
+        enterAndSearch("ABAST: Posto Distante")
+        compose.runOnIdle { assertTrue(citySearches.isEmpty()) }
+        tap("assistant-search-city")
+        compose.runOnIdle { assertEquals(listOf("Posto Distante"), citySearches) }
+        enterAndSearch("ABAST: Posto Aurora.\n")
         rejected.assertDoesNotExist()
         compose.onNodeWithTag("assistant-match-0").assertExists()
         assertTrue(selections.isEmpty())
@@ -117,5 +140,74 @@ class MapAssistantInstrumentedTest {
             assertEquals(1, transfers.size)
             assertEquals(1, copies.size)
         }
+    }
+
+    @Test
+    fun aSuggestedNameOutsideTheLoadedPinsOpensAListAndNeverARoute() {
+        val far = ServerStation.create(
+            "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "POSTO SAO JOSE", StationLocationQuality.REVIEWED,
+            -25.5, -49.3, null, "4106902", "PR", null,
+        )
+        val engine = object : MapEngine {
+            override fun initialize(context: Context, onReady: () -> Unit) = true
+            override fun newMapView(context: Context): View = throw UnsupportedOperationException()
+            override fun setViewport(latitude: Double, longitude: Double, zoom: Int) = Unit
+            override fun currentCenter() = null
+            override fun recenter() = false
+            override fun isInitialized() = true
+            override fun search(context: Context, query: String, onResult: (List<MapSearchResult>) -> Unit) = true
+            override fun buildCarRoute(startLatitude: Double, startLongitude: Double, endLatitude: Double, endLongitude: Double, onResult: (MapRouteInfo?) -> Unit) = true
+            override fun setOverlayMarkers(markers: List<MapOverlayMarker>) = true
+            override fun overlayClusters() = emptyList<MapOverlayCluster>()
+            override fun setOnOverlaySelected(listener: (MapOverlaySelection) -> Unit) = Unit
+            override fun cancelSearch() = Unit
+            override fun cancelRoute() = Unit
+            override fun release() = Unit
+        }
+        val gateway = object : ServerStationGateway {
+            override suspend fun list(limit: Int, cursor: String?) = ServerStationPage(emptyList(), null)
+            override suspend fun listInMunicipality(municipalityCode: String, limit: Int, cursor: String?) =
+                ServerStationPage(emptyList(), null)
+            override suspend fun search(municipalityCode: String, query: String, limit: Int, cursor: String?) =
+                ServerStationPage(listOf(far).filter { it.displayName.contains(query, ignoreCase = true) }, null)
+            override suspend fun nearby(lat: Double, lon: Double, radiusMeters: Int, limit: Int) =
+                emptyList<NearbyServerStation>()
+            override suspend fun byCnpj(cnpj: String) = null
+            override suspend fun detail(stationId: String) = error("not used")
+        }
+        val discovery = MapDiscoveryViewModel(gateway, ChargingMarkersSource { emptyList() }, engine)
+        val sheet = MapSheetViewModel(SheetPriceSource { _, _, _ -> null })
+        val planner = NativeRouteViewModel(engine, SavedStateHandle())
+        val map = MapScreenViewModel(NoMapPackages)
+        val guidance = testGuidance()
+        compose.setContent {
+            AnpFuelTheme(darkTheme = false) {
+                MapScreen(
+                    onOpenStation = { _, _ -> },
+                    onOpenDownloads = {},
+                    viewModel = map,
+                    discovery = discovery,
+                    sheet = sheet,
+                    planner = planner,
+                    guidance = guidance,
+                    mapContent = {},
+                )
+            }
+        }
+        compose.onNodeWithTag("map-assistant", useUnmergedTree = true).performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.map_assistant_find)).performScrollTo().performClick()
+        compose.onNodeWithTag("assistant-reply").performScrollTo().performTextReplacement("ABAST: Posto São José.")
+        compose.onNodeWithTag("assistant-lookup").performScrollTo().performClick()
+        compose.onNodeWithTag("assistant-search-city").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("map-search-results").fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle {
+            assertEquals("Posto Sao Jose", discovery.ui.value.searchQuery)
+            assertNull(planner.ui.value.destination)
+            assertNull(discovery.ui.value.selectedUuid)
+        }
+        compose.onNodeWithTag("map-route-overlay").assertDoesNotExist()
+        compose.onNodeWithText(far.displayName).performClick()
+        compose.waitUntil(10_000) { sheet.ui.value.marker?.uuid == far.stationId }
+        compose.runOnIdle { assertNull(planner.ui.value.destination) }
     }
 }

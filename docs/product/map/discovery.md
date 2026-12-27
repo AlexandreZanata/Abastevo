@@ -538,6 +538,17 @@ guaranteed safe arrival is contracted here.
   SurfaceView detachment destroys buffers, and remove lifecycle observers on
   detach. A bare Activity without a lifecycle owner is rejected explicitly.
 
+- **B-BR-MAP-SURFACE-02:** Android creates the surface of a map view on a drawn
+  frame. While a visible map view has none, ask the window for frames instead
+  of relying on an animation, an accessibility service or a touch to cause one.
+  Count the wait only while the screen is resumed. After 10 seconds without a
+  surface show the startup message with its retry, never an endless
+  placeholder. A surface that exists but is still drawing is not a failure.
+- **BUC-MAP-SURFACE-02:** GIVEN animations are removed and an accessibility
+  service is on, WHEN the map tab is opened from a cold start, THEN the map
+  appears without another touch, also after rotation and after returning from
+  the background. Tests: `MapSurfaceFramesTest`, `MapInitTest`.
+
 - **B-BR-MAP-AUDIT-01:** expand runtime class/JNI entries inside compressed
   JAR/AAR files when scanning credentials and endpoint constants; scanning the
   compressed container bytes alone is insufficient.

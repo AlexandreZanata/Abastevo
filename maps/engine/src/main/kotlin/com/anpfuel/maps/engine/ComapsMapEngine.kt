@@ -442,13 +442,14 @@ class ComapsMapEngine(
     override fun beginMapPublication(): Boolean {
         check(Looper.myLooper() == Looper.getMainLooper()) { "Native map storage requires Main" }
         return publication.begin(guiding || initializing || startupFailed) { suspendMapReads() }
+            .also { accepted -> if (accepted) searchSession?.pause() }
     }
 
     override fun finishMapPublication(): Boolean {
         check(Looper.myLooper() == Looper.getMainLooper()) { "Native map storage requires Main" }
         return publication.finish {
             !initialized || syncStorageAndReloadOnMain(checkNotNull(appContext), forceReload = true)
-        }
+        }.also { restored -> if (restored) searchSession?.resume() }
     }
 
     override fun suspendMapReads(): Boolean {

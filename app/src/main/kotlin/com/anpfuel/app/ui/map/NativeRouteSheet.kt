@@ -25,6 +25,7 @@ import com.anpfuel.app.ui.designsystem.ModalBottomSheet
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.domain.map.MapRegionCatalog
+import com.anpfuel.domain.map.saved.SavedBounds
 import com.anpfuel.domain.routing.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -96,13 +97,13 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
         )
     }
     ModalBottomSheet(
-        onDismissRequest = { if (state.building) viewModel.cancel(); onDismiss() },
+        onDismissRequest = { if (state.building) viewModel.stopCalculation(); onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = searchFirst),
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max=620.dp).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
                 TextButton(
-                    onClick={if(state.building) viewModel.cancel(); onDismiss()},
+                    onClick={if(state.building) viewModel.stopCalculation(); onDismiss()},
                     modifier=Modifier.heightIn(min=48.dp).testTag("native-route-close"),
                 ) { Text(stringResource(R.string.action_dismiss)) }
             }
@@ -153,11 +154,11 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                 if (state.offerDownloads) Button(onClick=onDownloads) { Text(stringResource(R.string.map_downloads)) }
             }
             if(state.building) LinearProgressIndicator(Modifier.fillMaxWidth())
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Button(onClick={viewModel.build(java.util.Locale.forLanguageTag(AppLocaleHolder.localeTag).language)},enabled=!state.building,modifier=Modifier.testTag("native-route-build")) {Text(stringResource(R.string.map22_preview))}
-                OutlinedButton(onClick=viewModel::cancel) {Text(stringResource(R.string.map_cancel))}
-            }
             val language = java.util.Locale.forLanguageTag(AppLocaleHolder.localeTag).language
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Button(onClick={viewModel.build(language)},enabled=!state.building,modifier=Modifier.testTag("native-route-build")) {Text(stringResource(R.string.map22_preview))}
+                OutlinedButton(onClick={viewModel.stopOrRestore(language)},modifier=Modifier.testTag("native-route-stop")) {Text(stringResource(R.string.map_cancel))}
+            }
             if (!state.building) {
                 state.previousRoute?.let { previous ->
                     Text(
@@ -215,7 +216,7 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                     val planName=stringResource(R.string.map25_route_default_name)
                     OutlinedButton(onClick={
                         val plan=listOfNotNull(state.origin)+state.stops+listOfNotNull(state.destination)
-                        onSavePlan("$planName ${state.origin?.label.orEmpty()} → ${state.destination?.label.orEmpty()}".take(120),plan.map { it.latitude to it.longitude },state.avoid.map { it.name }.toSet())
+                        onSavePlan(routePlanName(planName,state.origin?.label.orEmpty(),state.destination?.label.orEmpty()),plan.map { it.latitude to it.longitude },state.avoid.map { it.name }.toSet())
                     },modifier=Modifier.testTag("native-route-save")) {Text(stringResource(R.string.map25_save_route))}
                     if(savedMessage=="trip-saved") Text(stringResource(R.string.map25_msg_trip_saved),modifier=Modifier.testTag("native-route-saved"))
                     else if(savedMessage!=null && savedMessage!="favorite-saved" && savedMessage!="favorite-removed") Text(stringResource(R.string.map25_msg_error))
@@ -224,6 +225,14 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
             }
         }
     }
+}
+
+/** Name of a saved plan, within the limit of saved names. The ends share the room, so a long one never hides the other. */
+internal fun routePlanName(prefix: String, origin: String, destination: String): String {
+    val room = SavedBounds.MAX_NAME - "$prefix  → ".length
+    fun fit(label: String, length: Int) = if (label.length <= length) label else label.take(length - 1).trimEnd() + "…"
+    val from = fit(origin, maxOf(room / 2, room - destination.length))
+    return "$prefix $from → ${fit(destination, room - from.length)}"
 }
 
 /** Offline address search of the planner. [unplaced] explains why the driver has to choose. */

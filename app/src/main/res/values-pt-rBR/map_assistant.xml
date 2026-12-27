@@ -26,6 +26,7 @@
     <string name="map_assistant_lookup">Buscar nos pontos do mapa</string>
     <string name="map_assistant_invalid">Use só o nome ou ABAST: nome em uma linha, com até 80 caracteres. Sem links ou coordenadas.</string>
     <string name="map_assistant_empty">Nenhum ponto encontrado. Confira o nome, os filtros ou a área do mapa.</string>
+    <string name="map_assistant_search_city">Buscar em toda a cidade</string>
     <string name="map_assistant_show">Ver no mapa</string>
     <string name="map_assistant_chatgpt">ChatGPT</string>
     <string name="map_assistant_gemini">Gemini</string>

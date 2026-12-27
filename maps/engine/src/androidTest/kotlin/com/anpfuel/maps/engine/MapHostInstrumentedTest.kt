@@ -10,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.app.ActivityOptionsCompat
 import android.content.Context
+import android.view.SurfaceView
 import android.view.View
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -32,7 +33,10 @@ class MapHostInstrumentedTest {
     private class FakeEngine(
         private val readyImmediately: Boolean = true,
         var initResult: Boolean = true,
+        /** Creates the map view, and the test reports when it has drawn. */
+        private val mapView: ((Context) -> View)? = null,
     ) : MapEngine {
+        val drawn = mutableListOf<() -> Unit>()
         var readiness: (() -> Unit)? = null
         var initialized = false
         var initCalls = 0
@@ -49,6 +53,11 @@ class MapHostInstrumentedTest {
         override fun newMapView(context: Context): View {
             viewCreated = true
             return View(context)
+        }
+        override fun newMapView(context: Context, onRendered: () -> Unit, onFailure: () -> Unit): View {
+            val create = mapView ?: return super.newMapView(context, onRendered, onFailure)
+            drawn += onRendered
+            return create(context)
         }
         override fun setViewport(latitude: Double, longitude: Double, zoom: Int) = Unit
         override fun currentCenter(): MapCenter? = MapCenter(-25.42, -49.27)
@@ -96,6 +105,35 @@ class MapHostInstrumentedTest {
         compose.runOnIdle { active.value = true }
         compose.onNodeWithText("Map unavailable").assertIsDisplayed()
         compose.onNodeWithContentDescription("Retry").assertIsDisplayed()
+    }
+
+    // B-BR-MAP-SURFACE-02. A view that stays invisible never gets a surface from the system.
+    @Test
+    fun aMapViewWithoutASurfaceEndsInTheRetryMessageAndTheNextOneIsUsed() {
+        val engine = FakeEngine(mapView = { context ->
+            object : SurfaceView(context) {
+                override fun setVisibility(visibility: Int) = super.setVisibility(INVISIBLE)
+            }
+        })
+        val camera = FakeStore()
+        compose.mainClock.autoAdvance = false
+        compose.setContent { MapHost(engine, cameraStore = camera) }
+        compose.mainClock.advanceTimeBy(9_000)
+        compose.onNodeWithText("Map unavailable").assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onNodeWithText("Map unavailable").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Retry").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Map unavailable").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(2, engine.initCalls)
+            assertEquals(2, engine.drawn.size)
+            engine.drawn.first()()
+            engine.drawn.last()()
+        }
+        compose.mainClock.advanceTimeBy(20_000)
+        compose.onNodeWithText("Map unavailable").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Recenter map").assertIsDisplayed()
     }
 
     // Approximate location is sufficient for recentering. Keep precise location optional.

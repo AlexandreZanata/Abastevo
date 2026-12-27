@@ -442,6 +442,25 @@ class MapDiscoveryViewModelTest {
         assertEquals(before, gateway.calls)
     }
 
+    @Test fun `a suggested name that finds nothing is searched once more without its accents`() = runTest {
+        val plain = station("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name = "POSTO SAO JOSE")
+        val accented = station("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name = "Posto União")
+        val gateway = FakeGateway(stations = listOf(plain, accented))
+        val vm = MapDiscoveryViewModel(gateway, ChargingMarkersSource { emptyList() }, FakeEngine())
+        fun suggest(name: String): Pair<Int, List<Pair<String, List<String>>>> {
+            val before = gateway.calls
+            val answers = mutableListOf<Pair<String, List<String>>>()
+            vm.onSuggestedName("4106902", name) { searched, found -> answers += searched to found.map { it.uuid } }
+            dispatcher.scheduler.advanceUntilIdle()
+            assertFalse(vm.ui.value.searching)
+            return gateway.calls - before to answers
+        }
+        assertEquals(2 to listOf("Posto Sao Jose" to listOf(plain.stationId)), suggest("Posto São José"))
+        assertEquals(1 to listOf("Posto União" to listOf(accented.stationId)), suggest("Posto União"))
+        assertEquals(2 to listOf("Posto Joao" to emptyList<String>()), suggest("Posto João"))
+        assertEquals(1 to listOf("Posto Inventado" to emptyList<String>()), suggest("Posto Inventado"))
+    }
+
     @Test fun `service filters keep unknown metadata visible`() = runTest {
         val gateway = FakeGateway(
             stations = listOf(

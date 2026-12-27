@@ -141,6 +141,67 @@ class OfflineSearchSessionTest {
         }
     }
 
+    @Test fun lookupInterruptedByAMapReplacementStartsAgainOnTheNewMaps() {
+        val f = Fixture()
+        f.session.start()
+        f.session.update(1, listOf(distant))
+        f.session.pause()
+        // The interrupted lookup still ends, with what it found before the maps went away or with nothing.
+        f.session.end(1)
+        f.session.update(1, emptyList())
+        f.session.end(1)
+        assertTrue(f.deliveries.isEmpty() && f.closed.isEmpty())
+        f.time = 9_000
+        f.session.resume()
+        f.session.resume()
+        assertEquals(listOf(1L, 3L), f.requests)
+        // The wait for the maps does not count as a slow lookup.
+        f.complete(9_400, local, distant)
+        assertEquals(listOf(listOf(local, distant)), f.deliveries)
+        assertEquals(listOf(false), f.closed)
+    }
+
+    @Test fun mapReplacementDuringTheSecondLookupReturnsTheFirstResult() {
+        val f = Fixture()
+        f.session.start()
+        f.complete(9_606, distant)
+        f.session.pause()
+        assertEquals(listOf(listOf(distant)), f.deliveries)
+        assertEquals(listOf(true), f.closed)
+        f.session.resume()
+        assertEquals(listOf(1L, 2L), f.requests)
+    }
+
+    @Test fun pausedLookupCanBeCancelledAndAFinishedOneIsNotRepeated() {
+        val cancelled = Fixture()
+        cancelled.session.start()
+        cancelled.session.pause()
+        cancelled.session.cancel()
+        cancelled.session.resume()
+        assertEquals(listOf(true), cancelled.closed)
+        assertEquals(listOf(1L), cancelled.requests)
+        assertTrue(cancelled.deliveries.isEmpty())
+
+        val finished = Fixture()
+        finished.session.start()
+        finished.complete(300, local)
+        finished.session.pause()
+        finished.session.resume()
+        assertEquals(listOf(1L), finished.requests)
+        assertEquals(1, finished.deliveries.size)
+    }
+
+    @Test fun lookupThatCannotRestartNeverClaimsThatNothingWasFound() {
+        val f = Fixture()
+        f.session.start()
+        f.session.pause()
+        f.accepted = false
+        f.session.resume()
+        assertTrue(f.deliveries.isEmpty() && f.closed.isEmpty())
+        f.session.cancel()
+        assertEquals(listOf(true), f.closed)
+    }
+
     @Test fun retryTimeoutUsesCompletedSnapshotAndRejectsLateEvents() {
         val f = Fixture()
         f.session.start()

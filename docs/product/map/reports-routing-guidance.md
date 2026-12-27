@@ -209,6 +209,12 @@ network access. Return one completed snapshot in SDK order. Keep the first
 if the second cannot start, stalls or returns fewer options. A cancellation
 or replacement makes all earlier callbacks ineligible.
 
+Publishing a downloaded map takes the installed ones away for a moment. A
+lookup running then would end with little or nothing, so its results are
+discarded and it runs once more when the maps are back. If the second lookup
+was running, return the first result. If the maps do not come back, the
+30-second deadline reports the failure; never report that nothing was found.
+
 #### BUC-NAV-12 · Keep the local street available after a cold start
 
 Check a first snapshot with one distant result after 9.6 seconds, followed
@@ -230,6 +236,13 @@ point from the Home estimate is not a verified map selection and cannot enable
 external navigation. Ask for a manual origin when a fresh fix is unavailable.
 For an address alone show the destination query until the driver picks a match.
 Never save a private trip handoff.
+
+B-BR-MAP22-PRIVATE: a company address stays in memory while the driver picks
+its match. It survives a rotation, also while the map is still starting. It
+is never written to a saved state, which only learns that something private
+was open. After process death the address is gone on purpose: close the
+planner and the route card instead of reopening them empty or on an older
+personal route.
 
 BUC-MAP-ROUTE-HOME (iPhone). Tap the station on the tank estimate, background
 the app while the directory or the entrance is loading, then resume without
@@ -268,6 +281,18 @@ Show the previous estimate alongside the active option. Rank only complete
 offline previews by time then length. Never infer that a requested avoidance
 guarantees free passage. A failed comparison offers the original request for
 a fresh build. Do not let a prior preview start a different route.
+The added avoidance belongs to the comparison, not to the driver: never save
+it, and drop it when the comparison ends, also when both routes are ready.
+Only a tap on a restriction chip changes the driver's choice, starting from
+the restrictions shown on screen. A plan that the driver saves by name keeps
+the restrictions of the route on screen.
+
+B-BR-MAP22-STOP. Cancel in the planner ends the calculation, not the plan:
+origin, destination and stops stay, also for a company address. During a
+comparison it brings back the route that was ready. Closing the planner only
+stops the calculation and starts no other. Dismissing the route on the map is
+what discards a company address or a trip. A trip is also discarded when the
+map screen closes.
 
 B-BR-MAP23-07. Suspend the ETA, matched-road flag and both turns together
 when the provider goes quiet, the sample is unreliable or a route is being

@@ -21,6 +21,8 @@ RECORDED_TRACK or an IMPORTED_TRACK. Coordinates are exact micro-degrees; invali
 non-finite, out-of-range or over-precise (>9 decimals) input is refused, never
 clamped. Bounds: 5,000 places, 500 trips, 10,000 points per track, 102 route-plan
 points, 120-character names, 500-character notes. Quotas refuse; they never evict.
+The suggested name of a planned route shows both ends: when they do not fit, each
+keeps at least half of the room, and a shortened one ends with an ellipsis.
 No home/work classification and no server sync is created: this phase does not claim
 cloud backup. The cloud-sync client for `favorites` is not wired in the app yet, so
 cross-device restore, stale-restore and signed private backup are NOT delivered here.

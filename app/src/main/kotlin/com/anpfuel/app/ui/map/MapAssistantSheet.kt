@@ -56,6 +56,7 @@ internal fun MapAssistantSheet(
     onShare: (AssistantTarget, String) -> Boolean,
     onCopy: (String) -> Boolean,
     onSelect: (MapOverlayMarker) -> Unit,
+    onSearchCity: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var find by remember { mutableStateOf(false) }
@@ -96,7 +97,7 @@ internal fun MapAssistantSheet(
                 service = if (it) MapService.CHARGING else MapService.FUEL
             }
             if (find) {
-                AssistantResults(ui, service, copied, onSelect)
+                AssistantResults(ui, service, copied, onSelect, onSearchCity)
             } else {
                 AssistantQuestion(service, ui.municipalityName, onShare, onCopy) { usedClipboard ->
                     copied = usedClipboard
@@ -207,6 +208,7 @@ private fun AssistantResults(
     service: MapService,
     copied: Boolean,
     onSelect: (MapOverlayMarker) -> Unit,
+    onSearchCity: (String) -> Unit,
 ) {
     var reply by remember { mutableStateOf("") }
     var tooLong by remember { mutableStateOf(false) }
@@ -240,10 +242,20 @@ private fun AssistantResults(
         ) { Text(stringResource(R.string.map_assistant_lookup)) }
         if (tooLong) Feedback(R.string.map_assistant_invalid, isError = true)
         if (submitted) {
-            val matches = remember(ui.selectableByUuid, service, reply) { ui.assistantMatches(reply, service) }
+            // A pasted line often ends with a break. The lookup itself accepts one line only.
+            val matches = remember(ui.selectableByUuid, service, reply) { ui.assistantMatches(reply.trim(), service) }
             when {
                 matches == null -> Feedback(R.string.map_assistant_invalid, isError = true)
-                matches.isEmpty() -> Feedback(R.string.map_assistant_empty)
+                matches.isEmpty() -> {
+                    Feedback(R.string.map_assistant_empty)
+                    // The map only loads the pins nearest to its centre.
+                    MapAssistant.placeName(reply.trim())?.let { name ->
+                        OutlinedButton(
+                            onClick = { onSearchCity(name) },
+                            modifier = Modifier.fillMaxWidth().testTag("assistant-search-city"),
+                        ) { Text(stringResource(R.string.map_assistant_search_city)) }
+                    }
+                }
                 else -> matches.forEachIndexed { index, marker ->
                     OutlinedButton(
                         onClick = { onSelect(marker) },
