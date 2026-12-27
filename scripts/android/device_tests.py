@@ -15,13 +15,41 @@ import xml.etree.ElementTree as ElementTree
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER = '-Pandroid.testInstrumentationRunnerArguments.'
 
+# These journeys must each appear in the device report. A class can contain
+# several independent scenarios, even if instrumentation ends after just one.
+APP_JOURNEYS = {
+    'com.anpfuel.app.startup.AppJourneyDeviceTest': (
+        'theFirstStartAsksForTheTermsAndThenIntroducesTheApp',
+        'aReturningDriverReachesHomeAStationAndTheContributionWithoutNetwork',
+    ),
+    'com.anpfuel.app.ui.map.HomeRouteHandoffTest': (
+        'cardWithAFix',
+        'cardWithoutAFix',
+        'cardWithDeniedPermission',
+    ),
+    'com.anpfuel.app.ui.map.MapRouteOverlayInstrumentedTest': (
+        'deniedLocationAnnouncesFailureAndRequiresExplicitBrowserFallbackAtDoubleFontSize',
+        'missingMapUsesTheSameRegionNameAsDownloadsWithoutInventingAnEstimate',
+        'externalNavigationKeepsThePreviewAndPrivateTripsHaveNoHandoff',
+        'openingTheTurnsShowsThemWithoutScrollingAndClosingKeepsThePreview',
+        'aLongRouteStartsAtItsFirstTurnAndReachesTheLast',
+        'aNewRouteClosesTheTurnsOfTheOldOne',
+    ),
+    'com.anpfuel.app.ui.map.EvTripSectionAccessibilityTest': (
+        'fieldsAndPlanRemainUsableAtTwoHundredPercentFontOnANarrowScreen',
+    ),
+    'com.anpfuel.app.ui.settings.MapEngineCreditsTest': (
+        'creditsExposePackagedNoticeAndSourceOfflineAtDoubleFontSize',
+    ),
+}
+
 # App start, terms, onboarding, home, tabs, station list, station detail, station page, contribution entry and
 # Abastevo Coins, offline guidance UI and assistant consent (no engine or third-party app required).
-# Not here: AppStartupPerformanceTest, frame, map and guidance tests, which judge speed or need the map engine of a real
+# Outside this selection are performance tests and map tests that need the engine or downloaded maps on a real
 # phone; AppendixA2 and Staging tests, which need the network; and PhotoReviewDeviceTest, which needs private photos.
 # The other classes of the module were not tried on the virtual phone.
 APP = (
-    'com.anpfuel.app.startup.AppJourneyDeviceTest',
+    *APP_JOURNEYS,
     'com.anpfuel.app.ui.terms.TermsGateDeviceTest',
     'com.anpfuel.app.ui.onboarding.OnboardingContentTest',
     'com.anpfuel.app.ui.home.HomeScreenTest',
@@ -99,9 +127,12 @@ def problems(expected, reports):
     No chosen test may skip itself: a condition that the virtual phone never meets belongs in the lists above.
     """
     passed, found = {}, []
+    missing = {f'{cls}#{method}' for cls, methods in APP_JOURNEYS.items() if cls in expected
+               for method in methods}
     for report in reports:
         for case in ElementTree.parse(report).getroot().iter('testcase'):
             name = f"{case.get('classname')}#{case.get('name')}"
+            missing.discard(name)
             if case.find('failure') is not None or case.find('error') is not None:
                 found.append(f'failed: {name}')
             elif case.find('skipped') is not None:
@@ -109,6 +140,8 @@ def problems(expected, reports):
             else:
                 passed[case.get('classname')] = passed.get(case.get('classname'), 0) + 1
     found += [f'did not run: {name}' for name in sorted(expected - set(passed))]
+    # For a wholly absent class the class diagnostic already explains the gap.
+    found += [f'did not run: {name}' for name in sorted(missing) if name.partition('#')[0] in passed]
     return sum(passed.values()), found
 
 
@@ -119,6 +152,8 @@ def main(command, module):
     reports = sorted((ROOT / module / 'build/outputs/androidTest-results/connected').rglob('TEST-*.xml'))
     passed, found = problems(selected(module), reports)
     print('\n'.join([f'{module}: {passed} device tests passed', *found]))
+    if module == 'app' and not found:
+        print(f"Verified {sum(map(len, APP_JOURNEYS.values()))} named startup, route and credits journeys")
     return 1 if found else 0
 
 

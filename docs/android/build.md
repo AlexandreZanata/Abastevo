@@ -138,6 +138,25 @@ scripts/android/emulator.sh stop
 - `scripts/android/device_tests.py` holds the selection and the reason for each class of `:data` that is left out. The map
   engine, navigation, recognition of photos, private company fixtures and time limits still need a real phone.
 
+### B-BR-NAV-07 · Require proof of each named offline journey
+
+CI must see passing device results for both first use and a returning driver.
+A successful first launch cannot stand in for reaching a station offline. Check
+each named method for the station handoff, the route preview and turn list,
+the narrow-screen EV planner and the packaged map credits. These screens use
+synthetic data and require neither a map download nor an external application.
+
+#### BUC-NAV-09 · Detect a partial Android device report
+
+Use a clean build directory for the device commands above. The checker reads
+all connected test reports, so keep results of other runs outside that directory.
+Keep the first launch result and omit the
+returning driver from a disposable copy of the XML. The checker must reject
+the report even if another method passed twice. Check the same case with a
+failed or skipped method. An intact report must pass. The named cases are in
+[the device selection](../../scripts/android/device_tests.py) and the negative
+controls run with `python3 -m unittest discover -s scripts/android`.
+
 ## Release build (signed)
 
 Debug builds are unsigned and suitable for local testing. Release builds require a keystore and signing config.

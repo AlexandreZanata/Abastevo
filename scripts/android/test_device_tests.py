@@ -27,6 +27,11 @@ class SelectionTests(unittest.TestCase):
         self.assertGreater(len(migrations), 20)
         self.assertLessEqual(migrations, device_tests.selected('data'))
 
+    def test_offline_route_and_accessibility_screens_run_on_the_phone(self):
+        for name in ('map.HomeRouteHandoffTest', 'map.MapRouteOverlayInstrumentedTest',
+                     'map.EvTripSectionAccessibilityTest', 'settings.MapEngineCreditsTest'):
+            self.assertIn('com.anpfuel.app.ui.' + name, device_tests.APP)
+
     def test_emulator_exercises_platform_map_signing_and_offline_verification(self):
         for name in ('MapNativeLayoutInstrumentedTest', 'MapPersistenceInstrumentedTest', 'MonocypherEd25519InstrumentedTest'):
             self.assertIn('com.anpfuel.data.map.' + name, device_tests.selected('data'))
@@ -40,6 +45,38 @@ class ReportTests(unittest.TestCase):
     def check(self, *cases):
         with tempfile.TemporaryDirectory() as folder:
             return device_tests.problems({'a.One', 'a.Two'}, report(folder, *cases))
+
+    def test_a_repeated_first_launch_cannot_hide_a_missing_returning_driver(self):
+        journey = 'com.anpfuel.app.startup.AppJourneyDeviceTest'
+        first = 'theFirstStartAsksForTheTermsAndThenIntroducesTheApp'
+        returning = 'aReturningDriverReachesHomeAStationAndTheContributionWithoutNetwork'
+        with tempfile.TemporaryDirectory() as folder:
+            xml = Path(folder) / 'TEST-phone.xml'
+
+            def check(second, result=''):
+                xml.write_text(f'<testsuite><testcase classname="{journey}" name="{first}"/>'
+                               f'<testcase classname="{journey}" name="{second}">{result}</testcase></testsuite>')
+                return device_tests.problems({journey}, [xml])
+
+            self.assertEqual(check(first), (2, [f'did not run: {journey}#{returning}']))
+            self.assertEqual(check(returning), (2, []))
+            self.assertEqual(check(returning, '<skipped/>'), (1, [f'skipped: {journey}#{returning}']))
+            self.assertEqual(check(returning, '<failure/>'), (1, [f'failed: {journey}#{returning}']))
+
+    def test_each_named_journey_must_appear_under_its_own_class(self):
+        journeys = device_tests.APP_JOURNEYS
+        expected = set(journeys)
+        self.assertLessEqual(expected, device_tests.selected('app'))
+        with tempfile.TemporaryDirectory() as folder:
+            xml = Path(folder) / 'TEST-phone.xml'
+            for cls, methods in journeys.items():
+                for missing in methods:
+                    with self.subTest(cls=cls, missing=missing):
+                        body = ''.join(f'<testcase classname="{c}" name="{m}"/>'
+                                       for c, names in journeys.items() for m in names if (c, m) != (cls, missing))
+                        xml.write_text(f'<testsuite>{body}<testcase classname="{cls}" name="different"/>'
+                                       f'<testcase classname="wrong.Class" name="{missing}"/></testsuite>')
+                        self.assertEqual(device_tests.problems(expected, [xml])[1], [f'did not run: {cls}#{missing}'])
 
     def test_all_classes_passed(self):
         self.assertEqual(self.check(('a.One', ''), ('a.Two', '')), (2, []))
