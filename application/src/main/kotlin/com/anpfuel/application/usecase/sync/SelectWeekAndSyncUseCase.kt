@@ -32,7 +32,7 @@ class SelectWeekAndSyncUseCase(
     private val syncPriceTablesUseCase: SyncPriceTablesUseCase,
 ) {
 
-    /** A saved date is an explicit choice. A removed summary is no longer selectable. */
+    /** A saved date is an explicit choice. A week whose files were removed is no longer selectable. */
     suspend fun selectDownloaded(
         surveyWeek: SurveyWeek,
         downloaded: GetDownloadedSurveyWeeksUseCase,

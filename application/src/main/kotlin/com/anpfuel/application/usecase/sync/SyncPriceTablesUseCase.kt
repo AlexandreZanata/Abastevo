@@ -50,7 +50,7 @@ class SyncPriceTablesUseCase(
     private val syncExecutionLock: SyncExecutionLock,
 ) {
 
-    /** Use the same lock as imports so a disappearing summary cannot be activated from a stale list. */
+    /** Use the same lock as imports so a week that was just removed cannot be activated from a stale list. */
     internal suspend fun activateDownloaded(
         week: SurveyWeek,
         downloaded: GetDownloadedSurveyWeeksUseCase,

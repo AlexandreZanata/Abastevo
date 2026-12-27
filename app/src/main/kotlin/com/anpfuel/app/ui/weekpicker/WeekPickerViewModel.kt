@@ -86,7 +86,9 @@ class WeekPickerViewModel @Inject constructor(
 
         _uiState.update { it.clearPending().copy(isLoadingCatalog = true, catalogError = null) }
         catalogJob = viewModelScope.launch {
-            val downloaded = runCatching { getDownloadedSurveyWeeksUseCase() }.getOrDefault(emptySet())
+            // B-BR-APP-SURVEY-04: the first week has averages, because the first screen shows them.
+            val isFirst = completeOnboardingUseCase?.isPending() == true
+            val downloaded = runCatching { getDownloadedSurveyWeeksUseCase(onlyWithAverages = isFirst) }.getOrDefault(emptySet())
             ensureActive()
             val offline = downloaded.isNotEmpty() && runCatching { connectivity?.invoke()?.firstOrNull() }
                 .getOrNull() == false
@@ -96,9 +98,6 @@ class WeekPickerViewModel @Inject constructor(
             } else {
                 discoverSurveyWeekCatalogUseCase()
             }
-            // B-BR-APP-SURVEY-04: the first week has averages, because the first screen shows them.
-            val isFirst = completeOnboardingUseCase?.isPending() == true
-            ensureActive()
             _uiState.update {
                 it.copy(
                     catalog = (outcome as? DiscoverSurveyWeekCatalogOutcome.Success)?.catalog.orEmpty()

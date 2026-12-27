@@ -15,7 +15,9 @@ import com.anpfuel.application.usecase.sync.SelectWeekAndSyncResult
 import com.anpfuel.application.usecase.sync.SelectWeekAndSyncUseCase
 import com.anpfuel.application.usecase.sync.SyncPriceTablesResult
 import com.anpfuel.domain.event.SyncJobOutcome
+import com.anpfuel.domain.model.PriceSurvey
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
+import com.anpfuel.domain.repository.PriceTableRepository
 import com.anpfuel.domain.valueobject.SurveyWeek
 import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
 import io.mockk.coEvery
@@ -24,6 +26,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import java.io.IOException
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +69,7 @@ class WeekPickerFirstSurveyTest {
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         coEvery { discover() } returns DiscoverSurveyWeekCatalogOutcome.Success(catalog = listOf(latest, older))
-        coEvery { downloaded() } returns emptySet()
+        coEvery { downloaded(any()) } returns emptySet()
         coEvery { complete.isPending() } returns true
         coEvery { select(older, SurveyWeekSelectionMode.SPECIFIC, any()) } returns SelectWeekAndSyncResult.Success(cached)
     }
@@ -79,7 +82,7 @@ class WeekPickerFirstSurveyTest {
     @Test
     fun unavailableCatalogKeepsDownloadedSummariesWithoutSelectingOneAutomatically() = runTest(dispatcher) {
         val local = setOf(older.surveyWeek, latest.surveyWeek)
-        coEvery { downloaded() } returns local
+        coEvery { downloaded(any()) } returns local
         coEvery { discover() } returns DiscoverSurveyWeekCatalogOutcome.Failure(AppError.SyncNetworkError)
 
         val vm = picker()
@@ -93,11 +96,30 @@ class WeekPickerFirstSurveyTest {
         coVerify(exactly = 0) { select(any(), any(), any()) }
     }
 
+    /** B-BR-APP-SURVEY-04: a saved week of stations can be chosen, but not as the first week of an installation. */
+    @Test
+    fun aSavedWeekOfStationsIsOfferedWithoutACatalogOnlyAfterTheFirstInstallation() = runTest(dispatcher) {
+        val tables = mockk<PriceTableRepository>()
+        coEvery { tables.getImportedPriceSurveys() } returns listOf(
+            PriceSurvey.create(latest.surveyWeek).apply { markStationImported(Instant.EPOCH) },
+            PriceSurvey.create(older.surveyWeek).apply { markSummaryImported(Instant.EPOCH) },
+        )
+        coEvery { discover() } returns DiscoverSurveyWeekCatalogOutcome.Failure(AppError.SyncNetworkError)
+        for ((isFirst, offered) in mapOf(true to listOf(older), false to listOf(latest, older))) {
+            coEvery { complete.isPending() } returns isFirst
+            val vm = WeekPickerViewModel(
+                discover, select, download, GetDownloadedSurveyWeeksUseCase(tables), completeOnboardingUseCase = complete,
+            )
+            advanceUntilIdle()
+            assertEquals(offered.map { it.surveyWeek }, vm.uiState.value.localWeeks)
+        }
+    }
+
     @Test
     fun offlineSwitchesBetweenSavedWeeksOncePerChoiceAndRestoresCatalogOnRetry() = runTest(dispatcher) {
         val network = mockk<ObserveNetworkConnectivityUseCase>()
         every { network() } returns flowOf(false)
-        coEvery { downloaded() } returns setOf(older.surveyWeek, latest.surveyWeek)
+        coEvery { downloaded(any()) } returns setOf(older.surveyWeek, latest.surveyWeek)
         coEvery { select.selectDownloaded(any(), downloaded) } returns SelectWeekAndSyncResult.Success(cached)
         coEvery { complete.completeAfterSync(cached, any()) } returns CompleteOnboardingResult.AlreadyCompleted
 
@@ -132,7 +154,7 @@ class WeekPickerFirstSurveyTest {
     fun eachOpeningChecksConnectivityOnceAndRotationKeepsTheFailedChoice() = runTest(dispatcher) {
         val network = mockk<ObserveNetworkConnectivityUseCase>()
         every { network() } returns flowOf(true)
-        coEvery { downloaded() } returns setOf(older.surveyWeek)
+        coEvery { downloaded(any()) } returns setOf(older.surveyWeek)
         coEvery { select(older, SurveyWeekSelectionMode.SPECIFIC, any()) } returns
             SelectWeekAndSyncResult.Failed(AppError.SyncNetworkError)
         val vm = WeekPickerViewModel(discover, select, download, downloaded, connectivity = network)
@@ -145,7 +167,7 @@ class WeekPickerFirstSurveyTest {
         advanceUntilIdle()
         assertEquals(older, vm.uiState.value.pendingWeekSelection)
         assertEquals(AppError.SyncNetworkError, vm.uiState.value.syncError)
-        coVerify(exactly = 1) { downloaded() }
+        coVerify(exactly = 1) { downloaded(any()) }
 
         vm.cancelSync()
         vm.onSheetOpened("second")
@@ -155,7 +177,7 @@ class WeekPickerFirstSurveyTest {
         assertEquals(emptyList<SurveyWeekCatalogEntry>(), vm.uiState.value.catalog)
         assertNull(vm.uiState.value.syncError)
         coVerify(exactly = 1) { discover() }
-        coVerify(exactly = 2) { downloaded() }
+        coVerify(exactly = 2) { downloaded(any()) }
 
         every { network() } returns flowOf(true)
         vm.onSheetOpened("third")
@@ -164,7 +186,7 @@ class WeekPickerFirstSurveyTest {
         advanceUntilIdle()
         assertEquals(listOf(latest, older), vm.uiState.value.catalog)
         coVerify(exactly = 2) { discover() }
-        coVerify(exactly = 3) { downloaded() }
+        coVerify(exactly = 3) { downloaded(any()) }
         verify(exactly = 3) { network() }
     }
 
@@ -172,7 +194,7 @@ class WeekPickerFirstSurveyTest {
     fun reopeningIgnoresAnObsoleteCatalogReply() = runTest(dispatcher) {
         val network = mockk<ObserveNetworkConnectivityUseCase>()
         every { network() } returns flowOf(true)
-        coEvery { downloaded() } returns setOf(older.surveyWeek)
+        coEvery { downloaded(any()) } returns setOf(older.surveyWeek)
         coEvery { discover() } coAnswers {
             try {
                 awaitCancellation()
@@ -219,7 +241,7 @@ class WeekPickerFirstSurveyTest {
 
     @Test
     fun missingLocalSummaryAndUnknownDateKeepThePickerOpen() = runTest(dispatcher) {
-        coEvery { downloaded() } returns setOf(older.surveyWeek)
+        coEvery { downloaded(any()) } returns setOf(older.surveyWeek)
         coEvery { discover() } returns DiscoverSurveyWeekCatalogOutcome.Failure(AppError.SyncNetworkError)
         coEvery { select.selectDownloaded(older.surveyWeek, downloaded) } returns null
         val vm = picker()
@@ -239,7 +261,7 @@ class WeekPickerFirstSurveyTest {
 
     @Test
     fun failedLocalWriteRetainsTheChosenDateForRetry() = runTest(dispatcher) {
-        coEvery { downloaded() } returns setOf(older.surveyWeek)
+        coEvery { downloaded(any()) } returns setOf(older.surveyWeek)
         coEvery { discover() } returns DiscoverSurveyWeekCatalogOutcome.Failure(AppError.SyncNetworkError)
         coEvery { select.selectDownloaded(older.surveyWeek, downloaded) } throws IOException("disk full")
         val vm = picker()

@@ -6,6 +6,7 @@ import com.anpfuel.domain.event.PreferencesUpdated
 import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.event.SyncRequestSource
 import com.anpfuel.domain.event.SurveyWeekSelected
+import com.anpfuel.domain.model.PriceSurvey
 import com.anpfuel.domain.model.PriceTable
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.model.UserPreferences
@@ -13,6 +14,7 @@ import com.anpfuel.domain.repository.PriceTableRepository
 import com.anpfuel.domain.repository.SyncJobRepository
 import com.anpfuel.domain.repository.UserPreferencesRepository
 import com.anpfuel.domain.state.SyncJobState
+import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
 import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
@@ -31,6 +33,7 @@ import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.time.Instant
 
 class SelectWeekAndSyncUseCaseTest {
 
@@ -189,7 +192,7 @@ class SelectWeekAndSyncUseCaseTest {
     }
 
     @Test
-    fun aSavedDateRequiresALocalSummaryAndNeverStartsSync() = runTest {
+    fun aSavedDateRequiresALocalFileAndNeverStartsSync() = runTest {
         coEvery { syncPriceTablesUseCase.activateDownloaded(any(), any(), any()) } coAnswers {
             val weeks = arg<GetDownloadedSurveyWeeksUseCase>(1)
             if (firstArg<SurveyWeek>() !in weeks()) return@coAnswers false
@@ -207,6 +210,21 @@ class SelectWeekAndSyncUseCaseTest {
         assertEquals(SelectWeekAndSyncResult.Success(SyncPriceTablesResult(SyncJobOutcome.NO_NEW_DATA)), result)
         coVerify(exactly = 1) { selectSurveyWeekUseCase(latestWeek, SurveyWeekSelectionMode.SPECIFIC) }
         coVerify(exactly = 0) { syncPriceTablesUseCase(any(), any(), any(), any()) }
+    }
+
+    /** B-BR-APP-SURVEY-04: one file is enough, and this path needs no connection. */
+    @Test
+    fun aSavedWeekOfStationsCanBeChosenWithoutTheCatalog() = runTest {
+        val tables = mockk<PriceTableRepository>()
+        coEvery { tables.getImportedPriceSurveys() } returns listOf(
+            PriceSurvey.restore(DomainId.forSurveyWeek(latestWeek), latestWeek, summaryImportedAt = null, stationImportedAt = Instant.EPOCH),
+        )
+        stubSelectWeek(latestWeek, SurveyWeekSelectionMode.SPECIFIC)
+
+        val result = pickerWithLock(SyncExecutionLock()).selectDownloaded(latestWeek, GetDownloadedSurveyWeeksUseCase(tables))
+
+        assertEquals(SelectWeekAndSyncResult.Success(SyncPriceTablesResult(SyncJobOutcome.NO_NEW_DATA)), result)
+        coVerify(exactly = 1) { selectSurveyWeekUseCase(latestWeek, SurveyWeekSelectionMode.SPECIFIC) }
     }
 
     private fun pickerWithLock(lock: SyncExecutionLock) = SelectWeekAndSyncUseCase(

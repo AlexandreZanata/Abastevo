@@ -113,7 +113,8 @@ itself and stays visible.
 
 **B-BR-WEEK-LOCAL-01 / BUC-WEEK-LOCAL-01 (UC-009).** If the ANP catalog is
 unavailable, the picker offers the survey weeks saved on this device, newest
-first. One of the two files is enough
+first. One of the two files is enough, except for the first week of a new
+installation, which needs its averages
 ([B-BR-APP-SURVEY-04](#reading-the-files-of-anp)). The driver can retry the
 catalog. Picking a saved date checks that the week is still there, activates
 that specific week and refreshes prices without downloading a workbook. The
