@@ -159,9 +159,9 @@
       ],
       "acceptance": "Pesquisa, distância, falta de sinal e ordenação.",
       "reviewed": {
-        "change": "cc472d867d05",
+        "change": "2b59b5133fb3",
         "as": "pending",
-        "why": "The list says for which week the station prices have not come yet and which week it shows. Add the personal discount editor, payment and expiry selection, the detour inputs and the ranked list alongside original dated ANP prices."
+        "why": "Add the personal discount editor, payment and expiry selection, the detour inputs and the ranked list alongside original dated ANP prices. Name a loss after the detour as a loss, keep what was typed across a restored screen, and let Back close the editor before the sheet."
       }
     },
     "station-page": {
@@ -266,9 +266,9 @@
       ],
       "acceptance": "Importar, atualizar, cancelar e reabrir sem internet.",
       "reviewed": {
-        "change": "b9c0a8c12b27",
+        "change": "6df638253d48",
         "as": "pending",
-        "why": "The list of weeks says when a week has only one of its files, and the week button shows the week of the prices on the screen. When the ANP catalog is unavailable, list only locally imported summaries by date and allow retry. Verify a saved selection still exists before activating it. Keep the previous week on failure and refresh Home and Stations after switching."
+        "why": "One saved file activates the week, a newer week that the connection did not bring is named, and an update that brought no file is a failure."
       }
     },
     "price-history": {
@@ -302,7 +302,7 @@
       ],
       "acceptance": "Dúvidas com e sem semana ou cidade disponível.",
       "reviewed": {
-        "change": "ac01b7654c3c",
+        "change": "b941146123d2",
         "as": "equivalent",
         "why": "ExploreQuestionsViews.swift already shows the offline notice only from ConnectionWatch, keeps one request at a time with its ticket, shows the loading circle in place of the button and, on trying again, asks from the first page while the held rows stay"
       }
@@ -381,9 +381,9 @@
       ],
       "acceptance": "Ranking, voto repetido, publicação própria e denúncia.",
       "reviewed": {
-        "change": "d5c0334aff3f",
+        "change": "8c64247e44e4",
         "as": "pending",
-        "why": "The feed sort opens Android's choice sheet, with a title and a close button. Keep offline station feedback visible only to the signed-in author, including pending states and cancellation on account change."
+        "why": "Keep offline station feedback visible only to the signed-in author, including pending states and cancellation on account change."
       }
     },
     "contribution": {
@@ -413,9 +413,9 @@
       ],
       "acceptance": "Câmera real, recusa, OCR, sanitização e falha de envio.",
       "reviewed": {
-        "change": "f4574a7e495b",
+        "change": "550aef0a5012",
         "as": "pending",
-        "why": "The no-station-nearby notice is a tinted card with a title and a line of help. Keep text recognition off the launch path and verify concurrent camera and receipt use without blocking the main thread or processing images before consent."
+        "why": "The no-station-nearby notice is a tinted card with a title and a line of help"
       }
     },
     "my-contributions": {
@@ -494,7 +494,7 @@
       ],
       "acceptance": "Paginação, busca, escopo regional e reconexão.",
       "reviewed": {
-        "change": "f08fffe37c24",
+        "change": "0c43e1239c59",
         "as": "pending",
         "why": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft. Refresh the forum when city, filters or membership change. Preserve the selected topic and edits, ignore superseded replies and validate municipality codes."
       }
@@ -623,9 +623,9 @@
       ],
       "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
       "reviewed": {
-        "change": "53e029e72eaf",
+        "change": "b7b4a261cf01",
         "as": "pending",
-        "why": "The map asks for the newest week that has station prices on the phone, and its week button shows that week. Distinguish same-named route search choices by locality when available. Verify that the selected point keeps its locality in the route editor."
+        "why": "A comparison never becomes the driver's choice of restrictions, and stopping it brings the ready route back. Stopping a calculation keeps the typed points. A company address stays only in memory. A saved plan name keeps both ends of the route."
       }
     },
     "navigation": {
@@ -641,9 +641,9 @@
         "AnpFuelShell/NavigationCoordinator"
       ],
       "reviewed": {
-        "change": "f5b90a325115",
+        "change": "7bf5caac149b",
         "as": "pending",
-        "why": "Match stale-signal, reroute and speech interruption behavior with native iPhone guidance. Verify the current turn at intersections, drop late updates after stop or replacement and recheck the owner before publishing. At shared vertices take the outgoing edge without turning early or changing the stationary lock."
+        "why": "Speak the turn of the first reliable position after a poor, refused or replaced one and after a new route. Accept the third agreeing position after a wrong or frozen one, keep the instruction while the car stands beside the route, end a false deviation with updates up to 15 seconds apart, and keep the speed zoom beside the line."
       }
     },
     "map-downloads": {
@@ -689,9 +689,9 @@
       ],
       "acceptance": "Favoritos, alerta Premium, importação e restauração.",
       "reviewed": {
-        "change": "452158b99081",
+        "change": "64d5269ae00a",
         "as": "pending",
-        "why": "Provide reachable saved plans from the map at large text sizes. Check account continuity before importing, confirming a deleted item or exporting. Refuse failed writes and reads without exposing another user's content."
+        "why": "Provide reachable saved plans from the map at large text sizes. Check account continuity before importing, confirming a deleted item or exporting. Refuse failed writes and reads without exposing another user's content. End a recording at its limit with the reason, name an interrupted one, and refuse an export that the import would refuse."
       }
     },
     "charging": {
@@ -756,7 +756,7 @@
       ],
       "acceptance": "Rota real com pedágios e conta Premium.",
       "reviewed": {
-        "change": "16079f340c64",
+        "change": "3ed0143eb56b",
         "as": "pending",
         "why": "Without Premium, the calculator shows the Premium card with three benefits, the store price and a separate card for the free toll total; checking access shows a skeleton."
       }
@@ -898,9 +898,9 @@
       ],
       "acceptance": "Turno manual, perda de sinal, tela bloqueada e parada.",
       "reviewed": {
-        "change": "baf9ae7a23d9",
+        "change": "0aca4f69fd81",
         "as": "pending",
-        "why": "Add the local take-home estimate editor, shift start date, goal progress, break-even rate and explicit save and clear controls."
+        "why": "Add the local take-home estimate editor, shift start date, goal progress, break-even rate and explicit save and clear controls. Keep what was typed for each vehicle and account across a restored screen, and drop it on an account change."
       }
     },
     "profile": {
@@ -1373,7 +1373,7 @@
       ],
       "acceptance": "Aviso de registro devolvido e recusado, mais de uma página e troca de empresa.",
       "reviewed": {
-        "change": "acd634bdbff7",
+        "change": "8fc7c19ccfc0",
         "as": "pending",
         "why": "Show unread counts for the selected membership and resolve own returned expenses, fuelings and trips from a list or notice."
       }
@@ -1430,9 +1430,9 @@
         "StationComparison"
       ],
       "reviewed": {
-        "change": "644effecf4f2",
+        "change": "0458f144c891",
         "as": "pending",
-        "why": "Files are read by the names of their columns, checked before they are stored, listed by their links and backed by the averages of the server, with the shared cases of contracts/testdata/anp-source. Import a complete valid survey and expose it atomically. Preserve the previous data across invalid weeks, disk errors or interruption."
+        "why": "A week under dates from Monday to Sunday is the survey week of its middle day, a heading split in parts is one week, a repeated heading is listed once, and a link of another week only fills a missing file when the weeks share a day. A row without a price is not a price."
       }
     },
     "rules-savings": {
@@ -1452,9 +1452,9 @@
         "DetourSavings"
       ],
       "reviewed": {
-        "change": "da443e11aaa5",
+        "change": "c43d2b62c802",
         "as": "pending",
-        "why": "Apply the largest valid non-stacking personal discount by station or brand, exclude independent brands, and rank dated quotes by net savings after detour."
+        "why": "Apply the largest valid non-stacking personal discount by station or brand, exclude independent brands, and rank dated quotes by net savings after detour. Without a detour, order by the price that the driver pays."
       }
     },
     "rules-engagement": {
@@ -1565,9 +1565,9 @@
         "LocationSignals"
       ],
       "reviewed": {
-        "change": "e421aeada596",
+        "change": "a8a908c9d112",
         "as": "pending",
-        "why": "City and station names are found by a typed part without regard to case or accents, for the forum filter. Room FTS index rebuild and row import form one transaction on Android."
+        "why": "City and station names are found by a typed part without regard to case or accents, for the forum filter"
       }
     },
     "rules-stations": {
@@ -1744,7 +1744,7 @@
         "DriverRankingActions"
       ],
       "reviewed": {
-        "change": "449e0cd801ee",
+        "change": "5150e738e65e",
         "as": "pending",
         "why": "Require the current delivery attempt when recording a final result. Keep each retry idempotent and scoped to the original account."
       }
@@ -1803,6 +1803,7 @@
         "application/src/main/kotlin/com/anpfuel/application/usecase/identity/**",
         "data/src/main/kotlin/com/anpfuel/data/local/auth/**",
         "data/src/main/kotlin/com/anpfuel/data/remote/AnonymousProofHttpClient.kt",
+        "data/src/main/kotlin/com/anpfuel/data/local/AccountRows.kt",
         "data/src/main/kotlin/com/anpfuel/data/repository/OwnerLocalErasure.kt"
       ],
       "ios": [
@@ -1829,7 +1830,12 @@
         "PortableIdTime",
         "PublicName",
         "SignedRequestTransport"
-      ]
+      ],
+      "reviewed": {
+        "change": "8c7bb921668f",
+        "as": "equivalent",
+        "why": "finishAccountDeletion in AppStateViewModel.swift already erases the price alerts, driver records, saved places, trips, estimates and unsent entries of the deleted account"
+      }
     },
     "rules-privacy": {
       "android": [
@@ -1942,7 +1948,7 @@
         "OwnerDriverStore"
       ],
       "reviewed": {
-        "change": "ebbd60ce6787",
+        "change": "370b8ca273e0",
         "as": "pending",
         "why": "Match integer-cent daily estimates, weekly rent allocation, overnight shifts, zero-distance handling and break-even rounding in Swift."
       }
@@ -2015,9 +2021,9 @@
         "SavedMapStore"
       ],
       "reviewed": {
-        "change": "db5eb9be065f",
+        "change": "013a7e213ecf",
         "as": "pending",
-        "why": "Keep GPS recording tied to its original account and trip. On account change, stop location updates and allow only explicit recovery of the selected interrupted trip."
+        "why": "An export that the import would refuse is refused before sharing."
       }
     },
     "rules-charging": {
@@ -2124,7 +2130,7 @@
         "PriceRadar"
       ],
       "reviewed": {
-        "change": "427214734e74",
+        "change": "b9ab462588e1",
         "as": "pending",
         "why": "Keep cached inbox pages in the current authenticated session and clear them on sign-out. Release pending system notices only for the matching session."
       }
@@ -2371,7 +2377,12 @@
       "suites": [
         "EnterpriseExpenseReview",
         "EnterpriseReimbursement"
-      ]
+      ],
+      "reviewed": {
+        "change": "0fe8d36c6967",
+        "as": "equivalent",
+        "why": "canReplace in EnterpriseExpenseReview.swift compares the decision without the time of the record, so the first read after a resubmission is accepted"
+      }
     },
     "rules-company-records": {
       "android": [
@@ -2579,17 +2590,17 @@
       ]
     },
     {
+      "unit": "design",
+      "state": "different",
+      "what": "Choice lists and short forms open in Android's own white bottom sheets, fitted around the Android system bars",
+      "why": "iOS uses native menus and system sheets, which handle their own insets"
+    },
+    {
       "unit": "shared-parts",
       "state": "pending",
       "what": "Provide the original dated ANP quote and exact station and brand identifiers to the personal discount view without changing public prices.",
       "risk": "medium",
       "since": "9a26d7fc2"
-    },
-    {
-      "unit": "design",
-      "state": "different",
-      "what": "Choice lists and short forms open in Android's own white bottom sheets, fitted around the Android system bars",
-      "why": "iOS uses native menus and system sheets, which handle their own insets"
     },
     {
       "unit": "shared-parts",
@@ -2629,11 +2640,17 @@
       ]
     },
     {
+      "unit": "home",
+      "state": "different",
+      "what": "The price sort opens Android's choice sheet",
+      "why": "iOS keeps its native picker"
+    },
+    {
       "unit": "stations",
       "state": "pending",
-      "what": "Add the personal discount editor, payment and expiry selection, the detour inputs and the ranked list alongside original dated ANP prices.",
+      "what": "Add the personal discount editor, payment and expiry selection, the detour inputs and the ranked list alongside original dated ANP prices. Name a loss after the detour as a loss, keep what was typed across a restored screen, and let Back close the editor before the sheet.",
       "risk": "medium",
-      "since": "9a26d7fc2",
+      "since": "75d4854bb",
       "texts": [
         "discount_add",
         "discount_agreement",
@@ -2653,12 +2670,6 @@
         "discount_price",
         "discount_remove"
       ]
-    },
-    {
-      "unit": "home",
-      "state": "different",
-      "what": "The price sort opens Android's choice sheet",
-      "why": "iOS keeps its native picker"
     },
     {
       "unit": "stations",
@@ -2731,6 +2742,13 @@
     },
     {
       "unit": "weeks",
+      "state": "pending",
+      "what": "One saved file activates the week, a newer week that the connection did not bring is named, and an update that brought no file is a failure.",
+      "risk": "medium",
+      "since": "75d4854bb"
+    },
+    {
+      "unit": "weeks",
       "state": "different",
       "what": "The page checks again and shows each step of the download.",
       "why": "iOS may stop a download in the background, so the page offers it again",
@@ -2791,7 +2809,7 @@
       "state": "pending",
       "what": "Keep offline station feedback visible only to the signed-in author, including pending states and cancellation on account change.",
       "risk": "medium",
-      "since": "a883228a7"
+      "since": "75d4854bb"
     },
     {
       "unit": "community",
@@ -2806,22 +2824,6 @@
       ]
     },
     {
-      "unit": "contribution",
-      "state": "pending",
-      "what": "Keep text recognition off the launch path and verify concurrent camera and receipt use without blocking the main thread or processing images before consent.",
-      "risk": "medium",
-      "since": "79cd10795"
-    },
-    {
-      "unit": "contribution",
-      "state": "different",
-      "what": "Saving the reviewed local prices has no intermediate waiting message.",
-      "why": "The local iPhone submission runs synchronously. Failures and retries have separate messages.",
-      "texts": [
-        "capture_saving"
-      ]
-    },
-    {
       "unit": "community",
       "state": "different",
       "what": "The feed sort opens Android's choice sheet, with a title and a close button",
@@ -2830,11 +2832,31 @@
     {
       "unit": "contribution",
       "state": "pending",
+      "what": "Keep text recognition off the launch path and verify concurrent camera and receipt use without blocking the main thread or processing images before consent.",
+      "risk": "medium",
+      "since": "79cd10795"
+    },
+    {
+      "unit": "contribution",
+      "state": "pending",
       "what": "The no-station-nearby notice is a tinted card with a title and a line of help",
       "risk": "low",
-      "since": "7fd9af7df",
+      "since": "75d4854bb",
       "ios_texts": [
         "android.capture_station_none"
+      ],
+      "texts": [
+        "capture_station_none_body",
+        "capture_station_none_title"
+      ]
+    },
+    {
+      "unit": "contribution",
+      "state": "different",
+      "what": "Saving the reviewed local prices has no intermediate waiting message.",
+      "why": "The local iPhone submission runs synchronously. Failures and retries have separate messages.",
+      "texts": [
+        "capture_saving"
       ]
     },
     {
@@ -2863,16 +2885,9 @@
     {
       "unit": "forum",
       "state": "pending",
-      "what": "Refresh the forum when city, filters or membership change. Preserve the selected topic and edits, ignore superseded replies and validate municipality codes.",
+      "what": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft. Refresh the forum when city, filters or membership change. Preserve the selected topic and edits, ignore superseded replies and validate municipality codes.",
       "risk": "medium",
-      "since": "79cd10795"
-    },
-    {
-      "unit": "forum",
-      "state": "pending",
-      "what": "The forum filters are a sheet of four rows; city and station are chosen by name, and closing it drops the draft",
-      "risk": "medium",
-      "since": "0fc0cb962"
+      "since": "75d4854bb"
     },
     {
       "unit": "forum-topic",
@@ -2893,7 +2908,6 @@
         "android.forum_filter_apply",
         "android.forum_filter_cancel",
         "android.forum_filter_ibge",
-        "android.forum_filter_invalid_ibge",
         "android.forum_filter_invalid_station",
         "android.forum_filter_station"
       ]
@@ -2973,6 +2987,13 @@
     },
     {
       "unit": "map",
+      "state": "pending",
+      "what": "A comparison never becomes the driver's choice of restrictions, and stopping it brings the ready route back. Stopping a calculation keeps the typed points. A company address stays only in memory. A saved plan name keeps both ends of the route.",
+      "risk": "medium",
+      "since": "75d4854bb"
+    },
+    {
+      "unit": "map",
       "state": "different",
       "what": "Apple Maps draws the map and computes the routes: no packages to download, no way around ferries or unpaved roads, no warnings of the engine, and at most 400 pins at once.",
       "why": "The iPhone uses MapKit instead of the CoMaps engine, so there is nothing to download and fewer route options",
@@ -3006,23 +3027,16 @@
     {
       "unit": "navigation",
       "state": "pending",
-      "what": "Match stale-signal, reroute and speech interruption behavior with native iPhone guidance.",
-      "risk": "high",
-      "since": "18f2a0efc"
-    },
-    {
-      "unit": "navigation",
-      "state": "pending",
-      "what": "Match stale-signal, reroute and speech interruption behavior with native iPhone guidance. Verify the current turn at intersections, drop late updates after stop or replacement and recheck the owner before publishing.",
-      "risk": "high",
-      "since": "09342cf29"
-    },
-    {
-      "unit": "navigation",
-      "state": "pending",
       "what": "Match stale-signal, reroute and speech interruption behavior with native iPhone guidance. Verify the current turn at intersections, drop late updates after stop or replacement and recheck the owner before publishing. At shared vertices take the outgoing edge without turning early or changing the stationary lock.",
       "risk": "high",
       "since": "55bb797aa"
+    },
+    {
+      "unit": "navigation",
+      "state": "pending",
+      "what": "Speak the turn of the first reliable position after a poor, refused or replaced one and after a new route. Accept the third agreeing position after a wrong or frozen one, keep the instruction while the car stands beside the route, end a false deviation with updates up to 15 seconds apart, and keep the speed zoom beside the line.",
+      "risk": "high",
+      "since": "75d4854bb"
     },
     {
       "unit": "navigation",
@@ -3052,9 +3066,14 @@
     {
       "unit": "saved-places",
       "state": "pending",
-      "what": "Provide reachable saved plans from the map at large text sizes. Check account continuity before importing, confirming a deleted item or exporting. Refuse failed writes and reads without exposing another user's content.",
+      "what": "Provide reachable saved plans from the map at large text sizes. Check account continuity before importing, confirming a deleted item or exporting. Refuse failed writes and reads without exposing another user's content. End a recording at its limit with the reason, name an interrupted one, and refuse an export that the import would refuse.",
       "risk": "high",
-      "since": "79cd10795"
+      "since": "75d4854bb",
+      "texts": [
+        "map25_msg_export_too_large",
+        "map25_msg_recording_full",
+        "map25_recording_interrupted"
+      ]
     },
     {
       "unit": "saved-places",
@@ -3095,7 +3114,7 @@
       "state": "pending",
       "what": "Without Premium, the calculator shows the Premium card with three benefits, the store price and a separate card for the free toll total; checking access shows a skeleton.",
       "risk": "medium",
-      "since": "491952335",
+      "since": "75d4854bb",
       "texts": [
         "road_benefit_extras_body",
         "road_benefit_extras_title",
@@ -3173,9 +3192,9 @@
     {
       "unit": "driver-work",
       "state": "pending",
-      "what": "Add the local take-home estimate editor, shift start date, goal progress, break-even rate and explicit save and clear controls.",
+      "what": "Add the local take-home estimate editor, shift start date, goal progress, break-even rate and explicit save and clear controls. Keep what was typed for each vehicle and account across a restored screen, and drop it on an account change.",
       "risk": "medium",
-      "since": "8ef87b846",
+      "since": "75d4854bb",
       "texts": [
         "estimate_clear",
         "estimate_cost",
@@ -3624,7 +3643,7 @@
       "state": "pending",
       "what": "Show unread counts for the selected membership and resolve own returned expenses, fuelings and trips from a list or notice.",
       "risk": "medium",
-      "since": "647b9e31f",
+      "since": "75d4854bb",
       "texts": [
         "enterprise_return_open",
         "enterprise_returns_copy",
@@ -3642,11 +3661,25 @@
       "since": "79cd10795"
     },
     {
+      "unit": "rules-official-prices",
+      "state": "pending",
+      "what": "A week under dates from Monday to Sunday is the survey week of its middle day, a heading split in parts is one week, a repeated heading is listed once, and a link of another week only fills a missing file when the weeks share a day. A row without a price is not a price.",
+      "risk": "medium",
+      "since": "75d4854bb"
+    },
+    {
       "unit": "rules-savings",
       "state": "pending",
-      "what": "Apply the largest valid non-stacking personal discount by station or brand, exclude independent brands, and rank dated quotes by net savings after detour.",
+      "what": "Apply the largest valid non-stacking personal discount by station or brand, exclude independent brands, and rank dated quotes by net savings after detour. Without a detour, order by the price that the driver pays.",
       "risk": "medium",
-      "since": "9a26d7fc2"
+      "since": "75d4854bb"
+    },
+    {
+      "unit": "rules-city",
+      "state": "pending",
+      "what": "City and station names are found by a typed part without regard to case or accents, for the forum filter",
+      "risk": "low",
+      "since": "75d4854bb"
     },
     {
       "unit": "rules-city",
@@ -3680,14 +3713,7 @@
       "state": "pending",
       "what": "Require the current delivery attempt when recording a final result. Keep each retry idempotent and scoped to the original account.",
       "risk": "high",
-      "since": "79cd10795"
-    },
-    {
-      "unit": "rules-city",
-      "state": "pending",
-      "what": "City and station names are found by a typed part without regard to case or accents, for the forum filter",
-      "risk": "low",
-      "since": "7fd9af7df"
+      "since": "75d4854bb"
     },
     {
       "unit": "rules-forum",
@@ -3708,7 +3734,7 @@
       "state": "pending",
       "what": "Match integer-cent daily estimates, weekly rent allocation, overnight shifts, zero-distance handling and break-even rounding in Swift.",
       "risk": "medium",
-      "since": "8ef87b846"
+      "since": "75d4854bb"
     },
     {
       "unit": "rules-map",
@@ -3739,6 +3765,13 @@
       "since": "91e725dd4"
     },
     {
+      "unit": "rules-map",
+      "state": "pending",
+      "what": "An export that the import would refuse is refused before sharing.",
+      "risk": "low",
+      "since": "75d4854bb"
+    },
+    {
       "unit": "rules-notifications",
       "state": "pending",
       "what": "Reading the helpdesk.reply item of the personal inbox; today the iPhone skips it.",
@@ -3750,7 +3783,7 @@
       "state": "pending",
       "what": "Keep cached inbox pages in the current authenticated session and clear them on sign-out. Release pending system notices only for the matching session.",
       "risk": "high",
-      "since": "79cd10795"
+      "since": "75d4854bb"
     },
     {
       "unit": "rules-settings",

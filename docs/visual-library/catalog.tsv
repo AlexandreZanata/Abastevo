@@ -11834,3 +11834,212 @@ AV-011804	add	ios	swiftui	AccountArchivePanel	iosApp/Sources/AnpFuelShell/Accoun
 AV-011805	add	android	compose	GuidanceCameraControls	app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt
 AV-011806	add	android	compose	MapEngineCreditsRow	app/src/main/kotlin/com/anpfuel/app/ui/settings/MapEngineCredits.kt
 AV-001300	move	android	compose	WholeScreenWindow	app/src/main/kotlin/com/anpfuel/app/ui/components/WholeScreenWindow.kt
+AV-000015	move	admin-web	css	#view-agenda:has(> #agenda-write:not([hidden], [data-off])) #agenda-new	admin-web/static/assets/admin.css
+AV-000016	move	admin-web	css	#view-agenda:has(> #agenda-write:not([hidden], [data-off])) > :not(.agenda-heading, #agenda-write)	admin-web/static/assets/admin.css
+AV-000070	move	admin-web	css	.admin-grid > :is(.admin-view-heading, .admin-answers, .portal-tabs)	admin-web/static/assets/admin.css
+AV-001306	move	android	compose	FeedSortSelectorSheet	app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt
+AV-001339	move	android	compose	FuelProductSelectorSheet	app/src/main/kotlin/com/anpfuel/app/ui/components/FuelProductSelector.kt
+AV-001592	move	android	compose	ForumFilterSheet	app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumFilterSheet.kt
+AV-001720	move	android	compose	HomePriceSortSheet	app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt
+AV-001923	move	android	compose	PremiumHeroBenefitRow	app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumHeroParts.kt
+AV-001956	retire	android	compose	ProfileToolItem	app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt
+AV-001988	retire	android	compose	TripAccessCard	app/src/main/kotlin/com/anpfuel/app/ui/roadcost/TripCalculatorScreen.kt
+AV-002025	move	android	compose	PersonalDiscountsSheet	app/src/main/kotlin/com/anpfuel/app/ui/stations/PersonalDiscounts.kt
+AV-011807	add	admin-web	css	#defense-read	admin-web/static/assets/admin.css
+AV-011808	add	admin-web	css	#defense-state	admin-web/static/assets/admin.css
+AV-011809	add	admin-web	css	#view-defense .admin-list > li > .admin-row:last-child:not(:first-child)	admin-web/static/assets/admin.css
+AV-011810	add	admin-web	css	#view-defense .admin-list li > span	admin-web/static/assets/admin.css
+AV-011811	add	admin-web	css	#view-defense .portal-tabs	admin-web/static/assets/admin.css
+AV-011812	add	admin-web	css	#view-defense > .admin-card:not([data-tab], .admin-detail)	admin-web/static/assets/admin.css
+AV-011813	add	admin-web	css	.admin-answers:has(> :not(:empty, [hidden]))	admin-web/static/assets/admin.css
+AV-011814	add	admin-web	css	.defense-line	admin-web/static/assets/admin.css
+AV-011815	add	admin-web	css	.defense-line > p	admin-web/static/assets/admin.css
+AV-011816	add	admin-web	css	.defense-now button	admin-web/static/assets/admin.css
+AV-011817	add	admin-web	css	.defense-peaks > div	admin-web/static/assets/admin.css
+AV-011818	add	admin-web	css	.defense-peaks dd	admin-web/static/assets/admin.css
+AV-011819	add	admin-web	css	.defense-peaks progress	admin-web/static/assets/admin.css
+AV-011820	add	admin-web	css	.sources-table tbody th	admin-web/static/assets/admin.css
+AV-011821	add	admin-web	css	.sources-table td	admin-web/static/assets/admin.css
+AV-011822	add	admin-web	css	.sources-table td:nth-child(3)	admin-web/static/assets/admin.css
+AV-011823	add	admin-web	css	.sources-table th	admin-web/static/assets/admin.css
+AV-011824	add	admin-web	dom-class	DefenseView	admin-web/src/defense.ts
+AV-011825	add	admin-web	dom-class	SecurityView	admin-web/src/security.ts
+AV-011826	add	admin-web	dom-class	SourcesView	admin-web/src/sources.ts
+AV-011827	add	admin-web	element	#defense-ai-note	admin-web/static/app/index.html
+AV-011828	add	admin-web	element	#defense-ai-state	admin-web/static/app/index.html
+AV-011829	add	admin-web	element	#defense-ai-switch	admin-web/static/app/index.html
+AV-011830	add	admin-web	element	#defense-ai-title	admin-web/static/app/index.html
+AV-011831	add	admin-web	element	#defense-case	admin-web/static/app/index.html
+AV-011832	add	admin-web	element	#defense-changed	admin-web/static/app/index.html
+AV-011833	add	admin-web	element	#defense-chart	admin-web/static/app/index.html
+AV-011834	add	admin-web	element	#defense-detail	admin-web/static/app/index.html
+AV-011835	add	admin-web	element	#defense-detail-title	admin-web/static/app/index.html
+AV-011836	add	admin-web	element	#defense-end	admin-web/static/app/index.html
+AV-011837	add	admin-web	element	#defense-error	admin-web/static/app/index.html
+AV-011838	add	admin-web	element	#defense-failed	admin-web/static/app/index.html
+AV-011839	add	admin-web	element	#defense-holds	admin-web/static/app/index.html
+AV-011840	add	admin-web	element	#defense-holds-status	admin-web/static/app/index.html
+AV-011841	add	admin-web	element	#defense-holds-title	admin-web/static/app/index.html
+AV-011842	add	admin-web	element	#defense-hour-title	admin-web/static/app/index.html
+AV-011843	add	admin-web	element	#defense-incidents-error	admin-web/static/app/index.html
+AV-011844	add	admin-web	element	#defense-incidents-list	admin-web/static/app/index.html
+AV-011845	add	admin-web	element	#defense-incidents-more	admin-web/static/app/index.html
+AV-011846	add	admin-web	element	#defense-incidents-status	admin-web/static/app/index.html
+AV-011847	add	admin-web	element	#defense-incidents-title	admin-web/static/app/index.html
+AV-011848	add	admin-web	element	#defense-modes	admin-web/static/app/index.html
+AV-011849	add	admin-web	element	#defense-modes-title	admin-web/static/app/index.html
+AV-011850	add	admin-web	element	#defense-notices	admin-web/static/app/index.html
+AV-011851	add	admin-web	element	#defense-notices-title	admin-web/static/app/index.html
+AV-011852	add	admin-web	element	#defense-now-title	admin-web/static/app/index.html
+AV-011853	add	admin-web	element	#defense-open	admin-web/static/app/index.html
+AV-011854	add	admin-web	element	#defense-open-note	admin-web/static/app/index.html
+AV-011855	add	admin-web	element	#defense-open-title	admin-web/static/app/index.html
+AV-011856	add	admin-web	element	#defense-orders	admin-web/static/app/index.html
+AV-011857	add	admin-web	element	#defense-orders-title	admin-web/static/app/index.html
+AV-011858	add	admin-web	element	#defense-peak	admin-web/static/app/index.html
+AV-011859	add	admin-web	element	#defense-peaks	admin-web/static/app/index.html
+AV-011860	add	admin-web	element	#defense-peaks-title	admin-web/static/app/index.html
+AV-011861	add	admin-web	element	#defense-providers	admin-web/static/app/index.html
+AV-011862	add	admin-web	element	#defense-read	admin-web/static/app/index.html
+AV-011863	add	admin-web	element	#defense-reason	admin-web/static/app/index.html
+AV-011864	add	admin-web	element	#defense-refresh	admin-web/static/app/index.html
+AV-011865	add	admin-web	element	#defense-refused	admin-web/static/app/index.html
+AV-011866	add	admin-web	element	#defense-release-all	admin-web/static/app/index.html
+AV-011867	add	admin-web	element	#defense-requests	admin-web/static/app/index.html
+AV-011868	add	admin-web	element	#defense-servers	admin-web/static/app/index.html
+AV-011869	add	admin-web	element	#defense-servers-title	admin-web/static/app/index.html
+AV-011870	add	admin-web	element	#defense-slowed	admin-web/static/app/index.html
+AV-011871	add	admin-web	element	#defense-start	admin-web/static/app/index.html
+AV-011872	add	admin-web	element	#defense-state	admin-web/static/app/index.html
+AV-011873	add	admin-web	element	#defense-status	admin-web/static/app/index.html
+AV-011874	add	admin-web	element	#defense-stop	admin-web/static/app/index.html
+AV-011875	add	admin-web	element	#defense-summary	admin-web/static/app/index.html
+AV-011876	add	admin-web	element	#defense-tally	admin-web/static/app/index.html
+AV-011877	add	admin-web	element	#defense-test-ai	admin-web/static/app/index.html
+AV-011878	add	admin-web	element	#defense-test-notice	admin-web/static/app/index.html
+AV-011879	add	admin-web	element	#login-code	admin-web/static/app/index.html
+AV-011880	add	admin-web	element	#login-code-control	admin-web/static/app/index.html
+AV-011881	add	admin-web	element	#security-code	admin-web/static/app/index.html
+AV-011882	add	admin-web	element	#security-code-form	admin-web/static/app/index.html
+AV-011883	add	admin-web	element	#security-codes	admin-web/static/app/index.html
+AV-011884	add	admin-web	element	#security-enrolment	admin-web/static/app/index.html
+AV-011885	add	admin-web	element	#security-error	admin-web/static/app/index.html
+AV-011886	add	admin-web	element	#security-key	admin-web/static/app/index.html
+AV-011887	add	admin-web	element	#security-link	admin-web/static/app/index.html
+AV-011888	add	admin-web	element	#security-recovery	admin-web/static/app/index.html
+AV-011889	add	admin-web	element	#security-secret	admin-web/static/app/index.html
+AV-011890	add	admin-web	element	#security-start	admin-web/static/app/index.html
+AV-011891	add	admin-web	element	#security-start-form	admin-web/static/app/index.html
+AV-011892	add	admin-web	element	#security-status	admin-web/static/app/index.html
+AV-011893	add	admin-web	element	#security-submit	admin-web/static/app/index.html
+AV-011894	add	admin-web	element	#security-title	admin-web/static/app/index.html
+AV-011895	add	admin-web	element	#sources-error	admin-web/static/app/index.html
+AV-011896	add	admin-web	element	#sources-rows	admin-web/static/app/index.html
+AV-011897	add	admin-web	element	#sources-status	admin-web/static/app/index.html
+AV-011898	add	admin-web	element	#sources-title	admin-web/static/app/index.html
+AV-011899	add	admin-web	element	#view-defense	admin-web/static/app/index.html
+AV-011900	add	admin-web	element	#view-security	admin-web/static/app/index.html
+AV-011901	add	admin-web	element	#view-sources	admin-web/static/app/index.html
+AV-011902	add	admin-web	element	section.admin-card.defense-now	admin-web/static/app/index.html
+AV-011903	add	admin-web	renderer	DefenseView.approve	admin-web/src/defense.ts
+AV-011904	add	admin-web	renderer	DefenseView.choose	admin-web/src/defense.ts
+AV-011905	add	admin-web	renderer	DefenseView.follow	admin-web/src/defense.ts
+AV-011906	add	admin-web	renderer	DefenseView.judge	admin-web/src/defense.ts
+AV-011907	add	admin-web	renderer	DefenseView.leave	admin-web/src/defense.ts
+AV-011908	add	admin-web	renderer	DefenseView.read	admin-web/src/defense.ts
+AV-011909	add	admin-web	renderer	DefenseView.refresh	admin-web/src/defense.ts
+AV-011910	add	admin-web	renderer	DefenseView.row	admin-web/src/defense.ts
+AV-011911	add	admin-web	renderer	DefenseView.send	admin-web/src/defense.ts
+AV-011912	add	admin-web	renderer	DefenseView.show	admin-web/src/defense.ts
+AV-011913	add	admin-web	renderer	DefenseView.showAI	admin-web/src/defense.ts
+AV-011914	add	admin-web	renderer	DefenseView.showGuess	admin-web/src/defense.ts
+AV-011915	add	admin-web	renderer	DefenseView.showHolds	admin-web/src/defense.ts
+AV-011916	add	admin-web	renderer	DefenseView.showHour	admin-web/src/defense.ts
+AV-011917	add	admin-web	renderer	DefenseView.showIncident	admin-web/src/defense.ts
+AV-011918	add	admin-web	renderer	DefenseView.showModes	admin-web/src/defense.ts
+AV-011919	add	admin-web	renderer	DefenseView.showOpen	admin-web/src/defense.ts
+AV-011920	add	admin-web	renderer	DefenseView.showState	admin-web/src/defense.ts
+AV-011921	add	admin-web	renderer	DefenseView.showSuspects	admin-web/src/defense.ts
+AV-011922	add	admin-web	renderer	DefenseView.waited	admin-web/src/defense.ts
+AV-011923	add	admin-web	renderer	chip	admin-web/src/defense.ts
+AV-011924	add	admin-web	renderer	SecurityView.activated	admin-web/src/security.ts
+AV-011925	add	admin-web	renderer	SecurityView.confirm	admin-web/src/security.ts
+AV-011926	add	admin-web	renderer	SecurityView.leave	admin-web/src/security.ts
+AV-011927	add	admin-web	renderer	SecurityView.run	admin-web/src/security.ts
+AV-011928	add	admin-web	renderer	SecurityView.show	admin-web/src/security.ts
+AV-011929	add	admin-web	renderer	SecurityView.start	admin-web/src/security.ts
+AV-011930	add	admin-web	renderer	SecurityView.submit	admin-web/src/security.ts
+AV-011931	add	admin-web	renderer	SourcesView.load	admin-web/src/sources.ts
+AV-011932	add	admin-web	renderer	SourcesView.render	admin-web/src/sources.ts
+AV-011933	add	admin-web	renderer	TeamView.reveal	admin-web/src/team.ts
+AV-011934	add	admin-web	renderer	TeamView.send	admin-web/src/team.ts
+AV-011935	add	android	asset	driver_hub_car	app/src/main/res/drawable-nodpi/driver_hub_car.webp
+AV-011936	add	android	compose	NoStationNearbyNotice	app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt
+AV-011937	add	android	compose	ModalBottomSheet	app/src/main/kotlin/com/anpfuel/app/ui/designsystem/BottomSheets.kt
+AV-011938	add	android	compose	SheetSystemBarIcons	app/src/main/kotlin/com/anpfuel/app/ui/designsystem/BottomSheets.kt
+AV-011939	add	android	compose	ChoiceSheet	app/src/main/kotlin/com/anpfuel/app/ui/designsystem/ChoiceSheet.kt
+AV-011940	add	android	compose	Modifier.fitsDialogWindow	app/src/main/kotlin/com/anpfuel/app/ui/designsystem/DialogWindow.kt
+AV-011941	add	android	compose	FormSheet	app/src/main/kotlin/com/anpfuel/app/ui/designsystem/FormSheet.kt
+AV-011942	add	android	compose	SheetActions	app/src/main/kotlin/com/anpfuel/app/ui/designsystem/FormSheet.kt
+AV-011943	add	android	compose	SheetHeader	app/src/main/kotlin/com/anpfuel/app/ui/designsystem/FormSheet.kt
+AV-011944	add	android	compose	SheetRow	app/src/main/kotlin/com/anpfuel/app/ui/designsystem/FormSheet.kt
+AV-011945	add	android	compose	narrowForSheet	app/src/main/kotlin/com/anpfuel/app/ui/designsystem/FormSheet.kt
+AV-011946	add	android	compose	shortForSheet	app/src/main/kotlin/com/anpfuel/app/ui/designsystem/FormSheet.kt
+AV-011947	add	android	compose	CarPicture	app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubStarter.kt
+AV-011948	add	android	compose	CompactPremiumCard	app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubStarter.kt
+AV-011949	add	android	compose	DriverHubSkeleton	app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubStarter.kt
+AV-011950	add	android	compose	DriverHubStarter	app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubStarter.kt
+AV-011951	add	android	compose	FirstVehicleCard	app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubStarter.kt
+AV-011952	add	android	compose	FirstVehicleText	app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubStarter.kt
+AV-011953	add	android	compose	StarterNotes	app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubStarter.kt
+AV-011954	add	android	compose	TripsSection	app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubStarter.kt
+AV-011955	add	android	compose	CityPage	app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumFilterSheet.kt
+AV-011956	add	android	compose	ColumnScope.FilterRows	app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumFilterSheet.kt
+AV-011957	add	android	compose	FilterRow	app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumFilterSheet.kt
+AV-011958	add	android	compose	FuelPage	app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumFilterSheet.kt
+AV-011959	add	android	compose	PickRow	app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumFilterSheet.kt
+AV-011960	add	android	compose	SheetNote	app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumFilterSheet.kt
+AV-011961	add	android	compose	SheetSearchField	app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumFilterSheet.kt
+AV-011962	add	android	compose	StatePage	app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumFilterSheet.kt
+AV-011963	add	android	compose	StationPage	app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumFilterSheet.kt
+AV-011964	add	android	compose	HomeAveragesHeading	app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt
+AV-011965	add	android	compose	newerWeekText	app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt
+AV-011966	add	android	compose	rememberPendingRouteTarget	app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteTarget.kt
+AV-011967	add	android	compose	PremiumHeroBrandRow	app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumHeroParts.kt
+AV-011968	add	android	compose	premiumBrandTitle	app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumHeroParts.kt
+AV-011969	add	android	compose	FreeTollsCard	app/src/main/kotlin/com/anpfuel/app/ui/roadcost/TripLockedContent.kt
+AV-011970	add	android	compose	MintButton	app/src/main/kotlin/com/anpfuel/app/ui/roadcost/TripLockedContent.kt
+AV-011971	add	android	compose	RouteDrawing	app/src/main/kotlin/com/anpfuel/app/ui/roadcost/TripLockedContent.kt
+AV-011972	add	android	compose	TripCalculatorSkeleton	app/src/main/kotlin/com/anpfuel/app/ui/roadcost/TripLockedContent.kt
+AV-011973	add	android	compose	TripLockedContent	app/src/main/kotlin/com/anpfuel/app/ui/roadcost/TripLockedContent.kt
+AV-011974	add	android	compose	TripPremiumCard	app/src/main/kotlin/com/anpfuel/app/ui/roadcost/TripLockedContent.kt
+AV-011975	add	android	compose	TripPrice	app/src/main/kotlin/com/anpfuel/app/ui/roadcost/TripLockedContent.kt
+AV-011976	add	android	compose	PersonalDiscountsButton	app/src/main/kotlin/com/anpfuel/app/ui/stations/PersonalDiscounts.kt
+AV-011977	add	android	compose	ClosedConfirmation	app/src/main/kotlin/com/anpfuel/app/ui/stations/StationCorrectionDialog.kt
+AV-011978	add	android	compose	StationCorrectionSheet	app/src/main/kotlin/com/anpfuel/app/ui/stations/StationCorrectionDialog.kt
+AV-011979	add	android	compose	SurveyWeekNotice	app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/SurveyWeekNotice.kt
+AV-011980	add	android	compose	SurveyWeekNoticePreview	app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/SurveyWeekNotice.kt
+AV-011981	add	android	compose	surveyWeekLabel	app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/SurveyWeekNotice.kt
+AV-011982	add	android	compose-slot	SheetActions.main	app/src/main/kotlin/com/anpfuel/app/ui/designsystem/FormSheet.kt
+AV-011983	add	android	compose-slot	SheetActions.other	app/src/main/kotlin/com/anpfuel/app/ui/designsystem/FormSheet.kt
+AV-011984	add	ios	asset	ic_assignment_turned_in_outlined	iosApp/Assets.xcassets/Icons/ic_assignment_turned_in_outlined.imageset/Contents.json
+AV-011985	add	ios	asset	assignment_turned_in_outlined	iosApp/Assets.xcassets/Icons/ic_assignment_turned_in_outlined.imageset/assignment_turned_in_outlined.svg
+AV-011986	add	ios	asset	ic_business_outlined	iosApp/Assets.xcassets/Icons/ic_business_outlined.imageset/Contents.json
+AV-011987	add	ios	asset	business_outlined	iosApp/Assets.xcassets/Icons/ic_business_outlined.imageset/business_outlined.svg
+AV-011988	add	ios	asset	ic_history_outlined	iosApp/Assets.xcassets/Icons/ic_history_outlined.imageset/Contents.json
+AV-011989	add	ios	asset	history_outlined	iosApp/Assets.xcassets/Icons/ic_history_outlined.imageset/history_outlined.svg
+AV-011990	add	ios	asset	ic_sports_esports_outlined	iosApp/Assets.xcassets/Icons/ic_sports_esports_outlined.imageset/Contents.json
+AV-011991	add	ios	asset	sports_esports_outlined	iosApp/Assets.xcassets/Icons/ic_sports_esports_outlined.imageset/sports_esports_outlined.svg
+AV-011992	add	ios	swiftui	AveragesHeading	iosApp/Sources/AnpFuelShell/AnpWeekViews.swift
+AV-011993	add	ios	swiftui	SurveyWeekNotice	iosApp/Sources/AnpFuelShell/AnpWeekViews.swift
+AV-011994	add	ios	swiftui-part	ExploreHome.averages	iosApp/Sources/AnpFuelShell/ExploreTabViews.swift
+AV-011995	add	landing	css	.portal:has(> .portal-nav:not([hidden]))	landing/scripts/portal/portal.css
+AV-011996	add	landing	icon	ICONS.shield	landing/scripts/portal/shell.mjs
+AV-011997	add	portal	css	.matched	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-011998	add	portal	css	.matched .matched-counts	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-011999	add	portal	css	.matched .matched-source	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012000	add	portal	css	.matched dd	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012001	add	portal	css	.matched dl	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012002	add	portal	css	.matched dt	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012003	add	portal	css	.matched p	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012004	add	portal	css	.matched-counts div	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
