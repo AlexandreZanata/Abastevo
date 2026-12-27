@@ -104,12 +104,55 @@ itself and stays visible.
 | Step | User action | System response |
 |------|-------------|-----------------|
 | 1 | Taps the **Survey week** chip, settings, or **Choose ANP week** on an empty Home | Opens week picker (full screen or bottom sheet) |
-| 2 | Taps **Use latest week** | Sets `activeSurveyWeek` to catalog newest; triggers sync (UC-001) |
-| 3 | Selects historical week (e.g. `31/05–06/06/2026`) | Confirmation for download; sync scoped to that week |
+| 2 | Taps **Use latest week** | Targets the newest catalog week for sync (UC-001). For a returning driver, activates the week once the summary is ready. |
+| 3 | Selects historical week (e.g. `31/05–06/06/2026`) | Uses the saved summary offline or requests the selected week from the catalog. |
 | 4 | Sync completes | Home/prices reflect selected week; chip shows range + “Latest” badge when applicable |
 | 5 | Returns later with cached week | Skips picker; chip allows one-tap week change globally |
 
 **Rules:** BR-006, BR-018, BR-019 — default display follows `activeSurveyWeek`, not implicit “newest in DB” when preference is set.
+
+**B-BR-WEEK-LOCAL-01 / BUC-WEEK-LOCAL-01 (UC-009).** If the ANP catalog is
+unavailable, the picker offers the survey weeks whose summaries have been
+imported on this device, newest first. The driver can retry the catalog.
+Picking a saved date checks that its summary is still present, activates that
+specific week and refreshes prices without downloading a workbook. The newest
+local date alone cannot establish which week ANP published most recently.
+If no summary is available, keep the catalog error and retry action.
+
+Serialize the local presence check and activation with imports. Returning
+drivers keep their last readable week until a manual or scheduled choice is
+ready. A concurrent activation must wait for the current completion event.
+
+For a catalog selection, pass the chosen week and its catalog URLs to
+the sync request. Change the active week only after the sync succeeds or finds
+the summary already imported. The selected week must be visible before the
+completion event can schedule vehicle price alerts, including when only the
+summary was imported. A failed or cancelled download leaves the prior selection
+in place. Downloading a workbook for later use keeps the active week.
+
+When the summary is imported and its URL has a saved checksum, successfully
+importing only the outstanding station file completes the sync. This operation
+does not announce another weekly import. Activating the saved week still
+triggers one price evaluation ([B-BR-NOTIF-05](notifications.md#b-br-notif-05-local-alerts)).
+
+**B-BR-WEEK-IMPORT-01 / BUC-WEEK-IMPORT-01 (UC-001, UC-007, UC-009).**
+The catalog URL, survey dates and table type must match the download. Check
+the summary dates against the requested week before writing prices. Accept an
+import only when its receipt identifies that week and table with at least one
+row. Save each checksum after its own import is confirmed. On retry, a saved
+checksum must match that same workbook and its locally imported dataset.
+A rejected summary keeps the previous selection and stops dependent station
+imports. A confirmed summary remains available if its station import fails.
+
+**B-BR-WEEK-STATIONS-01 / BUC-WEEK-STATIONS-01 (UC-007).** A station
+workbook belongs to the requested survey. When ANP declares a recognizable
+survey period in the sheet heading, require that exact period. Apply the
+inclusive date window from [B-BR-HIST-09](../backend/anp-ingestion.md)
+to each recognized collection date. Skip out-of-window observations while
+keeping in-window prices and rows with no known date. Historical layouts
+can omit the heading or the collection date. If the period conflicts or no
+eligible observations remain, keep the summary and leave station availability
+and the station checksum unchanged so the driver can retry.
 
 ### National search journey (v2 — UC-004)
 

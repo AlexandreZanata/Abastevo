@@ -125,6 +125,28 @@ class DownloadStationDetailUseCaseTest {
     }
 
     @Test
+    fun onDemandImportRecordsMetadataOnlyAfterAnExactStationReceipt() = runTest {
+        val station = PriceTable.create(surveyWeek, PriceTableType.STATION_DETAIL, stationUrl)
+        val downloaded = station.copy(checksum = "station-sha")
+        val previous = SurveyWeek.fromIsoDates("2026-05-31", "2026-06-06")
+        coEvery { priceTableSyncGateway.discoverPriceTables() } returns listOf(station)
+        coEvery { priceTableSyncGateway.downloadPriceTable(station) } returns downloaded
+        coEvery { priceTableSyncGateway.importStationDetail(downloaded) } throws IOException("Unreadable detail")
+        assertEquals(SyncJobOutcome.FAILED, useCase(state, municipality).outcome)
+        coVerify(exactly = 0) { priceTableRepository.saveDiscoveredPriceTable(any()) }
+
+        coEvery { priceTableSyncGateway.importStationDetail(downloaded) } returns
+            PriceTableImported.Payload(DomainId.forSurveyWeek(previous), PriceTableType.STATION_DETAIL, 1)
+        assertEquals(SyncJobOutcome.FAILED, useCase(state, municipality).outcome)
+        coVerify(exactly = 0) { priceTableRepository.saveDiscoveredPriceTable(any()) }
+
+        coEvery { priceTableSyncGateway.importStationDetail(downloaded) } returns
+            PriceTableImported.Payload(DomainId.forSurveyWeek(surveyWeek), PriceTableType.STATION_DETAIL, 1)
+        assertEquals(SyncJobOutcome.SUCCESS, useCase(state, municipality).outcome)
+        coVerify(exactly = 1) { priceTableRepository.saveDiscoveredPriceTable(downloaded) }
+    }
+
+    @Test
     fun mapsDownloadFailureWithoutClearingExistingCache() = runTest {
         val stationTable = PriceTable.create(
             surveyWeek = surveyWeek,

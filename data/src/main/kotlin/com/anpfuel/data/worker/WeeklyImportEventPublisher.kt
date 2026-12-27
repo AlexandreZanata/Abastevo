@@ -15,7 +15,8 @@ internal class WeeklyImportEventPublisher(
 ) : DomainEventPublisher {
     override suspend fun publish(event: DomainEvent) {
         delegate.publish(event)
-        if (event !is SyncJobCompleted) return
+        if (event !is SyncJobCompleted || !event.payload.weekImportedOrActivated) return
+        // A cached choice without an import is rechecked by the caller, including the offline picker.
         when (event.payload.outcome) {
             SyncJobOutcome.SUCCESS, SyncJobOutcome.PARTIAL -> scheduler.tryEnqueuePriceDropEvaluation()
             SyncJobOutcome.FAILED, SyncJobOutcome.NO_NEW_DATA -> Unit

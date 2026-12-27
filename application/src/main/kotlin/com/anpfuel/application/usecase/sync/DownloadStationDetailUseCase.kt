@@ -23,6 +23,7 @@ import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
+import kotlinx.coroutines.CancellationException
 
 /**
  * UC-007 subset — On-demand station detail download for a municipality and survey week.
@@ -69,6 +70,8 @@ class DownloadStationDetailUseCase(
         return try {
             val stationTable = findStationTableForWeek(resolvedSurveyWeek)
             syncStationTable(stationTable, events)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: DomainException) {
             throw error
         } catch (error: Throwable) {
@@ -83,13 +86,13 @@ class DownloadStationDetailUseCase(
         val stationDetailRequested = events.filterIsInstance<StationDetailRequested>().single()
 
         transitionTo(SyncJobState.DOWNLOADING)
-        val downloaded = priceTableSyncGateway.downloadPriceTable(stationTable)
-        priceTableRepository.saveDiscoveredPriceTable(downloaded)
+        val downloaded = priceTableSyncGateway.downloadMatchingTable(stationTable)
         publishDownloaded(downloaded, events)
 
         transitionTo(SyncJobState.PARSING)
         transitionTo(SyncJobState.IMPORTING)
         val payload = priceTableSyncGateway.importStationDetail(downloaded)
+        priceTableRepository.recordConfirmedImport(downloaded, payload)
         publishImported(payload, events)
 
         return completeDownload(

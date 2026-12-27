@@ -39,7 +39,10 @@ class PriceTableBatchImporter(
     private val stationParser: StationDetailSheetParser = StationDetailSheetParser(),
 ) {
 
-    suspend fun importWeeklySummary(file: File): ImportResult = audited("WEEKLY_SUMMARY") {
+    suspend fun importWeeklySummary(
+        file: File,
+        expectedWeek: SurveyWeek? = null,
+    ): ImportResult = audited("WEEKLY_SUMMARY") {
         val rows = ArrayList<AveragePriceEntity>(BATCH_SIZE)
         var week: SurveyWeek? = null
         var id: String? = null
@@ -48,6 +51,7 @@ class PriceTableBatchImporter(
             context.ensureActive()
             val period = SurveyWeek(row.startDate, row.endDate)
             if (week == null) {
+                require(expectedWeek == null || period == expectedWeek) { "Summary period differs from the selected week" }
                 week = period
                 id = DomainId.forSurveyWeek(period).value
             }
@@ -66,13 +70,17 @@ class PriceTableBatchImporter(
     }
 
     suspend fun importStationDetail(file: File, surveyWeekId: String): ImportResult = audited("STATION_DETAIL", surveyWeekId) {
+        val summary = requireNotNull(surveyWeekDao.findById(surveyWeekId)) { "Station import requires a summary" }
+        val week = SurveyWeek.fromIsoDates(summary.startDate, summary.endDate)
+        require(DomainId.forSurveyWeek(week).value == surveyWeekId) { "Station import requires the selected week" }
         val rows = ArrayList<StationPriceEntity>(BATCH_SIZE)
         val context = currentCoroutineContext()
-        stationParser.parse(file) { row ->
+        stationParser.parse(file, week) { row ->
             context.ensureActive()
             rows += EntityDomainMapper.toStationPriceEntity(row, surveyWeekId)
         }
-        require(rows.isNotEmpty()) { "Station file contained no data rows" }
+        context.ensureActive()
+        require(rows.isNotEmpty()) { "Station file contained no eligible rows" }
         database.withTransaction {
             // The foreign key requires the week to exist for every station row.
             insertBatches(rows, stationPriceDao::insertAll)

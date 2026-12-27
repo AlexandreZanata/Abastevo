@@ -29,12 +29,17 @@ import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 
 data class SyncPriceTablesResult(
     val outcome: SyncJobOutcome,
     val error: AppError? = null,
     val events: List<DomainEvent> = emptyList(),
 )
+
+fun interface SurveyWeekActivation {
+    suspend fun commit()
+}
 
 class SyncPriceTablesUseCase(
     private val syncJobRepository: SyncJobRepository,
@@ -46,15 +51,29 @@ class SyncPriceTablesUseCase(
     private val syncExecutionLock: SyncExecutionLock,
 ) {
 
+    /** Use the same lock as imports so a disappearing summary cannot be activated from a stale list. */
+    internal suspend fun activateDownloaded(
+        week: SurveyWeek,
+        downloaded: GetDownloadedSurveyWeeksUseCase,
+        activation: SurveyWeekActivation,
+    ): Boolean = syncExecutionLock.withLock {
+        if (week !in downloaded()) return@withLock false
+        activation.commit()
+        true
+    }
+
     suspend operator fun invoke(
         source: SyncRequestSource,
         targetSurveyWeek: SurveyWeek? = null,
         preDiscoveredWeekTables: List<PriceTable>? = null,
+        // Commit the verified choice under the sync lock before completion can schedule vehicle alerts.
+        onSummaryReady: SurveyWeekActivation? = null,
     ): SyncPriceTablesResult = syncExecutionLock.withLock {
         invokeInternal(
             source = source,
             targetSurveyWeek = targetSurveyWeek,
             preDiscoveredWeekTables = preDiscoveredWeekTables,
+            onSummaryReady = onSummaryReady,
         )
     }
 
@@ -62,6 +81,7 @@ class SyncPriceTablesUseCase(
         source: SyncRequestSource,
         targetSurveyWeek: SurveyWeek?,
         preDiscoveredWeekTables: List<PriceTable>?,
+        onSummaryReady: SurveyWeekActivation?,
     ): SyncPriceTablesResult {
         val events = mutableListOf<DomainEvent>()
 
@@ -112,10 +132,13 @@ class SyncPriceTablesUseCase(
             )
             val pendingTables = candidateTables.filter { isPendingImport(it) }
 
+            // Only the normal import check can establish that both the summary and its checksum exist.
+            val cachedSummary = candidateTables.any { it.tableType == PriceTableType.WEEKLY_SUMMARY && it !in pendingTables }
             if (pendingTables.isEmpty()) {
-                completeWithNoNewData(events)
+                if (cachedSummary) onSummaryReady?.commit()
+                completeWithNoNewData(events, weekActivated = cachedSummary && onSummaryReady != null)
             } else {
-                syncPendingTables(pendingTables, events)
+                syncPendingTables(pendingTables, events, onSummaryReady, cachedSummary)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -156,12 +179,13 @@ class SyncPriceTablesUseCase(
     private suspend fun syncPendingTables(
         pendingTables: List<PriceTable>,
         events: MutableList<DomainEvent>,
+        onSummaryReady: SurveyWeekActivation?,
+        cachedSummary: Boolean,
     ): SyncPriceTablesResult {
         transitionTo(SyncJobState.DOWNLOADING)
 
         val downloadedTables = pendingTables.map { table ->
-            val downloaded = priceTableSyncGateway.downloadPriceTable(table)
-            priceTableRepository.saveDiscoveredPriceTable(downloaded)
+            val downloaded = priceTableSyncGateway.downloadMatchingTable(table)
             publishDownloaded(downloaded, events)
             downloaded
         }
@@ -173,24 +197,25 @@ class SyncPriceTablesUseCase(
         var stationImported = false
         var lastError: AppError? = null
 
-        downloadedTables.forEach { table ->
+        for (table in downloadedTables) {
             try {
-                when (table.tableType) {
-                    PriceTableType.WEEKLY_SUMMARY -> {
-                        val payload = priceTableSyncGateway.importWeeklySummary(table)
-                        summaryImported = true
-                        publishImported(table, payload, events)
-                    }
-
-                    PriceTableType.STATION_DETAIL -> {
-                        val payload = priceTableSyncGateway.importStationDetail(table)
-                        stationImported = true
-                        publishImported(table, payload, events)
-                    }
+                val payload = when (table.tableType) {
+                    PriceTableType.WEEKLY_SUMMARY -> priceTableSyncGateway.importWeeklySummary(table)
+                    PriceTableType.STATION_DETAIL -> priceTableSyncGateway.importStationDetail(table)
                 }
+                priceTableRepository.recordConfirmedImport(table, payload)
+                when (table.tableType) {
+                    PriceTableType.WEEKLY_SUMMARY -> summaryImported = true
+                    PriceTableType.STATION_DETAIL -> stationImported = true
+                }
+                publishImported(table, payload, events)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Throwable) {
                 lastError = AppErrorResolver.fromThrowable(error)
                 publishImportFailed(table, error, events)
+                // Station detail depends on the selected summary, even when an older import exists.
+                if (table.tableType == PriceTableType.WEEKLY_SUMMARY) break
             }
         }
 
@@ -203,14 +228,18 @@ class SyncPriceTablesUseCase(
                 SyncJobOutcome.SUCCESS
 
             summaryImported -> SyncJobOutcome.PARTIAL
+            cachedSummary && stationImported -> SyncJobOutcome.SUCCESS
             else -> SyncJobOutcome.FAILED
         }
 
-        return completeSync(outcome, lastError, events)
+        val activation = if (outcome == SyncJobOutcome.FAILED) null else onSummaryReady
+        activation?.commit()
+        return completeSync(outcome, lastError, events, weekImportedOrActivated = summaryImported || activation != null)
     }
 
     private suspend fun completeWithNoNewData(
         events: MutableList<DomainEvent>,
+        weekActivated: Boolean,
     ): SyncPriceTablesResult {
         transitionTo(SyncJobState.COMPLETED)
         val completed = SyncJobCompleted.create(
@@ -218,6 +247,7 @@ class SyncPriceTablesUseCase(
                 finalState = SyncJobState.COMPLETED,
                 outcome = SyncJobOutcome.NO_NEW_DATA,
                 detail = AppError.SyncNoNewData.code,
+                weekImportedOrActivated = weekActivated,
             ),
         )
         events += completed
@@ -259,6 +289,7 @@ class SyncPriceTablesUseCase(
         outcome: SyncJobOutcome,
         error: AppError?,
         events: MutableList<DomainEvent>,
+        weekImportedOrActivated: Boolean,
     ): SyncPriceTablesResult {
         transitionTo(SyncJobState.COMPLETED)
         val completed = SyncJobCompleted.create(
@@ -266,6 +297,7 @@ class SyncPriceTablesUseCase(
                 finalState = SyncJobState.COMPLETED,
                 outcome = outcome,
                 detail = error?.code,
+                weekImportedOrActivated = weekImportedOrActivated,
             ),
         )
         events += completed
@@ -335,7 +367,7 @@ class SyncPriceTablesUseCase(
         }
 
         val stored = priceTableRepository.findPriceTableByUrl(table.sourceUrl) ?: return true
-        return stored.checksum == null
+        return stored.checksum.isNullOrBlank() || !stored.matchesWorkbook(table)
     }
 
     private fun requiresStationImport(pendingTables: List<PriceTable>): Boolean =
@@ -345,4 +377,22 @@ class SyncPriceTablesUseCase(
         val next = syncJobRepository.getCurrentState().transitionTo(target)
         syncJobRepository.saveState(next)
     }
+}
+
+private fun PriceTable.matchesWorkbook(expected: PriceTable): Boolean =
+    surveyWeek == expected.surveyWeek && tableType == expected.tableType && sourceUrl == expected.sourceUrl
+
+internal suspend fun PriceTableSyncGateway.downloadMatchingTable(expected: PriceTable): PriceTable =
+    downloadPriceTable(expected).also {
+        require(it.matchesWorkbook(expected)) { "Downloaded table differs from the selected workbook" }
+    }
+
+/** A checksum is evidence of a completed import for this workbook, including on the station-only path. */
+internal suspend fun PriceTableRepository.recordConfirmedImport(table: PriceTable, receipt: PriceTableImported.Payload) {
+    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+    require(
+        receipt.surveyWeekId == DomainId.forSurveyWeek(table.surveyWeek) &&
+            receipt.tableType == table.tableType && receipt.rowCount > 0,
+    ) { "Import receipt does not match the selected workbook" }
+    saveDiscoveredPriceTable(table)
 }

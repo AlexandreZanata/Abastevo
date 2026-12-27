@@ -35,7 +35,10 @@ class PriceTableSyncGatewayImpl @Inject constructor(
     // Spreadsheet parsing is CPU/file bound: callers on the main thread
     // (Home, Settings, week picker) must never freeze the UI while it runs.
     override suspend fun importWeeklySummary(priceTable: PriceTable): PriceTableImported.Payload = withContext(Dispatchers.IO) {
-        val result = batchImporter.importWeeklySummary(resolveLocalFile(priceTable))
+        val result = batchImporter.importWeeklySummary(
+            file = resolveLocalFile(priceTable),
+            expectedWeek = priceTable.surveyWeek,
+        )
         PriceTableImported.Payload(
             surveyWeekId = DomainId.from(result.surveyWeekId),
             tableType = PriceTableType.WEEKLY_SUMMARY,
