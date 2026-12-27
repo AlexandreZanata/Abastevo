@@ -22,6 +22,7 @@ export function readingFixture(t) {
   glossary[0].datePublished = dates[0];
   for (const item of items) {
     item.humanReviewedOn = null;
+    delete item.correctedOn;
     if (item.checkedOn > item.datePublished) item.checkedOn = item.datePublished;
   }
   const save = () => {

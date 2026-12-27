@@ -23,12 +23,13 @@ function index(route, entries) {
   const description = isGlossary
     ? 'Entenda as expressões da pesquisa da ANP, da bomba de combustível e das contas de consumo. Confira uma definição por vez com a fonte original.'
     : 'Leituras rápidas sobre preços, consumo, abastecimento e dados para planejar o trajeto. Confira a data e as fontes de cada artigo.';
-  const dates = entries.map((entry) => entry.datePublished).sort();
+  const published = entries.map((entry) => entry.datePublished).sort();
+  const modified = entries.map((entry) => entry.dateModified).sort().at(-1);
   const body = entries.sort((a, b) => isGlossary ? a.title.localeCompare(b.title, 'pt-BR') : b.datePublished.localeCompare(a.datePublished))
     .map((entry) => '- [' + entry.title + '](' + entry.route + ')' + (isGlossary ? '' : ' — ' + entry.datePublished.split('-').reverse().join('/')))
     .join('\n');
   return { kind: 'reading-hub', route, title, headline: title, schemaType: 'CollectionPage', description, body,
-    datePublished: dates[0], dateModified: dates.at(-1), lastmod: dates.at(-1), where: route };
+    datePublished: published[0], dateModified: modified, lastmod: modified, where: route };
 }
 
 export function addReadings({ dir, registry, add, categories, validDate, today = publicationDay(new Date()) }) {
@@ -43,7 +44,7 @@ export function addReadings({ dir, registry, add, categories, validDate, today =
     const article = route === articles;
     const entries = [];
     for (const item of read(route.slice(1, -1))) {
-      const { slug, title, description, primaryQuery, category, datePublished, humanReviewedOn, checkedOn, paragraphs } = item;
+      const { slug, title, description, primaryQuery, category, datePublished, humanReviewedOn, checkedOn, correctedOn, paragraphs } = item;
       const where = route + slug + '/';
       const require = (ok, field) => {
         if (!ok) throw new Error(where + ': invalid ' + field);
@@ -53,8 +54,12 @@ export function addReadings({ dir, registry, add, categories, validDate, today =
       require(title?.length >= 16 && title.length <= 65 && primaryQuery?.trim().length >= 3, 'title or query');
       require(description?.length >= 110 && description.length <= 165, 'description (' + description?.length + ')');
       require(validDate(datePublished), 'datePublished');
-      require(validDate(checkedOn) && checkedOn <= datePublished, 'source date');
-      require(humanReviewedOn === null || (validDate(humanReviewedOn) && humanReviewedOn >= checkedOn && humanReviewedOn <= datePublished), 'review');
+      // The review that released a text keeps its date. Later work on a public text has dates of its own.
+      const sincePublication = (date) => validDate(date) && humanReviewedOn !== null && date >= datePublished && date <= today;
+      const rechecked = checkedOn > datePublished;
+      require(validDate(checkedOn) && (!rechecked || sincePublication(checkedOn)), 'source date');
+      require(humanReviewedOn === null || (validDate(humanReviewedOn) && (rechecked || humanReviewedOn >= checkedOn) && humanReviewedOn <= datePublished), 'review');
+      require(correctedOn == null || sincePublication(correctedOn), 'correction date');
       require(new Set(item.sources).size >= (article ? 2 : 1), 'sources');
       const citations = item.sources.map((key) => {
         const source = sources[key];
@@ -96,8 +101,9 @@ export function addReadings({ dir, registry, add, categories, validDate, today =
       const internal = new Set(parsed.links.filter((link) => link.kind === 'internal').map((link) => link.url));
       if (article) require(internal.size >= 10, 'internal link count');
       for (const url of internal) require(registry.has(url) || url === glossary || portalRouteLabel(url), 'link ' + url);
+      const dateModified = correctedOn || datePublished;
       const entry = { route: where, where, kind: article ? 'article' : 'term', schemaType: 'WebPage', slug, category, title, headline: title,
-        primaryQuery, description, tags: [slug], summary: description, datePublished, dateModified: datePublished, lastmod: datePublished,
+        primaryQuery, description, tags: [slug], summary: description, datePublished, dateModified, lastmod: dateModified,
         body, sources: citations, related };
       if (slug === history && item.rightsEvidence) require(/^https:\/\/www\.gov\.br\/anp\/.+/.test(item.rightsEvidence), 'rights evidence');
       if (datePublished > today || !humanReviewedOn || (slug === history && !item.rightsEvidence)) {
