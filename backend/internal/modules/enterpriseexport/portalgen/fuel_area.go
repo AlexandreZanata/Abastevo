@@ -353,7 +353,7 @@ func fuelStationRows(items []observation) ([]fuelStationRow, int) {
 	return rows, total
 }
 
-func (g *generator) generateFuelCities(summaries []analytics.Summary, observations []observation) error {
+func (g *generator) generateFuelCities(summaries []analytics.Summary, observations []observation, prior map[string]int64) error {
 	index := indexSummaries(summaries)
 	type fuelCity struct{ fuel, city string }
 	grouped := map[fuelCity][]observation{}
@@ -385,7 +385,8 @@ func (g *generator) generateFuelCities(summaries []analytics.Summary, observatio
 			if len(rows) != 1 {
 				continue
 			}
-			stationRows, total := fuelStationRows(grouped[fuelCity{hub.Code, code}])
+			current := grouped[fuelCity{hub.Code, code}]
+			stationRows, total := fuelStationRows(current)
 			phrase := fuelAreaPhrase(hub.Code)
 			h1 := "Preço " + phrase + " em " + place
 			parts := []string{capitalize(fuelName(hub.Code)) + " em " + place + " na pesquisa ANP " + g.periodPhrase() + ".", rangeSentence(rows[0])}
@@ -457,6 +458,7 @@ func (g *generator) generateFuelCities(summaries []analytics.Summary, observatio
 			if points := g.trends.years[trendKey{code, hub.Code}]; len(points) > 0 {
 				data.CityHistory = g.historyYears(points)
 			}
+			data.Comparison.matchGasoline(current, prior)
 			facts := fuelFacts{Code: hub.Code, Place: place, Row: rows[0], Comparison: data.Comparison}
 			data.WeekSummary, data.FAQ = g.weekSummary(facts), g.fuelFAQ(facts)
 			items := make([]listItem, 0, len(stationRows))

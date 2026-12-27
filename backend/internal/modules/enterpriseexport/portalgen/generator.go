@@ -740,7 +740,11 @@ func Generate(opts Options) (Result, error) {
 	if err := g.generateFuelStates(latestSummaries, latestRankings, stations); err != nil {
 		return Result{}, err
 	}
-	if err := g.generateFuelCities(latestSummaries, observations); err != nil {
+	prior, err := g.priorGasoline(snapshot, stations)
+	if err != nil {
+		return Result{}, err
+	}
+	if err := g.generateFuelCities(latestSummaries, observations, prior); err != nil {
 		return Result{}, err
 	}
 	if err := g.generateParity(); err != nil {

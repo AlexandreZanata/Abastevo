@@ -303,6 +303,32 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   in the previous survey has no row, and a page with no row has no block. The
   price history series is the one exception to the same-stations condition
   (B-BR-HIST-16).
+- **B-BR-SEO-70 / BUC-SEO-70 Weekly reading for returning stations.**
+  On a Portuguese regular gasoline city page where the sample changed,
+  a driver can see what happened at the stations surveyed in both weeks.
+  Keep the B-BR-SEO-10 comparison of the complete samples unchanged.
+  Count increases, decreases and unchanged prices only for the intersection
+  of station IDs in two consecutive seven-day surveys. Use the same latest
+  valid BRL observation per station in litres as the station list, before
+  its display cap. Require five matches. Never bridge gaps or revisions of
+  a single survey. Identify both periods, the ANP source and the calculation
+  by Abastevo. The result describes the common group only.
+  A rise or fall requires at least 0.5% change in the unrounded group mean.
+  A smaller absolute change is classified as within 0.5%. Repeat the
+  classification after removing each station in turn. Show the two group
+  means and classification only on unanimous agreement. For a rise or
+  fall show the difference between the displayed means. When removing
+  a station changes the classification, keep
+  just the counts and explain the sensitivity. No citywide inference,
+  forecast, price guarantee or change to rankings or structured data.
+  For a worked example, filter the ANP station surveys for
+  [6–12 December](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026_12_06-2026_12_12.xlsx)
+  and [13–19 December 2026](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026_12_13-2026_12_19.xlsx)
+  to regular gasoline in Brasília, DF. The two lists of 50 stations have
+  47 in common. The matched price sums of BRL 293.020 and BRL 305.940
+  divided by 47 give BRL 6.234/L and BRL 6.509/L rounded. There are 34
+  increases, 9 decreases and 4 unchanged prices. The rise survives all
+  47 exclusions. The regression test keeps only anonymous price pairs.
 - **B-BR-SEO-11 Fuel by area pages.** `/precos/{fuel}/{uf}/` exists when the
   state has a summary for that fuel, in the fuel's canonical unit, in the
   current survey. `/precos/{fuel}/{uf}/{cidade}/` exists when the municipality

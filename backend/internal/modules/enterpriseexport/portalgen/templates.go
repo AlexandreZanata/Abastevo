@@ -242,7 +242,28 @@ const templates = `
     </tbody>
   </table>
 </div>
-<p class="muted">Só calculamos variação quando os postos da amostra são os mesmos nas duas pesquisas.</p>{{end}}{{end}}
+{{if .Matched}}
+<section class="card matched" aria-labelledby="postos-em-comum">
+  <h2 id="postos-em-comum">O que mudou nos mesmos postos?</h2>
+  <p>A ANP pesquisou a gasolina comum em {{.Matched.Count}} postos nas duas semanas.</p>
+  <dl class="matched-counts" aria-label="Postos por mudança de preço">
+    <div><dt>Subiu</dt><dd>{{.Matched.Up}}</dd></div>
+    <div><dt>Caiu</dt><dd>{{.Matched.Down}}</dd></div>
+    <div><dt>Igual</dt><dd>{{.Matched.Same}}</dd></div>
+  </dl>
+  {{if .Matched.Result}}
+  <h3>{{.Matched.Result}}{{with .Matched.Difference}} de {{brl .}}/L{{end}} na média do grupo</h3>
+  <dl class="matched-weeks">
+    <div><dt>{{.PreviousPeriod}}</dt><dd>{{brl .Matched.Before}}/L</dd></div>
+    <div><dt>{{.CurrentPeriod}}</dt><dd>{{brl .Matched.After}}/L</dd></div>
+  </dl>
+  <p>Consideramos alta ou queda a partir de 0,5%. A classificação se mantém mesmo retirando um posto de cada vez.</p>
+  {{else}}
+  <p>De {{.PreviousPeriod}} para {{.CurrentPeriod}}, retirar um único posto muda a conclusão sobre a média. Por isso, mostramos só as contagens.</p>
+  {{end}}
+  <p class="matched-source">Cálculo do Abastevo com dados da ANP. O resultado vale apenas para esses postos.</p>
+</section>
+{{else}}<p class="muted">Só calculamos variação quando os postos da amostra são os mesmos nas duas pesquisas.</p>{{end}}{{end}}{{end}}
 
 {{define "faq"}}{{if .}}<h2>Perguntas frequentes</h2>
 {{range .}}<h3>{{.Question}}</h3>
