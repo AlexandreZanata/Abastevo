@@ -61,7 +61,7 @@ func TestTrackingNativeSourceFixture(t *testing.T) {
 	}
 	x := tripFixtureOn(t, selfIntakeFixture(t))
 	x.f.GrantReferenceFeed(t)
-	tripReviewGrants(t, x.f)
+	nativeTripReviewGrants(t, x)
 	role := pgx.Identifier{x.f.RuntimeRole}.Sanitize()
 	for _, grant := range []string{
 		"GRANT SELECT,INSERT ON org_trip_events,org_trip_held_events TO " + role,
