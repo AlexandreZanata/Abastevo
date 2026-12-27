@@ -65,7 +65,9 @@ class MapAssistantTest {
 
     @Test
     fun theCitySearchReceivesOnlyTheCheckedName() {
-        assertEquals("Posto Distante", MapAssistant.placeName(" ABAST: Posto Distante "))
+        for (reply in listOf(" ABAST: Posto Distante ", "Posto Distante.", "ABAST: Posto Distante, ")) {
+            assertEquals("Posto Distante", MapAssistant.placeName(reply))
+        }
         for (bad in listOf("geo:0,0", "https://example.invalid", "00.123, -00.456", "Posto\nSol", "")) {
             assertNull(MapAssistant.placeName(bad))
         }

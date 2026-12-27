@@ -25,10 +25,10 @@ object MapAssistant {
     fun city(label: String, consent: Boolean): String? =
         label.takeIf { consent && it.length in 2..65 && cityLabel.matches(it) }
 
-    /** The place name in a reply, or null for malformed input. */
+    /** The place name in a reply, without the full stop of a sentence, or null for malformed input. */
     fun placeName(raw: String): String? {
         if (raw.length > MAX_REPLY_LENGTH) return null
-        val name = raw.trim(' ').removePrefix("ABAST:").trim(' ')
+        val name = raw.trim(' ').removePrefix("ABAST:").trimStart(' ').trimEnd(' ', '.', ',')
         return name.takeIf { placeLabel.matches(it) && it.count(Char::isLetter) >= 2 }
     }
 

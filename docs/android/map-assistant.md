@@ -43,7 +43,8 @@ different places.
 The map loads only the pins nearest to its centre, so an empty list does not
 mean that the station does not exist. In that case the sheet offers the
 regular station search of the selected city. Only that tap sends the checked
-name, as typing it in the map search field would. The results open as a list
+name, as typing it in the map search field would. A final dot or comma is
+left out, because that search compares names literally. The results open as a list
 even when one station matches, and the driver picks it.
 
 Only tapping a current match selects the existing pin by UUID and opens
