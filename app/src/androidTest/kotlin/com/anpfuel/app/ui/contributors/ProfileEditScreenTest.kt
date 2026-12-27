@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollToKey
@@ -69,7 +70,12 @@ class ProfileEditScreenTest {
             PROFILE_SAVE_BUTTON_TAG -> "save"
             else -> error("Unregistered profile field")
         }
-        compose.onNode(hasScrollToIndexAction()).performScrollToKey(key)
+        // The system IME can still resize the list after Compose becomes idle.
+        // Reapply the scroll until the actual control is visible, without retrying the click.
+        compose.waitUntil("Visible profile field: $tag", 5_000L) {
+            compose.onNode(hasScrollToIndexAction()).performScrollToKey(key)
+            compose.onNodeWithTag(tag).isDisplayed()
+        }
         return compose.onNodeWithTag(tag).assertIsDisplayed()
     }
 
