@@ -4,11 +4,20 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class RerouteClockTest {
+    @Test fun theIntermediateRouteNotStartedStateCannotEraseAPendingRebuild() {
+        val timer = RerouteClock()
+        timer.update(true, false, 1L)
+        timer.update(false, false, 2L, onRoute = false)
+        assertTrue(timer.rebuilding)
+        timer.update(false, false, 3L, onRoute = true)
+        assertFalse(timer.rebuilding)
+    }
+
     @Test fun sustainedNativeAgreementRestoresGuidanceWithoutMaskingNativeRebuilds() {
         val timer = RerouteClock()
         val second = 1_000_000_000L
         fun paused(t: Long, onRoute: Boolean = true, deviation: Boolean = true): Boolean {
-            timer.update(!onRoute, deviation, t * second, onRoute)
+            timer.update(!onRoute, deviation, t * second, onRoute, nativePercent = t.toDouble())
             return timer.pauseForDeviation
         }
         assertTrue(paused(1))
@@ -39,5 +48,39 @@ class RerouteClockTest {
         timer.reset()
         assertFalse(timer.rebuilding)
         assertFalse(timer.update(true, true, 126_000_000_001L))
+    }
+
+    @Test fun unchangedSdkStatusCannotOverrideAConfirmedDeviation() {
+        val timer = RerouteClock()
+        val second = 1_000_000_000L
+        fun paused(t: Long, percent: Double): Boolean {
+            timer.update(false, true, t * second, onRoute = true, nativePercent = percent)
+            return timer.pauseForDeviation
+        }
+        for (t in 1L..8L) assertTrue(paused(t, 25.0))
+        assertTrue(paused(9, 25.1))
+        assertTrue(paused(10, 25.2))
+        timer.interrupt()
+        assertTrue(paused(11, 25.3))
+        assertTrue(paused(12, 25.4))
+        assertFalse(paused(13, 25.5))
+        assertTrue(paused(14, 25.5))
+    }
+
+    @Test fun aCallbackAndFallbackCannotBothReplaceTheSameRoad() {
+        val timer = RerouteClock()
+        timer.update(true, false, 1L)
+        assertTrue(timer.needsGeometry)
+        timer.replacementReceived()
+        assertFalse(timer.needsGeometry)
+        timer.update(false, false, 2L, onRoute = false)
+        assertFalse(timer.needsGeometry)
+        timer.update(false, false, 3L, onRoute = true)
+        assertFalse(timer.needsGeometry)
+        timer.update(true, false, 4L)
+        timer.update(false, false, 5L, onRoute = false)
+        assertTrue(timer.needsGeometry)
+        timer.update(false, false, 6L, onRoute = true)
+        assertFalse(timer.needsGeometry)
     }
 }

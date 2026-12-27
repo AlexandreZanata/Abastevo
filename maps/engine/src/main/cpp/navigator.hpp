@@ -47,6 +47,7 @@ private:
         double scaleX, length, prefix, heading;
         int index;
         Point point(double fraction) const;
+        double lineDistance(Point p) const;
     };
     struct Projection {
         double along, lateral;
@@ -60,7 +61,8 @@ private:
     double length_ = 0, meters_ = 0, along_ = 0, heading_ = 0, speed_ = 0;
     std::optional<Fix> previous_;
     int64_t lastSnap_ = 0, candidateSince_ = 0;
-    int streak_ = 0;
+    double anchorAccuracy_ = 0;
+    int streak_ = 0, zoom_ = 0;
     bool off_ = false;
 };
 

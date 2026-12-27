@@ -20,8 +20,10 @@ internal class DriveCamera {
     fun manual() { manual = true }
     fun recenter() { manual = false }
 
+    fun invalidate() { latest = null }
+
     fun clear() {
-        latest = null
+        invalidate()
         manual = false
     }
 }

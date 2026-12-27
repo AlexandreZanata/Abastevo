@@ -17,4 +17,18 @@ class NavigationFixTest {
     @Test fun `diagnostic representation does not serialize private position`() {
         assertFalse(fix().toString().contains("25.43"))
     }
+
+    @Test fun guidanceKeepsTheSamePhysicalBoundsWithOrWithoutNativeMatching() {
+        fun sample(lon: Double, t: Long, speed: Float = 0f) =
+            NavigationFix(0.0, lon, 5f, 1L, t, speedMetersPerSecond = speed)
+        val previous = sample(0.0, now - 1_000_000_000L)
+        assertTrue(NavigationFixPolicy.acceptsGuidance(sample(0.0, now, 90f), now, null))
+        assertFalse(NavigationFixPolicy.acceptsGuidance(sample(0.0, now, 90.01f), now, null))
+        assertFalse(NavigationFixPolicy.acceptsGuidance(previous, now, previous))
+        assertFalse(NavigationFixPolicy.acceptsGuidance(sample(0.0, previous.elapsedRealtimeNanos - 1L), now, previous))
+        assertTrue(NavigationFixPolicy.acceptsGuidance(sample(104 / 111195.0, now), now, previous))
+        assertFalse(NavigationFixPolicy.acceptsGuidance(sample(106 / 111195.0, now), now, previous))
+        val dateLine = sample(179.9999, previous.elapsedRealtimeNanos)
+        assertTrue(NavigationFixPolicy.acceptsGuidance(sample(-179.9999, now), now, dateLine))
+    }
 }

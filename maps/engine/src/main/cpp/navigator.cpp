@@ -24,6 +24,14 @@ double heading(double value) {
     return value - 360.0 * std::floor(value / 360.0);
 }
 
+int zoomFor(double speed) {
+    return speed >= 26 ? 15 : speed >= 16 ? 16 : speed >= 6 ? 17 : 18;
+}
+
+double snapRadius(double accuracy) {
+    return std::clamp(accuracy * 1.5, 12.0, 32.0);
+}
+
 bool valid(Point p) {
     return std::abs(p.lat) <= 90 && std::abs(p.lon) <= 180;
 }
@@ -86,6 +94,11 @@ Point Navigator::Segment::point(double fraction) const {
     return {start.lat + fraction * delta.lat, wrap(start.lon + fraction * delta.lon)};
 }
 
+double Navigator::Segment::lineDistance(Point p) const {
+    const double cross = wrap(p.lon - start.lon) * delta.lat - (p.lat - start.lat) * delta.lon;
+    return std::abs(cross) * scaleX * scaleY / length;
+}
+
 bool Navigator::bind(const std::vector<Point>& path, double meters) {
     *this = Navigator{};
     if (path.size() < 2 || path.size() > maxPoints || !std::isfinite(meters) || meters <= 0 ||
@@ -123,6 +136,23 @@ Navigator::Projection Navigator::nearest(const Fix& f, double lower, double uppe
     // The cumulative length index makes normal updates logarithmic plus a short window.
     const auto* first = &at(lower);
     const auto* last = &at(upper);
+    // A repeated street can be traversed in opposite directions between two
+    // updates. Trust a reversal only if movement exceeds both accuracy radii,
+    // the reported course agrees and the car had time to drive the entire leg.
+    double reverseReach = 0;
+    if (first != last && previous_ && previous_->nanos == lastSnap_ &&
+        f.nanos - lastSnap_ <= 15 * second && f.speed >= 1 &&
+        std::abs(wrap(first->heading - f.bearing)) >= 135) {
+        const auto from = previous_->position;
+        const auto east = wrap(f.position.lon - from.lon) * std::cos((from.lat + f.position.lat) * radians / 2);
+        const auto north = f.position.lat - from.lat;
+        const auto course = std::atan2(east, north) / radians;
+        const double uncertainty = previous_->accuracy + f.accuracy;
+        if (std::hypot(east, north) * scaleY > std::max(4.0, uncertainty) &&
+            std::abs(wrap(course - f.bearing)) <= 45) {
+            reverseReach = std::max(speed_, f.speed) * (f.nanos - lastSnap_) / second + uncertainty + 5;
+        }
+    }
     for (const auto* s = first; s <= last; ++s) {
         const double x = wrap(f.position.lon - s->start.lon) * s->scaleX;
         const double y = (f.position.lat - s->start.lat) * scaleY;
@@ -134,7 +164,16 @@ Navigator::Projection Navigator::nearest(const Fix& f, double lower, double uppe
         const double t = local / s->length;
         const double lateral = std::hypot(x - t * dx, y - t * dy);
         const double along = std::clamp(s->prefix + local, lower, upper);
-        const double penalty = lastSnap_ ? std::min(8.0, 0.08 * (along - lower)) : 0.0;
+        double penalty = lastSnap_ ? std::min(8.0, 0.08 * (along - lower)) : 0.0;
+        if (lastSnap_ && s != first && score <= snapRadius(f.accuracy) &&
+            std::abs(wrap(first->heading - s->heading)) >= 165 &&
+            first->lineDistance(s->point(t)) <= f.accuracy) {
+            // Both visits are plausible. The capped distance penalty alone
+            // would switch legs on just over eight metres of backward drift.
+            if (reverseReach == 0 || along - lower > reverseReach ||
+                std::abs(wrap(s->heading - f.bearing)) > 45) continue;
+            penalty *= 0.25;
+        }
         // Reversing the same segment can change the projection by a few ulps.
         // Prefer its earliest occurrence when scores differ by under a micrometre.
         if (lateral + penalty + 1e-6 < score) {
@@ -171,7 +210,7 @@ std::optional<Frame> Navigator::update(const Fix& fix, int64_t now) {
     const double since = (fix.nanos - lastSnap_) / static_cast<double>(second);
     const double pace = std::min(maxSpeed, 12 + 1.8 * std::max(speed_, fix.speed));
     const double reach = pace * since + 2 * fix.accuracy + 5;
-    const double snap = std::clamp(fix.accuracy * 1.5, 12.0, 32.0);
+    const double snap = snapRadius(fix.accuracy);
     // A loop can end closer to a noisy first fix than its start. While the
     // origin is plausible, search the departure corridor before later visits.
     // A first fix received mid-trip still searches the full route.
@@ -185,8 +224,11 @@ std::optional<Frame> Navigator::update(const Fix& fix, int64_t now) {
     const bool snapped = !off_ && match.lateral <= snap;
     if (snapped) {
         const bool stationary = lastSnap_ && fix.speed < 1.0 &&
-                                match.along - along_ < std::min(10.0, fix.accuracy);
-        if (!stationary) along_ = std::min(length_, match.along);
+                                match.along - along_ <= fix.accuracy + anchorAccuracy_;
+        if (!stationary) {
+            along_ = std::min(length_, match.along);
+            anchorAccuracy_ = fix.accuracy;
+        }
         lastSnap_ = fix.nanos;
     }
     const auto& road = at(along_);
@@ -194,16 +236,18 @@ std::optional<Frame> Navigator::update(const Fix& fix, int64_t now) {
     const double target = snapped ? road.heading : fix.bearing;
     if (!previous_ || dt > 15) {
         speed_ = fix.speed;
-        heading_ = heading(target);
+        zoom_ = zoomFor(speed_);
+        if (!previous_ || snapped || fix.speed >= 1.0) heading_ = heading(target);
     } else {
         speed_ += (1 - std::exp(-dt / 1.4)) * (fix.speed - speed_);
-        if (snapped || fix.speed > 1.0) {
+        // Leave a 1 m/s margin on both sides of each zoom boundary.
+        zoom_ = std::clamp(zoom_, zoomFor(speed_ + 1), zoomFor(speed_ - 1));
+        if (snapped || fix.speed >= 1.0) {
             heading_ = heading(heading_ + (1 - std::exp(-dt / 0.6)) * wrap(target - heading_));
         }
     }
     previous_ = fix;
 
-    const auto zoom = speed_ >= 26 ? 15 : speed_ >= 16 ? 16 : speed_ >= 6 ? 17 : 18;
     const double ahead = snapped ? std::min(length_ - along_, std::clamp(12 + speed_ * 4, 18.0, 180.0)) : 0;
     const double center = std::min(length_, along_ + ahead);
     const auto& future = at(center);
@@ -211,7 +255,7 @@ std::optional<Frame> Navigator::update(const Fix& fix, int64_t now) {
     const double fraction = along_ / length_;
     const double traveled = fraction * meters_;
     return Frame{position, camera, heading_, speed_, meters_ - traveled, traveled, 100 * fraction,
-                 match.lateral, ahead, zoom, road.index, off_, snapped};
+                 match.lateral, ahead, zoom_, road.index, off_, snapped};
 }
 
 } // namespace road

@@ -61,6 +61,9 @@ android {
             version = "3.22.1"
         }
     }
+    // Exercise the SDK under the shipping target, without a legacy-target dialog.
+    testOptions.targetSdk = libs.versions.targetSdk.get().toInt()
+
     defaultConfig {
         ndk.abiFilters += sdkRoot.resolve("jni").listFiles().orEmpty()
             .filter { it.resolve("liborganicmaps.so").isFile }

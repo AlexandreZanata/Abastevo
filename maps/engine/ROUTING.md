@@ -20,7 +20,7 @@ and voice remain consistent. A single existing preview needs no graph search.
 
 Use the app's NavigationFixPolicy. Reject duplicate or decreasing monotonic
 timestamps, speeds above 90 m/s and displacements above 90 m/s plus both
-accuracy radii and 5 m of slack. Rejected samples must leave all state intact.
+accuracy radii and 5 m of slack. Rejected samples must leave the position and progress intact.
 If the first usable fix is within snapping range of the origin, prefer the
 departure corridor (two snap radii) over later visits to the same street.
 Otherwise allow acquisition mid-route. Then search only the reachable part of
@@ -156,3 +156,46 @@ failure case invokes the pinned SDK's registered rejection callback on an
 attached surface after a real first render. Check that the replacement
 renders, the singleton is retained and a stale callback has no effect.
 This injects the SDK signal, not an actual GPU driver failure.
+
+## B-BR-NAV-04 · Keep guidance tied to the current road and signal
+
+One guidance session owns one monotonic sequence of accepted fixes. Apply
+the speed, time and displacement bounds in B-BR-NAV-02 even while replacing
+the C++ matcher or when a route exceeds its capacity. Replacing the geometry
+must not reset the last accepted fix. Stop clears the sequence. A rejected
+sample cannot move the car, advance the route or repeat an instruction.
+
+Use elapsed sample times to confirm a return to the road. The pinned SDK
+may keep reporting OnRoute while counting missed fixes. During a confirmed
+deviation, unchanged native progress and distance do not count as evidence
+of movement. A gap beyond the 15-second freshness limit breaks agreement.
+Preserve a pending rebuild through RouteNotStarted until OnRoute returns.
+Invalidate the previous geometry on a replacement, and never rebind the
+same replacement twice when its callback precedes the OnRoute update.
+
+During a pause, hide the last maneuver, spoken turn, secondary street and
+cached directions. Consume and discard pending native voice output on a
+pause and on the first reliable fix after a loss, rejection or replacement.
+Resume visible directions on that reliable fix. Never resurface a cached
+progress snapshot past its freshness limit. Preserve the completed share
+of the trip when switching between native and matched progress. After a
+rebuild, scale only the remaining share from the new road position.
+Reject invalid native percentages, distances or times before updating this
+share. The SDK alone announces arrival.
+
+At rest, displacement within the combined uncertainty of the last anchor
+and current fix cannot advance the car. Preserve its heading without a
+credible moving sample. Use a one metre per second margin around automatic
+zoom transitions to prevent alternating camera commands near a threshold.
+When two visits to a retraced street are within snapping range, prefer the
+earlier one unless movement and course both support reaching the reverse leg
+in the elapsed time. Where accuracy distinguishes a separate return carriageway,
+score that lane independently.
+
+BUC-NAV-06. Replay a missed turn, identical SDK status, signal gaps, a route
+replacement with and without a callback, stale fixes across that replacement,
+a stationary car and a return leg after missed samples. Verify that the first
+reliable update restores visual instructions without replaying a stale cue,
+progress never retreats and stopping clears all guidance state. Check both
+the C++ matcher contracts and Kotlin session tests, then repeat the offline
+route and vehicle replays from BUC-NAV-01 and BUC-NAV-02.

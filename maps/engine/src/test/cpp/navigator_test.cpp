@@ -158,6 +158,60 @@ void hysteresis() {
 
 }
 
+void stationaryCar() {
+    Navigator n;
+    assert(n.bind({point(0), point(500)}, 500));
+    auto anchor = feed(n, 1, point(20), 0);
+    assert(close(anchor.traveled, 20));
+    // Each sample has a five metre accuracy radius. Hold until the two no longer overlap.
+    assert(close(feed(n, 2, point(28), 0).traveled, anchor.traveled));
+    auto moving = feed(n, 3, point(32), 0);
+    assert(close(moving.traveled, 32));
+    auto reacquired = feed(n, 22, point(32, 50), 0, 0);
+    assert(!reacquired.snapped && close(reacquired.bearing, moving.bearing));
+}
+
+void cameraBands() {
+    for (int threshold : {6, 16, 26}) {
+        Navigator n;
+        assert(n.bind({point(0), point(5000)}, 5000));
+        auto zoom = feed(n, 1, point(5), threshold - 0.1).zoom;
+        assert(feed(n, 9, point(8 * threshold), threshold + 0.4).zoom == zoom);
+        assert(feed(n, 17, point(16 * threshold), threshold + 1.1).zoom == zoom - 1);
+        assert(feed(n, 25, point(24 * threshold), threshold - 0.3).zoom == zoom - 1);
+        assert(feed(n, 33, point(32 * threshold), threshold - 1.2).zoom == zoom);
+        assert(feed(n, 50, point(49 * threshold), threshold + 0.1).zoom == zoom - 1);
+    }
+}
+
+void retracedStreet() {
+    auto replay = [](int seconds, int speed, int bearing, int east = 58) {
+        Navigator n;
+        assert(n.bind({point(0), point(100), point(0)}, 200));
+        const auto start = n.update({point(64), 2, double(speed), 90, second}, second);
+        assert(start && close(start->traveled, 64));
+        const auto now = (seconds + 1) * second;
+        auto turn = n.update({point(east), 2, double(speed), double(bearing), now}, now);
+        assert(turn && turn->snapped);
+        return *turn;
+    };
+    // A missed U-turn with course and movement in agreement and enough elapsed time.
+    const auto back = replay(4, 20, 270);
+    assert(back.segment == 1 && close(back.traveled, 142));
+    // Do not jump visits on inconsistent course or insufficient time.
+    assert(replay(4, 20, 90).segment == 0);
+    assert(replay(4, 20, 90, 55).segment == 0);
+    assert(replay(4, 10, 270, 55).segment == 0);
+    assert(replay(1, 5, 270).segment == 0);
+
+    // Parallel carriageways seven metres apart are distinct at two metre accuracy.
+    Navigator divided;
+    assert(divided.bind({point(0), point(100), point(100, 7), point(0, 7)}, 207));
+    assert(divided.update({point(64), 2, 20, 90, second}, second));
+    const auto opposite = divided.update({point(70, 7), 2, 20, 270, 5 * second}, 5 * second);
+    assert(opposite && opposite->segment == 2 && close(opposite->traveled, 137));
+}
+
 void benchmark() {
     Navigator n;
     std::vector<Point> road;
@@ -184,6 +238,9 @@ int main(int argc, char**) {
     progress();
     crossings();
     hysteresis();
+    stationaryCar();
+    cameraBands();
+    retracedStreet();
     if (argc > 1) benchmark();
     std::cout << "Road navigation contracts passed\n";
 }

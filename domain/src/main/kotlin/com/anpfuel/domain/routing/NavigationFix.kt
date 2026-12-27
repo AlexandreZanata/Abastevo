@@ -1,5 +1,8 @@
 package com.anpfuel.domain.routing
 
+import com.anpfuel.domain.rule.GeoDistanceRule
+import com.anpfuel.domain.valueobject.GeoCoordinates
+
 /** Ephemeral input: deliberately no generated toString containing GPS. */
 class NavigationFix(
     val latitude: Double, val longitude: Double, val accuracyMeters: Float,
@@ -7,6 +10,7 @@ class NavigationFix(
     val altitudeMeters: Double = 0.0, val speedMetersPerSecond: Float = 0f, val bearingDegrees: Float = 0f,
 )
 object NavigationFixPolicy {
+    private const val MAX_SPEED_MPS = 90.0
     const val MAX_AGE_NANOS = 15_000_000_000L
     fun accepts(fix: NavigationFix, nowNanos: Long): Boolean =
         fix.latitude.isFinite() && fix.longitude.isFinite() && fix.latitude in -90.0..90.0 && fix.longitude in -180.0..180.0 &&
@@ -15,6 +19,20 @@ object NavigationFixPolicy {
             nowNanos - fix.elapsedRealtimeNanos <= MAX_AGE_NANOS && fix.altitudeMeters.isFinite() &&
             fix.speedMetersPerSecond.isFinite() && fix.speedMetersPerSecond >= 0 &&
             fix.bearingDegrees.isFinite() && fix.bearingDegrees in 0f..360f
+
+    /** Session guard independent of the optional, replaceable C++ matcher. */
+    fun acceptsGuidance(fix: NavigationFix, nowNanos: Long, previous: NavigationFix?): Boolean {
+        if (!accepts(fix, nowNanos) || fix.speedMetersPerSecond > MAX_SPEED_MPS) return false
+        if (previous == null) return true
+        if (fix.elapsedRealtimeNanos <= previous.elapsedRealtimeNanos ||
+            !accepts(previous, previous.elapsedRealtimeNanos)) return false
+        val elapsedSeconds = (fix.elapsedRealtimeNanos - previous.elapsedRealtimeNanos) / 1_000_000_000.0
+        val limit = MAX_SPEED_MPS * elapsedSeconds + previous.accuracyMeters + fix.accuracyMeters + 5.0
+        return GeoDistanceRule.distanceMeters(
+            GeoCoordinates.of(previous.latitude, previous.longitude),
+            GeoCoordinates.of(fix.latitude, fix.longitude),
+        ) <= limit
+    }
 }
 data class NavigationProgress(
     val remainingMeters: Double, val seconds: Int, val turnMeters: Double,

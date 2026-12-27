@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.Choreographer
 import android.view.MotionEvent
@@ -42,7 +43,6 @@ import com.anpfuel.domain.routing.NativeRoutePreview
 import com.anpfuel.domain.routing.RoutePoint
 import com.anpfuel.domain.routing.NativeRouteResult
 import com.anpfuel.domain.routing.NavigationFix
-import com.anpfuel.domain.routing.NavigationFixPolicy
 import com.anpfuel.domain.routing.NavigationProgress
 import com.anpfuel.domain.routing.RouteManeuver
 import kotlin.math.atan
@@ -126,8 +126,9 @@ class ComapsMapEngine(
     private var guiding = false
     private var guidanceGeneration = 0L
     private val reroute = RerouteClock()
-    private var lastProgress: NavigationProgress? = null
-    private var receivedGuidanceFix = false
+    private val continuity = GuidanceContinuity()
+    private val receivedGuidanceFix: Boolean
+        get() = driveCamera.latest != null && continuity.hasFreshFix(SystemClock.elapsedRealtimeNanos())
     private var recenterAfterFirstFix = false
     private val driveCamera = DriveCamera()
     private var guidanceSurfaceSize: IntSize? = null
@@ -594,17 +595,25 @@ class ComapsMapEngine(
         lastReadyRequest = null
         readyPreview = null
         cameraKeeper.release()
-        val accepted = routePlanner.buildRoute(request) { result ->
-            if (!guiding) {
+        var delivered = false
+        return routePlanner.buildRoute(request) { result ->
+            if (!guiding && !delivered) {
+                delivered = true
                 lastReadyRequest = request.takeIf { result is NativeRouteResult.Ready }
                 readyPreview = (result as? NativeRouteResult.Ready)?.preview
                 onResult(result)
-            } else if (result is NativeRouteResult.Ready) {
-                navigator.bind(result.preview)
-                routeRevision++
+            } else if (guiding && result is NativeRouteResult.Ready) {
+                replaceGuidanceRoad(result.preview)
             }
         }
-        return accepted
+    }
+
+    private fun replaceGuidanceRoad(preview: NativeRoutePreview?) {
+        if (preview == null) navigator.clear() else navigator.bind(preview)
+        continuity.replacement()
+        reroute.replacementReceived()
+        driveCamera.invalidate()
+        routeRevision++
     }
 
     override fun startGuidance(request: NativeRouteRequest): Boolean {
@@ -637,8 +646,7 @@ class ComapsMapEngine(
             guiding = true
             guidanceGeneration++
             reroute.reset()
-            lastProgress = null
-            receivedGuidanceFix = false
+            continuity.reset()
             driveCamera.clear()
             recenterAfterFirstFix = false
             true
@@ -653,9 +661,11 @@ class ComapsMapEngine(
     override fun feedGuidanceFix(fix: NavigationFix, nowNanos: Long): GuidanceFeed? {
         check(Looper.myLooper() == Looper.getMainLooper()) { "Guidance requires Main" }
         if (!guiding) return null
-        if (!NavigationFixPolicy.accepts(fix, nowNanos)) {
-            return GuidanceFeed(null, routeRevision = routeRevision, unreliableFix = true)
+        if (!continuity.hasFreshFix(nowNanos)) {
+            reroute.interrupt()
+            driveCamera.invalidate()
         }
+        if (!continuity.accept(fix, nowNanos)) return rejectGuidanceFix()
         return try {
             runCatching {
                 if (TrackRecorder.nativeIsTrackRecordingEnabled()) {
@@ -664,12 +674,13 @@ class ComapsMapEngine(
             }
             // The renderer owns the exact screen projection. Never move the raw
             // position onto the planned road before the SDK checks for a detour.
+            val revision = routeRevision
             val match = navigator.update(fix, nowNanos)
-            if (navigator.isBound && match == null) {
-                return GuidanceFeed(null, unreliableFix = true, routeRevision = routeRevision)
-            }
-            val heading = match?.takeIf { it.snapped && !it.offRoute && it.bearingDegrees.isFinite() }
-                ?.bearingDegrees?.toFloat() ?: fix.bearingDegrees
+            if (navigator.isBound && match == null) return rejectGuidanceFix()
+            val heading = match?.takeIf {
+                !reroute.needsGeometry && it.bearingDegrees.isFinite() &&
+                    ((it.snapped && !it.offRoute) || fix.speedMetersPerSecond < 1f)
+            }?.bearingDegrees?.toFloat() ?: fix.bearingDegrees
             NavigationFixBridge.forward(
                 fix.timeMillis,
                 fix.latitude,
@@ -679,74 +690,86 @@ class ComapsMapEngine(
                 fix.speedMetersPerSecond,
                 heading,
             )
-            val snapped = match?.takeIf { it.snapped && !it.offRoute }
-            val frame = if (snapped == null) MapCamera(fix.latitude, fix.longitude, 16)
-                        else MapCamera(snapped.cameraLatitude, snapped.cameraLongitude, snapped.zoom)
-            val align = driveCamera.update(frame, runCatching { Framework.nativeGetDrawScale() }.getOrDefault(0))
-            if (align) alignGuidanceCamera()
-            receivedGuidanceFix = true
-            if (recenterAfterFirstFix) {
-                recenterAfterFirstFix = false
-                resumeGuidanceFollow()
+            if (Framework.nativeIsRouteFinished()) {
+                continuity.interrupt()
+                return GuidanceFeed(null, arrived = true, routeRevision = routeRevision)
             }
-            if (Framework.nativeIsRouteFinished()) return GuidanceFeed(null, arrived = true, routeRevision = routeRevision)
+
+            // Drain the native queue once per update, even when the cue is unsafe to publish.
             val info = Framework.nativeGetRouteFollowingInfo()
-                ?: return GuidanceFeed(null, routeRevision = routeRevision, unreliableFix = true)
             val notifications = Framework.nativeGenerateNotifications(true).orEmpty().toList()
-            var progress = info.toNavigationProgress(notifications)
+            if (info == null) {
+                continuity.interrupt()
+                updateGuidanceCamera(fix, null)
+                val expired = reroute.update(true, true, fix.elapsedRealtimeNanos)
+                return GuidanceFeed(null, routeRevision = routeRevision, deviation = true, rerouteRecoverable = expired)
+            }
+            val progress = info.toNavigationProgress(notifications)
             val state = info.routingSessionState
-            val offRoute = state == RoutingInfo.RoutingSessionState.OffRoute ||
-                state == RoutingInfo.RoutingSessionState.RouteRebuilding ||
+            val onRoute = state == RoutingInfo.RoutingSessionState.OnRoute
+            val rebuilding = state == RoutingInfo.RoutingSessionState.RouteRebuilding ||
                 state == RoutingInfo.RoutingSessionState.RouteNeedsRebuild ||
                 state == RoutingInfo.RoutingSessionState.RouteBuilding ||
                 state == RoutingInfo.RoutingSessionState.NoValidRoute
-            val onRoute = state == RoutingInfo.RoutingSessionState.OnRoute
-            val resumed = reroute.rebuilding && onRoute
-            if (reroute.update(offRoute, !resumed && match?.offRoute == true, nowNanos, onRoute)) {
-                return GuidanceFeed(progress = progress, rerouteRecoverable = true, routeRevision = routeRevision)
-            }
-            if (resumed) {
+            if (onRoute && reroute.needsGeometry) {
                 // Some SDK rebuilds complete without a planning callback.
-                navigator.clear()
-                reroute.reset()
-                routeRevision++
                 val geometry = Framework.nativeGetRouteJunctionPoints(Double.POSITIVE_INFINITY)
                     .orEmpty().map { RoutePoint(it.mLat, it.mLon, "") }
-                val meters = info.distToTarget.meters()
-                if (geometry.size >= 2 && meters > 0) {
-                    navigator.bind(NativeRoutePreview(meters, info.totalTimeInSeconds, geometry, emptyList(), false))
-                }
+                val meters = progress.remainingMeters
+                val replacement = if (geometry.size >= 2 && meters > 0 && meters.isFinite()) {
+                    NativeRoutePreview(meters, info.totalTimeInSeconds, geometry, emptyList(), false)
+                } else null
+                replaceGuidanceRoad(replacement)
             }
-            val matched = !offRoute && !resumed && match != null && match.snapped && !match.offRoute
-            if (matched && match != null) {
-                progress = progress.copy(completionPercent = match.completionPercent.coerceIn(0.0, 100.0))
-            }
-            lastProgress = progress
+
+            // A callback during forwarding or the fallback above invalidates this projection.
+            val current = match?.takeIf { revision == routeRevision }
+            val expired = reroute.update(
+                rebuilding, !onRoute || current?.offRoute == true,
+                fix.elapsedRealtimeNanos, onRoute, progress.completionPercent,
+            )
+            val snapped = current?.takeIf { onRoute && it.snapped && !it.offRoute }
+            updateGuidanceCamera(fix, snapped)
+            if (!onRoute || reroute.pauseForDeviation) return continuity.pause(progress, routeRevision, expired)
+            val visible = continuity.publish(progress, snapped?.completionPercent) ?: return rejectGuidanceFix()
             GuidanceFeed(
-                progress = progress,
-                notifications = notifications,
+                progress = visible,
+                notifications = visible.notifications,
                 directionAfterTurn = info.nextCarDirection?.name,
                 streetAfterTurn = info.nextNextStreet?.takeIf { it.isNotBlank() },
                 routeRevision = routeRevision,
-                matchingRoad = matched,
-                cameraZoom = match?.zoom?.takeIf { matched },
-                deviation = reroute.pauseForDeviation,
+                matchingRoad = snapped != null,
+                cameraZoom = snapped?.zoom,
             )
         } catch (_: Exception) {
-            GuidanceFeed(null, routeRevision = routeRevision, unreliableFix = true)
+            rejectGuidanceFix()
         }
     }
 
-    override fun guidanceProgress(): NavigationProgress? {
-        if (!guiding) return null
-        if (Looper.myLooper() != Looper.getMainLooper()) return lastProgress
-        return try {
-            Framework.nativeGetRouteFollowingInfo()?.toNavigationProgress(emptyList())?.also { lastProgress = it }
-                ?: lastProgress
-        } catch (_: Exception) {
-            lastProgress
+    private fun rejectGuidanceFix(): GuidanceFeed {
+        continuity.interrupt()
+        reroute.interrupt()
+        driveCamera.invalidate()
+        return GuidanceFeed(null, unreliableFix = true, routeRevision = routeRevision)
+    }
+
+    private fun updateGuidanceCamera(fix: NavigationFix, snapped: RoadGuidance?) {
+        val frame = if (snapped == null) {
+            MapCamera(fix.latitude, fix.longitude, 16)
+        } else {
+            MapCamera(snapped.cameraLatitude, snapped.cameraLongitude, snapped.zoom)
+        }
+        if (driveCamera.update(frame, runCatching { Framework.nativeGetDrawScale() }.getOrDefault(0))) {
+            alignGuidanceCamera()
+        }
+        if (recenterAfterFirstFix) {
+            recenterAfterFirstFix = false
+            resumeGuidanceFollow()
         }
     }
+
+    override fun guidanceProgress(): NavigationProgress? =
+        if (guiding) continuity.read(SystemClock.elapsedRealtimeNanos()) else null
 
     override fun setGuidanceViewport(visible: IntRect, surface: IntSize) {
         cameraEpoch++
@@ -826,7 +849,8 @@ class ComapsMapEngine(
     }
 
     override fun guidanceManeuvers(language: String): List<RouteManeuver> =
-        if (!guiding) emptyList() else Framework.nativeGetRouteSteps(language).orEmpty().map {
+        if (guidanceProgress() == null || Looper.myLooper() != Looper.getMainLooper()) emptyList()
+        else Framework.nativeGetRouteSteps(language).orEmpty().map {
             RouteManeuver(it.textualInstruction, it.distMeters, it.toStreetName.orEmpty())
         }
 
@@ -839,8 +863,7 @@ class ComapsMapEngine(
         guiding = false
         guidanceRequest = null
         reroute.reset()
-        lastProgress = null
-        receivedGuidanceFix = false
+        continuity.reset()
         driveCamera.clear()
         recenterAfterFirstFix = false
         if (!initialized) return
