@@ -492,4 +492,7 @@ for all stations, plus the round-trip detour the driver enters separately
 for each. Compare with B-BR-HOME-SAVINGS-02, including negative results.
 Order comparable rows by descending net savings, then most recent survey
 date and stable station identity. Keep incomplete rows visible after these
-without inventing zero detours. Show both posted and personal prices.
+without inventing zero detours, ordered by what the driver would pay per
+litre: the personal price when there is one, otherwise the posted price, with
+undated quotes last. Show both posted and personal prices. Name a loss after
+the detour as more expensive, with its positive amount, never as a saving.

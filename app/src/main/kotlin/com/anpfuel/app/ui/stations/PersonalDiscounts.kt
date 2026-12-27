@@ -53,6 +53,7 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeParseException
 import java.util.Locale
+import kotlin.math.absoluteValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -64,6 +65,12 @@ private fun DiscountPayment.label() = when (this) {
     DiscountPayment.FUEL_CARD -> R.string.enterprise_fuelings_payment_fuel_card
     DiscountPayment.APP -> R.string.map_sheet_condition_app
     DiscountPayment.AGREEMENT -> R.string.discount_agreement
+}
+
+internal fun netSuffix(net: Long): Int = when {
+    net > 0 -> R.string.detour_net_saving_suffix
+    net < 0 -> R.string.detour_net_loss_suffix
+    else -> R.string.detour_net_tie_suffix
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -179,7 +186,9 @@ private fun DiscountList(rows: Map<String, StationPriceUiModel>, fuel: FuelProdu
                     Text(stringResource(R.string.discount_distance, km))
                     val net = offer.net
                     if (net != null) {
-                        Text(stringResource(R.string.discount_net, format(net)), style = MaterialTheme.typography.titleMedium)
+                        // The words carry the sign: a loss must not read as a saving with a minus in front.
+                        val result = format(net.absoluteValue) + " " + stringResource(netSuffix(net))
+                        Text(stringResource(R.string.discount_net, result), style = MaterialTheme.typography.titleMedium)
                     } else if (row.collectedAtLabel != null) {
                         Text(stringResource(R.string.detour_status_incomplete))
                     }

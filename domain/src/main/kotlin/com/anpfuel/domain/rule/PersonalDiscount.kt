@@ -83,6 +83,8 @@ object DiscountComparison {
             PersonalQuote(row, personal, net)
         }.sortedWith(
             compareByDescending<PersonalQuote> { it.net }
+                .thenBy { it.net == null && (it.quote.date == null || it.quote.date > today) }
+                .thenBy { if (it.net == null) it.personal ?: it.quote.cents else 0 }
                 .thenByDescending { it.quote.date }
                 .thenBy { it.quote.id },
         )
