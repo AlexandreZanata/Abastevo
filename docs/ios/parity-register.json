@@ -23,9 +23,9 @@
         "AnpFuelShell/AppStateViewModel"
       ],
       "reviewed": {
-        "change": "2a6871b700c7",
+        "change": "8251a671a9ff",
         "as": "pending",
-        "why": "Implement optional local crash capture, one-time consent, sanitized delivery and expiry on iOS. Keep collection disabled until privacy approval."
+        "why": "Recover from invalid or unreadable preference fields at startup. Resolve language without replacing unrelated saved settings."
       }
     },
     "terms": {
@@ -351,7 +351,7 @@
       ],
       "acceptance": "Ranking, voto repetido, publicação própria e denúncia.",
       "reviewed": {
-        "change": "7bfe70503470",
+        "change": "e0c30878e5d4",
         "as": "pending",
         "why": "Keep offline station feedback visible only to the signed-in author, including pending states and cancellation on account change."
       }
@@ -381,7 +381,12 @@
         "PortableOcrAndFraming",
         "PortablePhotoFlow"
       ],
-      "acceptance": "Câmera real, recusa, OCR, sanitização e falha de envio."
+      "acceptance": "Câmera real, recusa, OCR, sanitização e falha de envio.",
+      "reviewed": {
+        "change": "f4574a7e495b",
+        "as": "pending",
+        "why": "Keep text recognition off the launch path and verify concurrent camera and receipt use without blocking the main thread or processing images before consent."
+      }
     },
     "my-contributions": {
       "android": [
@@ -457,7 +462,12 @@
         "ForumJourneys",
         "ForumLive"
       ],
-      "acceptance": "Paginação, busca, escopo regional e reconexão."
+      "acceptance": "Paginação, busca, escopo regional e reconexão.",
+      "reviewed": {
+        "change": "799077f405a3",
+        "as": "pending",
+        "why": "Refresh the forum when city, filters or membership change. Preserve the selected topic and edits, ignore superseded replies and validate municipality codes."
+      }
     },
     "forum-topic": {
       "android": [
@@ -494,7 +504,12 @@
         "ForumTopicCheck",
         "ForumJourneys"
       ],
-      "acceptance": "Nova publicação, moderação, revisão e conflito."
+      "acceptance": "Nova publicação, moderação, revisão e conflito.",
+      "reviewed": {
+        "change": "9fad95d217aa",
+        "as": "pending",
+        "why": "Preserve draft and error state across interrupted requests. Validate the selected municipality before sending and publish only once."
+      }
     },
     "blocked-users": {
       "android": [
@@ -568,9 +583,9 @@
       ],
       "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
       "reviewed": {
-        "change": "a5f7c1b0e688",
+        "change": "b7b407721505",
         "as": "pending",
-        "why": "Show dated offline station pins from a downloaded state and request fresh station details only on selection."
+        "why": "Check the vehicle position at low speeds, stable zoom, fresh turns after signal loss and recoverable recalculation. Reserve a visible road area in landscape."
       }
     },
     "navigation": {
@@ -632,7 +647,12 @@
         "SavedMapFile",
         "DriverReminders"
       ],
-      "acceptance": "Favoritos, alerta Premium, importação e restauração."
+      "acceptance": "Favoritos, alerta Premium, importação e restauração.",
+      "reviewed": {
+        "change": "452158b99081",
+        "as": "pending",
+        "why": "Provide reachable saved plans from the map at large text sizes. Check account continuity before importing, confirming a deleted item or exporting. Refuse failed writes and reads without exposing another user's content."
+      }
     },
     "charging": {
       "android": [
@@ -823,7 +843,7 @@
       ],
       "acceptance": "Turno manual, perda de sinal, tela bloqueada e parada.",
       "reviewed": {
-        "change": "df64b2a06d8c",
+        "change": "de9a4dae7fbf",
         "as": "pending",
         "why": "Add the local take-home estimate editor, shift start date, goal progress, break-even rate and explicit save and clear controls."
       }
@@ -848,7 +868,12 @@
         "DriverPhotoCrop",
         "OwnerDriverStore"
       ],
-      "acceptance": "Perfil público, foto removida e acesso de visitante."
+      "acceptance": "Perfil público, foto removida e acesso de visitante.",
+      "reviewed": {
+        "change": "9bf39f0dd727",
+        "as": "pending",
+        "why": "Discard stale avatar and premium updates after the active profile changes."
+      }
     },
     "account": {
       "android": [
@@ -867,7 +892,12 @@
         "AccountAccess",
         "AccountDataExport"
       ],
-      "acceptance": "Reautenticar, trocar e-mail, exportar e apagar a conta."
+      "acceptance": "Reautenticar, trocar e-mail, exportar e apagar a conta.",
+      "reviewed": {
+        "change": "04ea26a4eb22",
+        "as": "pending",
+        "why": "Bind confirmation and completion of account actions to the current session. Check pending company work against the initiating member."
+      }
     },
     "sign-in": {
       "android": [
@@ -888,7 +918,12 @@
         "PortableAuthFlow",
         "AccountAccess"
       ],
-      "acceptance": "Apple, Google, chave, vínculo, cancelamento e recuperação."
+      "acceptance": "Apple, Google, chave, vínculo, cancelamento e recuperação.",
+      "reviewed": {
+        "change": "ef2e36df84ad",
+        "as": "pending",
+        "why": "Keep confirmation, owner and credentials consistent across account changes, simultaneous requests and canceled operations."
+      }
     },
     "premium": {
       "android": [
@@ -952,7 +987,12 @@
         "AccountDataExport",
         "PublishedDocuments"
       ],
-      "acceptance": "Exportação parcial, revogação e exclusão."
+      "acceptance": "Exportação parcial, revogação e exclusão.",
+      "reviewed": {
+        "change": "b4ea6c50cbbe",
+        "as": "pending",
+        "why": "Keep the complete consent document and its independent decision controls reachable at double text size in short windows."
+      }
     },
     "settings": {
       "android": [
@@ -969,7 +1009,12 @@
       "suites": [
         "DomainAndFeatures"
       ],
-      "acceptance": "Tema, idioma do sistema, rede, retenção e limpeza."
+      "acceptance": "Tema, idioma do sistema, rede, retenção e limpeza.",
+      "reviewed": {
+        "change": "9c461848cf00",
+        "as": "pending",
+        "why": "Keep the map engine, applicable license, upstream notice, data credit and corresponding sources readable offline under About."
+      }
     },
     "help": {
       "android": [
@@ -1021,7 +1066,12 @@
       "suites": [
         "ArcadeGames"
       ],
-      "acceptance": "Controles, pausa, retomada e pontuação."
+      "acceptance": "Controles, pausa, retomada e pontuação.",
+      "reviewed": {
+        "change": "d85976063f19",
+        "as": "different",
+        "why": "Frame callback dispatch and deterministic time in Android tests."
+      }
     },
     "notifications": {
       "android": [
@@ -1049,7 +1099,12 @@
         "AdvancedAlerts",
         "PriceRadar"
       ],
-      "acceptance": "Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta."
+      "acceptance": "Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta.",
+      "reviewed": {
+        "change": "5bb55a9605fd",
+        "as": "pending",
+        "why": "Scope the inbox, replies and system notices to the active signed-in session and discard stale refreshes, including across sign-out."
+      }
     },
     "update-notice": {
       "android": [
@@ -1258,7 +1313,7 @@
       ],
       "acceptance": "Aviso de registro devolvido e recusado, mais de uma página e troca de empresa.",
       "reviewed": {
-        "change": "5ad54bb3e013",
+        "change": "acd634bdbff7",
         "as": "pending",
         "why": "Show unread counts for the selected membership and resolve own returned expenses, fuelings and trips from a list or notice."
       }
@@ -1315,9 +1370,9 @@
         "StationComparison"
       ],
       "reviewed": {
-        "change": "92a9b5e36f65",
-        "as": "equivalent",
-        "why": "RadarSurvey.swift already reads the survey week and coverage.stationsWithPrice of the city ranking; URLSession repeats by itself a GET whose kept connection the server had closed, only Android turned that off; the help report files touched here belong to the unit helpdesk"
+        "change": "12bc2f79ca7e",
+        "as": "pending",
+        "why": "Import a complete valid survey and expose it atomically. Preserve the previous data across invalid weeks, disk errors or interruption."
       }
     },
     "rules-savings": {
@@ -1443,7 +1498,12 @@
         "PortableLocation",
         "PortableLocationRecovery",
         "LocationSignals"
-      ]
+      ],
+      "reviewed": {
+        "change": "225359f1dfaf",
+        "as": "different",
+        "why": "Room FTS index rebuild and row import form one transaction on Android."
+      }
     },
     "rules-stations": {
       "android": [
@@ -1531,7 +1591,12 @@
         "PortablePhoto",
         "PortablePhotoFlow",
         "PortableOutboxAndSync"
-      ]
+      ],
+      "reviewed": {
+        "change": "772a10fbca31",
+        "as": "pending",
+        "why": "Apply a delivery result only to the original attempt and revision, including final refusals after a retry."
+      }
     },
     "rules-price-board": {
       "android": [
@@ -1549,7 +1614,12 @@
       "suites": [
         "FuelBoardOcr",
         "PortableOcrAndFraming"
-      ]
+      ],
+      "reviewed": {
+        "change": "1fbea97fa2bb",
+        "as": "pending",
+        "why": "Verify on-demand text recognition and lifetime of image buffers in live camera and photo flows, including failed first use and concurrent client creation."
+      }
     },
     "rules-community": {
       "android": [
@@ -1604,9 +1674,9 @@
         "DriverRankingActions"
       ],
       "reviewed": {
-        "change": "047298177aa6",
+        "change": "028d4f150616",
         "as": "pending",
-        "why": "Match durable, encrypted station feedback retries, idempotent delivery and removal on account or session changes."
+        "why": "Require the current delivery attempt when recording a final result. Keep each retry idempotent and scoped to the original account."
       }
     },
     "rules-forum": {
@@ -1865,9 +1935,9 @@
         "SavedMapStore"
       ],
       "reviewed": {
-        "change": "cce6192e88cf",
+        "change": "27ce1fb764d0",
         "as": "pending",
-        "why": "Check the national station manifest, state and storage budgets, recovery on restart and stale data on iPhone."
+        "why": "Preserve consistency of saved route points and include monotonic sample checks, road matching, signal loss and reroute recovery on iPhone."
       }
     },
     "rules-charging": {
@@ -1972,7 +2042,12 @@
         "AdvancedAlerts",
         "DriverReminders",
         "PriceRadar"
-      ]
+      ],
+      "reviewed": {
+        "change": "427214734e74",
+        "as": "pending",
+        "why": "Keep cached inbox pages in the current authenticated session and clear them on sign-out. Release pending system notices only for the matching session."
+      }
     },
     "rules-contributors": {
       "android": [
@@ -2061,9 +2136,9 @@
         "FirstSurveyDownload"
       ],
       "reviewed": {
-        "change": "4c5f11dd2d1e",
+        "change": "1d7cf351dbf5",
         "as": "pending",
-        "why": "Store one estimate per vehicle and owner or guest, and device-local discount preferences. Support removal, concurrent edits and storage failures without backup or sync."
+        "why": "Preserve previously saved preferences when selecting the initial language. Avoid automatic downloads when the preference is unreadable."
       }
     },
     "rules-coins": {
@@ -2381,6 +2456,13 @@
       ]
     },
     {
+      "unit": "app-start",
+      "state": "pending",
+      "what": "Recover from invalid or unreadable preference fields at startup. Resolve language without replacing unrelated saved settings.",
+      "risk": "medium",
+      "since": "79cd10795"
+    },
+    {
       "unit": "terms",
       "state": "different",
       "what": "Who refuses the terms stays on the page of the terms.",
@@ -2593,6 +2675,13 @@
     },
     {
       "unit": "contribution",
+      "state": "pending",
+      "what": "Keep text recognition off the launch path and verify concurrent camera and receipt use without blocking the main thread or processing images before consent.",
+      "risk": "medium",
+      "since": "79cd10795"
+    },
+    {
+      "unit": "contribution",
       "state": "different",
       "what": "Saving the reviewed local prices has no intermediate waiting message.",
       "why": "The local iPhone submission runs synchronously. Failures and retries have separate messages.",
@@ -2624,6 +2713,13 @@
       ]
     },
     {
+      "unit": "forum",
+      "state": "pending",
+      "what": "Refresh the forum when city, filters or membership change. Preserve the selected topic and edits, ignore superseded replies and validate municipality codes.",
+      "risk": "medium",
+      "since": "79cd10795"
+    },
+    {
       "unit": "forum-topic",
       "state": "different",
       "what": "The state of a topic and the order of the answers are menus of the system, and a shared text carries the address of the site.",
@@ -2635,6 +2731,13 @@
       "ios_texts": [
         "android.forum_sort_label"
       ]
+    },
+    {
+      "unit": "forum-form",
+      "state": "pending",
+      "what": "Preserve draft and error state across interrupted requests. Validate the selected municipality before sending and publish only once.",
+      "risk": "medium",
+      "since": "79cd10795"
     },
     {
       "unit": "map",
@@ -2667,6 +2770,13 @@
       "what": "Show dated offline station pins from a downloaded state and request fresh station details only on selection.",
       "risk": "medium",
       "since": "76a6bdcfe"
+    },
+    {
+      "unit": "map",
+      "state": "pending",
+      "what": "Check the vehicle position at low speeds, stable zoom, fresh turns after signal loss and recoverable recalculation. Reserve a visible road area in landscape.",
+      "risk": "high",
+      "since": "79cd10795"
     },
     {
       "unit": "map",
@@ -2731,6 +2841,13 @@
       "kinds": [
         "loading"
       ]
+    },
+    {
+      "unit": "saved-places",
+      "state": "pending",
+      "what": "Provide reachable saved plans from the map at large text sizes. Check account continuity before importing, confirming a deleted item or exporting. Refuse failed writes and reads without exposing another user's content.",
+      "risk": "high",
+      "since": "79cd10795"
     },
     {
       "unit": "saved-places",
@@ -2859,6 +2976,20 @@
       "since": "910ac628a"
     },
     {
+      "unit": "profile",
+      "state": "pending",
+      "what": "Discard stale avatar and premium updates after the active profile changes.",
+      "risk": "medium",
+      "since": "79cd10795"
+    },
+    {
+      "unit": "account",
+      "state": "pending",
+      "what": "Bind confirmation and completion of account actions to the current session. Check pending company work against the initiating member.",
+      "risk": "high",
+      "since": "79cd10795"
+    },
+    {
       "unit": "account",
       "state": "not applicable",
       "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
@@ -2866,6 +2997,13 @@
       "texts": [
         "auth_google"
       ]
+    },
+    {
+      "unit": "sign-in",
+      "state": "pending",
+      "what": "Keep confirmation, owner and credentials consistent across account changes, simultaneous requests and canceled operations.",
+      "risk": "high",
+      "since": "79cd10795"
     },
     {
       "unit": "sign-in",
@@ -2919,12 +3057,26 @@
     },
     {
       "unit": "privacy",
+      "state": "pending",
+      "what": "Keep the complete consent document and its independent decision controls reachable at double text size in short windows.",
+      "risk": "medium",
+      "since": "79cd10795"
+    },
+    {
+      "unit": "privacy",
       "state": "different",
       "what": "The rights of a person are translated in the languages where Android still shows English.",
       "why": "The better text stays; Android can follow",
       "differs": [
         "privacy_rights_body"
       ]
+    },
+    {
+      "unit": "settings",
+      "state": "pending",
+      "what": "Keep the map engine, applicable license, upstream notice, data credit and corresponding sources readable offline under About.",
+      "risk": "medium",
+      "since": "79cd10795"
     },
     {
       "unit": "settings",
@@ -3058,6 +3210,12 @@
     },
     {
       "unit": "games",
+      "state": "different",
+      "what": "Frame callback dispatch and deterministic time in Android tests.",
+      "why": "The iOS implementation uses its own rendering clock. Game controls, physics and scoring remain unchanged."
+    },
+    {
+      "unit": "games",
       "state": "not applicable",
       "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
       "why": "The system shows them",
@@ -3074,6 +3232,13 @@
       "texts": [
         "helpdesk_notification_title"
       ]
+    },
+    {
+      "unit": "notifications",
+      "state": "pending",
+      "what": "Scope the inbox, replies and system notices to the active signed-in session and discard stale refreshes, including across sign-out.",
+      "risk": "high",
+      "since": "79cd10795"
     },
     {
       "unit": "notifications",
@@ -3229,6 +3394,13 @@
       ]
     },
     {
+      "unit": "rules-official-prices",
+      "state": "pending",
+      "what": "Import a complete valid survey and expose it atomically. Preserve the previous data across invalid weeks, disk errors or interruption.",
+      "risk": "high",
+      "since": "79cd10795"
+    },
+    {
       "unit": "rules-savings",
       "state": "pending",
       "what": "Apply the largest valid non-stacking personal discount by station or brand, exclude independent brands, and rank dated quotes by net savings after detour.",
@@ -3236,11 +3408,38 @@
       "since": "9a26d7fc2"
     },
     {
+      "unit": "rules-city",
+      "state": "different",
+      "what": "Room FTS index rebuild and row import form one transaction on Android.",
+      "why": "The iPhone does not run the Room seeder. Verify the native city index separately during an interrupted install."
+    },
+    {
+      "unit": "rules-contribution",
+      "state": "pending",
+      "what": "Apply a delivery result only to the original attempt and revision, including final refusals after a retry.",
+      "risk": "high",
+      "since": "79cd10795"
+    },
+    {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "Verify on-demand text recognition and lifetime of image buffers in live camera and photo flows, including failed first use and concurrent client creation.",
+      "risk": "medium",
+      "since": "79cd10795"
+    },
+    {
       "unit": "rules-community",
       "state": "pending",
       "what": "Match durable, encrypted station feedback retries, idempotent delivery and removal on account or session changes.",
       "risk": "medium",
       "since": "a883228a7"
+    },
+    {
+      "unit": "rules-community",
+      "state": "pending",
+      "what": "Require the current delivery attempt when recording a final result. Keep each retry idempotent and scoped to the original account.",
+      "risk": "high",
+      "since": "79cd10795"
     },
     {
       "unit": "rules-account",
@@ -3271,6 +3470,13 @@
       "since": "76a6bdcfe"
     },
     {
+      "unit": "rules-map",
+      "state": "pending",
+      "what": "Preserve consistency of saved route points and include monotonic sample checks, road matching, signal loss and reroute recovery on iPhone.",
+      "risk": "high",
+      "since": "79cd10795"
+    },
+    {
       "unit": "rules-notifications",
       "state": "pending",
       "what": "Reading the helpdesk.reply item of the personal inbox; today the iPhone skips it.",
@@ -3278,11 +3484,25 @@
       "since": "2bdf342df"
     },
     {
+      "unit": "rules-notifications",
+      "state": "pending",
+      "what": "Keep cached inbox pages in the current authenticated session and clear them on sign-out. Release pending system notices only for the matching session.",
+      "risk": "high",
+      "since": "79cd10795"
+    },
+    {
       "unit": "rules-settings",
       "state": "pending",
       "what": "Store one estimate per vehicle and owner or guest, and device-local discount preferences. Support removal, concurrent edits and storage failures without backup or sync.",
       "risk": "medium",
       "since": "8ef87b846"
+    },
+    {
+      "unit": "rules-settings",
+      "state": "pending",
+      "what": "Preserve previously saved preferences when selecting the initial language. Avoid automatic downloads when the preference is unreadable.",
+      "risk": "medium",
+      "since": "79cd10795"
     }
   ],
   "look": {
