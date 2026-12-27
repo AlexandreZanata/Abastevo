@@ -2,8 +2,10 @@ package com.anpfuel.app.startup
 
 import android.Manifest
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -62,14 +65,30 @@ class AppJourneyDeviceTest {
         ActivityScenario.launch(MainActivity::class.java).use { app ->
             val back = { app.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
             open(text(R.string.nav_stations))
-            open(STATION)
+            stationRow().performClick()
             see(hasText("RUA MODELO", substring = true, ignoreCase = true))
             back()
-            see(hasText(STATION, ignoreCase = true))
+            stationRow()
             back()
             open(text(R.string.home_hero_contribute))
             see(hasTestTag("station-query"))
         }
+    }
+
+    private fun stationRow(): androidx.compose.ui.test.SemanticsNodeInteraction {
+        // The source and discounts can fill the remaining height. The first station
+        // does not enter the semantics tree until its lazy list composes that row.
+        val row = hasText(STATION, ignoreCase = true) and hasClickAction()
+        compose.waitUntil("The station is reachable in the offline list", 60_000) {
+            try {
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(row)
+                true
+            } catch (_: AssertionError) {
+                // The Room flow may still be replacing the loading items.
+                false
+            }
+        }
+        return compose.onNode(row).assertIsDisplayed()
     }
 
     private fun text(id: Int) = context.getString(id)

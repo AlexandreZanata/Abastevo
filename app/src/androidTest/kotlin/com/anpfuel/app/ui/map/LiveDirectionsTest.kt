@@ -3,7 +3,6 @@ package com.anpfuel.app.ui.map
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -17,13 +16,14 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.LayoutDirection
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.then
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -69,8 +69,18 @@ class LiveDirectionsTest {
     private fun show(large: Boolean = false, wide: Boolean = false) {
         compose.setContent {
             AnpFuelTheme(darkTheme = large) {
-                CompositionLocalProvider(LocalDensity provides Density(1f, if (large) 2f else 1f)) {
-                    Box(if (wide) Modifier.size(600.dp, 320.dp) else Modifier.size(320.dp, 560.dp)) {
+                // Scale the window with the device. A fake mdpi density subtracts
+                // the host's physical cutout and navigation bars from a 320 px box.
+                val size = if (wide) DpSize(600.dp, 320.dp) else DpSize(320.dp, 560.dp)
+                DeviceConfigurationOverride(
+                    DeviceConfigurationOverride.ForcedSize(size) then
+                        DeviceConfigurationOverride.FontScale(if (large) 2f else 1f),
+                ) {
+                    val metrics = LocalDensity.current
+                    Box(Modifier.fillMaxSize().testTag("guidance-test-window")) {
+                        SideEffect {
+                            check(!large || metrics.fontScale == 2f)
+                        }
                         overlay()
                     }
                 }
@@ -104,6 +114,7 @@ class LiveDirectionsTest {
 
     @Test fun landscapeAtDoubleFontLeavesTheMapClearAndEveryCameraActionReachable() {
         show(large = true, wide = true)
+        compose.onNodeWithTag("guidance-test-window").assertWidthIsEqualTo(600.dp).assertHeightIsEqualTo(320.dp)
         compose.onNodeWithTag("guidance-side-panel").assertIsDisplayed()
         compose.onNodeWithTag("guidance-turn-distance", useUnmergedTree = true).assertIsDisplayed()
         compose.waitUntil(10_000) { visible != null }
