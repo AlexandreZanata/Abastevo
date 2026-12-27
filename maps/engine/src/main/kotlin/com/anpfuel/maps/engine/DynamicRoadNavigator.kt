@@ -4,6 +4,7 @@ import androidx.annotation.Keep
 import com.anpfuel.domain.routing.NativeRoutePreview
 import com.anpfuel.domain.routing.NavigationFix
 import com.anpfuel.domain.routing.NavigationFixPolicy
+import kotlin.math.abs
 
 /** Ephemeral display output. Do not put positions into generated toString methods. */
 class RoadGuidance internal constructor(values: DoubleArray) {
@@ -43,6 +44,13 @@ internal fun NavigationFix.isStoppedBeside(match: RoadGuidance?): Boolean = matc
     match.lateralMeters <= maxOf(SDK_MATCHING_METERS, accuracyMeters.toDouble())
 
 private const val SDK_MATCHING_METERS = 30.0
+
+/**
+ * The SDK describes another place of this road. Both lengths come from distances rounded by up to 5%.
+ * A relocated car that is not matched yet still has its old place here, so there is nothing to compare.
+ */
+internal fun RoadGuidance.isElsewhere(nativeRemainingMeters: Double, relocated: Boolean): Boolean =
+    (snapped || !relocated) && abs(remainingMeters - nativeRemainingMeters) > 100 + 0.1 * maxOf(remainingMeters, nativeRemainingMeters)
 
 /** One active car preview per owner. Rebind on rebuild and close on teardown. */
 class DynamicRoadNavigator : AutoCloseable {

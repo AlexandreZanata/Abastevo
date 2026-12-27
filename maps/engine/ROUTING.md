@@ -31,6 +31,14 @@ reference. It takes the first passage from that leg onward that is within the
 snap radius and agrees with the measured course, and only then an earlier one.
 A stopped car beside two passages of the same street has no course. Show its
 observed position until it moves instead of choosing a leg.
+The SDK never returns to an earlier edge of its road. If the wrong place lay
+ahead on the route, the SDK keeps describing that place until it rebuilds. When
+its remaining distance still differs from the relocated and matched car, beyond
+the rounding of both distances, show recalculation instead of the instruction of
+the old place, also for a stopped car. End this when the SDK progress advances,
+both distances agree again or a rebuilt road arrives. The first SDK progress
+after a relocation can be lower, and it is the reference for later
+confirmations.
 If the first usable fix is within snapping range of the origin, prefer the
 departure corridor (two snap radii) over later visits to the same street.
 For a moving first fix shared by two close parallel legs, prefer the earlier
@@ -95,8 +103,9 @@ saved browsing camera untouched. Resume browsing updates after guidance.
 
 Replay generated fixes over both synthetic paths and a real offline CoMaps
 preview. Check order, repeated junctions, turns, duplicates, stale fixes,
-a first position 3 km away, a position frozen for a minute, a single jump,
-camera movement, distance, deviation recovery, missing routes and disposal.
+a first position 3 km away, beside the road and on it further ahead, a position
+frozen for a minute, a single jump, camera movement, distance, deviation
+recovery, missing routes and disposal.
 Report timings and counts only. Benchmark results depend on hardware.
 
 ### Reproduce

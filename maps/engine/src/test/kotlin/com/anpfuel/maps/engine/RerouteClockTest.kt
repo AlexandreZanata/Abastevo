@@ -131,6 +131,86 @@ class RerouteClockTest {
         assertFalse(NavigationFix(0.0, 0.0, 5f, 1L, 1L).isStoppedBeside(null))
     }
 
+    @Test fun afterARelocationTheInstructionOfTheOldPlaceIsNotShown() {
+        val second = 1_000_000_000L
+        val timer = RerouteClock()
+        fun paused(
+            t: Long, percent: Double, misplaced: Boolean, relocated: Boolean = false,
+            onRoute: Boolean = true, rebuild: Boolean = false, stationary: Boolean = false,
+        ): Boolean {
+            timer.update(rebuild, !onRoute, t * second, onRoute, percent, stationary, relocated, misplaced)
+            return timer.pauseForDeviation
+        }
+        // Distances alone never pause a normal trip.
+        assertFalse(paused(1, 50.0, misplaced = true))
+        // The SDK stays at the wrong place 3 km ahead until it rebuilds, whether the car moves or not.
+        assertTrue(paused(4, 50.0, misplaced = true, relocated = true))
+        assertTrue(paused(5, 50.0, misplaced = true))
+        assertTrue(paused(6, 50.0, misplaced = true, stationary = true))
+        assertTrue(paused(7, 50.0, misplaced = false, onRoute = false, rebuild = true))
+        timer.replacementReceived()
+        assertFalse(paused(8, 50.1, misplaced = false))
+        assertFalse(paused(9, 50.1, misplaced = true))
+
+        // Agreement or progress of the SDK ends it at once.
+        timer.reset()
+        assertFalse(paused(1, 50.0, misplaced = false))
+        assertTrue(paused(4, 50.0, misplaced = true, relocated = true))
+        assertFalse(paused(5, 50.0, misplaced = false))
+        assertFalse(paused(6, 50.0, misplaced = true))
+        assertTrue(paused(9, 50.0, misplaced = true, relocated = true))
+        assertFalse(paused(10, 50.2, misplaced = true))
+        // The progress of the wrong place can arrive together with the relocation.
+        timer.reset()
+        assertFalse(paused(1, 0.0, misplaced = false))
+        assertTrue(paused(4, 50.0, misplaced = true, relocated = true))
+        assertTrue(paused(5, 50.0, misplaced = true))
+        // A wrong place beside the road does not delay the instruction.
+        timer.reset()
+        assertFalse(paused(1, 0.0, misplaced = false))
+        assertFalse(paused(4, 1.0, misplaced = false, relocated = true))
+        // It cannot stay on screen forever either.
+        timer.reset()
+        assertFalse(paused(1, 50.0, misplaced = false))
+        assertFalse(timer.update(false, false, 4 * second, true, 50.0, false, true, true))
+        assertTrue(timer.update(false, false, 65 * second, true, 50.0, false, false, true))
+    }
+
+    @Test fun progressAfterARelocationConfirmsTheRoadFromItsNewPlace() {
+        val second = 1_000_000_000L
+        // The SDK answer can arrive one update later than the relocation.
+        for (late in listOf(false, true)) {
+            val timer = RerouteClock()
+            fun paused(t: Long, percent: Double, relocated: Boolean = false, misplaced: Boolean = false, off: Boolean = true): Boolean {
+                timer.update(false, off, t * second, true, percent, false, relocated, misplaced)
+                return timer.pauseForDeviation
+            }
+            assertFalse(paused(1, 50.0, off = false))
+            assertEquals(late, paused(4, if (late) 50.0 else 1.0, relocated = true, misplaced = late, off = false))
+            assertFalse(paused(5, 1.1, off = false))
+            assertTrue(paused(6, 1.2))
+            assertTrue(paused(7, 1.3))
+            assertFalse(paused(8, 1.4))
+        }
+    }
+
+    @Test fun distancesOfTheSamePlaceMayDifferByTheirRounding() {
+        fun apart(matched: Double, sdk: Double, snapped: Boolean = true, relocated: Boolean = false) =
+            RoadGuidance(DoubleArray(15).also { it[4] = matched; if (snapped) it[14] = 1.0 }).isElsewhere(sdk, relocated)
+        assertFalse(apart(60.0, 0.0))
+        assertFalse(apart(5_940.0, 5_900.0))
+        assertFalse(apart(10_490.0, 10_000.0))
+        assertFalse(apart(104_900.0, 100_000.0))
+        assertTrue(apart(5_970.0, 3_000.0))
+        assertTrue(apart(3_000.0, 5_970.0))
+        assertTrue(apart(700.0, 300.0))
+        assertFalse(apart(700.0, Double.NaN))
+        // Relocated beside the road, the matcher has no new place yet. The SDK, with its wider limit, may be right.
+        assertTrue(apart(5_970.0, 3_000.0, relocated = true))
+        assertFalse(apart(5_970.0, 3_000.0, snapped = false, relocated = true))
+        assertTrue(apart(5_970.0, 3_000.0, snapped = false))
+    }
+
     @Test fun aCallbackAndFallbackCannotBothReplaceTheSameRoad() {
         val timer = RerouteClock()
         timer.update(true, false, 1L)
