@@ -20,6 +20,19 @@ test('both tutorial hubs and all steps are available in their languages without 
     const readPage = (route) => fs.readFileSync(path.join(outDir, site.registry.get(route).outputRel), 'utf8');
     const sitemap = fs.readFileSync(path.join(outDir, 'sitemap.xml'), 'utf8');
 
+    const account = '/como-usar/conta-e-privacidade/';
+    for (const [route, labels] of [
+      [account, ['Entrar com a chave', 'Perfil', 'Gerenciar conta', 'Vincular Google', 'Perdi minha chave']],
+      [site.localizedRoute(account, 'en'), ['Sign in with key', 'Profile', 'Manage account', 'Link Google', 'I lost my key']],
+      [site.localizedRoute(account, 'es'), ['Entrar con la clave', 'Perfil', 'Gestionar cuenta', 'Vincular Google', 'Perdí mi clave']],
+    ]) {
+      const step = readPage(route).match(/<li [^>]*id="tu13-s4"[^>]*>([\s\S]*?)<\/li>/)?.[1];
+      const recovery = step?.match(/<details class="lesson-recovery">([\s\S]*?)<\/details>/)?.[1];
+      assert.ok(recovery, 'Missing account recovery instructions on ' + route);
+      assert.deepEqual([...recovery.matchAll(/“([^”]+)”/g)].map(([, label]) => label), labels,
+        'Account recovery follows the controls in the app on ' + route);
+    }
+
     for (const [code, hub, screenshot] of [
       ['en', '/en/how-to/', 'View original screenshot (Portuguese)'],
       ['es', '/es/como-usar/', 'Ver captura original (en portugués)'],

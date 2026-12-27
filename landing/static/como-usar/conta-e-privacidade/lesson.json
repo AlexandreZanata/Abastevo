@@ -103,7 +103,7 @@
       "instructionPtBr": "Se aparecer \"Continuar com o Google\", escolha sua Conta Google e confirme o \"Nome público\" no primeiro acesso. Para usar e-mail, toque em \"Criar conta por e-mail\", informe \"Nome público\" e \"E-mail\" e toque em \"Enviar código\". Digite o código de 6 dígitos recebido e toque em \"Verificar código\".",
       "controlLabelPtBr": "Criar conta por e-mail",
       "expectedPtBr": "Seu nome aparece no fórum e nos comentários. Seu e-mail é privado. Se o app mostrar a chave da conta, guarde-a em local seguro. Recuperar uma chave perdida substitui a antiga e encerra as sessões nos outros aparelhos.",
-      "recoveryPtBr": "Já tem uma chave? Use \"Entrar com a chave\" e depois \"Vincular Google\" pelo Perfil. Se perdeu a chave, toque em \"Perdi minha chave\", informe seu e-mail de recuperação e verifique o código.",
+      "recoveryPtBr": "Já tem uma chave? Use \"Entrar com a chave\". Depois, em \"Perfil\", toque em \"Gerenciar conta\". Se \"Vincular Google\" estiver disponível, toque nessa opção e entre novamente para confirmar. Se perdeu a chave, toque em \"Perdi minha chave\", informe seu e-mail de recuperação e verifique o código.",
       "textOnlyReasonPtBr": "As telas de conta são protegidas contra captura de tela, para que a chave da conta nunca apareça em imagens.",
       "availability": "Disponível",
       "claimClass": "text-only",

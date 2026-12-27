@@ -779,7 +779,7 @@
           "title": "Crear cuenta",
           "instruction": "Si ves “Continuar con Google”, elige tu Cuenta de Google y confirma tu nombre público la primera vez. Para usar el correo, toca “Crear cuenta por correo”, completa “Nombre público” y “Correo electrónico” y toca “Enviar código”. Escribe el código de 6 dígitos que recibiste y toca “Verificar código”.",
           "expected": "Tu nombre aparece en el foro y en los comentarios. Tu correo es privado. Si la aplicación muestra la clave de la cuenta, guárdala en un lugar seguro.",
-          "recovery": "¿Ya tienes una clave? Usa “Entrar con la clave” primero y luego “Vincular Google” en Perfil. Si perdiste la clave, toca “Perdí mi clave” y escribe tu correo de recuperación. Al verificar el código, se reemplaza tu clave anterior y se cierra tu sesión en los demás dispositivos.",
+          "recovery": "¿Ya tienes una clave? Usa “Entrar con la clave” primero. Luego abre “Perfil” y toca “Gestionar cuenta”. Si aparece “Vincular Google”, toca esa opción y vuelve a iniciar sesión para confirmar. Si perdiste la clave, toca “Perdí mi clave” y escribe tu correo de recuperación. Al verificar el código, se reemplaza tu clave anterior y se cierra tu sesión en los demás dispositivos.",
           "visual": "Las pantallas de cuenta están protegidas para que la clave nunca aparezca en una captura."
         },
         "tu13-s5": {
