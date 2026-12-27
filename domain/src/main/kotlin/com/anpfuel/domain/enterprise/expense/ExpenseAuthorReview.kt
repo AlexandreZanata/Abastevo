@@ -37,6 +37,10 @@ data class ExpenseAuthorReview(val expenseId: String, val assetId: String, val s
             state = ExpenseReviewState.SUBMITTED, amounts = corrected, reason = "", recordedAt = null)
     }
 
+    /** The server's record of the correction this phone just sent: the same decision, now with its instant. */
+    fun confirms(projected: ExpenseAuthorReview): Boolean =
+        projected.recordedAt == null && recordedAt != null && copy(recordedAt = null) == projected
+
     override fun toString(): String = "ExpenseAuthorReview(redacted)"
 }
 
