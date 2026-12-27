@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -412,5 +413,47 @@ func TestFirstOFFUpgradeAppliesOnly000074AndPreservesConsent(t *testing.T) {
 	again, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(again) != 0 {
 		t.Fatalf("replay: %v %v", again, err)
+	}
+}
+
+// An OFF at or past the last revision of a client withdraws the stored grant in
+// place; a second one converges and no grant comes back at that revision. Below
+// it an equal revision with another decision stays a conflict.
+func TestConsentWithdrawnInPlaceAtTheLastRevision(t *testing.T) {
+	s := consentPG(t)
+	ctx := context.Background()
+	at := time.Now().Truncate(time.Millisecond)
+	for i, revision := range []uint64{7, domain.MaxConsentRevision, math.MaxInt64} {
+		granted := mustConsent(t, fmt.Sprintf("ceiling-owner-%d", i), revision, at)
+		if _, _, err := s.Put(ctx, granted); err != nil {
+			t.Fatal(err)
+		}
+		off := granted
+		off.State, off.RevokedAt, off.DecidedAt = domain.StateRevoked, at.Add(time.Hour), at.Add(time.Hour)
+		stored, replayed, err := s.Put(ctx, off)
+		if revision < domain.MaxConsentRevision {
+			if !errors.Is(err, domain.ErrConflict) {
+				t.Errorf("OFF at the stored revision %d = %v, want conflict", revision, err)
+			}
+			continue
+		}
+		if err != nil || !stored || replayed {
+			t.Errorf("OFF over a grant at %d = %v, %v, %v", revision, stored, replayed, err)
+			continue
+		}
+		if stored, replayed, err := s.Put(ctx, off); err != nil || stored || !replayed {
+			t.Errorf("repeated OFF at %d = %v, %v, %v", revision, stored, replayed, err)
+		}
+		if _, _, err := s.Put(ctx, granted); !errors.Is(err, domain.ErrStaleConsent) {
+			t.Errorf("grant after the OFF at %d = %v, want stale", revision, err)
+		}
+		got, err := s.Get(ctx, granted.ContributorID)
+		if err != nil || got.State != domain.StateRevoked || got.Revision != revision || !got.RevokedAt.Equal(off.RevokedAt) || !got.GrantedAt.Equal(granted.GrantedAt) {
+			t.Errorf("stored after the OFF at %d = %+v, %v", revision, got, err)
+		}
+	}
+	// The column holds a signed number: a greater one is an invalid request.
+	if _, _, err := s.Put(ctx, mustConsent(t, "past-the-column", math.MaxInt64+1, at)); !errors.Is(err, domain.ErrInvalidRequest) {
+		t.Errorf("revision past the column = %v, want invalid request", err)
 	}
 }

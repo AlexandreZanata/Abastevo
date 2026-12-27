@@ -88,10 +88,16 @@ func (s *HelpfulnessStore) castOnce(ctx context.Context, id, obs pgtype.UUID, re
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := community.New(tx)
 	// Lost-response retry: the same contributor+submission identity
-	// replays the committed vote instead of opening a second row.
+	// replays the committed vote instead of opening a second row. A key
+	// answers only for the live vote it recorded (B-BR-005): another
+	// target, revision or choice, or a removed vote, is a conflict.
 	if replay, err := q.GetHelpfulnessVoteBySubmission(ctx, community.GetHelpfulnessVoteBySubmissionParams{
 		ContributorRef: rec.ContributorRef, ClientSubmissionID: rec.ClientSubmissionID,
 	}); err == nil {
+		if replay.DeletedAt.Valid || replay.ObservationID != obs ||
+			replay.DecisionSequence != rec.DecisionSequence || replay.Choice != string(rec.Choice) {
+			return domain.StoredVote{}, false, false, application.ErrConflict
+		}
 		if err := tx.Commit(ctx); err != nil {
 			return domain.StoredVote{}, false, false, err
 		}
@@ -276,7 +282,7 @@ func (s *HelpfulnessStore) RemoveVote(ctx context.Context, contributorRef, obser
 		}
 		return false, nil
 	}
-	if _, err := s.rebuildTallyTx(ctx, q, obs, sequence, time.Now()); err != nil {
+	if _, err := rebuildHelpfulnessTally(ctx, q, obs, sequence, time.Now()); err != nil {
 		return false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -336,7 +342,7 @@ func (s *HelpfulnessStore) RebuildTally(ctx context.Context, observationID strin
 		return domain.Tally{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	tally, err := s.rebuildTallyTx(ctx, community.New(tx), obs, sequence, time.Now())
+	tally, err := rebuildHelpfulnessTally(ctx, community.New(tx), obs, sequence, time.Now())
 	if err != nil {
 		return domain.Tally{}, err
 	}
@@ -346,8 +352,16 @@ func (s *HelpfulnessStore) RebuildTally(ctx context.Context, observationID strin
 	return tally, nil
 }
 
-func (s *HelpfulnessStore) rebuildTallyTx(ctx context.Context, q *community.Queries, obs pgtype.UUID, sequence int64, at time.Time) (domain.Tally, error) {
+// rebuildHelpfulnessTally recounts one target inside the caller's
+// transaction: the advisory lock orders rebuilds and first votes, the row
+// lock waits for a cast that is moving the stored tally.
+func rebuildHelpfulnessTally(ctx context.Context, q *community.Queries, obs pgtype.UUID, sequence int64, at time.Time) (domain.Tally, error) {
 	if err := lockHelpfulnessTarget(ctx, q, obs, sequence); err != nil {
+		return domain.Tally{}, err
+	}
+	if err := q.LockHelpfulnessTally(ctx, community.LockHelpfulnessTallyParams{
+		ObservationID: obs, DecisionSequence: sequence,
+	}); err != nil {
 		return domain.Tally{}, err
 	}
 	row, err := q.RebuildHelpfulnessTally(ctx, community.RebuildHelpfulnessTallyParams{
@@ -362,13 +376,25 @@ func (s *HelpfulnessStore) rebuildTallyTx(ctx context.Context, q *community.Quer
 	}, nil
 }
 
-// EraseContributorVotes tombstones every live helpfulness vote of one
-// contributor for account erasure. Rows stay for audit; the caller
-// rebuilds affected tallies afterwards.
-func (s *HelpfulnessStore) EraseContributorVotes(ctx context.Context, contributorRef string, at time.Time) (int64, error) {
-	return community.New(s.pool).EraseHelpfulnessVotes(ctx, community.EraseHelpfulnessVotesParams{
+// eraseHelpfulnessVotes withdraws and unlinks every helpfulness vote of one
+// contributor and rebuilds the affected tallies inside the erasure
+// transaction. Rows stay for audit without the reference. It returns the
+// unlinked rows.
+func eraseHelpfulnessVotes(ctx context.Context, q *community.Queries, contributorRef string, at time.Time) (int64, error) {
+	targets, err := q.UnlinkHelpfulnessVotes(ctx, community.UnlinkHelpfulnessVotesParams{
 		ContributorRef: contributorRef, DeletedAt: pgTime(at),
 	})
+	if err != nil {
+		return 0, err
+	}
+	var votes int64
+	for _, target := range targets {
+		if _, err := rebuildHelpfulnessTally(ctx, q, target.ObservationID, target.DecisionSequence, at); err != nil {
+			return 0, err
+		}
+		votes += target.Votes
+	}
+	return votes, nil
 }
 
 func toHelpfulnessVote(row community.CommunityHelpfulnessVote) domain.StoredVote {

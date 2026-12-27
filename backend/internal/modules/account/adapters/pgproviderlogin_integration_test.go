@@ -175,7 +175,7 @@ func TestPGProviderLoginRacingSessionLinkKeepsOneOwner(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			_, linkErr = f.svc.LinkProvider(ctx, emailAccount, "apple", linkToken, linkAudience, linkNonce)
+			linkErr = f.link(ctx, emailAccount, "apple", linkToken, linkNonce)
 		}()
 		go func() {
 			defer wg.Done()

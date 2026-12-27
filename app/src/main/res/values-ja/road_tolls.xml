@@ -53,7 +53,14 @@
     <string name="road_calculator_summary">燃料、通行料金、その他の費用</string>
     <string name="road_hub_group">旅行</string>
     <string name="road_locked_title">旅行の費用を事前に確認</string>
-    <string name="road_locked_body">燃料、通行料金、駐車、食事、宿泊をまとめて計算し、最後の計画を保存します。Premium の機能です。ルートの通行料金合計は引き続き無料です。</string>
+    <string name="road_benefit_fuel_tolls_title">燃料と通行料</string>
+    <string name="road_benefit_fuel_tolls_body">ルートの費用を見積もります。</string>
+    <string name="road_benefit_extras_title">その他の費用</string>
+    <string name="road_benefit_extras_body">駐車場代、食事、宿泊費を追加できます。</string>
+    <string name="road_benefit_saved_title">プランの保存</string>
+    <string name="road_benefit_saved_body">前回の続きから再開できます。</string>
+    <string name="road_free_tolls_title">通行料の確認は無料</string>
+    <string name="road_free_tolls_body">プレミアムがなくても、ルートの通行料の合計を確認できます。</string>
     <string name="road_signed_out">Premium で計算機能を使うにはログインしてください。</string>
     <string name="road_access_offline">Premium を確認できませんでした。インターネットに接続して再試行してください。</string>
     <string name="road_source_route">計画したルート</string>

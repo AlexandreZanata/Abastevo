@@ -1,0 +1,933 @@
+[
+  {
+    "slug": "gasolina-por-estado",
+    "title": "Gasolina por estado: onde a média é menor?",
+    "primaryQuery": "preço da gasolina por estado",
+    "description": "Compare a mesma semana e o mesmo produto nas 27 unidades da Federação. Veja quando o valor estadual ajuda e quando vale olhar os postos da rota.",
+    "category": "precos",
+    "datePublished": "2026-12-29",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "survey",
+      "comp"
+    ],
+    "paragraphs": [
+      "A resposta muda com a semana. Para encontrar o menor preço médio da gasolina comum, abra a pesquisa da ANP indicada no fim deste artigo e escolha a planilha das médias semanais. Selecione a tabela dos estados, filtre gasolina comum e ordene a coluna de preço médio de revenda do menor para o maior. Mantenha o período da coleta ao lado do resultado.",
+      "## Por que outra lista pode dar outro vencedor?",
+      "Uma lista de preços mínimos destaca uma oferta encontrada em cada estado. A média leva em conta o conjunto pesquisado. Um estado pode ter a oferta mais barata da lista e, ao mesmo tempo, uma média superior à de um vizinho. A explicação pode estar em poucas observações muito distantes das demais. Leia o mínimo e o máximo junto com o número de postos.",
+      "A ANP distingue os custos de produção, transporte, distribuição e revenda. Uma diferença entre dois estados, por si só, não revela quanto cada etapa pesou.",
+      "## E se o objetivo for abastecer na viagem?",
+      "Use os links abaixo para descer ao município. Separe as paradas que já ficam no caminho. Multiplique a diferença por litro pela quantidade que cabe no tanque naquele ponto da viagem. Compare o resultado com o custo de rodar até uma alternativa mais distante. Verifique o preço na bomba antes de decidir."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/encher-o-tanque/",
+      "/ferramentas/custo-de-viagem/",
+      "/ferramentas/custo-por-km/"
+    ],
+    "guides": [
+      "/guias/precos-diferentes-entre-cidades/",
+      "/guias/como-e-formado-o-preco-da-gasolina/",
+      "/guias/como-ler-precos/"
+    ]
+  },
+  {
+    "slug": "preco-do-diesel",
+    "title": "Como se forma o preço do diesel na bomba",
+    "primaryQuery": "formação do preço do diesel",
+    "description": "Do diesel no produtor ao valor no posto, entenda onde entram o biodiesel, os fretes, os tributos e a margem de quem vende.",
+    "category": "precos",
+    "datePublished": "2026-12-31",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "comp",
+      "survey"
+    ],
+    "paragraphs": [
+      "Ao comparar o preço de saída da refinaria com o do posto, você está olhando para produtos em etapas diferentes. A tabela da ANP começa com o diesel sem mistura no produtor ou importador. O caminhão abastece com diesel que já recebeu biodiesel.",
+      "## Siga as duas entregas",
+      "Na estrutura da ANP aparecem dois fretes até a base de distribuição. Um leva o óleo diesel, outro traz o biodiesel da usina. A distribuidora reúne esses componentes. Para estimar o custo de um litro da mistura, cada parte entra de acordo com sua participação no volume final. Somar os preços de dois litros inteiros daria um resultado errado.",
+      "Na etapa seguinte entram a margem da distribuidora, o transporte até o posto e a margem da revenda. Há tributos ao longo da cadeia. Antes de acrescentar qualquer parcela à conta, leia o cabeçalho e as notas da tabela para saber o que já está incluído.",
+      "## Faça uma comparação útil para o frete",
+      "Escolha o tipo de diesel usado pelo veículo. Compare as coletas da mesma semana nas cidades onde o caminhão pode parar. Calcule o efeito de cada escolha multiplicando a diferença por litro pelo volume previsto daquela parada. Guarde a nota para conferir a estimativa no retorno."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/calculadora-de-frete/",
+      "/ferramentas/custo-por-km/",
+      "/ferramentas/encher-o-tanque/"
+    ],
+    "guides": [
+      "/guias/diesel-s10-ou-s500/",
+      "/guias/icms-sobre-combustiveis/",
+      "/guias/precos-diferentes-entre-cidades/"
+    ]
+  },
+  {
+    "slug": "safra-e-etanol",
+    "title": "Por que o preço do etanol oscila entre safras?",
+    "primaryQuery": "preço do etanol na safra e entressafra",
+    "description": "Aprenda a separar o efeito da colheita de cana de uma mudança pontual no posto e a comparar o etanol com a gasolina ao longo do ano.",
+    "category": "precos",
+    "datePublished": "2027-01-05",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "eth",
+      "series"
+    ],
+    "paragraphs": [
+      "O calendário da cana ajuda a explicar parte das oscilações do etanol. Durante a safra, a produção pode crescer com a moagem. Na entressafra, a oferta passa a depender mais do que está disponível para venda. A data em que o preço cai na usina pode ser diferente daquela em que o motorista percebe a queda.",
+      "## O que o histórico permite dizer",
+      "No boletim de 2016, a ANP estudou as trajetórias de preços do etanol em 2014 e 2015 e observou variações relacionadas ao ciclo da cana. Esse é um resultado daqueles anos. Usá-lo para prometer ao motorista o mês mais barato da próxima safra seria extrapolar a pesquisa.",
+      "Uma verificação simples começa pela série mensal de um único município. Compare o mesmo mês em anos diferentes e depois os meses vizinhos. Veja quantas semanas e quantos postos entraram em cada média. Uma lacuna na série pede cautela.",
+      "## O combustível que compensa também pode mudar",
+      "Coloque ao lado do etanol hidratado a gasolina comum pesquisada no mesmo lugar e período. Divida o preço de cada um pelo rendimento que seu carro costuma fazer com ele. Mesmo quando o etanol cai, uma queda maior da gasolina pode mudar a escolha."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/etanol-ou-gasolina/",
+      "/ferramentas/consumo-medio/",
+      "/ferramentas/custo-por-km/"
+    ],
+    "guides": [
+      "/guias/etanol-ou-gasolina/",
+      "/guias/precos-diferentes-entre-cidades/",
+      "/guias/como-calcular-consumo-medio/"
+    ]
+  },
+  {
+    "slug": "gasolina-e-cambio",
+    "title": "Gasolina em alta ou queda: o que olhar além do dólar",
+    "primaryQuery": "por que a gasolina sobe e desce",
+    "description": "Entenda por que petróleo, câmbio e anúncios da Petrobras não bastam para prever quanto vai custar um litro de gasolina no seu município.",
+    "category": "precos",
+    "datePublished": "2027-01-07",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "comp",
+      "survey"
+    ],
+    "paragraphs": [
+      "O dólar ou o petróleo mudou de preço. Para saber se isso já afetou a sua despesa, procure a data de cada acontecimento. Há uma diferença entre observar uma cotação internacional, ler um anúncio de fornecedor e encontrar um novo preço na bomba.",
+      "## Confira o que o anúncio mede",
+      "Em uma notícia sobre a Petrobras, identifique o produto, a unidade, a etapa de venda e a data de vigência. Um valor por litro de gasolina A na saída de um produtor vale para aquela etapa. A gasolina C que chega ao tanque incorpora etanol anidro. A composição publicada pela ANP também distingue frete, tributos e margens de distribuição e revenda.",
+      "Converter uma cotação em dólares para reais informa quanto ela representa naquela taxa de câmbio. Essa conta sozinha não informa o preço que uma distribuidora pagou pelo combustível.",
+      "## Compare a notícia com a pesquisa",
+      "Marque a semana anterior e a primeira semana completa após o anúncio. Se a coleta atravessou a data da mudança, guarde essa semana em separado. Compare gasolina comum na mesma cidade e confira quantos estabelecimentos aparecem nas duas amostras. Uma coincidência de datas ajuda a investigar uma hipótese. Para atribuir a mudança a uma parcela específica seriam necessários dados também sobre as demais."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/encher-o-tanque/",
+      "/ferramentas/custo-por-km/",
+      "/ferramentas/custo-de-viagem/"
+    ],
+    "guides": [
+      "/guias/como-e-formado-o-preco-da-gasolina/",
+      "/guias/icms-sobre-combustiveis/",
+      "/guias/precos-diferentes-entre-cidades/"
+    ]
+  },
+  {
+    "slug": "misturas-na-bomba",
+    "title": "Etanol na gasolina e biodiesel no diesel: o que muda?",
+    "primaryQuery": "mistura de etanol na gasolina e biodiesel no diesel",
+    "description": "Veja quais componentes já chegam misturados à bomba, como identificar o produto indicado para o motor e como acompanhar o consumo após uma mudança.",
+    "category": "escolher-combustivel",
+    "datePublished": "2027-01-12",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "premium",
+      "comp"
+    ],
+    "paragraphs": [
+      "Ao abastecer com gasolina C, o motorista já recebe uma mistura de gasolina A com etanol anidro. No diesel vendido ao consumidor, a estrutura de formação de preço da ANP também contempla a participação do biodiesel. As duas misturas são preparadas na cadeia de distribuição.",
+      "## Como ler uma notícia sobre mudança na mistura",
+      "Procure o produto abrangido e a data de início. Uma notícia sobre a gasolina comum pode deixar dúvidas sobre uma versão premium. Abra a página da ANP referente ao combustível e confira o ato citado antes de aplicar uma porcentagem. A regra em vigor na data da coleta é a que interessa ao analisar uma compra antiga.",
+      "## O que registrar no veículo",
+      "Consulte no manual quais combustíveis o motor admite. Compare a identificação no bico com o pedido e guarde a identificação do produto na nota. Em um flex, abastecer também com etanol hidratado é uma escolha distinta da mistura que já compõe a gasolina C.",
+      "Para avaliar o gasto, registre a distância e os litros repostos entre tanques completos. Repita a medição com percursos semelhantes. Trânsito, carga e a sobra do combustível anterior tornam uma única leitura um indicador fraco do efeito da mudança."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/etanol-ou-gasolina/",
+      "/ferramentas/custo-por-km/",
+      "/ferramentas/consumo-medio/"
+    ],
+    "guides": [
+      "/guias/diesel-s10-ou-s500/",
+      "/guias/como-e-formado-o-preco-da-gasolina/",
+      "/guias/etanol-ou-gasolina/"
+    ]
+  },
+  {
+    "slug": "quando-usar-gasolina-premium",
+    "title": "Gasolina premium vale o preço para o seu carro?",
+    "primaryQuery": "gasolina premium vale a pena",
+    "description": "Identifique a exigência de octanagem no manual e veja qual ganho de rendimento seria necessário para compensar o preço da gasolina premium.",
+    "category": "escolher-combustivel",
+    "datePublished": "2027-01-14",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "premium",
+      "faq"
+    ],
+    "paragraphs": [
+      "Comece pelo manual. Se o fabricante exige uma octanagem mínima, escolha entre os produtos que atendem a essa especificação. Quando o manual admite mais de uma opção, a decisão econômica depende do preço e do consumo medido com cada uma.",
+      "## O detalhe que muda a escolha",
+      "A ANP caracteriza a gasolina premium pela octanagem RON superior à da gasolina comum. Já a palavra aditivada descreve a presença de aditivos. Ver uma dessas palavras no anúncio não permite deduzir a outra. Confira a identificação completa do combustível na bomba e a medida de octanagem usada pelo fabricante do carro.",
+      "## Quanto o rendimento teria de melhorar?",
+      "Divida o preço da premium pelo preço da opção mais barata permitida. Multiplique esse resultado pelo rendimento habitual da opção mais barata em quilômetros por litro. O valor obtido é o rendimento que a premium precisaria alcançar para empatar em custo por quilômetro.",
+      "Compare essa referência com medições feitas no mesmo tipo de percurso. Se a diferença ficar dentro da variação habitual entre tanques, seus registros ainda não demonstram uma economia. Guarde também o preço efetivamente pago, pois uma promoção restrita a uma forma de pagamento pode mudar a conta na visita seguinte."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/custo-por-km/",
+      "/ferramentas/consumo-medio/",
+      "/ferramentas/encher-o-tanque/"
+    ],
+    "guides": [
+      "/guias/gasolina-comum-ou-aditivada/",
+      "/guias/como-e-formado-o-preco-da-gasolina/",
+      "/guias/como-calcular-consumo-medio/"
+    ]
+  },
+  {
+    "slug": "misturar-etanol-gasolina-flex",
+    "title": "Posso completar com etanol se ainda há gasolina no flex?",
+    "primaryQuery": "pode misturar etanol e gasolina no carro flex",
+    "description": "Saiba como interpretar a sobra do tanque ao trocar de combustível em um flex e por que o primeiro abastecimento pode confundir a conta de consumo.",
+    "category": "escolher-combustivel",
+    "datePublished": "2027-01-19",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "flex",
+      "premium"
+    ],
+    "paragraphs": [
+      "Sim, em um flex preparado para gasolina C e etanol hidratado, os dois podem coexistir no tanque em diferentes proporções. O Ministério de Minas e Energia descreve essa possibilidade no relatório sobre estoques de combustíveis. Confira o manual da versão do veículo antes de tomar uma decisão com base apenas no nome do modelo.",
+      "## O tanque mudou, a conta também",
+      "Se você completou com etanol e ainda havia gasolina, o trecho seguinte foi percorrido com uma mistura dos dois. Dividir os quilômetros rodados pelos litros que entraram no abastecimento seguinte permite estimar o rendimento daquele trecho quando as duas medições partem do tanque cheio. Atribuir todo o resultado ao etanol distorce a comparação.",
+      "Um jeito de organizar o caderno de abastecimentos é marcar esse tanque como transição. Nas visitas seguintes, registre o produto, os litros, o valor total e a quilometragem.",
+      "## Quando a comparação fica útil",
+      "Separe os registros com predominância de cada combustível e compare percursos parecidos. Se a maioria dos trechos com gasolina foi em rodovia e os de etanol ficaram no trânsito urbano, a diferença entre as médias também reflete o trajeto. O custo de cada período pode ser acompanhado mesmo enquanto faltam medições comparáveis."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/consumo-medio/",
+      "/ferramentas/etanol-ou-gasolina/",
+      "/ferramentas/custo-por-km/"
+    ],
+    "guides": [
+      "/guias/etanol-ou-gasolina/",
+      "/guias/como-calcular-consumo-medio/",
+      "/guias/gasolina-comum-ou-aditivada/"
+    ]
+  },
+  {
+    "slug": "etanol-comum-aditivado",
+    "title": "Etanol comum ou aditivado: qual colocar no tanque?",
+    "primaryQuery": "etanol aditivado ou comum",
+    "description": "Confira o nome do produto na bomba, o que a pesquisa semanal permite comparar e como calcular a diferença de custo entre duas ofertas de etanol.",
+    "category": "escolher-combustivel",
+    "datePublished": "2027-01-21",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "faq",
+      "card"
+    ],
+    "paragraphs": [
+      "Diante de duas placas com a palavra etanol, confira primeiro o nome completo de cada produto. A nomenclatura divulgada pela ANP distingue etanol comum e aditivado. Há também referência a etanol premium. O fato de um produto ser aditivado, por si só, não permite classificá-lo como premium.",
+      "## O que perguntar no posto",
+      "Peça ao atendente que identifique o bico e confirme o valor por litro para a forma de pagamento escolhida. Se a oferta promete benefício específico do aditivo, procure a documentação do fornecedor e confira o que o fabricante do veículo recomenda.",
+      "Ao consultar o levantamento semanal, leia a identificação da linha pesquisada. Um preço de etanol hidratado, sem informação suficiente para distinguir a oferta especial, serve de referência local. Não atribua a diferença inteira ao aditivo.",
+      "## A decisão cabe no orçamento?",
+      "Subtraia o preço do comum do preço do aditivado. Multiplique o resultado pelos litros que pretende comprar. Esse é o valor adicional daquela escolha, se as duas ofertas tiverem a mesma condição de pagamento.",
+      "Se a intenção for reduzir despesas, acompanhe também a distância percorrida com cada tanque em situações semelhantes. Uma impressão de melhor desempenho ao sair do posto não mede o custo por quilômetro."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/encher-o-tanque/",
+      "/ferramentas/consumo-medio/",
+      "/ferramentas/custo-por-km/"
+    ],
+    "guides": [
+      "/guias/gasolina-comum-ou-aditivada/",
+      "/guias/etanol-ou-gasolina/",
+      "/guias/direitos-do-consumidor-no-posto/"
+    ]
+  },
+  {
+    "slug": "arla-32-no-caminhao",
+    "title": "Arla 32: para que serve e quando repor no caminhão",
+    "primaryQuery": "o que é arla 32 e quando usar",
+    "description": "Entenda a função do Arla 32 no sistema de escape, confira como identificar a necessidade no seu veículo e separe a despesa da conta de diesel.",
+    "category": "escolher-combustivel",
+    "datePublished": "2027-01-26",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "arla",
+      "freight"
+    ],
+    "paragraphs": [
+      "O Arla 32 é uma solução de ureia em água desmineralizada usada pelo sistema de redução catalítica seletiva, identificado pela sigla SCR. O Ibama explica que o sistema atua sobre os óxidos de nitrogênio nos gases do escapamento.",
+      "## Como saber se o veículo usa",
+      "Consulte o manual da versão e procure a seção do SCR. Ela identifica o reservatório próprio, os avisos no painel e as condições de reposição. Se houver dúvida sobre o bocal, confirme a identificação antes de abastecer. O produto é destinado ao sistema de controle das emissões e deve ficar separado do diesel.",
+      "O intervalo de reposição deve seguir as orientações do fabricante. Copiar o intervalo de outro caminhão pode deixar uma viagem longa sem margem para a próxima parada.",
+      "## Quanto reservar no custo da rota",
+      "Registre a quilometragem no momento da reposição e guarde o comprovante em uma categoria própria. Para calcular uma média por quilômetro, escolha um intervalo que comece e termine com o reservatório no mesmo nível e divida a despesa de reposição pela distância rodada.",
+      "Essa parcela pode entrar no orçamento da viagem junto com combustível e manutenção. Mantenha os litros separados para preservar a leitura de rendimento do diesel."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/calculadora-de-frete/",
+      "/ferramentas/custo-por-km/",
+      "/ferramentas/custo-de-viagem/"
+    ],
+    "guides": [
+      "/guias/diesel-s10-ou-s500/",
+      "/guias/como-calcular-consumo-medio/",
+      "/guias/como-economizar-combustivel/"
+    ]
+  },
+  {
+    "slug": "motorista-aplicativo-combustivel",
+    "title": "Quanto um motorista de aplicativo gasta de combustível?",
+    "primaryQuery": "gasto de combustível motorista de aplicativo por km",
+    "description": "Monte a conta de um turno incluindo a busca de passageiros e os deslocamentos vazios. Compare o custo por quilômetro rodado e por quilômetro pago.",
+    "category": "economia",
+    "datePublished": "2027-01-28",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "survey",
+      "drive"
+    ],
+    "paragraphs": [
+      "O gasto de um turno começa no odômetro. Registre a leitura ao iniciar o trabalho e ao encerrar. Desconte os trechos pessoais. A distância de trabalho inclui a busca do passageiro, as corridas e o deslocamento para outra área enquanto você procura serviço.",
+      "## Do tanque para o turno",
+      "Divida a distância de trabalho pelo rendimento urbano medido em quilômetros por litro. Multiplique os litros estimados pelo preço efetivamente pago. Se ainda estiver planejando o dia, use a pesquisa da ANP como referência datada e troque o valor pelo do comprovante assim que abastecer.",
+      "O abastecimento que aparece no cartão pode cobrir mais de um dia. Para conferir a estimativa, compare uma sequência de turnos entre dois tanques completos com os litros realmente repostos ao final do período.",
+      "## Dois custos por quilômetro",
+      "Divida a despesa pelo total de quilômetros de trabalho para medir o custo de rodar. Depois use apenas os quilômetros com passageiro como divisor para descobrir quanto cada quilômetro pago precisa cobrir. Se ainda não houve corrida, anote a despesa e deixe esse segundo cálculo em aberto.",
+      "O saldo após descontar combustível ainda precisa cobrir aluguel ou financiamento, manutenção e demais despesas. Uma jornada com muita espera pode ter poucos quilômetros e ainda assim exigir combustível."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/custo-por-km/",
+      "/ferramentas/consumo-medio/",
+      "/ferramentas/encher-o-tanque/"
+    ],
+    "guides": [
+      "/guias/como-calcular-consumo-medio/",
+      "/guias/como-economizar-combustivel/",
+      "/guias/como-ler-precos/"
+    ]
+  },
+  {
+    "slug": "moto-custo-por-quilometro",
+    "title": "Quanto custa rodar um quilômetro de moto?",
+    "primaryQuery": "consumo e custo por km de moto",
+    "description": "Calcule o gasto da moto com trajetos curtos, entregas e retorno para casa. Saiba como juntar vários abastecimentos sem distorcer o rendimento.",
+    "category": "economia",
+    "datePublished": "2027-02-02",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "survey",
+      "drive"
+    ],
+    "paragraphs": [
+      "Para estimar o custo de combustível da moto, divida o preço por litro pelo rendimento medido em quilômetros por litro. Para quem faz entregas, o caminho de volta e os deslocamentos até a retirada também consomem combustível. Inclua esses trechos antes de calcular o gasto de um serviço.",
+      "## Como medir com abastecimentos pequenos",
+      "Comece com o tanque cheio e anote o odômetro. Guarde cada comprovante intermediário, mesmo quando entrar pouco combustível. Quando voltar a completar o tanque, some os litros comprados depois da leitura inicial, incluindo esse último abastecimento. Divida a distância rodada no período pelo total de litros.",
+      "Se você registrou só o último abastecimento, faltam litros na conta. O rendimento vai parecer maior do que foi. O mais confiável é iniciar uma nova medição.",
+      "## Uma média para cada rotina",
+      "Separe, quando possível, as semanas de entrega urbana dos dias de viagem. Use o rendimento da rotina mais próxima da que pretende fazer. Para montar o orçamento, confira o preço da sua cidade e substitua a referência pela nota da compra.",
+      "Para estimar o custo completo, anote pneus, manutenção e outras despesas em linhas próprias. Distribua cada uma pela distância correspondente ao período de uso."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/custo-por-km/",
+      "/ferramentas/consumo-medio/",
+      "/ferramentas/encher-o-tanque/"
+    ],
+    "guides": [
+      "/guias/como-calcular-consumo-medio/",
+      "/guias/como-economizar-combustivel/",
+      "/guias/como-ler-precos/"
+    ]
+  },
+  {
+    "slug": "diesel-no-frete",
+    "title": "Quanto pesa o diesel em cada quilômetro do frete?",
+    "primaryQuery": "custo do diesel por km do caminhão",
+    "description": "Calcule o diesel do trecho carregado e do retorno vazio. Separe o orçamento da operação e a consulta ao piso de frete divulgado pela ANTT.",
+    "category": "economia",
+    "datePublished": "2027-02-04",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "freight",
+      "survey"
+    ],
+    "paragraphs": [
+      "A conta começa antes da coleta da carga e termina quando o caminhão chega ao ponto de onde sairá para o próximo serviço. Incluir só a distância entre embarque e entrega esconde o custo de posicionar o veículo.",
+      "## Separe os trechos em vez de tirar uma média simples",
+      "Para cada trecho, anote a distância e o rendimento esperado com aquela carga. Divida os quilômetros pelos quilômetros por litro e some os volumes encontrados. Um retorno vazio mais curto deve entrar com sua própria distância. Usar a média simples dos dois rendimentos daria o mesmo peso a percursos de tamanhos diferentes.",
+      "Multiplique os litros pelo preço previsto em cada parada. Consulte na pesquisa semanal o tipo de diesel utilizado pelo caminhão e confirme a condição no posto. Para obter o custo de combustível por quilômetro da operação, divida o total pelo percurso completo.",
+      "## Onde entra a consulta da ANTT",
+      "A metodologia de piso mínimo da ANTT distingue o coeficiente de deslocamento, em reais por quilômetro, e o de carga e descarga, em reais. Ela considera outros custos além do combustível. Consulte a tabela aplicável à operação antes de comparar o valor proposto.",
+      "No seu orçamento, registre pedágio, manutenção, espera e despesas de retorno separadamente. Isso permite localizar uma diferença entre a viagem planejada e a realizada."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/calculadora-de-frete/",
+      "/ferramentas/custo-por-km/",
+      "/ferramentas/custo-de-viagem/"
+    ],
+    "guides": [
+      "/guias/diesel-s10-ou-s500/",
+      "/guias/como-calcular-consumo-medio/",
+      "/guias/precos-diferentes-entre-cidades/"
+    ]
+  },
+  {
+    "slug": "calibragem-e-consumo",
+    "title": "Calibragem dos pneus: como acompanhar o consumo",
+    "primaryQuery": "calibragem dos pneus e consumo",
+    "description": "Veja como registrar a pressão recomendada para cada carga e conferir se o gasto de combustível mudou sem confundir o efeito do trânsito.",
+    "category": "economia",
+    "datePublished": "2027-02-09",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "drive",
+      "survey"
+    ],
+    "paragraphs": [
+      "Quando o consumo aumenta, confira a calibragem antes de concluir que o combustível mudou. A cartilha de economia de energia da Agência Nacional de Águas relaciona pneus com pressão baixa ao aumento do gasto. Para o seu carro, a referência de pressão é a indicada pelo fabricante.",
+      "## A anotação que ajuda na próxima parada",
+      "Identifique no manual ou na etiqueta do veículo a indicação para a medida de pneu instalada. Confira a carga considerada, o eixo a que a indicação se refere e a unidade do equipamento. Registre essas informações junto da data e da quilometragem. Em uma viagem com bagagem e passageiros, verifique se existe uma orientação específica.",
+      "Se for preciso corrigir a pressão repetidamente em um pneu, procure avaliação profissional. Não mantenha uma pressão inadequada apenas para medir a diferença.",
+      "## Como conferir a despesa",
+      "Compare vários intervalos entre tanques cheios, de preferência no mesmo tipo de trajeto. Divida a distância pelos litros repostos. Uma melhora nos quilômetros por litro pode coincidir com férias escolares, mudança de horário ou redução da carga.",
+      "Para separar o efeito do preço, calcule quanto cada período teria custado usando o mesmo valor por litro. Depois refaça a conta com os comprovantes para conhecer o gasto que saiu do bolso."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/consumo-medio/",
+      "/ferramentas/custo-por-km/",
+      "/ferramentas/custo-de-viagem/"
+    ],
+    "guides": [
+      "/guias/como-economizar-combustivel/",
+      "/guias/como-calcular-consumo-medio/",
+      "/guias/como-ler-precos/"
+    ]
+  },
+  {
+    "slug": "ar-ou-janela",
+    "title": "Ar-condicionado ou janela aberta: como comparar o gasto",
+    "primaryQuery": "ar condicionado ou janela aberta consumo de combustível",
+    "description": "Entenda por que uma média do painel pode enganar e aprenda a comparar trajetos semelhantes sem abrir mão de visibilidade, conforto e segurança.",
+    "category": "economia",
+    "datePublished": "2027-02-11",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "drive",
+      "survey"
+    ],
+    "paragraphs": [
+      "Ligar o ar-condicionado pode elevar o consumo. Para decidir se a diferença pesa no orçamento, compare o uso que você realmente faz do carro. Um trajeto curto após horas ao sol e uma viagem longa com a cabine já fresca são situações bem diferentes.",
+      "## Por que o painel pode confundir",
+      "Se você ligar o aparelho no início de uma subida e desligar na descida, as duas leituras refletem muito mais do que a climatização. O mesmo vale para comparar uma fila no trânsito com uma avenida livre de madrugada. A cartilha da Agência Nacional de Águas traz orientações de economia, mas uma estimativa geral não estabelece uma velocidade universal para abrir a janela.",
+      "Anote, depois de estacionar, o trajeto, o horário e a forma de ventilação usada. Compare repetições do mesmo percurso em temperaturas semelhantes. Se o tempo ou as condições da via exigirem desembaçar os vidros, priorize a visibilidade.",
+      "## Passe a diferença para reais",
+      "Divida a distância mensal pelo rendimento observado em cada situação. Subtraia os volumes estimados e multiplique a diferença pelo preço pago. Se o resultado variar de sinal entre semanas parecidas, suas medições ainda não apontam uma escolha econômica consistente."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/consumo-medio/",
+      "/ferramentas/custo-por-km/",
+      "/ferramentas/custo-de-viagem/"
+    ],
+    "guides": [
+      "/guias/como-economizar-combustivel/",
+      "/guias/como-calcular-consumo-medio/",
+      "/guias/como-ler-precos/"
+    ]
+  },
+  {
+    "slug": "velocidade-economia-estrada",
+    "title": "Existe uma velocidade mais econômica na estrada?",
+    "primaryQuery": "velocidade econômica na estrada",
+    "description": "Compare tempo de viagem e litros consumidos em percursos semelhantes. Entenda por que a média de velocidade sozinha explica pouco sobre o gasto.",
+    "category": "economia",
+    "datePublished": "2027-02-16",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "drive",
+      "survey"
+    ],
+    "paragraphs": [
+      "Uma média de velocidade no painel não basta para indicar o ritmo mais econômico. Dois percursos podem terminar com a mesma média. Em um deles o carro manteve um ritmo regular. No outro houve frenagens, retomadas e uma parada demorada.",
+      "## Compare viagens que você já fez",
+      "A orientação de economia da Agência Nacional de Águas chama atenção para velocidades altas e variações de velocidade. Respeite sempre a sinalização e as condições da via. Para avaliar seu consumo, recorra aos registros de viagens passadas em vez de procurar uma velocidade experimental durante a condução.",
+      "Escolha um trecho conhecido. Separe ida e volta se há diferença grande de relevo. Anote carga, duração, distância e litros gastos. O tempo total deve incluir as paradas se a pergunta for a hora de chegada. O tempo em movimento serve para uma questão diferente.",
+      "## Quanto vale o tempo poupado?",
+      "Calcule o custo de combustível de cada viagem com um preço de referência comum. Subtraia os custos e compare a diferença com os minutos efetivamente poupados. Se as duas viagens começaram em horários com trânsito muito diferente, marque essa limitação no resultado.",
+      "Para decidir entre rotas, acrescente o pedágio e confira os pontos de parada disponíveis antes da saída."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/custo-de-viagem/",
+      "/ferramentas/consumo-medio/",
+      "/ferramentas/custo-por-km/"
+    ],
+    "guides": [
+      "/guias/como-economizar-combustivel/",
+      "/guias/como-calcular-consumo-medio/",
+      "/guias/precos-diferentes-entre-cidades/"
+    ]
+  },
+  {
+    "slug": "orcamento-viagem-carro",
+    "title": "Viagem de carro: como somar combustível e pedágio",
+    "primaryQuery": "planejar viagem de carro combustível e pedágio",
+    "description": "Monte um orçamento de ida e volta por trechos, compare rotas com e sem pedágio e calcule o valor por viajante sem contar duas vezes o tanque.",
+    "category": "economia",
+    "datePublished": "2027-02-18",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "survey",
+      "series"
+    ],
+    "paragraphs": [
+      "Comece por uma lista das cidades na ordem em que pretende passar. Anote as distâncias entre elas, os pontos de parada e as cobranças previstas em cada sentido. A rota de volta pode ter distância e pedágios diferentes.",
+      "## Combustível por trecho",
+      "Divida os quilômetros de cada trecho pelo rendimento esperado naquela condição. Some os litros e distribua as compras pelas paradas possíveis. As médias semanais da ANP ajudam a montar uma referência por município. Confira as datas e substitua a estimativa pelo valor da nota durante a viagem.",
+      "O combustível que já estava no tanque também tem custo. Para dividir a despesa entre os viajantes, uma solução é sair com o tanque cheio e voltar a completá-lo ao final. Some as compras a partir da partida, incluindo a última reposição. Deixe de fora a compra que preparou o tanque inicial.",
+      "## Quando o desvio se paga",
+      "Consulte as [praças de pedágio](/pedagios/) e as orientações sobre [cobrança sem cancela](/free-flow/). Confirme na concessionária o valor vigente para a categoria do veículo e o sentido da passagem.",
+      "Compare o pedágio poupado com o gasto dos quilômetros adicionais. Selecione uma opção considerando também o tempo extra, as condições da estrada e a disponibilidade de paradas. Antes de dividir o total, combine quais despesas entram no rateio."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/custo-de-viagem/",
+      "/ferramentas/encher-o-tanque/",
+      "/ferramentas/custo-por-km/"
+    ],
+    "guides": [
+      "/guias/precos-diferentes-entre-cidades/",
+      "/guias/como-calcular-consumo-medio/",
+      "/guias/como-economizar-combustivel/"
+    ]
+  },
+  {
+    "slug": "cartao-no-posto",
+    "title": "O posto pode cobrar mais no cartão?",
+    "primaryQuery": "preço de combustível por forma de pagamento",
+    "description": "Aprenda a conferir o preço por litro antes de autorizar a compra e a distinguir uma diferença sinalizada de uma condição descoberta no caixa.",
+    "category": "direitos-e-qualidade",
+    "datePublished": "2027-02-23",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "card",
+      "complaint"
+    ],
+    "paragraphs": [
+      "O posto pode apresentar valores diferentes conforme o meio de pagamento. A cartilha da ANP orienta que essa diferença seja sinalizada. Antes de autorizar o abastecimento, confirme qual preço vale para a forma como você pretende pagar.",
+      "## Uma pergunta que evita confusão",
+      "Em vez de perguntar quanto custa a gasolina, diga o produto, o meio de pagamento e se pretende usar algum benefício. Confirme também se a oferta exige identificação em aplicativo ou se o desconto só aparece depois da compra. Um crédito para outra visita tem efeito diferente de um desconto imediato.",
+      "Confira no visor o valor por litro. Se o abatimento for no caixa, guarde o preço anunciado e verifique o total no comprovante. Divida o valor efetivamente pago pelos litros fornecidos para descobrir o custo daquela compra.",
+      "## Se o total não bater",
+      "Peça ao estabelecimento a explicação do lançamento e guarde a nota com data, produto e quantidade. Registre de forma objetiva o que a placa informava, qual opção escolheu e o que foi cobrado.",
+      "O canal de reclamações da ANP informa quais dados permitem identificar o posto. Uma média da pesquisa semanal ajuda a comparar ofertas, mas não documenta o preço que foi anunciado no momento do abastecimento."
+    ],
+    "data": [
+      "/consultar/",
+      "/fiscalizacao/",
+      "/precos/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/encher-o-tanque/",
+      "/ferramentas/custo-por-km/",
+      "/ferramentas/etanol-ou-gasolina/"
+    ],
+    "guides": [
+      "/guias/direitos-do-consumidor-no-posto/",
+      "/guias/como-ler-precos/",
+      "/guias/precos-diferentes-entre-cidades/"
+    ]
+  },
+  {
+    "slug": "bomba-baixa-medida",
+    "title": "Bomba baixa: como pedir a conferência de volume",
+    "primaryQuery": "como conferir se a bomba entrega menos combustível",
+    "description": "Entenda a diferença entre o marcador do tanque e a medida-padrão usada no posto. Saiba o que observar e o que registrar em caso de dúvida.",
+    "category": "direitos-e-qualidade",
+    "datePublished": "2027-02-25",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "card",
+      "complaint"
+    ],
+    "paragraphs": [
+      "O ponteiro subiu menos do que você esperava depois de abastecer. Essa observação pode motivar uma conferência, mas o marcador do painel não informa com precisão o volume que passou pelo bico. A orientação da ANP é pedir ao posto que teste a bomba na sua presença.",
+      "## Observe o equipamento utilizado",
+      "Identifique a bomba e o bico do abastecimento. A cartilha da agência descreve o uso de uma medida-padrão de vinte litros com lacre do Inmetro. O funcionário realiza a operação. O consumidor acompanha a leitura indicada na bomba e a escala do recipiente.",
+      "Ao comparar os resultados, leve em conta a unidade da escala. Se tiver dúvida sobre a interpretação ou sobre a verificação do equipamento, peça uma explicação ao responsável e consulte o órgão metrológico competente.",
+      "## Faça um registro que permita verificar o caso",
+      "Guarde a nota e anote o horário, o produto e a identificação da bomba. Registre se a conferência foi realizada e o que você observou. Se houve recusa, descreva o pedido e a resposta recebida.",
+      "Na página de denúncias da ANP há orientações para identificar o estabelecimento. Evite apresentar uma diferença de autonomia como prova de fraude. O consumo também varia com percurso, carga e trânsito."
+    ],
+    "data": [
+      "/consultar/",
+      "/fiscalizacao/",
+      "/precos/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/encher-o-tanque/",
+      "/ferramentas/consumo-medio/",
+      "/ferramentas/custo-por-km/"
+    ],
+    "guides": [
+      "/guias/direitos-do-consumidor-no-posto/",
+      "/guias/combustivel-adulterado/",
+      "/guias/como-ler-precos/"
+    ]
+  },
+  {
+    "slug": "teste-proveta-gasolina",
+    "title": "Como pedir o teste da proveta no posto",
+    "primaryQuery": "posso pedir teste da proveta na gasolina",
+    "description": "Veja o que o teste da proveta informa sobre a gasolina, quem faz a verificação no posto e por que uma leitura isolada não responde a toda dúvida.",
+    "category": "direitos-e-qualidade",
+    "datePublished": "2027-03-02",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "card",
+      "faq"
+    ],
+    "paragraphs": [
+      "Sim, o consumidor pode pedir ao posto que realize o teste da proveta para verificar o teor de etanol anidro na gasolina. A cartilha da ANP informa que o estabelecimento deve dispor do material e de pessoal capacitado para atender ao pedido.",
+      "## Como acompanhar",
+      "Identifique o produto e a bomba da compra. Solicite a verificação a um funcionário habilitado e acompanhe o procedimento. A ANP explica que o etanol presente na amostra de gasolina passa para a parte aquosa da mistura usada no teste. Após a separação das fases, a escala da proveta permite fazer a leitura.",
+      "Peça que o responsável explique o resultado e a especificação vigente para aquele produto. Tenha cuidado com fotos antigas de provetas publicadas na internet. A referência pode ter mudado desde a imagem ou corresponder a outro tipo de gasolina.",
+      "## O que o resultado deixa em aberto",
+      "O teste responde a uma pergunta sobre a composição. Ele não determina o volume que a bomba entregou no tanque nem identifica todas as possíveis causas de uma falha do motor.",
+      "Guarde o comprovante de compra e registre o pedido, a data e a resposta do posto. Em caso de dúvida, consulte o canal oficial da ANP."
+    ],
+    "data": [
+      "/consultar/",
+      "/fiscalizacao/",
+      "/precos/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/encher-o-tanque/",
+      "/ferramentas/etanol-ou-gasolina/",
+      "/ferramentas/custo-por-km/"
+    ],
+    "guides": [
+      "/guias/combustivel-adulterado/",
+      "/guias/direitos-do-consumidor-no-posto/",
+      "/guias/gasolina-comum-ou-aditivada/"
+    ]
+  },
+  {
+    "slug": "denuncia-posto-anp",
+    "title": "Como denunciar um posto à ANP passo a passo",
+    "primaryQuery": "como denunciar posto de combustível à ANP",
+    "description": "Encontre o canal para denúncias contra estabelecimentos, identifique o posto na nota e organize um relato que permita verificar o ocorrido.",
+    "category": "direitos-e-qualidade",
+    "datePublished": "2027-03-04",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "complaint",
+      "card"
+    ],
+    "paragraphs": [
+      "A ANP mantém uma página específica para reclamações e denúncias contra postos e outros agentes regulados. Use o formulário indicado nessa página. A própria agência distingue esse atendimento das manifestações sobre um serviço prestado pela ANP ou a conduta de um servidor.",
+      "## Antes de abrir o formulário",
+      "1. Localize o CNPJ do estabelecimento na nota, no comprovante ou na identificação exposta no posto. A ANP indica uma exceção para atividade clandestina.",
+      "2. Anote a data, o horário aproximado, o endereço, o combustível e a identificação da bomba, se disponível.",
+      "3. Separe o que você observou do que ainda suspeita. Informe qual valor estava indicado, o que foi cobrado ou qual teste foi solicitado e como o posto respondeu.",
+      "## Na hora de enviar",
+      "Abra o link da agência na seção de fontes. Confira se o título menciona reclamações contra agentes regulados e siga para o formulário atual. Revise a identificação do estabelecimento antes de concluir e guarde a confirmação que receber.",
+      "Evite publicar a nota em fóruns. Ela pode trazer dados de quem fez a compra. Para consultar registros já divulgados, use a [página de fiscalização](/fiscalizacao/). A ausência de uma ocorrência ali não resolve a dúvida sobre uma compra recente."
+    ],
+    "data": [
+      "/consultar/",
+      "/fiscalizacao/",
+      "/precos/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/encher-o-tanque/",
+      "/ferramentas/consumo-medio/",
+      "/ferramentas/custo-por-km/"
+    ],
+    "guides": [
+      "/guias/direitos-do-consumidor-no-posto/",
+      "/guias/combustivel-adulterado/",
+      "/guias/como-ler-precos/"
+    ]
+  },
+  {
+    "slug": "csv-precos-combustiveis",
+    "title": "Como analisar preços de combustíveis em CSV",
+    "primaryQuery": "como usar dados abertos de preços de combustíveis CSV",
+    "description": "Monte uma tabela reproduzível por cidade e combustível. Confira a unidade, a semana, a separação dos campos e a diferença entre ausência e preço zero.",
+    "category": "dados",
+    "datePublished": "2027-03-09",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "csv",
+      "survey"
+    ],
+    "paragraphs": [
+      "Antes de abrir a planilha, escreva qual pergunta pretende responder. Para investigar quanto variou o preço da gasolina comum em uma cidade, você precisa identificar o produto, o município, o período e a unidade em cada observação.",
+      "## Faça uma importação que possa repetir",
+      "Comece pela área de dados do Abastevo e leia a descrição do arquivo disponível. Para períodos anteriores, a ANP oferece arquivos CSV agrupados por semestre. Confira a origem e a estrutura de cada conjunto antes de combinar linhas.",
+      "Abra o arquivo no importador de texto da planilha. Verifique na prévia se cada campo ocupa sua coluna. Mantenha identificadores como texto, confira a vírgula decimal e converta as datas com a mesma convenção do arquivo. Preserve uma cópia dos dados de entrada.",
+      "## Como detectar um resultado estranho",
+      "Filtre um município, um combustível e uma semana. Conte registros e postos distintos. Se as quantidades divergirem, investigue repetições e datas antes de calcular uma média. Mantenha os campos ausentes separados dos valores numéricos.",
+      "Confira o resultado contra a pesquisa publicada e documente diferenças de cobertura. Ao divulgar uma tabela, cite a ANP, o arquivo, a data da consulta e os filtros aplicados. Deixe claro quais números foram calculados por você."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/encher-o-tanque/",
+      "/ferramentas/etanol-ou-gasolina/",
+      "/ferramentas/custo-por-km/"
+    ],
+    "guides": [
+      "/guias/pesquisa-anp/",
+      "/guias/como-ler-precos/",
+      "/guias/precos-diferentes-entre-cidades/"
+    ]
+  },
+  {
+    "slug": "gasolina-capitais",
+    "title": "Como comparar o preço da gasolina nas capitais",
+    "primaryQuery": "preço da gasolina nas capitais brasileiras",
+    "description": "Use a planilha municipal da ANP para comparar capitais na mesma semana. Confira a cobertura e evite atribuir a uma cidade a média do seu estado.",
+    "category": "dados",
+    "datePublished": "2027-03-11",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "survey",
+      "series"
+    ],
+    "paragraphs": [
+      "Para comparar capitais, use a tabela por município. A média de um estado pode incluir cidades com realidades muito diferentes da capital. Trocar um recorte pelo outro altera a pergunta que a tabela responde.",
+      "## Monte uma linha por capital",
+      "Na pesquisa semanal da ANP, escolha o intervalo desejado e filtre o mesmo tipo de gasolina em todas as linhas. Mantenha a sigla da unidade da Federação junto do nome da capital. Separe preço médio de revenda, mínimo, máximo e quantidade de postos pesquisados.",
+      "Confira se a seleção encontrou uma observação para cada capital esperada. Registre as lacunas em uma coluna de cobertura. Preencher a ausência com a média estadual faria uma comparação incompleta parecer completa.",
+      "## O ranking mudou de uma semana para outra?",
+      "Compare primeiro a variação de preço dentro de cada cidade. Uma capital pode ganhar posições mesmo com o valor estável, se outras ficaram mais caras. Veja em seguida se o tamanho da amostra mudou.",
+      "Para quem vai dirigir, refaça a comparação com os valores das paradas que ficam no percurso. A diferença entre as médias de duas capitais pode ser menor do que a diferença encontrada entre postos dentro de uma única cidade."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/encher-o-tanque/",
+      "/ferramentas/custo-por-km/",
+      "/ferramentas/custo-de-viagem/"
+    ],
+    "guides": [
+      "/guias/como-ler-precos/",
+      "/guias/pesquisa-anp/",
+      "/guias/precos-diferentes-entre-cidades/"
+    ]
+  },
+  {
+    "slug": "limites-amostra-anp",
+    "title": "O que a pesquisa de preços da ANP deixa em aberto",
+    "primaryQuery": "limites da cobertura da pesquisa de preços da ANP",
+    "description": "Aprenda a reconhecer três limites ao usar uma referência semanal para decidir onde abastecer, avaliar um desconto ou explicar uma alta de preço.",
+    "category": "dados",
+    "datePublished": "2027-03-16",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "sources": [
+      "survey",
+      "csv"
+    ],
+    "paragraphs": [
+      "Uma observação da ANP documenta um produto pesquisado em determinado lugar e período. Para decidir o que fazer com ela, pense em três perguntas que exigem informação adicional.",
+      "## Aquele é o menor preço disponível?",
+      "O mínimo de uma amostra é o menor valor encontrado entre as observações consideradas. Podem existir estabelecimentos fora do levantamento ou alterações posteriores à coleta. Verifique a data da pesquisa e o produto antes de fazer um desvio.",
+      "## Vou pagar esse valor com meu cartão?",
+      "Uma condição vinculada a cadastro, meio de pagamento ou benefício pessoal depende dos termos da oferta. Confira no posto o valor por litro aplicável à sua compra. Para comparar descontos, guarde separadamente o preço anunciado e o preço efetivamente pago.",
+      "## A alta da média prova reajuste em todas as bombas?",
+      "Duas médias municipais podem ter sido calculadas com conjuntos diferentes de postos. Uma mudança na composição da amostra também altera o resultado. Para investigar uma alta, comece pelos registros identificáveis nos dois períodos e conte quantos ficaram fora dessa comparação.",
+      "Se uma semana não traz observação para o município e produto escolhidos, marque a lacuna no gráfico. Uma linha contínua entre os pontos pode sugerir um preço que ninguém mediu."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/encher-o-tanque/",
+      "/ferramentas/custo-por-km/",
+      "/ferramentas/etanol-ou-gasolina/"
+    ],
+    "guides": [
+      "/guias/pesquisa-anp/",
+      "/guias/como-ler-precos/",
+      "/guias/precos-diferentes-entre-cidades/"
+    ]
+  },
+  {
+    "slug": "historico-da-gasolina",
+    "title": "Como interpretar o histórico do preço da gasolina",
+    "primaryQuery": "histórico do preço da gasolina por cidade",
+    "description": "Passe da observação semanal para a tabela mensal de uma cidade. Entenda como o número de postos pesa na média e o que fazer quando falta uma semana.",
+    "category": "dados",
+    "datePublished": "2027-03-18",
+    "humanReviewedOn": null,
+    "checkedOn": "2026-12-26",
+    "rightsEvidence": null,
+    "sources": [
+      "series",
+      "survey"
+    ],
+    "paragraphs": [
+      "Na página da gasolina comum de uma cidade, confira a semana mais recente antes de interpretar a curva. A data final da série informa até onde vai a comparação. Para investigar uma mudança antiga, abra a tabela mensal quando houver semanas suficientes no histórico importado.",
+      "## Como uma semana entra no mês",
+      "No Abastevo, o mês é definido pelo início da pesquisa. Uma semana que atravessa a virada entra inteira em um único mês. Se você separar uma planilha por dia de coleta, poderá encontrar totais diferentes perto dessa virada.",
+      "O cálculo reúne os preços das semanas elegíveis e divide a soma pelo número de observações correspondentes. Uma semana com mais postos pesa mais. Por isso, calcular uma média simples dos valores semanais já arredondados pode produzir outro resultado.",
+      "## Como tratar os intervalos vazios",
+      "Um mês sem observações suficientes fica sem valor. Ao calcular a diferença entre dois períodos, identifique os meses de origem e destino em vez de substituir um mês ausente pelo mais próximo.",
+      "A série da ANP permite conferir outros períodos. Registre quais tabelas utilizou e se está citando o número divulgado pela agência ou um cálculo feito sobre a amostra. Valores em reais de épocas diferentes também não medem, sozinhos, a mudança no poder de compra."
+    ],
+    "data": [
+      "/precos/",
+      "/consultar/",
+      "/dados/",
+      "/metodologia/"
+    ],
+    "tools": [
+      "/ferramentas/encher-o-tanque/",
+      "/ferramentas/custo-por-km/",
+      "/ferramentas/custo-de-viagem/"
+    ],
+    "guides": [
+      "/guias/pesquisa-anp/",
+      "/guias/como-ler-precos/",
+      "/guias/precos-diferentes-entre-cidades/"
+    ]
+  }
+]

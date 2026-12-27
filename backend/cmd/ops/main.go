@@ -15,7 +15,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/defense/adapters/local"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 )
@@ -50,6 +52,8 @@ func run(args []string, getenv func(string) string) error {
 		return runMonitoring(args[1:], getenv)
 	case "prices":
 		return runPrices(args[1:], getenv, os.Stdout)
+	case "sources":
+		return runSources(args[1:], getenv, os.Stdout)
 	case "jobs":
 		return runJobs(args[1:], getenv, os.Stdout)
 	case "evidence-url":
@@ -58,6 +62,8 @@ func run(args []string, getenv func(string) string) error {
 		return runOverview(args[1:], getenv, os.Stdin, os.Stdout)
 	case "admin":
 		return runAdmin(args[1:], os.Stdout)
+	case "second-factor":
+		return runSecondFactor(args[1:], getenv, os.Stdout)
 	case "meter":
 		return runMeter(args[1:], getenv)
 	case "revendas":
@@ -66,6 +72,10 @@ func run(args []string, getenv func(string) string) error {
 		return runAPI(args[1:], getenv, os.Stdout)
 	case "enterprise":
 		return runEnterprise(args[1:], getenv, os.Stdout)
+	case "defense":
+		return runDefense(context.Background(), args[1:], local.Path(), os.Stdout)
+	case "storage":
+		return runStorage(context.Background(), args[1:], getenv, os.Stdout)
 	case "-h", "-help", "--help", "help":
 		return errors.New(usage)
 	default:
@@ -76,6 +86,7 @@ func run(args []string, getenv func(string) string) error {
 const usage = `usage:
   ops directory reproject-facts --campaign <uuid> --reason <text> [--operator <id>]
   ops directory facts-status --campaign <uuid> [--operator <id>]
+  ops directory reactivate (--station <uuid> | --cnpj <cnpj>) --reason <text> [--against-registry suspended|revoked] [--apply] [--operator <id>]
   ops quality queue [--after <case-uuid>] [--operator <id>]
   ops quality inspect --target <review-target-uuid> [--operator <id>]
   ops quality group --station <uuid> --fuel <canonical> --day <YYYY-MM-DD> [--after <uuid>] [--operator <id>]
@@ -95,11 +106,15 @@ const usage = `usage:
   ops monitoring eval [--webhook <url>] [--backup-manifest <path>] [--state <path>] [--repeat <duration>]
   ops prices history --weeks <n> [--operator <id>]
   ops prices compare [--operator <id>]
+  ops sources [--weeks <n>]
+  ops sources accept --source anp-survey --checksum <sha256:...> --reasons <code,...> --text <why> [--operator <id>]
+  ops sources check <workbook.xlsx>...  (reads local files, no database)
   ops jobs dead [--limit <n>]
   ops jobs ack-dead --reason <text> [--operator <id>] <job-uuid>...
   ops jobs replay-dead --org <uuid> --reason cause_fixed|database_fixed|config_fixed [--operator <uuid>] <job-uuid>
   ops evidence-url --case <id> --evidence-id <id> [--operator <id>]
   ops admin help|keygen|accounts|account|grants|grant|revoke|audit|overview|usage|affiliates
+  ops second-factor reset (--owner | --member <uuid>) --reason <text> [--operator <id>]
   ops overview show [--days 30] --operator <id>
   ops overview play-sync --month YYYYMM --bucket <play-bucket> --operator <id>
   ops overview play-import --month YYYYMM --operator <id> (overview CSV on stdin)
@@ -110,6 +125,9 @@ const usage = `usage:
   ops api health [--operator <id>]
   ops api grant-pilot --workspace <uuid> --plan <plan> --until <RFC3339> [--operator <id>]
   ops api suspend|restore --workspace <uuid> [--operator <id>]
+  ops defense stop|status|clients  (in the container of the API; needs no database)
+  ops storage check  (the external storage of ANPFUEL_STORAGE_*; needs no database)
+  ops storage copy [--reverse] [--dry-run] [--keys]  (from ANPFUEL_R2_* to ANPFUEL_STORAGE_*, deletes nothing)
   ops enterprise pending
   ops enterprise capability show --org <uuid> --capability organizations [--operator <uuid>]
   ops enterprise capability set --org <uuid> --capability organizations --enabled|--disabled
@@ -128,12 +146,12 @@ keygen is offline: it prints the key and its SHA-256 once to stdout`
 
 // resolveOperatorID derives the accountable operator identity from
 // restricted access context: explicit flag first, environment second.
-// Empty identities are denied (no anonymous admin path).
+// Empty and blank identities are denied (no anonymous admin path).
 func resolveOperatorID(flagVal string, getenv func(string) string) (string, error) {
-	if flagVal != "" {
-		return flagVal, nil
+	if named := strings.TrimSpace(flagVal); named != "" {
+		return named, nil
 	}
-	if env := getenv("ANPFUEL_OPERATOR_ID"); env != "" {
+	if env := strings.TrimSpace(getenv("ANPFUEL_OPERATOR_ID")); env != "" {
 		return env, nil
 	}
 	return "", errors.New("operator identity required: pass --operator or set ANPFUEL_OPERATOR_ID (restricted access)")

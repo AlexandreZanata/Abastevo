@@ -27,7 +27,7 @@ private struct ExploreHome: View {
     private var communitySelected: Bool { viewModel.exploreShowsCommunity }
 
     private var needsSetup: Bool {
-        !communitySelected && (anp.manifests.isEmpty || viewModel.selectedMunicipality == nil)
+        !communitySelected && (anp.displayWeek == nil || viewModel.selectedMunicipality == nil)
     }
 
     private var hasVehicle: Bool {
@@ -39,9 +39,14 @@ private struct ExploreHome: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     // Without a survey the content itself says what is happening.
-                    if !communitySelected, anp.hasHomeStatus, !anp.manifests.isEmpty { AnpSyncStatusView(anp: anp) }
-                    if !connection.isOnline, communitySelected || !anp.manifests.isEmpty {
+                    if !communitySelected, anp.hasHomeStatus, anp.displayWeek != nil {
+                        AnpSyncStatusView(anp: anp, saysNewerWeek: anp.newerWeek != nil)
+                    }
+                    if !connection.isOnline, communitySelected || anp.displayWeek != nil {
                         StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
+                    }
+                    if !communitySelected, let newer = anp.newerWeek, let shown = anp.displayWeek {
+                        SurveyWeekNotice(text: SurveyWeekNotice.text(newer, shown: shown, fromServer: !anp.serverAverages.isEmpty))
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         if hasVehicle || !needsSetup { highlights }
@@ -69,7 +74,10 @@ private struct ExploreHome: View {
                 if communitySelected { retrySummary &+= 1 }
                 else { await anp.manualSync() }
             }
-            .onAppear { connection.start() }
+            .onAppear {
+                connection.start()
+                anp.askServerForAverages()
+            }
             .onDisappear { connection.stop() }
         }
     }
@@ -162,18 +170,34 @@ private struct ExploreHome: View {
     }
 
     @ViewBuilder
-    private var priceCards: some View {
-        ForEach(anp.cityAverages, id: \.product) { average in
-            AnpReferencePriceCard(average: average, metric: metric) {
+    private func priceCards(_ averages: [AnpMunicipalityAverage], source: String) -> some View {
+        let cards = ForEach(averages, id: \.product) { average in
+            AnpReferencePriceCard(average: average, metric: metric, source: source) {
                 viewModel.selectFuel(average.product)
                 viewModel.activeSheet = .stations
             }
         }
+        if wide {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible())], spacing: 12) { cards }
+        } else {
+            cards
+        }
+    }
+
+    /// The averages of the server for a newer week, above the last good ones of ANP and never mixed with them.
+    @ViewBuilder
+    private var averages: some View {
+        if let newer = anp.newerWeek, let shown = anp.displayWeek, !anp.serverAverages.isEmpty {
+            AveragesHeading(week: newer.week, source: String(localized: "android.home_averages_by_server"))
+            priceCards(anp.serverAverages, source: String(localized: "android.home_source_server"))
+            AveragesHeading(week: shown, source: String(localized: "android.home_averages_by_anp"))
+        }
+        priceCards(anp.cityAverages, source: String(localized: "android.home_source_anp"))
     }
 
     @ViewBuilder
     private var officialPrices: some View {
-        if anp.manifests.isEmpty {
+        if anp.displayWeek == nil {
             FirstSurveyCard(anp: anp) { viewModel.activeSheet = .weekPicker }
         } else if viewModel.selectedMunicipality == nil {
             EmptyStateCard(
@@ -191,13 +215,7 @@ private struct ExploreHome: View {
                 .font(.titleLarge)
                 .accessibilityAddTraits(.isHeader)
             metricFilter
-            if wide {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible())], spacing: 12) {
-                    priceCards
-                }
-            } else {
-                priceCards
-            }
+            averages
             Button { viewModel.selectTab(.map) } label: {
                 HStack(spacing: 8) {
                     AbIcon("map", size: 20)
@@ -518,7 +536,9 @@ private struct VehicleTankCarousel: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.locale) private var locale
     @State private var loaded: (input: VehicleTankInput, cards: [VehicleTankRow])?
-    @State private var routeTarget: StationRecord?
+    @SceneStorage("abastevo.home.publicStation") private var homeStationKey = ""
+    @State private var routeTarget: VehicleTankEstimate.HomeRoute?
+    @State private var restoring = false
     @State private var pendingRouteID: String?
     @State private var failedRouteID: String?
 
@@ -564,10 +584,47 @@ private struct VehicleTankCarousel: View {
             let cards = await withTaskCancellationHandler(operation: { await worker.value }, onCancel: { worker.cancel() })
             guard !Task.isCancelled, input == request else { return }
             loaded = (request, cards)
+            restoreHomeStation(request, cards: cards)
         }
         .task(id: pendingRouteID) { await resolvePendingRoute() }
-        .pageCover(item: $routeTarget) { target in
-            NativeRouteSheetView(viewModel: app, station: target, source: .anp)
+        .onChange(of: request.owner) { _, _ in forgetHomeStation() }
+        .pageCover(item: $routeTarget, onDismiss: forgetHomeStation) { route in
+            StationRouteCover(
+                viewModel: app, station: route.station, target: route.target,
+                home: restoring ? .restored : .tapped
+            )
+        }
+    }
+
+    private func forgetHomeStation() {
+        homeStationKey = ""
+        pendingRouteID = nil
+        routeTarget = nil
+        restoring = false
+    }
+
+    private func restoreHomeStation(_ request: VehicleTankInput, cards: [VehicleTankRow]) {
+        guard !homeStationKey.isEmpty, routeTarget == nil, let city = request.city, let week = request.week,
+              !request.stations.isEmpty else { return }
+        guard !app.navigation.hasSession, let index = VehicleTankEstimate.restoredHomeIndex(
+            for: homeStationKey, offers: cards.map(\.estimate), scope: request.owner.scope, city: city, week: week
+        ), let estimate = cards[index].estimate else {
+            forgetHomeStation()
+            return
+        }
+        restoring = true
+        openStation(cards[index], estimate: estimate, city: city)
+    }
+
+    private func openStation(_ row: VehicleTankRow, estimate: VehicleTankEstimate, city: Municipality) {
+        failedRouteID = nil
+        if let target = estimate.homeRoute(in: app.stations, city: city) {
+            routeTarget = target
+        } else if !app.isOfflineSimulation, estimate.needsDirectoryLookup(in: app.stations, city: city) {
+            pendingRouteID = row.id
+        } else {
+            failedRouteID = row.id
+            forgetHomeStation()
         }
     }
 
@@ -670,16 +727,15 @@ private struct VehicleTankCarousel: View {
 
     @ViewBuilder
     private func routeControl(_ row: VehicleTankRow, estimate: VehicleTankEstimate, city: Municipality) -> some View {
-        let local = estimate.routeStation(in: app.stations, city: city)
+        let local = estimate.homeRoute(in: app.stations, city: city)
         if local != nil || (!app.isOfflineSimulation && estimate.needsDirectoryLookup(in: app.stations, city: city)) {
             Button {
-                guard input == loaded?.input else { return }
-                failedRouteID = nil
-                if let target = estimate.routeStation(in: app.stations, city: city) {
-                    routeTarget = target
-                } else if estimate.needsDirectoryLookup(in: app.stations, city: city) {
-                    pendingRouteID = row.id
-                }
+                let request = input
+                guard request == loaded?.input, let week = request.week,
+                      let key = estimate.homeRouteKey(scope: request.owner.scope, city: city, week: week) else { return }
+                homeStationKey = key
+                restoring = false
+                openStation(row, estimate: estimate, city: city)
             } label: {
                 HStack(spacing: 8) {
                     if pendingRouteID == row.id { ProgressView().tint(AbastevoTheme.ink) }
@@ -697,23 +753,28 @@ private struct VehicleTankCarousel: View {
         }
     }
 
-    /// A page can omit the selected public CNPJ. Resolve only on a tap, with no vehicle or GPS data.
+    /// A page can omit the selected public CNPJ. Resume only that selection, with no vehicle or GPS data.
     private func resolvePendingRoute() async {
         guard let id = pendingRouteID else { return }
         defer {
             if !Task.isCancelled, pendingRouteID == id { pendingRouteID = nil }
         }
         guard let loaded, input == loaded.input, let city = loaded.input.city,
-              let estimate = loaded.cards.first(where: { $0.id == id })?.estimate,
+              let row = loaded.cards.first(where: { $0.id == id }), let estimate = row.estimate,
               let station = estimate.station, let cnpj = BrazilianCNPJ.normalized(station.cnpj),
-              estimate.needsDirectoryLookup(in: app.stations, city: city), !app.isOfflineSimulation else { return }
+              !app.isOfflineSimulation else { return }
+        if !estimate.needsDirectoryLookup(in: app.stations, city: city) {
+            openStation(row, estimate: estimate, city: city)
+            return
+        }
         let dossier = try? await app.socialReadClient().fetchStationDossier(.legacyCNPJ(cnpj))
         guard !Task.isCancelled, pendingRouteID == id, input == loaded.input, !app.isOfflineSimulation else { return }
         guard let dossier, dossier.state == nil || dossier.state == city.state,
-              let target = estimate.routeStation(in: [dossier.station], city: city),
+              let target = estimate.homeRoute(in: [dossier.station], city: city),
               estimate.needsDirectoryLookup(in: app.stations, city: city) ||
-                estimate.routeStation(in: app.stations, city: city)?.id == target.id else {
+                estimate.homeRoute(in: app.stations, city: city)?.id == target.id else {
             failedRouteID = id
+            forgetHomeStation()
             return
         }
         routeTarget = target

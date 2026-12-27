@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"image"
+	"image/color"
 	"image/jpeg"
 	"io"
 	"maps"
@@ -19,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	evidencemedia "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/media"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/domain"
 )
@@ -363,5 +365,63 @@ func TestAProcessedPictureStaysWithinThePictureBound(t *testing.T) {
 	}
 	if !store.refused || len(objects.stored) != 0 {
 		t.Fatalf("decision: %+v, %d stored", store.ready, len(objects.stored))
+	}
+}
+
+// B-BR-M08: with strong compression the stored picture is the smaller one and
+// everything said about it is true of it. The small copy still comes from the
+// pixels of the person, and without the compression nothing changes.
+func TestOnlyTheStoredPictureIsCompacted(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 1000, 2500))
+	for y := range 2500 {
+		for x := range 1000 {
+			img.SetRGBA(x, y, color.RGBA{R: uint8(x / 4), G: uint8(y / 10), B: uint8(x * y / 311), A: 255})
+		}
+	}
+	var sent bytes.Buffer
+	if err := jpeg.Encode(&sent, img, &jpeg.Options{Quality: 90}); err != nil {
+		t.Fatal(err)
+	}
+	clean, err := evidencemedia.SanitizeWithin(sent.Bytes(), domain.MaxPictureBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(kind domain.Kind, raw []byte, compact func([]byte) []byte) (picture, small []byte, done application.Processed) {
+		store, objects := uploaded(kind, raw)
+		if err := (application.Processor{Store: store, Objects: objects, Compact: compact}).Process(t.Context(), fileID); err != nil {
+			t.Fatal(err)
+		}
+		if store.ready == nil {
+			t.Fatal("refused")
+		}
+		return objects.stored[store.ready.Key], objects.stored[store.ready.ThumbnailKey], *store.ready
+	}
+	today, small, _ := run(domain.Picture, sent.Bytes(), nil)
+	if !bytes.Equal(today, clean) {
+		t.Errorf("without compression %d bytes are stored, not the %d of the rewrite", len(today), len(clean))
+	}
+	stored, sameSmall, done := run(domain.Picture, sent.Bytes(), evidencemedia.CompactHelpPicture)
+	if 2*len(stored) > len(today) || !bytes.Equal(stored, evidencemedia.CompactHelpPicture(clean)) {
+		t.Errorf("%d bytes stored, %d without compression", len(stored), len(today))
+	}
+	dims, err := evidencemedia.Inspect(stored)
+	if err != nil || dims != (evidencemedia.Dims{Width: 819, Height: evidencemedia.HelpPictureSide}) {
+		t.Errorf("stored picture: %v %v", dims, err)
+	}
+	if done.Bytes != int64(len(stored)) || done.Width != dims.Width || done.Height != dims.Height {
+		t.Errorf("recorded %+v of %d bytes, %v", done, len(stored), dims)
+	}
+	if small == nil || !bytes.Equal(small, sameSmall) || done.ThumbnailBytes != int64(len(small)) {
+		t.Errorf("small copy: %d bytes, %d without compression", len(sameSmall), len(small))
+	}
+
+	film, err := os.ReadFile("../adapters/media/testdata/screen.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	refuse := func([]byte) []byte { t.Error("a recording was compacted"); return nil }
+	plain, _, _ := run(domain.Recording, bytes.Clone(film), nil)
+	if stored, _, _ := run(domain.Recording, bytes.Clone(film), refuse); !bytes.Equal(stored, plain) {
+		t.Error("the stored recording changed")
 	}
 }

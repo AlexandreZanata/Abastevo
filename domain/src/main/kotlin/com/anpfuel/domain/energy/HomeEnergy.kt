@@ -3,6 +3,8 @@ package com.anpfuel.domain.energy
 import com.anpfuel.domain.exception.DomainException
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.LocalDate
+import java.time.YearMonth
 
 /**
  * ANEEL residential tariff of one distributor before taxes. [kwhE4] is TUSD
@@ -45,6 +47,7 @@ sealed interface HomeEnergyPrice {
 /** B-BR-ROAD-10: the cost of charging at home, from the bill or from the distributor the person picked. */
 object HomeChargingRule {
     private const val MAX_BILL_E4 = 100_000
+    private const val FLAG_GRACE_DAYS = 4L
     private val BILL = Regex("[0-9]{1,2}(?:[.,][0-9]{1,4})?")
 
     /** The typed value wins. Null when the person chose nothing or the distributor is not in the table. */
@@ -53,6 +56,10 @@ object HomeChargingRule {
         val distributor = reference?.distributors?.firstOrNull { it.id == choice.distributorId } ?: return null
         return HomeEnergyPrice.Reference(distributor.kwhE4 + reference.flag.surchargeE4, distributor, reference.flag)
     }
+
+    /** ANEEL names the flag of a month before it starts; from the fifth day on, the one of an earlier month is late. */
+    fun isLate(flag: EnergyFlag, today: LocalDate): Boolean =
+        YearMonth.parse(flag.month).isBefore(YearMonth.from(today.minusDays(FLAG_GRACE_DAYS)))
 
     fun costCentavos(energyWh: Long, priceE4: Int): Long {
         if (energyWh < 0 || priceE4 <= 0) throw DomainException("Charging cost needs an energy and a price")

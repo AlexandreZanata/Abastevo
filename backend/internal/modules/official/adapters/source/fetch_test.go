@@ -335,7 +335,7 @@ func TestDisallowedURLNeverDials(t *testing.T) {
 			t.Errorf("dialed %q", raw)
 		}
 	}
-	if got := fmt.Sprint(len(DefaultAllowlist())); got != "5" {
+	if got := fmt.Sprint(len(DefaultAllowlist())); got != "6" {
 		t.Errorf("allowlist changed size = %s", got)
 	}
 }
@@ -346,6 +346,8 @@ func TestProbeContentHashesAndBounds(t *testing.T) {
 		switch r.URL.Path {
 		case "/anp/missing.xlsx":
 			w.WriteHeader(http.StatusNotFound)
+		case "/anp/gone.xlsx":
+			w.WriteHeader(http.StatusGone)
 		case "/anp/busy.xlsx":
 			w.WriteHeader(http.StatusTooManyRequests)
 		default:
@@ -366,6 +368,18 @@ func TestProbeContentHashesAndBounds(t *testing.T) {
 	}
 	if _, _, _, _, err := f.ProbeContent(context.Background(), srv.URL+"/anp/missing.xlsx", ""); !errors.Is(err, ErrNotFound) {
 		t.Errorf("missing = %v, want ErrNotFound", err)
+	}
+	// A page or file that was taken away is missing in both ways of asking.
+	for _, path := range []string{"/anp/missing.xlsx", "/anp/gone.xlsx"} {
+		if _, _, _, _, err := f.ProbeContent(context.Background(), srv.URL+path, ""); !errors.Is(err, ErrNotFound) {
+			t.Errorf("probe of %s = %v, want ErrNotFound", path, err)
+		}
+		if _, err := f.Fetch(context.Background(), srv.URL+path, "", ""); !errors.Is(err, ErrNotFound) || !errors.Is(err, ErrBadStatus) {
+			t.Errorf("fetch of %s = %v, want ErrNotFound", path, err)
+		}
+	}
+	if _, err := f.Fetch(context.Background(), srv.URL+"/anp/busy.xlsx", "", ""); errors.Is(err, ErrNotFound) {
+		t.Errorf("busy = %v, not missing", err)
 	}
 	if _, _, _, _, err := f.ProbeContent(context.Background(), srv.URL+"/anp/busy.xlsx", ""); !errors.Is(err, ErrBadStatus) {
 		t.Errorf("busy = %v, want retryable ErrBadStatus", err)

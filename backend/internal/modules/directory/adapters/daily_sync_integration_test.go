@@ -40,7 +40,7 @@ func TestDailySyncActualRustLoaderRecoveryChangedReadAndOverlap(t *testing.T) {
 		fetches++
 		body := "CODIGOISIMP;AUTORIZACAO;DATAPUBLICACAO;RAZAOSOCIAL;CNPJ;ENDERECO;COMPLEMENTO;BAIRRO;CEP;UF;MUNICIPIO;BANDEIRA;DATAVINCULACAO\nSYNTHETIC-1;SYNTHETIC;01/01/2024;" + name + ";04218406000104;TEST STREET 100;;TEST DISTRICT;01000000;SP;TEST CITY;BRANCA;01/01/2023\n"
 		if req.URL.Host == "servicodados.ibge.gov.br" {
-			body = `[{"id":3550308,"nome":"TEST CITY","microrregiao":{"mesorregiao":{"UF":{"sigla":"SP"}}}}]`
+			body = strings.Replace(ibgeCountry(), `"nome":"SÃO PAULO"`, `"nome":"TEST CITY"`, 1)
 		}
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 	})}}

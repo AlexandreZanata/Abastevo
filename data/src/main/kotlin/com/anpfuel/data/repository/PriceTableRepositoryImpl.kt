@@ -36,6 +36,8 @@ class PriceTableRepositoryImpl @Inject constructor(
     override suspend fun findPriceTableByUrl(sourceUrl: String): PriceTable? =
         priceTableMetadataStore.findByUrl(sourceUrl)
 
+    override suspend fun getDownloadedPriceTables(): List<PriceTable> = priceTableMetadataStore.findAll()
+
     override suspend fun savePriceSurvey(priceSurvey: PriceSurvey) {
         surveyWeekDao.insert(EntityDomainMapper.toSurveyWeekEntity(priceSurvey))
     }

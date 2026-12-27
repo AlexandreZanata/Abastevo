@@ -29,6 +29,11 @@ contracts/ev/*
 !contracts/station-prep/
 contracts/station-prep/*
 !contracts/station-prep/address-source-policy-v1.json
+!contracts/testdata/
+contracts/testdata/*
+!contracts/testdata/anp-source/
+contracts/testdata/anp-source/*
+!contracts/testdata/anp-source/layout-registry-v1.json
 
 # Public owner/origin notices only; private release keys remain excluded.
 !LICENSE

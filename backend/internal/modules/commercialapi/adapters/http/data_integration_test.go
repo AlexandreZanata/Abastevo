@@ -18,8 +18,12 @@ import (
 	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
+	adminstore "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters"
+	adminapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/commercialapi/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/commercialapi/domain"
+	directory "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/getkin/kin-openapi/openapi3"
@@ -400,6 +404,140 @@ func TestNearbyStationsFollowsEveryCursorToTheEnd(t *testing.T) {
 	if code, _ := a.get("/v1/data/stations/nearby?lat=-23.550520&lon=-46.6333080&radius_m=15000&limit=100&cursor=" + next); code != http.StatusOK {
 		t.Errorf("the same centre in other digits gave %d", code)
 	}
+}
+
+// A delisted station leaves the search, the nearby list, the ranking and the
+// benchmarks (B-BR-D13). Its own routes answer, and the change feed, which a
+// client uses to mirror the catalogue, still has the row with its status.
+func TestDelistedStationsLeaveTheDataLists(t *testing.T) {
+	a := newDataAPI(t, domain.PlanScale)
+	revision := a.week(1, firstWeek, "published", true, nil)
+	const lat, lon = -23.55, -46.63
+	want := map[string]bool{}
+	for i, status := range []string{"suspended", "active", "revoked", "in review", "active", "active", "active", "suspended"} {
+		id := a.station(i, fmt.Sprintf("Posto Lista %d", i), "3550308", "SP", a.now.Add(-time.Hour))
+		a.locate(id, lat, lon+0.001*float64(i+1), "reviewed")
+		a.exec(`UPDATE directory_stations SET status = $2 WHERE id = $1`, id, status)
+		a.price(revision, id, "GASOLINE_REGULAR", "L", 5000+int64(i)*100, firstWeek.AddDate(0, 0, 2))
+		if status != "suspended" && status != "revoked" {
+			want[id] = true
+		}
+	}
+	for _, path := range []string{
+		"/v1/data/stations", "/v1/data/stations?state=SP&municipality_code=3550308", "/v1/data/stations?q=posto%20lista",
+		fmt.Sprintf("/v1/data/stations/nearby?lat=%v&lon=%v&radius_m=5000", lat, lon),
+		"/v1/data/benchmarks/ranking?fuel_product=GASOLINE_REGULAR", "/v1/data/benchmarks/ranking?fuel_product=GASOLINE_REGULAR&municipality_code=3550308",
+	} {
+		items := a.ok(path)["items"].([]any)
+		if len(items) != len(want) {
+			t.Errorf("%s: %d stations, want %d", path, len(items), len(want))
+		}
+		for _, item := range items {
+			row := item.(map[string]any)
+			id, found := row["id"].(string)
+			if !found {
+				id = row["station_id"].(string)
+			}
+			if !want[id] {
+				t.Errorf("%s shows a delisted station: %v", path, row)
+			}
+		}
+	}
+	for _, path := range []string{"/v1/data/benchmarks/states/SP", "/v1/data/benchmarks/municipalities/3550308"} {
+		item := a.ok(path)["items"].([]any)[0].(map[string]any)
+		if item["station_count"] != 5.0 || item["observation_count"] != 5.0 || item["min_milli_brl"] != 5100.0 || item["max_milli_brl"] != 5600.0 || item["mean_milli_brl"] != 5380.0 {
+			t.Errorf("%s: %v", path, item)
+		}
+	}
+	delisted := uid("station", 0)
+	if station := a.ok("/v1/data/stations/" + delisted)["station"].(map[string]any); station["status"] != "suspended" {
+		t.Errorf("the station says %v", station)
+	}
+	if prices := a.ok("/v1/data/stations/" + delisted + "/prices")["items"].([]any); len(prices) != 1 {
+		t.Errorf("%d prices", len(prices))
+	}
+	if history := a.ok("/v1/data/stations/" + delisted + "/prices/history")["items"].([]any); len(history) != 1 {
+		t.Errorf("%d history rows", len(history))
+	}
+	if changes := a.ok("/v1/data/stations/changes")["items"].([]any); len(changes) != 8 {
+		t.Errorf("%d changes, want all 8", len(changes))
+	}
+}
+
+// A client that mirrors the catalogue has the station as revoked: the feed brings
+// it once more when an operator puts it back (B-BR-D14), and the lists show it.
+func TestAStationThatWasPutBackComesAgain(t *testing.T) {
+	a := newDataAPI(t, domain.PlanScale)
+	revision := a.week(1, firstWeek, "published", true, nil)
+	const lat, lon = -23.55, -46.63
+	ids := make([]string, 8)
+	for i := range ids {
+		ids[i] = a.station(i, fmt.Sprintf("Posto Volta %d", i), "3550308", "SP", a.now.AddDate(0, 0, i-20))
+		a.locate(ids[i], lat, lon+0.001*float64(i+1), "reviewed")
+		a.price(revision, ids[i], "GASOLINE_REGULAR", "L", 5000+int64(i)*100, firstWeek.AddDate(0, 0, 2))
+	}
+	created := a.now.AddDate(0, 0, 2-20).Format(time.RFC3339)
+	newest := url.QueryEscape(a.now.AddDate(0, 0, 7-20).Format(time.RFC3339))
+	shown := func(path string) []string {
+		t.Helper()
+		var out []string
+		for _, item := range a.ok(path)["items"].([]any) {
+			id, found := item.(map[string]any)["id"].(string)
+			if !found {
+				id = item.(map[string]any)["station_id"].(string)
+			}
+			out = append(out, id)
+		}
+		return out
+	}
+	lists := []string{
+		"/v1/data/stations", fmt.Sprintf("/v1/data/stations/nearby?lat=%v&lon=%v&radius_m=5000", lat, lon),
+		"/v1/data/benchmarks/ranking?fuel_product=GASOLINE_REGULAR",
+	}
+	back := ids[2]
+	a.exec(`INSERT INTO directory_identifiers (id, station_id, kind, normalized_value) VALUES ($1, $1, 'CNPJ', '55881177000136')`, back)
+	for range 2 { // the registry delists it again, and the operator puts it back again
+		a.exec(`UPDATE directory_stations SET status = 'revoked' WHERE id = $1`, back)
+		a.now = a.now.Add(3 * time.Minute) // longer than an answer is kept
+		for _, path := range lists {
+			if got := shown(path); len(got) != 7 || slices.Contains(got, back) {
+				t.Errorf("%s shows %d stations with one delisted", path, len(got))
+			}
+		}
+		if _, err := directory.NewRepository(a.pool).ReactivateStation(t.Context(), directory.ReactivationRequest{StationID: back, Reason: "operator op-1: synthetic", Apply: true},
+			func(ctx context.Context, tx pgx.Tx, record application.AuditRecord) error {
+				return adminstore.RecordOperatorAudit(ctx, tx, adminapp.AuditEvent(record))
+			}); err != nil {
+			t.Fatal(err)
+		}
+		a.now = a.now.Add(3 * time.Minute)
+		for _, path := range lists {
+			if got := shown(path); len(got) != 8 {
+				t.Errorf("%s shows %d stations after the station was put back", path, len(got))
+			}
+		}
+		for _, path := range []string{"/v1/data/benchmarks/states/SP", "/v1/data/benchmarks/municipalities/3550308"} {
+			if item := a.ok(path)["items"].([]any)[0].(map[string]any); item["station_count"] != 8.0 || item["mean_milli_brl"] != 5350.0 {
+				t.Errorf("%s: %v", path, item)
+			}
+		}
+		// The client asks from the newest station that it knows.
+		if got := shown("/v1/data/stations/changes?since=" + newest); !slices.Equal(got, []string{ids[7], back}) {
+			t.Errorf("the feed after the newest station brings %q, want it and %s", got, back)
+		}
+		if got := shown("/v1/data/stations/changes?state=PR&since=" + newest); len(got) != 0 {
+			t.Errorf("the feed of another state brings %q", got)
+		}
+	}
+	since := a.now.AddDate(0, -1, 0)
+	full, _, err := a.reader.StationChanges(t.Context(), since, "", everything, false, time.Time{}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last := full[len(full)-1]; len(full) != 8 || last.ID != back || last.Status != "active" || *last.CreatedAt != created {
+		t.Errorf("%d stations, the last one is %+v", len(full), last)
+	}
+	everyPage(a, "/v1/data/stations/changes?since="+url.QueryEscape(since.Format(time.RFC3339)), full, 8)
 }
 
 func TestRevisionsFollowsEveryCursorToTheEnd(t *testing.T) {

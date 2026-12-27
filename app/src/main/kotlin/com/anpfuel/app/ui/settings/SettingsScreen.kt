@@ -460,6 +460,8 @@ private fun SettingsContent(
                                 context.startActivity(intent)
                             },
                         )
+                        SettingsDivider()
+                        MapEngineCreditsRow()
                     }
 
                     uiState.error?.let { error ->

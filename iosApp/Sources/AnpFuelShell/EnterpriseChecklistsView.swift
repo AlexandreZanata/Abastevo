@@ -165,14 +165,18 @@ struct EnterpriseChecklistRunView: View {
         loading = true
         let result = await enterprise.loadChecklist(assetId: assetId, context: context)
         loading = false
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, let held = enterprise.heldSnapshot(partition, membershipId: membershipId),
+              !held.locked else { return }
+        let continuing = held.currentChecklistRuns?.canResume(
+            assetId: assetId, context: context, nowMillis: EnterpriseCoordinator.nowMillis()
+        ) == true
         switch result {
         case .success(let value):
             applicable = value
-            message = nil
+            message = continuing ? String(localized: "android.enterprise_checklists_refusal_in_progress") : nil
             onRead(value)
         case .failure(let failure):
-            message = failure.message
+            message = continuing ? String(localized: "android.enterprise_checklists_refresh_failed") : failure.message
         }
     }
 }
@@ -250,6 +254,9 @@ private struct EnterpriseOpenChecklist: View {
     @ViewBuilder
     private func end(expired: Bool) -> some View {
         let warned = run.needsAcknowledgement
+        if run.needsPhoto {
+            EnterpriseLiveText(String(localized: "android.enterprise_checklists_refusal_photo")).enterpriseError()
+        }
         if warned {
             Text(String(localized: "android.enterprise_checklists_acknowledge_copy"))
             EnterpriseCheckRow(title: String(localized: "android.enterprise_checklists_acknowledge"), isOn: acknowledged) { acknowledged = $0 }

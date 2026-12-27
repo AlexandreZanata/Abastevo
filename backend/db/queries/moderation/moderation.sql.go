@@ -11,6 +11,58 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const dueClosedCases = `-- name: DueClosedCases :many
+SELECT c.id, c.opened_at
+FROM moderation_cases c
+CROSS JOIN LATERAL (SELECT max(a.occurred_at) AS occurred_at
+    FROM moderation_actions a WHERE a.case_id = c.id) last_action
+WHERE c.status IN ('RESOLVED', 'REJECTED') AND c.opened_at < $1
+    AND (c.opened_at, c.id) > ($2::timestamptz, $3::uuid)
+    AND COALESCE(last_action.occurred_at, c.opened_at) < $1
+ORDER BY c.opened_at, c.id
+LIMIT $4
+`
+
+type DueClosedCasesParams struct {
+	Cutoff        pgtype.Timestamptz `json:"cutoff"`
+	AfterOpenedAt pgtype.Timestamptz `json:"after_opened_at"`
+	AfterID       pgtype.UUID        `json:"after_id"`
+	Batch         int32              `json:"batch"`
+}
+
+type DueClosedCasesRow struct {
+	ID       pgtype.UUID        `json:"id"`
+	OpenedAt pgtype.Timestamptz `json:"opened_at"`
+}
+
+// One batch: these cases, their audit rows and the cases themselves leave in
+// one transaction. The caller continues after the last row, also when another
+// session holds a case of the batch.
+func (q *Queries) DueClosedCases(ctx context.Context, arg DueClosedCasesParams) ([]DueClosedCasesRow, error) {
+	rows, err := q.db.Query(ctx, dueClosedCases,
+		arg.Cutoff,
+		arg.AfterOpenedAt,
+		arg.AfterID,
+		arg.Batch,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DueClosedCasesRow
+	for rows.Next() {
+		var i DueClosedCasesRow
+		if err := rows.Scan(&i.ID, &i.OpenedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getAction = `-- name: GetAction :one
 SELECT id, case_id, actor_id, action, reason, occurred_at, policy_version
 FROM moderation_actions
@@ -265,66 +317,77 @@ func (q *Queries) ListOpenCases(ctx context.Context, arg ListOpenCasesParams) ([
 	return items, nil
 }
 
+const lockCases = `-- name: LockCases :many
+SELECT id FROM moderation_cases WHERE id = ANY($1::uuid[])
+FOR UPDATE SKIP LOCKED
+`
+
+// A case in use waits for the next run. The lock is a statement of its own
+// because a locking read needs the right to update every table that it names,
+// and nothing may update an audit row.
+func (q *Queries) LockCases(ctx context.Context, caseIds []pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockCases, caseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const oldestClosedCase = `-- name: OldestClosedCase :one
 
-SELECT opened_at
-FROM moderation_cases
-WHERE status IN ('RESOLVED', 'REJECTED') AND opened_at < $1
-ORDER BY opened_at ASC
+SELECT COALESCE(last_action.occurred_at, c.opened_at)::timestamptz AS closed_at
+FROM moderation_cases c
+CROSS JOIN LATERAL (SELECT max(a.occurred_at) AS occurred_at
+    FROM moderation_actions a WHERE a.case_id = c.id) last_action
+WHERE c.status IN ('RESOLVED', 'REJECTED') AND c.opened_at < $1
+    AND COALESCE(last_action.occurred_at, c.opened_at) < $1
+ORDER BY closed_at
 LIMIT 1
 `
 
 // Retention (P07-T05): purge long-closed cases with their audit rows.
-// Accountability retention is 12 months initially (SECURITY_PRIVACY):
-// only RESOLVED/REJECTED cases older than the cutoff go, oldest first
-// in bounded batches, audit rows before their cases.
+// Accountability retention is 12 months initially (SECURITY_PRIVACY), counted
+// from the closing: a closed case takes no further action, so its last action
+// is the one that closed it. A closed case without any action counts from its
+// opening. No case closes before it opens, so the opening date bounds both
+// reads to moderation_cases_closed_idx.
 func (q *Queries) OldestClosedCase(ctx context.Context, cutoff pgtype.Timestamptz) (pgtype.Timestamptz, error) {
 	row := q.db.QueryRow(ctx, oldestClosedCase, cutoff)
-	var opened_at pgtype.Timestamptz
-	err := row.Scan(&opened_at)
-	return opened_at, err
+	var closed_at pgtype.Timestamptz
+	err := row.Scan(&closed_at)
+	return closed_at, err
 }
 
-const purgeClosedCaseActions = `-- name: PurgeClosedCaseActions :execrows
-DELETE FROM moderation_actions
-WHERE case_id IN (
-    SELECT old.id FROM moderation_cases AS old
-    WHERE old.status IN ('RESOLVED', 'REJECTED') AND old.opened_at < $1
-    ORDER BY old.opened_at ASC
-    LIMIT $2
-)
+const purgeCaseActions = `-- name: PurgeCaseActions :execrows
+DELETE FROM moderation_actions WHERE case_id = ANY($1::uuid[])
 `
 
-type PurgeClosedCaseActionsParams struct {
-	Cutoff pgtype.Timestamptz `json:"cutoff"`
-	Batch  int32              `json:"batch"`
-}
-
-func (q *Queries) PurgeClosedCaseActions(ctx context.Context, arg PurgeClosedCaseActionsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, purgeClosedCaseActions, arg.Cutoff, arg.Batch)
+func (q *Queries) PurgeCaseActions(ctx context.Context, caseIds []pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeCaseActions, caseIds)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
 }
 
-const purgeClosedCases = `-- name: PurgeClosedCases :execrows
-DELETE FROM moderation_cases AS gone
-WHERE gone.id IN (
-    SELECT old.id FROM moderation_cases AS old
-    WHERE old.status IN ('RESOLVED', 'REJECTED') AND old.opened_at < $1
-    ORDER BY old.opened_at ASC
-    LIMIT $2
-)
+const purgeCases = `-- name: PurgeCases :execrows
+DELETE FROM moderation_cases WHERE id = ANY($1::uuid[])
 `
 
-type PurgeClosedCasesParams struct {
-	Cutoff pgtype.Timestamptz `json:"cutoff"`
-	Batch  int32              `json:"batch"`
-}
-
-func (q *Queries) PurgeClosedCases(ctx context.Context, arg PurgeClosedCasesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, purgeClosedCases, arg.Cutoff, arg.Batch)
+func (q *Queries) PurgeCases(ctx context.Context, caseIds []pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeCases, caseIds)
 	if err != nil {
 		return 0, err
 	}

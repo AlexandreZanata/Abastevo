@@ -75,7 +75,13 @@ func TestMarketArtifactsExcludeFiveHundredApprovedPrivateFuelings(t *testing.T) 
 	if _, err := fx.f.Admin.Exec(t.Context(), `UPDATE org_asset_tanks SET capacity=1000000 WHERE org_id=$1`, org); err != nil {
 		t.Fatal(err)
 	}
+	// The proof of the phone lasts four minutes, less than this volume on a busy
+	// computer; a real phone signs again too.
+	renew := func() { x.source.Actor = deviceVerifyActor(t, fx, x.person, x.person.signer, time.Time{}) }
 	for i := range 500 {
+		if i%100 == 0 {
+			renew()
+		}
 		op := x.op(t, x.syncFixtureState, declared.Add(time.Duration(i)*time.Microsecond), func(_, payload map[string]any) {
 			// A distinct exact negotiated quantity and paid amount per fueling
 			// avoids creating suspected duplicates in this fixture.
@@ -107,6 +113,7 @@ func TestMarketArtifactsExcludeFiveHundredApprovedPrivateFuelings(t *testing.T) 
 		}
 	}
 
+	renew()
 	track := trackingFixtureOn(t, tripFixtureOn(t, x.selfIntakeState))
 	track.inForce(t)
 	session := onboardingID(t)

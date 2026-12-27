@@ -3,7 +3,6 @@
     <string name="games_flight_accessibility">Fuel Flight のプレイ画面。タップするか、下の「飛ぶ」ボタンで飛びます。</string>
     <string name="games_run_accessibility">Fuel Run のプレイ画面。左右にスワイプしてレーン変更、上でジャンプ、下でスライドします。下のボタンも使えます。</string>
     <string name="games_title">ゲーム</string>
-    <string name="games_profile_subtitle">2つのオフラインゲーム · 端末内の自己ベスト</string>
     <string name="games_heading">旅の途中でひと休み</string>
     <string name="games_subtitle">アカウントがなくてもオフラインで遊べます。記録はこの端末に保存されます。</string>
     <string name="games_flight_title">Fuel Flight</string>

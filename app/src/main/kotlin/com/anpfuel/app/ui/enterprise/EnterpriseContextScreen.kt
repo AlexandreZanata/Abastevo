@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.anpfuel.app.ui.designsystem.Button
+import com.anpfuel.app.ui.designsystem.ModalBottomSheet
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -20,7 +21,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import com.anpfuel.app.ui.designsystem.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -483,6 +483,11 @@ fun EnterpriseContextScreen(
             onMore = { if (noticesMatch && currentGesture()) noticeViewModel.more(renderedEpoch, noticeState.generation) },
             onRead = { notice -> if (noticesMatch && currentGesture()) noticeViewModel.markRead(notice, renderedEpoch, noticeState.generation) },
             onRetry = { if (currentGesture()) noticeViewModel.open(renderedSelected, renderedEpoch) },
+            returnsEnabled = noticeViewModel.returnsEnabled,
+            onReturns = { kind, notice, more ->
+                if (noticesMatch && currentGesture()) noticeViewModel.returns(kind, notice, more, renderedEpoch, noticeState.generation)
+            },
+            onReview = { id -> if (noticesMatch && currentGesture()) noticeViewModel.review(id, renderedEpoch, noticeState.generation) },
             modifier = Modifier.fillMaxSize().padding(padding),
         ) else if (showExpenses && resumed && renderedSelected != null && !choosing &&
             expensesFor?.partition == renderedSelected.partition && expensesFor?.membershipId == renderedSelected.membershipId) ExpensePanel(
@@ -724,7 +729,13 @@ fun EnterpriseContextScreen(
                             showReimbursements = true
                         }
                     })
-                    CompanyNoticesHomeCard(onOpen = {
+                    val mayCount = resumed && connected && !choosing && !state.busy && state.selectionConfirmed
+                    LaunchedEffect(selected.partition, selected.membershipId, renderedEpoch, mayCount) {
+                        if (mayCount && viewModel.state.value.selected == selected && viewModel.epochs.value == renderedEpoch) {
+                            noticeViewModel.badge(selected, renderedEpoch)
+                        }
+                    }
+                    CompanyNoticesHomeCard(unread = noticeState.unread?.label.takeIf { noticesMatch && mayCount }, onOpen = {
                         if (currentGesture() && !viewModel.state.value.busy) {
                             noticeViewModel.open(selected, renderedEpoch)
                             noticesFor = selected

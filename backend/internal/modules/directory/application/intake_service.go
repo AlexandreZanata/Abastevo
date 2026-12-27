@@ -36,6 +36,9 @@ type Suggestion struct {
 // IntakeStore persists suggestions. The pg implementation uses the
 // generated directory queries; tests use a fake.
 type IntakeStore interface {
+	// ForAccount runs work in one transaction, over a store that belongs to it.
+	// The submissions of one account wait for each other.
+	ForAccount(ctx context.Context, accountID string, work func(IntakeStore) error) error
 	CreateSuggestion(ctx context.Context, id, accountID, clientKey string, proposal []byte, evidenceRef string) (SuggestionRow, bool, error)
 	SuggestionByKey(ctx context.Context, accountID, clientKey string) (SuggestionRow, error)
 	GetSuggestion(ctx context.Context, id string) (SuggestionRow, error)
@@ -66,9 +69,9 @@ type IntakeService struct {
 }
 
 // Submit stores one proposal idempotently: the same key with the same
-// body returns the existing record; the same key with a changed body
-// is a conflict (never a silent overwrite); over-quota accounts are
-// refused before any write.
+// body returns the existing record, also at the quota; the same key with
+// a changed body is a conflict (never a silent overwrite); over-quota
+// accounts are refused before any write, however many calls run at once.
 func (s IntakeService) Submit(ctx context.Context, accountID, clientKey string, in ProposalInput) (Suggestion, bool, error) {
 	if accountID == "" || clientKey == "" {
 		return Suggestion{}, false, errors.New("directory: account and client key are required")
@@ -76,13 +79,6 @@ func (s IntakeService) Submit(ctx context.Context, accountID, clientKey string, 
 	proposal, err := ParseProposal(in)
 	if err != nil {
 		return Suggestion{}, false, err
-	}
-	recent, err := s.Store.CountRecent(ctx, accountID)
-	if err != nil {
-		return Suggestion{}, false, err
-	}
-	if recent >= MaxSuggestionsPerDay {
-		return Suggestion{}, false, ErrSuggestionQuota
 	}
 	body, err := json.Marshal(proposal)
 	if err != nil {
@@ -92,24 +88,43 @@ func (s IntakeService) Submit(ctx context.Context, accountID, clientKey string, 
 	if err != nil {
 		return Suggestion{}, false, err
 	}
-	row, created, err := s.Store.CreateSuggestion(ctx, id, accountID, clientKey, body, proposal.EvidenceRef)
+	var out Suggestion
+	var created bool
+	err = s.Store.ForAccount(ctx, accountID, func(store IntakeStore) error {
+		row, err := store.SuggestionByKey(ctx, accountID, clientKey)
+		if errors.Is(err, ErrSuggestionNotFound) {
+			recent, countErr := store.CountRecent(ctx, accountID)
+			if countErr != nil {
+				return countErr
+			}
+			if recent >= MaxSuggestionsPerDay {
+				return ErrSuggestionQuota
+			}
+			if row, created, err = store.CreateSuggestion(ctx, id, accountID, clientKey, body, proposal.EvidenceRef); err == nil && !created {
+				// A server that does not wait for this account came first.
+				row, err = store.SuggestionByKey(ctx, accountID, clientKey)
+			}
+		}
+		if err != nil {
+			return err
+		}
+		if !created && !sameProposal(row, proposal) {
+			return ErrSuggestionConflict
+		}
+		out = mapSuggestion(row)
+		return nil
+	})
 	if err != nil {
 		return Suggestion{}, false, err
 	}
-	if !created {
-		existing, err := s.Store.SuggestionByKey(ctx, accountID, clientKey)
-		if err != nil {
-			return Suggestion{}, false, err
-		}
-		// Compare semantically: JSONB storage normalizes bytes
-		// (whitespace/key order), so byte equality would false-conflict.
-		var stored Proposal
-		if err := json.Unmarshal(existing.Proposal, &stored); err != nil || stored != proposal || existing.EvidenceRef != proposal.EvidenceRef {
-			return Suggestion{}, false, ErrSuggestionConflict
-		}
-		return mapSuggestion(existing), false, nil
-	}
-	return mapSuggestion(row), true, nil
+	return out, created, nil
+}
+
+// sameProposal compares semantically: JSONB storage normalizes bytes
+// (whitespace/key order), so byte equality would false-conflict.
+func sameProposal(row SuggestionRow, proposal Proposal) bool {
+	var stored Proposal
+	return json.Unmarshal(row.Proposal, &stored) == nil && stored == proposal && row.EvidenceRef == proposal.EvidenceRef
 }
 
 // Cancel closes an owner's pending suggestion. Other states, foreign

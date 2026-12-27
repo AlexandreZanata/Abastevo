@@ -16,7 +16,7 @@ const (
 	PurposeSign     = "SIGN"
 )
 
-// ChallengeTTL bounds proof freshness (API_PLAN: 5-minute expiry).
+// ChallengeTTL bounds proof freshness (docs/security/identity-profile.md).
 const ChallengeTTL = 5 * time.Minute
 
 var (
@@ -29,6 +29,7 @@ var (
 	ErrDuplicateKey       = errors.New("identity: key already registered")
 	ErrIdempotentConflict = errors.New("identity: same key, different body")
 	ErrKeyTakeover        = errors.New("identity: key owned by another contributor")
+	ErrContributorErased  = errors.New("identity: contributor erased")
 )
 
 // ParsePurpose accepts exactly the stored purposes.
@@ -122,7 +123,7 @@ type Registration struct {
 	Existed       bool
 }
 
-// IdempotencyTTL bounds how long a stored outcome replays (API_PLAN: 7 days).
+// IdempotencyTTL bounds how long a stored outcome replays (docs/backend/api.md: 7 days).
 const IdempotencyTTL = 7 * 24 * time.Hour
 
 // IdempotencyKey scopes one operation: contributor plus method plus route

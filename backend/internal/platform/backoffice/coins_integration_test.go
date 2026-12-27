@@ -184,11 +184,18 @@ func TestCoinReviews_COIN11_QueueDetailAndPhoto(t *testing.T) {
 	if p.scan(opened) != "1" {
 		t.Fatal("a refused opening was recorded as opened")
 	}
-	// Without the photo nobody approves, although its time did not end.
-	if gone := p.call(reviewer, "GET", coinReviews+"/"+visitID(3), nil, 200); gone["photo_available"] != false || !slices.Equal(gone["allowed"].([]any), []any{"reject", "fraud"}) {
-		t.Fatalf("photo deleted early %v", gone)
+	// Without the photo nobody approves, although its time did not end, and the
+	// record of the photo may leave without a difference (B-BR-C03).
+	for _, step := range []string{"deleted early", "without its record"} {
+		if step == "without its record" {
+			p.exec(`DELETE FROM evidence_final_outputs WHERE session_id=$1`, captureID(3))
+			p.refused(reviewer, "POST", coinReviews+"/"+visitID(3)+"/photo", because(nil), 404, "admin.not-found")
+		}
+		if gone := p.call(reviewer, "GET", coinReviews+"/"+visitID(3), nil, 200); gone["photo_available"] != false || !slices.Equal(gone["allowed"].([]any), []any{"reject", "fraud"}) {
+			t.Fatalf("photo %s: %v", step, gone)
+		}
+		p.refused(reviewer, "POST", coinReviews+"/"+visitID(3)+"/decide", because(map[string]any{"decision": "approve"}), 409, "coins.review-not-ready")
 	}
-	p.refused(reviewer, "POST", coinReviews+"/"+visitID(3)+"/decide", because(map[string]any{"decision": "approve"}), 409, "coins.review-not-ready")
 
 	// Without the permission nothing is read, counted or said.
 	other, reads := p.employee("Outra área", "", "claims.read", "claims.documents", "accounts.read"), photos.reads

@@ -26,7 +26,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,9 +48,10 @@ import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.charging.connectorLabel
 import com.anpfuel.app.ui.components.FuelProductSelectorButton
-import com.anpfuel.app.ui.components.FuelProductSelectorDialog
+import com.anpfuel.app.ui.components.FuelProductSelectorSheet
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.FilterChip
+import com.anpfuel.app.ui.designsystem.ModalBottomSheet
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.domain.charging.ChargingAccess
 import com.anpfuel.domain.charging.ChargingConnector
@@ -343,7 +343,7 @@ fun MapFiltersDialog(
         }
     }
     if (fuel && fuelPickerOpen) {
-        FuelProductSelectorDialog(
+        FuelProductSelectorSheet(
             selected = fuelProduct,
             onSelect = { product ->
                 fuelProduct = product

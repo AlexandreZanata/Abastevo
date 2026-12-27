@@ -160,7 +160,7 @@ func TestLinkRefusedOnDeadAccounts(t *testing.T) {
 	}
 	// The pre-check fires before verification, so the nonce is not
 	// burned: it stays consumable afterwards.
-	if _, err := svc.LinkProvider(ctx, auth.Account.ID, "google", "dummy.token.parts", "anpfuel-backend", "n-dead-1"); !errors.Is(err, domain.ErrAccountSuspended) {
+	if _, err := svc.LinkProvider(ctx, auth.Session.FamilyID, auth.Session.AccessToken, "google", "dummy.token.parts", "anpfuel-backend", "n-dead-1"); !errors.Is(err, domain.ErrAccountSuspended) {
 		t.Errorf("link on suspended must refuse, got %v", err)
 	}
 	if ok, _ := svc.Store.TryConsumeNonce(ctx, "n-dead-1", 1_700_000_000); !ok {
@@ -173,7 +173,7 @@ func TestLinkRefusedOnDeadAccounts(t *testing.T) {
 	if _, err := svc.DeleteAccount(ctx, auth.Account.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.LinkProvider(ctx, auth.Account.ID, "google", "dummy.token.parts", "anpfuel-backend", "n-dead-2"); !errors.Is(err, domain.ErrAccountDeleted) {
+	if _, err := svc.LinkProvider(ctx, auth.Session.FamilyID, auth.Session.AccessToken, "google", "dummy.token.parts", "anpfuel-backend", "n-dead-2"); !errors.Is(err, domain.ErrAccountDeleted) {
 		t.Errorf("link on deleted must refuse, got %v", err)
 	}
 }

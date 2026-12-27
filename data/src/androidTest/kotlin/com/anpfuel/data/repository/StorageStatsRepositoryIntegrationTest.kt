@@ -32,12 +32,13 @@ class StorageStatsRepositoryIntegrationTest {
 
         runBlocking {
             val context = ImportTestAssets.applicationContext()
-            val summaryResult = batchImporter.importWeeklySummary(
+            batchImporter.importWeeklySummary(
                 ImportTestAssets.resolveSampleFile(context, ImportTestAssets.SUMMARY_SAMPLE),
+                ImportTestAssets.sampleWeek,
             )
             batchImporter.importStationDetail(
                 file = ImportTestAssets.resolveSampleFile(context, ImportTestAssets.STATION_SAMPLE),
-                surveyWeekId = summaryResult.surveyWeekId,
+                surveyWeek = ImportTestAssets.sampleWeek,
             )
         }
 

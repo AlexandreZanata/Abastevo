@@ -10,6 +10,7 @@ import (
 	helpdeskapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/application"
 	officialjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/sourcehealth"
 )
 
 func workerDispatchers(queue *jobs.Queue, handlers map[string]jobs.Handler, nativeKinds ...string) ([]*jobs.Dispatcher, error) {
@@ -59,6 +60,7 @@ func validNativeKind(kind string) bool {
 		"org-export-build", "org-export-cleanup", "org-document-safety",
 		"alerts-evaluate", "alerts-dispatch",
 		helpdeskapp.ProcessKind,
+		sourcehealth.JobKind,
 		officialjobs.HistoryImportKind:
 		return true
 	}

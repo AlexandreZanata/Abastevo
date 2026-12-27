@@ -16,9 +16,13 @@ SELECT c.id, c.observation_id, c.contributor_ref, c.client_submission_id,
     c.received_at, c.policy_version
 FROM community_confirmations c
 WHERE c.observation_id = ANY($1::uuid[])
+    AND c.contributor_ref <> 'erased-' || c.id::text
 ORDER BY c.received_at ASC, c.id ASC
 `
 
+// A confirmation unlinked by an account erasure (UnlinkConfirmations) stays
+// as a fact and weighs nothing: its reference is opaque per row, so it can
+// neither be reduced to one vote per person nor carry a block.
 func (q *Queries) ConfirmationsForAnchors(ctx context.Context, anchorIds []pgtype.UUID) ([]CommunityConfirmation, error) {
 	rows, err := q.db.Query(ctx, confirmationsForAnchors, anchorIds)
 	if err != nil {
@@ -51,6 +55,7 @@ SELECT station_id, fuel_product, unit, condition_kind, qualifier_key,
     next_recompute_at
 FROM community_current_prices
 WHERE next_recompute_at IS NOT NULL AND next_recompute_at <= $1
+    AND expires_at > $1
 ORDER BY next_recompute_at ASC
 LIMIT $2
 `
@@ -69,6 +74,8 @@ type DueProjectionsRow struct {
 	NextRecomputeAt pgtype.Timestamptz `json:"next_recompute_at"`
 }
 
+// A price past its expiry is not due: reads already answer it as expired from
+// the stored row, which a new computation would empty.
 func (q *Queries) DueProjections(ctx context.Context, arg DueProjectionsParams) ([]DueProjectionsRow, error) {
 	rows, err := q.db.Query(ctx, dueProjections, arg.Now, arg.Batch)
 	if err != nil {

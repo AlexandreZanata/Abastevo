@@ -29,7 +29,8 @@ import sys
 # the backend. The other workflows read the whole tree.
 UNREAD = {"ci": ("docs/", "infra/", "backend/")}
 # The tests of the app decode the answers that the backend records from its real process.
-READ = (b"backend/internal/platform/legalterms/text/", b"backend/cmd/api/testdata/")
+# PlayLocationInventory also compares the Android manifest with the store checklist.
+READ = (b"backend/internal/platform/legalterms/text/", b"backend/cmd/api/testdata/", b"docs/store/")
 # The only paths that the iOS build and tests read: `paths` of ios.yml.
 ONLY = {"ios": (
     "iosApp/", "contracts/testdata/", "backend/cmd/api/testdata/", "data/src/main/assets/ibge_municipalities.json",

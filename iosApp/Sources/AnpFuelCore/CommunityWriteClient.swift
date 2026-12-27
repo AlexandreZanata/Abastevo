@@ -48,6 +48,22 @@ public struct StationCommentTally: Equatable, Sendable {
     public let invalid: Int64
 }
 
+/// Only the capture endpoint can say capture is disabled. A different policy never grants camera access.
+public enum PhotoCaptureRefusal: Error, Equatable, Sendable {
+    case disabled, policyUnavailable, authorizationRequired
+
+    public init(_ error: Error) {
+        switch error {
+        case SignedTransportError.refused(status: 503, code: "community.capture-unavailable", _):
+            self = .disabled
+        case CommunityWriteError.invalid("photo.policy-unavailable"):
+            self = .policyUnavailable
+        default:
+            self = .authorizationRequired
+        }
+    }
+}
+
 /// Server authorization to take one evidence photo: the camera must fire before `cameraExpiresAtMillis`.
 public struct PhotoCaptureGrant: Codable, Equatable, Sendable {
     public let captureId: String
@@ -224,15 +240,21 @@ public enum CommunityWire {
     }
 
     public static func decodePhotoCaptureGrant(_ data: Data, stationId: String, nowMillis: Int64) -> PhotoCaptureGrant? {
-        guard let json = DeviceIdentityWire.object(data),
-              json["policy_version"] as? String == photoCapturePolicy,
-              let captureId = json["capture_id"] as? String, isUuid(captureId),
+        try? requirePhotoCaptureGrant(data, stationId: stationId, nowMillis: nowMillis)
+    }
+
+    static func requirePhotoCaptureGrant(_ data: Data, stationId: String, nowMillis: Int64) throws -> PhotoCaptureGrant {
+        guard let json = DeviceIdentityWire.object(data) else { throw CommunityWriteError.invalidReceipt }
+        guard json["policy_version"] as? String == photoCapturePolicy else {
+            throw CommunityWriteError.invalid("photo.policy-unavailable")
+        }
+        guard let captureId = json["capture_id"] as? String, isUuid(captureId),
               let station = json["station_id"] as? String,
               station.lowercased() == stationId.lowercased(),
               let issued = millis(json["issued_at"]),
               let camera = millis(json["camera_expires_at"]),
               let expires = millis(json["expires_at"]) else {
-            return nil
+            throw CommunityWriteError.invalidReceipt
         }
         let cameraWindow = camera - issued
         let window = expires - issued
@@ -241,7 +263,7 @@ public enum CommunityWire {
               expires >= camera,
               issued - nowMillis <= issuedAtLeewayMillis,
               nowMillis < camera else {
-            return nil
+            throw CommunityWriteError.invalidReceipt
         }
         return PhotoCaptureGrant(
             captureId: captureId,
@@ -522,11 +544,11 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
     }
 
     func ownerSession(
-        expectedScope: String, expectedFamilyId: String? = nil
+        expectedScope: String, expectedFamilyId: String? = nil, rejectedAccess: String? = nil
     ) async throws -> PortableAuth.Session {
         guard expectedScope.hasPrefix("account:") else { throw CommunityWriteError.signInRequired }
         try transport.requireOwnerScope(expectedScope)
-        guard let session = await sessions.liveSession(),
+        guard let session = try await sessions.renewedSession(rejectedAccess: rejectedAccess),
               expectedScope.hasPrefix("account:\(session.accountId):"),
               expectedFamilyId == nil || session.familyId == expectedFamilyId else {
             throw CommunityWriteError.signInRequired
@@ -551,9 +573,11 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
         requiresDeviceProof: Bool,
         idempotencyKey: String? = nil,
         requiresSameSessionFamily: Bool = false,
+        rejectedAccess: String? = nil,
         buildBody: (PortableAuth.Session) -> Data?
     ) async throws -> SignedHttpResponse {
-        let session = try await ownerSession(expectedScope: expectedScope)
+        let session = try await ownerSession(expectedScope: expectedScope, rejectedAccess: rejectedAccess)
+        guard session.accessToken != rejectedAccess else { throw CommunityWriteError.signInRequired }
         guard let body = buildBody(session) else { throw CommunityWriteError.invalid("community.invalid-request") }
         if requiresDeviceProof {
             return try await transport.signedRequest(
@@ -600,10 +624,7 @@ public final class CommunityWriteClient: CommunityWriteGateway, @unchecked Senda
             idempotencyKey: clientCaptureId,
             expectedOwnerScope: expectedOwnerScope
         )
-        guard let grant = CommunityWire.decodePhotoCaptureGrant(response.body, stationId: stationId, nowMillis: nowMillis()) else {
-            throw CommunityWriteError.invalidReceipt
-        }
-        return grant
+        return try CommunityWire.requirePhotoCaptureGrant(response.body, stationId: stationId, nowMillis: nowMillis())
     }
 
     public func uploadEvidence(_ item: CommunityOutboxItem) async throws -> EvidenceProgress {

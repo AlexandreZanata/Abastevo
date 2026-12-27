@@ -142,11 +142,26 @@ func (h AdminHandler) listClaims(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]map[string]any, 0, len(claims))
 	for _, claim := range claims {
-		entry := viewClaim(claim, false)
-		entry["account_id"] = claim.AccountID
-		items = append(items, entry)
+		items = append(items, adminClaim(claim))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "next_cursor": next})
+}
+
+// adminClaim is the documented claim with its account, without the code.
+func adminClaim(claim domain.Claim) map[string]any {
+	view := viewClaim(claim, false)
+	view["account_id"] = claim.AccountID
+	return view
+}
+
+// adminProfile is the documented profile with its account and moderation.
+func adminProfile(profile domain.Profile) map[string]any {
+	view := viewProfile(profile, profile.Links)
+	view["account_id"] = profile.AccountID
+	view["hidden_by_admin"] = profile.HiddenByAdmin
+	view["created_at"] = profile.CreatedAt.UTC()
+	view["updated_at"] = profile.UpdatedAt.UTC()
+	return view
 }
 
 type approveDTO struct {
@@ -177,7 +192,7 @@ func (h AdminHandler) approveClaim(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, r, err)
 		return
 	}
-	body, err := json.Marshal(result)
+	body, err := json.Marshal(map[string]any{"claim": adminClaim(result.Claim), "grant": result.Grant, "login": result.Login})
 	if err != nil {
 		writeError(w, r, http.StatusServiceUnavailable, "contributor.unavailable")
 		return
@@ -208,7 +223,7 @@ func (h AdminHandler) rejectClaim(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, r, err)
 		return
 	}
-	body, err := json.Marshal(claim)
+	body, err := json.Marshal(adminClaim(claim))
 	if err != nil {
 		writeError(w, r, http.StatusServiceUnavailable, "contributor.unavailable")
 		return
@@ -280,7 +295,7 @@ func (h AdminHandler) setHidden(w http.ResponseWriter, r *http.Request, hidden b
 		writeServiceError(w, r, err)
 		return
 	}
-	body, err := json.Marshal(profile)
+	body, err := json.Marshal(adminProfile(profile))
 	if err != nil {
 		writeError(w, r, http.StatusServiceUnavailable, "contributor.unavailable")
 		return

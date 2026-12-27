@@ -1,0 +1,64 @@
+{
+  "Rules": [
+    {
+      "ID": "evidence-quotes",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "q/"
+      },
+      "Expiration": {
+        "Days": 1
+      }
+    },
+    {
+      "ID": "evidence-finals",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "f/"
+      },
+      "Expiration": {
+        "Days": 1
+      }
+    },
+    {
+      "ID": "organization",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "org/"
+      },
+      "Expiration": {
+        "Days": 1
+      }
+    },
+    {
+      "ID": "station-claims",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "claims/"
+      },
+      "Expiration": {
+        "Days": 1
+      }
+    },
+    {
+      "ID": "training",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "training/"
+      },
+      "Expiration": {
+        "Days": 1
+      }
+    },
+    {
+      "ID": "help-report-parts",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "helpdesk-q/"
+      },
+      "Expiration": {
+        "Days": 1
+      }
+    }
+  ]
+}

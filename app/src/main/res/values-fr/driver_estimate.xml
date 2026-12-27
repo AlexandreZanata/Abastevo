@@ -1,0 +1,19 @@
+<resources>
+    <string name="estimate_today">Reste du jour estimé</string>
+    <string name="estimate_intro">Choisissez le début du service. Entrez zéro si nécessaire. Seule la dernière estimation est conservée sur cet appareil.</string>
+    <string name="estimate_earned">Revenu après frais (R$)</string>
+    <string name="estimate_fuel">Carburant (R$)</string>
+    <string name="estimate_rent">Location par semaine (R$)</string>
+    <string name="estimate_days">Jours de travail par semaine (1–7)</string>
+    <string name="estimate_distance">Distance totale (km)</string>
+    <string name="estimate_cost">Autres coûts (R$/km)</string>
+    <string name="estimate_goal">Objectif net du jour (R$)</string>
+    <string name="estimate_rate">Seuil de rentabilité par km · %1$s</string>
+    <string name="estimate_parts">Location du jour %1$s · Coût de la distance %2$s</string>
+    <string name="estimate_progress">Objectif atteint à %1$d%%</string>
+    <string name="estimate_invalid">Vérifiez montants, distance et jours travaillés.</string>
+    <string name="estimate_save">Enregistrer le calcul</string>
+    <string name="estimate_clear">Supprimer le calcul enregistré</string>
+    <string name="estimate_saved">Enregistré sur cet appareil</string>
+    <string name="estimate_failed">Échec de l’enregistrement</string>
+</resources>

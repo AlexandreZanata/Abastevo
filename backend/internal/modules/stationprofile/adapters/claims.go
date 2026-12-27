@@ -32,6 +32,7 @@ func mapClaimRow(row stationprofile.ProfileClaim) application.ClaimRow {
 		StationID: uuidString(row.StationID), OperatorCNPJ: row.OperatorCnpj,
 		OperatorSource: row.OperatorSource, Role: row.Role, Scopes: scopes,
 		PolicyVersion: row.PolicyVersion, State: row.State, ClientKey: row.ClientKey,
+		UpdatedAt: row.UpdatedAt.Time,
 	}
 }
 

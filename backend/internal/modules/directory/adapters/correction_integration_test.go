@@ -233,3 +233,37 @@ func TestCorrectionIntegrationQuota(t *testing.T) {
 		t.Fatalf("quota err = %v", err)
 	}
 }
+
+func TestCorrectionIntegrationQuotaHoldsUnderConcurrency(t *testing.T) {
+	pool, svc := correctionSetup(t)
+	ctx := context.Background()
+	const callers = 8
+	for round := range 5 {
+		account, _ := NewUUIDv4()
+		var stations []string
+		for i := range application.MaxCorrectionsPerDay - 1 + callers {
+			id, _ := NewUUIDv4()
+			if _, err := pool.Exec(ctx, `INSERT INTO directory_stations (id, display_name) VALUES ($1, 'Posto Teste')`, id); err != nil {
+				t.Fatal(err)
+			}
+			stations = append(stations, id)
+			if i < application.MaxCorrectionsPerDay-1 {
+				if _, _, err := svc.Submit(ctx, account, fmt.Sprint("stored ", i), brandCorrection(id)); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		refused := countErrors(t, together(callers, func(i int) error {
+			_, _, err := svc.Submit(ctx, account, fmt.Sprint("together ", i), brandCorrection(stations[len(stations)-1-i]))
+			return err
+		}), application.ErrCorrectionQuota)
+		var stored int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM station_corrections WHERE account_id = $1`, account).Scan(&stored); err != nil || stored != application.MaxCorrectionsPerDay || refused != callers-1 {
+			t.Fatalf("round %d: %d stored, %d refused, %v", round, stored, refused, err)
+		}
+	}
+}
+
+func brandCorrection(stationID string) application.CorrectionInput {
+	return application.CorrectionInput{StationID: stationID, Field: application.CorrectionFieldBrand, ProposedValue: json.RawMessage(`{"value":"Ipiranga"}`)}
+}

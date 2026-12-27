@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -28,13 +27,17 @@ import com.anpfuel.app.ui.accessibility.headingSemantics
 import com.anpfuel.app.ui.components.SurveyWeekChip
 import com.anpfuel.app.ui.components.SurveyWeekChipPlaceholder
 import com.anpfuel.app.ui.components.rememberRawSystemBottomPadding
+import com.anpfuel.app.ui.designsystem.ModalBottomSheet
 import com.anpfuel.domain.valueobject.SurveyWeek
+import java.util.UUID
 
 @Composable
 fun SurveyWeekChipAction(
     onWeekChanged: () -> Unit,
     modifier: Modifier = Modifier,
     hasTrailingAction: Boolean = false,
+    /** The week that the screen shows; without it, the one of the averages. A new one reads the chip again. */
+    shownWeek: SurveyWeek? = null,
     activeSurveyWeekViewModel: ActiveSurveyWeekViewModel = hiltViewModel(),
     trigger: @Composable (
         surveyWeek: SurveyWeek,
@@ -58,7 +61,7 @@ fun SurveyWeekChipAction(
     val uiState by activeSurveyWeekViewModel.uiState.collectAsStateWithLifecycle()
     var sheetVisible by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(shownWeek) {
         activeSurveyWeekViewModel.load()
     }
 
@@ -72,20 +75,24 @@ fun SurveyWeekChipAction(
     if (!uiState.isLoaded) {
         placeholder(chipModifier)
     } else {
-        uiState.surveyWeek?.let { surveyWeek ->
-            trigger(surveyWeek, uiState.isLatest, uiState.isStale, { sheetVisible = true }, chipModifier)
+        val sameWeek = shownWeek == null || shownWeek == uiState.surveyWeek
+        (shownWeek ?: uiState.surveyWeek)?.let { surveyWeek ->
+            trigger(surveyWeek, sameWeek && uiState.isLatest, sameWeek && uiState.isStale, { sheetVisible = true }, chipModifier)
         }
     }
 
-    WeekPickerBottomSheet(
-        visible = sheetVisible,
-        onDismiss = { sheetVisible = false },
-        onWeekSelected = {
-            sheetVisible = false
-            activeSurveyWeekViewModel.load()
-            onWeekChanged()
-        },
-    )
+    // Defer catalog discovery until the user opens the picker.
+    if (sheetVisible) {
+        WeekPickerBottomSheet(
+            visible = true,
+            onDismiss = { sheetVisible = false },
+            onWeekSelected = {
+                sheetVisible = false
+                activeSurveyWeekViewModel.load()
+                onWeekChanged()
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,17 +109,24 @@ fun WeekPickerBottomSheet(
     val maxSheetHeight = LocalConfiguration.current.screenHeightDp.dp * 0.92f
     val bottomSafePadding = rememberRawSystemBottomPadding()
 
-    LaunchedEffect(viewModel) {
-        viewModel.navigation.collect { destination ->
-            when (destination) {
-                WeekPickerNavigation.Completed -> onWeekSelected()
+    if (visible) {
+        // Retained by rotation, discarded on an actual dismissal.
+        val sheetId = rememberSaveable { UUID.randomUUID().toString() }
+        LaunchedEffect(viewModel, sheetId, uiState.isSyncing) {
+            if (!uiState.isSyncing) viewModel.onSheetOpened(sheetId)
+        }
+        LaunchedEffect(viewModel) {
+            viewModel.navigation.collect { destination ->
+                when (destination) {
+                    WeekPickerNavigation.Completed -> onWeekSelected()
+                }
             }
         }
-    }
-
-    if (visible) {
         ModalBottomSheet(
-            onDismissRequest = onDismiss,
+            onDismissRequest = {
+                viewModel.cancelSync()
+                onDismiss()
+            },
             sheetState = sheetState,
             modifier = modifier,
             contentWindowInsets = { WindowInsets(0) },
@@ -137,6 +151,7 @@ fun WeekPickerBottomSheet(
                     onRetryCatalog = viewModel::loadCatalog,
                     onUseLatestWeek = viewModel::useLatestWeek,
                     onSelectWeek = viewModel::onWeekRowTapped,
+                    onSelectLocalWeek = viewModel::onLocalWeekTapped,
                     onDownloadWeek = viewModel::downloadWeek,
                     onRetrySync = viewModel::retrySync,
                     onCancelSync = viewModel::cancelSync,

@@ -64,7 +64,7 @@ func TestChecklistNativeSourceFixture(t *testing.T) {
 	}
 	x := tripFixtureOn(t, selfIntakeFixture(t))
 	x.f.GrantReferenceFeed(t)
-	tripReviewGrants(t, x.f)
+	nativeTripReviewGrants(t, x)
 	grantChecklistTables(t, x.legalFixtureState)
 	runGrants(t, x.f)
 	role := pgx.Identifier{x.f.RuntimeRole}.Sanitize()

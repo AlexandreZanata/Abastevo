@@ -115,6 +115,7 @@ append-only.
   payable, with the supplier that the fueling is linked to as a proposal.
 - `/lifecycle/open-items` counts every payable with something to pay.
 - The hand-typed statements of `org_payable_statements` are another record.
+  They name payables of the company and never record a payment.
 
 ### Single-level review of a direct expense
 
@@ -162,6 +163,9 @@ organization, membership and scope on every request, including retries.
   centavos. The share cannot exceed the total. A new revision starts at
   `SUBMITTED` with the same source, asset and reporting day. Earlier
   values, attachments, decisions and reasons remain available.
+  The app shows the corrected values at once. The next read may only add the
+  server's record time to that decision; any other change needs a higher
+  sequence.
 
 For both writes the command's `revision` names the current **sequence**.
 The result includes that sequence and the submitted revision separately.
@@ -215,7 +219,7 @@ Expenses use BR-REV states plus void, preserving revisions. Approval steps use p
 
 ## 7. Roles and permissions
 
-Use the fixed [permission matrix](../permissions.md). Expense read, record, review, allocation, budget management and financial settlement are separate powers. Scope is resolved at the server. A finance role does not remove self-approval or fresh-auth requirements. Auditor read never implies writes or full export.
+Use the fixed [permission matrix](../permissions.md). Expense read, record, review, allocation, budget management and financial settlement are separate powers. Scope is resolved at the server. A finance role does not remove self-approval or fresh-auth requirements. The auditor reads the audit trail and no expense (B-BR-EMP-865).
 
 ## 8. Offline, concurrency, idempotency and corrections
 

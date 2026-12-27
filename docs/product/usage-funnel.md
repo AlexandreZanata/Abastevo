@@ -68,7 +68,10 @@ Never divide a request counter by installed devices to claim conversion.
   Respect DNT and GPC for these events. No analytics cookie, page URL,
   search term or identifier. Keep these best-effort indicators distinct
   from visitors, app opens, installs and payments. The public event can be
-  replayed, so it never drives authorization, compensation or quotas.
+  replayed, so it never drives authorization, compensation or quotas. One
+  client address has its own [allowance](../operations/edge-cache.md#in-process-shared-cache);
+  an event over it is refused and not counted, and the page does not wait for
+  the answer.
 - B-BR-USAGE-07. Record only daily coarse totals for public API requests,
   server errors, Pauta checkout attempts and edition responses. Count new
   accounts on creation, not repeat login. Resolve state locally in memory

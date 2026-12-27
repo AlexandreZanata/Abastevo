@@ -94,6 +94,20 @@ func TestClaimCode_CTB03(t *testing.T) {
 	}
 }
 
+// TestGistID_CTB04 covers the shape of a gist ID: hexadecimal, never a path.
+func TestGistID_CTB04(t *testing.T) {
+	for _, valid := range []string{"9", "5c1c3d3f9a7b2e4d6f80", "aa5a315d61ae9438b18d0a1b2c3d4e5f", "AA5A315D61AE9438B18D0A1B2C3D4E5F", strings.Repeat("a", 64)} {
+		if !ValidGistID(valid) {
+			t.Errorf("valid gist ID refused: %q", valid)
+		}
+	}
+	for _, invalid := range []string{"", ".", "..", "public", "starred", "gist1", " aa", "aa\n", "aa/bb", "https://gist.github.com/octocat/aa5a315d61ae9438b18d", strings.Repeat("a", 65)} {
+		if ValidGistID(invalid) {
+			t.Errorf("invalid gist ID accepted: %q", invalid)
+		}
+	}
+}
+
 // TestClaimState_CTB07 covers the terminal state machine.
 func TestClaimState_CTB07(t *testing.T) {
 	for _, to := range []ClaimState{ClaimApproved, ClaimRejected, ClaimWithdrawn, ClaimExpired} {

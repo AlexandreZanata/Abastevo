@@ -5,7 +5,8 @@
 # key, missing CSRF, synthetic account search, PRO grant, premium status
 # tier, revoke, status cleared, logout, cookie reuse and the public
 # contributors CORS check. The S1-style disabled check is intentionally
-# skipped: admin routes are mounted wherever a key hash is configured.
+# skipped: admin routes are mounted wherever a key hash and the allowed
+# networks are configured. Run it from one of those networks.
 #
 # Environment (operator shell only, never committed):
 #   ANPFUEL_ADMIN_KEY      raw admin key (required, never printed)

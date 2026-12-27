@@ -13,8 +13,8 @@ const RetentionBatch = 500
 // Retention windows (initial minimization choices from
 // SECURITY_PRIVACY, pending pilot review):
 //
-//   - ModerationClosedTTL: closed cases with audit rows age out after
-//     12 months; open/triaged cases are never touched.
+//   - ModerationClosedTTL: closed cases with audit rows age out 12
+//     months after their closing; open/triaged cases are never touched.
 //   - LedgerHorizon: deletion-ledger rows age out with the backup
 //     horizon (35 days: 7 daily + 4 weekly); rows covering no existing
 //     backup carry no replay value.

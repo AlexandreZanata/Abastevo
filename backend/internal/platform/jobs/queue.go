@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -288,11 +289,23 @@ func (q *Queue) Postpone(ctx context.Context, id string, token int64, delay time
 	return nil
 }
 
+// storedReasonLimit bounds the reason kept with a job, in bytes. An error can
+// quote a whole answer of another service; its beginning names the cause.
+const storedReasonLimit = 8 << 10
+
 // storableText drops what a PostgreSQL text column refuses. An error text can
 // quote raw bytes, and a refused reason would leave the job leased and
 // repeated forever.
 func storableText(text string) string {
-	return strings.ToValidUTF8(strings.ReplaceAll(text, "\x00", ""), "\uFFFD")
+	text = strings.ToValidUTF8(strings.ReplaceAll(text, "\x00", ""), "\uFFFD")
+	if len(text) <= storedReasonLimit {
+		return text
+	}
+	cut := storedReasonLimit
+	for !utf8.RuneStart(text[cut]) {
+		cut--
+	}
+	return text[:cut]
 }
 
 // ReplayDead requeues a DEAD job with an audited reason and a fresh budget.

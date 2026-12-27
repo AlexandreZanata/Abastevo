@@ -144,7 +144,7 @@ fun AnpNavGraph(
     val returnToCommunity: () -> Unit = navController::returnToCommunity
     val toNextMission: (String) -> Unit = navController::openNextMission
     val mapDiscovery: com.anpfuel.app.ui.map.MapDiscoveryViewModel = hiltViewModel()
-    var pendingRouteTarget by remember { mutableStateOf<com.anpfuel.app.ui.map.MapRouteTarget?>(null) }
+    var pendingRouteTarget by com.anpfuel.app.ui.map.rememberPendingRouteTarget()
     val guidance by com.anpfuel.app.ui.map.GuidanceServiceState.flow.collectAsStateWithLifecycle()
     val followingRoute = guidance.active || guidance.starting
     val onRouteToStation: (String, String) -> Unit = { query, label ->
@@ -156,6 +156,7 @@ fun AnpNavGraph(
     val isMapRoute = currentRoute == Routes.MAP || currentRoute == Routes.MAP_PLAN || currentRoute == Routes.MISSIONS_MAP
     var mapHostStarted by rememberSaveable { mutableStateOf(isMapRoute) }
     var mapReady by remember { mutableStateOf(false) }
+    var mapStartupFailed by remember { mutableStateOf(false) }
     var mapBottomOverlayInset by remember { mutableStateOf(164.dp) }
     LaunchedEffect(isMapRoute) {
         if (isMapRoute) mapHostStarted = true
@@ -191,8 +192,14 @@ fun AnpNavGraph(
                 .consumeWindowInsets(innerPadding),
         ) {
             if (mapHostStarted) {
+                val showMissionError = mapStartupFailed && currentRoute == Routes.MISSIONS_MAP
                 com.anpfuel.maps.engine.MapHost(
-                    modifier = Modifier.matchParentSize().onMapInteraction(mapDiscovery::onMapInteraction),
+                    modifier = Modifier.matchParentSize()
+                        .padding(
+                            top = if (showMissionError) 72.dp else 0.dp,
+                            bottom = if (showMissionError) mapBottomOverlayInset else 0.dp,
+                        )
+                        .onMapInteraction(mapDiscovery::onMapInteraction),
                     darkMode = darkTheme,
                     recenterDescription = mapRecenter,
                     initErrorMessage = mapInitError,
@@ -202,6 +209,7 @@ fun AnpNavGraph(
                     waitingForFixMessage = mapWaitingFix,
                     onViewportChanged = if (followingRoute) null else mapDiscovery::onViewport,
                     onReady = { mapReady = it },
+                    onStartupErrorChanged = { mapStartupFailed = it },
                     active = isMapRoute,
                     showRecenterControls = !followingRoute,
                     recenterBottomInset = mapBottomOverlayInset,
@@ -303,6 +311,7 @@ fun AnpNavGraph(
             com.anpfuel.app.ui.coins.MissionsMapScreen(
                 discovery = mapDiscovery,
                 mapReady = mapReady,
+                mapStartupFailed = mapStartupFailed,
                 onNavigate = navController::navigate,
                 onBack = { navController.popBackStack() },
                 onInformPrice = { navController.navigate(it?.let { id -> Routes.capture(id) } ?: Routes.CAPTURE) },
@@ -373,7 +382,7 @@ fun AnpNavGraph(
             ),
         ) {
             MapDestination(
-                navController, mapDiscovery, mapReady,
+                navController, mapDiscovery, mapReady, mapStartupFailed,
                 routeTarget = pendingRouteTarget,
                 onRouteTargetConsumed = { pendingRouteTarget = null },
                 onBottomOverlayInsetChanged = { mapBottomOverlayInset = it },
@@ -387,9 +396,9 @@ fun AnpNavGraph(
             val trip by planViewModel.trip.collectAsStateWithLifecycle()
             val tripId = entry.arguments?.getString("tripId").orEmpty()
             androidx.compose.runtime.LaunchedEffect(tripId) { planViewModel.load(tripId) }
-            MapDestination(navController, mapDiscovery, mapReady, trip, onBottomOverlayInsetChanged = { mapBottomOverlayInset = it })
+            MapDestination(navController, mapDiscovery, mapReady, mapStartupFailed, trip, onBottomOverlayInsetChanged = { mapBottomOverlayInset = it })
         }
-        composable("map/saved") {
+        composable(Routes.MAP_SAVED) {
             com.anpfuel.app.ui.map.SavedScreen(
                 onOpenPremium = { navController.navigate(Routes.PREMIUM) },
                 onBack = { navController.popBackStack() },
@@ -945,6 +954,7 @@ private fun MapDestination(
     navController: NavHostController,
     discovery: com.anpfuel.app.ui.map.MapDiscoveryViewModel,
     mapReady: Boolean,
+    mapStartupFailed: Boolean,
     initialPlan: com.anpfuel.domain.map.saved.SavedTrip? = null,
     routeTarget: com.anpfuel.app.ui.map.MapRouteTarget? = null,
     onRouteTargetConsumed: () -> Unit = {},
@@ -956,12 +966,13 @@ private fun MapDestination(
         routeTarget = routeTarget,
         onRouteTargetConsumed = onRouteTargetConsumed,
         mapReady = mapReady,
+        mapStartupFailed = mapStartupFailed,
         discovery = discovery,
         mapContent = {},
         onBottomOverlayInsetChanged = onBottomOverlayInsetChanged,
             onOpenCity = { navController.navigate(Routes.MAP_CITY) },
-            periodContent = { changed ->
-                com.anpfuel.app.ui.weekpicker.SurveyWeekChipAction(onWeekChanged = changed)
+            periodContent = { week, changed ->
+                com.anpfuel.app.ui.weekpicker.SurveyWeekChipAction(onWeekChanged = changed, shownWeek = week)
             },
             onOpenStation = { stationKey, fuel ->
                 // Map origin keeps the MAP tab selected on return.
@@ -978,6 +989,7 @@ private fun MapDestination(
             },
             onAddChargingSite = { navController.navigate(Routes.SUGGEST_CHARGING) },
             onOpenDownloads = { navController.navigate("map/downloads") },
+            onOpenSaved = { navController.navigate(Routes.MAP_SAVED) { launchSingleTop = true } },
             onReportStation = { stationId, fuel ->
                 try {
                     if (fuel == "CHARGING") {

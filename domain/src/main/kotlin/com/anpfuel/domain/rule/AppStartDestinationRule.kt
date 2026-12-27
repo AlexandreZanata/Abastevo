@@ -27,11 +27,12 @@ object AppStartDestinationRule {
             return AppStartDestination.WEEK_PICKER
         }
 
+        // B-BR-APP-SURVEY-04: a chosen week may have only its stations. Home then shows the last averages.
         val activeWeekImported = importedSurveys.any {
-            it.surveyWeek == activeSurveyWeek && it.hasSummaryData
+            it.surveyWeek == activeSurveyWeek && (it.hasSummaryData || it.hasStationData)
         }
 
-        return if (activeWeekImported) {
+        return if (activeWeekImported && importedSurveys.any { it.hasSummaryData }) {
             AppStartDestination.HOME
         } else {
             AppStartDestination.WEEK_PICKER

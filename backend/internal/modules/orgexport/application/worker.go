@@ -46,7 +46,7 @@ type WorkerStore interface {
 	// CheckRequester re-evaluates the recorded requester's rpt.export.run and
 	// the kind's declared read permission now; ErrRightsLost when either is
 	// gone.
-	CheckRequester(context.Context, kernel.OrgScope, Claim, permissions.Permission) error
+	CheckRequester(context.Context, kernel.OrgScope, Claim, []permissions.Permission) error
 	Provisional(context.Context, kernel.OrgScope, Claim, domain.Object) error
 	Publish(context.Context, kernel.OrgScope, Claim, domain.Object) error
 	Release(context.Context, kernel.OrgScope, Claim) error
@@ -108,7 +108,7 @@ func (w Worker) Build(ctx context.Context, scope kernel.OrgScope, exportID strin
 	if !ok {
 		return w.Store.Fail(ctx, scope, claim, domain.FormatUnavailable)
 	}
-	if err := w.Store.CheckRequester(ctx, scope, claim, format.ReadPermission()); err != nil {
+	if err := w.Store.CheckRequester(ctx, scope, claim, DataPermissions(format)); err != nil {
 		if errors.Is(err, ErrRightsLost) {
 			return w.Store.Fail(ctx, scope, claim, domain.RightsLost)
 		}

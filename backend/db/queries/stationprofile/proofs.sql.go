@@ -225,6 +225,16 @@ func (q *Queries) MarkProofExpired(ctx context.Context, id pgtype.UUID) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const restoreProof = `-- name: RestoreProof :exec
+UPDATE claim_proofs SET status = 'received' WHERE id = $1 AND status = 'rejected'
+`
+
+// A document returns to its declaration when its bytes could not be deleted.
+func (q *Queries) RestoreProof(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, restoreProof, id)
+	return err
+}
+
 const setProofStatus = `-- name: SetProofStatus :execrows
 UPDATE claim_proofs
 SET status = $1

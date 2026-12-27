@@ -258,6 +258,16 @@ public final class SavedMapStore: @unchecked Sendable {
         }
     }
 
+    /// The plan belongs to the person. A personal trip takes the place of the older plan when it starts, even if it
+    /// is not saved itself, and leaves none when it ends. A company trip does neither. Returns the plan to offer next.
+    public func replaceGuidance(
+        with plan: GuidanceRecovery?, companyTrip: Bool, in scope: SavedMapScope
+    ) throws -> GuidanceRecovery? {
+        if companyTrip { return try guidance(in: scope) }
+        try setGuidance(plan, in: scope)
+        return plan
+    }
+
     private func guidanceURL(_ scope: SavedMapScope) -> URL {
         directory.appendingPathComponent(scope.fileKey).appendingPathExtension("guidance")
     }

@@ -3,6 +3,7 @@ package com.anpfuel.app.community
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.port.FeedbackFlagProvider
+import com.anpfuel.application.port.NetworkConnectivityGateway
 import com.anpfuel.application.usecase.feedback.FeedbackStatsOutcome
 import com.anpfuel.application.usecase.feedback.FeedbackWriteOutcome
 import com.anpfuel.application.usecase.feedback.FeedbackPageOutcome
@@ -51,7 +52,12 @@ sealed interface FeedbackUiState {
         val stale: Boolean,
         val isLoadingMore: Boolean = false,
         val moreError: String? = null,
-    ) : FeedbackUiState
+        val cachedAtMillis: Long? = null,
+    ) : FeedbackUiState {
+        val cachedDate: String? get() = cachedAtMillis?.let {
+            java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+        }
+    }
     data object Submitting : FeedbackUiState
     data class Saved(val commentId: String, val revision: Int) : FeedbackUiState
     data class Rated(val created: Boolean, val count: Long, val sum: Long) : FeedbackUiState
@@ -70,6 +76,7 @@ class FeedbackViewModel @Inject constructor(
     private val writes: SubmitFeedbackUseCase,
     private val reads: GetFeedbackPageUseCase,
     private val flagProvider: FeedbackFlagProvider,
+    private val network: NetworkConnectivityGateway? = null,
 ) : ViewModel() {
 
     /** Test seam for the IO context (unit tests inject the test dispatcher). */
@@ -82,9 +89,9 @@ class FeedbackViewModel @Inject constructor(
         data class Comment(val text: String, val opId: String) : LastWrite
         data class Reply(val parentId: String, val text: String, val opId: String) : LastWrite
         data class Edit(val commentId: String, val text: String, val revision: Int, val opId: String) : LastWrite
-        data class Vote(val commentId: String, val choice: String, val opId: String) : LastWrite
+        data class Vote(val commentId: String, val choice: String, val opId: String, val revision: Int) : LastWrite
         data class RemoveVote(val commentId: String, val opId: String) : LastWrite
-        data class Report(val commentId: String, val reason: String, val opId: String) : LastWrite
+        data class Report(val commentId: String, val reason: String, val opId: String, val revision: Int) : LastWrite
     }
 
     private data class Target(
@@ -125,6 +132,25 @@ class FeedbackViewModel @Inject constructor(
         _state.value = FeedbackUiState.Idle
     }
 
+    /** Collect only while this discussion is visible. On reconnect, retire stale and moderated rows before reloading. */
+    suspend fun observeReconnect() {
+        if (!writes.offlineEnabled || !flagProvider.isEnabled()) return
+        var disconnected = false
+        network?.observeIsConnected()?.collect { connected ->
+            if (connected && disconnected) {
+                reads.invalidate()
+                if (_state.value is FeedbackUiState.Loaded || _state.value is FeedbackUiState.Queued ||
+                    _state.value is FeedbackUiState.Rejected) loadFirstPage()
+            }
+            disconnected = !connected
+        }
+    }
+
+    private fun displayedRevision(comment: String): Int =
+        (_state.value as? FeedbackUiState.Loaded)?.items?.singleOrNull {
+            it.id == comment && it.stationId == target?.stationId && it.product == target?.product
+        }?.revision ?: 0
+
     fun loadFirstPage() {
         val current = target ?: return
         if (!flagProvider.isEnabled()) {
@@ -142,6 +168,7 @@ class FeedbackViewModel @Inject constructor(
                 is FeedbackPageOutcome.Disabled -> FeedbackUiState.Disabled
                 is FeedbackPageOutcome.Fresh -> loaded(outcome.page.items, outcome.page.nextCursor, stale = false)
                 is FeedbackPageOutcome.StaleCache -> loaded(outcome.page.items, outcome.page.nextCursor, stale = true)
+                    .copy(cachedAtMillis = outcome.page.cachedAtMillis)
                 is FeedbackPageOutcome.Unavailable ->
                     FeedbackUiState.Rejected(FeedbackDisplay.rejectKindLabel(FeedbackRejectKind.TRANSPORT), "feedback unavailable")
             }
@@ -194,7 +221,8 @@ class FeedbackViewModel @Inject constructor(
                     outcome.page.nextCursor,
                     stale = false,
                 )
-                is FeedbackPageOutcome.StaleCache -> shown.copy(stale = true, moreError = "feedback unavailable")
+                is FeedbackPageOutcome.StaleCache -> shown.copy(stale = true, moreError = "feedback unavailable",
+                    cachedAtMillis = outcome.page.cachedAtMillis)
                 is FeedbackPageOutcome.Unavailable ->
                     (_state.value as FeedbackUiState.Loaded).copy(
                         isLoadingMore = false,
@@ -263,12 +291,7 @@ class FeedbackViewModel @Inject constructor(
         if (guardText(text)) return
         val op = LastWrite.Comment(text, UUID.randomUUID().toString())
         lastWrite = op
-        submitting()
-        viewModelScope.launch {
-            _state.value = writeState(
-                runWrites { writes.comment(current.accountId, current.stationId, current.product, text, op.opId) },
-            )
-        }
+        launchWrite { writes.comment(current.accountId, current.stationId, current.product, text, op.opId) }
     }
 
     fun reply(parentId: String, text: String) {
@@ -318,14 +341,9 @@ class FeedbackViewModel @Inject constructor(
             _state.value = FeedbackUiState.Rejected("INVALID", "vote is invalid")
             return
         }
-        val op = LastWrite.Vote(commentId, choice, UUID.randomUUID().toString())
+        val op = LastWrite.Vote(commentId, choice, UUID.randomUUID().toString(), displayedRevision(commentId))
         lastWrite = op
-        submitting()
-        viewModelScope.launch {
-            _state.value = writeState(
-                runWrites { writes.vote(current.accountId, commentId, choice, op.opId) },
-            )
-        }
+        launchWrite { writes.vote(current.accountId, commentId, choice, op.opId, op.revision) }
     }
 
     fun removeVote(commentId: String) {
@@ -352,14 +370,9 @@ class FeedbackViewModel @Inject constructor(
             _state.value = FeedbackUiState.Rejected("INVALID", "report is invalid")
             return
         }
-        val op = LastWrite.Report(commentId, reason, UUID.randomUUID().toString())
+        val op = LastWrite.Report(commentId, reason, UUID.randomUUID().toString(), displayedRevision(commentId))
         lastWrite = op
-        submitting()
-        viewModelScope.launch {
-            _state.value = writeState(
-                runWrites { writes.report(current.accountId, commentId, reason, op.opId) },
-            )
-        }
+        launchWrite { writes.report(current.accountId, commentId, reason, op.opId, op.revision) }
     }
 
     /** Repeats the last write with the same stable op id. */
@@ -383,13 +396,13 @@ class FeedbackViewModel @Inject constructor(
                 writes.edit(current.accountId, action.commentId, action.text, action.revision, id)
             }
             is LastWrite.Vote -> submitWithId(action) { id ->
-                writes.vote(current.accountId, action.commentId, action.choice, id)
+                writes.vote(current.accountId, action.commentId, action.choice, id, action.revision)
             }
             is LastWrite.RemoveVote -> submitWithId(action) { id ->
                 writes.removeVote(current.accountId, action.commentId, id)
             }
             is LastWrite.Report -> submitWithId(action) { id ->
-                writes.report(current.accountId, action.commentId, action.reason, id)
+                writes.report(current.accountId, action.commentId, action.reason, id, action.revision)
             }
         }
     }
@@ -409,9 +422,15 @@ class FeedbackViewModel @Inject constructor(
             is LastWrite.RemoveVote -> action.opId
             is LastWrite.Report -> action.opId
         }
-        _state.value = FeedbackUiState.Submitting
+        launchWrite { call(opId) }
+    }
+
+    private fun launchWrite(call: suspend () -> FeedbackWriteOutcome) {
+        val initial = generation
+        submitting()
         viewModelScope.launch {
-            _state.value = writeState(runWrites { call(opId) })
+            val outcome = runWrites(call)
+            if (initial == generation) _state.value = writeState(outcome)
         }
     }
 
@@ -442,7 +461,7 @@ class FeedbackViewModel @Inject constructor(
         _state.value = FeedbackUiState.Submitting
     }
 
-    private fun loaded(items: List<FeedbackCommentView>, nextCursor: String?, stale: Boolean): FeedbackUiState {
+    private fun loaded(items: List<FeedbackCommentView>, nextCursor: String?, stale: Boolean): FeedbackUiState.Loaded {
         cursor = nextCursor.orEmpty()
         return FeedbackUiState.Loaded(items, nextCursor, stale)
     }
@@ -452,6 +471,8 @@ class FeedbackViewModel @Inject constructor(
             // Blocking write HTTP runs on IO: Main-thread network throws
             // NetworkOnMainThreadException, misread as a transport refusal.
             kotlinx.coroutines.withContext(ioDispatcher) { call() }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (invalid: DomainException) {
             FeedbackWriteOutcome.Rejected(FeedbackRejectKind.TARGET_INVALID, invalid.message ?: "invalid")
         } catch (refused: FeedbackException) {

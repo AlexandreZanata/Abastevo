@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/storage/storagetest"
 )
 
 func TestGetEnforcesBound(t *testing.T) {
@@ -169,5 +171,56 @@ func TestDeleteConfirmedRequiresPrivateAbsence(t *testing.T) {
 				t.Fatal(methods, err)
 			}
 		})
+	}
+}
+
+func TestDeletionThatLeavesAnOlderVersionIsAFailure(t *testing.T) {
+	// A bucket with versioning answers a deletion with a marker and then says
+	// that the file is absent, while its bytes stay stored.
+	for name, markers := range map[string][2]bool{"marker on both": {true, true}, "marker on DELETE": {true, false}, "marker on HEAD": {false, true}} {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				status, marked := http.StatusNoContent, markers[0]
+				if r.Method == http.MethodHead {
+					status, marked = http.StatusNotFound, markers[1]
+				}
+				if marked {
+					w.Header().Set("x-amz-delete-marker", "true")
+				}
+				w.WriteHeader(status)
+			}))
+			defer server.Close()
+			in := PresignInput{Endpoint: server.URL, Bucket: "synthetic-private", Key: "f/test", Namespace: "f/", TTL: DefaultURLTTL}
+			err := DeleteConfirmed(context.Background(), server.Client(), in, Credentials{AccessKeyID: "fixture", SecretAccessKey: "synthetic-only"})
+			if !errors.Is(err, ErrVersioned) {
+				t.Fatalf("a file that is still stored counts as deleted: %v", err)
+			}
+		})
+	}
+}
+
+// S3 answers 404 for a missing file and for a missing bucket. With a wrong name
+// in the settings every deletion would count, while the files stay where they are.
+func TestAMissingBucketIsNotAMissingFile(t *testing.T) {
+	bucket, ctx := (&storagetest.Bucket{}).Start(t), context.Background()
+	in := PresignInput{Endpoint: bucket.URL, Bucket: storagetest.Name, Key: "driver-photos/someone.jpg", Namespace: DriverPhotoPrefix, Region: storagetest.Region}
+	cred := Credentials{AccessKeyID: storagetest.AccessKey, SecretAccessKey: storagetest.SecretKey}
+	if err := DeleteConfirmed(ctx, nil, in, cred); err != nil {
+		t.Fatalf("a missing file: %v", err)
+	}
+	in.Bucket = "mistyped-photos"
+	if err := DeleteConfirmed(ctx, nil, in, cred); !errors.Is(err, ErrNoBucket) {
+		t.Errorf("a deletion in a bucket that does not exist: %v", err)
+	}
+	address, err := PresignGET(in, cred)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Callers read a 404 as "this file is gone" and give up on it.
+	if _, err = Get(ctx, nil, address.URL, 64); !errors.Is(err, ErrNoBucket) || absent(err) {
+		t.Errorf("a read in a bucket that does not exist: %v", err)
+	}
+	if _, err = Open(ctx, nil, address.URL, 0, 1, 1); !errors.Is(err, ErrNoBucket) {
+		t.Errorf("a stream from a bucket that does not exist: %v", err)
 	}
 }

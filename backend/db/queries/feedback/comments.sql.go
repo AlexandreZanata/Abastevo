@@ -67,6 +67,48 @@ func (q *Queries) FlagComment(ctx context.Context, id pgtype.UUID) (int64, error
 	return result.RowsAffected(), nil
 }
 
+const getComment = `-- name: GetComment :one
+SELECT id, account_id, station_id, product, parent_id, depth, text,
+    revision, created_at, updated_at, deleted_at, visibility
+FROM feedback_comments
+WHERE id = $1
+`
+
+type GetCommentRow struct {
+	ID         pgtype.UUID        `json:"id"`
+	AccountID  pgtype.UUID        `json:"account_id"`
+	StationID  pgtype.UUID        `json:"station_id"`
+	Product    string             `json:"product"`
+	ParentID   pgtype.UUID        `json:"parent_id"`
+	Depth      int16              `json:"depth"`
+	Text       string             `json:"text"`
+	Revision   int32              `json:"revision"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt  pgtype.Timestamptz `json:"deleted_at"`
+	Visibility string             `json:"visibility"`
+}
+
+func (q *Queries) GetComment(ctx context.Context, id pgtype.UUID) (GetCommentRow, error) {
+	row := q.db.QueryRow(ctx, getComment, id)
+	var i GetCommentRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.StationID,
+		&i.Product,
+		&i.ParentID,
+		&i.Depth,
+		&i.Text,
+		&i.Revision,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.Visibility,
+	)
+	return i, err
+}
+
 const getCommentView = `-- name: GetCommentView :one
 SELECT c.id, c.account_id, COALESCE(a.display_name, a.alias)::text AS alias, c.station_id, c.product,
     c.parent_id, c.depth, c.text, c.revision, c.created_at, c.updated_at,
@@ -155,6 +197,7 @@ SELECT c.id, c.account_id, COALESCE(a.display_name, a.alias)::text AS alias, c.s
 FROM feedback_comments c
 JOIN accounts a ON a.id = c.account_id
 WHERE c.parent_id = $1 AND c.deleted_at IS NULL AND c.visibility <> 'hidden'
+    AND NOT EXISTS (SELECT 1 FROM feedback_comments p WHERE p.id = $1 AND p.visibility = 'hidden')
     AND (c.created_at, c.id) > ($2, $3::uuid)
 ORDER BY c.created_at, c.id
 LIMIT $4
@@ -184,6 +227,8 @@ type ListRepliesRow struct {
 	BusinessGrantID   pgtype.UUID        `json:"business_grant_id"`
 }
 
+// A hidden parent hides its replies. A deleted parent does not: the replies of
+// other people stay readable.
 func (q *Queries) ListReplies(ctx context.Context, arg ListRepliesParams) ([]ListRepliesRow, error) {
 	rows, err := q.db.Query(ctx, listReplies,
 		arg.ParentID,
@@ -331,6 +376,7 @@ type LockCommentRow struct {
 // replies (P14-T03, B-BR-F03/F04). Edits compare-and-swap the
 // revision; deletes tombstone. Reads resolve the opaque account
 // alias and never expose addresses or provider subjects.
+// LockComment belongs to the write transactions; a read uses GetComment.
 func (q *Queries) LockComment(ctx context.Context, id pgtype.UUID) (LockCommentRow, error) {
 	row := q.db.QueryRow(ctx, lockComment, id)
 	var i LockCommentRow
@@ -351,8 +397,8 @@ func (q *Queries) LockComment(ctx context.Context, id pgtype.UUID) (LockCommentR
 	return i, err
 }
 
-const setVisibility = `-- name: SetVisibility :exec
-UPDATE feedback_comments SET visibility = $1 WHERE id = $2
+const setVisibility = `-- name: SetVisibility :execrows
+UPDATE feedback_comments SET visibility = $1 WHERE id = $2 AND deleted_at IS NULL
 `
 
 type SetVisibilityParams struct {
@@ -360,9 +406,12 @@ type SetVisibilityParams struct {
 	ID         pgtype.UUID `json:"id"`
 }
 
-func (q *Queries) SetVisibility(ctx context.Context, arg SetVisibilityParams) error {
-	_, err := q.db.Exec(ctx, setVisibility, arg.Visibility, arg.ID)
-	return err
+func (q *Queries) SetVisibility(ctx context.Context, arg SetVisibilityParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setVisibility, arg.Visibility, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const settleReportedComment = `-- name: SettleReportedComment :execrows

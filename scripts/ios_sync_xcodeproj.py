@@ -259,7 +259,7 @@ def sync(text: str) -> tuple[str, list[str]]:
         folder = IOS_ROOT / relative_folder
         resources = list(folder.glob("*.xcstrings"))
         if relative_folder == "Sources/AnpFuelCore/Resources":
-            resources.append(folder / "PublishedDocuments.json")
+            resources.extend(folder.glob("*.json"))
         for catalog in sorted(resources):
             before = text
             text, phase = resources_phase_for(text, target)

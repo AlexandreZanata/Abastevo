@@ -117,6 +117,9 @@ type CorrectionRow struct {
 
 // CorrectionStore persists corrections and the audited review trail.
 type CorrectionStore interface {
+	// ForAccount runs work in one transaction, over a store that belongs to it.
+	// The submissions of one account wait for each other.
+	ForAccount(ctx context.Context, accountID string, work func(CorrectionStore) error) error
 	CreateCorrection(ctx context.Context, id, stationID, accountID, field string, value []byte, note, evidenceRef, proximity, key string) (CorrectionRow, bool, error)
 	CorrectionByKey(ctx context.Context, accountID, clientKey string) (CorrectionRow, error)
 	GetCorrection(ctx context.Context, id string) (CorrectionRow, error)
@@ -138,7 +141,7 @@ type CorrectionService struct {
 }
 
 // Submit stores one correction idempotently and enforces the quota and the
-// one-open-per-field rule before any write.
+// one-open-per-field rule before any write, however many calls run at once.
 func (s CorrectionService) Submit(ctx context.Context, accountID, clientKey string, in CorrectionInput) (Correction, bool, error) {
 	if accountID == "" || clientKey == "" || in.StationID == "" {
 		return Correction{}, false, ErrCorrectionInvalid
@@ -158,55 +161,61 @@ func (s CorrectionService) Submit(ctx context.Context, accountID, clientKey stri
 	if err != nil {
 		return Correction{}, false, err
 	}
-	// Idempotent replay wins over quota/open checks: the same key and body
-	// must return the existing row even while it is still pending.
-	if existing, err := s.Store.CorrectionByKey(ctx, accountID, clientKey); err == nil {
-		var stored ProposedCorrection
-		if err := json.Unmarshal(existing.ProposedValue, &stored); err != nil || !reflect.DeepEqual(stored, value) ||
-			existing.Note != note || existing.EvidenceRef != evidenceRef ||
-			existing.ProximityBucket != in.ProximityBucket || existing.StationID != in.StationID || existing.Field != in.Field {
-			return Correction{}, false, ErrCorrectionConflict
-		}
-		return mapCorrection(existing), false, nil
-	} else if !errors.Is(err, ErrCorrectionNotFound) {
-		return Correction{}, false, err
-	}
-	recent, err := s.Store.CountRecent(ctx, accountID)
-	if err != nil {
-		return Correction{}, false, err
-	}
-	if recent >= MaxCorrectionsPerDay {
-		return Correction{}, false, ErrCorrectionQuota
-	}
-	open, err := s.Store.CountOpen(ctx, accountID, in.StationID, in.Field)
-	if err != nil {
-		return Correction{}, false, err
-	}
-	if open >= 1 {
-		return Correction{}, false, ErrCorrectionOpen
-	}
 	id, err := s.newID()
 	if err != nil {
 		return Correction{}, false, err
 	}
-	row, created, err := s.Store.CreateCorrection(ctx, id, in.StationID, accountID, in.Field, body, note, evidenceRef, in.ProximityBucket, clientKey)
+	var out Correction
+	var created bool
+	err = s.Store.ForAccount(ctx, accountID, func(store CorrectionStore) error {
+		// Idempotent replay wins over quota/open checks: the same key and body
+		// must return the existing row even while it is still pending.
+		row, err := store.CorrectionByKey(ctx, accountID, clientKey)
+		if errors.Is(err, ErrCorrectionNotFound) {
+			if err := roomForCorrection(ctx, store, accountID, in); err != nil {
+				return err
+			}
+			if row, created, err = store.CreateCorrection(ctx, id, in.StationID, accountID, in.Field, body, note, evidenceRef, in.ProximityBucket, clientKey); err == nil && !created {
+				// A server that does not wait for this account came first.
+				row, err = store.CorrectionByKey(ctx, accountID, clientKey)
+			}
+		}
+		if err != nil {
+			return err
+		}
+		if !created {
+			var stored ProposedCorrection
+			if err := json.Unmarshal(row.ProposedValue, &stored); err != nil || !reflect.DeepEqual(stored, value) ||
+				row.Note != note || row.EvidenceRef != evidenceRef ||
+				row.ProximityBucket != in.ProximityBucket || row.StationID != in.StationID || row.Field != in.Field {
+				return ErrCorrectionConflict
+			}
+		}
+		out = mapCorrection(row)
+		return nil
+	})
 	if err != nil {
 		return Correction{}, false, err
 	}
-	if !created {
-		existing, err := s.Store.CorrectionByKey(ctx, accountID, clientKey)
-		if err != nil {
-			return Correction{}, false, err
-		}
-		var stored ProposedCorrection
-		if err := json.Unmarshal(existing.ProposedValue, &stored); err != nil || !reflect.DeepEqual(stored, value) ||
-			existing.Note != note || existing.EvidenceRef != evidenceRef ||
-			existing.ProximityBucket != in.ProximityBucket || existing.StationID != in.StationID || existing.Field != in.Field {
-			return Correction{}, false, ErrCorrectionConflict
-		}
-		return mapCorrection(existing), false, nil
+	return out, created, nil
+}
+
+func roomForCorrection(ctx context.Context, store CorrectionStore, accountID string, in CorrectionInput) error {
+	recent, err := store.CountRecent(ctx, accountID)
+	if err != nil {
+		return err
 	}
-	return mapCorrection(row), true, nil
+	if recent >= MaxCorrectionsPerDay {
+		return ErrCorrectionQuota
+	}
+	open, err := store.CountOpen(ctx, accountID, in.StationID, in.Field)
+	if err != nil {
+		return err
+	}
+	if open >= 1 {
+		return ErrCorrectionOpen
+	}
+	return nil
 }
 
 // Cancel closes an owner's pending correction. Foreign owners and non-pending

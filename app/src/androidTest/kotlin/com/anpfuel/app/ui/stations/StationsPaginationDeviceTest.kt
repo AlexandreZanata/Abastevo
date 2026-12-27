@@ -6,10 +6,15 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.R
+import com.anpfuel.app.ui.model.StationPriceUiModel
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.typeWithoutKeyboard
 import com.anpfuel.domain.discovery.ServerStation
 import com.anpfuel.domain.discovery.StationLocationQuality
+import com.anpfuel.domain.rule.PumpPrice
 import com.anpfuel.domain.valueobject.BrazilianState
+import com.anpfuel.domain.valueobject.FuelProduct
+import java.time.LocalDate
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -24,13 +29,13 @@ class StationsPaginationDeviceTest {
         "00000000-0000-4000-8000-%012d".format(index), "Synthetic station $index",
         StationLocationQuality.UNKNOWN, null, null, null, "3550308", "SP", null,
     )
-    private fun render(state: () -> StationsUiState, more: () -> Unit = {}) {
+    private fun render(state: () -> StationsUiState, discounts: DiscountDraft? = null, more: () -> Unit = {}) {
         compose.setContent {
             AnpFuelTheme {
                 StationsContent(state(), onFuelProductSelected = {}, onSearchQueryChanged = {},
                     onFindNearestStation = {}, onDownloadStationDetail = {}, onRetry = {}, onWeekChanged = {},
                     onStationSelected = {}, onNavigateToStation = {}, onDetailDismissed = {},
-                    onNavigateToUpdatePrice = {}, onLoadMoreServerStations = more, weekPickerAction = {})
+                    onNavigateToUpdatePrice = {}, onLoadMoreServerStations = more, weekPickerAction = {}, discounts = discounts)
             }
         }
     }
@@ -70,5 +75,24 @@ class StationsPaginationDeviceTest {
         list.performScrollToIndex(0)
         list.performScrollToNode(hasText("Synthetic station 0"))
         compose.onNodeWithText("Synthetic station 0").assertIsDisplayed()
+    }
+
+    @Test fun theDiscountSheetStaysOpenWhenItsButtonLeavesTheScreen() {
+        val fuel = FuelProduct.GASOLINE_REGULAR
+        val priced = StationPriceUiModel(
+            "00000000000191", "Synthetic priced", null, "Street", "5.50", "2026-11-14", "Street",
+            product = fuel, pump = PumpPrice("00000000000191", null, 550, LocalDate.of(2026, 11, 14)),
+        )
+        render({ state(60).copy(stations = listOf(priced), selectedFuelProduct = fuel) }, DiscountDraft())
+        val button = context.getString(R.string.discount_open)
+        val field = context.getString(R.string.detour_volume)
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(button))
+        compose.onNodeWithText(button).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(field).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(field).typeWithoutKeyboard("41,5")
+        // The list, not the sheet. On a small screen none of its priced rows may be composed at this point.
+        compose.onNode(hasScrollToIndexAction() and !hasAnyDescendant(hasText(field)))
+            .performScrollToIndex(50)
+        compose.onNodeWithText("41,5").assertIsDisplayed()
     }
 }

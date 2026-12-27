@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 )
@@ -24,9 +25,17 @@ type Alert struct {
 	Municipalities []string `json:"-"`
 }
 
+// Reading is one answer of the source.
+type Reading struct {
+	Alerts []Alert
+	// Unreadable counts the alerts left out because they do not follow the known
+	// profile. A closed alert is not one of them.
+	Unreadable int
+}
+
 // AlertSource fetches every active alert in one call.
 type AlertSource interface {
-	Active(ctx context.Context) ([]Alert, error)
+	Active(ctx context.Context) (Reading, error)
 }
 
 const (
@@ -35,17 +44,23 @@ const (
 	weatherRetry = time.Minute
 	// weatherStale is how long the last answer is still shown, marked stale.
 	weatherStale = 3 * time.Hour
-	fetchTimeout = 12 * time.Second
+	// weatherReminder is how often a trouble that lasts is told again.
+	weatherReminder = time.Hour
+	fetchTimeout    = 12 * time.Second
 )
 
 // Weather caches the active alerts of the whole country.
 type Weather struct {
 	Source AlertSource
 	Now    func() time.Time
+	// Trouble hears that the source failed or that alerts were left out: once
+	// when it starts and once an hour while it lasts.
+	Trouble func(ctx context.Context, err error)
 
 	mu       sync.Mutex
 	fetched  time.Time
 	tried    time.Time
+	told     time.Time // when the present trouble was last told
 	byCity   map[string][]Alert
 	inFlight chan struct{}
 }
@@ -112,7 +127,8 @@ func (w *Weather) refresh(ctx context.Context) error {
 	// The fetch serves everyone: it must not die with one caller.
 	fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), fetchTimeout)
 	defer cancel()
-	alerts, err := w.Source.Active(fetchCtx)
+	reading, err := w.Source.Active(fetchCtx)
+	w.tell(ctx, now, reading, err)
 
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -122,11 +138,30 @@ func (w *Weather) refresh(ctx context.Context) error {
 		return nil //nolint:nilerr // the caller falls back to the cached answer
 	}
 	byCity := map[string][]Alert{}
-	for _, alert := range alerts {
+	for _, alert := range reading.Alerts {
 		for _, code := range alert.Municipalities {
 			byCity[code] = append(byCity[code], alert)
 		}
 	}
 	w.byCity, w.fetched = byCity, now
 	return nil
+}
+
+// tell reports a source that failed or left alerts out, without repeating it at
+// every try. A clean answer ends the trouble, so the next one is told at once.
+func (w *Weather) tell(ctx context.Context, now time.Time, reading Reading, err error) {
+	if err == nil && reading.Unreadable > 0 {
+		err = fmt.Errorf("%d weather alerts unreadable", reading.Unreadable)
+	}
+	w.mu.Lock()
+	speak := err != nil && (w.told.IsZero() || now.Sub(w.told) >= weatherReminder)
+	if err == nil {
+		w.told = time.Time{}
+	} else if speak {
+		w.told = now
+	}
+	w.mu.Unlock()
+	if speak && w.Trouble != nil {
+		w.Trouble(ctx, err)
+	}
 }

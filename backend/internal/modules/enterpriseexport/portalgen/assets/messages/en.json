@@ -268,6 +268,7 @@
     "insights.excluded.detail": "Each row in the revision was included or counted under one exclusion reason.",
     "insights.excluded.reasons": "Excluded observations by reason",
     "insights.excluded.unknown_station": "Unknown station",
+    "insights.excluded.delisted_station": "Station suspended or revoked by ANP",
     "insights.excluded.unknown_fuel": "Unknown fuel",
     "insights.excluded.unit_mismatch": "Unit mismatch",
     "insights.excluded.unsupported_currency": "Unsupported currency",

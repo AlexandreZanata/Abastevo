@@ -254,3 +254,76 @@ func TestAccountErasureUsesBoundedLiveBatchesOnSQL(t *testing.T) {
 		t.Fatal("replay failed", done, err)
 	}
 }
+
+// The erasure of an account leaves its comments as deleted marks without text,
+// also the ones that their author had deleted before.
+func TestAccountErasureRemovesCommentText(t *testing.T) {
+	svc, pool := freshService(t)
+	store := svc.Store.(*PGStore)
+	svc.Comments, svc.Votes = store, store
+	ctx, station := context.Background(), testUUID(9001)
+	comment := func(account, text string) string {
+		t.Helper()
+		c, err := svc.SubmitComment(ctx, account, station, "GASOLINE_REGULAR", text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.ID
+	}
+	row := func(id string) (text string, deletedAt int64) {
+		t.Helper()
+		c, ok, err := store.GetComment(ctx, id)
+		if err != nil || !ok {
+			t.Fatal(id, ok, err)
+		}
+		return c.Text, c.DeletedAt
+	}
+	now := svc.Clock.NowUnix()
+	other := seedAccount(t, pool, 83, "active")
+	kept := comment(other, "someone else")
+	erasures := map[string]func(account string) error{
+		"worker": func(account string) error {
+			done, err := store.EraseAccountBatch(ctx, account, now)
+			if err == nil && !done {
+				t.Error("worker: one batch must be enough")
+			}
+			return err
+		},
+		"operator": func(account string) error {
+			report, err := svc.EraseAccount(ctx, account)
+			if err == nil && report.Comments != 2 {
+				t.Errorf("operator: erased %d comments, want 2", report.Comments)
+			}
+			return err
+		},
+	}
+	accounts := map[string]string{"worker": seedAccount(t, pool, 81, "active"), "operator": seedAccount(t, pool, 82, "active")}
+	for name, erase := range erasures {
+		account := accounts[name]
+		live, deleted := comment(account, "still public"), comment(account, "deleted by its author")
+		if err := store.DeleteComment(ctx, deleted, account, now-3600); err != nil {
+			t.Fatal(err)
+		}
+		if text, _ := row(deleted); text == "" {
+			t.Fatalf("%s: a deletion by the author alone keeps the text for moderation", name)
+		}
+		if err := erase(account); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if text, at := row(live); text != "" || at != now {
+			t.Errorf("%s: live comment left with text %q, deleted at %d", name, text, at)
+		}
+		if text, at := row(deleted); text != "" || at != now-3600 {
+			t.Errorf("%s: deleted comment left with text %q, deleted at %d", name, text, at)
+		}
+		if done, err := store.EraseAccountBatch(ctx, account, now); err != nil || !done {
+			t.Errorf("%s: replay: done %v, %v", name, done, err)
+		}
+	}
+	if text, at := row(kept); text != "someone else" || at != 0 {
+		t.Errorf("comment of another account changed: %q, deleted at %d", text, at)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE feedback_comments SET text = '' WHERE id = $1", kept); err == nil {
+		t.Error("a live comment must keep its text")
+	}
+}

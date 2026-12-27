@@ -15,6 +15,7 @@ import (
 
 	legal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/legalterms"
 
+	identitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	privacydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
@@ -56,7 +57,7 @@ func (h Handler) caller(w http.ResponseWriter, r *http.Request) (privacyapp.Call
 
 func writeConsentError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
-	case errors.Is(err, privacyapp.ErrUnauthorized):
+	case errors.Is(err, privacyapp.ErrUnauthorized), errors.Is(err, identitydomain.ErrContributorErased):
 		httpapi.WriteError(w, r, http.StatusUnauthorized, "privacy.auth-required", "authentication required", nil)
 	case errors.Is(err, privacydomain.ErrTermsOutdated):
 		httpapi.WriteError(w, r, http.StatusBadRequest, "privacy.terms-outdated", "terms superseded; review the current terms and grant again",
@@ -92,7 +93,8 @@ type consentRevokeDTO struct {
 	Revision any `json:"revision"`
 }
 
-func parseConsentRevision(raw any) (uint64, error) {
+// parseConsentRevision accepts a canonical whole number from 1 to last.
+func parseConsentRevision(raw any, last uint64) (uint64, error) {
 	num, ok := raw.(json.Number)
 	if !ok {
 		return 0, errors.New("revision must be a canonical positive integer")
@@ -102,8 +104,8 @@ func parseConsentRevision(raw any) (uint64, error) {
 		return 0, errors.New("revision required")
 	}
 	n, err := strconv.ParseUint(text, 10, 64)
-	if err != nil || n < 1 || strconv.FormatUint(n, 10) != text {
-		return 0, errors.New("revision must be a canonical positive integer")
+	if err != nil || n < 1 || n > last || strconv.FormatUint(n, 10) != text {
+		return 0, errors.New("revision must be a canonical positive integer in range")
 	}
 	return n, nil
 }
@@ -142,7 +144,8 @@ func parseGrantBody(raw []byte) (privacyapp.GrantDTO, error) {
 	if err != nil {
 		return privacyapp.GrantDTO{}, err
 	}
-	revision, err := parseConsentRevision(typed)
+	// The last revision stays free, so an ON can always be withdrawn.
+	revision, err := parseConsentRevision(typed, privacydomain.MaxConsentRevision-1)
 	if err != nil {
 		return privacyapp.GrantDTO{}, err
 	}
@@ -163,7 +166,7 @@ func parseRevokeBody(raw []byte) (privacyapp.RevokeDTO, error) {
 	if err != nil {
 		return privacyapp.RevokeDTO{}, err
 	}
-	revision, err := parseConsentRevision(typed)
+	revision, err := parseConsentRevision(typed, privacydomain.MaxConsentRevision)
 	if err != nil {
 		return privacyapp.RevokeDTO{}, err
 	}

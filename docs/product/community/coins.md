@@ -76,8 +76,10 @@ moderation decision or a ranking. The program is off until
   `VALIDATED` and visible count; without one the visit gives no coins
   (`price-removed`).
 - **B-BR-COIN-05 — New photo.** Repeated bytes are already refused by the
-  evidence rules. A photo whose difference hash is within 4 bits of another
-  receipt's photo that is still remembered goes to review (`similar-photo`).
+  evidence rules, for 12 months (B-BR-C03). The end of that record changes no
+  visit and no ledger entry. A photo whose difference hash is within 4 bits of
+  another receipt's photo that is still remembered goes to review
+  (`similar-photo`).
 - **B-BR-COIN-06 — Unusual price.** A row whose regional signal is `DEVIANT`
   (more than 25% from the regional mean) sends the visit to review
   (`unusual-price`). It is never refused for that alone.

@@ -167,6 +167,18 @@ func ValidProvider(provider string) bool {
 	return provider == "google" || provider == "apple"
 }
 
+// ProviderIssuer returns the issuer that signs the subjects of a supported
+// provider, or an empty string for any other provider.
+func ProviderIssuer(provider string) string {
+	switch provider {
+	case "google":
+		return IssuerGoogle
+	case "apple":
+		return IssuerApple
+	}
+	return ""
+}
+
 // NormalizeAddress trims and lowercases for hashing and quota keys. Lookup
 // keys are always hashes of this form, never raw addresses.
 func NormalizeAddress(address string) string {

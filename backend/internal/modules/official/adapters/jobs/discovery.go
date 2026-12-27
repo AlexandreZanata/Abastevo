@@ -8,17 +8,19 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/source"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
-// Station workbook name variants observed on the ANP page. Weeks run Sunday
-// to Saturday. The current shape uses underscores inside each date and a
-// hyphen between them; older weeks use ISO dates joined by an underscore. Both
-// are admitted; the verified survey window comes from the filename, never from
-// a label. The weekly summary (resumo_semanal_lpc_*) is never probed: it holds
-// municipal aggregates without station rows, and the import job reads station
-// workbooks only, so each summary would park one dead anp-import job.
+// The usual names of a station workbook, for a week that the ANP page does not
+// link. Weeks run Sunday to Saturday. The current shape uses underscores inside
+// each date and a hyphen between them; older weeks use ISO dates joined by an
+// underscore. The import keeps only the rows collected inside the week, so a
+// wrong header or name publishes nothing. The weekly summary
+// (resumo_semanal_lpc_*) is never probed: it holds municipal aggregates without
+// station rows, and the import job reads station workbooks only, so each summary
+// would park one dead anp-import job.
 const (
 	detailPattern = "revendas_lpc_%s_%s.xlsx"
 	// The scheduled daily run keeps the historical two-week window. A
@@ -26,29 +28,50 @@ const (
 	// payload; older corrections still need a controlled backfill.
 	defaultRecentWeeks = 2
 	maxRecentWeeks     = 5
+	// maxListingBytes bounds the ANP page, which has less than half a megabyte.
+	maxListingBytes = 4 << 20
+	// maxSurveyAgeDays is how old the newest week may be, counted from its last
+	// day. The contract and the canary use the same number.
+	maxSurveyAgeDays = 11
 )
 
-// ErrSourceDrift marks an overdue survey week whose station file is missing
-// under every admitted name: ANP moved or renamed its files, or stopped
-// publishing. The job fails, retries and ends dead, which raises the
-// jobs_dead alert instead of discovery skipping the week forever.
-var ErrSourceDrift = errors.New("discovery: overdue ANP week missing under every admitted file name")
+// ErrSourceDrift says that ANP did not publish as the contract expects, so a
+// person has to look. The job fails, retries and ends dead, which raises the
+// jobs_dead alert instead of discovery skipping the week forever. The message
+// has one part per problem, each with its fixed code (domain.ExplainHold).
+var ErrSourceDrift = errors.New("discovery: the ANP source is not as expected")
 
-// Discovery probes the station workbook of bounded recent survey weeks and
-// enqueues one import job per changed file content. Content hashing is intentional: the ANP source is not
-// assumed to expose a reliable validator, so a replaced file is detected even
-// when its URL or ETag did not change. Missing files (weeks not yet published)
-// skip quietly; any other probe failure fails the job for bounded retry.
+// Discovery finds the station workbook of the recent survey weeks and enqueues
+// one import job per changed file content. The ANP page says where the file of
+// each week is; the usual names are tried when the page does not say it. Content
+// hashing is intentional: the ANP source is not assumed to expose a reliable
+// validator, so a replaced file is detected even when its URL or ETag did not
+// change. Missing files (weeks not yet published) skip quietly; any other probe
+// failure fails the job for bounded retry.
 type Discovery struct {
-	Fetch       *source.Fetcher
+	Fetch *source.Fetcher
+	// ListingURL is the ANP page that links the files of every week.
+	ListingURL string
+	// ListingBase is the folder of the usual names, one folder per year below it.
 	ListingBase string
-	Enqueue     func(ctx context.Context, payload ImportPayload, dedupe string) error
-	Now         func() time.Time
+	// Second is the other known place of the survey, tried only while the page
+	// does not exist.
+	Second *source.Root
+	// Enqueue queues the import of one file content. ended says that nothing was
+	// queued because the import of this content already ended without an error.
+	Enqueue func(ctx context.Context, payload ImportPayload, dedupe string) (ended bool, err error)
+	Now     func() time.Time
 	// MissingWeekGrace, when positive, is how long after a survey week ends
-	// (Saturday 24:00 UTC) its station file may still be missing. Past it,
-	// the most recent such week missing under every admitted name fails the
-	// job with ErrSourceDrift. Zero keeps every 404 quiet.
+	// (Saturday 24:00 UTC) its station file may still be missing. Past it, a
+	// file that the page links must exist, and without the page the most recent
+	// such week must exist under a usual name.
 	MissingWeekGrace time.Duration
+	// Published returns the file behind the published prices of a week, or the
+	// zero Sheet. With it, discovery also looks for the older weeks that are
+	// missing.
+	Published func(ctx context.Context, start, end time.Time) (adapters.Sheet, error)
+	// Warn records what needs no person.
+	Warn func(ctx context.Context, code, message string, args ...any)
 }
 
 // ImportPayload is the versioned import job envelope.
@@ -58,6 +81,9 @@ type ImportPayload struct {
 	ETag        string `json:"etag"`
 	SurveyStart string `json:"survey_start"`
 	SurveyEnd   string `json:"survey_end"`
+	// Checksum is the content that discovery found. Jobs of older releases do
+	// not have it, and older workers ignore it.
+	Checksum string `json:"checksum,omitempty"`
 }
 
 func (Discovery) Kind() string { return "anp-discovery" }
@@ -77,9 +103,21 @@ func WeekStart(t time.Time) time.Time {
 	return midnight.AddDate(0, 0, -int(midnight.Weekday()))
 }
 
+// surveyWeek is one week of the survey, from Sunday to Saturday.
+type surveyWeek struct{ start, end time.Time }
+
+func weekOf(t time.Time) surveyWeek {
+	start := WeekStart(t)
+	return surveyWeek{start: start, end: start.AddDate(0, 0, 6)}
+}
+
+func (w surveyWeek) String() string {
+	return w.start.Format(time.DateOnly) + ".." + w.end.Format(time.DateOnly)
+}
+
 func weekStrings(t time.Time) (start, end string) {
-	s := WeekStart(t)
-	return s.Format("2006-01-02"), s.AddDate(0, 0, 6).Format("2006-01-02")
+	week := weekOf(t)
+	return week.start.Format(time.DateOnly), week.end.Format(time.DateOnly)
 }
 
 // weekFileNames returns the admitted filename variants for one week, current
@@ -96,6 +134,16 @@ func weekFileNames(pattern, start, end string) []string {
 	return []string{current, legacy}
 }
 
+// weekFolders returns the year folders that may hold a week. ANP put the week
+// that crosses the year into the folder of the new year in 2024/2025 and
+// 2025/2026, and into the one of the old year in 2023/2024.
+func weekFolders(start, end string) []string {
+	if start[:4] == end[:4] {
+		return []string{end[:4]}
+	}
+	return []string{end[:4], start[:4]}
+}
+
 func replaceDateHyphens(date, replacement string) string {
 	if len(date) != len("2006-01-02") {
 		return date
@@ -107,14 +155,11 @@ type discoveryPayload struct {
 	Weeks int `json:"weeks"`
 }
 
-// Handle probes the station workbook of recent survey weeks. The scheduled run
-// covers the current and previous week; an operator-triggered correction sweep
-// may request up to five weeks in the job payload. A 404 means the week (or
-// that filename variant) is not published and skips quietly, except that the
-// most recent week past MissingWeekGrace must exist under some admitted name
-// or the job fails with ErrSourceDrift after enqueueing what it found. Any
-// other probe failure fails the job for retry. The content hash is the dedupe
-// identity, so unchanged bytes converge and replaced bytes create one new job.
+// Handle looks for the current and the previous survey week; an operator can ask
+// for up to five in the job payload. Among the last five, a week that is not
+// published yet is always looked for. The content hash is the dedupe identity,
+// so unchanged bytes converge and replaced bytes create one new job. What it
+// finds is enqueued before it fails with ErrSourceDrift.
 func (d Discovery) Handle(ctx context.Context, job jobs.Job) error {
 	if d.Fetch == nil {
 		return fmt.Errorf("discovery: no fetcher configured")
@@ -129,71 +174,14 @@ func (d Discovery) Handle(ctx context.Context, job jobs.Job) error {
 			return fmt.Errorf("discovery: bad payload: %w", err)
 		}
 		if payload.Weeks > 0 {
-			weeks = payload.Weeks
-			if weeks > maxRecentWeeks {
-				weeks = maxRecentWeeks
-			}
+			weeks = min(payload.Weeks, maxRecentWeeks)
 		}
 	}
-	now := d.now()
-	var drift error
-	checkedOverdue := false
-	for week := 0; week < weeks; week++ {
-		ref := now.AddDate(0, 0, -7*week)
-		start, end := weekStrings(ref)
-		year := start[:4]
-		found, err := d.probeWeekFile(ctx, detailPattern, year, start, end)
-		if err != nil {
-			return err
-		}
-		if checkedOverdue || !d.overdue(now, ref) {
-			continue
-		}
-		// Only the most recent overdue week decides: older weeks are
-		// corrections, and their absence was already reported.
-		checkedOverdue = true
-		if !found {
-			drift = fmt.Errorf("%w: %s..%s, probed %s under %s%s/",
-				ErrSourceDrift, start, end,
-				strings.Join(weekFileNames(detailPattern, start, end), ", "), d.ListingBase, year)
-		}
-	}
-	return drift
+	s := &search{Discovery: d, now: d.now(), content: map[string]string{}}
+	return s.run(ctx, weeks)
 }
 
-// overdue reports whether the week containing ref ended more than
-// MissingWeekGrace ago.
-func (d Discovery) overdue(now, ref time.Time) bool {
-	if d.MissingWeekGrace <= 0 {
-		return false
-	}
-	weekEnd := WeekStart(ref).AddDate(0, 0, 7)
-	return now.After(weekEnd.Add(d.MissingWeekGrace))
-}
-
-// probeWeekFile probes the admitted names of one file in order and enqueues
-// the first one that exists with changed content. found reports whether any
-// admitted name exists, changed or not.
-func (d Discovery) probeWeekFile(ctx context.Context, pattern, year, start, end string) (found bool, err error) {
-	for _, name := range weekFileNames(pattern, start, end) {
-		rawURL := d.ListingBase + year + "/" + name
-		changed, _, _, sha, err := d.Fetch.ProbeContent(ctx, rawURL, "")
-		if err != nil {
-			if errors.Is(err, source.ErrNotFound) {
-				continue
-			}
-			return false, err
-		}
-		if !changed || sha == "" {
-			return true, nil
-		}
-		// The import fetches the bytes again and BeginRun treats an identical
-		// checksum as a no-op. Leaving ETag empty avoids a conditional 304
-		// hiding content that changed after this probe.
-		return true, d.Enqueue(ctx, ImportPayload{
-			Version: 1, SourceURL: rawURL,
-			SurveyStart: start, SurveyEnd: end,
-		}, "anp-import:"+rawURL+":"+sha)
-	}
-	return false, nil
+// overdue reports whether a week ended more than MissingWeekGrace ago.
+func (d Discovery) overdue(now time.Time, week surveyWeek) bool {
+	return d.MissingWeekGrace > 0 && now.After(week.end.AddDate(0, 0, 1).Add(d.MissingWeekGrace))
 }

@@ -114,6 +114,7 @@ class GetFeedbackPageUseCaseTest {
     }
 
     private class FakeCache(var stored: FeedbackPage? = null) : FeedbackCacheRepository {
+        override fun clear() { stored = null }
         override fun loadComments(stationId: String, product: String): FeedbackPage? = stored
 
         override fun saveComments(stationId: String, product: String, page: FeedbackPage) {
@@ -235,5 +236,28 @@ class GetFeedbackPageUseCaseTest {
         assertThrows(DomainException::class.java) {
             kotlinx.coroutines.runBlocking { useCase.stats("  ", "GASOLINE") }
         }
+    }
+
+    @Test fun `reconnection and authoritative removal prevent stale disclosure in a second outage`() = runTest {
+        val gateway = FakeGateway()
+        val cache = FakeCache()
+        val reads = GetFeedbackPageUseCase(FakeFlags(true), gateway, cache)
+        suspend fun page() = reads.comments("s-1", "GASOLINE", "", 20)
+        assertTrue(page() is FeedbackPageOutcome.Fresh)
+        val outage = Result.failure<FeedbackPage>(FeedbackException(FeedbackRejectKind.TRANSPORT, "offline"))
+        gateway.page = outage
+        assertTrue(page() is FeedbackPageOutcome.StaleCache)
+        gateway.page = Result.failure(FeedbackException(FeedbackRejectKind.COMMENT_NOT_FOUND, "removed"))
+        assertTrue(page() is FeedbackPageOutcome.Unavailable)
+        gateway.page = outage
+        assertTrue(page() is FeedbackPageOutcome.Unavailable)
+        gateway.page = FakeGateway().page
+        assertTrue(page() is FeedbackPageOutcome.Fresh)
+        gateway.page = Result.success(FeedbackPage(emptyList(), null))
+        assertTrue((page() as FeedbackPageOutcome.Fresh).page.items.isEmpty())
+        gateway.page = outage
+        assertTrue((page() as FeedbackPageOutcome.StaleCache).page.items.isEmpty())
+        reads.invalidate()
+        assertTrue(page() is FeedbackPageOutcome.Unavailable)
     }
 }

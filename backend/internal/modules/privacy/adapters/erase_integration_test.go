@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -15,11 +16,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	communityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/adapters"
+	communityapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/application"
+	communitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/domain"
 	evidenceadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters"
 	identityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters"
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	privacydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
 	trustadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trust/adapters"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
 const (
@@ -413,6 +417,100 @@ func TestRestoreReappliesDeletion(t *testing.T) {
 	}
 }
 
+// A block outlives the account: prices of a blocked contributor weigh
+// nothing after the erasure and after the replay on a restored copy.
+func TestErasureKeepsBlockedPricesOutOfConsensus(t *testing.T) {
+	s, pool := freshStore(t)
+	ctx := context.Background()
+	seed, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = seed.Rollback(ctx) }()
+	seedErasureFixtures(t, ctx, seed)
+	for _, sql := range []string{
+		`INSERT INTO community_observation_decisions (id, observation_id, sequence, to_state, reason_codes, policy_version, occurred_at, actor_ref)
+			VALUES ('c8888888-0000-4000-8000-000000000001', '` + eraseObservationID + `', 1, 'VALIDATED', '{}', 'community-v1', now(), 'worker')`,
+		`UPDATE trust_current SET tier = 'BLOCKED'`,
+		`UPDATE trust_decisions SET tier = 'BLOCKED', case_refs = '{case-1}'`,
+	} {
+		if _, err := seed.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := seed.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	communityStore, trustStore := communityadapters.NewStore(pool), trustadapters.NewStore(pool)
+	supporters := func() int {
+		t.Helper()
+		result, err := communityapp.Recompute(ctx, communityapp.RecomputePorts{
+			Store: communityStore, Anchors: communityStore.EligibleAnchors, Confirmations: communityStore.ConfirmationsForAnchors,
+			Tiers: func(ctx context.Context, refs []string) (map[string]string, error) {
+				out := map[string]string{}
+				for _, ref := range refs {
+					tier, err := trustStore.Tier(ctx, ref)
+					if err != nil {
+						return nil, err
+					}
+					out[ref] = tier
+				}
+				return out, nil
+			},
+			Photo: func(context.Context, communitydomain.Observation) (communityapp.PhotoInfo, error) {
+				return communityapp.PhotoInfo{}, nil
+			},
+			Moderation: func(context.Context, communitydomain.PriceKey) (bool, error) { return false, nil },
+		}, eraseObservationID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.Supporters
+	}
+	if n := supporters(); n != 0 {
+		t.Fatalf("blocked price supports before = %d", n)
+	}
+	h := &eraseHarness{privacy: s, clockTime: time.Now()}
+	ports := erasePorts(t, h, s, pool)
+	recomputes := 0
+	ports.EnqueueJob = func(ctx context.Context, _ pgx.Tx, kind string, _ []byte, _ string) error {
+		if kind != "community-consensus" {
+			return nil
+		}
+		recomputes++
+		var blocked int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM trust_current WHERE tier='BLOCKED' AND contributor_ref LIKE 'erased-%'`).Scan(&blocked); err != nil {
+			return err
+		}
+		if blocked != recomputes {
+			t.Errorf("recompute %d queued with %d blocks under the opaque references", recomputes, blocked)
+		}
+		return nil
+	}
+	if _, err := privacyapp.Erase(ctx, ports, eraseContributorID, privacyapp.EraseDTO{ClientSubmissionID: "erase-blocked", Reason: "owner request"}); err != nil {
+		t.Fatal(err)
+	}
+	if n := supporters(); n != 0 || recomputes != 1 {
+		t.Errorf("after erasure = %d supporters, %d recomputes; want 0 and 1", n, recomputes)
+	}
+	for sql, args := range map[string][]any{
+		`UPDATE community_observations SET contributor_ref = $1`:                   {eraseToken},
+		`UPDATE community_confirmations SET contributor_ref = $1`:                  {eraseToken},
+		`UPDATE trust_decisions SET contributor_ref = $1`:                          {eraseToken},
+		`INSERT INTO trust_current (contributor_ref, tier) VALUES ($1, 'BLOCKED')`: {eraseToken},
+	} {
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := privacyapp.ReplayLedger(ctx, ports, eraseContributorID); err != nil {
+		t.Fatal(err)
+	}
+	if n := supporters(); n != 0 || recomputes != 2 {
+		t.Errorf("after replay = %d supporters, %d recomputes; want 0 and 2", n, recomputes)
+	}
+}
+
 func TestNoRestoredDataServedBeforeReplay(t *testing.T) {
 	s, pool := freshStore(t)
 	ctx := context.Background()
@@ -510,6 +608,12 @@ func TestFailedErasureResumesAllScopesOnSQL(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT status FROM privacy_requests WHERE client_submission_id=$1", dto.ClientSubmissionID).Scan(&status); err != nil || status != "FAILED" {
 		t.Fatal(status, err)
 	}
+	// Only the scope without its storage waits for the retry.
+	var waiting string
+	if err := pool.QueryRow(ctx, `SELECT string_agg(s,',') FROM unnest(ARRAY['IDENTITY','TRUST','COMMUNITY','EVIDENCE','TRAINING','EXPORTS']) s
+		WHERE NOT EXISTS (SELECT 1 FROM privacy_deletion_ledger l WHERE l.contributor_id=$1 AND l.scope=s)`, eraseContributorID).Scan(&waiting); err != nil || waiting != "EVIDENCE" {
+		t.Fatal("scopes left for the retry", waiting, err)
+	}
 	p.DeleteObject = deleteObject
 	// The production resolver must still work after identity revocation.
 	p.Attribution = identityadapters.NewRegistrar(pool).AttributionToken
@@ -525,7 +629,7 @@ func TestFailedErasureResumesAllScopesOnSQL(t *testing.T) {
 	if err != nil || len(rows) != 6 {
 		t.Fatal(len(rows), err)
 	}
-	if report.ObjectsPurged == 0 || report.TrainingRevoked == 0 {
+	if report.ObjectsPurged == 0 {
 		t.Fatalf("retry skipped failed scopes: %+v", report)
 	}
 	var stillUnlinked bool
@@ -538,5 +642,103 @@ func TestFailedErasureResumesAllScopesOnSQL(t *testing.T) {
 	}
 	if err := s.FailExport(ctx, report.RequestID, time.Now()); !errors.Is(err, privacydomain.ErrBadState) {
 		t.Fatal("ready downgraded", err)
+	}
+}
+
+// Each further deletion of an erased contributor ends READY and creates no
+// attribution token: it runs under the reference of the first one or, once that
+// receipt no longer names the contributor, under a value that names nobody.
+func TestFurtherErasuresOfAnErasedContributorConvergeOnSQL(t *testing.T) {
+	s, pool := freshStore(t)
+	ctx := context.Background()
+	if err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error { seedErasureFixtures(t, ctx, tx); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	h := &eraseHarness{privacy: s, clockTime: time.Now().Add(time.Hour)}
+	p := erasePorts(t, h, s, pool)
+	p.NewID, p.Attribution = jobs.NewUUIDv4, identityadapters.NewRegistrar(pool).AttributionToken
+	erase := func(key string) (reference string) {
+		t.Helper()
+		report, err := privacyapp.Erase(ctx, p, eraseContributorID, privacyapp.EraseDTO{ClientSubmissionID: key, Reason: "owner request"})
+		if err != nil {
+			t.Fatalf("%s: %v", key, err)
+		}
+		req, err := s.Get(ctx, report.RequestID)
+		if err != nil || req.Status != privacydomain.StatusReady {
+			t.Fatalf("%s: %+v, %v", key, req, err)
+		}
+		var cleared bool
+		if err := pool.QueryRow(ctx, "SELECT attribution_token IS NULL FROM identity_contributors WHERE id=$1", eraseContributorID).Scan(&cleared); err != nil || !cleared {
+			t.Errorf("%s: the erased contributor holds a token again (%v)", key, err)
+		}
+		return req.ContributorRef
+	}
+	if first, second := erase("first"), erase("second"); first != eraseToken || second != first {
+		t.Errorf("references = %q and %q, want %q", first, second, eraseToken)
+	}
+	if _, err := s.UnlinkDeletionRequests(ctx, []string{eraseContributorID}, h.clockTime.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if third := erase("third"); third == "" || third == eraseToken {
+		t.Errorf("reference without an earlier receipt = %q", third)
+	}
+	rows, err := s.ListLedger(ctx, eraseContributorID)
+	if err != nil || len(rows) != 6 {
+		t.Fatal(len(rows), err)
+	}
+	for _, row := range rows {
+		if row.ContributorRef != eraseToken {
+			t.Errorf("ledger row of %s names %q", row.Scope, row.ContributorRef)
+		}
+	}
+}
+
+// Whatever revision is stored, the erasure withdraws the consent, removes the
+// derivatives, records every scope and ends READY.
+func TestErasureRevokesConsentAtAnyStoredRevisionOnSQL(t *testing.T) {
+	for _, revision := range []int64{1, int64(privacydomain.MaxConsentRevision), math.MaxInt64 - 1, math.MaxInt64} {
+		t.Run(fmt.Sprint(revision), func(t *testing.T) {
+			s, pool := freshStore(t)
+			ctx := context.Background()
+			tx, err := pool.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			seedErasureFixtures(t, ctx, tx)
+			if _, err := tx.Exec(ctx, "UPDATE privacy_training_consents SET revision=$1", revision); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := tx.Exec(ctx, "UPDATE privacy_training_derivatives SET consent_revision=$1,object_key=replace(object_key,'-1.jpg','-'||$1::bigint||'.jpg')", revision); err != nil {
+				t.Fatal(err)
+			}
+			if err := tx.Commit(ctx); err != nil {
+				t.Fatal(err)
+			}
+			h := &eraseHarness{privacy: s, clockTime: time.Now().Add(time.Hour)}
+			report, err := privacyapp.Erase(ctx, erasePorts(t, h, s, pool), eraseContributorID, privacyapp.EraseDTO{ClientSubmissionID: "erase-revision", Reason: "owner request"})
+			if err != nil {
+				t.Fatalf("erase = %v", err)
+			}
+			if req, err := s.Get(ctx, report.RequestID); err != nil || req.Status != privacydomain.StatusReady {
+				t.Fatal(req.Status, err)
+			}
+			check, err := pool.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = check.Rollback(ctx) }()
+			if got := queryText(t, ctx, check, `SELECT state FROM privacy_training_consents WHERE contributor_id = $1`, eraseContributorID); got != "REVOKED" {
+				t.Errorf("consent state = %q", got)
+			}
+			if n := queryCount(t, ctx, check, `SELECT COUNT(*) FROM privacy_training_revocations WHERE contributor_id = $1 AND revision >= $2`, eraseContributorID, revision); n != 1 {
+				t.Errorf("revocation fences = %d, want 1", n)
+			}
+			if got := queryText(t, ctx, check, `SELECT state||' '||output_state FROM privacy_training_derivatives`); got != "REVOKED PURGED" {
+				t.Errorf("derivative = %q", got)
+			}
+			if n := queryCount(t, ctx, check, `SELECT COUNT(*) FROM privacy_deletion_ledger WHERE contributor_id = $1`, eraseContributorID); n != 6 {
+				t.Errorf("ledger rows = %d, want 6", n)
+			}
+		})
 	}
 }

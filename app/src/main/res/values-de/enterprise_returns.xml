@@ -1,0 +1,8 @@
+<resources>
+    <string name="enterprise_unread_total">Ungelesen · %1$s</string>
+    <string name="enterprise_returns_title">An mich zurückgesendet</string>
+    <string name="enterprise_return_open">Zurückgesendeten Eintrag öffnen</string>
+    <string name="enterprise_returns_empty">Keine passenden Einträge sind derzeit zurückgesendet.</string>
+    <string name="enterprise_returns_copy">Hier finden Sie Ihre Unternehmensmitteilungen und zurückgesendeten Einträge.</string>
+    <string name="enterprise_returns_more">Weitere zurückgegebene Einträge anzeigen</string>
+</resources>

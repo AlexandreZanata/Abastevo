@@ -2,7 +2,7 @@
 // itself at its date. Every hour on this page is the one of Brasília.
 
 import { isUnauthorized, errorMessage, type AdminApi, type AgendaEntry, type ForumPostDetail, type ForumPostSummary } from './api.js';
-import { add, button, clear, node, setAlert } from './dom.js';
+import { add, button, clear, node, openPart, setAlert } from './dom.js';
 import { forumBodyError, forumExcerptError, forumTitleError, FORUM_BODY_MAX, FORUM_EXCERPT_MAX, FORUM_TITLE_MAX } from './validators.js';
 
 export const AGENDA_PATH = '/admin/agenda/';
@@ -211,7 +211,7 @@ export class AgendaView {
   }
 
   private show(): void {
-    node('agenda-write').hidden = false;
+    openPart('agenda-write');
     node('agenda-write-title').focus();
   }
 

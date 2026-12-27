@@ -122,7 +122,7 @@ func TestBindRequiresFreshSessionAndProof(t *testing.T) {
 	if _, err := svc.BindContributor(ctx, sess.FamilyID, sess.AccessToken, "contrib-9", "proof-contrib-9"); !errors.Is(err, domain.ErrSessionExpired) {
 		t.Errorf("expired session must refuse, got %v", err)
 	}
-	if _, err := svc.BindContributor(ctx, "missing", "bad", "contrib-9", "proof-contrib-9"); !errors.Is(err, domain.ErrCodeUnknown) {
+	if _, err := svc.BindContributor(ctx, "missing", "bad", "contrib-9", "proof-contrib-9"); !errors.Is(err, domain.ErrSessionExpired) {
 		t.Errorf("forged session must refuse, got %v", err)
 	}
 

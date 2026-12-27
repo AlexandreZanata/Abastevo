@@ -83,6 +83,13 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   different logical body conflicts. Edit/remove/report outcomes and database
   quota admission are atomic with their writes; unknown network outcomes do not
   cause a new intent automatically.
+  On Android the topic form keeps the operation ID for an unchanged retry
+  and gives changed optional fields the same treatment as title and body.
+  Only the displayed owner and revision may confirm a removal. A signed-in
+  draft, confirmation or receipt is scoped to its account and remains in
+  memory only. A guest draft survives the first sign-in without submission.
+  Use the existing UF and seven-digit IBGE rules before sending the draft,
+  show the field error and keep the entered text available for correction.
 - **B-BR-FOR-11 — Bounded admission.** Initial proposed server policies: topics
   3/hour, 10/day and 20 live/account; comments/replies 20/hour, 100/day and 100
   live/account across Forum; reports 10/day/account, one per account/target.
@@ -198,6 +205,9 @@ Author edits and removals of comments and topics use the private owner read and 
    content or an honest empty state, reads a post, opens its original source,
    then returns to the previous Community city/filter/scroll state. Forum works
    without selecting a city. Price contribution remains independently usable.
+   A new category, filter or refresh replaces the in-flight page and cursor.
+   A previous request ending later cannot change the current list, error
+   or pagination controls. Repeated cursors end pagination.
 2. **BUC-FOR-02 Editorial publication.** Existing privileged administrator creates
    a draft with source/rights metadata, reviews a preview and explicitly
    publishes a matching revision. Missing rights or stale revision refuses.

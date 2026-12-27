@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -43,6 +44,7 @@ class DriverHubScreenTest {
         onCharge: (String) -> Unit = {},
         onWork: (String) -> Unit = {},
         onReviewShift: (String) -> Unit = {},
+        onTripCalculator: () -> Unit = {},
         fontScale: Float = 1f,
     ) {
         val current = mutableStateOf(state)
@@ -64,6 +66,7 @@ class DriverHubScreenTest {
                         onOpenCharge = onCharge,
                         onOpenWork = onWork,
                         onReviewShift = onReviewShift,
+                        onOpenTripCalculator = onTripCalculator,
                     )
                 }
             }
@@ -88,8 +91,8 @@ class DriverHubScreenTest {
     @Test fun firstUseOpensRealVehicleForm() {
         var opened = false
         render(DriverHubUiState(loading = false, access = DriverHubAccess.LAPSED), onVehicles = { opened = true })
-        compose.onNodeWithText(text(com.anpfuel.app.R.string.driver_hub_first_vehicle_title)).assertExists()
-        compose.onNodeWithText(text(com.anpfuel.app.R.string.driver_hub_add_vehicle)).performClick()
+        compose.onNodeWithText(text(R.string.driver_hub_free_vehicle_title)).assertExists()
+        compose.onNodeWithText(text(R.string.driver_hub_add_vehicle)).performScrollTo().performClick()
         assertTrue(opened)
     }
 
@@ -170,11 +173,29 @@ class DriverHubScreenTest {
         assertEquals(vehicle.id.value, opened)
     }
 
+    @Test fun starterLeadsWithTheFreeCarAndShowsTheLockedCalculator() {
+        var calculator = false
+        render(
+            DriverHubUiState(loading = false, access = DriverHubAccess.LAPSED),
+            onTripCalculator = { calculator = true },
+        )
+        compose.onNodeWithContentDescription(text(R.string.premium_section_title), useUnmergedTree = true).assertExists()
+        compose.onNodeWithText(text(R.string.road_open_calculator)).performScrollTo().performClick()
+        assertTrue(calculator)
+    }
+
+    @Test fun verifiedWithoutVehiclesKeepsTheOriginalFirstVehicleCard() {
+        render(DriverHubUiState(loading = false, access = DriverHubAccess.VERIFIED))
+        compose.onNodeWithText(text(R.string.driver_hub_first_vehicle_title)).assertExists()
+        compose.onNodeWithText(text(R.string.driver_hub_status_verified_title)).assertExists()
+        compose.onNodeWithText(text(R.string.driver_hub_free_vehicle_title)).assertDoesNotExist()
+    }
+
     @Test fun lapseOffersPremiumAndRetainedNote() {
         var premium = false
         render(DriverHubUiState(loading = false, access = DriverHubAccess.LAPSED), onPremium = { premium = true })
-        compose.onNodeWithText(text(R.string.driver_hub_status_lapsed_body)).assertExists()
-        compose.onNodeWithText(text(com.anpfuel.app.R.string.driver_hub_open_premium)).performClick()
+        compose.onNodeWithText(text(R.string.driver_hub_premium_vehicles)).assertExists()
+        compose.onNodeWithText(text(R.string.driver_hub_open_premium)).performScrollTo().performClick()
         assertTrue(premium)
         compose.onNodeWithText(text(com.anpfuel.app.R.string.driver_hub_retained_note)).assertExists()
     }
@@ -182,7 +203,7 @@ class DriverHubScreenTest {
     @Test fun offlineOffersRetry() {
         var retry = false
         render(DriverHubUiState(loading = false, access = DriverHubAccess.OFFLINE), onRetry = { retry = true })
-        compose.onNodeWithText(text(com.anpfuel.app.R.string.driver_hub_retry)).performClick()
+        compose.onNodeWithText(text(R.string.driver_hub_retry)).performScrollTo().performClick()
         assertTrue(retry)
         compose.onNodeWithText(text(com.anpfuel.app.R.string.driver_hub_retained_note)).assertExists()
     }
@@ -191,7 +212,7 @@ class DriverHubScreenTest {
         var signIn = false
         render(DriverHubUiState(loading = false, access = DriverHubAccess.SIGNED_OUT), onSignIn = { signIn = true })
         compose.onNodeWithText(text(R.string.driver_hub_status_signed_out_body)).assertExists()
-        compose.onNodeWithText(text(com.anpfuel.app.R.string.driver_hub_sign_in)).performClick()
+        compose.onNodeWithText(text(R.string.driver_hub_sign_in)).performScrollTo().performClick()
         assertTrue(signIn)
     }
 

@@ -11,7 +11,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: portalrelease <promote|rollback|withdraw|retain|prune|refresh|verify> [flags]")
+	fmt.Fprintln(os.Stderr, "usage: portalrelease <promote|rollback|withdraw|retain|prune|refresh|verify|pack|restore-archive> [flags]")
 	os.Exit(2)
 }
 
@@ -32,6 +32,8 @@ func main() {
 		prune(os.Args[2:])
 	case "refresh":
 		refresh(os.Args[2:])
+	case "pack", "restore-archive":
+		archive(os.Args[1], os.Args[2:])
 	case "verify":
 		verify(os.Args[2:])
 	default:
@@ -172,4 +174,30 @@ func prune(args []string) {
 func fatal(err error) {
 	fmt.Fprintln(os.Stderr, "portalrelease:", err)
 	os.Exit(1)
+}
+
+func archive(command string, args []string) {
+	fs := flag.NewFlagSet(command, flag.ExitOnError)
+	root := fs.String("root", "", "private portal root")
+	deployment := fs.String("deployment", "", "locally installed deployment SHA")
+	var authority string
+	if command == "restore-archive" {
+		fs.StringVar(&authority, "authority", "", "independent frozen primary directory containing current and state.json")
+	}
+	fs.Parse(args)
+	if fs.NArg() != 0 {
+		usage()
+	}
+	if command == "pack" {
+		receipt, err := portalgen.PackArchive(*root, *deployment)
+		if err != nil {
+			fatal(err)
+		}
+		fmt.Printf("portal copy current=%s digest=%s bytes=%d\n", receipt.Content, receipt.Archive, receipt.Bytes)
+		return
+	}
+	if err := portalgen.RestoreArchive(*root, authority, *deployment); err != nil {
+		fatal(err)
+	}
+	fmt.Println("portal copy restored")
 }

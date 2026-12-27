@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from '../scripts/build.mjs';
+import { dueReadings, readingStages } from './fixtures/readings.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -89,27 +90,31 @@ test('mobile hamburger menu is native disclosure on every page', () => {
   }
 });
 
-test('shared article headers keep GitHub and the home consultation CTA', () => {
-  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-header-'));
-  try {
-    build({ projectRoot: root, outDir });
-    for (const rel of emittedHtml(outDir)) {
-      const html = fs.readFileSync(path.join(outDir, rel), 'utf8');
-      assert.match(
-        html,
-        /href="https:\/\/github\.com\/AlexandreZanata\/abastevo"[^>]*target="_blank"[^>]*rel="noopener"/,
-        `${rel} GitHub button opens a new tab`
-      );
-      // Locale pages have the localized header, without the Portuguese CTAs.
-      if (/^(en|es)\//.test(rel)) continue;
-      if (rel === '404.html' || /^(billing|chamados|pauta|revendas|guias|como-usar|ferramentas|sobre|politica-editorial|privacidade|excluir-conta|termos|regulamento-abastevo-coins|contribuidores|pedagios|free-flow|telefones-das-rodovias|consumo-de-carros|tarifa-de-energia|oleo-de-motor|piso-minimo-de-frete)\//.test(rel)) {
-        assert.match(html, /class="pill-light hide-sm" href="\/consultar\/">Consultar preços<\/a>/, `${rel} home consultation CTA`);
-        assert.match(html, /href="\/#aplicativo"/, `${rel} app availability remains on the home`);
-      } else {
-        assert.match(html, /Em breve no Google Play/, `${rel} prelaunch Play pill`);
+test('shared article headers keep GitHub and the home consultation CTA', async (t) => {
+  for (const stage of readingStages(t)) await t.test(stage.name, () => {
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-header-'));
+    try {
+      build({ projectRoot: root, outDir, readingsDir: stage.readingsDir, today: stage.today });
+      const pages = emittedHtml(outDir);
+      for (const route of dueReadings(stage)) assert.ok(pages.includes(`${route.slice(1)}index.html`), `${route} is emitted`);
+      for (const rel of pages) {
+        const html = fs.readFileSync(path.join(outDir, rel), 'utf8');
+        assert.match(
+          html,
+          /href="https:\/\/github\.com\/AlexandreZanata\/abastevo"[^>]*target="_blank"[^>]*rel="noopener"/,
+          `${rel} GitHub button opens a new tab`
+        );
+        // Locale pages have the localized header, without the Portuguese CTAs.
+        if (/^(en|es)\//.test(rel)) continue;
+        if (rel === '404.html' || /^(billing|chamados|pauta|revendas|guias|como-usar|ferramentas|sobre|politica-editorial|privacidade|excluir-conta|termos|regulamento-abastevo-coins|contribuidores|pedagios|free-flow|telefones-das-rodovias|consumo-de-carros|tarifa-de-energia|oleo-de-motor|piso-minimo-de-frete|artigos|glossario)\//.test(rel)) {
+          assert.match(html, /class="pill-light hide-sm" href="\/consultar\/">Consultar preços<\/a>/, `${rel} home consultation CTA`);
+          assert.match(html, /href="\/#aplicativo"/, `${rel} app availability remains on the home`);
+        } else {
+          assert.match(html, /Em breve no Google Play/, `${rel} prelaunch Play pill`);
+        }
       }
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
     }
-  } finally {
-    fs.rmSync(outDir, { recursive: true, force: true });
-  }
+  });
 });

@@ -38,9 +38,10 @@ stop_api() {
         API_PID=""
     fi
 }
-cleanup() { stop_api; }
-# Pre-declared for the EXIT trap under set -u.
-LAT=""; CODES=""; SEEDFILE=""
+WORK="$(mktemp -d)"
+SEEDFILE="$WORK/seed.sql"; IDS="$WORK/ids.txt"; API_LOG="$WORK/api.log"
+LAT="$WORK/latency.txt"; CODES="$WORK/codes.txt"
+trap 'stop_api; rm -rf "$WORK"' EXIT
 
 [[ -x "$BIN" ]] || refuse "api binary missing: $BIN"
 
@@ -52,8 +53,6 @@ db() {
 # --- seed (idempotent) ---
 log "seeding $STATIONS stations"
 db "DELETE FROM directory_stations WHERE id::text LIKE 'b0000000-0000-4000-8000-%';" >/dev/null
-SEEDFILE="$(mktemp)"
-trap 'cleanup; rm -f "$LAT" "$CODES" "$SEEDFILE"' EXIT
 sed -e "s/:STATIONS/$STATIONS/" -e '/^--/d' backend/testdata/load/seed.sql >"$SEEDFILE"
 if ! docker compose -f "$COMPOSE" exec -T -e "PGPASSWORD=$DB_PASSWORD" db \
     psql -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -f - <"$SEEDFILE" >/dev/null 2>&1; then
@@ -61,13 +60,13 @@ if ! docker compose -f "$COMPOSE" exec -T -e "PGPASSWORD=$DB_PASSWORD" db \
 fi
 HAVE="$(db "SELECT COUNT(*) FROM directory_stations WHERE id::text LIKE 'b0000000-0000-4000-8000-%';")"
 [[ "$HAVE" == "$STATIONS" ]] || refuse "seeded $HAVE, want $STATIONS"
-db "SELECT id FROM directory_stations WHERE id::text LIKE 'b0000000-0000-4000-8000-%' ORDER BY id LIMIT 200;" > /tmp/load-ids.txt
+db "SELECT id FROM directory_stations WHERE id::text LIKE 'b0000000-0000-4000-8000-%' ORDER BY id LIMIT 200;" >"$IDS"
 log "seed ok: $HAVE rows"
 
 # --- boot api ---
 export ANPFUEL_HTTP_ADDR="$ADDR"
 export ANPFUEL_METRICS_ADDR=""
-"$BIN" >/tmp/load-api.log 2>&1 &
+"$BIN" >"$API_LOG" 2>&1 &
 API_PID=$!
 for _ in $(seq 1 30); do
     if curl -sS --max-time 2 "http://$ADDR/health/live" >/dev/null 2>&1; then
@@ -75,17 +74,15 @@ for _ in $(seq 1 30); do
     fi
     sleep 1
 done
-curl -sS --max-time 5 "http://$ADDR/health/live" >/dev/null || refuse "api did not boot"
+curl -sS --max-time 5 "http://$ADDR/health/live" >/dev/null || { tail -n 5 "$API_LOG" >&2; refuse "api did not boot"; }
 
 # --- scenarios: origin reads (search/detail/nearby rotation) ---
 log "running ${DURATION}s at concurrency ${CONCURRENCY}"
 END=$((SECONDS + DURATION))
-LAT="$(mktemp)"; CODES="$(mktemp)"
-trap 'cleanup; rm -f "$LAT" "$CODES" "$SEEDFILE"' EXIT
 seq 1 $((CONCURRENCY * 4)) | xargs -P "$CONCURRENCY" -I{} bash -c '
     end='"$END"'
     while ((SECONDS < end)); do
-        id=$(shuf -n 1 /tmp/load-ids.txt | tr -d "[:space:]")
+        id=$(shuf -n 1 "'"$IDS"'" | tr -d "[:space:]")
         case $((RANDOM % 3)) in
             0) url="http://'"$ADDR"'/v1/stations?q=load&limit=20" ;;
             1) url="http://'"$ADDR"'/v1/stations/$id" ;;
@@ -108,5 +105,4 @@ awk "BEGIN {exit !( $RATE <= $MAX_5XX )}" || refuse "5xx budget breached: $RATE 
 
 # --- scrub seed (keep the disposable database clean for others) ---
 db "DELETE FROM directory_stations WHERE id::text LIKE 'b0000000-0000-4000-8000-%';" >/dev/null
-rm -f /tmp/load-ids.txt /tmp/load-api.log
 echo "load ok: $COUNT requests within budgets"

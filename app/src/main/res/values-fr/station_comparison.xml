@@ -1,0 +1,17 @@
+<resources>
+    <string name="anp_comparison_compare">Comparer avec la ville</string>
+    <string name="anp_comparison_source">Source : ANP</string>
+    <string name="anp_comparison_missing">Aucun relevé ANP pour ce carburant ici depuis un an.</string>
+    <string name="anp_comparison_few">Données insuffisantes</string>
+    <string name="anp_comparison_locked">Analyse réservée à Premium. Historique des prix gratuit.</string>
+    <string name="anp_comparison_offline">Échec du chargement. Vérifiez votre connexion.</string>
+    <string name="anp_comparison_low">Minimum</string>
+    <string name="anp_comparison_high">Maximum</string>
+    <string name="anp_comparison_mean">Moyenne de la ville</string>
+    <string name="anp_comparison_station">Station</string>
+    <string name="anp_comparison_week">Semaine du relevé à partir du</string>
+    <string name="anp_comparison_weeks">semaines</string>
+    <string name="anp_comparison_difference">Écart moyen station moins ville</string>
+    <string name="anp_comparison_trend">Variation en ville</string>
+    <string name="anp_comparison_sample">Stations étudiées en ville</string>
+</resources>

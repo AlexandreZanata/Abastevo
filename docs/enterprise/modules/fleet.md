@@ -261,7 +261,7 @@ Defaults: early tolerance 30 minutes; no-show tolerance 60 minutes, configurable
 
 | Permission | Used for | Roles in [07-permissions](../permissions.md) §7.3 |
 |---|---|---|
-| `fleet.asset.read` | Lists, detail, availability, meter history | `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR`, `FINANCE`, `APPROVER`, `AUDITOR` in scope; `DRIVER` and `OPERATIONS_STAFF` on assigned assets |
+| `fleet.asset.read` | Lists, detail, availability, meter history | `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR`, `FINANCE`, `APPROVER` in scope; `DRIVER` and `OPERATIONS_STAFF` on assigned assets |
 | `fleet.asset.manage` | Register, edit, lifecycle, tenure, allocation, transfer, tanks, meters, implements, document links | `OWNER`, `ADMIN`, `FLEET_MANAGER` |
 | `fleet.asset.assign` | Assignments | `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR` |
 | `fleet.reservation.manage` | Reservations and blocks | `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR` (§7.3, org-permissions-v5; EDR-190) |

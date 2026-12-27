@@ -58,6 +58,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
+import com.anpfuel.app.ui.designsystem.fitsDialogWindow
 import com.anpfuel.domain.rule.UpdateHighlight
 import com.anpfuel.domain.rule.UpdateHighlightIcon
 import com.anpfuel.domain.rule.UpdateNotice
@@ -72,7 +73,7 @@ internal fun UpdateNoticeDialog(
     onLater: () -> Unit,
 ) {
     Dialog(onDismissRequest = onLater, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        UpdateNoticeCard(notice, languageTag, onUpdate, onLater)
+        Box(Modifier.fitsDialogWindow()) { UpdateNoticeCard(notice, languageTag, onUpdate, onLater) }
     }
 }
 

@@ -93,6 +93,14 @@ python3 -m unittest discover -s "$ROOT/scripts/app_tutorial" -p 'test_*.py'
 python3 "$ROOT/scripts/app_tutorial/tutorial_contract.py" validate
 python3 "$ROOT/scripts/app_tutorial/tutorial_contract.py" stale --report-only
 
+echo "== offline road navigation and vehicle marker =="
+bash "$ROOT/maps/engine/test-navigation.sh"
+python3 -B -m unittest discover -s "$ROOT/scripts/maps" -p 'test_*.py'
+
+echo "== local visual library =="
+python3 -B -m unittest discover -s "$ROOT/scripts/visual_library" -p 'test_*.py'
+python3 -B "$ROOT/scripts/visual_library" check
+
 echo "== documentation links =="
 python3 "$ROOT/scripts/check-doc-links.py" --self-test
 python3 "$ROOT/scripts/check-doc-links.py"
@@ -112,6 +120,7 @@ for suite in test-merge-checks test-ci-cadence test-ci-verified-tree test-backen
     test-ev-prepared-contract test-ev-sample-qualification test-mex04-batch-sqlite test-mex05-prefix-sqlite test-mobile-pagination-sql test-quality-outbox-sql; do
     python3 "$ROOT/scripts/tests/$suite.py"
 done
+python3 "$ROOT/scripts/make-anp-source-cases.py" --check
 # ios.yml does not start for Android files, so an Android change would only
 # show in the iPhone app when somebody looks. This reads both without a Mac
 # (docs/ios/parity.md).
@@ -241,11 +250,12 @@ else
     # static build, check and tests. The road pages are built from the
     # road-cost snapshot, and its tests read the locale registry, the
     # portal's stylesheet and texts, the served web Caddyfile and the rules
-    # that the terms of Abastevo Coins must repeat.
+    # that the terms of Abastevo Coins must repeat. The policy repeats how
+    # long the marks of a photo stay.
     LANDING_CHANGED=0
     while IFS= read -r f || [[ -n "$f" ]]; do
         case "$f" in
-            landing/*|contracts/i18n/*|contracts/testdata/i18n/*|infra/caddy/staging-web.Caddyfile|backend/internal/modules/roadcost/snapshot/*|backend/internal/modules/enterpriseexport/portalgen/assets/*|backend/internal/modules/coins/domain/policy.go|backend/internal/modules/coins/domain/presence.go|domain/src/main/kotlin/com/anpfuel/domain/coins/CoinsWallet.kt|app/src/main/res/values-pt-rBR/coins.xml)
+            landing/*|contracts/i18n/*|contracts/testdata/i18n/*|infra/caddy/staging-web.Caddyfile|backend/internal/modules/roadcost/snapshot/*|backend/internal/modules/enterpriseexport/portalgen/assets/*|backend/db/queries/evidence/*.sql|backend/internal/modules/evidence/application/photo_registry.go|docs/security/privacy-notice.md|backend/internal/modules/coins/domain/policy.go|backend/internal/modules/coins/domain/presence.go|domain/src/main/kotlin/com/anpfuel/domain/coins/CoinsWallet.kt|app/src/main/res/values-pt-rBR/coins.xml)
                 LANDING_CHANGED=1
                 break
                 ;;
@@ -265,11 +275,12 @@ else
     # typecheck, build, dist check and tests, mirroring the landing. Its
     # build copies the landing stylesheet, fonts, brand and hero art, so a
     # landing change selects it too (a removed asset otherwise only fails
-    # in release-staging, after the merge).
+    # in release-staging, after the merge). Its tests also read the reasons
+    # of the data sources, so that each one has words in the panel.
     ADMIN_WEB_CHANGED=0
     while IFS= read -r f || [[ -n "$f" ]]; do
         case "$f" in
-            admin-web/*|landing/*)
+            admin-web/*|landing/*|contracts/testdata/anp-source/*)
                 ADMIN_WEB_CHANGED=1
                 break
                 ;;
@@ -338,6 +349,10 @@ else
             echo "WARNING: host Caddy check not run locally: Docker unavailable" >&2
         fi
     fi
+    if grep -Eq '^(infra/scripts/recovery-secrets\.py|scripts/tests/test-recovery-secrets\.sh)$' <<< "$CHANGED_ALL" && runs web; then
+        echo "== offline recovery inventory =="
+        bash scripts/tests/test-recovery-secrets.sh
+    fi
     # The tools of the second server: syntax, the copier between two folders and
     # the comparison of the settings.
     if grep -q '^infra/deploy/replica/' <<< "$CHANGED_ALL" && runs web; then
@@ -345,6 +360,7 @@ else
         for f in infra/deploy/replica/*.sh; do bash -n "$f"; done
         python3 infra/deploy/replica/tests/test_sync.py
         python3 infra/deploy/replica/tests/test_settings.py
+        python3 infra/deploy/replica/tests/test_switchover.py
     fi
     # Bounded Rust selection (RST-04): tools-area changes run the frozen
     # Rust gate (fmt, clippy, locked tests). Quick verification itself is

@@ -1,12 +1,17 @@
 package com.anpfuel.app.ui.contributors
 
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.domain.contributor.Claim
 import com.anpfuel.domain.contributor.ClaimProof
@@ -20,7 +25,7 @@ import org.junit.runner.RunWith
 /** B-BR-CTB claim flow content (no ViewModel, no network). */
 @RunWith(AndroidJUnit4::class)
 class ClaimScreenTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val pending = Claim(
         id = "c1", githubLogin = "octocat", state = ClaimState.PENDING, proof = ClaimProof.UNVERIFIED,
@@ -88,7 +93,9 @@ class ClaimScreenTest {
 
     @Test fun decidedClaimShowsStateWithoutProofForm() {
         render(ClaimUiState(loading = false, claims = listOf(pending.copy(state = ClaimState.APPROVED))))
-        compose.onNodeWithText("Approved").assertIsDisplayed()
+        val approved = compose.activity.getString(R.string.claim_state_approved)
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(approved))
+        compose.onNodeWithText(approved).assertIsDisplayed()
         compose.onNodeWithTag(CLAIM_GIST_FIELD_TAG).assertDoesNotExist()
     }
 

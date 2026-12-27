@@ -39,12 +39,14 @@ func TestF5LivePositionFreshnessExpiryAndAuditVAL16(t *testing.T) {
 	supervisor := loginRole("SUPERVISOR", "UNIT", x.unit)
 	auditor := loginRole("AUDITOR", "ORG", org)
 
-	// AUDITOR cannot read live location on single trip or live list, but can replay recorded track.
+	// AUDITOR reads neither the live location nor a recorded track; the
+	// supervisor of the unit replays it.
 	matrixCall(t, fx, router, auditor, "/v1/orgs/"+org+"/trips/"+x.trip+"/location/live/read", map[string]any{}, 403, "FORBIDDEN", "gps.location.read_live", nil)
 	matrixCall(t, fx, router, auditor, "/v1/orgs/"+org+"/tracking/live/list", map[string]any{}, 403, "FORBIDDEN", "gps.location.read_live", nil)
-	replay := matrixCall(t, fx, router, auditor, "/v1/orgs/"+org+"/trips/"+x.trip+"/track/replay", map[string]any{}, 200, "", "", nil)
+	matrixCall(t, fx, router, auditor, "/v1/orgs/"+org+"/trips/"+x.trip+"/track/replay", map[string]any{}, 403, "FORBIDDEN", "gps.track.read", nil)
+	replay := matrixCall(t, fx, router, supervisor, "/v1/orgs/"+org+"/trips/"+x.trip+"/track/replay", map[string]any{}, 200, "", "", nil)
 	if replay["trip_id"] != x.trip || replay["raw_expired"] != false {
-		t.Fatal("auditor track replay failed", replay)
+		t.Fatal("supervisor track replay failed", replay)
 	}
 
 	// DRIVER reads own trip live position, refused on another driver's trip.
@@ -426,4 +428,53 @@ func grantTripFieldFixture(t *testing.T, f *orgtest.Fixture) {
 	if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT ON org_compliance_items,org_work_orders,org_station_agreements,org_fuel_authorizations,org_route_plans,org_trip_mission_links TO "+role+";GRANT SELECT ON org_trips TO "+role+";GRANT UPDATE(state) ON org_trips TO "+role); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// B-BR-EMP-567: a recipient of a geofence is an active member of the company.
+// One that the geofence already had stays when the member leaves.
+func TestF5GeofenceRecipientsAreActiveMembers(t *testing.T) {
+	x := trackingFixture(t)
+	fx := x.deviceFixtureState
+	org := x.scope.OrgID().String()
+	router := trackRouter(t, x)
+	owner, colleague, former := matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
+	leave := func(member string) {
+		t.Helper()
+		if err := unitSchemaExec(t, x.legalFixtureState, `UPDATE org_memberships SET state='ENDED',end_reason='OFFBOARDED',revision=revision+1 WHERE org_id=$1 AND id=$2`, org, member); err != nil {
+			t.Fatal(err)
+		}
+	}
+	leave(former.member)
+	foreign := legalFixtureFor(t, x.f, x.onboarding, x.actor, x.flags)
+	base := "/v1/orgs/" + org + "/tracking/geofences/"
+	send := func(t *testing.T, path string, revision int, archived bool, want int, recipients ...string) map[string]any {
+		t.Helper()
+		body := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "name": "Synthetic yard", "kind": "CIRCLE",
+			"center_lat_e7": -100000000, "center_lon_e7": -500000000, "radius_m": 500, "on_enter": true, "on_exit": true, "dwell_seconds": 60, "enabled": true, "recipients": recipients}
+		if revision > 0 {
+			body["revision"], body["archived"] = revision, archived
+		}
+		code := ""
+		if want != 200 {
+			code = "VALIDATION_FAILED"
+		}
+		geofence, _ := matrixCall(t, fx, router, owner, base+path, body, want, code, "", nil)["geofence"].(map[string]any)
+		return geofence
+	}
+	outside := map[string]string{"unknown": onboardingID(t), "another company": foreign.member, "former": former.member}
+	for name, recipient := range outside {
+		t.Run("create "+name, func(t *testing.T) { send(t, "create", 0, false, 422, colleague.member, recipient) })
+	}
+	fence := send(t, "create", 0, false, 200, colleague.member)["id"].(string)
+	for name, recipient := range outside {
+		t.Run("change "+name, func(t *testing.T) { send(t, fence+"/change", 1, false, 422, colleague.member, recipient) })
+	}
+	leave(colleague.member)
+	if kept := send(t, fence+"/change", 1, false, 200, colleague.member, owner.member)["recipients"].([]any); len(kept) != 2 {
+		t.Fatal("recipients", kept)
+	}
+	send(t, fence+"/change", 2, false, 200, owner.member)
+	send(t, fence+"/change", 3, false, 422, colleague.member)
+	send(t, fence+"/change", 3, true, 200, owner.member)
 }

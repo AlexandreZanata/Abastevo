@@ -119,7 +119,8 @@ func (p QuotaPolicy) Widened() QuotaPolicy {
 // address for IPv4 and the /64 network for IPv6 (ClientNetwork). Only the
 // "ip:<keyid>:<hex>" digest ever reaches storage; raw IPs stay out of the
 // database entirely, and rotation retires old digests with their windows
-// (short retention by construction). Forms normalize before hashing so
+// (short retention by construction). The digest covers keyID, so digests of
+// one client under two key identifiers cannot be matched. Forms normalize before hashing so
 // IPv4-mapped IPv6 shares one budget with the same host instead of
 // forking key-farm identities; scoped zone identifiers refuse because
 // they smuggle interface identity into the subject.
@@ -157,7 +158,7 @@ func hashSubject(keyID string, key []byte, client string) (string, error) {
 		return "", ErrBadIP
 	}
 	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte(client))
+	mac.Write([]byte(keyID + "\x00" + client))
 	return "ip:" + keyID + ":" + hex.EncodeToString(mac.Sum(nil)), nil
 }
 

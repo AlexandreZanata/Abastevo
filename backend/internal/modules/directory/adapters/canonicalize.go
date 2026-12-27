@@ -2,7 +2,10 @@ package adapters
 
 import (
 	"context"
+	"errors"
 	"fmt"
+
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/directory"
@@ -44,20 +47,36 @@ func (c RegistryCanonicalizer) RecordReviewedPoint(ctx context.Context, stationI
 	return err
 }
 
-func (c RegistryCanonicalizer) SetStatus(ctx context.Context, stationID, status string) error {
-	stationUUID, err := mustUUID(stationID)
+// SetStatus takes the station before it delists it, so an operator who puts it
+// back at the same time decides before or after the run and never in the middle
+// (B-BR-D14). A run that authorises the station has nothing to meet: it lists
+// nobody again.
+func (c RegistryCanonicalizer) SetStatus(ctx context.Context, stationID, status, runID string) error {
+	station, err := mustUUID(stationID)
 	if err != nil {
 		return err
 	}
-	_, err = directory.New(c.Repo.pool).UpdateStationStatus(ctx, directory.UpdateStationStatusParams{
-		ID:     stationUUID,
-		Status: status,
+	run, err := mustUUID(runID)
+	if err != nil {
+		return err
+	}
+	change := directory.UpdateStationStatusParams{ID: station, Status: status, RunID: run}
+	if status == "active" {
+		_, err = directory.New(c.Repo.pool).UpdateStationStatus(ctx, change)
+		return err
+	}
+	return pgx.BeginFunc(ctx, c.Repo.pool, func(tx pgx.Tx) error {
+		q := directory.New(tx)
+		if _, err := q.LockStationStatus(ctx, station); err != nil {
+			return err
+		}
+		_, err := q.UpdateStationStatus(ctx, change)
+		return err
 	})
-	return err
 }
 
 // SetInitialLocality fills source-backed locality without overwriting conflicting
-// canonical evidence. A conflict is visible to the importer for operator review.
+// canonical evidence: that is registry.ErrLocalityConflict for the importer.
 func (c RegistryCanonicalizer) SetInitialLocality(ctx context.Context, stationID, municipality, state string) error {
 	uid, err := mustUUID(stationID)
 	if err != nil {
@@ -66,8 +85,11 @@ func (c RegistryCanonicalizer) SetInitialLocality(ctx context.Context, stationID
 	_, err = directory.New(c.Repo.pool).SetInitialRegistryLocality(ctx, directory.SetInitialRegistryLocalityParams{
 		ID: uid, MunicipalityCode: pgtype.Text{String: municipality, Valid: true}, State: pgtype.Text{String: state, Valid: true},
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return registry.ErrLocalityConflict
+	}
 	if err != nil {
-		return fmt.Errorf("registry: locality projection conflict/unavailable: %w", err)
+		return fmt.Errorf("registry: locality projection unavailable: %w", err)
 	}
 	return nil
 }

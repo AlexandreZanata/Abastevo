@@ -1,0 +1,13 @@
+# session-fresh | phone skew at login in seconds;elapsed on that clock | reuse the first access token
+session-fresh | 0;839 | true
+session-fresh | 0;840 | false
+session-fresh | 59;781 | false
+session-fresh | 60;781 | true
+session-fresh | 3600;839 | true
+session-fresh | 3600;840 | false
+session-fresh | -3600;839 | true
+session-fresh | -3600;840 | false
+session-fresh | -3600;-1 | false
+session-fresh | 86400;839 | true
+session-fresh | -86400;840 | false
+session-fresh | 86401;0 | false

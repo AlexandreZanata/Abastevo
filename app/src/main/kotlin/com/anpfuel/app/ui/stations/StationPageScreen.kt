@@ -289,6 +289,11 @@ internal fun StationPageContent(
                         }
                     }
                     if (state.pricesStale) Text(stringResource(R.string.community_stale_label))
+                    state.canonical?.let { station ->
+                        key(station.stationId, state.fuel, state.accountId) {
+                            StationComparisonButton(station.stationId, state.fuel, station.state)
+                        }
+                    }
                 }
             }
             state.canonical?.takeIf {com.anpfuel.app.BuildConfig.QUALITY_UI_ENABLED}?.let {station -> item {

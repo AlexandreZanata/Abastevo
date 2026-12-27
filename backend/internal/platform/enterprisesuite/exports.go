@@ -25,6 +25,7 @@ import (
 	exportweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters/lists"
 	exportapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/application"
+	notifypg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgnotify/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 )
@@ -68,7 +69,7 @@ func exportCapabilityKey(secret []byte) []byte {
 
 // registerExports mounts the export routes (EMP-RPT-001) on the shared
 // company entry, authority and audit runner.
-func registerExports(router chi.Router, o Options, cookies companyweb.Handler, gateway orgapi.Gateway, authority *orgpg.ExportAuthority, capabilities access.CapabilityGate, roles access.AuthoritySource, audit *auditpg.Store, connector connectorpg.Access) error {
+func registerExports(router chi.Router, o Options, cookies companyweb.Handler, gateway orgapi.Gateway, authority *orgpg.ExportAuthority, capabilities access.CapabilityGate, roles access.AuthoritySource, audit *auditpg.Store, connector connectorpg.Access, notices *notifypg.Store) error {
 	formats, objects, err := exportParts(o, authority)
 	if err != nil {
 		return err
@@ -77,7 +78,7 @@ func registerExports(router chi.Router, o Options, cookies companyweb.Handler, g
 	if err != nil {
 		return err
 	}
-	store := &exportpg.Store{Pool: o.Pool, Authority: authority, Audit: audit}
+	store := &exportpg.Store{Pool: o.Pool, Authority: authority, Audit: audit, Owners: orgpg.ExportNotices{Inbox: notices}}
 	if o.BillingEnabled && o.ExportStorage != nil && o.AccountingKeys != nil {
 		connectorweb.RegisterAccounting(router, connectorpg.AccountingDownloads{Access: connector,
 			Keys: o.AccountingKeys, Files: store, FilesContent: objects})

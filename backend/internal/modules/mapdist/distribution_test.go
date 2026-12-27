@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -125,10 +126,7 @@ func TestDistributionHandlerManifestAndRange(t *testing.T) {
 	if resp.StatusCode != http.StatusPartialContent || string(body[:n]) != "fake" {
 		t.Fatalf("range status %d body %q", resp.StatusCode, body[:n])
 	}
-	changed := []byte("FAKE-mwm-package-bytes")
-	if err := os.WriteFile(dist.Files["brazil-parana-east"], changed, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	rewrite(t, dist.Files["brazil-parana-east"], "FAKE-mwm-package-bytes", time.Now().Add(time.Hour))
 	resp, err = http.Get(server.URL + "/v1/map/packages/brazil-parana-east")
 	if err != nil {
 		t.Fatal(err)

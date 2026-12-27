@@ -19,8 +19,6 @@ public enum AnpXlsxError: Error, Equatable {
     case invalidWorkbook(String)
     case limitExceeded(String)
     case inflateUnavailable
-    case weekMismatch
-    case noDataRows
 }
 
 public enum AnpXlsxLimits {
@@ -279,6 +277,12 @@ func anpColumnIndex(_ reference: String) -> Int? {
 
 protocol AnpXmlFailing: AnyObject {
     var failure: AnpXlsxError? { get }
+    /// The reader has what it wanted and left the rest of the document.
+    var isDone: Bool { get }
+}
+
+extension AnpXmlFailing {
+    var isDone: Bool { false }
 }
 
 final class AnpSharedStringsHandler: NSObject, XMLParserDelegate, AnpXmlFailing {
@@ -286,6 +290,8 @@ final class AnpSharedStringsHandler: NSObject, XMLParserDelegate, AnpXmlFailing 
     var failure: AnpXlsxError?
     private var inItem = false
     private var inText = false
+    /// A reading aid (rPh) is not part of the text of the cell.
+    private var inReadingAid = false
     private var item = ""
     private var itemLength = 0
 
@@ -296,9 +302,12 @@ final class AnpSharedStringsHandler: NSObject, XMLParserDelegate, AnpXmlFailing 
                 return
             }
             inItem = true
+            inReadingAid = false
             item = ""
             itemLength = 0
-        } else if inItem && anpIsSheetTag(elementName, namespaceURI, "t") {
+        } else if anpIsSheetTag(elementName, namespaceURI, "rPh") {
+            inReadingAid = true
+        } else if inItem && !inReadingAid && anpIsSheetTag(elementName, namespaceURI, "t") {
             inText = true
         }
     }
@@ -306,6 +315,8 @@ final class AnpSharedStringsHandler: NSObject, XMLParserDelegate, AnpXmlFailing 
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
         if anpIsSheetTag(elementName, namespaceURI, "t") {
             inText = false
+        } else if anpIsSheetTag(elementName, namespaceURI, "rPh") {
+            inReadingAid = false
         } else if inItem && anpIsSheetTag(elementName, namespaceURI, "si") {
             strings.append(item)
             inItem = false
@@ -338,9 +349,13 @@ final class AnpSharedStringsHandler: NSObject, XMLParserDelegate, AnpXmlFailing 
 
 final class AnpWorkbookHandler: NSObject, XMLParserDelegate, AnpXmlFailing {
     private(set) var sheets: [(name: String, relationshipId: String)] = []
+    private(set) var usesDates1904 = false
     var failure: AnpXlsxError?
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
+        if anpIsSheetTag(elementName, namespaceURI, "workbookPr") {
+            usesDates1904 = ["1", "true"].contains(attributeDict["date1904"])
+        }
         guard anpIsSheetTag(elementName, namespaceURI, "sheet") else { return }
         let relationship = attributeDict.first { key, _ in key == "id" || key.hasSuffix(":id") }?.value ?? ""
         sheets.append((name: attributeDict["name"] ?? "", relationshipId: relationship))
@@ -351,12 +366,14 @@ final class AnpWorkbookHandler: NSObject, XMLParserDelegate, AnpXmlFailing {
     }
 }
 
+/// Where the sheets with rows are. A sheet that is only a chart is not one of them.
 final class AnpRelationshipsHandler: NSObject, XMLParserDelegate, AnpXmlFailing {
     private(set) var targets: [String: String] = [:]
     var failure: AnpXlsxError?
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
-        guard elementName == "Relationship", let id = attributeDict["Id"], let target = attributeDict["Target"] else { return }
+        guard elementName == "Relationship", attributeDict["Type"]?.hasSuffix("/worksheet") ?? true,
+              let id = attributeDict["Id"], let target = attributeDict["Target"] else { return }
         if targets[id] == nil { targets[id] = target }
         if targets.count > AnpXlsxLimits.maxWorksheets * 4 {
             if failure == nil { failure = .limitExceeded("relationships") }
@@ -373,9 +390,9 @@ final class AnpSheetRowsHandler: NSObject, XMLParserDelegate, AnpXmlFailing {
     }
 
     var failure: AnpXlsxError?
+    private(set) var isDone = false
     private let sharedStrings: [String]
-    private let firstDataRow: Int
-    private let headerRow: Int?
+    private let after: Int
     private let onRow: (AnpSheetRow) -> Bool
     private var collecting = false
     private var rowNumber = 0
@@ -385,26 +402,27 @@ final class AnpSheetRowsHandler: NSObject, XMLParserDelegate, AnpXmlFailing {
     private var value: String?
     private var inline: String?
     private var inInlineString = false
+    private var inReadingAid = false
     private var capture = Capture.idle
     private var buffer = ""
     private var bufferLength = 0
 
-    init(sharedStrings: [String], firstDataRow: Int, headerRow: Int?, onRow: @escaping (AnpSheetRow) -> Bool) {
+    /// `onRow` answers false when it needs no more rows.
+    init(sharedStrings: [String], after: Int, onRow: @escaping (AnpSheetRow) -> Bool) {
         self.sharedStrings = sharedStrings
-        self.firstDataRow = firstDataRow
-        self.headerRow = headerRow
+        self.after = after
         self.onRow = onRow
     }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
-        guard failure == nil else { return }
+        guard failure == nil, !isDone else { return }
         if anpIsSheetTag(elementName, namespaceURI, "row") {
             guard let raw = attributeDict["r"], let number = Int(raw), (1...AnpXlsxLimits.maxRowNumber).contains(number) else {
                 stop(parser, .invalidWorkbook("row reference"))
                 return
             }
             rowNumber = number
-            collecting = number >= firstDataRow || number == headerRow
+            collecting = number > after
             cells = [:]
             return
         }
@@ -423,32 +441,40 @@ final class AnpSheetRowsHandler: NSObject, XMLParserDelegate, AnpXmlFailing {
             value = nil
             inline = nil
             inInlineString = false
+            inReadingAid = false
             capture = .idle
+        } else if cellColumn != nil && anpIsSheetTag(elementName, namespaceURI, "rPh") {
+            inReadingAid = true
         } else if cellColumn != nil && anpIsSheetTag(elementName, namespaceURI, "v") {
             beginCapture(.value)
         } else if cellColumn != nil && anpIsSheetTag(elementName, namespaceURI, "is") {
             inInlineString = true
             inline = ""
-        } else if cellColumn != nil && anpIsSheetTag(elementName, namespaceURI, "t") {
+        } else if cellColumn != nil && !inReadingAid && anpIsSheetTag(elementName, namespaceURI, "t") {
             beginCapture(.text)
         }
     }
 
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
-        guard failure == nil else { return }
+        guard failure == nil, !isDone else { return }
         if anpIsSheetTag(elementName, namespaceURI, "row") {
             guard collecting else { return }
             collecting = false
             let width = (cells.keys.max() ?? -1) + 1
             let row = AnpSheetRow(rowNumber: rowNumber, cells: (0..<width).map { cells[$0] })
-            if !onRow(row) { stop(parser, .limitExceeded("rows")) }
+            if !onRow(row) {
+                isDone = true
+                parser.abortParsing()
+            }
             return
         }
         guard collecting, let column = cellColumn else { return }
         if anpIsSheetTag(elementName, namespaceURI, "v") {
             value = buffer
             capture = .idle
-        } else if anpIsSheetTag(elementName, namespaceURI, "t") {
+        } else if anpIsSheetTag(elementName, namespaceURI, "rPh") {
+            inReadingAid = false
+        } else if !inReadingAid && anpIsSheetTag(elementName, namespaceURI, "t") {
             if inInlineString {
                 let combined = (inline ?? "") + buffer
                 guard combined.utf16.count <= AnpXlsxLimits.maxTextChars else {
@@ -500,6 +526,8 @@ final class AnpSheetRowsHandler: NSObject, XMLParserDelegate, AnpXmlFailing {
 
     private func resolveCell() -> Result<String?, AnpXlsxError> {
         switch cellType {
+        case "e":
+            return .success(nil) // A formula that failed, such as #N/A, is not a value.
         case "s":
             guard let raw = value?.trimmingCharacters(in: .whitespacesAndNewlines), let index = Int(raw) else {
                 return .success(nil)
@@ -521,51 +549,68 @@ final class AnpSheetRowsHandler: NSObject, XMLParserDelegate, AnpXmlFailing {
     }
 }
 
-public enum AnpXlsxReader {
-    /// Streams the rows of `sheetName` at or after `firstDataRow` (plus `headerRow`).
-    /// `onRow` returns false to stop with a row-limit refusal.
-    public static func readSheet(
-        xlsx: Data,
-        sheetName: String,
-        firstDataRow: Int,
-        headerRow: Int?,
-        onRow: @escaping (AnpSheetRow) -> Bool
-    ) throws {
-        guard firstDataRow > 0, headerRow.map({ $0 > 0 }) ?? true else {
-            throw AnpXlsxError.invalidWorkbook("row options")
-        }
-        let archive = try AnpZipArchive(data: xlsx)
-        var sharedStrings: [String] = []
-        if let stringsXml = try archive.extract("xl/sharedStrings.xml", maxBytes: AnpXlsxLimits.maxEntryBytes) {
-            let handler = AnpSharedStringsHandler()
-            try run(stringsXml, handler)
-            sharedStrings = handler.strings
-        }
-        guard let workbookXml = try archive.extract("xl/workbook.xml", maxBytes: AnpXlsxLimits.maxEntryBytes) else {
-            throw AnpXlsxError.sheetMissing(sheetName)
+/// An opened workbook. Its sheets are read as a stream, and one of them at a time stays inflated.
+final class AnpWorkbook {
+    /// Worksheets in the order of the workbook, without the ones that are only a chart.
+    let sheetNames: [String]
+    /// The workbook counts its days from 1904, as old Mac files do.
+    let usesDates1904: Bool
+    private let archive: AnpZipArchive
+    private let sharedStrings: [String]
+    private let paths: [String: String]
+    private var inflated: (name: String, xml: Data)?
+
+    init(xlsx: Data) throws {
+        archive = try AnpZipArchive(data: xlsx)
+        let strings = AnpSharedStringsHandler()
+        if let xml = try Self.entry("xl/sharedStrings.xml", of: archive) { try Self.run(xml, strings) }
+        sharedStrings = strings.strings
+        guard let workbookXml = try Self.entry("xl/workbook.xml", of: archive),
+              let relationshipsXml = try Self.entry("xl/_rels/workbook.xml.rels", of: archive) else {
+            throw AnpXlsxError.invalidWorkbook("workbook")
         }
         let workbook = AnpWorkbookHandler()
-        try run(workbookXml, workbook)
-        guard let sheet = workbook.sheets.first(where: { $0.name == sheetName }) else {
-            throw AnpXlsxError.sheetMissing(sheetName)
-        }
-        guard !sheet.relationshipId.isEmpty,
-              let relsXml = try archive.extract("xl/_rels/workbook.xml.rels", maxBytes: AnpXlsxLimits.maxEntryBytes) else {
-            throw AnpXlsxError.invalidWorkbook("relationship")
-        }
+        try Self.run(workbookXml, workbook)
         let relationships = AnpRelationshipsHandler()
-        try run(relsXml, relationships)
-        guard let target = relationships.targets[sheet.relationshipId] else {
-            throw AnpXlsxError.invalidWorkbook("relationship target")
+        try Self.run(relationshipsXml, relationships)
+        var names: [String] = []
+        var found: [String: String] = [:]
+        for sheet in workbook.sheets where found[sheet.name] == nil {
+            guard let target = relationships.targets[sheet.relationshipId] else { continue }
+            names.append(sheet.name)
+            found[sheet.name] = target.hasPrefix("/") ? String(target.dropFirst()) : "xl/\(target)"
         }
-        let path = target.hasPrefix("/") ? String(target.dropFirst()) : "xl/\(target)"
-        guard let sheetXml = try archive.extract(path, maxBytes: AnpXlsxLimits.maxEntryBytes) else {
-            throw AnpXlsxError.sheetMissing(sheetName)
+        sheetNames = names
+        paths = found
+        usesDates1904 = workbook.usesDates1904
+    }
+
+    /// The first rows of a sheet. The rest of it is not read.
+    func firstRows(of sheet: String, limit: Int) throws -> [AnpSheetRow] {
+        guard limit > 0 else { return [] }
+        var rows: [AnpSheetRow] = []
+        try readRows(of: sheet, after: 0) { row in
+            rows.append(row)
+            return rows.count < limit
         }
-        let rows = AnpSheetRowsHandler(
-            sharedStrings: sharedStrings, firstDataRow: firstDataRow, headerRow: headerRow, onRow: onRow
-        )
-        try run(sheetXml, rows)
+        return rows
+    }
+
+    /// Streams the rows below `rowNumber`, until `onRow` answers false.
+    func readRows(of sheet: String, after rowNumber: Int, onRow: @escaping (AnpSheetRow) -> Bool) throws {
+        if inflated?.name != sheet {
+            inflated = nil
+            guard let xml = try paths[sheet].flatMap({ try Self.entry($0, of: archive) }) else {
+                throw AnpXlsxError.sheetMissing(sheet)
+            }
+            inflated = (sheet, xml)
+        }
+        guard let xml = inflated?.xml else { return }
+        try Self.run(xml, AnpSheetRowsHandler(sharedStrings: sharedStrings, after: rowNumber, onRow: onRow))
+    }
+
+    private static func entry(_ name: String, of archive: AnpZipArchive) throws -> Data? {
+        try archive.extract(name, maxBytes: AnpXlsxLimits.maxEntryBytes)
     }
 
     private static func run<Handler: NSObject & XMLParserDelegate & AnpXmlFailing>(_ xml: Data, _ handler: Handler) throws {
@@ -577,6 +622,6 @@ public enum AnpXlsxReader {
         let completed = parser.parse()
         parser.delegate = nil
         if let failure = handler.failure { throw failure }
-        guard completed else { throw AnpXlsxError.invalidWorkbook("xml") }
+        guard completed || handler.isDone else { throw AnpXlsxError.invalidWorkbook("xml") }
     }
 }

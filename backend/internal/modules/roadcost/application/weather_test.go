@@ -10,18 +10,19 @@ import (
 )
 
 type fakeSource struct {
-	calls  atomic.Int32
-	alerts []Alert
-	err    error
-	gate   chan struct{}
+	calls      atomic.Int32
+	alerts     []Alert
+	unreadable int
+	err        error
+	gate       chan struct{}
 }
 
-func (f *fakeSource) Active(context.Context) ([]Alert, error) {
+func (f *fakeSource) Active(context.Context) (Reading, error) {
 	f.calls.Add(1)
 	if f.gate != nil {
 		<-f.gate
 	}
-	return f.alerts, f.err
+	return Reading{Alerts: f.alerts, Unreadable: f.unreadable}, f.err
 }
 
 func TestWeatherCachesFiltersAndMarksStale(t *testing.T) {
@@ -114,5 +115,60 @@ func TestWeatherWaitsWhenTheCopyIsTooOldToShow(t *testing.T) {
 	close(source.gate)
 	if a, b := <-first, <-second; a != nil || b != nil || source.calls.Load() != 2 {
 		t.Fatalf("%v %v after %d calls", a, b, source.calls.Load())
+	}
+}
+
+// B-BR-ROAD-09: a source that stopped answering is told once, then once an hour
+// while it lasts, and the last good alerts stay.
+func TestWeatherTellsAFailingSourceOnce(t *testing.T) {
+	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	source := &fakeSource{alerts: []Alert{{ID: "a", EndsAt: now.Add(24 * time.Hour), Municipalities: []string{"4106902"}}}}
+	var told []string
+	weather := &Weather{
+		Source: source, Now: func() time.Time { return now },
+		Trouble: func(_ context.Context, err error) { told = append(told, err.Error()) },
+	}
+	ask := func(after time.Duration) (CityAlerts, error) {
+		now = now.Add(after)
+		return weather.ForMunicipality(context.Background(), "4106902")
+	}
+	if _, err := ask(0); err != nil || len(told) != 0 {
+		t.Fatalf("%v %q", err, told)
+	}
+	source.err = errors.New("alerts unreadable")
+	for range 3 {
+		if got, err := ask(20 * time.Minute); err != nil || len(got.Alerts) != 1 {
+			t.Fatalf("the last good alerts are gone: %+v %v", got, err)
+		}
+	}
+	if len(told) != 1 || told[0] != "alerts unreadable" {
+		t.Fatalf("told %q, want one line", told)
+	}
+	if _, err := ask(time.Hour); err != nil || len(told) != 2 {
+		t.Fatalf("after an hour: %v %q", err, told)
+	}
+	source.err = nil
+	if _, err := ask(20 * time.Minute); err != nil || len(told) != 2 {
+		t.Fatalf("recovered: %v %q", err, told)
+	}
+	source.err = errors.New("down")
+	if _, err := ask(20 * time.Minute); err != nil || len(told) != 3 || told[2] != "down" {
+		t.Fatalf("a new failure: %v %q", err, told)
+	}
+}
+
+func TestWeatherTellsAlertsLeftOut(t *testing.T) {
+	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	source := &fakeSource{unreadable: 2, alerts: []Alert{{ID: "a", EndsAt: now.Add(time.Hour), Municipalities: []string{"4106902"}}}}
+	var told []string
+	weather := &Weather{
+		Source: source, Now: func() time.Time { return now },
+		Trouble: func(_ context.Context, err error) { told = append(told, err.Error()) },
+	}
+	if got, err := weather.ForMunicipality(context.Background(), "4106902"); err != nil || len(got.Alerts) != 1 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if len(told) != 1 || told[0] != "2 weather alerts unreadable" {
+		t.Fatalf("told %q", told)
 	}
 }

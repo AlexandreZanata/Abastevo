@@ -1,8 +1,7 @@
 package com.anpfuel.app.ui.community
 
 import android.graphics.Bitmap
-import android.os.Build
-import android.view.WindowManager
+import com.anpfuel.app.ui.components.WholeScreenWindow
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
@@ -44,7 +43,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -60,14 +58,13 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
 import com.anpfuel.app.navigation.Routes
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
+import com.anpfuel.app.ui.designsystem.fitsDialogWindow
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.domain.community.DriverArea
 import com.anpfuel.domain.community.DriverPhoto
@@ -153,7 +150,9 @@ internal fun CommunityDriversDialog(
             }
             return@Dialog
         }
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        // The month's pages take the whole screen; the others stay between the system bars.
+        val room = if (month) Modifier else Modifier.fitsDialogWindow()
+        Surface(modifier = room.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Row(
                     Modifier.fillMaxWidth().padding(8.dp),
@@ -243,30 +242,6 @@ internal fun CommunityDriversDialog(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-/**
- * The ranking of the month has the black bars of the app at both ends. Since
- * Android 15 a dialog measures its content as high as the screen, while its
- * window leaves the system bars out and cuts the end. So the window takes the
- * whole screen, and the content gets the insets of the bars. Before Android 15
- * both are as high as the space between the bars.
- */
-@Composable
-private fun WholeScreenWindow(darkIcons: Boolean) {
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
-    LaunchedEffect(window, darkIcons) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            window.attributes = window.attributes.apply {
-                fitInsetsTypes = 0
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            }
-            WindowCompat.getInsetsController(window, window.decorView).apply {
-                isAppearanceLightStatusBars = darkIcons
-                isAppearanceLightNavigationBars = darkIcons
             }
         }
     }

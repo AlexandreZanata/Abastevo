@@ -84,6 +84,9 @@ uploads/
 
 # Landing build artifacts & dependencies
 landing/dist/
+# Temporary copies of the public site during build and integration tests.
+/landing/.build-tmp-????????/
+/landing/.test-*-??????/
 landing/node_modules/
 
 # Admin-web build artifacts & dependencies

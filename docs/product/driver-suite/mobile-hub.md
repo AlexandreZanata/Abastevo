@@ -36,8 +36,15 @@ Date: 2026-10-26. B-BR-DRV-01/20. Freeze before behavior.
 - With no vehicle, the hub explains the vehicle-first path and opens the real
   vehicle form/list. With a vehicle, it opens real ledger entries and monthly
   indicators/export.
-- Loading uses the shared loading state; vehicle/status failures show actionable
-  retry/error copy. No placeholder success is shown.
+- With no vehicle and no verified subscription (inactive, signed out, offline or
+  unavailable), the Android hub leads with what is free: "the first vehicle is
+  free" and the way to the vehicles, then the trip calculator row with a lock
+  (the calculator needs a verified Premium), then a compact Premium card with
+  the access state and its one action (Premium options, sign-in or retry), then
+  the retained-data and reputation notes. The whole Premium card is the action.
+  A vehicle or a verified subscription brings back the usual hub.
+- Loading shows a skeleton in the shape of that page; vehicle/status failures
+  show actionable retry/error copy. No placeholder success is shown.
 - Shift control is not implemented in this phase (DRV-18); the hub does not
   render a fake shift action. This is an explicit scope boundary, not an
   acceptance claim for shift forms.
@@ -80,3 +87,33 @@ The personal hub offers signed-out manual shifts and account-scoped hosted accou
 Hosted earnings require an explicitly selected platform, interval, IANA time zone and exact centavos. The person declares either an inclusive net or every item in the breakdown. An absent value stays absent. The hub can enroll the selected vehicle after vehicle-dataset consent and device verification. It submits the earnings with the original operation ID through the protected signed queue. A conflict parks the immutable entry and prompts review.
 
 Retained earnings and signed report reads continue when paid access lapses. Building a new report requires the server's current `professional.report` capability. See the [revisioned reports contract](reports.md) for coverage and signed route requirements.
+
+## B-BR-DRV-DAY / BUC-DRV-DAY — Today's take-home estimate
+
+A local calculator in Work is free for each accessible vehicle, including
+signed-out use. Vehicle limits and hosted Premium reports keep their own
+access rules. A driver enters one day of net earnings after platform fees,
+fuel, weekly rent, days worked per week (1–7), kilometres including empty
+travel, other cost per km excluding rent and fuel, and a take-home goal.
+An explicit zero is valid. No reads from other apps or the hosted service.
+
+Allocate rent by working days and round this daily share and the distance
+cost separately to centavos, half up. Subtract these two estimates and fuel
+from earnings. Losses keep their sign. The goal percentage counts positive
+take-home only, rounded down and capped at 100. A zero goal has no percentage.
+The break-even rate per km covers all three costs over the distance entered,
+rounded **up** to the next centavo when necessary. Zero distance gives no rate.
+This estimate neither posts to the ledger nor replaces a shift or saved goal.
+
+Charge an overnight shift entirely to its local start date. Choose today or
+yesterday when entering it. Refresh these choices at local midnight and on resume.
+Keep the selected start date and its input in place until the driver picks
+a different date, even if a long pause moved it outside those two days. Save on
+request only, replacing the last calculation for this owner (or guest) and
+vehicle on this device. A date change starts empty unless that date matches
+the saved calculation. Offer a way to clear it. Never sync or back it up.
+What was typed and not saved survives rotation and leaving the page, in memory
+only, per vehicle and for the account that typed it; another account never sees
+it. When the server confirms that an account was deleted, erase its saved
+calculations, shifts, earnings, payouts, goals, ledger entries and unsent
+records for every vehicle. Signing out keeps them.

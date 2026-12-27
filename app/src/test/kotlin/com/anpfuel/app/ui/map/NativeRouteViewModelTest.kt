@@ -14,6 +14,161 @@ import org.junit.jupiter.api.Assertions.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NativeRouteViewModelTest {
+    @Test fun `home card keeps the destination when location is denied or granted across restoration`() = runTest {
+        for (granted in listOf(false, true)) for (recreate in listOf(false, true)) {
+            val engine = mockk<MapEngine>(relaxed = true)
+            every { engine.buildRoute(any(), any()) } returns true
+            val saved = SavedStateHandle()
+            val query = MapRouteTarget.pointQuery(
+                com.anpfuel.domain.valueobject.GeoCoordinates.of(end.latitude, end.longitude),
+            )
+            val target = MapRouteTarget.fromStationQuery(query, end.label) as MapRouteTarget.Point
+            val initial = NativeRouteViewModel(engine, saved)
+            initial.prepareDestination(target.point)
+            if (!granted) initial.fail("no-permission")
+            val vm = if (recreate) NativeRouteViewModel(engine, saved) else initial
+            assertEquals(end, vm.ui.value.destination, "granted=$granted recreate=$recreate")
+            assertNull(vm.ui.value.externalStationUri())
+            assertNull(vm.ui.value.origin)
+            if (granted) {
+                vm.buildFromCurrentLocation("pt") { start }
+                runCurrent()
+            } else {
+                vm.point(RouteInputSlot.ORIGIN, start)
+                verify(exactly = 0) { engine.buildRoute(any(), any()) }
+            }
+            assertEquals(listOf(start, end), vm.request("pt")?.points)
+            vm.cancel()
+        }
+    }
+    @Test fun `alternative keeps stops and restrictions and can restore original after missing maps`() = runTest {
+        val engine = mockk<MapEngine>(relaxed = true)
+        val requests = mutableListOf<NativeRouteRequest>()
+        val callbacks = mutableListOf<(NativeRouteResult) -> Unit>()
+        every { engine.buildRoute(capture(requests), any()) } answers {
+            callbacks += secondArg<(NativeRouteResult) -> Unit>()
+            true
+        }
+        val vm = NativeRouteViewModel(engine, SavedStateHandle())
+        val via = RoutePoint(-25.425, -49.265, "Stop")
+        vm.restorePlan(listOf(start, via, end), setOf(RoadAvoidance.TOLL))
+        vm.build("pt")
+        callbacks.last()(NativeRouteResult.Ready(preview))
+        vm.compareRoute("pt")
+        assertEquals(setOf(RoadAvoidance.TOLL, RoadAvoidance.MOTORWAY), requests.last().avoid)
+        assertEquals(listOf(start, via, end), requests.last().points)
+        assertNull(vm.ui.value.preview)
+        callbacks.last()(NativeRouteResult.Failed(9, listOf("Brazil_Parana_East")))
+        assertNull(vm.ui.value.preview)
+        assertEquals(setOf(RoadAvoidance.TOLL), vm.ui.value.avoid)
+        vm.restorePrevious("pt")
+        assertEquals(requests.first(), requests.last())
+        callbacks[1](NativeRouteResult.Ready(preview))
+        assertNull(vm.ui.value.preview)
+        callbacks.last()(NativeRouteResult.Ready(preview))
+        assertEquals(preview, vm.ui.value.preview)
+        vm.compareRoute("pt")
+        vm.point(RouteInputSlot.DESTINATION, via)
+        assertNull(vm.ui.value.previousRoute)
+        assertEquals(setOf(RoadAvoidance.TOLL), vm.ui.value.avoid)
+        vm.cancel()
+    }
+    /** A planner whose engine answers only when the test calls the last entry of [callbacks]. */
+    private inner class Planner(val saved: SavedStateHandle = SavedStateHandle()) {
+        val engine = mockk<MapEngine>(relaxed = true)
+        val requests = mutableListOf<NativeRouteRequest>()
+        val callbacks = mutableListOf<(NativeRouteResult) -> Unit>()
+        init {
+            every { engine.buildRoute(capture(requests), any()) } answers {
+                callbacks += secondArg<(NativeRouteResult) -> Unit>()
+                true
+            }
+        }
+        val vm = NativeRouteViewModel(engine, saved)
+        fun ready() = callbacks.last()(NativeRouteResult.Ready(preview))
+        fun recreated() = NativeRouteViewModel(engine, saved).ui.value
+    }
+    private fun comparing(): Planner = Planner().apply {
+        vm.restorePlan(listOf(start, end), setOf(RoadAvoidance.TOLL))
+        vm.build("pt")
+        ready()
+        vm.compareRoute("pt")
+    }
+
+    @Test fun `a finished comparison never becomes the choice of the driver`() = runTest {
+        val planner = comparing()
+        planner.ready()
+        assertEquals(setOf(RoadAvoidance.TOLL, RoadAvoidance.MOTORWAY), planner.vm.ui.value.avoid)
+        assertEquals(setOf(RoadAvoidance.TOLL), planner.recreated().avoid)
+        planner.vm.prepareDestination(end)
+        assertEquals(setOf(RoadAvoidance.TOLL), planner.vm.ui.value.avoid)
+        planner.vm.buildFromCurrentLocation("pt") { start }
+        runCurrent()
+        assertEquals(setOf(RoadAvoidance.TOLL), planner.requests.last().avoid)
+        planner.vm.cancel()
+        assertEquals(setOf(RoadAvoidance.TOLL), planner.vm.ui.value.avoid)
+    }
+
+    @Test fun `each restriction chip changes what it shows beside a comparison`() = runTest {
+        val shown = setOf(RoadAvoidance.TOLL, RoadAvoidance.MOTORWAY)
+        for (option in RoadAvoidance.entries) {
+            val planner = comparing()
+            planner.ready()
+            planner.vm.avoidance(option)
+            val expected = if (option in shown) shown - option else shown + option
+            assertEquals(expected, planner.vm.ui.value.avoid, "$option")
+            assertEquals(expected, planner.recreated().avoid, "$option")
+            planner.vm.cancel()
+        }
+    }
+
+    @Test fun `stopping a comparison brings back the route that was ready`() = runTest {
+        val planner = comparing()
+        planner.vm.stopOrRestore("pt")
+        assertEquals(planner.requests.first(), planner.requests.last())
+        assertEquals(3, planner.requests.size)
+        assertNull(planner.vm.ui.value.previousRoute)
+        planner.ready()
+        assertEquals(preview, planner.vm.ui.value.preview)
+        assertEquals(setOf(RoadAvoidance.TOLL), planner.recreated().avoid)
+        planner.vm.cancel()
+    }
+
+    @Test fun `closing the planner during a comparison calculates nothing and keeps the plan`() = runTest {
+        val planner = comparing()
+        planner.vm.stopCalculation()
+        planner.ready()
+        with(planner.vm.ui.value) {
+            assertFalse(building)
+            assertNull(preview)
+            assertEquals(listOf(start, end), listOf(origin, destination))
+            assertEquals(setOf(RoadAvoidance.TOLL), avoid)
+        }
+        assertEquals(2, planner.requests.size)
+        verify { planner.engine.cancelSearch() }
+        planner.vm.cancel()
+    }
+
+    @Test fun `stopping keeps the points of a company address or trip without saving them`() = runTest {
+        val via = RoutePoint(-25.425, -49.265, "Stop")
+        for (trip in listOf(false, true)) for (compared in listOf(false, true)) {
+            val planner = Planner()
+            planner.vm.prepareDestination(end, setOf(RoadAvoidance.TOLL).takeIf { trip }, transientAddress = !trip)
+            planner.vm.point(RouteInputSlot.ORIGIN, start)
+            planner.vm.point(RouteInputSlot.STOP, via)
+            planner.vm.build("pt")
+            if (compared) {
+                planner.ready()
+                planner.vm.compareRoute("pt")
+            }
+            planner.vm.stopOrRestore("pt")
+            assertEquals(listOf(start, via, end), planner.vm.request("pt")?.points, "trip=$trip compared=$compared")
+            assertNull(planner.recreated().destination)
+            planner.vm.cancel()
+            assertNull(planner.vm.ui.value.destination)
+        }
+    }
+
     private val dispatcher=StandardTestDispatcher()
     private val start=RoutePoint(-25.43,-49.27,"Origin")
     private val end=RoutePoint(-25.42,-49.26,"Destination")
@@ -127,7 +282,67 @@ class NativeRouteViewModelTest {
         assertEquals(MapRouteTarget.Point(end), MapRouteTarget.fromStationQuery("-25.42,-49.26", "Destination"))
         assertNull(MapRouteTarget.fromStationQuery("NaN,-49.26", "Invalid"))
         assertNull(MapRouteTarget.fromStationQuery("91,-49.26", "Invalid"))
-        assertEquals(MapRouteTarget.Address("Rua XV, 100"), MapRouteTarget.fromStationQuery("Rua XV, 100", "Station"))
+        assertEquals(MapRouteTarget.Address("Rua XV, 100", publicStation = true), MapRouteTarget.fromStationQuery("Rua XV, 100", "Station"))
+    }
+
+    @Test fun `private address point cannot become a saved Home handoff`() {
+        val engine = mockk<MapEngine>(relaxed = true)
+        val saved = SavedStateHandle()
+        val vm = NativeRouteViewModel(engine, saved)
+        vm.prepareDestination(end, transientAddress = true)
+        assertNull(NativeRouteViewModel(engine, saved).ui.value.destination)
+        vm.point(RouteInputSlot.ORIGIN, start)
+        assertNull(NativeRouteViewModel(engine, saved).ui.value.destination)
+        vm.cancel()
+        assertNull(vm.ui.value.destination)
+        vm.restorePlan(listOf(start, end), emptySet())
+        assertEquals(end, NativeRouteViewModel(engine, saved).ui.value.destination)
+    }
+
+    @Test fun `a company address survives a rotation in memory and is in no saved key`() {
+        val query = "Rua da Entrega, 100"
+        val address = MapRouteTarget.Address(query)
+        val planner = Planner()
+        val kept = androidx.compose.runtime.mutableStateOf<MapRouteTarget?>(null)
+        RouteTargetState(planner.vm::privateAddress, kept).value = address
+        // The rotated screen has the same view model and starts from what the saver kept.
+        assertNull(kept.value)
+        assertEquals(address, RouteTargetState(planner.vm::privateAddress, androidx.compose.runtime.mutableStateOf(null)).value)
+        for (key in planner.saved.keys()) {
+            assertFalse(planner.saved.get<Any>(key).toString().contains("Entrega"), key)
+        }
+        assertFalse(planner.vm.takeLostPrivateRoute())
+        val afterDeath = NativeRouteViewModel(planner.engine, planner.saved)
+        assertNull(afterDeath.privateAddress)
+        assertTrue(afterDeath.takeLostPrivateRoute())
+        assertFalse(afterDeath.takeLostPrivateRoute())
+    }
+
+    @Test fun `a public address is saved and replaces a private one`() {
+        val planner = Planner()
+        val saved = androidx.compose.runtime.mutableStateOf<MapRouteTarget?>(null)
+        val target = RouteTargetState(planner.vm::privateAddress, saved)
+        val station = MapRouteTarget.fromStationQuery("Rua XV, 100", "Station")
+        target.value = MapRouteTarget.Address("Rua da Entrega, 100")
+        target.value = station
+        assertNull(planner.vm.privateAddress)
+        assertEquals(station, saved.value)
+        assertEquals(station, target.value)
+        assertFalse(NativeRouteViewModel(planner.engine, planner.saved).takeLostPrivateRoute())
+    }
+
+    @Test fun `only an open private route is reported lost after process death`() = runTest {
+        fun lost(open: (NativeRouteViewModel) -> Unit): Boolean {
+            val planner = Planner()
+            open(planner.vm)
+            return NativeRouteViewModel(planner.engine, planner.saved).takeLostPrivateRoute()
+        }
+        assertTrue(lost { it.prepareDestination(end, transientAddress = true) })
+        assertTrue(lost { it.prepareDestination(end, setOf(RoadAvoidance.TOLL)) })
+        assertFalse(lost { it.prepareDestination(end) })
+        assertFalse(lost { it.prepareDestination(end, transientAddress = true); it.cancel() })
+        assertFalse(lost { it.prepareDestination(end, setOf(RoadAvoidance.TOLL)); it.restorePlan(listOf(start, end), emptySet()) })
+        assertFalse(lost { it.prepareDestination(end, transientAddress = true); it.prepareDestination(start) })
     }
 
     @Test fun `a trip preview uses its own options and never persists private points`() = runTest {

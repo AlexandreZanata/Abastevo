@@ -3,12 +3,16 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"os"
+	"path"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/source"
 	qualityjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters/jobs"
 	native "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters/native"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -74,9 +78,24 @@ func inspectPMQCArchive(ctx context.Context, ref native.ArchiveRef) ([]applicati
 		return nil, errors.New("quality discovery: artifact ownership unavailable")
 	}
 	defer func() { _ = file.Close() }()
-	entries, err := native.Inventory(ctx, file.Path, file.Identity, ref.URL)
+	contents, err := native.Inventory(ctx, file.Path, file.Identity, ref.URL)
 	if err != nil {
-		return nil, errors.New("quality discovery: archive inspection refused")
+		// The refusal is one of the fixed codes of the reader, never a file content.
+		return nil, fmt.Errorf("archive inspection refused: %w", err)
 	}
-	return entries, nil
+	if contents.Documents > 0 {
+		noteArchiveDocuments(ctx, path.Base(ref.URL), contents.Documents)
+	}
+	return contents.Months, nil
+}
+
+// noteArchiveDocuments tells that an archive brought documents beside the months.
+// They change nothing (B-BR-PMQC-02), so this is a line in the log, not a failure.
+func noteArchiveDocuments(ctx context.Context, archive string, documents int) {
+	logger, err := telemetry.New(os.Stdout, "info", telemetry.RoleWorker)
+	if err != nil {
+		return
+	}
+	logger.Info(ctx, "quality.archive-documents", "documents inside a quality archive were left alone",
+		slog.String("archive", archive), slog.Int("documents", documents))
 }

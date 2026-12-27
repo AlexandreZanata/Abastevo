@@ -3,15 +3,15 @@ title: "Eliminar tu Cuenta y tus Datos"
 description: "Elimina tu cuenta de Abastevo desde la aplicación o por el canal privado oficial. Consulta la verificación de identidad, la retención y las copias de respaldo."
 slug: eliminar-cuenta
 datePublished: 2026-11-22
-dateModified: 2026-12-25
+dateModified: 2026-12-26
 translationOf: /excluir-conta/
-sourceRevision: 2026-12-25
+sourceRevision: 2026-12-26
 translationStatus: reviewed
 reviewedBy: AI review (Claude)
-reviewedAt: 2026-12-25
+reviewedAt: 2026-12-26
 ---
 
-**Actualizada el 25 de diciembre de 2026.** Responsable del tratamiento: **ZAFLAS INOVA SIMPLES (I.S.)**, CNPJ 67.852.667/0001-93.
+**Actualizada el 26 de diciembre de 2026.** Responsable del tratamiento: **ZAFLAS INOVA SIMPLES (I.S.)**, CNPJ 67.852.667/0001-93.
 
 Puedes eliminar tu cuenta desde la aplicación o solicitarlo por un canal privado sin reinstalar Abastevo. La solicitud incluye los datos personales asociados, con las excepciones legales que se explican a continuación.
 

@@ -2,9 +2,13 @@ package com.anpfuel.data.local.importing
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.anpfuel.domain.valueobject.SurveyWeek
 import java.io.File
 
 internal object ImportTestAssets {
+
+    /** The week of both samples. */
+    val sampleWeek: SurveyWeek = SurveyWeek.fromIsoDates("2026-06-07", "2026-06-13")
 
     const val SUMMARY_SAMPLE = "resumo_semanal_lpc_2026-06-07_2026-06-13.xlsx"
     const val STATION_SAMPLE = "revendas_lpc_2026-06-07_2026-06-13.xlsx"

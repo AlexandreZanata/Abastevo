@@ -5,14 +5,17 @@ import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
 
 /**
- * Selects which discovered [PriceTable] files belong to the latest survey week (UC-001).
+ * Selects which discovered [PriceTable] files are downloaded (UC-001). A week with only one of its two files gives that
+ * one.
  */
 object PriceTableSyncPlanner {
 
-    fun selectLatestWeekTables(discovered: List<PriceTable>): List<PriceTable> {
-        val latestWeek = discovered.maxByOrNull { it.surveyWeek.endDate }?.surveyWeek
-            ?: return emptyList()
-        return selectWeekTables(discovered, latestWeek)
+    /**
+     * B-BR-APP-SURVEY-04 — the newest averages and the newest stations. They are of two weeks while ANP has only one
+     * file of the newest one: the week before it still has the other.
+     */
+    fun selectLatestTables(discovered: List<PriceTable>): List<PriceTable> = PriceTableType.entries.mapNotNull { type ->
+        discovered.filter { it.tableType == type }.maxByOrNull { it.surveyWeek.endDate }
     }
 
     fun selectWeekTables(
@@ -25,17 +28,7 @@ object PriceTableSyncPlanner {
         syncStationDetail: Boolean,
     ): List<PriceTable> {
         val summary = weekTables.firstOrNull { it.tableType == PriceTableType.WEEKLY_SUMMARY }
-            ?: return emptyList()
-
-        if (!syncStationDetail) {
-            return listOf(summary)
-        }
-
         val station = weekTables.firstOrNull { it.tableType == PriceTableType.STATION_DETAIL }
-        return if (station == null) {
-            listOf(summary)
-        } else {
-            listOf(summary, station)
-        }
+        return listOfNotNull(summary, station.takeIf { syncStationDetail })
     }
 }

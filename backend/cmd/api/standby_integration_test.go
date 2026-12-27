@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -24,6 +25,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
+	adminstore "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters"
+	admindomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
 	coinsdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/coins/domain"
 	directory "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters"
 	directoryapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/application"
@@ -296,6 +299,21 @@ func TestAnAPIBesideAStandby(t *testing.T) {
 			if response.StatusCode != http.StatusServiceUnavailable {
 				t.Errorf("%s: %d %s", name, response.StatusCode, body)
 			}
+		}
+	})
+
+	// B-BR-BO-68: the reset has no route, only the ops command beside this API.
+	t.Run("sends the second factor reset to the primary", func(t *testing.T) {
+		if removed, err := adminstore.NewStore(standby).ResetSecondFactor(t.Context(), "", "synthetic reason"); removed || !errors.Is(err, admindomain.ErrReadOnlyCopy) {
+			t.Fatalf("removed=%v err=%v", removed, err)
+		}
+	})
+
+	// B-BR-D14: the first answer too, because the copy may be late.
+	t.Run("sends a station that comes back to the primary", func(t *testing.T) {
+		in := directory.ReactivationRequest{StationID: "a0000000-0000-4000-8000-000000000001", Reason: "synthetic reason"}
+		if _, err := directory.NewRepository(standby).ReactivateStation(t.Context(), in, nil); !errors.Is(err, directoryapp.ErrReadOnlyCopy) {
+			t.Fatalf("err=%v", err)
 		}
 	})
 

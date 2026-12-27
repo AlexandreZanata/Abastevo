@@ -155,7 +155,7 @@ struct MapControlsCard<Pills: View>: View {
             }
             if source == .anp {
                 labelled(String(localized: "android.week_picker_title")) {
-                    PageWeekChip(anp: survey) { viewModel.activeSheet = .weekPicker }
+                    PageWeekChip(anp: survey, week: survey.mapWeek) { viewModel.activeSheet = .weekPicker }
                 }
             }
             Button(action: planRoute) {

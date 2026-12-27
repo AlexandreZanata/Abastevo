@@ -90,6 +90,7 @@ class MunicipalityCatalogPocTest {
     fun gate112_anpSummaryMunicipalitiesResolveToCatalog() = runBlocking {
         val summaryResult = importer.importWeeklySummary(
             ImportTestAssets.resolveSampleFile(context, ImportTestAssets.SUMMARY_SAMPLE),
+            ImportTestAssets.sampleWeek,
         )
         val parser = WeeklySummarySheetParser()
         val rows = parser.parseToList(

@@ -73,3 +73,21 @@ func TestBackfillAnnualArchiveMembersAreDifferentEditions(t *testing.T) {
 		t.Fatal("months collapsed as archive aliases", got)
 	}
 }
+
+// B-BR-PMQC-04: one fixed preference, so a month never moves between two files.
+func TestAnnualArchiveOnlyFillsMonthsWithoutTheirOwnFile(t *testing.T) {
+	entries := []InventoryEntry{{Label: "2026-01"}, {Label: "2026-02"}, {Label: "2026-03"}}
+	recorded := []RecordedEdition{{Label: "2026-01"}, {Label: "2026-02"}}
+	got := FromAnnualArchive(entries, []string{"2026-02", "2026-03"}, recorded)
+	// January has no file of its own; February has one and is known; March has
+	// one that gave nothing yet, so the annual archive may fill it.
+	if len(got) != 2 || got[0].Label != "2026-01" || got[1].Label != "2026-03" {
+		t.Fatal("wrong months taken from the annual archive", got)
+	}
+	if got = FromAnnualArchive(entries, nil, recorded); len(got) != 3 {
+		t.Fatal("months without their own file were left out", got)
+	}
+	if len(entries) != 3 || entries[1].Label != "2026-02" {
+		t.Fatal("the inventory was changed", entries)
+	}
+}

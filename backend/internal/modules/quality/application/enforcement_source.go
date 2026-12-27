@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"unicode"
@@ -17,6 +18,12 @@ import (
 const EnforcementSourceEdition = "enforcement-source-v1"
 
 const EnforcementSourceProfile = "anp-enforcement-xlsx-2019-v1"
+
+// Reasons that hold an edition (B-BR-ENF-01 and 02): the published one stays.
+var (
+	ErrEnforcementEmpty   = errors.New("empty: the workbook has no rows, or its columns changed")
+	ErrEnforcementRowDrop = errors.New("row-drop: the workbook lost more than a fifth of its rows")
+)
 
 // EnforcementSourceContext preserves the workbook calendar and document bounds.
 // The source declares no extraction, occurrence or finality clock.
@@ -41,6 +48,16 @@ type EnforcementSourceInput struct {
 	CompanyAssociations *CompanyAssociationInput
 }
 
+// CheckEnforcementFall refuses an edition that has more than a fifth fewer rows
+// than the published one. The workbook is cumulative, so it only grows: a fall
+// is a file cut in the middle, whose header and first rows are still right.
+func CheckEnforcementFall(published, rows int) error {
+	if rows*5 >= published*4 {
+		return nil
+	}
+	return fmt.Errorf("%w: %d rows, %d in the published edition", ErrEnforcementRowDrop, rows, published)
+}
+
 func (r EnforcementSourceRecord) ContentHash() string {
 	sum := sha256.Sum256([]byte(strings.Join([]string{r.SourceCNPJ, r.UF, r.Municipality, r.Segment, r.DocumentDate, r.DocumentNumber, r.Procedure, r.Result}, "\x1f")))
 	return hex.EncodeToString(sum[:])
@@ -53,6 +70,9 @@ func (in EnforcementSourceInput) Validate() error {
 		return refuse
 	}
 	n := in.Counts
+	if n.Input == 0 && len(in.Records) == 0 {
+		return ErrEnforcementEmpty
+	}
 	if n.Accepted != len(in.Records) || n.Quarantined != 0 || len(in.Resources) != 1 {
 		return refuse
 	}
@@ -70,11 +90,7 @@ func (in EnforcementSourceInput) Validate() error {
 	if m.Reconcile() != nil || len(in.ManifestHash) != 64 || !isHex(in.ManifestHash) || in.ManifestHash != strings.ToLower(in.ManifestHash) {
 		return refuse
 	}
-	if n.Input == 0 {
-		if c.FirstDocumentDay != "" || c.LastDocumentDay != "" {
-			return refuse
-		}
-	} else if !domain.ValidDay(c.FirstDocumentDay) || !domain.ValidDay(c.LastDocumentDay) || c.FirstDocumentDay > c.LastDocumentDay {
+	if !domain.ValidDay(c.FirstDocumentDay) || !domain.ValidDay(c.LastDocumentDay) || c.FirstDocumentDay > c.LastDocumentDay {
 		return refuse
 	}
 	text := func(s string, max int) bool {

@@ -19,13 +19,26 @@ import javax.inject.Singleton
 class FeedbackCacheMemory @Inject constructor() : FeedbackCacheRepository {
 
     private val lock = Any()
-    private val pages = HashMap<String, FeedbackPage>()
+    private val pages = LinkedHashMap<String, FeedbackPage>()
+
+    override fun clear() = synchronized(lock) { pages.clear() }
 
     override fun loadComments(stationId: String, product: String): FeedbackPage? =
-        synchronized(lock) { pages[keyOf(stationId, product)] }
+        synchronized(lock) {
+            val key = keyOf(stationId, product)
+            val page = pages[key] ?: return@synchronized null
+            val cachedAt = page.cachedAtMillis ?: return@synchronized null
+            if (System.currentTimeMillis() - cachedAt in 0 until 24L * 60 * 60 * 1000) page
+            else { pages.remove(key); null }
+        }
 
     override fun saveComments(stationId: String, product: String, page: FeedbackPage) {
-        synchronized(lock) { pages[keyOf(stationId, product)] = page }
+        synchronized(lock) {
+            val key = keyOf(stationId, product)
+            pages.remove(key)
+            if (pages.size >= 32) pages.remove(pages.keys.first())
+            pages[key] = page.copy(items = page.items.take(100), cachedAtMillis = System.currentTimeMillis())
+        }
     }
 
     private fun keyOf(stationId: String, product: String): String = "$stationId|$product"

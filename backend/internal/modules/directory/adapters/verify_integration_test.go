@@ -17,7 +17,6 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters/registry"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/application"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/domain"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
@@ -36,7 +35,7 @@ func verifyTestSetup(t *testing.T) (*pgxpool.Pool, *IntakeStore, RegistryCanonic
 	if _, err := registry.ReconcileRun(ctx, registryStore, canon, registry.SourceCSV, "verify-src"); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
-	store := &IntakeStore{Q: directory.New(pool)}
+	store := &IntakeStore{Q: directory.New(pool), Pool: pool}
 	n := 0
 	svc := application.IntakeService{
 		Store: store,
@@ -49,28 +48,12 @@ func verifyTestSetup(t *testing.T) (*pgxpool.Pool, *IntakeStore, RegistryCanonic
 	return pool, store, canon, svc
 }
 
-func verifyHandler(pool *pgxpool.Pool, store *IntakeStore, canon RegistryCanonicalizer) jobs.VerifySweep {
+func verifyHandler(store *IntakeStore, canon RegistryCanonicalizer) jobs.VerifySweep {
 	n := 100
 	return jobs.VerifySweep{
-		Store: store,
-		Resolve: func(ctx context.Context, cnpj, display string, address map[string]string) (string, string, string, error) {
-			official, err := directory.New(pool).FindOfficialAssertion(ctx, cnpj)
-			if err != nil {
-				return "", "", "", application.ErrStationUnknown
-			}
-			station, err := canon.Repo.ResolveCNPJ(ctx, cnpj, display, address)
-			if err != nil {
-				return "", "", "", err
-			}
-			return station.ID, official.MunicipalityCode.String, official.State.String, nil
-		},
-		RecordPin: func(ctx context.Context, stationID string, lat, lon float64, ref string) error {
-			_, err := canon.Repo.RecordLocation(ctx, domain.LocationRevision{
-				StationID: stationID, PointWKT: fmt.Sprintf("POINT(%f %f)", lon, lat),
-				Quality: "unknown", Provider: "suggestion", SourceReference: ref,
-			})
-			return err
-		},
+		Store:    store,
+		Official: canon.Repo.OfficialStation,
+		Resolve:  canon.Repo.ResolveOfficial,
 		NewID: func() (string, error) {
 			n++
 			return fmt.Sprintf("00000000-0000-4000-8000-%012d", n), nil
@@ -95,7 +78,7 @@ func TestVerifyIntegrationApprovesExactMatchWithPin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("submit: %v", err)
 	}
-	handler := verifyHandler(pool, store, canon)
+	handler := verifyHandler(store, canon)
 	payload, _ := json.Marshal(map[string]any{"version": 1, "batch": 25})
 	if err := handler.Handle(ctx, platformjobs.Job{Kind: handler.Kind(), Payload: payload}); err != nil {
 		t.Fatalf("sweep: %v", err)
@@ -132,7 +115,7 @@ func TestVerifyIntegrationApprovesExactMatchWithPin(t *testing.T) {
 }
 
 func TestVerifyIntegrationConflictStaysPending(t *testing.T) {
-	pool, store, canon, svc := verifyTestSetup(t)
+	_, store, canon, svc := verifyTestSetup(t)
 	ctx := context.Background()
 	acc := "11111111-1111-4111-8111-111111111111"
 
@@ -143,7 +126,7 @@ func TestVerifyIntegrationConflictStaysPending(t *testing.T) {
 	if err != nil {
 		t.Fatalf("submit: %v", err)
 	}
-	handler := verifyHandler(pool, store, canon)
+	handler := verifyHandler(store, canon)
 	payload, _ := json.Marshal(map[string]any{"version": 1, "batch": 25})
 	if err := handler.Handle(ctx, platformjobs.Job{Kind: handler.Kind(), Payload: payload}); err != nil {
 		t.Fatalf("sweep: %v", err)
@@ -155,7 +138,7 @@ func TestVerifyIntegrationConflictStaysPending(t *testing.T) {
 }
 
 func TestDecideIntegrationConcurrentReviewers(t *testing.T) {
-	_, store, _, svc := verifyTestSetup(t)
+	pool, store, _, svc := verifyTestSetup(t)
 	ctx := context.Background()
 	acc := "11111111-1111-4111-8111-111111111111"
 
@@ -164,11 +147,18 @@ func TestDecideIntegrationConcurrentReviewers(t *testing.T) {
 		t.Fatalf("submit: %v", err)
 	}
 	ports := application.VerifyPorts{
-		Store:     store,
-		RecordPin: func(context.Context, string, float64, float64, string) error { return nil },
+		Store: store,
 		NewID: func() (string, error) {
 			return fmt.Sprintf("00000000-0000-4000-8000-%012d", time.Now().UnixNano()%1000000000000), nil
 		},
+	}
+	// Both reviewers see a pending suggestion before either decides.
+	var seen sync.WaitGroup
+	seen.Add(2)
+	ports.AccountLive = func(context.Context, string) (bool, error) {
+		seen.Done()
+		seen.Wait()
+		return true, nil
 	}
 	var wg sync.WaitGroup
 	results := make([]error, 2)
@@ -191,6 +181,49 @@ func TestDecideIntegrationConcurrentReviewers(t *testing.T) {
 	if wins != 1 {
 		t.Fatalf("wins = %d, want exactly 1", wins)
 	}
+	var decisions int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM suggestion_decisions`).Scan(&decisions); err != nil || decisions != 1 {
+		t.Fatalf("%d decisions recorded, want the one that counts: %v", decisions, err)
+	}
+}
+
+// A company that the registry lists and that has no station yet. A suggestion
+// for another city creates nothing; one for the same city creates the station
+// with the name of the registry.
+func TestVerifyIntegrationConflictCreatesNoStation(t *testing.T) {
+	pool, store, canon, svc := verifyTestSetup(t)
+	ctx := context.Background()
+	if _, err := registry.StageCSV(ctx, &registry.PGStore{Q: directory.New(pool)}, "not-published", strings.NewReader(`CNPJ;RAZAO_SOCIAL;COD_IBGE;UF;SITUACAO;ATO_AUTORIZACAO
+12ABC34501DE35;[P27-TEST] GAMA;3550308;SP;ATIVA;PRC-2
+`), registry.Limits{MaxBytes: 1 << 20, MaxRows: 100, BatchSize: 10}); err != nil {
+		t.Fatal(err)
+	}
+	stations := func() (count int, name string) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT count(*), coalesce(max(s.display_name) FILTER (WHERE i.normalized_value = '12ABC34501DE35'), '') FROM directory_stations s LEFT JOIN directory_identifiers i ON i.station_id = s.id`).Scan(&count, &name); err != nil {
+			t.Fatal(err)
+		}
+		return count, name
+	}
+	before, _ := stations()
+	handler := verifyHandler(store, canon)
+	payload, _ := json.Marshal(map[string]any{"version": 1, "batch": 25})
+	for _, step := range []struct {
+		city, state, name string
+		created           int
+	}{{"3106200", "MG", "", 0}, {"3550308", "MG", "", 0}, {"3550308", "SP", "[P27-TEST] GAMA", 1}} {
+		input := suggestionInput("12ABC34501DE35", step.city, 0, 0, false)
+		input.State, input.DisplayName = step.state, "Nome digitado"
+		if _, _, err := svc.Submit(ctx, "11111111-1111-4111-8111-111111111111", step.city+step.state, input); err != nil {
+			t.Fatal(err)
+		}
+		if err := handler.Handle(ctx, platformjobs.Job{Kind: handler.Kind(), Payload: payload}); err != nil {
+			t.Fatal(err)
+		}
+		if count, name := stations(); count != before+step.created || name != step.name {
+			t.Fatalf("%s/%s: %d stations, was %d, named %q", step.city, step.state, count, before, name)
+		}
+	}
 }
 
 func TestVerifyIntegrationSuspendedAuthorStaysPending(t *testing.T) {
@@ -207,7 +240,7 @@ func TestVerifyIntegrationSuspendedAuthorStaysPending(t *testing.T) {
 	if err != nil {
 		t.Fatalf("submit: %v", err)
 	}
-	handler := verifyHandler(pool, store, canon)
+	handler := verifyHandler(store, canon)
 	handler.AccountLive = func(ctx context.Context, accountID string) (bool, error) {
 		var status string
 		if err := pool.QueryRow(ctx, "SELECT status FROM accounts WHERE id = $1", accountID).Scan(&status); err != nil {
@@ -223,4 +256,46 @@ func TestVerifyIntegrationSuspendedAuthorStaysPending(t *testing.T) {
 	if err != nil || owned.State != application.SuggestionPending {
 		t.Fatalf("owned = %+v, err = %v (suspended author must stay pending)", owned, err)
 	}
+}
+
+// A decision that cannot be written whole leaves the suggestion pending, and a
+// repeated one adds nothing.
+func TestDecisionIsWrittenWholeOrNotAtAll(t *testing.T) {
+	pool, store, canon, svc := verifyTestSetup(t)
+	ctx := context.Background()
+	const acc = "11111111-1111-4111-8111-111111111111"
+	created, _, err := svc.Submit(ctx, acc, "key-whole", suggestionInput("04218406000104", "3550308", -23.55, -46.63, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	station, err := canon.Repo.ResolveCNPJ(ctx, "04218406000104", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decide := func(stationID string) (int64, error) {
+		id, _ := NewUUIDv4()
+		return store.DecideSuggestion(ctx, application.SuggestionDecision{ID: id, SuggestionID: created.ID, Decision: application.DecisionApproved, Reason: "same place", Reviewer: "op-1", StationID: stationID, Pin: &application.Pin{Latitude: -23.55, Longitude: -46.63}})
+	}
+	check := func(step, state string, written int) {
+		t.Helper()
+		var decisions, pins int
+		if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM suggestion_decisions), (SELECT count(*) FROM directory_location_revisions WHERE source_reference = 'suggestion:' || $1)`, created.ID).Scan(&decisions, &pins); err != nil {
+			t.Fatal(err)
+		}
+		if owned, err := svc.Owned(ctx, acc, created.ID); err != nil || owned.State != state || decisions != written || pins != written {
+			t.Fatalf("%s: %+v, %v, %d decisions, %d points", step, owned, err, decisions, pins)
+		}
+	}
+	if _, err := decide("99999999-9999-4999-8999-999999999999"); err == nil {
+		t.Fatal("an unknown station was approved")
+	}
+	check("unknown station", application.SuggestionPending, 0)
+	if n, err := decide(station.ID); err != nil || n != 1 {
+		t.Fatalf("decide = %d, %v", n, err)
+	}
+	check("decided", "approved", 1)
+	if n, err := decide(station.ID); err != nil || n != 0 {
+		t.Fatalf("again = %d, %v", n, err)
+	}
+	check("again", "approved", 1)
 }

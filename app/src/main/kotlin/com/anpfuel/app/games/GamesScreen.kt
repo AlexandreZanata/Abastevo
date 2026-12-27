@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +86,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal val LocalArcadeFrames = staticCompositionLocalOf<ArcadeFrames> { DisplayArcadeFrames }
+
 private enum class SaveState { NONE, SAVING, SAVED, FAILED }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -100,7 +103,8 @@ fun GamesScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifier, prefe
     var options by remember { mutableStateOf(GameOptions()) }
     var loaded by remember { mutableStateOf(false) }
     val session = remember(selected) { selected?.let { ArcadeSession(it, System.nanoTime().toInt()) } }
-    val view = remember(session, context) { session?.let { ArcadeView(context, it) } }
+    val frames = LocalArcadeFrames.current
+    val view = remember(session, context, frames) { session?.let { ArcadeView(context, it, frames) } }
     var phase by remember(session) { mutableStateOf(session?.phase ?: GamePhase.READY) }
     var saveState by remember(session) { mutableStateOf(SaveState.NONE) }
 

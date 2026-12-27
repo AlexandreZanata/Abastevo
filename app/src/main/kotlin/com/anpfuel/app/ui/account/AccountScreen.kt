@@ -1,6 +1,11 @@
 package com.anpfuel.app.ui.account
 
+import android.content.ActivityNotFoundException
+import android.content.ContentResolver
+import android.provider.DocumentsContract
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,12 +30,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -60,10 +68,18 @@ import com.anpfuel.app.ui.components.ProfileActionRow
 import com.anpfuel.app.ui.components.SkeletonCard
 import com.anpfuel.app.ui.components.SkeletonGroup
 import com.anpfuel.app.ui.designsystem.Button
+import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.app.ui.premium.PremiumEntryCard
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
+import com.anpfuel.application.usecase.privacy.AccountArchive
+import com.anpfuel.application.usecase.privacy.ArchiveState
 import com.anpfuel.application.portable.GoogleSignInGateway
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Dedicated account management page: status, key backup (export) and
@@ -99,7 +115,6 @@ fun AccountScreen(
     LaunchedEffect(authState.step, authState.profile) {
         authViewModel.resumePublicNameConfirmation()
     }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
     var showDriverPhoto by rememberSaveable { mutableStateOf(false) }
     if (showDriverPhoto) {
         // B-BR-DRIVER-PHOTO-05: the same page as Community › Contributor ranking › My public profile.
@@ -217,24 +232,20 @@ fun AccountScreen(
                     onClick = onOpenBlockedUsers,
                 )
             }
+            val owner = authState.profile?.accountId
+            if (owner != null && authState.step == AuthStep.AUTHENTICATED) {
+                authViewModel.accountArchive?.let { archive ->
+                    key(owner) { AccountArchiveCard(owner, archive.get()) }
+                }
+            }
             SignedInAccountContent(
                 state = authState,
                 viewModel = authViewModel,
-                onDelete = { showDeleteConfirm = true; authViewModel.onDeletionAsked() },
+                onDelete = { authViewModel.onDeletionAsked(authState.accountId) },
                 googleEnabled = googleEnabled,
                 onOpenDriverPhoto = { showDriverPhoto = true },
             )
         }
-    }
-    if (showDeleteConfirm) {
-        ConfirmAccountDeletion(
-            coins = authViewModel.coinsToErase.collectAsStateWithLifecycle().value,
-            onDismiss = { showDeleteConfirm = false },
-            onConfirm = {
-                showDeleteConfirm = false
-                authViewModel.onDeleteAccount()
-            },
-        )
     }
 }
 
@@ -247,6 +258,14 @@ internal fun SignedInAccountContent(
     googleEnabled: Boolean = BuildConfig.GOOGLE_SERVER_CLIENT_ID.isNotBlank(),
     onOpenDriverPhoto: (() -> Unit)? = null,
 ) {
+    val deletion by viewModel.deletionQuestion.collectAsStateWithLifecycle()
+    deletion?.takeIf { it.accountId == state.accountId }?.let { question ->
+        ConfirmAccountDeletion(
+            coins = viewModel.coinsToErase.collectAsStateWithLifecycle().value,
+            onDismiss = { viewModel.dismissDeletion(question) },
+            onConfirm = { viewModel.onDeleteAccount(question) },
+        )
+    }
     val signOut by viewModel.signOutQuestion.collectAsStateWithLifecycle()
     signOut?.let { SignOutDialog(it, viewModel::onSignOutSend, viewModel::onSignOutLeave, viewModel::onSignOutCancel) }
     Text(
@@ -312,7 +331,7 @@ internal fun SignedInAccountContent(
             ProfileActionRow(
                 icon = Icons.Default.Logout,
                 title = stringResource(R.string.auth_logout),
-                onClick = viewModel::onLogout,
+                onClick = { viewModel.onLogout(state.accountId) },
             )
             HorizontalDivider()
             ProfileActionRow(
@@ -379,3 +398,107 @@ internal fun AccountStatusCard(title: String, subtitle: String) {
 }
 
 const val ACCOUNT_DRIVER_PHOTO_TAG = "account-driver-photo"
+
+/** A picker result can only consume the ticket that launched it in this account composition. */
+@Composable
+internal fun AccountArchiveCard(owner: String, archive: AccountArchive) {
+    val resolver = LocalContext.current.contentResolver
+    val scope = rememberCoroutineScope()
+    var ticket by remember { mutableStateOf<AccountArchive.Ticket?>(null) }
+    var picking by remember { mutableStateOf<AccountArchive.Ticket?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var confirmed by remember { mutableStateOf(false) }
+    var pickerError by remember { mutableStateOf(false) }
+
+    fun update(operation: () -> AccountArchive.Ticket?) {
+        if (busy) return
+        busy = true
+        pickerError = false
+        // Return even a fast status response to the main looper. Retain the
+        // composition job so leaving this account still cancels the update.
+        scope.launch(Dispatchers.Main.immediate) {
+            try {
+                val result = withContext(Dispatchers.IO) { operation() }
+                ticket = result
+                when (result?.state) {
+                    null, ArchiveState.Off -> confirmed = false
+                    ArchiveState.SignIn, ArchiveState.Limited, ArchiveState.Unavailable -> Unit
+                    else -> confirmed = true
+                }
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    LaunchedEffect(archive, owner) { update { archive.status(owner) } }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val selected = picking
+        picking = null
+        if (uri != null && selected != null && selected === ticket && uri.scheme == ContentResolver.SCHEME_CONTENT) {
+            update {
+                var opened = false
+                val result = archive.save(selected, {
+                    try {
+                        val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
+                        opened = true
+                        stream
+                    } catch (_: RuntimeException) {
+                        throw IOException("Document provider unavailable")
+                    }
+                }) { scope.isActive }
+                if (opened && result.state != ArchiveState.Saved) {
+                    // ACTION_CREATE_DOCUMENT always selects a new file. Remove an incomplete copy when supported.
+                    runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+                }
+                result
+            }
+        }
+    }
+
+    val visible = ticket ?: return
+    if (!confirmed) return
+    val state = visible.state
+    val message = when (state) {
+        ArchiveState.Off -> return
+        ArchiveState.Available -> R.string.account_archive_hint
+        ArchiveState.Pending -> R.string.account_archive_pending
+        ArchiveState.Failed -> R.string.account_archive_failed
+        ArchiveState.Expired -> R.string.account_archive_expired
+        ArchiveState.SignIn -> R.string.account_archive_sign_in
+        ArchiveState.Unavailable -> R.string.account_archive_error
+        ArchiveState.Limited -> R.string.account_archive_limit
+        ArchiveState.Saved -> R.string.account_archive_saved
+        is ArchiveState.Ready -> R.string.account_archive_ready
+    }
+    ProfileFieldsCard {
+        Text(stringResource(R.string.account_archive_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(if (busy) R.string.account_archive_loading else message))
+        if (pickerError) Text(stringResource(R.string.account_archive_error))
+        val enabled = !busy && picking == null
+        when (state) {
+            ArchiveState.Available, ArchiveState.Expired, ArchiveState.Failed ->
+                Button({ update { archive.request(visible) } }, Modifier.fillMaxWidth(), enabled = enabled) {
+                    Text(stringResource(R.string.account_archive_request))
+                }
+            is ArchiveState.Ready ->
+                Button({
+                    picking = visible
+                    try {
+                        picker.launch("abastevo-account-export.json")
+                    } catch (_: ActivityNotFoundException) {
+                        picking = null
+                        pickerError = true
+                    }
+                }, Modifier.fillMaxWidth(), enabled = enabled) {
+                    Text(stringResource(R.string.account_archive_save))
+                }
+            else -> Unit
+        }
+        if (state != ArchiveState.Available && state != ArchiveState.SignIn) {
+            OutlinedButton({ update { archive.status(owner) } }, Modifier.fillMaxWidth(), enabled = enabled) {
+                Text(stringResource(R.string.account_archive_check))
+            }
+        }
+    }
+}

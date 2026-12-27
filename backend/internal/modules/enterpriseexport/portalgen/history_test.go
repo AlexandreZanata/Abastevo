@@ -154,3 +154,31 @@ func TestVerifyRefusesAnIndexableHistoryBelowTheGate(t *testing.T) {
 		t.Errorf("a city route is not a history page: %v", err)
 	}
 }
+
+func TestCityHistoryUsesImportedWeeksUnderExistingFuelRoute(t *testing.T) {
+	t.Parallel()
+	const city = "precos/gasolina-comum/mt/cuiaba/index.html"
+	for _, n := range []int{25, 26, 104} {
+		weeks := weekRange(104-n, 103)
+		out, pages := generateTrendPortal(t, 104,
+			trendSeries(officialapp.SeriesCity, ppCuiaba, "GASOLINE_REGULAR", "L", trendPoints(5300, weeks...)))
+		body := plainText(pages[city])
+		if body == "" || strings.Contains(body, "Preços por mês em 2026") != (n >= 26) {
+			t.Errorf("%d weeks: wrong city table gate", n)
+		}
+		if n == 104 && !strings.Contains(body, "outubro 2 R$ 5,200 R$ 5,301 R$ 5,401") {
+			t.Error("missing October 2024 beyond the 52-week chart")
+		}
+		if strings.Contains(pages["precos/gasolina-comum/mt/index.html"], "Preços por mês") {
+			t.Error("leaked city history into state page")
+		}
+		report, err := Verify(out, VerifyOptions{SiteURL: seoSite})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("weeks=%d, pages=%d, portal bytes=%d, city fuel bytes=%d", n, report.Pages, report.Bytes, len(pages[city]))
+		if _, err := VerifyLinkGraph(out, LinkGraphOptions{SiteURL: seoSite}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

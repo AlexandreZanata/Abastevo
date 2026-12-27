@@ -52,7 +52,7 @@
                 "command": [
                   "bash",
                   "-c",
-                  "set -euo pipefail\numask 077\nout=\"${BACKUP_DIR:?}\"\nmedia=\"${MEDIA_DIR:?}\"\nstamp=\"$(date -u +%Y%m%dT%H%M%SZ)\"\nwork=\"$out/.partial-$stamp\"\nfind \"$out\" -mindepth 1 -maxdepth 1 -type d -name '.partial-*' -mmin +720 -exec rm -rf -- {} +\nmkdir \"$work\"\npg_dump \"$ANPFUEL_DATABASE_URL\" -Fc --exclude-table-data=public.account_export_chunks -f \"$work/db.dump\"\npg_restore --list \"$work/db.dump\" > /dev/null\nrc=0\ntar --warning=no-file-changed --anchored --no-wildcards-match-slash --exclude='./*/helpdesk' --exclude='./*/helpdesk-q' -C \"$media\" -cf \"$work/media.tar\" . || rc=$?\nif [ \"$rc\" -gt 1 ]; then exit \"$rc\"; fi\ntar -tf \"$work/media.tar\" > /dev/null\n(cd \"$work\" && sha256sum db.dump media.tar > SHA256SUMS && sha256sum --check --quiet SHA256SUMS)\nmv \"$work\" \"$out/daily-$stamp\"\necho \"backup verified: daily-$stamp\"\nnow=\"$(date -u +%s)\"\ndaily=0\nweekly=0\nwhile IFS= read -r name; do\n  [[ \"$name\" =~ ^daily-[0-9]{8}T[0-9]{6}Z$ ]] || continue\n  day=\"${name:6:8}\"\n  if (( (now - $(date -u -d \"$day\" +%s)) / 86400 <= 35 )); then\n    if (( daily < KEEP_DAILY )); then daily=$((daily + 1)); continue; fi\n    if [[ \"$(date -u -d \"$day\" +%u)\" == 7 ]] && (( weekly < KEEP_WEEKLY )); then weekly=$((weekly + 1)); continue; fi\n  fi\n  rm -rf -- \"${out:?}/$name\"\n  echo \"pruned: $name\"\ndone < <(find \"$out\" -mindepth 1 -maxdepth 1 -type d -name 'daily-*' -printf '%f\\n' | sort -r)\n"
+                  "set -euo pipefail\numask 077\nout=\"${BACKUP_DIR:?}\"\nmedia=\"${MEDIA_DIR:?}\"\nkey=\"${BACKUP_KEY:?}\"\ntmp=\"$(mktemp -d)\"\nencrypt() { gpg --batch --quiet --homedir \"$tmp\" --trust-model always --compress-algo none --recipient-file \"$key\" --encrypt; }\nif ! encrypt < /dev/null > /dev/null; then echo \"backup refused: ConfigMap abastevo-backup-key has no usable public key\" >&2; exit 1; fi\n# Checks and encrypts a stream in one pass, so the disk never holds a readable copy.\nmkfifo \"$tmp/check\"\nkeep() {\n  local name=\"$1\" check; shift\n  { \"$@\" > /dev/null && cat > /dev/null; } < \"$tmp/check\" &\n  check=$!\n  tee \"$tmp/check\" | encrypt > \"$work/$name.gpg\"\n  wait \"$check\"\n}\nstamp=\"$(date -u +%Y%m%dT%H%M%SZ)\"\nwork=\"$out/.partial-$stamp\"\nfind \"$out\" -mindepth 1 -maxdepth 1 -type d -name '.partial-*' -mmin +720 -exec rm -rf -- {} +\nmkdir \"$work\"\npg_dump \"$ANPFUEL_DATABASE_URL\" -Fc --exclude-table-data=public.account_export_chunks --exclude-table-data=public.identity_challenges --exclude-table-data=public.identity_rate_windows --exclude-table-data=public.account_email_codes --exclude-table-data=public.helpdesk_web_codes | keep db.dump pg_restore --list\n# tar ends with 1 when a file changed while it was read.\n{ tar --warning=no-file-changed --anchored --no-wildcards-match-slash --exclude='./.minio.sys/tmp' --exclude='./*/q' --exclude='./*/f' --exclude='./*/org' --exclude='./*/claims' --exclude='./*/training' --exclude='./*/helpdesk' --exclude='./*/helpdesk-q' -C \"$media\" -cf - . || [ \"$?\" -eq 1 ]; } | keep media.tar tar -tf -\n(cd \"$work\" && sha256sum db.dump.gpg media.tar.gpg > SHA256SUMS && sha256sum --check --quiet SHA256SUMS)\nmv \"$work\" \"$out/daily-$stamp\"\necho \"backup verified: daily-$stamp\"\nnow=\"$(date -u +%s)\"\ndaily=0\nweekly=0\nwhile IFS= read -r name; do\n  [[ \"$name\" =~ ^daily-[0-9]{8}T[0-9]{6}Z$ ]] || continue\n  day=\"${name:6:8}\"\n  if (( (now - $(date -u -d \"$day\" +%s)) / 86400 <= 35 )); then\n    if (( daily < KEEP_DAILY )); then daily=$((daily + 1)); continue; fi\n    if [[ \"$(date -u -d \"$day\" +%u)\" == 7 ]] && (( weekly < KEEP_WEEKLY )); then weekly=$((weekly + 1)); continue; fi\n  fi\n  rm -rf -- \"${out:?}/$name\"\n  echo \"pruned: $name\"\ndone < <(find \"$out\" -mindepth 1 -maxdepth 1 -type d -name 'daily-*' -printf '%f\\n' | sort -r)\n"
                 ],
                 "env": [
                   {
@@ -71,6 +71,10 @@
                   {
                     "name": "MEDIA_DIR",
                     "value": "/media"
+                  },
+                  {
+                    "name": "BACKUP_KEY",
+                    "value": "/backup-key/backup-public.asc"
                   },
                   {
                     "name": "KEEP_DAILY",
@@ -113,6 +117,11 @@
                     "readOnly": true
                   },
                   {
+                    "mountPath": "/backup-key",
+                    "name": "backup-key",
+                    "readOnly": true
+                  },
+                  {
                     "mountPath": "/tmp",
                     "name": "tmp"
                   }
@@ -132,6 +141,13 @@
                 "hostPath": {
                   "path": "${PRIVATE_MEDIA_PATH}",
                   "type": "Directory"
+                }
+              },
+              {
+                "name": "backup-key",
+                "configMap": {
+                  "name": "abastevo-backup-key",
+                  "optional": true
                 }
               },
               {

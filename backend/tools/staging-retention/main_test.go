@@ -3,11 +3,14 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"image/jpeg"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func TestSyntheticTransferIsBoundedDecodableAndDistinct(t *testing.T) {
@@ -55,6 +58,14 @@ func TestFailureClassificationNeverLogsSignedURL(t *testing.T) {
 	got := safeFailure(e)
 	if strings.Contains(got, "private") || strings.Contains(got, "test.invalid") {
 		t.Fatal("private diagnostic leaked")
+	}
+}
+
+// The registry ends after twelve months (B-BR-C03): an old manifest has no
+// receipt left. The inspection stops without a proof and says why.
+func TestAnEndedReceiptIsNamed(t *testing.T) {
+	if got := safeFailure(fmt.Errorf("inspect: %w", pgx.ErrNoRows)); got != "receipt_absent_or_past_12_months" {
+		t.Fatal(got)
 	}
 }
 func TestAllFiveSyntheticObjectsHaveDistinctBytes(t *testing.T) {

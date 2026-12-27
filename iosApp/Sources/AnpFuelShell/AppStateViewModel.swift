@@ -896,7 +896,9 @@ public final class AppStateViewModel: ObservableObject {
     public func loginWithAccountKey(_ rawKey: String) {
         let flow = authFlow
         accountAccess.clearError()
+        guard !isAuthWorking else { return }
         guard AccountInput.isAccountKey(rawKey) else { return accountAccess.show(.invalidKeyFormat) }
+        guard !isOfflineSimulation else { return accountAccess.show(.offline) }
         runAuth({ flow.loginWithKey(rawKey: rawKey) }) { viewModel, result in
             switch result {
             case .ok:
@@ -1224,7 +1226,8 @@ public final class AppStateViewModel: ObservableObject {
         }
         guard let items = identity.enqueueReview(drafts) else {
             if let photo { photoFlow.discard(id: photo.photoId) }
-            return .failure(AppValidationError(String(localized: "capture.queue_failed")))
+            let retry = String(localized: "android.capture_retry_guidance")
+            return .failure(AppValidationError(String(format: String(localized: "android.capture_submit_failed"), retry)))
         }
         return .success(items)
     }
@@ -1661,6 +1664,10 @@ public final class AppStateViewModel: ObservableObject {
                 nowMillis: now, in: scope
             )
             setSavedMap(saved, scope: scope)
+            guard scope == currentSavedMapScope else { return }
+            savedMapMessage = saved.hasStation(id)
+                ? String(localized: "android.map25_msg_favorite_saved")
+                : String(localized: "android.map25_msg_favorite_removed")
         } catch let error as SavedMapError {
             savedMapMessage = error == .invalidRecord ? String(localized: "map.saved.favorite_failed") : error.savedMessage
         } catch {

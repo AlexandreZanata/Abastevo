@@ -57,15 +57,20 @@ log "postgis: $POSTGIS"
 
 API_PID=""
 LOGFILE="$(mktemp)"
+BODY="$(mktemp)"
 SEED_IDS=()
 cleanup() {
     if [[ -n "${API_PID:-}" ]]; then
         kill "$API_PID" 2>/dev/null || true
     fi
     db "DELETE FROM directory_stations WHERE id::text LIKE 'c0000000-0000-4000-8000-%';" >/dev/null 2>&1 || true
-    rm -f "$LOGFILE"
+    rm -f "$LOGFILE" "$BODY"
 }
 trap cleanup EXIT
+
+status() {
+    curl -sS -o "$BODY" -w '%{http_code}' "$@" 2>/dev/null || true
+}
 
 log "seeding synthetic rehearsal stations"
 db "INSERT INTO directory_stations (id, display_name, municipality_code, state) VALUES ('c0000000-0000-4000-8000-000000000001','Rehearsal Station 1','3550308','SP'),('c0000000-0000-4000-8000-000000000002','Rehearsal Station 2','3304557','RJ') ON CONFLICT (id) DO NOTHING;" >/dev/null
@@ -80,31 +85,29 @@ export ANPFUEL_DATABASE_URL="postgres://$DB_USER:$DB_PASSWORD@127.0.0.1:5434/$DB
 "$BIN" >"$LOGFILE" 2>&1 &
 API_PID=$!
 for _ in $(seq 1 30); do
-    if curl -sS --max-time 2 "http://$ADDR/health/live" >/dev/null 2>&1; then
-        break
-    fi
+    [[ "$(status --max-time 2 "http://$ADDR/health/live")" != "200" ]] || break
     sleep 1
 done
-curl -sS --max-time 5 "http://$ADDR/health/live" >/dev/null || refuse "api did not boot"
-curl -sS --max-time 5 "http://$ADDR/health/ready" >/dev/null || refuse "api not ready (DB down?)"
+[[ "$(status --max-time 5 "http://$ADDR/health/live")" == "200" ]] || refuse "api did not boot"
+[[ "$(status --max-time 5 "http://$ADDR/health/ready")" == "200" ]] || refuse "api not ready (DB down?)"
 log "api boot ok"
 
 check() {
     local desc="$1" want="$2"
     shift 2
     local code
-    code="$(curl -sS -o /tmp/rehearse-body.json -w "%{http_code}" --max-time 10 "$@" 2>/dev/null || echo "000")"
-    [[ "$code" == "$want" ]] || refuse "$desc: got $code want $want ($(cat /tmp/rehearse-body.json 2>/dev/null))"
+    code="$(status --max-time 10 "$@")"
+    [[ "$code" == "$want" ]] || refuse "$desc: got $code want $want ($(cat "$BODY"))"
     log "$desc: $code ok"
 }
 
 check "search" 200 "http://$ADDR/v1/stations?q=Rehearsal&limit=20"
-python3 -c "import json; d=json.load(open('/tmp/rehearse-body.json')); ids=[i.get('station_id','') for i in d.get('items',[])]; assert 'c0000000-0000-4000-8000-000000000001' in ids, ids"
+python3 -c "import json,sys; d=json.load(open(sys.argv[1])); ids=[i.get('station_id','') for i in d.get('items',[])]; assert 'c0000000-0000-4000-8000-000000000001' in ids, ids" "$BODY"
 check "detail" 200 "http://$ADDR/v1/stations/$STATION"
 check "prices" 200 "http://$ADDR/v1/stations/$STATION/prices?fuel_product=GASOLINE_REGULAR"
-python3 - <<'PY'
-import json
-d = json.load(open('/tmp/rehearse-body.json'))
+python3 - "$BODY" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
 for g in d.get('items', []):
     off = g.get('official')
     com = g.get('community')

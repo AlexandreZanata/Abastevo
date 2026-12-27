@@ -9,6 +9,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -107,7 +108,8 @@ func Open(ctx context.Context, dsn string, opts Options) (*Pool, error) {
 	}
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
-		return nil, fmt.Errorf("database: parse dsn: %w", err)
+		// The parser quotes the address, the login and the database name.
+		return nil, errors.New("database: invalid dsn")
 	}
 	cfg.MaxConns = opts.MaxConns
 	cfg.MinConns = opts.MinConns

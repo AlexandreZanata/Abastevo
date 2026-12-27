@@ -7,16 +7,19 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.data.local.AnpFuelDatabase
 import com.anpfuel.data.local.map.MapGenerationEntity
 import com.anpfuel.data.local.map.MapPackageEntity
-import java.security.KeyPairGenerator
 import java.security.Signature
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MapPersistenceInstrumentedTest {
+    @get:Rule val signingKey = MapEd25519TestKey()
+
     @Test
     fun roomMapTablesAndEd25519ProviderWorkOnDevice() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -36,17 +39,14 @@ class MapPersistenceInstrumentedTest {
             db.close()
         }
 
-        val keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+        val keys = signingKey.pair
         val message = "abastevo-map-instrumented".toByteArray()
         val signature = Signature.getInstance("Ed25519").run {
             initSign(keys.private)
             update(message)
             sign()
         }
-        assertTrue(Signature.getInstance("Ed25519").run {
-            initVerify(keys.public)
-            update(message)
-            verify(signature)
-        })
+        assertTrue(signingKey.verify(message, signature))
+        assertFalse(signingKey.verify("different-map".toByteArray(), signature))
     }
 }

@@ -206,8 +206,8 @@ func TestASheetThatWaitsForReviewDescribesNobody(t *testing.T) {
 	broken := gasWorkbook(t, pastWeek, []gasRow{{1, "GAS UM LTDA", "", "CUIABÁ"}, {2, "GAS DOIS LTDA", "", "CUIABÁ"}})
 	broken = replaceSheet(t, broken, strings.Replace(sheetOf(t, broken), "102.5", "-", 1)) // Half of the rows are refused.
 	for range 2 {
-		if err := weeklyWorkbook(t, pool, pastWeek, broken, nil); err != nil {
-			t.Fatal(err)
+		if err := weeklyWorkbook(t, pool, pastWeek, broken, nil); err == nil || !strings.Contains(err.Error(), "refused: quarantine-share") {
+			t.Fatalf("the refusal was hidden: %v", err)
 		}
 	}
 	if n := count(t, pool, "SELECT count(*) FROM official_current_revisions"); n != 0 {

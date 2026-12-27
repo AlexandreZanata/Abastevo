@@ -17,4 +17,12 @@ data class WeekPickerUiState(
     val pendingWeekSelection: SurveyWeekCatalogEntry? = null,
     val pendingSelectionMode: SurveyWeekSelectionMode? = null,
     val pendingDownloadOnly: Boolean = false,
-)
+    val pendingLocalWeek: SurveyWeek? = null,
+) {
+    val localWeeks: List<SurveyWeek>
+        get() = if (catalogError != null && !isLoadingCatalog) {
+            downloadedWeeks.sortedByDescending { it.endDate }
+        } else {
+            emptyList()
+        }
+}

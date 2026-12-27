@@ -2,7 +2,6 @@
 <resources>
     <!-- EMP-IDN-017: existing-account invitation consent and server acknowledgements. -->
     <string name="enterprise_invitation_entry">Join a company</string>
-    <string name="enterprise_invitation_entry_hint">Check your companies, use an invite or apply for the free pilot.</string>
     <string name="enterprise_invitation_title">Abastevo Empresas</string>
     <string name="enterprise_invitation_intro">Enter the code or paste the link the company administrator sent you.</string>
     <string name="enterprise_invitation_account_required">Sign in to your personal Abastevo account to view and decide on the invite.</string>

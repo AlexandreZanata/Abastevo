@@ -155,7 +155,8 @@ func GrantConsent(ctx context.Context, p ConsentPorts, caller Caller, dto GrantD
 // stops at this receipt and owned training-asset deletion is
 // requested. Revoking absent consent establishes the baseline;
 // repeating the stored revocation converges without a duplicate
-// purge signal; stale revisions refuse.
+// purge signal; stale revisions refuse. The receipt names the revision
+// the owner sent, which is how a client matches it.
 func RevokeConsent(ctx context.Context, p ConsentPorts, caller Caller, dto RevokeDTO) (ConsentResult, error) {
 	if strings.TrimSpace(caller.ContributorID) == "" {
 		return ConsentResult{}, ErrUnauthorized
@@ -178,7 +179,7 @@ func RevokeConsent(ctx context.Context, p ConsentPorts, caller Caller, dto Revok
 	}
 	if receipt.Replayed {
 		return ConsentResult{
-			State: next.State, Revision: next.Revision,
+			State: next.State, Revision: dto.Revision,
 			TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt, Replayed: true,
 		}, nil
 	}
@@ -186,12 +187,12 @@ func RevokeConsent(ctx context.Context, p ConsentPorts, caller Caller, dto Revok
 		return ConsentResult{}, err
 	} else if replayed {
 		return ConsentResult{
-			State: next.State, Revision: next.Revision,
+			State: next.State, Revision: dto.Revision,
 			TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt, Replayed: true,
 		}, nil
 	}
 	return ConsentResult{
-		State: next.State, Revision: next.Revision,
+		State: next.State, Revision: dto.Revision,
 		TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt,
 		DeleteOwnedTrainingAssets: true,
 	}, nil
@@ -199,7 +200,9 @@ func RevokeConsent(ctx context.Context, p ConsentPorts, caller Caller, dto Revok
 
 // Status returns the caller's own consent view. Callers only ever
 // address their own row, so there is no cross-owner oracle: absent
-// consent is default OFF.
+// consent is default OFF. Clients decide with the revision after this
+// one, so it stops one short of the last they may send: a withdrawal
+// is always in range.
 func ReadConsent(ctx context.Context, p ConsentPorts, caller Caller) (ConsentView, error) {
 	if strings.TrimSpace(caller.ContributorID) == "" {
 		return ConsentView{}, ErrUnauthorized
@@ -213,7 +216,7 @@ func ReadConsent(ctx context.Context, p ConsentPorts, caller Caller) (ConsentVie
 	}
 	out := ConsentView{
 		State: stored.State, TermsVersion: stored.TermsVersion, TermsDigest: stored.TermsDigest,
-		Revision: stored.Revision, DecidedAt: stored.DecidedAt,
+		Revision: min(stored.Revision, domain.MaxConsentRevision-1), DecidedAt: stored.DecidedAt,
 	}
 	if stored.State == domain.StateGranted &&
 		stored.TermsVersion == p.Terms.CurrentVersion() &&

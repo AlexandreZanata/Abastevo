@@ -16,6 +16,8 @@ import com.anpfuel.app.ui.notifications.NotificationTextFormatter
 import com.anpfuel.data.notification.PriceDropNotificationChannel
 import com.anpfuel.domain.notification.AppNotification
 import com.anpfuel.domain.notification.AppNotificationContent
+import com.anpfuel.domain.notification.AccountNotificationShownStore
+import com.anpfuel.domain.notification.NotificationOwner
 import com.anpfuel.domain.notification.SystemNotificationPoster
 import com.anpfuel.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -36,31 +38,32 @@ class SystemNotificationPosterImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val preferences: UserPreferencesRepository,
     private val priceAlertChannel: PriceDropNotificationChannel,
+    private val accountNotices: AccountNotificationShownStore,
 ) : SystemNotificationPoster {
 
     override fun canPost(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    override suspend fun postAccount(notification: AppNotification) {
+    override suspend fun postAccount(owner: NotificationOwner, notification: AppNotification) {
         val localized = localizedContext()
         ensureAccountChannel(localized)
         val text = NotificationTextFormatter.format(localized, notification.content, localized.resources.configuration.locales[0])
         val report = (notification.content as? AppNotificationContent.HelpdeskReply)?.reportId
         post(
             localized, ACCOUNT_CHANNEL_ID, notification.id.hashCode(), text.title, text.body,
-            opens = report?.let(::openReport) ?: openNotifications(),
+            opens = report?.let(::openReport) ?: openNotifications(), owner = owner,
         )
     }
 
-    override suspend fun postAccountSummary(moreCount: Int) {
+    override suspend fun postAccountSummary(owner: NotificationOwner, moreCount: Int) {
         val localized = localizedContext()
         ensureAccountChannel(localized)
         post(
             localized, ACCOUNT_CHANNEL_ID, SUMMARY_ID,
             localized.getString(R.string.notifications_screen_title),
             localized.resources.getQuantityString(R.plurals.notifications_more_updates, moreCount, moreCount),
-            opens = openNotifications(),
+            opens = openNotifications(), owner = owner,
         )
     }
 
@@ -91,6 +94,7 @@ class SystemNotificationPosterImpl @Inject constructor(
         body: String,
         opens: PendingIntent,
         expiresAtMillis: Long? = null,
+        owner: NotificationOwner? = null,
     ) {
         if (!canPost()) return
         val timeLeft = expiresAtMillis?.let { it - System.currentTimeMillis() }
@@ -105,8 +109,10 @@ class SystemNotificationPosterImpl @Inject constructor(
                 .setContentIntent(opens)
             // An alert that is over leaves the shade by itself.
             if (timeLeft != null) builder.setTimeoutAfter(timeLeft)
+            val notification = builder.build()
             try {
-                NotificationManagerCompat.from(localized).notify(id, builder.build())
+                val publish = { NotificationManagerCompat.from(localized).notify(id, notification) }
+                if (owner == null) publish() else accountNotices.postIfCurrent(owner, publish)
             } catch (_: SecurityException) {
                 // The permission may be revoked between the check and the post.
             }
@@ -145,7 +151,7 @@ class SystemNotificationPosterImpl @Inject constructor(
     }
 
     companion object {
-        const val ACCOUNT_CHANNEL_ID = "account_updates"
+        const val ACCOUNT_CHANNEL_ID = com.anpfuel.data.local.notifications.LocalNotificationStore.ACCOUNT_CHANNEL_ID
         private const val SUMMARY_ID = 0x4E4F5449
         private const val OPEN_REQUEST_CODE = 0x4E54
     }

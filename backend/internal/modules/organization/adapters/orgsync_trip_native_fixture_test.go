@@ -38,6 +38,18 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// Native fixtures use the real maintenance adapter when checking vehicle
+// availability. Grant the disposable role only the columns required for holds.
+// The runtime still enforces organization scope and row security.
+func nativeTripReviewGrants(t *testing.T, x tripState) {
+	t.Helper()
+	tripReviewGrants(t, x.f)
+	role := pgx.Identifier{x.f.RuntimeRole}.Sanitize()
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT (org_id,asset_id,id,hold_started_at,hold_ended_at) ON public.org_work_orders TO "+role); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestTripNativeSourceFixture is an opt-in actual default enterprise runtime
 // (real account, identity, device contact, signed reference feed and signed
 // intake with the trip owners of EMP-TRIP-002/003/004) for the Android API 36
@@ -61,7 +73,7 @@ func TestTripNativeSourceFixture(t *testing.T) {
 	}
 	x := tripFixtureOn(t, selfIntakeFixture(t))
 	x.f.GrantReferenceFeed(t)
-	tripReviewGrants(t, x.f)
+	nativeTripReviewGrants(t, x)
 	role := pgx.Identifier{x.f.RuntimeRole}.Sanitize()
 	if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT ON org_trip_events,org_trip_held_events TO "+role); err != nil {
 		t.Fatal(err)

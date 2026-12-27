@@ -33,6 +33,7 @@ object SavedModule {
     @Provides fun getTrip(store: SavedPrivateStore, owners: SavedOwnerResolver) = GetSavedTripUseCase(store, owners)
     @Provides fun importExchange(store: SavedPrivateStore, owners: SavedOwnerResolver) = ImportExchangeUseCase(store, owners)
     @Provides fun exportExchange(store: SavedPrivateStore, owners: SavedOwnerResolver) = ExportExchangeUseCase(store, owners)
-    @Provides @Singleton
+    // The live acquisition belongs to one foreground service instance.
+    @Provides
     fun trackRecording(store: SavedPrivateStore, owners: SavedOwnerResolver) = TrackRecordingUseCase(store, owners)
 }

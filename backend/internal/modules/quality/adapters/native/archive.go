@@ -15,6 +15,7 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -29,6 +30,17 @@ const resourcePrefix = "/anp/pt-br/centrais-de-conteudo/dados-abertos/arquivos/p
 
 var archiveName = regexp.MustCompile(`^pmqc_([0-9]{4})(?:_([0-9]{2}))?\.zip$`)
 var memberName = regexp.MustCompile(`^(?:([0-9]{4})/)?PMQC_([0-9]{4})_([0-9]{2})\.(csv|json)$`)
+
+// isDocument tells a text for people from data. A name that looks like the file
+// of a month is not a document, whatever its extension.
+func isDocument(name string) bool {
+	base := strings.ToLower(path.Base(name))
+	extension := path.Ext(base)
+	if path.IsAbs(name) || path.Clean(name) != name || strings.HasPrefix(name, "../") || strings.Contains(name, `\`) || base == extension || strings.HasPrefix(base, "pmqc_") {
+		return false
+	}
+	return slices.Contains([]string{".pdf", ".txt", ".doc", ".docx", ".odt", ".rtf"}, extension)
+}
 
 func refused(code string) error { return errors.New("quality native: " + code) }
 
@@ -108,9 +120,17 @@ func boundedDirectory(f *os.File, size int64) (int, error) {
 }
 
 type archive struct {
-	file    *os.File
-	csv     map[string]*zip.File
-	entries []application.InventoryEntry
+	file      *os.File
+	csv       map[string]*zip.File
+	entries   []application.InventoryEntry
+	documents int
+}
+
+// Contents is what one official archive holds: a CSV for each month, and the
+// number of documents that were left alone.
+type Contents struct {
+	Months    []application.InventoryEntry
+	Documents int
 }
 
 func openArchive(ctx context.Context, filename string, id prepared.InputIdentity, resource string) (*archive, error) {
@@ -157,7 +177,11 @@ func openArchive(ctx context.Context, filename string, id prepared.InputIdentity
 		}
 		name := entry.Name
 		parts := memberName.FindStringSubmatch(name)
-		if len(name) > 256 || parts == nil || seen[name] || !entry.Mode().IsRegular() || entry.Flags&1 != 0 || (entry.Method != zip.Store && entry.Method != zip.Deflate) || parts[2] != year || (parts[1] != "" && parts[1] != year) || parts[3] < "01" || parts[3] > "12" || (month != "" && parts[3] != month) {
+		document := isDocument(name)
+		if len(name) > 256 || (parts == nil && !document) || seen[name] || !entry.Mode().IsRegular() || entry.Flags&1 != 0 || (entry.Method != zip.Store && entry.Method != zip.Deflate) {
+			return nil, refused("ZIP member shape")
+		}
+		if !document && (parts[2] != year || (parts[1] != "" && parts[1] != year) || parts[3] < "01" || parts[3] > "12" || (month != "" && parts[3] != month)) {
 			return nil, refused("ZIP member shape")
 		}
 		seen[name] = true
@@ -167,6 +191,10 @@ func openArchive(ctx context.Context, filename string, id prepared.InputIdentity
 		total += entry.UncompressedSize64
 		if entry.CompressedSize64 > uint64(id.Bytes) {
 			return nil, refused("ZIP compressed budget")
+		}
+		if document {
+			a.documents++
+			continue
 		}
 		if parts[4] != "csv" {
 			continue
@@ -188,14 +216,15 @@ func openArchive(ctx context.Context, filename string, id prepared.InputIdentity
 }
 
 // Inventory verifies the exact parent archive and returns each monthly CSV as a
-// distinct edition. Unused JSON members are shape/budget checked, never imported.
-func Inventory(ctx context.Context, filename string, id prepared.InputIdentity, resource string) ([]application.InventoryEntry, error) {
+// distinct edition. Unused JSON members and documents are shape/budget checked,
+// never imported.
+func Inventory(ctx context.Context, filename string, id prepared.InputIdentity, resource string) (Contents, error) {
 	a, e := openArchive(ctx, filename, id, resource)
 	if e != nil {
-		return nil, e
+		return Contents{}, e
 	}
 	defer a.file.Close()
-	return a.entries, nil
+	return Contents{Months: a.entries, Documents: a.documents}, nil
 }
 
 func (a *archive) extract(ctx context.Context, name, edition, destination string) (prepared.InputIdentity, error) {

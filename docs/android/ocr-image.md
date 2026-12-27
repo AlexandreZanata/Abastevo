@@ -92,6 +92,17 @@ Play-Services release APK 4,048,037 bytes, below 15 MB. The size build passed
 release compilation/R8/vital lint. Subsequent pure association corrections are
 covered by the final native debug run; their next release build is part of PC03.
 
+**B-BR-PC02-INIT-01.** Starting the application does not initialize ML Kit. The first
+photo, receipt, model preparation or live board request initializes the SDK on a worker
+thread with the application context, before creating a recognizer. The SDK is shared
+within the process. Each request or camera session owns and closes its own recognizer.
+Keep ML Kit component discovery in both the application and the standalone data tests.
+
+**BUC-PC02-INIT-01.** A photo and live preview can start together. Neither client may be
+constructed before initialization completes. Closing the camera while initialization
+runs must not block the UI or leak its recognizer. If initialization fails, do not
+start recognition or claim model readiness. Existing retry and manual entry remain available.
+
 Selected regression validation: 34 unit tests passed across spatial association,
 portable money/parser and fuel-wire mapping; native private-corpus and synthetic
 pixel/corrupt tests passed on POCO. Mobile static/import/no-background-tracking

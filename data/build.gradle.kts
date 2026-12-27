@@ -10,6 +10,9 @@ android {
     compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
+        buildConfigField("boolean", "STATION_FEEDBACK_OFFLINE_ENABLED", providers.gradleProperty("stationFeedbackOfflineEnabled").orElse("false").get().toBooleanStrict().toString())
+        buildConfigField("boolean", "ENTERPRISE_NOTICE_COUNT_ENABLED", providers.gradleProperty("enterpriseNoticeCountEnabled").orElse("false").get().toBooleanStrict().toString())
+        buildConfigField("boolean", "ENTERPRISE_RETURNS_ENABLED", providers.gradleProperty("enterpriseReturnsEnabled").orElse("false").get().toBooleanStrict().toString())
         buildConfigField("boolean", "QUALITY_CACHE_ENABLED", providers.gradleProperty("qualityCacheEnabled").orElse("true").get().toBooleanStrict().toString())
         buildConfigField("boolean", "QUALITY_OUTBOX_ENABLED", providers.gradleProperty("qualityOutboxEnabled").orElse("true").get().toBooleanStrict().toString())
         // EMP-OFFL-005 capability flag (EDR-267): attachment capture and upload stay off until real receipts are
@@ -19,12 +22,14 @@ android {
         // Debug-only loopback proof origin switch. Release builds and
         // default debug builds keep the explicit staging origin.
         buildConfigField("boolean", "MAP_API_LOCAL_PROOF", providers.gradleProperty("mapApiLocalProof").orElse("false").get().toBooleanStrict().toString())
+        buildConfigField("boolean", "API_LOCAL_TLS_PROOF", providers.gradleProperty("apiLocalTlsProof").orElse("false").get().toBooleanStrict().toString())
         // Map distribution origin/keys are build-time operational config;
         // empty means "not configured" (UI shows the pending state, never a
         // fake download). Keys are public verification keys only. The region
         // is an optional default: the app resolves the opened city's region
         // at runtime.
         buildConfigField("String", "MAP_DIST_BASE_URL", "\"${providers.gradleProperty("mapDistBaseUrl").orElse("").get()}\"")
+        buildConfigField("boolean", "MAP_STATIC_OVERLAY_ENABLED", providers.gradleProperty("mapStaticOverlayEnabled").orElse("false").get().toBooleanStrict().toString())
         buildConfigField("String", "MAP_DIST_REGION", "\"${providers.gradleProperty("mapDistRegion").orElse("").get()}\"")
         buildConfigField("String", "MAP_DIST_KEYS", "\"${providers.gradleProperty("mapDistKeys").orElse("").get()}\"")
         minSdk = libs.versions.minSdk.get().toInt()

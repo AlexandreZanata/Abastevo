@@ -83,6 +83,20 @@ VALUES (gen_random_uuid(),'f0000000-0000-4000-8000-000000000002','f0000000-0000-
 			t.Fatal(c)
 		}
 	}
+	// A delisted station is not in the sample (B-BR-D13): with four listed ones
+	// left the city is not offered, until the fifth is active again.
+	for _, step := range []struct {
+		status string
+		cities int
+	}{{"suspended", 3}, {"active", 4}, {"revoked", 3}, {"active", 4}} {
+		if _, err := f.Admin.Exec(ctx, `UPDATE directory_stations SET status=$1 WHERE id=(SELECT min(id::text)::uuid FROM directory_stations WHERE municipality_code='5108402')`, step.status); err != nil {
+			t.Fatal(err)
+		}
+		fresh := app.Service{Store: s.Store, Billing: p, Now: s.Now}
+		if list, err := fresh.Catalog(ctx); err != nil || len(list) != step.cities {
+			t.Fatalf("catalog with a station %s: %v, %v", step.status, list, err)
+		}
+	}
 	request := app.Request{City: "5103403", Revision: revision, Brand: "Rádio Centro", Liters: 50}
 	if _, err = s.Edition(ctx, owner, request); !errors.Is(err, domain.ErrInactive) {
 		t.Fatal(err)

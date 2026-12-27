@@ -316,6 +316,20 @@ func (q *Queries) EraseSelectedRecords(ctx context.Context, arg EraseSelectedRec
 	return err
 }
 
+const eraseSnapshot = `-- name: EraseSnapshot :exec
+DELETE FROM cloud_snapshots WHERE account_id=$1 AND snapshot_id=$2
+`
+
+type EraseSnapshotParams struct {
+	AccountID  pgtype.UUID `json:"account_id"`
+	SnapshotID pgtype.UUID `json:"snapshot_id"`
+}
+
+func (q *Queries) EraseSnapshot(ctx context.Context, arg EraseSnapshotParams) error {
+	_, err := q.db.Exec(ctx, eraseSnapshot, arg.AccountID, arg.SnapshotID)
+	return err
+}
+
 const erasedID = `-- name: ErasedID :one
 SELECT EXISTS(SELECT 1 FROM cloud_erased_ids WHERE account_id=$1 AND dataset=$2 AND id=$3)
 `
@@ -537,6 +551,17 @@ func (q *Queries) GetState(ctx context.Context, accountID pgtype.UUID) (CloudSta
 	return i, err
 }
 
+const hasSnapshots = `-- name: HasSnapshots :one
+SELECT EXISTS(SELECT 1 FROM cloud_snapshots WHERE account_id=$1)
+`
+
+func (q *Queries) HasSnapshots(ctx context.Context, accountID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasSnapshots, accountID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const insertSnapshot = `-- name: InsertSnapshot :one
 INSERT INTO cloud_snapshots(account_id,snapshot_id,revision,epoch,consent_revision,byte_size,checksum,status,object_key)
 VALUES($1::uuid,$2::uuid,$3::bigint,$4::bigint,$5::bigint,$6::bigint,$7::text,'PENDING',$8::text)
@@ -592,6 +617,17 @@ func (q *Queries) InsertSnapshot(ctx context.Context, arg InsertSnapshotParams) 
 		&i.VerifiedAt,
 	)
 	return i, err
+}
+
+const isDeletedAccount = `-- name: IsDeletedAccount :one
+SELECT EXISTS(SELECT 1 FROM accounts WHERE id=$1 AND status='deleted')
+`
+
+func (q *Queries) IsDeletedAccount(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isDeletedAccount, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const listChanges = `-- name: ListChanges :many
@@ -1234,4 +1270,40 @@ func (q *Queries) SetConsent(ctx context.Context, arg SetConsentParams) (SetCons
 		&i.ConsentRevision,
 	)
 	return i, err
+}
+
+const snapshotsToErase = `-- name: SnapshotsToErase :many
+SELECT snapshot_id,object_key FROM cloud_snapshots WHERE account_id=$1 AND (status<>'PENDING' OR created_at<clock_timestamp()-interval '1 minute') ORDER BY snapshot_id LIMIT $2
+`
+
+type SnapshotsToEraseParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	Limit     int32       `json:"limit"`
+}
+
+type SnapshotsToEraseRow struct {
+	SnapshotID pgtype.UUID `json:"snapshot_id"`
+	ObjectKey  string      `json:"object_key"`
+}
+
+// An upload that the deletion interrupted may still write its object, so its
+// row waits longer than the ten seconds that a store may take.
+func (q *Queries) SnapshotsToErase(ctx context.Context, arg SnapshotsToEraseParams) ([]SnapshotsToEraseRow, error) {
+	rows, err := q.db.Query(ctx, snapshotsToErase, arg.AccountID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SnapshotsToEraseRow
+	for rows.Next() {
+		var i SnapshotsToEraseRow
+		if err := rows.Scan(&i.SnapshotID, &i.ObjectKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

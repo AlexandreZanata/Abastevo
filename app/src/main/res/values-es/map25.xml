@@ -20,6 +20,7 @@
     <string name="map25_record_stop_save">Detener y guardar</string>
     <string name="map25_record_discard">Descartar</string>
     <string name="map25_recording_active">Grabando: %1$d puntos guardados</string>
+    <string name="map25_recording_interrupted">Grabación interrumpida: %1$d puntos guardados. Guárdala o descártala.</string>
     <string name="map25_recording_channel">Grabación de viaje</string>
     <string name="map25_recording_notification">Grabando un viaje</string>
     <string name="map25_recording_stop">Detener</string>
@@ -30,7 +31,9 @@
     <string name="map25_msg_import_already">Este mismo archivo ya se importó.</string>
     <string name="map25_msg_import_nothing_new">Nada nuevo en este archivo; se conservaron los elementos existentes.</string>
     <string name="map25_msg_export_done">Archivo guardado.</string>
+    <string name="map25_msg_export_too_large">Estos elementos generan un archivo demasiado grande para volver a importarlo. Exporta los viajes uno por uno.</string>
     <string name="map25_msg_recording_saved">Viaje guardado.</string>
+    <string name="map25_msg_recording_full">La grabación terminó con %1$d puntos, el máximo de un viaje. El viaje se guardó.</string>
     <string name="map25_msg_recording_discarded">Grabación descartada.</string>
     <string name="map25_msg_quota">Límite alcanzado (%1$d lugares, %2$d viajes). Elimina algo primero; no se quitó nada automáticamente.</string>
     <string name="map25_msg_nothing_to_export">Nada que exportar.</string>

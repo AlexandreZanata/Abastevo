@@ -111,7 +111,8 @@ func projectAcceptedStationName(ctx context.Context, q *directory.Queries, stati
 }
 
 // ProjectLatestSourceFacts resolves fresh eligible evidence while holding the
-// station lock. Retried jobs cannot become tied to superseded source rows.
+// station lock. Retried jobs cannot become tied to superseded source rows. A station
+// whose city was corrected by hand keeps its name and address.
 func (c RegistryCanonicalizer) ProjectLatestSourceFacts(ctx context.Context, stationID string) error {
 	station, err := mustUUID(stationID)
 	if err != nil {
@@ -126,11 +127,11 @@ func (c RegistryCanonicalizer) ProjectLatestSourceFacts(ctx context.Context, sta
 	if _, err := q.LockStationFacts(ctx, station); err != nil {
 		return err
 	}
-	assertion, err := q.LatestStationFactAssertion(ctx, station)
-	if err != nil {
+	latest, err := q.LatestStationFactAssertion(ctx, station)
+	if err != nil || latest.OtherCity {
 		return err
 	}
-	if err := projectSourceFacts(ctx, q, station, assertion); err != nil {
+	if err := projectSourceFacts(ctx, q, station, latest.ID); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

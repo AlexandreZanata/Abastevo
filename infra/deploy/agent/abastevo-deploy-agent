@@ -202,6 +202,8 @@ if [[ "$ABASTEVO_APPLY" == "1" ]]; then
         || fail "missing apply orchestration: $ABASTEVO_LIBDIR/apply.sh"
     # shellcheck source=infra/deploy/agent/apply.sh
     . "$ABASTEVO_LIBDIR/apply.sh"
+    # In every run: a month without releases must not keep the old dumps.
+    [[ "$COMMAND" != "plan" ]] || apply_prune_backups || log "old database dumps were not removed"
 fi
 
 if [[ "$COMMAND" == "baseline" ]]; then

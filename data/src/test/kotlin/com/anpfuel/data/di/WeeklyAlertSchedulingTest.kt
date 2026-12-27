@@ -122,6 +122,49 @@ class WeeklyAlertSchedulingTest {
         verify(exactly = 1) { scheduler.enqueuePriceDropEvaluation() }
     }
 
+    private fun pendingStationDetail() {
+        survey.markSummaryImported(Instant.EPOCH)
+        coEvery { gateway.importStationDetail(any()) } answers {
+            survey.markStationImported(Instant.EPOCH)
+            PriceTableImported.Payload(survey.id, PriceTableType.STATION_DETAIL, 1)
+        }
+    }
+
+    @Test
+    fun completingStationDetailWithoutActivationDoesNotScheduleWeeklyAlerts() = runTest {
+        pendingStationDetail()
+
+        val result = sync(SyncRequestSource.MANUAL, week, listOf(summary, stations))
+
+        assertEquals(SyncJobOutcome.SUCCESS, result.outcome)
+        assertEquals(result.events, published)
+        assertEquals(listOf(PriceTableType.STATION_DETAIL), published.filterIsInstance<PriceTableImported>().map { it.payload.tableType })
+        verify(exactly = 0) { scheduler.enqueuePriceDropEvaluation() }
+    }
+
+    @Test
+    fun completingStationDetailDuringWeekActivationRechecksVehiclesOnce() = runTest {
+        pendingStationDetail()
+        var saved = UserPreferences(activeSurveyWeek = SurveyWeek.fromIsoDates("2026-11-15", "2026-11-21"))
+        val evaluated = mutableListOf<SurveyWeek?>()
+        coEvery { preferences.getPreferences() } answers { saved }
+        coEvery { preferences.selectSurveyWeek(any()) } answers {
+            saved.copy(activeSurveyWeek = firstArg()).also { saved = it }
+        }
+        every { scheduler.enqueuePriceDropEvaluation() } answers { evaluated += saved.activeSurveyWeek }
+        val select = UseCaseModule.provideSelectWeekAndSyncUseCase(
+            UseCaseModule.provideSelectSurveyWeekUseCase(preferences, mockk(relaxUnitFun = true)),
+            sync,
+        )
+        val entry = SurveyWeekCatalogEntry.create(week, summary.sourceUrl, stations.sourceUrl)
+
+        select(entry, SurveyWeekSelectionMode.SPECIFIC)
+
+        assertEquals(SyncJobOutcome.SUCCESS, published.filterIsInstance<SyncJobCompleted>().single().payload.outcome)
+        assertEquals(listOf(week), evaluated)
+        verify(exactly = 1) { scheduler.enqueuePriceDropEvaluation() }
+    }
+
     @Test
     fun automaticSelectionRechecksVehicleAfterHomeImportedTheLatestWeekWithoutActivatingIt() = runTest {
         val previous = SurveyWeek.fromIsoDates("2026-11-15", "2026-11-21")

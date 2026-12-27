@@ -1,0 +1,16 @@
+<resources>
+    <string name="account_archive_title">Exportar mis datos</string>
+    <string name="account_archive_request">Solicitar una copia</string>
+    <string name="account_archive_hint">Obtén un archivo JSON privado de tu cuenta. Guárdalo en un lugar seguro.</string>
+    <string name="account_archive_pending">Tu copia se está preparando. Vuelve a consultar en unos instantes.</string>
+    <string name="account_archive_ready">Tu copia está lista. Caduca 24 horas después de su creación. Elige un lugar seguro.</string>
+    <string name="account_archive_failed">No se pudo preparar tu copia. Puedes solicitar otra.</string>
+    <string name="account_archive_expired">Esta copia caducó. Solicita otra.</string>
+    <string name="account_archive_limit">Se alcanzó el límite. Vuelve a consultar más tarde.</string>
+    <string name="account_archive_error">No se pudo completar la exportación. Comprueba el estado antes de volver a intentarlo.</string>
+    <string name="account_archive_sign_in">Tu sesión cambió. Abre la cuenta o vuelve a iniciar sesión.</string>
+    <string name="account_archive_saved">Tu copia se guardó.</string>
+    <string name="account_archive_check">Consultar estado</string>
+    <string name="account_archive_save">Guardar archivo JSON</string>
+    <string name="account_archive_loading">Espera…</string>
+</resources>

@@ -7,4 +7,5 @@
     <string name="map_route_denied">Standortzugriff nicht erlaubt. Route bearbeiten und Start wählen.</string>
     <string name="map_route_invalid">Gültigen Start und ein anderes Ziel wählen.</string>
     <string name="map_route_missing">Weitere Offlinekarten erforderlich. Zum Herunterladen Internetverbindung herstellen.</string>
+    <string name="map_route_choose_origin">Route bearbeiten und Startpunkt wählen oder aktuellen Standort verwenden.</string>
 </resources>

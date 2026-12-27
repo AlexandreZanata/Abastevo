@@ -388,6 +388,18 @@ WHEN the download is interrupted or its digest/signature fails
 THEN the partial file is not activated, the previous generation remains usable,
 and the user can resume/retry or roll back explicitly.
 
+#### Download activation
+
+- **B-BR-MAP-DL-ACTIVATION-01** — Downloaded packages can be ready while
+  verification, backup, publication or a scheduled retry is still in progress.
+  Observe the unique generation work through completion. Confirm success only
+  when the requested generation is active and its native files are published.
+  A previous active row alone cannot confirm a repair.
+- **BUC-MAP-DL-ACTIVATION-01** — When updating a running map, the driver
+  can wait through a delayed activation without starting another download,
+  or cancel. A terminal failure or incomplete publication offers a retry.
+  Show localized explanations instead of internal error identifiers.
+
 #### Download progress
 
 - **B-BR-MAP-DL-PROGRESS-01** — While a package streams, its stored
@@ -525,6 +537,17 @@ guaranteed safe arrival is contracted here.
   pause/stop contract from its AndroidX lifecycle owner. Pause rendering before
   SurfaceView detachment destroys buffers, and remove lifecycle observers on
   detach. A bare Activity without a lifecycle owner is rejected explicitly.
+
+- **B-BR-MAP-SURFACE-02:** Android creates the surface of a map view on a drawn
+  frame. While a visible map view has none, ask the window for frames instead
+  of relying on an animation, an accessibility service or a touch to cause one.
+  Count the wait only while the screen is resumed. After 10 seconds without a
+  surface show the startup message with its retry, never an endless
+  placeholder. A surface that exists but is still drawing is not a failure.
+- **BUC-MAP-SURFACE-02:** GIVEN animations are removed and an accessibility
+  service is on, WHEN the map tab is opened from a cold start, THEN the map
+  appears without another touch, also after rotation and after returning from
+  the background. Tests: `MapSurfaceFramesTest`, `MapInitTest`.
 
 - **B-BR-MAP-AUDIT-01:** expand runtime class/JNI entries inside compressed
   JAR/AAR files when scanning credentials and endpoint constants; scanning the

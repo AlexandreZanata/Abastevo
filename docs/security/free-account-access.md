@@ -100,10 +100,15 @@ BUC-A01 signup/login, A02 link/unlink and recovery, A03 logout/revoke, A04 right
   bound, refuse with `account.provider-email-in-use` and create nothing.
   Third-party email claims do not establish a recovery channel. No provider
   signs in to a different account by a matching email string.
-- Native Google linking requires a login family at most 600 seconds old.
-  It is idempotent for the already linked account and refuses a subject
-  owned by another account. A captured older access token cannot establish
-  a new provider link.
+- Linking a provider, native or not, requires a login family at most 600
+  seconds old. It is idempotent for the already linked account and refuses
+  a subject owned by another account. The account and session are checked
+  again under their locks at the time of the write, so a deleted or
+  suspended account and a revoked session gain no link. A captured older
+  access token cannot establish a new provider link.
+- Removing a provider refuses the last login method. The account stays
+  locked while the methods are counted, so removals sent together are
+  decided one after the other.
 
 ## Code delivery
 
@@ -180,12 +185,14 @@ mail for the whole country every hour, and send that mail to third parties.
   identity quotas: forwarding headers count only from peers listed in
   `ANPFUEL_TRUSTED_PROXIES`, and only the address the trusted proxy
   appended. Storage keeps an HMAC digest under the cursor secret in the
-  identity rate windows, in a separate namespace per allowance, never the
-  address.
+  identity rate windows, never the address. The digest covers the allowance
+  and the UTC day, so digests of two allowances or of two days cannot be
+  matched.
 
 The iOS client opens a session only with credentials issued by the account API.
-The provider-link endpoint requires an existing live account session and does
-not issue one. Older iOS previews' locally generated Apple sessions are refused.
+The provider-link endpoint requires an existing account session with a recent
+sign-in and does not issue one. Older iOS previews' locally generated Apple
+sessions are refused.
 
 Native Sign in with Apple (`POST /v1/accounts/providers/login`, P13-T05) is
 an established provider flow that issues a session:
@@ -234,6 +241,19 @@ an established provider flow that issues a session:
   after deletion at the latest. The queue keeps no account, subject or
   email.
 
+B-BR-EMP-783 and SEC04-D. A pending Android sign-out belongs to the
+displayed owner. If that account changes, skip the pending send and purge,
+close the prompt and reload the current session. Check the expected owner
+under the auth lock before clearing credentials or revoking a session.
+Continue to erase the original owner's local queue before signing out.
+
+BUC-A04. An Android deletion confirmation belongs to the displayed account.
+A change of owner or sign-out invalidates the dialog and any outstanding
+wallet answer. Confirm once. Before issuing a deletion, check the expected
+owner inside the same operation lock as session refresh and deletion. A
+mismatch must never delete or clear the replacement account. Refreshing a
+token for the same account preserves the confirmation.
+
 For account deletion, the iOS client requires a deletion receipt with
 `status: deleted` and `erasure_requested: true` before it confirms the request
 and purges the local owner data. A transport failure keeps local data
@@ -266,7 +286,9 @@ never to make a failing test pass. Executable mirror:
   per IPv6 /48) per clock hour, spent before the national budgets of 1,000
   creations and 200 codes (defaults) per rolling hour.
 - Sessions (A04): access TTL 900s, rotating refresh families, absolute
-  30-day ceiling; refresh reuse revokes the whole family.
+  30-day ceiling; refresh reuse revokes the whole family. A family that is
+  no longer kept answers as an expired one, never as a wrong credential,
+  because on that answer an app discards the account key it saved.
 - Session budget (A04): at most 10 live families per account; a new login
   over the budget gets 429 `account.session-budget-exhausted`. A
   `standard` family counts until revocation or absolute expiry.
@@ -282,7 +304,11 @@ never to make a failing test pass. Executable mirror:
   family's 30-day lifetime ends. Standard families used for the company
   exchange (Android) are not changed. Any other purpose value is a 400.
 - OIDC (A03): Google's two canonicalized issuer spellings and Apple issuer
-  exactly `https://appleid.apple.com`; exact audience match; mandatory single-use
+  exactly `https://appleid.apple.com`; exact audience match, and a token for
+  several audiences must also name the expected one in `azp`; RS256 with a key
+  of at least 2048 bits or ES256, with the key published for signatures and for
+  the algorithm of the token when the key set says so; token parts in canonical
+  base64url, without padding or line breaks; mandatory single-use
   nonce; 120s clock skew; JWKS cache 1h; outage/rotation refuses closed,
   never a weaker fallback. Apple relay accepted; equal-email merge refused.
   Native sign-in: raw nonce 16–128 visible ASCII characters hashed with
@@ -291,8 +317,11 @@ never to make a failing test pass. Executable mirror:
   fresh device-key proof together; public reads stay anonymous.
 - Inventory/retention: account row, provider links, sealed Apple grants
   (dropped ≤30d after deletion), code verifiers (purged
-  ≤24h after expiry), sessions (purged ≤7d after absolute expiry),
-  public display name and masked verified address hint (cleared on
+  ≤24h after expiry), sessions (purged by the first daily run 7d after
+  absolute expiry; a revoked one, and one that a cloud device names, stays),
+  consumed sign-in nonces (7d), which account used which contributor
+  identity (while the identity lives; 35d after its erasure), public
+  display name and masked verified address hint (cleared on
   deletion), recovery audit (180d). SMTP processes the address and code
   for delivery only. Provider-side delivery retention depends on the SMTP
   operator. Erasure cascades to keys, social
@@ -347,7 +376,11 @@ The signed contributor export of BUC-007
   (unbind or account deletion), and never earlier than one second after that
   account's last entry, because the audit holds whole seconds. Where an earlier
   holder has no recorded release, only what arrived since this account's latest
-  bind is certain. Such an identity shows neither its first day nor its trust.
+  bind is certain. Such an identity shows neither its first day nor its trust,
+  and an erased one shows neither, whoever held it. The history that tells the
+  holders apart therefore has no age limit while the identity is in use; it is
+  removed 35 days after the identity is erased
+  ([retention](retention.md#history-of-erased-identities)).
   What it sent between two holders is in nobody's document. If no other account
   ever held the identity, what it sent before the first bind counts as this
   account's.
@@ -361,6 +394,10 @@ The signed contributor export of BUC-007
 - **EXP-09** Never included: passwords, keys, tokens, codes, salts, hashes,
   provider grants, push tokens, purchase tokens, key fingerprints, private
   object keys, precise location and the data of other people.
+  [Station feedback receipts](../product/community/feedback-delivery.md)
+  are technical retry records. Neither digest nor the optional result ID
+  belongs in the archive. Station ratings and comments remain named in
+  `not_included`.
 - **EXP-10** Each list holds at most 20 000 entries and the document at most
   32 MiB. A list cut by a limit is named in `capped`. Data the document does
   not carry is named in `not_included` and can be asked from support.
@@ -370,6 +407,38 @@ The signed contributor export of BUC-007
   meanwhile, the answer ends shorter than its declared length, so it is never
   taken for a complete document.
 
+### B-BR-EXP-12 / BUC-A04 · Request and save from the account page
+
+The signed-in client checks the latest status without an export ID. A valid
+status or the specific `account.export-not-found` reply confirms availability.
+An absent route, a plain 404 or an unknown reply must never reveal a request
+button. The request is explicit. A pending request can be checked again.
+Failure or expiry permits a new request. A session denial requires a fresh
+account session. Do not retry a write automatically.
+
+Keep each operation, including the system file picker, bound to the account,
+session family and API origin that opened the section. A changed session
+invalidates the result. Check the expected length, 32 MiB limit and SHA-256
+from the ready status against the response headers and actual bytes before
+offering the document. No application cache, notification, analytics or logs
+may contain its contents. The user chooses a destination and controls the
+resulting copy. A saved document may outlive the online copy.
+
+The public site has no signed personal account area. Keep this flow in the
+native apps. The public site should direct owners to their account there when
+the service launches. Do not introduce bearer links, a public file lookup or
+a second sign-in flow on the landing site.
+
 ## Native iOS account data export
 
 The account export uses the active owner, session family and API origin. It gathers the available owner-scoped cloud, subscription, ledger, community, station, privacy and other private projections in one shareable JSON document. Each paginated route uses its server cursor. When a route is unavailable, incomplete or bounded before the end of the data, the export names that section and explains the limit. Fields are allowlisted and authentication credentials, proof material and precise capture data are excluded. The existing local JSON export remains available. The native share interface only receives data after the user requests the export.
+
+### B-BR-A04 / BUC-A04 — Returning after session cleanup
+
+After an expired family leaves storage, access and refresh both refuse with
+`account.session-expired`. Neither grants access. A client can then sign in
+with its saved key, even when that is the only credential. A wrong proof for
+an existing family, a revoked session and a storage error keep their distinct
+verdicts. Before rolling back to an older API, exercise both checks and a
+key-only sign-in against a restored database with a removed family. If the
+older release fails this contract, keep the compatible API and fix forward.

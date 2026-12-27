@@ -98,6 +98,15 @@ final class HomeChargingStateTests: XCTestCase {
         XCTAssertFalse(light.hasEnded(today: "2027-06-24"))
     }
 
+    /// B-BR-ROAD-10, with the days of Android's `HomeChargingRuleTest`.
+    func testFromTheFifthDayOnTheFlagOfAnEarlierMonthIsLate() {
+        let december = table.value.flag
+        let late = ["2026-12-31", "2027-01-01", "2027-01-04", "2027-01-05", "2027-01-06", "2027-02-01"]
+            .filter { HomeChargingRule.isLate(december, today: $0) }
+        XCTAssertEqual(late, ["2027-01-05", "2027-01-06", "2027-02-01"])
+        XCTAssertFalse(HomeChargingRule.isLate(december, today: "2026-11-30"))
+    }
+
     func testWritesTheMonthOfTheFlagAsAndroid() {
         XCTAssertEqual(table.value.flag.monthLabel, "12/2026")
     }

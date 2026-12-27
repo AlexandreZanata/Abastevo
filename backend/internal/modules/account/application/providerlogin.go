@@ -33,7 +33,22 @@ type ProviderLogin struct {
 // authorization code is redeemed best-effort into a sealed, revocable
 // provider grant once the account is known to be usable.
 func (s *Service) LoginWithProvider(ctx context.Context, req ProviderLogin) (AuthResult, error) {
-	subject, err := s.verifyNativeProvider(ctx, req)
+	return s.providerSession(ctx, req, s.NativeAudiences[req.Provider], domain.SessionPurposeStandard)
+}
+
+// LoginWithCompanyGoogle only issues single-use proof for the company cookie exchange.
+func (s *Service) LoginWithCompanyGoogle(ctx context.Context, req ProviderLogin) (AuthResult, error) {
+	if req.Provider != "google" || req.AuthorizationCode != "" {
+		return AuthResult{}, domain.ErrProviderProofMalformed
+	}
+	if s.CompanyGoogleAudience == "" || s.CompanyGoogleAudience == s.NativeAudiences["google"] {
+		return AuthResult{}, domain.ErrProviderLoginUnavailable
+	}
+	return s.providerSession(ctx, req, s.CompanyGoogleAudience, domain.SessionPurposeCompanyWeb)
+}
+
+func (s *Service) providerSession(ctx context.Context, req ProviderLogin, audience string, purpose domain.SessionPurpose) (AuthResult, error) {
+	subject, err := s.verifyProvider(ctx, req, audience)
 	if err != nil {
 		return AuthResult{}, err
 	}
@@ -74,7 +89,11 @@ func (s *Service) LoginWithProvider(ctx context.Context, req ProviderLogin) (Aut
 	if req.Provider == "apple" {
 		s.captureGrant(ctx, acc.ID, req.Provider, subject.Subject, req.AuthorizationCode, now)
 	}
-	sess, err := s.newSession(ctx, acc.ID, now)
+	familyID, err := s.IDGen()
+	if err != nil {
+		return AuthResult{}, err
+	}
+	sess, err := s.storeSessionPurpose(ctx, acc.ID, familyID, now, purpose)
 	if err != nil {
 		return AuthResult{}, err
 	}
@@ -94,10 +113,12 @@ func (s *Service) LoginWithProvider(ctx context.Context, req ProviderLogin) (Aut
 }
 
 func (s *Service) verifyNativeProvider(ctx context.Context, req ProviderLogin) (domain.ProviderSubject, error) {
+	return s.verifyProvider(ctx, req, s.NativeAudiences[req.Provider])
+}
+func (s *Service) verifyProvider(ctx context.Context, req ProviderLogin, audience string) (domain.ProviderSubject, error) {
 	if !domain.ValidProvider(req.Provider) {
 		return domain.ProviderSubject{}, domain.ErrOIDCUnknownIssuer
 	}
-	audience := s.NativeAudiences[req.Provider]
 	if !domain.NativeLoginProvider(req.Provider) || audience == "" || s.Verifier == nil {
 		return domain.ProviderSubject{}, domain.ErrProviderLoginUnavailable
 	}
@@ -131,7 +152,7 @@ func (s *Service) LinkGoogleNative(ctx context.Context, familyID, accessToken st
 	// Verification can take time. The store checks the session again
 	// under the account and family locks at the time of the write.
 	proof.Now = s.Clock.NowUnix()
-	return s.Store.LinkGoogleWithProof(ctx, proof, domain.ProviderLink{
+	return s.Store.LinkProviderWithProof(ctx, proof, domain.ProviderLink{
 		AccountID: proof.AccountID, Provider: req.Provider, Issuer: subject.Issuer,
 		Subject: subject.Subject, LinkedAt: proof.Now,
 	})

@@ -230,6 +230,10 @@ func (h Handler) bound(r *http.Request, id string, p proof, intent []byte) (doma
 	if len(p.Lines) != 8 && len(p.Lines) != 10 {
 		return domain.RotationProof{}, domain.ErrProofRequired
 	}
+	// A proof with an intent covers the content type, which is one value.
+	if intent != nil && len(r.Header.Values("Content-Type")) > 1 {
+		return domain.RotationProof{}, domain.ErrProofRequired
+	}
 	metadata := p.Lines[len(p.Lines)-4:]
 	vals := make([]string, 4)
 	for i, name := range []string{"created", "expires", "keyid", "nonce"} {

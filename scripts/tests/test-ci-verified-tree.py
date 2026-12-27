@@ -50,6 +50,15 @@ class DigestTests(unittest.TestCase):
         for prefix in verified.READ:
             self.assertIn(f"      - '{prefix.decode()}**'\n", paths)
 
+    def test_android_rechecks_the_store_inventory_after_an_edit_or_removal(self):
+        path = 'docs/store/play-readiness.md'
+        before = verified.digest('ci', tree(files={path: 'original'}))
+        for value in ('changed', None):
+            with self.subTest(value=value):
+                self.assertNotEqual(before, verified.digest('ci', tree(files={path: value})))
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+        self.assertGreater(workflow.index("'docs/store/**'"), workflow.index("'!docs/**'"))
+
     def test_android_tests_read_nothing_that_the_digest_leaves_out(self):
         read = tuple(p.decode().rstrip('/') for p in verified.READ)
         unread = re.compile(r'"(?:\.\./)*(?!(?:%s)/)(?:docs|infra|backend)/' % '|'.join(map(re.escape, read)))

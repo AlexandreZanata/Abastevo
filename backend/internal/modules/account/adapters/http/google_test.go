@@ -127,3 +127,27 @@ func TestGoogleNativeLinkHTTPRequiresFreshLoginAndConflictIs409(t *testing.T) {
 		t.Fatalf("stale link contract: %d", status)
 	}
 }
+
+func TestCompanyGoogleOnlyExchangesWebTokens(t *testing.T) {
+	f := newProviderHandler(t)
+	svc := svcOf(t, f)
+	const path = "/v1/accounts/providers/login"
+	const nonce = "browser-company-nonce-001"
+	token := f.googleNativeToken(t, "company-web", "company-web@example.invalid", nonce)
+	body := strings.TrimSuffix(loginBody("google", token, nonce), "}") + `,"purpose":"company_web"}`
+	if f.call(t, "POST", path, body).Code != 503 {
+		t.Fatal("disabled company login")
+	}
+	svc.CompanyGoogleAudience = httpGoogleAudience
+	for _, bad := range []string{strings.Replace(body, "company_web", "other", 1), strings.Replace(body, `"google"`, `"apple"`, 1), strings.TrimSuffix(body, "}") + `,"authorization_code":"extra"}`} {
+		if f.call(t, "POST", path, bad).Code != 400 {
+			t.Fatal("unexpected provider or purpose accepted")
+		}
+	}
+	if status := f.call(t, "POST", path, body).Code; status != 200 {
+		t.Fatalf("first web login %d", status)
+	}
+	if status := f.call(t, "POST", path, body).Code; status == 200 {
+		t.Fatal("replayed nonce accepted")
+	}
+}

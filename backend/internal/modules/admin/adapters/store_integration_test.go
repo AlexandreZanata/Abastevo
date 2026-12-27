@@ -238,6 +238,127 @@ func TestLogin_ADM04_GlobalBlockSurvivesHourBoundary(t *testing.T) {
 	}
 }
 
+// failFrom spends one wrong key from each of count addresses.
+func failFrom(t *testing.T, store *Store, at time.Time, count int) {
+	t.Helper()
+	for i := range count {
+		ip := fmt.Sprintf("198.51.100.%d", i+10)
+		if _, err := store.Login(context.Background(), loginInput(syntheticKey('x'), at, ip)); !errors.Is(err, domain.ErrDenied) {
+			t.Fatalf("failure %d err=%v", i+1, err)
+		}
+	}
+}
+
+// TestLogin_ADM04_GlobalBlockEndsAfterFifteenMinutes: the block lasts what the
+// refusal says. While the trailing hour is still full, each further failure
+// starts it again, so the hour never admits more than one key per block.
+func TestLogin_ADM04_GlobalBlockEndsAfterFifteenMinutes(t *testing.T) {
+	store := NewStore(freshDB(t))
+	start := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
+	failFrom(t, store, start, globalFailureLimit)
+	login := func(after time.Duration, ip string) error {
+		_, err := store.Login(context.Background(), acceptedStoreInput(syntheticKey('c'), start.Add(after), ip))
+		return err
+	}
+	var limited *domain.RateLimitedError
+	if err := login(14*time.Minute, "203.0.113.50"); !errors.As(err, &limited) || limited.RetryAfter != time.Minute {
+		t.Fatalf("inside the block err=%v retry=%v", err, limited)
+	}
+	if err := login(16*time.Minute, "203.0.113.50"); err != nil {
+		t.Fatalf("after the block err=%v", err)
+	}
+	wrong := func(after time.Duration) error {
+		_, err := store.Login(context.Background(), loginInput(syntheticKey('x'), start.Add(after), "198.51.100.200"))
+		return err
+	}
+	if err := wrong(17 * time.Minute); !errors.Is(err, domain.ErrDenied) {
+		t.Fatalf("one more failure err=%v", err)
+	}
+	if err := wrong(31 * time.Minute); !errors.As(err, &limited) || limited.RetryAfter != time.Minute {
+		t.Fatalf("second block err=%v retry=%v", err, limited)
+	}
+	if err := login(33*time.Minute, "203.0.113.51"); err != nil {
+		t.Fatalf("after the second block err=%v", err)
+	}
+}
+
+// TestLogin_ADM04_KnownAddressPassesTheGlobalBlock: failures of other
+// addresses do not keep out an address where a login succeeded lately. Its own
+// limit stays, and so does the block for every other address.
+func TestLogin_ADM04_KnownAddressPassesTheGlobalBlock(t *testing.T) {
+	store := NewStore(freshDB(t))
+	// The audit dates a login with the database clock.
+	start := time.Now().UTC()
+	const known, other = "203.0.113.60", "203.0.113.61"
+	login := func(at time.Time, ip string) error {
+		_, err := store.Login(context.Background(), acceptedStoreInput(syntheticKey('c'), at, ip))
+		return err
+	}
+	if err := login(start, known); err != nil {
+		t.Fatal(err)
+	}
+	failFrom(t, store, start.Add(time.Minute), globalFailureLimit)
+	inside := start.Add(2 * time.Minute)
+	if err := login(inside, other); !errors.Is(err, domain.ErrRateLimited) {
+		t.Fatalf("new address inside the block err=%v", err)
+	}
+	if err := login(inside, known); err != nil {
+		t.Fatalf("known address inside the block err=%v", err)
+	}
+	for i := range ipFailureLimit {
+		if _, err := store.Login(context.Background(), loginInput(syntheticKey('x'), inside, known)); !errors.Is(err, domain.ErrDenied) {
+			t.Fatalf("failure %d of the known address err=%v", i+1, err)
+		}
+	}
+	if err := login(inside.Add(time.Second), known); !errors.Is(err, domain.ErrRateLimited) {
+		t.Fatalf("known address past its own limit err=%v", err)
+	}
+
+	later := start.Add(knownAddressWindow + time.Hour)
+	failFrom(t, store, later, globalFailureLimit)
+	if err := login(later.Add(time.Minute), known); !errors.Is(err, domain.ErrRateLimited) {
+		t.Fatalf("address without a recent login err=%v", err)
+	}
+}
+
+// TestLogin_ADM04_FailureInsideTheBlockKeepsItsEnd: only a known address can
+// fail while the global block runs. That failure counts in the hour, and the
+// wait that the others were told stays true.
+func TestLogin_ADM04_FailureInsideTheBlockKeepsItsEnd(t *testing.T) {
+	store := NewStore(freshDB(t))
+	// The audit dates a login with the database clock, which has microseconds.
+	start := time.Now().UTC().Truncate(time.Microsecond)
+	const known, other = "203.0.113.60", "203.0.113.61"
+	login := func(after time.Duration, ip string) error {
+		_, err := store.Login(context.Background(), acceptedStoreInput(syntheticKey('c'), start.Add(after), ip))
+		return err
+	}
+	wrong := func(after time.Duration, ip string) error {
+		_, err := store.Login(context.Background(), loginInput(syntheticKey('x'), start.Add(after), ip))
+		return err
+	}
+	if err := login(-time.Minute, known); err != nil {
+		t.Fatal(err)
+	}
+	failFrom(t, store, start, globalFailureLimit)
+	if err := wrong(13*time.Minute, known); !errors.Is(err, domain.ErrDenied) {
+		t.Fatalf("known address inside the block err=%v", err)
+	}
+	var limited *domain.RateLimitedError
+	if err := login(14*time.Minute, other); !errors.As(err, &limited) || limited.RetryAfter != time.Minute {
+		t.Fatalf("other address inside the block err=%v %#v", err, limited)
+	}
+	if err := login(15*time.Minute, other); err != nil {
+		t.Fatalf("other address after the announced wait err=%v", err)
+	}
+	if err := wrong(16*time.Minute, known); !errors.Is(err, domain.ErrDenied) {
+		t.Fatalf("known address after the block err=%v", err)
+	}
+	if err := login(17*time.Minute, "203.0.113.62"); !errors.As(err, &limited) || limited.RetryAfter != 14*time.Minute {
+		t.Fatalf("next block err=%v %#v", err, limited)
+	}
+}
+
 // TestLogin_ADM04_ConcurrentFailuresExact is S7: serialized counters admit
 // exactly the five real comparisons and never lose an update.
 func TestLogin_ADM04_ConcurrentFailuresExact(t *testing.T) {

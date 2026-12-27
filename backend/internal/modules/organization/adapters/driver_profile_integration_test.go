@@ -49,7 +49,7 @@ func TestDriverProfileThroughComposedCompanyHTTP(t *testing.T) {
 		matrixAssign(t, fx, p, role, map[bool]string{true: "SELF", false: "ORG"}[role == "DRIVER"], "ACTIVE")
 		return p
 	}
-	auditor, driver := person("AUDITOR"), person("DRIVER")
+	auditor, reader, driver := person("AUDITOR"), person("APPROVER"), person("DRIVER")
 	root := base + "/employees/" + driver.employee + "/driver-profile"
 	call := func(p matrixPerson, path string, body any, status int, code string) map[string]any {
 		t.Helper()
@@ -101,7 +101,7 @@ func TestDriverProfileThroughComposedCompanyHTTP(t *testing.T) {
 	if v := call(owner, root+"/change", first, 200, ""); v["replayed"] != true || v["eligibility"] != "ELIGIBLE" {
 		t.Fatal("no replay", v)
 	}
-	if v := read(auditor); v["recorded"] != true || v["revision"] != float64(1) || v["eligibility"] != "ELIGIBLE" || v["licence_expiry_day"] != "2099-12-31" || !reflect.DeepEqual(v["licence_categories"], []any{"B", "D"}) {
+	if v := read(reader); v["recorded"] != true || v["revision"] != float64(1) || v["eligibility"] != "ELIGIBLE" || v["licence_expiry_day"] != "2099-12-31" || !reflect.DeepEqual(v["licence_categories"], []any{"B", "D"}) {
 		t.Fatal("stored facts", v)
 	}
 	first["licence_expiry_day"] = "2098-12-31"
@@ -149,7 +149,9 @@ func TestDriverProfileThroughComposedCompanyHTTP(t *testing.T) {
 	}
 
 	// Who may, and whose.
+	matrixCall(t, fx, router, reader, root+"/change", command(6, "2099-12-31", "B"), 403, "FORBIDDEN", "idn.employee.manage", nil)
 	matrixCall(t, fx, router, auditor, root+"/change", command(6, "2099-12-31", "B"), 403, "FORBIDDEN", "idn.employee.manage", nil)
+	matrixCall(t, fx, router, auditor, root+"/read", map[string]any{}, 403, "FORBIDDEN", "idn.employee.read", nil)
 	matrixCall(t, fx, router, driver, root+"/change", command(6, "2099-12-31", "B"), 403, "FORBIDDEN", "idn.employee.manage", nil)
 	matrixCall(t, fx, router, driver, root+"/read", map[string]any{}, 403, "FORBIDDEN", "idn.employee.read", nil)
 	for _, path := range []string{"/change", "/read"} {

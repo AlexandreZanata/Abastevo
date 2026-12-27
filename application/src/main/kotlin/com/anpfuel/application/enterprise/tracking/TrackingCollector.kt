@@ -8,6 +8,7 @@ import com.anpfuel.domain.enterprise.tracking.LocationPermission
 import com.anpfuel.domain.enterprise.tracking.TrackingCause
 import com.anpfuel.domain.enterprise.tracking.TrackingDevice
 import com.anpfuel.domain.enterprise.tracking.TrackingGapReason
+import com.anpfuel.domain.enterprise.tracking.TrackingInterruptions
 import com.anpfuel.domain.enterprise.tracking.TrackingObservation
 import com.anpfuel.domain.enterprise.tracking.TrackingObservationOutcome
 import java.time.Instant
@@ -95,13 +96,21 @@ class TrackingCollector(
     /** EMP-GPS-003: one delivery attempt of the partition after batches were sealed (the ordinary queue). */
     private val deliver: suspend (EnterpriseQueueAccountLease, EnterprisePartition) -> Unit = { _, _ -> },
 ) {
-    /** A report with the clocks read when it arrived (EDR-325). */
-    private class Received(val owner: Any, val sample: TrackingFixSample, val wall: Long, val elapsed: Long)
+    /** A report with the permission and clocks observed when it arrived (B-BR-EMP-546, EDR-325). */
+    private class Received(val owner: Binding, val sample: TrackingFixSample, val permission: LocationPermission,
+        val wall: Long, val elapsed: Long)
     private val inbox = Channel<Received>(capacity = INBOX)
     private class Binding(val partition: EnterprisePartition, val sessionId: String, val tripId: String, val identity: com.anpfuel.application.enterprise.EnterpriseLocalIdentity,
         val membershipId: String, val enrollmentId: String, val precision: LocationPermission,
         /** EMP-GPS-015: the organization's name from the visible start and the instant listening began. */
-        val organizationName: String? = null, val since: Instant = Instant.EPOCH)
+        val organizationName: String? = null, val since: Instant = Instant.EPOCH) {
+        // The subscription changes on a watchdog tick. Its grant can fall sooner and rises only on a new start.
+        private var allowed = precision
+        @Synchronized fun observe(granted: LocationPermission): LocationPermission {
+            allowed = TrackingInterruptions.fixPrecision(allowed, granted) ?: LocationPermission.NONE
+            return allowed
+        }
+    }
     private val lock = Mutex()
     @Volatile private var binding: Binding? = null
     private val accepted = AtomicLong()
@@ -115,7 +124,7 @@ class TrackingCollector(
     private fun publishActivity() {
         val current = binding
         activityState.value = if (current == null || !mutable.value.active) null else TrackingActivity(current.partition, current.sessionId,
-            current.tripId, current.organizationName, current.since, current.precision, mutable.value.gap)
+            current.tripId, current.organizationName, current.since, mutable.value.precision ?: current.precision, mutable.value.gap)
     }
     /** The session this process is collecting for, if any (the recovery check of B-BR-EMP-499). */
     val runningSessionId: String? get() = binding?.sessionId
@@ -172,10 +181,12 @@ class TrackingCollector(
     private fun onFix(owner: Binding, sample: TrackingFixSample) {
         // A report that arrives after a stop or for a replaced binding is dropped, never counted (BR-GPS-013).
         if (binding !== owner) return
+        val permission = owner.observe(platform.permission())
+        if (permission == LocationPermission.NONE) return
         if (!sample.latitude.isFinite() || !sample.longitude.isFinite()) return
         mutable.value = mutable.value.copy(accepted = accepted.incrementAndGet())
         // Durable recording happens off the callback, in arrival order; a full inbox is counted, never blocking the platform.
-        inbox.trySend(Received(owner, sample, platform.wallMillis(), platform.elapsedMillis()))
+        inbox.trySend(Received(owner, sample, permission, platform.wallMillis(), platform.elapsedMillis()))
     }
 
     /** EMP-GPS-003: records every report queued so far through the sampler and the sealed buffer (B-BR-EMP-501..503). */
@@ -192,20 +203,27 @@ class TrackingCollector(
 
     private suspend fun process(received: Received) = lock.withLock {
         val current = binding ?: return@withLock
-        if (current !== received.owner && current.sessionId != (received.owner as Binding).sessionId) return@withLock
+        if (current !== received.owner) return@withLock
         val s = received.sample
         val economy = platform.batteryLow()
+        var precision = mutable.value.precision
         val outcome = try {
-            // EMP-GPS-010 (B-BR-EMP-546): the permission granted now bounds the precision the fix may claim.
-            service.record(lease(), current.partition, current.sessionId, TrackingObservation(s.latitude, s.longitude, s.accuracyMetres,
+            val account = lease()
+            val granted = platform.permission()
+            if (current.observe(granted) == LocationPermission.NONE) return@withLock
+            // Apply each report's grant in arrival order, bounded again when recording (B-BR-EMP-546).
+            val report = TrackingInterruptions.fixPrecision(received.permission, granted) ?: return@withLock
+            precision = TrackingInterruptions.fixPrecision(precision, report) ?: return@withLock
+            service.record(account, current.partition, current.sessionId, TrackingObservation(s.latitude, s.longitude, s.accuracyMetres,
                 s.speedMetresPerSecond, s.bearingDegrees, s.mock, s.elapsedMillis), economy, received.elapsed, Instant.ofEpochMilli(received.wall),
-                platform.bootId(), platform.permission())
+                platform.bootId(), precision)
         } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { TrackingObservationOutcome.IGNORED }
         val recorded = mutable.value.recorded + if (outcome == TrackingObservationOutcome.RECORDED) 1 else 0
         // An accepted fix closes an open gap; the ongoing notification stops saying so (B-BR-EMP-544).
         val closesGap = outcome == TrackingObservationOutcome.RECORDED || outcome == TrackingObservationOutcome.ACCEPTED_NOT_RECORDED ||
             outcome == TrackingObservationOutcome.OVERFLOW
-        mutable.value = mutable.value.copy(recorded = recorded, economy = economy, gap = if (closesGap) null else mutable.value.gap)
+        mutable.value = mutable.value.copy(recorded = recorded, economy = economy, precision = precision,
+            gap = if (closesGap) null else mutable.value.gap)
         publishActivity()
     }
 
@@ -241,6 +259,19 @@ class TrackingCollector(
      */
     suspend fun tick(): Boolean { drain(); return tickLocked() }
 
+    private fun stopCause(current: Binding): TrackingCause? = when {
+        current.observe(platform.permission()) == LocationPermission.NONE -> TrackingCause.PERMISSION_REVOKED
+        !platform.notificationVisible() -> TrackingCause.NOTIFICATION_BLOCKED
+        else -> null
+    }
+
+    private suspend fun stopIfRequired(account: EnterpriseQueueAccountLease, current: Binding): Boolean {
+        val cause = stopCause(current) ?: return false
+        try { service.interrupt(account, current.partition, current.sessionId, cause) }
+        finally { detachLocked(cause) }
+        return true
+    }
+
     private suspend fun tickLocked(): Boolean = lock.withLock {
         val current = binding ?: return false
         val account = try { lease() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { null }
@@ -263,19 +294,12 @@ class TrackingCollector(
                 detachLocked(null)
                 return false
             }
-            val permission = platform.permission()
-            val cause = when {
-                permission == LocationPermission.NONE -> TrackingCause.PERMISSION_REVOKED
-                !platform.notificationVisible() -> TrackingCause.NOTIFICATION_BLOCKED
-                else -> null
-            }
-            if (cause != null) {
-                service.interrupt(account, current.partition, current.sessionId, cause)
-                detachLocked(cause)
-                return false
-            }
+            if (stopIfRequired(account, current)) return false
+            // The consumer may already have recorded this run's first approximate report.
+            val permission = current.observe(collecting.precision)
             if (permission == LocationPermission.APPROXIMATE && collecting.precision == LocationPermission.PRECISE) {
                 service.reduce(account, current.partition, current.sessionId)
+                if (stopIfRequired(account, current)) return false
             }
             if (permission == LocationPermission.APPROXIMATE && current.precision == LocationPermission.PRECISE) {
                 // One listener at a time: the precise subscription is replaced by the approximate one.
@@ -308,8 +332,11 @@ class TrackingCollector(
             detachLocked(TrackingCause.OWNER_CHANGED)
             false
         } catch (_: Exception) {
-            // A storage outage keeps the listener; the next tick checks again (the checkpoint is not advanced).
-            true
+            // Retry I/O on the next tick only while still authorized. Otherwise recovery uses the checkpoint.
+            val active = binding ?: return false
+            val cause = stopCause(active) ?: return true
+            detachLocked(cause)
+            false
         }
     }
 

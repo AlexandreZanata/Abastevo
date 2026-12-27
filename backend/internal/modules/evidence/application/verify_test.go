@@ -6,6 +6,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"image"
+	"image/color"
 	"image/jpeg"
 	"os"
 	"path/filepath"
@@ -14,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/media"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/domain"
 )
 
@@ -245,5 +248,63 @@ func TestVerifyBindsFirstPayloadOnSwap(t *testing.T) {
 	}
 	if f.downloadCalls != 1 {
 		t.Errorf("downloads = %d, want exactly one", f.downloadCalls)
+	}
+}
+
+// drawnPhoto is a synthetic photo, larger than the side that stored copies get.
+func drawnPhoto(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 2000, 500))
+	for y := range 500 {
+		for x := range 2000 {
+			img.SetRGBA(x, y, color.RGBA{R: uint8(x * y / 97), G: uint8(x / 8), B: uint8(y / 2), A: 255})
+		}
+	}
+	var out bytes.Buffer
+	if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: 90}); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+// B-BR-M08: only the stored bytes and their digest change. What identifies the
+// photo is taken from the photo as it was sent.
+func TestVerifyCompactsOnlyTheStoredCopy(t *testing.T) {
+	raw := drawnPhoto(t)
+	clean, err := media.Sanitize(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(compact func([]byte) []byte) (Outcome, []byte) {
+		f := &fakeTransfer{payloads: [][]byte{raw}}
+		ports, inventoried := verifyPorts(f), ""
+		ports.Compact = compact
+		ports.BeforeUpload = func(_ context.Context, _, digest string) (FinalWrite, error) {
+			inventoried = digest
+			return FinalWrite{Nonce: "fixture-authority"}, nil
+		}
+		out, err := Verify(t.Context(), ports, verifyingSession(t, raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(f.uploadedBody)
+		if stored := hex.EncodeToString(sum[:]); out.SanitizedSHA256 != stored || inventoried != stored {
+			t.Errorf("digest %q, inventoried %q, want the one of the stored bytes %q", out.SanitizedSHA256, inventoried, stored)
+		}
+		return out, f.uploadedBody
+	}
+	off, today := run(nil)
+	if !bytes.Equal(today, clean) {
+		t.Errorf("without compression %d bytes are stored, not the %d of the sanitized copy", len(today), len(clean))
+	}
+	on, small := run(media.CompactPricePhoto)
+	if 2*len(small) > len(today) {
+		t.Errorf("%d bytes stored, %d without compression", len(small), len(today))
+	}
+	if dims, err := media.Inspect(small); err != nil || dims != (media.Dims{Width: media.PricePhotoSide, Height: 400}) {
+		t.Errorf("stored copy: %v %v", dims, err)
+	}
+	if on.SourceSHA256 != off.SourceSHA256 || on.FinalKey != off.FinalKey || on.DHash != off.DHash || on.Width != 2000 || on.Height != 500 {
+		t.Errorf("the photo itself changed: %+v, was %+v", on, off)
 	}
 }

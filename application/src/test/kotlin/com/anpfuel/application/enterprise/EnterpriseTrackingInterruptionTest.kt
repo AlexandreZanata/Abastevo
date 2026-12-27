@@ -346,6 +346,122 @@ class EnterpriseTrackingInterruptionTest {
         r.assertConserved("pause and cancel")
     }
 
+    @Test fun queuedReportsKeepTheirOrderAndTheSelectedPrecision() = runTest {
+        val r = Rig(); r.open()
+        val collector = r.collector()
+        assertEquals(TrackingBeginResult.STARTED, r.begin(collector))
+        r.move(1)
+        r.x.platform.permission = LocationPermission.APPROXIMATE
+        r.move(120)
+        val reducedAt = Instant.ofEpochMilli(r.x.platform.wall)
+        r.x.platform.permission = LocationPermission.PRECISE
+        collector.drain()
+
+        assertEquals(listOf(false, true), r.buffer()!!.pending.map { it.coarse })
+        assertEquals(reducedAt, r.view().since)
+        assertEquals(LocationPermission.APPROXIMATE, collector.activity.value!!.precision)
+        assertTrue(collector.tick())
+        assertEquals(LocationPermission.APPROXIMATE, r.x.platform.precision)
+        assertEquals(2, r.x.platform.attaches)
+        assertEquals(1, r.view().records.count { it.type == TrackingOperations.REDUCE })
+        r.assertConserved("queue")
+    }
+
+    @Test fun aReducedPeriodKeepsOneApproximateListenerUntilResume() = runTest {
+        val r = Rig(); r.open()
+        val collector = r.collector()
+        assertEquals(TrackingBeginResult.STARTED, r.begin(collector))
+        r.x.platform.permission = LocationPermission.APPROXIMATE
+        r.move(1)
+        collector.drain()
+        assertEquals(LocationPermission.APPROXIMATE, r.view().precision)
+
+        r.x.platform.permission = LocationPermission.PRECISE
+        repeat(2) { assertTrue(collector.tick()) }
+        assertEquals(LocationPermission.APPROXIMATE, collector.state.value.precision)
+        assertEquals(LocationPermission.APPROXIMATE, r.x.platform.precision)
+        assertEquals(2, r.x.platform.attaches)
+        assertEquals(1, r.view().records.count { it.type == TrackingOperations.REDUCE })
+        r.assertConserved("period")
+    }
+
+    @Test fun theNextRecordingRunStartsWithTheDriversTap() = runTest {
+        val r = Rig(); r.open()
+        val collector = r.collector()
+        assertEquals(TrackingBeginResult.STARTED, r.begin(collector))
+        r.move(1); collector.drain()
+        r.x.platform.permission = LocationPermission.NONE
+        r.move(10)
+        r.x.platform.permission = LocationPermission.PRECISE
+        collector.drain()
+        assertFalse(collector.tick())
+        assertEquals(TrackingCause.PERMISSION_REVOKED, r.view().cause)
+        assertEquals(1L, r.buffer()!!.recorded)
+        assertNull(r.x.platform.sink)
+        assertNull(collector.activity.value)
+
+        r.idle(20)
+        val resumed = r.service.start(r.x.account(), r.x.a, r.trip, r.x.device())
+        assertEquals(LocationPermission.PRECISE, resumed.precision)
+        assertEquals(TrackingBeginResult.STARTED, r.begin(collector))
+        r.move(10); collector.drain()
+        assertEquals(2L, r.buffer()!!.recorded)
+        r.assertConserved("resume")
+    }
+
+    @Test fun theWatchdogReleasesTheListenerAndTheNextOpeningUsesTheCheckpoint() = runTest {
+        for (cause in listOf(TrackingCause.PERMISSION_REVOKED, TrackingCause.NOTIFICATION_BLOCKED)) {
+            val r = Rig(); r.open()
+            val collector = r.collector()
+            assertEquals(TrackingBeginResult.STARTED, r.begin(collector))
+            r.move(1); collector.drain()
+            r.x.storeFails = true
+            if (cause == TrackingCause.PERMISSION_REVOKED) r.x.platform.permission = LocationPermission.NONE
+            else r.x.platform.notification = false
+            assertFalse(collector.tick())
+            assertEquals(cause, collector.state.value.stoppedBy)
+            assertNull(collector.runningSessionId)
+            assertNull(collector.activity.value)
+            assertNull(r.x.platform.sink)
+
+            r.x.storeFails = false
+            val device = TrackingDevice(r.x.platform.permission, r.x.platform.notification)
+            assertEquals(1, r.service.recover(r.x.account(), r.x.a.partition, { false }, "boot-7", device))
+            assertEquals(cause, r.view().cause)
+            assertEquals(TrackingSessionState.INTERRUPTED, r.view().state)
+            assertEquals(1L, r.buffer()!!.recorded)
+            r.assertConserved("checkpoint")
+        }
+    }
+
+    @Test fun aTemporaryStoreRetryKeepsTheAuthorizedListener() = runTest {
+        val r = Rig(); r.open()
+        val collector = r.collector()
+        assertEquals(TrackingBeginResult.STARTED, r.begin(collector))
+        val listener = r.x.platform.sink
+        r.x.storeFails = true
+        assertTrue(collector.tick())
+        r.x.storeFails = false
+        assertTrue(collector.tick())
+        assertSame(listener, r.x.platform.sink)
+        r.move(1); collector.drain()
+        assertEquals(1L, r.buffer()!!.recorded)
+        assertTrue(r.view().interruptions.isEmpty())
+    }
+
+    @Test fun aNewListenerForTheSessionRecordsItsOwnReports() = runTest {
+        val r = Rig(); r.open()
+        val collector = r.collector()
+        assertEquals(TrackingBeginResult.STARTED, r.begin(collector))
+        r.move(1)
+        collector.release()
+        assertEquals(TrackingBeginResult.STARTED, r.begin(collector))
+        r.move(10)
+        collector.drain()
+        assertEquals(listOf(Instant.ofEpochMilli(r.x.platform.wall)), r.buffer()!!.pending.map { it.at })
+        assertEquals(1L, collector.state.value.recorded)
+    }
+
     @Test fun `precision overclaim - an approximate report inside a precise period reduces first and is recorded coarse`() = runTest {
         val r = Rig(); r.open()
         val collector = r.collector()

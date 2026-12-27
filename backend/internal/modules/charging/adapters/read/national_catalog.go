@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
+	charging "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/charging"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/charging/domain"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -188,4 +190,14 @@ func nationalConnectionGroups(ctx context.Context, tx pgx.Tx, physicalIDs []pgty
 		groups[physical] = append(groups[physical], group)
 	}
 	return groups, rows.Err()
+}
+
+// CatalogPublished returns when the catalogue that people see was published. Zero means
+// that there is none.
+func (r Reader) CatalogPublished(ctx context.Context) (time.Time, error) {
+	at, err := charging.New(r.pool).CurrentCatalogActivation(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, nil
+	}
+	return at.Time, err
 }

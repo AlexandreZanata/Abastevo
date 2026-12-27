@@ -35,8 +35,8 @@ phase is implemented by this document.
 | Confirmation delay | Pipeline health | Import → consensus completion; per survey week | Job-system counters only (`jobs_oldest_queued_seconds` exists) | Existing job retention | COLLECTED (infra counters) |
 | Valid / rejected / disputed share | Consensus quality | Community decisions per survey week | Week-level shares; no contributor rows | Follows observation retention | DEFINED |
 | Contribution completion | Funnel health | Started vs submitted captures | Local-only; never leaves the device | App-data lifetime (user-cleared) | DEFINED, device-local |
-| Report volume | Abuse load signal | Reports filed per city per week | City/week counts; reporter identity never stored anywhere | Case retention (12 months, audit rows first) | COLLECTED (moderation cases) |
-| Moderation backlog / response | Staffing adequacy | Open cases; report → decision latency | Operator-only; never public | Case retention (12 months) | COLLECTED (ops queue listing) |
+| Report volume | Abuse load signal | Reports filed per city per week | City/week counts; reporter identity never stored anywhere | Case retention (12 months after the closing, with the audit rows) | COLLECTED (moderation cases) |
+| Moderation backlog / response | Staffing adequacy | Open cases; report → decision latency | Operator-only; never public | Case retention (12 months after the closing) | COLLECTED (ops queue listing) |
 | Opt-in return participation | Return-flow value | Alert-enabled vehicles with ≥1 shown alert per week | Cohort counts, n≥5 or withheld | Device-local history (user-cleared) | DEFINED, device-local |
 
 Rules: percentages render only with the exact denominator beside

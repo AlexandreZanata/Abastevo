@@ -234,6 +234,9 @@ func (s *GeofenceStore) CreateGeofence(ctx context.Context, scope kernel.OrgScop
 			if recs == nil {
 				recs = []string{}
 			}
+			if err := requireRecipients(ctx, tx, org, geofenceID, recs); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(ctx, `INSERT INTO org_tracking_geofences(
  org_id,id,revision,name,unit_id,kind,center_lat_e7,center_lon_e7,radius_m,vertices_lat_e7,vertices_lon_e7,geometry,on_enter,on_exit,dwell_seconds,recipients,enabled,archived
 ) VALUES($1,$2,1,$3,NULLIF($4,'')::uuid,$5,$6,$7,$8,$9,$10,public.ST_SetSRID(public.ST_MakePoint(0,0),4326),$11,$12,$13,$14::uuid[],$15,false)`,
@@ -268,6 +271,23 @@ func (s *GeofenceStore) CreateGeofence(ctx context.Context, scope kernel.OrgScop
 		return app.GeofenceAck{}, err
 	}
 	return ack, nil
+}
+
+// requireRecipients refuses a recipient that is not an active membership of the
+// organization. One that the geofence already had stays, so that a geofence is
+// still edited or archived after a recipient leaves.
+func requireRecipients(ctx context.Context, tx pgx.Tx, org, geofenceID string, recipients []string) error {
+	var unknown bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM unnest($3::text[]::uuid[]) AS named(id)
+ WHERE NOT EXISTS(SELECT 1 FROM org_memberships m WHERE m.org_id=$1::uuid AND m.id=named.id AND m.state='ACTIVE')
+ AND NOT EXISTS(SELECT 1 FROM org_tracking_geofences g WHERE g.org_id=$1::uuid AND g.id=$2::uuid AND named.id=ANY(g.recipients)))`,
+		org, geofenceID, recipients).Scan(&unknown); err != nil {
+		return err
+	}
+	if unknown {
+		return domain.ErrInvalid
+	}
+	return nil
 }
 
 func (s *GeofenceStore) ChangeGeofence(ctx context.Context, scope kernel.OrgScope, actor app.GeofenceActor, decision access.Decision, cmd app.GeofenceChangeCommand) (app.GeofenceAck, error) {
@@ -324,6 +344,9 @@ func (s *GeofenceStore) ChangeGeofence(ctx context.Context, scope kernel.OrgScop
 			recs := cmd.Spec.Recipients
 			if recs == nil {
 				recs = []string{}
+			}
+			if err := requireRecipients(ctx, tx, org, cmd.GeofenceID, recs); err != nil {
+				return err
 			}
 			nextRev := currentRev + 1
 			if _, err := tx.Exec(ctx, `UPDATE org_tracking_geofences SET

@@ -201,7 +201,7 @@ It needs no session: the signature is the authentication (B-BR-ADS-05).
 | `ANPFUEL_ADS_REWARD_MINUTES` | 360 | Premium minutes per verified ad, 1–1440 |
 | `ANPFUEL_ADS_DAILY_LIMIT` | 4 | Credited ads per account per Brasília day, 1–48 |
 | `ANPFUEL_ADS_BANK_DAYS` | 7 | How far ad-earned time may run ahead, 1–31 days |
-| `ANPFUEL_ADS_SSV_KEYS_URL` | `https://www.gstatic.com/admob/reward/verifier-keys.json` | Verifier key list; only tests change it |
+| `ANPFUEL_ADS_SSV_KEYS_URL` | `https://www.gstatic.com/admob/reward/verifier-keys.json` | Google's verifier key list. Only `development` accepts another address; elsewhere it records an issue and the channel stays off |
 
 The Android release build reads the public AdMob IDs from the
 `ANPFUEL_ADMOB_APP_ID` and `ANPFUEL_ADMOB_REWARDED_UNIT` environment

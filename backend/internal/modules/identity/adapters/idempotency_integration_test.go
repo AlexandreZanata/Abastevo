@@ -249,3 +249,71 @@ func TestExpiredReexecutesAndBodyNeverPersisted(t *testing.T) {
 		}
 	}
 }
+
+// Two retries of one key can meet on a record that has just expired. The one
+// that read it first must not remove what the other one completed meanwhile:
+// the write runs once and the late retry replays its answer.
+func TestExpiredKeyRaceExecutesOnce(t *testing.T) {
+	late, pool, contributor := freshRunner(t)
+	other := NewRunner(pool)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	key := idemKey(contributor)
+	if _, err := pool.Exec(ctx, `INSERT INTO identity_idempotency
+		(contributor_id, method, route, key, request_hash, response_code, response_json, expires_at)
+		VALUES ($1, $2, $3, $4, 'hash', 201, '{"id":"expired"}', now() - interval '1 day')`,
+		contributor, key.Method, key.Route, key.Key); err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int64
+	fn := func(context.Context, pgx.Tx) (int, []byte, error) {
+		return 201, fmt.Appendf(nil, `{"id":"run-%d"}`, calls.Add(1)), nil
+	}
+	type result struct {
+		out Outcome
+		err error
+	}
+	// The late retry reads the clock once to reserve and once to judge the
+	// record it found. The second reading holds it there while the other retry
+	// runs to the end, or until it is clear that the other one is waiting.
+	found, otherDone := make(chan struct{}), make(chan struct{})
+	var readings atomic.Int64
+	late.now = func() time.Time {
+		if readings.Add(1) == 2 {
+			close(found)
+			select {
+			case <-otherDone:
+			case <-time.After(time.Second):
+			}
+		}
+		return time.Now()
+	}
+	lateResult := make(chan result, 1)
+	go func() {
+		out, err := late.Do(ctx, key, []byte(`{}`), fn)
+		lateResult <- result{out, err}
+	}()
+	select {
+	case <-found:
+	case <-ctx.Done():
+		t.Fatal("the late retry never judged the expired record")
+	}
+	var second result
+	second.out, second.err = other.Do(ctx, key, []byte(`{}`), fn)
+	close(otherDone)
+	first := <-lateResult
+	if first.err != nil || second.err != nil {
+		t.Fatalf("late = %v, other = %v", first.err, second.err)
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("executed %d times, want once", calls.Load())
+	}
+	if first.out.Replayed == second.out.Replayed {
+		t.Errorf("replayed: late=%v other=%v, want exactly one", first.out.Replayed, second.out.Replayed)
+	}
+	for name, out := range map[string]Outcome{"late": first.out, "other": second.out} {
+		if out.StatusCode != 201 || !jsonEqual(t, out.Response, `{"id":"run-1"}`) {
+			t.Errorf("%s = %+v, want the answer of the single run", name, out)
+		}
+	}
+}

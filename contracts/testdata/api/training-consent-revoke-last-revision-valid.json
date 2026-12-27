@@ -1,0 +1,10 @@
+{
+  "id": "training-consent-revoke-last-revision-valid",
+  "version": 1,
+  "schema": "TrainingConsentRevoke",
+  "valid": true,
+  "provenance": "The last revision withdraws any stored grant; synthetic",
+  "value": {
+    "revision": 9007199254740991
+  }
+}

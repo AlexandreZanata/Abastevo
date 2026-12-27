@@ -1,0 +1,1 @@
+{"id": "feedback-text-nul", "version": 1, "provenance": "B-BR-F03 plain text; synthetic vector, no real addresses or secrets", "attack": "text-nul", "verdict": "reject", "code": "text-invalid-encoding", "inputs": {"raw_hex": "61006200"}, "note": "A NUL character (U+0000) must fail before storage, inside or at the end of the text: PostgreSQL text cannot hold it."}

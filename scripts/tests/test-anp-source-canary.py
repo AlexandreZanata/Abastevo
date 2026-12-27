@@ -81,11 +81,35 @@ class ListingChecks(unittest.TestCase):
         self.assertIn("STALE", codes(findings))
         self.assertEqual(newest["end"], "2026-11-21")
 
-    def test_parseable_name_the_worker_does_not_probe_is_a_backend_miss(self):
+    def test_worker_takes_any_name_that_the_page_links_under_its_week(self):
         hyphens = ("2026-11-29", "2026-12-05",
                    "revendas-lpc-2026-11-29-2026-12-05.xlsx", "resumo_semanal_lpc_2026_11_29-2026_12_05.xlsx")
         findings, _ = canary.check(CONTRACT, listing(hyphens), TODAY)
-        self.assertEqual(codes(findings), ["BACKEND_MISS"])
+        self.assertEqual(findings, [])
+        # Without the header only the two usual names are left to the worker.
+        findings, _ = canary.check(CONTRACT, listing(hyphens, header=False), TODAY)
+        self.assertEqual(codes(findings), ["BACKEND_MISS", "NO_WEEK_HEADER"])
+
+    def test_newest_week_is_late_after_eleven_days(self):
+        end = dt.date(2026, 12, 5)
+        findings, _ = canary.check(CONTRACT, listing(CURRENT, PREVIOUS), end + dt.timedelta(days=11))
+        self.assertEqual(findings, [])
+        findings, _ = canary.check(CONTRACT, listing(CURRENT, PREVIOUS), end + dt.timedelta(days=12))
+        self.assertEqual(codes(findings), ["STALE"])
+
+    def test_worker_rule_reads_the_whole_published_page_like_the_worker(self):
+        """The same page and the same answers as TestWeeksReadsTheWholePublishedPage in Go."""
+        page = (ROOT / "data/fixtures/anp-listing-full.html").read_text(encoding="utf-8")
+        weeks = canary.worker_weeks(CONTRACT, page)
+        self.assertEqual(len(weeks), 202)
+        without = [(start.isoformat(), end.isoformat()) for (start, end), links in weeks.items() if not links]
+        self.assertEqual(without, [("2022-09-18", "2022-09-24")])
+        for start, file in (("2025-12-28", "2026/revendas_lpc_2025-12-28_2026-01-03.xlsx"),
+                            ("2024-12-29", "2025/revendas_lpc_2024-12-29_2025-01-04.xlsx"),
+                            ("2023-12-31", "2023/Revendas_LPC_2023.12.31_2024.01.06.xlsx"),
+                            ("2022-07-31", "2022/revendas-lpc-3107-06082022.xlsx")):
+            day = dt.date.fromisoformat(start)
+            self.assertEqual(weeks[day, day + dt.timedelta(days=6)], [BASE + file])
 
     def test_missing_week_header_breaks_the_app_week_picker(self):
         findings, _ = canary.check(CONTRACT, listing(CURRENT, header=False), TODAY)

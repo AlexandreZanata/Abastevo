@@ -213,6 +213,13 @@ func (s *Store) RecordMovement(ctx context.Context, scope kernel.OrgScope, actor
 		if err := s.Authority.CheckManagementTx(ctx, tx, scope, actor, member, org, app.MovementPolicy(true), false); err != nil {
 			return err
 		}
+		// Whoever records the stock does not correct it: a change of the
+		// balance also needs the management of the tanks.
+		if in.Kind == "ADJUST" || in.Kind == "RECONCILE" && in.ApplyAdjustment {
+			if err := s.Authority.CheckManagementTx(ctx, tx, scope, actor, member, org, app.TankPolicy(false), false); err != nil {
+				return err
+			}
+		}
 		if raw, hit, err := commandCheck(ctx, tx, org, "stock.movement.record", in.OperationID, reqHash); err != nil {
 			return err
 		} else if hit {
@@ -235,6 +242,9 @@ func (s *Store) RecordMovement(ctx context.Context, scope kernel.OrgScope, actor
 		}
 		switch in.Kind {
 		case "RECEIPT":
+			if err := requireRecords(ctx, tx, org, documentRecords, sent(in.DocumentID)...); err != nil {
+				return err
+			}
 			next, outcome, err := pool.Receive(in.Product, in.QuantityMilli, in.AmountCentavos)
 			if err != nil {
 				return err
@@ -264,9 +274,16 @@ func (s *Store) RecordMovement(ctx context.Context, scope kernel.OrgScope, actor
 			if err != nil {
 				return err
 			}
-			var assetUnit, assetCC pgtype.Text
-			if err := tx.QueryRow(ctx, `SELECT (SELECT unit_id::text FROM org_asset_unit_periods WHERE org_id=$1::uuid AND asset_id=$2::uuid AND valid_from<=$3 AND(valid_to IS NULL OR $3<valid_to) LIMIT 1), (SELECT cost_centre_id::text FROM org_asset_cost_centre_periods WHERE org_id=$1::uuid AND asset_id=$2::uuid AND valid_from<=$3 AND(valid_to IS NULL OR $3<valid_to) LIMIT 1)`, org, in.AssetID, occAt).Scan(&assetUnit, &assetCC); err != nil {
-				return mapPGErr(err)
+			assetUnit, assetCC, err := assetPlace(ctx, tx, org, in.AssetID, occAt)
+			if err != nil {
+				return err
+			}
+			day, month, err := localDay(ctx, tx, org, assetUnit, occAt)
+			if err != nil {
+				return err
+			}
+			if err := requireOpenMonth(ctx, tx, org, month); err != nil {
+				return err
 			}
 			if _, err := tx.Exec(ctx, `UPDATE org_fuel_tanks SET quantity_milli=$4,value_centavos=$5,revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid AND revision=$3`,
 				org, in.TankID, rev, next.QuantityMilli, next.ValueCentavos); err != nil {
@@ -287,13 +304,13 @@ func (s *Store) RecordMovement(ctx context.Context, scope kernel.OrgScope, actor
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO org_internal_fuelings(org_id,id,operation_id,tank_id,movement_id,asset_id,unit_id,cost_centre_id,product,unit,quantity_milli,cost_centavos,fill,occurred_at,reporting_day,author_membership_id,review_state)
 				VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6::uuid,$7::uuid,$8::uuid,$9,$10,$11,$12,$13,$14,$15::date,$16::uuid,'APPROVED')`,
-				org, fuelID, in.OperationID, in.TankID, movID, in.AssetID, optText(assetUnit.String), optText(assetCC.String), product, unit, in.QuantityMilli, outcome.MovedCentavos, fillKind, occAt, occAt.Format("2006-01-02"), member); err != nil {
+				org, fuelID, in.OperationID, in.TankID, movID, in.AssetID, optText(assetUnit), optText(assetCC), product, unit, in.QuantityMilli, outcome.MovedCentavos, fillKind, occAt, day, member); err != nil {
 				return mapPGErr(err)
 			}
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO org_operating_cost_entries(org_id,id,origin_kind,source_id,movement_id,asset_id,unit_id,cost_centre_id,category,operating_cost,paid_centavos,company_centavos,reporting_day,occurred_at,review_state)
 				VALUES($1::uuid,$2::uuid,'INTERNAL_STOCK_DISPENSE',$3::uuid,$4::uuid,$5::uuid,$6::uuid,$7::uuid,'FUEL',true,$8,$8,$9::date,$10,'APPROVED')`,
-				org, expID, fuelID, movID, in.AssetID, optText(assetUnit.String), optText(assetCC.String), outcome.MovedCentavos, occAt.Format("2006-01-02"), occAt); err != nil {
+				org, expID, fuelID, movID, in.AssetID, optText(assetUnit), optText(assetCC), outcome.MovedCentavos, day, occAt); err != nil {
 				return mapPGErr(err)
 			}
 			out = map[string]any{

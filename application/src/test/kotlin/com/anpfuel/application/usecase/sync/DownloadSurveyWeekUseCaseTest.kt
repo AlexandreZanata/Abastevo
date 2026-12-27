@@ -50,6 +50,19 @@ class DownloadSurveyWeekUseCaseTest {
         assertEquals(syncResult, success.syncResult)
     }
 
+    /** B-BR-APP-SURVEY-04: without the prices by station, a week that has only them brings nothing. */
+    @Test
+    fun saysThatAWeekWithNothingToDownloadBroughtNothing() = runTest {
+        coEvery { syncPriceTablesUseCase.mayHaveStations(week) } returns false
+        coEvery { syncPriceTablesUseCase(any(), any(), any()) } returns
+            SyncPriceTablesResult(outcome = SyncJobOutcome.NO_NEW_DATA, error = AppError.SyncNoNewData)
+
+        assertEquals(
+            DownloadSurveyWeekResult.Failed(AppError.StationDetailNotSynced),
+            useCase(entry.copy(summaryUrl = null)),
+        )
+    }
+
     @Test
     fun returnsFailedWhenSyncFails() = runTest {
         coEvery {

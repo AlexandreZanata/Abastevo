@@ -93,9 +93,13 @@ typed for the return.
 [road costs](../product/road-costs.md) (B-BR-ROAD-05 and 12). It opens only
 with a current server grant that has `professional.report`, the same one as
 the monthly report, and checks it again before each calculation. Without it
-the screen explains the calculator, quotes Play's price when there is one and
-opens Premium. Toll layer, route total, free-flow notice and help numbers stay
-free.
+the screen shows a Premium card (the three things the calculator does, Play's
+price when there is one, with the free month and renewal terms when the offer
+has one, and the button to Premium; offline, only a retry) and, below it, a card
+saying that the route's toll total is free. The Premium card look is shared with
+the Premium page and the driver hub (`ui/premium/PremiumHeroParts.kt`). While
+access is checked, the screen shows a skeleton. Toll layer, route total,
+free-flow notice and help numbers stay free.
 
 - Two sources: the route on the map, or two cities through
   `GET /v1/road-costs/trip`, which receives only the two municipality codes. A

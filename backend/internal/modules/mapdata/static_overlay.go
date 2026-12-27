@@ -23,6 +23,7 @@ import (
 )
 
 const (
+	StaticPinsFormat            = "abastevo.station-pins-v1"
 	StaticOverlayFormat         = "abastevo.map-overlay-v1"
 	StaticOverlayManifestFormat = "abastevo.map-overlay-manifest-v1"
 )
@@ -64,22 +65,23 @@ type StaticOverlayPrice struct {
 }
 
 type StaticOverlayAssertion struct {
-	ID           string               `json:"id"`
-	StationID    string               `json:"station_id,omitempty"`
-	Source       string               `json:"source"`
-	Kind         string               `json:"kind"`
-	Name         string               `json:"name"`
-	CNPJ         string               `json:"cnpj,omitempty"`
-	OSMType      string               `json:"osm_type,omitempty"`
-	OSMID        *int64               `json:"osm_id,omitempty"`
-	LatitudeDeg  string               `json:"latitude_deg,omitempty"`
-	LongitudeDeg string               `json:"longitude_deg,omitempty"`
-	Quality      string               `json:"quality"`
-	DisplayPoint string               `json:"display_point,omitempty"`
-	Services     []string             `json:"services"`
-	Rights       json.RawMessage      `json:"rights,omitempty"`
-	Capabilities json.RawMessage      `json:"capabilities,omitempty"`
-	Prices       []StaticOverlayPrice `json:"prices"`
+	MunicipalityCode string               `json:"-"`
+	ID               string               `json:"id"`
+	StationID        string               `json:"station_id,omitempty"`
+	Source           string               `json:"source"`
+	Kind             string               `json:"kind"`
+	Name             string               `json:"name"`
+	CNPJ             string               `json:"cnpj,omitempty"`
+	OSMType          string               `json:"osm_type,omitempty"`
+	OSMID            *int64               `json:"osm_id,omitempty"`
+	LatitudeDeg      string               `json:"latitude_deg,omitempty"`
+	LongitudeDeg     string               `json:"longitude_deg,omitempty"`
+	Quality          string               `json:"quality"`
+	DisplayPoint     string               `json:"display_point,omitempty"`
+	Services         []string             `json:"services"`
+	Rights           json.RawMessage      `json:"rights,omitempty"`
+	Capabilities     json.RawMessage      `json:"capabilities,omitempty"`
+	Prices           []StaticOverlayPrice `json:"prices"`
 }
 
 type staticOverlayUF struct {
@@ -91,6 +93,7 @@ type staticOverlayUF struct {
 }
 
 type staticOverlayManifest struct {
+	PinFormat      string                       `json:"pin_format"`
 	Format         string                       `json:"format"`
 	Release        string                       `json:"release"`
 	Generation     string                       `json:"generation"`
@@ -201,6 +204,40 @@ func sanitizeRelease(value string) string {
 	return cleaned
 }
 
+// writeMobilePins projects only routable public directory points. A bounded
+// JSON line can be decoded on a phone without retaining the full price file.
+func writeMobilePins(uf staticOverlayUF, activatedAt time.Time) ([]byte, int, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	err := enc.Encode(map[string]string{
+		"format": StaticPinsFormat, "generation": uf.Generation, "uf": uf.UF,
+		"activated_at": activatedAt.UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	count := 0
+	for _, point := range uf.Assertions {
+		if point.StationID == "" || point.Source != "DIRECTORY" || point.Kind != "FUEL_STATION" ||
+			point.LatitudeDeg == "" || point.LongitudeDeg == "" {
+			continue
+		}
+		switch point.Quality {
+		case "reviewed", "osm-mapped", "anp-reported", "address-point":
+		default:
+			continue
+		}
+		if err := enc.Encode(map[string]string{
+			"station_id": point.StationID, "name": point.Name, "municipality_code": point.MunicipalityCode,
+			"quality": point.Quality, "latitude_deg": point.LatitudeDeg, "longitude_deg": point.LongitudeDeg,
+		}); err != nil {
+			return nil, 0, err
+		}
+		count++
+	}
+	return buf.Bytes(), count, nil
+}
+
 func assembleStaticOverlay(
 	generation, generationID, sourceRevision string,
 	activatedAt time.Time,
@@ -255,6 +292,16 @@ func assembleStaticOverlay(
 			PriceWeek:  priceWeek,
 			Assertions: byUF[uf],
 		}
+		if uf != "??" {
+			mobile, count, err := writeMobilePins(payload, activatedAt)
+			if err != nil {
+				return nil, staticOverlayManifest{}, StaticOverlayResult{}, err
+			}
+			if count > 0 {
+				files[uf+".pins"] = mobile
+				fileDigests[uf+".pins"] = StaticOverlayFile{Bytes: int64(len(mobile)), SHA256: sha256Hex(mobile), Assertions: count}
+			}
+		}
 		raw, err := json.Marshal(payload)
 		if err != nil {
 			return nil, staticOverlayManifest{}, StaticOverlayResult{}, err
@@ -288,6 +335,7 @@ func assembleStaticOverlay(
 	}
 	counts.UFs = len(ufNames)
 	manifest := staticOverlayManifest{
+		PinFormat:      StaticPinsFormat,
 		Format:         StaticOverlayManifestFormat,
 		Generation:     generation,
 		GenerationID:   generationID,
@@ -440,7 +488,7 @@ func BuildStaticOverlay(ctx context.Context, pool *pgxpool.Pool, opts StaticOver
 		LEFT JOIN directory_identifiers di
 			ON di.kind = 'CNPJ' AND di.normalized_value = a.cnpj AND di.valid_to IS NULL
 		LEFT JOIN directory_stations ds ON ds.id = di.station_id
-		WHERE a.generation_id = $1
+		WHERE a.generation_id = $1 AND `+listedAssertion+`
 		ORDER BY a.assertion_id`, generationID)
 	if err != nil {
 		return StaticOverlayResult{}, err
@@ -473,12 +521,12 @@ func BuildStaticOverlay(ctx context.Context, pool *pgxpool.Pool, opts StaticOver
 	}
 
 	pinRows, err := tx.Query(ctx, `SELECT s.id::text, s.display_name, COALESCE(di.normalized_value, ''),
-			COALESCE(s.state, ''), ST_Y(s.current_point::geometry), ST_X(s.current_point::geometry),
+			COALESCE(s.state, ''), COALESCE(s.municipality_code, ''), ST_Y(s.current_point::geometry), ST_X(s.current_point::geometry),
 			s.current_quality
 		FROM directory_stations s
 		LEFT JOIN directory_identifiers di
 			ON di.station_id = s.id AND di.kind = 'CNPJ' AND di.valid_to IS NULL
-		WHERE s.current_point IS NOT NULL AND s.status = 'active'
+		WHERE s.current_point IS NOT NULL AND s.status NOT IN ('suspended', 'revoked')
 		ORDER BY s.id`)
 	if err != nil {
 		return StaticOverlayResult{}, err
@@ -490,7 +538,7 @@ func BuildStaticOverlay(ctx context.Context, pool *pgxpool.Pool, opts StaticOver
 		var lat, lon float64
 		assertion := StaticOverlayAssertion{Source: "DIRECTORY", Kind: "FUEL_STATION",
 			DisplayPoint: "station", Services: []string{"FUEL"}}
-		if err := pinRows.Scan(&assertion.StationID, &name, &assertion.CNPJ, &row.UF,
+		if err := pinRows.Scan(&assertion.StationID, &name, &assertion.CNPJ, &row.UF, &assertion.MunicipalityCode,
 			&lat, &lon, &assertion.Quality); err != nil {
 			pinRows.Close()
 			return StaticOverlayResult{}, err

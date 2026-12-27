@@ -15,6 +15,7 @@ internal const val OVERLAY_LABELS_MIN_ZOOM = 15
 
 data class MapUiState(
     val ready: Boolean = false,
+    val rendered: Boolean = false,
     val hasLocationPermission: Boolean = false,
     val approximateLocation: Boolean = false,
     val deniedForever: Boolean = false,
@@ -32,6 +33,9 @@ class MapViewModel @Inject constructor(
     private var defaultCamera: MapCamera = MapCamera(-25.42, -49.27, 13)
     private var disposed = false
     private var initializing = false
+    private var startupAttempt = 0L
+    private var surfaceAttempt = 0L
+    private val hostToken = java.lang.ref.WeakReference(this)
     /** Native bookmark labels render above this zoom only; the SDK default is shown. */
     private var overlayLabelsVisible = true
     private val _state = MutableStateFlow(MapUiState())
@@ -47,21 +51,31 @@ class MapViewModel @Inject constructor(
         if (disposed || _state.value.ready || initializing) return
         initializing = true
         _state.update { it.copy(initError = null) }
+        val attempt = ++startupAttempt
+        // A shared constructor can outlive this Activity. Capture the token only.
+        val owner = hostToken
+        engine.attachHost(owner)
+        fun failed() {
+            val host = owner.get() ?: return
+            if (!host.initializing || attempt != host.startupAttempt) return
+            host.initializing = false
+            host._state.update { it.copy(initError = "map-init-failed") }
+        }
         val started = try {
-            engine.initialize(context.applicationContext) { onEngineReady() }
+            engine.initialize(context.applicationContext, ::failed) {
+                val host = owner.get()
+                if (host != null && host.initializing && attempt == host.startupAttempt) host.onEngineReady()
+            }
         } catch (_: Exception) {
             false
         }
-        if (!started) {
-            initializing = false
-            _state.update { it.copy(initError = "map-init-failed") }
-        }
+        if (!started) failed()
     }
 
+    val canRetryStartup: Boolean get() = engine.canRetryStartup
+
     fun retryInit(context: Context) {
-        if (disposed || _state.value.ready) return
-        initializing = false
-        ensureInitialized(context)
+        if (canRetryStartup) ensureInitialized(context)
     }
 
     /** Test-only secondary constructor preserves the frozen default camera. */
@@ -73,9 +87,28 @@ class MapViewModel @Inject constructor(
         this.defaultCamera = defaultCamera
     }
 
-    fun newMapView(context: Context): View = engine.newMapView(context)
+    fun newMapView(context: Context): View {
+        val owner = hostToken
+        val attempt = ++surfaceAttempt
+        _state.update { it.copy(rendered = false) }
+        return engine.newMapView(context, onRendered = {
+            val host = owner.get()
+            if (host != null && host.surfaceAttempt == attempt) {
+                host._state.update { it.copy(rendered = it.ready) }
+            }
+        }, onFailure = { owner.get()?.onSurfaceFailed(attempt) })
+    }
 
-    fun isRenderingReady(): Boolean = _state.value.ready && engine.isRenderingReady()
+    private fun onSurfaceFailed(attempt: Long) {
+        if (surfaceAttempt != attempt) return
+        surfaceAttempt++
+        _state.update { it.copy(ready = false, rendered = false, initError = "map-surface-failed") }
+    }
+
+    /** B-BR-MAP-SURFACE-02: the system gave the current view no surface to draw on. */
+    fun onSurfaceMissing() {
+        if (!disposed && _state.value.ready && !_state.value.rendered) onSurfaceFailed(surfaceAttempt)
+    }
 
     fun onEngineReady() {
         if (disposed || _state.value.ready) return
@@ -103,7 +136,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun onRecenter() {
-        if (disposed) return
+        if (disposed || engine.isGuiding()) return
         if (!_state.value.hasLocationPermission) {
             _state.update { it.copy(recenterError = "no-permission") }
             return
@@ -132,7 +165,7 @@ class MapViewModel @Inject constructor(
             // camera centers on the user as soon as the fix arrives.
             _state.update { it.copy(recenterError = "no-fix") }
             engine.startMyLocation { fix ->
-                if (disposed) return@startMyLocation
+                if (disposed || engine.isGuiding()) return@startMyLocation
                 _state.update {
                     val base = it.camera ?: defaultCamera
                     it.copy(recenterError = null, camera = base.copy(latitude = fix.latitude, longitude = fix.longitude, zoom = 15))
@@ -142,7 +175,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun setViewport(latitude: Double, longitude: Double, zoom: Int = 13) {
-        if (disposed) return
+        if (disposed || engine.isGuiding()) return
         val next = MapCamera(latitude, longitude, zoom.coerceIn(1, 20))
         cameraStore.save(next)
         _state.update { it.copy(camera = next) }
@@ -152,7 +185,8 @@ class MapViewModel @Inject constructor(
     }
 
     fun syncCameraFromEngine(): MapCamera? {
-        if (disposed || !_state.value.ready) return null
+        // Guidance owns a transient camera. Polling and ON_STOP only sample browsing.
+        if (disposed || !_state.value.ready || engine.isGuiding()) return null
         val current = _state.value.camera ?: defaultCamera
         // Never adopt what is not a place: the next surface would be sent there.
         val native = engine.currentCamera()?.takeIf { it.isOnMap }
@@ -204,6 +238,8 @@ class MapViewModel @Inject constructor(
     fun dispose() {
         if (disposed) return
         disposed = true
+        hostToken.clear()
+        if (!engine.detachHost(hostToken)) return
         // Navigation owns its session in the foreground service; leaving a tab or
         // recreating an Activity must not destroy guidance, preview cancellation
         // must not stop it, and only explicit stop releases native following.

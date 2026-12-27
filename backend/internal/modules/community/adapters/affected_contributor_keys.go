@@ -12,6 +12,10 @@ import (
 // AffectedContributorKeys pages every exact price key affected by this owner's
 // anchors or confirmations. The internal cursor is stable and contains no GPS.
 func (s *Store) AffectedContributorKeys(ctx context.Context, ref string, after *domain.PriceKey, limit int) ([]domain.PriceKey, error) {
+	return affectedContributorKeys(ctx, community.New(s.pool), ref, after, limit)
+}
+
+func affectedContributorKeys(ctx context.Context, q *community.Queries, ref string, after *domain.PriceKey, limit int) ([]domain.PriceKey, error) {
 	if strings.TrimSpace(ref) == "" || len(ref) > 512 || limit < 1 || limit > 100 {
 		return nil, errors.New("community: invalid trust recompute page")
 	}
@@ -22,7 +26,7 @@ func (s *Store) AffectedContributorKeys(ctx context.Context, ref string, after *
 		}
 		params.HasCursor, params.AfterStationID, params.AfterProduct, params.AfterUnit, params.AfterCondition, params.AfterQualifier = true, after.StationID, after.Product, after.Unit, after.ConditionKind, after.Qualifier
 	}
-	rows, err := community.New(s.pool).AffectedContributorKeys(ctx, params)
+	rows, err := q.AffectedContributorKeys(ctx, params)
 	if err != nil {
 		return nil, err
 	}

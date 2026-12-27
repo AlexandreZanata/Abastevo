@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import device_tests
@@ -27,6 +28,49 @@ class SelectionTests(unittest.TestCase):
         self.assertGreater(len(migrations), 20)
         self.assertLessEqual(migrations, device_tests.selected('data'))
 
+    def test_offline_route_and_accessibility_screens_run_on_the_phone(self):
+        for name in ('map.HomeRouteHandoffTest', 'map.CompanyAddressRouteTest', 'map.MapRouteOverlayInstrumentedTest',
+                     'map.EvTripSectionAccessibilityTest', 'map.RouteSearchSectionInstrumentedTest',
+                     'settings.MapEngineCreditsTest'):
+            self.assertIn('com.anpfuel.app.ui.' + name, device_tests.APP)
+
+    def test_emulator_exercises_platform_map_signing_and_offline_verification(self):
+        for name in ('MapNativeLayoutInstrumentedTest', 'MapPersistenceInstrumentedTest', 'MonocypherEd25519InstrumentedTest'):
+            self.assertIn('com.anpfuel.data.map.' + name, device_tests.selected('data'))
+
+    def test_every_device_test_class_is_chosen_or_left_out_with_a_reason(self):
+        self.assertEqual(device_tests.unplanned(), [])
+        self.assertEqual(set(device_tests.EXCLUDED), {'app', 'data', 'maps/engine'})
+        self.assertEqual(device_tests.selected('maps/engine'), set())
+
+    def test_a_class_without_a_place_is_named(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+
+            def add(module, name, language='kotlin'):
+                path = root / module / 'src/androidTest' / language / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('package a.b\n@Test fun t() {}\n')
+
+            add('app', 'NewScreenTest.kt')
+            add('data', 'NewStoreTest.kt')
+            add('maps/engine', 'NewHostTest.kt')
+            add('maps/other', 'LostTest.kt', 'java')
+            found = device_tests.unplanned(root)
+            self.assertIn('app: a.b.NewScreenTest is neither chosen nor left out', found)
+            self.assertIn('maps/engine: a.b.NewHostTest is neither chosen nor left out', found)
+            self.assertIn('maps/other: a.b.LostTest is neither chosen nor left out', found)
+            self.assertFalse([line for line in found if 'NewStoreTest' in line], 'data runs what is not left out')
+
+    def test_a_reason_is_required_and_no_class_is_in_both_lists(self):
+        chosen, left_out = device_tests.APP[0], next(iter(device_tests.APP_EXCLUDED))
+        with mock.patch.dict(device_tests.APP_EXCLUDED, {chosen: 'a reason', left_out: ' '}):
+            self.assertCountEqual(device_tests.unplanned(), [
+                f'app: {chosen} is chosen and left out',
+                f'app: {left_out} is left out without a reason'])
+        with mock.patch.dict(device_tests.DATA_EXCLUDED, {'a.b.Gone': 'a reason'}):
+            self.assertEqual(device_tests.unplanned(), ['data: a.b.Gone is not a device test'])
+
     def test_the_arguments_choose_app_classes_and_leave_data_classes_out(self):
         self.assertTrue(device_tests.argument('app').startswith('-Pandroid.testInstrumentationRunnerArguments.class=com.anpfuel.app.'))
         self.assertTrue(device_tests.argument('data').startswith('-Pandroid.testInstrumentationRunnerArguments.notClass=com.anpfuel.data.'))
@@ -36,6 +80,38 @@ class ReportTests(unittest.TestCase):
     def check(self, *cases):
         with tempfile.TemporaryDirectory() as folder:
             return device_tests.problems({'a.One', 'a.Two'}, report(folder, *cases))
+
+    def test_a_repeated_first_launch_cannot_hide_a_missing_returning_driver(self):
+        journey = 'com.anpfuel.app.startup.AppJourneyDeviceTest'
+        first = 'theFirstStartAsksForTheTermsAndThenIntroducesTheApp'
+        returning = 'aReturningDriverReachesHomeAStationAndTheContributionWithoutNetwork'
+        with tempfile.TemporaryDirectory() as folder:
+            xml = Path(folder) / 'TEST-phone.xml'
+
+            def check(second, result=''):
+                xml.write_text(f'<testsuite><testcase classname="{journey}" name="{first}"/>'
+                               f'<testcase classname="{journey}" name="{second}">{result}</testcase></testsuite>')
+                return device_tests.problems({journey}, [xml])
+
+            self.assertEqual(check(first), (2, [f'did not run: {journey}#{returning}']))
+            self.assertEqual(check(returning), (2, []))
+            self.assertEqual(check(returning, '<skipped/>'), (1, [f'skipped: {journey}#{returning}']))
+            self.assertEqual(check(returning, '<failure/>'), (1, [f'failed: {journey}#{returning}']))
+
+    def test_each_named_journey_must_appear_under_its_own_class(self):
+        journeys = device_tests.APP_JOURNEYS
+        expected = set(journeys)
+        self.assertLessEqual(expected, device_tests.selected('app'))
+        with tempfile.TemporaryDirectory() as folder:
+            xml = Path(folder) / 'TEST-phone.xml'
+            for cls, methods in journeys.items():
+                for missing in methods:
+                    with self.subTest(cls=cls, missing=missing):
+                        body = ''.join(f'<testcase classname="{c}" name="{m}"/>'
+                                       for c, names in journeys.items() for m in names if (c, m) != (cls, missing))
+                        xml.write_text(f'<testsuite>{body}<testcase classname="{cls}" name="different"/>'
+                                       f'<testcase classname="wrong.Class" name="{missing}"/></testsuite>')
+                        self.assertEqual(device_tests.problems(expected, [xml])[1], [f'did not run: {cls}#{missing}'])
 
     def test_all_classes_passed(self):
         self.assertEqual(self.check(('a.One', ''), ('a.Two', '')), (2, []))

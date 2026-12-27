@@ -327,6 +327,11 @@ func computeRevision(info revisionInfo, stations map[string]enterpriseexport.Sta
 		SourceChecksum: revision.SourceChecksum, ParserVersion: revision.ParserVersion,
 		DirectoryStations: len(stations), Excluded: Exclusions{},
 	}
+	for _, station := range stations {
+		if !station.Listed() {
+			coverage.DirectoryStations--
+		}
+	}
 	latest := make(map[latestKey]enterpriseexport.Price, len(prices))
 	sourceCounts := make(map[summaryKey]int, len(prices)*3)
 	for _, price := range prices {
@@ -334,6 +339,10 @@ func computeRevision(info revisionInfo, stations map[string]enterpriseexport.Sta
 		station, ok := stations[price.StationID]
 		if !ok {
 			coverage.Excluded["unknown_station"]++
+			continue
+		}
+		if !station.Listed() {
+			coverage.Excluded["delisted_station"]++
 			continue
 		}
 		unit, err := kernel.Product(price.FuelProduct).Unit()

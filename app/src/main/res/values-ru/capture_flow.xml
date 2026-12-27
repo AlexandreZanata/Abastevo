@@ -13,5 +13,6 @@
     <string name="capture_gps_live">Местоположение обновляется при выборе.</string>
     <string name="capture_search_short">Введите не менее 2 символов.</string>
     <string name="capture_retry_shot">Проверьте соединение и повторите снимок.</string>
-    <string name="capture_station_none">Рядом нет АЗС. Найдите по названию или выберите из списка города.</string>
+    <string name="capture_station_none_title">Рядом нет АЗС</string>
+    <string name="capture_station_none_body">Найдите по названию или выберите АЗС из списка ниже.</string>
 </resources>

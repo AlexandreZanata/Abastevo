@@ -96,6 +96,29 @@ class GetStationPricesUseCaseTest {
     }
 
     @Test
+    fun theLastStationsStayWhileTheNewestWeekHasOnlyItsAverages() = runTest {
+        val older = SurveyWeek.fromIsoDates("2026-05-31", "2026-06-06")
+        coEvery { priceTableRepository.getImportedPriceSurveys() } returns listOf(surveyWeek to null, older to java.time.Instant.EPOCH)
+            .map { (week, stations) -> PriceSurvey.restore(DomainId.forSurveyWeek(week), week, java.time.Instant.EPOCH, stations) }
+        coEvery { stationPriceRepository.hasStationData(older, state, municipality) } returns true
+        coEvery { stationPriceRepository.getStationPrices(state, municipality, fuelProduct, older) } returns listOf(stationPrice("5.19"))
+
+        val outcome = useCase.invoke() as StationPricesOutcome.Success
+
+        assertEquals(older, outcome.surveyWeek)
+        assertEquals(1, outcome.stations.size)
+
+        // The page also says which week is still awaited.
+        coEvery { priceTableRepository.findPriceSurveyByWeek(older) } returns PriceSurvey.restore(
+            DomainId.forSurveyWeek(older), older, java.time.Instant.EPOCH, java.time.Instant.EPOCH,
+        )
+        coEvery { stationPriceRepository.hasStationData(older, state, municipality) } returns false
+        val page = useCase.page() as StationPricesPageOutcome.Success
+        assertEquals(older, page.surveyWeek)
+        assertEquals(surveyWeek, page.awaitedWeek)
+    }
+
+    @Test
     fun sortsStationPricesByAscendingPrice() = runTest {
         coEvery {
             stationPriceRepository.hasStationData(surveyWeek, state, municipality)

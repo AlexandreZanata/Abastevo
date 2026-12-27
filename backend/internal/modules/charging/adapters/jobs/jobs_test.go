@@ -103,3 +103,19 @@ func TestHandlersExposeKindsWithoutAutoActions(t *testing.T) {
 		t.Fatal("job versions drifted")
 	}
 }
+
+func TestNewestRevisionReadsOneCommit(t *testing.T) {
+	const sha = "0123456789abcdef0123456789abcdef01234567"
+	got, at, err := NewestRevision([]byte(`[{"sha":"` + sha + `","commit":{"author":{"date":"2020-01-01T00:00:00Z"},"committer":{"date":"2026-11-02T10:00:00Z"}}}]`))
+	if err != nil || got != sha || !at.Equal(time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)) {
+		t.Fatal(got, at, err)
+	}
+	for _, body := range []string{
+		"", "[]", "{}", "<html>", `[{"sha":"` + sha + `"}]`, `[{"sha":"main","commit":{"committer":{"date":"2026-11-02T10:00:00Z"}}}]`,
+		`[{"sha":"` + sha + `","commit":{"committer":{"date":"yesterday"}}}]`,
+	} {
+		if _, _, err := NewestRevision([]byte(body)); err == nil {
+			t.Errorf("%q names a revision", body)
+		}
+	}
+}

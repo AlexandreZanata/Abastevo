@@ -25,5 +25,7 @@ class SurveyWeekCatalogMapperTest {
         assertEquals(entry.summaryUrl, tables[0].sourceUrl)
         assertEquals(PriceTableType.STATION_DETAIL, tables[1].tableType)
         assertEquals(entry.stationUrl, tables[1].sourceUrl)
+        assertEquals(tables.take(1).map { it.sourceUrl }, SurveyWeekCatalogMapper.toPriceTables(entry.copy(stationUrl = null)).map { it.sourceUrl })
+        assertEquals(tables.drop(1).map { it.sourceUrl }, SurveyWeekCatalogMapper.toPriceTables(entry.copy(summaryUrl = null)).map { it.sourceUrl })
     }
 }

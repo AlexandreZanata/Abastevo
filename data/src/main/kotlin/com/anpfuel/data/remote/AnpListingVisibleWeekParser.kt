@@ -33,14 +33,15 @@ internal object AnpListingVisibleWeekParser {
         baseUrl: String = AnpEndpoints.LISTING_PAGE_URL,
     ): Int {
         val document = Jsoup.parse(html, baseUrl)
-        val bodyHtml = document.body()?.html() ?: return 0
+        val bodyHtml = document.body()?.let(AnpListingWeekHeaderParser::joinFormattedDates)?.html() ?: return 0
         val headers = WEEK_HEADER_PATTERN.findAll(bodyHtml).toList()
         if (headers.isEmpty()) {
             return 0
         }
 
         return headers.indices.count { index ->
-            sectionHasSummaryAndStation(sectionHtml(bodyHtml, headers, index), baseUrl)
+            val week = AnpListingWeekHeaderParser.parseWeekHeader(headers[index].value) ?: return@count false
+            sectionHasSummaryAndStation(sectionHtml(bodyHtml, headers, index), baseUrl, week)
         }
     }
 
@@ -49,7 +50,7 @@ internal object AnpListingVisibleWeekParser {
         baseUrl: String = AnpEndpoints.LISTING_PAGE_URL,
     ): Set<SurveyWeek> {
         val document = Jsoup.parse(html, baseUrl)
-        val body = document.body() ?: return emptySet()
+        val body = document.body()?.let(AnpListingWeekHeaderParser::joinFormattedDates) ?: return emptySet()
         val weeks = linkedSetOf<SurveyWeek>()
 
         NodeTraversor.traverse(
@@ -79,26 +80,9 @@ internal object AnpListingVisibleWeekParser {
         return bodyHtml.substring(sectionStart, sectionEnd)
     }
 
-    private fun sectionHasSummaryAndStation(sectionHtml: String, baseUrl: String): Boolean {
-        val section = Jsoup.parseBodyFragment(sectionHtml, baseUrl)
-        var hasSummary = false
-        var hasStation = false
-
-        section.select("a[href]").forEach { anchor ->
-            val href = anchor.absUrl("href").ifBlank { anchor.attr("href") }
-            if (!AnpPriceTableUrlParser.isPriceTableUrl(href)) return@forEach
-            val priceTable = AnpPriceTableUrlParser.toPriceTable(href)
-            val tableType = priceTable?.tableType
-                ?: AnpPriceTableUrlParser.inferTableTypeFromLinkText(anchor.text())
-                ?: return@forEach
-            when (tableType) {
-                PriceTableType.WEEKLY_SUMMARY -> hasSummary = true
-                PriceTableType.STATION_DETAIL -> hasStation = true
-            }
-        }
-
-        return hasSummary && hasStation
-    }
+    private fun sectionHasSummaryAndStation(sectionHtml: String, baseUrl: String, surveyWeek: SurveyWeek): Boolean =
+        AnpListingWeekHeaderParser.sectionFiles(Jsoup.parseBodyFragment(sectionHtml, baseUrl), surveyWeek).size ==
+            PriceTableType.entries.size
 
     private fun collectWeek(text: String, weeks: MutableSet<SurveyWeek>) {
         val week = AnpListingWeekHeaderParser.parseWeekHeader(text) ?: return

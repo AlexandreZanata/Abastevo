@@ -14,6 +14,7 @@ import (
 	"image/jpeg"
 	"io/fs"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -393,11 +394,14 @@ func TestDeletionAndRetentionForgetReportsAndDigests(t *testing.T) {
 	exec(t, e.pool, "UPDATE accounts SET status='deleted' WHERE id='"+aliceAccount+"'")
 	e.want("SELECT count(*) FROM community_driver_photo_removals", "0")
 	e.want(reportRows, "1")
-	exec(t, e.admin, "UPDATE moderation_cases SET opened_at=now()-interval '400 days'")
-	if n, _, _, err := e.cases.PurgeClosedCases(t.Context(), time.Now().AddDate(-1, 0, 0), 100); err != nil || n != 1 {
-		t.Fatalf("purge %d: %v", n, err)
+	// The year counts from the decision, not from the first report.
+	for want, old := range []string{"moderation_cases SET opened_at", "moderation_actions SET occurred_at"} {
+		exec(t, e.admin, "UPDATE "+old+"=now()-interval '400 days'")
+		if n, _, _, err := e.cases.PurgeClosedCases(t.Context(), time.Now().AddDate(-1, 0, 0), 100); err != nil || n != int64(want) {
+			t.Fatalf("purge after %s: %d, want %d: %v", old, n, want, err)
+		}
+		e.want(reportRows, strconv.Itoa(1-want))
 	}
-	e.want(reportRows, "0")
 }
 
 // A removal that already holds the photo finishes before the deletion, which

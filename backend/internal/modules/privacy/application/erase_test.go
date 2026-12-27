@@ -3,6 +3,8 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -11,11 +13,15 @@ import (
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
 )
 
+var errStamp = errors.New("synthetic stamp failure")
+
 type fakeEraseStore struct {
 	*fakeExportStore
 	ledger  map[string]domain.LedgerEntry
 	replays map[string]time.Time
 	purged  int64
+	// failStamp refuses to stamp the ledger row of this scope.
+	failStamp string
 }
 
 func newFakeEraseStore() *fakeEraseStore {
@@ -55,8 +61,12 @@ func (f *fakeEraseStore) ListLedger(_ context.Context, contributorID string) ([]
 }
 
 func (f *fakeEraseStore) MarkLedgerReplayed(_ context.Context, id string, at time.Time) error {
-	if _, ok := f.ledger[id]; !ok {
+	entry, ok := f.ledger[id]
+	if !ok {
 		return domain.ErrNotFound
+	}
+	if entry.Scope == f.failStamp {
+		return errStamp
 	}
 	f.replays[id] = at
 	return nil
@@ -161,9 +171,11 @@ type fakeTraining struct {
 	revoked int
 	purged  int
 	fail    bool
+	ref     string
 }
 
-func (f *fakeTraining) EraseContributor(_ context.Context, id, _ string) (int, int, error) {
+func (f *fakeTraining) EraseContributor(_ context.Context, id, ref string) (int, int, error) {
+	f.ref = ref
 	if f.fail {
 		return 0, 0, errors.New("training down")
 	}
@@ -337,6 +349,111 @@ func TestReplayLedgerUnknownContributor(t *testing.T) {
 	}
 }
 
+type orderedCommunity struct {
+	*fakeCommunity
+	order *[]string
+}
+
+func (f orderedCommunity) EraseContributor(ctx context.Context, ref, anon string, enqueue func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error) (int64, int64, int, error) {
+	*f.order = append(*f.order, "community:"+anon)
+	return f.fakeCommunity.EraseContributor(ctx, ref, anon, enqueue)
+}
+
+type orderedTrust struct {
+	*fakeTrust
+	order *[]string
+}
+
+func (f orderedTrust) EraseContributor(ctx context.Context, ref, anon string) (int64, error) {
+	*f.order = append(*f.order, "trust:"+anon)
+	return f.fakeTrust.EraseContributor(ctx, ref, anon)
+}
+
+// The community scope queues the recompute of every affected price, so the
+// verdict of the contributor must already sit under the opaque reference.
+func TestErasureSettlesTrustBeforeCommunity(t *testing.T) {
+	store := newFakeEraseStore()
+	run := func(name string, erase func(ErasePorts) error) {
+		var order []string
+		p := erasePorts(store)
+		p.Community = orderedCommunity{&fakeCommunity{}, &order}
+		p.Trust = orderedTrust{&fakeTrust{}, &order}
+		if err := erase(p); err != nil {
+			t.Fatalf("%s = %v", name, err)
+		}
+		if len(order) != 2 || order[0] != "trust:"+order[1][len("community:"):] {
+			t.Errorf("%s order = %v, want trust then community under one reference", name, order)
+		}
+	}
+	run("erasure", func(p ErasePorts) error {
+		_, err := Erase(context.Background(), p, "c1", EraseDTO{ClientSubmissionID: "erase-order", Reason: "owner request"})
+		return err
+	})
+	run("replay", func(p ErasePorts) error {
+		_, err := ReplayLedger(context.Background(), p, "c1")
+		return err
+	})
+}
+
+type failingTrust struct{}
+
+func (failingTrust) EraseContributor(context.Context, string, string) (int64, error) {
+	return 0, errors.New("trust down")
+}
+
+type failingIdentity struct{}
+
+func (failingIdentity) DeleteContributor(context.Context, string) (bool, int64, error) {
+	return false, 0, errors.New("identity down")
+}
+
+// A scope that fails keeps the request open and leaves the others to run.
+// Two orders stay: nothing runs while the owner can still write, and community
+// waits for the trust verdict its recomputes read.
+func TestEraseScopesDoNotWaitForAFailedOne(t *testing.T) {
+	all := []string{domain.ScopeIdentity, domain.ScopeTrust, domain.ScopeCommunity, domain.ScopeEvidence, domain.ScopeTraining, domain.ScopeExports}
+	for name, c := range map[string]struct {
+		fail    func(*ErasePorts)
+		waiting []string
+	}{
+		"identity":  {func(p *ErasePorts) { p.Identity = failingIdentity{} }, all},
+		"trust":     {func(p *ErasePorts) { p.Trust = failingTrust{} }, []string{domain.ScopeTrust, domain.ScopeCommunity}},
+		"community": {func(p *ErasePorts) { p.Community = &fakeCommunity{fail: true} }, []string{domain.ScopeCommunity}},
+		"training":  {func(p *ErasePorts) { p.Training = &fakeTraining{fail: true} }, []string{domain.ScopeTraining}},
+	} {
+		store := newFakeEraseStore()
+		healthy, ids := erasePorts(store), 0
+		healthy.NewID = func() (string, error) { ids++; return fmt.Sprintf("d0000000-0000-4000-8000-%012d", ids), nil }
+		p := healthy
+		c.fail(&p)
+		dto := EraseDTO{ClientSubmissionID: "erase-independent", Reason: "owner request"}
+		if _, err := Erase(context.Background(), p, "c1", dto); err == nil || err.Error() != name+" down" {
+			t.Errorf("%s failure = %v", name, err)
+		}
+		recorded := map[string]bool{}
+		for _, e := range store.ledger {
+			recorded[e.Scope] = true
+		}
+		for _, scope := range all {
+			if recorded[scope] == slices.Contains(c.waiting, scope) {
+				t.Errorf("%s failing: scope %s recorded = %v", name, scope, recorded[scope])
+			}
+		}
+		// The replay after a restore keeps the same independence.
+		if _, err := Erase(context.Background(), healthy, "c1", dto); err != nil || len(store.ledger) != len(all) {
+			t.Fatal(name, len(store.ledger), err)
+		}
+		if _, err := ReplayLedger(context.Background(), p, "c1"); err == nil || err.Error() != name+" down" {
+			t.Errorf("%s replay failure = %v", name, err)
+		}
+		for _, e := range store.ledger {
+			if _, stamped := store.replays[e.ID]; stamped == slices.Contains(c.waiting, e.Scope) {
+				t.Errorf("%s replay failing: scope %s stamped = %v", name, e.Scope, stamped)
+			}
+		}
+	}
+}
+
 func TestEraseRetriesFailedScopes(t *testing.T) {
 	store := newFakeEraseStore()
 	p := erasePorts(store)
@@ -364,4 +481,14 @@ func (f *fakeEraseStore) FindDeletion(_ context.Context, contributorID, submissi
 		}
 	}
 	return domain.Request{}, false, nil
+}
+
+func (f *fakeEraseStore) DeletionReference(_ context.Context, contributorID string) (string, bool, error) {
+	var first domain.Request
+	for _, r := range f.requests {
+		if r.ContributorID == contributorID && r.Type == domain.TypeDeletion && (first.ID == "" || r.RequestedAt.Before(first.RequestedAt)) {
+			first = r
+		}
+	}
+	return first.ContributorRef, first.ID != "", nil
 }

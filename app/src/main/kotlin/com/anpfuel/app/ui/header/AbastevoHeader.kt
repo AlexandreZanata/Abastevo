@@ -78,6 +78,7 @@ fun AbastevoHeader(
     locationLabel: String? = null,
     onLocationClick: () -> Unit = {},
     onWeekChanged: (() -> Unit)? = null,
+    shownWeek: SurveyWeek? = null,
     showProfileButton: Boolean = true,
     coins: HeaderCoins? = null,
 ) {
@@ -174,7 +175,7 @@ fun AbastevoHeader(
                             modifier = Modifier.size(20.dp),
                         )
                     }
-                    onWeekChanged?.let { HeaderWeekAction(onWeekChanged = it) }
+                    onWeekChanged?.let { HeaderWeekAction(onWeekChanged = it, shownWeek = shownWeek) }
                 }
             }
         }
@@ -183,9 +184,10 @@ fun AbastevoHeader(
 
 /** Survey week shown inside the header field; opens the week picker. */
 @Composable
-fun HeaderWeekAction(onWeekChanged: () -> Unit) {
+fun HeaderWeekAction(onWeekChanged: () -> Unit, shownWeek: SurveyWeek? = null) {
     SurveyWeekChipAction(
         onWeekChanged = onWeekChanged,
+        shownWeek = shownWeek,
         hasTrailingAction = true,
         trigger = { surveyWeek, isLatest, isStale, onClick, modifier ->
             HeaderWeekLabel(surveyWeek, isLatest, isStale, onClick, modifier)

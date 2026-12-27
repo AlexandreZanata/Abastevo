@@ -146,6 +146,7 @@ func decode(role Role, permission Permission, cell string) (Rule, error) {
 		}
 		rule.coverage = OwnRecords
 	case "O3":
+		// No cell uses it since org-permissions-v10 closed the auditor's tracks.
 		if role != Auditor || permission != "gps.track.read" {
 			return Rule{}, ErrInvalidCatalog
 		}
@@ -224,12 +225,12 @@ agree.agreement.manage agree.authorization.issue agree.redemption.confirm back.s
 const mainMatrix = `
 idn.invitation.manage O O - - - - - - -
 idn.employee.manage O O - - - - - - -
-idn.employee.read O O O O O O - - O
+idn.employee.read O O O O O O - - -
 idn.credential.manage O O - - - - - - -
 idn.membership.manage O O - - - - - - -
 auth.role.assign O O1 - - - - - - -
 auth.delegation.manage O O O O O O - - -
-org.settings.read O O O O O O - - O
+org.settings.read O O O O O O - - -
 org.settings.manage O O - - - - - - -
 org.structure.manage O O - - - - - - -
 org.legal_entity.manage O O - - - - - - -
@@ -237,7 +238,7 @@ org.ownership.transfer O - - - - - - - -
 org.lifecycle.manage O - - - - - - - -
 org.group.manage O - - - - - - - -
 fleet.asset.manage O O O - - - - - -
-fleet.asset.read O O O O O O S S O
+fleet.asset.read O O O O O O S S -
 fleet.asset.assign O O O O - - - - -
 fleet.reservation.manage O O O O - - - - -
 fleet.supplier.manage O O O - O - - - -
@@ -245,7 +246,7 @@ meter.reading.record O O O O - - S S -
 meter.reading.correct O O O O - - - - -
 trip.mission.manage O O O O - - - - -
 trip.trip.start S S S S - - S - -
-trip.trip.read O O O O O O S S O
+trip.trip.read O O O O O O S S -
 trip.trip.close_for_other O O O O - - - - -
 trip.trip.review O O O O - O - - -
 check.checklist.execute S S S S - - S S -
@@ -254,17 +255,17 @@ check.template.manage O O O - - - - - -
 check.incident.manage O O O O - - - - -
 route.plan.manage O O O O - - - - -
 gps.location.read_live O O O O - - S2 - -
-gps.track.read O O O O - - S2 - O3
+gps.track.read O O O O - - S2 - -
 gps.geofence.manage O O O - - - - - -
 fuel.fueling.record S S S S - - S S -
-fuel.fueling.read O O O O O O S S O
+fuel.fueling.read O O O O O O S S -
 fuel.fueling.review O O O - O O - - -
 fuel.fueling.amend O O O - O - - - -
 doc.document.attach S S S S O - S S -
-doc.document.view_content O O O - O O S S O
+doc.document.view_content O O O - O O S S -
 doc.document.confer O O - - O - - - -
 exp.expense.record S S S S S - S S -
-exp.expense.read O O O O O O S S O
+exp.expense.read O O O O O O S S -
 exp.expense.review O O - - O O - - -
 budg.budget.manage O O - - O - - - -
 fin.payment.record O - - - O - - - -
@@ -276,10 +277,10 @@ maint.plan.manage O O O - - - - - -
 maint.request.create S S O O - - S S -
 stock.tank.manage O O O - - - - - -
 stock.movement.record O O O - - - - O -
-kpi.dashboard.read O O O O O - - - O
-find.finding.read O O O - O - - - O
+kpi.dashboard.read O O O O O - - - -
+find.finding.read O O O - O - - - -
 find.finding.resolve O O O - O - - - -
-rpt.export.run O O O - O - - - O
+rpt.export.run O O O - O - - - -
 audit.event.read O O - - - - - - O
 import.batch.run O O O - O - - - -
 integ.connection.manage O O - - - - - - -

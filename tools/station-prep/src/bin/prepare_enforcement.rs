@@ -50,6 +50,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             write_bounded_record(&mut writer, &mut hash, &mut written, &line, 200 << 20)?;
             Ok(())
         })?;
+        run.require_rows()?;
         summary = (
             run.counts.input,
             run.counts.accepted,

@@ -10,7 +10,7 @@ Owner: catalog plan; target rules [STATION_CATALOG](catalog.md) B-BR-D01–D12.
 
 ## Field contract (provisional column names — reconfirm live at T02)
 
-CSV parsing keys on **header names**, never positions; unknown headers quarantine the run (never silently dropped columns). Required logical fields:
+CSV parsing keys on **header names**, never positions. The daily file of ANP has its known names in [`layout-registry-v1.json`](../../../contracts/testdata/anp-source/layout-registry-v1.json): a missing or doubled column holds the edition, and an unknown one is ignored. In the import of the table below unknown headers quarantine the run (never silently dropped columns). Required logical fields:
 
 | logical field | CSV header candidates | API JSON path | rules |
 |---|---|---|---|

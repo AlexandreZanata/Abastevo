@@ -36,6 +36,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.components.AnpScaffold
@@ -45,6 +50,7 @@ import com.anpfuel.app.ui.designsystem.FilterChip
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
+import com.anpfuel.application.usecase.forum.SubmitForumTopicUseCase
 import com.anpfuel.domain.forum.ForumCategory
 import com.anpfuel.domain.forum.ForumTopicReceipt
 
@@ -76,9 +82,12 @@ fun ForumTopicFormScreen(
         viewModel.onBackPressed(onBack)
     }
 
-    if (state.requireAuthPrompt) {
-        viewModel.dismissAuthPrompt()
-        onSignIn()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.checkSessionConsistency() }
+    LaunchedEffect(state.requireAuthPrompt) {
+        if (state.requireAuthPrompt) {
+            viewModel.dismissAuthPrompt()
+            onSignIn()
+        }
     }
 
     LaunchedEffect(state.isRemoved) {
@@ -183,7 +192,7 @@ internal fun ForumTopicFormContent(
                 )
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = onBack) {
-                    Text(stringResource(R.string.forum_retry))
+                    Text(stringResource(R.string.action_back))
                 }
             }
             return@AnpScaffold
@@ -237,6 +246,7 @@ internal fun ForumTopicFormContent(
             // Title field
             item {
                 OutlinedTextField(
+                    enabled = state.canEdit,
                     value = state.title,
                     onValueChange = onUpdateTitle,
                     label = { Text(stringResource(R.string.forum_topic_title_label)) },
@@ -287,6 +297,7 @@ internal fun ForumTopicFormContent(
                         items(TopicAvailableCategories, key = { it.wireCode }) { cat ->
                             val selected = state.selectedCategory == cat
                             FilterChip(
+                                enabled = state.canEdit,
                                 selected = selected,
                                 onClick = { onUpdateCategory(if (selected) null else cat) },
                                 label = { Text(cat.wireCode) },
@@ -299,6 +310,7 @@ internal fun ForumTopicFormContent(
             // Content body field
             item {
                 OutlinedTextField(
+                    enabled = state.canEdit,
                     value = state.bodyText,
                     onValueChange = onUpdateBody,
                     label = { Text(stringResource(R.string.forum_topic_body_label)) },
@@ -329,13 +341,17 @@ internal fun ForumTopicFormContent(
 
             // Optional Regional Scope
             item {
+                val invalid = state.validationError == ForumTopicValidationError.REGION_INVALID
+                val invalidState = invalid && state.selectedUf?.let { it !in SubmitForumTopicUseCase.VALID_UFS } == true
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     OutlinedTextField(
+                        enabled = state.canEdit,
                         value = state.selectedUf.orEmpty(),
-                        onValueChange = { onUpdateUf(it.take(2)) },
+                        onValueChange = onUpdateUf,
+                        isError = invalidState,
                         label = { Text(stringResource(R.string.forum_topic_region_label)) },
                         placeholder = { Text("SP") },
                         singleLine = true,
@@ -346,8 +362,10 @@ internal fun ForumTopicFormContent(
                         modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
+                        enabled = state.canEdit,
                         value = state.municipalityIbge,
                         onValueChange = onUpdateIbge,
+                        isError = invalid && !invalidState,
                         label = { Text(stringResource(R.string.forum_topic_municipality_label)) },
                         placeholder = { Text("3550308") },
                         singleLine = true,
@@ -356,6 +374,14 @@ internal fun ForumTopicFormContent(
                             imeAction = ImeAction.Next,
                         ),
                         modifier = Modifier.weight(1.5f),
+                    )
+                }
+                if (invalid) {
+                    Text(
+                        stringResource(if (invalidState) R.string.suggest_invalid else R.string.forum_filter_invalid_ibge),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
             }
@@ -375,6 +401,7 @@ internal fun ForumTopicFormContent(
                         items(TopicAvailableFuels, key = { it }) { fuel ->
                             val selected = state.selectedFuelProduct == fuel
                             FilterChip(
+                                enabled = state.canEdit,
                                 selected = selected,
                                 onClick = { onUpdateFuel(if (selected) null else fuel) },
                                 label = { Text(fuel) },
@@ -387,6 +414,7 @@ internal fun ForumTopicFormContent(
             // Optional Public Alias
             item {
                 OutlinedTextField(
+                    enabled = state.canEdit,
                     value = state.publicAlias,
                     onValueChange = onUpdateAlias,
                     label = { Text(stringResource(R.string.forum_topic_alias_label)) },
@@ -405,7 +433,7 @@ internal fun ForumTopicFormContent(
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = onSubmit,
-                    enabled = !state.isSubmitting && !state.isRemoving,
+                    enabled = state.canEdit,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (state.isSubmitting) {
@@ -429,7 +457,7 @@ internal fun ForumTopicFormContent(
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(
                         onClick = onConfirmRemove,
-                        enabled = !state.isSubmitting && !state.isRemoving,
+                        enabled = state.canEdit,
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = MaterialTheme.colorScheme.error,
                         ),

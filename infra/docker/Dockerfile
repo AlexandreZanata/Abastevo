@@ -29,6 +29,7 @@ COPY LICENSE /src/LICENSE
 COPY tools/station-prep/src ./src
 COPY contracts/ev /src/contracts/ev
 COPY contracts/station-prep /src/contracts/station-prep
+COPY contracts/testdata/anp-source /src/contracts/testdata/anp-source
 RUN cargo build --locked --release --target x86_64-unknown-linux-musl --bin prepare_quality --bin prepare_sanctions --bin prepare_fine_history --bin prepare_enforcement --bin prepare_charging --bin prepare_vehicle \
  && chmod 755 /src/target/x86_64-unknown-linux-musl/release/prepare_quality /src/target/x86_64-unknown-linux-musl/release/prepare_sanctions /src/target/x86_64-unknown-linux-musl/release/prepare_fine_history /src/target/x86_64-unknown-linux-musl/release/prepare_enforcement /src/target/x86_64-unknown-linux-musl/release/prepare_charging /src/target/x86_64-unknown-linux-musl/release/prepare_vehicle
 

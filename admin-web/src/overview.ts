@@ -14,6 +14,7 @@ const AREAS: Record<string, [label: string, path: string]> = {
   'forum-comments': ['Comentários do fórum para revisar', '/admin/forum/'],
   'forum-agenda': ['Posts agendados que precisam de você', '/admin/agenda/'],
   contributors: ['Contribuidores para conferir', '/admin/contributors/'],
+  defense: ['Incidentes de defesa abertos', '/admin/defense/'],
   pilots: ['Empresas aguardando liberação', '/admin/pilots/'],
 };
 const VALUES = ['visits', 'clicks', 'installs', 'coverage', 'new', 'db', 'failed', 'survey', 'errors'];

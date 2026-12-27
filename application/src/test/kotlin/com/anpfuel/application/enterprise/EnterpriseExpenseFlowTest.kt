@@ -156,6 +156,51 @@ class EnterpriseExpenseFlowTest {
         assertNull(flow.state.value.authorReview)
     }
 
+    @Test fun `the first read after a resubmission shows the corrected amount and accepts nothing else at that sequence`() = runTest {
+        val x = Fixture()
+        val recorded = Instant.parse("2026-11-16T12:00:00Z")
+        var answer: ExpenseAuthorReview? = null
+        val returned = Reviews()
+        val gateway = object : ExpenseAuthorReviewGateway by returned {
+            override suspend fun read(context: EnterpriseContextSummary, expenseId: String) =
+                answer?.let { EnterpriseAccessResult.Ok(it) } ?: returned.read(context, expenseId)
+        }
+        val flow = x.flow(gateway)
+        flow.open(x.a, 0)
+        flow.record(x.choice(), x.form(), null, 0, flow.state.value.generation)
+        flow.sendNow(0, flow.state.value.generation)
+        val id = flow.state.value.openExpenseId!!
+        suspend fun check(correction: ExpenseForm? = null) = flow.review(id, correction, 0, flow.state.value.generation)
+        check()
+        check(x.form("9,80", "9,80"))
+        val sent = flow.state.value.authorReview!!
+        assertEquals(980L, sent.amounts.paid)
+        assertNull(sent.recordedAt)
+
+        answer = sent.copy(recordedAt = recorded)
+        check()
+        assertNull(flow.state.value.reviewFailed)
+        assertEquals(answer, flow.state.value.authorReview)
+
+        // From here on the server's instant is known, so the same sequence with another one is not the same decision.
+        answer = sent.copy(recordedAt = recorded.plusSeconds(1))
+        check()
+        assertEquals(EnterpriseAccessError.UNAVAILABLE, flow.state.value.reviewFailed)
+    }
+
+    @Test fun `an answer that changes anything besides the record date never confirms a resubmission`() {
+        val recorded = Instant.parse("2026-11-16T12:00:00Z")
+        val sent = ExpenseAuthorReview(xid(1), xid(70), 4, 2, ExpenseReviewState.SUBMITTED,
+            ExpenseReviewValues("TOLL", "EMPLOYEE", 980, 980), "")
+        val answer = sent.copy(recordedAt = recorded)
+        assertTrue(answer.confirms(sent))
+        assertFalse(sent.confirms(sent))
+        assertFalse(answer.confirms(answer))
+        assertFalse(answer.copy(amounts = ExpenseReviewValues("TOLL", "EMPLOYEE", 1250, 1250)).confirms(sent))
+        assertFalse(answer.copy(sequence = 5).confirms(sent))
+        assertFalse(answer.copy(state = ExpenseReviewState.APPROVED).confirms(sent))
+    }
+
     @Test fun `a mismatched first revision cannot authorize a correction even with a valid expense id`() = runTest {
         val x = Fixture()
         val gateway = Reviews().apply { company = 500 }

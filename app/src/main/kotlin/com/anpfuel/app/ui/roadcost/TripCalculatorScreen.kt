@@ -48,12 +48,8 @@ import com.anpfuel.app.mapper.LedgerValueFormatter
 import com.anpfuel.app.mapper.SurveyWeekFormatter
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
-import com.anpfuel.app.ui.components.LoadingState
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.FilterChip
-import com.anpfuel.app.ui.designsystem.OutlinedButton
-import com.anpfuel.app.ui.premium.premiumTeaserActionRes
-import com.anpfuel.app.ui.premium.premiumTeaserLine
 import com.anpfuel.app.ui.theme.AbastevoSpacing
 import com.anpfuel.application.port.TripPlan
 import com.anpfuel.domain.roadcost.RoadCity
@@ -122,7 +118,10 @@ internal fun TripCalculatorContent(ui: TripCalculatorUi, actions: TripCalculator
         },
     ) { padding ->
         if (ui.access == TripAccess.CHECKING) {
-            LoadingState(modifier = Modifier.padding(padding))
+            TripCalculatorSkeleton(
+                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
+                    .padding(horizontal = AbastevoSpacing.screenGutter, vertical = AbastevoSpacing.md),
+            )
             return@AnpScaffold
         }
         Column(
@@ -131,7 +130,7 @@ internal fun TripCalculatorContent(ui: TripCalculatorUi, actions: TripCalculator
             verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.lg),
         ) {
             if (ui.access != TripAccess.ALLOWED) {
-                TripAccessCard(ui, actions)
+                TripLockedContent(ui, actions)
                 return@Column
             }
             TripRoadCard(ui, actions)
@@ -170,41 +169,6 @@ internal fun TripCalculatorContent(ui: TripCalculatorUi, actions: TripCalculator
 }
 
 /** Why the calculator is closed and the one way in; the free parts of the route are never touched. */
-@Composable
-private fun TripAccessCard(ui: TripCalculatorUi, actions: TripCalculatorActions) {
-    RoadCard(Modifier.testTag("trip-access")) {
-        Text(
-            stringResource(R.string.road_locked_title),
-            modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(stringResource(R.string.road_locked_body), style = MaterialTheme.typography.bodyMedium)
-        when (ui.access) {
-            TripAccess.OFFLINE -> {
-                Text(stringResource(R.string.road_access_offline), style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = actions.onRetryAccess, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.driver_hub_retry))
-                }
-            }
-            else -> {
-                ui.teaser?.let {
-                    Text(premiumTeaserLine(it), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                }
-                Button(onClick = actions.onOpenPremium, modifier = Modifier.fillMaxWidth().testTag("trip-open-premium")) {
-                    Text(stringResource(premiumTeaserActionRes(ui.teaser)))
-                }
-                if (ui.access == TripAccess.SIGNED_OUT) {
-                    RoadNote(stringResource(R.string.road_signed_out))
-                    OutlinedButton(onClick = actions.onSignIn, modifier = Modifier.fillMaxWidth().testTag("trip-sign-in")) {
-                        Text(stringResource(R.string.driver_hub_sign_in))
-                    }
-                }
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TripRoadCard(ui: TripCalculatorUi, actions: TripCalculatorActions) {

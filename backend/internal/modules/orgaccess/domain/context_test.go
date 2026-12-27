@@ -73,7 +73,7 @@ func TestContextHintsOfferDocumentContentOnlyWithOrganizationCoverage(t *testing
 	}
 	const content = d.Permission("doc.document.view_content")
 	for name, a := range map[string]d.Assignment{"owner": role(d.Owner, d.OrgScope, time.Time{}), "fleet manager": role(d.FleetManager, d.OrgScope, time.Time{}),
-		"finance": role(d.Finance, d.OrgScope, time.Time{}), "auditor": role(d.Auditor, d.OrgScope, time.Time{})} {
+		"finance": role(d.Finance, d.OrgScope, time.Time{}), "approver": role(d.Approver, d.OrgScope, time.Time{})} {
 		for _, fresh := range []bool{true, false} {
 			p, _, e := d.ContextHints(s, member, []d.Assignment{a}, now, fresh)
 			if e != nil || !slices.Contains(p, content) {
@@ -85,7 +85,7 @@ func TestContextHintsOfferDocumentContentOnlyWithOrganizationCoverage(t *testing
 		}
 	}
 	for name, a := range map[string]d.Assignment{"supervisor": role(d.Supervisor, d.OrgScope, time.Time{}), "unit fleet manager": role(d.FleetManager, d.UnitScope, time.Time{}),
-		"self driver": role(d.Driver, d.SelfScope, time.Time{}), "expired owner": role(d.Owner, d.OrgScope, now)} {
+		"auditor": role(d.Auditor, d.OrgScope, time.Time{}), "self driver": role(d.Driver, d.SelfScope, time.Time{}), "expired owner": role(d.Owner, d.OrgScope, now)} {
 		p, _, e := d.ContextHints(s, member, []d.Assignment{a}, now, true)
 		if e != nil || slices.Contains(p, content) {
 			t.Fatal("content hint without ORG coverage", name, p, e)
@@ -139,8 +139,9 @@ func TestContextHintsFollowManagementOperationsAndAgreementRoutes(t *testing.T) 
 		"supervisor":    {role(d.Supervisor, d.OrgScope, time.Time{}), []d.Permission{"kpi.dashboard.read", "gps.location.read_live", "gps.track.read", "route.plan.manage", "agree.authorization.issue", "trip.mission.manage", "trip.trip.review", "meter.reading.correct", "fleet.asset.assign", "check.incident.manage", "trip.trip.read", "fuel.fueling.read", "trip.trip.close_for_other", "org.settings.read"}},
 		"finance":       {role(d.Finance, d.OrgScope, time.Time{}), []d.Permission{"kpi.dashboard.read", "find.finding.read", "find.finding.resolve", "agree.agreement.manage", "fuel.fueling.review", "exp.expense.review", "trip.trip.read", "fuel.fueling.read", "rpt.export.run", "import.batch.run", "budg.budget.manage", "maint.workorder.review", "fin.period.close", "fin.period.reopen", "org.settings.read"}},
 		"operations":    {role(d.OperationsStaff, d.OrgScope, time.Time{}), []d.Permission{"stock.movement.record"}},
-		// Auditor track reads are limited to recorded tracks, never the live organization map.
-		"auditor":            {role(d.Auditor, d.OrgScope, time.Time{}), []d.Permission{"kpi.dashboard.read", "find.finding.read", "audit.event.read", "trip.trip.read", "fuel.fueling.read", "rpt.export.run", "org.settings.read"}},
+		// EDR-455: the auditor's panel is the audit trail and nothing else.
+		"auditor":            {role(d.Auditor, d.OrgScope, time.Time{}), []d.Permission{"audit.event.read"}},
+		"unit auditor":       {role(d.Auditor, d.UnitScope, time.Time{}), nil},
 		"approver":           {role(d.Approver, d.OrgScope, time.Time{}), []d.Permission{"trip.trip.review", "fuel.fueling.review", "exp.expense.review", "trip.trip.read", "fuel.fueling.read", "maint.workorder.review", "org.settings.read"}},
 		"org driver":         {role(d.Driver, d.OrgScope, time.Time{}), nil},
 		"self driver":        {role(d.Driver, d.SelfScope, time.Time{}), nil},
@@ -183,6 +184,12 @@ func TestContextHintsOfferEveryPanelCommand(t *testing.T) {
 			t.Fatal(e)
 		}
 		return []d.Assignment{a}
+	}
+	// Every hint of an auditor, not only the known vocabulary above.
+	for _, fresh := range []bool{true, false} {
+		if got, scoped, e := d.ContextHints(s, member, role(d.Auditor), now, fresh); e != nil || !slices.Equal(got, []d.Permission{"audit.event.read"}) || len(scoped) != 0 {
+			t.Fatal("auditor hints", fresh, got, scoped, e)
+		}
 	}
 	commands := []d.Permission{"fleet.reservation.manage", "org.lifecycle.manage", "org.ownership.transfer"}
 	reads := []d.Permission{"org.legal_entity.manage", "org.settings.manage"}

@@ -28,7 +28,8 @@ internal object RoadCostJson {
         return TollCatalog(
             generatedOn = root.day("generated_on"),
             attribution = root.text("attribution"),
-            tolls = root.getJSONArray("tolls").objects().mapNotNull(::toll),
+            // B-BR-ROAD-01: Brazil always has tolls, so an empty list is a failure of the source.
+            tolls = root.getJSONArray("tolls").objects().mapNotNull(::toll).ifEmpty { throw JSONException("tolls") },
         )
     }
 

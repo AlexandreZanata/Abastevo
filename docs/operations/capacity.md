@@ -74,6 +74,34 @@ rows with "three of four reads" are how production runs since 2026-12-23. The fo
   requests per second are then 10 000 to 20 000 people at the same moment. The
   measured peak of the live service is under 4 requests per second.
 
+### Both servers with visitors of their own
+
+Since 2026-12-25 visitors enter by both servers
+([DNS](cloudflare.md#dns)). Measured that day with a second copy of the real
+edge file on each server, this time with TLS, and with the load tool on the same
+processors, so these figures are lower than the ones above. 22 routes of the site
+and the app in one mix, without the CDN cache:
+
+| Load | First server (primary), slowest 5 % | Second server, slowest 5 % |
+|---|---|---|
+| Alone, 1 000 a second | 13 ms | 11 to 24 ms |
+| Alone, 1 500 a second | one in four not sent in time | not measured |
+| Alone, 2 000 a second | not measured | 10 ms |
+| Alone, 3 000 a second | not measured | one in four not sent in time, 184 refused |
+| **Both at once, 1 000 and 1 500 a second** | **25 ms, none refused** | **15 ms, none refused** |
+| Both at once, 1 200 and 2 000 a second | two in five not sent in time | 1 816 ms, 4 % not sent in time |
+
+- **2 500 a second together** without an error, in one run of 20 seconds. The
+  primary gives way first: 28 % of what the second server receives in this mix
+  (pages, forum and community) goes on to it through the link.
+- **The CDN cache takes most of that part away.** Pages and public reads answer
+  from Cloudflare for one to five minutes, so during a wave the servers mostly see
+  "nearby", the forum, the community and signed requests.
+- **Right after a release both are weaker.** For about 20 minutes the worker of
+  the primary writes the public pages again with half a processor: 1 000 a second
+  then took 373 ms instead of 13 ms. In the first two minutes after its API
+  restarted the second server took 222 ms at 2 000 a second instead of 10 ms.
+
 "Nearby" is never cached, because it carries the reader's position. It is
 answered from an index in memory. Repeated reads come from the
 [in-process cache](edge-cache.md#in-process-shared-cache).
@@ -264,10 +292,12 @@ release and the serving pod stays.
 
 During a wave of visitors follow [many people at once](overload.md) instead.
 
-1. Turn on the edge cache rule for the routes in [edge cache](edge-cache.md):
-   repeated public reads stop reaching the host.
-2. Move the other projects off the host, or take a host with dedicated
+The CDN cache and an entrance on each server are in use since 2026-12-25. Next:
+
+1. Make the second server the primary, with a planned change: it is the faster
+   one, and the primary is the first limit.
+2. Let the follower answer the forum, community and page reads that it passes on
+   today. Each needs a test that its answer may be some milliseconds old.
+3. Move the other projects off the first host, or take a host with dedicated
    processors. The API already uses 2 of the 4; more than that starves the rest.
-3. Make the second server the primary, with a planned change.
-4. Give both servers visitors of their own: a second DNS record for the edge of
-   the follower, which already forwards every write to the primary.
+4. Add a [third server](overload.md#growing-later).

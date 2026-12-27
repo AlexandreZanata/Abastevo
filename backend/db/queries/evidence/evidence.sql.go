@@ -103,18 +103,30 @@ func (q *Queries) ClaimFinalOutputCleanup(ctx context.Context, arg ClaimFinalOut
 }
 
 const claimObjectBinding = `-- name: ClaimObjectBinding :execrows
-UPDATE evidence_objects
-SET bound_observation_id = $1
-WHERE id = $2 AND bound_capture_id IS NULL AND (bound_observation_id IS NULL OR bound_observation_id = $1)
+UPDATE evidence_objects o SET bound_observation_id = $1
+FROM evidence_sessions s
+WHERE o.id = $2 AND s.id = o.session_id AND s.contributor_ref = $3
+AND s.photo_capture_id IS NULL AND s.status = 'READY' AND s.expires_at > $4
+AND o.final_deleted_at IS NULL
+AND bound_capture_id IS NULL AND (bound_observation_id IS NULL OR bound_observation_id = $1)
 `
 
 type ClaimObjectBindingParams struct {
-	ObservationID pgtype.UUID `json:"observation_id"`
-	ID            pgtype.UUID `json:"id"`
+	ObservationID  pgtype.UUID        `json:"observation_id"`
+	ID             pgtype.UUID        `json:"id"`
+	ContributorRef string             `json:"contributor_ref"`
+	NowAt          pgtype.Timestamptz `json:"now_at"`
 }
 
+// Both binding claims repeat every condition of availability, so a photo that
+// expired after the check of its reader is not bound.
 func (q *Queries) ClaimObjectBinding(ctx context.Context, arg ClaimObjectBindingParams) (int64, error) {
-	result, err := q.db.Exec(ctx, claimObjectBinding, arg.ObservationID, arg.ID)
+	result, err := q.db.Exec(ctx, claimObjectBinding,
+		arg.ObservationID,
+		arg.ID,
+		arg.ContributorRef,
+		arg.NowAt,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -1397,16 +1409,19 @@ WHERE f.state != 'PURGED'
  AND (f.lease_until IS NULL OR f.lease_until <= $1)
  AND (f.state IN ('WRITING','PURGING') OR f.attempts >= 5
       OR f.deadline_at <= $2 OR s.status IN ('EXPIRED','REJECTED'))
+ AND f.final_key != ALL($3::text[])
 ORDER BY COALESCE(f.lease_until,f.deadline_at),f.final_key LIMIT 1
 `
 
 type NextFinalOutputCleanupParams struct {
 	At        pgtype.Timestamptz `json:"at"`
 	DueCutoff pgtype.Timestamptz `json:"due_cutoff"`
+	Skipped   []string           `json:"skipped"`
 }
 
+// @skipped holds the keys that this pass already found in use, never NULL.
 func (q *Queries) NextFinalOutputCleanup(ctx context.Context, arg NextFinalOutputCleanupParams) (string, error) {
-	row := q.db.QueryRow(ctx, nextFinalOutputCleanup, arg.At, arg.DueCutoff)
+	row := q.db.QueryRow(ctx, nextFinalOutputCleanup, arg.At, arg.DueCutoff, arg.Skipped)
 	var final_key string
 	err := row.Scan(&final_key)
 	return final_key, err
@@ -1417,16 +1432,18 @@ SELECT f.final_key FROM evidence_final_outputs f
 JOIN evidence_sessions s ON s.id = f.session_id
 WHERE s.contributor_ref = $1 AND f.state != 'PURGED'
  AND (f.lease_until IS NULL OR f.lease_until <= $2)
+ AND f.final_key != ALL($3::text[])
 ORDER BY COALESCE(f.lease_until,f.deadline_at),f.final_key LIMIT 1
 `
 
 type NextOwnerFinalOutputCleanupParams struct {
 	ContributorRef string             `json:"contributor_ref"`
 	At             pgtype.Timestamptz `json:"at"`
+	Skipped        []string           `json:"skipped"`
 }
 
 func (q *Queries) NextOwnerFinalOutputCleanup(ctx context.Context, arg NextOwnerFinalOutputCleanupParams) (string, error) {
-	row := q.db.QueryRow(ctx, nextOwnerFinalOutputCleanup, arg.ContributorRef, arg.At)
+	row := q.db.QueryRow(ctx, nextOwnerFinalOutputCleanup, arg.ContributorRef, arg.At, arg.Skipped)
 	var final_key string
 	err := row.Scan(&final_key)
 	return final_key, err

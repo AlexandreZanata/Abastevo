@@ -13,10 +13,10 @@ public enum RoadCostJson {
 
     public static func tolls(_ body: Data) throws -> TollCatalog {
         let root = try object(body)
-        return TollCatalog(
-            generatedOn: day(root, "generated_on"), attribution: text(root, "attribution"),
-            tolls: try list(root, "tolls").compactMap { ($0 as? Row).flatMap(toll) }
-        )
+        let tolls = try list(root, "tolls").compactMap { ($0 as? Row).flatMap(toll) }
+        // B-BR-ROAD-01: Brazil always has tolls, so an empty list is a failure of the source.
+        guard !tolls.isEmpty else { throw Refused() }
+        return TollCatalog(generatedOn: day(root, "generated_on"), attribution: text(root, "attribution"), tolls: tolls)
     }
 
     public static func operators(_ body: Data) throws -> RoadOperatorDirectory {

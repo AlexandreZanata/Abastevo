@@ -22,7 +22,7 @@ const (
 func fixtureInput() Input {
 	stations := []enterpriseexport.Station{
 		{StationID: stationA, DisplayName: "A", State: "SP", MunicipalityCode: "3550308", OperationStatus: "active", LocationQuality: "unknown"},
-		{StationID: stationB, DisplayName: "B", State: "SP", MunicipalityCode: "3550308", OperationStatus: "suspended", LocationQuality: "unknown"},
+		{StationID: stationB, DisplayName: "B", State: "SP", MunicipalityCode: "3550308", OperationStatus: "active", LocationQuality: "unknown"},
 		{StationID: stationC, DisplayName: "C", State: "MG", MunicipalityCode: "3106200", OperationStatus: "active", LocationQuality: "unknown"},
 		{StationID: stationD, DisplayName: "D", OperationStatus: "active", LocationQuality: "unknown"},
 	}

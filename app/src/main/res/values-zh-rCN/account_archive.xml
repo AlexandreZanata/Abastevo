@@ -1,0 +1,16 @@
+<resources>
+    <string name="account_archive_title">导出我的数据</string>
+    <string name="account_archive_request">请求副本</string>
+    <string name="account_archive_hint">获取账号的私密 JSON 文件。请将文件保存在安全的位置。</string>
+    <string name="account_archive_pending">正在准备副本，请稍后查看。</string>
+    <string name="account_archive_ready">副本已准备好，将于创建后 24 小时过期。请选择安全的保存位置。</string>
+    <string name="account_archive_failed">无法准备副本。你可以重新申请。</string>
+    <string name="account_archive_expired">此副本已过期。请重新申请。</string>
+    <string name="account_archive_limit">已达上限。请稍后再试。</string>
+    <string name="account_archive_error">导出失败。请先查看状态，然后重试。</string>
+    <string name="account_archive_sign_in">会话已更改。请重新打开账号页面或登录。</string>
+    <string name="account_archive_saved">副本已保存。</string>
+    <string name="account_archive_check">查看状态</string>
+    <string name="account_archive_save">保存 JSON 文件</string>
+    <string name="account_archive_loading">请稍候…</string>
+</resources>

@@ -289,17 +289,11 @@ private struct ProfilePreferences: View {
 // MARK: - Expert tools
 
 private struct ProfileExpertTools: View {
-    @Environment(\.colorScheme) private var scheme
     let host: AppStateViewModel
     let signedIn: Bool
 
     var body: some View {
-        Text(String(localized: "android.profile_expert_tools_section"))
-            .font(.titleSmall)
-            .foregroundStyle(AbastevoTheme.muted(scheme))
-            .padding(.top, 4)
-            .accessibilityAddTraits(.isHeader)
-        MenuCard {
+        MenuGroup(title: String(localized: "android.profile_expert_tools_section")) {
             records
             data
             CompanyModeRow(enterprise: host.enterprise, signedIn: signedIn) { host.activeSheet = .enterpriseHub }
@@ -310,55 +304,52 @@ private struct ProfileExpertTools: View {
 
     @ViewBuilder
     private var records: some View {
-        tool("directions_car", String(localized: "android.profile_tool_vehicles_title"),
-             String(localized: "android.profile_tool_vehicles_subtitle"), .vehiclesLedger)
-        tool("assignment_turned_in", String(localized: "android.profile_tool_contributions_title"),
-             String(localized: "android.profile_tool_contributions_subtitle"), .myContributions)
-        tool("history", String(localized: "android.profile_tool_history_title"),
-             String(localized: "android.profile_tool_history_subtitle"), .priceHistory)
+        tool("directions_car_outlined", String(localized: "android.profile_tool_vehicles_title"), .vehiclesLedger)
+        tool("assignment_turned_in_outlined", String(localized: "android.profile_tool_contributions_title"),
+             .myContributions)
+        tool("history_outlined", String(localized: "android.profile_tool_history_title"), .priceHistory)
     }
 
     @ViewBuilder
     private var data: some View {
-        tool("local_gas_station", String(localized: "android.profile_tool_stations_title"),
-             String(localized: "android.profile_tool_stations_subtitle"), .stations)
-        tool("calendar_month", String(localized: "android.profile_tool_week_picker_title"),
-             String(localized: "android.profile_tool_week_picker_subtitle"), .weekPicker)
-        tool("sports_esports", String(localized: "android.games_title"),
-             String(localized: "android.games_profile_subtitle"), .arcadeGames)
+        tool("local_gas_station_outlined", String(localized: "android.profile_tool_stations_title"), .stations)
+        tool("calendar_month_outlined", String(localized: "android.profile_tool_week_picker_title"), .weekPicker)
+        tool("sports_esports_outlined", String(localized: "android.games_title"), .arcadeGames)
     }
 
     @ViewBuilder
     private var support: some View {
-        tool("business", String(localized: "android.enterprise_invitation_entry"), String(localized: "android.enterprise_invitation_entry_hint"), .enterpriseHub)
-        tool("help_outline", String(localized: "android.profile_tool_help_title"),
-             String(localized: "android.profile_tool_help_subtitle"), .help)
-        ToolRow(
-            icon: "lock", title: String(localized: "android.profile_tool_privacy_title"),
-            subtitle: String(localized: "android.profile_tool_privacy_subtitle")
-        ) { host.activeSheet = .privacy }
+        tool("business_outlined", String(localized: "android.enterprise_invitation_entry"), .enterpriseHub)
+        tool("help_outline", String(localized: "android.profile_tool_help_title"), .help)
+        MenuRow(icon: "lock_outlined", title: String(localized: "android.profile_tool_privacy_title")) {
+            host.activeSheet = .privacy
+        }
     }
 
     @ViewBuilder
-    private func tool(_ icon: String, _ title: String, _ subtitle: String, _ destination: AppModalSheet) -> some View {
-        ToolRow(icon: icon, title: title, subtitle: subtitle) { host.activeSheet = destination }
+    private func tool(_ icon: String, _ title: String, _ destination: AppModalSheet) -> some View {
+        MenuRow(icon: icon, title: title) { host.activeSheet = destination }
         RowDivider()
     }
 }
 
 /// Company mode opens only for an account that already belongs to a company.
 private struct CompanyModeRow: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var enterprise: EnterpriseCoordinator
     let signedIn: Bool
     let open: () -> Void
 
     var body: some View {
         let linked = signedIn && enterprise.entry.isOpen
-        ToolRow(
-            icon: "business", title: String(localized: "android.enterprise_context_entry"),
-            subtitle: linked ? String(localized: "android.enterprise_context_intro") : String(localized: "android.enterprise_context_entry_locked"),
-            locked: !linked, action: open
-        )
+        Button(action: open) {
+            MenuRowLabel(icon: "business_outlined", title: String(localized: "android.enterprise_context_entry")) {
+                AbIcon(linked ? "chevron_right" : "lock", size: 20).foregroundStyle(AbastevoTheme.muted(scheme))
+            }
+        }
+        .buttonStyle(DisabledAsAndroidStyle())
+        .disabled(!linked)
+        .accessibilityHint(linked ? "" : String(localized: "android.enterprise_context_entry_locked"))
         .onAppear { if signedIn { enterprise.checkEntry() } }
         .onChange(of: signedIn) { _, value in if value { enterprise.checkEntry() } }
     }

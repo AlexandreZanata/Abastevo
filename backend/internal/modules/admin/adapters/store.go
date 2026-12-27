@@ -31,6 +31,9 @@ const (
 	ipFailureLimit      = 5
 	globalFailureLimit  = 50
 	globalBlockDuration = 15 * time.Minute
+	// knownAddressWindow is how long a successful login keeps its address
+	// outside the global block.
+	knownAddressWindow = 30 * 24 * time.Hour
 )
 
 // globalBlockRow is the sentinel window that stores the global block.
@@ -40,6 +43,9 @@ type Store struct {
 	Pool   *pgxpool.Pool
 	NewID  func() (string, error)
 	Random io.Reader
+	// Sealer holds the server key of the second factor. Nil means that the
+	// feature does not exist (B-BR-BO-60).
+	Sealer *domain.SecretSealer
 }
 
 func NewStore(pool *pgxpool.Pool) *Store {
@@ -58,6 +64,19 @@ func idstr(id pgtype.UUID) string {
 	}
 	raw := hex.EncodeToString(id.Bytes[:])
 	return raw[0:8] + "-" + raw[8:12] + "-" + raw[12:16] + "-" + raw[16:20] + "-" + raw[20:32]
+}
+
+// RecordOperatorAudit writes, in the caller's transaction, what an ops command
+// changed in another module (ADM-10). It has no session, so the reason names the
+// operator.
+func RecordOperatorAudit(ctx context.Context, tx pgx.Tx, event app.AuditEvent) error {
+	if event.Action == "" || event.TargetType == "" || event.TargetID == "" || !domain.ValidReason(event.Reason) {
+		return domain.ErrInvalid
+	}
+	return qadmin.New(tx).InsertAudit(ctx, qadmin.InsertAuditParams{
+		Action: event.Action, TargetType: event.TargetType, TargetID: event.TargetID,
+		Reason: event.Reason, Before: event.Before, After: event.After,
+	})
 }
 
 func stamp(t time.Time) pgtype.Timestamptz {
@@ -93,6 +112,7 @@ func (s *Store) Login(ctx context.Context, in app.LoginInput) (app.LoginResult, 
 		return app.LoginResult{}, domain.ErrInvalid
 	}
 	var out app.LoginResult
+	var refused error
 	err := s.attempt(ctx, in.IPHash, in.RequestID, in.Now, func(q *qadmin.Queries) (bool, error) {
 		fingerprint, ok := in.Verify()
 		var member pgtype.UUID
@@ -102,19 +122,40 @@ func (s *Store) Login(ctx context.Context, in app.LoginInput) (app.LoginResult, 
 				return false, domain.ErrUnavailable
 			}
 			if err == nil {
-				if err := q.RecordMemberLogin(ctx, qadmin.RecordMemberLoginParams{Now: stamp(in.Now), ID: row.ID}); err != nil {
-					return false, domain.ErrUnavailable
-				}
 				fingerprint, member, ok = domain.Fingerprint(in.PresentedHash), row.ID, true
 			}
 		}
 		if !ok {
 			return false, nil
 		}
-		var err error
+		// The key is right. A refused code has its own limit per person and
+		// must commit its count, so it is not a failure of the address.
+		proof := app.SecondFactorProof{MemberID: idstr(member), Code: in.Code, RequestID: in.RequestID, IPHash: in.IPHash}
+		asked, passed, err := s.checkSecondFactor(ctx, q, proof, in.Now)
+		// A right key with no code proves that the key works, so it is
+		// recorded, and committed like a refused code.
+		if errors.Is(err, domain.ErrCodeRequired) {
+			refused = err
+			return true, auditOnce(ctx, q, auditFactorRequired, proof)
+		}
+		if err != nil {
+			return false, err
+		}
+		if asked && !passed {
+			refused = domain.ErrCodeRefused
+			return true, nil
+		}
+		if member.Valid {
+			if err := q.RecordMemberLogin(ctx, qadmin.RecordMemberLoginParams{Now: stamp(in.Now), ID: member}); err != nil {
+				return false, domain.ErrUnavailable
+			}
+		}
 		out, err = s.openSession(ctx, q, in, fingerprint, member)
 		return err == nil, err
 	})
+	if err == nil {
+		err = refused
+	}
 	if err != nil {
 		return app.LoginResult{}, err
 	}
@@ -155,7 +196,7 @@ func (s *Store) attempt(ctx context.Context, ipHash, requestID string, now time.
 	if err != nil {
 		return domain.ErrUnavailable
 	}
-	if retry, blocked, err := s.loginLimit(ctx, q, sentinel, global, ip, now); err != nil {
+	if retry, blocked, err := loginLimit(ctx, q, sentinel, ip, ipHash, now); err != nil {
 		return err
 	} else if blocked {
 		return &domain.RateLimitedError{RetryAfter: retry}
@@ -165,7 +206,10 @@ func (s *Store) attempt(ctx context.Context, ipHash, requestID string, now time.
 		return err
 	}
 	if !ok {
-		if err := recordFailure(ctx, q, global.Failures, ipHash, requestID, now); err != nil {
+		// Only a known address can fail inside a running block. The failure
+		// counts, and the end that the others were told stays.
+		startBlock := global.Failures+1 >= globalFailureLimit && !globallyBlocked(sentinel, now)
+		if err := recordFailure(ctx, q, startBlock, ipHash, requestID, now); err != nil {
 			return err
 		}
 	}
@@ -178,7 +222,7 @@ func (s *Store) attempt(ctx context.Context, ipHash, requestID string, now time.
 	return nil
 }
 
-func recordFailure(ctx context.Context, q *qadmin.Queries, globalFailures int32, ipHash, requestID string, now time.Time) error {
+func recordFailure(ctx context.Context, q *qadmin.Queries, startBlock bool, ipHash, requestID string, now time.Time) error {
 	failedAt := stamp(now.UTC().Truncate(time.Microsecond))
 	for _, row := range []qadmin.LockLoginWindowParams{
 		{Scope: "global", Subject: "global", WindowStart: failedAt},
@@ -191,7 +235,7 @@ func recordFailure(ctx context.Context, q *qadmin.Queries, globalFailures int32,
 			return domain.ErrUnavailable
 		}
 	}
-	if globalFailures+1 >= globalFailureLimit {
+	if startBlock {
 		if err := q.BlockLoginWindow(ctx, qadmin.BlockLoginWindowParams{
 			BlockedUntil: stamp(now.Add(globalBlockDuration)),
 			Scope:        "global", Subject: "global", WindowStart: stamp(globalBlockRow),
@@ -255,23 +299,29 @@ func (s *Store) openSession(ctx context.Context, q *qadmin.Queries, in app.Login
 	return app.LoginResult{Token: rawToken, CSRFToken: rawCSRF, Fingerprint: fingerprint, ExpiresAt: expires}, nil
 }
 
-func (s *Store) loginLimit(ctx context.Context, q *qadmin.Queries, sentinel qadmin.LockLoginWindowRow, global, ip qadmin.SumLoginFailuresRow, now time.Time) (time.Duration, bool, error) {
-	if sentinel.BlockedUntil.Valid && now.Before(sentinel.BlockedUntil.Time) {
-		return retryAfter(sentinel.BlockedUntil.Time, now), true, nil
-	}
-	if global.Failures >= globalFailureLimit {
-		until := now.Add(globalBlockDuration)
-		if err := q.BlockLoginWindow(ctx, qadmin.BlockLoginWindowParams{
-			BlockedUntil: stamp(until), Scope: "global", Subject: "global", WindowStart: stamp(globalBlockRow),
-		}); err != nil {
+// loginLimit answers how long this address must wait. The global block bounds
+// what unknown addresses try together, so it does not hold an address where a
+// login succeeded lately; the limit per address holds everyone.
+func loginLimit(ctx context.Context, q *qadmin.Queries, sentinel qadmin.LockLoginWindowRow, ip qadmin.SumLoginFailuresRow, ipHash string, now time.Time) (time.Duration, bool, error) {
+	if globallyBlocked(sentinel, now) {
+		known, err := q.AddressLoggedInSince(ctx, qadmin.AddressLoggedInSinceParams{
+			ClientIpHash: ipHash, Since: stamp(now.Add(-knownAddressWindow)),
+		})
+		if err != nil {
 			return 0, false, domain.ErrUnavailable
 		}
-		return globalBlockDuration, true, nil
+		if !known {
+			return retryAfter(sentinel.BlockedUntil.Time, now), true, nil
+		}
 	}
 	if ip.Failures >= ipFailureLimit {
 		return retryAfter(ip.Oldest.Time.Add(ipWindow), now), true, nil
 	}
 	return 0, false, nil
+}
+
+func globallyBlocked(sentinel qadmin.LockLoginWindowRow, now time.Time) bool {
+	return sentinel.BlockedUntil.Valid && now.Before(sentinel.BlockedUntil.Time)
 }
 
 func retryAfter(until, now time.Time) time.Duration {
@@ -330,7 +380,10 @@ func known(raw []string) []domain.Permission {
 // the person still holds the power (B-BR-BO-03). The shared lock on the person
 // makes a concurrent removal wait or win.
 func confirmActor(ctx context.Context, tx pgx.Tx, m app.Mutation) error {
-	q := qadmin.New(tx)
+	return confirmLive(ctx, qadmin.New(tx), m)
+}
+
+func confirmLive(ctx context.Context, q *qadmin.Queries, m app.Mutation) error {
 	member, err := q.MutationActor(ctx, uid(m.SessionID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrUnauthorized

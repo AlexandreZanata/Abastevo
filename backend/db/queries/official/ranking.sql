@@ -1,4 +1,6 @@
 -- Owned by official. MEX-28 server-side ANP weekly ranking; no HTTP route.
+-- Every query that reads the rows of a week leaves the delisted stations out, so
+-- the counts and averages agree with the list (B-BR-D13).
 
 -- name: CurrentRankingRevision :one
 SELECT r.id, r.survey_start, r.survey_end, r.published_at,
@@ -43,7 +45,8 @@ SELECT d.state AS state,
     MAX(l.amount_milli_brl)::bigint AS max_milli_brl
 FROM latest AS l
 JOIN directory_stations AS d ON d.id = l.station_id
-WHERE d.state IS NOT NULL
+WHERE d.status NOT IN ('suspended', 'revoked')
+    AND d.state IS NOT NULL
     AND d.municipality_code IS NOT NULL
     AND (@uf::text = '' OR d.state = @uf)
     AND (@municipality_code::text = '' OR d.municipality_code = @municipality_code)
@@ -64,7 +67,8 @@ WITH latest AS (
 SELECT COUNT(*)::bigint AS unlocated
 FROM latest AS l
 JOIN directory_stations AS d ON d.id = l.station_id
-WHERE d.state IS NULL OR d.municipality_code IS NULL;
+WHERE d.status NOT IN ('suspended', 'revoked')
+    AND (d.state IS NULL OR d.municipality_code IS NULL);
 
 -- Distinct stations present in the revision for the selected geography,
 -- independent of the requested product (coverage denominator).
@@ -73,6 +77,7 @@ SELECT COUNT(DISTINCT p.station_id)::bigint AS source_stations
 FROM official_station_prices AS p
 JOIN directory_stations AS d ON d.id = p.station_id
 WHERE p.revision_id = @revision_id::uuid
+    AND d.status NOT IN ('suspended', 'revoked')
     AND (@uf::text = '' OR d.state = @uf)
     AND (@municipality_code::text = '' OR d.municipality_code = @municipality_code);
 
@@ -82,24 +87,27 @@ SELECT COUNT(*)::bigint AS source_observations
 FROM official_station_prices AS p
 JOIN directory_stations AS d ON d.id = p.station_id
 WHERE p.revision_id = @revision_id::uuid
+    AND d.status NOT IN ('suspended', 'revoked')
     AND p.fuel_product = @fuel_product::text
     AND p.unit = @unit::text
     AND (@uf::text = '' OR d.state = @uf)
     AND (@municipality_code::text = '' OR d.municipality_code = @municipality_code);
 
 -- The two counts above for the whole country. Every price belongs to a station,
--- so nothing is joined.
+-- so only the few delisted ones are looked up and nothing is joined.
 -- name: RankingSourceStationsAll :one
 SELECT COUNT(DISTINCT station_id)::bigint AS source_stations
 FROM official_station_prices
-WHERE revision_id = @revision_id::uuid;
+WHERE revision_id = @revision_id::uuid
+    AND station_id NOT IN (SELECT id FROM directory_stations WHERE status IN ('suspended', 'revoked'));
 
 -- name: RankingSourceObservationsAll :one
 SELECT COUNT(*)::bigint AS source_observations
 FROM official_station_prices
 WHERE revision_id = @revision_id::uuid
     AND fuel_product = @fuel_product::text
-    AND unit = @unit::text;
+    AND unit = @unit::text
+    AND station_id NOT IN (SELECT id FROM directory_stations WHERE status IN ('suspended', 'revoked'));
 
 -- Stable station ranking: amount asc/desc, station UUID tie-break.
 -- name: RankingStationObservations :many
@@ -116,7 +124,8 @@ SELECT l.station_id, d.display_name, l.amount_milli_brl, l.collected_on,
     d.state AS state, d.municipality_code AS municipality_code
 FROM latest AS l
 JOIN directory_stations AS d ON d.id = l.station_id
-WHERE (@uf::text = '' OR d.state = @uf)
+WHERE d.status NOT IN ('suspended', 'revoked')
+    AND (@uf::text = '' OR d.state = @uf)
     AND (@municipality_code::text = '' OR d.municipality_code = @municipality_code)
     AND (@has_after::boolean = FALSE OR
         (CASE WHEN @sort_asc::boolean
@@ -151,6 +160,7 @@ CROSS JOIN LATERAL (
     LIMIT 1
 ) AS l
 WHERE d.municipality_code = @municipality_code::text
+    AND d.status NOT IN ('suspended', 'revoked')
     AND d.state IS NOT NULL
     AND (@uf::text = '' OR d.state = @uf)
 GROUP BY d.state, d.municipality_code
@@ -160,6 +170,7 @@ ORDER BY d.state ASC, d.municipality_code ASC;
 SELECT COUNT(*)::bigint AS source_stations
 FROM directory_stations AS d
 WHERE d.municipality_code = @municipality_code::text
+    AND d.status NOT IN ('suspended', 'revoked')
     AND (@uf::text = '' OR d.state = @uf)
     AND EXISTS (
         SELECT 1 FROM official_station_prices AS p
@@ -171,6 +182,7 @@ SELECT COUNT(*)::bigint AS source_observations
 FROM directory_stations AS d
 JOIN official_station_prices AS p ON p.station_id = d.id
 WHERE d.municipality_code = @municipality_code::text
+    AND d.status NOT IN ('suspended', 'revoked')
     AND (@uf::text = '' OR d.state = @uf)
     AND p.revision_id = @revision_id::uuid
     AND p.fuel_product = @fuel_product::text
@@ -191,6 +203,7 @@ CROSS JOIN LATERAL (
     LIMIT 1
 ) AS l
 WHERE d.municipality_code = @municipality_code::text
+    AND d.status NOT IN ('suspended', 'revoked')
     AND (@uf::text = '' OR d.state = @uf)
     AND (@has_after::boolean = FALSE OR
         (CASE WHEN @sort_asc::boolean

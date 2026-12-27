@@ -56,6 +56,13 @@ Closed cases never reopen; a two-step command that fails downstream
 reports `audit <id> recorded` so the follow-up is an audited retry,
 never a silent drop.
 
+Held survey weeks have [their own commands](anp-source-drift.md#accept-a-held-week).
+Only the owner and an admin accept one; the record keeps the operator, the reasons
+and the text, and nobody can change it.
+
+A station that was suspended or revoked by mistake has
+[its own command](registry-runs.md#put-a-station-back) too.
+
 ## Appeal and recovery
 
 - A disputed decision is appealed by recording a new action (e.g.
@@ -70,7 +77,7 @@ never a silent drop.
 
 - Audit rows (`moderation_actions`) carry actor/action/reason only: no
   media, GPS, IPs or URLs (B-BR-011). Accountability retention per
-  SECURITY_PRIVACY (12 months initially).
+  SECURITY_PRIVACY (12 months from the closing of the case, initially).
 - Evidence downloads expire in 60 s; expired URLs are not retried, a new
   audited command mints a fresh one while the case stays actionable.
 - Export/erasure workflows (BUC-007) land in P07-T03…T05 and reuse this

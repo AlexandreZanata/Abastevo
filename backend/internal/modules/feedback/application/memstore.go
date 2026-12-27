@@ -207,7 +207,7 @@ func (m *MemStore) EditComment(_ context.Context, id, accountID, text string, sc
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec, ok := m.comments[id]
-	if !ok || !rec.Live() {
+	if !ok || !rec.VisibleToPublic() {
 		return domain.StoredComment{}, domain.ErrCommentNotFound
 	}
 	if rec.AccountID != accountID {
@@ -236,6 +236,21 @@ func (m *MemStore) DeleteComment(_ context.Context, id, accountID string, nowUni
 		return domain.ErrNotAuthor
 	}
 	rec.DeletedAt = nowUnix
+	m.comments[id] = rec
+	return nil
+}
+
+func (m *MemStore) EraseComment(_ context.Context, id, accountID string, nowUnix int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec, ok := m.comments[id]
+	if !ok || rec.AccountID != accountID || rec.Text == "" {
+		return domain.ErrCommentNotFound
+	}
+	rec.Text = ""
+	if rec.Live() {
+		rec.DeletedAt = nowUnix
+	}
 	m.comments[id] = rec
 	return nil
 }
@@ -301,6 +316,9 @@ func (m *MemStore) ListComments(_ context.Context, stationID, product string, af
 func (m *MemStore) ListReplies(_ context.Context, parentID string, afterUnix int64, afterID string, limit int) ([]domain.CommentView, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if hiddenLocked(m.comments[parentID]) {
+		return nil, nil
+	}
 	var out []domain.CommentView
 	for _, rec := range m.comments {
 		if rec.Live() && !hiddenLocked(rec) && rec.ParentID == parentID &&

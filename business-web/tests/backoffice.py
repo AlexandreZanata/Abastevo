@@ -4,28 +4,39 @@ who moderates a report and decides a station request with its document. A
 reviewer of Abastevo Coins compares the photos of visits with their prices. In
 a second run, with Abastevo Empresas on, the owner suspends a company and
 reactivates it. In a third one, with the forum on, the owner writes posts and
-schedules them.
+schedules them. In a fourth one, with a sealing key made here, the owner turns
+the second factor on, uses it and loses it, and the key leaves the server.
+In the last one, with the active defence allowed, a flood on loopback is
+observed, slowed and released, and the owner stops everything.
 
 Uses the real API, a disposable PostGIS and a disposable loopback S3 (the
 ANPFUEL_TEST_STORAGE_* values). Build business-web and admin-web first.
 """
 import argparse
+import base64
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import hashlib
+import hmac
 import os
 import re
 from pathlib import Path
 import secrets
+import ssl
 import subprocess
 import tempfile
+import time
+import urllib.error
+import urllib.request
 
 import psycopg
 from playwright.sync_api import expect, sync_playwright
 
-from browser import disposable_database, run
+from browser import ROOT, disposable_database, ordinary_runtime, run
 
 SCREENSHOTS = None
 PDF = b"%PDF-1.4\n" + b"documento sintetico\n" * 2000 + b"%%EOF\n"
+NO_COMPANIES = {"ANPFUEL_ENTERPRISE_ENABLED": "false", "ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false"}
 STORAGE = {name: os.environ["ANPFUEL_TEST_STORAGE_" + name] for name in ("ENDPOINT", "BUCKET", "REGION", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY")}
 
 
@@ -73,6 +84,9 @@ def viewports(page, name):
         for width in (360, 768, 1440):
             page.set_viewport_size({"width": width, "height": 900})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (name, width)
+            # The black column goes on below the menu, and only where the menu stays in view: sign-in has no menu.
+            column = width > 960 and not page.locator("#view-login").is_visible()
+            assert (page.evaluate("getComputedStyle(document.body).backgroundImage") != "none") == column, (name, width)
             if SCREENSHOTS:
                 page.screenshot(path=SCREENSHOTS / f"backoffice-{name}-{width}-{scheme}.png", full_page=True)
     page.emulate_media(color_scheme="light")
@@ -128,8 +142,29 @@ def exercise(origin, dsn, key):
         owner.get_by_role("button", name="Criar convite").click()
         expect(owner.locator("#team-invited")).to_be_visible()
         invitation = owner.locator("#team-invitation").input_value()
+        expect(owner.locator("#team-invited p")).to_be_in_viewport(ratio=1)
         expect(owner.locator("#team-members")).to_contain_text("Convite enviado")
         viewports(owner, "team")
+        # Every answer is on screen in both tabs, and a form opens in view also on a phone.
+        tab(owner, "Cargos")
+        owner.set_viewport_size({"width": 360, "height": 740})
+        owner.locator("#team-roles li", has_text="Análise de postos").get_by_role("button", name="Editar").click()
+        expect(owner.locator("#team-editor-title")).to_be_in_viewport()
+        owner.locator("#team-reason").fill("Conferência do cargo da equipe")
+        owner.get_by_role("button", name="Salvar cargo").click()
+        expect(owner.locator("#team-status")).to_have_text("Cargo salvo.")
+        expect(owner.locator("#team-status")).to_be_in_viewport()
+        owner.locator("#team-roles li", has_text="Análise de postos").get_by_role("button", name="Editar").click()
+        owner.locator("#team-name").fill("Outro nome")
+        owner.locator("#team-reason").fill("Conferência do cargo da equipe")
+        owner.route("**/v1/admin/team/roles/*/edit", lambda route: route.fulfill(status=503, content_type="application/json", body='{"error":{"code":"admin.unavailable","message":"x"}}'))
+        owner.get_by_role("button", name="Salvar cargo").click()
+        expect(owner.locator("#team-form-error")).to_contain_text("Serviço indisponível")
+        expect(owner.locator("#team-form-error")).to_be_in_viewport()
+        owner.unroute("**/v1/admin/team/roles/*/edit")
+        owner.get_by_role("button", name="Cancelar").click()
+        owner.set_viewport_size({"width": 1440, "height": 1000})
+        tab(owner, "Pessoas")
         print("PASS: the owner creates a role and invites an employee")
 
         ana.goto(admin + "/admin/login/")
@@ -187,6 +222,34 @@ def exercise(origin, dsn, key):
         expect(owner.locator("#audit-list")).to_contain_text("Ana Revisora")
         viewports(owner, "audit")
         print("PASS: a suspension ends the access on the next click and the audit names the person")
+
+        owner.locator("#main-nav summary", has_text="Números").click()
+        menu(owner, "Fontes de dados")
+        expect(owner.locator("#sources-rows")).to_contain_text("Preços semanais da ANP")
+        viewports(owner, "sources")
+        owner.set_viewport_size({"width": 360, "height": 900})
+        names = owner.locator("#sources-rows th").evaluate_all("cells => cells.map(cell => cell.clientWidth)")
+        assert len(names) > 10 and min(names) >= 140, names  # A name reads as words also on a phone.
+        assert owner.locator("#view-sources thead").evaluate("head => head.offsetHeight") < 90, "a heading breaks inside its words"
+        print("PASS: the owner reads the state of every data source, also on a phone")
+
+        # What the search opens stays below the black bar, which has two lines here.
+        # Where the page rests: on its way a smooth scroll passes good places.
+        rest = """async title => {
+          for (let still = 0, last = -1; still < 20; still = scrollY === last ? still + 1 : 0) { last = scrollY; await new Promise(requestAnimationFrame); }
+          const box = title.getBoundingClientRect();
+          return [document.querySelector('.portal-bar').getBoundingClientRect().bottom, box.top, box.bottom, innerHeight];
+        }"""
+        for words, title in (("Últimas ações", "Últimas ações"), ("Conceder benefício", "Contas")):
+            owner.keyboard.press("/")
+            owner.locator("#portal-query").fill(words)
+            owner.keyboard.press("Enter")
+            heading = owner.locator("main :is(h1, h2, h3):visible", has_text=re.compile("^" + title + "$")).first
+            expect(heading).to_be_focused()
+            edges = heading.evaluate(rest)
+            assert edges == sorted(edges), (words, edges)
+        expect(owner.locator(".portal-note")).to_contain_text("aparece aqui depois que você abre um registro")
+        print("PASS: on a phone the search brings a title into view and says when a record must be opened first")
         assert not errors, errors
         browser.close()
 
@@ -663,6 +726,18 @@ def agenda(origin, dsn, key):
         tab(owner, "Rascunhos")
         expect(owner.locator("#agenda-drafts > li")).to_have_count(1)
         viewports(owner, "agenda-drafts")
+        # The search leaves a text that is being written, and a draft opens the desk again.
+        owner.get_by_role("button", name="Escrever post").click()
+        owner.locator("#portal-query").fill("Rascunhos sem data")
+        owner.keyboard.press("Enter")
+        expect(owner.locator("#agenda-drafts-title")).to_be_visible()
+        expect(desk).to_be_hidden()
+        # By the keyboard: the page still scrolls to what the search opened.
+        owner.get_by_role("button", name="Continuar: Como uma frota").press("Enter")
+        expect(desk.get_by_label("Título", exact=True)).to_be_visible()
+        expect(desk.get_by_label("Título", exact=True)).to_have_value("Como uma frota controla o gasto com diesel")
+        owner.get_by_role("button", name="Voltar para a agenda").click()
+        expect(desk).to_be_hidden()
         tab(owner, "Agendados")
         days.locator(".agenda-post", has_text="Relatório:").get_by_role("button", name="Publicar agora").click()
         expect(status).to_contain_text("já está no app")
@@ -679,10 +754,264 @@ def agenda(origin, dsn, key):
         browser.close()
 
 
+class Authenticator:
+    """The application on the phone (RFC 6238). The server takes each time step
+    once and one ahead of its clock, so a second code may take some seconds."""
+
+    def __init__(self, shown):
+        self.secret, self.step = base64.b32decode(shown.replace(" ", "")), 0
+
+    def code(self):
+        self.step = max(self.step + 1, int(time.time() // 30))
+        while self.step > time.time() // 30 + 1:
+            time.sleep(1)
+        digest = hmac.digest(self.secret, self.step.to_bytes(8, "big"), "sha1")
+        start = digest[-1] & 15
+        return "%06d" % ((int.from_bytes(digest[start:start + 4], "big") & 0x7FFFFFFF) % 1_000_000)
+
+
+def send_key(page, admin, key):
+    page.goto(admin + "/admin/login/")
+    expect(page.locator("#login-code")).to_be_hidden()
+    page.locator("#admin-key").fill(key)
+    page.locator("#login-form button[type=submit]").click()
+
+
+def send_code(page, code):
+    page.locator("#login-code").fill(code)
+    page.locator("#login-form button[type=submit]").click()
+
+
+def start_factor(page, key):
+    """The page after the start: nothing is active yet, everything is shown."""
+    menu(page, "Segurança")
+    expect(page.locator("#security-status")).to_contain_text("Desativada")
+    page.get_by_label("Sua chave de administração, de novo").fill(key)
+    page.get_by_role("button", name="Começar").click()
+    expect(page.locator("#security-codes")).to_be_visible()
+    codes = page.locator("#security-recovery").inner_text().split()
+    assert len(set(codes)) == 10, "ten recovery codes before the activation"
+    return Authenticator(page.locator("#security-secret").input_value()), codes
+
+
+def confirm_factor(page, phone):
+    page.locator("#security-code").fill(phone.code())
+    page.get_by_role("button", name="Confirmar", exact=True).click()
+    expect(page.locator("#security-status")).to_contain_text("Ativada")
+
+
+def reset_factor(dsn):
+    """The command of the operator, with the database role of the server."""
+    with ordinary_runtime(dsn) as runtime_dsn:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("ANPFUEL_")}
+        env.update(ANPFUEL_ENV="development", ANPFUEL_DATABASE_URL=runtime_dsn)
+        return subprocess.run(["go", "run", "./cmd/ops", "second-factor", "reset", "--owner", "--operator", "panel-test", "--reason", "lost the authenticator"],
+                              cwd=ROOT / "backend", env=env, check=True, stdout=subprocess.PIPE, text=True).stdout
+
+
+def factor(origin, dsn, key):
+    admin = origin.replace("//localhost", "//admin.localhost")
+    errors = []
+
+    def state():
+        with psycopg.connect(dsn) as db:
+            return db.execute("SELECT confirmed_at IS NOT NULL FROM admin_second_factors").fetchall()
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        owner, other = [browser.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 1000}, locale="pt-BR",
+                                            timezone_id="America/Cuiaba").new_page() for _ in range(2)]
+        for page in (owner, other):
+            page.on("pageerror", lambda error: errors.append(str(error)))
+
+        login(other, admin, key)
+        login(owner, admin, key)
+        menu(owner, "Segurança")
+        viewports(owner, "security-off")
+        owner.locator("#security-key").fill("abv_admin_" + secrets.token_urlsafe(32))
+        owner.get_by_role("button", name="Começar").click()
+        expect(owner.locator("#security-error")).to_contain_text("Chave recusada")
+        assert state() == [], "a wrong key starts nothing"
+        phone, recovery = start_factor(owner, key)
+        assert state() == [(False,)], "the recovery codes come before the activation"
+        viewports(owner, "security-start")
+        confirm_factor(owner, phone)
+        assert state() == [(True,)]
+        expect(owner.locator("#security-codes")).to_be_visible()
+        expect(owner.locator("#security-secret")).to_be_hidden()
+        viewports(owner, "security-on")
+        menu(owner, "Início")
+        assert recovery[0] not in owner.content() and owner.locator("#security-secret").input_value() == ""
+        menu(owner, "Segurança")
+        expect(owner.locator("#security-status")).to_contain_text("Restam 10 códigos")
+        menu(other, "Auditoria")
+        expect(other.locator("#view-login")).to_be_visible()
+        print("PASS: the owner keeps the recovery codes, activates the factor, and the other session ends")
+
+        owner.locator("#logout-button").click()
+        expect(owner.locator("#view-login")).to_be_visible()
+        send_key(owner, admin, key)
+        expect(owner.locator("#login-error")).to_contain_text("Informe o código")
+        viewports(owner, "login-code")
+        right = phone.code()
+        send_code(owner, "%06d" % ((int(right) + 1) % 1_000_000))
+        expect(owner.locator("#login-error")).to_contain_text("Código recusado")
+        expect(owner.locator("#login-code")).to_have_value("")
+        send_code(owner, right[:3] + " " + right[3:])
+        expect(owner.locator("#view-overview")).to_be_visible()
+        assert owner.locator("#admin-key").input_value() == ""
+        owner.locator("#logout-button").click()
+        send_key(owner, admin, key)
+        send_code(owner, right)
+        expect(owner.locator("#login-error")).to_contain_text("Código recusado")
+        print("PASS: the login asks for the code, refuses a wrong one, and takes the right one once")
+
+        send_code(owner, recovery[0])
+        expect(owner.locator("#view-overview")).to_be_visible()
+        send_key(other, admin, key)
+        send_code(other, recovery[0])
+        expect(other.locator("#login-error")).to_contain_text("Código recusado")
+        menu(owner, "Segurança")
+        expect(owner.locator("#security-status")).to_contain_text("Restam 9 códigos")
+        print("PASS: a recovery code opens the panel once")
+
+        owner.locator("#security-code").fill(recovery[1])
+        owner.get_by_role("button", name="Desativar").click()
+        expect(owner.locator("#security-status")).to_contain_text("Desativada")
+        assert state() == []
+        login(other, admin, key)
+        print("PASS: the owner turns the factor off and the key alone opens the panel")
+
+        phone, _ = start_factor(owner, key)
+        confirm_factor(owner, phone)
+        assert "second factor removed" in reset_factor(dsn) and state() == []
+        menu(owner, "Auditoria")
+        expect(owner.locator("#view-login")).to_be_visible()
+        login(owner, admin, key)
+        menu(owner, "Auditoria")
+        for name in ("iniciada", "ativada", "desativada", "removida no servidor"):
+            expect(owner.locator("#audit-list")).to_contain_text("Verificação em duas etapas " + name)
+        for name in ("Código recusado", "Código já usado, recusado", "Código de recuperação usado", "Chave certa sem código"):
+            expect(owner.locator("#audit-list")).to_contain_text(name)
+        expect(owner.locator("#audit-list")).to_contain_text("operator panel-test: lost the authenticator")
+        assert "undefined" not in owner.locator("#audit-list").inner_text()
+        print("PASS: the operator resets the factor, the session ends and the audit tells the story")
+
+        phone, _ = start_factor(owner, key)
+        confirm_factor(owner, phone)
+
+        def without_key(plain_origin, _dsn):
+            plain = plain_origin.replace("//localhost", "//admin.localhost")
+            assert state() == [(True,)], "the person is still enrolled"
+            login(owner, plain, key)
+            assert "Segurança" not in owner.locator("#main-nav").inner_text()
+            assert owner.evaluate("fetch('/v1/admin/second-factor').then(r => r.status)") == 404
+            owner.evaluate("history.pushState({}, '', '/admin/security/'); dispatchEvent(new PopStateEvent('popstate'))")
+            expect(owner.locator("#view-overview")).to_be_visible()
+            expect(owner.locator("#view-security")).to_be_hidden()
+            viewports(owner, "security-absent")
+
+        run(dsn, without_key, hashlib.sha256(key.encode()).hexdigest(), NO_COMPANIES)
+        print("PASS: without the sealing key the login is the old one, also for an enrolled person")
+        assert not errors, errors
+        browser.close()
+
+
+def defence(origin, dsn, key):
+    """BUC-BO-16: the owner sees a flood, lets the defence act, releases and stops it."""
+    admin = origin.replace("//localhost", "//admin.localhost")
+    errors = []
+    trust = ssl._create_unverified_context()  # The certificate of this loopback proxy is new in each run.
+
+    def read(client):
+        request = urllib.request.Request(origin + "/v1/community/drivers/ranking", headers={"X-Forwarded-For": client})
+        try:
+            with urllib.request.urlopen(request, context=trust, timeout=15) as answer:
+                return answer.status
+        except urllib.error.HTTPError as refused:
+            assert refused.code != 429 or int(refused.headers["Retry-After"]) >= 1
+            return refused.code
+
+    def flood(client, times):
+        with ThreadPoolExecutor(8) as pool:
+            return list(pool.map(read, [client] * times))
+
+    def again(page, condition):
+        """The API writes its state every few seconds; the page reads when a person asks."""
+        limit = time.monotonic() + 40
+        while not condition():
+            assert time.monotonic() < limit, page.locator("#view-defense").inner_text()
+            page.wait_for_timeout(1500)
+            page.locator("#defense-refresh").click()
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        owner = browser.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 1000}, locale="pt-BR", timezone_id="America/Cuiaba").new_page()
+        owner.on("pageerror", lambda error: errors.append(str(error)))
+        owner.on("dialog", lambda dialog: dialog.accept())
+        state, status = owner.locator("#defense-state"), owner.locator("#defense-status")
+        text = lambda name: owner.locator("#defense-" + name).inner_text()
+        confirmed = lambda text="Servidor principal: confirmado às": expect(status).to_contain_text(text, timeout=40_000)
+
+        login(owner, admin, key)
+        menu(owner, "Defesa")
+        expect(state).to_have_text("Desligada")
+        assert 429 not in flood("198.18.200.1", 700)
+        viewports(owner, "defense-off")
+        tab(owner, "Modo")
+        owner.get_by_role("button", name="Mudar para “Só observar”").click()
+        confirmed()
+        expect(state).to_have_text("Vigiando")
+        assert 429 not in flood("198.18.200.2", 700)
+        tab(owner, "Agora")
+        again(owner, lambda: "Enxurrada de consultas de uma conexão" in text("open"))
+        owner.locator("#defense-open").get_by_role("button", name="Enxurrada de consultas de uma conexão").click()
+        expect(owner.locator("#defense-case")).to_contain_text("Teria sido desacelerada")
+        assert "198.18." not in owner.content()
+        viewports(owner, "defense-incident")
+        owner.get_by_role("button", name="Alarme falso").click()
+        expect(status).to_have_text("Resposta guardada.")
+        tab(owner, "Agora")
+        owner.locator("#defense-open").get_by_role("button", name="Enxurrada de consultas de uma conexão").click()
+        expect(owner.locator("#defense-case")).to_be_visible()  # The one already open opens again.
+        assert read("198.18.200.2") != 429
+        print("PASS: off counts nothing; observing names a flood and slows nobody")
+
+        tab(owner, "Modo")
+        owner.get_by_role("button", name="Mudar para “Agir”").click()
+        confirmed()
+        assert 429 in flood("198.18.200.3", 1500)
+        tab(owner, "Medidas em vigor")
+        again(owner, lambda: "Conexão" in text("holds"))
+        assert read("198.18.200.4") != 429
+        viewports(owner, "defense-measures")
+        owner.locator("#defense-holds").get_by_role("button", name="Liberar", exact=True).click()
+        confirmed("Pedido enviado. Feito.")
+        expect(owner.locator("#defense-holds-status")).to_have_text("Ninguém está desacelerado agora.")
+        assert 429 not in flood("198.18.200.3", 5)
+        print("PASS: only the flooding client is slowed, and one button releases it")
+
+        assert 429 in flood("198.18.200.5", 1500)
+        owner.locator("#defense-stop").click()
+        confirmed()
+        expect(state).to_have_text("Desligada")
+        assert 429 not in flood("198.18.200.5", 200)
+        viewports(owner, "defense-stopped")
+        menu(owner, "Auditoria")
+        for action in ("Modo da defesa mudado", "Conexão liberada na defesa", "Incidente da defesa avaliado"):
+            expect(owner.locator("#view-audit")).to_contain_text(action)
+        with psycopg.connect(dsn) as db:
+            stored = " ".join(str(row) for table in ("defense_incidents", "defense_instances", "defense_orders", "admin_audit_events") for row in db.execute("SELECT to_jsonb(t) FROM " + table + " t"))
+            assert "198.18." not in stored
+        print("PASS: one button stops everything, the audit names each order and no address was stored")
+        assert not errors, errors
+        browser.close()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--screenshots", type=Path)
-    parser.add_argument("--only", choices=("team", "reviewers", "companies", "agenda"))
+    parser.add_argument("--only", choices=("team", "reviewers", "companies", "agenda", "factor", "defence"))
     options = parser.parse_args()
     SCREENSHOTS = options.screenshots
     if SCREENSHOTS:
@@ -697,6 +1026,10 @@ if __name__ == "__main__":
         # Export storage is HTTPS only, so this run has no storage.
         "companies": (companies, {"ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false"}),
         "agenda": (agenda, {"ANPFUEL_ENTERPRISE_ENABLED": "false", "ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false", "ANPFUEL_FORUM_ENABLED": "true"}),
+        "factor": (factor, {**NO_COMPANIES, "ANPFUEL_ADMIN_TOTP_KEY": base64.b64encode(secrets.token_bytes(32)).decode()}),
+        # The policy of the Go tests: small numbers that are not the ones in use.
+        "defence": (defence, {**NO_COMPANIES, "ANPFUEL_DEFENSE_MODE": "act",
+                              "ANPFUEL_DEFENSE_POLICY": (ROOT / "backend/internal/modules/defense/defensetest/policy.go").read_text().split("`")[1]}),
     }
     for name, (checks, settings) in runs.items():
         if options.only in (None, name):

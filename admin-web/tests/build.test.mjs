@@ -4,9 +4,25 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from '../scripts/build.mjs';
+import { build, computeHash, fingerprintModules } from '../scripts/build.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+test('build: a module changes its name with every module it imports', () => {
+  const sources = (leaf) => new Map([
+    ['app.js', "import { row } from './page.js';\nimport { api } from \"./api.js\";\n"],
+    ['page.js', "import { api } from './api.js';\nexport const row = api;\n"],
+    ['api.js', leaf],
+    ['alone.js', 'export const alone = 1;\n'],
+  ]);
+  const before = fingerprintModules(sources('export const api = 1;\n'));
+  const after = fingerprintModules(sources('export const api = 2;\n'));
+  for (const name of ['app.js', 'page.js', 'api.js']) assert.notEqual(before.get(name).file, after.get(name).file, name);
+  assert.deepEqual(before.get('alone.js'), after.get('alone.js'));
+  for (const { file, text } of after.values()) assert.equal(file.split('.')[1], computeHash(text), file);
+  assert.ok(after.get('app.js').text.includes(`from "./${after.get('api.js').file}"`));
+  assert.throws(() => fingerprintModules(new Map([['a.js', "import './b.js';\nimport { b } from './b.js';"], ['b.js', "import { a } from './a.js';"]])), /circular/);
+});
 
 test('build: dist has pages, fingerprinted assets, noindex and fonts', () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'adm-web-build-'));
@@ -17,16 +33,16 @@ test('build: dist has pages, fingerprinted assets, noindex and fonts', () => {
     for (const name of ['app', 'api', 'validators']) {
       assert.match(result.fingerprinted[`${name}.js`], new RegExp(`^${name}\\.[a-f0-9]{8}\\.js$`));
     }
-    for (const rel of ['login/index.html', 'accounts/index.html', 'contributors/index.html', 'forum/index.html', 'audit/index.html', 'stations/index.html', 'support/index.html', 'overview/index.html', 'coins/index.html', 'indicators/index.html', 'affiliates/index.html', 'agenda/index.html', 'helpdesk/index.html', '404.html', '_headers', 'robots.txt']) {
+    for (const rel of ['login/index.html', 'accounts/index.html', 'contributors/index.html', 'forum/index.html', 'audit/index.html', 'stations/index.html', 'support/index.html', 'overview/index.html', 'coins/index.html', 'defense/index.html', 'indicators/index.html', 'affiliates/index.html', 'agenda/index.html', 'helpdesk/index.html', 'security/index.html', '404.html', '_headers', 'robots.txt']) {
       assert.ok(fs.existsSync(path.join(outDir, rel)), `missing ${rel}`);
     }
-    for (const rel of ['login/index.html', 'accounts/index.html', 'contributors/index.html', 'forum/index.html', 'audit/index.html', 'stations/index.html', 'support/index.html', 'overview/index.html', 'coins/index.html', 'indicators/index.html', 'affiliates/index.html', 'agenda/index.html', 'helpdesk/index.html', '404.html']) {
+    for (const rel of ['login/index.html', 'accounts/index.html', 'contributors/index.html', 'forum/index.html', 'audit/index.html', 'stations/index.html', 'support/index.html', 'overview/index.html', 'coins/index.html', 'defense/index.html', 'indicators/index.html', 'affiliates/index.html', 'agenda/index.html', 'helpdesk/index.html', 'security/index.html', '404.html']) {
       const html = fs.readFileSync(path.join(outDir, rel), 'utf8');
       assert.match(html, /<meta name="robots" content="noindex, nofollow">/, `${rel} noindex`);
       assert.match(html, new RegExp(`/assets/${result.cssName.replace('.', '\\.')}`), `${rel} css ref`);
       assert.match(html, new RegExp(`/assets/${result.adminCssName.replace('.', '\\.')}`), `${rel} admin css ref`);
     }
-    for (const rel of ['login/index.html', 'accounts/index.html', 'contributors/index.html', 'forum/index.html', 'audit/index.html', 'stations/index.html', 'support/index.html', 'overview/index.html', 'usage/index.html', 'coins/index.html', 'indicators/index.html', 'affiliates/index.html', 'agenda/index.html', 'helpdesk/index.html']) {
+    for (const rel of ['login/index.html', 'accounts/index.html', 'contributors/index.html', 'forum/index.html', 'audit/index.html', 'stations/index.html', 'support/index.html', 'overview/index.html', 'usage/index.html', 'coins/index.html', 'defense/index.html', 'indicators/index.html', 'affiliates/index.html', 'agenda/index.html', 'helpdesk/index.html', 'security/index.html']) {
       const html = fs.readFileSync(path.join(outDir, rel), 'utf8');
       const appJs = result.fingerprinted['app.js'];
       assert.ok(html.includes(`/assets/${appJs}`), `${rel} app js ref`);
@@ -40,10 +56,13 @@ test('build: dist has pages, fingerprinted assets, noindex and fonts', () => {
       ['support/index.html', 'view-support'],
       ['overview/index.html', 'view-overview'],
       ['usage/index.html', 'view-usage'],
+      ['sources/index.html', 'view-sources'],
       ['indicators/index.html', 'view-indicators'],
+      ['defense/index.html', 'view-defense'],
       ['affiliates/index.html', 'view-affiliates'],
       ['agenda/index.html', 'view-agenda'],
       ['helpdesk/index.html', 'view-helpdesk'],
+      ['security/index.html', 'view-security'],
       ['accounts/index.html', 'role-form'],
       ['audit/index.html', 'audit-filter-form'],
     ]) {

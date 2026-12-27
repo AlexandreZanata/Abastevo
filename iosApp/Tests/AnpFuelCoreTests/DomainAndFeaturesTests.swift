@@ -295,7 +295,7 @@ extension DomainAndFeaturesTests {
 
     func testFirstUseRequiresExplicitAcceptanceOfBothPublishedDocuments() throws {
         XCTAssertEqual(TermsAcceptance.currentTerms, "2026-12")
-        XCTAssertEqual(TermsAcceptance.currentPrivacy, "1.5")
+        XCTAssertEqual(TermsAcceptance.currentPrivacy, "1.6")
         #if SWIFT_PACKAGE
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<4 { root.deleteLastPathComponent() }

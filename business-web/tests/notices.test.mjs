@@ -197,3 +197,17 @@ test('report schedules say which report is ready, paused or skipped',async()=>{
  for(const [kind,bad] of [['rpt.report.ready',{}],['rpt.report.ready',{report:'OTHER'}],['rpt.schedule.paused',{report:'TRIP_LOGBOOK',x:'1'}],['rpt.schedule.skipped',{count:'0'}]])
   assert.equal(await said(kind,bad),undefined);
 });
+
+// B-BR-EMP-867: the owners hear about a request for the complete export.
+test('a request for the complete export tells its owner and carries no value',async()=>{
+ const of=params=>({...first,kind:'rpt.full_export.requested',template:'rpt.full_export.requested',params});
+ const {box}=fixture(()=>page([of({})]));await box.list();
+ assert.equal(box.state.items[0].title,'Exportação completa da empresa');
+ assert.match(box.state.items[0].text,/^Foi pedida a exportação completa dos registros da empresa\./);
+ const bad=fixture(()=>page([of({by:'x'})])).box;await bad.list();assert.equal(bad.state.items[0],undefined);
+ // It is mandatory: listed with the others and never offered to be muted.
+ const kind={kind:'rpt.full_export.requested',mandatory:true,muted:false,revision:0};
+ const listed=fixture(()=>prefs([kind,mandatory,preference])).box;await listed.preferences();
+ assert.deepEqual(listed.state.preferences.map(p=>[p.kind,p.mandatory]),[[kind.kind,true],[required,true],[optional,false]]);
+ const substituted=fixture(()=>prefs([{...kind,mandatory:false}])).box;await substituted.preferences();assert.equal(substituted.state.preferences.length,0);
+});

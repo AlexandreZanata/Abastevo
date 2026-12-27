@@ -1,0 +1,83 @@
+diff --git a/libs/drape_frontend/my_position_controller.cpp b/libs/drape_frontend/my_position_controller.cpp
+--- a/libs/drape_frontend/my_position_controller.cpp
++++ b/libs/drape_frontend/my_position_controller.cpp
+@@ -63,6 +63,11 @@
+   {
+     m2::PointD const & next = pts[i];
+     double const segLen = mercator::DistanceOnEarth(prev, next);
++    if (segLen <= 0.0)
++    {
++      prev = next;
++      continue;
++    }
+     if (remaining <= segLen)
+       return prev + (next - prev) * (remaining / segLen);
+     remaining -= segLen;
+@@ -199,6 +204,7 @@
+   , m_oldArrowDirection(0.0)
+   , m_enablePerspectiveInRouting(false)
+   , m_enableAutoZoomInRouting(params.m_isAutozoomEnabled)
++  , m_preferRouteDirectionInRouting(false)
+   , m_autoScale2d(GetScreenScale(kDefaultAutoZoom))
+   , m_autoScale3d(m_autoScale2d)
+   , m_lastGPSBearingTimer(false)
+@@ -517,7 +523,7 @@
+
+   // Calculate the route direction by sampling points along the route up to the lookahead distance
+   // and taking the average direction
+-  if (glueArrowInRouting && !navigationContext.m_routeSubPolyline.empty())
++  if (glueArrowInRouting)
+   {
+     double const speedLimitMps =
+         (navigationContext.m_speedLimit > 0 ? navigationContext.m_speedLimit : kDefaultLookaheadSpeedMps);
+@@ -532,12 +538,19 @@
+         navigationContext.m_distanceToNextTurn < kExtendedSamplesThresholdM ? kLookaheadSamples / 2 : kLookaheadSamples;
+
+     ang::AverageCalc calc;
+-    bool valid = true;
+-
+-    for (int i = 0; i < numSamples; i++)
++    // A projected fix can land exactly on the next turn, with a repeated
++    // vertex at the head of the polyline. Neither point supplies an angle.
++    bool valid = lookaheadDistanceM > 0.0 && navigationContext.m_routeSubPolyline.size() >= 2;
++
++    for (int i = 0; valid && i < numSamples; i++)
+     {
+       double const sampleDist = kLookaheadSampleMultipliers[i] * lookaheadDistanceM;
+       m2::PointD const samplePoint = LookaheadPoint(navigationContext.m_routeSubPolyline, sampleDist);
++      if (samplePoint == currentPoint)
++      {
++        valid = false;
++        break;
++      }
+       double const angle = ang::AngleTo(currentPoint, samplePoint);
+
+       if (std::isnan(angle) || std::isinf(angle))
+@@ -549,18 +562,21 @@
+       calc.Add(angle);
+     }
+
+-    if (!valid)
+-    {
+-      SetRouteDirection(info.m_bearing);
++    auto const forward = valid
++        ? LookaheadPoint(navigationContext.m_routeSubPolyline, std::min(speedLimitMps, lookaheadDistanceM * 0.1))
++        : currentPoint;
++    if (forward == currentPoint)
++    {
++      // With no GPS bearing leave the previous direction intact.
++      if (info.HasBearing())
++        SetRouteDirection(math::DegToRad(info.m_bearing));
+     }
+     else
+     {
+       // The angle is clamped to a cone in front of the driver to prevent situations
+       // where the route direction faces the opposite way the driver is actually
+       // going
+-      double const bisect = ang::AngleTo(
+-          currentPoint,
+-          LookaheadPoint(navigationContext.m_routeSubPolyline, std::min(speedLimitMps, lookaheadDistanceM * 0.1)));
++      double const bisect = ang::AngleTo(currentPoint, forward);
+       SetRouteDirection(location::RadiansToBearing(ang::ClampAngle(calc.GetAverage(), bisect, math::DegToRad(15.0))));
+     }
+   }

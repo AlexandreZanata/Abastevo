@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.Choreographer
 import android.view.MotionEvent
@@ -38,9 +39,10 @@ import app.organicmaps.sdk.util.ConnectionState
 import app.organicmaps.sdk.widget.placepage.PlacePageData
 import com.anpfuel.domain.routing.GuidancePolicy
 import com.anpfuel.domain.routing.NativeRouteRequest
+import com.anpfuel.domain.routing.NativeRoutePreview
+import com.anpfuel.domain.routing.RoutePoint
 import com.anpfuel.domain.routing.NativeRouteResult
 import com.anpfuel.domain.routing.NavigationFix
-import com.anpfuel.domain.routing.NavigationFixPolicy
 import com.anpfuel.domain.routing.NavigationProgress
 import com.anpfuel.domain.routing.RouteManeuver
 import kotlin.math.atan
@@ -62,17 +64,23 @@ class ComapsMapEngine(
     private val flavor: String = "fdroid",
     private val versionCode: Int = 1,
     private val versionName: String = "1",
+    private val startupWorker: java.util.concurrent.Executor = java.util.concurrent.Executor {
+        Thread(it, "MapFramework").start()
+    },
 ) : MapEngine {
     private var organicMaps: OrganicMaps? = null
-    private var initializing = false
-    private var initialized = false
+    @Volatile private var initializing = false
+    @Volatile private var initialized = false
+    private var startupFailed = false
+    override val canRetryStartup: Boolean get() = !startupFailed
+    private var surfaceGeneration = 0L
     @Volatile private var renderingReady = false
     private var appContext: Context? = null
     private var stationFrame: StationViewport? = null
     private var backgroundTap: (() -> Unit)? = null
     private var overlayListener: ((MapOverlaySelection) -> Unit)? = null
     private var placePageListener: PlacePageActivationListener? = null
-    private var searchListener: SearchListener? = null
+    private var searchSession: OfflineSearchSession? = null
     private val routePlanner = ComapsRoutePlanner { initialized }
     private var overlayCategory = -1L
     /** Bumped by camera commands that may zoom or rotate (B-BR-MAP-FOCUS-02). */
@@ -98,7 +106,9 @@ class ComapsMapEngine(
     private var highlightListener: DataChangedListener? = null
     private var firstFixListener: LocationListener? = null
     private var firstFixCenters = false
+    private val hostTokens = mutableSetOf<Any>()
     private val readyCallbacks = MapReadyCallbacks()
+    private val publication = MapPublicationGate()
     private var searchGeneration = 0L
     @Volatile
     private var lastViewport: MapCamera? = null
@@ -109,33 +119,56 @@ class ComapsMapEngine(
         follows = ::followsPerson,
     )
     private var lastReadyRequest: NativeRouteRequest? = null
+    private var readyPreview: NativeRoutePreview? = null
+    private val navigator = DynamicRoadNavigator()
+    private var routeRevision = 0L
     private var guidanceRequest: NativeRouteRequest? = null
     private var guiding = false
     private var guidanceGeneration = 0L
-    private var rerouteStartNanos: Long? = null
-    private var lastProgress: NavigationProgress? = null
-    private var receivedGuidanceFix = false
+    private val reroute = RerouteClock()
+    private val continuity = GuidanceContinuity()
+    private val receivedGuidanceFix: Boolean
+        get() = driveCamera.latest != null && continuity.hasFreshFix(SystemClock.elapsedRealtimeNanos())
     private var recenterAfterFirstFix = false
+    private val driveCamera = DriveCamera()
     private var guidanceSurfaceSize: IntSize? = null
 
+    override fun initialize(context: Context, onReady: () -> Unit): Boolean =
+        initialize(context, {}, onReady)
+
     @Synchronized
-    override fun initialize(context: Context, onReady: () -> Unit): Boolean {
-        readyCallbacks.add(onReady)
-        if (initialized) {
-            appContext?.let { app ->
-                if (Looper.myLooper() == Looper.getMainLooper()) {
-                    syncStorageAndReloadOnMain(app, forceReload = false)
-                }
+    override fun initialize(context: Context, onFailure: () -> Unit, onReady: () -> Unit): Boolean {
+        if (Looper.myLooper() != Looper.getMainLooper() || startupFailed) return false
+        if (publication.publishing) {
+            val app = context.applicationContext
+            return publication.defer(onFailure) {
+                if (!initialize(app, onFailure, onReady)) onFailure()
             }
+        }
+        readyCallbacks.add(onFailure, onReady)
+        if (initialized) {
+            appContext?.let { syncStorageAndReloadOnMain(it, forceReload = false) }
             installPlacePageListener()
             readyCallbacks.take().forEach { it() }
             return true
         }
-        if (initializing) {
-            return true
-        }
+        if (initializing) return true
         initializing = true
-        val app = context.applicationContext
+        val accepted = try {
+            start(context.applicationContext)
+        } catch (_: Exception) {
+            false
+        } catch (_: LinkageError) {
+            false
+        }
+        if (!accepted) {
+            initializing = false
+            readyCallbacks.invalidate()
+        }
+        return accepted
+    }
+
+    private fun start(app: Context): Boolean {
         appContext = app
         ConnectionState.INSTANCE.initialize(app)
         val locationFactory = object : LocationProviderFactory {
@@ -145,52 +178,76 @@ class ComapsMapEngine(
                 listener: BaseLocationProvider.Listener,
             ): BaseLocationProvider = AndroidNativeProvider(context, listener)
         }
-        val engine = OrganicMaps(
-            app,
-            flavor,
-            app.packageName,
-            versionCode,
-            versionName,
-            "${app.packageName}.mapfileprovider",
-            locationFactory,
-        )
+        val engine = createMapPlatform {
+            OrganicMaps(
+                app,
+                flavor,
+                app.packageName,
+                versionCode,
+                versionName,
+                "${app.packageName}.mapfileprovider",
+                locationFactory,
+            )
+        } ?: return false
         runCatching { Config.setStoragePath(canonicalStorageRoot(app)) }
         organicMaps = engine
-        return try {
-            engine.init {
-                initialized = true
-                initializing = false
-                syncStorageAndReloadOnMain(app, forceReload = false)
-                val callbacks = readyCallbacks.take()
-                if (callbacks.isNotEmpty()) installPlacePageListener()
-                callbacks.forEach { it() }
-            }
-            true
-        } catch (error: Exception) {
+        return engine.init({
+            initialized = true
             initializing = false
-            readyCallbacks.invalidate()
-            Log.e("ComapsMapEngine", "native map initialization failed", error)
-            false
+            syncStorageAndReloadOnMain(app, forceReload = false)
+            val callbacks = readyCallbacks.take()
+            if (callbacks.isNotEmpty()) installPlacePageListener()
+            callbacks.forEach { it() }
+        }, {
+            // A partially published native singleton may not be constructed twice.
+            startupFailed = true
+            initializing = false
+            readyCallbacks.take(success = false).forEach { it() }
+        }, ::submitStartup)
+    }
+
+    internal fun submitStartup(task: Runnable) {
+        try {
+            startupWorker.execute(task)
+        } catch (error: RuntimeException) {
+            startupFailed = true
+            throw error
+        } catch (error: LinkageError) {
+            // The SDK aborts the JNI queue for either kind of submission failure.
+            startupFailed = true
+            throw error
         }
     }
 
-    @SuppressLint("ClickableViewAccessibility") // Observes only; MapView still handles and announces every touch.
-    override fun newMapView(context: Context): View {
+    override fun newMapView(context: Context): View = newMapView(context, {}, {})
+
+    @SuppressLint("ClickableViewAccessibility") // Observes only. MapView handles and announces touches.
+    override fun newMapView(context: Context, onRendered: () -> Unit, onFailure: () -> Unit): View {
         check(initialized) { "Map surface requested before native initialization" }
         renderingReady = false
+        val surface = ++surfaceGeneration
         return MapViewHelper.create(context, checkNotNull(organicMaps).locationHelper, {
             lastViewport?.let { vp ->
-                if (initialized) {
+                if (initialized && surface == surfaceGeneration && !guiding) {
                     cameraEpoch++
                     cameraKeeper.ask(vp)
                 }
             }
         }, {
-            renderingReady = true
-            stationFrame?.let(::applyStationFrame)
+            if (surface == surfaceGeneration) {
+                renderingReady = true
+                stationFrame?.let(::applyStationFrame)
+            }
+            onRendered()
+        }, {
+            if (surface == surfaceGeneration) renderingReady = false
+            onFailure()
         }).also { view ->
             view.setOnTouchListener { _, event ->
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) cameraKeeper.release()
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    cameraKeeper.release()
+                    if (guiding) driveCamera.manual()
+                }
                 surfaceTouchObserver?.let { observer -> event.toSurfaceTouch()?.let(observer) }
                 false
             }
@@ -304,7 +361,7 @@ class ComapsMapEngine(
             if (it.zoom in 1..20) it else it.copy(zoom = lastViewport?.zoom ?: 13)
         }
         // While a camera is owed, the engine's report is neither believed nor kept.
-        val believed = cameraKeeper.believe(shown)?.also { lastViewport = it }
+        val believed = cameraKeeper.believe(shown)?.also { if (!guiding) lastViewport = it }
         return believed ?: lastViewport ?: currentCenter()?.let { MapCamera(it.latitude, it.longitude, 13) }
     }
 
@@ -382,8 +439,21 @@ class ComapsMapEngine(
 
     override fun isInitialized(): Boolean = initialized
 
+    override fun beginMapPublication(): Boolean {
+        check(Looper.myLooper() == Looper.getMainLooper()) { "Native map storage requires Main" }
+        return publication.begin(guiding || initializing || startupFailed) { suspendMapReads() }
+            .also { accepted -> if (accepted) searchSession?.pause() }
+    }
+
+    override fun finishMapPublication(): Boolean {
+        check(Looper.myLooper() == Looper.getMainLooper()) { "Native map storage requires Main" }
+        return publication.finish {
+            !initialized || syncStorageAndReloadOnMain(checkNotNull(appContext), forceReload = true)
+        }.also { restored -> if (restored) searchSession?.resume() }
+    }
+
     override fun suspendMapReads(): Boolean {
-        if (guiding) return false
+        if (guiding || initializing || startupFailed) return false
         if (!initialized) return true
         check(Looper.myLooper() == Looper.getMainLooper()) { "Native map storage requires Main" }
         val empty = File(checkNotNull(appContext).filesDir, "map-publication-idle").apply { mkdirs() }
@@ -392,7 +462,7 @@ class ComapsMapEngine(
     }
 
     override fun reloadMaps(): Boolean {
-        if (guiding) return false
+        if (guiding || publication.publishing) return false
         if (!initialized) return false
         val app = appContext ?: return false
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -402,7 +472,7 @@ class ComapsMapEngine(
         var ok = false
         Handler(Looper.getMainLooper()).post {
             try {
-                ok = syncStorageAndReloadOnMain(app, forceReload = true)
+                ok = !guiding && !publication.publishing && syncStorageAndReloadOnMain(app, forceReload = true)
             } finally {
                 latch.countDown()
             }
@@ -481,62 +551,88 @@ class ComapsMapEngine(
         query: String,
         onResult: (List<MapSearchResult>) -> Unit,
     ): Boolean {
-        if (!initialized) return false
+        if (!initialized || publication.publishing) return false
         cancelSearch()
-        val timestamp = ++searchGeneration
-        val collected = mutableListOf<MapSearchResult>()
+        val center = currentCenter()
+        val zoom = lastViewport?.zoom ?: 13
+        val searchContext = context.applicationContext
+        val handler = Handler(Looper.getMainLooper())
+        val sdk = SearchEngine.INSTANCE
+        lateinit var session: OfflineSearchSession
         val listener = object : SearchListener {
             override fun onResultsUpdate(results: Array<SearchResult>, resultTimestamp: Long) {
-                if (searchListener !== this || resultTimestamp != timestamp) return
-                // SDK updates are complete snapshots, not append-only pages.
-                collected.clear()
-                for (result in results) {
-                    if (result.lat == 0.0 && result.lon == 0.0) continue
-                    collected += MapSearchResult(result.name, result.lat, result.lon)
-                }
+                if (searchSession !== session || resultTimestamp != searchGeneration) return
+                session.update(resultTimestamp, results.mapNotNull { result ->
+                    if (result.lat == 0.0 && result.lon == 0.0) null
+                    else MapSearchResult(result.name, result.lat, result.lon, result.description?.region)
+                })
             }
 
             override fun onResultsEnd(resultTimestamp: Long) {
-                if (searchListener !== this || resultTimestamp != timestamp) return
-                SearchEngine.INSTANCE.removeListener(this)
-                if (searchListener === this) searchListener = null
-                onResult(collected.toList())
+                if (searchSession === session) session.end(resultTimestamp)
             }
         }
-        searchListener = listener
-        SearchEngine.INSTANCE.addListener(listener)
-        val center = currentCenter()
-        val zoom = lastViewport?.zoom ?: 13
-        if (center != null) {
-            runCatching { Framework.nativeSetSearchViewport(center.latitude, center.longitude, zoom) }
-        }
-        return SearchEngine.INSTANCE.search(
-            context,
-            query,
-            false,
-            timestamp,
-            center != null,
-            center?.latitude ?: 0.0,
-            center?.longitude ?: 0.0,
+        session = OfflineSearchSession(
+            now = SystemClock::elapsedRealtime,
+            nextTicket = { ++searchGeneration },
+            launch = { ticket ->
+                initialized && !publication.publishing && launchOfflineLookup(
+                    setViewport = {
+                        if (center != null) Framework.nativeSetSearchViewport(center.latitude, center.longitude, zoom)
+                    },
+                    submit = {
+                        sdk.search(
+                            searchContext, query, false, ticket, center != null,
+                            center?.latitude ?: 0.0, center?.longitude ?: 0.0,
+                        )
+                    },
+                )
+            },
+            schedule = { delay, task -> handler.postDelayed(task, delay) },
+            unschedule = { handler.removeCallbacks(it) },
+            detach = { cancelNative ->
+                searchSession = null
+                sdk.removeListener(listener)
+                if (cancelNative) sdk.cancel()
+            },
+            deliver = onResult,
         )
+        searchSession = session
+        sdk.addListener(listener)
+        return session.start()
     }
 
     override fun buildRoute(request: NativeRouteRequest, onResult: (NativeRouteResult) -> Unit): Boolean {
-        if (guiding) return false
+        if (guiding || publication.publishing) return false
         lastReadyRequest = null
+        readyPreview = null
         cameraKeeper.release()
-        val accepted = routePlanner.buildRoute(request) { result ->
-            lastReadyRequest = request.takeIf { result is NativeRouteResult.Ready }
-            onResult(result)
+        var delivered = false
+        return routePlanner.buildRoute(request) { result ->
+            if (!guiding && !delivered) {
+                delivered = true
+                lastReadyRequest = request.takeIf { result is NativeRouteResult.Ready }
+                readyPreview = (result as? NativeRouteResult.Ready)?.preview
+                onResult(result)
+            } else if (guiding && result is NativeRouteResult.Ready) {
+                replaceGuidanceRoad(result.preview)
+            }
         }
-        return accepted
+    }
+
+    private fun replaceGuidanceRoad(preview: NativeRoutePreview?) {
+        if (preview == null) navigator.clear() else navigator.bind(preview)
+        continuity.replacement()
+        reroute.replacementReceived()
+        driveCamera.invalidate()
+        routeRevision++
     }
 
     override fun startGuidance(request: NativeRouteRequest): Boolean {
         cameraEpoch++
         check(Looper.myLooper() == Looper.getMainLooper()) { "Guidance requires Main" }
         request.validate()
-        if (!initialized || !renderingReady || guiding || !Framework.nativeIsRouteBuilt()) return false
+        if (!initialized || !renderingReady || guiding || publication.publishing || !Framework.nativeIsRouteBuilt()) return false
         val ready = lastReadyRequest ?: return false
         if (!GuidancePolicy.sameRoute(ready, request)) return false
         cameraKeeper.release()
@@ -548,6 +644,8 @@ class ComapsMapEngine(
                     TrackRecorder.nativeStopTrackRecording()
                 }
             }
+            readyPreview?.let { navigator.bind(it) }
+            routeRevision++
             Framework.nativeFollowRoute()
             runCatching {
                 if (TrackRecorder.nativeIsTrackRecordingEnabled()) {
@@ -559,30 +657,44 @@ class ComapsMapEngine(
             guidanceRequest = request
             guiding = true
             guidanceGeneration++
-            rerouteStartNanos = null
-            lastProgress = null
-            receivedGuidanceFix = false
+            reroute.reset()
+            continuity.reset()
+            driveCamera.clear()
             recenterAfterFirstFix = false
             true
         } catch (_: Exception) {
+            navigator.clear()
             guiding = false
             guidanceRequest = null
             false
         }
     }
 
-    override fun feedGuidanceFix(fix: NavigationFix, nowNanos: Long): GuidanceFeed? {
+    override suspend fun feedGuidanceFix(fix: NavigationFix, nowNanos: Long): GuidanceFeed? {
         check(Looper.myLooper() == Looper.getMainLooper()) { "Guidance requires Main" }
         if (!guiding) return null
-        if (!NavigationFixPolicy.accepts(fix, nowNanos)) {
-            return GuidanceFeed(progress = lastProgress, notifications = emptyList(), rerouteRecoverable = false)
+        val receivedAt = SystemClock.elapsedRealtimeNanos()
+        if (!continuity.hasFreshFix(nowNanos)) {
+            reroute.interrupt()
+            driveCamera.invalidate()
         }
+        if (!continuity.accept(fix, nowNanos)) return rejectGuidanceFix()
         return try {
             runCatching {
                 if (TrackRecorder.nativeIsTrackRecordingEnabled()) {
                     TrackRecorder.nativeStopTrackRecording()
                 }
             }
+            // The renderer owns the exact screen projection. Never move the raw
+            // position onto the planned road before the SDK checks for a detour.
+            val generation = guidanceGeneration
+            val revision = routeRevision
+            val match = navigator.update(fix, nowNanos, continuity.relocated)
+            if (navigator.isBound && match == null) return rejectGuidanceFix()
+            val heading = fix.sdkCourse(match, reroute.needsGeometry)
+            val before = if (fix.speedMetersPerSecond > 0f && match?.snapped == true && !reroute.needsGeometry) {
+                Framework.nativeGetRouteFollowingInfo()?.completionPercent
+            } else null
             NavigationFixBridge.forward(
                 fix.timeMillis,
                 fix.latitude,
@@ -590,49 +702,107 @@ class ComapsMapEngine(
                 fix.accuracyMeters,
                 fix.altitudeMeters,
                 fix.speedMetersPerSecond,
-                fix.bearingDegrees,
+                heading,
             )
-            receivedGuidanceFix = true
-            if (recenterAfterFirstFix) {
-                recenterAfterFirstFix = false
-                resumeGuidanceFollow()
+            var latest: RoutingInfo? = null
+            val valid = continuity.awaitNativeUpdate(
+                fix,
+                ready = {
+                    val info = Framework.nativeGetRouteFollowingInfo()
+                    latest = info
+                    before == null || info?.routingSessionState != RoutingInfo.RoutingSessionState.OnRoute ||
+                        info.completionPercent != before
+                },
+                clock = { nowNanos + (SystemClock.elapsedRealtimeNanos() - receivedAt) },
+            )
+            if (!guiding || generation != guidanceGeneration) return null
+            if (revision != routeRevision) {
+                return GuidanceFeed(null, routeRevision = routeRevision, deviation = true)
             }
-            val info = Framework.nativeGetRouteFollowingInfo()
-            val notifications = Framework.nativeGenerateNotifications(true).orEmpty().toList()
-            val progress = info?.toNavigationProgress(notifications)
-            val state = info?.routingSessionState
-            val offRoute = state == RoutingInfo.RoutingSessionState.OffRoute ||
-                state == RoutingInfo.RoutingSessionState.RouteRebuilding ||
-                state == RoutingInfo.RoutingSessionState.RouteNeedsRebuild
-            if (offRoute) {
-                val started = rerouteStartNanos ?: nowNanos.also { rerouteStartNanos = it }
-                if (GuidancePolicy.isRerouteExpired(started, nowNanos)) {
-                    return GuidanceFeed(progress = progress ?: lastProgress, notifications = notifications, rerouteRecoverable = true)
-                }
-            } else {
-                rerouteStartNanos = null
+            if (!valid) return null
+            if (Framework.nativeIsRouteFinished()) {
+                continuity.interrupt()
+                return GuidanceFeed(null, arrived = true, routeRevision = routeRevision)
             }
-            if (progress != null) lastProgress = progress
+
+            val info = latest
+            if (info == null) {
+                continuity.interrupt()
+                updateGuidanceCamera(fix, match, onRoad = false)
+                val expired = reroute.update(true, true, fix.elapsedRealtimeNanos)
+                return GuidanceFeed(null, routeRevision = routeRevision, deviation = true, rerouteRecoverable = expired)
+            }
+            val progress = info.toNavigationProgress(emptyList())
+            val state = info.routingSessionState
+            val onRoute = state == RoutingInfo.RoutingSessionState.OnRoute
+            val rebuilding = state == RoutingInfo.RoutingSessionState.RouteRebuilding ||
+                state == RoutingInfo.RoutingSessionState.RouteNeedsRebuild ||
+                state == RoutingInfo.RoutingSessionState.RouteBuilding ||
+                state == RoutingInfo.RoutingSessionState.NoValidRoute
+            if (onRoute && reroute.needsGeometry) {
+                // Some SDK rebuilds complete without a planning callback.
+                val geometry = Framework.nativeGetRouteJunctionPoints(Double.POSITIVE_INFINITY)
+                    .orEmpty().map { RoutePoint(it.mLat, it.mLon, "") }
+                val meters = progress.remainingMeters
+                val replacement = if (geometry.size >= 2 && meters > 0 && meters.isFinite()) {
+                    NativeRoutePreview(meters, info.totalTimeInSeconds, geometry, emptyList(), false)
+                } else null
+                replaceGuidanceRoad(replacement)
+            }
+
+            // A callback during forwarding or the fallback above invalidates this projection.
+            val current = match?.takeIf { revision == routeRevision }
+            val expired = reroute.update(
+                rebuilding, !onRoute || current?.offRoute == true,
+                fix.elapsedRealtimeNanos, onRoute, progress.completionPercent, fix.isStoppedBeside(current),
+                continuity.relocated, current?.isElsewhere(progress.remainingMeters, continuity.relocated) == true,
+            )
+            val snapped = current?.takeIf { onRoute && it.snapped && !it.offRoute }
+            updateGuidanceCamera(fix, match, onRoad = snapped != null)
+            // The SDK gives each cue once, so ask only for the fix that may speak it. During a rebuild
+            // the only answer is the recalculation notice, which would delay the first turn afterwards.
+            val paused = !onRoute || reroute.pauseForDeviation
+            val notifications = if (paused && !rebuilding) emptyList() else
+                Framework.nativeGenerateNotifications(true).orEmpty().toList()
+            if (paused) return continuity.pause(progress, routeRevision, expired)
+            val visible = continuity.publish(progress.copy(notifications = notifications), snapped?.completionPercent)
+                ?: return rejectGuidanceFix()
             GuidanceFeed(
-                progress = progress ?: lastProgress,
-                notifications = notifications,
-                arrived = Framework.nativeIsRouteFinished(),
+                progress = visible,
+                notifications = visible.notifications,
+                directionAfterTurn = info.nextCarDirection?.name,
+                streetAfterTurn = info.nextNextStreet?.takeIf { it.isNotBlank() },
+                routeRevision = routeRevision,
+                matchingRoad = snapped != null,
+                cameraZoom = match?.zoom,
             )
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
-            GuidanceFeed(progress = lastProgress, notifications = emptyList(), rerouteRecoverable = false)
+            rejectGuidanceFix()
         }
     }
 
-    override fun guidanceProgress(): NavigationProgress? {
-        if (!guiding) return null
-        if (Looper.myLooper() != Looper.getMainLooper()) return lastProgress
-        return try {
-            Framework.nativeGetRouteFollowingInfo()?.toNavigationProgress(emptyList())?.also { lastProgress = it }
-                ?: lastProgress
-        } catch (_: Exception) {
-            lastProgress
+    private fun rejectGuidanceFix(): GuidanceFeed {
+        continuity.interrupt()
+        reroute.interrupt()
+        driveCamera.invalidate()
+        return GuidanceFeed(null, unreliableFix = true, routeRevision = routeRevision)
+    }
+
+    private fun updateGuidanceCamera(fix: NavigationFix, match: RoadGuidance?, onRoad: Boolean) {
+        val frame = guidanceFrame(fix, match, onRoad)
+        if (driveCamera.update(frame, runCatching { Framework.nativeGetDrawScale() }.getOrDefault(0))) {
+            alignGuidanceCamera()
+        }
+        if (recenterAfterFirstFix) {
+            recenterAfterFirstFix = false
+            resumeGuidanceFollow()
         }
     }
+
+    override fun guidanceProgress(): NavigationProgress? =
+        if (guiding) continuity.read(SystemClock.elapsedRealtimeNanos()) else null
 
     override fun setGuidanceViewport(visible: IntRect, surface: IntSize) {
         cameraEpoch++
@@ -650,9 +820,14 @@ class ComapsMapEngine(
     override fun controlGuidanceCamera(action: GuidanceCameraAction) {
         cameraEpoch++
         if (!guiding || !renderingReady) return
+        if (action != GuidanceCameraAction.RECENTER) driveCamera.manual()
         when (action) {
             GuidanceCameraAction.RECENTER -> {
-                if (receivedGuidanceFix) resumeGuidanceFollow() else recenterAfterFirstFix = true
+                driveCamera.recenter()
+                if (receivedGuidanceFix) {
+                    resumeGuidanceFollow()
+                    alignGuidanceCamera()
+                } else recenterAfterFirstFix = true
             }
             GuidanceCameraAction.ORIENTATION -> if (receivedGuidanceFix) {
                 val mode = LocationState.getMode()
@@ -666,6 +841,14 @@ class ComapsMapEngine(
             GuidanceCameraAction.ZOOM_IN -> app.organicmaps.sdk.Map.zoomIn()
             GuidanceCameraAction.ZOOM_OUT -> app.organicmaps.sdk.Map.zoomOut()
         }
+    }
+
+    private fun alignGuidanceCamera() {
+        // Use a non-animated street view to end an in-flight route overview.
+        // Keep the browse camera and search viewport separate from guidance.
+        val frame = driveCamera.latest ?: return
+        cameraEpoch++
+        Framework.nativeZoomToPoint(frame.latitude, frame.longitude, frame.zoom, false)
     }
 
     private fun resumeGuidanceFollow() {
@@ -699,19 +882,22 @@ class ComapsMapEngine(
     }
 
     override fun guidanceManeuvers(language: String): List<RouteManeuver> =
-        if (!guiding) emptyList() else Framework.nativeGetRouteSteps(language).orEmpty().map {
+        if (guidanceProgress() == null || Looper.myLooper() != Looper.getMainLooper()) emptyList()
+        else Framework.nativeGetRouteSteps(language).orEmpty().map {
             RouteManeuver(it.textualInstruction, it.distMeters, it.toStreetName.orEmpty())
         }
 
     override fun stopGuidance() {
         cameraEpoch++
         lastReadyRequest = null
+        readyPreview = null
+        navigator.clear()
         guidanceGeneration++
         guiding = false
         guidanceRequest = null
-        rerouteStartNanos = null
-        lastProgress = null
-        receivedGuidanceFix = false
+        reroute.reset()
+        continuity.reset()
+        driveCamera.clear()
         recenterAfterFirstFix = false
         if (!initialized) return
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -1016,22 +1202,34 @@ class ComapsMapEngine(
     }
 
     override fun cancelSearch() {
-        searchListener?.let { SearchEngine.INSTANCE.removeListener(it) }
-        searchListener = null
-        if (initialized) SearchEngine.INSTANCE.cancel()
+        val active = searchSession
+        if (active != null) active.cancel()
+        else if (initialized) SearchEngine.INSTANCE.cancel()
     }
 
     override fun cancelRoute() {
         if (guiding) return
         lastReadyRequest = null
+        readyPreview = null
+        navigator.clear()
         routePlanner.cancelRoute()
     }
 
     @Synchronized
+    override fun attachHost(token: Any) {
+        hostTokens.add(token)
+    }
+
+    @Synchronized
+    override fun detachHost(token: Any): Boolean = hostTokens.remove(token) && hostTokens.isEmpty()
+
+    @Synchronized
     override fun release() {
+        hostTokens.clear()
+        publication.detachHost()
         readyCallbacks.invalidate()
         cameraKeeper.release()
-        organicMaps?.locationHelper?.stop()
+        if (initialized) organicMaps?.locationHelper?.stop()
         overlayGeneration++
         cancelSearch()
         cancelRoute()
@@ -1131,4 +1329,12 @@ internal fun MotionEvent.toSurfaceTouch(): MapSurfaceTouch? {
         List(minOf(pointerCount, 2)) { MapPixel(getX(it).toDouble(), getY(it).toDouble()) },
         eventTime,
     )
+}
+
+/** The pinned SDK signals an unwritable settings directory before starting the native framework. */
+internal inline fun <T> createMapPlatform(create: () -> T): T? = try {
+    create()
+} catch (failure: AssertionError) {
+    if (failure.message?.startsWith("Can't create settingsDir ") != true) throw failure
+    null
 }

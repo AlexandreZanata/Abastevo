@@ -116,8 +116,9 @@ func TestStructuralCoverageMatchesOnlyTheResolvedSnapshot(t *testing.T) {
 		{"own-records cell needs own record", d.Driver, d.UnitScope, unitNorte, "trip.trip.read", nil, false},
 		{"own-records cell needs the scope too", d.Driver, d.UnitScope, unitSul, "trip.trip.read", func(v *d.ResourceFacts) { v.AuthoredBy = structuralMember }, false},
 		{"own record inside the unit", d.Driver, d.UnitScope, unitNorte, "trip.trip.read", func(v *d.ResourceFacts) { v.AuthoredBy = structuralMember }, true},
-		{"restriction kept in scope", d.Auditor, d.UnitScope, unitNorte, "gps.track.read", nil, false},
-		{"restriction satisfied in scope", d.Auditor, d.UnitScope, unitNorte, "gps.track.read", func(v *d.ResourceFacts) { v.RecordedTrack = true }, true},
+		{"restriction kept in scope", d.Driver, d.UnitScope, unitNorte, "gps.track.read", func(v *d.ResourceFacts) { v.AssignedTo = structuralMember }, false},
+		{"restriction satisfied in scope", d.Driver, d.UnitScope, unitNorte, "gps.track.read", func(v *d.ResourceFacts) { v.AuthoredBy, v.TripDriver = structuralMember, structuralMember }, true},
+		{"auditor of the unit reads no track", d.Auditor, d.UnitScope, unitNorte, "gps.track.read", func(v *d.ResourceFacts) { v.RecordedTrack = true }, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v := stored
@@ -161,7 +162,7 @@ func TestPermissionsExampleThreeUsesTheStoredUnitNotTheCurrentAllocation(t *test
 		t.Fatal("Norte kept the moved asset", err)
 	}
 	// Union of roles: an organization assignment still covers everything.
-	if _, err := d.CoveringRules(s, structuralMember, []d.Assignment{sul, structuralAssignment(t, d.Auditor, d.OrgScope, "")}, "fuel.fueling.read", march, structuralNow); err != nil {
+	if _, err := d.CoveringRules(s, structuralMember, []d.Assignment{sul, structuralAssignment(t, d.Approver, d.OrgScope, "")}, "fuel.fueling.read", march, structuralNow); err != nil {
 		t.Fatal("ORG union lost", err)
 	}
 }

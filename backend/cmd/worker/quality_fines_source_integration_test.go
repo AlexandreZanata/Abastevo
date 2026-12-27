@@ -32,7 +32,8 @@ func TestOfficialFineWorkerNetworkBoundary(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
 	defer cancel()
-	refs, e := fetchFineListing(ctx)
+	listing, e := fetchFineListing(ctx)
+	refs := listing.Refs
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -83,7 +84,8 @@ func TestOfficialHistoricalFineWorkerNetworkBoundary(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
 	defer cancel()
-	refs, e := fetchFineListing(ctx)
+	listing, e := fetchFineListing(ctx)
+	refs := listing.Refs
 	if e != nil || len(refs) != 7 {
 		t.Fatal("verified inventory changed", len(refs), e)
 	}

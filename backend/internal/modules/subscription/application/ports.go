@@ -34,7 +34,12 @@ type Store interface {
 	Reject(context.Context, Attempt) error
 	Status(context.Context, Principal) (*domain.Snapshot, error)
 }
-type ProviderRequest struct{ Token, ExpectedAccount, Environment, PackageName string }
+type ProviderRequest struct {
+	Token, ExpectedAccount, Environment, PackageName string
+	// AllowSandbox lets a production lookup of this account go on to the App
+	// Store sandbox (B-BR-STORE-16).
+	AllowSandbox bool
+}
 type ProviderPurchase struct {
 	Snapshot    domain.Snapshot
 	LinkedToken string
@@ -61,6 +66,8 @@ type Service struct {
 	ManagementURL            string
 	// PlayTestAccounts controls owner offers and admissions only.
 	PlayTestAccounts map[string]struct{}
+	// SandboxAccounts may use App Store sandbox purchases in production.
+	SandboxAccounts map[string]struct{}
 }
 
 // Product is one sellable store product and its plans, owned by the server

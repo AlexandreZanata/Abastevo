@@ -60,6 +60,10 @@ impl From<InflateError> for ZipError {
     }
 }
 
+/// A member up to this size may expand by any ratio: a small part that repeats
+/// its text compresses very well and costs nothing.
+const SMALL_MEMBER_BYTES: u64 = 1 << 20;
+
 /// Bounds applied to one archive.
 #[derive(Debug, Clone, Copy)]
 pub struct ZipLimits {
@@ -68,8 +72,8 @@ pub struct ZipLimits {
     pub max_member_bytes: u64,
     pub max_name_bytes: usize,
     /// Refuse a member that expands more than this multiple of its packed
-    /// size, which bounds a compression bomb independently of the archive
-    /// totals.
+    /// size, past the first `SMALL_MEMBER_BYTES`, which bounds a compression
+    /// bomb independently of the archive totals.
     pub max_expansion_ratio: u64,
 }
 
@@ -182,12 +186,8 @@ impl ZipArchive {
             if uncompressed_size > limits.max_member_bytes {
                 return Err(ZipError::ExpansionBudget);
             }
-            if compressed_size > 0
-                && uncompressed_size
-                    > compressed_size
-                        .saturating_mul(limits.max_expansion_ratio)
-                        .max(limits.max_member_bytes)
-            {
+            let ratio_limit = compressed_size.saturating_mul(limits.max_expansion_ratio);
+            if uncompressed_size > ratio_limit.max(SMALL_MEMBER_BYTES) {
                 return Err(ZipError::ExpansionBudget);
             }
             expanded_total = expanded_total
@@ -387,6 +387,19 @@ pub(crate) mod tests {
     use super::{ZipArchive, ZipError, ZipLimits};
     use std::io::Read;
 
+    /// One member that declares `packed` and `expanded` bytes. Only the
+    /// central directory is read when an archive is opened.
+    fn declared_archive(packed: u32, expanded: u32) -> Vec<u8> {
+        let mut archive = stored_archive(&[("a.xml", b"payload")]);
+        let directory = archive
+            .windows(4)
+            .position(|window| window == 0x0201_4b50u32.to_le_bytes())
+            .expect("central directory");
+        archive[directory + 20..directory + 24].copy_from_slice(&packed.to_le_bytes());
+        archive[directory + 24..directory + 28].copy_from_slice(&expanded.to_le_bytes());
+        archive
+    }
+
     /// Minimal ZIP writer used to build deterministic archives for the
     /// reader tests.
     pub(crate) fn stored_archive(members: &[(&str, &[u8])]) -> Vec<u8> {
@@ -498,6 +511,21 @@ pub(crate) mod tests {
             ZipArchive::open(archive, limits),
             Err(ZipError::ExpansionBudget)
         ));
+    }
+
+    #[test]
+    fn bounds_the_ratio_between_packed_and_expanded_bytes() {
+        let open = |packed, expanded| {
+            ZipArchive::open(declared_archive(packed, expanded), ZipLimits::default()).map(|_| ())
+        };
+        // 200 times the packed size, far below the 150 MiB of one member.
+        assert_eq!(open(50_000, 10_000_000), Ok(()));
+        assert_eq!(open(50_000, 10_000_001), Err(ZipError::ExpansionBudget));
+        // A small sheet that repeats its text stays valid up to 1 MiB.
+        assert_eq!(open(1_000, 1 << 20), Ok(()));
+        assert_eq!(open(1_000, (1 << 20) + 1), Err(ZipError::ExpansionBudget));
+        assert_eq!(open(0, (1 << 20) + 1), Err(ZipError::ExpansionBudget));
+        assert_eq!(open(7, 7), Ok(()));
     }
 
     #[test]

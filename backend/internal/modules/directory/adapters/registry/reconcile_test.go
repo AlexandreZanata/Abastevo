@@ -47,7 +47,7 @@ func (f *fakeCanon) RecordReviewedPoint(_ context.Context, stationID string, lat
 	return nil
 }
 
-func (f *fakeCanon) SetStatus(_ context.Context, stationID, status string) error {
+func (f *fakeCanon) SetStatus(_ context.Context, stationID, status, _ string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	current := f.status[stationID]

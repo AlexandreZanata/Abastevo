@@ -122,15 +122,13 @@ func TestActivationUsesAuthorizedConfirmedFactsThroughCompanyHTTP(t *testing.T) 
 	if manager["invitations_accepted"] != nil || manager["missions_completed"] != float64(1) || manager["sync_pending_review"] != float64(1) {
 		t.Fatal("manager activation rights")
 	}
-	finance := activation(person("FINANCE"))
+	accountant := person("FINANCE")
+	finance := activation(accountant)
 	if finance["invitations_accepted"] != nil || finance["missions_created"] != nil || finance["sync_accepted"] != float64(0) || finance["sync_rejected"] != float64(0) || finance["sync_pending_review"] != nil {
 		t.Fatal("finance received unrelated operational metrics")
 	}
-	auditor := overview(person("AUDITOR"), map[string]any{})
-	if auditor["activation"] != nil {
-		t.Fatal("activation overexposed to read-only auditor")
-	}
-	for _, item := range auditor["values"].([]any) {
+	matrixCall(t, fx, router, person("AUDITOR"), path, map[string]any{}, 403, "FORBIDDEN", "kpi.dashboard.read", nil)
+	for _, item := range overview(accountant, map[string]any{})["values"].([]any) {
 		row := item.(map[string]any)
 		if row["indicator_id"] == "IND-015" && (row["status"] != "INSUFFICIENT_DATA" || row["display_value"] != nil) {
 			t.Fatal("exposed a review queue unavailable to the caller")

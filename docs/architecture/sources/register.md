@@ -14,12 +14,12 @@ mean NOT_ADMITTED. Code, data, artwork, hosting and protocol rights are separate
 Decision vocabulary: `ADMITTED_FOR_SPIKE` permits local, non-shipped technical
 evaluation only; `ADMITTED_FOR_SOURCE` permits implementation and tests but not
 deployment; `PENDING` blocks the dependent artifact; `REJECTED` must not be used.
-No decision below authorizes production distribution, an external account, a
-public OSM write or a provider contact.
+Source decisions do not by themselves authorize a production release,
+an external account, a public OSM write or a provider contact.
 
 | ID | Candidate | Exact evidence | Decision | Remaining obligation |
 | --- | --- | --- | --- | --- |
-| SRC-COMAPS | CoMaps native source | `4587b8ad4d12c9f59982709fdaf03cc925948827`; LICENSE SHA-256 `09e8a9bc…f1130b`; NOTICE SHA-256 `307a6cfe…e6acc`; copyright inventory SHA-256 `5d0156f5…8121e`; T07 audit 215 components, 0 unresolved, 219-file notices/SBOM | `ADMITTED_FOR_SPIKE` | Human legal sign-off and public source offer; do not ship an AAR/APK until accepted. Engine SHA/ABI/patch change requires re-audit |
+| SRC-COMAPS | CoMaps native source | `4587b8ad4d12c9f59982709fdaf03cc925948827`; LICENSE SHA-256 `09e8a9bc…f1130b`; NOTICE SHA-256 `307a6cfe…e6acc`; copyright inventory SHA-256 `5d0156f5…8121e`; T07 audit 215 components, 0 unresolved, 219-file notices/SBOM | `MAINTAINER_ADMITTED` for the [pinned engine](#comaps-engine-decision) | Retain notices, attribution, patches and public sources. Verify the actual release and data offer separately. Re-audit on engine SHA, ABI or patch changes |
 | SRC-GEN | CoMaps generator/styles/fonts/resources | Same source commit; `tools/python/maps_generator`, `data/countries.txt`, `data/styles`, `data/fonts` | `PENDING` | T07 notices/SBOM cover code and retained `data/copyright.html`; per-asset font/style/symbol review, exact input PBF/extract digest and reproducible regional build remain |
 | SRC-OSM | OSM/Geofabrik Brazil extract | EVC-01: owner-approved Brazil-261102 PBF, 2,102,091,708 bytes, SHA-256 `176a899d…d3366`; frozen national profile and measured/reproducible census | `ADMITTED_FOR_SOURCE` for this pinned private preparation; public generation pending | EVC-02/03 eligibility/conflation and EVC-05 rights/derived-database offer before publication; retain ODbL attribution. T07 regional MWM decision is not live national acceptance |
 | SRC-ANP | ANP station facts | `revendedoresapi.anp.gov.br` `/v1/combustivel` and `/v1/glp`; open-data CSVs downloaded 2026-10-27 (45,807 automotive + 57,127 GLP rows) | `MAINTAINER_ADMITTED` (2026-10-27) for per-station factual fields and API coordinates, verbatim and attributed | Basis and limits in "Maintainer decision on ANP station facts"; no republication of ANP files or their arrangement; optional Fala.BR confirmation does not block |
@@ -237,3 +237,34 @@ For every source/artifact record:
 A successful parse, a public URL, a green CI check or physical table separation
 never substitutes for this decision. Admit only the minimal necessary regional
 subset; no completeness claim about all Brazilian stations or live availability.
+
+## CoMaps engine decision
+
+On 2026-12-26 the AlexandreZanata project owner authorized use of the CoMaps
+engine with explicit credit on GitHub and in the app. This decision covers
+the four-patch responsive startup revision for ARMv7 and ARM64, AAR SHA-256
+`b4d8bd3d1506d1a8e4ea7f699aa0c173fad7fd14d9648eb8fa107f9a138db902`.
+It is a maintainer decision. It supplies no independent legal opinion,
+approval by CoMaps, or Play Console verification.
+
+The current [source offer](../../../maps/engine/vendor/SOURCE_OFFER.md)
+adds patches for [queued updates](../../../maps/engine/upstream/guidance-render-queue.patch)
+and [camera direction](../../../maps/engine/upstream/route-camera-heading.patch) on the same ABIs. The new AAR SHA-256 is
+`dd882eb3e9c715dc72f7bb545232a5b64479fc66dccd099b728705d0de2cd6e6`.
+
+On 2026-12-27 the AlexandreZanata project owner authorized distribution of this
+six-patch revision in the Android app, with the same credit, for ARMv7 and
+ARM64, AAR SHA-256
+`dd882eb3e9c715dc72f7bb545232a5b64479fc66dccd099b728705d0de2cd6e6`.
+It is a maintainer decision with the same limits as the previous one.
+A later library needs its own decision.
+
+Keep the [license](../../../maps/engine/vendor/LICENSE), [notice](../../../maps/engine/vendor/NOTICE),
+six source patches, [component inventory](../../../maps/engine/vendor/sbom.cdx.json)
+and per-component terms with the distribution. The Android credits are under
+Settings → About the app. The [map data offer](../../../maps/engine/vendor/MAP_DATA.md)
+identifies the embedded ODbL files and the method for retrieving and verifying
+separately distributed regional databases. Preserve the [release checks](../../operations/map-release-review.md)
+for public availability, generator and resource rights, exact signed bundle
+and store declarations. Distribution of any new dataset still requires its
+own admission.

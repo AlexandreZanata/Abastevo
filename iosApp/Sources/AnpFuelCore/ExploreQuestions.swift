@@ -178,8 +178,17 @@ public struct ExploreRankQuery: Hashable, Sendable {
 
     /// The cheapest stations of a city, for the price radar.
     init(cheapestIn city: Municipality, fuel: FuelProduct, week: AnpSurveyWeekRef) {
+        self.init(city, fuel, .station, week)
+    }
+
+    /// The average of a city, worked out by the server.
+    init(averageOf city: Municipality, fuel: FuelProduct, week: AnpSurveyWeekRef) {
+        self.init(city, fuel, .municipality, week)
+    }
+
+    private init(_ city: Municipality, _ fuel: FuelProduct, _ metric: ExploreMetric, _ week: AnpSurveyWeekRef) {
         self.fuel = fuel
-        metric = .station
+        self.metric = metric
         ascending = true
         state = city.state
         self.city = city

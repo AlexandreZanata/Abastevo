@@ -44,8 +44,8 @@ type TripAuthors interface {
 
 // trackResource resolves the path trip with its server facts: the author is
 // the own record and the trip's driver, and the read is a recorded track
-// (BR-AUTH-005, OWN_TRIPS_ONLY, RECORDED_TRACKS_ONLY). Structure comes from
-// the TripStructure source, never from the request.
+// (BR-AUTH-005, OWN_TRIPS_ONLY). Structure comes from the TripStructure
+// source, never from the request.
 type trackResource struct{ authors TripAuthors }
 
 func (r trackResource) Resolve(ctx context.Context, scope kernel.OrgScope, _ access.Subject) (permissions.ResourceFacts, error) {

@@ -33,7 +33,7 @@ Users: the person who signs the company up, organization owners and administrato
 ## 2. Scope
 
 - **Basic (F1; tasks marked C1 are in the first cut):** create an organization with its first unit and its owner; activation checklist; operating units with time zones; settings and policy defaults; panel onboarding and settings screens. Also in F1, outside the cut: declared legal entities with CNPJ and CPF validation, cost centres, teams, suspension and reactivation semantics, ownership transfer.
-- **Next (F6):** organization groups through consolidation grants. Justification: consolidated reading needs the indicator read models of [intelligence](intelligence.md) and the fine scopes of [07-permissions](../permissions.md), which do not exist before F6.
+- **Next (F6):** organization groups through consolidation grants. Justification: consolidated reading needs the indicator read models of [intelligence](intelligence.md) and the fine scopes of [07-permissions](../permissions.md), which do not exist before F6. No grant can be proposed or accepted yet (`409 CONTROL_DISABLED`), because the acceptance by the other organization is not built (B-BR-EMP-589).
 - **Next (F7):** verification of legal entities. Justification: only station claims and agreements need a verified legal entity, and the review queue it uses is built with the back office in F7 ([back-office](back-office.md)).
 - **Later (F8):** archive and closure with full export and retention. Justification: closure depends on the full organization export and on the retention job, which are F6 deliverables; until F8 an organization that wants to stop is suspended by a platform operator and keeps its data.
 - **Customer kinds supported from F1:** delivery companies, carriers, service providers, farms (including a rural producer who is a natural person identified by CPF), and operations with own, rented or third-party vehicles. The kind changes onboarding defaults only (§10.3); how a vehicle is held is recorded per asset in [fleet](fleet.md).
@@ -200,7 +200,7 @@ Keys are those of [07-permissions](../permissions.md) §7.2. All `org.*` permiss
 
 | Permission | Used for | Roles |
 |---|---|---|
-| `org.settings.read` | Read settings, policies and the structure lists in the panel | `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR`, `FINANCE`, `APPROVER`, `AUDITOR` (§7.3, org-permissions-v3; EDR-043) |
+| `org.settings.read` | Read settings, policies and the structure lists in the panel | `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR`, `FINANCE`, `APPROVER` (§7.3, org-permissions-v3; EDR-043, EDR-455) |
 | `org.settings.manage` | UC-ORG-02, UC-ORG-06, UC-ORG-07 | `OWNER`, `ADMIN` (§7.3) |
 | `org.structure.manage` | UC-ORG-03 | `OWNER`, `ADMIN` (§7.3) |
 | `org.legal_entity.manage` | UC-ORG-04, UC-ORG-05 | `OWNER`, `ADMIN` (§7.3, org-permissions-v2; EDR-037) |

@@ -13,12 +13,12 @@ import (
 // VerifySweep auto-verifies one bounded batch of pending suggestions:
 // exact official matches approve and link; everything else stays
 // pending for authorized review (never auto-rejection). Pins record as
-// unknown-quality revisions through the ports; projection stays
+// unknown-quality revisions with the decision; projection stays
 // official-only.
 type VerifySweep struct {
 	Store       application.VerifyStore
-	Resolve     func(ctx context.Context, cnpj, display string, address map[string]string) (stationID, municipality, state string, err error)
-	RecordPin   func(ctx context.Context, stationID string, lat, lon float64, ref string) error
+	Official    func(ctx context.Context, cnpj string) (application.OfficialStation, error)
+	Resolve     func(ctx context.Context, cnpj string, official application.OfficialStation) (stationID string, err error)
 	NewID       func() (string, error)
 	Batch       int
 	AccountLive func(ctx context.Context, accountID string) (bool, error)
@@ -54,7 +54,7 @@ func (v VerifySweep) Handle(ctx context.Context, job jobs.Job) error {
 		return err
 	}
 	ports := application.VerifyPorts{
-		Store: v.Store, Resolve: v.Resolve, RecordPin: v.RecordPin, NewID: v.NewID,
+		Store: v.Store, Official: v.Official, Resolve: v.Resolve, NewID: v.NewID,
 		AccountLive: v.AccountLive,
 	}
 	if ports.NewID == nil {

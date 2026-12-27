@@ -379,6 +379,56 @@ func TestForgetKeepsOnlyAmountsAndDays(t *testing.T) {
 	w.audit()
 }
 
+// The registry of repeated photos ends (B-BR-C03): a visit that was paid, one
+// that waits for its release and one that waits for a review do the same with
+// the record of their photo as without it.
+func TestVisitsDoNotNeedTheRecordOfThePhoto(t *testing.T) {
+	for _, kept := range []bool{true, false} {
+		w := newWorld(t)
+		p, newcomer := w.trusted(), w.member()
+		board := w.store(shot{who: p, station: w.station()})
+		if created, err := w.record(board.prices["GASOLINE_REGULAR"]); err != nil || !created {
+			t.Fatal(created, err)
+		}
+		paid := read[string](w, `SELECT id::text FROM coin_visits WHERE capture_id=$1`, board.capture)
+		w.settle()
+		w.at(noon.Add(48 * time.Hour))
+		if result := w.release(); result != (app.ReleaseResult{Credited: 1}) {
+			t.Fatalf("release: %+v", result)
+		}
+		later := w.now()
+		pending := w.visit(shot{who: p, station: w.station()})
+		reviewed := w.visit(shot{who: newcomer, station: w.station()})
+		w.settle()
+		for _, capture := range read[[]string](w, `SELECT array_agg(capture_id::text) FROM coin_visits WHERE capture_id IS NOT NULL`) {
+			w.purge(capture)
+		}
+		if !kept {
+			w.exec(`DELETE FROM evidence_objects`)
+			w.exec(`DELETE FROM evidence_final_outputs`)
+		}
+		if created, err := w.record(board.prices["GASOLINE_REGULAR"]); err != nil || created {
+			t.Errorf("record kept %v: the same price made a second visit: %v %v", kept, created, err)
+		}
+		if _, err := w.decide(app.Decision{VisitID: reviewed, Action: app.Approve}); !errors.Is(err, domain.ErrReviewNotReady) {
+			t.Errorf("record kept %v: approved without a photo: %v", kept, err)
+		}
+		if result := w.release(); result != (app.ReleaseResult{}) || w.balance(p) != 20 {
+			t.Errorf("record kept %v: %+v, balance %d", kept, result, w.balance(p))
+		}
+		w.at(later.Add(48 * time.Hour))
+		w.release()
+		w.release()
+		w.expect(paid, "CREDITED 20 - NONE {}")
+		w.expect(pending, "CREDITED 20 - NONE {}")
+		w.expect(reviewed, "CREDITED 20 - EXPIRED {new-member}")
+		if entries := read[int](w, `SELECT count(*) FROM coin_ledger`); entries != 3 || w.balance(p) != 40 || w.balance(newcomer) != 20 {
+			t.Errorf("record kept %v: %d entries, balances %d and %d", kept, entries, w.balance(p), w.balance(newcomer))
+		}
+		w.audit()
+	}
+}
+
 // A random history of every command keeps the ledger and the balance equal.
 func TestLedgerEqualsBalanceAfterRandomHistory(t *testing.T) {
 	w := newWorld(t)

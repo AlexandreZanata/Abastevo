@@ -24,7 +24,7 @@ func TestLegalManagementV2GrantsOnlyTheRecordedRoles(t *testing.T) {
 		}
 	}
 	_, version := d.SystemCatalog().Versions()
-	if version != "org-permissions-v9" {
+	if version != "org-permissions-v10" {
 		t.Fatal("matrix amendment did not change its version")
 	}
 }
@@ -40,7 +40,7 @@ func TestCatalogV3RetainsEveryOtherV1Cell(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	changes := 0
+	changes, removals := 0, 0
 	for _, row := range rows[1:] {
 		for i, name := range rows[0][1:] {
 			expected := row[i+1]
@@ -78,6 +78,15 @@ func TestCatalogV3RetainsEveryOtherV1Cell(t *testing.T) {
 				changes++
 			}
 
+			// org-permissions-v10 (EDR-455) leaves AUDITOR the audit trail alone.
+			if name == "AUDITOR" && slices.Contains(v10AuditorRemovals, row[0]) {
+				if expected == "-" {
+					t.Fatal("removed cell was already closed", row[0])
+				}
+				expected = "-"
+				removals++
+			}
+
 			rule, err := d.SystemCatalog().Lookup(d.Role(name), d.Permission(row[0]))
 			if err != nil {
 				t.Fatal(err)
@@ -94,7 +103,7 @@ func TestCatalogV3RetainsEveryOtherV1Cell(t *testing.T) {
 			}
 		}
 	}
-	if changes != 48 {
-		t.Fatal("expected exactly forty-eight explicit amendments (v2, v3, v5, v6, v7, v8 and v9)")
+	if changes != 48 || removals != 11 {
+		t.Fatal("expected exactly forty-eight explicit amendments (v2, v3, v5, v6, v7, v8 and v9) and eleven removals (v10)", changes, removals)
 	}
 }

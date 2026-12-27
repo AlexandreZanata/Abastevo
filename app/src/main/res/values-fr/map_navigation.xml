@@ -7,4 +7,5 @@
     <string name="map_route_denied">Localisation refusée. Modifiez le trajet pour choisir le départ.</string>
     <string name="map_route_invalid">Choisissez un point de départ valide et une destination différente.</string>
     <string name="map_route_missing">Il manque des cartes hors ligne. Connectez-vous pour les télécharger.</string>
+    <string name="map_route_choose_origin">Modifiez l’itinéraire pour choisir le départ ou utilisez votre position actuelle.</string>
 </resources>

@@ -1,10 +1,15 @@
 package com.anpfuel.application.usecase.sync
 
 import com.anpfuel.application.error.AppError
+import com.anpfuel.application.mapper.SurveyWeekCatalogMapper
+import com.anpfuel.domain.event.PriceTableImported
 import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.event.SyncRequestSource
+import com.anpfuel.domain.model.PriceTable
 import com.anpfuel.domain.repository.PriceTableRepository
 import com.anpfuel.domain.repository.UserPreferencesRepository
+import com.anpfuel.domain.sync.PriceTableSyncPlanner
+import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
 
 /**
@@ -46,15 +51,16 @@ class AutoDownloadLatestWeekUseCase(
             }
 
             is DiscoverSurveyWeekCatalogOutcome.Success -> {
-                val latestEntry = catalogOutcome.catalog.firstOrNull()
+                val files = PriceTableSyncPlanner.resolveTablesForSync(
+                    weekTables = PriceTableSyncPlanner.selectLatestTables(
+                        catalogOutcome.catalog.flatMap(SurveyWeekCatalogMapper::toPriceTables),
+                    ),
+                    syncStationDetail = preferences.syncStationDetail,
+                )
+                val latestWeek = files.maxByOrNull { it.surveyWeek.endDate }?.surveyWeek
                     ?: return AutoDownloadLatestWeekOutcome.Failed(AppError.SyncParseError)
-
-                val latestWeek = latestEntry.surveyWeek
-                val importedSurvey = priceTableRepository.findPriceSurveyByWeek(latestWeek)
-                if (
-                    preferences.activeSurveyWeek == latestWeek &&
-                    importedSurvey?.hasSummaryData == true
-                ) {
+                val latestEntry = catalogOutcome.catalog.first { it.surveyWeek == latestWeek }
+                if (preferences.activeSurveyWeek == latestWeek && files.none { isMissing(it) }) {
                     return AutoDownloadLatestWeekOutcome.UpToDate
                 }
 
@@ -63,6 +69,7 @@ class AutoDownloadLatestWeekUseCase(
                         catalogEntry = latestEntry,
                         selectionMode = SurveyWeekSelectionMode.LATEST,
                         source = source,
+                        files = files.takeIf { listed -> listed.any { it.surveyWeek != latestWeek } },
                     )
                 ) {
                     is SelectWeekAndSyncResult.Failed -> {
@@ -70,7 +77,7 @@ class AutoDownloadLatestWeekUseCase(
                     }
 
                     is SelectWeekAndSyncResult.Success -> {
-                        if (syncResult.syncResult.outcome == SyncJobOutcome.FAILED) {
+                        if (syncResult.syncResult.broughtNothing(weekWasActive = preferences.activeSurveyWeek == latestWeek)) {
                             AutoDownloadLatestWeekOutcome.Failed(
                                 syncResult.syncResult.error ?: AppError.SyncNetworkError,
                             )
@@ -86,6 +93,24 @@ class AutoDownloadLatestWeekUseCase(
                     }
                 }
             }
+        }
+    }
+
+    /** A partial sync of a week that was already active, without one stored file, changed nothing for the driver. */
+    private fun SyncPriceTablesResult.broughtNothing(weekWasActive: Boolean): Boolean =
+        outcome == SyncJobOutcome.FAILED ||
+            (outcome == SyncJobOutcome.PARTIAL && weekWasActive && events.none { it is PriceTableImported })
+
+    /**
+     * True when a listed file is not on the phone: ANP may publish the stations days after the averages. A station file
+     * that was refused once is not downloaded again by itself.
+     */
+    private suspend fun isMissing(file: PriceTable): Boolean {
+        val survey = priceTableRepository.findPriceSurveyByWeek(file.surveyWeek)
+        return when (file.tableType) {
+            PriceTableType.WEEKLY_SUMMARY -> survey?.hasSummaryData != true
+            PriceTableType.STATION_DETAIL -> survey?.hasStationData != true &&
+                priceTableRepository.findPriceTableByUrl(file.sourceUrl)?.checksum == null
         }
     }
 }

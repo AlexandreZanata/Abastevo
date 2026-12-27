@@ -517,6 +517,33 @@ func stripeInvoiceWithPayment(invoiceID, paymentIntentID string) map[string]any 
 	return body
 }
 
+// A stored reference to a payment intent is refunded as one, never as a charge.
+func TestStripeRefundOfPaymentIntentReference(t *testing.T) {
+	for reference, field := range map[string]string{"pi_refund": "payment_intent", "ch_refund": "charge"} {
+		provider := stripeTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost || r.URL.Path != "/v1/refunds" {
+				t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			}
+			if err := r.ParseForm(); err != nil {
+				t.Error(err)
+			}
+			if r.Form.Get(field) != reference || r.Form.Has("payment_intent") == r.Form.Has("charge") {
+				t.Errorf("refund of %s sent as %v", reference, r.Form)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"id": "re_test_1", "object": "refund", "amount": 500, "currency": "brl",
+				"status": "succeeded", "created": 1700000000,
+			})
+		}))
+		if _, err := provider.CreateRefund(t.Context(), app.RefundProviderRequest{
+			RefundID: "refund_local_1", RemotePaymentID: "in_refund", RemoteChargeID: reference,
+			Amount: domain.BRL(500), IdempotencyKey: "op_refund_1",
+		}); err != nil {
+			t.Fatal(reference, err)
+		}
+	}
+}
+
 func TestStripeRefundCreateFindAndDispute(t *testing.T) {
 	provider := stripeTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {

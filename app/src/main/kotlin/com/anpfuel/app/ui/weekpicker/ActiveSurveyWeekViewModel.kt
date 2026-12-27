@@ -2,8 +2,8 @@ package com.anpfuel.app.ui.weekpicker
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anpfuel.application.usecase.price.GetShownSurveyWeekUseCase
 import com.anpfuel.application.usecase.readiness.GetDataReadinessUseCase
-import com.anpfuel.application.usecase.settings.GetSettingsUseCase
 import com.anpfuel.domain.state.DataReadinessState
 import com.anpfuel.domain.valueobject.SurveyWeek
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,7 +24,7 @@ data class ActiveSurveyWeekUiState(
 
 @HiltViewModel
 class ActiveSurveyWeekViewModel @Inject constructor(
-    private val getSettingsUseCase: GetSettingsUseCase,
+    private val getShownSurveyWeekUseCase: GetShownSurveyWeekUseCase,
     private val getDataReadinessUseCase: GetDataReadinessUseCase,
 ) : ViewModel() {
 
@@ -34,13 +34,12 @@ class ActiveSurveyWeekViewModel @Inject constructor(
     fun load() {
         viewModelScope.launch {
             try {
-                val preferences = getSettingsUseCase()
+                val week = getShownSurveyWeekUseCase().week
                 val readiness = getDataReadinessUseCase()
-                val activeWeek = preferences.activeSurveyWeek
                 _uiState.update {
                     it.copy(
-                        surveyWeek = activeWeek,
-                        isLatest = activeWeek != null && activeWeek == readiness.latestSurveyWeek,
+                        surveyWeek = week,
+                        isLatest = week != null && week == readiness.latestSurveyWeek,
                         isStale = readiness.readiness == DataReadinessState.STALE,
                         isLoaded = true,
                     )

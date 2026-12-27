@@ -274,6 +274,15 @@ func (s *Store) ActiveGeneration(ctx context.Context) (Generation, error) {
 	return g, err
 }
 
+// listedAssertion leaves out the assertions of a suspended or revoked station,
+// named by its id or by its active CNPJ (B-BR-D13). A charger and a reference
+// place are something else than the station beside them, so they stay.
+const listedAssertion = `(a.kind NOT IN ('FUEL_STATION', 'COMBINED_SITE') OR NOT EXISTS (
+			SELECT 1 FROM directory_stations s
+			WHERE s.status IN ('suspended', 'revoked')
+			  AND s.id IN (a.station_id, (SELECT i.station_id FROM directory_identifiers i
+			      WHERE i.kind = 'CNPJ' AND i.normalized_value = a.cnpj AND i.valid_to IS NULL))))`
+
 // Query returns one bounded page of pin-eligible assertions. Prices are
 // projected only for the requested source and optional product.
 func (s *Store) Query(ctx context.Context, generationID string, q Query) ([]OverlayAssertion, string, error) {
@@ -310,14 +319,21 @@ func (s *Store) Query(ctx context.Context, generationID string, q Query) ([]Over
 			WHERE p.generation_id = a.generation_id AND p.assertion_id = a.assertion_id
 			  AND p.source = $2 AND ($3 = '' OR p.product = $3)
 		), '[]'::jsonb)
-		FROM map_assertions a
-		WHERE a.generation_id = $1
-		  AND a.point IS NOT NULL
-		  AND a.capabilities->>'pin_eligible' = 'true'
-		  AND a.point && ST_MakeEnvelope($4, $5, $6, $7, 4326)::geography
-		  AND (a.source = $2 OR a.kind IN ('CHARGING_SITE', 'REFERENCE_POI') OR a.charging IS NOT NULL)
-		  AND NOT EXISTS (SELECT 1 FROM map_assertion_revocations r WHERE r.assertion_id = a.assertion_id)
-		  AND ($8 = '' OR a.assertion_id > NULLIF($8, '')::uuid)
+		FROM (
+			-- OFFSET 0 keeps the box apart: only the rows that a page looks at
+			-- are compared with the directory, however wide the box is.
+			SELECT * FROM map_assertions b
+			WHERE b.generation_id = $1
+			  AND b.point IS NOT NULL
+			  AND b.capabilities->>'pin_eligible' = 'true'
+			  AND b.point && ST_MakeEnvelope($4, $5, $6, $7, 4326)::geography
+			  AND (b.source = $2 OR b.kind IN ('CHARGING_SITE', 'REFERENCE_POI') OR b.charging IS NOT NULL)
+			  AND NOT EXISTS (SELECT 1 FROM map_assertion_revocations r WHERE r.assertion_id = b.assertion_id)
+			  AND ($8 = '' OR b.assertion_id > NULLIF($8, '')::uuid)
+			ORDER BY b.assertion_id
+			OFFSET 0
+		) a
+		WHERE `+listedAssertion+`
 		ORDER BY a.assertion_id
 		LIMIT $9`, generationID, q.Source, q.Product, q.MinLon, q.MinLat, q.MaxLon, q.MaxLat, after, q.Limit+1)
 	if err != nil {

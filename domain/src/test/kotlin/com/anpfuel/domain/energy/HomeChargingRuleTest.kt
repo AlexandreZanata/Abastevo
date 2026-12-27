@@ -1,7 +1,9 @@
 package com.anpfuel.domain.energy
 
 import com.anpfuel.domain.exception.DomainException
+import java.time.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
@@ -30,6 +32,17 @@ class HomeChargingRuleTest {
         assertNull(HomeChargingRule.price(HomeEnergyChoice(null, null), reference))
         assertNull(HomeChargingRule.price(HomeEnergyChoice("other", null), reference))
         assertNull(HomeChargingRule.price(HomeEnergyChoice("eac", null), null))
+    }
+
+    @Test
+    fun `from the fifth day on, the flag of an earlier month is late`() {
+        val december = EnergyFlag("Amarela", "2026-12", 189)
+        val late = listOf("2026-12-31", "2027-01-01", "2027-01-04", "2027-01-05", "2027-01-06", "2027-02-01")
+            .filter { HomeChargingRule.isLate(december, LocalDate.parse(it)) }
+
+        // On the first days only the month before is accepted.
+        assertEquals(listOf("2027-01-05", "2027-01-06", "2027-02-01"), late)
+        assertFalse(HomeChargingRule.isLate(december, LocalDate.parse("2026-11-30")))
     }
 
     @Test

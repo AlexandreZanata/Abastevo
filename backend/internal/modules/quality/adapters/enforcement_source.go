@@ -8,6 +8,7 @@ import (
 	quality "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/quality"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/domain"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -32,13 +33,12 @@ func (p *Publisher) PublishEnforcementSource(ctx context.Context, in application
 		}
 	}
 	req := editionRequest{CompanyAssociations: in.CompanyAssociations, CompanyBindings: bindings, Source: "enforcement", Stream: domain.StreamEnforcement, Edition: application.EnforcementSourceEdition, Predecessor: in.Predecessor, Resources: in.Resources, Counts: in.Counts, ManifestHash: in.ManifestHash, EnforcementContext: &in.Context}
-	stage := func(q *quality.Queries, _, revision pgtype.UUID) error {
-
-		var first, last pgtype.Date
-		if in.Context.FirstDocumentDay != "" {
-			first, _ = pgDate(in.Context.FirstDocumentDay)
-			last, _ = pgDate(in.Context.LastDocumentDay)
+	stage := func(q *quality.Queries, edition, revision pgtype.UUID) error {
+		if e := checkEnforcementFall(ctx, q, edition, in.Counts.Accepted); e != nil {
+			return e
 		}
+		first, _ := pgDate(in.Context.FirstDocumentDay)
+		last, _ := pgDate(in.Context.LastDocumentDay)
 		n, e := q.RecordEnforcementSourceContext(ctx, quality.RecordEnforcementSourceContextParams{RevisionID: revision, SourceProfile: in.Context.Profile, SourceFile: in.Context.SourceFile, DateSystem: in.Context.DateSystem, InputCount: int32(in.Counts.Input), AcceptedCount: int32(in.Counts.Accepted), DuplicateCount: int32(in.Counts.Duplicates), FirstDocumentDay: first, LastDocumentDay: last})
 		if e != nil {
 			return e
@@ -93,4 +93,24 @@ func (p *Publisher) PublishEnforcementSource(ctx context.Context, in application
 			return rev, e
 		}
 	}
+}
+
+// checkEnforcementFall compares with the edition that this one would replace.
+// The edition is locked by the caller, so the base cannot change meanwhile.
+func checkEnforcementFall(ctx context.Context, q *quality.Queries, edition pgtype.UUID, rows int) error {
+	published, e := q.GetPublishedRevisionByEdition(ctx, edition)
+	if errors.Is(e, pgx.ErrNoRows) {
+		return nil
+	}
+	if e != nil {
+		return e
+	}
+	base, e := q.EnforcementSourceContext(ctx, published.ID)
+	if errors.Is(e, pgx.ErrNoRows) {
+		return nil
+	}
+	if e != nil {
+		return e
+	}
+	return application.CheckEnforcementFall(int(base.AcceptedCount), rows)
 }

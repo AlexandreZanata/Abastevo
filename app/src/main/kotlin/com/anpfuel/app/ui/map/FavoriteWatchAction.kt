@@ -24,7 +24,7 @@ import androidx.lifecycle.ViewModel
 import com.anpfuel.app.R
 import com.anpfuel.app.notification.FavoriteWatches
 import com.anpfuel.app.ui.components.FuelProductSelectorButton
-import com.anpfuel.app.ui.components.FuelProductSelectorDialog
+import com.anpfuel.app.ui.components.FuelProductSelectorSheet
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.data.mapper.WireFuelMapper
@@ -118,5 +118,5 @@ internal fun FavoriteWatchAction(place: SavedPlace, premium: () -> Unit, model: 
             OutlinedButton(onClick = { open = false }, enabled = !busy) { Text(stringResource(R.string.feed_close)) }
         },
     )
-    if (selecting) FuelProductSelectorDialog(fuel, { fuel = it; selecting = false }, { selecting = false })
+    if (selecting) FuelProductSelectorSheet(fuel, { fuel = it; selecting = false }, { selecting = false })
 }

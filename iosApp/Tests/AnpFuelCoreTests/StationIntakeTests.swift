@@ -55,7 +55,7 @@ final class StationIntakeTests: XCTestCase {
                                                        state: .SP, chargingSite: true))
     }
 
-    private func harness(_ sessions: StaticSessions, response: @escaping @Sendable (URLRequest) -> ScriptedExchange.Reply)
+    private func harness(_ sessions: SignedSessionSource, response: @escaping @Sendable (URLRequest) -> ScriptedExchange.Reply)
         throws -> (CommunityWriteClient, ScriptedExchange, String) {
         let exchange = ScriptedExchange(respond: response)
         let transport = SignedRequestTransport(origin: origin, signer: try IdentityVectors.signer(),
@@ -101,6 +101,53 @@ final class StationIntakeTests: XCTestCase {
         let sent = try XCTUnwrap(fields["proposal"] as? [String: String])
         XCTAssertNil(sent["latitude"])
         XCTAssertNil(sent["evidence_ref"])
+    }
+
+    /// The account server answers 429 or 5xx to the renewal, then recovers.
+    private final class BusyRenewal: SignedSessionSource, @unchecked Sendable {
+        private let sessions: StaticSessions
+        private let lock = NSLock()
+        private var failures: Int
+
+        init(_ session: PortableAuth.Session, failures: Int) {
+            sessions = StaticSessions(session: session)
+            self.failures = failures
+        }
+
+        func currentAccountId() -> String? { sessions.currentAccountId() }
+        func liveSession() async -> PortableAuth.Session? { await sessions.liveSession() }
+
+        func renewedSession(rejectedAccess: String?) async throws -> PortableAuth.Session? {
+            let fails = lock.withLock { () -> Bool in
+                failures -= 1
+                return failures >= 0
+            }
+            if fails { throw SignedTransportError.originUnavailable }
+            return await sessions.liveSession()
+        }
+    }
+
+    func testASuggestionWaitsWhileTheSessionCannotBeRenewedAndIsSentOnce() async throws {
+        let row = #"{"id":"\#(Self.stationId)","client_submission_id":"\#(operationId)","state":"pending","created_at":"2026-11-24T12:00:00Z"}"#
+        let (client, exchange, scope) = try harness(BusyRenewal(session, failures: 2)) { _ in .init(200, row) }
+        let proposal = try StationIntakeProposal(displayName: "Fixture", municipalityCode: "3550308", state: .SP, chargingSite: false)
+        var item = CommunityOutboxItem(id: operationId, kind: .stationSuggestion, ownerScope: scope,
+                                       origin: origin, createdAtMillis: 0, stationProposal: proposal)
+        for attempt in 1...2 {
+            let now = item.nextEligibleMillis
+            let context = CommunityDispatchContext(nowMillis: now, ownerScope: scope, origin: origin, hasAccount: true)
+            item = await CommunityOutboxDispatcher.run(item, context: context, gateway: client, clock: { now })
+            XCTAssertEqual(item.status, .pending)
+            XCTAssertEqual(item.attempts, attempt)
+            XCTAssertGreaterThan(item.nextEligibleMillis, now)
+            XCTAssertTrue(exchange.requests.isEmpty)
+        }
+        let context = CommunityDispatchContext(nowMillis: item.nextEligibleMillis, ownerScope: scope, origin: origin, hasAccount: true)
+        item = await CommunityOutboxDispatcher.run(item, context: context, gateway: client)
+        XCTAssertEqual(item.status, .accepted)
+        XCTAssertEqual(item.receiptId, Self.stationId)
+        XCTAssertEqual(exchange.requests.count, 1)
+        XCTAssertEqual(FakeIdentityBackend.json(try XCTUnwrap(exchange.requests.first))["client_submission_id"] as? String, operationId)
     }
 
     func testRefusalsAndWrongOwnerLeaveNoAcceptedRecord() async throws {

@@ -54,7 +54,6 @@ import com.anpfuel.app.mapper.FuelProductI18n
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.components.ErrorState
-import com.anpfuel.app.ui.components.LoadingState
 import com.anpfuel.app.ui.components.ProfileActionRow
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
@@ -133,7 +132,13 @@ internal fun DriverHubContent(
         },
     ) { innerPadding ->
         when {
-            state.loading -> LoadingState(modifier = Modifier.padding(innerPadding))
+            state.loading -> DriverHubSkeleton(
+                Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            )
             state.vehicleLoadFailed && state.vehicles.isEmpty() -> ErrorState(
                 message = stringResource(R.string.driver_hub_load_error),
                 modifier = Modifier.padding(innerPadding),
@@ -157,6 +162,17 @@ internal fun DriverHubContent(
                             modifier = driverActionTarget,
                         )
                     }
+                }
+                if (state.vehicles.isEmpty() && state.access != DriverHubAccess.VERIFIED) {
+                    DriverHubStarter(
+                        access = state.access,
+                        onOpenVehicles = onOpenVehicles,
+                        onOpenTripCalculator = onOpenTripCalculator,
+                        onOpenPremium = onOpenPremium,
+                        onSignIn = onSignIn,
+                        onRetry = onRetry,
+                    )
+                    return@Column
                 }
                 AccessCard(state = state, onRetry = onRetry, onSignIn = onSignIn, onOpenPremium = onOpenPremium)
                 val vehicle = state.selectedVehicle

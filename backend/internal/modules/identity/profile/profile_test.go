@@ -3,6 +3,7 @@ package profile
 import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -134,6 +136,76 @@ func TestAmbiguousLinesRejected(t *testing.T) {
 	dup := append(append([]string{}, base.Lines...), base.Lines[0])
 	if err := stdVerify(mk(dup), now); err == nil {
 		t.Error("duplicated line accepted")
+	}
+}
+
+const base64URLAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+// withUnusedBitsSet returns another spelling of the same 32-byte coordinate:
+// its last character carries two bits that no byte uses.
+func withUnusedBitsSet(coordinate string) string {
+	last := len(coordinate) - 1
+	return coordinate[:last] + string(base64URLAlphabet[strings.IndexByte(base64URLAlphabet, coordinate[last])+1])
+}
+
+// Every key of the shared vectors, which the apps replay too, keeps the
+// fingerprint the vectors carry. Any other spelling of the same key is refused,
+// so one key has one fingerprint.
+func TestThumbprintTakesOneSpellingOfAKey(t *testing.T) {
+	spellings := map[string]func(string) string{
+		"unused bits":     withUnusedBitsSet,
+		"line feed":       func(c string) string { return c[:20] + "\n" + c[20:] },
+		"carriage return": func(c string) string { return c + "\r" },
+		"padding":         func(c string) string { return c + "=" },
+	}
+	for _, v := range loadVectors(t) {
+		if !v.Valid {
+			continue
+		}
+		keyid := parseLineValue(v.Lines[idxOf(v.Lines, "keyid")])
+		if fp, err := Thumbprint(v.JWKX, v.JWKY); err != nil || fp != keyid {
+			t.Errorf("%s: canonical key = %q, %v; want %s", v.ID, fp, err, keyid)
+		}
+		for name, respell := range spellings {
+			if fp, err := Thumbprint(respell(v.JWKX), v.JWKY); err == nil {
+				t.Errorf("%s: x with %s got its own fingerprint %s", v.ID, name, fp)
+			}
+			if fp, err := Thumbprint(v.JWKX, respell(v.JWKY)); err == nil {
+				t.Errorf("%s: y with %s got its own fingerprint %s", v.ID, name, fp)
+			}
+		}
+	}
+}
+
+// A key registered before the canonical rule keeps its stored spelling, its
+// fingerprint and its signed requests.
+func TestVerifyKeepsAStoredSpelling(t *testing.T) {
+	var base vector
+	for _, v := range loadVectors(t) {
+		if v.ID == "auth-valid-register" {
+			base = v
+		}
+	}
+	d, err := b64url(base.D)
+	if err != nil {
+		t.Fatal(err)
+	}
+	priv, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := withUnusedBitsSet(base.JWKX)
+	fp := sha256.Sum256([]byte(`{"crv":"P-256","kty":"EC","x":"` + stored + `","y":"` + base.JWKY + `"}`))
+	lines := append([]string{}, base.Lines...)
+	lines[idxOf(lines, "keyid")] = fmt.Sprintf(`"keyid": "fp:%x"`, fp)
+	digest := sha512.Sum512([]byte(buildBase(lines)))
+	r, s, err := ecdsa.Sign(rand.Reader, priv, digest[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	signature := mustB64(t, append(r.FillBytes(make([]byte, 32)), s.FillBytes(make([]byte, 32))...))
+	if err := Verify(stored, base.JWKY, lines, signature, time.Unix(1735689700, 0)); err != nil {
+		t.Errorf("a stored key must keep signing: %v", err)
 	}
 }
 

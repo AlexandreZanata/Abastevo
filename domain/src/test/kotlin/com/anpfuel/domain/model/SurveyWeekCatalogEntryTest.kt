@@ -30,6 +30,18 @@ class SurveyWeekCatalogEntryTest {
     }
 
     @Test
+    fun oneFileIsEnoughAndNoneIsNot() {
+        val averages = SurveyWeekCatalogEntry.create(surveyWeek, summaryUrl = "https://example.com/resumo.xlsx", stationUrl = null)
+        val stations = SurveyWeekCatalogEntry.create(surveyWeek, summaryUrl = null, stationUrl = "https://example.com/revendas.xlsx")
+
+        assertEquals(null, averages.stationUrl)
+        assertEquals(null, stations.summaryUrl)
+        assertThrows(IllegalArgumentException::class.java) {
+            SurveyWeekCatalogEntry.create(surveyWeek, summaryUrl = null, stationUrl = null)
+        }
+    }
+
+    @Test
     fun blankSummaryUrlFailsAtCreation() {
         assertThrows(IllegalArgumentException::class.java) {
             SurveyWeekCatalogEntry.create(

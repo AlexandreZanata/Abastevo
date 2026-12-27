@@ -153,6 +153,8 @@ final class FirstLaunchUITests: XCTestCase {
         capture(app, "preco")
         let initial = near.value as? String
         XCTAssertNotNil(initial)
+        // A tap on a list that still glides only stops it, and the field gets no focus.
+        _ = settledFrame(of: near, in: app)
         near.tap()
         near.typeText("1")
         XCTAssertNotEqual(near.value as? String, initial)

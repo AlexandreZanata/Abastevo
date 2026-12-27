@@ -182,7 +182,7 @@ func TestEmployeeRegisterThroughComposedCompanyHTTP(t *testing.T) {
 	roles := []struct {
 		name         string
 		read, manage bool
-	}{{"ADMIN", true, true}, {"FLEET_MANAGER", true, false}, {"SUPERVISOR", true, false}, {"FINANCE", true, false}, {"APPROVER", true, false}, {"AUDITOR", true, false}, {"DRIVER", false, false}, {"OPERATIONS_STAFF", false, false}, {"DATA_MANAGER", false, false}}
+	}{{"ADMIN", true, true}, {"FLEET_MANAGER", true, false}, {"SUPERVISOR", true, false}, {"FINANCE", true, false}, {"APPROVER", true, false}, {"AUDITOR", false, false}, {"DRIVER", false, false}, {"OPERATIONS_STAFF", false, false}, {"DATA_MANAGER", false, false}}
 	for i, role := range roles {
 		k, e := accounts.CreateKeyAccount(t.Context(), "employeerole"+fmt.Sprint(i))
 		if e != nil {

@@ -253,8 +253,10 @@ iOS app ──── StoreKit 2 ──────────► App Store ─�
 - App Review and TestFlight buy in the sandbox while talking to the
   production server. Apple's guidance is to call production first and the
   sandbox on `TransactionIdNotFound` (4040010). The server does this only
-  when `ANPFUEL_APPSTORE_SANDBOX_FALLBACK=true`; enable it before submitting
-  for review. TestFlight subscriptions renew daily at most six times.
+  when `ANPFUEL_APPSTORE_SANDBOX_FALLBACK=true`, and only for the accounts in
+  `ANPFUEL_APPSTORE_TEST_ACCOUNTS_FILE` (B-BR-STORE-16); see
+  [App Review](#app-review) before submitting. TestFlight subscriptions renew
+  daily at most six times.
 - Notifications V2: body `{"signedPayload": "<JWS>"}` with
   `notificationType`, `subtype`, `notificationUUID`, `version` 2.0 and
   `data` (`bundleId`, `environment`, `signedTransactionInfo`,
@@ -310,7 +312,8 @@ Configuration warnings omit secrets and account IDs.
 | `ANPFUEL_APPSTORE_KEY_ID` | Key ID of the In-App Purchase key. |
 | `ANPFUEL_APPSTORE_PRIVATE_KEY_FILE` | Path to the mounted `.p8` key. |
 | `ANPFUEL_APPSTORE_PRODUCTS` | Comma-separated product IDs. |
-| `ANPFUEL_APPSTORE_SANDBOX_FALLBACK` | `true` lets production verify sandbox purchases (App Review, TestFlight). Default `false`. |
+| `ANPFUEL_APPSTORE_SANDBOX_FALLBACK` | `true` lets production verify sandbox purchases (App Review, TestFlight) of the listed accounts. Default `false`. |
+| `ANPFUEL_APPSTORE_TEST_ACCOUNTS_FILE` | In `production` with the fallback on, path to a private file with one lowercase Abastevo account UUID per line. Blank lines are allowed. A missing, empty or malformed file turns the fallback off with a startup warning; real purchases keep working. |
 
 Mount key files as secrets; never commit them. Use the `test` environment on
 a non-production deployment for sandbox and license-tester runs.
@@ -324,6 +327,23 @@ their lifecycle jobs before changing the backend environment. When another
 store channel is active, use a separate deployment because both channels
 share `ANPFUEL_STORE_ENVIRONMENT`.
 
+### App Review
+
+1. Create an ordinary Abastevo account for the reviewer. Put its sign-in
+   details in the review notes of App Store Connect, never in the repository,
+   and ask the reviewer to sign in with that account before buying.
+2. Write the account UUID to the review file. Mount the same file on the API
+   and the worker: without it the worker ends the purchase at its next refresh.
+3. Set `ANPFUEL_APPSTORE_SANDBOX_FALLBACK=true` and
+   `ANPFUEL_APPSTORE_TEST_ACCOUNTS_FILE` on both and restart them; the list is
+   read at startup. The API must not log an issue that names the file.
+4. Buy once with a TestFlight build and the listed account, and check that
+   another account is refused.
+5. After the review, empty the file, set the switch to `false` and restart
+   both. The review purchase ends at its next check.
+
+TestFlight testers follow the same list.
+
 ## Acceptance checklist
 
 - Play: license tester buys, the status shows `play` PRO, the
@@ -335,6 +355,6 @@ share `ANPFUEL_STORE_ENVIRONMENT`.
   server accepts, renewals, `DID_CHANGE_RENEWAL_STATUS`, `REFUND` and
   `EXPIRED` notifications change the status, Restore works on a second
   device, another account is refused, and a review build against production
-  works with the sandbox fallback on.
+  works for a listed account with the sandbox fallback on.
 - Cross-platform: a web purchase and a purchase from the other store show as
   active without a purchase button.

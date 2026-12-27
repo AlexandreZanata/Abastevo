@@ -25,8 +25,10 @@ public struct NavigationDestination: Identifiable {
     let allowsWaze: Bool
     let approximateEntrance: Bool
     let roads: NavigationRoadChoices
-    /// A company trip never leaves for another maps app (B-BR-EMP-535).
+    /// Company trips and station handoffs from Home offer no other maps app and are never saved.
     let staysInApp: Bool
+    /// A company trip leaves the plan of the person's own interrupted trip alone.
+    let isCompanyTrip: Bool
     /// A saved route brings its own start and stops; nil starts from the current position.
     let origin: EvRoutePoint?
     let stops: [EvRoutePoint]
@@ -41,7 +43,7 @@ public struct NavigationDestination: Identifiable {
 
     init(
         title: String, latitude: Double, longitude: Double, allowsWaze: Bool, approximateEntrance: Bool = false,
-        roads: NavigationRoadChoices = NavigationRoadChoices(), staysInApp: Bool = false,
+        roads: NavigationRoadChoices = NavigationRoadChoices(), staysInApp: Bool = false, isCompanyTrip: Bool = false,
         origin: EvRoutePoint? = nil, stops: [EvRoutePoint] = [], asksForUnsupportedRoads: Bool = false,
         opensEditor: Bool = false
     ) {
@@ -52,6 +54,7 @@ public struct NavigationDestination: Identifiable {
         self.approximateEntrance = approximateEntrance
         self.roads = roads
         self.staysInApp = staysInApp
+        self.isCompanyTrip = isCompanyTrip
         self.origin = origin
         self.stops = stops
         self.asksForUnsupportedRoads = asksForUnsupportedRoads
@@ -86,6 +89,8 @@ final class NavigationCoordinator: ObservableObject {
         case idle, planning, preview, originUnavailable, permissionRequested, permissionDenied, providerFailed
         case active(NavigationGuidanceState)
     }
+
+    var needsOrigin: Bool { phase == .originUnavailable || phase == .permissionDenied || phase == .idle }
 
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var destination: NavigationDestination?
@@ -163,14 +168,14 @@ final class NavigationCoordinator: ObservableObject {
         }
     }
 
-    private func remember(_ request: GuidanceRecovery, in scope: SavedMapScope) -> Bool {
+    private func remember(_ request: GuidanceRecovery?, companyTrip: Bool = false, in scope: SavedMapScope) -> Bool {
         guard scope == recoveryScope else { return false }
         do {
-            try store.setGuidance(request, in: scope)
-            recovery = request
+            recovery = try store.replaceGuidance(with: request, companyTrip: companyTrip, in: scope)
             recoveryFailed = false
             return true
         } catch {
+            recovery = nil
             recoveryFailed = true
             return false
         }
@@ -360,7 +365,7 @@ final class NavigationCoordinator: ObservableObject {
             switch event {
             case .requestingPermission: phase = .permissionRequested
             case .active:
-                if let personal, !remember(personal, in: scope) {
+                if !remember(personal, companyTrip: destination.isCompanyTrip, in: scope), personal != nil {
                     end()
                     recoveryFailed = true
                     return
@@ -400,13 +405,15 @@ final class NavigationCoordinator: ObservableObject {
 
     func end() {
         ownerFence = UUID()
-        let retire = hasSession && destination?.staysInApp == false
+        let finished = hasSession ? destination : nil
         guidance = nil
         hasSession = false
         #if DEBUG && targetEnvironment(simulator)
         interfaceLine = nil
         #endif
-        if retire, let scope = recoveryScope { discardRecovery(in: scope) }
+        if let finished, let scope = recoveryScope {
+            _ = remember(nil, companyTrip: finished.isCompanyTrip, in: scope)
+        }
         progress = nil
         liveFix = nil
         voiceFailed = false

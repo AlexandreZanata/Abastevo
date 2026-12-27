@@ -35,7 +35,7 @@ func TestPGSuspendBlocksAuthPaths(t *testing.T) {
 	if _, err := f.svc.ValidateAccess(ctx, login.Session.FamilyID, login.Session.AccessToken); !errors.Is(err, domain.ErrAccountSuspended) {
 		t.Errorf("post-suspend access must be suspended, got %v", err)
 	}
-	if _, err := f.svc.LinkProvider(ctx, accountID, "google", "dummy", linkAudience, "n-susp-1"); !errors.Is(err, domain.ErrAccountSuspended) {
+	if err := f.link(ctx, accountID, "google", "dummy", "n-susp-1"); !errors.Is(err, domain.ErrAccountSuspended) {
 		t.Errorf("post-suspend link must be suspended, got %v", err)
 	}
 	if _, err := f.svc.ConsumeCode(ctx, "susp-a@example.invalid", "222222"); !errors.Is(err, domain.ErrAccountSuspended) {
@@ -55,7 +55,7 @@ func TestPGDeleteDropsBindingsResetsSignup(t *testing.T) {
 	ctx := context.Background()
 	accountID := f.signup(t, "gone-a@example.invalid", "482916")
 
-	if _, err := f.svc.LinkProvider(ctx, accountID, "google", f.googleToken(t, "gone-sub-1", "", "n-pg-del-1"), linkAudience, "n-pg-del-1"); err != nil {
+	if err := f.link(ctx, accountID, "google", f.googleToken(t, "gone-sub-1", "", "n-pg-del-1"), "n-pg-del-1"); err != nil {
 		t.Fatalf("link: %v", err)
 	}
 	if _, err := f.svc.DeleteAccount(ctx, accountID); err != nil {

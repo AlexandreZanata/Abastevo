@@ -12,7 +12,10 @@
   align-items: center;
 }
 
+/* The column gives the width: stretched to a tall form, the ratio would make
+   the picture wider than the page. */
 .admin-login .lp-hero-art {
+  align-self: center;
   min-height: 0;
   aspect-ratio: 1 / 0.9;
 }
@@ -67,8 +70,13 @@
   row-gap: 0;
 }
 
-.admin-grid > :is(.admin-view-heading, .portal-tabs) {
+.admin-grid > :is(.admin-view-heading, .admin-answers, .portal-tabs) {
   grid-column: 1 / -1;
+}
+
+/* The answers of the server stay in view whatever tab is open. */
+.admin-answers:has(> :not(:empty, [hidden])) {
+  margin-bottom: 1.25rem;
 }
 
 .admin-grid:not([data-tabs]) > .admin-view-heading {
@@ -382,8 +390,11 @@
   overflow-x: auto;
 }
 
+/* The page lets a long word break anywhere. In a table that scrolls sideways it
+   would leave a narrow column with one letter per line. */
 .usage-table {
   width: 100%;
+  overflow-wrap: break-word;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
@@ -406,6 +417,26 @@
   font: 700 0.875rem/1.35 var(--display);
   white-space: normal;
   vertical-align: bottom;
+}
+
+/* The list of the sources is words, not numbers. */
+.sources-table th,
+.sources-table td {
+  text-align: left;
+  vertical-align: top;
+}
+
+.sources-table tbody th,
+.sources-table td:nth-child(3) {
+  white-space: normal;
+}
+
+.sources-table tbody th {
+  min-width: 10rem;
+}
+
+.sources-table td:nth-child(3) {
+  min-width: 16rem;
 }
 
 /* Home: numbers to act on first, then what was done and the month. */
@@ -824,9 +855,9 @@
   font-weight: 600;
 }
 
-/* Writing takes the whole page; the list comes back after it. */
-#view-agenda:has(> #agenda-write:not([hidden])) > :not(.agenda-heading, #agenda-write),
-#view-agenda:has(> #agenda-write:not([hidden])) #agenda-new {
+/* Writing takes the whole page of its tab; the list comes back after it. */
+#view-agenda:has(> #agenda-write:not([hidden], [data-off])) > :not(.agenda-heading, #agenda-write),
+#view-agenda:has(> #agenda-write:not([hidden], [data-off])) #agenda-new {
   display: none !important;
 }
 
@@ -2113,3 +2144,17 @@
     max-width: 94%;
   }
 }
+
+/* Defence: the state comes first and large. */
+.defense-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.defense-line > p { flex: 1 1 20rem; margin: 0; }
+#defense-state { font: 800 1.125rem/1.2 var(--display); padding: 0.5rem 0.875rem; }
+#defense-read { color: var(--muted); font-size: 0.9375rem; }
+.defense-peaks > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+.defense-peaks dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+.defense-peaks progress { flex: 0 1 10rem; height: 0.625rem; accent-color: var(--ink); }
+#view-defense > .admin-card:not([data-tab], .admin-detail) { margin-top: 2.5rem; }
+#view-defense .portal-tabs { margin-top: 1.5rem; }
+#view-defense .admin-list li > span { display: block; }
+#view-defense .admin-list > li > .admin-row:last-child:not(:first-child) { padding: 0 0.5rem 0.875rem; }
+.defense-now button { min-height: 3.25rem; }

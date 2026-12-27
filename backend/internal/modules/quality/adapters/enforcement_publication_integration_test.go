@@ -144,7 +144,69 @@ func TestEnforcementPublicationReplayCorrectionRollbackAndConcurrentWriters(t *t
 	empty.Counts = domain.Counts{}
 	empty.Context.FirstDocumentDay = ""
 	empty.Context.LastDocumentDay = ""
-	if _, e := pub.PublishEnforcementSource(ctx, empty, m.next); e != nil {
-		t.Fatal("empty context publication", e)
+	if _, e := pub.PublishEnforcementSource(ctx, empty, m.next); !errors.Is(e, application.ErrEnforcementEmpty) {
+		t.Fatal("an edition without rows replaced the last good one", e)
+	}
+	if e := p.QueryRow(ctx, "SELECT revision_id::text FROM quality_current_revisions WHERE source='enforcement'").Scan(&current); e != nil || current != second {
+		t.Fatal("last good edition lost", e)
+	}
+}
+
+// enforcementRows is a valid edition with that many distinct rows.
+func enforcementRows(rows int, manifest string) application.EnforcementSourceInput {
+	in := enforcementInput()
+	template := in.Records[0]
+	in.Records = nil
+	for i := range rows {
+		r := template
+		r.Result = fmt.Sprintf("Distinct result %d", i)
+		r.EvidenceRef = fmt.Sprintf("synthetic.xlsx#row:%d", i+2)
+		r.Fingerprint = r.ContentHash()
+		r.RecordKey = "enforcement-source:" + r.Fingerprint
+		in.Records = append(in.Records, r)
+	}
+	in.Counts = domain.Counts{Input: rows, Accepted: rows}
+	in.ManifestHash = strings.Repeat(manifest, 64)
+	return in
+}
+
+// B-BR-ENF-02: a file cut in the middle keeps its header and its first rows, so
+// only the count against the published edition shows it.
+func TestEnforcementHoldsAnEditionThatLostMoreThanAFifthOfItsRows(t *testing.T) {
+	p := freshPool(t)
+	ctx := t.Context()
+	m := &idMaker{}
+	pub := NewPublisher(p)
+	current := func() (id string, rows int) {
+		t.Helper()
+		if e := p.QueryRow(ctx, `SELECT c.revision_id::text, s.accepted_count FROM quality_current_revisions c
+			JOIN quality_enforcement_source_revisions s ON s.revision_id = c.revision_id WHERE c.source = 'enforcement'`).Scan(&id, &rows); e != nil {
+			t.Fatal(e)
+		}
+		return id, rows
+	}
+	if _, e := pub.PublishEnforcementSource(ctx, enforcementRows(125, "1"), m.next); e != nil {
+		t.Fatal("first edition", e)
+	}
+	good, _ := current()
+	if _, e := pub.PublishEnforcementSource(ctx, enforcementRows(99, "2"), m.next); !errors.Is(e, application.ErrEnforcementRowDrop) || !strings.Contains(e.Error(), "99") || !strings.Contains(e.Error(), "125") {
+		t.Fatal("a cut edition was not held with both counts", e)
+	}
+	if id, rows := current(); id != good || rows != 125 {
+		t.Fatal("last good edition lost", id, rows)
+	}
+	var revisions, manifest int
+	if e := p.QueryRow(ctx, "SELECT (SELECT count(*) FROM quality_enforcement_source_revisions), (SELECT m.accepted FROM quality_manifests m JOIN quality_editions e ON e.id = m.edition_id WHERE e.source = 'enforcement')").Scan(&revisions, &manifest); e != nil || revisions != 1 || manifest != 125 {
+		t.Fatal("a held edition left traces", revisions, manifest, e)
+	}
+	// Exactly a fifth less still enters, and becomes the new base.
+	if _, e := pub.PublishEnforcementSource(ctx, enforcementRows(100, "3"), m.next); e != nil {
+		t.Fatal("a fall of a fifth", e)
+	}
+	if _, e := pub.PublishEnforcementSource(ctx, enforcementRows(80, "4"), m.next); e != nil {
+		t.Fatal("the comparison is not with the published edition", e)
+	}
+	if _, rows := current(); rows != 80 {
+		t.Fatal("accepted edition not current", rows)
 	}
 }

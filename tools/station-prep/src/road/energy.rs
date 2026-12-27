@@ -147,8 +147,10 @@ fn csv_rows(raw: &str) -> Vec<Vec<String>> {
 
 /// The flag of the current month; its surcharge is the value of the newest act
 /// in force for that flag. Green has no surcharge.
-fn flag_in_force(flags: &str, values: &str, today: &str) -> Result<Flag, RoadError> {
-    let month = &today[..7];
+pub fn flag_in_force(flags: &str, values: &str, today: &str) -> Result<Flag, RoadError> {
+    let month = today
+        .get(..7)
+        .ok_or_else(|| RoadError("invalid flag month".into()))?;
     let Some(row) = csv_rows(flags)
         .into_iter()
         .find(|row| row.len() >= 3 && row[1].starts_with(month))

@@ -51,6 +51,15 @@ func TestEnforcementDisabledJobsKeepAttempts(t *testing.T) {
 }
 
 func workerEnforcementWorkbook(result string) []byte {
+	return enforcementWorkbook([][]string{
+		{"UF", "Município", "Bairro", "ENDEREÇO", "CNPJ/CPF", "Agente Econômico", "Segmento Fiscalizado", "DATA DO DF", "Número do Documento", "Procedimento de Fiscalização", "Resultado"},
+		{"DF", "BRASILIA", "Centro Sintético", "Rua Sintética 1", "36754752000195", "Empresa Sintética Ltda", "Revenda de Combustíveis", "43467", "712508", "Procedimento sintético", result},
+		{"SP", "CAMPINAS", "Centro Sintético", "Rua Sintética 2", "12345678901", "Pessoa Sintética", "Revenda de Combustíveis", "43468", "712509", "Procedimento sintético", "Resultado curto"},
+	})
+}
+
+// enforcementWorkbook has one worksheet for each table.
+func enforcementWorkbook(tables ...[][]string) []byte {
 	index := map[string]int{}
 	var shared strings.Builder
 	shared.WriteString(`<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`)
@@ -69,35 +78,36 @@ func workerEnforcementWorkbook(result string) []byte {
 		}
 		return fmt.Sprintf(`<c r="%s%d" t="s"><v>%d</v></c>`, letter, number, position(value))
 	}
-	letters := []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"}
-	var sheet strings.Builder
-	sheet.WriteString(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`)
-	rows := [][]string{
-		{"UF", "Município", "Bairro", "ENDEREÇO", "CNPJ/CPF", "Agente Econômico", "Segmento Fiscalizado", "DATA DO DF", "Número do Documento", "Procedimento de Fiscalização", "Resultado"},
-		{"DF", "BRASILIA", "Centro Sintético", "Rua Sintética 1", "36754752000195", "Empresa Sintética Ltda", "Revenda de Combustíveis", "43467", "712508", "Procedimento sintético", result},
-		{"SP", "CAMPINAS", "Centro Sintético", "Rua Sintética 2", "12345678901", "Pessoa Sintética", "Revenda de Combustíveis", "43468", "712509", "Procedimento sintético", "Resultado curto"},
-	}
-	for i, row := range rows {
-		number := i + 1
-		sheet.WriteString(fmt.Sprintf(`<row r="%d">`, number))
-		for j, value := range row {
-			numeric := i > 0 && j == 7
-			sheet.WriteString(cell(letters[j], number, value, numeric))
+	type member struct{ name, body string }
+	var sheets []member
+	var names, targets strings.Builder
+	for k, rows := range tables {
+		var sheet strings.Builder
+		sheet.WriteString(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`)
+		for i, row := range rows {
+			number := i + 1
+			sheet.WriteString(fmt.Sprintf(`<row r="%d">`, number))
+			for j, value := range row {
+				numeric := i > 0 && rows[0][j] == "DATA DO DF"
+				sheet.WriteString(cell(string(rune('A'+j)), number, value, numeric))
+			}
+			sheet.WriteString(`</row>`)
 		}
-		sheet.WriteString(`</row>`)
+		sheet.WriteString(`</sheetData></worksheet>`)
+		sheets = append(sheets, member{fmt.Sprintf("xl/worksheets/sheet%d.xml", k+1), sheet.String()})
+		fmt.Fprintf(&names, `<sheet name="Planilha%d" sheetId="%d" r:id="rId%d"/>`, k+1, k+1, k+1)
+		fmt.Fprintf(&targets, `<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet%d.xml"/>`, k+1, k+1)
 	}
-	sheet.WriteString(`</sheetData></worksheet>`)
 	shared.WriteString(`</sst>`)
-	workbook := `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><workbookPr defaultThemeVersion="202300"/><sheets><sheet name="v_dados_abertos_dfs" sheetId="1" r:id="rId1"/></sheets></workbook>`
-	rels := `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`
+	workbook := `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><workbookPr defaultThemeVersion="202300"/><sheets>` + names.String() + `</sheets></workbook>`
+	rels := `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` + targets.String() + `</Relationships>`
 	var buf bytes.Buffer
 	w := zip.NewWriter(&buf)
-	for _, member := range []struct{ name, body string }{
+	for _, member := range append([]member{
 		{"xl/workbook.xml", workbook},
 		{"xl/_rels/workbook.xml.rels", rels},
 		{"xl/sharedStrings.xml", shared.String()},
-		{"xl/worksheets/sheet1.xml", sheet.String()},
-	} {
+	}, sheets...) {
 		f, err := w.Create(member.name)
 		if err != nil {
 			panic(err)
@@ -110,6 +120,63 @@ func workerEnforcementWorkbook(result string) []byte {
 		panic(err)
 	}
 	return buf.Bytes()
+}
+
+// B-BR-ENF-03 and 04: more sheets, more columns, another order and the CNPJ with
+// letters go from the workbook to the published edition.
+func TestEnforcementWorkerReadsASecondSheetMoreColumnsAndLetters(t *testing.T) {
+	binary := os.Getenv("ANPFUEL_TEST_ENFORCEMENT_PREPARER_PATH")
+	if binary == "" {
+		t.Fatal("trusted enforcement CLI required")
+	}
+	p := freshNativeWorkerDB(t)
+	ctx := t.Context()
+	root := t.TempDir()
+	im := nativeEnforcementImport(p, binary, root)
+	run := func(raw []byte) error {
+		im.Fetch = func(context.Context, string) (qualityjobs.FileArtifact, error) {
+			path := filepath.Join(root, "download.xlsx")
+			sum := sha256.Sum256(raw)
+			return qualityjobs.FileArtifact{Path: path, Identity: prepared.InputIdentity{SHA256: hex.EncodeToString(sum[:]), Bytes: int64(len(raw))}, Close: func() error { return os.Remove(path) }}, os.WriteFile(path, raw, 0600)
+		}
+		sum := sha256.Sum256(raw)
+		payload, e := json.Marshal(qualityjobs.ImportPayload{Version: 1, Source: "enforcement", Stream: "enforcement-v1", Edition: application.EnforcementSourceEdition, URL: native.EnforcementResourceURL, SHA256: hex.EncodeToString(sum[:])})
+		if e != nil {
+			t.Fatal(e)
+		}
+		return im.Handle(ctx, platformjobs.Job{Payload: payload})
+	}
+	first := [][]string{
+		{"Situação", "UF", "Município", "Bairro", "ENDEREÇO", "CNPJ/CPF", "Agente Econômico", "Segmento Fiscalizado", "DATA DO DF", "Número do Documento", "Procedimento de Fiscalização", "Resultado"},
+		{"private extra text", "DF", "BRASILIA", "Centro Sintético", "Rua Sintética 1", "12.ABC.345/01DE-35", "Empresa Sintética Ltda", "Revenda de Combustíveis", "43467", "1", "Procedimento sintético", "Resultado A"},
+		{"private extra text", "DF", "BRASILIA", "Centro Sintético", "Rua Sintética 1", "12ABC34501DE36", "Empresa Sintética Ltda", "Revenda de Combustíveis", "43467", "2", "Procedimento sintético", "Resultado B"},
+	}
+	second := [][]string{
+		{"Resultado", "Procedimento de Fiscalização", "Número do Documento", "DATA DO DF", "Segmento Fiscalizado", "Agente Econômico", "CNPJ/CPF", "ENDEREÇO", "Bairro", "Município", "UF"},
+		{"Resultado C", "Procedimento sintético", "3", "43468", "Revenda de Combustíveis", "Empresa Sintética Ltda", "36754752000195", "Rua Sintética 2", "Centro Sintético", "CAMPINAS", "SP"},
+	}
+	if e := run(enforcementWorkbook(first, second)); e != nil {
+		t.Fatal("certain forms refused", e)
+	}
+	var facts string
+	if e := p.QueryRow(ctx, `SELECT string_agg(concat_ws('|', document_number, coalesce(subject_cnpj, '-'), subject_kind, uf, document_day, result), E'\n' ORDER BY document_number)
+		FROM quality_enforcement_source_records`).Scan(&facts); e != nil {
+		t.Fatal(e)
+	}
+	if want := "1|12ABC34501DE35|company-shaped|DF|2019-01-02|Resultado A\n" +
+		"2|-|other|DF|2019-01-02|Resultado B\n" +
+		"3|36754752000195|company-shaped|SP|2019-01-03|Resultado C"; facts != want {
+		t.Fatalf("published facts:\n%s\nwant:\n%s", facts, want)
+	}
+	// A renamed column in the second sheet holds the whole workbook.
+	second[0][0] = "Situação"
+	if e := run(enforcementWorkbook(first, second)); e == nil {
+		t.Fatal("a sheet with another header was accepted")
+	}
+	var revisions int
+	if e := p.QueryRow(ctx, "SELECT count(*) FROM quality_enforcement_source_revisions").Scan(&revisions); e != nil || revisions != 1 {
+		t.Fatal("published edition replaced", revisions, e)
+	}
 }
 
 func TestEnforcementWorkerNativeDiscoveryCorrectionAckLossCleanupAndDeadBudget(t *testing.T) {

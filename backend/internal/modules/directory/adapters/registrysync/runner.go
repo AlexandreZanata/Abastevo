@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -16,6 +17,10 @@ import (
 )
 
 const Pipeline = "station-prep-v0.3.1-policy-v2-sync-v2"
+
+// ErrUnpublished is what Verify answers when stations wait for the facts of an
+// edition that was already published.
+var ErrUnpublished = errors.New("stations wait for the published edition")
 
 type Runner struct {
 	Root             string
@@ -29,6 +34,8 @@ type Runner struct {
 	Apply            func(context.Context, string) error
 	Verify           func(context.Context, string) error
 	Observe          func(string)
+	// Record keeps the last word about a source. It never stops the refresh.
+	Record func(context.Context, Verdict)
 }
 
 func (r *Runner) Run(ctx context.Context) error {
@@ -57,8 +64,18 @@ func (r *Runner) Run(ctx context.Context) error {
 		return e
 	}
 	if s.Pending != nil {
-		return r.complete(ctx, &s)
+		// A refused edition gives way to the next one, which may be good. One that
+		// could not be set aside comes with another error, and is still in the way.
+		e = r.publish(ctx, &s)
+		if refusal, held := errors.AsType[Refusal](e); !held || e != error(refusal) {
+			return e
+		}
 	}
+	return r.refresh(ctx, &s)
+}
+
+// refresh asks the sources for the edition of the day.
+func (r *Runner) refresh(ctx context.Context, s *state) error {
 	temp, e := os.MkdirTemp(r.Root, ".download-")
 	if e != nil {
 		return e
@@ -67,10 +84,7 @@ func (r *Runner) Run(ctx context.Context) error {
 	if e = r.download(ctx, ANPURL, filepath.Join(temp, "registry.csv"), SourceCap); e != nil {
 		return e
 	}
-	if e = r.download(ctx, IBGEURL, filepath.Join(temp, "ibge.json"), ReferenceCap); e != nil {
-		return e
-	}
-	if e = WriteAliases(temp); e != nil {
+	if e = r.fetchCities(ctx, s, temp); e != nil {
 		return e
 	}
 	source, e := fileHash(filepath.Join(temp, "registry.csv"), SourceCap)
@@ -91,7 +105,12 @@ func (r *Runner) Run(ctx context.Context) error {
 				return e
 			}
 		}
-		if e = r.Analyze(previous, temp); e != nil {
+		e = r.Analyze(previous, temp)
+		if refusal, held := errors.AsType[Refusal](e); held {
+			r.record(ctx, Verdict{RegistrySource, true, refusal.Reason, editionText(r.Now(), source)})
+			return r.setAside(temp, refusal, source)
+		}
+		if e != nil {
 			return e
 		}
 		reportHash, e = fileHash(filepath.Join(temp, "edition-report.json"), 128<<10)
@@ -114,6 +133,10 @@ func (r *Runner) Run(ctx context.Context) error {
 		}
 	}
 	if nameInputs != "" {
+		nameInputs, e = r.chooseNames(ctx, s, temp, nameInputs)
+		if e != nil {
+			return e
+		}
 		namesHash, e = freezeNameInputs(nameInputs, temp)
 		if e != nil {
 			return e
@@ -132,15 +155,30 @@ func (r *Runner) Run(ctx context.Context) error {
 		if e = r.validateFiles(dir, *s.Success); e != nil {
 			return e
 		}
-		if e = r.Verify(ctx, filepath.Join(dir, "prepared")); e != nil {
+		prepared := filepath.Join(dir, "prepared")
+		e = r.Verify(ctx, prepared)
+		if errors.Is(e, ErrUnpublished) {
+			// Somebody accepted the city of ANP here after the publication.
+			e = r.Apply(ctx, prepared)
+		}
+		if refusal, held := errors.AsType[Refusal](e); held {
+			r.record(ctx, Verdict{RegistrySource, true, refusal.Reason, s.Success.edition()})
+		}
+		if e != nil {
 			return e
 		}
 		s.CheckedAt = r.Now().UTC().Format(time.RFC3339Nano)
-		if e = saveState(r.Root, s); e != nil {
+		if e = saveState(r.Root, *s); e != nil {
 			return e
 		}
 		r.event("unchanged_verified")
+		r.record(ctx, Verdict{Source: RegistrySource, Edition: s.Success.edition()})
 		return nil
+	}
+	if again, e := r.takeUpRefused(s, fingerprint); e != nil {
+		return e
+	} else if again {
+		return r.publish(ctx, s)
 	}
 	// Each detected edition has its own immutable fetch timestamp. Reverting
 	// to formerly seen source bytes must not rebind an earlier manifest UUID.
@@ -167,10 +205,24 @@ func (r *Runner) Run(ctx context.Context) error {
 		return e
 	}
 	s.Pending = &snap
-	if e = saveState(r.Root, s); e != nil {
+	if e = saveState(r.Root, *s); e != nil {
 		return e
 	}
-	return r.complete(ctx, &s)
+	return r.publish(ctx, s)
+}
+
+// publish completes the pending edition, or sets it aside when it is refused.
+func (r *Runner) publish(ctx context.Context, s *state) error {
+	edition := s.Pending.edition()
+	e := r.complete(ctx, s)
+	if refusal, held := errors.AsType[Refusal](e); held {
+		r.record(ctx, Verdict{RegistrySource, true, refusal.Reason, edition})
+		return r.setPendingAside(s, refusal)
+	}
+	if e == nil {
+		r.record(ctx, Verdict{Source: RegistrySource, Edition: edition})
+	}
+	return e
 }
 func snapshotDir(root string, s Snapshot) (string, error) {
 	if !validHash(s.Key) {

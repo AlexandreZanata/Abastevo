@@ -82,6 +82,12 @@ provider API details live in the
   purchase requests. Canonical verification still requires a Google Play
   test purchase. Existing acknowledgements, notifications and reconciliation
   continue when test access is removed.
+- **B-BR-STORE-16 — App Review access.** App Review and TestFlight buy in the
+  App Store sandbox. In production, sandbox purchases count only while the
+  review switch is on and only for explicitly listed Abastevo accounts, by the
+  authenticated account ID. An empty, unreadable or invalid list allows none
+  and leaves real App Store purchases working. An account that leaves the list
+  loses its sandbox purchase at the next check with the App Store.
 - **B-BR-STORE-13 — Benefits shown.** Each app lists a paid benefit only when
   that app delivers it, before and after the purchase. A capability the bundle
   grants for another client or a later release stays out of the list. Android

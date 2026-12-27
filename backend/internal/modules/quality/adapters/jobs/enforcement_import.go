@@ -110,6 +110,9 @@ func (im EnforcementFileImport) importSource(ctx context.Context, p ImportPayloa
 	if errors.Is(e, application.ErrSupersededPublication) {
 		return nil
 	}
+	if errors.Is(e, application.ErrEnforcementRowDrop) {
+		return enforcementImportError(e.Error()) // Two counts, no row.
+	}
 	if e != nil {
 		return enforcementImportError("publication unavailable")
 	}

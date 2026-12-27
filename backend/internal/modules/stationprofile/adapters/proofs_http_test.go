@@ -68,25 +68,27 @@ func (f *fakeProofStore) GetProof(_ context.Context, id string) (application.Pro
 	return row, nil
 }
 
-func (f *fakeProofStore) SetProofStatus(_ context.Context, id, status string) error {
+func (f *fakeProofStore) SetProofStatus(_ context.Context, id, status string) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	row, ok := f.proofs[id]
 	if !ok {
-		return application.ErrClaimNotFound
+		return 0, nil
 	}
 	row.Status = status
 	f.proofs[id] = row
-	return nil
+	return 1, nil
 }
+
+func (f *fakeProofStore) RestoreProof(context.Context, string) error { return nil }
 
 func (f *fakeProofStore) BumpAttempts(_ context.Context, _ string) (int64, error) {
 	return 1, nil
 }
 
-func (f *fakeProofStore) ConsumeDeclaration(_ context.Context, _ string) error { return nil }
+func (f *fakeProofStore) ConsumeDeclaration(context.Context, string) (int64, error) { return 1, nil }
 
-func (f *fakeProofStore) ExpireDeclaration(_ context.Context, _ string) error { return nil }
+func (f *fakeProofStore) ExpireDeclaration(context.Context, string) (int64, error) { return 1, nil }
 
 func proofTestHandler(proofs *fakeProofStore, bytes application.ProofBytes, claims *fakeClaimStore, declaration application.DeclarationRow) ProofHandler {
 	n := 0
@@ -94,6 +96,7 @@ func proofTestHandler(proofs *fakeProofStore, bytes application.ProofBytes, clai
 		Ports: application.ProofPorts{
 			Proofs: proofs,
 			Claims: claims,
+			Tx:     &fakeTransactions{claims: claims, proofs: proofs},
 			Clock:  func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) },
 			NewID: func() (string, error) {
 				n++
@@ -153,6 +156,7 @@ func openHTTPClaim(t *testing.T, store *fakeClaimStore, key string) (application
 	n := 0
 	ports := application.ClaimPorts{
 		Store: store,
+		Tx:    &fakeTransactions{claims: store},
 		Clock: func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) },
 		NewID: func() (string, error) {
 			n++

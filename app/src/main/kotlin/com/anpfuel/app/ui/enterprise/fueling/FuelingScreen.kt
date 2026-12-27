@@ -285,7 +285,7 @@ private fun Feedback(state: FuelingViewState, connected: Boolean) {
     if (state.attachmentsUnavailable) Notice(stringResource(R.string.enterprise_receipts_unavailable), Modifier.testTag("enterprise-fueling-receipts-unavailable"))
 }
 
-private fun productText(product: FuelProduct): Int = when (product) {
+internal fun productText(product: FuelProduct): Int = when (product) {
     FuelProduct.ETHANOL -> R.string.enterprise_fuelings_product_ethanol
     FuelProduct.GASOLINE_REGULAR -> R.string.enterprise_fuelings_product_gasoline_regular
     FuelProduct.GASOLINE_ADDITIVED -> R.string.enterprise_fuelings_product_gasoline_additived
@@ -297,7 +297,7 @@ private fun productText(product: FuelProduct): Int = when (product) {
     FuelProduct.ARLA_32 -> R.string.enterprise_fuelings_product_arla
 }
 
-private fun unitText(unit: FuelUnit): Int = when (unit) {
+internal fun unitText(unit: FuelUnit): Int = when (unit) {
     FuelUnit.L -> R.string.enterprise_fuelings_unit_l
     FuelUnit.M3 -> R.string.enterprise_fuelings_unit_m3
     FuelUnit.KWH -> R.string.enterprise_fuelings_unit_kwh
@@ -332,7 +332,7 @@ private fun reviewText(line: FuelingReviewLine): Int = when (line) {
     FuelingReviewLine.CANCELLED -> R.string.enterprise_fuelings_review_cancelled
 }
 
-private fun decimal(units: Long, scale: Int): String = BigDecimal.valueOf(units, scale).stripTrailingZeros().toPlainString().replace('.', ',')
+internal fun decimal(units: Long, scale: Int): String = BigDecimal.valueOf(units, scale).stripTrailingZeros().toPlainString().replace('.', ',')
 
 @Composable
 private fun Row(view: FuelingView, receipts: List<com.anpfuel.domain.enterprise.attachment.AttachmentView>, enabled: Boolean, onOpen: () -> Unit) {

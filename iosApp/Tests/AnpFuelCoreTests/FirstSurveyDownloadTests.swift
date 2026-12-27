@@ -56,6 +56,28 @@ final class FirstSurveyDownloadTests: XCTestCase {
         XCTAssertTrue(done())
     }
 
+    /// The first screen shows averages (B-BR-APP-SURVEY-04).
+    func testAWeekWithoutAveragesIsNeverTheFirstOne() async {
+        let fixture = Fixture()
+        let survey = download(fixture)
+        let onlyStations = AnpSurveyCatalogEntry(
+            week: AnpSurveyWeekRef(startIso: "2026-06-14", endIso: "2026-06-20")!, summaryUrl: nil, stationUrl: ""
+        )
+        fixture.catalog = [onlyStations, latest, older]
+        survey.start()
+        let state = await survey.settled()
+        XCTAssertEqual(state.phase, .ready)
+        XCTAssertEqual(state.week, latest.week)
+        XCTAssertEqual(state.catalog, [latest, older])
+
+        fixture.catalog = [onlyStations]
+        survey.start()
+        let without = await survey.settled()
+        XCTAssertEqual(without.phase, .failed)
+        XCTAssertTrue(without.catalog.isEmpty)
+        XCTAssertEqual(fixture.imported, [latest.id])
+    }
+
     func testTheNewestSurveyDownloadsWithoutBeingAskedFor() async {
         let fixture = Fixture()
         var phases: [FirstSurveyPhase] = []

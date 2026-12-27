@@ -18,7 +18,6 @@ public enum AnpSurveyClientError: Error, Equatable {
     case tooLarge
     case empty
     case unsupportedContentType
-    case notSpreadsheet
     case transport
     case emptyCatalog
 }
@@ -34,7 +33,15 @@ public struct AnpDownloadedFile: Sendable {
     }
 }
 
-public final class AnpSurveyClient: @unchecked Sendable {
+/// Where the page and the files of the survey come from. The tests give the shared files instead of gov.br.
+public protocol AnpSurveySource: Sendable {
+    func fetchListingHtml(_ page: String, automatic: Bool) async throws -> String
+    func downloadTable(
+        _ rawUrl: String, automatic: Bool, progress: @escaping @Sendable (Int64, Int64?) -> Void
+    ) async throws -> AnpDownloadedFile
+}
+
+public final class AnpSurveyClient: AnpSurveySource, @unchecked Sendable {
     public static let maxListingBytes = 4 * 1024 * 1024
     public static let maxDownloadBytes = 64 * 1024 * 1024
     public static let acceptedContentTypes: Set<String> = [
@@ -62,13 +69,8 @@ public final class AnpSurveyClient: @unchecked Sendable {
         return acceptedContentTypes.contains(mime)
     }
 
-    /// True when the bytes start with a ZIP local file header (every XLSX does).
-    public static func looksLikeSpreadsheet(_ data: Data) -> Bool {
-        data.starts(with: [0x50, 0x4B, 0x03, 0x04])
-    }
-
-    public func fetchListingHtml(automatic: Bool) async throws -> String {
-        guard AnpEndpoints.isApprovedUrl(AnpEndpoints.listingPageUrl), let url = URL(string: AnpEndpoints.listingPageUrl) else {
+    public func fetchListingHtml(_ page: String, automatic: Bool) async throws -> String {
+        guard AnpEndpoints.isApprovedUrl(page), let url = URL(string: page) else {
             throw AnpSurveyClientError.refusedUrl
         }
         let fetched = try await fetch(url, cap: Self.maxListingBytes, automatic: automatic) { _, _ in }
@@ -89,7 +91,6 @@ public final class AnpSurveyClient: @unchecked Sendable {
         let fetched = try await fetch(url, cap: Self.maxDownloadBytes, automatic: automatic, progress: progress)
         guard !fetched.data.isEmpty else { throw AnpSurveyClientError.empty }
         guard Self.isAcceptedContentType(fetched.contentType) else { throw AnpSurveyClientError.unsupportedContentType }
-        guard Self.looksLikeSpreadsheet(fetched.data) else { throw AnpSurveyClientError.notSpreadsheet }
         return AnpDownloadedFile(
             data: fetched.data,
             finalUrl: fetched.finalUrl,
@@ -193,33 +194,28 @@ public struct AnpDownloadProgress: Equatable, Sendable {
     }
 }
 
-public enum AnpSyncOutcome: Equatable, Sendable {
-    /// The week was downloaded and imported; station detail may have failed (Android PARTIAL).
-    case downloaded(AnpWeekManifest, stationsFailed: Bool)
-    /// The week was already stored for this scope (Android NO_NEW_DATA).
-    case alreadyDownloaded(AnpWeekManifest)
-
-    public var manifest: AnpWeekManifest {
-        switch self {
-        case .downloaded(let manifest, _): return manifest
-        case .alreadyDownloaded(let manifest): return manifest
-        }
-    }
+/// What a sync left of a week. A sync that brought none of the files that it asked for throws instead.
+public struct AnpSyncOutcome: Sendable {
+    /// What is kept of the week, or nil when ANP lists nothing of it that is wanted here.
+    public let manifest: AnpWeekManifest?
+    /// The files that this sync stored; none when everything was here already (Android NO_NEW_DATA).
+    public var stored: Set<AnpPriceTableKind> = []
+    /// Why a file that was asked for did not come (Android PARTIAL).
+    public var failures: [AnpPriceTableKind: Error] = [:]
 }
 
 public final class AnpSurveyService: @unchecked Sendable {
     public let store: AnpDownloadStore
-    private let client: AnpSurveyClient
+    private let client: any AnpSurveySource
 
-    public init(store: AnpDownloadStore = AnpDownloadStore(), client: AnpSurveyClient = AnpSurveyClient()) {
+    public init(store: AnpDownloadStore = AnpDownloadStore(), client: any AnpSurveySource = AnpSurveyClient()) {
         self.store = store
         self.client = client
     }
 
-    /// UC-009: newest-first listing weeks that expose both downloads.
+    /// UC-009: newest-first listing weeks.
     public func discoverCatalog(automatic: Bool, now: Date = Date()) async throws -> [AnpSurveyCatalogEntry] {
-        let html = try await client.fetchListingHtml(automatic: automatic)
-        let catalog = AnpListingParser.parseCatalog(html: html)
+        let catalog = try await listedWeeks(automatic: automatic)
         guard let latest = catalog.first else { throw AnpSurveyClientError.emptyCatalog }
         store.mutateState {
             $0.lastCatalogCheckEpochSeconds = Int64(now.timeIntervalSince1970)
@@ -228,31 +224,36 @@ public final class AnpSurveyService: @unchecked Sendable {
         return catalog
     }
 
-    /// True when `entry` is already stored with station detail for `scope`.
-    public func isCurrent(_ entry: AnpSurveyCatalogEntry, scope: BrazilianState?) -> AnpWeekManifest? {
-        guard let existing = store.manifest(weekId: entry.week.id) else { return nil }
-        guard let scope else { return existing }
-        return existing.hasStationData && existing.stationScope == scope ? existing : nil
-    }
-
-    private func stationDetail(
-        entry: AnpSurveyCatalogEntry, scope: BrazilianState, automatic: Bool,
-        progress: @escaping @Sendable (AnpDownloadProgress) -> Void
-    ) async throws -> (AnpStationImport, AnpSourceFileDigest) {
-        let file = try await client.downloadTable(entry.stationUrl, automatic: automatic) { received, expected in
-            progress(AnpDownloadProgress(stage: .stations, receivedBytes: received, expectedBytes: expected))
+    /// B-BR-APP-SURVEY-06: only while the page is gone, the same page below the second root is read, and it counts only
+    /// when it has the files of a week. Any other failure stays the one of the first page.
+    private func listedWeeks(automatic: Bool) async throws -> [AnpSurveyCatalogEntry] {
+        func weeks(at page: String) async throws -> [AnpSurveyCatalogEntry] {
+            AnpListingParser.parseCatalog(html: try await client.fetchListingHtml(page, automatic: automatic), baseUrl: page)
         }
-        try Task.checkCancellation()
-        progress(AnpDownloadProgress(stage: .importing, receivedBytes: Int64(file.data.count)))
-        let detail = try await Task.detached(priority: .utility) {
-            try AnpWeekImporter.importStations(xlsx: file.data, scope: scope)
-        }.value
-        try Task.checkCancellation()
-        return (detail, file.digest)
+        do {
+            return try await weeks(at: AnpEndpoints.listingPageUrl)
+        } catch AnpSurveyClientError.httpStatus(let status) where status == 404 || status == 410 {
+            let second = (try? await weeks(at: AnpEndpoints.secondListingPageUrl)) ?? []
+            try Task.checkCancellation()
+            guard !second.isEmpty else { throw AnpSurveyClientError.httpStatus(status) }
+            return second
+        }
     }
 
-    /// Downloads, verifies and imports one week. A station-detail failure keeps the
-    /// imported summary (Android PARTIAL); a summary failure stores nothing.
+    /// The listed files of a week that are not on the device: ANP may publish the stations days after the averages. A
+    /// station file that could not be used is not asked for again by itself.
+    public func missingFiles(_ entry: AnpSurveyCatalogEntry, scope: BrazilianState?, automatic: Bool) -> Set<AnpPriceTableKind> {
+        let kept = store.manifest(weekId: entry.id)
+        var missing: Set<AnpPriceTableKind> = []
+        if entry.summaryUrl != nil, kept?.hasAverages != true { missing.insert(.weeklySummary) }
+        if let scope, let stations = entry.stationUrl, kept?.hasStations(of: scope) != true,
+           !(automatic && store.wasRefused(stations)) {
+            missing.insert(.stationDetail)
+        }
+        return missing
+    }
+
+    /// Downloads, verifies and imports the missing files of one week. One file that fails does not hold the other.
     public func sync(
         entry: AnpSurveyCatalogEntry,
         scope: BrazilianState?,
@@ -261,7 +262,7 @@ public final class AnpSurveyService: @unchecked Sendable {
         progress: @escaping @Sendable (AnpDownloadProgress) -> Void
     ) async throws -> AnpSyncOutcome {
         let outcome = try await importWeek(entry: entry, scope: scope, automatic: automatic, progress: progress)
-        if manualLatest && !automatic {
+        if manualLatest && !automatic, outcome.manifest?.hasAverages == true {
             try Task.checkCancellation()
             try store.confirmManualWeek(entry.week, checkedAt: Int64(Date().timeIntervalSince1970))
         }
@@ -272,50 +273,65 @@ public final class AnpSurveyService: @unchecked Sendable {
         entry: AnpSurveyCatalogEntry, scope: BrazilianState?, automatic: Bool,
         progress: @escaping @Sendable (AnpDownloadProgress) -> Void
     ) async throws -> AnpSyncOutcome {
-        if let existing = isCurrent(entry, scope: scope), store.averages(weekId: entry.id)?.isEmpty == false {
-            return .alreadyDownloaded(existing)
-        }
-        if let scope, store.averages(weekId: entry.id)?.isEmpty == false {
-            let (detail, source) = try await stationDetail(entry: entry, scope: scope, automatic: automatic, progress: progress)
-            progress(AnpDownloadProgress(stage: .saving))
-            let updated = try store.addStationDetail(week: entry.week, detail: detail, source: source, scope: scope)
-            return .downloaded(updated, stationsFailed: false)
-        }
-        progress(AnpDownloadProgress(stage: .summary))
-        let summaryFile = try await client.downloadTable(entry.summaryUrl, automatic: automatic) { received, expected in
-            progress(AnpDownloadProgress(stage: .summary, receivedBytes: received, expectedBytes: expected))
-        }
-        try Task.checkCancellation()
-        progress(AnpDownloadProgress(stage: .importing, receivedBytes: Int64(summaryFile.data.count)))
-        let week = entry.week
-        let summaryData = summaryFile.data
-        let summary = try await Task.detached(priority: .utility) {
-            try AnpWeekImporter.importSummary(xlsx: summaryData, expectedWeek: week)
-        }.value
-        var stationImport: AnpStationImport?
-        var stationDigest: AnpSourceFileDigest?
-        var stationsFailed = false
-        if let scope {
+        // Reading the rows also drops a week whose file is damaged.
+        _ = store.averages(weekId: entry.id)
+        let missing = missingFiles(entry, scope: scope, automatic: automatic)
+        guard !missing.isEmpty else { return AnpSyncOutcome(manifest: store.manifest(weekId: entry.id)) }
+        var failures: [AnpPriceTableKind: Error] = [:]
+        var averages: (rows: AnpSummaryImport, source: AnpSourceFileDigest)?
+        var stations: (rows: AnpStationImport, source: AnpSourceFileDigest)?
+        let store = store, week = entry.week
+        if missing.contains(.weeklySummary), let url = entry.summaryUrl {
             do {
-                let result = try await stationDetail(entry: entry, scope: scope, automatic: automatic, progress: progress)
-                stationImport = result.0
-                stationDigest = result.1
+                averages = try await importFile(.weeklySummary, of: week, url: url, automatic: automatic, progress: progress) {
+                    try AnpWeekImporter.importSummary(xlsx: $0, week: week, stored: store.averageRowsByFuel(beside: week))
+                }
             } catch {
-                if Task.isCancelled { throw CancellationError() }
-                stationsFailed = true
+                failures[.weeklySummary] = error
             }
+            try Task.checkCancellation()
         }
-        try Task.checkCancellation()
+        if missing.contains(.stationDetail), let url = entry.stationUrl, let scope {
+            do {
+                stations = try await importFile(.stationDetail, of: week, url: url, automatic: automatic, progress: progress) {
+                    try AnpWeekImporter.importStations(
+                        xlsx: $0, week: week, scope: scope, stored: store.stationRowsByFuel(beside: week)
+                    )
+                }
+            } catch {
+                failures[.stationDetail] = error
+            }
+            try Task.checkCancellation()
+        }
+        guard averages != nil || stations != nil else {
+            throw failures[.weeklySummary] ?? failures[.stationDetail] ?? AnpSurveyClientError.empty
+        }
         progress(AnpDownloadProgress(stage: .saving))
         let manifest = try store.save(
-            entry: entry,
-            summary: summary,
-            summarySource: summaryFile.digest,
-            stations: stationImport,
-            stationSource: stationDigest,
-            scope: stationImport == nil ? nil : scope
+            entry: entry, summary: averages?.rows, summarySource: averages?.source,
+            stations: stations?.rows, stationSource: stations?.source, scope: stations == nil ? nil : scope
         )
-        return .downloaded(manifest, stationsFailed: stationsFailed)
+        return AnpSyncOutcome(manifest: manifest, stored: missing.subtracting(failures.keys), failures: failures)
+    }
+
+    /// One file, read off the main thread. A file that arrived and cannot be used is remembered.
+    private func importFile<Rows: Sendable>(
+        _ kind: AnpPriceTableKind, of week: AnpSurveyWeekRef, url: String, automatic: Bool,
+        progress: @escaping @Sendable (AnpDownloadProgress) -> Void, read: @escaping @Sendable (Data) throws -> Rows
+    ) async throws -> (Rows, AnpSourceFileDigest) {
+        let stage: AnpDownloadProgress.Stage = kind == .weeklySummary ? .summary : .stations
+        progress(AnpDownloadProgress(stage: stage))
+        let file = try await client.downloadTable(url, automatic: automatic) { received, expected in
+            progress(AnpDownloadProgress(stage: stage, receivedBytes: received, expectedBytes: expected))
+        }
+        try Task.checkCancellation()
+        progress(AnpDownloadProgress(stage: .importing, receivedBytes: Int64(file.data.count)))
+        do {
+            return (try await Task.detached(priority: .utility) { try read(file.data) }.value, file.digest)
+        } catch let refusal as AnpSurveyRefusal {
+            store.noteRefused(AnpRefusedFile(week: week, kind: kind, url: url))
+            throw refusal
+        }
     }
 }
 

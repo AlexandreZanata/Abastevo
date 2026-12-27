@@ -212,3 +212,45 @@ func TestPagesCoverEveryRecordOnce(t *testing.T) {
 		t.Fatalf("vehicle search gave %d", len(items))
 	}
 }
+
+// B-BR-ROAD-06: reverse roads can have a different length. The floor uses
+// that distance, as the return tolls and diesel estimate already do.
+func TestFreightEmptyReturnTakesTheReverseRoad(t *testing.T) {
+	s := service(t)
+	for _, pair := range [][2]string{{saoPaulo, rio}, {rio, saoPaulo}} {
+		q := application.FreightQuestion{From: pair[0], To: pair[1], Axles: 5, Cargo: "GENERAL", Combination: true, EmptyReturn: true, DieselPriceMilli: 6_200, DieselKmLTenths: 25}
+		got, err := s.Freight(t.Context(), q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		back, err := s.Trip(t.Context(), q.To, q.From, q.AvoidTolls)
+		if err != nil || back.Path.DistanceMeters == got.DistanceMeters {
+			t.Fatalf("need an asymmetric road, got %d and %d: %v", got.DistanceMeters, back.Path.DistanceMeters, err)
+		}
+		typed, err := s.Freight(t.Context(), application.FreightQuestion{
+			DistanceMeters: back.Path.DistanceMeters, Axles: q.Axles, Cargo: q.Cargo, Combination: true, EmptyReturn: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		oneWay := q
+		oneWay.EmptyReturn = false
+		out, err := s.Freight(t.Context(), oneWay)
+		if err != nil || out.DistanceMeters != got.DistanceMeters || out.Toll != got.Toll ||
+			out.Quote.Loading != got.Quote.Loading || out.Quote.Displacement != got.Quote.Displacement {
+			t.Fatalf("return changed the outbound leg: %v", err)
+		}
+		fuel, err := domain.TripCostRequest{
+			DistanceMeters: out.DistanceMeters + back.Path.DistanceMeters,
+			KmLTenths:      q.DieselKmLTenths, PriceMilli: q.DieselPriceMilli,
+		}.Energy()
+		if err != nil || got.Diesel == nil || *got.Diesel != fuel {
+			t.Fatalf("diesel must cover both legs: %v", err)
+		}
+		want := typed.Quote.EmptyReturn
+		t.Logf("%s to %s: out=%d m, back=%d m, empty=%d, want=%d centavos", q.From, q.To, got.DistanceMeters, back.Path.DistanceMeters, got.Quote.EmptyReturn, want)
+		if got.Quote.EmptyReturn != want || got.Quote.Floor != got.Quote.Displacement+got.Quote.Loading+want {
+			t.Errorf("wrong empty return or floor: %+v", got.Quote)
+		}
+	}
+}

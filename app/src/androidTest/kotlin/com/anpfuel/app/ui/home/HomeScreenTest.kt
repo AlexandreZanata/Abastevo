@@ -31,7 +31,9 @@ import com.anpfuel.app.ui.model.TankFillCostEstimateUiModel
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.application.usecase.onboarding.FirstSurveyPhase
 import com.anpfuel.application.usecase.onboarding.FirstSurveyState
+import com.anpfuel.application.error.AppError
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
+import com.anpfuel.domain.rule.NewerSurveyWeek
 import com.anpfuel.domain.model.TankFillCostUnitPriceSource
 import com.anpfuel.domain.state.DataReadinessState
 import com.anpfuel.domain.valueobject.BrazilianState
@@ -48,6 +50,68 @@ class HomeScreenTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    /** B-BR-APP-SURVEY-07: two weeks on the screen, each one with its dates and its source. */
+    @Test
+    fun serverAveragesSayWhereTheyComeFromAndKeepTheLastGoodWeek() {
+        val shown = SurveyWeek.fromIsoDates("2026-06-07", "2026-06-13")
+        val newer = SurveyWeek.fromIsoDates("2026-06-14", "2026-06-20")
+        val state = HomeUiState(
+            isLoading = false,
+            readiness = DataReadinessState.READY,
+            hasCachedData = true,
+            hasLocation = true,
+            municipality = "Curitiba",
+            state = BrazilianState.PARANA,
+            surveyWeek = shown,
+            newerWeek = NewerSurveyWeek(newer, NewerSurveyWeek.Reason.UNREADABLE),
+            prices = listOf(AveragePriceUiModel(FuelProduct.ETHANOL, "R$ 4,35", "R$ 4,19", "R$ 4,59", 12)),
+            serverPrices = listOf(AveragePriceUiModel(FuelProduct.ETHANOL, "R$ 4,29", "R$ 4,09", "R$ 4,49", 11)),
+        )
+        composeTestRule.setContent {
+            AnpFuelTheme {
+                HomeContent(state, false, onNavigate = {}, onRefresh = {}, onRetry = {}, onWeekChanged = {}, includeSurveyWeekChip = false)
+            }
+        }
+
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        composeTestRule.onNodeWithText(context.getString(R.string.home_averages_by_server), substring = true).assertExists()
+        composeTestRule.onNodeWithText(context.getString(R.string.home_averages_by_anp), substring = true).assertExists()
+        composeTestRule.onNode(hasText("R$ 4,29") and hasText(context.getString(R.string.home_source_server))).assertExists()
+        composeTestRule.onNode(hasText("R$ 4,35") and hasText(context.getString(R.string.home_reference_source))).assertExists()
+    }
+
+    /** B-BR-APP-SURVEY-05 */
+    @Test
+    fun aNewerWeekThatCouldNotBeReadIsToldAboveTheLastGoodPrices() {
+        val shown = SurveyWeek.fromIsoDates("2026-06-07", "2026-06-13")
+        val newer = SurveyWeek.fromIsoDates("2026-06-14", "2026-06-20")
+        val state = HomeUiState(
+            isLoading = false,
+            readiness = DataReadinessState.STALE,
+            hasCachedData = true,
+            hasLocation = true,
+            municipality = "Curitiba",
+            state = BrazilianState.PARANA,
+            surveyWeek = shown,
+            newerWeek = NewerSurveyWeek(newer, NewerSurveyWeek.Reason.UNREADABLE),
+            syncError = AppError.SyncParseError,
+            prices = listOf(AveragePriceUiModel(FuelProduct.ETHANOL, "R$ 4,35", "R$ 4,19", "R$ 4,59", 12)),
+        )
+        composeTestRule.setContent {
+            AnpFuelTheme {
+                HomeContent(state, false, onNavigate = {}, onRefresh = {}, onRetry = {}, onWeekChanged = {}, includeSurveyWeekChip = false)
+            }
+        }
+
+        composeTestRule.onNodeWithTag("home_newer_week").assertIsDisplayed()
+        composeTestRule.onNodeWithText("R$ 4,35", substring = true).assertExists()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        // The notice says it all: no second line about the same file, and no general doubt about the data.
+        composeTestRule.onNodeWithTag("home_sync_error").assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.banner_stale_data)).assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.onboarding_action_sync_now)).assertExists()
+    }
 
     @Test
     fun showsMunicipalityPricesWhenDataIsAvailable() {

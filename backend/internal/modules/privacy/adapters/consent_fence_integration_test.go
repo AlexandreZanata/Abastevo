@@ -338,3 +338,32 @@ func TestRevocationRollbackKeepsDecisionAndInventoryAtomicOnSQL(t *testing.T) {
 		t.Fatal("inventory partially revoked", active, err)
 	}
 }
+
+// The fence holds grants back, never an OFF: a grant that a partial restore
+// left behind its own fence can still be withdrawn.
+func TestOFFLandsOnAGrantRestoredBehindItsFenceOnSQL(t *testing.T) {
+	_, pool := freshStore(t)
+	ctx := context.Background()
+	consents := NewConsentStore(pool)
+	now := time.Now().Truncate(time.Millisecond)
+	c := mustConsent(t, "behind-owner", 1, now.Add(-time.Hour))
+	if _, _, err := consents.Put(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "INSERT INTO privacy_training_revocations(contributor_id,revision,revoked_at) VALUES($1,4,$2)", c.ContributorID, now); err != nil {
+		t.Fatal(err)
+	}
+	off, _, err := domain.RevokeConsent(&c, c.ContributorID, c.ContributorRef, 2, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored, _, err := consents.Put(ctx, off); err != nil || !stored {
+		t.Fatal("OFF behind the fence refused", stored, err)
+	}
+	if _, _, err := consents.Put(ctx, mustConsent(t, "behind-owner", 4, now)); !errors.Is(err, domain.ErrStaleConsent) {
+		t.Fatal("grant at the fence accepted", err)
+	}
+	if got, err := consents.Get(ctx, c.ContributorID); err != nil || got.State != domain.StateRevoked || got.Revision != 2 {
+		t.Fatal(got, err)
+	}
+}

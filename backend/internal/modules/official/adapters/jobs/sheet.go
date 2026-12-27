@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters"
@@ -32,17 +33,85 @@ type weekSheet struct {
 	tally odomain.QuarantineTally
 }
 
-func readSheet(p anp.Parser, raw []byte) (*weekSheet, error) {
+// readSheet reads one workbook. A file whose form cannot be read gives no row and
+// one finding, so it is refused like a file with a wrong content.
+func readSheet(p anp.Parser, raw []byte) *weekSheet {
 	week := &weekSheet{}
-	var err error
-	week.sheet, err = p.ParseSheet(raw, "", func(r anp.Row) error {
-		if row, ok := normalizeRow(r, &week.tally); ok {
-			week.rows = append(week.rows, row)
+	type fact struct {
+		cnpj, product string
+		day           time.Time
+		milli         int64
+	}
+	sheetOf := map[fact]int{}
+	sheet, err := p.ParseSheet(raw, "", func(r anp.Row) error {
+		row, ok := normalizeRow(r, &week.tally)
+		if !ok {
+			return nil
 		}
+		// A sheet may be a copy of another one, or of a part of it.
+		said := fact{row.CNPJ, row.Row.Product, row.Row.CollectedOn, row.Row.AmountMilli}
+		if at, seen := sheetOf[said]; !seen {
+			sheetOf[said] = r.Sheet
+		} else if at != r.Sheet {
+			week.tally.Admit("repeated-in-another-sheet")
+			return nil
+		}
+		week.rows = append(week.rows, row)
 		return nil
 	})
-	return week, err
+	if err != nil {
+		return &weekSheet{tally: odomain.QuarantineTally{Found: []odomain.Finding{formFinding(err)}}}
+	}
+	week.sheet, week.tally.UnknownColumns = sheet, sheet.Unknown
+	return week
 }
+
+func formFinding(err error) odomain.Finding {
+	finding := odomain.Finding{Code: odomain.HoldUnreadableFormat, Detail: "damaged workbook"}
+	var form *anp.FormError
+	switch {
+	case errors.As(err, &form):
+		finding = odomain.Finding{Code: form.Code, Detail: form.Detail}
+	case errors.Is(err, anp.ErrTooLarge):
+		finding.Detail = "larger than the limits of the reader"
+	case errors.Is(err, anp.ErrUnsafeEntry):
+		finding.Detail = "archive with an unsafe name"
+	}
+	return finding
+}
+
+// keepWindow sets aside the rows collected outside the survey week, and compares
+// the title of the sheet with the week that was asked for (B-BR-SOURCE-08).
+func (w *weekSheet) keepWindow(start, end time.Time) {
+	inside := func(day time.Time) bool { return !day.Before(start) && !day.After(end) }
+	kept, outside := w.rows[:0], 0
+	for _, row := range w.rows {
+		switch {
+		case inside(row.Row.CollectedOn):
+			kept = append(kept, row)
+		case inside(row.MonthFirst):
+			w.tally.Add(odomain.RowDateOrder, row.CNPJ)
+		default:
+			outside++
+			w.tally.Add(odomain.RowOutsideWeek, row.CNPJ)
+		}
+	}
+	w.rows = kept
+	first, last, titled := w.sheet.TitleDates()
+	if !titled || first.Equal(start) && last.Equal(end) {
+		return
+	}
+	found := odomain.Finding{Code: odomain.HoldOtherTitle, Detail: "title " + first.Format(brazilianDay) + " to " + last.Format(brazilianDay)}
+	switch {
+	case outside > len(kept):
+		found.Code = odomain.HoldOtherWeek
+	case !anp.IsSurveyWeek(first, last):
+		found.Code = odomain.HoldPeriodChanged
+	}
+	w.tally.Found = append(w.tally.Found, found)
+}
+
+const brazilianDay = "02/01/2006"
 
 // cnpjs lists each seller of the sheet once.
 func (w *weekSheet) cnpjs() []string {

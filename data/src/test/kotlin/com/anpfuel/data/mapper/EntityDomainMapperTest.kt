@@ -3,12 +3,14 @@ package com.anpfuel.data.mapper
 import com.anpfuel.data.local.entity.AveragePriceEntity
 import com.anpfuel.data.parser.dto.AveragePriceRow
 import com.anpfuel.data.parser.dto.StationPriceRow
+import com.anpfuel.domain.model.PriceSurvey
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.SurveyWeek
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 
 class EntityDomainMapperTest {
@@ -89,6 +91,17 @@ class EntityDomainMapperTest {
         assertEquals(surveyWeek, restored.surveyWeek)
         assertEquals(1_000L, restored.summaryImportedAt?.toEpochMilli())
         assertEquals(2_000L, restored.stationImportedAt?.toEpochMilli())
+    }
+
+    @Test
+    fun aWeekWithOnlyItsStationsHasNoAverages() {
+        val week = SurveyWeek(LocalDate.parse("2026-06-07"), LocalDate.parse("2026-06-13"))
+        val survey = PriceSurvey.create(week).apply { markStationImported(Instant.ofEpochMilli(2_000L)) }
+
+        val restored = EntityDomainMapper.toPriceSurvey(EntityDomainMapper.toSurveyWeekEntity(survey))
+
+        assertEquals(false, restored.hasSummaryData)
+        assertEquals(true, restored.hasStationData)
     }
 
     private fun assertTrueContains(haystack: String, needle: String) {

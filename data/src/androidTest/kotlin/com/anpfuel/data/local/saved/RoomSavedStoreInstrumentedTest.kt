@@ -99,6 +99,38 @@ class RoomSavedStoreInstrumentedTest {
         assertEquals(1, store.importContent(b, content(listOf(station())), false, 7).importedPlaces)
     }
 
+    @Test fun incomplete_track_is_unavailable_only_in_the_affected_owner_and_origin() = runBlocking {
+        val store = open()
+        val other = SavedOwner(a.owner, "https://other.example.test")
+        val trip = track(3)
+        for (owner in listOf(a, b, other)) store.saveTrip(owner, trip)
+        val sql = db!!.openHelper.writableDatabase
+        sql.execSQL(
+            "DELETE FROM map_saved_trip_point WHERE owner_account=? AND origin=? AND trip_id=? AND seq=1",
+            arrayOf(a.owner, a.origin, trip.id),
+        )
+        assertNull(store.trip(a, trip.id))
+        assertEquals(trip, store.trip(b, trip.id))
+        assertEquals(trip, store.trip(other, trip.id))
+        store.clearOwner(a)
+        assertEquals(trip, store.trip(b, trip.id))
+        assertEquals(trip, store.trip(other, trip.id))
+    }
+
+    @Test fun a_corrupt_recording_cannot_be_marked_complete() = runBlocking {
+        val store = open()
+        val trip = track(3)
+        assertTrue(store.startRecording(a, trip.id, trip.name, 1))
+        store.appendRecording(a, trip.id, trip.points)
+        db!!.openHelper.writableDatabase.execSQL(
+            "UPDATE map_saved_trip_point SET seq=9 WHERE owner_account=? AND origin=? AND trip_id=? AND seq=2",
+            arrayOf(a.owner, a.origin, trip.id),
+        )
+        refusal("track-points-invalid") { store.finishRecording(a, trip.id, true, 3) }
+        assertNotNull(store.recording(a))
+        assertTrue(store.trips(a).isEmpty())
+    }
+
     @Test fun ten_thousand_point_trip_round_trips_and_delete_cascades_without_touching_other_owners() = runBlocking {
         val store = open()
         val big = track(SavedBounds.MAX_POINTS_PER_TRIP)

@@ -3,15 +3,10 @@ package registrysync
 import (
 	"compress/gzip"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
-	"sort"
-	"strconv"
-	"strings"
 )
 
 const ANPURL = "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/arquivos/arquivos-dados-cadastrais-dos-revendedores-varejistas-de-combustiveis-automotivos/dados-cadastrais-revendedores-varejistas-combustiveis-automoveis.csv"
@@ -67,81 +62,4 @@ func (r *Runner) download(ctx context.Context, url, path string, cap int64) erro
 		return fmt.Errorf("official source incomplete or oversized")
 	}
 	return f.Sync()
-}
-
-type uf struct {
-	Sigla string `json:"sigla"`
-}
-type region struct {
-	UF uf `json:"UF"`
-}
-type municipality struct {
-	ID    int    `json:"id"`
-	Name  string `json:"nome"`
-	Micro *struct {
-		Meso region `json:"mesorregiao"`
-	} `json:"microrregiao"`
-	Immediate struct {
-		Intermediate region `json:"regiao-intermediaria"`
-	} `json:"regiao-imediata"`
-}
-type alias struct {
-	UF      string   `json:"uf"`
-	IBGE    string   `json:"ibge"`
-	Aliases []string `json:"aliases"`
-}
-
-// WriteAliases converts an official IBGE response in dir into the registry reference.
-func WriteAliases(dir string) error {
-	f, e := os.Open(filepath.Join(dir, "ibge.json"))
-	if e != nil {
-		return e
-	}
-	defer f.Close()
-	d := json.NewDecoder(io.LimitReader(f, ReferenceCap+1))
-	token, e := d.Token()
-	if e != nil || token != json.Delim('[') {
-		return fmt.Errorf("invalid IBGE list")
-	}
-	entries := []alias{}
-	seen := map[int]bool{}
-	ufs := " AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO "
-	for d.More() {
-		var row municipality
-		if e = d.Decode(&row); e != nil {
-			return fmt.Errorf("invalid IBGE record")
-		}
-		state := row.Immediate.Intermediate.UF.Sigla
-		if row.Micro != nil {
-			state = row.Micro.Meso.UF.Sigla
-		}
-		code := strconv.Itoa(row.ID)
-		if len(entries) >= 10000 || seen[row.ID] || len(code) != 7 || !strings.Contains(ufs, " "+state+" ") || state == "" || strings.TrimSpace(row.Name) == "" || len(row.Name) > 200 {
-			return fmt.Errorf("invalid or duplicate IBGE identity")
-		}
-		seen[row.ID] = true
-		names := []string{row.Name}
-		// ANP publishes this spelling for eight current establishments.
-		// Bind it to the IBGE identity, never to a fuzzy name match.
-		const levergerANP = "Santo Antônio do Leverger"
-		if state == "MT" && code == "5107800" && row.Name != levergerANP {
-			names = append(names, levergerANP)
-		}
-		entries = append(entries, alias{state, code, names})
-	}
-	if token, e = d.Token(); e != nil || token != json.Delim(']') || len(entries) == 0 {
-		return fmt.Errorf("incomplete IBGE list")
-	}
-	var tail any
-	if e = d.Decode(&tail); e != io.EOF {
-		return fmt.Errorf("trailing IBGE input")
-	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].IBGE < entries[j].IBGE })
-	b, e := json.Marshal(struct {
-		Entries []alias `json:"entries"`
-	}{entries})
-	if e != nil || len(b) > AliasCap {
-		return fmt.Errorf("alias reference exceeds bound")
-	}
-	return atomicFile(dir, "aliases.json", append(b, '\n'))
 }

@@ -6,11 +6,13 @@ import com.anpfuel.data.local.entity.DriverMaintenanceEntity
 import com.anpfuel.data.local.entity.DriverPayoutEntity
 import com.anpfuel.data.local.entity.DriverShiftEntity
 import com.anpfuel.data.repository.DriverLocalStore
+import com.anpfuel.domain.driver.DayInput
 import com.anpfuel.domain.portable.PortableAuth
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,6 +22,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -71,6 +74,68 @@ class DriverWorkViewModelTest {
     private fun load(vehicleId: String) {
         vm.load(vehicleId)
         dispatcher.scheduler.runCurrent()
+    }
+
+    @Test fun `an unsaved estimate waits for its own vehicle and account after rotation and Back`() {
+        val drafts = DayEstimateDrafts()
+        fun page() = DriverWorkViewModel(store, sessions, mockk(), drafts).also { vm = it }
+        page()
+        load("car-a")
+        assertNull(vm.estimate)
+        vm.openEstimate("car-a")
+        val typed = DayInput(earned = "200")
+        val yesterday = LocalDate.now().minusDays(1)
+        requireNotNull(vm.estimate).draft.run { choose(yesterday); type(typed) }
+
+        // Rotation keeps the page's model and reads the vehicle again.
+        load("car-a")
+        assertEquals(typed, vm.estimate?.draft?.input('.'))
+        load("car-b")
+        assertNull(vm.estimate)
+
+        // Back ends the page and its model.
+        vm.viewModelScope.cancel()
+        page()
+        load("car-a")
+        assertEquals(yesterday, vm.estimate?.draft?.day)
+        assertEquals(typed, vm.estimate?.draft?.input('.'))
+
+        // Once saved there is nothing to bring back: the button opens a new form that reads the stored estimate.
+        requireNotNull(vm.estimate).draft.saved()
+        vm.viewModelScope.cancel()
+        page()
+        load("car-a")
+        assertNull(vm.estimate)
+        vm.openEstimate("car-a")
+        assertEquals(LocalDate.now(), vm.estimate?.draft?.day)
+        assertNull(vm.estimate?.draft?.input('.'))
+        requireNotNull(vm.estimate).draft.type(typed)
+
+        // Another account never receives it, not even when the first one returns.
+        every { sessions.load() } returns session.copy(accountId = "owner-b")
+        load("car-a")
+        assertNull(vm.estimate)
+        vm.openEstimate("car-a")
+        assertNull(vm.estimate?.draft?.input('.'))
+        every { sessions.load() } returns session
+        load("car-a")
+        assertNull(vm.estimate)
+    }
+
+    @Test fun `another date or decimal mark starts without the typed text`() {
+        val today = LocalDate.now()
+        val draft = DayEstimateDraft(today)
+        assertNull(draft.input(','))
+        draft.show(DayInput(earned = "10,00"), ',')
+        assertFalse(draft.unsaved)
+        draft.type(DayInput(earned = "12,50"))
+        assertTrue(draft.unsaved)
+        draft.choose(today)
+        assertEquals("12,50", draft.input(',')?.earned)
+        assertNull(draft.input('.'))
+        draft.choose(today.minusDays(1))
+        assertNull(draft.input(','))
+        assertFalse(draft.unsaved)
     }
 
     @Test fun `removed vehicle with one paused shift retains only the shift and its review data`() {

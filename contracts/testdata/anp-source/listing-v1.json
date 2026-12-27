@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "about": "Synthetic pages of the ANP listing, for the apps. A page gives exactly these weeks, newest first, with the address of each file or null. A week needs only one of its two files, and a link without a week above it belongs to none. The file is the one that the page links under its week, whatever its name inside arquivos-lpc: the text of the link and the name of the file say which of the two it is, with 'resumo' or 'médios' for the summary and else 'posto' or 'revend' for the stations. A link that says neither, is not an XLSX or leaves the folder is not taken. The links are relative to the listing_url of source-v1.json or, with second_root, to the same page below that root.",
+  "pages": [
+    {
+      "id": "one-file-weeks",
+      "html": "<ul><li><a href='arquivos-lpc/2026/resumo_semanal_lpc_2026-05-17_2026-05-23.xlsx'>Preços médios semanais</a></li></ul><h3>07/06/2026 a 13/06/2026</h3><ul><li><a href='arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx'>Preços por posto revendedor</a></li></ul><h3>31/05/2026 a 06/06/2026</h3><ul><li><a href='arquivos-lpc/2026/resumo_semanal_lpc_2026-05-31_2026-06-06.xlsx'>Preços médios semanais</a></li></ul><h3>24/05/2026 a 30/05/2026</h3><p>A pesquisa desta semana foi adiada.</p>",
+      "weeks": [
+        {"start": "2026-06-07", "end": "2026-06-13", "summary": null, "stations": "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx"},
+        {"start": "2026-05-31", "end": "2026-06-06", "summary": "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/resumo_semanal_lpc_2026-05-31_2026-06-06.xlsx", "stations": null}
+      ]
+    },
+    {
+      "id": "other-names",
+      "html": "<h3>14/06/2026 a 20/06/2026</h3><ul><li><a href='arquivos-lpc/2026/semana-25.xlsx'>Preços médios semanais: Brasil, regiões, estados e municípios</a></li><li><a href='arquivos-lpc/2026/semana-25-1.xlsx'>Preços por posto revendedor</a></li></ul><h3>07/06/2026 a 13/06/2026</h3><ul><li><a href='arquivos-lpc/2026/Resumo-da-semana-24.xlsx'>Planilha</a></li><li><a href='arquivos-lpc/junho/precos_postos_semana_24.XLSX'>Planilha</a></li></ul>",
+      "weeks": [
+        {"start": "2026-06-14", "end": "2026-06-20", "summary": "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/semana-25.xlsx", "stations": "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/semana-25-1.xlsx"},
+        {"start": "2026-06-07", "end": "2026-06-13", "summary": "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/Resumo-da-semana-24.xlsx", "stations": "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/junho/precos_postos_semana_24.XLSX"}
+      ]
+    },
+    {
+      "id": "links-not-taken",
+      "html": "<h3>07/06/2026 a 13/06/2026</h3><ul><li><a href='arquivos-lpc/2026/notas-da-semana-24.xlsx'>Notas</a></li><li><a href='arquivos-lpc/2026/resumo_semanal_lpc_2026-06-07_2026-06-13.pdf'>Preços médios semanais</a></li><li><a href='https://dados.example/anp/arquivos-lpc/2026/resumo_semanal_lpc_2026-06-07_2026-06-13.xlsx'>Preços médios semanais</a></li><li><a href='/outra-pasta/arquivos-lpc/2026/revendas_lpc_2026-06-07_2026-06-13.xlsx'>Preços por posto revendedor</a></li></ul><h3>31/05/2026 a 06/06/2026</h3><ul><li><a href='https://dados.example/anp/arquivos-lpc/2026/resumo_semanal_lpc_2026-05-31_2026-06-06.xlsx'>Preços médios semanais</a></li><li><a href='arquivos-lpc/2026/revendas_lpc_2026-05-31_2026-06-06.xlsx'>Preços por posto revendedor</a></li></ul>",
+      "weeks": [
+        {"start": "2026-05-31", "end": "2026-06-06", "summary": null, "stations": "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026-05-31_2026-06-06.xlsx"}
+      ]
+    },
+    {
+      "id": "second-root",
+      "second_root": true,
+      "html": "<h3>07/06/2026 a 13/06/2026</h3><ul><li><a href='arquivos-lpc/2026/resumo_semanal_lpc_2026_06_07-2026_06_13.xlsx'>Preços médios semanais</a></li><li><a href='arquivos-lpc/2026/revendas_lpc_2026_06_07-2026_06_13.xlsx'>Preços por posto revendedor</a></li></ul>",
+      "weeks": [
+        {"start": "2026-06-07", "end": "2026-06-13", "summary": "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/resumo_semanal_lpc_2026_06_07-2026_06_13.xlsx", "stations": "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/2026/revendas_lpc_2026_06_07-2026_06_13.xlsx"}
+      ]
+    },
+    {
+      "id": "no-weeks",
+      "html": "<h1>Página em manutenção</h1><p>Volte mais tarde.</p>",
+      "weeks": []
+    }
+  ]
+}

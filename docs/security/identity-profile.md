@@ -14,6 +14,11 @@ absent, and RFC 9421's own test suite is reviewed separately before G09
 
 - P-256 keys as JWK: `{"kty":"EC","crv":"P-256","x":"…","y":"…"}`
   (base64url, 32 bytes each). Private `d` appears only in test vectors.
+- A new key uses the canonical spelling of its coordinates: 43 characters,
+  without padding or line breaks, and with the unused last bits at zero. A
+  registration or rotation with another spelling is refused with 400
+  `identity.bad-body`, so one key has one fingerprint. A stored key keeps its
+  spelling and fingerprint, and its signed requests stay valid.
 - Key fingerprint (`keyid` value `fp:<hex>`): SHA-256 over the RFC 7638
   canonical thumbprint `{"crv":"P-256","kty":"EC","x":"…","y":"…"}` with
   members in that exact order and no whitespace.
@@ -45,14 +50,21 @@ ASCII lines joined by single `\n`, no trailing newline:
 - `@method` upper-case token; `@authority` the configured canonical host
   (test vectors use `api.example.invalid`, never a real host).
 - `@query` is the raw query string without `?`, empty when absent.
-- `content-type` is the exact header value; `content-digest` is
-  `sha-512=:base64:` over the exact transmitted bytes.
+- `content-type` is the exact header value, and a request that signs its body
+  carries one: a second value is refused before a challenge is spent.
+  `content-digest` is `sha-512=:base64:` over the exact transmitted bytes.
 - `created`/`expires` are Unix seconds; `expires - created` is at most
-  300 and `expires` must be in the future at verification.
+  300 and `expires` must be in the future at verification. `created` may be
+  up to 300 seconds ahead of the server, because a phone signs with its own
+  clock.
+- `Idempotency-Key` is not covered, and the installed apps sign without it. A
+  repeated request still needs a new challenge and a new signature.
 - `nonce` binds the server challenge: `<challenge-id>.<client-nonce>`.
 
 The base is hashed with SHA-512 and verified with ECDSA P-256 over the
-digest. Clock skew tolerance is zero beyond the 5-minute window above.
+digest. An expired proof has no tolerance. The server challenge in the nonce
+bounds every proof: it lives 5 minutes by the server clock and is accepted once,
+so a clock that runs ahead does not extend the use of a proof.
 
 ## Proxy behavior
 
@@ -117,8 +129,10 @@ Both old and new proofs cover that same intent, each with its own keyid/nonce.
 The server reconstructs those bytes. Substituting the new key, either challenge,
 path, authority or query invalidates the proof. Challenge metadata and verification
 time come from the server. Failure consumes neither challenge; successful rotation
-consumes both and revokes the old key atomically. This implements B-BR-004/005
-without password recovery or a tenant model.
+consumes both and revokes the old key atomically. Only an active contributor
+rotates; for any other the refusal is the one of a revoked key and consumes
+nothing. A deletion waits for an open rotation and then revokes the new key too.
+This implements B-BR-004/005 without password recovery or a tenant model.
 
 A 401 judges the proof. When the server cannot check it, for example because the
 database does not answer, the evidence, community, privacy and Premium routes and

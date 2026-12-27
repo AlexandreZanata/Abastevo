@@ -92,9 +92,9 @@ class RoomContributionOutboxRepositoryTest {
             return 1
         }
 
-        override suspend fun markRefused(commandId: String, revision: Int, attempts: Int, neverTick: Long, reason: String): Int {
+        override suspend fun markRefused(commandId: String, revision: Int, nonce: String, attempts: Int, neverTick: Long, reason: String): Int {
             val row = rows[commandId] ?: return 0
-            if (row.revision != revision || row.state != "IN_FLIGHT") return 0
+            if (row.revision != revision || row.nonce != nonce || row.state != "IN_FLIGHT") return 0
             rows[commandId] = row.copy(state = "FAILED", attempts = attempts, nextEligibleTick = neverTick, failureReason = reason)
             return 1
         }
@@ -337,6 +337,19 @@ class RoomContributionOutboxRepositoryTest {
         assertTrue(dao.rows.size <= 1002)
     }
 
+    @Test
+    fun `an expired attempt cannot park a later dispatch of the same revision`() = runTest {
+        val dao = FakeDao()
+        val repo = RoomContributionOutboxRepository(dao)
+        repo.enqueue(draft("cmd-lease"), payload())
+        assertTrue(repo.claimDispatch("cmd-lease", 1, "first", 1_000L))
+        val expires = dao.rows.getValue("cmd-lease").nextEligibleTick
+        assertTrue(repo.claimDispatch("cmd-lease", 1, "second", expires))
+        val active = dao.rows.getValue("cmd-lease")
+        repo.refusePermanently("cmd-lease", 1, "first", "contribution.owner-or-origin-changed")
+        assertEquals(active, dao.rows.getValue("cmd-lease"))
+    }
+
     // SEC06-D: server Retry-After overrides the curve but never the
     // ceiling; permanent refusals park with their reason and stay
     // parked; transient failures keep bounded backoff.
@@ -357,7 +370,7 @@ class RoomContributionOutboxRepositoryTest {
         assertEquals(1_000L + com.anpfuel.application.portable.PortableOutbox.MAX_DELAY_TICKS, dao.rows.getValue("cmd-hint").nextEligibleTick)
         // Permanent refusal parks distinctly with its reason.
         dao.upsert(hinted.copy(state = "IN_FLIGHT", nonce = "n3"))
-        repo.refusePermanently("cmd-hint", 1, "contribution.owner-or-origin-changed")
+        repo.refusePermanently("cmd-hint", 1, "n3", "contribution.owner-or-origin-changed")
         val parked = dao.rows.getValue("cmd-hint")
         assertEquals("FAILED", parked.state)
         assertEquals(com.anpfuel.application.portable.PortableOutbox.MAX_DISPATCH_ATTEMPTS, parked.attempts)
@@ -365,7 +378,7 @@ class RoomContributionOutboxRepositoryTest {
         assertEquals("contribution.owner-or-origin-changed", parked.failureReason)
         assertEquals(true, repo.findOwned("cmd-hint")?.isRefused)
         // A second park is a safe no-op (row left IN_FLIGHT checks).
-        repo.refusePermanently("cmd-hint", 1, "contribution.owner-or-origin-changed")
+        repo.refusePermanently("cmd-hint", 1, "n3", "contribution.owner-or-origin-changed")
         assertEquals(parked, dao.rows.getValue("cmd-hint"))
         // Parked rows never dispatch again (any realistic clock).
         assertTrue(repo.listDispatchablePage(Long.MAX_VALUE - 1, 50).isEmpty())

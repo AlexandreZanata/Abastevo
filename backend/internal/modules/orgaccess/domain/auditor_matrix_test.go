@@ -7,13 +7,14 @@ import (
 	d "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 )
 
-// B-BR-EMP-247, EDR-166: AUDITOR holds exactly the documented 07-permissions
-// column and no write key. The literal is independent of the catalog source.
-func TestAuditorHoldsExactlyTheDocumentedReadOnlySet(t *testing.T) {
-	documented := []d.Permission{"audit.event.read", "doc.document.view_content", "exp.expense.read", "find.finding.read", "fleet.asset.read", "fuel.fueling.read", "gps.track.read", "idn.employee.read",
-		"kpi.dashboard.read", "org.ownership.respond", "org.settings.read", "rpt.export.run", "trip.trip.read"}
+// B-BR-EMP-865, EDR-455: AUDITOR reads the audit trail and nothing else of the
+// company. org.ownership.respond is no company reading: every role holds it so
+// a person can answer a transfer addressed to them (EDR-048). The literal is
+// independent of the catalog source.
+func TestAuditorHoldsOnlyTheAuditTrail(t *testing.T) {
+	documented := []d.Permission{"audit.event.read", "org.ownership.respond"}
 	catalog := d.SystemCatalog()
-	if roles, permissions := catalog.Versions(); roles != "org-roles-v1" || permissions != "org-permissions-v9" {
+	if roles, permissions := catalog.Versions(); roles != "org-roles-v1" || permissions != "org-permissions-v10" {
 		t.Fatal("catalog version changed: revisit the auditor column", roles, permissions)
 	}
 	rules, err := catalog.Rules(d.Auditor)
@@ -27,9 +28,6 @@ func TestAuditorHoldsExactlyTheDocumentedReadOnlySet(t *testing.T) {
 			t.Fatal("auditor rule is not organization/unit-scoped", rule.Permission())
 		}
 		want := []d.Requirement{d.ActiveMembership, d.LiveScopedAssignment, d.OrganizationAndPlan, d.RecordRules}
-		if rule.Permission() == "gps.track.read" {
-			want = append(want, d.RecordedTracksOnly)
-		}
 		got := rule.Requirements()
 		slices.Sort(want)
 		if !slices.Equal(got, want) {
@@ -39,7 +37,7 @@ func TestAuditorHoldsExactlyTheDocumentedReadOnlySet(t *testing.T) {
 	if !slices.Equal(held, documented) {
 		t.Fatal("auditor permissions differ from the documented column", held)
 	}
-	// Every other key, including every write and live-location key, is denied.
+	// Every other key, reads included, is denied.
 	for _, key := range catalog.Permissions() {
 		rule, err := catalog.Lookup(d.Auditor, key)
 		if err != nil {
@@ -49,7 +47,9 @@ func TestAuditorHoldsExactlyTheDocumentedReadOnlySet(t *testing.T) {
 			t.Fatal("auditor coverage outside the documented column", key)
 		}
 	}
-	if live, _ := catalog.Lookup(d.Auditor, "gps.location.read_live"); live.Coverage() != d.Denied {
-		t.Fatal("auditor sees live positions")
+	for _, role := range catalog.Roles() {
+		if rule, _ := catalog.Lookup(role.Key, "org.ownership.respond"); rule.Coverage() != d.AssignedScope {
+			t.Fatal("the personal answer to a transfer is no longer common to every role", role.Key)
+		}
 	}
 }

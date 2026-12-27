@@ -364,7 +364,7 @@ public struct AbastevoTopChromeBar: View {
         }
         .buttonStyle(.plain)
         .fixedSize(horizontal: true, vertical: false)
-        .accessibilityLabel(anp.weekAccessibilityLabel)
+        .accessibilityLabel(anp.displayWeek.map(anp.accessibilityLabel(week:)) ?? anp.weekLabel)
         .accessibilityIdentifier("explore.surveyWeek")
     }
 }

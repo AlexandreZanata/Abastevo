@@ -18,6 +18,8 @@ type linkFixture struct {
 	google oidc.StubIssuer
 	apple  oidc.StubIssuer
 	nonces *oidc.MemNonces
+	// sessions holds the session each signup opened, by account.
+	sessions map[string]Session
 }
 
 func testLinkFixture(t *testing.T) *linkFixture {
@@ -63,7 +65,7 @@ func testLinkFixture(t *testing.T) *linkFixture {
 		AliasGen: counter("alias"),
 		IDGen:    counter("id"),
 	}
-	return &linkFixture{svc: svc, clock: clock, google: google, apple: apple, nonces: nonces}
+	return &linkFixture{svc: svc, clock: clock, google: google, apple: apple, nonces: nonces, sessions: map[string]Session{}}
 }
 
 func (f *linkFixture) signup(t *testing.T, address, code string) string {
@@ -76,7 +78,14 @@ func (f *linkFixture) signup(t *testing.T, address, code string) string {
 	if err != nil {
 		t.Fatalf("ConsumeCode: %v", err)
 	}
+	f.sessions[auth.Account.ID] = auth.Session
 	return auth.Account.ID
+}
+
+// link binds a provider with the session the account's signup opened.
+func (f *linkFixture) link(ctx context.Context, accountID, provider, token, nonce string) (domain.ProviderLink, error) {
+	session := f.sessions[accountID]
+	return f.svc.LinkProvider(ctx, session.FamilyID, session.AccessToken, provider, token, linkAudience, nonce)
 }
 
 func (f *linkFixture) googleToken(t *testing.T, sub, email, nonce string) string {
@@ -104,14 +113,14 @@ func TestLinkBothProvidersHappy(t *testing.T) {
 	ctx := context.Background()
 	accountID := f.signup(t, "link-a@example.invalid", "482916")
 
-	got, err := f.svc.LinkProvider(ctx, accountID, "google", f.googleToken(t, "user-123", "user@example.com", "n-link-1"), linkAudience, "n-link-1")
+	got, err := f.link(ctx, accountID, "google", f.googleToken(t, "user-123", "user@example.com", "n-link-1"), "n-link-1")
 	if err != nil {
 		t.Fatalf("link google: %v", err)
 	}
 	if got.Provider != "google" || got.Subject != "user-123" || got.Issuer != "https://accounts.google.com" {
 		t.Errorf("google binding wrong: %+v", got)
 	}
-	got, err = f.svc.LinkProvider(ctx, accountID, "apple", f.appleToken(t, "opaque-apple-001", "relay@privaterelay.appleid.com", "n-link-2"), linkAudience, "n-link-2")
+	got, err = f.link(ctx, accountID, "apple", f.appleToken(t, "opaque-apple-001", "relay@privaterelay.appleid.com", "n-link-2"), "n-link-2")
 	if err != nil {
 		t.Fatalf("link apple: %v", err)
 	}
@@ -137,11 +146,11 @@ func TestLinkCrossAccountRefused(t *testing.T) {
 	accountA := f.signup(t, "cross-a@example.invalid", "482916")
 	accountB := f.signup(t, "cross-b@example.invalid", "111111")
 
-	if _, err := f.svc.LinkProvider(ctx, accountA, "google", f.googleToken(t, "shared-sub-1", "", "n-cross-1"), linkAudience, "n-cross-1"); err != nil {
+	if _, err := f.link(ctx, accountA, "google", f.googleToken(t, "shared-sub-1", "", "n-cross-1"), "n-cross-1"); err != nil {
 		t.Fatalf("link A: %v", err)
 	}
 	// Same subject, fresh nonce: proof belongs to A, presenting inside B must refuse.
-	_, err := f.svc.LinkProvider(ctx, accountB, "google", f.googleToken(t, "shared-sub-1", "", "n-cross-2"), linkAudience, "n-cross-2")
+	_, err := f.link(ctx, accountB, "google", f.googleToken(t, "shared-sub-1", "", "n-cross-2"), "n-cross-2")
 	if !errors.Is(err, domain.ErrLinkCrossAccount) {
 		t.Errorf("cross-account link must be refused, got %v", err)
 	}
@@ -161,16 +170,16 @@ func TestNonceReplayRefused(t *testing.T) {
 	accountB := f.signup(t, "replay-b@example.invalid", "111111")
 
 	tok := f.googleToken(t, "replay-sub-1", "", "n-replay-1")
-	if _, err := f.svc.LinkProvider(ctx, accountA, "google", tok, linkAudience, "n-replay-1"); err != nil {
+	if _, err := f.link(ctx, accountA, "google", tok, "n-replay-1"); err != nil {
 		t.Fatalf("first link: %v", err)
 	}
 	// Same token bytes replayed for B: the nonce is already consumed.
-	if _, err := f.svc.LinkProvider(ctx, accountB, "google", tok, linkAudience, "n-replay-1"); !errors.Is(err, domain.ErrOIDCNonceReused) {
+	if _, err := f.link(ctx, accountB, "google", tok, "n-replay-1"); !errors.Is(err, domain.ErrOIDCNonceReused) {
 		t.Errorf("replayed nonce must be nonce-reused, got %v", err)
 	}
 	// Token bound to another nonce fails closed as mismatch.
 	tok2 := f.googleToken(t, "replay-sub-1", "", "n-other")
-	if _, err := f.svc.LinkProvider(ctx, accountB, "google", tok2, linkAudience, "n-wrong"); !errors.Is(err, domain.ErrOIDCNonceMismatch) {
+	if _, err := f.link(ctx, accountB, "google", tok2, "n-wrong"); !errors.Is(err, domain.ErrOIDCNonceMismatch) {
 		t.Errorf("nonce mismatch must fail closed, got %v", err)
 	}
 }
@@ -181,13 +190,13 @@ func TestUnlinkLastMethodRefused(t *testing.T) {
 
 	// Email-backed account: linking then unlinking one provider is allowed (email remains).
 	accountID := f.signup(t, "unlink-a@example.invalid", "482916")
-	if _, err := f.svc.LinkProvider(ctx, accountID, "google", f.googleToken(t, "unlink-sub-1", "", "n-unlink-1"), linkAudience, "n-unlink-1"); err != nil {
+	if _, err := f.link(ctx, accountID, "google", f.googleToken(t, "unlink-sub-1", "", "n-unlink-1"), "n-unlink-1"); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.svc.UnlinkProvider(ctx, accountID, "google"); err != nil {
 		t.Errorf("unlink with email remaining must succeed, got %v", err)
 	}
-	if _, err := f.svc.LinkProvider(ctx, accountID, "google", f.googleToken(t, "unlink-sub-1", "", "n-unlink-2"), linkAudience, "n-unlink-2"); err != nil {
+	if _, err := f.link(ctx, accountID, "google", f.googleToken(t, "unlink-sub-1", "", "n-unlink-2"), "n-unlink-2"); err != nil {
 		t.Fatal(err)
 	}
 	// Unknown binding refuses as not-linked, not as last-method.
@@ -200,11 +209,12 @@ func TestUnlinkLastMethodRefused(t *testing.T) {
 	store := f.svc.Store.(*MemStore)
 	store.mu.Lock()
 	store.accountsByID[bare.ID] = bare
-	store.mu.Unlock()
-	if err := f.svc.Store.LinkProvider(ctx, domain.ProviderLink{
+	err := store.linkProviderLocked(domain.ProviderLink{
 		AccountID: bare.ID, Provider: "google", Issuer: "https://accounts.google.com",
 		Subject: "bare-sub-1", LinkedAt: 1_800_000_000,
-	}); err != nil {
+	})
+	store.mu.Unlock()
+	if err != nil {
 		t.Fatal(err)
 	}
 	if err := f.svc.UnlinkProvider(ctx, bare.ID, "google"); !errors.Is(err, domain.ErrLastLoginMethod) {
@@ -222,10 +232,10 @@ func TestEmailOnlyNeverMerges(t *testing.T) {
 	accountB := f.signup(t, "same-mail-b@example.invalid", "111111")
 
 	// Same display email string on two different verified subjects: two distinct links, no merge.
-	if _, err := f.svc.LinkProvider(ctx, accountA, "google", f.googleToken(t, "mail-sub-a", "same@example.com", "n-mail-1"), linkAudience, "n-mail-1"); err != nil {
+	if _, err := f.link(ctx, accountA, "google", f.googleToken(t, "mail-sub-a", "same@example.com", "n-mail-1"), "n-mail-1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.LinkProvider(ctx, accountB, "google", f.googleToken(t, "mail-sub-b", "same@example.com", "n-mail-2"), linkAudience, "n-mail-2"); err != nil {
+	if _, err := f.link(ctx, accountB, "google", f.googleToken(t, "mail-sub-b", "same@example.com", "n-mail-2"), "n-mail-2"); err != nil {
 		t.Fatal(err)
 	}
 	ownerA, _, _ := f.svc.Store.FindProviderOwner(ctx, "google", "mail-sub-a")
@@ -234,7 +244,7 @@ func TestEmailOnlyNeverMerges(t *testing.T) {
 		t.Errorf("equal emails must not merge: owners %q/%q want %q/%q", ownerA, ownerB, accountA, accountB)
 	}
 	// Empty token never links by email.
-	if _, err := f.svc.LinkProvider(ctx, accountA, "google", "", linkAudience, "n-mail-3"); err == nil {
+	if _, err := f.link(ctx, accountA, "google", "", "n-mail-3"); err == nil {
 		t.Error("empty token must never link")
 	}
 }
@@ -253,7 +263,7 @@ func TestRotationRefusedWithDBParityNonces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.LinkProvider(ctx, accountID, "google", tok, linkAudience, "n-rot-1"); !errors.Is(err, domain.ErrOIDCUnknownIssuer) {
+	if _, err := f.link(ctx, accountID, "google", tok, "n-rot-1"); !errors.Is(err, domain.ErrOIDCUnknownIssuer) {
 		t.Errorf("rotated-away key must fail unknown-issuer, got %v", err)
 	}
 }

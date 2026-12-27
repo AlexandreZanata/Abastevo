@@ -13,13 +13,15 @@ const GROUPS: Record<string, string[]> = {
 };
 // Offered on the first screen and by the empty search, in this order.
 const QUICK = ['approvals', 'missions', 'running', 'fuels', 'expenses', 'employees'];
+// Offered on the first screen only to who has none of those (B-BR-EMP-865).
+const ALONE = 'audit';
 // Other words people use for a section.
 const FIND: Record<string, string> = {
   employees: 'pessoa equipe motorista convidar convite acesso', people: 'pessoa dados matrícula cnh', roles: 'acesso cargo permissão desligar suspender aparelho',
   delegations: 'férias substituto', structure: 'filial unidade equipe centro de custo', fleet: 'carro caminhão máquina placa hodômetro', vehicles: 'agenda reserva bloqueio baixa',
   suppliers: 'oficina posto', imports: 'excel csv', approvals: 'aprovar revisar pendência', missions: 'viagem planejar rota entrega', fuels: 'combustível diesel gasolina nota cupom',
   expenses: 'gasto nota recibo pedágio', checks: 'vistoria inspeção incidente avaria', ops: 'mapa gps ao vivo cerca', gps: 'gps rastreamento privacidade', maintenance: 'oficina conserto ordem de serviço estoque',
-  intel: 'relatório indicador alerta', consumption: 'km por litro média', budgets: 'limite saldo', exports: 'baixar planilha relatório agendar enviar', payables: 'pagar boleto fornecedor',
+  intel: 'relatório indicador alerta', audit: 'auditor registro alterações histórico quem mudou', consumption: 'km por litro média', budgets: 'limite saldo', exports: 'baixar planilha relatório agendar enviar', payables: 'pagar boleto fornecedor',
   connections: 'integração api chave', support: 'ajuda', subscription: 'plano assinatura cobrança', data: 'exportar excluir privacidade lgpd', agreements: 'posto convênio desconto autorização',
 };
 
@@ -70,6 +72,7 @@ export function mountSections(doc: Document, browser: Window) {
     if (ready && !current) home.setAttribute('aria-current', 'page'); else home.removeAttribute('aria-current');
     const rows = [...shortcuts.children] as HTMLElement[];
     for (const row of rows) row.hidden = entries.get(row.dataset.section!)!.link.hidden;
+    for (const row of rows) if (row.dataset.section === ALONE && rows.some(other => other !== row && !other.hidden)) row.hidden = true;
     el('overview-quick').hidden = rows.every(row => row.hidden);
   }
   function focus(title: HTMLElement): void {
@@ -91,7 +94,7 @@ export function mountSections(doc: Document, browser: Window) {
   }
   const requested = () => browser.location.hash.slice(1);
   home.onclick = event => { event.preventDefault(); show(''); };
-  for (const id of QUICK) {
+  for (const id of [...QUICK, ALONE]) {
     const entry = entries.get(id);
     if (!entry) continue;
     const row = doc.createElement('li'), open = doc.createElement('button');

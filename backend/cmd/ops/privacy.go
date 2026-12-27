@@ -20,6 +20,7 @@ import (
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	privacydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
 	trustadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trust/adapters"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
@@ -158,18 +159,7 @@ func privacyReplay(r replayArgs, getenv func(string) string) error {
 	registrar := identityadapters.NewRegistrar(raw)
 	var deleteObject func(ctx context.Context, key, namespace string) error
 	if cfg.R2 != nil {
-		creds := evidencestorage.Credentials{AccessKeyID: cfg.R2.AccessKeyID, SecretAccessKey: cfg.R2.SecretAccessKey}
-		endpoint, bucket, region := cfg.R2.Endpoint, cfg.R2.Bucket, cfg.R2.Region
-		deleteObject = func(ctx context.Context, key, namespace string) error {
-			pre, err := evidencestorage.PresignDELETE(evidencestorage.PresignInput{
-				Endpoint: endpoint, Bucket: bucket, Key: key, Namespace: namespace,
-				TTL: 5 * time.Minute, Region: region, Now: time.Now(),
-			}, creds)
-			if err != nil {
-				return err
-			}
-			return evidencestorage.Delete(ctx, httpClientForOps(), pre.URL)
-		}
+		deleteObject = removeFrom(cfg.R2)
 	} else {
 		fmt.Fprintln(os.Stderr, "warning: storage not configured; replay marks database rows, orphaned bytes need a worker pass")
 	}
@@ -217,6 +207,17 @@ func privacyReplay(r replayArgs, getenv func(string) string) error {
 		report.ObsUnlinked, report.VotesUnlinked, report.KeysRecomputed,
 		report.SessionsPurged, report.ObjectsPurged, report.TrainingRevoked, report.TrainingPurged, report.TrustUnlinked, report.ArchivesPurged)
 	return nil
+}
+
+// removeFrom removes the files of an erased contributor. As in the worker, a
+// file counts as removed only when the storage answers that it is absent.
+func removeFrom(r2 *config.R2Config) func(ctx context.Context, key, namespace string) error {
+	return func(ctx context.Context, key, namespace string) error {
+		in := evidencestorage.PresignInput{Endpoint: r2.Endpoint, Bucket: r2.Bucket, Key: key, Namespace: namespace,
+			TTL: 5 * time.Minute, Region: r2.Region, Now: time.Now()}
+		cred := evidencestorage.Credentials{AccessKeyID: r2.AccessKeyID, SecretAccessKey: r2.SecretAccessKey}
+		return evidencestorage.DeleteConfirmed(ctx, httpClientForOps(), in, cred)
+	}
 }
 
 // httpClientForOps bounds operator-side storage calls.

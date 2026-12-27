@@ -1,0 +1,20 @@
+<resources>
+    <string name="discount_open">Meine Rabatte vergleichen</string>
+    <string name="discount_help">Nur geladene ANP-Preise. An der Zapfsäule prüfen. Rabatte bleiben auf diesem Gerät. Umweg je Tankstelle für den Vergleich eingeben.</string>
+    <string name="discount_payment">Zahlungsart</string>
+    <string name="discount_here">Diese Tankstelle</string>
+    <string name="discount_brand">Marke %1$s</string>
+    <string name="discount_flat">Centavos pro Liter</string>
+    <string name="discount_percent">Prozent</string>
+    <string name="discount_expiry">Gültig bis (JJJJ-MM-TT)</string>
+    <string name="discount_add">Rabatt speichern</string>
+    <string name="discount_remove">Entfernen %1$s · %2$s · %3$s</string>
+    <string name="discount_price">Mit Ihrem Rabatt · %1$s</string>
+    <string name="discount_net">Nach Umweg · %1$s</string>
+    <string name="discount_edit">Rabatte und Umweg</string>
+    <string name="discount_invalid">Betrag und Gültigkeit prüfen</string>
+    <string name="discount_apply">Strecke übernehmen</string>
+    <string name="discount_agreement">Partnervertrag</string>
+    <string name="discount_bad_distance">Gültige Strecke eingeben oder Feld leeren</string>
+    <string name="discount_distance">Zusatzstrecke · %1$s km</string>
+</resources>

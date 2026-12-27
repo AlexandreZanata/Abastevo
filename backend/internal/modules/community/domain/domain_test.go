@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"errors"
 	"go/parser"
 	"go/token"
 	"os"
@@ -151,6 +152,37 @@ func TestInvalidAmountUnitConditionSupersedes(t *testing.T) {
 				t.Error("invalid observation accepted")
 			}
 		})
+	}
+}
+
+// The qualifier is part of the stored price key, so the fact is bounded here
+// too. Both sides follow one rule: edit both or neither.
+func TestNewObservationBoundsTheQualifierLikeTheKernel(t *testing.T) {
+	p := validParams()
+	p.ConditionKind = "CASH"
+	if obs, _, err := NewObservation(p); err != nil || obs.QualifierKey != "" {
+		t.Errorf("missing qualifier = %q, %v; it stays pending classification", obs.QualifierKey, err)
+	}
+	for _, c := range []struct {
+		name, id string
+		valid    bool
+	}{
+		{"uuid", "123e4567-e89b-12d3-a456-426614174000", true},
+		{"longest", strings.Repeat("q", 128), true},
+		{"129 bytes", strings.Repeat("q", 129), false},
+		{"129 bytes in fewer characters", strings.Repeat("ã", 64) + "q", false},
+		{"control character", "a\x00b", false},
+		{"invalid UTF-8", "a\xffb", false},
+		{"blank", "  ", false},
+	} {
+		p.Qualifier = c.id
+		obs, _, err := NewObservation(p)
+		if c.valid && (err != nil || obs.QualifierKey != c.id) || !c.valid && !errors.Is(err, ErrInvalidObservation) {
+			t.Errorf("%s: qualifier = %q, %v", c.name, obs.QualifierKey, err)
+		}
+		if _, err := kernel.ParseCondition("CASH", &c.id); (err == nil) != c.valid {
+			t.Errorf("%s: the kernel answers %v", c.name, err)
+		}
 	}
 }
 

@@ -17,6 +17,8 @@ class MapViewModelTest {
         var center: MapCenter? = MapCenter(-25.43, -49.28)
         var camera: MapCamera? = null
         var labelsVisibleCalls = mutableListOf<Boolean>()
+        var guiding = false
+        override fun isGuiding(): Boolean = guiding
         var recenterResult = true
         var startMyLocationCalls = 0
         var stopMyLocationCalls = 0
@@ -105,6 +107,35 @@ class MapViewModelTest {
         vm.onPermissionState(fine = true, coarse = true, deniedForever = false)
         vm.onRecenter()
         assertEquals(1, engine.startMyLocationCalls)
+    }
+
+    @Test fun `guidance frames and late recenter fixes never replace the browsing camera on stop`() {
+        val browse = MapCamera(1.0, 1.0, 12)
+        val road = MapCamera(2.0, 2.0, 17)
+        val store = FakeStore(browse)
+        val engine = FakeEngine().apply { recenterResult = false }
+        val vm = MapViewModel(engine, store)
+        vm.onEngineReady()
+        vm.onPermissionState(fine = true, coarse = true, deniedForever = false)
+        vm.onRecenter()
+        engine.guiding = true
+        engine.camera = road
+        engine.onFix!!.invoke(MapCenter(2.0, 2.0))
+        vm.onRecenter()
+        vm.setViewport(2.0, 2.0, 17)
+        vm.syncCameraFromEngine()
+        vm.onHostStop()
+        assertEquals(browse, store.camera)
+        assertEquals(browse, vm.state.value.camera)
+        assertEquals(1, engine.recenterCalls)
+        assertEquals(1, engine.stopMyLocationCalls)
+        assertTrue(engine.guiding)
+
+        engine.guiding = false
+        val next = MapCamera(3.0, 3.0, 15)
+        engine.camera = next
+        vm.onHostStop()
+        assertEquals(next, store.camera)
     }
 
     @Test fun `leaving the screen stops location updates`() {

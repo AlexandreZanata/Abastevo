@@ -16,6 +16,7 @@ import (
 	quality "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/quality"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters/prepared"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/domain"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/jackc/pgx/v5"
 )
@@ -39,6 +40,7 @@ func TestFileImportIntegrityReplayAndCleanup(t *testing.T) {
 	fetches, prepares, guards, leases := 0, 0, 0, 0
 	staleGuard := false
 	cleanupFailure := false
+	empty := false
 	im := FileImport{Pool: p, Publish: adapters.NewPublisher(p), Serial: func(ctx context.Context, run func(context.Context) error) error { leases++; return run(ctx) }, Fetch: func(context.Context, string) (FileArtifact, error) {
 		fetches++
 		filename := filepath.Join(root, "input.zip")
@@ -58,6 +60,10 @@ func TestFileImportIntegrityReplayAndCleanup(t *testing.T) {
 		b, e := fakePrepare(strings.Repeat("e", 64))(nil)
 		b.MemberSHA256 = strings.Repeat("a", 64)
 		b.MemberBytes = 10
+		if empty {
+			b.Assays, b.Links, b.Counts = nil, nil, domain.Counts{Input: 5, Quarantined: 5}
+			b.ManifestHash = strings.Repeat("9", 64)
+		}
 		b.Guard = func(context.Context, pgx.Tx) error {
 			guards++
 			if staleGuard {
@@ -88,6 +94,12 @@ func TestFileImportIntegrityReplayAndCleanup(t *testing.T) {
 	if e := im.Handle(context.Background(), job); e != nil {
 		t.Fatal("cleanup-failure retry did not converge", e)
 	}
+	// B-BR-PMQC-01: a month whose rows were all set aside replaces nothing.
+	empty = true
+	if e := im.Handle(context.Background(), job); e == nil || !strings.Contains(e.Error(), "empty: no row of the file could be used") {
+		t.Fatal("empty month accepted", e)
+	}
+	empty = false
 	raw = []byte("changed remote archive")
 	if e := im.Handle(context.Background(), job); e == nil {
 		t.Fatal("changed source resurrected old payload")

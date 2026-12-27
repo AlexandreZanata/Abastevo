@@ -7,4 +7,5 @@
     <string name="map_route_denied">Location permission denied. Edit the route to choose a starting point.</string>
     <string name="map_route_invalid">Choose a valid origin and a different destination.</string>
     <string name="map_route_missing">This route needs more offline maps. Connect to download them.</string>
+    <string name="map_route_choose_origin">Edit the route to choose a starting point, or use your current position.</string>
 </resources>

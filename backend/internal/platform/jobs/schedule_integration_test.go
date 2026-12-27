@@ -96,3 +96,38 @@ func TestCoalescedScheduleWaitsForTheLiveJob(t *testing.T) {
 		t.Fatalf("rows after the work ended = %d, want 3", got)
 	}
 }
+
+// A daily job that needs what the night leaves starts later in the day, once, also
+// when the worker was away at that hour.
+func TestDailyScheduleWaitsForItsHour(t *testing.T) {
+	_, pool := freshQueue(t)
+	s := NewScheduler(pool, []Schedule{{
+		Name: "check", Kind: "check", Version: 1, Interval: 24 * time.Hour, NotBefore: 11 * time.Hour, Enabled: true,
+		Build: func(string) map[string]any { return map[string]any{} },
+	}})
+	for _, tc := range []struct {
+		at   string
+		jobs int
+	}{
+		{"2026-12-24T00:00:00Z", 0},
+		{"2026-12-24T10:59:59Z", 0},
+		{"2026-12-24T11:00:00Z", 1},
+		{"2026-12-24T23:59:59Z", 1},
+		{"2026-12-25T07:00:00Z", 1},
+		{"2026-12-25T20:00:00-03:00", 2},
+		{"2026-12-25T23:00:00-03:00", 2},
+	} {
+		at, err := time.Parse(time.RFC3339, tc.at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.now = func() time.Time { return at }
+		if _, err := s.Tick(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		var count int
+		if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM job_queue`).Scan(&count); err != nil || count != tc.jobs {
+			t.Errorf("at %s: %d jobs, want %d (%v)", tc.at, count, tc.jobs, err)
+		}
+	}
+}

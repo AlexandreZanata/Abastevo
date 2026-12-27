@@ -25,12 +25,16 @@ type fakeDocuments struct {
 	mu     sync.Mutex
 	stored map[string][]byte
 	reads  int
+	during func() // what happens while the storage answers
 }
 
 func (f *fakeDocuments) Get(_ context.Context, key string) ([]byte, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reads++
+	if f.during != nil {
+		f.during()
+	}
 	body, ok := f.stored[key]
 	if !ok {
 		return nil, errors.New("absent")
@@ -163,6 +167,37 @@ func TestStationClaims_BO30_BO31_QueueDetailAndDocument(t *testing.T) {
 	p.refused(reader, "POST", list+"/"+claimID(3)+"/documents/"+proofID(3), reason, 403, "admin.forbidden")
 	if docs.reads != reads {
 		t.Fatal("storage was read before the permission")
+	}
+}
+
+// The document is checked again when the opening is written: one that stopped
+// being available while the storage answered is not shown (B-BR-BO-31).
+func TestStationClaims_BO31_DocumentThatEndsWhileItIsRead(t *testing.T) {
+	p, docs := newStations(t)
+	p.request(docs, 1, station, registeredCNPJ, 5)
+	who := p.employee("Análise", "", "claims.read", "claims.documents")
+	open, reason := "/v1/admin/station-claims/"+claimID(1)+"/documents/"+proofID(1), map[string]any{"reason": "análise do pedido"}
+	opened := `SELECT count(*)::text FROM admin_audit_events WHERE action='admin.station-claim.document'`
+	p.key = "77777777-0000-4000-8000-000000000002"
+	for what, change := range map[string]struct{ end, restore string }{
+		"expired":  {`UPDATE claim_proofs SET expires_at=now()-interval '1 second' WHERE id=$1`, `UPDATE claim_proofs SET expires_at=now()+interval '1 hour' WHERE id=$1`},
+		"rejected": {`UPDATE claim_proofs SET status='rejected' WHERE id=$1`, `UPDATE claim_proofs SET status='received' WHERE id=$1`},
+	} {
+		reads := docs.reads
+		docs.during = func() { p.exec(change.end, proofID(1)) }
+		w := p.send(who, "POST", open, reason)
+		if w.Code != 404 || !strings.Contains(w.Body.String(), "admin.not-found") || strings.Contains(w.Body.String(), "%PDF") || docs.reads != reads+1 {
+			t.Errorf("%s while it was read: %d %q after %d reads", what, w.Code, w.Body, docs.reads-reads)
+		}
+		if got := p.scan(opened); got != "0" {
+			t.Errorf("%s while it was read: %s openings in the audit", what, got)
+		}
+		p.exec(change.restore, proofID(1))
+	}
+	// The refusals spent nothing: the same key opens the available document.
+	docs.during = nil
+	if w := p.send(who, "POST", open, reason); w.Code != 200 || w.Body.String() != "%PDF-1.7 documento 1" || p.scan(opened) != "1" {
+		t.Fatalf("available document: %d %q", w.Code, w.Body)
 	}
 }
 

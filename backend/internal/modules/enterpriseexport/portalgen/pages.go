@@ -52,6 +52,9 @@ func (g *generator) newBase(spec pageSpec) pageBase {
 	if g.siteURL != "" && spec.Route != "" {
 		base.Canonical = g.siteURL + spec.Route
 		base.OGImage = g.siteURL + ogImagePath
+		if spec.Facts.Family == familyState || spec.Facts.Family == familyFuel {
+			base.OGImage = g.siteURL + "/assets/social/precos-" + strings.TrimSuffix(strings.TrimPrefix(spec.Route, "/precos/"), "/") + ".png"
+		}
 	}
 	// Marshalling maps of strings and numbers cannot fail; a page without a
 	// canonical simply carries no structured data.
@@ -206,7 +209,7 @@ func (g *generator) generateStates(summaries []analytics.Summary, rankings []ana
 		}
 		noData := []municipalityLink{}
 		for _, code := range sortedKeys(g.cities) {
-			if city := g.cities[code]; !city.HasData && city.UF == uf {
+			if city := g.cities[code]; !city.HasData && city.UF == uf && len(city.Stations) > 0 {
 				noData = append(noData, municipalityLink{Code: code, Name: city.Name, UF: uf, Href: city.Route, Stations: len(city.Stations)})
 			}
 		}
@@ -437,7 +440,7 @@ func (g *generator) prepareStations(ordered []enterpriseexport.Station, prices m
 		facts := stationIndexFacts(station, prices[station.StationID], revisions, recent)
 		entry := stationEntry{
 			station: station, name: stationDisplayTitle(station.DisplayName), city: stationMunicipalityName(station), facts: facts,
-			indexable: pageIndexable(indexFacts{Family: familyStation, RecentOfficialPrice: facts.RecentOfficialPrice, CompleteAddress: facts.CompleteAddress}),
+			indexable: pageIndexable(facts.index()),
 		}
 		if !knownUF(station.State) {
 			entry.city = ""
@@ -606,7 +609,7 @@ func (g *generator) generateStations(snapshot enterpriseexport.Snapshot, station
 		data := stationPage{
 			pageBase: g.newBase(pageSpec{
 				Route: "/postos/" + station.StationID + "/",
-				Facts: indexFacts{Family: familyStation, RecentOfficialPrice: entry.facts.RecentOfficialPrice, CompleteAddress: entry.facts.CompleteAddress},
+				Facts: entry.facts.index(),
 				Title: entry.name, HeadTitle: entry.headTitle, Description: entry.description,
 				Active: "consultar", Crumbs: crumbs, LastMod: lastMod,
 			}),

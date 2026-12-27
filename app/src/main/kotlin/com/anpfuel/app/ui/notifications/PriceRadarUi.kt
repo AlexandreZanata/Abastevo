@@ -14,7 +14,6 @@ import androidx.compose.material.icons.outlined.LocalGasStation
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -43,9 +42,10 @@ import com.anpfuel.app.notification.WeeklyAlertAccess
 import com.anpfuel.app.ui.accessibility.headingSemantics
 import com.anpfuel.app.ui.accessibility.liveRegionSemantics
 import com.anpfuel.app.ui.components.FuelProductSelectorButton
-import com.anpfuel.app.ui.components.FuelProductSelectorDialog
+import com.anpfuel.app.ui.components.FuelProductSelectorSheet
 import com.anpfuel.app.ui.components.SettingsRow
 import com.anpfuel.app.ui.designsystem.Button
+import com.anpfuel.app.ui.designsystem.ModalBottomSheet
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.roadcost.CityField
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
@@ -226,7 +226,7 @@ private fun FuelField(draft: RadarDraft, onSelect: (FuelProduct) -> Unit) {
         FuelProductSelectorButton(draft.fuel, { selecting = true }, Modifier.testTag("radar-fuel"), enabled = !draft.busy)
     }
     if (selecting) {
-        FuelProductSelectorDialog(draft.fuel, { selecting = false; onSelect(it) }, { selecting = false }, products = PriceRadarRule.FUELS)
+        FuelProductSelectorSheet(draft.fuel, { selecting = false; onSelect(it) }, { selecting = false }, products = PriceRadarRule.FUELS)
     }
 }
 

@@ -1,0 +1,5 @@
+<resources>
+    <string name="map_pins_edition">Station map · %1$s · ANP, IBGE, © OpenStreetMap (ODbL)</string>
+    <string name="map_pins_offline">Offline station map · %1$s · ANP, IBGE, © OpenStreetMap (ODbL)</string>
+    <string name="map_pins_unavailable">Station map unavailable for this state.</string>
+</resources>

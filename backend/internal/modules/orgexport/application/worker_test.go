@@ -31,7 +31,7 @@ type fakeWorkerStore struct {
 	retireErr   error
 	deleted     []domain.Object
 	stealLease  bool
-	// checked are the read permissions each requester re-check received.
+	// checked are the data permissions each requester re-check received.
 	checked []permissions.Permission
 }
 
@@ -64,9 +64,9 @@ func (s *fakeWorkerStore) fenced(c app.Claim) error {
 	}
 	return nil
 }
-func (s *fakeWorkerStore) CheckRequester(_ context.Context, _ kernel.OrgScope, _ app.Claim, read permissions.Permission) error {
+func (s *fakeWorkerStore) CheckRequester(_ context.Context, _ kernel.OrgScope, _ app.Claim, needs []permissions.Permission) error {
 	s.events.add("check")
-	s.checked = append(s.checked, read)
+	s.checked = append(s.checked, needs...)
 	return s.rightsErr
 }
 func (s *fakeWorkerStore) Provisional(_ context.Context, _ kernel.OrgScope, c app.Claim, o domain.Object) error {

@@ -275,7 +275,7 @@ func (s *Store) RecordDecisionTx(ctx context.Context, tx pgx.Tx, d domain.Decisi
 	if err != nil {
 		return err
 	}
-	if _, err = q.AppendDecision(ctx, community.AppendDecisionParams{ID: id, ObservationID: uid, Sequence: d.Sequence, ToState: d.ToState, ReasonCodes: append([]string{}, d.ReasonCodes...), PolicyVersion: d.PolicyVersion, OccurredAt: pgTime(d.OccurredAt), ActorRef: d.Actor}); err != nil {
+	if _, err = q.AppendDecision(ctx, community.AppendDecisionParams{ID: id, ObservationID: uid, Sequence: d.Sequence, ToState: d.ToState, ReasonCodes: append([]string{}, d.ReasonCodes...), PolicyVersion: d.PolicyVersion, OccurredAt: pgTime(d.OccurredAt), ActorRef: d.Actor, CaseRef: d.CaseRef, CommandRef: d.CommandRef}); err != nil {
 		return err
 	}
 	return s.noticeDecision(ctx, q, tx, uid, d)
@@ -363,6 +363,8 @@ func (s *Store) Decisions(ctx context.Context, id string) ([]domain.Decision, er
 			PolicyVersion: row.PolicyVersion,
 			OccurredAt:    row.OccurredAt.Time,
 			Actor:         row.ActorRef,
+			CaseRef:       row.CaseRef,
+			CommandRef:    row.CommandRef,
 		})
 	}
 	return out, nil

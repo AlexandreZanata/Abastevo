@@ -37,7 +37,7 @@ func fixture() ([]enterpriseexport.Station, []enterpriseexport.Revision, []enter
 	stations := []enterpriseexport.Station{
 		{StationID: stA, DisplayName: "Posto Alfa", CNPJ: "04218406000104", State: "SP", MunicipalityCode: "3550308", OperationStatus: "active", LocationQuality: "reviewed", Address: address},
 		{StationID: stB, DisplayName: "Posto Beta", CNPJ: "11222333000181", State: "SP", MunicipalityCode: "3550308", OperationStatus: "active", LocationQuality: "unknown"},
-		{StationID: stE, DisplayName: "Posto Gama", CNPJ: "11444777000161", State: "SP", MunicipalityCode: "3550308", OperationStatus: "suspended", LocationQuality: "unknown"},
+		{StationID: stE, DisplayName: "Posto Gama", CNPJ: "11444777000161", State: "SP", MunicipalityCode: "3550308", OperationStatus: "active", LocationQuality: "unknown"},
 		{StationID: stF, DisplayName: "Posto Delta", State: "SP", MunicipalityCode: "3550308", OperationStatus: "active", LocationQuality: "unknown"},
 		{StationID: stG, DisplayName: "Posto Épsilon", State: "SP", MunicipalityCode: "3550308", OperationStatus: "active", LocationQuality: "unknown"},
 		{StationID: stC, DisplayName: "Posto MG", State: "MG", MunicipalityCode: "3106200", OperationStatus: "active", LocationQuality: "unknown"},
@@ -246,8 +246,8 @@ func TestGenerateFixturePages(t *testing.T) {
 		}
 		if row.ID == stE {
 			foundE = true
-			if !strings.Contains(row.StatusLabel, "Suspenso") {
-				t.Errorf("suspended shard row = %+v", row)
+			if !strings.Contains(row.StatusLabel, "Ativo") || row.Prices["ETHANOL"] != 3999 {
+				t.Errorf("station E shard row = %+v", row)
 			}
 		}
 	}
@@ -317,10 +317,8 @@ func TestGenerateFixturePages(t *testing.T) {
 			t.Errorf("station missing %q", want)
 		}
 	}
-	suspended := readPortal(t, out, "postos/"+stE+"/index.html")
-	if !strings.Contains(suspended, "Suspenso (informado pela fonte)") ||
-		!strings.Contains(suspended, "R$ 3,999") {
-		t.Errorf("suspended station state missing")
+	if ethanol := readPortal(t, out, "postos/"+stE+"/index.html"); !strings.Contains(ethanol, "R$ 3,999") {
+		t.Errorf("station E without its ethanol price")
 	}
 	unlocated := readPortal(t, out, "postos/"+stD+"/index.html")
 	if !strings.Contains(unlocated, "Localização não informada") {

@@ -18,6 +18,9 @@ class NativeRouteScreenInstrumentedTest {
     private fun text(id:Int)=compose.activity.getString(id)
     @Test fun actualMapTabPlansOfflineWithoutLocationAndDisplaysNativePreview() {
         com.anpfuel.maps.engine.SharedPreferencesMapCameraStore(compose.activity).save(com.anpfuel.maps.engine.MapCamera(-25.43,-49.27,13))
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithContentDescription(text(R.string.nav_map), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
         compose.onNodeWithContentDescription(text(R.string.nav_map),useUnmergedTree=true).performClick()
         compose.waitUntil(45_000){MapEngineHolder.engine.isInitialized() && MapEngineHolder.engine.isRenderingReady()}
         compose.waitUntil(30_000) {
@@ -32,7 +35,7 @@ class NativeRouteScreenInstrumentedTest {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("native-route-open").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("native-route-open").performClick()
+        compose.onNodeWithTag("native-route-open").performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.map22_origin),substring=false).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.map22_latitude)).performTextInput("-25.4295")
         compose.onNodeWithText(text(R.string.map22_longitude)).performTextInput("-49.2719")

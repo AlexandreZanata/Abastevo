@@ -74,6 +74,8 @@ func NewBillingService(pool *pgxpool.Pool, cfg BillingConfig, cache *AuthCache) 
 		!validStripeHosted(cfg.PortalURL, "billing.stripe.com", "/p/login/", cfg.Live) {
 		return nil, ErrUnavailable
 	}
+	// A payment is recognised by its price and link, so each one names one plan.
+	seen := map[string]bool{}
 	for _, code := range []string{domain.PlanStarter, domain.PlanBusiness, domain.PlanScale} {
 		offer, ok := cfg.Offers[code]
 		plan, err := domain.LookupPlan(code)
@@ -81,6 +83,12 @@ func NewBillingService(pool *pgxpool.Pool, cfg BillingConfig, cache *AuthCache) 
 			!validStripeRef(offer.PriceID, "price_") || !validStripeRef(offer.PaymentLinkID, "plink_") ||
 			!validStripeHosted(offer.PaymentLinkURL, "buy.stripe.com", "/", cfg.Live) {
 			return nil, ErrUnavailable
+		}
+		for _, ref := range []string{offer.PriceID, offer.PaymentLinkID, offer.PaymentLinkURL} {
+			if seen[ref] {
+				return nil, ErrUnavailable
+			}
+			seen[ref] = true
 		}
 	}
 	return &BillingService{pool: pool, cfg: cfg, authCache: cache, now: time.Now}, nil
@@ -262,12 +270,9 @@ func (b *BillingService) Webhook(w http.ResponseWriter, r *http.Request) {
 	event, err := webhook.ConstructEventWithOptions(raw, sigs[0], b.cfg.WebhookSecret, webhook.ConstructEventOptions{
 		Tolerance: stripeTol,
 	})
-	if err != nil || event.APIVersion != stripe.APIVersion || !validStripeRef(event.ID, "evt_") || event.Data == nil {
+	if err != nil || event.APIVersion != stripe.APIVersion || event.Account != "" || !validStripeRef(event.ID, "evt_") ||
+		event.Livemode != b.cfg.Live || event.Created <= 0 || event.Created > b.now().Add(stripeTol).Unix() || event.Data == nil {
 		w.WriteHeader(http.StatusBadRequest)
-		return
-	}
-	if event.Livemode != b.cfg.Live {
-		w.WriteHeader(http.StatusOK)
 		return
 	}
 	if err := b.ingestEvent(r.Context(), event, raw); err != nil {
@@ -469,11 +474,24 @@ func (b *BillingService) handleCheckoutCompleted(ctx context.Context, tx pgx.Tx,
 	if err != nil {
 		return exception("UNBOUND_REFERENCE")
 	}
+	// The owner comes first, as in every deletion: a deletion under way is
+	// waited for, and a later one waits and then sees this renewal (UC-API-08).
+	owner, err := tx.Exec(ctx, `
+		SELECT 1 FROM accounts
+		WHERE id = (SELECT account_id FROM commercial_api_checkouts WHERE id = $1 AND live = $2)
+		  AND status <> 'deleted'
+		FOR SHARE
+	`, cID, b.cfg.Live)
+	if err != nil {
+		return nil, err
+	}
 	var bound []byte
 	var archived bool
+	var planCode, paymentLink string
 	err = tx.QueryRow(ctx, `
-		SELECT session_digest, archived FROM commercial_api_checkouts WHERE id = $1 AND live = $2 FOR UPDATE
-	`, cID, b.cfg.Live).Scan(&bound, &archived)
+		SELECT session_digest, archived, plan_code, payment_link
+		FROM commercial_api_checkouts WHERE id = $1 AND live = $2 FOR UPDATE
+	`, cID, b.cfg.Live).Scan(&bound, &archived, &planCode, &paymentLink)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return exception("UNBOUND_REFERENCE")
@@ -487,6 +505,13 @@ func (b *BillingService) handleCheckoutCompleted(ctx context.Context, tx pgx.Tx,
 		// The buyer paid an older link after choosing another plan. The
 		// payment never changes the current choice on its own.
 		return exception("UNBOUND_REFERENCE")
+	case owner.RowsAffected() != 1:
+		// The owner deleted the account after opening the link.
+		return exception("UNBOUND_REFERENCE")
+	case sess.Status != stripe.CheckoutSessionStatusComplete || sess.PaymentStatus != stripe.CheckoutSessionPaymentStatusPaid ||
+		sess.Mode != stripe.CheckoutSessionModeSubscription || sess.Currency != stripe.CurrencyBRL ||
+		sess.AmountTotal != b.cfg.Offers[planCode].PriceCentavos || sess.PaymentLink == nil || sess.PaymentLink.ID != paymentLink:
+		return nil, errBillingReview
 	}
 	if _, err := tx.Exec(ctx, `
 		UPDATE commercial_api_checkouts
@@ -512,22 +537,28 @@ func (b *BillingService) handleSubscription(ctx context.Context, tx pgx.Tx, even
 		return nil, nil
 	}
 	state := "processing"
-	prec := 1
+	prec := 0
 	switch sub.Status {
 	case stripe.SubscriptionStatusActive, stripe.SubscriptionStatusTrialing:
 		state = "active"
-		prec = 2
-	case stripe.SubscriptionStatusPastDue, stripe.SubscriptionStatusUnpaid:
+		prec = 10
+	case stripe.SubscriptionStatusPastDue, stripe.SubscriptionStatusUnpaid, stripe.SubscriptionStatusPaused:
 		state = "past_due"
-		prec = 3
-	case stripe.SubscriptionStatusCanceled:
+		prec = 20
+	case stripe.SubscriptionStatusCanceled, stripe.SubscriptionStatusIncompleteExpired:
 		state = "cancelled"
-		prec = 4
+		prec = 30
+	}
+	cancelling := sub.CancelAtPeriodEnd || sub.CancelAt != 0
+	if cancelling {
+		prec++
 	}
 	subDig := hashID("sub", sub.ID)
 	custDig := hashID("customer", sub.Customer.ID)
+	// Precedence orders the facts of one second. A cancelled subscription is
+	// over: Stripe sells the next one under another ID.
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO commercial_api_contracts (subscription_digest, customer_digest, price_id, plan_code, state, cancelling, observed, precedence)
+		INSERT INTO commercial_api_contracts AS c (subscription_digest, customer_digest, price_id, plan_code, state, cancelling, observed, precedence)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		ON CONFLICT (subscription_digest) DO UPDATE
 		SET price_id = EXCLUDED.price_id,
@@ -536,8 +567,9 @@ func (b *BillingService) handleSubscription(ctx context.Context, tx pgx.Tx, even
 		    cancelling = EXCLUDED.cancelling,
 		    observed = EXCLUDED.observed,
 		    precedence = EXCLUDED.precedence
-		WHERE (EXCLUDED.observed, EXCLUDED.precedence) >= (commercial_api_contracts.observed, commercial_api_contracts.precedence)
-	`, subDig, custDig, priceID, offer.PlanCode, state, sub.CancelAtPeriodEnd || sub.CancelAt != 0, event.Created, prec); err != nil {
+		WHERE c.customer_digest = EXCLUDED.customer_digest AND c.state <> 'cancelled'
+		  AND (c.observed, c.precedence) < (EXCLUDED.observed, EXCLUDED.precedence)
+	`, subDig, custDig, priceID, offer.PlanCode, state, cancelling, event.Created, prec); err != nil {
 		return nil, err
 	}
 	return subDig, nil
@@ -621,6 +653,8 @@ func (b *BillingService) handleRefund(ctx context.Context, tx pgx.Tx, event stri
 
 // handleDispute suspends the paid term while a dispute is open or lost and
 // restores it only when the dispute closes in the merchant's favour.
+// The newest fact decides, so an opening after a close suspends the term again;
+// within one second the close is the later one.
 func (b *BillingService) handleDispute(ctx context.Context, tx pgx.Tx, event stripe.Event) ([]byte, error) {
 	var d stripe.Dispute
 	if err := jsonUnmarshal(event.Data.Raw, &d); err != nil {
@@ -636,10 +670,11 @@ func (b *BillingService) handleDispute(ctx context.Context, tx pgx.Tx, event str
 		INSERT INTO commercial_api_reversals AS r (intent_digest, disputed, dispute_observed, dispute_closed)
 		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (intent_digest) DO UPDATE SET
-		    disputed = CASE WHEN (r.dispute_closed, r.dispute_observed) < (EXCLUDED.dispute_closed, EXCLUDED.dispute_observed)
+		    disputed = CASE WHEN (r.dispute_observed, r.dispute_closed) < (EXCLUDED.dispute_observed, EXCLUDED.dispute_closed)
 		        THEN EXCLUDED.disputed ELSE r.disputed END,
-		    dispute_observed = GREATEST(r.dispute_observed, EXCLUDED.dispute_observed),
-		    dispute_closed = r.dispute_closed OR EXCLUDED.dispute_closed
+		    dispute_closed = CASE WHEN (r.dispute_observed, r.dispute_closed) < (EXCLUDED.dispute_observed, EXCLUDED.dispute_closed)
+		        THEN EXCLUDED.dispute_closed ELSE r.dispute_closed END,
+		    dispute_observed = GREATEST(r.dispute_observed, EXCLUDED.dispute_observed)
 	`, intent, !won, event.Created, closed); err != nil {
 		return nil, err
 	}
@@ -684,18 +719,21 @@ func (b *BillingService) contractStatus(ctx context.Context, db rowQuerier, cID 
 	if err != nil {
 		return domain.AccessStatus{}, ErrUnavailable
 	}
+	// A renewal can be paid before its period starts; the term in force is the
+	// last one that has started.
+	now := b.now().UTC()
 	var start, end pgtype.Timestamptz
 	var amount, refunded int64
 	err = db.QueryRow(ctx, `
 		SELECT i.starts_at, i.ends_at, t.amount, t.refunded
 		FROM commercial_api_paid_terms t
 		JOIN commercial_api_invoices i ON i.invoice_digest = t.invoice_digest
-		WHERE t.checkout_id = $1
-		ORDER BY i.ends_at DESC
+		WHERE t.checkout_id = $1 AND i.starts_at <= $2
+		ORDER BY i.starts_at DESC
 		LIMIT 1
-	`, cID).Scan(&start, &end, &amount, &refunded)
+	`, cID, now).Scan(&start, &end, &amount, &refunded)
 	if errors.Is(err, pgx.ErrNoRows) {
-		// The contract is known but no payment settled yet.
+		// The contract is known but no paid term has started yet.
 		if state == "active" {
 			state = "processing"
 		}
@@ -704,5 +742,5 @@ func (b *BillingService) contractStatus(ctx context.Context, db rowQuerier, cID 
 	if err != nil {
 		return domain.AccessStatus{}, ErrUnavailable
 	}
-	return domain.SubscriptionAccess(state, planCode, true, cancelling, start.Time.UTC(), end.Time.UTC(), refunded, amount, b.now().UTC()), nil
+	return domain.SubscriptionAccess(state, planCode, true, cancelling, start.Time.UTC(), end.Time.UTC(), refunded, amount, now), nil
 }

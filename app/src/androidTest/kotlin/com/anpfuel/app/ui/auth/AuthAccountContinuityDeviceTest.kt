@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -265,13 +266,17 @@ class AuthAccountContinuityDeviceTest {
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.KEY_ENTRY }
             compose.onNodeWithTag("account-key-entry").performScrollTo().performTextInput("synthetic-only-key")
             compose.onNodeWithTag("account-key-submit").performScrollTo().performClick()
+            compose.waitUntil(10_000L) { model.uiState.value.error == AuthUiError.InvalidKeyFormat }
+            assertEquals(AuthStep.KEY_ENTRY, model.uiState.value.step)
+            compose.onNodeWithTag("account-key-entry").performScrollTo().performTextReplacement(TEST_KEY)
+            compose.onNodeWithTag("account-key-submit").performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.AUTHENTICATED }
 
             showAccountScreen = true
             compose.waitForIdle()
             compose.onNodeWithText(text(R.string.auth_google)).performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.REAUTHENTICATION }
-            compose.onNodeWithTag("account-key-entry").performScrollTo().performTextInput("synthetic-only-key")
+            compose.onNodeWithTag("account-key-entry").performScrollTo().performTextInput(TEST_KEY)
             compose.onNodeWithTag("account-key-submit").performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.LINK_GOOGLE }
             gatewayOutcome = GoogleSignInResult.Selected("link-google-token", null)
@@ -288,6 +293,11 @@ class AuthAccountContinuityDeviceTest {
                 it.deleteEntry(sessionAlias)
             }
         }
+    }
+
+    private companion object {
+        // Valid shape only. No account or server outside this test uses the value.
+        val TEST_KEY = "abcd2345".repeat(4)
     }
 
     private class GoogleContinuityApi : AuthAccountApi {
@@ -308,7 +318,7 @@ class AuthAccountContinuityDeviceTest {
         }
 
         override fun loginWithKey(accountKey: String): AuthApiResult<KeyLogin> =
-            if (accountKey == "synthetic-only-key") AuthApiResult.Ok(KeyLogin(keySession, "Key Owner"))
+            if (accountKey == TEST_KEY) AuthApiResult.Ok(KeyLogin(keySession, "Key Owner"))
             else AuthApiResult.Err("key-invalid")
 
         override fun linkGoogle(session: PortableAuth.Session, idToken: String, rawNonce: String): AuthApiResult<Unit> {
@@ -381,11 +391,11 @@ class AuthAccountContinuityDeviceTest {
             assertEquals("Test Person", name)
             assertEquals("test@example.invalid", email)
             assertEquals("012345", code)
-            return AuthApiResult.Ok(IssuedAccountKey(session, name, "synthetic-only-key"))
+            return AuthApiResult.Ok(IssuedAccountKey(session, name, TEST_KEY))
         }
         override fun loginWithKey(accountKey: String): AuthApiResult<KeyLogin> {
             loginCalls++
-            return if (accountKey == "synthetic-only-key") AuthApiResult.Ok(KeyLogin(session, "Test Person"))
+            return if (accountKey == TEST_KEY) AuthApiResult.Ok(KeyLogin(session, "Test Person"))
             else AuthApiResult.Err("key-invalid")
         }
         override fun refresh(familyId: String, refreshToken: String) = AuthApiResult.Ok(session)

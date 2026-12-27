@@ -4,10 +4,13 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+import textwrap
 import unittest
 import re
 import os
 import datetime
+import signal
+import time
 
 ROOT = Path(__file__).resolve().parent
 
@@ -18,6 +21,22 @@ def obj_image(name):
     return re.search(r"^\s*image: (\S+)$",(ROOT / name).read_text(),re.M).group(1)
 
 class StagingManifests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # A throwaway pair: the job gets the public half, only "owner" can decrypt.
+        keys=tempfile.TemporaryDirectory()
+        cls.addClassCleanup(keys.cleanup)
+        cls.owner=Path(keys.name)/"owner"
+        cls.owner.mkdir(mode=0o700)
+        cls.addClassCleanup(subprocess.run,["gpgconf","--homedir",str(cls.owner),"--kill","all"])
+        gpg=["gpg","--batch","--quiet","--homedir",str(cls.owner)]
+        subprocess.run([*gpg,"--passphrase","","--quick-gen-key","backup-test","default","default","never"],check=True,capture_output=True)
+        cls.public_key=Path(keys.name)/"backup-public.asc"
+        cls.public_key.write_bytes(subprocess.check_output([*gpg,"--armor","--export"]))
+
+    def decrypted(self,path):
+        return subprocess.run(["gpg","--batch","--quiet","--homedir",str(self.owner),"--decrypt",str(path)],check=True,capture_output=True).stdout
+
     def test_registry_render_requires_offline_source_root(self):
         path=ROOT/"registry-sync-cronjob.yaml"
         keys=set(re.findall(r"\$\{([A-Z0-9_]+)\}",path.read_text()))
@@ -82,15 +101,18 @@ class StagingManifests(unittest.TestCase):
             env = {e["name"]: e.get("value") for e in container["env"]}
             self.assertEqual(env.get("ANPFUEL_R2_INTERNAL_ENDPOINT"), direct, container["name"])
 
-    def test_storage_answers_only_the_api_pod(self):
+    def test_storage_answers_only_the_api_pod_and_the_copy_job(self):
         # The storage left the API pod's loopback for the cluster network that
-        # neighbour projects share: only the API pod may open the S3 port.
+        # neighbour projects share: only the API pod and the Job that copies the
+        # files to another storage may open the S3 port.
         storage = obj("storage-deployment.yaml")["spec"]
         policy = obj("storage-networkpolicy.yaml")["spec"]
         self.assertEqual(policy["podSelector"], storage["selector"])
         self.assertEqual(policy["policyTypes"], ["Ingress"])
+        copy = obj("jobs/storage-copy-job.yaml")["spec"]["template"]["metadata"]["labels"]
+        self.assertEqual(copy, {"app": "abastevo-storage-copy"})
         self.assertEqual(policy["ingress"], [{
-            "from": [{"podSelector": obj("api-deployment.yaml")["spec"]["selector"]}],
+            "from": [{"podSelector": obj("api-deployment.yaml")["spec"]["selector"]}, {"podSelector": {"matchLabels": copy}}],
             "ports": [{"protocol": "TCP", "port": 9000}]}])
         pod = storage["template"]["spec"]
         self.assertFalse(pod["automountServiceAccountToken"])
@@ -100,6 +122,55 @@ class StagingManifests(unittest.TestCase):
         self.assertNotIn("envFrom", container)
         # Signatures carry the region, so the server must keep the live one.
         self.assertIn("MINIO_REGION_NAME", {e["name"] for e in container["env"]})
+
+    EXTERNAL_STORAGE=["ANPFUEL_STORAGE_"+n for n in ("ENDPOINT","BUCKET","REGION","ACCESS_KEY_ID","SECRET_ACCESS_KEY")]
+
+    def test_external_storage_is_off_without_its_secret(self):
+        # B-BR-M07: a missing Secret leaves the five variables unset and the files
+        # in the own storage. API and worker must use the same one.
+        for container in obj("api-deployment.yaml")["spec"]["template"]["spec"]["containers"]:
+            values=[e for e in container["env"] if e["name"].startswith("ANPFUEL_STORAGE_")]
+            self.assertEqual(values,[{"name":n,"valueFrom":{"secretKeyRef":{"name":"abastevo-object-storage","key":n,"optional":True}}} for n in self.EXTERNAL_STORAGE],container["name"])
+
+    def test_storage_copy_job_prepares_without_switching(self):
+        # It reads another Secret than the Deployment: with one Secret, any restart
+        # during the preparation would switch before the files were copied.
+        job=obj("jobs/storage-copy-job.yaml")
+        self.assertEqual((job["kind"],job["metadata"]),("Job",{"name":"abastevo-storage-copy","namespace":"abastevo-temp","labels":{"app":"abastevo-storage-copy"}}))
+        spec=job["spec"]
+        self.assertEqual(spec["backoffLimit"],0)
+        self.assertLessEqual(spec["activeDeadlineSeconds"],3600)
+        pod=spec["template"]["spec"]
+        self.assertEqual(pod["restartPolicy"],"Never")
+        self.assertFalse(pod["automountServiceAccountToken"])
+        self.assertEqual(pod["securityContext"],{"runAsNonRoot":True,"runAsUser":65532,"runAsGroup":65532,"seccompProfile":{"type":"RuntimeDefault"}})
+        # An interrupted check needs 20 s to remove its files.
+        self.assertGreaterEqual(pod["terminationGracePeriodSeconds"],30)
+        self.assertNotIn("volumes",pod)
+        [container]=pod["containers"]
+        self.assertEqual((container["image"],container["command"],container["args"]),("${API_IMAGE}",["/ops","storage"],["copy","--dry-run"]))
+        self.assertEqual(container["securityContext"],{"allowPrivilegeEscalation":False,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":True})
+        self.assertEqual(container["resources"]["limits"],{"cpu":"500m","memory":"512Mi"})
+        # Eight files of 20 MiB at a time, with room for what was not collected yet.
+        env={e["name"]:e for e in container["env"]}
+        self.assertEqual((env.pop("GOMAXPROCS")["value"],env.pop("GOMEMLIMIT")["value"]),("1","384MiB"))
+        # Two storages and nothing else: no database, payment or mail secret.
+        self.assertNotIn("envFrom",container)
+        [api]=[c for c in obj("api-deployment.yaml")["spec"]["template"]["spec"]["containers"] if c["name"]=="api"]
+        [inside]=[e for e in api["env"] if e["name"]=="ANPFUEL_R2_INTERNAL_ENDPOINT"]
+        self.assertEqual(env.pop("ANPFUEL_R2_INTERNAL_ENDPOINT"),inside)
+        own={"ANPFUEL_R2_"+n:{"name":"abastevo-temp-secrets","key":"ANPFUEL_R2_"+n} for n in ("ENDPOINT","BUCKET","ACCESS_KEY_ID","SECRET_ACCESS_KEY")}
+        own["ANPFUEL_R2_REGION"]={"name":"abastevo-temp-secrets","key":"ANPFUEL_R2_REGION","optional":True}
+        candidate={n:{"name":"abastevo-object-storage-candidate","key":n} for n in self.EXTERNAL_STORAGE}
+        self.assertEqual({n:e["valueFrom"]["secretKeyRef"] for n,e in env.items()},{**own,**candidate})
+
+    def test_web_tier_keeps_the_capability_its_binary_needs(self):
+        # The image gives /usr/bin/caddy a file capability, and Linux does not
+        # run such a program in a container that lacks it, on any port.
+        text=(ROOT/"web-deployment.yaml").read_text()
+        block=text.split("        securityContext:\n",1)[1].split("        terminationMessagePath:",1)[0]
+        lines=[line.strip() for line in block.splitlines() if not line.strip().startswith("#")]
+        self.assertEqual(lines,["allowPrivilegeEscalation: false","capabilities:","add:","- NET_BIND_SERVICE","drop:","- ALL","readOnlyRootFilesystem: true"])
 
     def test_rollout_keeps_serving_replica(self):
         spec=obj("api-deployment.yaml")["spec"]
@@ -126,6 +197,20 @@ class StagingManifests(unittest.TestCase):
             for k, entry in values.items():
                 self.assertEqual(entry, {"name":k, "valueFrom":{"secretKeyRef":{
                     "name":"abastevo-pauta", "key":k, "optional":True}}})
+
+    def test_the_defence_is_off_without_its_secret_and_only_the_worker_holds_ai_keys(self):
+        # A missing Secret leaves the variables unset, which means off. The API
+        # answers the public, so it never receives a key of an AI provider.
+        pod=obj("api-deployment.yaml")["spec"]["template"]["spec"]
+        expected={
+            "api":{n:"abastevo-defense" for n in ("ANPFUEL_DEFENSE_MODE","ANPFUEL_DEFENSE_POLICY","ANPFUEL_DEFENSE_EXEMPT")},
+            "worker":{"ANPFUEL_DEFENSE_MODE":"abastevo-defense","ANPFUEL_MONITORING_WEBHOOK":"abastevo-monitoring",
+                      **{n:"abastevo-defense-ai" for n in ("ANPFUEL_DEFENSE_AI_PROVIDERS","ANPFUEL_DEFENSE_AI_KEY","ANPFUEL_DEFENSE_AI_KEY_2")}}}
+        for container in pod["containers"]:
+            values={e["name"]:e for e in container["env"] if e["name"].startswith(("ANPFUEL_DEFENSE_","ANPFUEL_MONITORING_"))}
+            self.assertEqual(set(values),set(expected[container["name"]]))
+            for name,secret in expected[container["name"]].items():
+                self.assertEqual(values[name],{"name":name,"valueFrom":{"secretKeyRef":{"name":secret,"key":name,"optional":True}}})
 
     def test_runtime_login_and_enterprise_switch(self):
         # EMP-REL-002 / EDR-366: both serving containers read the runtime DSN
@@ -195,7 +280,7 @@ class StagingManifests(unittest.TestCase):
     def test_manifests_hold_no_release_state_or_private_names(self):
         # The agent writes the revision; a stale copy here would replace it. The
         # repository is public: the mail host and cloud accounts are placeholders.
-        text="".join(p.read_text() for p in ROOT.glob("*.yaml"))
+        text="".join(p.read_text() for p in [*ROOT.glob("*.yaml"),*ROOT.glob("jobs/*.yaml")])
         self.assertNotIn("source-revision",text)
         for private in ("gserviceaccount.com","projects/","smtp."):
             self.assertNotIn(private,text)
@@ -313,7 +398,7 @@ class StagingManifests(unittest.TestCase):
         self.assertTrue(container["resources"]["limits"] and container["resources"]["requests"])
         role=(ROOT.parent.parent/"db"/"monitoring-role.sql").read_text()
         grants=re.findall(r"^GRANT (.+?) ON",role,re.M)
-        self.assertEqual(grants,["USAGE","SELECT (id, kind, status, attempts, lease_token, created_at)","SELECT (job_id, lease_token)","SELECT (state, pilot, approved, requested_at)","SELECT (review_state, review_deadline)","SELECT (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until)"])
+        self.assertEqual(grants,["USAGE","SELECT (id, kind, status, attempts, lease_token, created_at)","SELECT (job_id, lease_token)","SELECT (state, pilot, approved, requested_at)","SELECT (review_state, review_deadline)","SELECT (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until)","SELECT (source, checked_on, state, reason, detail, checked_at)"])
         self.assertIn("default_transaction_read_only = on",role)
 
     def test_daily_backup_cronjob_is_bounded_and_isolated(self):
@@ -339,26 +424,57 @@ class StagingManifests(unittest.TestCase):
         volumes={v["name"]:v for v in pod["volumes"]}
         self.assertEqual(volumes["media"]["hostPath"]["path"],"${PRIVATE_MEDIA_PATH}")
         self.assertEqual(volumes["backup"]["hostPath"]["path"],"${BACKUP_DAILY_PATH}")
+        # Optional, so that a missing key ends the job at once with its reason: a
+        # required volume would only keep the pod waiting until the deadline.
+        self.assertEqual(volumes["backup-key"]["configMap"],{"name":"abastevo-backup-key","optional":True})
+        env={e["name"]:e.get("value") for e in container["env"]}
+        self.assertEqual(env["BACKUP_KEY"],mounts["backup-key"]["mountPath"]+"/backup-public.asc")
         security=container["securityContext"]
         self.assertEqual((security["allowPrivilegeEscalation"],security["capabilities"]["drop"],security["readOnlyRootFilesystem"]),(False,["ALL"],True))
         self.assertTrue(container["resources"]["limits"] and container["resources"]["requests"])
 
-    def run_daily_backup(self,directory,restore_code=0,media_files=("bucket/photo.jpg",)):
+    def daily_backup_script(self):
+        return obj("daily-backup-cronjob.yaml")["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["command"][2]
+
+    def release_backup_job(self):
+        # What the deploy agent sends to the cluster before a release.
+        adapter=ROOT.parents[1]/"deploy"/"agent"/"runtime"/"k8s.sh"
+        return subprocess.run(["bash","-c",f'. "{adapter}"; runtime_kubectl() {{ cat >&3; }}; runtime_wait_job() {{ :; }}; '
+                               "runtime_backup ns job image secret /srv/dumps pre-test sha 60 3>&1"],check=True,text=True,capture_output=True).stdout
+
+    def release_backup_script(self,backup,key):
+        script=self.release_backup_job().split("            - |\n",1)[1].split("\n          volumeMounts:",1)[0]
+        return textwrap.dedent(script).replace("/backup-key/backup-public.asc",str(key)).replace("/backup/",f"{backup}/")
+
+    def start_backup(self,directory,job="daily",restore_code=0,media_files=("bucket/photo.jpg",),key=None,stubs=()):
         root=Path(directory)
-        stubs,backup,media=root/"bin",root/"backup",root/"media"
-        for path in (stubs,backup,media):
+        bin_,backup,media,tmp=root/"bin",root/"backup",root/"media",root/"tmp"
+        for path in (bin_,backup,media,tmp):
             path.mkdir(exist_ok=True)
         for name in media_files:
             (media/name).parent.mkdir(parents=True,exist_ok=True)
             (media/name).write_text("private bytes "+name)
-        (stubs/"pg_dump").write_text('#!/bin/sh\nwhile [ "$1" != "-f" ]; do shift; done\nprintf "PGDMP fixture" > "$2"\n')
-        (stubs/"pg_restore").write_text(f'#!/bin/sh\ngrep -q PGDMP "$2" || exit 1\nexit {restore_code}\n')
-        for stub in ("pg_dump","pg_restore"):
-            (stubs/stub).chmod(0o755)
-        script=obj("daily-backup-cronjob.yaml")["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["command"][2]
-        env={**os.environ,"PATH":f"{stubs}:{os.environ['PATH']}","BACKUP_DIR":str(backup),"MEDIA_DIR":str(media),
-             "KEEP_DAILY":"7","KEEP_WEEKLY":"4","ANPFUEL_DATABASE_URL":"postgres://fixture.invalid/db"}
-        return subprocess.run(["bash","-c",script],env=env,text=True,capture_output=True),backup
+        for name,text in {"pg_dump":'printf "PGDMP fixture"',"pg_restore":f"grep -q PGDMP || exit 1\nexit {restore_code}",**dict(stubs)}.items():
+            (bin_/name).write_text(f"#!/bin/sh\n{text}\n")
+            (bin_/name).chmod(0o755)
+        key=key or self.public_key
+        script=self.daily_backup_script() if job=="daily" else self.release_backup_script(backup,key)
+        env={**os.environ,"PATH":f"{bin_}:{os.environ['PATH']}","TMPDIR":str(tmp),"BACKUP_DIR":str(backup),"MEDIA_DIR":str(media),
+             "BACKUP_KEY":str(key),"KEEP_DAILY":"7","KEEP_WEEKLY":"4","ANPFUEL_DATABASE_URL":"postgres://fixture.invalid/db"}
+        return subprocess.Popen(["bash","-c",script],env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True),backup
+
+    def run_backup(self,directory,**options):
+        process,backup=self.start_backup(directory,**options)
+        stdout,stderr=process.communicate(timeout=60)
+        return subprocess.CompletedProcess(process.args,process.returncode,stdout,stderr),backup
+
+    def media_listing(self,copy):
+        return subprocess.run(["tar","-tf","-"],input=self.decrypted(copy/"media.tar.gpg"),check=True,capture_output=True).stdout.decode()
+
+    def assert_nothing_readable(self,backup):
+        for path in backup.rglob("*"):
+            if path.is_file():
+                self.assertIsNone(re.search(b"PGDMP|private bytes",path.read_bytes()),path.name)
 
     def seed_daily_copies(self,backup,days):
         today=datetime.datetime.now(datetime.timezone.utc).date()
@@ -370,16 +486,18 @@ class StagingManifests(unittest.TestCase):
             names.append((age,name))
         return names
 
-    def test_backups_leave_out_account_export_documents(self):
-        # B-BR-EXP-05: a document promised for 24 hours is not kept in dumps.
-        flag="--exclude-table-data=public.account_export_chunks"
+    def test_backups_leave_out_the_data_of_short_lived_tables(self):
+        # B-BR-EXP-05 and security-privacy.md: export documents, challenges, codes
+        # and IP rate windows live hours at most, so no dump keeps them.
+        tables=("account_export_chunks","identity_challenges","identity_rate_windows","account_email_codes","helpdesk_web_codes")
         infra=Path(__file__).resolve().parents[2]
         for name in ("k8s/staging/daily-backup-cronjob.yaml","scripts/backup.sh","deploy/agent/runtime/k8s.sh"):
             dumps=[line for line in (infra/name).read_text().replace("\\n","\n").splitlines()
                    if re.search(r"\bpg_dump\b.* -Fc",line)]
             self.assertTrue(dumps,name)
             for line in dumps:
-                self.assertIn(flag,line,name)
+                for table in tables:
+                    self.assertIn(f"--exclude-table-data=public.{table} ",line,name)
 
     def test_daily_backup_verifies_then_keeps_7_daily_and_4_sundays(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -389,13 +507,12 @@ class StagingManifests(unittest.TestCase):
             stale=backup/".partial-20261101T063700Z"
             stale.mkdir()
             os.utime(stale,(0,0))
-            result,_=self.run_daily_backup(directory)
+            result,_=self.run_backup(directory)
             self.assertEqual(result.returncode,0,result.stderr)
-            [new]=[p for p in backup.iterdir() if p.name.startswith("daily-") and p.name.endswith("Z") and (p/"db.dump").exists()]
+            [new]=[p for p in backup.iterdir() if p.name.startswith("daily-") and p.name.endswith("Z") and (p/"db.dump.gpg").exists()]
             check=subprocess.run(["sha256sum","--check","--quiet","SHA256SUMS"],cwd=new,capture_output=True)
             self.assertEqual(check.returncode,0)
-            listing=subprocess.check_output(["tar","-tf",str(new/"media.tar")],text=True)
-            self.assertIn("./bucket/photo.jpg",listing)
+            self.assertIn("./bucket/photo.jpg",self.media_listing(new))
             expected,daily,weekly=set(),1,0
             for age,name in seeded:
                 if age>35:
@@ -412,13 +529,93 @@ class StagingManifests(unittest.TestCase):
     def test_daily_backup_leaves_out_help_report_attachments(self):
         # B-BR-HELP-10: deleted after 30 days, so never kept in a 35-day copy.
         with tempfile.TemporaryDirectory() as directory:
-            result,backup=self.run_daily_backup(directory,media_files=(
+            result,backup=self.run_backup(directory,media_files=(
                 "bucket/driver-photos/photo.jpg","bucket/helpdesk/one.jpg/xl.meta","bucket/helpdesk-q/file/0/xl.meta"))
             self.assertEqual(result.returncode,0,result.stderr)
             [new]=[p for p in backup.iterdir() if p.name.startswith("daily-")]
-            listing=subprocess.check_output(["tar","-tf",str(new/"media.tar")],text=True)
+            listing=self.media_listing(new)
             self.assertIn("./bucket/driver-photos/photo.jpg",listing)
             self.assertNotIn("helpdesk",listing)
+
+    def test_daily_backup_leaves_out_every_short_lived_file(self):
+        # media-location-policy.md M01: what the storage deletes after one day is
+        # not kept in a 35-day copy, nor what waits to be purged after a delete.
+        short_lived=self.lifecycle_days()
+        self.assertTrue(short_lived)
+        kept=("bucket/driver-photos/photo.jpg/xl.meta","bucket/driver-photos/q/photo.jpg/xl.meta",
+              ".minio.sys/format.json",".minio.sys/buckets/bucket/.metadata.bin/xl.meta")
+        with tempfile.TemporaryDirectory() as directory:
+            result,backup=self.run_backup(directory,media_files=(
+                *kept,*(f"bucket/{prefix}owner/file/xl.meta" for prefix in short_lived),".minio.sys/tmp/.trash/deleted/part.1"))
+            self.assertEqual(result.returncode,0,result.stderr)
+            [new]=[p for p in backup.iterdir() if p.name.startswith("daily-")]
+            listing=self.media_listing(new).splitlines()
+            self.assertEqual(sorted(name for name in listing if not name.endswith("/")),sorted("./"+name for name in kept))
+
+    def test_backups_can_only_be_read_with_the_private_half(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result,backup=self.run_backup(directory)
+            self.assertEqual(result.returncode,0,result.stderr)
+            [new]=[p for p in backup.iterdir()]
+            self.assertEqual({p.name for p in new.iterdir()},{"db.dump.gpg","media.tar.gpg","SHA256SUMS"})
+            self.assertEqual(self.decrypted(new/"db.dump.gpg"),b"PGDMP fixture")
+            self.assert_nothing_readable(backup)
+        with tempfile.TemporaryDirectory() as directory:
+            result,backup=self.run_backup(directory,job="release")
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual({p.name for p in backup.iterdir()},{"pre-test.dump.gpg","pre-test.dump.gpg.sha256"})
+            self.assertEqual(self.decrypted(backup/"pre-test.dump.gpg"),b"PGDMP fixture")
+            digest=subprocess.check_output(["sha256sum",str(backup/"pre-test.dump.gpg")],text=True).split()[0]
+            self.assertEqual((backup/"pre-test.dump.gpg.sha256").read_text().strip(),digest)
+        job=self.release_backup_job()
+        self.assertIn("\n              mountPath: /backup-key\n              readOnly: true\n",job)
+        self.assertIn("\n          configMap:\n            name: abastevo-backup-key\n            optional: true\n",job)
+
+    def test_backup_without_a_usable_key_stops_with_its_reason(self):
+        with tempfile.TemporaryDirectory() as directory:
+            broken=Path(directory)/"broken.asc"
+            broken.write_text("not a key\n")
+            for job in ("daily","release"):
+                for key in (Path(directory)/"missing.asc",broken):
+                    with self.subTest(job=job,key=key.name):
+                        result,backup=self.run_backup(directory,job=job,key=key)
+                        self.assertNotEqual(result.returncode,0)
+                        self.assertIn("ConfigMap abastevo-backup-key",result.stderr)
+                        self.assertEqual(list(backup.iterdir()),[])
+
+    def test_backup_that_fails_or_is_killed_leaves_nothing_readable(self):
+        # Bigger than the buffers on the way, so a file on the disk would show it.
+        dump='printf "PGDMP fixture"; head -c 3000000 /dev/zero'
+        for job in ("daily","release"):
+            with self.subTest(job=job,end="dump failed"), tempfile.TemporaryDirectory() as directory:
+                result,backup=self.run_backup(directory,job=job,stubs={"pg_dump":dump+"; exit 1"})
+                self.assertNotEqual(result.returncode,0)
+                self.assert_nothing_readable(backup)
+            with self.subTest(job=job,end="check failed"), tempfile.TemporaryDirectory() as directory:
+                result,backup=self.run_backup(directory,job=job,restore_code=1)
+                self.assertNotEqual(result.returncode,0)
+                self.assert_nothing_readable(backup)
+                self.assertEqual([p for p in backup.rglob("*") if p.name=="SHA256SUMS" or p.suffix==".sha256"],[])
+            with self.subTest(job=job,end="killed"), tempfile.TemporaryDirectory() as directory:
+                reached=Path(directory)/"reached"
+                process,backup=self.start_backup(directory,job=job,stubs={"pg_dump":f'{dump}; touch "{reached}"; exec sleep 60'})
+                deadline=time.monotonic()+30
+                while not reached.exists() and process.poll() is None and time.monotonic()<deadline:
+                    time.sleep(0.02)
+                self.assertTrue(reached.exists())
+                os.killpg(process.pid,signal.SIGKILL)
+                process.communicate()
+                self.assertTrue(any(p.is_file() for p in backup.rglob("*")))
+                self.assert_nothing_readable(backup)
+
+    def test_daily_backup_accepts_a_file_that_changes_while_it_is_read(self):
+        # tar ends with 1 for it and with 2 for an archive that cannot be trusted.
+        for code,accepted in ((1,True),(2,False)):
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as directory:
+                tar=f'PATH=/usr/bin:/bin\ncase " $* " in *" -C "*) tar "$@"; exit {code} ;; esac\nexec tar "$@"'
+                result,backup=self.run_backup(directory,stubs={"tar":tar})
+                self.assertEqual(result.returncode==0,accepted,result.stderr)
+                self.assertEqual([p.name.startswith("daily-") for p in backup.iterdir()],[accepted])
 
     def test_daily_backup_drops_copies_past_the_35_day_horizon(self):
         # After a long outage the daily count is short, yet nothing older than
@@ -426,7 +623,7 @@ class StagingManifests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             backup=Path(directory)/"backup"
             seeded=dict(self.seed_daily_copies(backup,[1,2,35,36,40,50]))
-            result,_=self.run_daily_backup(directory)
+            result,_=self.run_backup(directory)
             self.assertEqual(result.returncode,0,result.stderr)
             kept={p.name for p in backup.iterdir() if (p/"SHA256SUMS").read_text()=="seed\n"}
             self.assertEqual(kept,{seeded[1],seeded[2],seeded[35]})
@@ -435,21 +632,41 @@ class StagingManifests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             backup=Path(directory)/"backup"
             seeded={name for _,name in self.seed_daily_copies(backup,range(1,41))}
-            result,_=self.run_daily_backup(directory,restore_code=1)
+            result,_=self.run_backup(directory,restore_code=1)
             self.assertNotEqual(result.returncode,0)
             daily={p.name for p in backup.iterdir() if p.name.startswith("daily-")}
             self.assertEqual(daily,seeded)
 
-    def test_bucket_lifecycle_never_expires_driver_photos(self):
-        # B-BR-DRIVER-PHOTO-06: one-day expiry only for short-lived uploads.
+    def lifecycle_days(self):
         script=json.loads((ROOT/"storage-configmap.yaml").read_text())["data"]["start.sh"]
         self.assertNotRegex(script,r"mc ilm rule add (?!.*--prefix)")
         self.assertIn("mc ilm import owned/abastevo-dev-photos",script)
         lifecycle=json.loads(script.split("<<'LIFECYCLE'\n",1)[1].split("\nLIFECYCLE",1)[0])
-        prefixes={rule["Filter"]["Prefix"]:rule["Expiration"]["Days"] for rule in lifecycle["Rules"]}
-        # helpdesk/ has no rule: the retention of B-BR-HELP-10 removes it.
-        self.assertEqual(prefixes,{"q/":1,"f/":1,"org/":1,"claims/":1,"training/":1,"helpdesk-q/":1})
         self.assertTrue(all(rule["Status"]=="Enabled" for rule in lifecycle["Rules"]))
+        return {rule["Filter"]["Prefix"]:rule["Expiration"]["Days"] for rule in lifecycle["Rules"]}
+
+    def test_bucket_lifecycle_never_expires_driver_photos(self):
+        # B-BR-DRIVER-PHOTO-06: one-day expiry only for short-lived uploads.
+        # helpdesk/ has no rule: the retention of B-BR-HELP-10 removes it.
+        self.assertEqual(self.lifecycle_days(),{"q/":1,"f/":1,"org/":1,"claims/":1,"training/":1,"helpdesk-q/":1})
+
+    def test_external_bucket_has_the_rules_and_only_the_rights_it_needs(self):
+        # B-BR-M07: an external service follows the rules of the own storage, and
+        # its one key can do what the product does and nothing else.
+        folder=ROOT.parent.parent/"object-storage"
+        rules=json.loads((folder/"lifecycle.json").read_text())["Rules"]
+        self.assertEqual({r["Filter"]["Prefix"]:r["Expiration"]["Days"] for r in rules},self.lifecycle_days())
+        for rule in rules:
+            self.assertEqual((set(rule),rule["Status"],set(rule["Filter"]),set(rule["Expiration"])),
+                ({"ID","Status","Filter","Expiration"},"Enabled",{"Prefix"},{"Days"}))
+        bucket,files="arn:aws:s3:::BUCKET-NAME","arn:aws:s3:::BUCKET-NAME/*"
+        access=json.loads((folder/"access-policy.json").read_text())["Statement"]
+        self.assertEqual([(s["Effect"],s["Action"],s["Resource"]) for s in access],[
+            ("Allow",["s3:ListBucket"],[bucket]),
+            ("Allow",["s3:GetObject","s3:PutObject","s3:DeleteObject"],[files])])
+        [refusal]=json.loads((folder/"bucket-policy.json").read_text())["Statement"]
+        self.assertEqual((refusal["Effect"],refusal["Principal"],refusal["Action"],refusal["Resource"],refusal["Condition"]),
+            ("Deny","*","s3:*",[bucket,files],{"Bool":{"aws:SecureTransport":"false"}}))
 
     def test_render_keeps_shell_variables(self):
         paths=[ROOT/n for n in ("api-deployment.yaml","storage-deployment.yaml","storage-configmap.yaml","storage-service.yaml","storage-networkpolicy.yaml")]
@@ -490,6 +707,9 @@ class StagingManifests(unittest.TestCase):
         self.assertIn("STAGING_RELEASE_STATE",refused.stderr)
         done=self.render("${API_IMAGE}",{"API_IMAGE":old},{"images":{"api":new}})
         self.assertEqual((done.returncode,done.stdout),(0,new),done.stderr)
+        job=self.render((ROOT/"jobs/storage-copy-job.yaml").read_text(),{},{"images":{"api":new}})
+        self.assertEqual(job.returncode,0,job.stderr)
+        self.assertEqual(json.loads(job.stdout)["spec"]["template"]["spec"]["containers"][0]["image"],new)
 
     def test_render_refuses_an_image_that_can_change(self):
         pinned="caddy:2.10.2-alpine@sha256:"+"c"*64

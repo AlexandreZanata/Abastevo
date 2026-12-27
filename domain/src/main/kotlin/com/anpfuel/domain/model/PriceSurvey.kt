@@ -35,9 +35,6 @@ class PriceSurvey private constructor(
     }
 
     fun markStationImported(importedAt: Instant) {
-        if (summaryImportedAt == null) {
-            throw DomainException("Summary data must be imported before station detail")
-        }
         if (importedAt.isBefore(stationImportedAt ?: Instant.EPOCH)) {
             throw DomainException("Station import timestamp must not move backwards")
         }

@@ -2,11 +2,9 @@ package mapdist
 
 import (
 	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -54,23 +52,22 @@ func (h Handler) packageFile(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, r, http.StatusNotFound, "map.package-not-found", "package not found", nil)
 		return
 	}
-	file, err := os.Open(path)
+	file, info, err := openPackage(path)
 	if err != nil {
 		httpapi.WriteError(w, r, http.StatusInternalServerError, "map.package-unavailable", "try again later", nil)
 		return
 	}
 	defer file.Close()
-	info, err := file.Stat()
-	if err != nil || info.Size() != pkg.Bytes {
+	if info.Size() != pkg.Bytes {
 		httpapi.WriteError(w, r, http.StatusInternalServerError, "map.package-unavailable", "try again later", nil)
 		return
 	}
-	hasher := sha256.New()
-	if _, err := io.Copy(hasher, file); err != nil {
+	signed, err := h.Dist.signed(id, file, info)
+	if err != nil {
 		httpapi.WriteError(w, r, http.StatusInternalServerError, "map.package-unavailable", "try again later", nil)
 		return
 	}
-	if hex.EncodeToString(hasher.Sum(nil)) != pkg.SHA256 {
+	if !signed {
 		httpapi.WriteError(w, r, http.StatusConflict, "map.package-changed", "package no longer matches the signed manifest", nil)
 		return
 	}

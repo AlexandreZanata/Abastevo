@@ -8,8 +8,12 @@ Items marked `[OPEN]` are explicitly unresolved and block their owning task — 
   binds station UUID, full operating CNPJ/revision, claim + account
   reference, requested scopes, purpose, policy version, server
   issued/expiry times. TTL 30 minutes; max 5 proof attempts per claim;
-  one active declaration per claim (reissue versions and invalidates
-  earlier unused challenges); max 3 open claims per account.
+  one active declaration per claim, held by a unique index (reissue
+  versions and invalidates earlier unused challenges in one transaction,
+  and a claim without an active one goes on with the next version); max 3
+  open claims per account. The limits of an account hold however many
+  requests arrive at once, and a repeated request gets its stored answer
+  also at the limit.
 - Declaration template fields (exact, in this order): `station_id`,
   `operator_cnpj`, `operator_revision`, `claim_id`, `account_ref`,
   `scopes[]`, `purpose`, `policy_version`, `challenge`,
@@ -17,10 +21,20 @@ Items marked `[OPEN]` are explicitly unresolved and block their owning task — 
   scopes and the 24 h photo cap; signing it authorizes verification
   checks, not data sale or marketing.
 - Proof intake: PDF only (`application/pdf` by magic bytes), ≤ 5 MB,
-  no active content/encryption/embedded executables; original bytes
-  preserved verbatim (rasterization/compression destroys evidence and
-  is refused). Never request private keys, passwords, PFX/P12 or
-  remote signing credentials.
+  no encryption, scripts, attached files, dynamic or sent forms, started
+  programs or embedded media, however the PDF name is written; original
+  bytes preserved verbatim (rasterization/compression destroys evidence
+  and is refused). The check reads names without opening the document and
+  does not see inside compressed objects, so an accepted document is still
+  untrusted content for its reviewer. A delivery is confirmed only while
+  its bytes are stored; otherwise the sender is asked to send it again.
+  Never request private keys, passwords, PFX/P12 or remote signing
+  credentials.
+- Signature check: the certificate chain must allow client authentication
+  or e-mail protection, or limit no purpose, and the signer and every
+  issuer below the root must be known as not revoked; an unknown answer
+  counts as an attempt and never approves. The result and the end of the
+  declaration are stored together.
 
 ## Roles, scopes and authentication
 
@@ -40,7 +54,9 @@ Items marked `[OPEN]` are explicitly unresolved and block their owning task — 
 - Editable: `opening_hours` (structured), `services[]` (closed enum:
   fuel, convenience, carwash, tire-service, oil-change, restaurant,
   atm, restroom, wifi, parking), `phone`, `website`, `description`
-  (≤ 280 Unicode scalars). No gallery, no sponsored ranking, no price
+  (≤ 280 Unicode scalars). `website` is a complete `https` address with a
+  host and no user name; it, `phone` and `opening_hours` hold no control
+  or reading-direction characters. No gallery, no sponsored ranking, no price
   authority; canonical name/address/location/operator edits route to
   Directory review; official replies reuse 280-scalar feedback rules
   with current-grant checks.

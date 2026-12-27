@@ -77,7 +77,7 @@ func TestTripRecordsThroughComposedCompanyHTTP(t *testing.T) {
 		matrixAssign(t, x.deviceFixtureState, p, role, scope, "ACTIVE")
 		return p
 	}
-	auditor, driver, colleague := person("AUDITOR", "ORG"), person("DRIVER", "ORG"), person("FINANCE", "ORG")
+	reader, driver, colleague, auditor := person("SUPERVISOR", "ORG"), person("DRIVER", "ORG"), person("FINANCE", "ORG"), person("AUDITOR", "ORG")
 	call := func(who matrixPerson, path string, body any, want int, code, key string) map[string]any {
 		t.Helper()
 		return matrixCall(t, x.deviceFixtureState, x.router, who, base+path, body, want, code, key, nil)
@@ -183,10 +183,10 @@ func TestTripRecordsThroughComposedCompanyHTTP(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) { call(colleague, list, body, 400, "MALFORMED", "") })
 	}
-	call(auditor, list, map[string]any{"limit": 1, "cursor": first}, 400, "MALFORMED", "")
+	call(reader, list, map[string]any{"limit": 1, "cursor": first}, 400, "MALFORMED", "")
 
 	// One trip: the readings in use, the review entries and every fact in order.
-	view := call(auditor, "/trips/"+trip+"/read", map[string]any{}, 200, "", "")
+	view := call(reader, "/trips/"+trip+"/read", map[string]any{}, 200, "", "")
 	facts := []string{}
 	for _, f := range view["timeline"].([]any) {
 		facts = append(facts, f.(map[string]any)["fact_type"].(string))
@@ -208,7 +208,7 @@ func TestTripRecordsThroughComposedCompanyHTTP(t *testing.T) {
 			t.Error("the trip reads expose", private)
 		}
 	}
-	ended := call(auditor, "/trips/"+cancelled+"/read", map[string]any{}, 200, "", "")
+	ended := call(reader, "/trips/"+cancelled+"/read", map[string]any{}, 200, "", "")
 	if last := ended["timeline"].([]any); ended["ended_by"] != "CANCELLATION" || last[len(last)-1].(map[string]any)["reason"] != "Saída por engano" || ended["final_reading"] != nil ||
 		ended["start_reading"].(map[string]any)["value"] != nil || ended["start_reading"].(map[string]any)["missing_reason"] == nil {
 		t.Error("cancelled trip", ended)
@@ -258,7 +258,9 @@ func TestTripRecordsThroughComposedCompanyHTTP(t *testing.T) {
 	}
 	for _, path := range []string{spends, fuels} {
 		key := map[string]string{spends: "exp.expense.review", fuels: "fuel.fueling.review"}[path]
-		call(auditor, path, map[string]any{"trip_id": trip}, 403, "FORBIDDEN", key)
+		for _, p := range []matrixPerson{reader, auditor} {
+			call(p, path, map[string]any{"trip_id": trip}, 403, "FORBIDDEN", key)
+		}
 		call(colleague, path, map[string]any{"trip_id": "x"}, 400, "MALFORMED", "")
 	}
 
@@ -312,16 +314,20 @@ func TestTripRecordsThroughComposedCompanyHTTP(t *testing.T) {
 	matrixCall(t, fx, x.router, foreigner, base+"/trips/"+trip+"/read", map[string]any{}, 404, "NOT_FOUND", "", nil)
 	matrixCall(t, fx, x.router, foreigner, foreign+list, map[string]any{"limit": 1, "cursor": first}, 400, "MALFORMED", "", nil)
 
+	// The auditor reads the trail and no trip (B-BR-EMP-865).
+	for _, path := range []string{list, "/trips/" + trip + "/read"} {
+		call(auditor, path, map[string]any{}, 403, "FORBIDDEN", "trip.trip.read")
+	}
 	// A role that ends closes both reads at once, and so does the membership.
 	matrixAssign(t, x.deviceFixtureState, colleague, "FINANCE", "ORG", "NONE")
 	for _, path := range []string{list, "/trips/" + trip + "/read"} {
 		call(colleague, path, map[string]any{}, 403, "FORBIDDEN", "trip.trip.read")
 	}
-	if err := unitSchemaExec(t, x.legalFixtureState, `UPDATE org_memberships SET state='ENDED',end_reason='OFFBOARDED',revision=revision+1 WHERE org_id=$1 AND id=$2`, org, auditor.member); err != nil {
+	if err := unitSchemaExec(t, x.legalFixtureState, `UPDATE org_memberships SET state='ENDED',end_reason='OFFBOARDED',revision=revision+1 WHERE org_id=$1 AND id=$2`, org, reader.member); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range []string{list, "/trips/" + trip + "/read"} {
-		call(auditor, path, map[string]any{}, 404, "NOT_FOUND", "")
+		call(reader, path, map[string]any{}, 404, "NOT_FOUND", "")
 	}
 
 	tripListPlan(t, x, trip)
@@ -401,7 +407,7 @@ func TestTripReadShowsHandoverAndClosure(t *testing.T) {
 	ack, err := x.process(t, from, start)
 	x.eventState.tripState.accepted(t, start, ack, err, 1, 1)
 	trip := tripOf(start)
-	manager, reader := x.staff(t, "SUPERVISOR", "ORG", ""), x.staff(t, "AUDITOR", "ORG", "")
+	manager, reader := x.staff(t, "SUPERVISOR", "ORG", ""), x.staff(t, "FINANCE", "ORG", "")
 	if _, _, err := x.handOver(x.scope, manager, trip, 1, to.person.member, "Troca de turno", onboardingID(t)); err != nil {
 		t.Fatal(err)
 	}

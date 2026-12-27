@@ -70,12 +70,17 @@ SET current_point = ST_GeogFromText(NULLIF(@point_wkt, '')),
     current_revision_id = @revision_id
 WHERE id = @id;
 
+-- A delisted station (suspended or revoked) leaves the lists, the search and the
+-- nearby answers. Its own page keeps answering, and an unknown status stays in
+-- the lists (B-BR-D13).
+
 -- name: ListStations :many
 SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
     ST_AsText(current_point) AS current_point_wkt, current_quality,
     current_revision_id, created_at
 FROM directory_stations
-WHERE (@state::text = '' OR state = @state)
+WHERE status NOT IN ('suspended', 'revoked')
+    AND (@state::text = '' OR state = @state)
     AND (@municipality::text = '' OR municipality_code = @municipality)
     -- uuid order equals the lexical order of its canonical lowercase text,
     -- so the primary key serves pages without sorting every station.
@@ -91,6 +96,7 @@ SELECT id, display_name, legal_name, address_source, address, municipality_code,
     current_revision_id, created_at
 FROM directory_stations
 WHERE municipality_code = @municipality::text
+    AND status NOT IN ('suspended', 'revoked')
     AND id > COALESCE(NULLIF(@after_id::text, ''), '00000000-0000-0000-0000-000000000000')::uuid
     AND (@state::text = '' OR state = CAST(@state AS bpchar))
 ORDER BY id ASC
@@ -104,6 +110,7 @@ SELECT id, display_name, legal_name, address_source, address, municipality_code,
     current_revision_id, created_at
 FROM directory_stations
 WHERE public_search_name ILIKE '%' || @q::text || '%'
+    AND status NOT IN ('suspended', 'revoked')
     AND (@state::text = '' OR state = @state)
     AND (@municipality::text = '' OR municipality_code = @municipality)
     AND (@after_id::text = '' OR id > NULLIF(@after_id::text, '')::uuid)
@@ -122,7 +129,7 @@ WITH closest AS MATERIALIZED (
     FROM (
         SELECT s.current_point <-> ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography AS sphere_m
         FROM directory_stations AS s
-        WHERE s.current_point IS NOT NULL AND (NOT @has_cursor::boolean
+        WHERE s.current_point IS NOT NULL AND s.status NOT IN ('suspended', 'revoked') AND (NOT @has_cursor::boolean
             OR s.current_point <-> ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography > sqlc.arg(after_dist)::float8 * 1.01 + 1)
         ORDER BY s.current_point <-> ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography
         LIMIT @limit_plus_one::int
@@ -134,7 +141,7 @@ SELECT id, display_name, legal_name, address_source, address, municipality_code,
     ST_Y(current_point::geometry)::float8 AS lat, ST_X(current_point::geometry)::float8 AS lon,
     ST_Distance(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography) AS distance_m
 FROM directory_stations
-WHERE current_point IS NOT NULL
+WHERE current_point IS NOT NULL AND status NOT IN ('suspended', 'revoked')
     AND ST_DWithin(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography,
         LEAST(@radius_m::int, (SELECT reach_m FROM closest)))
     AND (NOT @has_cursor::boolean
@@ -166,7 +173,7 @@ LEFT JOIN LATERAL (
     WHERE station_id = s.id AND kind = 'CNPJ' AND valid_to IS NULL
     LIMIT 1
 ) AS i ON TRUE
-WHERE s.current_point IS NOT NULL AND s.id > @after_id::uuid
+WHERE s.current_point IS NOT NULL AND s.status NOT IN ('suspended', 'revoked') AND s.id > @after_id::uuid
 ORDER BY s.id
 LIMIT @page_size::int;
 

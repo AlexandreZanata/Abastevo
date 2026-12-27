@@ -52,8 +52,15 @@
     <string name="road_open_calculator">Trip calculator</string>
     <string name="road_calculator_summary">Fuel, tolls and the other costs of a trip</string>
     <string name="road_hub_group">Trips</string>
-    <string name="road_locked_title">Know what the trip will cost</string>
-    <string name="road_locked_body">The calculator joins fuel, tolls, parking, food and lodging and keeps your last plan. It is part of Premium. The toll total on your route stays free.</string>
+    <string name="road_locked_title">Estimate your total trip cost</string>
+    <string name="road_benefit_fuel_tolls_title">Fuel and tolls</string>
+    <string name="road_benefit_fuel_tolls_body">Estimate costs for your route.</string>
+    <string name="road_benefit_extras_title">Extra expenses</string>
+    <string name="road_benefit_extras_body">Add parking, meals and lodging.</string>
+    <string name="road_benefit_saved_title">Saved plan</string>
+    <string name="road_benefit_saved_body">Pick up where you left off.</string>
+    <string name="road_free_tolls_title">Free toll estimates</string>
+    <string name="road_free_tolls_body">You can check the toll total for your route without Premium.</string>
     <string name="road_signed_out">Sign in to use the calculator with your Premium.</string>
     <string name="road_access_offline">Could not check your Premium. Connect to the internet and try again.</string>
     <string name="road_source_route">Planned route</string>

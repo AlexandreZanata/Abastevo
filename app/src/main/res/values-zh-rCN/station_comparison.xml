@@ -1,0 +1,17 @@
+<resources>
+    <string name="anp_comparison_compare">与全市比较</string>
+    <string name="anp_comparison_source">来源：ANP</string>
+    <string name="anp_comparison_missing">过去一年此站没有该燃料的 ANP 调查数据。</string>
+    <string name="anp_comparison_few">数据不足</string>
+    <string name="anp_comparison_locked">分析需要 Premium。历史价格仍免费。</string>
+    <string name="anp_comparison_offline">加载失败。请检查网络连接。</string>
+    <string name="anp_comparison_low">最低</string>
+    <string name="anp_comparison_high">最高</string>
+    <string name="anp_comparison_mean">全市均价</string>
+    <string name="anp_comparison_station">加油站</string>
+    <string name="anp_comparison_week">调查周起始日</string>
+    <string name="anp_comparison_weeks">周</string>
+    <string name="anp_comparison_difference">本站与全市平均差值</string>
+    <string name="anp_comparison_trend">全市变化</string>
+    <string name="anp_comparison_sample">全市调查站数</string>
+</resources>

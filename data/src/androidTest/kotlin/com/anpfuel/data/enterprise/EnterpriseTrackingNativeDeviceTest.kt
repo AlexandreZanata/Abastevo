@@ -58,6 +58,7 @@ import com.anpfuel.domain.enterprise.meter.MeterKind
 import com.anpfuel.domain.enterprise.sync.EnterpriseSyncStatus
 import com.anpfuel.domain.enterprise.sync.SyncLimits
 import com.anpfuel.domain.enterprise.tracking.LocationPermission
+import com.anpfuel.domain.enterprise.tracking.TrackingBatchFact
 import com.anpfuel.domain.enterprise.tracking.TrackingBatchOperations
 import com.anpfuel.domain.enterprise.tracking.TrackingCause
 import com.anpfuel.domain.enterprise.tracking.TrackingDevice
@@ -313,10 +314,8 @@ class EnterpriseTrackingNativeDeviceTest {
             val resume = records.first { it.type == TrackingOperations.RESUME }.operationId
             val batches = done.batches.map { TrackingBatchOperations.read(graph.store.read(graph.source.attempt(graph.source.account(),
                 fixture.partition)).entries.getValue(it.operationId).operation) }
-            assertTrue(batches.isNotEmpty() && batches.all { it.dependsOn == listOf(start) || it.dependsOn == listOf(resume) })
-            assertTrue("Precise run fixes are never coarse", batches.filter { it.dependsOn == listOf(start) }.all { b -> b.fixes.all { it.flags == 0 } })
-            assertTrue("Approximate run fixes are always coarse", batches.filter { it.dependsOn == listOf(resume) }
-                .all { b -> b.fixes.all { it.flags == TrackingBatchOperations.FLAG_COARSE } })
+            assertTrue("Expected precise fixes for the start and coarse fixes for the resume",
+                matchesInterruptionRuns(batches, start, resume))
             graph.assertProtectedSurfaces(listOf(trip, done.sessionId, batches.first().fixes.first().latE7.toString(), TrackingBatchOperations.TYPE))
             graph.cleanup()
         } finally { graph.close() }
@@ -334,6 +333,7 @@ class EnterpriseTrackingNativeDeviceTest {
         private val manager = context.getSystemService(LocationManager::class.java)
         private var listener: LocationListenerCompat? = null
         var attached = 0
+        val callbacks = AtomicInteger()
         override fun permission(): LocationPermission = when {
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED -> LocationPermission.PRECISE
             // EMP-GPS-010: an approximate-only grant is observed as such (the shipped platform's mapping).
@@ -348,8 +348,12 @@ class EnterpriseTrackingNativeDeviceTest {
         override fun notificationVisible(): Boolean = true
         override fun bootId(): String = "boot-" + Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
         override fun attach(precision: LocationPermission, sink: (TrackingFixSample) -> Unit): Boolean {
-            val active = LocationListenerCompat { l -> sink(TrackingFixSample(l.latitude, l.longitude, if (l.hasAccuracy()) l.accuracy else null,
-                if (l.hasSpeed()) l.speed else null, if (l.hasBearing()) l.bearing else null, l.time, l.elapsedRealtimeNanos / 1_000_000, LocationCompat.isMock(l))) }
+            val active = LocationListenerCompat { l ->
+                callbacks.incrementAndGet()
+                sink(TrackingFixSample(l.latitude, l.longitude, if (l.hasAccuracy()) l.accuracy else null,
+                    if (l.hasSpeed()) l.speed else null, if (l.hasBearing()) l.bearing else null, l.time,
+                    l.elapsedRealtimeNanos / 1_000_000, LocationCompat.isMock(l)))
+            }
             listener = active; attached++
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 LocationManagerCompat.requestLocationUpdates(manager, provider(precision),
@@ -459,7 +463,8 @@ class EnterpriseTrackingNativeDeviceTest {
         suspend fun recordUntil(collector: TrackingCollector, count: Long, seconds: Long = 120) {
             val deadline = SystemClock.elapsedRealtime() + seconds * 1_000
             while (collector.state.value.recorded < count) {
-                assertTrue("No emulator fix was recorded: accepted=${collector.state.value.accepted} recorded=${collector.state.value.recorded}",
+                assertTrue("No emulator fix was recorded: accepted=${collector.state.value.accepted} " +
+                    "recorded=${collector.state.value.recorded} callbacks=${platform.callbacks.get()}",
                     SystemClock.elapsedRealtime() < deadline)
                 Thread.sleep(1_000)
                 collector.drain()
@@ -535,12 +540,25 @@ class EnterpriseTrackingNativeDeviceTest {
             val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(anchors) }
                 .trustManagers.single() as X509TrustManager
             val tls = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
-            OkHttpClient.Builder().sslSocketFactory(tls.socketFactory, trust).dns(object : Dns {
+            OkHttpClient.Builder().enterpriseFixtureTransport().sslSocketFactory(tls.socketFactory, trust).dns(object : Dns {
                 override fun lookup(hostname: String): List<InetAddress> {
                     check(hostname == "api.anpfuel.example.invalid") { "Native tracking test refused an unrelated host" }
                     return listOf(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)))
                 }
             }).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
         } catch (_: Exception) { throw AssertionError("Disposable tracking trust anchor is invalid") }
+    }
+}
+
+/** B-BR-EMP-545/546: each recording run must deliver its own fixes with the expected precision. */
+private fun matchesInterruptionRuns(batches: List<TrackingBatchFact>, start: String, resume: String): Boolean {
+    val runs = batches.groupBy { it.dependsOn.singleOrNull() }
+    if (start == resume || runs.keys != setOf(start, resume)) return false
+    return runs.all { (opening, run) ->
+        val expected = if (opening == start) 0 else TrackingBatchOperations.FLAG_COARSE
+        run.all { batch ->
+            val fixes = batch.fixes
+            fixes.isNotEmpty() && fixes.all { it.flags == expected }
+        }
     }
 }

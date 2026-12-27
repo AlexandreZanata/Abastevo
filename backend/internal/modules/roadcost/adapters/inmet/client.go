@@ -57,54 +57,77 @@ type wireAlert struct {
 }
 
 // Active fetches the alerts of today and of the next days.
-func (c Client) Active(ctx context.Context) ([]application.Alert, error) {
+func (c Client) Active(ctx context.Context) (application.Reading, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.URL, nil)
 	if err != nil {
-		return nil, fmt.Errorf("INMET request: %w", err)
+		return application.Reading{}, fmt.Errorf("INMET request: %w", err)
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("User-Agent", "Mozilla/5.0 (compatible; weather-alert-reader/1.0)")
 	response, err := c.HTTP.Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("INMET request: %w", err)
+		return application.Reading{}, fmt.Errorf("INMET request: %w", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%w: status %d", ErrSource, response.StatusCode)
+		return application.Reading{}, fmt.Errorf("%w: status %d", ErrSource, response.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxBody+1))
 	if err != nil {
-		return nil, fmt.Errorf("INMET body: %w", err)
+		return application.Reading{}, fmt.Errorf("INMET body: %w", err)
 	}
 	if len(body) > maxBody {
-		return nil, fmt.Errorf("%w: body too large", ErrSource)
+		return application.Reading{}, fmt.Errorf("%w: body too large", ErrSource)
 	}
 	return Parse(body)
 }
 
 // Parse reads the published document. An alert that does not follow the
-// profile is left out; a document without the two lists is refused.
-func Parse(body []byte) ([]application.Alert, error) {
-	var days map[string][]wireAlert
-	if err := json.Unmarshal(body, &days); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrSource, err)
+// profile is left out and counted; a closed one is normal and is not counted.
+// A document without the two lists, or in which more alerts are unreadable than
+// readable, is refused: INMET changed its profile (B-BR-ROAD-09).
+func Parse(body []byte) (application.Reading, error) {
+	var document map[string]json.RawMessage
+	if err := json.Unmarshal(body, &document); err != nil {
+		return application.Reading{}, fmt.Errorf("%w: %w", ErrSource, err)
 	}
-	today, okToday := days["hoje"]
-	future, okFuture := days["futuro"]
-	if !okToday || !okFuture {
-		return nil, fmt.Errorf("%w: lists missing", ErrSource)
+	var published []json.RawMessage
+	for _, key := range []string{"hoje", "futuro"} {
+		raw, ok := document[key]
+		if !ok {
+			return application.Reading{}, fmt.Errorf("%w: lists missing", ErrSource)
+		}
+		var list []json.RawMessage
+		if err := json.Unmarshal(raw, &list); err != nil {
+			return application.Reading{}, fmt.Errorf("%w: %w", ErrSource, err)
+		}
+		published = append(published, list...)
 	}
-	alerts := make([]application.Alert, 0, len(today)+len(future))
+	alerts := make([]application.Alert, 0, len(published))
 	seen := map[int64]bool{}
-	for _, wire := range append(today, future...) {
+	readable, unreadable := 0, 0
+	for _, raw := range published {
+		var wire wireAlert
+		err := json.Unmarshal(raw, &wire)
+		if err == nil && wire.Closed {
+			continue
+		}
 		alert, ok := wire.alert()
-		if !ok || seen[wire.ID] || len(alerts) >= maxAlerts {
+		if err != nil || !ok {
+			unreadable++
+			continue
+		}
+		readable++
+		if seen[wire.ID] || len(alerts) >= maxAlerts {
 			continue
 		}
 		seen[wire.ID] = true
 		alerts = append(alerts, alert)
 	}
-	return alerts, nil
+	if unreadable > readable {
+		return application.Reading{}, fmt.Errorf("%w: %d of %d alerts unreadable", ErrSource, unreadable, unreadable+readable)
+	}
+	return application.Reading{Alerts: alerts, Unreadable: unreadable}, nil
 }
 
 func (w wireAlert) alert() (application.Alert, bool) {
@@ -116,7 +139,7 @@ func (w wireAlert) alert() (application.Alert, bool) {
 	start, startErr := time.ParseInLocation("2006-01-02 15:04", w.Start, brasilia)
 	end, endErr := time.ParseInLocation("2006-01-02 15:04", w.End, brasilia)
 	event := strings.TrimSpace(w.Description)
-	if !ok || startErr != nil || endErr != nil || !end.After(start) || event == "" || len(event) > 200 || w.ID <= 0 || w.Closed {
+	if !ok || startErr != nil || endErr != nil || !end.After(start) || event == "" || len(event) > 200 || w.ID <= 0 {
 		return application.Alert{}, false
 	}
 	alert := application.Alert{

@@ -155,3 +155,11 @@ WHERE account_id = @account_id::uuid AND operation_id = @operation_id::uuid;
 -- name: RecordChargingCommand :exec
 INSERT INTO charging_observation_commands(account_id,operation_id,target_id,kind,request_sha256,result_revision)
 VALUES(@account_id::uuid,@operation_id::uuid,@target_id::uuid,@kind,@request_sha256,@result_revision::bigint);
+
+-- name: CurrentCatalogActivation :one
+-- The day on which the catalogue that people see was published (B-BR-HEALTH-04).
+SELECT a.activated_at FROM charging_catalog_current AS c
+JOIN charging_catalog_activations AS a ON a.batch_id = c.batch_id
+WHERE c.singleton
+ORDER BY a.id DESC
+LIMIT 1;

@@ -12,7 +12,7 @@ labelled synthetic data and is not part of the landing build or `dist/`.
 | Route | Purpose | Indexability | Data |
 | --- | --- | --- | --- |
 | `/consultar/` | Station/name/CNPJ search and directory entry | indexable; query strings canonical to `/consultar/` | Directory + latest official observation |
-| `/postos/{uuid}/` | Canonical station detail and dated history | indexable only with an official ANP price in the 8 most recent survey weeks and a complete address (D-SEO-02); otherwise `noindex,follow` | Directory + Official |
+| `/postos/{uuid}/` | Canonical station detail and dated history | indexable only with an official ANP price in the 8 most recent survey weeks and a complete address (D-SEO-02), and while the station is listed (B-BR-SEO-70); otherwise `noindex,follow` | Directory + Official |
 | `/precos/` | National overview and links to fuel, state and municipality summaries | indexable | Official current revisions |
 | `/precos/{fuel-slug}/` | Fuel hub: national summary, table by state, cities with that fuel (SEO-07) | indexable when the current survey has the fuel | Official current revisions |
 | `/precos/etanol-ou-gasolina/` | Ratio between the sample means of hydrous ethanol and regular gasoline for Brazil, each state and each city, beside the general 70% reference (B-BR-SEO-12) | indexable; the page exists only when the national ratio exists | Official current revisions |
@@ -167,7 +167,8 @@ as follows; tests in `portalgen` prove each rule on fixtures.
 - **B-BR-SEO-05 Head contract.** Every page with a configured site URL carries
   an absolute self `<link rel="canonical">` (trailing slash), Open Graph and
   Twitter tags (`og:site_name` `abastevo`, `og:locale` from the locale
-  registry, landing image `/assets/brand/og-image-v1.png`). Titles use the
+  registry, landing image `/assets/brand/og-image-v1.png`, or for Portuguese
+  state and fuel hubs `/assets/social/precos-{slug}.png`). Titles use the
   survey end date in the locale's format when it fits. Weekly price pages
   use dated survey language. Descriptions are 120–160 characters, carry only
   figures shown on the page and are unique per indexable page. ALL-CAPS
@@ -301,7 +302,35 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   and shows the previous figures without a variation. A fuel with no summary
   in the previous survey has no row, and a page with no row has no block. The
   price history series is the one exception to the same-stations condition
-  (B-BR-HIST-16).
+  (B-BR-HIST-16). The group of returning stations (B-BR-SEO-71) is a separate
+  reading and changes nothing of this row.
+- **B-BR-SEO-71 / BUC-SEO-71 Weekly reading for returning stations.**
+  On a Portuguese regular gasoline city page where the sample changed,
+  a driver can see what happened at the stations surveyed in both weeks.
+  Keep the B-BR-SEO-10 comparison of the complete samples unchanged.
+  Count increases, decreases and unchanged prices only for the intersection
+  of station IDs in two consecutive seven-day surveys, among the stations that
+  the site lists (B-BR-SEO-70). Use the same latest
+  valid BRL observation per station in litres as the station list, before
+  its display cap. Require five matches. Never bridge gaps or revisions of
+  a single survey. Identify both periods, the ANP source and the calculation
+  by Abastevo. The result describes the common group only.
+  A rise or fall requires at least 0.5% change in the unrounded group mean.
+  A smaller absolute change is classified as within 0.5%. Repeat the
+  classification after removing each station in turn. Show the two group
+  means and classification only on unanimous agreement. For a rise or
+  fall show the difference between the displayed means. When removing
+  a station changes the classification, keep
+  just the counts and explain the sensitivity. No citywide inference,
+  forecast, price guarantee or change to rankings or structured data.
+  For a worked example, filter the ANP station surveys for
+  [6–12 December](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026_12_06-2026_12_12.xlsx)
+  and [13–19 December 2026](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026_12_13-2026_12_19.xlsx)
+  to regular gasoline in Brasília, DF. The two lists of 50 stations have
+  47 in common. The matched price sums of BRL 293.020 and BRL 305.940
+  divided by 47 give BRL 6.234/L and BRL 6.509/L rounded. There are 34
+  increases, 9 decreases and 4 unchanged prices. The rise survives all
+  47 exclusions. The regression test keeps only anonymous price pairs.
 - **B-BR-SEO-11 Fuel by area pages.** `/precos/{fuel}/{uf}/` exists when the
   state has a summary for that fuel, in the fuel's canonical unit, in the
   current survey. `/precos/{fuel}/{uf}/{cidade}/` exists when the municipality
@@ -389,6 +418,18 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   with the survey period, and says that the dated address expires. The bulletin
   and each dated page link the other dates. A week
   that leaves the export window loses its page. Portuguese only.
+
+- **B-BR-SEO-70 Listed stations only.** A
+  [delisted station](../product/stations/catalog.md) (B-BR-D13) is in no list
+  of the site: city and state pages, rankings, summaries, bulletins, search
+  files, CSV downloads and the sitemap. The figures of every survey of the
+  export are computed without it, and the insight of the excluded observations
+  counts its prices as “posto suspenso ou revogado pela ANP”. Its page keeps its
+  address, prices, history and status, in every language, as `noindex,follow`;
+  a forum post and an official record keep their link to it. The page of a city
+  whose only stations are delisted keeps its address and says that it has no
+  price; the state page does not list that city. The next export after a change
+  of status applies the rule, in both directions.
 
 ## Price history series
 
@@ -554,3 +595,12 @@ continue the weekly price history rules of
 The prototype is isolated under `landing/prototype/` and is not part of
 `landing/scripts/build.mjs` or `dist/`. Removing it leaves the existing landing,
 guides, legal pages and store state untouched.
+
+### City history on fuel pages (B-BR-HIST-20)
+
+The existing Portuguese fuel × city URL also shows the monthly table of
+B-BR-HIST-19 when the export has at least 26 eligible weeks for that pair.
+Use the same weighted monthly calculation and explicit gaps, up to the
+104-week export limit. No new city URL, indexing exception or extra history
+source is introduced. The current survey gate and the shorter chart remain
+independent of this table.

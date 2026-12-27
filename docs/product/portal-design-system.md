@@ -30,7 +30,8 @@ them grows into a work area with more than one page, it takes this frame.
   its icon, in short groups. More than that go into folding groups that carry
   the icon; the group of the open page is the only one open. A link the
   person may not open is `hidden`, and an empty group disappears. The menu is
-  a courtesy: the server still refuses.
+  a courtesy: the server still refuses. Its black column reaches the end of
+  the page, also when the page is taller than the window.
 - **B-BR-PORTAL-03 Search.** One field finds every section, action, filter,
   list and number of the portal, at any depth. It reads the pages once, before
   any record arrives. It sends, stores and logs nothing. It never offers what
@@ -99,6 +100,12 @@ child, next to the strip and the menu.
 | `data-tabs` | Page element | Its direct `section` children become tabs |
 | `data-tab` | `section` | Name of the tab. A section without it goes with the one before; `*` is always shown |
 | `aria-current="page"` | Menu link | The open page. The portal sets it; the frame follows it |
+
+The tab of a detail opens when its `hidden` goes away. A page that shows another
+record in a detail already open hides it first (`openPart` in `admin-web`).
+
+The answer to a command stays outside the tabs, or in the tab of its button. A
+failure of an open form shows beside the button of that form.
 
 | Event on `document` | The portal sends it |
 |---|---|

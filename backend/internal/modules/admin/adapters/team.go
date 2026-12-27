@@ -288,6 +288,9 @@ func (s *Store) SetMemberState(ctx context.Context, m app.Mutation, id, state st
 			if lost, err = q.ClearMemberRoles(ctx, current.ID); err != nil {
 				return app.MutationResult{}, nil, domain.ErrUnavailable
 			}
+			if _, err := q.DeleteSecondFactor(ctx, current.ID); err != nil {
+				return app.MutationResult{}, nil, domain.ErrUnavailable
+			}
 		}
 		return app.MutationResult{Status: 204}, []app.AuditEvent{{
 			Action: m.Action, TargetType: m.TargetType, TargetID: id, Reason: m.Reason,

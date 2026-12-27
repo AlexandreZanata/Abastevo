@@ -77,6 +77,32 @@ the real default enterprise runtime. The emulator stage is
 build) against `TestReceiptNativeSourceFixture` (tags `integration
 nativefixture`); it is owed until it runs on the owned emulator.
 
+### Native Android fixtures on a non-root emulator
+
+Use only the debug instrumentation APK and a disposable local enterprise
+fixture. Keep the signed origin `https://api.anpfuel.example.invalid`, the
+fixture certificate and the regular runtime role. The native trip fixtures
+grant this role the five columns needed to read vehicle maintenance holds.
+A start during a hold still runs through the real availability check.
+
+By default the fixture clients use the HTTPS port. If Android refuses a
+privileged listener, first check that device port 18443 is unused. Forward
+it to the current fixture's private loopback port with
+`adb -s "$SERIAL" reverse --no-rebind tcp:18443 "tcp:$PORT"` and pass
+`-e enterpriseLoopbackPort 18443` to each fixture instrumentation command.
+Only the TCP connection to 127.0.0.1:443 is remapped. The transport rejects
+other addresses and ports, disables proxies and retains TLS and signing.
+Keep the device offline, remove only that owned mapping for disconnected
+stages, restore it on reconnection and remove it on exit. Never repoint a
+running validation proxy or use a production account.
+
+Count a journey only after every device stage, the Go database assertions
+and cleanup pass. An HTTP 200 can include a retry acknowledgement. For
+example, `EnterpriseTripNativeDeviceTest` requires all five stages, including
+exactly-once delivery after process death and a conflicting start held for
+review. `EnterpriseFixtureTransportTest` checks the opt-in and rejection
+paths independently.
+
 ## Enterprise M4 gate scenario union
 
 The M4 gate runs the owners' scenario tests for VAL-04, VAL-22 (part 2),
@@ -89,7 +115,7 @@ gate evidence (EDR-360..362).
 # backend/: real PostGIS (ANPFUEL_TEST_DATABASE_URL) and a disposable
 # ANPFUEL_TEST_STORAGE_* bucket of infra/compose.validation.yml (down -v afterwards)
 go test -race -count=1 -tags=integration -p 2 -timeout=150m \
-  -run '^(TestLateIntake|TestTripLateIntake|TestStateIntake|TestSuspensionPreservesPersistedFieldReviewAfterReactivation|TestFuelingIntake|TestSyncResilience|TestSyncIntake|TestTrip|TestTracking|TestTrackProcessing|TestTrackRead|TestMeterCorrectionSuspectReplacementAmendmentIsolationAndRecalculation|TestMeterProjection|TestMeterSegment|TestChecklist|TestIncident|TestFleetReservation|TestAuthorizationMatrixActualCompanyHTTP|TestAuditorReadWriteMatrixActualCompanyHTTP)' \
+  -run '^(TestLateIntake|TestTripLateIntake|TestStateIntake|TestSuspensionPreservesPersistedFieldReviewAfterReactivation|TestFuelingIntake|TestSyncResilience|TestSyncIntake|TestTrip|TestTracking|TestTrackProcessing|TestTrackRead|TestMeterCorrectionSuspectReplacementAmendmentIsolationAndRecalculation|TestMeterProjection|TestMeterSegment|TestChecklist|TestIncident|TestFleetReservation|TestAuthorizationMatrixActualCompanyHTTP|TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP)' \
   ./internal/modules/organization/adapters/
 go test -race -count=1 -tags=integration -p 2 ./internal/modules/orgsync/adapters/ ./internal/modules/orgaudit/adapters/ ./internal/modules/fleet/adapters/
 go test -race -count=1 -p 2 ./internal/modules/trip/... ./internal/modules/tracking/... ./internal/modules/orgsync/... \
@@ -113,7 +139,7 @@ PostGIS/MinIO, `business-web`, and Android host suites:
 
 ```sh
 # backend/: real PostGIS (ANPFUEL_TEST_DATABASE_URL) and disposable compose storage (S3)
-go test -tags=integration -count=1 -run '^(TestF5|TestAuthorizationMatrixActualCompanyHTTP|TestAuditorReadWriteMatrixActualCompanyHTTP|TestTracking)' ./internal/modules/organization/adapters/
+go test -tags=integration -count=1 -run '^(TestF5|TestAuthorizationMatrixActualCompanyHTTP|TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP|TestTracking)' ./internal/modules/organization/adapters/
 go test -race -count=1 ./internal/modules/tracking/... ./internal/modules/orgaccess/... ./internal/platform/apicontract/... ./internal/platform/enterprisesuite/...
 npm --prefix business-web run check && npm --prefix business-web test && python3 business-web/tests/caddy.py
 bash scripts/check-mobile.sh --static-only
@@ -129,7 +155,7 @@ VPS activation, and production `G09` remain explicitly owed):
 
 ```sh
 # backend/: real PostGIS (ANPFUEL_TEST_DATABASE_URL) and disposable compose storage (S3)
-go test -tags=integration -count=1 -run '^(TestManagementF6EndToEndFlow|TestAuditorReadWriteMatrixActualCompanyHTTP|TestAuthorizationMatrixActualCompanyHTTP|TestExportsThroughActualCompanyHTTPAndWorker)$' ./internal/modules/organization/adapters/
+go test -tags=integration -count=1 -run '^(TestManagementF6EndToEndFlow|TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP|TestAuthorizationMatrixActualCompanyHTTP|TestExportsThroughActualCompanyHTTPAndWorker)$' ./internal/modules/organization/adapters/
 go test -tags=integration -count=1 ./internal/platform/runtimegrants/... ./internal/modules/orgexport/...
 go test -count=1 ./internal/platform/apicontract/... ./internal/platform/orgapi/... ./internal/modules/intelligence/... ./internal/modules/fuelstock/... ./internal/modules/maintenance/... ./internal/platform/enterprisesuite/...
 go test -bench=BenchmarkSyntheticFleet1000VehiclesKPIAndFindings -benchmem ./internal/modules/intelligence/domain/...

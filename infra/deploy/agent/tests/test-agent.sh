@@ -207,14 +207,14 @@ case "${cmd[0]:-}" in
         fi
         if [[ "$role" == "backup" ]]; then
             backup_dir="$(sed -n 's/^ *path: //p' "$KUBECTL_JOBS_DIR/$name.yaml" | tail -n1)"
-            backup_name="$(sed -n 's/.*out="\/backup\/\([^"]*\)\.dump".*/\1/p' "$KUBECTL_JOBS_DIR/$name.yaml" | head -n1)"
+            backup_name="$(sed -n 's/.*out="\/backup\/\([^"]*\.dump\.gpg\)".*/\1/p' "$KUBECTL_JOBS_DIR/$name.yaml" | head -n1)"
             if [[ -n "$backup_dir" && -n "$backup_name" ]]; then
                 mkdir -p "$backup_dir"
-                printf 'fake dump %s\n' "$backup_name" > "$backup_dir/$backup_name.dump"
+                printf 'fake dump %s\n' "$backup_name" > "$backup_dir/$backup_name"
                 if [[ "${KUBECTL_BACKUP_BAD_HASH:-0}" == "1" ]]; then
-                    printf '%064d\n' 0 > "$backup_dir/$backup_name.dump.sha256"
+                    printf '%064d\n' 0 > "$backup_dir/$backup_name.sha256"
                 else
-                    sha256sum "$backup_dir/$backup_name.dump" | cut -d' ' -f1 > "$backup_dir/$backup_name.dump.sha256"
+                    sha256sum "$backup_dir/$backup_name" | cut -d' ' -f1 > "$backup_dir/$backup_name.sha256"
                 fi
             fi
         fi
@@ -361,6 +361,26 @@ make_current() {
     }' "$dir/artifact/release-manifest.json" > "$dir/state/current.json"
 }
 
+# A dump with its checksum, named as the backup Job names it; prints the name.
+# Every fixture file is new, so only the name tells the age.
+old_dump() {
+    local dir="$1" kind="$2" when="$3" end="${4:-dump.gpg}" name
+    name="$kind-$(date -u -d "$when" +%Y%m%dT%H%M%SZ).$end"
+    printf 'old backup\n' > "$dir/backup/$name"
+    printf '%064d\n' 0 > "$dir/backup/$name.sha256"
+    printf '%s\n' "$name"
+}
+
+# Exactly these files are left, and no checksum without its dump.
+assert_dumps() {
+    local name="$1" dir="$2" alone
+    shift 2
+    assert_eq "$name" "$(find "$dir/backup" -mindepth 1 ! -name '*.sha256' -printf '%f\n' | LC_ALL=C sort | paste -sd' ')" \
+        "$(printf '%s\n' "$@" | LC_ALL=C sort | paste -sd' ')"
+    alone="$(find "$dir/backup" -name '*.sha256' | while IFS= read -r sum; do [[ -e "${sum%.sha256}" ]] || printf '%s\n' "$sum"; done)"
+    assert_eq "$name: no checksum alone" "$alone" ""
+}
+
 run_agent() {
     local dir="$1"
     (
@@ -451,7 +471,7 @@ run_agent_apply() {
         export ABASTEVO_SURGE_RESOURCE_QUOTA="abastevo-temp-quota"
         export ABASTEVO_ROLLOUT_TIMEOUT=30
         export ABASTEVO_JOB_TIMEOUT="${ABASTEVO_JOB_TIMEOUT:-30}"
-        export ABASTEVO_BACKUP_KEEP=7
+        export ABASTEVO_BACKUP_KEEP="${ABASTEVO_BACKUP_KEEP:-7}"
         export ABASTEVO_LANDING_KEEP=5
         export ABASTEVO_LOCK_FILE="$dir/state/apply.lock"
         export KUBECTL_LOG="$dir/kubectl.log"
@@ -796,11 +816,10 @@ echo "== apply: successful rollout =="
 CASE="$(new_case apply-success)"
 make_current_old "$CASE"
 prepare_landing "$CASE" 5
-for i in $(seq 1 8); do
-    printf 'old backup\n' > "$CASE/backup/pre-old$i.dump"
-    printf '0000000000000000000000000000000000000000000000000000000000000000\n' \
-        > "$CASE/backup/pre-old$i.dump.sha256"
-    touch -d "2026-10-0$((i % 9 + 1))" "$CASE/backup/pre-old$i.dump"
+# Dumps of before the encryption leave in the same order as encrypted ones.
+OLD_DUMPS=()
+for old in 8.dump 7.dump.gpg 6.dump.gpg 5.dump 4.dump 3.dump.gpg 2.dump 1.dump.gpg; do
+    OLD_DUMPS+=("$(old_dump "$CASE" "pre-${FIXTURE_OLD_SHA:0:12}" "${old%%.*} days ago" "${old#*.}")")
 done
 ABASTEVO_ALLOW_SURGE=1 expect_success "apply success" run_agent_apply "$CASE"
 CURRENT="$CASE/state/current.json"
@@ -845,7 +864,9 @@ fi
 if [[ -n "$BACKUP_YAML" ]]; then
     assert_eq "apply backup hostPath" "$(grep -c 'hostPath:' "$BACKUP_YAML")" "1"
 fi
-assert_eq "apply backup retention" "$(find "$CASE/backup" -maxdepth 1 -name 'pre-*.dump' | wc -l)" "7"
+assert_eq "apply keeps an encrypted dump" "$(find "$CASE/backup" -name "pre-${FIXTURE_SHA:0:12}-*.dump.gpg" | wc -l)" "1"
+assert_dumps "apply backup retention" "$CASE" "${OLD_DUMPS[@]:2}" \
+    "$(find "$CASE/backup" -name "pre-${FIXTURE_SHA:0:12}-*.dump.gpg" -printf '%f\n')"
 assert_absent "apply does not call other tools" "$CASE/mutation"
 
 echo "== apply: contract floor refusal =="
@@ -1109,6 +1130,7 @@ assert_eq "small quota does not wait" "$(cat "$CASE/stdout.log" "$CASE/stderr.lo
 
 . "$ROOT/infra/deploy/agent/tests/test-safety.sh"
 . "$ROOT/infra/deploy/agent/tests/test-roles.sh"
+. "$ROOT/infra/deploy/agent/tests/test-dumps.sh"
 
 echo "== summary: $PASS passed, $FAIL failed =="
 [[ "$FAIL" -eq 0 ]]

@@ -11,23 +11,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const deleteTrustCurrent = `-- name: DeleteTrustCurrent :execrows
+const eraseTrustCurrent = `-- name: EraseTrustCurrent :exec
 
-DELETE FROM trust_current
-WHERE contributor_ref = $1
+WITH dropped AS (
+    DELETE FROM trust_current AS erased
+    WHERE erased.contributor_ref = $2
+    RETURNING erased.tier, erased.updated_at
+)
+INSERT INTO trust_current (contributor_ref, tier, version, updated_at)
+SELECT $1, dropped.tier, 1, dropped.updated_at
+FROM dropped
+WHERE dropped.tier = 'BLOCKED'
+ON CONFLICT (contributor_ref) DO UPDATE SET
+    tier = EXCLUDED.tier,
+    version = trust_current.version + 1,
+    updated_at = EXCLUDED.updated_at
 `
+
+type EraseTrustCurrentParams struct {
+	AnonRef        string `json:"anon_ref"`
+	ContributorRef string `json:"contributor_ref"`
+}
 
 // Erasure (P07-T04, B-BR-016): drop the rebuildable current view so the
 // erased owner reads as NEW, and unlink decision history to an opaque
-// token (reviewed-outcome counts survive, identity links do not). Only
-// these queries may remove trust rows; verdict recording stays
-// append-only.
-func (q *Queries) DeleteTrustCurrent(ctx context.Context, contributorRef string) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteTrustCurrent, contributorRef)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+// token (reviewed-outcome counts survive, identity links do not). A block
+// follows the history to that token: the prices kept under it must not
+// weigh again. Only these queries may remove trust rows; verdict
+// recording stays append-only.
+func (q *Queries) EraseTrustCurrent(ctx context.Context, arg EraseTrustCurrentParams) error {
+	_, err := q.db.Exec(ctx, eraseTrustCurrent, arg.AnonRef, arg.ContributorRef)
+	return err
 }
 
 const getCurrent = `-- name: GetCurrent :one

@@ -22,8 +22,9 @@ func TestMunicipalityRankingQueriesMatchTheNationalOnes(t *testing.T) {
 	f := freshRankingFixture(t)
 	ctx := context.Background()
 	if _, err := f.pool.Exec(ctx, `
-		INSERT INTO directory_stations (id, display_name, state, municipality_code)
+		INSERT INTO directory_stations (id, display_name, status, state, municipality_code)
 		SELECT gen_random_uuid(), 'Synthetic scope ' || n,
+		       CASE n % 9 WHEN 4 THEN 'suspended' WHEN 5 THEN 'revoked' ELSE 'active' END,
 		       CASE WHEN n % 11 = 0 THEN NULL WHEN n % 3 = 0 THEN 'RJ' ELSE 'SP' END,
 		       CASE WHEN n % 13 = 0 THEN NULL WHEN n % 3 = 0 THEN '3304557' WHEN n % 2 = 0 THEN '3509502' ELSE '3550308' END
 		FROM generate_series(1, 90) n`); err != nil {

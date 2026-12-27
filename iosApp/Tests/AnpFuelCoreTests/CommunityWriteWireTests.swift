@@ -119,6 +119,21 @@ final class CommunityWriteWireTests: XCTestCase {
         XCTAssertNil(CommunityWire.decodeOwnObservations(fractional))
     }
 
+    func testCaptureRefusalDoesNotConfuseAClosedServiceWithMissingProof() {
+        XCTAssertEqual(PhotoCaptureRefusal(SignedTransportError.refused(
+            status: 503, code: "community.capture-unavailable", retryAfterSeconds: nil)), .disabled)
+        XCTAssertEqual(PhotoCaptureRefusal(SignedTransportError.refused(
+            status: 401, code: "community.capture-unavailable", retryAfterSeconds: nil)), .authorizationRequired)
+        XCTAssertEqual(PhotoCaptureRefusal(CommunityWriteError.invalid("photo.policy-unavailable")), .policyUnavailable)
+        XCTAssertEqual(PhotoCaptureRefusal(CommunityWriteError.invalidReceipt), .authorizationRequired)
+        XCTAssertThrowsError(try CommunityWire.requirePhotoCaptureGrant(
+            Data(#"{"policy_version":"legacy"}"#.utf8), stationId: stationId, nowMillis: 0
+        )) { XCTAssertEqual($0 as? CommunityWriteError, .invalid("photo.policy-unavailable")) }
+        XCTAssertThrowsError(try CommunityWire.requirePhotoCaptureGrant(
+            Data(#"{"policy_version":"photo-capture-community-v2"}"#.utf8), stationId: stationId, nowMillis: 0
+        )) { XCTAssertEqual($0 as? CommunityWriteError, .invalidReceipt) }
+    }
+
     func testPhotoCaptureGrantEnforcesPolicyStationAndWindows() throws {
         let issued: Int64 = 1_764_000_000_000
         func grant(policy: String = "photo-capture-community-v2", station: String? = nil, cameraSeconds: Int = 120, now: Int64? = nil) -> PhotoCaptureGrant? {

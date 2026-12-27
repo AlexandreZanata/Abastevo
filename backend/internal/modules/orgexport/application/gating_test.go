@@ -11,7 +11,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/domain"
 )
 
-// exportableReads is an independent literal of every org-permissions-v5 key a
+// exportableReads is an independent literal of every org-permissions-v10 key a
 // kind may declare as its data permission: the registered read keys outside
 // location. Content, location, export and every write key are absent.
 var exportableReads = []permissions.Permission{
@@ -22,7 +22,7 @@ var exportableReads = []permissions.Permission{
 // B-BR-EMP-248, EDR-167: the closed declaration rule over the whole catalog.
 func TestExportableReadAdmitsOnlyRegisteredDataReads(t *testing.T) {
 	catalog := permissions.SystemCatalog()
-	if _, version := catalog.Versions(); version != "org-permissions-v9" || len(catalog.Permissions()) != 85 {
+	if _, version := catalog.Versions(); version != "org-permissions-v10" || len(catalog.Permissions()) != 85 {
 		t.Fatal("catalog drift: revisit the exportable read literal", version)
 	}
 	admitted := 0
@@ -67,6 +67,63 @@ func TestRegistryRequiresAnExportableReadPermission(t *testing.T) {
 	}
 	if got, ok := (app.Registry{}).ReadPermission("test.synthetic_rows"); ok || got != "" {
 		t.Fatal("empty registry has a read permission", got)
+	}
+}
+
+// B-BR-EMP-867: the complete export names one more permission. The registry
+// admits only that key as a second one, and never in place of the read.
+func TestRegistryAdmitsOnlyTheClosedSecondPermission(t *testing.T) {
+	for _, key := range permissions.SystemCatalog().Permissions() {
+		if app.ExportableSecond(key) != (key == "org.settings.manage") {
+			t.Fatal("second permission classification drift", key)
+		}
+		format := syntheticFormat()
+		format.second = key
+		if _, err := app.NewRegistry(format); (err == nil) != (key == "org.settings.manage") {
+			t.Fatal("second permission admission", key, err)
+		}
+	}
+	format := syntheticFormat()
+	format.read, format.second = "org.settings.manage", ""
+	if _, err := app.NewRegistry(format); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatal("second permission admitted as the read", err)
+	}
+	format.read, format.second = "org.settings.manage", "org.settings.manage"
+	if _, err := app.NewRegistry(format); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatal("kind without a read permission admitted", err)
+	}
+	if app.ExportableSecond("") || app.ExportableSecond("invented.record.manage") {
+		t.Fatal("unregistered second permission admitted")
+	}
+}
+
+func TestKindPermissionsCarryTheSecondOneEverywhere(t *testing.T) {
+	complete := &rowsFormat{kind: "test.synthetic_complete_rows", read: "audit.event.read", second: "org.settings.manage", limits: domain.DefaultLimits()}
+	r := registry(t, syntheticFormat(), complete)
+	both := []permissions.Permission{"audit.event.read", "org.settings.manage"}
+	if got := app.DataPermissions(complete); !slices.Equal(got, both) {
+		t.Fatal("format permissions", got)
+	}
+	if got := app.DataPermissions(syntheticFormat()); !slices.Equal(got, []permissions.Permission{"exp.expense.read"}) {
+		t.Fatal("ordinary format gained a permission", got)
+	}
+	c, err := app.NewCommand(scopeOf(t, 1), r, app.CommandInput{OperationID: id(30), Kind: complete.kind, Parameters: []byte(`{}`)})
+	if err != nil || !c.Valid() || !slices.Equal(c.DataPermissions(), both) || !c.Complete() {
+		t.Fatal("command lost the second permission", c.DataPermissions(), err)
+	}
+	c, err = app.NewCommand(scopeOf(t, 1), r, app.CommandInput{OperationID: id(30), Kind: "test.synthetic_rows", Parameters: []byte(`{}`)})
+	if err != nil || !slices.Equal(c.DataPermissions(), []permissions.Permission{"exp.expense.read"}) || c.Complete() {
+		t.Fatal("ordinary command gained a permission", c.DataPermissions(), err)
+	}
+	if got := (app.Command{}).DataPermissions(); len(got) != 0 || (app.Command{}).Complete() {
+		t.Fatal("zero command carries a permission", got)
+	}
+	// Every worker attempt re-checks both.
+	s, e, store, _, format, w := workerFixture(t, `{"rows":1}`)
+	format.read, format.second = "audit.event.read", "org.settings.manage"
+	w.Formats = registry(t, format)
+	if err := w.Build(t.Context(), s, id(50)); err != nil || store.state != domain.Ready || !slices.Equal(store.checked, both) {
+		t.Fatal("worker did not re-check both permissions", store.checked, err, e)
 	}
 }
 

@@ -113,7 +113,7 @@ func authorizationInventoryMaps(inventory authorizationInventory) (map[string]st
 			return nil, nil, fmt.Errorf("unknown authorization inventory status")
 		}
 	}
-	if !slices.Equal(keys, catalog.Permissions()) || routed != 65 || signed != 1 || notRouted != 19 || len(normal) != 308 {
+	if !slices.Equal(keys, catalog.Permissions()) || routed != 65 || signed != 1 || notRouted != 19 || len(normal) != 311 {
 		return nil, nil, fmt.Errorf("authorization inventory does not cover every catalog permission")
 	}
 	expectedBoundaries := map[string]int{"ACCOUNT_CONTEXT": 2, "OWNED_SETUPS": 1, "COMPANY_SESSION": 3, "ORGANIZATION_CREATION": 1, "PERSONAL_INVITATION": 3, "SELF_MEMBERSHIP": 2, "SIGNED_DEVICE": 2, "SELF_DEVICE": 2, "DEVICE_CONTACT": 1, "SIGNED_BATCH": 1, "SIGNED_REVIEW_RESULTS": 1, "SIGNED_REFERENCE_FEED": 1, "SIGNED_ATTACHMENT_SESSION": 1, "SELF_NOTICE": 5, "DOCUMENT_INGRESS": 1}
@@ -275,7 +275,7 @@ func validateAuthorizationInventory(router chi.Routes, document *openapi3.T, inv
 // setInventoryEnvironment composes the full router without any live provider.
 func setInventoryEnvironment(t *testing.T) {
 	t.Helper()
-	for key, value := range map[string]string{"ANPFUEL_ENV": "development", "ANPFUEL_DATABASE_URL": "postgres://synthetic@127.0.0.1:1/synthetic?sslmode=disable", "ANPFUEL_CANONICAL_HOST": "company.example.invalid", "ANPFUEL_ENTERPRISE_ENABLED": "true", "ANPFUEL_FORUM_ENABLED": "false", "ANPFUEL_MAIL_MODE": "off", "ANPFUEL_METRICS_ADDR": "", "ANPFUEL_MAP_DIST_DIR": "", "ANPFUEL_MAP_DIST_PUBLIC_KEYS": "", "ANPFUEL_ADMIN_KEY_SHA256": "", "ANPFUEL_ADMIN_KEY_SHA256_NEXT": "", "ANPFUEL_R2_ENDPOINT": "", "ANPFUEL_R2_BUCKET": "", "ANPFUEL_R2_ACCESS_KEY_ID": "", "ANPFUEL_R2_SECRET_ACCESS_KEY": ""} {
+	for key, value := range map[string]string{"ANPFUEL_ENV": "development", "ANPFUEL_DATABASE_URL": "postgres://synthetic@127.0.0.1:1/synthetic?sslmode=disable", "ANPFUEL_CANONICAL_HOST": "company.example.invalid", "ANPFUEL_ENTERPRISE_ENABLED": "true", "ANPFUEL_FORUM_ENABLED": "false", "ANPFUEL_MAIL_MODE": "off", "ANPFUEL_METRICS_ADDR": "", "ANPFUEL_MAP_DIST_DIR": "", "ANPFUEL_MAP_DIST_PUBLIC_KEYS": "", "ANPFUEL_ADMIN_KEY_SHA256": "", "ANPFUEL_ADMIN_TOTP_KEY": "", "ANPFUEL_ADMIN_KEY_SHA256_NEXT": "", "ANPFUEL_R2_ENDPOINT": "", "ANPFUEL_R2_BUCKET": "", "ANPFUEL_R2_ACCESS_KEY_ID": "", "ANPFUEL_R2_SECRET_ACCESS_KEY": ""} {
 		t.Setenv(key, value)
 	}
 }

@@ -8,9 +8,13 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/anpsource"
 )
 
 // Spec limits (ANP_INGESTION import stage 2). Parser.Zero value is invalid;
@@ -31,7 +35,7 @@ func DefaultLimits() Limits {
 		MaxUncompressedBytes: 250 << 20,
 		MaxSheets:            100,
 		MaxRows:              500000,
-		MaxHeaderScanRows:    25,
+		MaxHeaderScanRows:    anpsource.HeaderScanRows(),
 		MaxSharedStrings:     500000,
 	}
 }
@@ -44,51 +48,61 @@ var (
 	ErrMissingColumns = errors.New("anp: essential columns not found")
 )
 
-// Row is one data row: header name to raw cell text. Texts are preserved
-// byte-exact (no float, no rounding); normalization belongs to the import
-// flow, which quarantines what it cannot prove.
+// Row is one data row: column key of the contract to raw cell text. Texts are
+// preserved byte-exact (no float, no rounding); normalization belongs to the
+// import flow, which quarantines what it cannot prove.
 type Row struct {
 	Number int
+	Sheet  int // place of its sheet in the workbook
 	Cells  map[string]string
 }
 
-// requiredHeaders are the essential columns an ANP station sheet must carry.
-var requiredHeaders = []string{"CNPJ", "PRODUTO", "PRECO", "DATA"}
-
-func normalizeHeader(h string) string {
-	return strings.ToUpper(strings.Join(strings.Fields(h), " "))
+// FormError says that the form of a file is not one that can be read. Code is a
+// reason of the contract; Detail names formats, sheets or columns, never a row.
+type FormError struct {
+	Code   string
+	Detail string
+	cause  error
 }
 
-// headerKey folds the known label variants ANP emits (accents, spaces)
-// into the canonical required set. Unknown headers pass through under
-// their normalized form so the import can quarantine, never coerce.
-func headerKey(h string) string {
-	n := normalizeHeader(accentFoldHeader(h))
-	n = strings.ReplaceAll(n, "Ç", "C")
+func (e *FormError) Error() string { return e.cause.Error() + ": " + e.Detail }
+
+// Unwrap returns the general error of the reader.
+func (e *FormError) Unwrap() error { return e.cause }
+
+// formatOf names a known file format by its first bytes.
+func formatOf(data []byte) string {
+	head := bytes.ToLower(bytes.TrimLeft(bytes.TrimPrefix(data[:min(len(data), 1024)], []byte("\xef\xbb\xbf")), " \t\r\n"))
 	switch {
-	case strings.Contains(n, "CNPJ"):
-		return "CNPJ"
-	case strings.Contains(n, "PRODUTO") || strings.Contains(n, "COMBUST"):
-		return "PRODUTO"
-	case strings.Contains(n, "PRECO") || strings.Contains(n, "VALOR"):
-		return "PRECO"
-	case strings.Contains(n, "DATA"):
-		return "DATA"
-	default:
-		return n
+	case bytes.HasPrefix(data, []byte("\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1")):
+		return "old Excel file (XLS)"
+	case bytes.HasPrefix(head, []byte("%pdf")):
+		return "PDF file"
+	case bytes.HasPrefix(head, []byte("<!doctype html")), bytes.HasPrefix(head, []byte("<html")):
+		return "HTML page"
+	case bytes.HasPrefix(data, []byte("PK")):
+		return "damaged workbook"
 	}
+	return "unknown format"
 }
 
-var headerAccents = strings.NewReplacer(
-	"À", "A", "Á", "A", "Â", "A", "Ã", "A", "Ä", "A",
-	"È", "E", "É", "E", "Ê", "E", "Ë", "E",
-	"Ì", "I", "Í", "I", "Î", "I", "Ï", "I",
-	"Ò", "O", "Ó", "O", "Ô", "O", "Õ", "O", "Ö", "O",
-	"Ù", "U", "Ú", "U", "Û", "U", "Ü", "U",
-	"Ç", "C",
-)
-
-func accentFoldHeader(h string) string { return headerAccents.Replace(h) }
+// zipFormat names the format of an archive that is not an XLSX workbook, or
+// returns an empty text.
+func zipFormat(zr *zip.Reader) string {
+	names := map[string]bool{}
+	for _, f := range zr.File {
+		names[f.Name] = true
+	}
+	switch {
+	case names["xl/workbook.xml"]:
+		return ""
+	case names["mimetype"]:
+		return "OpenDocument file (ODS)"
+	case names["xl/workbook.bin"]:
+		return "binary Excel file (XLSB)"
+	}
+	return "archive without a workbook"
+}
 
 // Parser reads bounded ANP workbooks. The zero value is invalid.
 type Parser struct {
@@ -103,18 +117,21 @@ func (p Parser) openZip(data []byte) (*zip.Reader, error) {
 	}
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrMalformed, err)
+		return nil, &FormError{Code: domain.HoldUnreadableFormat, Detail: formatOf(data), cause: ErrMalformed}
 	}
-	var total uint64
+	limit, total := uint64(p.Limits.MaxUncompressedBytes), uint64(0)
 	for _, f := range zr.File {
 		name := path.Clean("/" + f.Name)
 		if name != "/"+f.Name || strings.HasPrefix(f.Name, "/") || strings.Contains(f.Name, "..") {
 			return nil, fmt.Errorf("%w: %q", ErrUnsafeEntry, f.Name)
 		}
-		total += f.UncompressedSize64
-		if total > uint64(p.Limits.MaxUncompressedBytes) {
+		if f.UncompressedSize64 > limit-total {
 			return nil, fmt.Errorf("%w: declared content", ErrTooLarge)
 		}
+		total += f.UncompressedSize64 // never above limit, so neither the sum nor the difference wraps
+	}
+	if format := zipFormat(zr); format != "" {
+		return nil, &FormError{Code: domain.HoldUnreadableFormat, Detail: format, cause: ErrMalformed}
 	}
 	return zr, nil
 }
@@ -129,11 +146,20 @@ func readCapped(f *zip.File, limit int64) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(rc, limit+1))
 }
 
+// refuseDoctype refuses a document type or an entity, in any letter case.
 func refuseDoctype(raw []byte) error {
-	if bytes.Contains(raw, []byte("<!DOCTYPE")) || bytes.Contains(raw, []byte("<!ENTITY")) {
-		return fmt.Errorf("%w: document type declarations refused", ErrMalformed)
+	for {
+		i := bytes.Index(raw, []byte("<!"))
+		if i < 0 {
+			return nil
+		}
+		raw = raw[i+2:]
+		for _, keyword := range []string{"DOCTYPE", "ENTITY"} {
+			if len(raw) >= len(keyword) && bytes.EqualFold(raw[:len(keyword)], []byte(keyword)) {
+				return fmt.Errorf("%w: document type declarations refused", ErrMalformed)
+			}
+		}
 	}
-	return nil
 }
 
 type sheetRef struct {
@@ -141,78 +167,159 @@ type sheetRef struct {
 	Target string
 }
 
-// workbookSheets lists sheets in declaration order with their part targets.
-func workbookSheets(zr *zip.Reader, read func(string) ([]byte, error)) ([]sheetRef, error) {
+// nextStart returns the next element, or nil at the end of the part. A part that
+// ends in the middle is an error, never a shorter file.
+func nextStart(dec *xml.Decoder) (*xml.StartElement, error) {
+	for {
+		tok, err := dec.Token()
+		if errors.Is(err, io.EOF) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrMalformed, err)
+		}
+		if se, ok := tok.(xml.StartElement); ok {
+			return &se, nil
+		}
+	}
+}
+
+func attribute(se *xml.StartElement, name string) string {
+	for _, a := range se.Attr {
+		if a.Name.Local == name {
+			return a.Value
+		}
+	}
+	return ""
+}
+
+// partName resolves a target of the workbook. An absolute one starts at the root
+// of the archive.
+func partName(target string) string {
+	if strings.HasPrefix(target, "/") {
+		return strings.TrimPrefix(path.Clean(target), "/")
+	}
+	return path.Join("xl", target)
+}
+
+// workbookSheets lists the worksheets in declaration order with their part
+// targets. Charts have a sheet of their own, without cells. date1904 tells that
+// the days of this workbook are counted from 1904.
+func workbookSheets(read func(string) ([]byte, error)) (sheets []sheetRef, date1904 bool, err error) {
 	raw, err := read("xl/workbook.xml")
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if err := refuseDoctype(raw); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	rels, err := read("xl/_rels/workbook.xml.rels")
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if err := refuseDoctype(rels); err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	targetByID := map[string]string{}
+	targets := map[string]string{} // empty for what is not a worksheet
 	dec := xml.NewDecoder(bytes.NewReader(rels))
 	for {
-		tok, err := dec.Token()
+		se, err := nextStart(dec)
 		if err != nil {
+			return nil, false, err
+		}
+		if se == nil {
 			break
 		}
-		se, ok := tok.(xml.StartElement)
-		if !ok || se.Name.Local != "Relationship" {
+		if se.Name.Local != "Relationship" {
 			continue
 		}
-		var id, target, typ string
-		for _, a := range se.Attr {
-			switch a.Name.Local {
-			case "Id":
-				id = a.Value
-			case "Target":
-				target = a.Value
-			case "Type":
-				typ = a.Value
+		target := ""
+		if strings.HasSuffix(attribute(se, "Type"), "/worksheet") {
+			target = partName(attribute(se, "Target"))
+		}
+		targets[attribute(se, "Id")] = target
+	}
+	dec = xml.NewDecoder(bytes.NewReader(raw))
+	for {
+		se, err := nextStart(dec)
+		if err != nil {
+			return nil, false, err
+		}
+		if se == nil {
+			return sheets, date1904, nil
+		}
+		switch se.Name.Local {
+		case "workbookPr":
+			date1904 = attribute(se, "date1904") == "1" || attribute(se, "date1904") == "true"
+		case "sheet":
+			name := attribute(se, "name")
+			target, ok := targets[attribute(se, "id")]
+			if !ok || name == "" {
+				return nil, false, fmt.Errorf("%w: dangling sheet reference", ErrMalformed)
+			}
+			// Two sheets are never one part: reading it for each name would let a
+			// small file cost many times its size.
+			known := slices.ContainsFunc(sheets, func(s sheetRef) bool { return s.Target == target })
+			if target != "" && !known {
+				sheets = append(sheets, sheetRef{Name: name, Target: target})
 			}
 		}
-		if strings.HasSuffix(typ, "/worksheet") {
-			targetByID[id] = "xl/" + strings.TrimPrefix(target, "/")
-		}
 	}
-	var sheets []sheetRef
-	dec = xml.NewDecoder(bytes.NewReader(raw))
+}
+
+// richText reads the text of an element that may be cut into runs, such as a
+// partly bold cell. A reading aid beside the text is not part of it.
+func richText(dec *xml.Decoder, element string) (string, error) {
+	var out strings.Builder
 	for {
 		tok, err := dec.Token()
 		if err != nil {
-			break
+			return "", fmt.Errorf("%w: text: %v", ErrMalformed, err)
 		}
-		se, ok := tok.(xml.StartElement)
-		if !ok || se.Name.Local != "sheet" {
-			continue
-		}
-		var name, rid string
-		for _, a := range se.Attr {
-			switch a.Name.Local {
-			case "name":
-				name = a.Value
-			case "id":
-				rid = a.Value
+		switch t := tok.(type) {
+		case xml.StartElement:
+			switch t.Name.Local {
+			case "r": // One run: its text comes next.
+			case "t":
+				var text string
+				if err := dec.DecodeElement(&text, &t); err != nil {
+					return "", fmt.Errorf("%w: text: %v", ErrMalformed, err)
+				}
+				out.WriteString(text)
+			default:
+				if err := dec.Skip(); err != nil {
+					return "", fmt.Errorf("%w: text: %v", ErrMalformed, err)
+				}
+			}
+		case xml.EndElement:
+			if t.Name.Local == element {
+				return out.String(), nil
 			}
 		}
-		target, ok := targetByID[rid]
-		if !ok || name == "" {
-			return nil, fmt.Errorf("%w: dangling sheet reference", ErrMalformed)
-		}
-		sheets = append(sheets, sheetRef{Name: name, Target: target})
 	}
-	return sheets, nil
 }
 
-// sharedStrings loads the string table with count and byte caps.
+// stringTable is the shared texts of a workbook. A cell only names its text, so
+// the texts that the cells use are counted too: a long one named by many cells
+// would cost hours of reading in a file of some kilobytes.
+type stringTable struct {
+	texts []string
+	left  int64 // bytes that the cells of the file may still use
+}
+
+func (s *stringTable) at(index string) (string, error) {
+	i, err := strconv.Atoi(index)
+	if err != nil || i < 0 || i >= len(s.texts) {
+		return "", fmt.Errorf("%w: shared string %q out of range", ErrMalformed, index)
+	}
+	if s.left -= int64(len(s.texts[i])); s.left < 0 {
+		return "", fmt.Errorf("%w: text of the cells", ErrTooLarge)
+	}
+	return s.texts[i], nil
+}
+
+// sharedStrings loads the string table with count and byte caps: one text for
+// each entry, because the cells count the entries.
 func sharedStrings(raw []byte, lim Limits) ([]string, error) {
 	if err := refuseDoctype(raw); err != nil {
 		return nil, err
@@ -221,17 +328,16 @@ func sharedStrings(raw []byte, lim Limits) ([]string, error) {
 	var total int64
 	dec := xml.NewDecoder(bytes.NewReader(raw))
 	for {
-		tok, err := dec.Token()
-		if err != nil {
-			break
+		se, err := nextStart(dec)
+		if err != nil || se == nil {
+			return out, err
 		}
-		se, ok := tok.(xml.StartElement)
-		if !ok || se.Name.Local != "t" {
+		if se.Name.Local != "si" {
 			continue
 		}
-		var text string
-		if err := dec.DecodeElement(&text, &se); err != nil {
-			return nil, fmt.Errorf("%w: shared strings: %v", ErrMalformed, err)
+		text, err := richText(dec, "si")
+		if err != nil {
+			return nil, err
 		}
 		total += int64(len(text))
 		out = append(out, text)
@@ -239,13 +345,16 @@ func sharedStrings(raw []byte, lim Limits) ([]string, error) {
 			return nil, fmt.Errorf("%w: string table", ErrTooLarge)
 		}
 	}
-	return out, nil
 }
 
+// sheetColumns is how many columns a sheet can have.
+const sheetColumns = 1 << 14
+
 type cell struct {
-	col   int
-	text  string
-	isErr bool
+	col    int
+	text   string
+	isErr  bool
+	number bool
 }
 
 // colIndex converts an A1 column reference to a zero-based index.
@@ -257,9 +366,11 @@ func colIndex(ref string) (int, error) {
 			break
 		}
 		i = i*26 + int(r-'A'+1)
-		letters++
+		if letters++; letters > 3 {
+			break
+		}
 	}
-	if letters == 0 {
+	if letters == 0 || letters > 3 {
 		return 0, fmt.Errorf("%w: bad cell reference %q", ErrMalformed, ref)
 	}
 	return i - 1, nil
@@ -268,19 +379,18 @@ func colIndex(ref string) (int, error) {
 // sheetCells streams rows of raw cells: column index to text. Formula cells
 // contribute only their cached value; cells without one stay empty. Error
 // cells are flagged so the import can quarantine with cause.
-func sheetCells(raw []byte, shared []string, maxRows int, yield func(num int, cells []cell) error) error {
+func sheetCells(raw []byte, shared *stringTable, maxRows int, yield func(num int, cells []cell) error) error {
 	if err := refuseDoctype(raw); err != nil {
 		return err
 	}
 	dec := xml.NewDecoder(bytes.NewReader(raw))
 	rows := 0
 	for {
-		tok, err := dec.Token()
-		if err != nil {
-			break
+		se, err := nextStart(dec)
+		if err != nil || se == nil {
+			return err
 		}
-		se, ok := tok.(xml.StartElement)
-		if !ok || se.Name.Local != "row" {
+		if se.Name.Local != "row" {
 			continue
 		}
 		rows++
@@ -288,12 +398,8 @@ func sheetCells(raw []byte, shared []string, maxRows int, yield func(num int, ce
 			return fmt.Errorf("%w: rows", ErrTooLarge)
 		}
 		num := rows
-		for _, a := range se.Attr {
-			if a.Name.Local == "r" {
-				if n, cerr := strconv.Atoi(a.Value); cerr == nil {
-					num = n
-				}
-			}
+		if n, cerr := strconv.Atoi(attribute(se, "r")); cerr == nil {
+			num = n
 		}
 		var cells []cell
 	Row:
@@ -310,18 +416,16 @@ func sheetCells(raw []byte, shared []string, maxRows int, yield func(num int, ce
 					}
 					continue
 				}
-				var ref, typ string
-				for _, a := range t.Attr {
-					switch a.Name.Local {
-					case "r":
-						ref = a.Value
-					case "t":
-						typ = a.Value
-					}
+				ref, typ := attribute(&t, "r"), attribute(&t, "t")
+				col := 0 // Without a reference, the place after the last cell.
+				if len(cells) > 0 {
+					col = cells[len(cells)-1].col + 1
 				}
-				col, err := colIndex(ref)
-				if err != nil {
-					return err
+				if ref != "" {
+					var err error
+					if col, err = colIndex(ref); err != nil {
+						return err
+					}
 				}
 				var value, cached string
 				var isErr bool
@@ -349,6 +453,12 @@ func sheetCells(raw []byte, shared []string, maxRows int, yield func(num int, ce
 								return fmt.Errorf("%w: %v", ErrMalformed, err)
 							}
 							value = s
+						case "is":
+							text, err := richText(dec, "is")
+							if err != nil {
+								return err
+							}
+							value = text
 						default:
 							// <f> formulas are skipped: never evaluate,
 							// keep whatever cached <v> was stored.
@@ -363,13 +473,14 @@ func sheetCells(raw []byte, shared []string, maxRows int, yield func(num int, ce
 								text = cached
 							}
 							if typ == "s" {
-								idx, cerr := strconv.Atoi(cached)
-								if cerr != nil || idx < 0 || idx >= len(shared) {
-									return fmt.Errorf("%w: shared string %q out of range", ErrMalformed, cached)
+								if text, err = shared.at(cached); err != nil {
+									return err
 								}
-								text = shared[idx]
 							}
-							cells = append(cells, cell{col: col, text: text, isErr: isErr})
+							if len(cells) == sheetColumns {
+								return fmt.Errorf("%w: cells of row %d", ErrTooLarge, num)
+							}
+							cells = append(cells, cell{col: col, text: text, isErr: isErr, number: typ == "" || typ == "n"})
 							break Cell
 						}
 					}
@@ -384,7 +495,6 @@ func sheetCells(raw []byte, shared []string, maxRows int, yield func(num int, ce
 			return err
 		}
 	}
-	return nil
 }
 
 // ExcelSerialToDate converts a 1900-system serial to an ISO date. Serial 60

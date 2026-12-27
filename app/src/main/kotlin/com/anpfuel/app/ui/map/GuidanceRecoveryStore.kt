@@ -2,6 +2,7 @@ package com.anpfuel.app.ui.map
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.anpfuel.data.local.saved.InterruptedRoutePlan
 import com.anpfuel.domain.routing.NativeRouteRequest
 import com.anpfuel.domain.routing.RoadAvoidance
 import com.anpfuel.domain.routing.RoutePoint
@@ -81,7 +82,7 @@ class GuidanceRecoveryStore(context: Context) {
     }
 
     companion object {
-        const val PREFS = "guidance_recovery"
-        const val KEY = "owner_bound_request"
+        const val PREFS = InterruptedRoutePlan.PREFS
+        const val KEY = InterruptedRoutePlan.KEY
     }
 }

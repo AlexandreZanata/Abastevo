@@ -12,7 +12,8 @@
 #   ANPFUEL_COMPOSE_FILE     compose topology (default infra/compose.staging.yml)
 # Optional:
 #   ANPFUEL_REVISION         source revision label (default: clean HEAD SHA)
-#   ANPFUEL_SMOKE_BASE       smoke origin, e.g. http://127.0.0.1 (default)
+#   ANPFUEL_SMOKE_BASE       smoke origin, e.g. http://127.0.0.1 (default); it
+#                            must answer 200 itself, not redirect
 #   ANPFUEL_BACKUP_MANIFEST  fresh backup manifest for the precheck; when
 #                            unset the precheck refuses unless ANPFUEL_ALLOW_NO_BACKUP=1
 #   ANPFUEL_RECEIPT_FILE     path to append the release receipt (no secrets)
@@ -86,10 +87,12 @@ fail_gate() {
 }
 
 wait_ready() {
-    local tag="$1"
+    local tag="$1" code
     local deadline=$((SECONDS + READY_TIMEOUT))
     while ((SECONDS < deadline)); do
-        if curl -sS -o /dev/null --max-time 10 "$SMOKE/health/ready" >/dev/null 2>&1; then
+        # Any other answer comes from the edge while the API starts.
+        code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$SMOKE/health/ready" 2>/dev/null || true)"
+        if [[ "$code" == "200" ]]; then
             log "readiness ok ($tag)"
             return 0
         fi

@@ -21,6 +21,10 @@ type fakeStore struct {
 	rows map[string]application.SuggestionRow
 }
 
+func (f *fakeStore) ForAccount(_ context.Context, _ string, work func(application.IntakeStore) error) error {
+	return work(f)
+}
+
 func (f *fakeStore) CreateSuggestion(_ context.Context, id, accountID, clientKey string, proposal []byte, evidenceRef string) (application.SuggestionRow, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

@@ -12,9 +12,9 @@ internal data class WeekCatalogComparison(
         check(catalogEntryCount >= 50) {
             "Gate 12.2 requires at least 50 discoverable weeks; got $catalogEntryCount"
         }
-        check(catalogEntryCount == completeVisibleWeekBlockCount) {
-            "Catalog entry count ($catalogEntryCount) does not match complete visible week blocks " +
-                "($completeVisibleWeekBlockCount)"
+        // B-BR-APP-SURVEY-04: the catalog also has the weeks with only one of the two files.
+        check(completeVisibleWeekBlockCount <= catalogEntryCount) {
+            "Complete visible week blocks ($completeVisibleWeekBlockCount) exceed catalog entries ($catalogEntryCount)"
         }
         check(catalogEntryCount <= visibleWeekHeaderCount) {
             "Catalog entries ($catalogEntryCount) exceed visible week headers ($visibleWeekHeaderCount)"

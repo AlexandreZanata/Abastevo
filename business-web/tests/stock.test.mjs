@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { compile, uuid } from './support.mjs';
 const { load, cleanup } = compile();
 process.on('exit', cleanup);
-const { movement, stockHistory, verifiedStockResult, scaledStock } = await load('stock');
+const { movement, stockHistory, stockRefusal, verifiedStockResult, scaledStock } = await load('stock');
 const tank = { id: uuid(1), product: 'DIESEL_S10', name: 'Matriz', unit: 'L', state: 'ACTIVE', quantityMilli: 100000, valueCentavos: 60000 };
 const other = {...tank, name: 'Destino', id: uuid(2)};
 const input = { kind: 'RECEIPT', volume: '100,001', amount: '600,01', reason: '', fill: 'PARTIAL', asset: uuid(4), destination: other.id, adjust: false };
@@ -78,4 +78,13 @@ test('a receipt names a supplier in use and the ledger reads its name', () => {
   const read = raw => stockHistory(tank, { data_mode: 'SYNTHETIC', movements: [raw], reconciliations: null }, names)[0];
   assert.match(read(row), /Antigo \(arquivado\)$/);
   assert.throws(() => read({ ...row, supplier_id: 'posto' }));
+});
+
+test('a movement refused by a closed month sends the person to who can reopen it', async () => {
+  const { ApiError } = await load('api');
+  assert.match(stockRefusal(new ApiError('conflict','PERIOD_LOCKED')),/período financeiro está fechado.*responsável financeiro/);
+  assert.match(stockRefusal(new ApiError('conflict','STOCK_INSUFFICIENT')),/^Saldo insuficiente/);
+  for (const other of [new ApiError('conflict','CONFLICT'), new ApiError('unavailable'), new Error('x')]) {
+    assert.match(stockRefusal(other),/Confira os dados/);
+  }
 });

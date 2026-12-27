@@ -11,6 +11,71 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deletionReference = `-- name: DeletionReference :one
+SELECT contributor_ref FROM privacy_requests
+WHERE contributor_id = $1 AND type = 'DELETION'
+ORDER BY requested_at, id
+LIMIT 1
+`
+
+func (q *Queries) DeletionReference(ctx context.Context, contributorID string) (string, error) {
+	row := q.db.QueryRow(ctx, deletionReference, contributorID)
+	var contributor_ref string
+	err := row.Scan(&contributor_ref)
+	return contributor_ref, err
+}
+
+const erasedIdentities = `-- name: ErasedIdentities :many
+SELECT contributor_id, max(completed_at)::timestamptz AS erased_at
+FROM privacy_requests
+WHERE type = 'DELETION' AND contributor_id > $1 AND contributor_id NOT LIKE 'erased-%'
+GROUP BY contributor_id
+HAVING bool_and(COALESCE(status = 'READY' AND completed_at >= $2::timestamptz
+    AND completed_at < $3::timestamptz, false))
+ORDER BY contributor_id
+LIMIT $4
+`
+
+type ErasedIdentitiesParams struct {
+	After     string             `json:"after"`
+	RuleSince pgtype.Timestamptz `json:"rule_since"`
+	Before    pgtype.Timestamptz `json:"before"`
+	PageSize  int32              `json:"page_size"`
+}
+
+type ErasedIdentitiesRow struct {
+	ContributorID string             `json:"contributor_id"`
+	ErasedAt      pgtype.Timestamptz `json:"erased_at"`
+}
+
+// Identities whose erasure is complete, one keyset page: every deletion asked
+// for them ended since the rule and before the cutoff. An unlinked receipt
+// names nobody any more.
+func (q *Queries) ErasedIdentities(ctx context.Context, arg ErasedIdentitiesParams) ([]ErasedIdentitiesRow, error) {
+	rows, err := q.db.Query(ctx, erasedIdentities,
+		arg.After,
+		arg.RuleSince,
+		arg.Before,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ErasedIdentitiesRow
+	for rows.Next() {
+		var i ErasedIdentitiesRow
+		if err := rows.Scan(&i.ContributorID, &i.ErasedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getRequest = `-- name: GetRequest :one
 SELECT id, contributor_id, contributor_ref, client_submission_id, type,
     status, archive, archive_sha256, requested_at, ready_at, expires_at,
@@ -138,10 +203,10 @@ type InsertRequestParams struct {
 // Owned by privacy. Requests are insert-once: retries converge on the
 // owner natural key, and outcomes move forward only (REQUESTED to READY
 // or FAILED) through the guarded transitions below. No mutation exists
-// outside those guards and no removal path exists in this file: expiry
-// purges arrive with the retention scheduler (P07-T05), and erasure
-// removes payloads through the deletion workflow (P07-T04), never by
-// editing export history.
+// outside those guards and the retention below, and no removal path exists
+// in this file: expiry purges and the unlinking of old deletion receipts run
+// with the retention scheduler (P07-T05), and erasure removes payloads
+// through the deletion workflow (P07-T04), never by editing export history.
 func (q *Queries) InsertRequest(ctx context.Context, arg InsertRequestParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, insertRequest,
 		arg.ID,
@@ -374,6 +439,29 @@ WHERE contributor_id = $1 AND archive IS NOT NULL
 
 func (q *Queries) PurgeOwnerArchives(ctx context.Context, contributorID string) (int64, error) {
 	result, err := q.db.Exec(ctx, purgeOwnerArchives, contributorID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const unlinkDeletionRequests = `-- name: UnlinkDeletionRequests :execrows
+UPDATE privacy_requests
+SET contributor_id = 'erased-' || id::text, contributor_ref = 'erased-' || id::text,
+    client_submission_id = 'erased-' || id::text
+WHERE type = 'DELETION' AND status = 'READY' AND completed_at < $1::timestamptz
+  AND contributor_id = ANY($2::text[])
+`
+
+type UnlinkDeletionRequestsParams struct {
+	Before         pgtype.Timestamptz `json:"before"`
+	ContributorIds []string           `json:"contributor_ids"`
+}
+
+// The receipt stays under its own id. The submission id of an account
+// deletion names the account and the identity, so it goes with them.
+func (q *Queries) UnlinkDeletionRequests(ctx context.Context, arg UnlinkDeletionRequestsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, unlinkDeletionRequests, arg.Before, arg.ContributorIds)
 	if err != nil {
 		return 0, err
 	}

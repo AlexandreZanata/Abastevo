@@ -89,6 +89,7 @@ import com.anpfuel.data.enterprise.trip.ProtectedIncidentStore
 import com.anpfuel.data.enterprise.trip.ProtectedTripStore
 import com.anpfuel.data.enterprise.tracking.ProtectedTrackingStore
 import com.anpfuel.data.remote.ApiEnvironment
+import com.anpfuel.data.remote.OkHttpClientFactory
 import com.anpfuel.data.remote.PhotoProofTransport
 import com.anpfuel.domain.enterprise.sync.SyncLimits
 import dagger.Module
@@ -100,11 +101,9 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 import javax.inject.Named
 import javax.inject.Singleton
 import kotlin.random.Random
-import okhttp3.OkHttpClient
 
 /** Signed contact and protected custody share source-owned account and business authority boundaries. */
 @Module
@@ -148,7 +147,7 @@ object EnterpriseModule {
         @Named("apiOrigin") environment: ApiEnvironment, sessions: AuthSessionStore, auth: AuthFlow,
         fence: EnterpriseSessionFence, signer: EnterpriseDeviceSigner,
     ): EnterpriseDeviceContactClient = EnterpriseDeviceContactClient(
-        OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).build(),
+        OkHttpClientFactory.createForPrivateApi(),
         environment.origin, sessions, auth, fence, signer,
     )
 
@@ -208,7 +207,7 @@ object EnterpriseModule {
     @Singleton
     fun operationClient(source: EnterpriseOperationSessionSource, signer: EnterpriseDeviceSigner,
         limits: SyncLimits): EnterpriseOperationHttpClient = EnterpriseOperationHttpClient(
-        OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).build(),
+        OkHttpClientFactory.createForPrivateApi(),
         source, signer, limits,
     )
 
@@ -225,7 +224,7 @@ object EnterpriseModule {
     @Singleton
     fun reviewClient(source: EnterpriseOperationSessionSource, signer: EnterpriseDeviceSigner): EnterpriseReviewHttpClient =
         EnterpriseReviewHttpClient(
-            OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).build(),
+            OkHttpClientFactory.createForPrivateApi(),
             source, signer,
         )
 
@@ -245,7 +244,7 @@ object EnterpriseModule {
     @Singleton
     fun referenceClient(source: EnterpriseOperationSessionSource, signer: EnterpriseDeviceSigner): EnterpriseReferenceHttpClient =
         EnterpriseReferenceHttpClient(
-            OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).build(),
+            OkHttpClientFactory.createForPrivateApi(),
             source, signer,
         )
 
@@ -447,7 +446,7 @@ object EnterpriseModule {
     @Singleton
     fun attachmentClient(source: EnterpriseOperationSessionSource, signer: EnterpriseDeviceSigner): EnterpriseAttachmentHttpClient =
         EnterpriseAttachmentHttpClient(
-            OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).writeTimeout(30, TimeUnit.SECONDS).build(),
+            OkHttpClientFactory.createForPrivateApi(transferSeconds = 30),
             source, signer,
         )
 

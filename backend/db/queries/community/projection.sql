@@ -24,11 +24,15 @@ WHERE o.station_id = @station_id
          ORDER BY d.sequence DESC LIMIT 1) = 'VALIDATED'
 ORDER BY o.received_at ASC, o.id ASC;
 
+-- A confirmation unlinked by an account erasure (UnlinkConfirmations) stays
+-- as a fact and weighs nothing: its reference is opaque per row, so it can
+-- neither be reduced to one vote per person nor carry a block.
 -- name: ConfirmationsForAnchors :many
 SELECT c.id, c.observation_id, c.contributor_ref, c.client_submission_id,
     c.received_at, c.policy_version
 FROM community_confirmations c
 WHERE c.observation_id = ANY(@anchor_ids::uuid[])
+    AND c.contributor_ref <> 'erased-' || c.id::text
 ORDER BY c.received_at ASC, c.id ASC;
 
 -- name: UpsertProjection :execrows
@@ -82,11 +86,14 @@ WHERE p.station_id = @station_id
  ))
 ;
 
+-- A price past its expiry is not due: reads already answer it as expired from
+-- the stored row, which a new computation would empty.
 -- name: DueProjections :many
 SELECT station_id, fuel_product, unit, condition_kind, qualifier_key,
     next_recompute_at
 FROM community_current_prices
 WHERE next_recompute_at IS NOT NULL AND next_recompute_at <= @now
+    AND expires_at > @now
 ORDER BY next_recompute_at ASC
 LIMIT @batch;
 

@@ -52,6 +52,8 @@ sealed class StationPricesPageOutcome {
         val municipality: String,
         val fuelProduct: FuelProduct,
         val page: DiscoveryStationsRule.DiscoveryPage,
+        /** B-BR-APP-SURVEY-04: a newer week that has averages and still has no stations. */
+        val awaitedWeek: SurveyWeek? = null,
     ) : StationPricesPageOutcome() {
         val isEmpty: Boolean
             get() = EmptyMunicipalityResultRule.shouldReturnEmptyList(page.totalCount)
@@ -87,7 +89,7 @@ class GetStationPricesUseCase(
         val resolvedMunicipality = municipality?.trim()?.takeIf { it.isNotBlank() }
             ?: preferences.preferredMunicipality?.trim()?.takeIf { it.isNotBlank() }
             ?: throw DomainException("Preferred municipality is not set")
-        val resolvedSurveyWeek = surveyWeek ?: resolveDisplaySurveyWeek()
+        val resolvedSurveyWeek = surveyWeek ?: resolveStationWeek().week
 
         val hasLocalStationData = stationPriceRepository.hasStationData(
             surveyWeek = resolvedSurveyWeek,
@@ -152,6 +154,7 @@ class GetStationPricesUseCase(
                         hasMore = false,
                         totalCount = 0,
                     ),
+                    awaitedWeek = resolution.awaitedWeek,
                 )
             } else {
                 StationPricesPageOutcome.StationDetailMissing(
@@ -173,6 +176,7 @@ class GetStationPricesUseCase(
                     page = page,
                     pageSize = pageSize,
                 ),
+                awaitedWeek = resolution.context.awaitedWeek,
             )
         }
     }
@@ -196,6 +200,7 @@ class GetStationPricesUseCase(
         val state: BrazilianState,
         val municipality: String,
         val fuelProduct: FuelProduct,
+        val awaitedWeek: SurveyWeek?,
     )
 
     private sealed interface DataResolution {
@@ -207,6 +212,7 @@ class GetStationPricesUseCase(
             val fuelProduct: FuelProduct,
             val empty: Boolean,
             val requiresOnDemandDownload: Boolean,
+            val awaitedWeek: SurveyWeek? = null,
         ) : DataResolution
     }
 
@@ -228,7 +234,8 @@ class GetStationPricesUseCase(
         val resolvedMunicipality = municipality?.trim()?.takeIf { it.isNotBlank() }
             ?: preferences.preferredMunicipality?.trim()?.takeIf { it.isNotBlank() }
             ?: throw DomainException("Preferred municipality is not set")
-        val resolvedSurveyWeek = surveyWeek ?: resolveDisplaySurveyWeek()
+        val stationWeek = surveyWeek?.let { StationWeek(it) } ?: resolveStationWeek()
+        val resolvedSurveyWeek = stationWeek.week
 
         val hasLocalStationData = stationPriceRepository.hasStationData(
             surveyWeek = resolvedSurveyWeek,
@@ -244,6 +251,7 @@ class GetStationPricesUseCase(
                     fuelProduct = resolvedFuelProduct,
                     empty = true,
                     requiresOnDemandDownload = false,
+                    awaitedWeek = stationWeek.awaited,
                 )
             }
             return DataResolution.Missing(
@@ -259,18 +267,25 @@ class GetStationPricesUseCase(
             )
         }
         return DataResolution.Ready(
-            ResolvedContext(resolvedSurveyWeek, resolvedState, resolvedMunicipality, resolvedFuelProduct),
+            ResolvedContext(resolvedSurveyWeek, resolvedState, resolvedMunicipality, resolvedFuelProduct, stationWeek.awaited),
         )
     }
 
-    private suspend fun resolveDisplaySurveyWeek(): SurveyWeek {
+    private suspend fun resolveStationWeek(): StationWeek {
         val preferences = userPreferencesRepository.getPreferences()
         val importedSurveys = priceTableRepository.getImportedPriceSurveys()
-        return ActiveSurveyWeekRule.resolveDisplayWeek(
-            activeSurveyWeek = preferences.activeSurveyWeek,
-            importedSurveys = importedSurveys,
-        ) ?: throw DomainException("BR-006: No successfully imported SurveyWeek is available")
+        val averages = ActiveSurveyWeekRule.resolveDisplayWeek(preferences.activeSurveyWeek, importedSurveys)
+        // BR-008: without the automatic download, the stations of the week on the screen are asked for by the driver.
+        val stations = if (preferences.syncStationDetail) {
+            ActiveSurveyWeekRule.resolveStationWeek(preferences.activeSurveyWeek, importedSurveys)
+        } else {
+            averages
+        }
+        val week = stations ?: throw DomainException("BR-006: No successfully imported SurveyWeek is available")
+        return StationWeek(week, awaited = averages?.takeIf { it.endDate > week.endDate })
     }
+
+    private data class StationWeek(val week: SurveyWeek, val awaited: SurveyWeek? = null)
 
     private suspend fun isStationDetailImported(surveyWeek: SurveyWeek): Boolean =
         priceTableRepository.findPriceSurveyByWeek(surveyWeek)?.hasStationData == true

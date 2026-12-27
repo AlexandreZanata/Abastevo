@@ -15,6 +15,9 @@ import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.SurveyWeek
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.IOException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -30,9 +33,44 @@ class UserPreferencesDataStore internal constructor(
 ) {
     @Inject constructor(@ApplicationContext context: Context) : this(context.userPreferencesDataStore)
 
-    fun observe(): kotlinx.coroutines.flow.Flow<UserPreferences> = dataStore.data.map(::toDomain)
+    /** A read failure is not a new scheduling policy. Leave existing work untouched. */
+    fun observe(): Flow<UserPreferences> = dataStore.data.map(::toDomain).catch { error ->
+        if (error !is IOException) throw error
+    }
 
-    suspend fun read(): UserPreferences = observe().first()
+    /** Cold-start navigation can still run when storage is unavailable. Never save these defaults. */
+    suspend fun read(): UserPreferences = try {
+        toDomain(dataStore.data.first())
+    } catch (_: IOException) {
+        UserPreferences(autoDownloadLatestWeek = false, syncStationDetail = false)
+    }
+
+    /** B-BR-PREF-START-01. Recheck the selection at commit without rewriting other preferences. */
+    suspend fun startupLocale(deviceLocale: () -> String): String {
+        val device by lazy(deviceLocale)
+        return try {
+            val current = dataStore.data.first()
+            if (current.typed(Keys.LOCALE_USER_SELECTED) == true) return current.typed(Keys.LOCALE_TAG).orEmpty()
+            val updated = dataStore.edit { stored ->
+                if (stored.typed(Keys.LOCALE_USER_SELECTED) != true) {
+                    stored[Keys.LOCALE_TAG] = device
+                    stored[Keys.LOCALE_USER_SELECTED] = true
+                }
+            }
+            updated.typed(Keys.LOCALE_TAG).orEmpty()
+        } catch (_: IOException) {
+            device
+        }
+    }
+
+    // A previous installation may have used the same key name with another storage type.
+    private inline fun <reified T> Preferences.typed(key: Preferences.Key<T>): T? {
+        val value: Any? = this[key]
+        return value as? T
+    }
+
+    private fun Preferences.downloadFlag(key: Preferences.Key<Boolean>): Boolean =
+        typed(key) ?: !contains(key)
 
     suspend fun write(preferences: UserPreferences) {
         dataStore.edit { stored ->
@@ -113,41 +151,40 @@ class UserPreferencesDataStore internal constructor(
     suspend fun clearPublicCityCatalogSyncMarker() {
         dataStore.edit { stored ->
             stored.remove(Keys.PUBLIC_CITY_CATALOG_LAST_SYNCED_AT)
-            stored[Keys.PUBLIC_CITY_CATALOG_GENERATION] = (stored[Keys.PUBLIC_CITY_CATALOG_GENERATION] ?: 0) + 1
+            stored[Keys.PUBLIC_CITY_CATALOG_GENERATION] = (stored.typed(Keys.PUBLIC_CITY_CATALOG_GENERATION) ?: 0) + 1
         }
     }
 
     private fun toDomain(preferences: Preferences): UserPreferences {
-        val stateAbbreviation = preferences[Keys.PREFERRED_STATE].orEmpty()
-        val municipality = preferences[Keys.PREFERRED_MUNICIPALITY].orEmpty()
-        val fuelProductName = preferences[Keys.PREFERRED_FUEL_PRODUCT].orEmpty()
+        val stateAbbreviation = preferences.typed(Keys.PREFERRED_STATE).orEmpty()
+        val municipality = preferences.typed(Keys.PREFERRED_MUNICIPALITY).orEmpty()
+        val fuelProductName = preferences.typed(Keys.PREFERRED_FUEL_PRODUCT).orEmpty()
 
         return UserPreferences(
             preferredState = stateAbbreviation.takeIf { it.isNotBlank() }
                 ?.let(BrazilianState::fromAbbreviation),
             preferredMunicipality = municipality.takeIf { it.isNotBlank() },
-            preferredFuelProduct = fuelProductName.takeIf { it.isNotBlank() }
-                ?.let { runCatching { FuelProduct.valueOf(it) }.getOrNull() },
-            localeTag = preferences[Keys.LOCALE_TAG].orEmpty(),
-            localeUserSelected = preferences[Keys.LOCALE_USER_SELECTED] ?: false,
-            syncStationDetail = preferences[Keys.SYNC_STATION_DETAIL] ?: true,
-            syncPublicCityCatalog = preferences[Keys.SYNC_PUBLIC_CITY_CATALOG] ?: false,
-            publicCityCatalogGeneration = preferences[Keys.PUBLIC_CITY_CATALOG_GENERATION] ?: 0,
-            publicCityCatalogLastSyncedAtMillis = preferences[Keys.PUBLIC_CITY_CATALOG_LAST_SYNCED_AT],
-            autoDownloadLatestWeek = preferences[Keys.AUTO_DOWNLOAD_LATEST_WEEK] ?: true,
-            stationDetailRetentionWeeks = preferences[Keys.STATION_DETAIL_RETENTION_WEEKS]
+            preferredFuelProduct = FuelProduct.entries.firstOrNull { it.name == fuelProductName },
+            localeTag = preferences.typed(Keys.LOCALE_TAG).orEmpty(),
+            localeUserSelected = preferences.typed(Keys.LOCALE_USER_SELECTED) ?: false,
+            syncStationDetail = preferences.downloadFlag(Keys.SYNC_STATION_DETAIL),
+            syncPublicCityCatalog = preferences.typed(Keys.SYNC_PUBLIC_CITY_CATALOG) ?: false,
+            publicCityCatalogGeneration = preferences.typed(Keys.PUBLIC_CITY_CATALOG_GENERATION) ?: 0,
+            publicCityCatalogLastSyncedAtMillis = preferences.typed(Keys.PUBLIC_CITY_CATALOG_LAST_SYNCED_AT),
+            autoDownloadLatestWeek = preferences.downloadFlag(Keys.AUTO_DOWNLOAD_LATEST_WEEK),
+            stationDetailRetentionWeeks = preferences.typed(Keys.STATION_DETAIL_RETENTION_WEEKS)
                 ?: UserPreferences.DEFAULT_RETENTION_WEEKS,
-            nearestStationRadiusKm = preferences[Keys.NEAREST_STATION_RADIUS_KM]
+            nearestStationRadiusKm = preferences.typed(Keys.NEAREST_STATION_RADIUS_KM)
                 ?.takeIf { it in UserPreferences.NEAREST_STATION_RADIUS_KM_OPTIONS }
                 ?: UserPreferences.DEFAULT_NEAREST_STATION_RADIUS_KM,
-            autoSyncOnWifi = preferences[Keys.AUTO_SYNC_ON_WIFI] ?: true,
-            allowMapDownloadsOnMobileData = preferences[Keys.ALLOW_MAP_DOWNLOADS_ON_MOBILE_DATA] ?: false,
-            showPriceHistory = preferences[Keys.SHOW_PRICE_HISTORY] ?: true,
-            onboardingCompleted = preferences[Keys.ONBOARDING_COMPLETED] ?: false,
-            locationPromptCompleted = preferences[Keys.LOCATION_PROMPT_COMPLETED] ?: false,
+            autoSyncOnWifi = preferences.typed(Keys.AUTO_SYNC_ON_WIFI) ?: true,
+            allowMapDownloadsOnMobileData = preferences.typed(Keys.ALLOW_MAP_DOWNLOADS_ON_MOBILE_DATA) ?: false,
+            showPriceHistory = preferences.typed(Keys.SHOW_PRICE_HISTORY) ?: true,
+            onboardingCompleted = preferences.typed(Keys.ONBOARDING_COMPLETED) ?: false,
+            locationPromptCompleted = preferences.typed(Keys.LOCATION_PROMPT_COMPLETED) ?: false,
             activeSurveyWeek = ActiveSurveyWeekCodec.decode(
-                startDate = preferences[Keys.ACTIVE_SURVEY_WEEK_START],
-                endDate = preferences[Keys.ACTIVE_SURVEY_WEEK_END],
+                startDate = preferences.typed(Keys.ACTIVE_SURVEY_WEEK_START),
+                endDate = preferences.typed(Keys.ACTIVE_SURVEY_WEEK_END),
             ),
         )
     }

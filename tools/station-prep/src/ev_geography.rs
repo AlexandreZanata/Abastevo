@@ -223,6 +223,16 @@ impl StateIndex {
         })
     }
 
+    /// Preserve each exterior and its own holes when indexing the same
+    /// bounded IBGE input by municipality instead of spatial grid cells.
+    pub(crate) fn into_municipality_parts(
+        self,
+    ) -> impl Iterator<Item = (String, &'static str, Vec<Ring>)> {
+        self.polygons
+            .into_iter()
+            .map(|polygon| (polygon.municipality, polygon.uf, polygon.rings))
+    }
+
     /// Country-wide bounding extent only; absence of a polygon match still stays unassigned.
     pub fn within_country_extent(&self, lat: f64, lon: f64) -> bool {
         lat.is_finite()

@@ -389,6 +389,22 @@ func (q *Queries) CreateChargingObservation(ctx context.Context, arg CreateCharg
 	return i, err
 }
 
+const currentCatalogActivation = `-- name: CurrentCatalogActivation :one
+SELECT a.activated_at FROM charging_catalog_current AS c
+JOIN charging_catalog_activations AS a ON a.batch_id = c.batch_id
+WHERE c.singleton
+ORDER BY a.id DESC
+LIMIT 1
+`
+
+// The day on which the catalogue that people see was published (B-BR-HEALTH-04).
+func (q *Queries) CurrentCatalogActivation(ctx context.Context) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, currentCatalogActivation)
+	var activated_at pgtype.Timestamptz
+	err := row.Scan(&activated_at)
+	return activated_at, err
+}
+
 const findChargingBatch = `-- name: FindChargingBatch :one
 SELECT id FROM charging_batches WHERE profile_id = $1::text AND ($2::text = '' OR source_revision = $2::text) ORDER BY stored_at DESC LIMIT 1
 `

@@ -3,15 +3,15 @@ title: "Delete Your Account and Data"
 description: "Delete your Abastevo account in the app or through the official private channel. Learn how identity checks, related data, retention and backups are handled."
 slug: delete-account
 datePublished: 2026-11-22
-dateModified: 2026-12-25
+dateModified: 2026-12-26
 translationOf: /excluir-conta/
-sourceRevision: 2026-12-25
+sourceRevision: 2026-12-26
 translationStatus: reviewed
 reviewedBy: AI review (Claude)
-reviewedAt: 2026-12-25
+reviewedAt: 2026-12-26
 ---
 
-**Last updated December 25, 2026.** Data controller: **ZAFLAS INOVA SIMPLES (I.S.)**, CNPJ 67.852.667/0001-93.
+**Last updated December 26, 2026.** Data controller: **ZAFLAS INOVA SIMPLES (I.S.)**, CNPJ 67.852.667/0001-93.
 
 You can delete your account in the app or request deletion through a private channel without reinstalling Abastevo. Your request includes associated personal data, subject to the legal exceptions below.
 

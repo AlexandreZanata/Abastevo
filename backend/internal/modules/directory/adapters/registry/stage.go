@@ -87,7 +87,9 @@ type Assertion struct {
 	Longitude           float64
 	HasCoords           bool
 	CRS                 string
-	runID               string
+	// StationID is empty until a run has given the row its station.
+	StationID string
+	runID     string
 }
 
 // PGStore implements Store with the generated directory queries.
@@ -230,10 +232,17 @@ func (s *PGStore) StageAssertion(ctx context.Context, a Assertion) (bool, error)
 		Longitude:     floatOrNull(a.Longitude, a.HasCoords),
 		Crs:           crsOrEmpty(a.CRS, a.HasCoords),
 	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		// The prepared loader keeps the members of its runs itself, each with the
+		// row that replaces it.
+		if a.Source == SourcePrep {
 			return false, nil
 		}
+		return false, s.Q.RepeatRegistryAssertion(ctx, directory.RepeatRegistryAssertionParams{
+			RunID: runUID, Source: a.Source, SourceKey: a.SourceKey, Checksum: a.Checksum,
+		})
+	}
+	if err != nil {
 		return false, err
 	}
 	return id.Valid, nil
@@ -281,6 +290,7 @@ func (s *PGStore) ListAssertions(ctx context.Context, runID string) ([]Assertion
 			Longitude:        row.Longitude.Float64,
 			HasCoords:        row.Latitude.Valid && row.Longitude.Valid,
 			CRS:              row.Crs,
+			StationID:        uuidString(row.StationID),
 			runID:            uuidString(row.RunID),
 		})
 	}
@@ -402,7 +412,8 @@ func crsOrEmpty(crs string, present bool) string {
 // accounted. Incomplete/invalid snapshots quarantine or fail the run
 // and preserve the last-good publication (staging never publishes).
 // Identical replay and concurrent staging converge without duplicates
-// via the (source, source_key, checksum) key.
+// via the (source, source_key, checksum) key; a row that an earlier run
+// brought becomes a member of this one too.
 func StageCSV(ctx context.Context, store Store, snapshot string, r io.Reader, limits Limits) (Report, error) {
 	snapshot = ParserVersion + ":" + snapshot
 	raw, err := io.ReadAll(io.LimitReader(r, limits.MaxBytes+1))

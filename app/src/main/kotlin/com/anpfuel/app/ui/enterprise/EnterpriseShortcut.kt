@@ -26,11 +26,13 @@ internal fun EnterpriseShortcut(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
+    badge: String? = null,
 ) {
     val action = Modifier.fillMaxWidth().testTag(actionTag)
     val content: @Composable RowScope.() -> Unit = {
         Icon(icon, contentDescription = null)
         Text(stringResource(label), Modifier.weight(1f).padding(horizontal = 12.dp))
+        if (badge != null) Text(badge, Modifier.testTag("$actionTag-badge"))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
     }
     Box(modifier.fillMaxWidth()) {

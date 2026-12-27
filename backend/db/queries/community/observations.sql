@@ -47,14 +47,14 @@ LIMIT 1;
 -- name: AppendDecision :one
 INSERT INTO community_observation_decisions
     (id, observation_id, sequence, to_state, reason_codes, policy_version,
-     occurred_at, actor_ref)
+     occurred_at, actor_ref, case_ref, command_ref)
 VALUES (@id, @observation_id, @sequence, @to_state, @reason_codes,
-    @policy_version, @occurred_at, @actor_ref)
+    @policy_version, @occurred_at, @actor_ref, @case_ref, @command_ref)
 RETURNING id;
 
 -- name: ListDecisions :many
 SELECT id, observation_id, sequence, to_state, reason_codes, policy_version,
-    occurred_at, actor_ref
+    occurred_at, actor_ref, case_ref, command_ref
 FROM community_observation_decisions
 WHERE observation_id = @observation_id
 ORDER BY sequence ASC;

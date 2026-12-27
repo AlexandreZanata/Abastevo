@@ -81,6 +81,9 @@ func writeAPIError(w http.ResponseWriter, r *http.Request, err error) {
 		httpapi.WriteError(w, r, http.StatusConflict, "community.stale-revision", "contribution moved on; bind the current revision", nil)
 	case errors.Is(err, application.ErrReviewUnavailable):
 		httpapi.WriteError(w, r, http.StatusServiceUnavailable, "community.review-unavailable", "review state unavailable, try again later", nil)
+	case errors.Is(err, application.ErrUnavailable):
+		w.Header().Set("Retry-After", "5")
+		httpapi.WriteError(w, r, http.StatusServiceUnavailable, "community.unavailable", "try again later", nil)
 	case errors.Is(err, domain.ErrVoteChoiceInvalid),
 		errors.Is(err, domain.ErrInvalidVote):
 		httpapi.WriteError(w, r, http.StatusBadRequest, "community.invalid-vote", "invalid helpfulness vote",

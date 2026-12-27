@@ -237,4 +237,12 @@ data class ForumFeedFilters(
 ) {
     val isActive: Boolean
         get() = uf != null || municipalityIbge != null || fuelProduct != null || stationId != null
+
+    /** Another state drops the city and the station, which belonged to the old one. */
+    fun withState(state: String?): ForumFeedFilters =
+        if (state == uf) this else copy(uf = state, municipalityIbge = null, stationId = null)
+
+    /** A city brings its state with it; the station of another city is dropped. */
+    fun withMunicipality(cityState: String?, ibge: Int?): ForumFeedFilters =
+        if (ibge == municipalityIbge) this else copy(uf = cityState ?: uf, municipalityIbge = ibge, stationId = null)
 }

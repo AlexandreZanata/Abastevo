@@ -2,6 +2,9 @@ package com.anpfuel.app.ui.driver.work
 
 import android.content.Context
 import android.provider.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.portable.AuthSessionStore
@@ -16,6 +19,7 @@ import com.anpfuel.data.local.entity.DriverReconciliationEntity
 import com.anpfuel.data.local.entity.DriverPayoutEntity
 import com.anpfuel.data.local.entity.DriverShiftEntity
 import com.anpfuel.data.local.entity.DriverShiftGapEntity
+import com.anpfuel.data.local.preferences.DriverDayStore
 import com.anpfuel.data.repository.DriverLocalStore
 import com.anpfuel.domain.driver.DriverClock
 import com.anpfuel.domain.driver.DriverDayEarnings
@@ -65,12 +69,16 @@ class DriverWorkViewModel @Inject constructor(
     private val store: DriverLocalStore,
     private val sessions: AuthSessionStore,
     @ApplicationContext private val context: Context,
+    private val drafts: DayEstimateDrafts = DayEstimateDrafts(),
 ) : ViewModel() {
     private val state = MutableStateFlow(DriverWorkState())
     val uiState = state.asStateFlow()
     private val origin = "android"
     private val owner: String get() = sessions.load()?.accountId ?: "local"
 
+    /** The open estimate of the loaded vehicle and account. Null until the driver opens it. */
+    internal var estimate by mutableStateOf<DayEstimate?>(null)
+        private set
     private var initializedOwner: String? = null
     private var loadedVehicleId: String? = null
     private var loadJob: Job? = null
@@ -80,11 +88,15 @@ class DriverWorkViewModel @Inject constructor(
     fun load(vehicleId: String) {
         val ownerAtStart = owner
         loadJob?.cancel()
-        if (vehicleId != loadedVehicleId || initializedOwner != ownerAtStart) state.value = DriverWorkState()
+        if (vehicleId != loadedVehicleId || initializedOwner != ownerAtStart) {
+            estimate = null
+            state.value = DriverWorkState()
+        }
         loadedVehicleId = vehicleId
         loadJob = viewModelScope.launch {
             try {
                 refresh(vehicleId, ownerAtStart, opening = true)
+                if (estimate == null && drafts.unsaved(ownerAtStart, vehicleId) != null) openEstimate(vehicleId)
                 if (!checkpointStarted && !state.value.vehicleRemoved && !state.value.shiftBlocked) {
                     checkpointStarted = true
                     viewModelScope.launch {
@@ -175,6 +187,15 @@ class DriverWorkViewModel @Inject constructor(
     private fun canRecord(vehicleId: String, account: String): Boolean =
         !state.value.loading && !state.value.shiftBlocked && !state.value.vehicleRemoved &&
             loadedVehicleId == vehicleId && initializedOwner == account && owner == account
+
+    internal fun openEstimate(vehicleId: String) {
+        val account = initializedOwner ?: return
+        if (!canRecord(vehicleId, account)) return
+        estimate = DayEstimate(
+            DriverDayStore(context, account, vehicleId) { canRecord(vehicleId, account) },
+            drafts.open(account, vehicleId),
+        )
+    }
 
     private fun clock(): DriverClock = DriverClock(
         "boot-" + Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0),

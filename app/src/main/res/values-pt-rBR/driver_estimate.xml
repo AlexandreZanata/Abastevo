@@ -1,0 +1,19 @@
+<resources>
+    <string name="estimate_today">Quanto sobrou hoje (estimativa)</string>
+    <string name="estimate_intro">Escolha a data de início do turno. Se não houver gasto ou ganho, digite zero. Só a última estimativa fica neste aparelho.</string>
+    <string name="estimate_earned">Ganho após taxas (R$)</string>
+    <string name="estimate_fuel">Combustível (R$)</string>
+    <string name="estimate_rent">Aluguel semanal (R$)</string>
+    <string name="estimate_days">Dias de trabalho na semana (1–7)</string>
+    <string name="estimate_distance">Distância total (km)</string>
+    <string name="estimate_cost">Outros custos (R$/km)</string>
+    <string name="estimate_goal">Meta líquida do dia (R$)</string>
+    <string name="estimate_rate">Mínimo por km para cobrir os custos · %1$s</string>
+    <string name="estimate_parts">Aluguel do dia %1$s · Custo por distância %2$s</string>
+    <string name="estimate_progress">Progresso da meta · %1$d%%</string>
+    <string name="estimate_invalid">Confira valores, distância e dias de trabalho.</string>
+    <string name="estimate_save">Salvar estimativa</string>
+    <string name="estimate_clear">Apagar estimativa salva</string>
+    <string name="estimate_saved">Salvo neste aparelho</string>
+    <string name="estimate_failed">Não foi possível salvar as alterações</string>
+</resources>

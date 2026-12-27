@@ -257,32 +257,16 @@ open class MapPackageRepository(
                     return@withLock false
                 }
             }
-            // Stop lazy native readers before any live file changes. Restoration and
-            // reader recovery must finish even when the worker was cancelled.
-            var publicationFailure: Throwable? = null
-            try {
-                activationObserver.beforeActivation()
+            val activated = withNativeReadersDetachedLocked {
                 publishAndActivateTransactionalLocked(generation, manifestVersion, fresh)
-            } catch (error: Throwable) {
-                publicationFailure = error
-                throw error
-            } finally {
-                try {
-                    withContext(NonCancellable) { activationObserver.afterActivation() }
-                } catch (recoveryFailure: Throwable) {
-                    if (publicationFailure != null) publicationFailure.addSuppressed(recoveryFailure)
-                    else throw recoveryFailure
-                }
+                val active = store.activeGeneration()
+                if (active?.generation != generation) return@withNativeReadersDetachedLocked false
+                val expectedPaths = fresh.mapNotNullTo(mutableSetOf()) { publishedName(manifestVersion, it.fileName) }
+                cleanInactiveLocked(generation, manifestVersion, expectedPaths, readersDetached = true)
+                true
             }
-            val active = store.activeGeneration() ?: return@withLock false
-            if (active.generation != generation) return@withLock false
-            val expectedPaths = fresh.mapNotNullTo(mutableSetOf()) { publishedName(manifestVersion, it.fileName) }
+            if (!activated) return@withLock false
             notifyGenerationActivated(generation, manifestVersion)
-            cleanInactiveLocked(
-                active.generation,
-                manifestVersion,
-                expectedPaths,
-            )
             true
         }
     }
@@ -583,10 +567,31 @@ open class MapPackageRepository(
         }
     }
 
+    // The caller holds publishMutex. Never reacquire it from a repair or an in-flight rollback.
+    // Release even after cancellation during detach, preserving the original failure for retries.
+    private suspend fun <T> withNativeReadersDetachedLocked(block: suspend () -> T): T {
+        var publicationFailure: Throwable? = null
+        try {
+            activationObserver.beforeActivation()
+            return block()
+        } catch (error: Throwable) {
+            publicationFailure = error
+            throw error
+        } finally {
+            try {
+                withContext(NonCancellable) { activationObserver.afterActivation() }
+            } catch (recoveryFailure: Throwable) {
+                if (publicationFailure != null) publicationFailure.addSuppressed(recoveryFailure)
+                else throw recoveryFailure
+            }
+        }
+    }
+
     private suspend fun recoverUncommittedPublishLocked() {
         val root = nativeRoot
         if (!root.isDirectory) return
         val active = store.activeGeneration()
+        val pending = mutableListOf<File>()
         root.listFiles()?.forEach { versionDir ->
             if (!versionDir.isDirectory || !isNativeDataVersion(versionDir.name)) return@forEach
             val rollbackDir = versionDir.resolve(".rollback")
@@ -600,7 +605,7 @@ open class MapPackageRepository(
                 versionDir.listFiles()?.filter { it.name.endsWith(".publish-part") }?.forEach { it.delete() }
                 rollbackDir.deleteRecursively()
             } else if (uncommittedGen == null || active?.generation != uncommittedGen) {
-                restoreRollbackLocked(versionDir, rollbackDir)
+                pending += versionDir
             } else {
                 // Room committed the activation before process death; clean up journal & parts.
                 versionDir.listFiles()?.forEach { child ->
@@ -609,6 +614,13 @@ open class MapPackageRepository(
                     }
                 }
                 rollbackDir.deleteRecursively()
+            }
+        }
+        if (pending.isNotEmpty()) {
+            withNativeReadersDetachedLocked {
+                withContext(NonCancellable) {
+                    for (dir in pending) restoreRollbackLocked(dir, dir.resolve(".rollback"))
+                }
             }
         }
     }
@@ -662,6 +674,7 @@ open class MapPackageRepository(
         activeGeneration: String,
         activeVersion: String,
         expectedPaths: Set<String>,
+        readersDetached: Boolean = false,
     ) {
         val leasedGens = leasedGenerationsSnapshot()
         val leasedVersions = mutableSetOf<String>()
@@ -690,26 +703,26 @@ open class MapPackageRepository(
                 if (pkgs.isEmpty() || !inProgress) dir.deleteRecursively()
             }
         }
-        // Native version dirs: drop versions that are neither active nor leased.
-        nativeRoot.listFiles()?.forEach { dir ->
-            if (dir.isDirectory && isNativeDataVersion(dir.name) &&
+        // Do not reload a healthy engine when there is only staging or journal cleanup.
+        val retired = nativeRoot.listFiles().orEmpty().filter { dir ->
+            dir.isDirectory && isNativeDataVersion(dir.name) &&
                 dir.name != activeVersion && dir.name !in leasedVersions
-            ) {
-                dir.deleteRecursively()
-            }
         }
-        // Stale files inside the active version dir (keep active + leased files).
         val retainedNames = expectedPaths + leasedSameVersionFiles
         val versionDir = nativeRoot.resolve(activeVersion)
-        if (versionDir.isDirectory) {
-            versionDir.walkTopDown().filter { it.isFile }.forEach { file ->
-                val relative = file.relativeTo(versionDir).invariantSeparatorsPath
-                if (relative !in retainedNames) {
-                    verifiedStamps.remove(file.absolutePath)
-                    file.delete()
-                }
+        val stale = versionDir.walkTopDown().filter { file ->
+            file.isFile && file.relativeTo(versionDir).invariantSeparatorsPath !in retainedNames
+        }.toList()
+        if (retired.isEmpty() && stale.isEmpty()) return
+        fun deleteRetiredFiles() {
+            retired.forEach { it.deleteRecursively() }
+            for (file in stale) {
+                verifiedStamps.remove(file.absolutePath)
+                file.delete()
             }
         }
+        if (readersDetached) deleteRetiredFiles()
+        else withNativeReadersDetachedLocked { deleteRetiredFiles() }
     }
 
     private fun generationDir(generation: String): File {

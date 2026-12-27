@@ -67,6 +67,10 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		"SELECT account_id FROM helpdesk_files",
 		"SELECT final_key FROM helpdesk_files",
 		"DELETE FROM helpdesk_files",
+		"SELECT edition FROM source_checks",
+		"SELECT answer FROM source_checks",
+		"SELECT source FROM source_reports",
+		"DELETE FROM source_checks",
 		"INSERT INTO job_queue (id, kind) VALUES (gen_random_uuid(), 'x')",
 		"UPDATE job_queue SET status = 'done'",
 		"INSERT INTO job_dead_acknowledgements (job_id, lease_token, kind, reason, operator_id) VALUES (gen_random_uuid(), 1, 'x', 'bypass', 'x')",
@@ -249,6 +253,45 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	}
 	if err := eval(); err == nil || count() != 13 || delivered[12].Name != evalFailedRule || delivered[12].Detail != "code=check_failed rule=helpdesk_storage_high" {
 		t.Fatalf("older grants: err %v, delivered %+v", err, delivered)
+	}
+	if _, err := f.Admin.Exec(ctx, `GRANT SELECT (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until) ON helpdesk_files TO `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 14 || delivered[13].Name != evalFailedRule || delivered[13].State != alerts.StateResolved {
+		t.Fatalf("grants again: err %v, delivered %+v", err, delivered)
+	}
+	// What the daily check of the sources found is told only once somebody turned it
+	// on (B-BR-HEALTH-09), and an older login loses only these rules.
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO source_checks (source, checked_on, state, reason, since, edition, edition_on, detail, answer, failure, failed_days, checked_at)
+		SELECT v.source, current_date - v.age, v.state, v.reason, current_date - v.age, '', NULL, v.detail, 'ok', '', 0, now() - make_interval(days => v.age)
+		FROM (VALUES ('anp-survey', 0, 'HELD', 'price-jump', '2026-12-13 price-jump'), ('road-tolls', 1, 'HEALTHY', '', ''),
+			('road-tolls', 0, 'LATE', 'older-than-limit', ''), ('anp-fines', 0, 'OFF', 'switched-off', ''),
+			('left-the-list', 3, 'LATE', 'older-than-limit', '')) AS v(source, age, state, reason, detail)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 14 {
+		t.Fatalf("the source alerts are off: err %v, delivered %+v", err, delivered[14:])
+	}
+	t.Setenv("ANPFUEL_SOURCE_ALERTS_ENABLED", "true")
+	if err := eval(); err == nil || count() != 16 || delivered[14].Name != "sources_unhealthy" || delivered[14].Detail != "road-tolls=LATE" ||
+		delivered[15].Name != "survey_held" || delivered[15].Detail != "2026-12-13 price-jump" {
+		t.Fatalf("source alerts: err %v, delivered %+v", err, delivered[14:])
+	}
+	if err := eval(); err == nil || count() != 16 {
+		t.Fatalf("the same list again: err %v, delivered %+v", err, delivered[14:])
+	}
+	if _, err := f.Admin.Exec(ctx, `UPDATE source_checks SET checked_at = now() - interval '31 hours', state = 'HEALTHY', reason = ''`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 19 || delivered[16].State != alerts.StateResolved || delivered[17].State != alerts.StateResolved ||
+		delivered[18].Name != "source_health_stale" || delivered[18].Detail != "age_hours=31" {
+		t.Fatalf("no check for 31 hours: err %v, delivered %+v", err, delivered[16:])
+	}
+	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (source, checked_on, state, reason, detail, checked_at) ON source_checks FROM `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 20 || delivered[19].Detail != "code=check_failed rule=sources_unhealthy" {
+		t.Fatalf("without the grant of the checks: err %v, delivered %+v", err, delivered[19:])
 	}
 	info, err := os.Stat(state)
 	if err != nil || info.Mode().Perm() != 0o600 {

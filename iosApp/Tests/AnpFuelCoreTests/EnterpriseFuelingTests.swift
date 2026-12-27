@@ -3,6 +3,28 @@ import XCTest
 @testable import AnpFuelCore
 
 final class EnterpriseFuelingTests: XCTestCase {
+    func testReceiptFailureKeepsOneFuelingAndFailedFuelingNeverAttaches() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("entry")
+        let bytes = Data([1, 2, 3])
+        let result = try EnterpriseFuelingSave.persist(receipt: bytes, save: {
+            try Data([1]).write(to: file, options: .withoutOverwriting)
+        }, attach: { photo in
+            XCTAssertEqual(photo, bytes)
+            try photo.write(to: folder.appendingPathComponent("absent/photo"))
+        })
+        XCTAssertEqual(result, .receiptNotSaved)
+        XCTAssertEqual(try Data(contentsOf: file), Data([1]))
+        XCTAssertThrowsError(try EnterpriseFuelingSave.persist(receipt: bytes, save: {
+            try Data([2]).write(to: file, options: .withoutOverwriting)
+        }, attach: { _ in XCTFail("No receipt without its owner") }))
+        XCTAssertEqual(try Data(contentsOf: file), Data([1]))
+        XCTAssertEqual(try EnterpriseFuelingSave.persist(receipt: nil, save: {}, attach: { _ in XCTFail() }), .saved)
+        XCTAssertEqual(try EnterpriseFuelingSave.persist(receipt: bytes, save: {}, attach: { _ in }), .withReceipt)
+    }
+
     private let account = "7b0e2a54-0000-4000-8000-000000009501"
     private let organization = "7b0e2a54-0000-4000-8000-000000009502"
     private let membership = "7b0e2a54-0000-4000-8000-000000009503"

@@ -245,6 +245,37 @@ func TestProviderLinkCrossAccountViaHTTP(t *testing.T) {
 	}
 }
 
+// A renewed access token keeps the sign-in time of its family. Linking asks for
+// a recent sign-in, and the refusal leaves the provider proof unspent.
+func TestProviderLinkRequiresFreshLogin(t *testing.T) {
+	f := newProviderHandler(t)
+	svc := svcOf(t, f)
+	const path, nonce = "/v1/accounts/providers/link", "n-http-fresh-1"
+	sess := f.signup(t, "fresh-a@example.invalid", "482916")
+	clock := svc.Clock.(*testClock)
+	clock.mu.Lock()
+	clock.now += int64(domain.FreshLoginSeconds + 1)
+	clock.mu.Unlock()
+	renewed, err := svc.Refresh(t.Context(), sess.FamilyID, sess.RefreshToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := f.googleToken(t, "fresh-sub-1", "", nonce)
+
+	rec := f.call(t, "POST", path, linkBody(sessionOut{FamilyID: renewed.FamilyID, AccessToken: renewed.AccessToken}, "google", token, nonce))
+	if rec.Code != 403 || !strings.Contains(rec.Body.String(), "account.reauthentication-required") {
+		t.Errorf("link with an old sign-in must be 403 reauthentication-required, got %d (%s)", rec.Code, rec.Body.String())
+	}
+	if links, err := svc.ListProviders(t.Context(), renewed.AccountID); err != nil || len(links) != 0 {
+		t.Errorf("refused link must persist nothing, got %+v err=%v", links, err)
+	}
+
+	again := f.signup(t, "fresh-a@example.invalid", "111111")
+	if rec := f.call(t, "POST", path, linkBody(again, "google", token, nonce)); rec.Code != 200 {
+		t.Errorf("the same proof must link after a new sign-in, got %d (%s)", rec.Code, rec.Body.String())
+	}
+}
+
 func TestProviderLinkReplayAndMismatchViaHTTP(t *testing.T) {
 	f := newProviderHandler(t)
 	sessA := f.signup(t, "replay-a@example.invalid", "482916")

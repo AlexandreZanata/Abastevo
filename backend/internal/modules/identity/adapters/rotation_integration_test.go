@@ -486,3 +486,151 @@ func TestAttributionTokenSurvivesRotation(t *testing.T) {
 		t.Fatalf("token changed across rotation: %q -> %q (%v)", before, after, err)
 	}
 }
+
+// Only an active contributor rotates. The refusal is the one of a revoked key
+// and spends nothing, for a first rotation and for the repeat of a finished one.
+func TestInactiveContributorCannotRotate(t *testing.T) {
+	pool := freshRotationPool(t)
+	ctx := context.Background()
+	reg := NewRegistrar(pool)
+	oldPriv, oldFp, enrolled := enrollKey(t, pool)
+	newPriv, nx, ny := testKey(t)
+	newFp := fingerprintOf(t, nx, ny)
+	setStatus := func(status string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, "UPDATE identity_contributors SET status = $2 WHERE id = $1", enrolled.ContributorID, status); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func(query string) (n int) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, query).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	request := func() domain.RotationRequest {
+		return domain.RotationRequest{
+			Old: rotationProof(t, pool, oldPriv, oldFp), NewJWKX: nx, NewJWKY: ny,
+			New: rotationProof(t, pool, newPriv, newFp), VerifiedAt: time.Now(),
+		}
+	}
+	const unspent = "SELECT count(*) FROM identity_challenges WHERE purpose = 'SIGN' AND consumed_at IS NULL"
+
+	setStatus("blocked")
+	first := request()
+	if _, err := reg.Rotate(ctx, first); !errors.Is(err, domain.ErrProofRequired) {
+		t.Fatalf("rotation of a blocked contributor = %v, want proof required", err)
+	}
+	if live, all := count("SELECT count(*) FROM identity_keys WHERE revoked_at IS NULL"), count("SELECT count(*) FROM identity_keys"); live != 1 || all != 1 {
+		t.Errorf("keys: live=%d all=%d, want the first key alone and live", live, all)
+	}
+	if got := count(unspent); got != 2 {
+		t.Errorf("unspent challenges = %d, want both", got)
+	}
+	setStatus("active")
+	if _, err := reg.Rotate(ctx, first); err != nil {
+		t.Fatalf("the same proofs once active: %v", err)
+	}
+	setStatus("blocked")
+	if _, err := reg.Rotate(ctx, request()); !errors.Is(err, domain.ErrProofRequired) {
+		t.Errorf("repeat by a blocked contributor = %v, want proof required", err)
+	}
+	if got := count(unspent); got != 2 {
+		t.Errorf("unspent challenges after the repeat = %d, want both", got)
+	}
+}
+
+// A deletion that starts while a rotation is open waits for it and then
+// revokes the new key too.
+func TestRotationRacingDeletionLeavesNoLiveKey(t *testing.T) {
+	pool := freshRotationPool(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	oldPriv, oldFp, enrolled := enrollKey(t, pool)
+	_, _, other := enrollKey(t, pool)
+	newPriv, nx, ny := testKey(t)
+
+	// An open insert of the same fingerprint holds the rotation at its last
+	// statement, after the old key is revoked.
+	hold, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = hold.Rollback(context.Background()) }()
+	if _, err := hold.Exec(ctx, `INSERT INTO identity_keys (id, contributor_id, algorithm, public_jwk, fingerprint)
+		VALUES (gen_random_uuid(), $1, 'ecdsa-p256-sha512', '{}', $2)`, other.ContributorID, fingerprintOf(t, nx, ny)); err != nil {
+		t.Fatal(err)
+	}
+	waiting := func(want int) {
+		t.Helper()
+		for {
+			var n int
+			if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
+				WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&n); err != nil {
+				t.Fatalf("waiting for %d sessions: %v", want, err)
+			}
+			if n >= want {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	rotated, deleted := make(chan error, 1), make(chan error, 1)
+	go func() {
+		_, err := rotateKeys(t, pool, oldPriv, oldFp, newPriv)
+		rotated <- err
+	}()
+	waiting(1)
+	go func() {
+		_, _, err := NewRegistrar(pool).DeleteContributor(ctx, enrolled.ContributorID)
+		deleted <- err
+	}()
+	waiting(2)
+	if err := hold.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-rotated; err != nil {
+		t.Fatalf("rotation: %v", err)
+	}
+	if err := <-deleted; err != nil {
+		t.Fatalf("deletion: %v", err)
+	}
+	var live int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM identity_keys WHERE contributor_id = $1 AND revoked_at IS NULL", enrolled.ContributorID).Scan(&live); err != nil {
+		t.Fatal(err)
+	}
+	if live != 0 {
+		t.Errorf("live keys of a deleted contributor = %d, want none", live)
+	}
+}
+
+// An erased contributor has no attribution token and never gets another one. A
+// blocked contributor still does: its export and erasure need the token.
+func TestAttributionTokenOfAnErasedContributorIsRefused(t *testing.T) {
+	pool := freshRotationPool(t)
+	ctx := t.Context()
+	reg := NewRegistrar(pool)
+	_, _, erased := enrollKey(t, pool)
+	if _, err := reg.AttributionToken(ctx, erased.ContributorID); err != nil {
+		t.Fatal(err)
+	}
+	if deleted, _, err := reg.DeleteContributor(ctx, erased.ContributorID); err != nil || !deleted {
+		t.Fatal(deleted, err)
+	}
+	if token, err := reg.AttributionToken(ctx, erased.ContributorID); token != "" || !errors.Is(err, domain.ErrContributorErased) {
+		t.Errorf("token = %q, %v, want the refusal", token, err)
+	}
+	var cleared bool
+	if err := pool.QueryRow(ctx, `SELECT attribution_token IS NULL FROM identity_contributors WHERE id=$1`, erased.ContributorID).Scan(&cleared); err != nil || !cleared {
+		t.Errorf("the erased contributor holds a token again (%v)", err)
+	}
+
+	_, _, blocked := enrollKey(t, pool)
+	if _, err := pool.Exec(ctx, `UPDATE identity_contributors SET status='blocked' WHERE id=$1`, blocked.ContributorID); err != nil {
+		t.Fatal(err)
+	}
+	if token, err := reg.AttributionToken(ctx, blocked.ContributorID); token == "" || err != nil {
+		t.Errorf("blocked contributor: token = %q, %v", token, err)
+	}
+}

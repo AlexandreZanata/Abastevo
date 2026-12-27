@@ -61,6 +61,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
+import com.anpfuel.domain.valueobject.SurveyWeek
+import com.anpfuel.app.ui.designsystem.fitsDialogWindow
 import com.anpfuel.maps.engine.FocusPinTracker
 import com.anpfuel.maps.engine.FocusedPriceLabel
 import com.anpfuel.maps.engine.MapCenter
@@ -98,6 +100,7 @@ private fun RealMapHost(
     modifier: Modifier = Modifier,
     onViewportChanged: ((latitude: Double, longitude: Double, radiusMeters: Int) -> Unit)? = null,
     onReady: ((Boolean) -> Unit)? = null,
+    onStartupErrorChanged: (Boolean) -> Unit,
     recenterBottomInset: Dp = 164.dp,
     darkMode: Boolean = com.anpfuel.app.ui.theme.LocalAnpDarkTheme.current,
 ) {
@@ -111,6 +114,7 @@ private fun RealMapHost(
         waitingForFixMessage = stringResource(R.string.map_host_waiting_fix),
         onViewportChanged = onViewportChanged,
         onReady = onReady,
+        onStartupErrorChanged = onStartupErrorChanged,
         recenterBottomInset = recenterBottomInset,
         darkMode = darkMode,
         recenterIcon = { Icon(Icons.Default.MyLocation, contentDescription = null) },
@@ -135,7 +139,8 @@ fun MapScreen(
     onOpenCity: (() -> Unit)? = null,
     mapReady: Boolean = true,
     onMapReady: (Boolean) -> Unit = {},
-    periodContent: @Composable (() -> Unit) -> Unit = {},
+    /** The week chip, with the week that the map asks for. */
+    periodContent: @Composable (SurveyWeek?, () -> Unit) -> Unit = { _, _ -> },
     viewModel: MapScreenViewModel = hiltViewModel(),
     discovery: MapDiscoveryViewModel? = null,
     sheet: MapSheetViewModel? = null,
@@ -151,7 +156,11 @@ fun MapScreen(
     onOpenTripCalculator: () -> Unit = {},
     onAddTollExpense: (vehicleId: String, centavos: Long) -> Unit = { _, _ -> },
     onAddVehicle: () -> Unit = {},
+    mapStartupFailed: Boolean = false,
+    onOpenSaved: (() -> Unit)? = null,
 ) {
+    var embeddedStartupFailed by remember { mutableStateOf(false) }
+    val startupFailed = if (mapContent == null) embeddedStartupFailed else mapStartupFailed
     val density = LocalDensity.current
     var bottomOverlayInset by remember { mutableStateOf(164.dp) }
     var sheetHeight by remember { mutableStateOf(0.dp) }
@@ -170,7 +179,11 @@ fun MapScreen(
     var routeOnMap by rememberSaveable { mutableStateOf(false) }
     var requestOrigin by rememberSaveable { mutableStateOf(false) }
     // Kept with showRoute: a recreated screen would reopen the sheet without its destination.
-    var destinationQuery by rememberSaveable { mutableStateOf("") }
+    val savedAddress = rememberSaveable(stateSaver = pendingStationSaver) { mutableStateOf<MapRouteTarget?>(null) }
+    var addressTarget by remember(planner, savedAddress) {
+        if (planner == null) savedAddress else RouteTargetState(planner::privateAddress, savedAddress)
+    }
+    val destinationQuery = (addressTarget as? MapRouteTarget.Address)?.query.orEmpty()
     var searchText by rememberSaveable { mutableStateOf("") }
     var pendingStart by remember { mutableStateOf<NativeRouteRequest?>(null) }
     var showFilters by remember { mutableStateOf(false) }
@@ -257,7 +270,13 @@ fun MapScreen(
     fun openPoint(point: RoutePoint, tripAvoid: Set<RoadAvoidance>? = null, stationUuid: String? = null) {
         val activePlanner = planner ?: return
         guidance.clearInactiveStatus()
-        activePlanner.prepareDestination(point, tripAvoid, stationUuid, community = ui.source == MapPriceSource.COMMUNITY)
+        val privateAddress = (addressTarget as? MapRouteTarget.Address)?.publicStation == false
+        addressTarget = null
+        activePlanner.prepareDestination(
+            point, tripAvoid, stationUuid,
+            community = ui.source == MapPriceSource.COMMUNITY,
+            transientAddress = privateAddress,
+        )
         discovery?.clearSelection()
         sheet?.clear()
         routeError = false
@@ -265,6 +284,16 @@ fun MapScreen(
         showRoute = false
         routeOnMap = true
         requestOrigin = true
+    }
+
+    // Close what would reopen empty, or on an older route, now that the private part is gone.
+    LaunchedEffect(planner) {
+        if (planner == null) return@LaunchedEffect
+        if (planner.takeLostPrivateRoute() || routeOnMap && planner.ui.value.destination == null) {
+            requestOrigin = false
+            showRoute = false
+            routeOnMap = false
+        }
     }
 
     LaunchedEffect(requestOrigin, mapReady) {
@@ -287,7 +316,7 @@ fun MapScreen(
                     planner.prepareDestination(null)
                     discovery?.clearSelection()
                     sheet?.clear()
-                    destinationQuery = routeTarget.query
+                    addressTarget = routeTarget
                     routeOnMap = false
                     showRoute = true
                 }
@@ -331,10 +360,10 @@ fun MapScreen(
         planner,
         onDismiss = {
             showRoute = false
-            destinationQuery = ""
+            addressTarget = null
             if (planner.ui.value.preview != null) routeOnMap = true
         },
-        onDownloads = { showRoute = false; onOpenDownloads() },
+        onDownloads = { showRoute = false; addressTarget = null; onOpenDownloads() },
         onSavePlan = saved?.let { vm -> { name, points, avoid -> vm.saveRoutePlan(name, points, avoid) } },
         savedMessage = savedUi?.message,
         initialDestinationQuery = destinationQuery,
@@ -488,6 +517,7 @@ fun MapScreen(
                 modifier = Modifier.fillMaxSize().onMapInteraction { discovery?.onMapInteraction() },
                 onViewportChanged = if (guidanceUi.active || guidanceUi.starting) null else discovery?.let { it::onViewport },
                 onReady = onMapReady,
+                onStartupErrorChanged = { embeddedStartupFailed = it },
                 recenterBottomInset = if (station != null) with(density) { panelHeight.toDp() + MAP_CONTROL_GAP } else bottomOverlayInset,
             )
         }
@@ -504,14 +534,14 @@ fun MapScreen(
                 camera = discovery,
             )
         }
-        if (mapReady && routeVisible) {
+        if (mapReady && !startupFailed && routeVisible) {
             MapRouteOverlay(
                 route = routeUi,
                 guidance = guidanceUi,
                 onCurrentOrigin = ::chooseCurrentOrigin,
                 onEdit = {
                     planner?.cancelOriginLookup()
-                    destinationQuery = ""
+                    addressTarget = null
                     showRoute = true
                 },
                 onDownloads = onOpenDownloads,
@@ -524,7 +554,7 @@ fun MapScreen(
                 loadManeuvers = { planner?.guidanceManeuvers(routeLanguage).orEmpty() },
                 tolls = { RouteTollsButton(tollUi) { showTolls = true } },
             )
-        } else if (mapReady && station == null) {
+        } else if (mapReady && !startupFailed && station == null) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -535,9 +565,27 @@ fun MapScreen(
                     municipalityName = discUi?.municipalityName,
                     cityLocationUnknown = discUi?.cityLocationUnknown == true,
                     offlineCached = discUi?.offlineCached == true || searchResults?.offlineCached == true,
+                    pinDate = searchResults?.pinDate ?: discUi?.pinDate,
+                    pinFailure = discUi?.pinFailure == true,
                     onOpenCity = { onOpenCity?.invoke() ?: run { showFilters = true } },
                     onSelectSource = viewModel::selectSource,
                     searchQuery = searchText,
+                    assistantAction = if (discovery != null && discUi != null) {
+                        {
+                            MapAssistantAction(
+                                discovery = discovery,
+                                ui = discUi,
+                                // The driver picks the station even when only one matches: a suggestion never opens a route.
+                                onSearchCity = { name ->
+                                    searchText = name
+                                    discovery.onSuggestedName(discUi.municipalityCode, name) { searched, results ->
+                                        searchText = searched
+                                        showSearchResults = results.isNotEmpty()
+                                    }
+                                },
+                            )
+                        }
+                    } else null,
                     onSearchQueryChanged = { value ->
                         searchText = value
                         val submitted = discovery?.ui?.value?.searchQuery.orEmpty()
@@ -566,8 +614,11 @@ fun MapScreen(
                     },
                     onRetry = viewModel::retry,
                     onOpenDownloads = onOpenDownloads,
-                    onOpenRoute = if (planner != null) { { destinationQuery = ""; showRoute = true } } else null,
-                    periodContent = { periodContent { viewModel.refreshAvailability() } },
+                    onOpenSaved = onOpenSaved,
+                    onOpenRoute = if (planner != null) { { addressTarget = null; showRoute = true } } else null,
+                    periodContent = {
+                        periodContent(RealSheetPriceSource.parseSurveyWeek(ui.selectedSurveyPeriod)) { viewModel.refreshAvailability() }
+                    },
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 )
                 ui.regionSuggestion?.let { suggestion ->
@@ -611,7 +662,8 @@ fun MapScreen(
                 )
 
             }
-        } else if (!mapReady) {
+        } else if (!mapReady && !startupFailed) {
+            // The host owns retry and terminal messages below this destination.
             MapScreenSkeleton()
         }
         if (station != null && sheet != null) {
@@ -791,6 +843,7 @@ fun MapScreen(
                     showFilterLocation = false
                 },
                 viewModel = locationPicker,
+                modifier = Modifier.fitsDialogWindow(),
             )
         }
     }

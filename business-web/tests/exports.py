@@ -4,6 +4,7 @@ import argparse
 import base64
 import hashlib
 import json
+import re
 import threading
 from functools import partial
 from http.server import ThreadingHTTPServer
@@ -13,7 +14,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from checkpanel import ACCOUNT, AT, DIST, ORG, Dist, session, uid
 from tripreviews import BASE, DATA, MEMBER, SECOND, Reviews, viewport_checks
-from panels import open_section
+from panels import offered, open_section
 
 REPORT = uid(707)
 GRANT = "synthetic-report-grant_43"
@@ -40,6 +41,7 @@ class Reports(Reviews):
         self.downloads = 0
         self.swap = False
         self.audit = None
+        self.authors = [{}]  # An API of before the names.
         binding = encode(["orgexport.parameters.v1", ORG, KIND, encode(PARAMS)]).encode()
         self.job = dict(**DATA, export_id=REPORT, kind=KIND, state="QUEUED", parameters=PARAMS,
                         parameters_digest=hashlib.sha256(binding).hexdigest(), as_of=AT, requested_at=AT,
@@ -102,7 +104,7 @@ class Reports(Reviews):
             self.audit = body
             event = dict(id=uid(708), action="export.content.accessed", category="SENSITIVE_ACCESS", actor_id=ACCOUNT,
                          target_type="export", target_id=REPORT, occurred_at=AT)
-            return 200, dict(**DATA, events=[event])
+            return 200, dict(**DATA, events=[dict(event, id=uid(708 + 20 * i), **who) for i, who in enumerate(self.authors)])
         return super().answer(path, body, csrf)
 
 
@@ -138,6 +140,7 @@ def exercise(browser, origin, screenshots):
     api = Reports()
     context, page = session(browser, origin, api, errors, section="exports")
     exports, audit = page.locator("#exports-panel"), page.locator("#audit-panel")
+    assert "org.full_export.zip" not in page.locator("#exports-kind option").evaluate_all("opts => opts.map(o => o.value)")
     expect(exports).to_be_visible()
     expect(audit).to_be_hidden()
     assert not any("/reports/exports/" in path or "/reports/schedules/" in path for path in api.calls)
@@ -180,6 +183,8 @@ def exercise(browser, origin, screenshots):
     assert api.audit["recorded_from"] < AT < api.audit["recorded_before"]
     page.locator("#audit-list summary").click()
     expect(page.locator("#audit-list")).to_contain_text(REPORT)
+    expect(page.locator("#audit-list")).to_contain_text("ID de quem executou")
+    expect(page.locator("#audit-list dt", has_text=re.compile("^Quem executou$"))).to_have_count(0)
     viewport_checks(page, "audit", screenshots)
     api.swap = True
     open_section(page, "exports")
@@ -197,6 +202,67 @@ def exercise(browser, origin, screenshots):
     context.close()
 
 
+def auditor(browser, origin, screenshots):
+    """B-BR-EMP-866: whoever reads only the trail finds it at once and nothing else is asked of the server."""
+    errors = []
+    api = Reports()
+    api.permissions = ["audit.event.read"]
+    context, page = session(browser, origin, api, errors, section="")
+    expect(page.locator("#page-title")).to_have_text("Registro de alterações")
+    links = page.locator("#workspace-nav a[data-view][href^='#']:not([hidden])")
+    keys = links.evaluate_all("links => links.map(link => link.hash.slice(1))")
+    assert sorted(keys) == ["audit", "notices"], keys
+    expect(page.locator("#company-settings-link")).to_be_hidden()
+    shortcuts = page.locator("#overview-shortcuts li:not([hidden]) button")
+    expect(shortcuts).to_have_text(["Pesquisar auditoria"])
+    if screenshots:
+        page.screenshot(path=screenshots / "auditor-first-screen.png")
+    shortcuts.click()
+    expect(page.locator("#page-description")).to_contain_text("o que foi feito, quem fez e quando")
+    # B-BR-EMP-868/869: the name is read without opening the entry, as text.
+    api.authors = [dict(actor_kind="PERSON", actor_name="Maria <b>da Frota</b>"), dict(actor_kind="PERSON"),
+                   dict(actor_kind="AUTOMATIC"), dict(actor_kind="PLATFORM")]
+    page.locator("#audit-load").click()
+    lines = page.locator("#audit-list summary")
+    expect(lines).to_have_count(4)
+    for i, who in enumerate(["Maria <b>da Frota</b>", "Nome indisponível", "Sistema, sem ação de uma pessoa", "Equipe do Abastevo"]):
+        expect(lines.nth(i)).to_contain_text("Acesso sensível · Arquivo de exportação entregue · " + who)
+        lines.nth(i).click()
+    entries = page.locator("#audit-list li")
+    expect(entries.nth(0)).to_contain_text("ID de quem executou")
+    # The founder of a company has no registered name at first: the reason must hold for that person too.
+    expect(entries.nth(1)).to_contain_text("Nome indisponível. Esta conta está sem nome no cadastro, não é desta empresa ou foi excluída.")
+    for i in (2, 3):
+        expect(entries.nth(i)).to_contain_text("ID da conta relacionada")
+        expect(entries.nth(i)).not_to_contain_text("ID de quem executou")
+    assert not any(offered(page, key) for key in ("exports", "intel", "employees", "ownership"))
+    asked = {path for path in api.calls if path.startswith(BASE)}
+    assert all("/notifications/self/" in path for path in asked), asked
+    viewport_checks(page, "audit", None)
+    context.close()
+    # The same role over one unit reads no trail, and the first screen explains it.
+    api.permissions = []
+    context, page = session(browser, origin, api, errors, section="")
+    expect(page.locator("#scope-note")).to_contain_text("não abre registros neste painel")
+    assert not offered(page, "audit")
+    assert not errors
+    context.close()
+
+
+def administrator(browser, origin):
+    """B-BR-EMP-867: the complete export is offered with both permissions."""
+    errors = []
+    api = Reports()
+    api.permissions = ["rpt.export.run", "audit.event.read", "org.settings.manage"]
+    context, page = session(browser, origin, api, errors, section="exports")
+    kinds = page.locator("#exports-kind")
+    assert kinds.locator("option").evaluate_all("opts => opts.map(o => o.value)") == ["", "org.full_export.zip"]
+    kinds.select_option("org.full_export.zip")
+    expect(page.locator("#exports-panel")).to_contain_text("Os proprietários da empresa recebem um aviso a cada pedido.")
+    assert not errors
+    context.close()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dist", type=Path, default=DIST)
@@ -207,7 +273,10 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True, args=["--lang=pt-BR"])
-            exercise(browser, f"http://127.0.0.1:{server.server_address[1]}", args.screenshots)
+            origin = f"http://127.0.0.1:{server.server_address[1]}"
+            exercise(browser, origin, args.screenshots)
+            auditor(browser, origin, args.screenshots)
+            administrator(browser, origin)
             browser.close()
     finally:
         server.shutdown()

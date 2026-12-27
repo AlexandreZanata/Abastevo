@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/mapdata"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 )
 
 func main() {
@@ -25,7 +26,7 @@ func main() {
 func run() error {
 	envelopePath := flag.String("envelope", "", "prepared overlay envelope JSON")
 	assertionsPath := flag.String("assertions", "", "validated assertion corpus JSON")
-	dsn := flag.String("dsn", os.Getenv("ANPFUEL_DATABASE_URL"), "postgres DSN (or ANPFUEL_DATABASE_URL)")
+	dsn := database.DSNFlag(flag.CommandLine)
 	timeout := flag.Duration("timeout", 2*time.Minute, "overall deadline")
 	flag.Parse()
 	if *envelopePath == "" || *assertionsPath == "" || *dsn == "" {

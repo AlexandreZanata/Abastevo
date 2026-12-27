@@ -2,6 +2,8 @@ package oidc
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -164,6 +166,118 @@ func TestAppleRelayBindsOpaqueSubject(t *testing.T) {
 	}
 	if got.Subject != "opaque-apple-subject.001" {
 		t.Errorf("binding must use the opaque subject, got %+v", got)
+	}
+}
+
+// A provider key only verifies what it was published for: a signature key, for
+// the algorithm that the token names. Both members are optional in a key set.
+func TestProviderKeyMustBePublishedForTheSignature(t *testing.T) {
+	for _, tt := range []struct {
+		name, use, alg string
+		want           error
+	}{
+		{"signature key", "sig", "RS256", nil},
+		{"key without use and algorithm", "", "", nil},
+		{"encryption key", "enc", "RS256", domain.ErrOIDCUnknownIssuer},
+		{"key of another algorithm", "sig", "RS512", domain.ErrOIDCWrongAudience},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			v, issuer, nonces := testSetup(t, "RS256")
+			key := issuer.PublicJWK()
+			key.Use, key.Alg = tt.use, tt.alg
+			v.Keys.(*MemKeys).sets[issuer.Issuer] = []JSONWebKey{key}
+			tok, err := issuer.Token("user-123", "", testAudience, testNonce, v.Clock(), time.Hour)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = v.Verify(t.Context(), "google", tok, testAudience, testNonce)
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("want %v, got %v", tt.want, err)
+			}
+			if err != nil && !nonces.Consume(testNonce) {
+				t.Error("a refused token consumed the nonce")
+			}
+		})
+	}
+}
+
+func TestProviderRSAKeyHasAtLeast2048Bits(t *testing.T) {
+	v, issuer, _ := testSetup(t, "RS256")
+	short, err := rsa.GenerateKey(rand.Reader, 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issuer.rsaKey = short
+	v.Keys.(*MemKeys).sets[issuer.Issuer] = []JSONWebKey{issuer.PublicJWK()}
+	tok, err := issuer.Token("user-123", "", testAudience, testNonce, v.Clock(), time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Verify(t.Context(), "google", tok, testAudience, testNonce); !errors.Is(err, domain.ErrOIDCWrongAudience) {
+		t.Fatalf("a token of a 1024-bit key must be refused, got %v", err)
+	}
+}
+
+// A token for several audiences names the one it was issued to in azp.
+func TestTokenForSeveralAudiencesNamesTheExpectedParty(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		audience any
+		party    string
+		want     error
+	}{
+		{"one audience in a list", []string{testAudience}, "", nil},
+		{"several, issued to this one", []string{"other-app", testAudience}, testAudience, nil},
+		{"several, issued to another one", []string{testAudience, "other-app"}, "other-app", domain.ErrOIDCWrongAudience},
+		{"several, without a party", []string{testAudience, "other-app"}, "", domain.ErrOIDCWrongAudience},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			v, issuer, _ := testSetup(t, "RS256")
+			claims := map[string]any{
+				"iss": issuer.Issuer, "sub": "user-123", "aud": tt.audience,
+				"exp": v.Clock().Add(time.Hour).Unix(), "nonce": testNonce,
+			}
+			if tt.party != "" {
+				claims["azp"] = tt.party
+			}
+			tok, err := issuer.signClaims(claims)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := v.Verify(t.Context(), "google", tok, testAudience, testNonce); !errors.Is(err, tt.want) {
+				t.Fatalf("want %v, got %v", tt.want, err)
+			}
+		})
+	}
+}
+
+// Each part of a token has one spelling: base64url without line breaks and
+// with the unused last bits at zero.
+func TestTokenPartsUseCanonicalBase64URL(t *testing.T) {
+	v, issuer, _ := testSetup(t, "RS256")
+	tok, err := issuer.Token("user-123", "", testAudience, testNonce, v.Clock(), time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The 256 bytes of the signature leave four unused bits in the last
+	// character, so the next letter of the alphabet decodes to the same bytes.
+	last := tok[len(tok)-1]
+	if last != 'A' && last != 'Q' && last != 'g' && last != 'w' {
+		t.Fatalf("unexpected last character %q of a canonical signature", last)
+	}
+	for name, spelling := range map[string]string{
+		"unused bits set":           tok[:len(tok)-1] + string(last+1),
+		"line break at the end":     tok + "\n",
+		"line break in a part":      tok[:len(tok)-4] + "\r\n" + tok[len(tok)-4:],
+		"padding after a last part": tok + "==",
+	} {
+		if _, err := v.Verify(t.Context(), "google", spelling, testAudience, testNonce); !errors.Is(err, domain.ErrOIDCWrongAudience) {
+			t.Errorf("%s: want a refusal, got %v", name, err)
+			v.Nonces = NewMemNonces()
+		}
+	}
+	if _, err := v.Verify(t.Context(), "google", tok, testAudience, testNonce); err != nil {
+		t.Errorf("canonical token: %v", err)
 	}
 }
 

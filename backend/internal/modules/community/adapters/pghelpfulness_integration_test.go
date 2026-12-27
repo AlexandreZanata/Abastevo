@@ -245,6 +245,52 @@ func TestHelpfulnessRetryAfterSuccessReplays(t *testing.T) {
 	}
 }
 
+// A submission key answers only for the live vote it recorded.
+func TestHelpfulnessReplayChecksPayloadAndTombstone(t *testing.T) {
+	s, pool, stationID := freshStore(t)
+	hs := NewHelpfulnessStore(pool)
+	ctx := context.Background()
+	obsID := validatedHelpfulTarget(t, s, stationID, "help-replay-1")
+	other := validatedHelpfulTarget(t, s, stationID, "help-replay-2")
+	ports := helpfulPorts(hs)
+	caller := helpfulCaller("voter-replay")
+	dto := application.CastDTO{ObservationID: obsID, DecisionSequence: 2, Choice: domain.ChoiceHelpful, ClientSubmissionID: "k"}
+	first, err := application.Cast(ctx, ports, caller, dto)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := application.Cast(ctx, ports, caller, dto); err != nil || !again.Replayed || again.VoteID != first.VoteID {
+		t.Fatalf("the identical command must replay: %+v (%v)", again, err)
+	}
+	conflict := func(name string, observationID string, sequence int64, choice domain.Choice) {
+		t.Helper()
+		_, _, err := hs.CastVote(ctx, domain.StoredVote{
+			ID: helpfulVoteID(), ContributorRef: caller.Token, ObservationID: observationID,
+			DecisionSequence: sequence, Choice: choice, ClientSubmissionID: "k", CreatedAt: time.Now(),
+		})
+		if !errors.Is(err, application.ErrConflict) {
+			t.Errorf("%s: want a conflict, got %v", name, err)
+		}
+	}
+	conflict("another choice", obsID, 2, domain.ChoiceNotHelpful)
+	conflict("another target", other, 2, domain.ChoiceHelpful)
+	conflict("another revision", obsID, 3, domain.ChoiceHelpful)
+	if helpful, notHelpful, rows := liveHelpfulnessRows(t, pool, obsID, 2); helpful != 1 || notHelpful != 0 || rows != 1 {
+		t.Errorf("conflicts changed the vote: %d/%d in %d rows", helpful, notHelpful, rows)
+	}
+	if err := application.Remove(ctx, ports, caller, obsID, 2); err != nil {
+		t.Fatal(err)
+	}
+	conflict("a removed vote", obsID, 2, domain.ChoiceHelpful)
+	if tally, _, err := hs.Tally(ctx, obsID, 2); err != nil || tally.Helpful != 0 || tally.NotHelpful != 0 {
+		t.Errorf("a used key changed the tally: %+v (%v)", tally, err)
+	}
+	dto.ClientSubmissionID = "k-2"
+	if res, err := application.Cast(ctx, ports, caller, dto); err != nil || !res.Created || res.Tally.Helpful != 1 {
+		t.Errorf("a new key must vote again: %+v (%v)", res, err)
+	}
+}
+
 func TestHelpfulnessSubmissionScopedPerContributor(t *testing.T) {
 	s, pool, stationID := freshStore(t)
 	hs := NewHelpfulnessStore(pool)
@@ -360,9 +406,12 @@ func TestHelpfulnessEraseTombstonesAndAllowsRecast(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	n, err := hs.EraseContributorVotes(ctx, "tok-voter-e-0", time.Now())
+	_, n, _, err := s.EraseContributor(ctx, "tok-voter-e-0", "erased-voter-e-0", nil)
 	if err != nil || n != 1 {
 		t.Fatalf("erase must tombstone one live vote, got %d (%v)", n, err)
+	}
+	if tally, _, err := hs.Tally(ctx, obsID, 2); err != nil || tally.Helpful != 1 {
+		t.Fatalf("erase must leave an exact tally, got %+v (%v)", tally, err)
 	}
 	rebuilt, err := hs.RebuildTally(ctx, obsID, 2)
 	if err != nil {

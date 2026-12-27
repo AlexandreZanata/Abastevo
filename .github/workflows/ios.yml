@@ -77,6 +77,8 @@ jobs:
       verified: ${{ steps.tree.outputs.verified }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - name: Check project integrity and localization
         run: python3 -m unittest -v scripts.tests.test_ios_app_integrity scripts.tests.test_ios_localization scripts.tests.test_ios_association scripts.tests.test_ios_flow_evidence scripts.tests.test_ios_store_screens
       # The same iOS files may have passed already: in an earlier push of the pull request, or in it on main.
@@ -101,6 +103,8 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - name: Build the native app and start the simulator
         working-directory: iosApp
         env:
@@ -168,6 +172,8 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - name: Build for iPhone and iPad without credentials
         working-directory: iosApp
         run: |
@@ -226,6 +232,8 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - name: Build the native app and start the iPad
         working-directory: iosApp
         run: |
@@ -325,6 +333,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - id: tree
         run: python3 scripts/ci-verified-tree.py record --workflow ios
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

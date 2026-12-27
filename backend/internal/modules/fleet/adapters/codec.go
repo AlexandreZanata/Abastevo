@@ -99,21 +99,98 @@ func validated(scope kernel.OrgScope, id string, p fleet.Profile) (fleet.Snapsho
 	return asset.Snapshot(scope)
 }
 func loadAsset(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, id string) (app.AssetView, error) {
+	views, err := loadAssets(ctx, tx, scope, []string{id})
+	if err != nil {
+		return app.AssetView{}, err
+	}
+	return views[0], nil
+}
+
+// loadAssets returns the views in the order of the ids. It sends the same few
+// queries for one asset and for a page of them.
+func loadAssets(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, ids []string) ([]app.AssetView, error) {
+	if len(ids) == 0 {
+		return []app.AssetView{}, nil
+	}
 	queries := q.New(tx)
 	org := scope.OrgID().String()
-	row, err := queries.GetAsset(ctx, q.GetAssetParams{OrgID: org, ID: id})
+	rows, err := queries.AssetsByID(ctx, q.AssetsByIDParams{OrgID: org, Ids: ids})
 	if err != nil {
-		return app.AssetView{}, err
+		return nil, err
 	}
-	p := fleet.Profile{Kind: fleet.Kind(row.Kind), Category: row.CategoryID, Name: row.Name, FleetNumber: row.FleetNumber, Plate: row.Plate, SerialNumber: row.SerialNumber, UsageBasis: fleet.Basis(row.UsageBasis)}
-	tanks, err := queries.AssetTanks(ctx, q.AssetTanksParams{OrgID: org, AssetID: id})
+	stored := make(map[string]*storedAsset, len(rows))
+	for _, row := range rows {
+		stored[row.ID] = &storedAsset{row: row}
+	}
+	tanks, err := queries.AssetTanks(ctx, q.AssetTanksParams{OrgID: org, AssetIds: ids})
 	if err != nil {
-		return app.AssetView{}, err
+		return nil, err
 	}
 	for _, t := range tanks {
-		products, err := queries.AssetTankProducts(ctx, q.AssetTankProductsParams{OrgID: org, AssetID: id, TankPosition: t.Position})
+		if a := stored[t.AssetID]; a != nil {
+			a.tanks = append(a.tanks, t)
+		}
+	}
+	products, err := queries.AssetTankProducts(ctx, q.AssetTankProductsParams{OrgID: org, AssetIds: ids})
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range products {
+		if a := stored[p.AssetID]; a != nil {
+			a.products = append(a.products, p)
+		}
+	}
+	expected, err := queries.AssetExpected(ctx, q.AssetExpectedParams{OrgID: org, AssetIds: ids})
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range expected {
+		if a := stored[e.AssetID]; a != nil {
+			a.expected = append(a.expected, e)
+		}
+	}
+	allocations, err := queries.AssetCurrentAllocations(ctx, q.AssetCurrentAllocationsParams{OrgID: org, AssetIds: ids})
+	if err != nil {
+		return nil, err
+	}
+	for _, current := range allocations {
+		if a := stored[current.AssetID]; a != nil {
+			a.allocation = &app.UnitAllocation{UnitID: current.UnitID, StartedAt: current.StartedAt.Time}
+		}
+	}
+	views := make([]app.AssetView, 0, len(ids))
+	for _, id := range ids {
+		a := stored[id]
+		if a == nil {
+			return nil, pgx.ErrNoRows
+		}
+		view, err := a.view(scope, id)
 		if err != nil {
-			return app.AssetView{}, err
+			return nil, err
+		}
+		views = append(views, view)
+	}
+	return views, nil
+}
+
+// storedAsset is one asset as its tables hold it.
+type storedAsset struct {
+	row        q.AssetsByIDRow
+	tanks      []q.AssetTanksRow
+	products   []q.AssetTankProductsRow
+	expected   []q.AssetExpectedRow
+	allocation *app.UnitAllocation
+}
+
+func (a *storedAsset) view(scope kernel.OrgScope, id string) (app.AssetView, error) {
+	row := a.row
+	p := fleet.Profile{Kind: fleet.Kind(row.Kind), Category: row.CategoryID, Name: row.Name, FleetNumber: row.FleetNumber, Plate: row.Plate, SerialNumber: row.SerialNumber, UsageBasis: fleet.Basis(row.UsageBasis)}
+	for _, t := range a.tanks {
+		var products []string
+		for _, held := range a.products {
+			if held.TankPosition == t.Position {
+				products = append(products, held.Product)
+			}
 		}
 		value, err := fleet.NewTank(fuel.Catalog{}, fleet.TankRole(t.Role), strconv.FormatInt(t.Capacity, 10), products)
 		if err != nil || value.Snapshot().Unit != fleet.Unit(t.Unit) {
@@ -121,11 +198,7 @@ func loadAsset(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, id string)
 		}
 		p.Tanks = append(p.Tanks, value)
 	}
-	expected, err := queries.AssetExpected(ctx, q.AssetExpectedParams{OrgID: org, AssetID: id})
-	if err != nil {
-		return app.AssetView{}, err
-	}
-	for _, e := range expected {
+	for _, e := range a.expected {
 		v, err := fleet.NewExpectedConsumption(fuel.Catalog{}, e.Product, fleet.Basis(e.Basis), strconv.FormatInt(e.Value, 10), e.Source, e.ReferenceDate)
 		if err != nil || v.Snapshot().Unit != fleet.Unit(e.Unit) {
 			return app.AssetView{}, app.ErrUnavailable
@@ -140,7 +213,7 @@ func loadAsset(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, id string)
 	if err != nil || row.Revision < 1 {
 		return app.AssetView{}, app.ErrUnavailable
 	}
-	view := app.AssetView{Ref: checked.Ref, Profile: checked.Profile, CategoryLabel: row.CategoryLabel, State: state, Revision: row.Revision, UnitID: row.UnitID}
+	view := app.AssetView{Ref: checked.Ref, Profile: checked.Profile, CategoryLabel: row.CategoryLabel, State: state, Revision: row.Revision, UnitID: row.UnitID, Allocation: a.allocation}
 	if row.AcquiredAt.Valid {
 		at, err := exactMeterTime(row.AcquiredAt, row.AcquiredSubmicro)
 		if err != nil {
@@ -157,12 +230,6 @@ func loadAsset(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, id string)
 	}
 	if (state == fleet.Disposed || state == fleet.Archived) != (view.Disposal != nil) {
 		return app.AssetView{}, app.ErrUnavailable
-	}
-	allocation, err := queries.AssetCurrentAllocation(ctx, q.AssetCurrentAllocationParams{OrgID: org, AssetID: id})
-	if err == nil {
-		view.Allocation = &app.UnitAllocation{UnitID: allocation.UnitID, StartedAt: allocation.StartedAt.Time}
-	} else if err != pgx.ErrNoRows {
-		return app.AssetView{}, err
 	}
 	// B-BR-EMP-678: the initial allocation keeps its unit; the asset may have
 	// moved since.

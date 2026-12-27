@@ -72,6 +72,24 @@ class AppStartDestinationRuleTest {
         assertEquals(AppStartDestination.HOME, destination)
     }
 
+    @Test
+    fun aChosenWeekWithOnlyItsStationsOpensHomeBesideTheLastAverages() {
+        val onlyStations = PriceSurvey.create(surveyWeek = activeWeek)
+        onlyStations.markStationImported(Instant.parse("2026-06-13T12:00:00Z"))
+        fun destination(vararg surveys: PriceSurvey) = AppStartDestinationRule.resolve(
+            onboardingCompleted = true,
+            activeSurveyWeek = activeWeek,
+            importedSurveys = surveys.toList(),
+            autoDownloadLatestWeek = false,
+        )
+
+        assertEquals(AppStartDestination.HOME, destination(onlyStations, importedSurvey(otherWeek)))
+        // Home has nothing to show without the averages of some week.
+        assertEquals(AppStartDestination.WEEK_PICKER, destination(onlyStations))
+        // Old station prices are removed, and the week stays without any file.
+        assertEquals(AppStartDestination.WEEK_PICKER, destination(PriceSurvey.create(activeWeek), importedSurvey(otherWeek)))
+    }
+
     private fun importedSurvey(surveyWeek: SurveyWeek): PriceSurvey {
         val survey = PriceSurvey.create(surveyWeek = surveyWeek)
         survey.markSummaryImported(Instant.parse("2026-06-13T12:00:00Z"))

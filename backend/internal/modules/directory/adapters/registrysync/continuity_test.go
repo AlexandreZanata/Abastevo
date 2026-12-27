@@ -56,7 +56,7 @@ func TestAdmissionRejectsQuarantineBeforeLoadAndPreservesPreviousSuccess(t *test
 		t.Fatal("excess quarantine published")
 	}
 	after, _ := readState(r.Root)
-	if *applied != 1 || after.Success.Key != before.Success.Key || after.Pending == nil {
+	if *applied != 1 || after.Success.Key != before.Success.Key || after.Pending != nil || len(setAside(t, r)) != 1 {
 		t.Fatal("failed edition advanced success")
 	}
 	for _, counts := range []map[string]int{
@@ -104,9 +104,12 @@ func TestMembershipRejectsMalformedDuplicateAndTruncatedEditions(t *testing.T) {
 	}
 }
 
+// named is a line of the registry with only a CNPJ and a name.
+func named(cnpj, name string) string { return ";;;" + name + ";" + cnpj + ";;;;;;;;\n" }
+
 func TestMembershipAcceptsANPLiteralQuotesAndCompleteMultilineFields(t *testing.T) {
 	dir := t.TempDir()
-	_ = os.WriteFile(filepath.Join(dir, "registry.csv"), []byte("CNPJ;NAME\n00123456000100;Synthetic \"quoted\" name\n00123456000290;\"Complete\nmultiline\"\n"), 0600)
+	_ = os.WriteFile(filepath.Join(dir, "registry.csv"), []byte(anpHeader+named("00123456000100", "Synthetic \"quoted\" name")+named("00123456000290", "\"Complete\nmultiline\"")), 0600)
 	report, err := AnalyzeRegistryEdition("", dir)
 	if err != nil || report.Rows != 2 || report.Added != 2 {
 		t.Fatal(report, err)
@@ -117,7 +120,11 @@ func TestRegistryDeltaDetectsAddChangeMissingAndRefusesTruncation(t *testing.T) 
 	previous, current := t.TempDir(), t.TempDir()
 	write := func(dir, body string) {
 		t.Helper()
-		if err := os.WriteFile(filepath.Join(dir, "registry.csv"), []byte("CNPJ;RAZAOSOCIAL\n"+body), 0600); err != nil {
+		for line := range strings.Lines(body) {
+			cnpj, name, _ := strings.Cut(strings.TrimSpace(line), ";")
+			body = strings.Replace(body, line, named(cnpj, name), 1)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "registry.csv"), []byte(anpHeader+body), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -235,14 +235,35 @@ const templates = `
 {{define "comparison"}}{{if .}}<h2>Comparação com a pesquisa anterior</h2>
 <div class="table-wrap">
   <table>
-    <caption>Pesquisa anterior: {{.PreviousPeriod}}. Variação apenas com a mesma amostra de postos</caption>
+    <caption>Pesquisa anterior: {{.PreviousPeriod}}. Variação da amostra completa apenas com os mesmos postos</caption>
     <thead><tr><th scope="col">Combustível</th><th scope="col" class="num">Postos</th><th scope="col" class="num">Mínimo</th><th scope="col" class="num">Máximo</th><th scope="col" class="num">Média da amostra</th><th scope="col">Situação</th></tr></thead>
     <tbody>
       {{range .Rows}}<tr><td>{{.Fuel}}</td><td class="num">{{.PreviousStations}} → {{.CurrentStations}}</td><td class="num">{{.Min}}</td><td class="num">{{.Max}}</td><td class="num">{{.Mean}}</td><td>{{.Situation}}</td></tr>{{end}}
     </tbody>
   </table>
 </div>
-<p class="muted">Só calculamos variação quando os postos da amostra são os mesmos nas duas pesquisas.</p>{{end}}{{end}}
+{{if .Matched}}
+<section class="card matched" aria-labelledby="postos-em-comum">
+  <h2 id="postos-em-comum">O que mudou nos mesmos postos?</h2>
+  <p>Dos postos desta página, {{.Matched.Count}} têm preço de gasolina comum nas duas pesquisas da ANP.</p>
+  <dl class="matched-counts" aria-label="Postos por mudança de preço">
+    <div><dt>Subiu</dt><dd>{{.Matched.Up}}</dd></div>
+    <div><dt>Caiu</dt><dd>{{.Matched.Down}}</dd></div>
+    <div><dt>Igual</dt><dd>{{.Matched.Same}}</dd></div>
+  </dl>
+  {{if .Matched.Result}}
+  <h3>{{.Matched.Result}}{{with .Matched.Difference}} de {{brl .}}/L{{end}} na média do grupo</h3>
+  <dl class="matched-weeks">
+    <div><dt>{{.PreviousPeriod}}</dt><dd>{{brl .Matched.Before}}/L</dd></div>
+    <div><dt>{{.CurrentPeriod}}</dt><dd>{{brl .Matched.After}}/L</dd></div>
+  </dl>
+  <p>Consideramos alta ou queda a partir de 0,5%. A classificação se mantém mesmo retirando um posto de cada vez.</p>
+  {{else}}
+  <p>De {{.PreviousPeriod}} para {{.CurrentPeriod}}, retirar um único posto muda a conclusão sobre a média. Por isso, mostramos só as contagens.</p>
+  {{end}}
+  <p class="matched-source">Cálculo do Abastevo com dados da ANP. O resultado vale apenas para esses postos.</p>
+</section>
+{{else}}<p class="muted">Só calculamos variação quando os postos da amostra são os mesmos nas duas pesquisas.</p>{{end}}{{end}}{{end}}
 
 {{define "faq"}}{{if .}}<h2>Perguntas frequentes</h2>
 {{range .}}<h3>{{.Question}}</h3>
@@ -393,6 +414,9 @@ const templates = `
   {{template "summary" .Summary}}
   {{with .Detour}}<p><a class="sample-link" href="{{.Href}}">{{.Label}}</a></p>{{end}}
   {{template "comparison" .Comparison}}{{with .Trend}}{{template "trend" .}}{{end}}
+  {{with .CityHistory}}<details><summary>Histórico mensal na cidade</summary>
+  <p>Fonte: ANP. Cálculo Abastevo com todos os postos pesquisados na cidade. A amostra pode mudar a cada semana.</p>
+  {{template "historyMonths" .}}</details>{{end}}
   {{if .Stations}}<h2>Postos com preço nesta pesquisa</h2>
   <p class="muted">{{.StationsTotal}} {{plural .StationsTotal "posto" "postos"}} na amostra.{{if gt .StationsTotal (len .Stations)}} Exibindo {{len .Stations}} de {{.StationsTotal}} postos, pelos menores preços.{{end}}</p>
   <div class="table-wrap"><table>

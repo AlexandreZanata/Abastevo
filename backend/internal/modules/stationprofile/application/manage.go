@@ -3,7 +3,9 @@ package application
 import (
 	"context"
 	"errors"
+	"net/url"
 	"strings"
+	"unicode"
 
 	profiledomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/domain"
 )
@@ -122,7 +124,7 @@ func sanitizeBusinessFields(fields map[string]string) (map[string]string, error)
 			}
 			out[key] = value
 		case "phone", "website", "opening_hours":
-			if value == "" || len(value) > 256 {
+			if value == "" || len(value) > 256 || strings.ContainsFunc(value, hidden) || key == "website" && !secureAddress(value) {
 				return nil, ErrManageFields
 			}
 			out[key] = value
@@ -132,6 +134,17 @@ func sanitizeBusinessFields(fields map[string]string) (map[string]string, error)
 		return nil, ErrManageFields
 	}
 	return out, nil
+}
+
+// hidden finds a character that nobody sees or that changes the reading order
+// of the others.
+func hidden(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) }
+
+// secureAddress accepts only the complete https address of a host: people open
+// it from the public profile of the station.
+func secureAddress(value string) bool {
+	address, err := url.Parse(value)
+	return err == nil && address.Scheme == "https" && address.Hostname() != "" && address.User == nil && !strings.ContainsFunc(value, unicode.IsSpace)
 }
 
 // PostOfficialReply publishes a business reply through the existing

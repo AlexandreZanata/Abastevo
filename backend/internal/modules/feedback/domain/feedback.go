@@ -67,10 +67,11 @@ func NormalizeComment(text string) string {
 
 // ParseComment validates raw input into a CommentText. Invalid UTF-8
 // fails (Go strings cannot carry lone surrogates; Kotlin/Swift count
-// per their own string models, documented in the fixtures). Empty
-// and over-long inputs fail; nothing truncates silently.
+// per their own string models, documented in the fixtures), and so
+// does a NUL character, which PostgreSQL cannot store. Empty and
+// over-long inputs fail; nothing truncates silently.
 func ParseComment(raw string) (CommentText, error) {
-	if !utf8.ValidString(raw) {
+	if !utf8.ValidString(raw) || strings.IndexByte(raw, 0) >= 0 {
 		return CommentText{}, ErrTextInvalidEncoding
 	}
 	normalized := NormalizeComment(raw)

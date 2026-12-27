@@ -96,7 +96,6 @@ struct AccountProfileSection: View {
             if GoogleSignInControl.isConfigured, !profile.providers.contains(PortableAuth.providerGoogle), needsLinkProof {
                 FormCard {
                     AccountReauthenticationSection(viewModel: viewModel, access: access)
-                    AccountAccessErrorSection(error: access.error) { access.clearError() }
                 }
             }
         } else if access.isLoadingProfile {

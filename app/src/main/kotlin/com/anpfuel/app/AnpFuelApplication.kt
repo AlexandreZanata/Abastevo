@@ -6,7 +6,6 @@ import androidx.work.Configuration
 import com.anpfuel.app.locale.AppLocaleHolder
 import com.anpfuel.app.locale.AppLocales
 import com.anpfuel.data.worker.SyncWorkScheduler
-import com.anpfuel.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -23,9 +22,6 @@ class AnpFuelApplication : Application(), Configuration.Provider {
 
     @Inject
     lateinit var syncWorkScheduler: SyncWorkScheduler
-
-    @Inject
-    lateinit var userPreferencesRepository: UserPreferencesRepository
 
     @Inject
     lateinit var preferenceStore: com.anpfuel.data.local.preferences.UserPreferencesDataStore
@@ -61,29 +57,22 @@ class AnpFuelApplication : Application(), Configuration.Provider {
     lateinit var priceRadars: dagger.Lazy<com.anpfuel.application.usecase.notification.PriceRadars>
 
     @Inject
+    lateinit var erasedAccounts: dagger.Lazy<com.anpfuel.data.repository.ErasedAccountData>
+
+    @Inject
     lateinit var helpdeskFiles: com.anpfuel.data.local.helpdesk.HelpdeskFileStore
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
+        com.anpfuel.app.diagnostics.CrashRecorder.install(this)
         // B-BR-HELP-10: screenshots and recordings of a report that an earlier run never sent.
         helpdeskFiles.removeLeftovers()
         runBlocking(Dispatchers.IO) {
-            val preferences = userPreferencesRepository.getPreferences()
-            val resolvedTag = if (!preferences.localeUserSelected) {
-                val deviceTag = AppLocales.resolveDeviceLocaleTag(this@AnpFuelApplication)
-                userPreferencesRepository.savePreferences(
-                    preferences.copy(
-                        localeTag = deviceTag,
-                        localeUserSelected = true,
-                    ),
-                )
-                deviceTag
-            } else {
-                AppLocales.normalizeLocaleTag(preferences.localeTag)
-            }
-            AppLocaleHolder.localeTag = resolvedTag
+            com.anpfuel.app.diagnostics.CrashRecorder.cleanBeforeConsent(this@AnpFuelApplication)
+            val tag = preferenceStore.startupLocale { AppLocales.resolveDeviceLocaleTag(this@AnpFuelApplication) }
+            AppLocaleHolder.localeTag = AppLocales.normalizeLocaleTag(tag)
         }
         // EMP-GPS-002 (EDR-323): the tracking service is not a Hilt entry point; it reads these installed dependencies.
         com.anpfuel.app.ui.enterprise.tracking.OrganizationTrackingHost.installed =
@@ -95,6 +84,7 @@ class AnpFuelApplication : Application(), Configuration.Provider {
             com.anpfuel.data.worker.DirectorySyncWorker.maintainSchedule(this@AnpFuelApplication, preferenceStore)
         }
         qualityReportScheduler.maintain()
+        com.anpfuel.data.worker.StationFeedbackWorker.schedule(this)
         com.anpfuel.data.worker.AccountNotificationWorker.schedule(this)
         enterpriseVaultMaintenance.maintain()
         enterpriseOperationDelivery.schedule()
@@ -109,6 +99,7 @@ class AnpFuelApplication : Application(), Configuration.Provider {
         }
         // B-BR-NOTIF-11: a saved radar whose check was never scheduled gets one.
         applicationScope.launch(Dispatchers.IO) { runCatching { priceRadars.get().ensureWork() } }
+        applicationScope.launch(Dispatchers.IO) { runCatching { erasedAccounts.get().finishInterrupted() } }
         maintainWeekNoticeTopic()
     }
 

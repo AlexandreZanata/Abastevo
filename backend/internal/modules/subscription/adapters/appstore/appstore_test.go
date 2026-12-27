@@ -340,7 +340,19 @@ func TestProductionFallsBackToSandboxOnlyWhenEnabled(t *testing.T) {
 		t.Fatalf("sandbox must not be called: %v", *seen)
 	}
 	review, _, seen := newClient(t, p, "production", true, route{404, nil}, sandbox)
-	got, err := review.Verify(context.Background(), request("production"))
+	if _, err := review.Verify(context.Background(), request("production")); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("an account outside the review list: %v", err)
+	}
+	if len(*seen) != 1 {
+		t.Fatalf("sandbox must not be called for an unlisted account: %v", *seen)
+	}
+	*seen = nil
+	listed := request("production")
+	listed.AllowSandbox = true
+	if _, err := strict.Verify(context.Background(), listed); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("a listed account with the switch off: %v", err)
+	}
+	got, err := review.Verify(context.Background(), listed)
 	if err != nil || got.Snapshot.State != domain.Active {
 		t.Fatalf("fallback: %+v %v", got, err)
 	}

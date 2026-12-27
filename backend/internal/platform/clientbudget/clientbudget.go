@@ -2,7 +2,8 @@
 // client is the address chosen by the trusted-proxy resolver (SEC02-B), so a
 // direct caller cannot pick another client's subject with forwarding headers.
 // Only an HMAC digest of the address under the cursor secret reaches the
-// identity rate windows, and each budget class has its own subject namespace.
+// identity rate windows. It covers the budget class and the UTC day, so digests
+// of two classes or of two days cannot be matched.
 // An IPv6 client is its /64 network, with a second budget per /48.
 package clientbudget
 
@@ -41,6 +42,7 @@ type Budget struct {
 	resolver identityhttp.Resolver
 	key      []byte
 	class    string
+	now      func() time.Time
 }
 
 // New builds one budget class. key is the deployment cursor secret (at least
@@ -57,6 +59,7 @@ func New(pool *pgxpool.Pool, key []byte, trusted []netip.Prefix, class string, l
 		resolver: identityhttp.Resolver{TrustedProxies: append([]netip.Prefix(nil), trusted...)},
 		key:      append([]byte(nil), key...),
 		class:    class,
+		now:      time.Now,
 	}, nil
 }
 
@@ -89,7 +92,10 @@ func (b *Budget) Spend(r *http.Request) (time.Duration, error) {
 	if err != nil {
 		return 0, err
 	}
-	retry, err := b.limiter.Check(r.Context(), b.class, b.key, client, identity.OperationRegister)
+	// The windows are whole UTC hours, so a new day begins with a new window and
+	// adds no allowance.
+	day := b.now().UTC().Format(time.DateOnly)
+	retry, err := b.limiter.Check(r.Context(), b.class+"."+day, b.key, client, identity.OperationRegister)
 	if errors.Is(err, identity.ErrQuotaExceeded) {
 		if retry <= 0 {
 			retry = time.Second

@@ -14,6 +14,10 @@ type fakeIntakeStore struct {
 	quota int64
 }
 
+func (f *fakeIntakeStore) ForAccount(_ context.Context, _ string, work func(IntakeStore) error) error {
+	return work(f)
+}
+
 func (f *fakeIntakeStore) CreateSuggestion(_ context.Context, id, accountID, clientKey string, proposal []byte, evidenceRef string) (SuggestionRow, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

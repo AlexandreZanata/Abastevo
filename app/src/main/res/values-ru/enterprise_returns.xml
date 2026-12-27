@@ -1,0 +1,8 @@
+<resources>
+    <string name="enterprise_unread_total">Непрочитанные · %1$s</string>
+    <string name="enterprise_returns_title">Возвращено мне</string>
+    <string name="enterprise_return_open">Открыть возвращённую запись</string>
+    <string name="enterprise_returns_empty">Нет подходящих записей, возвращённых на доработку.</string>
+    <string name="enterprise_returns_copy">Проверьте уведомления компании и записи, которые вам вернули.</string>
+    <string name="enterprise_returns_more">Показать больше возвращённых записей</string>
+</resources>

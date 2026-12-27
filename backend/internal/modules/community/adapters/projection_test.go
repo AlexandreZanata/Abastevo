@@ -126,15 +126,17 @@ func TestDueProjectionsListsWakeups(t *testing.T) {
 	future := now.Add(time.Hour)
 	cutoff := now.Add(-48 * time.Hour)
 	anchorAt := now.Add(-time.Hour)
+	price := priceResult()
+	price.ExpiresAt = anchorAt.Add(48 * time.Hour)
 	due := projectionKey()
 	due.StationID = stationID
-	if err := s.SaveProjection(ctx, due, priceResult(), obs.ID, anchorAt, cutoff, &past, "consensus-v1"); err != nil {
+	if err := s.SaveProjection(ctx, due, price, obs.ID, anchorAt, cutoff, &past, "consensus-v1"); err != nil {
 		t.Fatal(err)
 	}
 	calm := projectionKey()
 	calm.StationID = stationID
 	calm.Product = "ETHANOL"
-	if err := s.SaveProjection(ctx, calm, priceResult(), obs.ID, anchorAt, cutoff, &future, "consensus-v1"); err != nil {
+	if err := s.SaveProjection(ctx, calm, price, obs.ID, anchorAt, cutoff, &future, "consensus-v1"); err != nil {
 		t.Fatal(err)
 	}
 	dueKeys, err := s.DueProjections(ctx, now, 10)
@@ -145,7 +147,7 @@ func TestDueProjectionsListsWakeups(t *testing.T) {
 		t.Fatalf("due = %+v, want only the past-due key", dueKeys)
 	}
 	// Clearing the wake removes the key without touching the price.
-	if err := s.SaveProjection(ctx, due, priceResult(), obs.ID, anchorAt, cutoff, nil, "consensus-v1"); err != nil {
+	if err := s.SaveProjection(ctx, due, price, obs.ID, anchorAt, cutoff, nil, "consensus-v1"); err != nil {
 		t.Fatal(err)
 	}
 	dueKeys, err = s.DueProjections(ctx, now, 10)

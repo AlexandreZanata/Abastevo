@@ -112,9 +112,9 @@ class OutboxHistoryScaleTest {
             return 1
         }
 
-        override suspend fun markRefused(commandId: String, revision: Int, attempts: Int, neverTick: Long, reason: String): Int {
+        override suspend fun markRefused(commandId: String, revision: Int, nonce: String, attempts: Int, neverTick: Long, reason: String): Int {
             val row = rows[commandId] ?: return 0
-            if (row.revision != revision || row.state != "IN_FLIGHT") return 0
+            if (row.revision != revision || row.nonce != nonce || row.state != "IN_FLIGHT") return 0
             rows[commandId] = row.copy(state = "FAILED", attempts = attempts, nextEligibleTick = neverTick, failureReason = reason)
             return 1
         }

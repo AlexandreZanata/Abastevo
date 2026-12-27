@@ -204,6 +204,20 @@ func joinOrgScope(ctx context.Context, tx pgx.Tx, org string) error {
 	return nil
 }
 
+// lockOrganization joins the company of a station command and locks its row
+// before any other, the order of the company commands. It says if the company
+// is active: BR-ORG-030 blocks new records while it is not.
+func lockOrganization(ctx context.Context, tx pgx.Tx, org string) (bool, error) {
+	if err := joinOrgScope(ctx, tx, org); err != nil {
+		return false, err
+	}
+	var state string
+	if err := tx.QueryRow(ctx, `SELECT state FROM organizations WHERE org_id=$1::uuid FOR SHARE`, org).Scan(&state); err != nil {
+		return false, app.ErrUnavailable
+	}
+	return state == "ACTIVE", nil
+}
+
 func orgScopeOf(org string) (kernel.OrgScope, error) {
 	id, err := kernel.ParseOrgID(org)
 	if err != nil {
@@ -667,10 +681,11 @@ func (s *Store) CancelAuthorization(ctx context.Context, scope kernel.OrgScope, 
 			return mapPGErr(err)
 		}
 		if tag.RowsAffected() != 1 {
-			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM org_fuel_authorizations WHERE org_id=$1::uuid AND id=$2::uuid AND state='REDEEMED')`, org, in.AuthorizationID).Scan(new(bool)); err == nil {
-				return app.ErrConflict
+			var stored bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM org_fuel_authorizations WHERE org_id=$1::uuid AND id=$2::uuid)`, org, in.AuthorizationID).Scan(&stored); err != nil {
+				return app.ErrUnavailable
 			}
-			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM org_fuel_authorizations WHERE org_id=$1::uuid AND id=$2::uuid)`, org, in.AuthorizationID).Scan(new(bool)); err == nil {
+			if !stored {
 				return app.ErrNotFound
 			}
 			return app.ErrConflict
@@ -832,18 +847,27 @@ func (s *Store) stationDecide(ctx context.Context, stationID string, actor app.S
 	var out app.StationAgreementView
 	err = withStationTx(ctx, s.Pool, stationID, func(tx pgx.Tx) error {
 		var org string
-		var state string
-		var revision int64
-		var from, until time.Time
-		if err := tx.QueryRow(ctx, `SELECT org_id::text,state,revision,valid_from,valid_until FROM org_station_agreements WHERE id=$1::uuid AND station_id=$2::uuid FOR UPDATE`,
-			in.AgreementID, stationID).Scan(&org, &state, &revision, &from, &until); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT org_id::text FROM org_station_agreements WHERE id=$1::uuid AND station_id=$2::uuid`,
+			in.AgreementID, stationID).Scan(&org); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return app.ErrNotFound
 			}
 			return app.ErrUnavailable
 		}
-		if err := joinOrgScope(ctx, tx, org); err != nil {
+		active, err := lockOrganization(ctx, tx, org)
+		if err != nil {
 			return err
+		}
+		// A decline only ends a proposal, so it stays open.
+		if accept && !active {
+			return app.ErrConflict
+		}
+		var state string
+		var revision int64
+		var from, until time.Time
+		if err := tx.QueryRow(ctx, `SELECT state,revision,valid_from,valid_until FROM org_station_agreements WHERE org_id=$1::uuid AND id=$2::uuid AND station_id=$3::uuid FOR UPDATE`,
+			org, in.AgreementID, stationID).Scan(&state, &revision, &from, &until); err != nil {
+			return app.ErrUnavailable
 		}
 		scope, err := orgScopeOf(org)
 		if err != nil {
@@ -910,14 +934,8 @@ func (s *Store) StationConfirmRedemption(ctx context.Context, stationID string, 
 	var out app.RedemptionView
 	var replayed bool
 	err := withStationTx(ctx, s.Pool, stationID, func(tx pgx.Tx) error {
-		var org, authorizationID, agreementID, employeeID, voucherStation string
-		var asset *string
-		var product, unit, state string
-		var maxQuantity, maxCentavos int64
-		var validUntil time.Time
-		var attempts int
-		err := tx.QueryRow(ctx, `SELECT org_id::text,id::text,agreement_id::text,station_id::text,employee_id::text,asset_id::text,fuel_product,unit,max_quantity_milli,max_centavos,valid_until,state,failed_attempts
-			FROM org_fuel_authorizations WHERE code_hash=$1 FOR UPDATE`, digestCode(in.Code)).Scan(&org, &authorizationID, &agreementID, &voucherStation, &employeeID, &asset, &product, &unit, &maxQuantity, &maxCentavos, &validUntil, &state, &attempts)
+		var org string
+		err := tx.QueryRow(ctx, `SELECT org_id::text FROM org_fuel_authorizations WHERE code_hash=$1`, digestCode(in.Code)).Scan(&org)
 		if errors.Is(err, pgx.ErrNoRows) {
 			// An unknown code reveals nothing (V-PRIV).
 			return app.ErrNotFound
@@ -925,8 +943,19 @@ func (s *Store) StationConfirmRedemption(ctx context.Context, stationID string, 
 		if err != nil {
 			return app.ErrUnavailable
 		}
-		if err := joinOrgScope(ctx, tx, org); err != nil {
+		active, err := lockOrganization(ctx, tx, org)
+		if err != nil {
 			return err
+		}
+		var authorizationID, agreementID, employeeID, voucherStation string
+		var asset *string
+		var product, unit, state string
+		var maxQuantity, maxCentavos int64
+		var validUntil time.Time
+		var attempts int
+		if err := tx.QueryRow(ctx, `SELECT id::text,agreement_id::text,station_id::text,employee_id::text,asset_id::text,fuel_product,unit,max_quantity_milli,max_centavos,valid_until,state,failed_attempts
+			FROM org_fuel_authorizations WHERE org_id=$1::uuid AND code_hash=$2 FOR UPDATE`, org, digestCode(in.Code)).Scan(&authorizationID, &agreementID, &voucherStation, &employeeID, &asset, &product, &unit, &maxQuantity, &maxCentavos, &validUntil, &state, &attempts); err != nil {
+			return app.ErrUnavailable
 		}
 		if voucherStation != stationID {
 			// A foreign voucher is a bounded invalid attempt, never data:
@@ -959,6 +988,11 @@ func (s *Store) StationConfirmRedemption(ctx context.Context, stationID string, 
 			out.ConfirmedAt = stamp(confirmedAt)
 			replayed = true
 			return nil
+		}
+		// The company cannot cancel a voucher while it is suspended, so
+		// nothing is settled in its name. It is not a failed attempt.
+		if !active {
+			return app.ErrConflict
 		}
 		var agreementState string
 		var revision int64

@@ -22,9 +22,9 @@ import (
 
 // seedDirectory fills the directory with what a nearby answer may meet: dense
 // cities, more stations on one spot than a page holds, every optional field
-// missing, text that JSON escapes, names with a CPF, retired identifiers,
-// official runs of every state, stations beside the date line and the poles,
-// and stations without a position.
+// missing, every status, text that JSON escapes, names with a CPF, retired
+// identifiers, official runs of every state, stations beside the date line and
+// the poles, and stations without a position.
 func seedDirectory(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	for _, statement := range []string{`
@@ -34,7 +34,7 @@ func seedDirectory(t *testing.T, pool *pgxpool.Pool) {
 			CASE WHEN n % 5 = 0 THEN NULL WHEN n % 19 = 0 THEN '123.456.789-09' ELSE 'Razão ' || n || E'\u2028' END,
 			CASE WHEN n % 3 = 0 THEN 'rfb' END,
 			CASE n % 4 WHEN 0 THEN '{}'::jsonb WHEN 1 THEN jsonb_build_object('raw', 'Rua ' || n, 'uf', 'SP', 'number', n, 'nested', jsonb_build_object('b', 1.50, 'a', NULL)) ELSE jsonb_build_object('street', 'R. "X" & Y', 'number', n::text) END,
-			CASE WHEN n % 7 <> 0 THEN '3550308' END, CASE WHEN n % 11 <> 0 THEN 'SP' END, CASE WHEN n % 23 = 0 THEN 'inactive' ELSE 'active' END,
+			CASE WHEN n % 7 <> 0 THEN '3550308' END, CASE WHEN n % 11 <> 0 THEN 'SP' END, CASE WHEN n % 23 = 0 THEN 'inactive' WHEN n % 29 = 0 THEN 'suspended' WHEN n % 31 = 0 THEN 'revoked' ELSE 'active' END,
 			CASE WHEN n % 2 = 0 THEN 'reviewed' ELSE 'address-point' END, CASE WHEN n % 3 <> 0 THEN gen_random_uuid() END,
 			CASE WHEN n > 2400 THEN NULL
 				WHEN n > 2370 THEN ST_SetSRID(ST_MakePoint(CASE WHEN n % 2 = 0 THEN 179.95 ELSE -179.95 END + (n % 9) * 0.004, (n % 5) * 0.01), 4326)::geography

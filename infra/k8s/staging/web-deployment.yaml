@@ -71,6 +71,8 @@ spec:
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
+            # The caddy binary of the image carries this file capability: without
+            # it the kernel refuses to start the program, whatever port it uses.
             add:
             - NET_BIND_SERVICE
             drop:

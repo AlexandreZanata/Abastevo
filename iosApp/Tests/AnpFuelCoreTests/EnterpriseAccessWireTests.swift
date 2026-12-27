@@ -148,6 +148,7 @@ final class EnterpriseAccessWireTests: XCTestCase {
         XCTAssertNil(guide(["idn.employee.manage", 1]))
         XCTAssertNil(guide(["trip.own.start", "dashboard.admin"]))
         XCTAssertEqual(guide(["kpi.dashboard.read"]), .review)
+        XCTAssertEqual(guide(["audit.event.read"]), .review)
         XCTAssertEqual(guide(["exp.expense.review", "fleet.asset.assign"]), .fleet)
         XCTAssertEqual(guide(["trip.mission.manage", "idn.invitation.manage"]), .team)
         XCTAssertNil(guide(["idn.invitation.manage "]))
@@ -214,6 +215,17 @@ final class EnterpriseAccessWireTests: XCTestCase {
         for value in [#"[{"name":""}]"#, #"[{"name":"\nprivate"}]"#, #"["Synthetic company"]"#, #"{"name":"A"}"#, many,
                       #"[{"name":"\#(String(repeating: "x", count: 121))"}]"#] {
             XCTAssertNil(try names(value), value)
+        }
+    }
+
+    func testInterruptedAnswerKeepsTheSameOperationAndCannotBeReversed() throws {
+        for accept in [true, false] {
+            let first = try XCTUnwrap(EnterpriseInvitationDecision(accept: accept, retrying: nil))
+            XCTAssertTrue(CommunityWire.isUuid(first.operationId))
+            XCTAssertEqual(EnterpriseInvitationDecision(accept: accept, retrying: first), first)
+            XCTAssertNil(EnterpriseInvitationDecision(accept: !accept, retrying: first))
+            let fresh = try XCTUnwrap(EnterpriseInvitationDecision(accept: accept, retrying: nil))
+            XCTAssertNotEqual(fresh.operationId, first.operationId)
         }
     }
 

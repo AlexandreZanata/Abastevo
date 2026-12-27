@@ -106,6 +106,70 @@ final class AccountAccessTests: XCTestCase {
         #"{"error":{"code":"\#(code)","message":"safe text","trace_id":"req-1"}}"#
     }
 
+    func testSignInDistinguishesMissingReplyServiceAndBoundedRetryAfter() {
+        let flow = makeFlow()
+        let path = "/v1/accounts/keys/login"
+        func refusal() -> AccountAccessError? {
+            guard case .err(let verdict) = flow.loginWithKey(rawKey: Self.key) else { return nil }
+            return AccountAccessError(verdict: verdict)
+        }
+        XCTAssertEqual(refusal(), .offline)
+        exchange.reply(path, status: 503, Self.error("service.unavailable"))
+        XCTAssertEqual(refusal(), .serviceUnavailable)
+        for (header, minutes) in [("1", 1), ("60", 1), (" 61 ", 2), ("86400", 1440)] {
+            exchange.reply(path, status: 429, Self.error("account.client-rate-limited"))
+            exchange.replies[path]?.retryAfter = header
+            XCTAssertEqual(refusal(), .retryAfter(minutes: minutes))
+        }
+        for header in ["", "0", "-1", "86401", "1.2", "999999999999999999999", "tomorrow"] {
+            exchange.replies[path]?.retryAfter = header
+            XCTAssertEqual(refusal(), .throttled)
+        }
+        exchange.reply(path, status: 403, Self.error("account.key-invalid"))
+        exchange.replies[path]?.retryAfter = "61"
+        XCTAssertEqual(refusal(), .wrongKey)
+        XCTAssertEqual(AccountAccessError(verdict: AuthFlow.otherAccount), .otherAccount)
+        XCTAssertNil(store.load())
+        XCTAssertNil(store.loadKey())
+    }
+
+    func testOfflineRenewalAndServerFailureHaveSeparateResultsAndKeepTheKey() throws {
+        let flow = makeFlow()
+        let path = "/v1/accounts/sessions/refresh"
+        let live = Self.liveSession
+        let expired = PortableAuth.Session(
+            familyId: live.familyId, accountId: live.accountId, accessToken: live.accessToken, refreshToken: live.refreshToken,
+            accessExpiresAt: live.accessExpiresAt - 900, absoluteExpiresAt: live.absoluteExpiresAt
+        )
+        try store.save(expired)
+        try store.saveKey(AuthKeyBackup(username: "example", accountKey: Self.key))
+        XCTAssertEqual(flow.refreshSession(), .err(PortableAuth.unavailable))
+        exchange.reply(path, status: 503, Self.error("service.unavailable"))
+        XCTAssertEqual(flow.refreshSession(), .err("renewal-unavailable"))
+        XCTAssertEqual(exchange.paths, [path, path])
+        XCTAssertNotNil(store.loadKey())
+        XCTAssertEqual(store.load(), expired)
+    }
+
+    func testSignedRenewalPreservesTheDifferenceBetweenOfflineAndRefused() async throws {
+        let source = AuthFlowSessionSource(flow: makeFlow())
+        let path = "/v1/accounts/sessions/refresh"
+        try store.save(Self.liveSession)
+        for expected in [SignedTransportError.offline, .originUnavailable] {
+            if expected == .originUnavailable {
+                exchange.reply(path, status: 503, Self.error("account.session-expired"))
+            }
+            do {
+                _ = try await source.renewedSession(rejectedAccess: Self.liveSession.accessToken)
+                XCTFail("unavailable renewal became a sign-out")
+            } catch {
+                XCTAssertEqual(error as? SignedTransportError, expected)
+            }
+            XCTAssertEqual(store.load(), Self.liveSession)
+        }
+        XCTAssertEqual(AccountAccessError(verdict: PortableAuth.renewalUnavailable), .serviceUnavailable)
+    }
+
     // MARK: - Wire bodies
 
     func testAProductRenewalOnlyAppliesToADeletionConflict() {
@@ -359,7 +423,7 @@ final class AccountAccessTests: XCTestCase {
         """)
         let flow = makeFlow()
 
-        XCTAssertEqual(flow.loginWithKey(rawKey: Self.key, expectedAccountId: Self.accountId), .err(AuthFlow.clientInvalid))
+        XCTAssertEqual(flow.loginWithKey(rawKey: Self.key, expectedAccountId: Self.accountId), .err(AuthFlow.otherAccount))
         XCTAssertEqual(store.load(), Self.liveSession)
         XCTAssertNil(store.loadKey())
         XCTAssertEqual(flow.loginWithKey(rawKey: Self.key, expectedAccountId: "not-stored"), .err(AuthFlow.clientInvalid))
@@ -403,7 +467,7 @@ final class AccountAccessTests: XCTestCase {
             expectedAccountId: Self.accountId
         )
 
-        XCTAssertEqual(result, .err(AuthFlow.clientInvalid))
+        XCTAssertEqual(result, .err(AuthFlow.otherAccount))
         XCTAssertEqual(store.load(), Self.liveSession)
     }
 }
@@ -461,7 +525,7 @@ extension AccountAccessTests {
         exchange.reply(path, status: 200, #"{"account":{"account_id":"b0000000-0000-4000-8000-000000000002"},"session":\#(Self.sessionJson(account: "b0000000-0000-4000-8000-000000000002")),"created":false,"profile_complete":true}"#)
         let other = flow.loginWithProvider(provider: "google", idToken: "other.id.token", rawNonce: nonce + "a",
                                            authorizationCode: nil, expectedAccountId: Self.accountId, expectedFamilyId: Self.familyId)
-        XCTAssertEqual(other, .err(AuthFlow.clientInvalid))
+        XCTAssertEqual(other, .err(AuthFlow.otherAccount))
         XCTAssertEqual(store.load(), result.session)
         let stale = flow.loginWithProvider(provider: "google", idToken: "other.id.token", rawNonce: nonce + "b",
                                            authorizationCode: nil, expectedAccountId: Self.accountId, expectedFamilyId: "changed")

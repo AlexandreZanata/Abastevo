@@ -119,4 +119,13 @@ func TestUnknownInvitationLimitBillsTheClientBehindTrustedProxies(t *testing.T) 
 			t.Fatal("raw network address persisted")
 		}
 	}
+	// The digest of an address belongs to one UTC day.
+	var dated, addresses int
+	if e := fx.f.Admin.QueryRow(t.Context(), `SELECT count(*) FILTER (WHERE subject_digest ~ '^ip:invitation[.]v1[.][0-9]{4}-[0-9]{2}-[0-9]{2}:[0-9a-f]{64}$'), count(*)
+		FROM identity_rate_windows WHERE subject_digest LIKE 'ip:%'`).Scan(&dated, &addresses); e != nil {
+		t.Fatal(e)
+	}
+	if addresses == 0 || dated != addresses {
+		t.Fatalf("%d of %d address digests belong to a day", dated, addresses)
+	}
 }

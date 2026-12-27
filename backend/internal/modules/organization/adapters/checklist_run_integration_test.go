@@ -15,6 +15,7 @@ import (
 	maintpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/adapters"
 	maintapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/checklist"
+	permission "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	orgpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters"
 	auditpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/adapters"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
@@ -510,12 +511,12 @@ func TestChecklistRunReleaseSeparationAuditAndAuthority(t *testing.T) {
 	author := reporterHandler(d)
 	manager := x.handlerFor(t, "FLEET_MANAGER", "UNIT", x.unit)
 	outOfScope := x.handlerFor(t, "SUPERVISOR", "UNIT", second)
-	auditor := x.handlerFor(t, "AUDITOR", "ORG", "")
+	reader, auditor := x.handlerFor(t, "FINANCE", "ORG", ""), x.handlerFor(t, "AUDITOR", "ORG", "")
 	// BR-CHECK-011: the author never releases the own run.
 	if _, _, err := x.release(author, run, 1, "Liberado por mim", onboardingID(t)); !errors.Is(err, maintapp.ErrSelfApproval) {
 		t.Fatal("self release", err)
 	}
-	for name, h := range map[string]incidentHandler{"out-of-scope": outOfScope, "auditor": auditor} {
+	for name, h := range map[string]incidentHandler{"out-of-scope": outOfScope, "reader": reader, "auditor": auditor} {
 		if _, _, err := x.release(h, run, 1, "Liberação indevida", onboardingID(t)); err == nil || errors.Is(err, maintapp.ErrSelfApproval) {
 			t.Fatal("release without coverage", name, err)
 		}
@@ -564,9 +565,13 @@ func TestChecklistRunReleaseSeparationAuditAndAuthority(t *testing.T) {
 	if _, _, err := x.release(manager, runOf(ok), 1, "Nada a liberar", onboardingID(t)); !errors.Is(err, maintapp.ErrConflict) {
 		t.Fatal("non-blocking release", err)
 	}
-	// The AUDITOR reads the run on its asset (fleet.asset.read) and cannot release.
-	if read, err := x.runs.ReadRun(t.Context(), x.scope, auditor.actor, auditor.member, x.vehicle.AssetID, run); err != nil || read.Revision != 2 {
-		t.Fatal("auditor run read", read, err)
+	// FINANCE reads the run on its asset (fleet.asset.read) and cannot release;
+	// the AUDITOR does not read it.
+	if read, err := x.runs.ReadRun(t.Context(), x.scope, reader.actor, reader.member, x.vehicle.AssetID, run); err != nil || read.Revision != 2 {
+		t.Fatal("reader run read", read, err)
+	}
+	if _, err := x.runs.ReadRun(t.Context(), x.scope, auditor.actor, auditor.member, x.vehicle.AssetID, run); !errors.Is(err, permission.ErrPermissionDenied) {
+		t.Fatal("the auditor read the run", err)
 	}
 	if _, err := x.runs.ReadRun(t.Context(), x.scope, outOfScope.actor, outOfScope.member, x.vehicle.AssetID, run); err == nil {
 		t.Fatal("a supervisor of another unit read the run")

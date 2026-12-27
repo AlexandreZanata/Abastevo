@@ -268,6 +268,7 @@
     "insights.excluded.detail": "Cada linha da revisão foi incluída ou contabilizada em um motivo de descarte.",
     "insights.excluded.reasons": "Observações descartadas por motivo",
     "insights.excluded.unknown_station": "Posto desconhecido",
+    "insights.excluded.delisted_station": "Posto suspenso ou revogado pela ANP",
     "insights.excluded.unknown_fuel": "Combustível não reconhecido",
     "insights.excluded.unit_mismatch": "Unidade incompatível",
     "insights.excluded.unsupported_currency": "Moeda não suportada",

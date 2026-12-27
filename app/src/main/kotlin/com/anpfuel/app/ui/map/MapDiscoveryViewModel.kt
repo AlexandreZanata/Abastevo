@@ -8,12 +8,15 @@ import com.anpfuel.domain.charging.ChargingAccess
 import com.anpfuel.domain.charging.ChargingConnector
 import com.anpfuel.domain.charging.ChargingCurrent
 import com.anpfuel.domain.charging.ChargingPlace
-import com.anpfuel.domain.discovery.NearbyServerStation
 import com.anpfuel.domain.discovery.ServerStation
 import com.anpfuel.domain.discovery.ServerStationPage
 import com.anpfuel.domain.discovery.StationLocationQuality
 import com.anpfuel.domain.discovery.bestPinnedStation
+import com.anpfuel.domain.map.MapAssistant
 import com.anpfuel.domain.map.MapRegionPoint
+import com.anpfuel.domain.map.StationPinPage
+import com.anpfuel.domain.map.StationPinQuery
+import com.anpfuel.domain.map.StationPinSource
 import com.anpfuel.domain.map.chooseCityRegionPoint
 import com.anpfuel.domain.repository.MunicipalityCatalogRepository
 import com.anpfuel.domain.repository.ServerStationCache
@@ -22,6 +25,7 @@ import com.anpfuel.domain.repository.UserPreferencesRepository
 import com.anpfuel.domain.roadcost.RoadCostRepository
 import com.anpfuel.domain.roadcost.Toll
 import com.anpfuel.domain.valueobject.FuelProduct
+import com.anpfuel.domain.valueobject.GeoCoordinates
 import com.anpfuel.maps.engine.MapCamera
 import com.anpfuel.maps.engine.MapCameraStore
 import com.anpfuel.maps.engine.MapEngine
@@ -35,6 +39,7 @@ import com.anpfuel.maps.engine.MapStationType
 import com.anpfuel.maps.engine.overlayListItems
 import com.anpfuel.maps.engine.prepareOverlay
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -73,6 +78,7 @@ data class MapStationSearchResults(
     val items: List<MapOverlayListItem>,
     val byUuid: Map<String, MapOverlayMarker>,
     val offlineCached: Boolean,
+    val pinDate: LocalDate? = null,
 )
 
 data class MapDiscoveryUi(
@@ -112,6 +118,8 @@ data class MapDiscoveryUi(
     val chargingError: String? = null,
     val cityLocationUnknown: Boolean = false,
     val offlineCached: Boolean = false,
+    val pinDate: LocalDate? = null,
+    val pinFailure: Boolean = false,
     /**
      * Coordinate that represents the opened city for the offline-map region
      * (see [chooseCityRegionPoint]); null while unknown. It follows the city,
@@ -138,6 +146,7 @@ class MapDiscoveryViewModel @Inject constructor(
     private val stationCache: ServerStationCache = NoopServerStationCache,
     private val cameraStore: MapCameraStore? = null,
     private val roadCosts: RoadCostRepository? = null,
+    pinSource: StationPinSource? = null,
 ) : ViewModel(), com.anpfuel.maps.engine.LiveMapCamera {
 
     constructor(
@@ -153,6 +162,7 @@ class MapDiscoveryViewModel @Inject constructor(
         stationCache = NoopServerStationCache,
     )
 
+    private val staticPins = pinSource?.takeIf { it.enabled }
     private val _ui = MutableStateFlow(MapDiscoveryUi())
     val ui: StateFlow<MapDiscoveryUi> = _ui.asStateFlow()
 
@@ -282,6 +292,13 @@ class MapDiscoveryViewModel @Inject constructor(
     fun onSelectCity(ibgeCode: String, cityName: String = "", moveViewport: Boolean = true) {
         val previousCode = _ui.value.municipalityCode
         val normalizedCode = ibgeCode.trim().ifBlank { previousCode }
+        if (staticPins != null && normalizedCode != previousCode) {
+            // A late city response must not re-center the map on the previous UF.
+            cityJob?.cancel()
+            ++cityGeneration
+            fetchJob?.cancel()
+            pushMarkers(emptyList(), ++generation)
+        }
         val knownCity = DEFAULT_MAP_CITIES.firstOrNull { it.ibgeCode == normalizedCode }
         val resolvedName = cityName.trim().ifBlank { knownCity?.name ?: normalizedCode }
         // The camera moves only when the city actually changes: a repeated
@@ -343,19 +360,9 @@ class MapDiscoveryViewModel @Inject constructor(
         _ui.update { it.copy(loading = true, error = null, generation = gen) }
         cityJob = viewModelScope.launch {
             try {
-                val cityStations = linkedMapOf<String, ServerStation>()
-                val cursors = mutableSetOf<String>()
-                var cursor: String? = null
-                do {
-                    val page = stations.listInMunicipality(code, 100, cursor)
-                    if (cityGen != cityGeneration) return@launch
-                    page.items.forEach { cityStations[it.stationId] = it }
-                    cursor = page.nextCursor
-                    check(cursor == null || (cursors.size < 24 && cursors.add(cursor))) {
-                        "Municipal station pages exceeded the cursor budget"
-                    }
-                } while (cursor != null)
-                val items = cityStations.values.toList()
+                val snapshot = staticPins?.load(StationPinQuery(code))
+                val items = snapshot?.stations ?: directoryCity(code, cityGen)
+                if (cityGen != cityGeneration) return@launch
                 // Center on the best pin tier (reviewed > osm-mapped > anp-reported > address-point).
                 val pinned = items.bestPinnedStation()
                 val cityPoint = chooseCityRegionPoint(
@@ -371,11 +378,12 @@ class MapDiscoveryViewModel @Inject constructor(
                         cityLongitude = cityPoint?.longitude,
                     )
                 }
-                saveMapCache(code, items)
+                if (snapshot == null) saveMapCache(code, items)
                 if (gen == generation) {
                     pushMarkers(
                         items.mapNotNull { it.toMarker() }, gen,
                         items.filter { it.latitude == null || it.longitude == null },
+                        snapshot = snapshot,
                     )
                 }
                 if (pinned != null && moveViewport && _ui.value.searchFocus == null) {
@@ -385,6 +393,11 @@ class MapDiscoveryViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 if (cityGen != cityGeneration) return@launch
+                if (staticPins != null) {
+                    if (gen == generation) pushMarkers(emptyList(), gen, pinFailure = true)
+                    lastViewportCityCode = null
+                    return@launch
+                }
                 val cached = loadMapCache(code)
                 val cityPoint = chooseCityRegionPoint(null, cached.stationPoints(), builtInCityPoint(code))
                 if (cached.isNotEmpty()) {
@@ -415,6 +428,22 @@ class MapDiscoveryViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private suspend fun directoryCity(code: String, cityGen: Long): List<ServerStation> {
+        val cityStations = linkedMapOf<String, ServerStation>()
+        val cursors = mutableSetOf<String>()
+        var cursor: String? = null
+        do {
+            val page = stations.listInMunicipality(code, 100, cursor)
+            if (cityGen != cityGeneration) throw CancellationException()
+            page.items.forEach { cityStations[it.stationId] = it }
+            cursor = page.nextCursor
+            check(cursor == null || (cursors.size < 24 && cursors.add(cursor))) {
+                "Municipal station pages exceeded the cursor budget"
+            }
+        } while (cursor != null)
+        return cityStations.values.toList()
     }
 
     private fun builtInCityPoint(code: String): MapRegionPoint? =
@@ -448,17 +477,25 @@ class MapDiscoveryViewModel @Inject constructor(
             delay(300)
             if (gen != generation) return@launch
             try {
-                val nearby: List<NearbyServerStation> = stations.nearby(
-                    latitude,
-                    longitude,
-                    boundedRadius,
-                    100,
-                )
+                val code = _ui.value.municipalityCode
+                val snapshot = try {
+                    staticPins?.load(StationPinQuery(code, GeoCoordinates.of(latitude, longitude), boundedRadius))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // A missing state must not disable EV or turn into a location-bearing request.
+                    null
+                }
+                val nearby = if (staticPins == null) {
+                    stations.nearby(latitude, longitude, boundedRadius, 100).map { it.station }
+                } else {
+                    snapshot?.stations.orEmpty()
+                }
                 if (gen != generation) return@launch
-                val fuelMarkers = nearby.mapNotNull { it.station.toMarker() }
-                saveMapCache(_ui.value.municipalityCode, nearby.map { it.station })
+                val fuelMarkers = nearby.mapNotNull { it.toMarker() }
+                if (staticPins == null) saveMapCache(code, nearby)
                 // Stations without coordinates stay list-only with explicit warning.
-                val nullCoords = nearby.map { it.station }.filter { it.latitude == null || it.longitude == null }
+                val nullCoords = nearby.filter { it.latitude == null || it.longitude == null }
                 val uiSnapshot = _ui.value
                 val chargingResult = try {
                     charging.query(
@@ -498,11 +535,17 @@ class MapDiscoveryViewModel @Inject constructor(
                     gen = gen,
                     nullCoordsStations = nullCoords,
                     nullCoordsCharging = nullCharging,
+                    snapshot = snapshot,
+                    pinFailure = staticPins != null && snapshot == null,
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 if (gen != generation) return@launch
+                if (staticPins != null) {
+                    pushMarkers(emptyList(), gen, pinFailure = true)
+                    return@launch
+                }
                 val cached = loadMapCache(_ui.value.municipalityCode)
                 if (cached.isNotEmpty()) {
                     pushMarkers(
@@ -534,6 +577,21 @@ class MapDiscoveryViewModel @Inject constructor(
         loadSearch(code, text, limit.coerceIn(1, 100), moveToMatch = true, onResults)
     }
 
+    /**
+     * Searches a name suggested outside the map. The city search compares names literally and most
+     * registered ones have no accents, so a name that finds nothing is tried once more without them.
+     * [onResults] also receives the text that was searched last.
+     */
+    fun onSuggestedName(
+        municipalityCode: String,
+        name: String,
+        onResults: (String, List<MapOverlayMarker>) -> Unit,
+    ) = onSearch(municipalityCode, name) { found ->
+        val plain = MapAssistant.withoutAccents(name)
+        if (found.isEmpty() && plain != name) onSearch(municipalityCode, plain) { onResults(plain, it) }
+        else onResults(name, found)
+    }
+
     fun clearSearch() {
         searchJob?.cancel()
         ++searchGeneration
@@ -563,7 +621,8 @@ class MapDiscoveryViewModel @Inject constructor(
         searchJob = viewModelScope.launch {
             delay(300)
             try {
-                val page = stations.search(code, query, limit, null)
+                val snapshot = staticPins?.load(StationPinQuery(code, search = query, limit = limit))
+                val items = snapshot?.stations ?: stations.search(code, query, limit, null).items
                 if (token != searchGeneration) return@launch
                 val filters = _ui.value
                 val places = try {
@@ -583,11 +642,11 @@ class MapDiscoveryViewModel @Inject constructor(
                     emptyList()
                 }
                 if (token != searchGeneration) return@launch
-                publishSearch(page.items, places, offlineCached = false, moveToMatch, onResults)
+                publishSearch(items, places, snapshot?.cached == true, moveToMatch, onResults, snapshot?.activatedOn)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                val cached = loadMapCache(code).filter { it.matchesName(query) }
+                val cached = if (staticPins != null) emptyList() else loadMapCache(code).filter { it.matchesName(query) }
                 if (token != searchGeneration) return@launch
                 if (cached.isNotEmpty()) {
                     publishSearch(cached, emptyList(), offlineCached = true, moveToMatch, onResults)
@@ -606,6 +665,7 @@ class MapDiscoveryViewModel @Inject constructor(
         offlineCached: Boolean,
         moveToMatch: Boolean,
         onResults: ((List<MapOverlayMarker>) -> Unit)?,
+        pinDate: LocalDate? = null,
     ) {
         val result = prepareDiscoveryOverlay(
             markers = stations.mapNotNull { it.toMarker() } + places.mapNotNull { it.toMarker() },
@@ -619,7 +679,7 @@ class MapDiscoveryViewModel @Inject constructor(
         _ui.update {
             it.copy(
                 searching = false,
-                searchResults = MapStationSearchResults(result.items, result.byUuid, offlineCached),
+                searchResults = MapStationSearchResults(result.items, result.byUuid, offlineCached, pinDate),
                 searchFocus = pin,
             )
         }
@@ -915,6 +975,8 @@ class MapDiscoveryViewModel @Inject constructor(
         nullCoordsStations: List<ServerStation> = emptyList(),
         nullCoordsCharging: List<ChargingPlace> = emptyList(),
         preserveLast: Boolean = true,
+        snapshot: StationPinPage? = null,
+        pinFailure: Boolean = false,
     ) {
         if (preserveLast) {
             lastMarkers = markers
@@ -954,7 +1016,9 @@ class MapDiscoveryViewModel @Inject constructor(
                 selectedMembers = reconciledMembers,
                 loading = false,
                 error = null,
-                offlineCached = false,
+                offlineCached = if (preserveLast) snapshot?.cached == true else prev.offlineCached,
+                pinDate = if (preserveLast) snapshot?.activatedOn else prev.pinDate,
+                pinFailure = if (preserveLast) pinFailure else prev.pinFailure,
             )
         }
     }

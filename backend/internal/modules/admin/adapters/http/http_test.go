@@ -39,10 +39,14 @@ type fakeStore struct {
 	authErr     error
 	mutationErr error
 	logouts     int
+	loginCode   string
+	loginHashes []string
 	revokes     int
 }
 
 func (f *fakeStore) Login(_ context.Context, in app.LoginInput) (app.LoginResult, error) {
+	f.loginCode = in.Code
+	f.loginHashes = append(f.loginHashes, in.IPHash)
 	if f.loginErr != nil {
 		return app.LoginResult{}, f.loginErr
 	}
@@ -70,6 +74,17 @@ func (f *fakeStore) Logout(context.Context, app.Session, app.Mutation) (app.Muta
 func (f *fakeStore) RevokeAll(context.Context, app.Session, app.Mutation) (app.MutationResult, error) {
 	f.revokes++
 	return app.MutationResult{Status: 204}, f.mutationErr
+}
+
+// acceptStore records the client digest of each invitation tried.
+type acceptStore struct {
+	app.TeamStore
+	hashes []string
+}
+
+func (f *acceptStore) Accept(_ context.Context, in app.AcceptInput) (app.Accepted, error) {
+	f.hashes = append(f.hashes, in.IPHash)
+	return app.Accepted{}, domain.ErrDenied
 }
 
 func testHandler(store *fakeStore, configure func(*Handler)) Handler {
@@ -208,6 +223,38 @@ func TestLogin_ADM04_RateLimitedMapping(t *testing.T) {
 	w := serve(t, testHandler(store, nil), loginRequest(`{"key":"`+testKey+`"}`))
 	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "90" {
 		t.Fatalf("status=%d retry=%q", w.Code, w.Header().Get("Retry-After"))
+	}
+}
+
+// TestLimits_ADM04_IPv6NetworkIsOneClient: one IPv6 line owns its whole /64,
+// so the limits count the network. An IPv4 address stays one client.
+func TestLimits_ADM04_IPv6NetworkIsOneClient(t *testing.T) {
+	store, team := successStore(), &acceptStore{}
+	handler := testHandler(store, func(h *Handler) { h.Service.Team = team })
+	for _, address := range []string{
+		"[2001:db8:1:2::a]:1", "[2001:db8:1:2:ffff:ffff:ffff:ffff]:1", "[2001:db8:1:3::a]:1",
+		"198.51.100.10:1", "[::ffff:198.51.100.10]:1", "198.51.100.11:1",
+	} {
+		login := loginRequest(`{"key":"` + testKey + `"}`)
+		login.RemoteAddr = address
+		serve(t, handler, login)
+		accept := loginRequest(`{"invitation":"x"}`)
+		accept.URL.Path, accept.RemoteAddr = "/v1/admin/team/accept", address
+		serve(t, handler, accept)
+	}
+	for route, got := range map[string][]string{"login": store.loginHashes, "invitation": team.hashes} {
+		if len(got) != 6 {
+			t.Fatalf("%s: %d calls", route, len(got))
+		}
+		if got[0] != got[1] || got[3] != got[4] {
+			t.Errorf("%s: one client has several digests", route)
+		}
+		if got[0] == got[2] || got[3] == got[5] || got[0] == got[3] {
+			t.Errorf("%s: different clients share a digest", route)
+		}
+		if got[3] != hashIP("198.51.100.10") {
+			t.Errorf("%s: the digest of an IPv4 address changed", route)
+		}
 	}
 }
 

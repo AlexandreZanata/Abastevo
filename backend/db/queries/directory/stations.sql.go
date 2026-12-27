@@ -413,6 +413,7 @@ SELECT id, display_name, legal_name, address_source, address, municipality_code,
     current_revision_id, created_at
 FROM directory_stations
 WHERE municipality_code = $1::text
+    AND status NOT IN ('suspended', 'revoked')
     AND id > COALESCE(NULLIF($2::text, ''), '00000000-0000-0000-0000-000000000000')::uuid
     AND ($3::text = '' OR state = CAST($3 AS bpchar))
 ORDER BY id ASC
@@ -530,11 +531,13 @@ func (q *Queries) ListLocationRevisions(ctx context.Context, stationID pgtype.UU
 }
 
 const listStations = `-- name: ListStations :many
+
 SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
     ST_AsText(current_point) AS current_point_wkt, current_quality,
     current_revision_id, created_at
 FROM directory_stations
-WHERE ($1::text = '' OR state = $1)
+WHERE status NOT IN ('suspended', 'revoked')
+    AND ($1::text = '' OR state = $1)
     AND ($2::text = '' OR municipality_code = $2)
     -- uuid order equals the lexical order of its canonical lowercase text,
     -- so the primary key serves pages without sorting every station.
@@ -565,6 +568,9 @@ type ListStationsRow struct {
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 }
 
+// A delisted station (suspended or revoked) leaves the lists, the search and the
+// nearby answers. Its own page keeps answering, and an unknown status stays in
+// the lists (B-BR-D13).
 func (q *Queries) ListStations(ctx context.Context, arg ListStationsParams) ([]ListStationsRow, error) {
 	rows, err := q.db.Query(ctx, listStations,
 		arg.State,
@@ -614,7 +620,7 @@ LEFT JOIN LATERAL (
     WHERE station_id = s.id AND kind = 'CNPJ' AND valid_to IS NULL
     LIMIT 1
 ) AS i ON TRUE
-WHERE s.current_point IS NOT NULL AND s.id > $1::uuid
+WHERE s.current_point IS NOT NULL AND s.status NOT IN ('suspended', 'revoked') AND s.id > $1::uuid
 ORDER BY s.id
 LIMIT $2::int
 `
@@ -703,7 +709,7 @@ WITH closest AS MATERIALIZED (
     FROM (
         SELECT s.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography AS sphere_m
         FROM directory_stations AS s
-        WHERE s.current_point IS NOT NULL AND (NOT $4::boolean
+        WHERE s.current_point IS NOT NULL AND s.status NOT IN ('suspended', 'revoked') AND (NOT $4::boolean
             OR s.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography > $5::float8 * 1.01 + 1)
         ORDER BY s.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography
         LIMIT $6::int
@@ -715,7 +721,7 @@ SELECT id, display_name, legal_name, address_source, address, municipality_code,
     ST_Y(current_point::geometry)::float8 AS lat, ST_X(current_point::geometry)::float8 AS lon,
     ST_Distance(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) AS distance_m
 FROM directory_stations
-WHERE current_point IS NOT NULL
+WHERE current_point IS NOT NULL AND status NOT IN ('suspended', 'revoked')
     AND ST_DWithin(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography,
         LEAST($3::int, (SELECT reach_m FROM closest)))
     AND (NOT $4::boolean
@@ -866,6 +872,7 @@ SELECT id, display_name, legal_name, address_source, address, municipality_code,
     current_revision_id, created_at
 FROM directory_stations
 WHERE public_search_name ILIKE '%' || $1::text || '%'
+    AND status NOT IN ('suspended', 'revoked')
     AND ($2::text = '' OR state = $2)
     AND ($3::text = '' OR municipality_code = $3)
     AND ($4::text = '' OR id > NULLIF($4::text, '')::uuid)

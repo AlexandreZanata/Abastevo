@@ -37,6 +37,16 @@ INSERT INTO registry_assertions (
 ON CONFLICT (source, source_key, checksum) DO NOTHING
 RETURNING id;
 
+-- name: RepeatRegistryAssertion :exec
+-- An edition that says word for word what an earlier one said leaves no second
+-- assertion. The membership keeps that this edition says it too (B-BR-D14). A
+-- published row without a word on the authorisation has nothing to say again.
+INSERT INTO registry_run_assertions (run_id, assertion_id)
+SELECT @run_id::uuid, a.id FROM registry_assertions a
+WHERE a.source = @source AND a.source_key = @source_key AND a.checksum = @checksum
+  AND a.run_id <> @run_id::uuid AND (a.auth_state <> 'unknown' OR a.station_id IS NULL)
+ON CONFLICT (run_id, assertion_id) DO NOTHING;
+
 -- name: CountRegistryAssertions :one
 SELECT count(*) FROM registry_assertions WHERE run_id = @run_id;
 
@@ -66,13 +76,18 @@ SET station_id = @station_id
 WHERE id = @id AND station_id IS NULL;
 
 -- name: UpdateStationStatus :execrows
-UPDATE directory_stations
+UPDATE directory_stations AS s
 SET status = @status
-WHERE id = @id AND status <> @status
-  -- Revocation sticks: a sourced suspended/revoked status is never
-  -- cleared back to active by a later snapshot; reactivation is an
-  -- audited operator decision, not an import side effect.
-  AND NOT (status IN ('suspended', 'revoked') AND @status = 'active');
+WHERE s.id = @id AND s.status <> @status
+  -- Revocation sticks: a sourced suspended/revoked status is never cleared back
+  -- to active by a later snapshot; an operator does it (ReactivateStation).
+  AND NOT (s.status IN ('suspended', 'revoked') AND @status = 'active')
+  -- What the registry had already said by then is settled (B-BR-D14).
+  AND NOT EXISTS (
+    SELECT 1 FROM admin_audit_events AS e
+    JOIN registry_source_runs AS r ON r.id = @run_id
+    WHERE e.action = 'admin.station.reactivate' AND e.target_type = 'station' AND e.target_id = s.id::text
+      AND (e.after->>'registry_read_until')::timestamptz >= r.finished_at);
 
 -- name: LastCompleteRegistryRun :one
 SELECT id, source, snapshot_identity, checksum, parser_version, state,
@@ -120,6 +135,9 @@ SELECT ST_Y(ST_Transform(ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), @s
 -- one row per owner idempotency key; owner-only reads; decisions land
 -- in T02 (approved/rejected), cancellation stays owner-side.
 
+-- name: LockAccountWrites :exec
+SELECT pg_advisory_xact_lock(hashtextextended(@key::text, 0));
+
 -- name: CreateSuggestion :one
 INSERT INTO station_suggestions (id, account_id, client_submission_id, proposal, evidence_ref)
 VALUES (@id, @account_id, @client_submission_id, @proposal, @evidence_ref)
@@ -160,15 +178,21 @@ WHERE id = @id AND account_id = @account_id AND state = 'pending';
 -- only pending suggestions transition; concurrent reviewers converge
 -- on the SQL guard instead of overwriting.
 
--- name: CreateDecision :one
-INSERT INTO suggestion_decisions (id, suggestion_id, decision, reason, reviewer, station_id)
-VALUES (@id, @suggestion_id, @decision, @reason, @reviewer, @station_id)
-RETURNING id, suggestion_id, decision, reason, reviewer, station_id, decided_at;
-
+-- A pending suggestion takes one decision: its state, the decision and, when
+-- it is given, the suggested point are written together or not at all.
 -- name: DecideSuggestion :execrows
-UPDATE station_suggestions
-SET state = @state, decided_at = now()
-WHERE id = @id AND state = 'pending';
+WITH decided AS (
+    UPDATE station_suggestions AS s
+    SET state = @decision::text, decided_at = now()
+    WHERE s.id = @suggestion_id AND s.state = 'pending'
+    RETURNING s.id AS suggestion_id
+), pinned AS (
+    INSERT INTO directory_location_revisions (id, station_id, point, quality, provider, source_reference)
+    SELECT sqlc.narg('pin_id')::uuid, @station_id::uuid, ST_GeogFromText(NULLIF(@point_wkt::text, '')), 'unknown', 'suggestion', 'suggestion:' || d.suggestion_id
+    FROM decided AS d WHERE sqlc.narg('pin_id')::uuid IS NOT NULL
+)
+INSERT INTO suggestion_decisions (id, suggestion_id, decision, reason, reviewer, station_id)
+SELECT @id::uuid, d.suggestion_id, @decision::text, @reason::text, @reviewer::text, @station_id::uuid FROM decided AS d;
 
 -- name: ListPendingSuggestions :many
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,
@@ -177,6 +201,18 @@ FROM station_suggestions
 WHERE state = 'pending' AND COALESCE(proposal->>'kind', '') = ''
 ORDER BY created_at ASC
 LIMIT @page_limit::int;
+
+-- The deletion of the account closes what it suggested, takes its name off and
+-- empties what review did not approve. The rows stay: decisions reference them.
+-- name: EraseAccountSuggestions :execrows
+UPDATE station_suggestions
+SET state = CASE WHEN state = 'pending' THEN 'cancelled' ELSE state END,
+    proposal = CASE WHEN state = 'approved' THEN proposal - 'EvidenceRef' ELSE '{}'::jsonb END,
+    evidence_ref = '', account_id = id, client_submission_id = id::text
+WHERE id IN (
+    SELECT own.id FROM station_suggestions own WHERE own.account_id = @account_id
+    ORDER BY own.id LIMIT @batch_size
+);
 
 -- name: BindPreparedManifest :one
 UPDATE registry_source_runs SET prepared_manifest_sha256 = @manifest_sha256
@@ -211,16 +247,25 @@ WHERE m.run_id = @run_id AND m.supersedes_checksum <> '' AND NOT EXISTS (
  WHERE newer_membership.run_id = m.run_id AND newer.source_key = older.source_key
    AND newer.checksum = m.supersedes_checksum
    AND newer.id <> older.id
-   AND (older.superseded_by IS NULL OR older.superseded_by = newer.id)
 );
 
 -- name: LinkPreparedSupersedes :execrows
+-- The published edition says which line of a station is the current one, so the
+-- link of an earlier edition gives way. Every edition keeps its own in the
+-- membership, and that one decides what is published.
 UPDATE registry_assertions older SET superseded_by = newer.id
 FROM registry_run_assertions m, registry_assertions newer, registry_run_assertions n
 WHERE m.run_id = @run_id AND m.assertion_id = older.id
   AND m.supersedes_checksum <> '' AND newer.checksum = m.supersedes_checksum
   AND newer.source_key = older.source_key AND n.run_id = m.run_id AND n.assertion_id = newer.id
-  AND older.superseded_by IS NULL AND older.id <> newer.id;
+  AND older.superseded_by IS DISTINCT FROM newer.id AND older.id <> newer.id;
+
+-- name: RestorePreparedAssertions :execrows
+-- A line that no other one of this edition replaces is a current one again.
+UPDATE registry_assertions a SET superseded_by = NULL
+FROM registry_run_assertions m
+WHERE m.run_id = @run_id AND m.assertion_id = a.id
+  AND m.supersedes_checksum = '' AND a.superseded_by IS NOT NULL;
 
 -- name: GetPreparedRunBinding :one
 SELECT prepared_manifest_sha256 FROM registry_source_runs
@@ -232,7 +277,7 @@ FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id = a.
 WHERE m.run_id = @run_id AND a.id > @after_id
   AND a.municipality_code IS NOT NULL AND a.state IS NOT NULL
   AND a.source = 'station-prep' AND a.latitude IS NULL AND a.longitude IS NULL
- AND a.superseded_by IS NULL AND (a.station_id IS NULL OR EXISTS (
+ AND m.supersedes_checksum = '' AND (a.station_id IS NULL OR EXISTS (
  SELECT 1 FROM directory_stations s JOIN registry_source_runs r ON r.id= @run_id
  WHERE s.id=a.station_id AND (s.municipality_code IS DISTINCT FROM a.municipality_code OR s.state IS DISTINCT FROM a.state
  OR s.facts_source_clock IS NULL OR s.facts_source_clock<r.finished_at
@@ -244,12 +289,19 @@ ORDER BY a.id LIMIT 100;
 -- one, or replaces a canonical locality that is itself previously published
 -- source evidence (an official correction) or came from the weekly survey. A
 -- curated or otherwise unproven locality matches no completed source assertion
--- and still refuses (no row).
+-- and still refuses (no row). An equal value is confirmed without a write: each
+-- edition asks for every station.
+WITH confirmed AS (
+    SELECT s.id FROM directory_stations s
+    WHERE s.id = @id AND s.municipality_code = @municipality_code AND s.state = @state
+      AND s.locality_survey_start IS NULL
+), changed AS (
 UPDATE directory_stations s
 SET municipality_code = @municipality_code,
     state = @state,
     locality_survey_start = NULL
 WHERE s.id = @id
+  AND NOT EXISTS (SELECT 1 FROM confirmed)
   AND (
     ((s.municipality_code IS NULL OR s.municipality_code = @municipality_code)
       AND (s.state IS NULL OR s.state = @state))
@@ -261,18 +313,20 @@ WHERE s.id = @id
         AND (r.id=a.run_id OR EXISTS(SELECT 1 FROM registry_run_assertions m WHERE m.assertion_id=a.id AND m.run_id=r.id))
         AND (a.source<>'station-prep' OR (a.latitude IS NULL AND a.longitude IS NULL AND jsonb_typeof(a.address)='object' AND a.address ? 'municipio_ibge' AND a.address ? 'uf' AND r.prepared_manifest_sha256 <> '' AND r.snapshot_identity LIKE 'station-prep:%:registry-13col'))))
   )
-RETURNING s.id;
+RETURNING s.id
+)
+SELECT id FROM confirmed UNION ALL SELECT id FROM changed;
 
 -- name: CountPreparedPublicationRows :one
 SELECT count(*) FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id=a.id
 WHERE m.run_id = @run_id AND a.source='station-prep' AND a.municipality_code IS NOT NULL
-  AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND a.superseded_by IS NULL;
+  AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND m.supersedes_checksum = '';
 
 -- name: CountUnpublishedPreparedRows :one
 SELECT count(*) FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id=a.id
 WHERE m.run_id = @run_id AND a.source='station-prep' AND a.municipality_code IS NOT NULL
   AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL
- AND a.superseded_by IS NULL AND (a.station_id IS NULL OR EXISTS (
+ AND m.supersedes_checksum = '' AND (a.station_id IS NULL OR EXISTS (
  SELECT 1 FROM directory_stations s JOIN registry_source_runs r ON r.id= @run_id
  WHERE s.id=a.station_id AND (s.municipality_code IS DISTINCT FROM a.municipality_code OR s.state IS DISTINCT FROM a.state
  OR s.facts_source_clock IS NULL OR s.facts_source_clock<r.finished_at
@@ -283,7 +337,7 @@ WHERE m.run_id = @run_id AND a.source='station-prep' AND a.municipality_code IS 
 SELECT count(*) FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id=a.id
 JOIN directory_stations s ON s.id=a.station_id
 WHERE m.run_id= @run_id AND a.source='station-prep' AND a.municipality_code IS NOT NULL
- AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND a.superseded_by IS NULL
+ AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND m.supersedes_checksum = ''
  AND (s.display_name IS DISTINCT FROM a.display_name OR s.address IS DISTINCT FROM a.address);
 
 -- Resolve references only for the bounded search page; do not walk the catalog.
@@ -404,3 +458,17 @@ VALUES (
 )
 RETURNING id, correction_id, decision, reason, decider_kind, decider_id,
     evidence, decided_at;
+
+-- As EraseAccountSuggestions. An accepted value stays: station facts and the
+-- charging links read it.
+-- name: EraseAccountCorrections :execrows
+UPDATE station_corrections
+SET status = CASE WHEN status IN ('pending', 'auto_verified') THEN 'cancelled' ELSE status END,
+    decided_at = COALESCE(decided_at, now()), updated_at = now(),
+    proposed_value = CASE WHEN status = 'accepted' THEN proposed_value ELSE '{}'::jsonb END,
+    note = '', evidence_ref = '', proximity_bucket = '',
+    account_id = id, client_submission_id = id::text
+WHERE id IN (
+    SELECT own.id FROM station_corrections own WHERE own.account_id = @account_id
+    ORDER BY own.id LIMIT @batch_size
+);

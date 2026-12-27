@@ -103,6 +103,9 @@ final class RoadCostJsonTests: XCTestCase {
 
     func testABodyWithoutTheListIsRefused() {
         XCTAssertThrowsError(try RoadCostJson.tolls(Data("{}".utf8)))
+        // Brazil always has tolls: a list without one that can be used is a failure of the source.
+        XCTAssertThrowsError(try RoadCostJson.tolls(Data(#"{"tolls":[]}"#.utf8)))
+        XCTAssertThrowsError(try RoadCostJson.tolls(Data(#"{"tolls":[{"name":"without id"}]}"#.utf8)))
         XCTAssertThrowsError(try RoadCostJson.operators(Data(#"{"tolls":[]}"#.utf8)))
         XCTAssertThrowsError(try RoadCostJson.cities(Data("[]".utf8)))
         XCTAssertThrowsError(try RoadCostJson.trip(Data(#"{"tolls":[]}"#.utf8)))
@@ -283,6 +286,29 @@ final class RoadCostRepositoryTests: XCTestCase {
         service.catalogs(RoadCostFixtures.tolls)
         let recovered = await repository.refreshIfDue()
         XCTAssertTrue(recovered)
+    }
+
+    func testAnEmptyTollListNeverReplacesTheStoredOne() async {
+        service.catalogs(RoadCostFixtures.seed("2026-12-10", id: "stored"))
+        _ = await repository().refreshIfDue()
+        clock.advance(hours: 24)
+        let sent = service.requests.count
+        service.catalogs(Data(#"{"generated_on":"2026-12-20","tolls":[]}"#.utf8))
+        let repository = repository()
+        let refreshed = await repository.refreshIfDue()
+        XCTAssertFalse(refreshed)
+        let held = await ids(repository), stored = await ids(self.repository())
+        XCTAssertEqual(held, ["stored"])
+        XCTAssertEqual(stored, ["stored"])
+        // The operators do not wait for the tolls.
+        XCTAssertEqual(service.requests.dropFirst(sent).map(\.path), ["tolls", "operators"])
+    }
+
+    func testAnEmptyTollListKeptByAnOlderVersionGivesWayToTheSeed() async throws {
+        let empty = Data(#"{"generated_on":"2026-12-20","tolls":[]}"#.utf8)
+        try RoadCostStore(directory: directory).save("tolls", body: empty, etag: nil, checkedAt: clock.now)
+        let tolls = await ids(repository())
+        XCTAssertEqual(tolls, ["seed"])
     }
 
     func testACorruptedCopyOnDiskFallsBackToTheSeed() async throws {

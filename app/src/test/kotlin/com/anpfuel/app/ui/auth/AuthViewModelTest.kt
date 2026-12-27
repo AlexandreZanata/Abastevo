@@ -191,9 +191,25 @@ class AuthViewModelTest {
     }
 
     @Test
-    fun logoutReturnsToEntry() = runTest {
+    fun switchingOwnerBeforeLogoutLeavesTheReplacementSessionAndQueueAlone() = runTest {
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
+        every { authFlow.logout("account-1") } returns AuthApiResult.Ok(Unit)
+        coEvery { ownerErasure.currentScopeOrNull() } returns "account:account-2:synthetic"
         advanceUntilIdle()
-        every { authFlow.logout() } returns AuthApiResult.Ok(Unit)
+        viewModel.onLogout()
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session().copy(accountId = "account-2"))
+        advanceUntilIdle()
+        coVerify(exactly = 0) { ownerErasure.purgeCurrentOwner() }
+        coVerify(exactly = 0) { ownerErasure.purgeScope(any()) }
+        verify(exactly = 0) { authFlow.logout(any()) }
+        assertEquals("account-2", viewModel.uiState.value.accountId)
+    }
+
+    @Test
+    fun logoutReturnsToEntry() = runTest {
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
+        advanceUntilIdle()
+        every { authFlow.logout("account-1") } returns AuthApiResult.Ok(Unit)
         viewModel.onLogout()
         advanceUntilIdle()
         val state = viewModel.uiState.value
@@ -204,8 +220,9 @@ class AuthViewModelTest {
     // An offline revoke after a durable local clear is still a completed local logout.
     @Test
     fun offlineRevokeAfterDurableClearStillLogsOut() = runTest {
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
         advanceUntilIdle()
-        every { authFlow.logout() } returns AuthApiResult.Err(PortableAuth.UNAVAILABLE)
+        every { authFlow.logout("account-1") } returns AuthApiResult.Err(PortableAuth.UNAVAILABLE)
         viewModel.onLogout()
         advanceUntilIdle()
         val state = viewModel.uiState.value
@@ -216,9 +233,9 @@ class AuthViewModelTest {
     // A failed durable clear is never shown as a completed logout.
     @Test
     fun failedDurableClearReportsSecureStorageAndKeepsRetainedSession() = runTest {
-        advanceUntilIdle()
-        every { authFlow.logout() } returns AuthApiResult.Err(AuthFlow.SECURE_STORAGE_UNAVAILABLE)
         every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
+        advanceUntilIdle()
+        every { authFlow.logout("account-1") } returns AuthApiResult.Err(AuthFlow.SECURE_STORAGE_UNAVAILABLE)
         viewModel.onLogout()
         advanceUntilIdle()
         val state = viewModel.uiState.value
@@ -228,8 +245,12 @@ class AuthViewModelTest {
 
     @Test
     fun failedDurableClearWithoutRetainedSessionStillReportsSecureStorage() = runTest {
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
         advanceUntilIdle()
-        every { authFlow.logout() } returns AuthApiResult.Err(AuthFlow.SECURE_STORAGE_UNAVAILABLE)
+        every { authFlow.logout("account-1") } answers {
+            every { authFlow.rehydrate() } returns AuthFlow.AuthState.LoggedOut
+            AuthApiResult.Err(AuthFlow.SECURE_STORAGE_UNAVAILABLE)
+        }
         viewModel.onLogout()
         advanceUntilIdle()
         val state = viewModel.uiState.value
@@ -237,41 +258,105 @@ class AuthViewModelTest {
         assertEquals(AuthUiError.SecureStorage, state.error)
     }
 
+    private fun askForDeletion(): AuthViewModel.DeletionQuestion {
+        viewModel.onDeletionAsked(viewModel.uiState.value.accountId)
+        return checkNotNull(viewModel.deletionQuestion.value)
+    }
+
+    @Test
+    fun dismissalAndRapidConfirmationCannotConsumeAnotherDialogOrDeleteTwice() = runTest {
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
+        every { authFlow.deleteAccount("account-1") } returns AuthApiResult.Ok(Unit)
+        advanceUntilIdle()
+        viewModel.onDeletionAsked("account-2")
+        assertNull(viewModel.deletionQuestion.value)
+        val dismissed = askForDeletion()
+        viewModel.dismissDeletion(dismissed)
+        val confirmed = askForDeletion()
+        viewModel.onDeleteAccount(dismissed)
+        assertEquals(confirmed, viewModel.deletionQuestion.value)
+        viewModel.onDeleteAccount(confirmed)
+        viewModel.onDeleteAccount(confirmed)
+        advanceUntilIdle()
+        verify(exactly = 1) { authFlow.deleteAccount("account-1") }
+        assertNull(viewModel.deletionQuestion.value)
+        assertEquals(AuthUiError.Deleted, viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun accountSwitchDuringDeletionKeepsReplacementCredentialsAndLocalQueue() = runTest {
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
+        advanceUntilIdle()
+        coEvery { ownerErasure.currentScopeOrNull() } returns "account:account-2:other"
+        every { authFlow.deleteAccount("account-1") } returns AuthApiResult.Err(AuthFlow.OTHER_ACCOUNT)
+        viewModel.onDeleteAccount(askForDeletion())
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session().copy(accountId = "account-2"))
+        advanceUntilIdle()
+        coVerify(exactly = 0) { ownerErasure.purgeScope(any()) }
+        verify(exactly = 0) { authFlow.deleteAccount("account-2") }
+        assertEquals("account-2", viewModel.uiState.value.accountId)
+        assertEquals(AuthStep.AUTHENTICATED, viewModel.uiState.value.step)
+    }
+
+    /** BUC-A04: the owner of a deletion prompt cannot change while the dialog is open. */
+    @Test
+    fun switchingAccountWhileTheDeletionDialogIsOpenDiscardsConfirmation() = runTest {
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
+        every { authFlow.deleteAccount("account-1") } returns AuthApiResult.Ok(Unit)
+        advanceUntilIdle()
+        val original = askForDeletion()
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session().copy(accountId = "account-2"))
+        viewModel.refreshAccount()
+        advanceUntilIdle()
+        assertNull(viewModel.deletionQuestion.value)
+        viewModel.onDeleteAccount(original)
+        advanceUntilIdle()
+        verify(exactly = 0) { authFlow.deleteAccount(any()) }
+        coVerify(exactly = 0) { ownerErasure.purgeScope(any()) }
+        assertEquals(AuthStep.AUTHENTICATED, viewModel.uiState.value.step)
+    }
+
     @Test
     fun deleteAccountReturnsToEntryWithNotice() = runTest {
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
         advanceUntilIdle()
-        every { authFlow.deleteAccount() } returns AuthApiResult.Ok(Unit)
-        viewModel.onDeleteAccount()
+        every { authFlow.deleteAccount("account-1") } returns AuthApiResult.Ok(Unit)
+        viewModel.onDeleteAccount(askForDeletion())
         advanceUntilIdle()
         val state = viewModel.uiState.value
         assertEquals(AuthStep.ENTRY, state.step)
         assertEquals(AuthUiError.Deleted, state.error)
-        verify(exactly = 1) { authFlow.deleteAccount() }
+        verify(exactly = 1) { authFlow.deleteAccount("account-1") }
     }
 
     /** B-BR-COIN-20: only who has a wallet reads that the deletion ends it. */
     @Test
     fun theDeletionNamesTheCoinsOfWhoHasThem() = runTest {
         val phone = com.anpfuel.app.ui.coins.CoinsFixture()
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
         viewModel = AuthViewModel(authFlow, ownerErasure, coins = phone.account()).also { it.ioDispatcher = dispatcher }
-        viewModel.onDeletionAsked()
+        advanceUntilIdle()
+        val question = askForDeletion()
         advanceUntilIdle()
         assertEquals(true, viewModel.coinsToErase.value)
         phone.accountId = "b"
         phone.server.membership = com.anpfuel.domain.coins.CoinsMembership(joined = false)
         phone.server.balance = 0
         phone.server.pendingCoins = 0
-        viewModel.onDeletionAsked()
+        viewModel.dismissDeletion(question)
+        askForDeletion()
         advanceUntilIdle()
         assertEquals(false, viewModel.coinsToErase.value)
     }
 
     @Test
     fun deniedDeletionClearsDisplayedAuthority() = runTest {
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
         advanceUntilIdle()
-        every { authFlow.deleteAccount() } returns
+        every { authFlow.deleteAccount("account-1") } returns
             AuthApiResult.Err(PortableAuth.Verdict.ACCOUNT_SUSPENDED)
-        viewModel.onDeleteAccount()
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.LoggedOut
+        viewModel.onDeleteAccount(askForDeletion())
         advanceUntilIdle()
         assertEquals(AuthUiError.Suspended, viewModel.uiState.value.error)
         assertEquals(AuthStep.ENTRY, viewModel.uiState.value.step)
@@ -508,28 +593,28 @@ class AuthViewModelTest {
         val backup = AuthFlow.KeyBackup("ana123", "key-for-ana123")
         every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
         every { authFlow.currentKey() } returns backup
-        every { authFlow.deleteAccount() } returns AuthApiResult.Err("revendas_renewal")
-        coEvery { ownerErasure.currentScopeOrNull() } returns "scope-a"
+        every { authFlow.deleteAccount("account-1") } returns AuthApiResult.Err("revendas_renewal")
+        coEvery { ownerErasure.currentScopeOrNull() } returns "account:account-1:synthetic"
         viewModel = AuthViewModel(authFlow, ownerErasure).also { it.ioDispatcher = dispatcher }
         advanceUntilIdle()
         val profile = viewModel.uiState.value.profile
-        viewModel.onDeleteAccount()
+        viewModel.onDeleteAccount(askForDeletion())
         advanceUntilIdle()
         val state = viewModel.uiState.value
         assertEquals(AuthStep.AUTHENTICATED, state.step)
         assertEquals(backup, state.keyBackup)
         assertEquals(profile, state.profile)
         assertEquals(AuthUiError.RevendasRenewal, state.error)
-        verify(exactly = 1) { authFlow.deleteAccount() }
+        verify(exactly = 1) { authFlow.deleteAccount("account-1") }
         coVerify(exactly = 0) { ownerErasure.purgeScope(any()) }
     }
     @Test
     fun pautaRenewalConflictNamesPautaAndKeepsTheAccount() = runTest {
         every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
-        every { authFlow.deleteAccount() } returns AuthApiResult.Err("pauta_renewal")
+        every { authFlow.deleteAccount("account-1") } returns AuthApiResult.Err("pauta_renewal")
         viewModel = AuthViewModel(authFlow, ownerErasure).also { it.ioDispatcher = dispatcher }
         advanceUntilIdle()
-        viewModel.onDeleteAccount()
+        viewModel.onDeleteAccount(askForDeletion())
         advanceUntilIdle()
         assertEquals(AuthStep.AUTHENTICATED, viewModel.uiState.value.step)
         assertEquals(AuthUiError.PautaRenewal, viewModel.uiState.value.error)
@@ -541,10 +626,10 @@ class AuthViewModelTest {
         val backup = AuthFlow.KeyBackup("ana123", "key-for-ana123")
         every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
         every { authFlow.currentKey() } returns backup
-        every { authFlow.deleteAccount() } returns AuthApiResult.Err(PortableAuth.UNAVAILABLE)
+        every { authFlow.deleteAccount("account-1") } returns AuthApiResult.Err(PortableAuth.UNAVAILABLE)
         viewModel = AuthViewModel(authFlow, ownerErasure).also { it.ioDispatcher = dispatcher }
         advanceUntilIdle()
-        viewModel.onDeleteAccount()
+        viewModel.onDeleteAccount(askForDeletion())
         advanceUntilIdle()
         assertEquals(AuthStep.AUTHENTICATED, viewModel.uiState.value.step)
         assertEquals(backup, viewModel.uiState.value.keyBackup)
@@ -556,33 +641,34 @@ class AuthViewModelTest {
     // authority is gone, never on transport failure.
     @Test
     fun logoutPurgesOwnerQueue() = runTest {
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
         advanceUntilIdle()
-        every { authFlow.logout() } returns AuthApiResult.Ok(Unit)
+        every { authFlow.logout("account-1") } returns AuthApiResult.Ok(Unit)
+        coEvery { ownerErasure.currentScopeOrNull() } returns "account:account-1:synthetic"
         viewModel.onLogout()
         advanceUntilIdle()
-        coVerify(exactly = 1) { ownerErasure.purgeCurrentOwner() }
+        coVerify(exactly = 1) { ownerErasure.purgeScope("account:account-1:synthetic") }
     }
 
     @Test
     fun deleteAccountPurgesCapturedScope() = runTest {
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
         advanceUntilIdle()
-        coEvery { ownerErasure.currentScopeOrNull() } returns "scope-a"
-        coEvery { ownerErasure.purgeScope("scope-a") } returns OwnerLocalErasure.Report(2, 1, 2)
-        every { authFlow.deleteAccount() } returns AuthApiResult.Ok(Unit)
-        viewModel.onDeleteAccount()
+        coEvery { ownerErasure.currentScopeOrNull() } returns "account:account-1:synthetic"
+        coEvery { ownerErasure.purgeScope("account:account-1:synthetic") } returns OwnerLocalErasure.Report(2, 1, 2)
+        every { authFlow.deleteAccount("account-1") } returns AuthApiResult.Ok(Unit)
+        viewModel.onDeleteAccount(askForDeletion())
         advanceUntilIdle()
-        coVerify(exactly = 1) { ownerErasure.purgeScope("scope-a") }
+        coVerify(exactly = 1) { ownerErasure.purgeScope("account:account-1:synthetic") }
     }
 
     @Test
     fun failedDeletionKeepsQueue() = runTest {
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
         advanceUntilIdle()
-        coEvery { ownerErasure.currentScopeOrNull() } returns "scope-a"
-        every { authFlow.deleteAccount() } returns AuthApiResult.Err(PortableAuth.UNAVAILABLE)
-        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(
-            PortableAuth.Session("family-1", "account-1", "access-1", "refresh-1", 1_000_900L, 4_259_200L),
-        )
-        viewModel.onDeleteAccount()
+        coEvery { ownerErasure.currentScopeOrNull() } returns "account:account-1:synthetic"
+        every { authFlow.deleteAccount("account-1") } returns AuthApiResult.Err(PortableAuth.UNAVAILABLE)
+        viewModel.onDeleteAccount(askForDeletion())
         advanceUntilIdle()
         coVerify(exactly = 0) { ownerErasure.purgeScope(any()) }
     }

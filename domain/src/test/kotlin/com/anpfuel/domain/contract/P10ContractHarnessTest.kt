@@ -20,9 +20,9 @@ import org.junit.jupiter.api.Test
  * - `contracts/testdata/anp/manifest.json` (identical vs legacy-divergent).
  *
  * Legacy behavior is preserved: [FuelProduct] keeps GASOLINE_PREMIUM,
- * [Cnpj] stays numeric-only, [PriceAmount] stays 2-decimal. The wire
- * bridge (GASOLINE_ADDITIVED), alphanumeric CNPJ and exact milli-BRL
- * live in bounded data adapters owned by this harness.
+ * [PriceAmount] stays 2-decimal. The wire bridge (GASOLINE_ADDITIVED),
+ * the check digits of a CNPJ and exact milli-BRL live in bounded data
+ * adapters owned by this harness.
  */
 class P10ContractHarnessTest {
 
@@ -54,20 +54,16 @@ class P10ContractHarnessTest {
     }
 
     @Test
-    fun legacyCnpjStaysNumericOnly() {
+    fun cnpjKeepsItsLettersAndNothingElse() {
         val numeric = Cnpj.parse("04.218.406/0001-04")
         assertEquals("04218406000104", numeric.digits)
-        // Alphanumeric backend identifiers are NOT accepted by the legacy
-        // value: the legacy digit filter leaves fewer than 14 digits and
-        // the constructor refuses. The backend adapter (BackendCnpjMapper
-        // in :data, asserted separately) owns them without coercion.
-        var refused = false
-        try {
-            Cnpj.parse("12ABC34501DE35")
-        } catch (e: Exception) {
-            refused = true
+        val withLetters = Cnpj.parse("12.abc.345/01de-35")
+        assertEquals("12ABC34501DE35", withLetters.digits)
+        assertEquals("12.ABC.345/01DE-35", withLetters.formatted())
+        // The last two characters are always digits, and no character is lost.
+        for (wrong in listOf("12ABC34501DEAB", "12ABC34501DE3", "12ABC34501DE355", "")) {
+            assertTrue(runCatching { Cnpj.parse(wrong) }.isFailure, "accepted $wrong")
         }
-        assertTrue(refused, "legacy Cnpj must refuse alphanumeric input")
     }
 
     @Test

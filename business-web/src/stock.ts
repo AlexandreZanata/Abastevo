@@ -128,6 +128,15 @@ export function verifiedStockResult(command:Row, raw:Row):void {
   }
 }
 
+// What a refused movement says. A closed month needs another person, not another try.
+export function stockRefusal(error:unknown):string {
+  switch (error instanceof ApiError && error.code) {
+    case 'STOCK_INSUFFICIENT': return 'Saldo insuficiente. Consulte o histórico antes de tentar novamente.';
+    case 'PERIOD_LOCKED': return 'O período financeiro está fechado. Consulte o responsável financeiro.';
+  }
+  return 'Não foi possível confirmar a operação. Confira os dados e tente novamente.';
+}
+
 // A browser losing a write response can only repeat that exact operation.
 // The command and every choice are discarded when the active company changes.
 export function mountStock(doc:Document, browser:Window, api:IntelligenceSource,
@@ -284,12 +293,10 @@ export function mountStock(doc:Document, browser:Window, api:IntelligenceSource,
       if (e instanceof ApiError && ['denied','invalid','conflict','limited'].includes(e.kind)) pending = undefined;
       if (pending) {
         status.textContent = 'Resultado não confirmado. Reenvie a mesma operação para evitar duplicidade.';
-      } else if (e instanceof ApiError && e.code === 'STOCK_INSUFFICIENT') {
-        status.textContent = 'Saldo insuficiente. Consulte o histórico antes de tentar novamente.';
       } else if (e instanceof ApiError && e.kind === 'denied') {
         clear(); await reload('Acesso ao estoque atualizado.');
       } else {
-        status.textContent = 'Não foi possível confirmar a operação. Confira os dados e tente novamente.';
+        status.textContent = stockRefusal(e);
       }
     } finally {
       if (!signal.aborted) { working = false; lock(); }

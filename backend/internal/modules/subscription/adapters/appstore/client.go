@@ -47,7 +47,7 @@ type Config struct {
 	// SandboxFallback lets a production server verify a purchase that the
 	// production API does not know in the sandbox, as App Review and
 	// TestFlight purchases are (Apple: call production first, then sandbox
-	// on TransactionIdNotFound).
+	// on TransactionIdNotFound). It serves only requests with AllowSandbox.
 	SandboxFallback bool
 }
 
@@ -239,7 +239,7 @@ func (c *Client) Verify(ctx context.Context, r app.ProviderRequest) (app.Provide
 	attempts := []attempt{{c.Authorities[1], "Sandbox"}}
 	if c.config.Environment == "production" {
 		attempts = []attempt{{c.Authorities[0], "Production"}}
-		if c.config.SandboxFallback {
+		if c.config.SandboxFallback && r.AllowSandbox {
 			attempts = append(attempts, attempt{c.Authorities[1], "Sandbox"})
 		}
 	}

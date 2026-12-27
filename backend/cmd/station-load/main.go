@@ -26,10 +26,18 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters/registry"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 )
 
 func main() {
 	if err := run(); err != nil {
+		if errors.Is(err, registry.ErrCityConflicts) {
+			// The supervisor of the daily refresh reads the reason from here.
+			fmt.Println("refused=city-conflicts")
+		}
+		if errors.Is(err, registry.ErrUnpublished) {
+			fmt.Println("unpublished=1")
+		}
 		fmt.Fprintln(os.Stderr, "station-load:", err)
 		os.Exit(1)
 	}
@@ -37,14 +45,23 @@ func main() {
 
 func run() error {
 	emitDir := flag.String("emit-dir", "", "prepare_registry output with manifest.json and three JSONL streams")
-	dsn := flag.String("dsn", os.Getenv("ANPFUEL_DATABASE_URL"), "postgres DSN (or ANPFUEL_DATABASE_URL)")
+	dsn := database.DSNFlag(flag.CommandLine)
 	verify := flag.Bool("verify", false, "verify complete bound registry publication without writes")
 	publish := flag.Bool("publish", false, "publish complete registry input to Directory and unclaimed profiles; never PMQC candidates")
 	attempts := flag.Int("attempts", 3, "bounded retries for transient connection/transaction failures")
 	timeout := flag.Duration("timeout", 10*time.Minute, "overall deadline")
+	var last verdict
+	flag.StringVar(&last.source, "record-verdict", "", "record the last word about this source, and do nothing else")
+	flag.StringVar(&last.outcome, "outcome", "ok", "with --record-verdict: ok or held")
+	flag.StringVar(&last.reason, "reason", "", "with --record-verdict: the code of the reason or of the note")
+	flag.StringVar(&last.edition, "edition", "", "with --record-verdict: the edition it is about")
 	flag.Parse()
-	if *emitDir == "" || *dsn == "" {
-		return fmt.Errorf("usage: station-load --emit-dir DIR [--dsn URL] [--timeout DURATION]")
+	recording := last.source != ""
+	if (*emitDir == "") != recording || *dsn == "" {
+		return fmt.Errorf("usage: station-load --emit-dir DIR [--dsn URL] [--timeout DURATION], or --record-verdict SOURCE")
+	}
+	if recording && (*verify || *publish) {
+		return fmt.Errorf("a verdict is recorded alone")
 	}
 	if *attempts < 1 || *attempts > 5 {
 		return fmt.Errorf("attempts must be 1..5")
@@ -52,16 +69,6 @@ func run() error {
 	if *timeout <= 0 || *timeout > 30*time.Minute {
 		return fmt.Errorf("timeout must be positive and at most 30 minutes")
 	}
-	file, err := os.Open(filepath.Join(*emitDir, "manifest.json"))
-	if err != nil {
-		return err
-	}
-	manifest, err := io.ReadAll(io.LimitReader(file, (1<<20)+1))
-	file.Close()
-	if err != nil {
-		return err
-	}
-	open := func(name string) (io.ReadCloser, error) { return os.Open(filepath.Join(*emitDir, name)) }
 	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
 	defer cancel()
 	poolConfig, err := pgxpool.ParseConfig(*dsn)
@@ -74,6 +81,19 @@ func run() error {
 		return fmt.Errorf("pool: %w", err)
 	}
 	defer pool.Close()
+	if recording {
+		return recordVerdict(ctx, pool, last)
+	}
+	file, err := os.Open(filepath.Join(*emitDir, "manifest.json"))
+	if err != nil {
+		return err
+	}
+	manifest, err := io.ReadAll(io.LimitReader(file, (1<<20)+1))
+	file.Close()
+	if err != nil {
+		return err
+	}
+	open := func(name string) (io.ReadCloser, error) { return os.Open(filepath.Join(*emitDir, name)) }
 	if *verify {
 		if *publish {
 			return fmt.Errorf("verify and publish are mutually exclusive")
@@ -82,7 +102,7 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		fmt.Printf("verification=complete registry_assertions=%d preserved_curated=%d run=%s\n", report.Reconciled, report.Skipped, report.RunID)
+		fmt.Printf("verification=complete registry_assertions=%d preserved_curated=%d kept_cities=%d run=%s\n", report.Reconciled, report.Skipped, report.KeptCities, report.RunID)
 		return nil
 	}
 	var reports map[string]registry.Report
@@ -117,7 +137,7 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		fmt.Printf("publication=complete registry_assertions=%d preserved_curated=%d run=%s source=station-prep coordinates=unreviewed\n", publication.Reconciled, publication.Skipped, publication.RunID)
+		fmt.Printf("publication=complete registry_assertions=%d preserved_curated=%d kept_cities=%d run=%s source=station-prep coordinates=unreviewed\n", publication.Reconciled, publication.Skipped, publication.KeptCities, publication.RunID)
 	}
 	return nil
 }

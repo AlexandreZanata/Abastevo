@@ -23,7 +23,8 @@ abastevo play-sync [YYYYMM]     Import official Google Play overview
 abastevo play-import YYYYMM     Read one Play overview CSV from stdin
 abastevo pauta-health           Payment reconciliation counts
 abastevo pauta-queue            Unresolved Stripe link cases
-Administrative actions read the key from the hidden prompt or stdin.
+Administrative actions read the key from the hidden prompt or stdin, then the
+one-time code of an enrolled person (the second line of the pipe).
 USAGE
 }
 
@@ -53,8 +54,12 @@ case "$cmd" in
         if [[ -t 0 ]]; then
             IFS= read -rs -p 'Admin key: ' private_key
             printf '\n' >&2
-            printf '%s\n' "$private_key" | ops admin "$cmd" "$@"
-            unset private_key
+            IFS= read -rs -p 'Code, empty if none: ' one_time_code
+            printf '\n' >&2
+            { printf '%s\n' "$private_key"
+              [[ -z $one_time_code ]] || printf '%s\n' "$one_time_code"
+            } | ops admin "$cmd" "$@"
+            unset private_key one_time_code
         else
             ops admin "$cmd" "$@"
         fi

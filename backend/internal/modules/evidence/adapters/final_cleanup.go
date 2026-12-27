@@ -174,16 +174,17 @@ func (s *Store) reconcileFinalOutputs(ctx context.Context, owner string, policyN
 	defer cancel()
 	q := evidence.New(s.pool)
 	var failures error
-	for rep.Checked < batch {
+	skipped := []string{} // an empty array: with NULL no key would match
+	for rep.Checked+rep.Skipped < batch {
 		if err := ctx.Err(); err != nil {
 			return rep, errors.Join(failures, err)
 		}
 		var key string
 		var err error
 		if owner == "" {
-			key, err = q.NextFinalOutputCleanup(ctx, evidence.NextFinalOutputCleanupParams{At: pgTime(time.Now()), DueCutoff: pgTime(policyNow.Add(application.CleanupMargin))})
+			key, err = q.NextFinalOutputCleanup(ctx, evidence.NextFinalOutputCleanupParams{At: pgTime(time.Now()), DueCutoff: pgTime(policyNow.Add(application.CleanupMargin)), Skipped: skipped})
 		} else {
-			key, err = q.NextOwnerFinalOutputCleanup(ctx, evidence.NextOwnerFinalOutputCleanupParams{At: pgTime(time.Now()), ContributorRef: owner})
+			key, err = q.NextOwnerFinalOutputCleanup(ctx, evidence.NextOwnerFinalOutputCleanupParams{At: pgTime(time.Now()), ContributorRef: owner, Skipped: skipped})
 		}
 		if errors.Is(err, pgx.ErrNoRows) {
 			break
@@ -196,8 +197,10 @@ func (s *Store) reconcileFinalOutputs(ctx context.Context, owner string, policyN
 			return rep, errors.Join(failures, err)
 		}
 		if !claimed {
+			// Another session holds this copy: the ones behind it go on.
 			rep.Skipped++
-			break
+			skipped = append(skipped, key)
+			continue
 		}
 		rep.Checked++
 		if err := s.disposeFinalClaim(ctx, key, nonce, deleteFinal); err != nil {

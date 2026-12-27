@@ -13,6 +13,14 @@ var (
 	// ErrTooLarge marks bodies beyond the caller bound: the transport
 	// refuses instead of buffering unbounded memory.
 	ErrTooLarge = errors.New("storage: body exceeds bound")
+	// ErrVersioned marks a bucket that keeps the bytes of a deleted object as
+	// an older version: nothing there is ever erased.
+	ErrVersioned = errors.New("storage: the bucket keeps older versions of deleted objects")
+	// ErrNoBucket marks a 404 for the whole bucket, which says nothing about a
+	// file: the settings are wrong, or the bucket is gone.
+	ErrNoBucket = errors.New("storage: the bucket does not exist")
+	// errTransport hides the cause, which would repeat the signed URL.
+	errTransport = errors.New("storage: transport unavailable")
 )
 
 // StatusError reports a non-2xx object response with a truncated body
@@ -30,29 +38,34 @@ func (e *StatusError) Error() string {
 // are buffered, and anything beyond fails instead of truncating
 // silently, so oversize objects can never shrink into verified bytes.
 func Get(ctx context.Context, client *http.Client, rawURL string, limit int64) ([]byte, error) {
+	raw, _, err := fetch(ctx, client, rawURL, limit)
+	return raw, err
+}
+
+func fetch(ctx context.Context, client *http.Client, rawURL string, limit int64) ([]byte, http.Header, error) {
 	if limit < 1 {
-		return nil, ErrTooLarge
+		return nil, nil, ErrTooLarge
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	resp, err := privateClient(client).Do(req)
 	if err != nil {
-		return nil, errors.New("storage: transport unavailable")
+		return nil, nil, errTransport
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
-		return nil, statusError(resp)
+		return nil, nil, statusError(resp)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, err
+		return nil, nil, fmt.Errorf("%w: %w", errTransport, err)
 	}
 	if int64(len(raw)) > limit {
-		return nil, ErrTooLarge
+		return nil, nil, ErrTooLarge
 	}
-	return raw, nil
+	return raw, resp.Header, nil
 }
 
 // Open streams length bytes from start of an object of size bytes, without
@@ -75,7 +88,7 @@ func Open(ctx context.Context, client *http.Client, rawURL string, start, length
 	}
 	resp, err := privateClient(client).Do(req)
 	if err != nil {
-		return nil, errors.New("storage: transport unavailable")
+		return nil, errTransport
 	}
 	if resp.StatusCode == want && resp.ContentLength == length {
 		return resp.Body, nil
@@ -91,20 +104,10 @@ func Open(ctx context.Context, client *http.Client, rawURL string, start, length
 // covers. A signature mismatch fails server-side; anything else surfaces
 // as a status error for retry decisions upstream.
 func Put(ctx context.Context, client *http.Client, rawURL, contentType string, body []byte) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, rawURL, bytes.NewReader(body))
+	resp, err := sendRepeatable(ctx, client, http.MethodPut, rawURL, http.Header{"Content-Type": {contentType}}, body)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", contentType)
-	// Fixed length avoids chunked encoding, which unsigned-payload query
-	// auth does not cover on strict S3 implementations.
-	req.ContentLength = int64(len(body))
-	resp, err := privateClient(client).Do(req)
-	if err != nil {
-		return errors.New("storage: transport unavailable")
-	}
-	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 32<<10))
 	if resp.StatusCode/100 != 2 {
 		return statusError(resp)
 	}
@@ -113,28 +116,72 @@ func Put(ctx context.Context, client *http.Client, rawURL, contentType string, b
 
 // Delete removes one object by presigned URL. A missing key succeeds:
 // idempotent deletion converges repeated sweeps, and the store marker is
-// the source of truth, not the transport response.
+// the source of truth, not the transport response. A missing bucket fails.
 func Delete(ctx context.Context, client *http.Client, rawURL string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, rawURL, nil)
+	resp, err := sendRepeatable(ctx, client, http.MethodDelete, rawURL, http.Header{}, nil)
 	if err != nil {
 		return err
 	}
-	resp, err := privateClient(client).Do(req)
-	if err != nil {
-		return errors.New("storage: transport unavailable")
-	}
-	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 32<<10))
-	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusNoContent {
-		return nil
-	}
 	if resp.StatusCode/100 != 2 {
-		return statusError(resp)
+		if err := statusError(resp); !absent(err) {
+			return err
+		}
+	}
+	return versionKept(resp)
+}
+
+// sendRepeatable sends a PUT or a DELETE whose repetition does no harm and
+// returns the answer with the start of its body already read. Go never replays one on its
+// own, so a pooled keep-alive connection the provider just closed fails it.
+//
+// Two layers repeat it. The empty Idempotency-Key tells net/http that this
+// request may be replayed, so the transport itself moves past every stale
+// pooled connection until it reaches a live or a fresh one; a provider
+// closes idle connections by age, so several go stale together. An empty
+// value is never written on the wire. The loop below then sends the
+// request once more after any other transport failure.
+func sendRepeatable(ctx context.Context, client *http.Client, method, rawURL string, header http.Header, body []byte) (*http.Response, error) {
+	header["Idempotency-Key"] = []string{}
+	for attempt := 0; ; attempt++ {
+		// A bytes.Reader fixes the length, which avoids chunked encoding: strict
+		// S3 implementations do not take it with an unsigned payload.
+		req, err := http.NewRequestWithContext(ctx, method, rawURL, bytes.NewReader(body))
+		if err != nil {
+			return nil, ErrBadEndpoint
+		}
+		req.Header = header
+		resp, err := privateClient(client).Do(req)
+		if err != nil {
+			if attempt == 1 || ctx.Err() != nil {
+				return nil, errTransport
+			}
+			continue
+		}
+		start, _ := io.ReadAll(io.LimitReader(resp.Body, 32<<10))
+		_ = resp.Body.Close()
+		resp.Body = io.NopCloser(bytes.NewReader(start))
+		return resp, nil
+	}
+}
+
+// versionKept reads the mark that a bucket with versioning puts on the answer
+// to a deletion, and on "not found" afterwards.
+func versionKept(resp *http.Response) error {
+	if resp.Header.Get("X-Amz-Delete-Marker") == "true" {
+		return ErrVersioned
 	}
 	return nil
 }
 
+// statusError keeps nothing of the body. It only looks there for what a 404 is
+// about; the answer to a HEAD has no body and cannot say it.
 func statusError(resp *http.Response) error {
+	if resp.StatusCode == http.StatusNotFound {
+		start, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
+		if bytes.Contains(start, []byte("<Code>NoSuchBucket</Code>")) {
+			return ErrNoBucket
+		}
+	}
 	return &StatusError{Status: resp.StatusCode}
 }
 
@@ -153,6 +200,8 @@ func privateClient(client *http.Client) *http.Client {
 }
 
 // Exists distinguishes confirmed absence from provider/access/transport failure.
+// AWS answers 403 for an absent object when the key may not list the bucket, so
+// 403 proves nothing and stays a failure.
 // Redirects are refused and HEAD transfers no object body.
 func Exists(ctx context.Context, client *http.Client, rawURL string) (bool, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodHead, rawURL, nil)
@@ -161,11 +210,11 @@ func Exists(ctx context.Context, client *http.Client, rawURL string) (bool, erro
 	}
 	resp, err := privateClient(client).Do(req)
 	if err != nil {
-		return false, errors.New("storage: transport unavailable")
+		return false, errTransport
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
-		return false, nil
+		return false, versionKept(resp)
 	}
 	if resp.StatusCode == http.StatusOK {
 		return true, nil

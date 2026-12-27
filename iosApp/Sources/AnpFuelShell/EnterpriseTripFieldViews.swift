@@ -153,7 +153,8 @@ struct EnterpriseNavigationCover: View {
         _ title: String, at point: EvCoordinate, roads: NavigationRoadChoices = NavigationRoadChoices()
     ) -> NavigationDestination {
         NavigationDestination(
-            title: title, latitude: point.latitude, longitude: point.longitude, allowsWaze: false, roads: roads, staysInApp: true
+            title: title, latitude: point.latitude, longitude: point.longitude, allowsWaze: false, roads: roads,
+            staysInApp: true, isCompanyTrip: true
         )
     }
 }

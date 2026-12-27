@@ -5,7 +5,6 @@ import com.anpfuel.domain.valueobject.SurveyWeek
 import java.io.File
 import org.json.JSONObject
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -24,19 +23,26 @@ class AnpSourceContractTest {
     @Test
     fun endpointsFollowTheContract() {
         assertEquals(contract.getString("listing_url"), AnpEndpoints.LISTING_PAGE_URL)
+        assertEquals(
+            contract.getString("listing_url").replace(contract.getString("price_root"), contract.getString("second_root")),
+            AnpEndpoints.SECOND_LISTING_PAGE_URL,
+        )
         assertEquals(contract.getString("files_base"), AnpEndpoints.DOWNLOAD_BASE_PATH)
         assertEquals(setOf(contract.getString("host")), AnpEndpoints.APPROVED_HOSTS)
-        assertEquals(listOf(contract.getString("price_root")), AnpEndpoints.APPROVED_PATH_PREFIXES)
+        val roots = listOf(contract.getString("price_root"), contract.getString("second_root"))
+        assertEquals(roots, AnpEndpoints.APPROVED_PATH_PREFIXES)
         assertTrue(AnpEndpoints.isApprovedUrl(AnpEndpoints.LISTING_PAGE_URL))
     }
 
+    /** Of the retired roots only the second one is asked again, and any other address stays closed. */
     @Test
-    fun retiredRootsAreNoLongerApproved() {
+    fun onlyTheSecondRootOfTheRetiredOnesIsApproved() {
         val retired = contract.getJSONArray("retired_roots")
-        for (index in 0 until retired.length()) {
-            val root = retired.getJSONObject(index).getString("root")
+        val roots = (0 until retired.length()).map { retired.getJSONObject(it).getString("root") } +
+            "/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/outros-precos/"
+        for (root in roots) {
             val url = "https://${contract.getString("host")}${root}arquivos-lpc/2026/revendas_lpc_2026-10-04_2026-10-10.xlsx"
-            assertFalse(AnpEndpoints.isApprovedUrl(url), "retired root still approved: $root")
+            assertEquals(root == contract.getString("second_root"), AnpEndpoints.isApprovedUrl(url), root)
         }
     }
 

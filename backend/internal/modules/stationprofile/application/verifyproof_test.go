@@ -32,6 +32,7 @@ func claimPortsForProof(store *fakeClaimStore) ClaimPorts {
 	n := 0
 	return ClaimPorts{
 		Store: store,
+		Tx:    &fakeTransactions{claims: store},
 		Clock: func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) },
 		NewID: func() (string, error) {
 			n++
@@ -48,6 +49,7 @@ func proofTestPortsForVerify(proofs *fakeProofStore, bytes *fakeProofBytes, clai
 	return ProofPorts{
 		Proofs: proofs,
 		Claims: claims,
+		Tx:     &fakeTransactions{claims: claims, proofs: proofs},
 		Clock:  func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) },
 		NewID: func() (string, error) {
 			n++
@@ -92,7 +94,7 @@ func syntheticTestPKI(t *testing.T) testPKIKeys {
 		SerialNumber: big.NewInt(12), Subject: pkix.Name{CommonName: "APP-TEST Signer"},
 		NotBefore: now.Add(-time.Hour), NotAfter: now.AddDate(0, 6, 0),
 		KeyUsage:    x509.KeyUsageDigitalSignature,
-		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageCodeSigning},
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageEmailProtection},
 	}
 	leafDER, err := x509.CreateCertificate(rand.Reader, leafTemplate, ca, &leafKey.PublicKey, caKey)
 	if err != nil {
@@ -118,6 +120,7 @@ func (unknownRevocation) Revoked(string) (bool, bool) { return false, false }
 func verifyTestPorts(fix verifyFixture) VerifyPorts {
 	return VerifyPorts{
 		Proofs: fix.proofs, Claims: fix.claims,
+		Tx:      &fakeTransactions{claims: fix.claims, proofs: fix.proofs},
 		Bytes:   fixBytesReader(fix.bytes),
 		Roots:   func() (*x509.CertPool, error) { return fix.roots, nil },
 		Revoker: fix.revoke,
@@ -221,8 +224,8 @@ func TestVerifyProofIndeterminateBumpsWithoutConsuming(t *testing.T) {
 		t.Fatalf("declaration: %v", err)
 	}
 	_ = decl
-	// Four more indeterminate rounds (attempts 2..5), then exhaustion.
-	for i := 0; i < 4; i++ {
+	// Three more indeterminate rounds (attempts 2..4); the fifth is the last one.
+	for i := 0; i < 3; i++ {
 		if _, err := VerifyProof(context.Background(), ports, fix.proof.ID); err != nil {
 			t.Fatalf("retry %d: %v", i, err)
 		}

@@ -74,6 +74,11 @@ class FuelProductNormalizationRuleTest {
         assertEquals(FuelProduct.ETHANOL, result.getOrNull())
     }
 
+    @Test
+    fun accentsAndRepeatedSpacesDoNotMatter() {
+        assertEquals(FuelProduct.DIESEL_S10, FuelProductNormalizationRule.normalizeOrNull(" Óleo  Diesel\nS10 "))
+    }
+
     companion object {
         @JvmStatic
         fun summaryLabels(): Stream<Arguments> = Stream.of(

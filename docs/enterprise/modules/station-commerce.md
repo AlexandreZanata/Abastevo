@@ -19,7 +19,7 @@ The organization owns profile revisions, announced price and promotion under one
 - **BR-STN-001 — Separate commercial source.** An announced price has product, unit, author, conditions and validity and never enters official or community consensus (BR-SRC-001).
 - **BR-STN-002 — Neutrality.** Payment and promotions do not affect organic ranking, moderation, trust or confidence (BR-SRC-002).
 - **BR-AGREE-001 — Narrow bilateral sharing.** An agreement grants only named transaction fields to named parties. It grants no fleet, employee, document or location browsing (EDR-023).
-- **BR-AGREE-002 — Once-only redemption.** An eligible voucher is consumed online once under current authority and its validity and limits.
+- **BR-AGREE-002 — Once-only redemption.** An eligible voucher is consumed online once under current authority and its validity and limits. While the organization is suspended no voucher is redeemed and no proposal is accepted (BR-ORG-030). A repeated confirmation still returns the recorded result, and a proposal can still be declined.
 
 ## 5. Use cases
 

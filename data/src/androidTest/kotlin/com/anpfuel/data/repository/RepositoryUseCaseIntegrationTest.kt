@@ -77,7 +77,7 @@ class RepositoryUseCaseIntegrationTest {
                 context,
                 ImportTestAssets.SUMMARY_SAMPLE,
             )
-            batchImporter.importWeeklySummary(summaryFile)
+            batchImporter.importWeeklySummary(summaryFile, ImportTestAssets.sampleWeek)
         }
     }
 

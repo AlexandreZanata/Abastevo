@@ -130,6 +130,51 @@ fn active_rfb_wins_and_inactive_or_placeholder_falls_back_to_latest_survey() {
         .all(|r| r.supersedes.as_deref().is_none_or(|s| hashes.contains(s))));
 }
 
+// A database takes no zero byte: such a name is left out, like a placeholder, and the
+// station and its edition enter without it.
+#[test]
+fn a_trade_name_with_a_zero_byte_is_left_out() {
+    let (csv, aliases) = input();
+    let mut batch = station_prep::registry::parse_registry_named(
+        "synthetic.csv",
+        csv,
+        &Limits::default(),
+        &aliases,
+    )
+    .unwrap();
+    let ids: Vec<_> = batch
+        .accepted
+        .iter()
+        .take(2)
+        .map(|r| r.source_key.clone())
+        .collect();
+    let f = Fixture::new();
+    let rfb = pin(
+        f.path(),
+        "rfb",
+        "rfb-station-names-v1",
+        vec![
+            json!({"schema_version":"rfb-station-names-v1","cnpj":ids[0],"trade_name":"[P25-TEST] POSTO\0ZERO","active":true,"observed_at":"2026-10-01"}),
+            json!({"schema_version":"rfb-station-names-v1","cnpj":ids[1],"trade_name":"[P25-TEST] POSTO BOM","active":true,"observed_at":"2026-10-01"}),
+        ],
+    );
+    let descriptor = f.path().join("names.json");
+    std::fs::write(
+        &descriptor,
+        json!({"format_version":"registry-name-inputs-v1","inputs":[rfb]}).to_string(),
+    )
+    .unwrap();
+    let names = registry_names::load_name_inputs(&descriptor).unwrap();
+    let counts = batch.counts;
+    registry_names::enrich_registry_names(&mut batch, &names).unwrap();
+    assert_eq!(batch.counts, counts);
+    for (id, name) in [(&ids[0], ""), (&ids[1], "[P25-TEST] POSTO BOM")] {
+        let row = batch.accepted.iter().find(|r| &r.source_key == id).unwrap();
+        assert_eq!(row.trade_name.as_deref(), Some(name));
+        assert_eq!(row.trade_name_provenance.is_none(), name.is_empty());
+    }
+}
+
 #[test]
 fn pinned_inputs_refuse_tamper_unknown_profile_and_conflicting_clock() {
     let (csv, aliases) = input();

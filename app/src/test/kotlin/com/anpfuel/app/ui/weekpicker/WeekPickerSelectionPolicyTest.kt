@@ -1,7 +1,9 @@
 package com.anpfuel.app.ui.weekpicker
 
+import com.anpfuel.app.R
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.SurveyWeek
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -25,6 +27,15 @@ class WeekPickerSelectionPolicyTest {
 
         assertTrue(WeekPickerSelectionPolicy.isLatestCatalogEntry(catalog, entry(latestWeek)))
         assertFalse(WeekPickerSelectionPolicy.isLatestCatalogEntry(catalog, entry(historicalWeek)))
+    }
+
+    @Test
+    fun saysWhatAWeekHasWhenAnpListsOneFile() {
+        val complete = entry(latestWeek)
+
+        assertEquals(null, complete.onlyFileText())
+        assertEquals(R.string.week_picker_only_averages, complete.copy(stationUrl = null).onlyFileText())
+        assertEquals(R.string.week_picker_only_stations, complete.copy(summaryUrl = null).onlyFileText())
     }
 
     private fun entry(surveyWeek: SurveyWeek): SurveyWeekCatalogEntry =

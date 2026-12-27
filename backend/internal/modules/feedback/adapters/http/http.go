@@ -14,6 +14,7 @@ import (
 	"mime"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -45,13 +46,19 @@ type Service interface {
 // session validator. The validator resolves a live account session to
 // its account ID; the composition root maps session failures onto
 // feedback-domain errors so this package never imports other modules.
+// Secrets signs the page cursors.
 type Handler struct {
+	Offline  application.OfflineWriter
 	Service  Service
 	Sessions func(ctx context.Context, familyID, accessToken string) (string, error)
+	Secrets  []byte
 }
 
 // RegisterRoutes mounts the additive feedback paths.
 func (h Handler) RegisterRoutes(r chi.Router) {
+	r.Get("/v1/feedback/capabilities", func(w http.ResponseWriter, r *http.Request) {
+		write(w, r, http.StatusOK, map[string]bool{"idempotent_writes": h.Offline != nil})
+	})
 	r.Post("/v1/feedback/ratings", h.rateRating)
 	r.Post("/v1/feedback/ratings/remove", h.deleteRating)
 	r.Get("/v1/feedback/ratings/stats", h.ratingStats)
@@ -115,7 +122,10 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		status, code, msg = http.StatusBadRequest, "feedback.vote-choice-invalid", "vote must be VALID or INVALID"
 	case "report-invalid":
 		status, code, msg = http.StatusBadRequest, "feedback.report-invalid", "report reason required"
-	case "ok":
+	case "ok", "invalid-value":
+		// No verdict names the error: a dependency failed, so the same
+		// request may succeed later.
+		w.Header().Set("Retry-After", "5")
 		status, code, msg = http.StatusServiceUnavailable, "feedback.unavailable", "feedback service unavailable"
 	}
 	httpapi.WriteError(w, r, status, code, msg, nil)
@@ -299,11 +309,12 @@ func (h Handler) ratingStats(w http.ResponseWriter, r *http.Request) {
 
 func (h Handler) submitComment(w http.ResponseWriter, r *http.Request) {
 	var raw struct {
-		FamilyID  string `json:"family_id"`
-		AccessTok string `json:"access_token"`
-		StationID string `json:"station_id"`
-		Product   string `json:"product"`
-		Text      string `json:"text"`
+		Offline   json.RawMessage `json:"offline"`
+		FamilyID  string          `json:"family_id"`
+		AccessTok string          `json:"access_token"`
+		StationID string          `json:"station_id"`
+		Product   string          `json:"product"`
+		Text      string          `json:"text"`
 	}
 	if err := read(r, &raw); err != nil || raw.StationID == "" || raw.Product == "" {
 		bad(w, r)
@@ -311,6 +322,9 @@ func (h Handler) submitComment(w http.ResponseWriter, r *http.Request) {
 	}
 	accountID, ok := h.sessionAccount(w, r, sessionDTO{FamilyID: raw.FamilyID, AccessToken: raw.AccessTok})
 	if !ok {
+		return
+	}
+	if h.offline(w, r, accountID, sessionDTO{FamilyID: raw.FamilyID, AccessToken: raw.AccessTok}, raw.Offline, nil, application.OfflineCommand{Kind: application.OfflineComment, Target: raw.StationID, Product: raw.Product, Value: raw.Text}) {
 		return
 	}
 	rec, err := h.Service.SubmitComment(r.Context(), accountID, raw.StationID, raw.Product, raw.Text)
@@ -450,9 +464,11 @@ func tallyJSONOf(tally domain.VoteTally) (tallyJSON, error) {
 
 func (h Handler) vote(w http.ResponseWriter, r *http.Request) {
 	var raw struct {
-		FamilyID  string `json:"family_id"`
-		AccessTok string `json:"access_token"`
-		Choice    string `json:"choice"`
+		Offline          json.RawMessage `json:"offline"`
+		ExpectedRevision json.RawMessage `json:"expected_revision"`
+		FamilyID         string          `json:"family_id"`
+		AccessTok        string          `json:"access_token"`
+		Choice           string          `json:"choice"`
 	}
 	if err := read(r, &raw); err != nil {
 		bad(w, r)
@@ -465,6 +481,9 @@ func (h Handler) vote(w http.ResponseWriter, r *http.Request) {
 	}
 	accountID, ok := h.sessionAccount(w, r, sessionDTO{FamilyID: raw.FamilyID, AccessToken: raw.AccessTok})
 	if !ok {
+		return
+	}
+	if h.offline(w, r, accountID, sessionDTO{FamilyID: raw.FamilyID, AccessToken: raw.AccessTok}, raw.Offline, raw.ExpectedRevision, application.OfflineCommand{Kind: application.OfflineVote, Target: id, Value: raw.Choice}) {
 		return
 	}
 	res, err := h.Service.Vote(r.Context(), accountID, id, raw.Choice)
@@ -536,9 +555,11 @@ func (h Handler) tally(w http.ResponseWriter, r *http.Request) {
 
 func (h Handler) report(w http.ResponseWriter, r *http.Request) {
 	var raw struct {
-		FamilyID  string `json:"family_id"`
-		AccessTok string `json:"access_token"`
-		Reason    string `json:"reason"`
+		Offline          json.RawMessage `json:"offline"`
+		ExpectedRevision json.RawMessage `json:"expected_revision"`
+		FamilyID         string          `json:"family_id"`
+		AccessTok        string          `json:"access_token"`
+		Reason           string          `json:"reason"`
 	}
 	if err := read(r, &raw); err != nil {
 		bad(w, r)
@@ -553,11 +574,23 @@ func (h Handler) report(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if h.offline(w, r, accountID, sessionDTO{FamilyID: raw.FamilyID, AccessToken: raw.AccessTok}, raw.Offline, raw.ExpectedRevision, application.OfflineCommand{Kind: application.OfflineReport, Target: id, Value: raw.Reason}) {
+		return
+	}
 	if err := h.Service.ReportComment(r.Context(), accountID, id, raw.Reason); err != nil {
 		fail(w, r, err)
 		return
 	}
 	write(w, r, http.StatusAccepted, map[string]string{"status": "reported"})
+}
+
+// commentsFilter and repliesFilter bind a cursor to the list that issued it.
+func commentsFilter(stationID, product string) string {
+	return httpapi.FilterHash("feedback-comments-v1", strings.TrimSpace(stationID), strings.TrimSpace(product))
+}
+
+func repliesFilter(parentID string) string {
+	return httpapi.FilterHash("feedback-replies-v1", strings.TrimSpace(parentID))
 }
 
 func pageQuery(r *http.Request) (cursor string, limit int, ok bool) {
@@ -573,14 +606,25 @@ func pageQuery(r *http.Request) (cursor string, limit int, ok bool) {
 	return cursor, limit, true
 }
 
-func writePage(w http.ResponseWriter, r *http.Request, page application.CommentPage) {
+// position opens the cursor of one list. A changed or expired cursor, or one of
+// another list, is malformed input.
+func (h Handler) position(cursor, filter string) (string, error) {
+	key, err := httpapi.ParseCursor(h.Secrets, cursor, filter, time.Now())
+	if err != nil {
+		return "", domain.ErrTargetInvalid
+	}
+	return key, nil
+}
+
+func (h Handler) writePage(w http.ResponseWriter, r *http.Request, page application.CommentPage, filter string) {
 	items := make([]commentJSON, 0, len(page.Items))
 	for _, item := range page.Items {
 		items = append(items, commentJSONOf(item))
 	}
 	var cursor *string
 	if page.NextCursor != "" {
-		cursor = &page.NextCursor
+		sealed := httpapi.Seal(h.Secrets, filter, page.NextCursor, time.Now())
+		cursor = &sealed
 	}
 	write(w, r, http.StatusOK, map[string]any{"comments": items, "next_cursor": cursor})
 }
@@ -593,12 +637,18 @@ func (h Handler) listComments(w http.ResponseWriter, r *http.Request) {
 		bad(w, r)
 		return
 	}
-	page, err := h.Service.ListComments(r.Context(), stationID, product, cursor, limit)
+	filter := commentsFilter(stationID, product)
+	after, err := h.position(cursor, filter)
 	if err != nil {
 		fail(w, r, err)
 		return
 	}
-	writePage(w, r, page)
+	page, err := h.Service.ListComments(r.Context(), stationID, product, after, limit)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	h.writePage(w, r, page, filter)
 }
 
 func (h Handler) listReplies(w http.ResponseWriter, r *http.Request) {
@@ -608,10 +658,16 @@ func (h Handler) listReplies(w http.ResponseWriter, r *http.Request) {
 		bad(w, r)
 		return
 	}
-	page, err := h.Service.ListReplies(r.Context(), id, cursor, limit)
+	filter := repliesFilter(id)
+	after, err := h.position(cursor, filter)
 	if err != nil {
 		fail(w, r, err)
 		return
 	}
-	writePage(w, r, page)
+	page, err := h.Service.ListReplies(r.Context(), id, after, limit)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	h.writePage(w, r, page, filter)
 }

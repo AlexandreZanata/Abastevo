@@ -85,7 +85,7 @@ func (a *adminClient) request(method, path string, body []byte) ([]byte, error) 
 	}
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return nil, fmt.Errorf("admin request failed (HTTP %d)", res.StatusCode)
+		return nil, fmt.Errorf("admin request failed (HTTP %d)%s", res.StatusCode, codeHint(res.Body))
 	}
 	if method == http.MethodDelete {
 		if res.StatusCode != http.StatusNoContent {
@@ -122,6 +122,26 @@ func (a *adminClient) request(method, path string, body []byte) ([]byte, error) 
 	return raw, nil
 }
 
+// codeHint says what to do about a refusal of the second factor. Nothing from
+// the answer is repeated.
+func codeHint(body io.Reader) string {
+	var dto struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	if json.NewDecoder(io.LimitReader(body, 4<<10)).Decode(&dto) != nil {
+		return ""
+	}
+	switch dto.Error.Code {
+	case "admin.code-required":
+		return ": this person has a second factor, send the code on the second line of the same pipe"
+	case "admin.code-refused":
+		return ": code refused, wait for the next code or use a recovery code"
+	}
+	return ""
+}
+
 func runAdminClient(args []string, getenv func(string) string, in io.Reader, out io.Writer) (err error) {
 	cmd, err := parseAdminCommand(args)
 	if err != nil {
@@ -139,12 +159,12 @@ func runAdminClient(args []string, getenv func(string) string, in io.Reader, out
 			return invalidKey
 		}
 	}
-	raw, err := io.ReadAll(io.LimitReader(in, int64(admin.KeyLength+3)))
-	key := strings.TrimSuffix(strings.TrimSuffix(string(raw), "\n"), "\r")
-	if err != nil || !admin.ValidKey(key) {
+	credentials, ok := readAdminCredentials(in)
+	if !ok {
 		return invalidKey
 	}
-	login, _ := json.Marshal(map[string]string{"key": key})
+	key := credentials["key"]
+	login, _ := json.Marshal(credentials)
 	if _, err := client.request(http.MethodPost, adminSessionPath, login); err != nil {
 		return fmt.Errorf("login: %w", err)
 	}
@@ -171,4 +191,24 @@ func runAdminClient(args []string, getenv func(string) string, in io.Reader, out
 		return errors.New("admin output failed, verify the outcome before retrying")
 	}
 	return nil
+}
+
+// readAdminCredentials takes the key from the first line of the pipe and, for a
+// person with a second factor, the code from the second.
+func readAdminCredentials(in io.Reader) (map[string]string, bool) {
+	const maxCode = 64
+	raw, err := io.ReadAll(io.LimitReader(in, int64(admin.KeyLength+maxCode+5)))
+	if err != nil {
+		return nil, false
+	}
+	key, rest, _ := strings.Cut(string(raw), "\n")
+	out := map[string]string{"key": strings.TrimSuffix(key, "\r")}
+	if rest != "" {
+		code := strings.TrimSuffix(strings.TrimSuffix(rest, "\n"), "\r")
+		if code == "" || len(code) > maxCode || strings.ContainsAny(code, "\r\n") {
+			return nil, false
+		}
+		out["code"] = code
+	}
+	return out, admin.ValidKey(out["key"])
 }

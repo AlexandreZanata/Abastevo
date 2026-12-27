@@ -339,7 +339,10 @@ def check_two_servers(tree: Path):
         assert answers(edge, "/precos/", 8) == {"web": 8}
         for host in (ADMIN, DEVELOPERS):
             assert all(edge.get(host, "/v1/stations")[2].startswith("api ") for _ in range(8)), f"{host} is split"
-        bodies = [edge.get(APEX, "/v1/stations", headers={"X-Real-IP": "203.0.113.9"})[2] for _ in range(8)]
+        # CF-Connecting-IP is the header the edge believes, and only from Cloudflare.
+        chosen = dict.fromkeys(("CF-Connecting-IP", "X-Forwarded-For", "X-Real-IP"), "203.0.113.9")
+        bodies = [edge.get(APEX, "/v1/stations", headers=chosen)[2] for _ in range(8)]
+        assert any(body.startswith("other-api ") for body in bodies), "no answer shows the address that was sent on"
         assert not any("203.0.113.9" in body for body in bodies), "a visitor chooses its address"
         # The other server dies: not one lost read, also before it is noticed.
         edge.stop_upstreams("other")

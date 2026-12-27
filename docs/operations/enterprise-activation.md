@@ -95,11 +95,13 @@ DB_IMAGE='postgis/postgis:18-3.6@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f6
 . /usr/local/lib/abastevo-deploy-agent/runtime/k8s.sh
 NAME="activation-$(date -u +%Y%m%dT%H%M%SZ)"
 runtime_backup "$NS" "backup-activation-$(date -u +%H%M%S)" "$DB_IMAGE" "$SECRET" "$BACKUP_DIR" "$NAME" "$SHA" 300
-test "$(tr -d '[:space:]' < "$BACKUP_DIR/$NAME.dump.sha256")" = "$(sha256sum "$BACKUP_DIR/$NAME.dump" | cut -d' ' -f1)" \
+test "$(tr -d '[:space:]' < "$BACKUP_DIR/$NAME.dump.gpg.sha256")" = "$(sha256sum "$BACKUP_DIR/$NAME.dump.gpg" | cut -d' ' -f1)" \
   && echo "backup $NAME verified"
 ```
 
-The `activation-` prefix keeps it out of the agent's `pre-*` retention.
+The `activation-` prefix keeps it out of the agent's count of 20 dumps. It leaves
+after 35 days ([retention](backup.md#staging-host-k3s)). Only the owner can
+[open it](backup.md#restore-a-copy).
 
 ## 3. Runtime role and grants (as the owner)
 
@@ -261,7 +263,9 @@ Nothing by hand. The migration job adds the privileges of its release to
 longer needs stays until the complete script runs again. To converge it, follow
 steps 0, 1 and 3 under the agent lock whenever `git diff <SHA> <new SHA> --
 infra/db/runtime-role.sql` removes a grant, then repeat the `permission denied`
-check. The password and the secret do not change.
+check. Do it only when no server runs the earlier release any more; going back to it
+then needs [its privileges again](rollback.md#by-hand). The password and the secret
+do not change.
 
 ## Unattended company work (off by default)
 
@@ -279,6 +283,23 @@ until their owner resumes them. Turn it on only after the served panel knows
 the `rpt.report.ready`, `rpt.schedule.paused` and `rpt.schedule.skipped`
 notices. Rollback: with the switch off nothing runs or is resumed; schedules,
 the run ledger and already requested files stay.
+
+## Auditors and the complete export
+
+From `org-permissions-v10` a member whose only role is `AUDITOR` sees the audit
+trail alone (B-BR-EMP-865). Nothing is migrated: the change is in force at the
+first request after the API starts. Before the release, count the current
+`AUDITOR` assignments per company and scope and tell those companies: an auditor
+who also has to read vehicles, trips or expenses needs a second role. An
+assignment over a unit, cost centre, team or vehicle shows nothing, because the
+trail needs the whole company. Report schedules owned by an auditor pause at
+their next run.
+
+Every request for the complete export writes the notice
+`rpt.full_export.requested` to the owners (B-BR-EMP-867). Serve the panel that
+knows it before the API or together with it: an older open page shows only that a
+notice exists. A complete export that an auditor had asked for ends without a file,
+or refuses the download when it was ready.
 
 ## Owed before real organizations
 

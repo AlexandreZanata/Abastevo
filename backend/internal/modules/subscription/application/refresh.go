@@ -47,7 +47,7 @@ func (s *Service) Refresh(ctx context.Context, digest, operationID string) error
 		return domain.ErrDenied
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, domain.ProviderTimeout)
-	canonical, err := s.Provider.Verify(reqCtx, ProviderRequest{Token: token, ExpectedAccount: s.AccountBinding(row.AccountID), Environment: row.Environment, PackageName: row.PackageName})
+	canonical, err := s.Provider.Verify(reqCtx, s.providerRequest(row.AccountID, token))
 	cancel()
 	if errors.Is(err, domain.ErrNotFound) {
 		// Only a previously bound token can translate canonical absence into revoke.

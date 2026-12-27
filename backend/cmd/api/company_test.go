@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -64,7 +65,8 @@ func TestProductionOrganizationOperatorContractAndDefaultOff(t *testing.T) {
 		t.Fatal(e)
 	}
 	t.Cleanup(pool.Close)
-	cfg := config.Config{EnterpriseEnabled: true, AdminOrigin: "https://company.example.invalid", AdminKeyHashes: []string{strings.Repeat("a", 64)}}
+	cfg := config.Config{EnterpriseEnabled: true, AdminOrigin: "https://company.example.invalid", AdminKeyHashes: []string{strings.Repeat("a", 64)},
+		Env: config.EnvProduction, AdminAllowedCIDRs: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}} // the peer of httptest
 	admin, ok := newAdminHandler(cfg, pool, nil)
 	if !ok {
 		t.Fatal("production admin constructor missing")

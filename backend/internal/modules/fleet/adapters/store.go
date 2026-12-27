@@ -408,12 +408,8 @@ func (s *AssetStore) ListAssets(ctx context.Context, scope kernel.OrgScope, acto
 			if more {
 				ids = ids[:filter.Limit]
 			}
-			for _, id := range ids {
-				view, err := loadAsset(ctx, tx, scope, id)
-				if err != nil {
-					return err
-				}
-				page.Assets = append(page.Assets, view)
+			if page.Assets, err = loadAssets(ctx, tx, scope, ids); err != nil {
+				return err
 			}
 			if more {
 				page.NextID = ids[len(ids)-1]

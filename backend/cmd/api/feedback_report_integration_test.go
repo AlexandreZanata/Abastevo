@@ -106,6 +106,7 @@ func TestReportOfAStationComment(t *testing.T) {
 	report(reporter, first, " ", http.StatusBadRequest)
 	report(reporter, "00000000-0000-4000-8000-000000000000", "spam", http.StatusNotFound)
 	report(map[string]any{"family_id": station, "access_token": "none"}, first, "spam", http.StatusUnauthorized)
+	send(paths.Value(commentPath).Post, commentPath, reporter, map[string]string{"station_id": "not-a-station", "product": "GASOLINE_REGULAR", "text": "text"}, http.StatusBadRequest)
 
 	// The budget is counted under a digest of its own, never under the account.
 	digest := sha256.Sum256([]byte("feedback-report:" + reporterID))

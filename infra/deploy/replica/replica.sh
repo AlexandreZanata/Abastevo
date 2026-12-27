@@ -6,6 +6,7 @@
 #   replica.sh close           primary: the other server left for good
 #   replica.sh copy            standby: take the first copy into the empty volume
 #   replica.sh status          both: role, position and delay, as JSON
+#   replica.sh identity        read the database identity and live replication slots
 #   replica.sh follow          a primary that was stopped cleanly becomes standby
 #   replica.sh promote         standby: become the primary
 #   replica.sh media           copy the private photos from the other server
@@ -31,7 +32,19 @@ sql() {
   # shellcheck disable=SC2016 # the variables belong to the database container
   k exec -i "$DB" -- sh -c 'exec psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'
 }
-password() { [ -s "$key_file" ] || die "$key_file is missing"; cat "$key_file"; }
+# Both names go into SQL as a replication slot, which allows only these characters.
+for name in "${SERVER-}" "${PEER_SERVER-}"; do
+  [[ "$name" =~ ^[a-z0-9_]{0,63}$ ]] || die "SERVER and PEER_SERVER take only a-z, 0-9 and _"
+done
+# The password goes into SQL and into a connection string. What cannot work in
+# both is refused; every other character stays allowed. The commands that send it
+# call this first, because a failure inside "$(...)" would not stop them.
+password() {
+  local key; key=$(cat "$key_file") || die "$key_file cannot be read"
+  [ -n "$key" ] || die "$key_file is empty"
+  [[ "$key" != *[\'\\[:space:]]* ]] || die "$key_file has a quote, a backslash, a space or a line break"
+  printf '%s\n' "$key"
+}
 in_recovery() { echo 'select pg_is_in_recovery()' | sql; }
 scaled() { k get "$1" -o jsonpath='{.spec.replicas}'; }
 # A slot of an earlier turn can be far behind or lost: only one in use is kept.
@@ -47,6 +60,7 @@ conninfo() {
 }
 
 open() {
+  password >/dev/null
   [ "$(in_recovery)" = f ] || die "this database is a standby"
   # The slot keeps what the other server has not copied yet, up to 8 GB: a long
   # absence costs a new first copy, never the disk of the primary.
@@ -54,6 +68,7 @@ open() {
 do \$\$ begin
   if not exists (select from pg_roles where rolname = 'abastevo_replica') then create role abastevo_replica; end if;
 end \$\$;
+set log_statement = 'none'; set log_min_duration_statement = -1; set log_min_error_statement = panic;
 alter role abastevo_replica login replication connection limit 4 password '$(password)';
 alter system set max_slot_wal_keep_size = '8GB';
 SQL
@@ -77,6 +92,7 @@ SQL
 }
 
 copy() {
+  password >/dev/null
   [ "$(scaled "$DB")" = 0 ] || die "scale $DB to 0 first"
   [ -d "$DATA_DIR" ] || die "$DATA_DIR does not exist"
   [ -z "$(ls -A "$DATA_DIR")" ] || die "$DATA_DIR is not empty"
@@ -134,7 +150,24 @@ select case when pg_is_in_recovery() then json_build_object(
 SQL
 }
 
+# Keep the 64-bit identifier as text. The sender must own the live physical
+# slot named by the receiver, as configured in copy and follow.
+identity() {
+  sql <<'SQL' | jq -ce --arg server "$SERVER" --arg peer "$PEER_SERVER" '. + {server: $server, peer: $peer}'
+select json_build_object(
+  'system_id', system_identifier::text,
+  'receiver', (select slot_name from pg_stat_wal_receiver where status = 'streaming'),
+  'senders', (select coalesce(json_agg(r.application_name), '[]')
+    from pg_stat_replication r
+    join pg_replication_slots s on s.active_pid = r.pid and s.slot_name = r.application_name
+    where s.active and s.slot_type = 'physical' and r.state = 'streaming'
+      and r.usename = 'abastevo_replica'))
+from pg_control_system();
+SQL
+}
+
 follow() {
+  password >/dev/null
   [ "$(scaled "$DB")" = 0 ] || die "scale $DB to 0 first"
   [ -s "$DATA_DIR/PG_VERSION" ] || die "no database in $DATA_DIR"
   [ ! -e "$DATA_DIR/postmaster.pid" ] || die "the database was not stopped cleanly; take a new copy instead"
@@ -242,7 +275,7 @@ last-position() {
 }
 
 case "${1:-}" in
-  last-position|settings|open|close|copy|status|follow|promote|takeover|media) "$1" ;;
+  last-position|settings|open|close|copy|status|identity|follow|promote|takeover|media) "$1" ;;
   hold) mkdir -p "$(dirname "$hold")"; touch "$hold"; echo "replica: writes are held" ;;
   unhold) rm -f "$hold"; echo "replica: writes are allowed" ;;
   edge|schedules|role) [ $# = 2 ] || die "$1 needs a value"; "$1" "$2" ;;

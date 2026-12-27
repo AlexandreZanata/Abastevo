@@ -31,7 +31,7 @@ const boardLifetime = 5 * time.Second
 // session, the reads of an account export, which are POSTs, and everything
 // about help reports, which only their owner and support see.
 func unseenWrite(path string) bool {
-	return path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh" ||
+	return path == "/v1/diagnostics/crashes" || path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh" ||
 		path == privacyhttp.AccountExportStatusPath || path == privacyhttp.AccountExportDownloadPath ||
 		strings.HasPrefix(path, "/v1/helpdesk/")
 }
@@ -95,8 +95,14 @@ func clientAllowances(perSecond int, client func(*http.Request) (string, error),
 		// Carriers put many people behind one address: generous on purpose.
 		"boards":   readlimit.NewBurst(20, 200, client, sharedBoardRead, now),
 		"accounts": readlimit.NewBurst(10, 100, client, unprovenAccountRequest, now),
+		// A page view sends one and does not wait for the answer.
+		"counts": readlimit.NewBurst(10, 100, client, websiteCount, now),
 		// Five recordings of one message are a hundred parts.
 		"transfers": readlimit.NewBurst(10, 200, client, helpdeskTransfer, now),
+		// The integrations of several companies can share one address.
+		"datasets": readlimit.NewBurst(10, 100, client, datasetRequest, now),
+		// A map package is downloaded in parts.
+		"maps": readlimit.NewBurst(10, 200, client, func(r *http.Request) bool { return readRoom(r) == roomMaps }, now),
 	} {
 		if refused != nil {
 			limiter.Refused = func() { refused(kind) }
@@ -128,6 +134,17 @@ func unprovenAccountRequest(r *http.Request) bool {
 	return false
 }
 
+// websiteCount selects the anonymous event of a page of the site.
+func websiteCount(r *http.Request) bool {
+	return r.Method == http.MethodPost && r.URL.Path == "/v1/usage/web"
+}
+
+// datasetRequest selects the calls that the integrations of the companies make
+// to the data interface.
+func datasetRequest(r *http.Request) bool {
+	return r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/v1/data/orgs/")
+}
+
 // helpdeskTransfer selects the requests that carry or read the bytes of an
 // attachment, which prove themselves only by their address.
 func helpdeskTransfer(r *http.Request) bool {
@@ -141,9 +158,11 @@ const (
 	roomStations  = "stations"
 	roomNearby    = "nearby"
 	roomCommunity = "community"
+	roomRevendas  = "revendas"
 	roomReference = "reference"
 	roomRoutes    = "routes"
 	roomPhotos    = "photos"
+	roomMaps      = "maps"
 )
 
 // readRooms leaves two connections that no anonymous read can hold: signed,
@@ -152,10 +171,13 @@ const (
 // database ten times a station screen, so it never shares their room. A place
 // is mostly spent waiting for the processor between two queries, not in the
 // database: four places for the station screens refused readers while the
-// database was half idle. Routes
-// are calculated in memory, and a driver photo waits for the storage with no
-// connection in hand, so these two are not counted.
-var readRooms = map[string]int{roomStations: 8, roomNearby: 2, roomCommunity: 3, roomReference: 3, roomRoutes: 2, roomPhotos: 16}
+// database was half idle. Routes and the Revendas catalog use memory only, a
+// driver photo waits for the storage and a map package for its reader. These
+// four hold no connection, so they are not counted.
+var readRooms = map[string]int{
+	roomStations: 8, roomNearby: 2, roomCommunity: 3, roomReference: 3,
+	roomRoutes: 2, roomPhotos: 16, roomRevendas: 3, roomMaps: 16,
+}
 
 // readRoomWait is how long a read queues before it is refused: longer than the
 // pause after a release or while the host is short of processor time, shorter
@@ -177,7 +199,9 @@ func readRoom(r *http.Request) string {
 		return roomNearby
 	case "/v1/contributors", "/v1/contributors/stats":
 		return roomCommunity
-	case "/v1/prices/ranking", "/v1/map/assertions", "/v1/pauta/catalog", "/v1/revendas/catalog":
+	case "/v1/revendas/catalog":
+		return roomRevendas
+	case "/v1/prices/ranking", "/v1/map/assertions", "/v1/pauta/catalog":
 		return roomReference
 	case "/v1/road-costs/trip", "/v1/road-costs/freight":
 		return roomRoutes
@@ -194,6 +218,8 @@ func readRoom(r *http.Request) string {
 		return roomCommunity
 	case strings.HasPrefix(path, "/v1/quality/"), strings.HasPrefix(path, "/v1/charging/"), strings.HasPrefix(path, "/v1/revendas/proposals/"):
 		return roomReference
+	case strings.HasPrefix(path, "/v1/map/packages/"), strings.HasPrefix(path, "/v1/map/regions/"):
+		return roomMaps
 	}
 	return ""
 }

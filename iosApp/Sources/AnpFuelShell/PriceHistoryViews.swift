@@ -15,7 +15,7 @@ public struct PriceHistorySheetView: View {
                         PageBackButton { dismiss() }
                     }
                     ToolbarItem(placement: .primaryAction) {
-                        PageWeekChip(anp: viewModel.anpSurvey) { showWeeks = true }
+                        PageWeekChip(anp: viewModel.anpSurvey, week: viewModel.anpSurvey.displayWeek) { showWeeks = true }
                     }
                 }
         }

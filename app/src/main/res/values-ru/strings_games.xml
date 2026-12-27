@@ -3,7 +3,6 @@
     <string name="games_flight_accessibility">Игровое поле Fuel Flight. Нажмите для полёта или используйте кнопку «Лететь» внизу.</string>
     <string name="games_run_accessibility">Игровое поле Fuel Run. Смахивайте в стороны для смены полосы, вверх для прыжка и вниз для скольжения. Внизу также есть кнопки.</string>
     <string name="games_title">Игры</string>
-    <string name="games_profile_subtitle">Две офлайн-игры · личные рекорды на устройстве</string>
     <string name="games_heading">Короткая передышка в пути</string>
     <string name="games_subtitle">Играйте без интернета и аккаунта. Рекорды хранятся на этом устройстве.</string>
     <string name="games_flight_title">Fuel Flight</string>

@@ -85,6 +85,8 @@ func exclusionLabel(code string) string {
 	switch code {
 	case "unknown_station":
 		return "posto desconhecido"
+	case "delisted_station":
+		return "posto suspenso ou revogado pela ANP"
 	case "unknown_fuel":
 		return "combustível não reconhecido"
 	case "unit_mismatch":

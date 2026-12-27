@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/membership"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
@@ -23,9 +24,14 @@ import (
 	"time"
 )
 
-// ErrUnknownInvitationLocator is internal admission routing only. Its public
-// response is exactly TOKEN_INVALID, shared with every unusable token state.
-var ErrUnknownInvitationLocator = errors.New("membership: unknown invitation locator")
+// ErrUnknownInvitationLocator and ErrWrongInvitationSecret are internal
+// admission routing only: both spend the attempt allowance of the caller
+// (BR-IDN-011). Their public response is exactly TOKEN_INVALID, shared with
+// every unusable token state.
+var (
+	ErrUnknownInvitationLocator = errors.New("membership: unknown invitation locator")
+	ErrWrongInvitationSecret    = fmt.Errorf("membership: wrong invitation secret: %w", app.ErrTokenInvalid)
+)
 
 type RedemptionStore struct {
 	Pool        *pgxpool.Pool
@@ -99,7 +105,7 @@ func redemptionError(ctx context.Context, e error) error {
 	if e == nil {
 		return nil
 	}
-	for _, known := range []error{ErrUnknownInvitationLocator, app.ErrTokenInvalid, app.ErrAlreadyMember, app.ErrManagedRestricted, app.ErrConsentChanged, app.ErrEmployeeUnauthenticated, app.ErrInvitationOperationReused, app.ErrInvitationConflict} {
+	for _, known := range []error{ErrUnknownInvitationLocator, ErrWrongInvitationSecret, app.ErrTokenInvalid, app.ErrAlreadyMember, app.ErrManagedRestricted, app.ErrConsentChanged, app.ErrEmployeeUnauthenticated, app.ErrInvitationOperationReused, app.ErrInvitationConflict} {
 		if errors.Is(e, known) {
 			return known
 		}
@@ -190,22 +196,28 @@ func (s *RedemptionStore) Redeem(ctx context.Context, actor app.EmployeeActor, c
 		if e := database.ValidateOrgTx(ctx, tx, scope); e != nil {
 			return e
 		}
-		if e := s.Authority.LockRedemptionTx(ctx, tx, scope, actor, id, "", true); e != nil {
-			return e
-		}
-		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM org_onboarding_commands WHERE org_id=$1 AND kind='CREATED' AND terms_kind='PILOT')`, org).Scan(&pilot); err != nil {
-			return err
-		}
+		// The stored verifier never changes, so it is compared before the locks:
+		// a refusal below is still billed as what the caller sent.
 		stored, e := queries.RedemptionVerifier(ctx, q.RedemptionVerifierParams{OrgID: org, ID: id})
 		if e != nil {
 			return e
 		}
 		candidate := s.verifier(scope, id, secret)
-		if !hmac.Equal([]byte(candidate), []byte(stored.Verifier)) {
+		matches := hmac.Equal([]byte(candidate), []byte(stored.Verifier))
+		if e := s.Authority.LockRedemptionTx(ctx, tx, scope, actor, id, "", true); e != nil {
+			if !matches && errors.Is(e, app.ErrTokenInvalid) {
+				return ErrWrongInvitationSecret
+			}
+			return e
+		}
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM org_onboarding_commands WHERE org_id=$1 AND kind='CREATED' AND terms_kind='PILOT')`, org).Scan(&pilot); err != nil {
+			return err
+		}
+		if !matches {
 			if e := queries.FailedInvitationSecret(ctx, q.FailedInvitationSecretParams{OrgID: org, ID: id}); e != nil {
 				return e
 			}
-			refused = app.ErrTokenInvalid
+			refused = ErrWrongInvitationSecret
 			return nil
 		}
 		raw, _ := json.Marshal([]any{1, actor.AccountID, c.Action, c.OperationID, id, candidate, c.ConsentDigest, c.Consent})

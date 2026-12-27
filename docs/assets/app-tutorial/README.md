@@ -227,7 +227,7 @@ Landing pages: `/como-usar/conta-e-privacidade/`, `/contribuidores/`
 | 04 | [`profile-and-tools/04-project-contributors.png`](profile-and-tools/04-project-contributors.png) | "Contribuidores do projeto" lists approved contributor profiles (fictional people in this capture). _(sorriso-mt; signed in)_ |
 | 05 | [`profile-and-tools/05-premium-guest.png`](profile-and-tools/05-premium-guest.png) | The Premium screen asks a guest to sign in. _(sorriso-mt)_ |
 
-> Not captured (after step 04): "Modo empresa", "Entrar em uma empresa" and "Meus relatos privados" are FLAG_SECURE screens and are not captured.
+> Not captured (after step 04): In "Perfil", "Entrar em uma empresa" opens "Abastevo Empresas" and "Meus relatos privados" opens "Meus relatos de qualidade". These screens and "Modo empresa" (when enabled) use FLAG_SECURE and are omitted from the screenshots.
 
 ### Help, rules and privacy
 
@@ -252,9 +252,9 @@ Landing pages: `/como-usar/conta-e-privacidade/`, `/excluir-conta/`
 | 02 | [`account/02-signed-in-profile.png`](account/02-signed-in-profile.png) | A signed-in Profile shows "Conectado" above the account’s Premium entry. _(sorriso-mt; signed in)_ |
 | 03 | [`account/03-after-account-deletion.png`](account/03-after-account-deletion.png) | After account deletion, Profile shows the guest controls again. The Premium entry does not imply a subscription. _(sorriso-mt)_ |
 
-> Not captured (after step 01): If "Continuar com o Google" is available, choose a Google Account and confirm the public name. Existing key users should select "Entrar com a chave" first and then "Vincular Google" from Profile. To use email, tap "Criar conta por e-mail", fill in "Nome público" and "E-mail", tap "Enviar código", then enter the emailed "Código de 6 dígitos" and tap "Verificar código". Choose "Perdi minha chave" to use the recovery email. Verifying the recovery code replaces the key and signs out other devices. FLAG_SECURE protects account screens.
+> Not captured (after step 01): If "Continuar com o Google" is available, choose a Google Account. If prompted, confirm your public name with "Salvar nome". Already have a key? Choose "Entrar com a chave" first. To link Google, open "Perfil" → "Gerenciar conta" → "Vincular Google" when available and sign in again to confirm. For email signup, choose "Criar conta por e-mail", fill in "Nome público" and "E-mail", tap "Enviar código", enter the emailed "Código de 6 dígitos" and tap "Verificar código". To recover access, choose "Perdi minha chave" and use your recovery email. Verifying the recovery code replaces your key and signs out other devices. After signup by email or recovery, save the new key and tap "Continuar para o abastevo". FLAG_SECURE protects the account screens.
 
-> Not captured (after step 02): To delete: Profile → "Gerenciar conta" → "Excluir minha conta" → "Sim, excluir". This screen is FLAG_SECURE; the web path is /excluir-conta/.
+> Not captured (after step 02): To delete your account, open "Perfil" → "Gerenciar conta" → "Excluir minha conta" and confirm with "Sim, excluir". FLAG_SECURE protects this screen. For instructions without the app, visit /excluir-conta/.
 
 ### Driver hub
 
@@ -296,7 +296,7 @@ Landing pages: `/como-usar/comunidade/`, `/como-usar/denunciar-abuso/`
 | 07 | [`forum/07-new-topic-options.png`](forum/07-new-topic-options.png) | Optional state, IBGE municipality, fuel and public name, then "Publicar tópico". _(sorriso-mt; draft, not submitted; signed in)_ **Known issue:** Fuel chips show internal codes (GASOLINE_REGULAR, GASOLINE_PREMIUM). |
 | 08 | [`forum/08-blocked-users.png`](forum/08-blocked-users.png) | "Gerenciar conta → Usuários bloqueados" lists blocked people; they are not notified and can be unblocked any time. _(sorriso-mt; signed in)_ |
 
-> Not captured (after step 07): On a topic or comment written by someone else, the ⋮ menu offers "Denunciar tópico", "Denunciar comentário", "Denunciar usuário" and "Bloquear usuário". Staging had only official editorial posts, which do not show the menu, so these dialogs were not captured.
+> Not captured (after step 07): On someone else’s topic, open ⋮ ("Mais ações") and choose "Denunciar tópico". For a comment, choose "Denunciar comentário" from its menu. Both menus also offer "Denunciar usuário" and "Bloquear usuário". Official editorial posts have no topic menu. These dialogs were not captured.
 
 ### Contribute a price with a photo
 

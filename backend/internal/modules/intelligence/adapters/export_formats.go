@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -83,6 +84,9 @@ func (f f6ExportFormat) Canonical(raw []byte) ([]byte, error) {
 	}
 	if basis := accountingBasis(f.spec.kind); basis != "" {
 		return canonicalAccounting(canonical, vals, basis)
+	}
+	if f.spec.kind != PeriodSummaryPDFKind && len(vals) != 0 {
+		return nil, domain.ErrInvalid // B-BR-EMP-585: these kinds take no filter.
 	}
 	for k, v := range vals {
 		switch k {
@@ -276,68 +280,93 @@ func produceAccountingCSV(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org
 	return rows.Err()
 }
 
-func pdfTextEscape(s string) string {
-	var b strings.Builder
-	for _, r := range s {
+// Report pages are US Letter with Courier, whose glyphs all advance 0.6 em, so
+// the characters of a line are its width.
+const (
+	pdfColumns  = 88 // 532 pt between the 40 pt margins, 6 pt a character
+	pdfPageRows = 51 // from 760 pt down to 60 pt, 14 pt a line
+)
+
+var pdfTextEscape = strings.NewReplacer(`\`, `\\`, `(`, `\(`, `)`, `\)`)
+
+// pdfRows breaks a line into rows of a page, after a space when there is one.
+// The rows joined are the line, with '?' for what the font cannot show.
+func pdfRows(line string) []string {
+	text := strings.Map(func(r rune) rune {
 		if r < 32 || r > 126 {
-			r = '?'
+			return '?'
 		}
-		switch r {
-		case '\\', '(', ')':
-			b.WriteByte('\\')
+		return r
+	}, line)
+	var rows []string
+	for len(text) > pdfColumns {
+		cut := strings.LastIndexByte(text[:pdfColumns], ' ') + 1
+		if cut == 0 {
+			cut = pdfColumns
 		}
-		b.WriteRune(r)
+		rows, text = append(rows, text[:cut]), text[cut:]
 	}
-	return b.String()
+	return append(rows, text)
 }
 
-func buildDeterministicPDF(lines []string) []byte {
-	var stream strings.Builder
-	stream.WriteString("BT\n/F1 10 Tf\n40 760 Td\n14 TL\n")
-	for i, l := range lines {
-		if i > 0 {
-			stream.WriteString("T*\n")
+// buildDeterministicPDF writes every line on as many pages as they need. The
+// foot of each page holds the notice, if any, and the page number.
+func buildDeterministicPDF(notice string, lines []string) []byte {
+	var rows []string
+	for _, line := range lines {
+		rows = append(rows, pdfRows(line)...)
+	}
+	pages := slices.Collect(slices.Chunk(rows, pdfPageRows))
+	kids := make([]string, len(pages))
+	objs := []string{"<< /Type /Catalog /Pages 2 0 R >>", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>"}
+	for i, page := range pages {
+		var stream strings.Builder
+		stream.WriteString("BT\n/F1 10 Tf\n40 760 Td\n14 TL\n")
+		for _, row := range page {
+			stream.WriteString("(" + pdfTextEscape.Replace(row) + ") Tj\nT*\n")
 		}
-		stream.WriteString("(")
-		stream.WriteString(pdfTextEscape(l))
-		stream.WriteString(") Tj\n")
+		foot := strings.TrimSpace(fmt.Sprintf("%s Page %d of %d", notice, i+1, len(pages)))
+		stream.WriteString("ET\nBT\n/F1 10 Tf\n40 40 Td\n(" + pdfTextEscape.Replace(foot) + ") Tj\nET\n")
+		id := len(objs) + 1
+		kids[i] = fmt.Sprintf("%d 0 R", id)
+		objs = append(objs,
+			fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents %d 0 R /Resources << /Font << /F1 3 0 R >> >> >>", id+1),
+			fmt.Sprintf("<< /Length %d >>\nstream\n%sendstream", stream.Len(), stream.String()))
 	}
-	stream.WriteString("ET\n")
-	content := stream.String()
+	objs[1] = fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", strings.Join(kids, " "), len(pages))
 
-	objs := []string{
-		"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
-		"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
-		"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 4 0 R >> >> >>\nendobj\n",
-		"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
-		fmt.Sprintf("5 0 obj\n<< /Length %d >>\nstream\n%sendstream\nendobj\n", len(content), content),
-	}
 	var out bytes.Buffer
 	out.WriteString("%PDF-1.4\n")
-	offsets := make([]int, len(objs)+1)
+	offsets := make([]int, len(objs))
 	for i, obj := range objs {
-		offsets[i+1] = out.Len()
-		out.WriteString(obj)
+		offsets[i] = out.Len()
+		fmt.Fprintf(&out, "%d 0 obj\n%s\nendobj\n", i+1, obj)
 	}
-	xrefPos := out.Len()
-	out.WriteString(fmt.Sprintf("xref\n0 %d\n0000000000 65535 f \n", len(objs)+1))
-	for i := 1; i <= len(objs); i++ {
-		out.WriteString(fmt.Sprintf("%010d 00000 n \n", offsets[i]))
+	xref := out.Len()
+	fmt.Fprintf(&out, "xref\n0 %d\n0000000000 65535 f \n", len(objs)+1)
+	for _, offset := range offsets {
+		fmt.Fprintf(&out, "%010d 00000 n \n", offset)
 	}
-	out.WriteString(fmt.Sprintf("trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(objs)+1, xrefPos))
+	fmt.Fprintf(&out, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(objs)+1, xref)
 	return out.Bytes()
 }
 
-func writePDFLines(sink *domain.Sink, lines []string) error {
+func writePDFLines(sink *domain.Sink, notice string, lines []string) error {
 	for range lines {
 		if err := sink.CountRow(); err != nil {
 			return err
 		}
 	}
-	_, err := sink.Write(buildDeterministicPDF(lines))
+	_, err := sink.Write(buildDeterministicPDF(notice, lines))
 	return err
 }
 
+// logbookNotice is printed on every page of the trip logbook (BR-RPT-015).
+const logbookNotice = "Operational record, not a time or journey record."
+
+// produceTripLogbookPDF lists the most recent completed trips that had an
+// approval at asOf. A later amendment that is not approved leaves the approved
+// revision in effect (BR-AMD-002), so the trip stays.
 func produceTripLogbookPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgName, orgTZ, exportID string, asOf time.Time) error {
 	lines := []string{
 		"ABASTEVO EMPRESAS - TRIP LOGBOOK REPORT",
@@ -345,7 +374,11 @@ func produceTripLogbookPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, or
 		fmt.Sprintf("Export: %s AsOf: %s Review: APPROVED_AND_COMPLETED", exportID, asOf.UTC().Format(time.RFC3339)),
 		"------------------------------------------------------------------------",
 	}
-	rows, err := tx.Query(ctx, `SELECT id::text, asset_id::text, reporting_day::text, state, occurred_at FROM org_trips WHERE org_id=$1::uuid ORDER BY occurred_at DESC, id LIMIT 200`, org)
+	rows, err := tx.Query(ctx, `
+		SELECT t.id::text, t.asset_id::text, t.reporting_day::text, t.state, t.occurred_at FROM org_trips t
+		WHERE t.org_id=$1::uuid AND t.state='COMPLETED' AND EXISTS(SELECT 1 FROM org_trip_review_entries e
+		  WHERE (e.org_id,e.trip_id)=(t.org_id,t.id) AND e.kind='APPROVE' AND e.recorded_at<=$2)
+		ORDER BY t.occurred_at DESC, t.id LIMIT 200`, org, asOf)
 	if err != nil {
 		return err
 	}
@@ -361,7 +394,10 @@ func produceTripLogbookPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, or
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	return writePDFLines(sink, lines)
+	if rows.CommandTag().RowsAffected() == 0 {
+		lines = append(lines, "No approved and completed trip.")
+	}
+	return writePDFLines(sink, logbookNotice, lines)
 }
 
 func produceFuelingStatementPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgName, orgTZ, exportID string, asOf time.Time) error {
@@ -399,7 +435,7 @@ func produceFuelingStatementPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sin
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	return writePDFLines(sink, lines)
+	return writePDFLines(sink, "", lines)
 }
 
 func producePeriodSummaryPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgName, orgTZ, exportID string, asOf time.Time, params map[string]any) error {
@@ -427,90 +463,90 @@ func producePeriodSummaryPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, 
 	if include, _ := params["include_pending"].(bool); include {
 		lines = append(lines, fmt.Sprintf("Pending operating cost: %d centavos", totals["ALL"].pending))
 	}
-	return writePDFLines(sink, lines)
+	return writePDFLines(sink, "", lines)
 }
 
 type zipSinkWriter struct{ sink *domain.Sink }
 
 func (w zipSinkWriter) Write(p []byte) (int, error) { return w.sink.Write(p) }
 
+// byteCount counts what is written to it.
+type byteCount int64
+
+func (c *byteCount) Write(p []byte) (int, error) { *c += byteCount(len(p)); return len(p), nil }
+
+// What each table of the complete package shows, stated in its manifest. The
+// first three tables keep no history to read an earlier state from.
+const (
+	currentTable = "Every record as stored at generated_at; earlier states are not kept."
+	auditTable   = "Every event recorded at or before as_of, oldest first."
+)
+
+// produceFullZIP streams each table into the package. A ceiling refuses the
+// whole package, so no table is ever shortened.
 func produceFullZIP(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgName, exportID, memberID string, asOf, generatedAt time.Time) error {
 	zw := zip.NewWriter(zipSinkWriter{sink: sink})
 	type entrySpec struct {
-		file  string
-		query string
-		cols  []string
+		file, basis, query string
+		args               []any
+		cols               []string
 	}
 	entries := []entrySpec{
-		{file: "tanks.csv", query: `SELECT id::text, name, product, unit, quantity_milli::text, value_centavos::text, state FROM org_fuel_tanks WHERE org_id=$1::uuid ORDER BY name, id`, cols: []string{"id", "name", "product", "unit", "quantity_milli", "value_centavos", "state"}},
-		{file: "work_orders.csv", query: `SELECT id::text, number::text, asset_id::text, kind, state, COALESCE(paid_cents,0)::text FROM org_work_orders WHERE org_id=$1::uuid ORDER BY number, id`, cols: []string{"id", "number", "asset_id", "kind", "state", "paid_cents"}},
-		{file: "findings.csv", query: `SELECT id::text, finding_type, subject_key, severity, state, method_version FROM org_findings WHERE org_id=$1::uuid ORDER BY created_at, id`, cols: []string{"id", "finding_type", "subject_key", "severity", "state", "method_version"}},
-		{file: "audit_events.csv", query: `SELECT operation_id::text, action, actor_id::text, target_type, target_id::text, recorded_at::text FROM org_audit_events WHERE org_id=$1::uuid ORDER BY recorded_at, operation_id LIMIT 1000`, cols: []string{"operation_id", "action", "actor_id", "target_type", "target_id", "recorded_at"}},
+		{file: "tanks.csv", basis: currentTable, query: `SELECT id::text, name, product, unit, quantity_milli::text, value_centavos::text, state FROM org_fuel_tanks WHERE org_id=$1::uuid ORDER BY name, id`, args: []any{org}, cols: []string{"id", "name", "product", "unit", "quantity_milli", "value_centavos", "state"}},
+		{file: "work_orders.csv", basis: currentTable, query: `SELECT id::text, number::text, asset_id::text, kind, state, COALESCE(paid_cents,0)::text FROM org_work_orders WHERE org_id=$1::uuid ORDER BY number, id`, args: []any{org}, cols: []string{"id", "number", "asset_id", "kind", "state", "paid_cents"}},
+		{file: "findings.csv", basis: currentTable, query: `SELECT id::text, finding_type, subject_key, severity, state, method_version FROM org_findings WHERE org_id=$1::uuid ORDER BY created_at, id`, args: []any{org}, cols: []string{"id", "finding_type", "subject_key", "severity", "state", "method_version"}},
+		{file: "audit_events.csv", basis: auditTable, query: `SELECT operation_id::text, action, actor_id::text, target_type, target_id::text, recorded_at::text FROM org_audit_events WHERE org_id=$1::uuid AND recorded_at<=$2 ORDER BY recorded_at, operation_id`, args: []any{org, asOf}, cols: []string{"operation_id", "action", "actor_id", "target_type", "target_id", "recorded_at"}},
 	}
 	type manifestFile struct {
-		Name   string `json:"name"`
-		Rows   int64  `json:"rows"`
-		Bytes  int64  `json:"bytes"`
-		SHA256 string `json:"sha256"`
+		Name         string `json:"name"`
+		Rows         int64  `json:"rows"`
+		Bytes        int64  `json:"bytes"`
+		SHA256       string `json:"sha256"`
+		ContentBasis string `json:"content_basis"`
 	}
 	mFiles := make([]manifestFile, 0, len(entries))
 	totalRows := int64(0)
 	for _, spec := range entries {
-		var buf bytes.Buffer
-		buf.WriteString(domain.ByteOrderMark)
-		hdr, err := csvLineBytes(spec.cols)
+		entry, err := zw.CreateHeader(&zip.FileHeader{Name: spec.file, Method: zip.Deflate, Modified: asOf.UTC()})
 		if err != nil {
 			return err
 		}
-		buf.Write(hdr)
-		rows, err := tx.Query(ctx, spec.query, org)
+		digest, size := sha256.New(), byteCount(0)
+		out := io.MultiWriter(entry, digest, &size)
+		if _, err := io.WriteString(out, domain.ByteOrderMark); err != nil {
+			return err
+		}
+		table := csv.NewWriter(out)
+		if err := table.Write(spec.cols); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, spec.query, spec.args...)
 		if err != nil {
 			return err
 		}
 		rowCount := int64(0)
-		for rows.Next() {
-			vals := make([]any, len(spec.cols))
-			ptrs := make([]any, len(spec.cols))
-			for i := range vals {
-				var s string
-				vals[i] = &s
-				ptrs[i] = vals[i]
-			}
-			if err := rows.Scan(ptrs...); err != nil {
-				rows.Close()
-				return err
-			}
-			cells := make([]string, len(spec.cols))
-			for i := range vals {
-				cells[i] = domain.InertText(*vals[i].(*string))
-			}
-			line, err := csvLineBytes(cells)
-			if err != nil {
-				rows.Close()
-				return err
-			}
-			buf.Write(line)
-			if err := sink.CountRow(); err != nil {
-				rows.Close()
-				return err
+		cells, targets := make([]string, len(spec.cols)), make([]any, len(spec.cols))
+		for i := range cells {
+			targets[i] = &cells[i]
+		}
+		if _, err := pgx.ForEachRow(rows, targets, func() error {
+			for i := range cells {
+				cells[i] = domain.InertText(cells[i])
 			}
 			rowCount++
+			if err := sink.CountRow(); err != nil {
+				return err
+			}
+			return table.Write(cells)
+		}); err != nil {
+			return err
 		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
+		table.Flush()
+		if err := table.Error(); err != nil {
 			return err
 		}
 		totalRows += rowCount
-		raw := buf.Bytes()
-		sum := sha256.Sum256(raw)
-		w, err := zw.CreateHeader(&zip.FileHeader{Name: spec.file, Method: zip.Deflate, Modified: asOf.UTC()})
-		if err != nil {
-			return err
-		}
-		if _, err := w.Write(raw); err != nil {
-			return err
-		}
-		mFiles = append(mFiles, manifestFile{Name: spec.file, Rows: rowCount, Bytes: int64(len(raw)), SHA256: hex.EncodeToString(sum[:])})
+		mFiles = append(mFiles, manifestFile{Name: spec.file, Rows: rowCount, Bytes: int64(size), SHA256: hex.EncodeToString(digest.Sum(nil)), ContentBasis: spec.basis})
 	}
 	slices.SortFunc(mFiles, func(a, b manifestFile) int { return strings.Compare(a.Name, b.Name) })
 	manifestRaw, _ := json.MarshalIndent(map[string]any{

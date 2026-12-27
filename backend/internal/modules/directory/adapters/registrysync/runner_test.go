@@ -25,7 +25,7 @@ func fixture(t *testing.T) (*Runner, *int, *int, *int) {
 			fetches++
 			body := "source snapshot"
 			if req.URL.Host == "servicodados.ibge.gov.br" {
-				body = `[{"id":3550308,"nome":"TEST CITY","microrregiao":{"mesorregiao":{"UF":{"sigla":"SP"}}}}]`
+				body = wholeCountry()
 			}
 			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 		})},
@@ -49,6 +49,37 @@ func TestUnchangedVerifiesWithoutPreparingOrWritingAnotherBatch(t *testing.T) {
 	}
 	if *fetches != 4 || *applied != 1 || *verified != 1 {
 		t.Fatalf("fetch=%d apply=%d verify=%d", *fetches, *applied, *verified)
+	}
+}
+
+// Stations that wait for an edition already published get it from the same files.
+// Success is said only when that publication completes.
+func TestUnchangedPublishesAgainWhatWaits(t *testing.T) {
+	r, _, applied, _ := fixture(t)
+	if err := r.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := readState(r.Root)
+	var said []Verdict
+	r.Record = func(_ context.Context, v Verdict) {
+		if v.Source == RegistrySource {
+			said = append(said, v)
+		}
+	}
+	r.Prepare = func(context.Context, string, Snapshot) error { t.Fatal("unchanged prepared again"); return nil }
+	r.Verify = func(context.Context, string) error { return ErrUnpublished }
+	apply := r.Apply
+	r.Apply = func(context.Context, string) error { return errors.New("synthetic interruption") }
+	if err := r.Run(context.Background()); err == nil || len(said) != 0 {
+		t.Fatal("a failed publication was hidden", err, said)
+	}
+	r.Apply = apply
+	if err := r.Run(context.Background()); err != nil || *applied != 2 || len(said) != 1 || said[0].Held {
+		t.Fatal(err, *applied, said)
+	}
+	after, _ := readState(r.Root)
+	if after.Pending != nil || after.Success.Key != before.Success.Key {
+		t.Fatalf("another edition: %+v", after)
 	}
 }
 func TestInterruptedPublicationResumesWithoutRefetchAndPreservesLastSuccess(t *testing.T) {

@@ -33,7 +33,7 @@ Movements are append-only facts with reviewed corrections. Reconciliation follow
 
 ## 7. Roles and permissions
 
-Use [stock permissions](../permissions.md), asset scope and current organization authority. Receiving, dispensing, adjusting and viewing are distinct powers. A driver cannot adjust stock by recording a fueling. Private evidence access is checked independently.
+Use [stock permissions](../permissions.md), asset scope and current organization authority. Receiving, dispensing, adjusting and viewing are distinct powers. Whoever records movements (`stock.movement.record`) receives, dispenses, transfers and measures. Correcting the balance, by an adjustment or by a measurement that adjusts, also needs the management of the tanks (`stock.tank.manage`): owner, administrator and fleet manager. A driver cannot adjust stock by recording a fueling. Private evidence access is checked independently.
 
 ## 8. Offline, concurrency, idempotency and corrections
 

@@ -2,7 +2,7 @@
 //! sheet rows.
 //!
 //! Only what a pinned source workbook needs is read: the workbook date
-//! system, the first worksheet and its shared strings. Cells are
+//! system, its worksheets and their shared strings. Cells are
 //! resolved to their text exactly as the source states it, a cell
 //! reference decides the column and a worksheet wider than the expected
 //! profile is refused instead of being truncated.
@@ -66,30 +66,62 @@ fn attribute<'a>(attributes: &'a [(String, String)], wanted: &str) -> Option<&'a
         .map(|(_, value)| value.as_str())
 }
 
-/// Column index of a cell reference such as `AB12`.
+/// The last column of the format is `XFD`.
+const MAX_COLUMN_LETTERS: usize = 3;
+
+/// Column index of a cell reference such as `AB12`. A reference without
+/// letters, with lowercase ones or with more than the format allows has none.
 pub fn column_index(reference: &str) -> Option<usize> {
-    let letters: String = reference
-        .chars()
-        .take_while(|character| character.is_ascii_alphabetic())
-        .collect();
-    if letters.is_empty() {
-        return None;
-    }
     let mut index = 0usize;
-    for character in letters.chars() {
-        if !character.is_ascii_uppercase() {
+    let mut letters = 0usize;
+    for byte in reference.bytes().take_while(u8::is_ascii_alphabetic) {
+        letters += 1;
+        if !byte.is_ascii_uppercase() || letters > MAX_COLUMN_LETTERS {
             return None;
         }
-        index = index * 26 + usize::from(character as u8 - b'A' + 1);
+        index = index
+            .checked_mul(26)?
+            .checked_add(usize::from(byte - b'A') + 1)?;
     }
-    Some(index - 1)
+    index.checked_sub(1)
 }
 
 /// Read the workbook profile: date system and first worksheet.
 pub fn read_workbook(archive: &ZipArchive) -> Result<Workbook, XlsxError> {
+    let (date1904, sheets) = workbook_sheets(archive)?;
+    let (sheet_name, relationship) = sheets
+        .into_iter()
+        .find(|(name, _)| !name.is_empty())
+        .ok_or(XlsxError::ProfileRefused)?;
+    let sheet_path = worksheet_path(archive, &relationship)?.ok_or(XlsxError::ProfileRefused)?;
+    Ok(Workbook {
+        date1904,
+        sheet_name,
+        sheet_path,
+    })
+}
+
+/// Sheets that one workbook may have.
+const MAX_SHEETS: usize = 32;
+
+/// Archive paths of every worksheet, in the order of the workbook. A chart
+/// sheet has no rows and is not one of them.
+pub fn read_worksheets(archive: &ZipArchive) -> Result<Vec<String>, XlsxError> {
+    let (_, sheets) = workbook_sheets(archive)?;
+    if sheets.len() > MAX_SHEETS {
+        return Err(XlsxError::ProfileRefused);
+    }
+    let mut paths = Vec::new();
+    for (_, relationship) in sheets {
+        paths.extend(worksheet_path(archive, &relationship)?);
+    }
+    Ok(paths)
+}
+
+/// The date system, and the name and the relationship of each sheet.
+fn workbook_sheets(archive: &ZipArchive) -> Result<(bool, Vec<(String, String)>), XlsxError> {
     let mut date1904 = false;
-    let mut sheet_name = String::new();
-    let mut relationship = String::new();
+    let mut sheets = Vec::new();
     let reader = XmlReader::new(archive.open_entry("xl/workbook.xml")?, XmlLimits::default());
     for event in reader {
         match event? {
@@ -99,31 +131,31 @@ pub fn read_workbook(archive: &ZipArchive) -> Result<Workbook, XlsxError> {
                         .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
                         .unwrap_or(false);
                 }
-                "sheet" if sheet_name.is_empty() => {
-                    sheet_name = attribute(&attributes, "name")
+                "sheet" => sheets.push((
+                    attribute(&attributes, "name")
                         .unwrap_or_default()
-                        .to_string();
-                    relationship = attribute(&attributes, "id").unwrap_or_default().to_string();
-                }
+                        .to_string(),
+                    attribute(&attributes, "id").unwrap_or_default().to_string(),
+                )),
                 _ => {}
             },
             XmlEvent::End { .. } | XmlEvent::Text(_) => {}
         }
     }
-    if sheet_name.is_empty() || relationship.is_empty() {
+    Ok((date1904, sheets))
+}
+
+/// Archive path of a sheet, or nothing when it is not a worksheet.
+fn worksheet_path(archive: &ZipArchive, relationship: &str) -> Result<Option<String>, XlsxError> {
+    if relationship.is_empty() {
         return Err(XlsxError::ProfileRefused);
     }
-    let target = read_relationship(archive, &relationship)?;
+    let target = read_relationship(archive, relationship)?;
     let target = target.strip_prefix('/').unwrap_or(&target);
     let target = target.strip_prefix("xl/").unwrap_or(target);
-    if !target.starts_with("worksheets/") {
-        return Err(XlsxError::ProfileRefused);
-    }
-    Ok(Workbook {
-        date1904,
-        sheet_name,
-        sheet_path: format!("xl/{target}"),
-    })
+    Ok(target
+        .starts_with("worksheets/")
+        .then(|| format!("xl/{target}")))
 }
 
 fn read_relationship(archive: &ZipArchive, identifier: &str) -> Result<String, XlsxError> {
@@ -349,7 +381,9 @@ pub fn read_part(archive: &ZipArchive, path: &str) -> Result<Vec<u8>, XlsxError>
 
 #[cfg(test)]
 mod tests {
-    use super::{column_index, read_shared_strings, read_workbook, SheetRows};
+    use super::{
+        column_index, read_shared_strings, read_workbook, read_worksheets, SheetRows, XlsxError,
+    };
     use crate::zip::ZipArchive;
 
     const WORKBOOK: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -385,6 +419,41 @@ mod tests {
     }
 
     #[test]
+    fn worksheets_keep_their_order_and_leave_charts_out() {
+        let open = |more: usize| {
+            let names: String = (2..2 + more)
+                .map(|n| format!("<sheet name=\"s{n}\" sheetId=\"{n}\" r:id=\"rId{n}\"/>"))
+                .collect();
+            let targets: String = (2..2 + more)
+                .map(|n| {
+                    let folder = if n == 2 { "chartsheets" } else { "worksheets" };
+                    format!("<Relationship Id=\"rId{n}\" Target=\"{folder}/sheet{n}.xml\"/>")
+                })
+                .collect();
+            let workbook = WORKBOOK.replace("</sheets>", &format!("{names}</sheets>"));
+            let rels = RELS.replace("</Relationships>", &format!("{targets}</Relationships>"));
+            let members: [(&str, &[u8]); 2] = [
+                ("xl/_rels/workbook.xml.rels", rels.as_bytes()),
+                ("xl/workbook.xml", workbook.as_bytes()),
+            ];
+            ZipArchive::open(
+                crate::zip::tests::stored_archive(&members),
+                Default::default(),
+            )
+            .unwrap()
+        };
+        assert_eq!(
+            read_worksheets(&open(2)).unwrap(),
+            ["xl/worksheets/sheet1.xml", "xl/worksheets/sheet3.xml"]
+        );
+        assert_eq!(read_worksheets(&open(31)).unwrap().len(), 31);
+        assert_eq!(
+            read_worksheets(&open(32)).unwrap_err(),
+            XlsxError::ProfileRefused
+        );
+    }
+
+    #[test]
     fn reads_shared_strings_and_rows() {
         let opened = archive();
         let strings = read_shared_strings(&opened).unwrap();
@@ -417,5 +486,15 @@ mod tests {
         assert_eq!(column_index("K2"), Some(10));
         assert_eq!(column_index("AB12"), Some(27));
         assert_eq!(column_index("12"), None);
+    }
+
+    #[test]
+    fn a_column_reference_has_at_most_three_letters() {
+        assert_eq!(column_index("Z1"), Some(25));
+        assert_eq!(column_index("AA1"), Some(26));
+        assert_eq!(column_index("XFD1048576"), Some(16_383));
+        assert_eq!(column_index("AAAA1"), None);
+        assert_eq!(column_index(&"Z".repeat(14)), None);
+        assert_eq!(column_index(&format!("{}1", "A".repeat(4_096))), None);
     }
 }

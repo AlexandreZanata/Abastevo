@@ -25,7 +25,8 @@ class GetDownloadedSurveyWeeksUseCaseTest {
     }
 
     @Test
-    fun returnsOnlyWeeksWithSummaryData() = runTest {
+    fun returnsOnlyWeeksWithOneOfTheirFiles() = runTest {
+        val stationsOnly = SurveyWeek.fromIsoDates("2026-06-14", "2026-06-20")
         coEvery { priceTableRepository.getImportedPriceSurveys() } returns listOf(
             PriceSurvey.restore(
                 id = com.anpfuel.domain.valueobject.DomainId.forSurveyWeek(downloadedWeek),
@@ -34,9 +35,10 @@ class GetDownloadedSurveyWeeksUseCaseTest {
                 stationImportedAt = null,
             ),
             PriceSurvey.create(surveyWeek = pendingWeek),
+            PriceSurvey.create(surveyWeek = stationsOnly).apply { markStationImported(Instant.parse("2026-06-21T10:00:00Z")) },
         )
 
-        assertEquals(setOf(downloadedWeek), useCase.invoke())
+        assertEquals(setOf(downloadedWeek, stationsOnly), useCase.invoke())
     }
 
     @Test

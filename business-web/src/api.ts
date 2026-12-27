@@ -1,3 +1,4 @@
+import type { GoogleProof } from './companygoogle.js';
 import { isUuid, record } from './model.js';
 import { type Overrun, parseOverrun } from './overruns.js';
 
@@ -29,7 +30,7 @@ export interface SessionView { accountId: string; authenticatedAt: string; expir
 export interface SessionPort {
   readonly authenticated: boolean;
   readonly deadline: number;
-  signIn(key: string, signal?: AbortSignal): Promise<SessionView>;
+  signIn(key: string | GoogleProof, signal?: AbortSignal): Promise<SessionView>;
   read(signal?: AbortSignal): Promise<SessionView>;
   signOut(signal?: AbortSignal): Promise<void>;
   forget(): void;
@@ -178,10 +179,12 @@ export class CompanyApi implements SessionPort {
     return { accountId: raw.account_id, authenticatedAt: raw.authenticated_at, expiresAt: raw.expires_at };
   }
   #current(epoch: number): void { if (epoch !== this.#epoch) throw new ApiError('cancelled'); }
-  async signIn(key: string, signal?: AbortSignal): Promise<SessionView> {
+  async signIn(key: string | GoogleProof, signal?: AbortSignal): Promise<SessionView> {
     this.forget();
     const epoch = this.#epoch;
-    if (key.length === 0 || key.length > 256) throw new ApiError('unauthenticated', 'account.key-invalid');
+    if (typeof key !== 'string' && (!/^[a-f0-9]{64}$/.test(key.nonce) || !key.credential || key.credential.length > 4096))
+      throw new ApiError('unauthenticated');
+    if (typeof key === 'string' && (key.length === 0 || key.length > 256)) throw new ApiError('unauthenticated', 'account.key-invalid');
     const limit = bounded(signal, SIGN_IN_TIMEOUT);
     try {
       await this.#available(limit);
@@ -189,7 +192,9 @@ export class CompanyApi implements SessionPort {
       // Account proof is local to this exchange; no refresh token is kept. A
       // company_web family is single-use and never refreshes, so web sign-ins
       // do not use up the account's app session budget.
-      const proof = await this.#post(KEY_LOGIN, { account_key: key, purpose: 'company_web' }, '', limit);
+      const proof = typeof key === 'string'
+        ? await this.#post(KEY_LOGIN, { account_key: key, purpose: 'company_web' }, '', limit)
+        : await this.#post('/v1/accounts/providers/login', {provider: 'google', purpose: 'company_web', id_token: key.credential, nonce: key.nonce}, '', limit);
       this.#current(epoch);
       const session = record(proof.session);
       const account = record(proof.account);

@@ -58,6 +58,7 @@ func (s *RefundService) Request(ctx context.Context, input RefundRequest) (Refun
 	if !validText(input.Merchant) || !validText(input.RemotePaymentID) ||
 		!validText(input.OperationKey) || !validRefundReason(input.Reason) || !validActor(input.ActorID) ||
 		input.Proof == "" {
+		return RefundRecord{}, domain.ErrInvalid
 	}
 	if s.Proof == nil {
 		return RefundRecord{}, domain.ErrUnavailable
@@ -191,18 +192,18 @@ func (s *RefundService) Reconcile(ctx context.Context, actor, proof, refundID st
 		RemoteChargeID: record.RemoteChargeID, Amount: record.Amount, Reason: record.Reason,
 		IdempotencyKey: record.OperationKey,
 	})
-	if err != nil {
-		if errors.Is(err, ErrAmbiguous) || errors.Is(err, domain.ErrUnavailable) {
-			if errors.Is(err, domain.ErrNotFound) {
-				failed, uerr := s.Store.UpdateRefundState(ctx, record.ID, record.State, domain.RefundFailed, "", "original payment not found", s.now())
-				if uerr != nil {
-					return record, uerr
-				}
-				_ = s.audit(ctx, actor, OperatorActionRefundReplay, failed, "failed")
-				return failed, err
-			}
-			return record, ErrAmbiguous
+	if errors.Is(err, domain.ErrNotFound) {
+		failed, uerr := s.Store.UpdateRefundState(ctx, record.ID, record.State, domain.RefundFailed, "", "original payment not found", s.now())
+		if uerr != nil {
+			return record, uerr
 		}
+		_ = s.audit(ctx, actor, OperatorActionRefundReplay, failed, "failed")
+		return failed, err
+	}
+	if errors.Is(err, ErrAmbiguous) || errors.Is(err, domain.ErrUnavailable) {
+		return record, ErrAmbiguous
+	}
+	if err != nil {
 		return record, err
 	}
 	if found {

@@ -44,6 +44,7 @@ func TestSharedReadsNeverIncludePositionsOrStreams(t *testing.T) {
 
 func TestOnlyWritesWithoutAReaderKeepTheSharedAnswers(t *testing.T) {
 	for path, want := range map[string]bool{
+		"/v1/diagnostics/crashes": true, "/v1/diagnostics/crashes/": false,
 		"/v1/usage/web": true, "/v1/identity/challenges": true, "/v1/accounts/sessions/refresh": true,
 		"/v1/observations": false, "/v1/forum/posts": false, "/v1/accounts": false, "/v1/accounts/deletion": false,
 		"/v1/community/drivers/me/photo": false, "/v1/admin/forum/posts": false, "/v1/usage/web/": false,

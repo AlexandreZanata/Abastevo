@@ -21,8 +21,11 @@ import com.anpfuel.app.R
 import com.anpfuel.app.locale.AppLocaleHolder
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.FilterChip
+import com.anpfuel.app.ui.designsystem.ModalBottomSheet
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
+import com.anpfuel.domain.map.MapRegionCatalog
+import com.anpfuel.domain.map.saved.SavedBounds
 import com.anpfuel.domain.routing.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -38,7 +41,12 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
     guidance: @Composable (NativeRoutePreview, NativeRouteRequest) -> Unit = { _,_ -> }) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val context=LocalContext.current
-    var target by remember { mutableStateOf(RouteInputSlot.DESTINATION) }
+    var target by remember(initialDestinationQuery) {
+        mutableStateOf(
+            if (state.destination != null && state.origin == null) RouteInputSlot.ORIGIN
+            else RouteInputSlot.DESTINATION,
+        )
+    }
     var query by remember(initialDestinationQuery) { mutableStateOf(initialDestinationQuery) }
     LaunchedEffect(initialDestinationQuery) {
         if (initialDestinationQuery.isNotBlank()) viewModel.search(context, initialDestinationQuery)
@@ -89,13 +97,13 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
         )
     }
     ModalBottomSheet(
-        onDismissRequest = { if (state.building) viewModel.cancel(); onDismiss() },
+        onDismissRequest = { if (state.building) viewModel.stopCalculation(); onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = searchFirst),
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max=620.dp).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
                 TextButton(
-                    onClick={if(state.building) viewModel.cancel(); onDismiss()},
+                    onClick={if(state.building) viewModel.stopCalculation(); onDismiss()},
                     modifier=Modifier.heightIn(min=48.dp).testTag("native-route-close"),
                 ) { Text(stringResource(R.string.action_dismiss)) }
             }
@@ -111,7 +119,7 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                     TextButton(onClick={viewModel.removeStop(index)}) { Text(stringResource(R.string.action_cancel)) }
                 }
             }
-            Text("${stringResource(R.string.map22_destination)}: ${state.destination?.label ?: stringResource(R.string.map22_unselected)}")
+            Text("${stringResource(R.string.map22_destination)}: ${state.destination?.label ?: initialDestinationQuery.ifBlank { stringResource(R.string.map22_unselected) }}")
             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 RouteInputSlot.entries.forEach { slot -> FilterChip(selected=target==slot,onClick={cancelPosition();target=slot},label={Text(stringResource(when(slot){
                     RouteInputSlot.ORIGIN->R.string.map22_origin;RouteInputSlot.DESTINATION->R.string.map22_destination;RouteInputSlot.STOP->R.string.map22_stop
@@ -140,13 +148,46 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.testTag("native-route-error"),
                 )
-                if(state.missingMaps.isNotEmpty()) Text(state.missingMaps.joinToString("\n"))
+                if (state.missingMaps.isNotEmpty()) {
+                    Text(state.missingMaps.joinToString("\n", transform = MapRegionCatalog::displayName))
+                }
                 if (state.offerDownloads) Button(onClick=onDownloads) { Text(stringResource(R.string.map_downloads)) }
             }
             if(state.building) LinearProgressIndicator(Modifier.fillMaxWidth())
+            val language = java.util.Locale.forLanguageTag(AppLocaleHolder.localeTag).language
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Button(onClick={viewModel.build(java.util.Locale.forLanguageTag(AppLocaleHolder.localeTag).language)},enabled=!state.building,modifier=Modifier.testTag("native-route-build")) {Text(stringResource(R.string.map22_preview))}
-                OutlinedButton(onClick=viewModel::cancel) {Text(stringResource(R.string.map_cancel))}
+                Button(onClick={viewModel.build(language)},enabled=!state.building,modifier=Modifier.testTag("native-route-build")) {Text(stringResource(R.string.map22_preview))}
+                OutlinedButton(onClick={viewModel.stopOrRestore(language)},modifier=Modifier.testTag("native-route-stop")) {Text(stringResource(R.string.map_cancel))}
+            }
+            if (!state.building) {
+                state.previousRoute?.let { previous ->
+                    Text(
+                        stringResource(
+                            R.string.drive_previous,
+                            timeLabel(previous.preview.seconds), distanceLabel(previous.preview.distanceMeters),
+                        ),
+                        modifier = Modifier.testTag("route-previous-estimate"),
+                    )
+                    val current = state.preview
+                    if (current != null) {
+                        val recommendation = when {
+                            previous.preview.geometry == current.geometry -> R.string.drive_same
+                            current.seconds == previous.preview.seconds && current.distanceMeters == previous.preview.distanceMeters -> null
+                            state.suggestedRoute == 0 -> R.string.drive_prefer_previous
+                            state.suggestedRoute == 1 -> R.string.drive_prefer_current
+                            else -> null
+                        }
+                        recommendation?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.primary) }
+                    }
+                    OutlinedButton(onClick = { viewModel.restorePrevious(language) }, modifier = Modifier.testTag("route-restore")) {
+                        Text(stringResource(R.string.drive_restore))
+                    }
+                }
+                state.extraAvoidance?.let { extra ->
+                    OutlinedButton(onClick = { viewModel.compareRoute(language) }, modifier = Modifier.testTag("route-compare")) {
+                        Text(stringResource(if (extra == RoadAvoidance.TOLL) R.string.drive_avoid_toll else R.string.drive_avoid_motorway))
+                    }
+                }
             }
             val evOrigin = state.origin
             val evDestination = state.destination
@@ -163,7 +204,10 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                 )
             }
             state.preview?.let { preview ->
-                Text(stringResource(R.string.map22_estimate,java.text.NumberFormat.getNumberInstance().format(preview.distanceMeters),preview.seconds),modifier=Modifier.testTag("native-route-preview"))
+                Text(
+                    stringResource(R.string.map_route_estimate, timeLabel(preview.seconds), distanceLabel(preview.distanceMeters)),
+                    style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("native-route-preview"),
+                )
                 if(preview.warnings) Text(stringResource(R.string.map22_warnings))
                 tolls()
                 preview.maneuvers.forEach { step -> Text(step.instruction) }
@@ -172,7 +216,7 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                     val planName=stringResource(R.string.map25_route_default_name)
                     OutlinedButton(onClick={
                         val plan=listOfNotNull(state.origin)+state.stops+listOfNotNull(state.destination)
-                        onSavePlan("$planName ${state.origin?.label.orEmpty()} → ${state.destination?.label.orEmpty()}".take(120),plan.map { it.latitude to it.longitude },state.avoid.map { it.name }.toSet())
+                        onSavePlan(routePlanName(planName,state.origin?.label.orEmpty(),state.destination?.label.orEmpty()),plan.map { it.latitude to it.longitude },state.avoid.map { it.name }.toSet())
                     },modifier=Modifier.testTag("native-route-save")) {Text(stringResource(R.string.map25_save_route))}
                     if(savedMessage=="trip-saved") Text(stringResource(R.string.map25_msg_trip_saved),modifier=Modifier.testTag("native-route-saved"))
                     else if(savedMessage!=null && savedMessage!="favorite-saved" && savedMessage!="favorite-removed") Text(stringResource(R.string.map25_msg_error))
@@ -181,6 +225,14 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
             }
         }
     }
+}
+
+/** Name of a saved plan, within the limit of saved names. The ends share the room, so a long one never hides the other. */
+internal fun routePlanName(prefix: String, origin: String, destination: String): String {
+    val room = SavedBounds.MAX_NAME - "$prefix  → ".length
+    fun fit(label: String, length: Int) = if (label.length <= length) label else label.take(length - 1).trimEnd() + "…"
+    val from = fit(origin, maxOf(room / 2, room - destination.length))
+    return "$prefix $from → ${fit(destination, room - from.length)}"
 }
 
 /** Offline address search of the planner. [unplaced] explains why the driver has to choose. */
@@ -212,8 +264,9 @@ internal fun RouteSearchSection(
         Text(stringResource(R.string.map_no_results), modifier = Modifier.testTag("native-route-no-results"))
     }
     state.results.forEach { result ->
-        TextButton(onClick = { onPick(RoutePoint(result.latitude, result.longitude, result.name.take(512))) }) {
-            Text(result.name)
+        val label = result.displayName
+        TextButton(onClick = { onPick(RoutePoint(result.latitude, result.longitude, label.take(512))) }) {
+            Text(label)
         }
     }
 }

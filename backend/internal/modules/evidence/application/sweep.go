@@ -265,7 +265,11 @@ func sweepOriginals(ctx context.Context, deps SweepDeps, now time.Time, rep *Swe
 	for _, sess := range stuck {
 		// A queued/stalled validator is not byte authority. Expiry and guarded
 		// final commit share the session row lock; an admitted PUT stays leased.
-		if err := deps.Store.ExpireStuckSession(ctx, sess.ID, cutoff); err != nil {
+		if err := deps.Store.ExpireStuckSession(ctx, sess.ID, cutoff); errors.Is(err, domain.ErrBadTransition) {
+			// The session left VERIFYING since the inventory.
+			rep.SkippedActive++
+			continue
+		} else if err != nil {
 			return err
 		}
 		rep.ExpiredSessions++

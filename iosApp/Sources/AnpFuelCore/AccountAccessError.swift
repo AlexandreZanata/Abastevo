@@ -18,6 +18,7 @@ public enum AccountAccessError: Equatable, Sendable {
     case suspended
     case deleted
     case offline
+    case serviceUnavailable
     case providerDenied
     case providerUnavailable
     case secureStorage
@@ -27,6 +28,8 @@ public enum AccountAccessError: Equatable, Sendable {
     case reauthenticationRequired
     case emailLoginRetired
     case throttled
+    case retryAfter(minutes: Int)
+    case otherAccount
     case signUpsFull
     case deviceLimit
     case lastOwner
@@ -41,8 +44,19 @@ public enum AccountAccessError: Equatable, Sendable {
     case keyAccountActive
     case unknown
 
+    // The auth bridge carries string verdicts. This local suffix only comes from a validated
+    // Retry-After header on the matching refusal, never from a server message or another request.
+    static let retryVerdictPrefix = PortableAuth.Verdict.clientRateLimited + ":"
+
     public init(verdict: String) {
+        if verdict.hasPrefix(Self.retryVerdictPrefix),
+           let seconds = Int(verdict.dropFirst(Self.retryVerdictPrefix.count)), (1...86_400).contains(seconds) {
+            self = .retryAfter(minutes: (seconds + 59) / 60)
+            return
+        }
         switch verdict {
+        case AuthFlow.otherAccount:
+            self = .otherAccount
         case AuthFlow.clientInvalid, "username-invalid", "bad-body":
             self = .invalidInput
         case PortableAuth.Verdict.emailInvalid:
@@ -96,6 +110,8 @@ public enum AccountAccessError: Equatable, Sendable {
             self = .pautaRenewal
         case PortableAuth.Verdict.providerUnavailable, "oidc-unavailable":
             self = .providerUnavailable
+        case PortableAuth.renewalUnavailable:
+            self = .serviceUnavailable
         case PortableAuth.unavailable:
             self = .offline
         case let other where other.hasPrefix("oidc-") || other.hasPrefix("link-"):

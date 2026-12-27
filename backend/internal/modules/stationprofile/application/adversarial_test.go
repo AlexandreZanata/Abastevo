@@ -23,6 +23,7 @@ func adversarialPorts(store *fakeClaimStore) ClaimPorts {
 	var n atomic.Int64
 	return ClaimPorts{
 		Store: store,
+		Tx:    &fakeTransactions{claims: store},
 		Clock: func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) },
 		NewID: func() (string, error) {
 			return fmt.Sprintf("adv-claim-%d", n.Add(1)), nil

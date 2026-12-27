@@ -78,7 +78,8 @@ behavior against a live origin.
   private) and strips `Cookie`/`Authorization` on shared-cacheable GETs. The
   API marks writes, owner reads, nearby reads and errors `no-store`.
 - Migrate runs as a one-shot job before the rollout, never via `up`. There are
-  no down migrations: rollback is the previous release image, and
+  no down migrations: rollback is the previous release image
+  ([steps, and until when](../docs/operations/rollback.md)), and
   `down -v` is never run against a persistent volume.
 - Keep `caddy/staging-web.Caddyfile` and its ConfigMap identical
   (`python3 business-web/tests/caddy.py` checks both, needs Docker).

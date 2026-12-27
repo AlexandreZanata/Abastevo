@@ -46,66 +46,84 @@ class StreamingXlsxParser private constructor(
     private val sharedStrings: List<String>,
 ) : AutoCloseable {
 
+    private val workbook: Workbook by lazy { readWorkbook() }
+
+    /** Worksheets in the order of the workbook. A sheet that is only a chart has no rows and is not one of them. */
+    val sheetNames: List<String> get() = workbook.sheetPaths.keys.toList()
+
+    /** The workbook counts its days from 1904, as old Mac files do. */
+    val usesDates1904: Boolean get() = workbook.date1904
+
     fun streamSheet(
         sheetName: String,
         options: SheetParseOptions,
         onRow: (SheetRow) -> Unit,
-    ) {
-        val sheetPath = resolveSheetEntryPath(sheetName)
-        val entry = zipFile.getEntry(sheetPath)
-            ?: error("Sheet '$sheetName' has no data entry")
-        cappedStream(entry).use { input ->
-            streamSheetXml(input, options, onRow)
+    ) = openSheet(sheetName).use { input ->
+        streamSheetXml(input, options) { row ->
+            onRow(row)
+            true
         }
+    }
+
+    /** The first [limit] rows of a sheet. The rest of it is not read. */
+    fun firstRows(sheetName: String, limit: Int): List<SheetRow> {
+        val rows = mutableListOf<SheetRow>()
+        openSheet(sheetName).use { input ->
+            streamSheetXml(input, SheetParseOptions(firstDataRowNumber = 1)) { row ->
+                rows += row
+                rows.size < limit
+            }
+        }
+        return rows
     }
 
     override fun close() {
         zipFile.close()
     }
 
-    private fun resolveSheetEntryPath(sheetName: String): String {
-        val relationshipId = readWorkbookRelationshipId(sheetName)
-        val target = readWorkbookRelationshipTarget(relationshipId)
-        return "xl/$target"
+    private class Workbook(val sheetPaths: Map<String, String>, val date1904: Boolean)
+
+    private fun openSheet(sheetName: String): InputStream {
+        val path = workbook.sheetPaths[sheetName] ?: error("Sheet '$sheetName' not found in workbook")
+        return entryStream(path) ?: error("Sheet '$sheetName' has no data entry")
     }
 
-    private fun readWorkbookRelationshipId(sheetName: String): String {
-        // The catalog is tiny (capped below), so collect it whole: the
-        // size bound must hold regardless of where the target sits.
+    private fun readWorkbook(): Workbook {
         val sheets = mutableListOf<Pair<String, String>>()
-        entryStream(WORKBOOK_ENTRY)?.use { input ->
-            val parser = createParser(input)
-            while (parser.next() != XmlPullParser.END_DOCUMENT) {
-                if (parser.eventType == XmlPullParser.START_TAG &&
-                    parser.isSpreadsheetTag("sheet")
-                ) {
-                    sheets += (parser.getAttributeValue(null, "name") ?: "") to
-                        (parser.getAttributeValue(REL_NAMESPACE, "id") ?: "")
-                    require(sheets.size <= XlsxLimits.MAX_WORKSHEETS) {
-                        "Workbook exceeds ${XlsxLimits.MAX_WORKSHEETS} worksheets"
-                    }
+        var date1904 = false
+        forEachTag(WORKBOOK_ENTRY) { parser ->
+            if (parser.isSpreadsheetTag("workbookPr")) {
+                date1904 = parser.getAttributeValue(null, "date1904") in setOf("1", "true")
+            } else if (parser.isSpreadsheetTag("sheet")) {
+                sheets += (parser.getAttributeValue(null, "name") ?: "") to
+                    (parser.getAttributeValue(REL_NAMESPACE, "id") ?: "")
+                require(sheets.size <= XlsxLimits.MAX_WORKSHEETS) {
+                    "Workbook exceeds ${XlsxLimits.MAX_WORKSHEETS} worksheets"
                 }
             }
         }
-        return sheets.firstOrNull { it.first == sheetName }?.second
-            ?.ifBlank { error("Sheet '$sheetName' is missing relationship id") }
-            ?: error("Sheet '$sheetName' not found in workbook")
+        val paths = mutableMapOf<String, String>()
+        forEachTag(WORKBOOK_RELS_ENTRY) { parser ->
+            val type = parser.getAttributeValue(null, "Type")
+            if (parser.name == "Relationship" && (type == null || type.endsWith("/worksheet"))) {
+                val target = parser.getAttributeValue(null, "Target").orEmpty()
+                paths[parser.getAttributeValue(null, "Id").orEmpty()] =
+                    if (target.startsWith("/")) target.drop(1) else "xl/$target"
+            }
+        }
+        val sheetPaths = linkedMapOf<String, String>()
+        for ((name, id) in sheets) paths[id]?.let { sheetPaths.putIfAbsent(name, it) }
+        return Workbook(sheetPaths, date1904)
     }
 
-    private fun readWorkbookRelationshipTarget(relationshipId: String): String {
-        entryStream(WORKBOOK_RELS_ENTRY)?.use { input ->
-            val parser = createParser(input)
+    private fun forEachTag(entryName: String, onTag: (XmlPullParser) -> Unit) {
+        val input = entryStream(entryName) ?: error("Missing $entryName")
+        input.use {
+            val parser = createParser(it)
             while (parser.next() != XmlPullParser.END_DOCUMENT) {
-                if (parser.eventType == XmlPullParser.START_TAG &&
-                    parser.name == "Relationship" &&
-                    parser.getAttributeValue(null, "Id") == relationshipId
-                ) {
-                    return parser.getAttributeValue(null, "Target")
-                        ?: error("Missing Target for $relationshipId")
-                }
+                if (parser.eventType == XmlPullParser.START_TAG) onTag(parser)
             }
         }
-        error("Relationship '$relationshipId' not found")
     }
 
     /** Capped entry stream, or null when the entry is absent. */
@@ -114,10 +132,11 @@ class StreamingXlsxParser private constructor(
         return cappedStream(entry)
     }
 
+    /** Stops when [onRow] answers false. */
     private fun streamSheetXml(
         input: InputStream,
         options: SheetParseOptions,
-        onRow: (SheetRow) -> Unit,
+        onRow: (SheetRow) -> Boolean,
     ) {
         val parser = createParser(input)
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
@@ -130,7 +149,7 @@ class StreamingXlsxParser private constructor(
                     "Row number is outside the Excel grid: $rowNumber"
                 }
                 if (options.shouldEmit(rowNumber) || options.isHeaderRow(rowNumber)) {
-                    onRow(readRow(parser, rowNumber))
+                    if (!onRow(readRow(parser, rowNumber))) return
                 }
             }
         }
@@ -185,6 +204,7 @@ class StreamingXlsxParser private constructor(
             }
         }
         return when (cellType) {
+            "e" -> null // A formula that failed, such as #N/A, is not a value.
             "s" -> value?.toIntOrNull()?.let(sharedStrings::get)
             "inlineStr" -> inlineText
             "str" -> value ?: inlineText
@@ -201,7 +221,9 @@ class StreamingXlsxParser private constructor(
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
             when (parser.eventType) {
                 XmlPullParser.START_TAG -> {
-                    if (parser.isSpreadsheetTag("t")) {
+                    if (parser.isSpreadsheetTag("rPh")) {
+                        skipElement(parser)
+                    } else if (parser.isSpreadsheetTag("t")) {
                         val run = readText(parser)
                         require(builder.length + run.length <= XlsxLimits.MAX_TEXT_CHARS) {
                             "Inline string exceeds ${XlsxLimits.MAX_TEXT_CHARS} characters"
@@ -265,7 +287,9 @@ class StreamingXlsxParser private constructor(
             while (parser.next() != XmlPullParser.END_DOCUMENT) {
                 when (parser.eventType) {
                     XmlPullParser.START_TAG -> {
-                        if (parser.isSpreadsheetTag("t")) {
+                        if (parser.isSpreadsheetTag("rPh")) {
+                            skipElement(parser)
+                        } else if (parser.isSpreadsheetTag("t")) {
                             val run = readText(parser)
                             require(builder.length + run.length <= XlsxLimits.MAX_TEXT_CHARS) {
                                 "Shared string exceeds ${XlsxLimits.MAX_TEXT_CHARS} characters"
@@ -289,6 +313,14 @@ class StreamingXlsxParser private constructor(
             }.newPullParser().apply {
                 setInput(input, null)
             }
+
+        /** Leaves out a reading aid (rPh), which is not part of the text of the cell. */
+        private fun skipElement(parser: XmlPullParser) {
+            val depth = parser.depth
+            while (parser.next() != XmlPullParser.END_DOCUMENT) {
+                if (parser.eventType == XmlPullParser.END_TAG && parser.depth == depth) return
+            }
+        }
 
         private fun readText(parser: XmlPullParser): String {
             val builder = StringBuilder()

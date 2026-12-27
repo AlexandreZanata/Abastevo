@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.enterprise.queue.EnterpriseDeviceWork
 import com.anpfuel.application.enterprise.queue.EnterpriseDeviceWorkGateway
 import com.anpfuel.application.port.NetworkConnectivityGateway
+import com.anpfuel.application.usecase.privacy.AccountArchive
 import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.GoogleSignInGateway
@@ -115,6 +116,8 @@ data class AuthUiState(
     val issuedKeyCanBeRecovered: Boolean = false,
     val keyBackup: AuthFlow.KeyBackup? = null,
     val profile: PortableAuth.Profile? = null,
+    // Retain the owner even when the profile request is offline. This is never saved in a Bundle.
+    internal val accountId: String? = profile?.accountId,
     val purpose: CodePurpose = CodePurpose.SIGNUP,
     val resendSeconds: Int = 0,
     val showProtectionPrompt: Boolean = false,
@@ -136,6 +139,7 @@ class AuthViewModel @Inject constructor(
     private val deviceWork: EnterpriseDeviceWorkGateway? = null,
     private val network: NetworkConnectivityGateway? = null,
     private val coins: CoinsAccount? = null,
+    internal val accountArchive: dagger.Lazy<AccountArchive>? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())
@@ -150,6 +154,14 @@ class AuthViewModel @Inject constructor(
     private var online = false
     private var signOutTurn = 0
 
+    /** B-BR-AUTH-START-01: the first account snapshot must be able to clear every prompt immediately. */
+    private val _deletionQuestion = MutableStateFlow<DeletionQuestion?>(null)
+    internal val deletionQuestion = _deletionQuestion.asStateFlow()
+    private var walletJob: Job? = null
+    private val _coinsToErase = MutableStateFlow(false)
+    /** The deletion also ends an Abastevo Coins wallet, and says so before the person confirms. */
+    val coinsToErase = _coinsToErase.asStateFlow()
+
     private var refreshGeneration = 0
     private var resendJob: Job? = null
     private var resumeAfterFreshProof: AuthStep? = null
@@ -158,6 +170,7 @@ class AuthViewModel @Inject constructor(
 
     private suspend fun <T> onIo(block: suspend () -> T): T = withContext(ioDispatcher) { block() }
 
+    // BUC-AUTH-START-01: an empty local account can resolve before construction returns.
     init {
         refreshAccount()
         network?.let { source ->
@@ -197,7 +210,9 @@ class AuthViewModel @Inject constructor(
                 }
             }
             if (generation == refreshGeneration) {
-                if (state.step == AuthStep.ENTRY) {
+                val previous = _uiState.value.accountId
+                if (state.step == AuthStep.ENTRY || (previous != null && previous != state.accountId)) {
+                    closeDeletionQuestion()
                     AccountKeyUnlockSession.grant.reset()
                     closeSignOutQuestion()
                 }
@@ -212,6 +227,7 @@ class AuthViewModel @Inject constructor(
         step = AuthStep.AUTHENTICATED,
         keyBackup = authFlow.currentKey(),
         profile = profile,
+        accountId = profile?.accountId ?: currentAccountId(),
         showProtectionPrompt = profile != null && profile.hasAccountKey &&
             (profile.name == null || profile.recoveryEmailHint == null) &&
             protectionPrompt?.isDismissed(profile.accountId) != true,
@@ -220,10 +236,13 @@ class AuthViewModel @Inject constructor(
 
     private fun retainedState(verdict: String): AuthUiState {
         val error = mapError(verdict)
-        return when (authFlow.rehydrate()) {
-            is AuthFlow.AuthState.Active -> signedInState(_uiState.value.profile).copy(error = error)
+        return when (val auth = authFlow.rehydrate()) {
+            is AuthFlow.AuthState.Active -> signedInState(
+                _uiState.value.profile?.takeIf { it.accountId == auth.session.accountId },
+            ).copy(error = error)
             is AuthFlow.AuthState.NeedsRefresh -> AuthUiState(
                 step = AuthStep.OFFLINE_ACCOUNT,
+                accountId = auth.session.accountId,
                 keyBackup = authFlow.currentKey(),
                 error = error,
             )
@@ -575,15 +594,16 @@ class AuthViewModel @Inject constructor(
     }
 
     /** Unsent company work is asked about first; without any, the account leaves at once (B-BR-EMP-783). */
-    fun onLogout() {
-        if (_uiState.value.step == AuthStep.BUSY || _signOutQuestion.value != null) return
-        val work = deviceWork ?: return leaveAccount()
+    fun onLogout(owner: String? = _uiState.value.accountId) {
         val snapshot = _uiState.value
+        if (owner.isNullOrBlank() || owner != snapshot.accountId || !snapshot.canLeaveAccount) return
+        if (_deletionQuestion.value != null || _signOutQuestion.value != null) return
+        val work = deviceWork ?: return leaveAccount()
         val turn = ++signOutTurn
         beginBusy(snapshot)
         viewModelScope.launch {
             val question = SignOutQuestion.of(readWork(work), online)
-            if (turn != signOutTurn) return@launch
+            if (!stillSigningOut(turn, owner)) return@launch
             _uiState.value = snapshot.copy(error = null)
             if (question == null) leaveAccount() else _signOutQuestion.value = question
         }
@@ -593,12 +613,14 @@ class AuthViewModel @Inject constructor(
     fun onSignOutSend() {
         val asked = _signOutQuestion.value?.takeIf { it.canSend } ?: return
         val work = deviceWork ?: return
+        val owner = _uiState.value.accountId ?: return
         val turn = ++signOutTurn
         _signOutQuestion.value = asked.copy(sending = true, sendIncomplete = false)
         viewModelScope.launch {
+            if (!stillSigningOut(turn, owner)) return@launch
             onIo { try { work.send() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { } }
             val left = readWork(work)
-            if (turn != signOutTurn) return@launch
+            if (!stillSigningOut(turn, owner)) return@launch
             val question = SignOutQuestion.of(left, online, tripAnswered = true, sendIncomplete = left.unsent)
             if (question == null) leaveAccount() else _signOutQuestion.value = question
         }
@@ -624,14 +646,40 @@ class AuthViewModel @Inject constructor(
         try { work.read() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { EnterpriseDeviceWork.UNKNOWN }
     }
 
+    private suspend fun stillSigningOut(turn: Int, owner: String): Boolean {
+        val current = onIo { currentAccountId() }
+        if (turn != signOutTurn) return false
+        if (current == owner) return true
+        reloadAfterAccountChange()
+        return false
+    }
+
+    private fun reloadAfterAccountChange() {
+        closeSignOutQuestion()
+        closeDeletionQuestion()
+        AccountKeyUnlockSession.grant.reset()
+        _uiState.value = AuthUiState()
+        refreshAccount()
+    }
+
+    private suspend fun localScope(owner: String): String? =
+        onIo { ownerErasure.currentScopeOrNull() }?.takeIf { it.startsWith("account:$owner:") }
+
     private fun leaveAccount() {
-        if (_uiState.value.step == AuthStep.BUSY) return
+        val snapshot = _uiState.value
+        val owner = snapshot.accountId ?: return
+        if (!snapshot.canLeaveAccount) return
         closeSignOutQuestion()
         AccountKeyUnlockSession.grant.reset()
-        beginBusy(_uiState.value)
+        beginBusy(snapshot)
         viewModelScope.launch {
-            onIo { ownerErasure.purgeCurrentOwner() }
-            val result = onIo { authFlow.logout() }
+            val scope = localScope(owner)
+            if (onIo { currentAccountId() } != owner) return@launch reloadAfterAccountChange()
+            if (scope != null) onIo { ownerErasure.purgeScope(scope) }
+            val result = onIo { authFlow.logout(owner) }
+            if (result is AuthApiResult.Err && result.verdict == AuthFlow.OTHER_ACCOUNT) {
+                return@launch reloadAfterAccountChange()
+            }
             credentialState?.clear()
             resetResend()
             resumeAfterFreshProof = null
@@ -641,35 +689,65 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    private val _coinsToErase = MutableStateFlow(false)
-    /** The deletion also ends an Abastevo Coins wallet, and says so before the person confirms. */
-    val coinsToErase = _coinsToErase.asStateFlow()
+    /** A prompt survives rotation in this view model. Dismissal consumes its identity, including late callbacks. */
+    internal class DeletionQuestion(val accountId: String)
 
-    fun onDeletionAsked() {
+    internal fun onDeletionAsked(owner: String?) {
+        val state = _uiState.value
+        if (owner.isNullOrBlank() || owner != state.accountId || !state.canLeaveAccount) return
+        if (_deletionQuestion.value != null || _signOutQuestion.value != null) return
+        val question = DeletionQuestion(owner)
+        _deletionQuestion.value = question
         val account = coins ?: return
         fun hasWallet(view: CoinsWalletView?) = CoinsProgram.of(signedIn = true, wallet = view, missions = null).hasWallet
         _coinsToErase.value = hasWallet(account.lastKnown())
-        viewModelScope.launch { _coinsToErase.value = hasWallet(account.wallet()) }
+        walletJob = viewModelScope.launch {
+            val wallet = try {
+                account.wallet()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return@launch // Keep the locally known warning if the network cannot answer.
+            }
+            if (_deletionQuestion.value === question) _coinsToErase.value = hasWallet(wallet)
+        }
     }
 
-    fun onDeleteAccount() {
-        if (_uiState.value.step == AuthStep.BUSY) return
-        AccountKeyUnlockSession.grant.reset()
+    private val AuthUiState.canLeaveAccount: Boolean
+        get() = step == AuthStep.AUTHENTICATED || step == AuthStep.OFFLINE_ACCOUNT
+
+    internal fun dismissDeletion(question: DeletionQuestion) {
+        if (_deletionQuestion.value === question) closeDeletionQuestion()
+    }
+
+    private fun closeDeletionQuestion() {
+        _deletionQuestion.value = null
+        walletJob?.cancel()
+        walletJob = null
+        _coinsToErase.value = false
+    }
+
+    internal fun onDeleteAccount(question: DeletionQuestion) {
         val snapshot = _uiState.value
+        if (_deletionQuestion.value !== question || !snapshot.canLeaveAccount) return
+        closeDeletionQuestion()
+        val accountId = question.accountId
+        if (snapshot.accountId != accountId) return
+        AccountKeyUnlockSession.grant.reset()
         beginBusy(snapshot)
         viewModelScope.launch {
-            val scope = onIo { ownerErasure.currentScopeOrNull() }
-            val accountId = snapshot.profile?.accountId ?: onIo { currentAccountId() }
-            when (val result = onIo { authFlow.deleteAccount() }) {
+            val scope = localScope(accountId)
+            when (val result = onIo { authFlow.deleteAccount(accountId) }) {
                 is AuthApiResult.Ok -> {
                     if (scope != null) onIo { ownerErasure.purgeScope(scope) }
-                    accountId?.let { protectionPrompt?.clear(it) }
+                    protectionPrompt?.clear(accountId)
                     credentialState?.clear()
                     resetResend()
                     resumeAfterFreshProof = null
                     _uiState.value = AuthUiState(step = AuthStep.ENTRY, error = AuthUiError.Deleted)
                 }
                 is AuthApiResult.Err -> {
+                    if (result.verdict == AuthFlow.OTHER_ACCOUNT) return@launch reloadAfterAccountChange()
                     val retained = onIo { retainedState(result.verdict) }
                     if (retained.step == AuthStep.ENTRY) {
                         if (scope != null) onIo { ownerErasure.purgeScope(scope) }

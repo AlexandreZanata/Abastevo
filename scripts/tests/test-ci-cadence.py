@@ -84,6 +84,16 @@ class CadenceTests(unittest.TestCase):
                 with self.subTest(path=path.name, used=used):
                     self.assertRegex(used, r'^(\./\S+|\S+@[0-9a-f]{40})$')
 
+    def test_checkouts_do_not_leave_the_token_in_the_workspace(self):
+        # Each step that needs GitHub receives its own GH_TOKEN.
+        for path in [*(ROOT / '.github').rglob('*.yml')]:
+            workflow = path.read_text()
+            steps = re.findall(r'(?m)^( *)- uses: actions/checkout@\S+.*\n((?:\1  .*\n)*)', workflow)
+            with self.subTest(path=path.name):
+                self.assertEqual(len(steps), workflow.count('actions/checkout@'))
+                for indent, inputs in steps:
+                    self.assertRegex(inputs, rf'(?m)\A{indent}  with:\n(?:{indent}    .*\n)*{indent}    persist-credentials: false$')
+
     def test_required_ready_check_has_no_path_filter(self):
         quick = (ROOT / '.github/workflows/quick.yml').read_text()
         events = quick.split('\npermissions:', 1)[0]

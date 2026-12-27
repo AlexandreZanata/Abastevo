@@ -2,6 +2,7 @@ package com.anpfuel.data.repository
 
 import com.anpfuel.data.local.dao.AveragePriceDao
 import com.anpfuel.data.local.dao.SurveyWeekDao
+import com.anpfuel.data.local.entity.SurveyWeekEntity
 import com.anpfuel.data.mapper.EntityDomainMapper
 import com.anpfuel.domain.model.AveragePrice
 import com.anpfuel.domain.repository.AveragePriceRepository
@@ -21,7 +22,7 @@ class AveragePriceRepositoryImpl @Inject constructor(
 
     override suspend fun getLatestImportedSurveyWeek(): SurveyWeek? =
         surveyWeekDao.findAllOrderedByEndDateDesc()
-            .firstOrNull()
+            .firstOrNull { it.summaryImportedAt != SurveyWeekEntity.NO_SUMMARY }
             ?.let { entity ->
                 SurveyWeek.fromIsoDates(entity.startDate, entity.endDate)
             }

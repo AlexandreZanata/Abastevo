@@ -17,7 +17,7 @@ import (
 // parallel floods cannot overshoot ceilings. The memory implementation
 // guards with a mutex; the Postgres one uses advisory xact locks plus
 // single-transaction check+insert. Provider links (P13-T03B) share the
-// same contract: LinkProvider refuses cross-account binds,
+// same contract: LinkProviderWithProof refuses cross-account binds,
 // UnlinkProvider refuses the last login method.
 type Store interface {
 	SaveCode(ctx context.Context, rec domain.EmailCode) error
@@ -64,7 +64,9 @@ type Store interface {
 	ListBindings(ctx context.Context, accountID string) ([]domain.ContributorBinding, error)
 	FindBindingOwner(ctx context.Context, contributorID string) (string, bool, error)
 	ListBindingAudit(ctx context.Context, accountID string) ([]domain.BindingAudit, error)
-	LinkProvider(ctx context.Context, link domain.ProviderLink) error
+	// LinkProviderWithProof checks the session proof, with a recent sign-in,
+	// under the same lock as the write.
+	LinkProviderWithProof(ctx context.Context, proof domain.SessionProof, link domain.ProviderLink) (domain.ProviderLink, error)
 	UnlinkProvider(ctx context.Context, accountID, provider string) error
 	ListProviders(ctx context.Context, accountID string) ([]domain.ProviderLink, error)
 	FindProviderOwner(ctx context.Context, provider, subject string) (string, bool, error)
@@ -76,7 +78,6 @@ type Store interface {
 	// carries its stored status for the caller's usability check.
 	ResolveProviderAccount(ctx context.Context, link domain.ProviderLink, candidate domain.Account) (domain.Account, bool, error)
 	ResolveGoogleAccount(ctx context.Context, link domain.ProviderLink, candidate domain.Account, recovery domain.RecoveryAddress) (domain.Account, bool, error)
-	LinkGoogleWithProof(ctx context.Context, proof domain.SessionProof, link domain.ProviderLink) (domain.ProviderLink, error)
 	// SaveProviderGrant stores one sealed provider refresh token,
 	// replacing the account's previous grant for the same subject. It
 	// serializes with DeleteAccount on the account row: a grant that
@@ -143,7 +144,8 @@ type Service struct {
 	// server-configured client audience its identity tokens carry
 	// (Apple: the app bundle ID). A missing or empty entry refuses
 	// native sign-in closed with ErrProviderLoginUnavailable.
-	NativeAudiences map[string]string
+	NativeAudiences       map[string]string
+	CompanyGoogleAudience string
 	// Grants redeems native authorization codes into sealed provider
 	// refresh tokens for revocation on deletion (App Store 5.1.1(v)).
 	// Nil disables capture: sign-in still works and deletion queues
@@ -319,7 +321,10 @@ func (s *Service) Refresh(ctx context.Context, familyID, refreshToken string) (S
 		return Session{}, err
 	}
 	if !found {
-		return Session{}, domain.ErrCodeUnknown
+		// Retention removes expired families only (PurgeExpiredFamilies). On
+		// this answer an app signs in again with the account key it saved; on
+		// ErrCodeUnknown it would discard the key.
+		return Session{}, domain.ErrSessionExpired
 	}
 	// Status leads: suspended and deleted accounts refuse before token
 	// checks, so moderation/erasure takes effect with stable verdicts.
@@ -392,10 +397,10 @@ func (s *Service) ValidateAccess(ctx context.Context, familyID, accessToken stri
 		return "", err
 	}
 	if !found {
-		return "", domain.ErrCodeUnknown
+		return "", domain.ErrSessionExpired
 	}
 	// Status leads here as well, covering every session-authenticated
-	// transport (revoke, link, unlink, list, delete) in one place.
+	// transport (revoke, unlink, list, delete) in one place.
 	acc, found, err := s.Store.GetAccount(ctx, fam.AccountID)
 	if err != nil {
 		return "", err
@@ -459,7 +464,11 @@ func (s *Service) rotate(ctx context.Context, fam domain.SessionFamily, now int6
 }
 
 func (s *Service) storeSession(ctx context.Context, accountID, familyID string, now int64) (Session, error) {
+	return s.storeSessionPurpose(ctx, accountID, familyID, now, domain.SessionPurposeStandard)
+}
+func (s *Service) storeSessionPurpose(ctx context.Context, accountID, familyID string, now int64, purpose domain.SessionPurpose) (Session, error) {
 	fam, session, err := s.mintSession(accountID, familyID, now)
+	fam.Purpose = purpose
 	if err != nil {
 		return Session{}, err
 	}

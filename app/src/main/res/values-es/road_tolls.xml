@@ -53,7 +53,14 @@
     <string name="road_calculator_summary">Combustible, peajes y otros gastos del viaje</string>
     <string name="road_hub_group">Viajes</string>
     <string name="road_locked_title">Descubre cuánto costará el viaje</string>
-    <string name="road_locked_body">La calculadora une combustible, peajes, estacionamiento, comida y alojamiento y guarda tu último plan. Forma parte de Premium. El total de peajes en tu ruta sigue siendo gratis.</string>
+    <string name="road_benefit_fuel_tolls_title">Combustible y peajes</string>
+    <string name="road_benefit_fuel_tolls_body">Calcula los costes de tu ruta.</string>
+    <string name="road_benefit_extras_title">Gastos adicionales</string>
+    <string name="road_benefit_extras_body">Añade aparcamiento, comidas y alojamiento.</string>
+    <string name="road_benefit_saved_title">Plan guardado</string>
+    <string name="road_benefit_saved_body">Sigue donde lo dejaste.</string>
+    <string name="road_free_tolls_title">Consulta de peajes gratis</string>
+    <string name="road_free_tolls_body">Puedes consultar el total de peajes de tu ruta sin Premium.</string>
     <string name="road_signed_out">Inicia sesión para usar la calculadora con tu Premium.</string>
     <string name="road_access_offline">No se pudo comprobar tu Premium. Conéctate a internet e inténtalo de nuevo.</string>
     <string name="road_source_route">Ruta planificada</string>

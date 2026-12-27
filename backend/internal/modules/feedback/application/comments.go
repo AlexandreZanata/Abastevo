@@ -28,6 +28,10 @@ type CommentStore interface {
 	FlagComment(ctx context.Context, id string) error
 	SetVisibility(ctx context.Context, id, visibility string) error
 	ListCommentsByAccount(ctx context.Context, accountID string) ([]domain.StoredComment, error)
+	// EraseComment removes the text of a comment of the account, live or
+	// already deleted, and marks it deleted. It answers
+	// domain.ErrCommentNotFound when nothing is left to erase.
+	EraseComment(ctx context.Context, id, accountID string, nowUnix int64) error
 	// AttributeBusinessComment stamps server-verified official-reply
 	// attribution on the author's own live comment. Author match plus
 	// null-guards make rebinding impossible; personal history stays
@@ -35,17 +39,18 @@ type CommentStore interface {
 	AttributeBusinessComment(ctx context.Context, id, accountID, stationID, grantID string) error
 }
 
-// CommentPage is one bounded keyset page. NextCursor is empty at the
-// end; cursors are opaque and tamper-evident (fail closed, never
-// trusted).
+// CommentPage is one bounded keyset page. NextCursor is empty at the end. It
+// is a plain sort position: the HTTP handler signs it before it leaves and
+// opens it when it comes back.
 type CommentPage struct {
 	Items      []domain.CommentView
 	NextCursor string
 }
 
 // SubmitComment records one top-level comment (F03). Only active
-// accounts write; the gate refusal maps every account failure onto
-// ErrAuthorForbidden so no oracle leaks account status.
+// accounts write; the gate refuses every other account with
+// ErrAuthorForbidden, so no oracle leaks the account status, and a gate
+// that cannot answer keeps its own error.
 func (s *Service) SubmitComment(ctx context.Context, accountID, stationID, product, raw string) (domain.StoredComment, error) {
 	accountID = strings.TrimSpace(accountID)
 	if accountID == "" {
@@ -82,7 +87,7 @@ func (s *Service) submit(ctx context.Context, accountID, stationID, product, par
 		if err != nil {
 			return domain.StoredComment{}, err
 		}
-		if !found || !parent.Live() || parent.IsReply() ||
+		if !found || !parent.VisibleToPublic() || parent.IsReply() ||
 			parent.StationID != target.StationID || parent.Product != target.Product {
 			return domain.StoredComment{}, domain.ErrParentInvalid
 		}
@@ -114,9 +119,9 @@ func (s *Service) submit(ctx context.Context, accountID, stationID, product, par
 	return rec, nil
 }
 
-// Reply records one one-level reply (F04). The parent must be a live
-// top-level comment of the same target; replies to replies, foreign
-// targets and tombstoned parents refuse.
+// Reply records one one-level reply (F04). The parent must be a
+// publicly readable top-level comment of the same target; replies to
+// replies, foreign targets and hidden or tombstoned parents refuse.
 func (s *Service) Reply(ctx context.Context, accountID, stationID, product, parentID, raw string) (domain.StoredComment, error) {
 	accountID = strings.TrimSpace(accountID)
 	if accountID == "" {
@@ -131,7 +136,8 @@ func (s *Service) Reply(ctx context.Context, accountID, stationID, product, pare
 
 // EditComment replaces the text of an owned live comment, bumping the
 // revision only when the expected revision still holds. Cross-author
-// edits, tombstoned rows and stale revisions refuse distinctly.
+// edits, tombstoned rows and stale revisions refuse distinctly. A hidden
+// comment keeps the text that was moderated: it answers like a deleted one.
 func (s *Service) EditComment(ctx context.Context, accountID, commentID, raw string, expectedRevision int) (domain.StoredComment, error) {
 	if strings.TrimSpace(accountID) == "" {
 		return domain.StoredComment{}, domain.ErrTargetInvalid
@@ -198,7 +204,8 @@ func (s *Service) ListComments(ctx context.Context, stationID, product, cursor s
 	return pageOf(items, limit), nil
 }
 
-// ListReplies pages live replies of one comment oldest-first.
+// ListReplies pages live replies of one comment oldest-first. A hidden
+// parent hides its replies; those of a deleted parent stay readable.
 func (s *Service) ListReplies(ctx context.Context, parentID, cursor string, limit int) (CommentPage, error) {
 	afterUnix, afterID, err := decodeCursor(cursor)
 	if err != nil {
@@ -258,10 +265,7 @@ func (s *Service) authorize(ctx context.Context, accountID string) error {
 	if s.CheckAccount == nil || s.StationExists == nil {
 		return domain.ErrGateRequired
 	}
-	if err := s.CheckAccount(ctx, accountID); err != nil {
-		return domain.ErrAuthorForbidden
-	}
-	return nil
+	return s.CheckAccount(ctx, accountID)
 }
 
 func (s *Service) stationExists(ctx context.Context, stationID string) (bool, error) {

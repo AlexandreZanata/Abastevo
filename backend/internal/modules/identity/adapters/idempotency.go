@@ -113,26 +113,33 @@ func (r *Runner) Do(ctx context.Context, key domain.IdempotencyKey, body []byte,
 			}
 			return Outcome{}, err
 		}
-		_ = lockTx.Rollback(ctx)
 		completed := stored.ResponseCode.Valid
 		expired := !stored.ExpiresAt.Time.After(r.now())
 		switch application.Decide(true, completed, expired, stored.RequestHash == hash) {
 		case application.ActionReplay:
+			_ = lockTx.Rollback(ctx)
 			return Outcome{
 				StatusCode: int(stored.ResponseCode.Int32),
 				Response:   stored.ResponseJson,
 				Replayed:   true,
 			}, nil
 		case application.ActionConflict:
+			_ = lockTx.Rollback(ctx)
 			return Outcome{}, domain.ErrIdempotentConflict
 		default:
-			// Expired or aborted: delete and reserve again.
-			if err := identity.New(r.pool).DeleteAttempt(ctx, identity.DeleteAttemptParams{
+			// Expired or aborted: delete and reserve again. The row stays
+			// locked from the reading to the removal, so only the record that
+			// was judged is removed, never one completed after it.
+			if err := identity.New(lockTx).DeleteAttempt(ctx, identity.DeleteAttemptParams{
 				ContributorID: contributorID,
 				Method:        key.Method,
 				Route:         key.Route,
 				Key:           key.Key,
 			}); err != nil {
+				_ = lockTx.Rollback(ctx)
+				return Outcome{}, err
+			}
+			if err := lockTx.Commit(ctx); err != nil {
 				return Outcome{}, err
 			}
 		}

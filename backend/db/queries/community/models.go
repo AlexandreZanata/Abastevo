@@ -103,6 +103,8 @@ type CommunityObservationDecision struct {
 	PolicyVersion string             `json:"policy_version"`
 	OccurredAt    pgtype.Timestamptz `json:"occurred_at"`
 	ActorRef      string             `json:"actor_ref"`
+	CaseRef       string             `json:"case_ref"`
+	CommandRef    string             `json:"command_ref"`
 }
 
 type CommunityObservationSignal struct {

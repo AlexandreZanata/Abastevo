@@ -130,7 +130,7 @@ const countPreparedCuratedFacts = `-- name: CountPreparedCuratedFacts :one
 SELECT count(*) FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id=a.id
 JOIN directory_stations s ON s.id=a.station_id
 WHERE m.run_id= $1 AND a.source='station-prep' AND a.municipality_code IS NOT NULL
- AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND a.superseded_by IS NULL
+ AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND m.supersedes_checksum = ''
  AND (s.display_name IS DISTINCT FROM a.display_name OR s.address IS DISTINCT FROM a.address)
 `
 
@@ -144,7 +144,7 @@ func (q *Queries) CountPreparedCuratedFacts(ctx context.Context, runID pgtype.UU
 const countPreparedPublicationRows = `-- name: CountPreparedPublicationRows :one
 SELECT count(*) FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id=a.id
 WHERE m.run_id = $1 AND a.source='station-prep' AND a.municipality_code IS NOT NULL
-  AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND a.superseded_by IS NULL
+  AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL AND m.supersedes_checksum = ''
 `
 
 func (q *Queries) CountPreparedPublicationRows(ctx context.Context, runID pgtype.UUID) (int64, error) {
@@ -193,7 +193,7 @@ const countUnpublishedPreparedRows = `-- name: CountUnpublishedPreparedRows :one
 SELECT count(*) FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id=a.id
 WHERE m.run_id = $1 AND a.source='station-prep' AND a.municipality_code IS NOT NULL
   AND a.state IS NOT NULL AND a.latitude IS NULL AND a.longitude IS NULL
- AND a.superseded_by IS NULL AND (a.station_id IS NULL OR EXISTS (
+ AND m.supersedes_checksum = '' AND (a.station_id IS NULL OR EXISTS (
  SELECT 1 FROM directory_stations s JOIN registry_source_runs r ON r.id= $1
  WHERE s.id=a.station_id AND (s.municipality_code IS DISTINCT FROM a.municipality_code OR s.state IS DISTINCT FROM a.state
  OR s.facts_source_clock IS NULL OR s.facts_source_clock<r.finished_at
@@ -315,47 +315,6 @@ func (q *Queries) CreateCorrectionDecision(ctx context.Context, arg CreateCorrec
 	return i, err
 }
 
-const createDecision = `-- name: CreateDecision :one
-
-INSERT INTO suggestion_decisions (id, suggestion_id, decision, reason, reviewer, station_id)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, suggestion_id, decision, reason, reviewer, station_id, decided_at
-`
-
-type CreateDecisionParams struct {
-	ID           pgtype.UUID `json:"id"`
-	SuggestionID pgtype.UUID `json:"suggestion_id"`
-	Decision     string      `json:"decision"`
-	Reason       string      `json:"reason"`
-	Reviewer     string      `json:"reviewer"`
-	StationID    pgtype.UUID `json:"station_id"`
-}
-
-// Owned by directory (suggestion review, P27-T02). Audited decisions:
-// only pending suggestions transition; concurrent reviewers converge
-// on the SQL guard instead of overwriting.
-func (q *Queries) CreateDecision(ctx context.Context, arg CreateDecisionParams) (SuggestionDecision, error) {
-	row := q.db.QueryRow(ctx, createDecision,
-		arg.ID,
-		arg.SuggestionID,
-		arg.Decision,
-		arg.Reason,
-		arg.Reviewer,
-		arg.StationID,
-	)
-	var i SuggestionDecision
-	err := row.Scan(
-		&i.ID,
-		&i.SuggestionID,
-		&i.Decision,
-		&i.Reason,
-		&i.Reviewer,
-		&i.StationID,
-		&i.DecidedAt,
-	)
-	return i, err
-}
-
 const createRegistryRun = `-- name: CreateRegistryRun :one
 
 INSERT INTO registry_source_runs (id, source, snapshot_identity, checksum, parser_version)
@@ -417,7 +376,6 @@ func (q *Queries) CreateRegistryRun(ctx context.Context, arg CreateRegistryRunPa
 }
 
 const createSuggestion = `-- name: CreateSuggestion :one
-
 INSERT INTO station_suggestions (id, account_id, client_submission_id, proposal, evidence_ref)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (account_id, client_submission_id) DO NOTHING
@@ -433,9 +391,6 @@ type CreateSuggestionParams struct {
 	EvidenceRef        string      `json:"evidence_ref"`
 }
 
-// Owned by directory (station suggestions, P27-T01). Private intake:
-// one row per owner idempotency key; owner-only reads; decisions land
-// in T02 (approved/rejected), cancellation stays owner-side.
 func (q *Queries) CreateSuggestion(ctx context.Context, arg CreateSuggestionParams) (StationSuggestion, error) {
 	row := q.db.QueryRow(ctx, createSuggestion,
 		arg.ID,
@@ -480,18 +435,102 @@ func (q *Queries) DecideCorrection(ctx context.Context, arg DecideCorrectionPara
 }
 
 const decideSuggestion = `-- name: DecideSuggestion :execrows
-UPDATE station_suggestions
-SET state = $1, decided_at = now()
-WHERE id = $2 AND state = 'pending'
+
+WITH decided AS (
+    UPDATE station_suggestions AS s
+    SET state = $2::text, decided_at = now()
+    WHERE s.id = $6 AND s.state = 'pending'
+    RETURNING s.id AS suggestion_id
+), pinned AS (
+    INSERT INTO directory_location_revisions (id, station_id, point, quality, provider, source_reference)
+    SELECT $7::uuid, $5::uuid, ST_GeogFromText(NULLIF($8::text, '')), 'unknown', 'suggestion', 'suggestion:' || d.suggestion_id
+    FROM decided AS d WHERE $7::uuid IS NOT NULL
+)
+INSERT INTO suggestion_decisions (id, suggestion_id, decision, reason, reviewer, station_id)
+SELECT $1::uuid, d.suggestion_id, $2::text, $3::text, $4::text, $5::uuid FROM decided AS d
 `
 
 type DecideSuggestionParams struct {
-	State string      `json:"state"`
-	ID    pgtype.UUID `json:"id"`
+	ID           pgtype.UUID `json:"id"`
+	Decision     string      `json:"decision"`
+	Reason       string      `json:"reason"`
+	Reviewer     string      `json:"reviewer"`
+	StationID    pgtype.UUID `json:"station_id"`
+	SuggestionID pgtype.UUID `json:"suggestion_id"`
+	PinID        pgtype.UUID `json:"pin_id"`
+	PointWkt     string      `json:"point_wkt"`
 }
 
+// Owned by directory (suggestion review, P27-T02). Audited decisions:
+// only pending suggestions transition; concurrent reviewers converge
+// on the SQL guard instead of overwriting.
+// A pending suggestion takes one decision: its state, the decision and, when
+// it is given, the suggested point are written together or not at all.
 func (q *Queries) DecideSuggestion(ctx context.Context, arg DecideSuggestionParams) (int64, error) {
-	result, err := q.db.Exec(ctx, decideSuggestion, arg.State, arg.ID)
+	result, err := q.db.Exec(ctx, decideSuggestion,
+		arg.ID,
+		arg.Decision,
+		arg.Reason,
+		arg.Reviewer,
+		arg.StationID,
+		arg.SuggestionID,
+		arg.PinID,
+		arg.PointWkt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const eraseAccountCorrections = `-- name: EraseAccountCorrections :execrows
+UPDATE station_corrections
+SET status = CASE WHEN status IN ('pending', 'auto_verified') THEN 'cancelled' ELSE status END,
+    decided_at = COALESCE(decided_at, now()), updated_at = now(),
+    proposed_value = CASE WHEN status = 'accepted' THEN proposed_value ELSE '{}'::jsonb END,
+    note = '', evidence_ref = '', proximity_bucket = '',
+    account_id = id, client_submission_id = id::text
+WHERE id IN (
+    SELECT own.id FROM station_corrections own WHERE own.account_id = $1
+    ORDER BY own.id LIMIT $2
+)
+`
+
+type EraseAccountCorrectionsParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	BatchSize int32       `json:"batch_size"`
+}
+
+// As EraseAccountSuggestions. An accepted value stays: station facts and the
+// charging links read it.
+func (q *Queries) EraseAccountCorrections(ctx context.Context, arg EraseAccountCorrectionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, eraseAccountCorrections, arg.AccountID, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const eraseAccountSuggestions = `-- name: EraseAccountSuggestions :execrows
+UPDATE station_suggestions
+SET state = CASE WHEN state = 'pending' THEN 'cancelled' ELSE state END,
+    proposal = CASE WHEN state = 'approved' THEN proposal - 'EvidenceRef' ELSE '{}'::jsonb END,
+    evidence_ref = '', account_id = id, client_submission_id = id::text
+WHERE id IN (
+    SELECT own.id FROM station_suggestions own WHERE own.account_id = $1
+    ORDER BY own.id LIMIT $2
+)
+`
+
+type EraseAccountSuggestionsParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	BatchSize int32       `json:"batch_size"`
+}
+
+// The deletion of the account closes what it suggested, takes its name off and
+// empties what review did not approve. The rows stay: decisions reference them.
+func (q *Queries) EraseAccountSuggestions(ctx context.Context, arg EraseAccountSuggestionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, eraseAccountSuggestions, arg.AccountID, arg.BatchSize)
 	if err != nil {
 		return 0, err
 	}
@@ -939,9 +978,12 @@ FROM registry_run_assertions m, registry_assertions newer, registry_run_assertio
 WHERE m.run_id = $1 AND m.assertion_id = older.id
   AND m.supersedes_checksum <> '' AND newer.checksum = m.supersedes_checksum
   AND newer.source_key = older.source_key AND n.run_id = m.run_id AND n.assertion_id = newer.id
-  AND older.superseded_by IS NULL AND older.id <> newer.id
+  AND older.superseded_by IS DISTINCT FROM newer.id AND older.id <> newer.id
 `
 
+// The published edition says which line of a station is the current one, so the
+// link of an earlier edition gives way. Every edition keeps its own in the
+// membership, and that one decides what is published.
 func (q *Queries) LinkPreparedSupersedes(ctx context.Context, runID pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, linkPreparedSupersedes, runID)
 	if err != nil {
@@ -1134,7 +1176,7 @@ FROM registry_assertions a JOIN registry_run_assertions m ON m.assertion_id = a.
 WHERE m.run_id = $1 AND a.id > $2
   AND a.municipality_code IS NOT NULL AND a.state IS NOT NULL
   AND a.source = 'station-prep' AND a.latitude IS NULL AND a.longitude IS NULL
- AND a.superseded_by IS NULL AND (a.station_id IS NULL OR EXISTS (
+ AND m.supersedes_checksum = '' AND (a.station_id IS NULL OR EXISTS (
  SELECT 1 FROM directory_stations s JOIN registry_source_runs r ON r.id= $1
  WHERE s.id=a.station_id AND (s.municipality_code IS DISTINCT FROM a.municipality_code OR s.state IS DISTINCT FROM a.state
  OR s.facts_source_clock IS NULL OR s.facts_source_clock<r.finished_at
@@ -1267,6 +1309,19 @@ func (q *Queries) ListRegistryAssertions(ctx context.Context, runID pgtype.UUID)
 	return items, nil
 }
 
+const lockAccountWrites = `-- name: LockAccountWrites :exec
+
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+// Owned by directory (station suggestions, P27-T01). Private intake:
+// one row per owner idempotency key; owner-only reads; decisions land
+// in T02 (approved/rejected), cancellation stays owner-side.
+func (q *Queries) LockAccountWrites(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, lockAccountWrites, key)
+	return err
+}
+
 const officialAnchors = `-- name: OfficialAnchors :many
 SELECT DISTINCT ON (a.source_key) a.source_key, a.source,
     COALESCE(a.source_display_name,a.display_name)::text AS display_name, a.municipality_code, a.state,
@@ -1325,7 +1380,6 @@ WHERE m.run_id = $1 AND m.supersedes_checksum <> '' AND NOT EXISTS (
  WHERE newer_membership.run_id = m.run_id AND newer.source_key = older.source_key
    AND newer.checksum = m.supersedes_checksum
    AND newer.id <> older.id
-   AND (older.superseded_by IS NULL OR older.superseded_by = newer.id)
 )
 `
 
@@ -1334,6 +1388,50 @@ func (q *Queries) PreparedDanglingSupersedes(ctx context.Context, runID pgtype.U
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const repeatRegistryAssertion = `-- name: RepeatRegistryAssertion :exec
+INSERT INTO registry_run_assertions (run_id, assertion_id)
+SELECT $1::uuid, a.id FROM registry_assertions a
+WHERE a.source = $2 AND a.source_key = $3 AND a.checksum = $4
+  AND a.run_id <> $1::uuid AND (a.auth_state <> 'unknown' OR a.station_id IS NULL)
+ON CONFLICT (run_id, assertion_id) DO NOTHING
+`
+
+type RepeatRegistryAssertionParams struct {
+	RunID     pgtype.UUID `json:"run_id"`
+	Source    string      `json:"source"`
+	SourceKey string      `json:"source_key"`
+	Checksum  string      `json:"checksum"`
+}
+
+// An edition that says word for word what an earlier one said leaves no second
+// assertion. The membership keeps that this edition says it too (B-BR-D14). A
+// published row without a word on the authorisation has nothing to say again.
+func (q *Queries) RepeatRegistryAssertion(ctx context.Context, arg RepeatRegistryAssertionParams) error {
+	_, err := q.db.Exec(ctx, repeatRegistryAssertion,
+		arg.RunID,
+		arg.Source,
+		arg.SourceKey,
+		arg.Checksum,
+	)
+	return err
+}
+
+const restorePreparedAssertions = `-- name: RestorePreparedAssertions :execrows
+UPDATE registry_assertions a SET superseded_by = NULL
+FROM registry_run_assertions m
+WHERE m.run_id = $1 AND m.assertion_id = a.id
+  AND m.supersedes_checksum = '' AND a.superseded_by IS NOT NULL
+`
+
+// A line that no other one of this edition replaces is a current one again.
+func (q *Queries) RestorePreparedAssertions(ctx context.Context, runID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, restorePreparedAssertions, runID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const resumePreparedRun = `-- name: ResumePreparedRun :execrows
@@ -1455,14 +1553,20 @@ func (q *Queries) SetAssertionSuperseded(ctx context.Context, arg SetAssertionSu
 }
 
 const setInitialRegistryLocality = `-- name: SetInitialRegistryLocality :one
+WITH confirmed AS (
+    SELECT s.id FROM directory_stations s
+    WHERE s.id = $1 AND s.municipality_code = $2 AND s.state = $3
+      AND s.locality_survey_start IS NULL
+), changed AS (
 UPDATE directory_stations s
-SET municipality_code = $1,
-    state = $2,
+SET municipality_code = $2,
+    state = $3,
     locality_survey_start = NULL
-WHERE s.id = $3
+WHERE s.id = $1
+  AND NOT EXISTS (SELECT 1 FROM confirmed)
   AND (
-    ((s.municipality_code IS NULL OR s.municipality_code = $1)
-      AND (s.state IS NULL OR s.state = $2))
+    ((s.municipality_code IS NULL OR s.municipality_code = $2)
+      AND (s.state IS NULL OR s.state = $3))
     OR s.locality_survey_start IS NOT NULL
     OR EXISTS(SELECT 1 FROM registry_assertions a WHERE a.station_id=s.id
       AND a.municipality_code=s.municipality_code AND a.state=s.state
@@ -1472,21 +1576,24 @@ WHERE s.id = $3
         AND (a.source<>'station-prep' OR (a.latitude IS NULL AND a.longitude IS NULL AND jsonb_typeof(a.address)='object' AND a.address ? 'municipio_ibge' AND a.address ? 'uf' AND r.prepared_manifest_sha256 <> '' AND r.snapshot_identity LIKE 'station-prep:%:registry-13col'))))
   )
 RETURNING s.id
+)
+SELECT id FROM confirmed UNION ALL SELECT id FROM changed
 `
 
 type SetInitialRegistryLocalityParams struct {
+	ID               pgtype.UUID `json:"id"`
 	MunicipalityCode pgtype.Text `json:"municipality_code"`
 	State            pgtype.Text `json:"state"`
-	ID               pgtype.UUID `json:"id"`
 }
 
 // B-BR-SYNC05: source-backed locality fills a missing value, confirms an equal
 // one, or replaces a canonical locality that is itself previously published
 // source evidence (an official correction) or came from the weekly survey. A
 // curated or otherwise unproven locality matches no completed source assertion
-// and still refuses (no row).
+// and still refuses (no row). An equal value is confirmed without a write: each
+// edition asks for every station.
 func (q *Queries) SetInitialRegistryLocality(ctx context.Context, arg SetInitialRegistryLocalityParams) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, setInitialRegistryLocality, arg.MunicipalityCode, arg.State, arg.ID)
+	row := q.db.QueryRow(ctx, setInitialRegistryLocality, arg.ID, arg.MunicipalityCode, arg.State)
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -1593,22 +1700,28 @@ func (q *Queries) TransformPoint(ctx context.Context, arg TransformPointParams) 
 }
 
 const updateStationStatus = `-- name: UpdateStationStatus :execrows
-UPDATE directory_stations
+UPDATE directory_stations AS s
 SET status = $1
-WHERE id = $2 AND status <> $1
-  -- Revocation sticks: a sourced suspended/revoked status is never
-  -- cleared back to active by a later snapshot; reactivation is an
-  -- audited operator decision, not an import side effect.
-  AND NOT (status IN ('suspended', 'revoked') AND $1 = 'active')
+WHERE s.id = $2 AND s.status <> $1
+  -- Revocation sticks: a sourced suspended/revoked status is never cleared back
+  -- to active by a later snapshot; an operator does it (ReactivateStation).
+  AND NOT (s.status IN ('suspended', 'revoked') AND $1 = 'active')
+  -- What the registry had already said by then is settled (B-BR-D14).
+  AND NOT EXISTS (
+    SELECT 1 FROM admin_audit_events AS e
+    JOIN registry_source_runs AS r ON r.id = $3
+    WHERE e.action = 'admin.station.reactivate' AND e.target_type = 'station' AND e.target_id = s.id::text
+      AND (e.after->>'registry_read_until')::timestamptz >= r.finished_at)
 `
 
 type UpdateStationStatusParams struct {
 	Status string      `json:"status"`
 	ID     pgtype.UUID `json:"id"`
+	RunID  pgtype.UUID `json:"run_id"`
 }
 
 func (q *Queries) UpdateStationStatus(ctx context.Context, arg UpdateStationStatusParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateStationStatus, arg.Status, arg.ID)
+	result, err := q.db.Exec(ctx, updateStationStatus, arg.Status, arg.ID, arg.RunID)
 	if err != nil {
 		return 0, err
 	}

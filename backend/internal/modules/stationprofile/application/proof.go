@@ -32,10 +32,14 @@ type ProofStore interface {
 	MarkProofDeleted(ctx context.Context, id string) error
 	// LiveProofs counts the documents of one account that still hold bytes.
 	LiveProofs(ctx context.Context, accountID string) (int, error)
-	SetProofStatus(ctx context.Context, id, status string) error
+	// These three change an open row only and tell how many they changed.
+	SetProofStatus(ctx context.Context, id, status string) (int64, error)
+	ConsumeDeclaration(ctx context.Context, declarationID string) (int64, error)
+	ExpireDeclaration(ctx context.Context, declarationID string) (int64, error)
+	// RestoreProof gives a rejected document its declaration back, unless
+	// another document has it.
+	RestoreProof(ctx context.Context, id string) error
 	BumpAttempts(ctx context.Context, declarationID string) (int64, error)
-	ConsumeDeclaration(ctx context.Context, declarationID string) error
-	ExpireDeclaration(ctx context.Context, declarationID string) error
 }
 
 // ProofRow is the stored proof.
@@ -65,29 +69,34 @@ var (
 	ErrProofStorage = errors.New("stationprofile: proof storage not configured")
 	ErrProofClaim   = errors.New("stationprofile: claim is not open for proof")
 	ErrProofLimit   = errors.New("stationprofile: too many documents of this account")
+	ErrProofLost    = errors.New("stationprofile: the document was not kept, send it again")
 )
 
 // ProofPorts isolates proof intake and expiry.
 type ProofPorts struct {
 	Proofs ProofStore
 	Claims ClaimStore
+	Tx     Transactions
 	Clock  func() time.Time
 	NewID  func() (string, error)
 	Bytes  ProofBytes
 }
 
-// objectKeyFor mints the server-side immutable object key: claim and
-// content bound, no client input, no guessable sequence.
-func objectKeyFor(claimID, sha string) string {
-	sum := sha256.Sum256([]byte(claimID + "|" + sha))
+// objectKeyFor mints the server-side immutable object key: bound to the claim,
+// the content and one row, so deleting the bytes of one row never takes those
+// of another. No client input, no guessable sequence.
+func objectKeyFor(claimID, proofID, sha string) string {
+	sum := sha256.Sum256([]byte(claimID + "|" + proofID + "|" + sha))
 	return "claims/" + claimID + "/" + hex.EncodeToString(sum[:]) + ".pdf"
 }
 
 // SubmitProof validates, dedups by content hash, records hash-bound metadata
 // and stores the bytes under a server-generated key. The row comes first, so
 // every stored byte has a row the purge can find, whatever stops this call.
-// Identical redelivery stores the same bytes again and returns the existing
-// proof (never a second binding); foreign/closed claims, expired
+// The documents of one account stay within their limit however many calls run
+// at once. Identical redelivery stores the same bytes again and returns the existing
+// proof (never a second binding), and no delivery is confirmed after its bytes
+// were deleted; foreign/closed claims, expired
 // declarations, oversize/unsafe bytes and missing storage all fail without
 // approval fallback.
 func SubmitProof(ctx context.Context, ports ProofPorts, accountID, claimID, declarationID, filename, contentType, kind string, body []byte) (Proof, bool, error) {
@@ -122,30 +131,33 @@ func SubmitProof(ctx context.Context, ports ProofPorts, accountID, claimID, decl
 	}
 	sum := sha256.Sum256(body)
 	sha := hex.EncodeToString(sum[:])
-	key := objectKeyFor(claimID, sha)
-	row, err := ports.Proofs.ProofByHash(ctx, claimID, sha)
+	var row ProofRow
 	created := false
-	if errors.Is(err, ErrClaimNotFound) {
-		live, liveErr := ports.Proofs.LiveProofs(ctx, accountID)
-		if liveErr != nil {
-			return Proof{}, false, liveErr
+	err = ports.Tx.LockedAccount(ctx, accountID, func(_ ClaimStore, proofs ProofStore) (err error) {
+		if row, err = proofs.ProofByHash(ctx, claimID, sha); !errors.Is(err, ErrClaimNotFound) {
+			return err
+		}
+		live, err := proofs.LiveProofs(ctx, accountID)
+		if err != nil {
+			return err
 		}
 		if live >= profiledomain.MaxLiveProofs {
-			return Proof{}, false, ErrProofLimit
+			return ErrProofLimit
 		}
-		id, idErr := ports.NewID()
-		if idErr != nil {
-			return Proof{}, false, idErr
+		id, err := ports.NewID()
+		if err != nil {
+			return err
 		}
-		row, created, err = ports.Proofs.CreateProof(ctx, id, claimID, declarationID, sha, "application/pdf", kind, key, int64(len(body)), ports.Clock().Add(retention))
+		row, created, err = proofs.CreateProof(ctx, id, claimID, declarationID, sha, "application/pdf", kind, objectKeyFor(claimID, id, sha), int64(len(body)), ports.Clock().Add(retention))
 		if err == nil && !created {
-			// Another delivery won: the same document converges, a different
-			// one needs its own declaration.
-			if row, err = ports.Proofs.ProofByHash(ctx, claimID, sha); errors.Is(err, ErrClaimNotFound) {
+			// The declaration already has a document. The same one converges,
+			// a different one needs a declaration of its own.
+			if row, err = proofs.ProofByHash(ctx, claimID, sha); errors.Is(err, ErrClaimNotFound) {
 				err = ErrClaimProof
 			}
 		}
-	}
+		return err
+	})
 	if err != nil {
 		return Proof{}, false, err
 	}
@@ -153,28 +165,78 @@ func SubmitProof(ctx context.Context, ports ProofPorts, accountID, claimID, decl
 		// Its bytes are gone and must not return under the same row.
 		return Proof{}, false, ErrClaimProof
 	}
-	if err := ports.Bytes.Put(ctx, key, body); err != nil {
+	if err := ports.Bytes.Put(ctx, row.ObjectKey, body); err != nil {
 		if created {
-			discard(ctx, ports, row)
+			discard(ctx, ports, claim, row)
 		}
 		return Proof{}, false, err
 	}
-	// A decision or cancellation that came first keeps its state.
-	if _, err := ports.Claims.SetClaimState(ctx, claim.ID, claim.State, "in_review"); err != nil {
+	live, err := confirm(ctx, ports, row)
+	if err != nil {
 		return Proof{}, false, err
+	}
+	if !live {
+		_ = deleteBytes(ctx, ports, row)
+		return Proof{}, false, ErrProofLost
 	}
 	return mapProof(row), created, nil
 }
 
-// discard frees the declaration only after the bytes are surely gone: storage
-// may keep an object whose answer was lost. Otherwise the row stays, the same
+// confirm ends a delivery whose bytes are stored. A document that is still live
+// moves its open request to review; a decision or cancellation that came first
+// keeps its state.
+func confirm(ctx context.Context, ports ProofPorts, row ProofRow) (live bool, err error) {
+	err = ports.Tx.LockedClaim(ctx, row.ClaimID, func(claims ClaimStore, proofs ProofStore, claim ClaimRow) error {
+		stored, err := proofs.GetProof(ctx, row.ID)
+		if err != nil {
+			return err
+		}
+		live = stored.Status == "received" || stored.Status == "verified"
+		if !live || !profiledomain.ClaimOpen(claim.State) {
+			return nil
+		}
+		_, err = claims.SetClaimState(ctx, claim.ID, claim.State, "in_review")
+		return err
+	})
+	return live, err
+}
+
+// discard takes a document that storage refused off its declaration, deletes
+// what storage may have kept and frees the declaration. A request that changed
+// since it was read may hold the confirmation of an identical delivery: then
+// everything stays. When the bytes cannot be deleted the row returns, the same
 // document can be sent again, and the purge deletes it on time.
-func discard(ctx context.Context, ports ProofPorts, row ProofRow) {
+func discard(ctx context.Context, ports ProofPorts, seen ClaimRow, row ProofRow) {
+	ctx = context.WithoutCancel(ctx)
+	inTime := func(work func(context.Context) error) error {
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		return work(ctx)
+	}
+	var taken int64
+	err := inTime(func(ctx context.Context) error {
+		return ports.Tx.LockedClaim(ctx, row.ClaimID, func(_ ClaimStore, proofs ProofStore, claim ClaimRow) (err error) {
+			if claim.UpdatedAt.Equal(seen.UpdatedAt) {
+				taken, err = proofs.SetProofStatus(ctx, row.ID, "rejected")
+			}
+			return err
+		})
+	})
+	if err != nil || taken == 0 {
+		return
+	}
+	end := ports.Proofs.MarkProofDeleted
+	if deleteBytes(ctx, ports, row) != nil {
+		end = ports.Proofs.RestoreProof
+	}
+	_ = inTime(func(ctx context.Context) error { return end(ctx, row.ID) })
+}
+
+// deleteBytes goes on when the sender has left.
+func deleteBytes(ctx context.Context, ports ProofPorts, row ProofRow) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	if ports.Bytes.Delete(ctx, row.ObjectKey) == nil {
-		_ = ports.Proofs.MarkProofDeleted(ctx, row.ID)
-	}
+	return ports.Bytes.Delete(ctx, row.ObjectKey)
 }
 
 // ownedOpenClaim resolves the owner's open claim for proof binding:

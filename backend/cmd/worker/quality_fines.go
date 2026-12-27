@@ -112,30 +112,30 @@ func nativeFineLiveDiscovery(pool *pgxpool.Pool) qualityjobs.FineDiscovery {
 	}}
 }
 
-func fetchFineListing(ctx context.Context) (refs []native.FineRef, err error) {
+func fetchFineListing(ctx context.Context) (listing native.FineListing, err error) {
 	workspace, e := os.MkdirTemp("", "quality-fine-page-")
 	if e != nil {
-		return nil, errors.New("fine discovery: workspace unavailable")
+		return listing, errors.New("fine discovery: workspace unavailable")
 	}
 	defer func() {
 		if e := os.RemoveAll(workspace); e != nil {
-			refs, err = nil, errors.New("fine discovery: workspace cleanup unavailable")
+			listing, err = native.FineListing{}, errors.New("fine discovery: workspace cleanup unavailable")
 		}
 	}()
 	fetcher := source.NewFetcher([]source.Entry{{ID: "anp-fine-listing", Host: "www.gov.br", PathPrefix: "/anp/pt-br/centrais-de-conteudo/dados-abertos/", Kind: source.KindListing}})
 	fetcher.TempDir, fetcher.MaxBytes, fetcher.MaxRedirects = workspace, native.MaxListingBytes, 3
 	result, e := fetcher.Fetch(ctx, native.FineListingPage, "", "")
 	if e != nil || result.NotModified || result.Bytes <= 0 {
-		return nil, errors.New("fine discovery: listing unavailable")
+		return listing, errors.New("fine discovery: listing unavailable")
 	}
 	defer func() {
 		if e := result.Close(); e != nil {
-			refs, err = nil, errors.New("fine discovery: listing cleanup unavailable")
+			listing, err = native.FineListing{}, errors.New("fine discovery: listing cleanup unavailable")
 		}
 	}()
 	body, e := os.ReadFile(result.Path)
 	if e != nil || int64(len(body)) != result.Bytes {
-		return nil, errors.New("fine discovery: listing unreadable")
+		return listing, errors.New("fine discovery: listing unreadable")
 	}
 	return native.ParseFineListingPage(native.FineListingPage, body)
 }

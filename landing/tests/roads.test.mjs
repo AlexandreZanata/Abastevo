@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -300,4 +301,190 @@ test('the site reads /v1/road-costs from its own origin and keeps nothing', () =
   assert.doesNotMatch(source, /localStorage|sessionStorage|document\.cookie|innerHTML|geolocation/);
   assert.match(source, /\/v1\/road-costs\/trip/);
   assert.match(source, /\/v1\/road-costs\/freight/);
+});
+
+test('ANEEL changes only the flag month at midnight in Brasilia', (t) => {
+  const dir = changed(t, 'energy.json', (energy) => {
+    energy.flag = { month: '2026-12', name: 'Verde', surcharge_e4: 0 };
+  });
+  const next = { month: '2027-01', name: 'Verde', surcharge_e4: 0 };
+  const body = JSON.stringify(next);
+  const sha256 = createHash('sha256').update(body).digest('hex');
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ files: { 'energy-next.json': { sha256 } } }));
+  fs.writeFileSync(path.join(dir, 'energy-next.json'), body);
+  const dec = loadRoadData(dir, new Date('2027-01-01T02:59:59Z'));
+  const jan = loadRoadData(dir, new Date('2027-01-01T03:00:00Z'));
+  assert.equal(dec.energy.flag.month, '2026-12');
+  assert.deepEqual(jan.energy.flag, next);
+  assert.deepEqual(jan.energy.distributors, dec.energy.distributors);
+  assert.deepEqual(JSON.parse(jan.raw.energy), jan.energy);
+  fs.appendFileSync(path.join(dir, 'energy-next.json'), ' ');
+  assert.throws(() => loadRoadData(dir), /digest mismatch/);
+});
+
+test('the checked-in energy snapshot covers the announced January flag or a later month', () => {
+  const dir = path.join(root, '..', 'backend/internal/modules/roadcost/snapshot');
+  const base = JSON.parse(fs.readFileSync(path.join(dir, 'energy.json'), 'utf8'));
+  const before = loadRoadData(dir, new Date('2027-01-01T02:59:59Z'));
+  assert.deepEqual(before.energy.flag, base.flag);
+  if (base.flag.month === '2026-12') {
+    assert.deepEqual(base.flag, { month: '2026-12', name: 'Verde', surcharge_e4: 0 });
+  }
+  const { energy } = loadRoadData(dir, new Date('2027-01-01T03:00:00Z'));
+  assert.match(energy.flag.month, /^\d{4}-(0[1-9]|1[0-2])$/);
+  assert.equal(energy.flag.month, base.flag.month > '2027-01' ? base.flag.month : '2027-01');
+  if (energy.flag.month === '2027-01') {
+    assert.deepEqual(energy.flag, { month: '2027-01', name: 'Verde', surcharge_e4: 0 });
+  }
+  assert.deepEqual(energy.distributors, base.distributors);
+});
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+function roadElement() {
+  return Object.assign(new EventTarget(), {
+    children: [], append(...items) { this.children.push(...items); }, replaceChildren(...items) { this.children = items; },
+    setAttribute() {}, removeAttribute() {},
+  });
+}
+
+function mountCalculator(kind, fields, combos = []) {
+  const doc = {
+    getElementById: () => ({ textContent: JSON.stringify({ decimal: ',', data: {}, tools: { trip: { loading: 'Loading' } } }) }),
+    createElement: roadElement,
+    querySelectorAll: selector => selector === `form[data-road-${kind}]` ? [form] : [],
+  };
+  const result = roadElement(), button = roadElement();
+  const target = { elements: { namedItem: name => fields[name] } };
+  const panel = { querySelector: selector => selector === '[data-tool-result]' ? result : selector.startsWith('form') ? target : null };
+  const form = Object.assign(roadElement(), target, {
+    ownerDocument: doc, closest: () => panel,
+    querySelector: selector => selector.startsWith('button') ? button : selector === '[data-road-result]' ? result : null,
+    querySelectorAll: selector => selector === '[data-road-combo]' ? combos : [],
+  });
+  rules.setupRoadTools(doc);
+  return { form, result, button };
+}
+
+test('B-BR-ROAD-06 freight only shares identical pending reads and uses the latest local toll', async t => {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', url => new Promise(reply => calls.push({ url, reply })));
+  const fields = Object.fromEntries(Object.entries({
+    trajeto: 'km', distancia_km: '408', pedagio_km: '10', carga: 'GENERAL', eixos: '5',
+    diesel_preco: '6,19', diesel_consumo: '2,2', so_cavalo: '', alto_desempenho: '', retorno_vazio: '',
+  }).map(([name, value]) => [name, { value, checked: false, selectedOptions: [] }]));
+  const { form, result, button } = mountCalculator('freight', fields);
+  const submit = () => form.dispatchEvent(new Event('submit'));
+  submit();
+  fields.pedagio_km.value = '20';
+  form.dispatchEvent(new Event('input'));
+  submit();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/v1/road-costs/freight?distance_km=408&axles=5&cargo=GENERAL&combination=true&high_performance=false&empty_return=false');
+  const quote = { floor: 344355, loading: 65756, displacement: 278599, distance_m: 408000, effective_from: '2026-09-30' };
+  calls[0].reply(Response.json(quote));
+  await settle();
+  assert.equal(result.children[1].textContent, lib.moneyText(346355, ','));
+  assert.equal(button.disabled, false);
+  submit();
+  fields.eixos.value = '6';
+  form.dispatchEvent(new Event('change'));
+  submit();
+  assert.equal(calls.length, 3);
+  assert.equal(calls[1].url, calls[0].url);
+  assert.match(calls[2].url, /axles=6/);
+  calls[2].reply(new Response(null, { status: 422 }));
+  await settle();
+  assert.equal(button.disabled, false);
+  submit();
+  assert.equal(calls.length, 4, 'retry after a refused request');
+  calls[3].reply(Response.json({ ...quote, floor: 400000 }));
+  await settle();
+  calls[1].reply(Response.json(quote));
+  await settle();
+  assert.equal(result.children[1].textContent, lib.moneyText(402000, ','), 'late results are ignored');
+});
+
+test('B-BR-ROAD-03 city search prepares the list once and shares only the pending outbound leg', async t => {
+  const calls = [];
+  let catalogs = 0, preparations = 0;
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url !== '/v1/road-costs/cities') return new Promise(reply => calls.push({ url, reply }));
+    if (++catalogs === 1) return new Response(null, { status: 503 });
+    return { ok: true, json: () => ({ get cities() {
+      preparations++;
+      return [['4106902', 'Curitiba', 'PR'], ['3550308', 'São Paulo', 'SP']];
+    } }) };
+  });
+  const combos = [roadElement(), roadElement()].map(input => {
+    const list = roadElement();
+    return { input, list, ownerDocument: { createElement: roadElement }, querySelector: selector => selector.startsWith('input') ? input : list };
+  });
+  const returning = roadElement();
+  const fields = { veiculo: roadElement(), ida_e_volta: returning };
+  const { form, button, result } = mountCalculator('trip', fields, combos);
+  combos[0].input.dispatchEvent(new Event('focus'));
+  await settle();
+  for (const [index, name] of ['curitiba', 'sao paulo'].entries()) {
+    const { input } = combos[index];
+    for (let i = 1; i <= name.length; i++) {
+      input.value = name.slice(0, i);
+      input.dispatchEvent(new Event('input'));
+      await settle();
+    }
+    input.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Enter' }));
+  }
+  assert.equal(catalogs, 2, 'retry after failed prefetch');
+  assert.equal(preparations, 1);
+  form.dispatchEvent(new Event('submit'));
+  returning.checked = true;
+  returning.dispatchEvent(new Event('change'));
+  assert.deepEqual(calls.map(one => one.url), [
+    '/v1/road-costs/trip?from=4106902&to=3550308', '/v1/road-costs/trip?from=3550308&to=4106902',
+  ]);
+  for (const { reply } of calls) reply(new Response(null, { status: 404 }));
+  await settle();
+  assert.equal(button.disabled, false);
+
+  await t.test('B-BR-ROAD-05 changing vehicle while a round trip loads cannot redraw the previous one-way trip', async t => {
+    calls.length = 0;
+    class Input extends EventTarget {}
+    const original = globalThis.HTMLInputElement;
+    globalThis.HTMLInputElement = Input;
+    t.after(() => {
+      if (original) globalThis.HTMLInputElement = original;
+      else delete globalThis.HTMLInputElement;
+    });
+    fields.distancia = new Input();
+    fields.pedagio = new Input();
+    fields.veiculo.value = 'CAR';
+    const oneWay = { distance_m: 408000, roads: [], tolls: [toll()] };
+    returning.checked = false;
+    returning.dispatchEvent(new Event('change'));
+    calls[0].reply(Response.json(oneWay));
+    await settle();
+    assert.equal(fields.pedagio.value, '10,00');
+
+    returning.checked = true;
+    returning.dispatchEvent(new Event('change'));
+    fields.pedagio.value = '12,50';
+    fields.veiculo.value = 'MOTORCYCLE';
+    fields.veiculo.dispatchEvent(new Event('change'));
+    assert.equal(fields.pedagio.value, '12,50', 'no old toll overwrites the manual value');
+    assert.equal(result.children[0].textContent, 'Loading');
+    assert.equal(button.disabled, true);
+    assert.equal(calls.length, 3, 'changing vehicle needs no extra fetch');
+    calls[2].reply(Response.json({ ...oneWay, distance_m: 410000, tolls: [toll({ moto: 300 })] }));
+    await settle();
+    assert.equal(result.children[0].textContent, 'Loading');
+    calls[1].reply(Response.json(oneWay));
+    await settle();
+    assert.equal(button.disabled, false);
+    assert.equal(fields.distancia.value, '409');
+    assert.equal(fields.pedagio.value, '8,00', 'both legs use the newly selected motorcycle');
+    fields.veiculo.value = 'CAR';
+    fields.veiculo.dispatchEvent(new Event('change'));
+    assert.equal(fields.pedagio.value, '20,00', 'completed legs can still be repriced locally');
+    assert.equal(calls.length, 3);
+  });
 });

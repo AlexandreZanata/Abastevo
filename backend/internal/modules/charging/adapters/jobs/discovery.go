@@ -3,11 +3,13 @@ package jobs
 import (
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -28,6 +30,28 @@ type DiscoveryResult struct {
 	Revision    string
 	Description string
 }
+
+// NewestRevision reads the newest commit of the Open Charge Map export out of the
+// answer of its index. It looks at a list and downloads no snapshot.
+func NewestRevision(body []byte) (sha string, at time.Time, err error) {
+	var commits []struct {
+		SHA    string `json:"sha"`
+		Commit struct {
+			Committer struct {
+				Date time.Time `json:"date"`
+			} `json:"committer"`
+		} `json:"commit"`
+	}
+	if err := json.Unmarshal(body, &commits); err != nil {
+		return "", time.Time{}, err
+	}
+	if len(commits) == 0 || !commitSHA.MatchString(commits[0].SHA) || commits[0].Commit.Committer.Date.IsZero() {
+		return "", time.Time{}, errors.New("charging discovery: no commit in the answer")
+	}
+	return commits[0].SHA, commits[0].Commit.Committer.Date, nil
+}
+
+var commitSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 // Discover checks one allowlisted source index for a newer revision with
 // a dead budget. Schedules stay off; callers trigger explicitly and

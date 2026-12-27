@@ -82,8 +82,10 @@ type BeginResult struct {
 	RevisionID       string
 	NoOp             bool
 	ExistingRevision string
-	// Refused is the reason that kept the week of an earlier, equal run back.
-	Refused     string
+	// Held says that an earlier, equal run was refused, and Findings why. The
+	// first releases did not keep the reason.
+	Held        bool
+	Findings    []domain.Finding
 	SurveyStart time.Time
 	SurveyEnd   time.Time
 }
@@ -232,11 +234,10 @@ func openStagingRevision(ctx context.Context, q *official.Queries, runID pgtype.
 func convergeImportRun(ctx context.Context, tx pgx.Tx, q *official.Queries, key domain.ImportKey, existing official.GetImportRunByIdentityRow, surveyStart, surveyEnd time.Time) (BeginResult, error) {
 	switch existing.Status {
 	case domain.RunCompleted, domain.RunFailed:
-		var evidence struct {
-			Refused string `json:"refused"`
+		if existing.Status == domain.RunFailed {
+			return BeginResult{NoOp: true, Held: true, Findings: readEvidence(existing.ErrorSummary).findings()}, nil
 		}
-		_ = json.Unmarshal(existing.ErrorSummary, &evidence) // Older runs do not name it.
-		return BeginResult{NoOp: true, ExistingRevision: "", Refused: evidence.Refused}, nil
+		return BeginResult{NoOp: true}, nil
 	default:
 		rev, err := q.GetRevisionByRun(ctx, existing.ID)
 		if err == nil {
@@ -576,28 +577,9 @@ func (im *Importer) finishWeek(ctx context.Context, runID, revisionID string, q 
 	if err != nil {
 		return FinishResult{}, err
 	}
-	var prevTotal int64
-	hasPrev := false
-	if rev.SupersedesRevisionID.Valid {
-		if prev, err := tq.GetRevision(ctx, rev.SupersedesRevisionID); err == nil && prev.Status == domain.RevisionPublished {
-			if n, err := tq.CountRevisionRows(ctx, rev.SupersedesRevisionID); err == nil {
-				prevTotal, hasPrev = n, true
-			}
-		}
-	} else {
-		// First publication for this window: compare against the previous
-		// chronological week, not whatever happened to publish most recently.
-		prev, err := tq.GetLatestPublishedRevisionBeforeWindow(ctx, rev.SurveyStart)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-		case err != nil:
-			return FinishResult{}, err
-		case past && !prev.SurveyEnd.Time.AddDate(0, 0, 1).Equal(rev.SurveyStart.Time):
-		default:
-			if n, err := tq.CountRevisionRows(ctx, prev.ID); err == nil {
-				prevTotal, hasPrev = n, true
-			}
-		}
+	base, err := comparisonBase(ctx, tq, rev.SupersedesRevisionID, rev.SurveyStart, past)
+	if err != nil {
+		return FinishResult{}, err
 	}
 	current, currentExists, err := currentPointer(ctx, tq, rev)
 	if err != nil {
@@ -614,30 +596,32 @@ func (im *Importer) finishWeek(ctx context.Context, runID, revisionID string, q 
 	} else {
 		stale = currentExists
 	}
-	var unlisted int64
-	for _, rows := range q.Unlisted {
-		unlisted += rows
+	facts := domain.WeekFacts{
+		Sheet: q.Found, Staged: staged, Unlisted: rowsOf(q.Unlisted), Quarantined: q.Counts, NewFuelRows: rowsOf(q.NewFuels),
 	}
-	verdict := domain.ReviewSheet(staged, unlisted, q.Total(), prevTotal, hasPrev)
-	counts, _ := json.Marshal(map[string]int64{"staged": staged, "quarantined": q.Total()})
-	evidence := map[string]any{"reasons": q.Counts, "samples": q.Samples}
-	if len(q.Admitted) > 0 {
-		evidence["admitted"] = q.Admitted
+	if err := compareWeeks(ctx, tq, &facts, revUUID, base, q.Unlisted, cities); err != nil {
+		return FinishResult{}, err
 	}
-	if len(q.Unlisted) > 0 {
-		evidence["unlisted"] = q.Unlisted
-	}
+	verdict := domain.ReviewWeek(facts)
+	var accepted pgtype.UUID
 	if !verdict.Publish {
-		evidence["refused"] = verdict.Reason
+		if accepted, err = acceptanceOf(ctx, tq, run.SourceChecksum, rev.SurveyStart.Time, verdict.Findings); err != nil {
+			return FinishResult{}, err
+		}
+		verdict.Publish = accepted.Valid
 	}
-	summary, _ := json.Marshal(evidence)
+	counts, _ := json.Marshal(map[string]int64{"staged": staged, "quarantined": q.Total()})
+	summary, err := json.Marshal(newEvidence(q, verdict, base, accepted, past))
+	if err != nil {
+		return FinishResult{}, err
+	}
 	runStatus := domain.RunCompleted
 	revStatus := domain.RevisionPublished
 	if !verdict.Publish {
 		runStatus = domain.RunFailed
-		revStatus = domain.RevisionFailed
-		if verdict.Reason == "quarantine-share" || verdict.Reason == "row-drop" {
-			revStatus = domain.RevisionNeedsReview
+		revStatus = domain.RevisionNeedsReview
+		if domain.CheckAcceptance(verdict.Findings, domain.Codes(verdict.Findings)) != nil {
+			revStatus = domain.RevisionFailed // No command can accept it.
 		}
 	}
 	if verdict.Publish && stale {
@@ -682,7 +666,7 @@ func (im *Importer) finishWeek(ctx context.Context, runID, revisionID string, q 
 			return FinishResult{}, err
 		}
 		if cities != nil {
-			if err := storeCities(ctx, tq, rev, *cities, unlisted > 0); err != nil {
+			if err := storeCities(ctx, tq, rev, *cities, facts.Unlisted > 0); err != nil {
 				return FinishResult{}, err
 			}
 		}
@@ -738,6 +722,21 @@ func (im *Importer) CurrentRevision(ctx context.Context, surveyStart, surveyEnd 
 		return "", err
 	}
 	return uuidString(rev), nil
+}
+
+// Sheet names the file that published prices come from. The zero Sheet means
+// that the week has none.
+type Sheet struct{ SourceURL, Checksum string }
+
+// CurrentSheet returns the file behind the published prices of a survey week.
+func (im *Importer) CurrentSheet(ctx context.Context, surveyStart, surveyEnd time.Time) (Sheet, error) {
+	row, err := official.New(im.pool).CurrentSheet(ctx, official.CurrentSheetParams{
+		SurveyStart: pgDate(surveyStart), SurveyEnd: pgDate(surveyEnd),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Sheet{}, nil
+	}
+	return Sheet{SourceURL: row.SourceUrl, Checksum: row.SourceChecksum}, err
 }
 
 // IsCurrentSheet reports whether the published prices of a survey week came from

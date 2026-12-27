@@ -33,6 +33,21 @@ func TestResolveOperatorID(t *testing.T) {
 	}
 }
 
+func TestResolveOperatorIDRefusesBlank(t *testing.T) {
+	for _, blank := range []string{" ", "\t", " \r\n", "\u00a0"} {
+		if got, err := resolveOperatorID(blank, getenvNone); err == nil {
+			t.Errorf("flag %q accepted as %q", blank, got)
+		}
+		env := func(string) string { return blank }
+		if got, err := resolveOperatorID("", env); err == nil {
+			t.Errorf("environment %q accepted as %q", blank, got)
+		}
+	}
+	if got, err := resolveOperatorID(" op-7 ", getenvNone); err != nil || got != "op-7" {
+		t.Errorf("operator with spaces around = %q, %v", got, err)
+	}
+}
+
 func TestParseActArgs(t *testing.T) {
 	a, err := parseActArgs([]string{"--case", "c1", "--action", "REVIEW", "--reason", "triage"})
 	if err != nil {

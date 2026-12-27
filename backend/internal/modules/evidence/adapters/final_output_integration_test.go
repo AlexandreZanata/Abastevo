@@ -166,6 +166,88 @@ func TestFinalOutputLeaseExpiryRequiresCleanup(t *testing.T) {
 	}
 }
 
+// The same bytes from another session are answered as a repeated photo at once,
+// whatever the first submission is doing with its copy.
+func TestFinalOutputOfAnotherSessionIsAlwaysAReuse(t *testing.T) {
+	s, pool := freshStore(t)
+	ctx := context.Background()
+	first, obj := finalVerifyingFixture(t, s)
+	authority, err := s.BeginVerificationWrite(ctx, first.ID, obj.FinalKey, obj.SanitizedSHA256, newUUIDv4must(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RecordVerifiedGuarded(ctx, first.ID, obj, authority); err != nil {
+		t.Fatal(err)
+	}
+	output := func() (row string) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT f::text FROM evidence_final_outputs f WHERE final_key=$1`, obj.FinalKey).Scan(&row); err != nil {
+			t.Fatal(err)
+		}
+		return row
+	}
+	const lease = `lease_nonce=gen_random_uuid(),lease_until=now()+interval '30 seconds'`
+	for name, set := range map[string]string{
+		"stored":                 `state='READY'`,
+		"stored, close to purge": `state='READY',deadline_at=now()+interval '90 minutes'`,
+		"stored, past deadline":  `state='READY',deadline_at=now()-interval '1 minute'`,
+		"waiting for its write":  `state='PENDING'`,
+		"being written":          `state='WRITING',` + lease,
+		"being deleted":          `state='PURGING',` + lease,
+		"already deleted":        `state='PURGED',purged_at=now(),deadline_at=now()-interval '1 minute'`,
+	} {
+		if _, err := pool.Exec(ctx, `UPDATE evidence_final_outputs SET state='READY',purged_at=NULL,lease_nonce=NULL,lease_until=NULL,deadline_at=$2 WHERE final_key=$1`, obj.FinalKey, first.CreatedAt.Add(application.CopyRetention)); err != nil {
+			t.Fatal(name, err)
+		}
+		if _, err := pool.Exec(ctx, `UPDATE evidence_final_outputs SET `+set+` WHERE final_key=$1`, obj.FinalKey); err != nil {
+			t.Fatal(name, err)
+		}
+		before := output()
+		second, _ := finalVerifyingFixture(t, s)
+		got, err := s.BeginVerificationWrite(ctx, second.ID, obj.FinalKey, obj.SanitizedSHA256, newUUIDv4must(t))
+		if err != nil || !got.Reused || got.Nonce != "" {
+			t.Errorf("%s: want a repeated photo, got %+v, %v", name, got, err)
+			continue
+		}
+		if err := s.RecordRejected(ctx, second.ID, []string{application.ReasonDuplicatePhoto}); err != nil {
+			t.Error(name, err)
+		}
+		if settled, err := s.Session(ctx, second.ID); err != nil || settled.Status != domain.StateRejected {
+			t.Errorf("%s: second session %s, %v", name, settled.Status, err)
+		}
+		if after := output(); after != before {
+			t.Errorf("%s: the first copy changed\n%s\n%s", name, before, after)
+		}
+	}
+	// The deletion of the first copy opens no second write, not even to its own session.
+	if _, err := pool.Exec(ctx, `UPDATE evidence_final_outputs SET state='PURGED',lease_nonce=NULL,lease_until=NULL,purged_at=now(),deadline_at=$2 WHERE final_key=$1`, obj.FinalKey, first.CreatedAt.Add(application.CopyRetention)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE evidence_sessions SET status='VERIFYING' WHERE id=$1`, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.BeginVerificationWrite(ctx, first.ID, obj.FinalKey, obj.SanitizedSHA256, newUUIDv4must(t)); !errors.Is(err, domain.ErrBadTransition) {
+		t.Errorf("same session after the deletion: %+v, %v", got, err)
+	}
+	// The refusal ends with the registry record, not with the hashes of the photo.
+	for _, step := range []struct {
+		remove string
+		reused bool
+	}{
+		{`DELETE FROM evidence_objects WHERE final_key=$1`, true},
+		{`DELETE FROM evidence_final_outputs WHERE final_key=$1`, false},
+	} {
+		if _, err := pool.Exec(ctx, step.remove, obj.FinalKey); err != nil {
+			t.Fatal(err)
+		}
+		second, _ := finalVerifyingFixture(t, s)
+		got, err := s.BeginVerificationWrite(ctx, second.ID, obj.FinalKey, obj.SanitizedSHA256, newUUIDv4must(t))
+		if err != nil || got.Reused != step.reused || (got.Nonce == "") != step.reused {
+			t.Errorf("after %s: %+v, %v", step.remove, got, err)
+		}
+	}
+}
+
 func TestFinalOutputUpgradeInventoriesLegacyCopies(t *testing.T) {
 	before := fstest.MapFS{}
 	target := fstest.MapFS{}

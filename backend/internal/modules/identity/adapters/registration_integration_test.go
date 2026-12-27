@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -170,6 +171,38 @@ func jwkCoords(t *testing.T, priv *ecdsa.PrivateKey) (string, string) {
 	}
 	enc := base64.RawURLEncoding.EncodeToString
 	return enc(raw[1:33]), enc(raw[33:65])
+}
+
+// A key is registered only in the canonical spelling of its coordinates, so the
+// stored JWK is always valid JSON and the same key never becomes two people.
+func TestRegisterRefusesAnotherSpellingOfAKey(t *testing.T) {
+	reg := freshRegistrar(t)
+	ctx := context.Background()
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+	priv, x, y := testKey(t)
+	last := len(x) - 1
+	for name, spelled := range map[string]string{
+		"unused bits": x[:last] + string(alphabet[strings.IndexByte(alphabet, x[last])+1]),
+		"line feed":   x[:last] + "\n" + x[last:],
+	} {
+		fp := fingerprintOf(t, spelled, y)
+		ch, err := reg.IssueChallenge(ctx, fp, domain.PurposeRegister)
+		if err != nil {
+			t.Fatalf("%s: challenge: %v", name, err)
+		}
+		req := prove(t, priv, ch, fp, nil)
+		req.JWKX = spelled
+		if _, err := reg.Register(ctx, req); !errors.Is(err, domain.ErrProofRequired) {
+			t.Errorf("%s: want proof required, got %v", name, err)
+		}
+	}
+	var keys, contributors int
+	if err := reg.pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM identity_keys), (SELECT count(*) FROM identity_contributors)`).Scan(&keys, &contributors); err != nil {
+		t.Fatal(err)
+	}
+	if keys != 0 || contributors != 0 {
+		t.Errorf("a refused key must store nothing, got %d keys and %d contributors", keys, contributors)
+	}
 }
 
 func TestRegisterHappyPath(t *testing.T) {

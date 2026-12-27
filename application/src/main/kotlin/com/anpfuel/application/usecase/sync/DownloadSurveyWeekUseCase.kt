@@ -29,6 +29,11 @@ class DownloadSurveyWeekUseCase(
     suspend operator fun invoke(
         catalogEntry: SurveyWeekCatalogEntry,
     ): DownloadSurveyWeekResult {
+        // B-BR-APP-SURVEY-04: a week that brings nothing to the phone was not downloaded.
+        if (catalogEntry.summaryUrl == null && !syncPriceTablesUseCase.mayHaveStations(catalogEntry.surveyWeek)) {
+            return DownloadSurveyWeekResult.Failed(AppError.StationDetailNotSynced)
+        }
+
         return try {
             val syncResult = syncPriceTablesUseCase(
                 source = SyncRequestSource.MANUAL,

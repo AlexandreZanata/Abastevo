@@ -181,7 +181,7 @@ fun LazyListScope.stationFeedbackItems(
             if (state.stale) {
                 item(key = FeedbackListKeys.STALE_NOTE) {
                     Text(
-                        text = stringResource(R.string.server_station_cached),
+                        text = stringResource(R.string.server_station_cached) + state.cachedDate?.let { " · $it" }.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -227,7 +227,7 @@ fun LazyListScope.stationFeedbackItems(
             item(key = FeedbackListKeys.STATE) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = stringResource(R.string.station_feedback_queued),
+                        text = stringResource(if (state.op.durable) R.string.station_feedback_queued else R.string.station_page_feedback_queued),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     TextButton(onClick = onRetry) {

@@ -4,7 +4,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 /**
- * Parsed row from the POSTOS REVENDEDORES sheet of a station detail XLSX file.
+ * Parsed row from a sheet of stations of a station detail XLSX file. A date or a price that cannot be read is null.
  */
 data class StationPriceRow(
     val cnpj: String,
@@ -20,6 +20,8 @@ data class StationPriceRow(
     val brand: String?,
     val productLabel: String,
     val unit: String?,
-    val price: BigDecimal,
+    val price: BigDecimal?,
     val collectedAt: LocalDate?,
+    /** The other reading of a date written as text, with the month before the day. */
+    val collectedMonthFirst: LocalDate? = null,
 )

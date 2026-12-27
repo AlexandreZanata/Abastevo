@@ -106,7 +106,8 @@ func Policy(action Action) access.Policy {
 // CheckRequesterTx re-evaluates a recorded requester without a session for
 // the worker: active account, the same ACTIVE membership, a root that accepts
 // work and current roles covering rpt.export.run and the kind's read
-// permission; lost authority is ErrRightsLost.
+// permission; lost authority is ErrRightsLost. A kind that also needs a second
+// permission has each of them checked, one call each.
 type Authority interface {
 	CheckExportTx(context.Context, pgx.Tx, kernel.OrgScope, Actor, string, Action) error
 	CheckDataTx(context.Context, pgx.Tx, kernel.OrgScope, Actor, string, permissions.Permission) error
@@ -124,6 +125,13 @@ func ExportableRead(permission permissions.Permission) bool {
 	}
 	parts := strings.Split(string(permission), ".")
 	return len(parts) == 3 && parts[0] != "gps" && parts[2] == "read"
+}
+
+// ExportableSecond reports the only permission a kind may ask for besides its
+// read permission: the one that keeps the complete company export with those
+// who manage the company settings (BR-RPT-012).
+func ExportableSecond(permission permissions.Permission) bool {
+	return permission == "org.settings.manage"
 }
 
 // ProduceInput is what a format reads: the scope, the recorded requester
@@ -161,15 +169,50 @@ type FormatAdmission interface {
 	CheckInputsTx(context.Context, pgx.Tx, kernel.OrgScope, []byte) error
 }
 
+// FormatSecondPermission is implemented by formats whose file holds more than
+// their read permission stands for. A non-empty key is required together with
+// the read permission at the request, every worker attempt and every delivery,
+// and the owners are told of each request (BR-RPT-012).
+type FormatSecondPermission interface {
+	SecondPermission() permissions.Permission
+}
+
+func secondPermission(format Format) permissions.Permission {
+	if second, ok := format.(FormatSecondPermission); ok {
+		return second.SecondPermission()
+	}
+	return ""
+}
+
+// DataPermissions lists what a kind needs besides rpt.export.run, the read
+// permission first.
+func DataPermissions(format Format) []permissions.Permission {
+	return dataPermissions(format.ReadPermission(), secondPermission(format))
+}
+
+func dataPermissions(read, second permissions.Permission) []permissions.Permission {
+	if read == "" {
+		return nil
+	}
+	if second == "" {
+		return []permissions.Permission{read}
+	}
+	return []permissions.Permission{read, second}
+}
+
 // Registry is the closed set of admitted formats.
 type Registry struct{ formats map[string]Format }
 
 // NewRegistry admits each format once, with a valid kind, an exportable read
-// permission, a media type and ceilings within the infrastructure ceilings.
+// permission, no second permission outside the closed one, a media type and
+// ceilings within the infrastructure ceilings.
 func NewRegistry(formats ...Format) (Registry, error) {
 	r := Registry{formats: make(map[string]Format, len(formats))}
 	for _, f := range formats {
 		if unavailable(f) || !domain.ValidKind(f.Kind()) || !ExportableRead(f.ReadPermission()) || !domain.ValidMediaType(f.MediaType()) || f.Limits().Validate() != nil {
+			return Registry{}, domain.ErrInvalid
+		}
+		if second := secondPermission(f); second != "" && !ExportableSecond(second) {
 			return Registry{}, domain.ErrInvalid
 		}
 		if _, duplicate := r.formats[f.Kind()]; duplicate {

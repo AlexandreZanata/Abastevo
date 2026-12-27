@@ -150,6 +150,7 @@ private const val MARKERS_LOST_MILLIS = 5_000L
 internal fun MissionsMapScreen(
     discovery: MapDiscoveryViewModel,
     mapReady: Boolean,
+    mapStartupFailed: Boolean,
     onNavigate: (String) -> Unit,
     onBack: () -> Unit,
     onInformPrice: (String?) -> Unit,
@@ -223,6 +224,7 @@ internal fun MissionsMapScreen(
     MissionsMapContent(
         state = state,
         mapReady = mapReady,
+        mapStartupFailed = mapStartupFailed,
         markersLost = lost && mapReady,
         actions = MissionsMapActions(
             onBack = onBack,
@@ -267,6 +269,7 @@ internal fun MissionsMapContent(
     state: MissionsMapUiState,
     mapReady: Boolean,
     actions: MissionsMapActions,
+    mapStartupFailed: Boolean = false,
     markersLost: Boolean = false,
     layers: MissionsMapLayers = MissionsMapLayers(),
     onVisibleMap: (IntRect, IntSize) -> Unit = { _, _ -> },
@@ -282,10 +285,10 @@ internal fun MissionsMapContent(
     }
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().onSizeChanged { surface = it }) {
-        if (!mapReady) {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-        } else {
+        if (mapReady) {
             markers()
+        } else if (!mapStartupFailed) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         }
         MapEdge(layers, markersLost, actions.onShowMarkers, bottom = with(density) { sheet.toDp() }, top = with(density) { bar.toDp() })
         Surface(

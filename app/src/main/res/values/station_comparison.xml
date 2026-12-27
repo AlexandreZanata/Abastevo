@@ -1,0 +1,17 @@
+<resources>
+    <string name="anp_comparison_compare">Compare with the city</string>
+    <string name="anp_comparison_source">Source: ANP</string>
+    <string name="anp_comparison_missing">No ANP survey for this fuel here in the last year.</string>
+    <string name="anp_comparison_few">Too few observations</string>
+    <string name="anp_comparison_locked">Analysis requires Premium. Price history stays free.</string>
+    <string name="anp_comparison_offline">Could not load. Check your connection.</string>
+    <string name="anp_comparison_low">Minimum</string>
+    <string name="anp_comparison_high">Maximum</string>
+    <string name="anp_comparison_mean">City average</string>
+    <string name="anp_comparison_station">Station</string>
+    <string name="anp_comparison_week">Survey week starting</string>
+    <string name="anp_comparison_weeks">weeks</string>
+    <string name="anp_comparison_difference">Station minus city, on average</string>
+    <string name="anp_comparison_trend">City change</string>
+    <string name="anp_comparison_sample">Stations surveyed in the city</string>
+</resources>

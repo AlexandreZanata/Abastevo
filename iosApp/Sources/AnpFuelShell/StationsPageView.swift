@@ -36,7 +36,7 @@ struct StationsPageView: View {
 
     private var scope: Scope {
         Scope(
-            owner: app.mapLocationRequest, city: app.selectedMunicipality, week: anp.displayWeek?.id,
+            owner: app.mapLocationRequest, city: app.selectedMunicipality, week: anp.stationWeek?.id,
             radius: NearbySurveyRule.radii.contains(radius) ? radius : 3,
             offline: app.isOfflineSimulation || app.snapshot.apiEnvironment == .preview
         )
@@ -44,8 +44,8 @@ struct StationsPageView: View {
 
     /// The ANP rows of the city, and those that answer the search. None while the page shows a prompt instead.
     private var survey: (all: [AnpStationWeekPrice], matching: [AnpStationWeekPrice]) {
-        guard let city = scope.city, anp.displayManifest != nil, !anp.needsStationDetail, !anp.readingStations else { return ([], []) }
-        let rows = NearbySurveyRule.prices(anp.displayStations, city: city, product: product)
+        guard let city = scope.city, anp.stationWeek != nil, !anp.needsStationDetail, !anp.readingStations else { return ([], []) }
+        let rows = NearbySurveyRule.prices(anp.listedStations, city: city, product: product)
         return (rows, NearbySurveyRule.filtered(rows, query: query))
     }
 
@@ -56,6 +56,12 @@ struct StationsPageView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if app.isOfflineSimulation || !connection.isOnline {
                         StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
+                    }
+                    if let awaited = anp.awaitedWeek, let shown = anp.stationWeek, !anp.needsStationDetail {
+                        SurveyWeekNotice(text: String(
+                            format: String(localized: "android.stations_awaited_week"),
+                            AnpWeekText.compact(awaited), AnpWeekText.compact(shown)
+                        ))
                     }
                     Text(String(localized: "android.history_fuel_product_label"))
                         .font(.titleSmall)
@@ -86,7 +92,7 @@ struct StationsPageView: View {
                     PageBackButton { dismiss() }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    PageWeekChip(anp: anp) { showWeeks = true }
+                    PageWeekChip(anp: anp, week: anp.stationWeek) { showWeeks = true }
                 }
             }
         }
@@ -101,7 +107,7 @@ struct StationsPageView: View {
         .onChange(of: app.currentAccountIdOrNil) { old, new in
             if !AccountChange.keepsWork(from: old, to: new) { details = nil }
         }
-        .onChange(of: anp.displayStations) { _, _ in cancelLookup() }
+        .onChange(of: anp.listedStations) { _, _ in cancelLookup() }
         .onChange(of: phase) { _, state in if state == .background { cancelLookup() } }
         .onAppear { connection.start() }
         .onDisappear {
@@ -142,7 +148,7 @@ struct StationsPageView: View {
 
     @ViewBuilder
     private func official(_ city: Municipality, all: [AnpStationWeekPrice], matching: [AnpStationWeekPrice]) -> some View {
-        if anp.displayManifest == nil {
+        if anp.stationWeek == nil {
             if anp.firstSurvey.holdsCityChoice {
                 FirstSurveyStatus(survey: anp.firstSurvey, retry: { anp.firstRun.retry() }, chooseWeek: { showWeeks = true })
             } else {
@@ -239,7 +245,7 @@ struct StationsPageView: View {
         guard let city = context.city, context.owner != nil, !Task.isCancelled else { return }
         defer { if pending == token { pending = nil } }
         issue = nil
-        let rows = NearbySurveyRule.prices(anp.displayStations, city: city, product: product)
+        let rows = NearbySurveyRule.prices(anp.listedStations, city: city, product: product)
         let unavailable = String(localized: "android.stations_nearest_failed")
         var matches: [(AnpStationWeekPrice, StationRecord)] = []
         for row in NearbySurveyRule.candidates(rows) {

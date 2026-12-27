@@ -35,7 +35,7 @@ var ErrWatchConflict = errors.New("orgdata: conflicting watch")
 func WatchAuditDefinitions() []audit.Definition {
 	return []audit.Definition{
 		{TargetType: watchTarget, Action: watchCreate},
-		{TargetType: watchTarget, Action: watchDisable},
+		{TargetType: watchTarget, Action: watchDisable, Reasons: []string{audit.WatchRetiredReason}},
 		{TargetType: watchTarget, Action: watchObserve},
 	}
 }

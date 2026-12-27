@@ -122,6 +122,9 @@ func parseEnforcementManifest(raw []byte, identity InputIdentity) (enforcementMa
 	if *c.Input != *c.Accepted+*c.Duplicates+*c.Quarantined {
 		return m, refused("enforcement loss accounting")
 	}
+	if *c.Input == 0 {
+		return m, refused("enforcement workbook without rows")
+	}
 	if len(m.Outputs) != 1 {
 		return m, refused("enforcement output set")
 	}
@@ -149,7 +152,7 @@ func parseEnforcementManifest(raw []byte, identity InputIdentity) (enforcementMa
 	if s.DateSystem != "EXCEL_1900" && s.DateSystem != "EXCEL_1904" || s.DatePrecision != "DAY" {
 		return m, refused("enforcement census clock")
 	}
-	if *c.Input > 0 && (s.FirstDate == nil || s.LastDate == nil || !domain.ValidDay(*s.FirstDate) || !domain.ValidDay(*s.LastDate) || *s.FirstDate > *s.LastDate) {
+	if s.FirstDate == nil || s.LastDate == nil || !domain.ValidDay(*s.FirstDate) || !domain.ValidDay(*s.LastDate) || *s.FirstDate > *s.LastDate {
 		return m, refused("enforcement census dates")
 	}
 	return m, nil

@@ -8,6 +8,52 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AdminAuditEvent struct {
+	ID           int64              `json:"id"`
+	At           pgtype.Timestamptz `json:"at"`
+	SessionID    pgtype.UUID        `json:"session_id"`
+	Action       string             `json:"action"`
+	TargetType   string             `json:"target_type"`
+	TargetID     string             `json:"target_id"`
+	Reason       string             `json:"reason"`
+	Before       []byte             `json:"before"`
+	After        []byte             `json:"after"`
+	RequestID    string             `json:"request_id"`
+	ClientIpHash string             `json:"client_ip_hash"`
+}
+
+type AdminIdempotency struct {
+	SessionID    pgtype.UUID        `json:"session_id"`
+	Key          pgtype.UUID        `json:"key"`
+	Action       string             `json:"action"`
+	RequestHash  string             `json:"request_hash"`
+	ResponseCode pgtype.Int4        `json:"response_code"`
+	ResponseBody []byte             `json:"response_body"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
+type AdminLoginAttempt struct {
+	Scope        string             `json:"scope"`
+	Subject      string             `json:"subject"`
+	WindowStart  pgtype.Timestamptz `json:"window_start"`
+	Failures     int32              `json:"failures"`
+	BlockedUntil pgtype.Timestamptz `json:"blocked_until"`
+}
+
+type AdminSession struct {
+	ID             pgtype.UUID        `json:"id"`
+	TokenLookup    string             `json:"token_lookup"`
+	TokenSalt      string             `json:"token_salt"`
+	TokenHash      string             `json:"token_hash"`
+	CsrfSalt       string             `json:"csrf_salt"`
+	CsrfHash       string             `json:"csrf_hash"`
+	KeyFingerprint string             `json:"key_fingerprint"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	LastSeenAt     pgtype.Timestamptz `json:"last_seen_at"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	RevokedAt      pgtype.Timestamptz `json:"revoked_at"`
+}
+
 type DirectoryIdentifier struct {
 	ID               pgtype.UUID        `json:"id"`
 	StationID        pgtype.UUID        `json:"station_id"`

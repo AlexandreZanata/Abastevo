@@ -72,6 +72,7 @@ import com.anpfuel.app.ui.components.EmptyState
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.FilterChip
 import com.anpfuel.app.ui.designsystem.TextButton
+import com.anpfuel.app.ui.designsystem.fitsDialogWindow
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.application.usecase.ledger.LedgerEntryRow
 import com.anpfuel.application.usecase.ledger.LedgerEntryState
@@ -681,7 +682,7 @@ private fun LedgerEntryFormDialog(
         onDismissRequest = onDismiss,
         // Data entry needs room: near full width with a 16 dp gutter.
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = Modifier.fitsDialogWindow().fillMaxWidth().padding(horizontal = 16.dp),
         shape = MaterialTheme.shapes.extraLarge,
         title = {
             Text(

@@ -55,7 +55,7 @@ class SignOutQuestionViewModelTest {
         every { auth.rehydrate() } returns AuthFlow.AuthState.Active(PortableAuth.Session("family-1", "account-1", "access-1", "refresh-1", 1_000_900L, 4_259_200L))
         every { auth.currentKey() } returns null
         every { auth.profile() } returns AuthApiResult.Err(PortableAuth.UNAVAILABLE)
-        every { auth.logout() } returns AuthApiResult.Ok(Unit)
+        every { auth.logout("account-1") } returns AuthApiResult.Ok(Unit)
     }
     @AfterEach fun cleanup() = Dispatchers.resetMain()
 
@@ -68,12 +68,12 @@ class SignOutQuestionViewModelTest {
     }
     private fun assertStayed(vm: AuthViewModel) {
         assertEquals(AuthStep.AUTHENTICATED, vm.uiState.value.step)
-        verify(exactly = 0) { auth.logout() }
+        verify(exactly = 0) { auth.logout(any()) }
     }
     private fun assertLeft(vm: AuthViewModel) {
         assertNull(vm.signOutQuestion.value)
         assertEquals(AuthStep.ENTRY, vm.uiState.value.step)
-        verify(exactly = 1) { auth.logout() }
+        verify(exactly = 1) { auth.logout("account-1") }
     }
 
     @Test fun `without company work the account leaves at once and a double tap leaves once`() = runTest(dispatcher) {
@@ -101,6 +101,21 @@ class SignOutQuestionViewModelTest {
         assertNull(vm.signOutQuestion.value)
         assertStayed(vm)
         assertEquals(0, device.sends)
+    }
+
+    @Test fun pendingWorkCannotSendOrSignOutAsAReplacementOwner() = runTest(dispatcher) {
+        device.work = work(records = 1)
+        val vm = model()
+        vm.onLogout()
+        advanceUntilIdle()
+        val second = PortableAuth.Session("family-2", "account-2", "access-2", "refresh-2", 1_000_900L, 4_259_200L)
+        every { auth.rehydrate() } returns AuthFlow.AuthState.Active(second)
+        vm.onSignOutSend()
+        advanceUntilIdle()
+        assertEquals(0, device.sends)
+        assertStayed(vm)
+        assertNull(vm.signOutQuestion.value)
+        assertEquals(second.accountId, vm.uiState.value.accountId)
     }
 
     @Test fun `keeping the work leaves without sending`() = runTest(dispatcher) {

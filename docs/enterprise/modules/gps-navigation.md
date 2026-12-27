@@ -13,7 +13,7 @@ A company needs to tell a driver where to go, guide the driver there, know which
 3. **Track recording** — the positions travelled during an authorised trip, aligned with logbook events.
 4. **Operations view** — transmission of those positions and their display in the company panel, with honest freshness.
 
-Users: drivers (are guided, are tracked only during their own trips, see what is collected); supervisors and fleet managers (plan, follow, replay); auditors (recorded tracks only). Expected result: each trip shows its plan, the engine's estimate, the path recorded and the odometer distance as four separate facts, and nobody mistakes an old position for a current one.
+Users: drivers (are guided, are tracked only during their own trips, see what is collected); supervisors and fleet managers (plan, follow, replay). Expected result: each trip shows its plan, the engine's estimate, the path recorded and the odometer distance as four separate facts, and nobody mistakes an old position for a current one.
 
 ## 2. Scope
 
@@ -252,7 +252,7 @@ Keys from [07-permissions](../permissions.md) §7.2; roles from its §7.3 where 
 | `trip.trip.start` | Start, resume and end tracking of own trip; attach route computations to own trip; navigate | As the matrix: own trips of `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR`, `DRIVER` | A driver needs no location-read permission to be tracked |
 | `trip.trip.read` | Read the route plan, the four distances, coverage, quality, gap count and session state of a trip | As the matrix | Numbers only; no coordinates |
 | `gps.location.read_live` | Live positions of trips in scope | `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR`; `DRIVER` for own trips | Never `AUDITOR`, `FINANCE`, `APPROVER`, `OPERATIONS_STAFF` |
-| `gps.track.read` | Recorded tracks, gaps with times, replay | The above plus `AUDITOR` (recorded only) | Audited per trip opened |
+| `gps.track.read` | Recorded tracks, gaps with times, replay | The above | Audited per trip opened; never `AUDITOR` |
 | `gps.geofence.manage` | Geofences and location alert rules | Proposed: `OWNER`, `ADMIN`, `FLEET_MANAGER` | Row missing in the matrix of 07; listed as a gap |
 | `route.plan.manage` | Create and revise route plans | Proposed: the roles of `trip.mission.manage` (`OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR`) | Row missing in the matrix of 07; listed as a gap |
 | `trip.trip.review` | Record the outcome of a divergence signal | As the matrix | Not the trip's author (BR-REV-003) |
@@ -476,7 +476,7 @@ Acceptance criteria:
 7. The six rows of §10.5 produce the stated results, and the coverage example of §10.4 yields 950.
 8. A figure that needs distance uses the odometer; with no odometer and quality `PRECISE` it is labelled "por GPS"; otherwise it is `INSUFFICIENT_DATA`. Planned distance and engine estimate never enter it.
 9. The freshness examples of §10.6 hold with a controlled clock; a late batch never makes a position `CURRENT`; the panel shows collection time, last communication, accuracy and state for every position.
-10. A member without `gps.location.read_live` or `gps.track.read` gets `FORBIDDEN` with no coordinates; every permitted access writes an audit event that contains none; an auditor reads tracks and is refused live positions.
+10. A member without `gps.location.read_live` or `gps.track.read` gets `FORBIDDEN` with no coordinates; every permitted access writes an audit event that contains none; an auditor is refused both.
 11. Raw fixes past retention are unreadable with the purge job stopped, and gone after it runs; the summary remains.
 12. Phase 1 navigation opens the existing preview and guidance from a trip with tracking on and with tracking off, and changes nothing in the session.
 13. In phase 2 one location subscription serves guidance and tracking; ending guidance leaves tracking `RECORDING`; with tracking off no position is sent.

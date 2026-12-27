@@ -102,6 +102,8 @@ grep -qF 'anpfuel-pgdata-prod' "$COMPOSE_PROD" 2>/dev/null \
     || refuse "prod volume name absent"
 
 # --- Edge rules (mirror of the infra gate; security-relevant subset) ---
+# Only the Compose edge. The files of the servers have other rules and real tests:
+# infra/caddy/host/test_host_edge.py and business-web/tests/caddy.py.
 if [[ -f "$CADDYFILE" ]]; then
     grep -qE '^[[:space:]]*admin off' "$CADDYFILE" || refuse "caddy admin not off"
     grep -qE '^[[:space:]]*tls \{' "$CADDYFILE" || refuse "caddy TLS block missing"

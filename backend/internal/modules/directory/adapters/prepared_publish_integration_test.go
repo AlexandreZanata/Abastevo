@@ -100,6 +100,32 @@ func TestPreparedPublicationThroughHTTPAndProfiles(t *testing.T) {
 	if doc["has_badge"] != false || doc["location_quality"] != "unknown" {
 		t.Fatalf("unearned trust %+v", doc)
 	}
+	// Every edition confirms the locality of every station; only a different one
+	// is written.
+	version := func() (row string) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, "SELECT xmin::text FROM directory_stations WHERE id=$1::uuid", stationID).Scan(&row); err != nil {
+			t.Fatal(err)
+		}
+		return row
+	}
+	before := version()
+	if err := canon.SetInitialLocality(ctx, stationID, "3550308", "SP"); err != nil {
+		t.Fatal(err)
+	}
+	if version() != before {
+		t.Error("an equal locality wrote the station again")
+	}
+	if _, err := pool.Exec(ctx, "UPDATE directory_stations SET locality_survey_start='2026-01-04' WHERE id=$1::uuid", stationID); err != nil {
+		t.Fatal(err)
+	}
+	if err := canon.SetInitialLocality(ctx, stationID, "3550308", "SP"); err != nil {
+		t.Fatal(err)
+	}
+	var surveyed bool
+	if err := pool.QueryRow(ctx, "SELECT locality_survey_start IS NOT NULL FROM directory_stations WHERE id=$1::uuid", stationID).Scan(&surveyed); err != nil || surveyed {
+		t.Fatal("the source did not take over the locality of the survey", err)
+	}
 	// B-BR-SYNC05: a locality curated away from every published source
 	// assertion is never overwritten by a conflicting source value.
 	if _, err := pool.Exec(ctx, "UPDATE directory_stations SET municipality_code='3509502', state='SP' WHERE id=$1::uuid", stationID); err != nil {

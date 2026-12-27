@@ -7,7 +7,7 @@ use station_prep::road::network::RoadNetwork;
 use station_prep::road::operators::{build_operators, operator_table, OperatorSources};
 use station_prep::road::tariffs::{parse_tariff_page, OperatorTariff};
 use station_prep::road::text::decode;
-use station_prep::road::tolls::{build_tolls, TollSources};
+use station_prep::road::tolls::{build_tolls, check_fall, TollSources};
 use station_prep::road::{energy, freight, fuel_economy, graph, motor_oil};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -102,11 +102,55 @@ fn tariffs(
     Ok(found)
 }
 
+/// Inspect only the watched source. The daily check does not need an OSM extract.
+fn inspect_tariff(page: &str) -> Result<serde_json::Value> {
+    Ok(serde_json::to_value(parse_tariff_page(page)?)?)
+}
+
+fn read_floor(raw: &mut Raw, run: &Run) -> Result<freight::FreightFloor> {
+    Ok(freight::parse_freight_act(
+        &raw.text("freight_act.html")?,
+        &run.freight_act,
+        &run.freight_act_date,
+        &run.freight_effective_from,
+        &run.freight_url,
+    )?)
+}
+
+fn inspect(kind: &str, path: &str, args: &[String]) -> Result<()> {
+    let mut raw = Raw {
+        dir: PathBuf::from(path),
+        seen: BTreeMap::new(),
+    };
+    let value = match (kind, args) {
+        ("tariff", []) => inspect_tariff(&decode(&std::fs::read(path)?))?,
+        ("freight", []) => {
+            let run: Run = serde_json::from_slice(&raw.bytes("run.json")?)?;
+            serde_json::to_value(read_floor(&mut raw, &run)?)?
+        }
+        ("flag", [date]) => serde_json::to_value(energy::flag_in_force(
+            &raw.text("aneel_flags.csv")?,
+            &raw.text("aneel_flag_values.csv")?,
+            date,
+        )?)?,
+        _ => return Err("expected tariff FILE, freight RAW_DIR or flag RAW_DIR DATE".into()),
+    };
+    println!("{value}");
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
-    let [_, raw_dir, network, out, threads] = args.as_slice() else {
-        return Err("usage: prepare_road_costs RAW_DIR NETWORK_FILE NEW_OUTPUT_DIR THREADS".into());
+    if let [_, option, kind, path, rest @ ..] = args.as_slice() {
+        if option == "--inspect" {
+            return inspect(kind, path, rest);
+        }
+    }
+    let [_, raw_dir, network, stored, out, threads] = args.as_slice() else {
+        return Err("usage: prepare_road_costs RAW_DIR NETWORK_FILE STORED_SNAPSHOT_DIR NEW_OUTPUT_DIR THREADS".into());
     };
+    let stored_tolls = std::fs::read_to_string(Path::new(stored).join("tolls.json"))
+        .map_err(|error| format!("stored snapshot: {error}"))?;
     let out = Path::new(out);
     std::fs::create_dir(out)?;
     let threads: usize = threads.parse()?;
@@ -118,13 +162,7 @@ fn main() -> Result<()> {
     let today = run.generated_on.as_str();
     let mut files: BTreeMap<&str, Vec<u8>> = BTreeMap::new();
 
-    let floor = freight::parse_freight_act(
-        &raw.text("freight_act.html")?,
-        &run.freight_act,
-        &run.freight_act_date,
-        &run.freight_effective_from,
-        &run.freight_url,
-    )?;
+    let floor = read_floor(&mut raw, &run)?;
     files.insert("freight-floor.json", lines(&floor, &["tables"])?);
     let (economy, economy_counts) = fuel_economy::parse_fuel_economy(
         &raw.text("pbev_2026.txt")?,
@@ -178,6 +216,7 @@ fn main() -> Result<()> {
         },
         today,
     )?;
+    check_fall(&stored_tolls, catalog.tolls.len())?;
     files.insert("tolls.json", lines(&catalog, &["tolls"])?);
     let operators = build_operators(
         &table,
@@ -256,4 +295,19 @@ fn main() -> Result<()> {
         )?
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inspection_reads_the_same_tariff_as_the_snapshot() {
+        let head = "<p>Atualizado em 05/11/2026</p><table><tr><td>1</td><td>Automóvel</td><td>2</td><td>Simples</td><td>1,0</td>";
+        let page = format!("{head}<td>14,70</td></tr></table>");
+        let parsed = inspect_tariff(&page).unwrap();
+        assert_eq!(parsed["date"], "2026-11-05");
+        assert_eq!(parsed["uniform"]["car"], 1470);
+        assert!(inspect_tariff("<table>broken</table>").is_err());
+    }
 }

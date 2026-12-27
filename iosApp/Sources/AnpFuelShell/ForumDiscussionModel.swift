@@ -452,14 +452,21 @@ final class ForumDiscussionModel: ObservableObject {
 
     /// Android `ForumTopicFormViewModel.submit` in edit mode: the owner revision guards the change.
     func editTopic(_ draft: ForumTopicDraft, host: AppStateViewModel) async -> Bool {
-        guard post.kind == .topic, let owned = ownTopic, draft.isValid else { return false }
+        guard draft.isValid else { return false }
+        guard post.kind == .topic, let owned = ownTopic, !hidePost else {
+            actionNotice = String(localized: "android.forum_topic_not_found")
+            return false
+        }
         let intent = ForumCommand.editTopic(topicId: post.id, revision: owned.receipt.revision, draft: draft)
         return await submit(intent, host: host)
     }
 
     /// Android `ForumTopicFormViewModel.executeRemove` with `RemoveForumTopicUseCase`.
     func removeTopic(host: AppStateViewModel) async -> Bool {
-        guard post.kind == .topic, let owned = ownTopic else { return false }
+        guard post.kind == .topic, let owned = ownTopic, !hidePost else {
+            actionNotice = String(localized: "android.forum_topic_not_found")
+            return false
+        }
         return await submit(.removeTopic(topicId: post.id, revision: owned.receipt.revision), host: host)
     }
 
@@ -554,7 +561,8 @@ final class ForumDiscussionModel: ObservableObject {
             }
             pending = command.keptAfterFailure(error, now: .now)
             if command.needsReload(after: error) { pendingNeedsReview = true }
-            actionNotice = ForumFeedback.describe(error)
+            actionNotice = intent.topicUnavailable(after: error)
+                ? String(localized: "android.forum_topic_not_found") : ForumFeedback.describe(error)
             return false
         }
     }

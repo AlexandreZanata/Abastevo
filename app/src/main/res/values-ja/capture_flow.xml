@@ -13,5 +13,6 @@
     <string name="capture_gps_live">選択中は位置情報が更新されます。</string>
     <string name="capture_search_short">2文字以上入力してください。</string>
     <string name="capture_retry_shot">接続を確認して撮影し直してください。</string>
-    <string name="capture_station_none">周辺にスタンドはありません。名前で検索するか、市内の一覧から選択してください。</string>
+    <string name="capture_station_none_title">近くにスタンドがありません</string>
+    <string name="capture_station_none_body">名前で検索するか、下の一覧から選んでください。</string>
 </resources>

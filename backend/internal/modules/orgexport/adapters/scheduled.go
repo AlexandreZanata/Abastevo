@@ -31,7 +31,7 @@ func (s *Store) QueueTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, r
 		return domain.ErrInvalid
 	}
 	org := scope.OrgID().String()
-	if err := s.Authority.CheckRequesterTx(ctx, tx, scope, requester, c.Kind(), c.ReadPermission()); err != nil {
+	if err := s.checkRequester(ctx, tx, scope, requester, c.Kind(), c.DataPermissions()); err != nil {
 		return storeError(ctx, err)
 	}
 	queries := q.New(tx)
@@ -58,6 +58,9 @@ func (s *Store) QueueTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, r
 	})
 	if err == nil && repeated {
 		err = app.ErrOperationReused
+	}
+	if err == nil {
+		err = s.announce(ctx, tx, scope, exportID, c)
 	}
 	return storeError(ctx, err)
 }

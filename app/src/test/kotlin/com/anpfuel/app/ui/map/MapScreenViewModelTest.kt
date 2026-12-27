@@ -1,8 +1,15 @@
 package com.anpfuel.app.ui.map
 
+import com.anpfuel.application.usecase.price.GetShownSurveyWeekUseCase
+import com.anpfuel.application.usecase.price.ShownSurveyWeek
 import com.anpfuel.data.local.map.MapGenerationEntity
 import com.anpfuel.data.local.map.MapPackageEntity
 import com.anpfuel.data.map.MapPackageStore
+import com.anpfuel.domain.model.UserPreferences
+import com.anpfuel.domain.repository.UserPreferencesRepository
+import com.anpfuel.domain.valueobject.SurveyWeek
+import io.mockk.coEvery
+import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -57,6 +64,19 @@ class MapScreenViewModelTest {
         assertEquals(MapPriceSource.COMMUNITY, vm.ui.value.source)
         vm.selectSource(MapPriceSource.ANP)
         assertEquals(MapPriceSource.ANP, vm.ui.value.source)
+    }
+
+    @Test fun `the map asks for a week that the phone has`() = runTest {
+        val refused = SurveyWeek.fromIsoDates("2026-06-14", "2026-06-20")
+        val preferences = mockk<UserPreferencesRepository>()
+        coEvery { preferences.getPreferences() } returns UserPreferences(activeSurveyWeek = refused)
+        val shownWeek = mockk<GetShownSurveyWeekUseCase>()
+        coEvery { shownWeek() } returns ShownSurveyWeek(SurveyWeek.fromIsoDates("2026-06-07", "2026-06-13"))
+
+        val vm = MapScreenViewModel(store(), null, preferences, null, null, shownWeek)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("2026-06-07..2026-06-13", vm.ui.value.selectedSurveyPeriod)
     }
 
     @Test fun `retry clears error`() = runTest {

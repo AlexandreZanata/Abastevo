@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.data.local.AnpFuelDatabase
+import com.anpfuel.domain.map.saved.SavedBounds
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -104,6 +105,19 @@ class TripRecordingServiceDeviceTest {
         assertTrue("no recording row may exist", rows("SELECT trip_id FROM map_saved_trip").isEmpty())
     }
 
+    @Test fun locationGrantedButNotificationsDeniedDoesNotStartRecording() {
+        assumeTrue("requires notification runtime permission", Build.VERSION.SDK_INT >= 33)
+        assumeTrue("host grants precise location", granted())
+        assumeTrue("host revokes notifications", ContextCompat.checkSelfPermission(
+            context, Manifest.permission.POST_NOTIFICATIONS,
+        ) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+        mockGps()
+        ContextCompat.startForegroundService(context, TripRecordingService.startIntent(context, "Trip"))
+        waitFor("notifications refusal") { TripRecordingServiceState.state.value.error == "notification-blocked" }
+        assertFalse(TripRecordingServiceState.state.value.active)
+        assertTrue(rows("SELECT trip_id FROM map_saved_trip").isEmpty())
+    }
+
     @Test fun explicitRecordingKeepsOnlyGoodSpacedFixesAndSavesOnStop() {
         assumeTrue("host grants ACCESS_FINE_LOCATION", granted())
         shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
@@ -150,6 +164,47 @@ class TripRecordingServiceDeviceTest {
     private fun isServiceRunning(): Boolean {
         val manager = context.getSystemService(android.app.ActivityManager::class.java)
         return manager.getRunningServices(100).any { it.service.className == TripRecordingService::class.java.name }
+    }
+
+    @Test fun replacementRecordingDoesNotInheritActiveGps() {
+        assumeTrue("host grants ACCESS_FINE_LOCATION", granted())
+        if (Build.VERSION.SDK_INT >= 33) shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
+        mockGps()
+        ContextCompat.startForegroundService(context, TripRecordingService.startIntent(context, "Trip"))
+        waitFor("recording active") { TripRecordingServiceState.state.value.active }
+        // Replace an empty recording while the original service still has a live subscription.
+        sql("UPDATE map_saved_trip SET trip_id = 'replacement' WHERE state = 'RECORDING'")
+        val current = "SELECT state, point_count FROM map_saved_trip WHERE trip_id = 'replacement'"
+        val emptyRecording = listOf("RECORDING", "0")
+        assertEquals(emptyRecording, rows(current).single())
+        push(-25.0)
+        waitFor("callback handled") {
+            val state = TripRecordingServiceState.state.value
+            !state.active || state.points > 0
+        }
+        assertEquals(emptyRecording, rows(current).single())
+        waitFor("GPS released") { !TripRecordingServiceState.state.value.active && !isServiceRunning() }
+        assertTrue(rows("SELECT seq FROM map_saved_trip_point").isEmpty())
+    }
+
+    @Test fun theLastPossiblePointSavesTheTripAndReleasesGps() {
+        assumeTrue("host grants ACCESS_FINE_LOCATION", granted())
+        if (Build.VERSION.SDK_INT >= 33) shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
+        mockGps()
+        ContextCompat.startForegroundService(context, TripRecordingService.startIntent(context, "Longo"))
+        waitFor("recording active") { TripRecordingServiceState.state.value.active }
+        val before = SavedBounds.MAX_POINTS_PER_TRIP - 1
+        sql(
+            "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ${before - 1}) " +
+                "INSERT INTO map_saved_trip_point (owner_account, origin, trip_id, seq, lat_micro, lon_micro, elevation_cm, time_millis) " +
+                "SELECT t.owner_account, t.origin, t.trip_id, i, -26000000 + i, -49000000, NULL, NULL FROM n, map_saved_trip t WHERE t.state = 'RECORDING'",
+        )
+        sql("UPDATE map_saved_trip SET point_count = $before WHERE state = 'RECORDING'")
+        push(-25.0)
+        waitFor("recording ended by itself") { TripRecordingServiceState.state.value.error == TripRecordingService.FULL }
+        assertFalse(TripRecordingServiceState.state.value.active)
+        assertEquals(listOf("COMPLETE", SavedBounds.MAX_POINTS_PER_TRIP.toString()), rows("SELECT state, point_count FROM map_saved_trip").single())
+        waitFor("service stopped") { !isServiceRunning() }
     }
 
     @Test fun discardRemovesTheRecordingAndSavesNothing() {

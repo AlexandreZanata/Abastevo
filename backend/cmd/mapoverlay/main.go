@@ -11,12 +11,13 @@ import (
 	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/mapdata"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
 	output := flag.String("output", "", "static overlay root (required)")
-	dsn := flag.String("dsn", os.Getenv("ANPFUEL_DATABASE_URL"), "postgres DSN (or ANPFUEL_DATABASE_URL)")
+	dsn := database.DSNFlag(flag.CommandLine)
 	flag.Parse()
 	if *output == "" {
 		fmt.Fprintln(os.Stderr, "mapoverlay: --output is required")

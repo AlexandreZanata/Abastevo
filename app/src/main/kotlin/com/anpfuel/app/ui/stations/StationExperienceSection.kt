@@ -64,8 +64,17 @@ internal fun StationExperienceSection(
         ratings.prepare(stationId, fuelWire, accountId); ratings.loadStats()
         comments.prepare(stationId, fuelWire, accountId); comments.loadFirstPage()
     }
+    LaunchedEffect(comments) { comments.observeReconnect() }
     LaunchedEffect(commentState) {
-        when (commentState) {
+        val loaded = commentState as? FeedbackUiState.Loaded
+        reportTarget = reportTarget?.takeIf { selected -> loaded?.items?.any { it.id == selected.id && it.revision == selected.revision } == true }
+        when (val current = commentState) {
+            is FeedbackUiState.Queued -> if (current.op.durable) {
+                commentAttempt = false
+                if (current.op.kind == SubmitFeedbackUseCase.OP_COMMENT) draft = ""
+                notice = R.string.station_feedback_queued
+                comments.loadFirstPage()
+            }
             is FeedbackUiState.Saved -> { commentAttempt = false; draft = ""; notice = R.string.station_page_write_received; comments.loadFirstPage() }
             is FeedbackUiState.Reported -> { commentAttempt = false; notice = R.string.station_page_report_received; comments.loadFirstPage() }
             is FeedbackUiState.Voted -> { commentAttempt = false; notice = R.string.station_page_write_received; comments.loadFirstPage() }
@@ -198,7 +207,8 @@ internal fun StationExperienceSection(
                         HorizontalDivider()
                     }
                 }
-                if (state.stale) Text(stringResource(R.string.server_station_cached), color = MaterialTheme.colorScheme.error)
+                if (state.stale) Text(stringResource(R.string.server_station_cached) + state.cachedDate?.let { " · $it" }.orEmpty(),
+                    color = MaterialTheme.colorScheme.error)
             }
             is FeedbackUiState.Submitting -> { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(R.string.station_page_feedback_loading)) }
             is FeedbackUiState.Queued, is FeedbackUiState.Rejected -> {

@@ -44,11 +44,25 @@ func ValidateFineSelection(raw, edition string) error {
 	return nil
 }
 
+// firstCurrentFineYear is the first file in the form that SICOM still uses.
+const firstCurrentFineYear = 2025
+
+// CurrentFineProfile says whether a period is one year of the current form. A
+// new year has it by its name only: the preparer still compares the title, the
+// year and every column of the file (B-BR-FINE-01).
+func CurrentFineProfile(period string) bool {
+	year, e := strconv.Atoi(period)
+	return e == nil && year >= firstCurrentFineYear && year <= 9999 && strconv.Itoa(year) == period
+}
+
 // FineResourcePeriod admits only actually verified source profiles. Filename
 // suffixes do not guess an encoding: the2021 .xlsx resource is verified CSV.
 func FineResourcePeriod(raw string) (string, error) {
-	if raw == "https://www.gov.br"+FineResourcePrefix+"multas-aplicadas-2025.csv" {
-		return "2025", nil
+	if year, e := FineURLYear(raw); e == nil {
+		period := strconv.Itoa(year)
+		if CurrentFineProfile(period) && raw == "https://www.gov.br"+FineResourcePrefix+"multas-aplicadas-"+period+".csv" {
+			return period, nil
+		}
 	}
 	for _, period := range []string{"2016-2019", "2020", "2021", "2022", "2023", "2024"} {
 		p, _ := application.HistoricalFineProfile(period)
@@ -88,7 +102,7 @@ type FineHistoryRunner FineRunner
 
 func (r FineHistoryRunner) Prepare(ctx context.Context, req FineRequest) (prepared.FineHistoryBatch, error) {
 	selection := func(raw, period string) error {
-		if period == "2025" {
+		if CurrentFineProfile(period) {
 			return refused("historical profile")
 		}
 		return ValidateFineResourceSelection(raw, period)

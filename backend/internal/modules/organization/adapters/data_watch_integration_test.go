@@ -291,4 +291,24 @@ JOIN org_notification_requests r ON (r.org_id,r.id)=(n.org_id,n.request_id) WHER
 	if err := fx.f.Admin.QueryRow(ctx, `SELECT count(*) FROM org_notification_notices WHERE org_id=$1`, org).Scan(&delivered); err != nil || delivered != 2 {
 		t.Fatalf("disabled watch changed its notices: %d %v", delivered, err)
 	}
+	// B-BR-EMP-868: the trail tells a watch its owner disabled from one the
+	// worker ended because the company was archived.
+	ended := w.ID
+	input.OperationID, input.Revision = onboardingID(t), 5
+	if w, _, err = store.CreateWatch(ctx, fx.scope, fx.actor, fx.member, input); err != nil {
+		t.Fatal(err)
+	}
+	last := nextJob()
+	if err := unitSchemaExec(t, fx, `UPDATE organizations SET state='ARCHIVED',revision=revision+1 WHERE org_id=$1`, org); err != nil {
+		t.Fatal(err)
+	}
+	if err := worker.Handle(ctx, last); err != nil {
+		t.Fatal("watch of an archived company did not end", err)
+	}
+	for id, want := range map[string]string{ended: "", w.ID: audit.WatchRetiredReason} {
+		var reason string
+		if err := fx.f.Admin.QueryRow(ctx, `SELECT reason_code FROM org_audit_events WHERE org_id=$1 AND target_id=$2 AND action='data.watch.disable'`, org, id).Scan(&reason); err != nil || reason != want {
+			t.Fatalf("end of a watch recorded with %q, want %q: %v", reason, want, err)
+		}
+	}
 }

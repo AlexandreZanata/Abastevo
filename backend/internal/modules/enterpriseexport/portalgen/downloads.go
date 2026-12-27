@@ -127,6 +127,9 @@ func (g *generator) writeDownloads(snapshot enterpriseexport.Snapshot, latest *e
 	}
 	stationRows := make([][]string, 0, len(stations))
 	for _, station := range sortedStations(stations) {
+		if !station.Listed() {
+			continue
+		}
 		stationRows = append(stationRows, []string{
 			station.StationID, station.DisplayName, station.CNPJ,
 			station.MunicipalityCode, strings.TrimSpace(station.Address["municipio"]),

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Policy version frozen with this aggregate shape. Changes require fixtures
@@ -28,6 +30,10 @@ const (
 	MinMilliBRL = 1
 	MaxMilliBRL = 1000000
 )
+
+// MaxQualifierBytes mirrors the kernel bound of a condition qualifier, which is
+// part of the indexed price key.
+const MaxQualifierBytes = 128
 
 // Wire vocabularies mirror kernel constants and the OpenAPI enums. A
 // cross-check test pins them together; edit both sides or neither.
@@ -158,6 +164,8 @@ func NewObservation(p Params) (Observation, PriceObserved, error) {
 		// whatever arrived (empty means pending classification downstream,
 		// never silently STANDARD).
 		qualifier = StandardQualifier
+	} else if qualifier != "" && !validQualifier(qualifier) {
+		return Observation{}, PriceObserved{}, ErrInvalidObservation
 	}
 	if p.ReceivedAt.IsZero() {
 		return Observation{}, PriceObserved{}, ErrInvalidObservation
@@ -180,4 +188,9 @@ func NewObservation(p Params) (Observation, PriceObserved, error) {
 		Freshness: freshness,
 	}
 	return obs, PriceObserved{ObservationID: obs.ID, OccurredAt: obs.ReceivedAt}, nil
+}
+
+func validQualifier(id string) bool {
+	return strings.TrimSpace(id) != "" && len(id) <= MaxQualifierBytes &&
+		utf8.ValidString(id) && !strings.ContainsFunc(id, unicode.IsControl)
 }

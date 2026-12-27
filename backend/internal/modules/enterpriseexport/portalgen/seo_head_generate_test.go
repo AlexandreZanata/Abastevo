@@ -41,10 +41,18 @@ func TestHeadContractOnEveryGeneratedPage(t *testing.T) {
 		case strings.HasPrefix(path, "es/"):
 			ogLocale = "es_419"
 		}
+		image := "/assets/brand/og-image-v1.png"
+		if slug, ok := strings.CutPrefix(route, "/precos/"); ok {
+			slug = strings.TrimSuffix(slug, "/")
+			if knownUF(strings.ToUpper(slug)) || isFuelSlug(slug) {
+				image = "/assets/social/precos-" + slug + ".png"
+			}
+		}
 		for _, want := range []string{
 			`<meta property="og:type" content="` + ogType + `">`, `<meta property="og:site_name" content="abastevo">`,
 			`<meta property="og:locale" content="` + ogLocale + `">`, `<meta property="og:url" content="` + head.Canonical + `">`,
-			`<meta property="og:image" content="` + seoSite + `/assets/brand/og-image-v1.png">`,
+			`<meta property="og:image" content="` + seoSite + image + `">`,
+			`<meta name="twitter:image" content="` + seoSite + image + `">`,
 			`rel="preload" as="font" type="font/woff2" href="/assets/fonts/manrope-latin-wght.a30ddcd3.woff2" crossorigin`,
 			`rel="preload" as="font" type="font/woff2" href="/assets/fonts/source-sans-3-latin-wght.19143dca.woff2" crossorigin`,
 			`<meta name="twitter:card" content="summary_large_image">`,

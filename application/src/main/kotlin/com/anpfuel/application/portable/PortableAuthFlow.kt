@@ -363,8 +363,11 @@ class AuthFlow(private val ports: AuthPorts) {
      * The stored key backup clears too: after logout only the
      * contributor-held copy can log back in.
      */
-    fun logout(): AuthApiResult<Unit> = ports.lock.withLock {
+    fun logout(): AuthApiResult<Unit> = logout(ports.store.load()?.accountId)
+
+    fun logout(expectedAccountId: String?): AuthApiResult<Unit> = ports.lock.withLock {
         val session = ports.store.load()
+        if (session?.accountId != expectedAccountId) return@withLock AuthApiResult.Err(OTHER_ACCOUNT)
         val cleared = clearLocalAuth()
         val result = if (session == null) AuthApiResult.Ok(Unit)
         else ports.api.revokeAll(session.familyId, session.accessToken).also { noteErasure(session, it) }
@@ -447,11 +450,17 @@ class AuthFlow(private val ports: AuthPorts) {
     }
 
     /** Preserve recovery credentials until deletion succeeds or authority is denied. */
-    fun deleteAccount(): AuthApiResult<Unit> = ports.lock.withLock {
+    fun deleteAccount(): AuthApiResult<Unit> = deleteAccount(ports.store.load()?.accountId.orEmpty())
+
+    /** BUC-A04: never let a queued confirmation target a session that another sign-in installed. */
+    fun deleteAccount(expectedAccountId: String): AuthApiResult<Unit> = ports.lock.withLock {
+        if (expectedAccountId.isBlank()) return@withLock AuthApiResult.Err(CLIENT_INVALID)
+        if (ports.store.load()?.accountId != expectedAccountId) return@withLock AuthApiResult.Err(OTHER_ACCOUNT)
         val session = when (val renewed = refreshSession()) {
             is AuthApiResult.Err -> return@withLock renewed
             is AuthApiResult.Ok -> renewed.value ?: return@withLock AuthApiResult.Err(CLIENT_INVALID)
         }
+        if (session.accountId != expectedAccountId) return@withLock AuthApiResult.Err(OTHER_ACCOUNT)
         val result = ports.api.deleteAccount(session)
         if (result is AuthApiResult.Ok) accountErased(session) else noteErasure(session, result)
         if (result is AuthApiResult.Ok || (result is AuthApiResult.Err && isAuthDenial(result.verdict))) {

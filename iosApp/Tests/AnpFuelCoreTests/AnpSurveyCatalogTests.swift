@@ -91,7 +91,7 @@ final class AnpSurveyCatalogTests: XCTestCase {
         XCTAssertEqual(asked.retry(in: list), .checkLatest, "A kept week that ANP no longer lists cannot be downloaded")
     }
 
-    func testListingGroupsCompleteWeekBlocksNewestFirst() throws {
+    func testListingGroupsWeekBlocksNewestFirstAlsoWithOneFile() throws {
         let html = """
         <html><body><h3>Levantamento</h3>
         <p><strong>02/11/2026 a 08/11/2026</strong></p>
@@ -110,12 +110,14 @@ final class AnpSurveyCatalogTests: XCTestCase {
         </body></html>
         """
         let catalog = AnpListingParser.parseCatalog(html: html)
-        XCTAssertEqual(catalog.map(\.week.id), ["2026-11-09_2026-11-15", "2026-11-02_2026-11-08"])
-        let newest = try XCTUnwrap(catalog.first)
+        XCTAssertEqual(catalog.map(\.week.id), ["2026-11-16_2026-11-22", "2026-11-09_2026-11-15", "2026-11-02_2026-11-08"])
+        XCTAssertNotNil(catalog.first?.summaryUrl)
+        XCTAssertNil(catalog.first?.stationUrl, "ANP may publish the stations later")
+        let newest = try XCTUnwrap(catalog.dropFirst().first)
         XCTAssertEqual(newest.publishedOnIso, "2026-11-18")
         XCTAssertEqual(newest.operationalNote, "Coleta parcial em um estado.")
-        XCTAssertTrue(newest.stationUrl.hasPrefix("https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas"))
-        XCTAssertTrue(AnpEndpoints.isApprovedUrl(newest.summaryUrl))
+        XCTAssertTrue(try XCTUnwrap(newest.stationUrl).hasPrefix("https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas"))
+        XCTAssertTrue(AnpEndpoints.isApprovedUrl(try XCTUnwrap(newest.summaryUrl)))
         XCTAssertEqual(catalog.last?.publishedOnIso, "2026-11-10")
         XCTAssertNil(catalog.last?.operationalNote)
         XCTAssertTrue(AnpListingParser.parseCatalog(html: "<html><body>sem semanas</body></html>").isEmpty)
@@ -175,15 +177,25 @@ final class AnpSurveyCatalogTests: XCTestCase {
         XCTAssertEqual(AnpPriceRounding.formatBrl(milli: 1_109_900), "R$ 1.109,90")
     }
 
-    func testMunicipalityStateAndCnpjNormalizersMatchTheCatalog() throws {
+    /// The CNPJs of Android's `AnpCnpjMapperTest`, all synthetic.
+    func testACnpjKeepsItsLettersAndGetsBackTheZerosThatExcelDrops() {
+        for raw in ["4218406000104", "04218406000104", "04.218.406/0001-04", "4.218406000104E12", " 4218406000104 "] {
+            XCTAssertEqual(AnpTextNormalizer.cnpj(raw), "04218406000104", raw)
+        }
+        for raw in ["12ABC34501DE35", "12.abc.345/01de-35"] {
+            XCTAssertEqual(AnpTextNormalizer.cnpj(raw), "12ABC34501DE35", raw)
+        }
+        for raw in ["4218406000105", "12ABC34501DE36", "994218406000104", "CENTRO", "0", ""] {
+            XCTAssertNil(AnpTextNormalizer.cnpj(raw), "the check digits of \(raw) prove nothing")
+        }
+    }
+
+    func testMunicipalityAndStateNormalizersMatchTheCatalog() throws {
         XCTAssertEqual(AnpTextNormalizer.municipality("  São João  d'Aliança "), "SAO JOAO DALIANCA")
         XCTAssertEqual(AnpTextNormalizer.municipality("Embu-Guaçu"), "EMBU GUACU")
         XCTAssertEqual(AnpTextNormalizer.state(anpLabel: "SÃO PAULO"), .SP)
         XCTAssertEqual(AnpTextNormalizer.state(anpLabel: "mt"), .MT)
         XCTAssertNil(AnpTextNormalizer.state(anpLabel: "Atlântida"))
-        XCTAssertEqual(AnpTextNormalizer.cnpjDigits("04.218.406/0001-04"), "04218406000104")
-        XCTAssertEqual(AnpTextNormalizer.cnpjDigits("4218406000104"), "04218406000104")
-        XCTAssertEqual(AnpTextNormalizer.cnpjDigits("4.218406000104E12"), "04218406000104")
 
         let catalogData = try Data(contentsOf: repoFile("data/src/main/assets/ibge_municipalities.json"))
         let rows = try XCTUnwrap(try JSONSerialization.jsonObject(with: catalogData) as? [[String: String]])

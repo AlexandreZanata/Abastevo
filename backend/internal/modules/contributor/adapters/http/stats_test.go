@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,14 +20,21 @@ import (
 
 type stubStatsStore struct {
 	application.Store
-	snap  domain.Snapshot
-	found bool
+	snap   domain.Snapshot
+	found  bool
+	refuse error // what saving answers
 }
 
 func (s *stubStatsStore) GetSnapshot(context.Context, string) (domain.Snapshot, bool, error) {
 	return s.snap, s.found, nil
 }
-func (s *stubStatsStore) SaveSnapshot(_ context.Context, snap domain.Snapshot) error {
+func (s *stubStatsStore) SaveSnapshot(ctx context.Context, snap domain.Snapshot) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if s.refuse != nil {
+		return s.refuse
+	}
 	s.snap = snap
 	s.found = true
 	return nil
@@ -181,6 +191,155 @@ func TestContributorStatsKeepTheFullListWhileGitHubCalculates(t *testing.T) {
 
 	now, gh.stubGitHubStats = now.Add(24*time.Hour), short
 	read("a full list of one day gives way to the short one", 1, 1, "contributors", false)
+}
+
+// A question that brought no new list counts for the rhythm of CTB-01: the
+// reads that follow do not ask again before the pause ends.
+func TestContributorStatsPauseAfterGitHubFails(t *testing.T) {
+	start := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	full := stubGitHubStats{source: domain.StatsSourceGitHubStats, stats: []domain.GitHubContributorStat{
+		{Login: "alexandrezanata", Commits: 3207}, {Login: "claude", Commits: 1368},
+	}}
+	old := domain.Snapshot{Repo: "AlexandreZanata/Abastevo", Logins: []string{"codex"}, StatsSource: domain.StatsSourceGitHubStats,
+		FetchedAt: start.Add(-2 * time.Hour), Stats: []domain.GitHubContributorStat{{Login: "codex", Commits: 37}}}
+	down := stubGitHubStats{err: errors.New("down")}
+	for name, tc := range map[string]struct {
+		store  *stubStatsStore
+		gh     stubGitHubStats
+		status int
+		pause  time.Duration
+	}{
+		"nothing stored":            {&stubStatsStore{}, down, http.StatusServiceUnavailable, time.Minute},
+		"an old list stored":        {&stubStatsStore{snap: old, found: true}, down, http.StatusOK, 5 * time.Minute},
+		"a list that is not stored": {&stubStatsStore{refuse: domain.ErrUnavailable}, full, http.StatusServiceUnavailable, time.Minute},
+	} {
+		t.Run(name, func(t *testing.T) {
+			now, gh := start, &countingGitHub{stubGitHubStats: tc.gh}
+			svc := &application.Service{Store: tc.store, GitHub: gh, Repo: "AlexandreZanata/Abastevo", Clock: func() time.Time { return now }}
+			router := chi.NewRouter()
+			PublicHandler{Service: svc}.RegisterRoutes(router)
+			read := func(times, status, calls int, stale bool) {
+				t.Helper()
+				before := gh.calls
+				for range times {
+					w := httptest.NewRecorder()
+					router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/v1/contributors/stats", nil))
+					if w.Code != status || (status == http.StatusOK && strings.Contains(w.Body.String(), `"stale":true`) != stale) {
+						t.Fatalf("status=%d body=%s, want %d with stale %v", w.Code, w.Body, status, stale)
+					}
+				}
+				if got := gh.calls - before; got != calls {
+					t.Fatalf("%d reads asked GitHub %d times, want %d", times, got, calls)
+				}
+			}
+			read(10, tc.status, 1, true)
+			now = now.Add(tc.pause - time.Second)
+			read(10, tc.status, 0, true)
+			now = now.Add(time.Second)
+			read(10, tc.status, 1, true)
+			now, gh.stubGitHubStats, tc.store.refuse = now.Add(tc.pause), full, nil
+			read(10, http.StatusOK, 1, false)
+			if len(tc.store.snap.Stats) != 2 {
+				t.Fatalf("the new list was not stored: %+v", tc.store.snap)
+			}
+		})
+	}
+}
+
+// A list without anybody is an answer too: it is shown, and the next question
+// waits for the pause of one minute (CTB-01).
+func TestContributorStatsPauseAfterAnEmptyList(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	gh := &countingGitHub{stubGitHubStats: stubGitHubStats{source: domain.StatsSourceGitHubContributors}}
+	svc := &application.Service{Store: &stubStatsStore{}, GitHub: gh, Repo: "AlexandreZanata/Abastevo", Clock: func() time.Time { return now }}
+	read := func(people, questions int) {
+		t.Helper()
+		for range 10 {
+			if view, err := svc.PublicGitHubStats(context.Background()); err != nil || len(view.Contributors) != people {
+				t.Fatalf("view=%+v err=%v, want %d people", view, err, people)
+			}
+		}
+		if gh.calls != questions {
+			t.Fatalf("%d questions so far, want %d", gh.calls, questions)
+		}
+	}
+	read(0, 1)
+	now = now.Add(59 * time.Second)
+	read(0, 1)
+	now, gh.stats = now.Add(time.Second), []domain.GitHubContributorStat{{Login: "alexandrezanata", Commits: 3797}}
+	read(1, 2)
+}
+
+// waitingGitHub holds its first question until the test lets it go.
+type waitingGitHub struct {
+	stubGitHubStats
+	calls            atomic.Int32
+	entered, release chan struct{}
+}
+
+func (g *waitingGitHub) ContributorStats(ctx context.Context) ([]domain.GitHubContributorStat, string, string, error) {
+	if g.calls.Add(1) == 1 {
+		close(g.entered)
+		<-g.release
+	}
+	return g.stubGitHubStats.ContributorStats(ctx)
+}
+
+// One question runs at a time: the others get what is stored without waiting.
+func TestContributorStatsAskGitHubOnceAtATime(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	gh := &waitingGitHub{entered: make(chan struct{}), release: make(chan struct{}), stubGitHubStats: stubGitHubStats{
+		source: domain.StatsSourceGitHubStats, stats: []domain.GitHubContributorStat{{Login: "alexandrezanata", Commits: 3207}, {Login: "claude", Commits: 1368}},
+	}}
+	store := &stubStatsStore{found: true, snap: domain.Snapshot{Repo: "AlexandreZanata/Abastevo", StatsSource: domain.StatsSourceGitHubStats,
+		FetchedAt: now.Add(-2 * time.Hour), Stats: []domain.GitHubContributorStat{{Login: "codex", Commits: 37}}}}
+	svc := &application.Service{Store: store, GitHub: gh, Repo: "AlexandreZanata/Abastevo", Clock: func() time.Time { return now }}
+	first := make(chan error, 1)
+	go func() {
+		view, err := svc.PublicGitHubStats(context.Background())
+		if err == nil && (view.Stale || len(view.Contributors) != 2) {
+			err = fmt.Errorf("first read: %+v", view)
+		}
+		first <- err
+	}()
+	<-gh.entered
+	view, err := svc.PublicGitHubStats(context.Background())
+	if err != nil || !view.Stale || len(view.Contributors) != 1 || gh.calls.Load() != 1 {
+		t.Errorf("read during the question: view=%+v err=%v questions=%d", view, err, gh.calls.Load())
+	}
+	close(gh.release)
+	if err := <-first; err != nil {
+		t.Fatal(err)
+	}
+}
+
+// leavingGitHub sees the reader leave while GitHub answers.
+type leavingGitHub struct {
+	stubGitHubStats
+	leave context.CancelFunc
+}
+
+func (g leavingGitHub) ContributorStats(ctx context.Context) ([]domain.GitHubContributorStat, string, string, error) {
+	g.leave()
+	if err := ctx.Err(); err != nil {
+		return nil, "", "", err
+	}
+	return g.stubGitHubStats.ContributorStats(ctx)
+}
+
+// The list serves every reader, so the question does not end with the one who
+// started it, and a reader who leaves does not count as a failure of GitHub.
+func TestContributorStatsQuestionOutlivesItsReader(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	ctx, leave := context.WithCancel(context.Background())
+	store := &stubStatsStore{}
+	svc := &application.Service{Store: store, Repo: "AlexandreZanata/Abastevo", Clock: func() time.Time { return now }, GitHub: leavingGitHub{leave: leave, stubGitHubStats: stubGitHubStats{
+		source: domain.StatsSourceGitHubStats, stats: []domain.GitHubContributorStat{{Login: "alexandrezanata", Commits: 3207}},
+	}}}
+	_, _ = svc.PublicGitHubStats(ctx)
+	if view, err := svc.PublicGitHubStats(context.Background()); err != nil || view.Stale || !store.found {
+		t.Fatalf("the next reader got view=%+v err=%v stored=%v", view, err, store.found)
+	}
 }
 
 // The administrator's refresh follows the same rule, once per minute.

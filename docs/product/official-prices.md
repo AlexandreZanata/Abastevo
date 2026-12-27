@@ -104,12 +104,68 @@ itself and stays visible.
 | Step | User action | System response |
 |------|-------------|-----------------|
 | 1 | Taps the **Survey week** chip, settings, or **Choose ANP week** on an empty Home | Opens week picker (full screen or bottom sheet) |
-| 2 | Taps **Use latest week** | Sets `activeSurveyWeek` to catalog newest; triggers sync (UC-001) |
-| 3 | Selects historical week (e.g. `31/05–06/06/2026`) | Confirmation for download; sync scoped to that week |
+| 2 | Taps **Use latest week** | Targets the newest catalog week for sync (UC-001). For a returning driver, activates the week once one of its files is on the phone. |
+| 3 | Selects historical week (e.g. `31/05–06/06/2026`) | Uses the saved week offline or requests the selected week from the catalog. |
 | 4 | Sync completes | Home/prices reflect selected week; chip shows range + “Latest” badge when applicable |
 | 5 | Returns later with cached week | Skips picker; chip allows one-tap week change globally |
 
 **Rules:** BR-006, BR-018, BR-019 — default display follows `activeSurveyWeek`, not implicit “newest in DB” when preference is set.
+
+**B-BR-WEEK-LOCAL-01 / BUC-WEEK-LOCAL-01 (UC-009).** If the ANP catalog is
+unavailable, the picker offers the survey weeks saved on this device, newest
+first. One of the two files is enough, except for the first week of a new
+installation, which needs its averages
+([B-BR-APP-SURVEY-04](#reading-the-files-of-anp)). The driver can retry the
+catalog. Picking a saved date checks that the week is still there, activates
+that specific week and refreshes prices without downloading a workbook. The
+newest local date alone cannot establish which week ANP published most
+recently. If no week is saved, keep the catalog error and retry action.
+
+Serialize the local presence check and activation with imports. Returning
+drivers keep their last readable week until a manual or scheduled choice is
+ready. A concurrent activation must wait for the current completion event.
+
+For a catalog selection, pass the chosen week and its catalog URLs to
+the sync request. Change the active week as soon as one of its files is on the
+device, imported now or before. A saved week becomes active although its other
+file fails: that file stays pending, and the sync is partial. The selected week
+must be visible before the completion event can schedule vehicle price alerts,
+including when only one file was imported. The prior selection stays when
+nothing of the chosen week is saved and nothing arrives, or when the download is
+cancelled. Downloading a workbook for later use keeps the active week. When the
+newest week was already the active one and an update stores no file, the update
+failed, and the settings screen says so.
+
+When the summary is imported and its URL has a saved checksum, successfully
+importing only the outstanding station file completes the sync. This operation
+does not announce another weekly import. Activating the saved week still
+triggers one price evaluation ([B-BR-NOTIF-05](notifications.md#b-br-notif-05-local-alerts)).
+
+**B-BR-WEEK-IMPORT-01 / BUC-WEEK-IMPORT-01 (UC-001, UC-007, UC-009).**
+The catalog URL, survey dates and table type must match the download. Judge
+the rows of each workbook against the requested week before writing prices
+([B-BR-APP-SURVEY-02 and 03](#reading-the-files-of-anp)). Accept an import only
+when its receipt identifies that week and table with at least one row. The two
+files are independent: one that fails does not hold the other one, and the file
+that was stored makes its week available. Save a checksum after its own import
+is confirmed or after that file was read and refused, never for a download or a
+write that stopped. On retry, a saved checksum must match that same workbook and
+its locally imported dataset. A file that the connection did not bring is
+remembered without a checksum: it stays pending, and its week can be told
+([B-BR-APP-SURVEY-05](#reading-the-files-of-anp)). When no file of the week is on the device, the
+previous selection stays.
+
+**B-BR-WEEK-STATIONS-01 / BUC-WEEK-STATIONS-01 (UC-007).** The rows of a
+station workbook say which survey it belongs to. The first and the last day of
+the week are inside it, as in
+[B-BR-HIST-09](../backend/anp-ingestion.md). A row outside the week or without
+a day is left out, and more than 1% of such rows refuse the file, by
+[B-BR-APP-SURVEY-02 and 03](#reading-the-files-of-anp); the period in the
+heading of the sheet decides nothing. A row with no value in the known columns,
+such as one with only borders or spaces, is not a row of the survey, between
+prices or after the last one. A row with any value still needs a valid price. A
+refused file leaves the averages, the station prices and their availability as
+they were.
 
 ### National search journey (v2 — UC-004)
 
@@ -172,6 +228,87 @@ stateDiagram-v2
 | FAILED → IDLE | User taps Retry or auto-backoff elapsed | User, System |
 
 Terminal states per run: `COMPLETED`, `FAILED`. A new sync starts a new run from `IDLE`.
+
+---
+
+## Reading the files of ANP
+
+The app reads the two workbooks of a week by itself. A strange file never
+replaces good data: it is refused as a whole, nothing of it is stored, and the
+weeks on the phone stay as they are.
+
+- **B-BR-APP-SURVEY-01.** A column is found by its exact name, from the
+  [shared names](../architecture/data-sources.md#shared-names), and never by its
+  position. The order of the columns, unknown columns and the row of the header
+  change nothing. A file is refused when a needed column has no known name, or
+  when two columns carry a name of the same one. In the summary, the state and
+  the city are needed too.
+- **B-BR-APP-SURVEY-02.** A row is left out when something of it is not certain:
+  - a fuel, unit or state with an unknown name, or a fuel name that fits two;
+  - a price that is missing or impossible for its fuel, by the limits of the
+    shared names;
+  - in the summary, a minimum above the average, or a maximum below it;
+  - a day outside the week that was asked for, or no day;
+  - no city, or a CNPJ whose check digits do not fit after the zeros lost at the
+    start are given back. The letters of a CNPJ are kept.
+
+  Case, accents and repeated spaces of a name change nothing. A deviation or a
+  minimum that cannot be read is only absent.
+- **B-BR-APP-SURVEY-03.** A few such rows are mistakes of the file. More than 1%
+  of the rows, or more than half of them outside the week, refuse the file. A
+  fuel with a new name does not count while every known fuel keeps its usual
+  size: at least 80% of the rows that it has in the last stored week, for the
+  fuels with 100 rows or more. Without a stored week, each of the seven fuels
+  must be in the file. If a fuel shrinks, the new name may be its own, and its
+  rows count. The averages and the stations are two files, each judged alone and
+  stored whole or not at all.
+
+- **B-BR-APP-SURVEY-04.** A week needs only one of its two files. The week
+  picker says which one it has, and a file that ANP publishes later is downloaded
+  by itself. An update brings the newest averages and the newest stations that
+  ANP lists, also when they are of two weeks; without the prices by station, only
+  the averages. The averages and the stations each show the newest week that has
+  them, with its dates: when the newest averages have no stations yet, the list
+  keeps the last stations and says so. An older week that the driver chose stays.
+  A chosen week that has only its stations opens the home screen too, with the
+  last averages. When the driver left the prices by station out, a week that has
+  only them brings nothing, so it does not replace the week chosen before, and
+  its download says so.
+  The first week of a new installation has averages, because the first screen
+  shows them.
+- **B-BR-APP-SURVEY-05.** The last good week stays on the screen with its dates,
+  and the dates are always the ones of the prices below them, also in the week
+  chip and on the map. When the averages of a newer week could not be downloaded
+  or used, or only its stations came, the home screen says in one sentence what
+  happened and which week is shown, also when nothing of the newer week came and
+  the chosen week did not change. It says nothing while the file is on its way
+  or when the driver went back to an older week. With the automatic update on, a
+  refused summary is asked for again at every start of the app and once a day; a
+  refused station file only when the driver updates by hand. A file that stopped
+  in the middle, because the app was closed or the phone had no space, was not
+  refused and is still to come.
+- **B-BR-APP-SURVEY-06.** The file of a week is the one that the ANP page links
+  under its dates, whatever its name, inside the survey folder. The text of the
+  link and the name of the file say which of the two files it is; a link that
+  says neither is left out, and nothing outside that folder is asked for. One
+  name decides something: a file with the dates of a week that shares no day with
+  the heading is not taken, because some sections also link files of past weeks
+  ([B-BR-ANP-DATE-01](../architecture/data-sources.md#discovery-strategy-for-syncjob)). When
+  the page answers 404 or 410, and only then, the app reads the same page below
+  the second root of the
+  [contract](../../contracts/testdata/anp-source/source-v1.json), and stays there
+  while that page has the files of a week.
+- **B-BR-APP-SURVEY-07.** When the averages of the newest week cannot be used and
+  the server has published that same week, the home screen also shows the
+  averages that the server works out from the station prices of ANP, one per fuel
+  of the city. They come above the last good week, under their dates and the
+  sentence "Average worked out by Abastevo from ANP's prices by station", and
+  each card has the tag of its source. They are not stored, and they enter no
+  history, alert or cost. Without an answer, only the last good week is shown.
+
+The names, the limits and the reason codes are the ones of the server. Both apps
+prove them with the files of `contracts/testdata/anp-source/cases/app-cases-v1.json`
+and the pages of `contracts/testdata/anp-source/listing-v1.json`.
 
 ---
 
@@ -422,3 +559,40 @@ and the extra fuel (extra km × alternative BRL/L ÷ km/L) half up to cents.
 Show the signed difference after fuel, including loss and tie. No recommendation
 with invalid input. Exclude time, tolls and any guarantee about today's prices.
 Use the same rule on the web. Never include private inputs in public links.
+
+## B-BR-HOME-SAVINGS-03 / BUC-HOME-SAVINGS-03 — Personal discounts
+
+In the ANP station list, a free optional local comparison uses the loaded
+survey rows for one liquid fuel. It assumes the payment method selected by
+the driver for the simulation. Check eligibility and today's price at the
+pump. Never change the source row or mix in community prices. No discount,
+payment selection or route estimate enters a public price, report, share,
+analytics event or backup. Saved offers are device preferences, available
+without an account and removable by the driver.
+
+Enter integer centavos per litre or a percentage with up to two decimals,
+for a full station identity or an exact trimmed case-insensitive brand, a
+fuel, payment method and inclusive local expiry date. ANP labels BRANCA
+and BANDEIRA BRANCA identify independent sellers. Suppress the brand
+option for these labels and ignore previously saved brand offers for them.
+A discount attached to the individual station still applies. An undated quote
+cannot win. Display collection dates even when sorting by savings. Invalid,
+expired or nonmatching offers do not apply. Round the final price per litre
+half up to centavos and use the lowest positive result without stacking.
+A reduction leaving zero or less is invalid for a pump-price comparison.
+
+Use the same reference, volume, actual efficiency and payment condition
+for all stations, plus the round-trip detour the driver enters separately
+for each. Compare with B-BR-HOME-SAVINGS-02, including negative results.
+Order comparable rows by descending net savings, then most recent survey
+date and stable station identity. Keep incomplete rows visible after these
+without inventing zero detours, ordered by what the driver would pay per
+litre: the personal price when there is one, otherwise the posted price, with
+undated quotes last. Show both posted and personal prices. Name a loss after
+the detour as more expensive, with its positive amount, never as a saving.
+
+What was typed stays while the station list exists, including after rotation
+and after closing the sheet. It is kept in memory for the account that typed
+it; another account starts empty. A discount belongs to one payment condition;
+the detour distance belongs to the station and is the same under all of them.
+Back leaves the offer editor first, then the sheet.

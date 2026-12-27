@@ -174,10 +174,10 @@ func TestListExportsThroughActualCompanyHTTPAndWorker(t *testing.T) {
 	org := fx.scope.OrgID().String()
 	base := "/v1/orgs/" + org
 	exports := base + "/reports/exports"
-	owner, manager, auditor, stale := matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router)
+	owner, manager, finance, stale := matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router)
 	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
 	matrixAssign(t, fx, manager, "FLEET_MANAGER", "ORG", "ACTIVE")
-	matrixAssign(t, fx, auditor, "AUDITOR", "ORG", "ACTIVE")
+	matrixAssign(t, fx, finance, "FINANCE", "ORG", "ACTIVE")
 	matrixAssign(t, fx, stale, "FLEET_MANAGER", "ORG", "ACTIVE")
 	other := legalFixtureFor(t, fx.f, fx.onboarding, fx.actor, fx.flags)
 	if _, _, err := other.onboarding.Repository.ActivateOrganization(t.Context(), other.scope, other.actor, other.member, onboardingID(t), 1); err != nil {
@@ -254,7 +254,7 @@ func TestListExportsThroughActualCompanyHTTPAndWorker(t *testing.T) {
 
 	assets := request(manager, lists.AssetListKind, map[string]any{}, 202, "", "")
 	readings := request(manager, lists.ReadingListKind, map[string]any{"asset_id": vehicle}, 202, "", "")
-	staff := request(auditor, lists.EmployeeListKind, map[string]any{}, 202, "", "")
+	staff := request(finance, lists.EmployeeListKind, map[string]any{}, 202, "", "")
 	lost := request(stale, lists.AssetListKind, map[string]any{"kind": "VEHICLE"}, 202, "", "")
 	// Stale requester scope: the role ends between request and worker.
 	matrixAssign(t, fx, stale, "FLEET_MANAGER", "ORG", "NONE")
@@ -301,9 +301,9 @@ func TestListExportsThroughActualCompanyHTTPAndWorker(t *testing.T) {
 		t.Fatal("capture locator exported or not reported")
 	}
 
-	// Employees: the AUDITOR exports the register; work contact is omitted
+	// Employees: FINANCE exports the register; work contact is omitted
 	// and reported, never written.
-	e := listContent(t, fx, router, auditor, exports, staff)
+	e := listContent(t, fx, router, finance, exports, staff)
 	person := listRow(t, e, employee)
 	inertCell(t, person[listColumn(t, e, "display_name")], "=CMD|' /C calc'!A0")
 	inertCell(t, person[listColumn(t, e, "registration_number")], "-0042")
@@ -320,7 +320,7 @@ func TestListExportsThroughActualCompanyHTTPAndWorker(t *testing.T) {
 	if reasons["work_email"] != "PURPOSE_LIMITED" || reasons["work_phone"] != "PURPOSE_LIMITED" || len(reasons) != 2 {
 		t.Fatal("omissions not reported", e.manifest.OmittedColumns)
 	}
-	// The AUDITOR's request and the other members' jobs stay private.
+	// The request of FINANCE and the other members' jobs stay private.
 	matrixCall(t, fx, router, manager, exports+"/"+staff+"/read", map[string]any{}, 404, "NOT_FOUND", "", nil)
 
 	// A read failure on every attempt never becomes READY.

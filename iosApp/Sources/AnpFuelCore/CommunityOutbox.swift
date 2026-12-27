@@ -433,7 +433,7 @@ public enum CommunityOutbox {
             case .offline: return .retry(code: "community.offline", notBeforeMillis: nil)
             case .oversizedResponse, .invalidResponse: return .retry(code: "community.invalid-response", notBeforeMillis: nil)
             case .identityUnavailable, .signingUnavailable: return .retry(code: "community.identity-unavailable", notBeforeMillis: nil)
-            case .originUnavailable: return .refused(code: "community.origin-unavailable")
+            case .originUnavailable: return .retry(code: "community.origin-unavailable", notBeforeMillis: nil)
             case .invalidRequest: return .refused(code: "community.invalid-request")
             case .sessionRequired: return .needsSignIn
             case .refused(let status, let code, let retryAfter):

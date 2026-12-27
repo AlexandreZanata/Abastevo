@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -54,10 +55,12 @@ type countingVerifier struct {
 	provider string
 	err      error
 	now      time.Time
+	sandbox  []bool
 }
 
 func (v *countingVerifier) Verify(_ context.Context, r ProviderRequest) (ProviderPurchase, error) {
 	v.calls++
+	v.sandbox = append(v.sandbox, r.AllowSandbox)
 	if v.err != nil {
 		return ProviderPurchase{}, v.err
 	}
@@ -174,6 +177,43 @@ func TestPlayLicenseTestOffersAndOwnerCommandsAreRestricted(t *testing.T) {
 			}
 			if len(store.begun) != wantCalls || len(store.committed) != wantCalls || play.calls != wantCalls || apple.calls != 0 {
 				t.Fatalf("Play attempts=%d commits=%d lookups=%d, App Store lookups=%d", len(store.begun), len(store.committed), play.calls, apple.calls)
+			}
+		})
+	}
+}
+
+// B-BR-STORE-16: every lookup of a purchase says whether its account is on the
+// review list, also in the jobs, so leaving the list ends a review purchase.
+func TestOnlyListedAccountsMayUseTheAppStoreSandbox(t *testing.T) {
+	ordinary := owner
+	ordinary.AccountID = "77777777-7777-4777-8777-777777777777"
+	digest := domain.StoreTokenDigest(domain.ProviderAppStore, "test", "com.anpfuel.app", "2000000123456789")
+	for _, tc := range []struct {
+		name      string
+		principal Principal
+		list      map[string]struct{}
+		allowed   bool
+	}{
+		{"listed", owner, map[string]struct{}{owner.AccountID: {}}, true},
+		{"not listed", ordinary, map[string]struct{}{owner.AccountID: {}}, false},
+		{"empty list", owner, map[string]struct{}{}, false},
+		{"no list", owner, nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			front, store, _, apple := storefrontFixture(time.Now())
+			front.Services[1].SandboxAccounts = tc.list
+			if _, err := front.Admit(context.Background(), tc.principal, Command{OperationID: "55555555-5555-4555-8555-555555555555", Token: "2000000123456789", Kind: "verify", Provider: domain.ProviderAppStore}); err != nil {
+				t.Fatal(err)
+			}
+			store.jobRow = StoredToken{Provider: domain.ProviderAppStore, AccountID: tc.principal.AccountID, Environment: "test", PackageName: "com.anpfuel.app", Digest: digest, CipherToken: []byte("2000000123456789")}
+			if err := front.Refresh(context.Background(), digest, "66666666-6666-4666-8666-666666666666"); err != nil {
+				t.Fatal(err)
+			}
+			if err := front.Acknowledge(context.Background(), digest); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(apple.sandbox, []bool{tc.allowed, tc.allowed, tc.allowed}) {
+				t.Fatalf("verify, refresh and acknowledge asked with %v", apple.sandbox)
 			}
 		})
 	}

@@ -125,14 +125,52 @@ scripts/android/emulator.sh start
 export ANDROID_SERIAL=emulator-5580   # never a personal phone: the tests clear the data of the debug app
 ./gradlew :app:connectedDebugAndroidTest "$(python3 scripts/android/device_tests.py select app)"
 python3 scripts/android/device_tests.py check app
+./gradlew :data:connectedDebugAndroidTest "$(python3 scripts/android/device_tests.py select data)"
+python3 scripts/android/device_tests.py check data
 python3 scripts/android/release_start.py app/build/outputs/apk/release/app-release-unsigned.apk
 scripts/android/emulator.sh stop
 ```
 
 - The APK has ARM code only. The `google_apis` image translates it; other images were not tried.
-- The phone is in airplane mode, so a run neither needs a server nor sends a request to production.
-- `scripts/android/device_tests.py` holds the selection and the reason for each class of `:data` that is left out. The map
-  engine, navigation, recognition of photos, private company fixtures and time limits still need a real phone.
+- The phone runs in airplane mode. The signed map tests use a loopback server, a temporary Ed25519 key and synthetic
+  packages. AndroidKeyStore signs on devices that support signing only. The app's native verifier checks those signatures
+  and rejects modified inputs. The test removes its own alias after each case.
+- `scripts/android/device_tests.py` holds the selection and the reason for each class that is left out. The map engine,
+  navigation, recognition of photos, private company fixtures, GPS, the network and time limits stay outside it, and so
+  does the whole `:maps:engine` module, which has no part in the workflow. Run those by hand.
+- A new class of `:data` runs by itself. A new class of `:app` or `:maps:engine` must be added to the selection or to the
+  list of classes left out, with a reason. Until then the quick verification fails and names it. Add a class to the
+  selection only when it passes on the virtual phone without network.
+
+### B-BR-NAV-07 · Require proof of each named offline journey
+
+CI must see passing device results for both first use and a returning driver.
+A successful first launch cannot stand in for reaching a station offline. Check
+each named method for the station handoff, the company address after a
+rotation, the route preview and turn list, the narrow-screen EV planner and
+the packaged map credits. These screens use
+synthetic data and require neither a map download nor an external application.
+
+#### BUC-NAV-09 · Detect a partial Android device report
+
+Use a clean build directory for the device commands above. The checker reads
+all connected test reports, so keep results of other runs outside that directory.
+Keep the first launch result and omit the
+returning driver from a disposable copy of the XML. The checker must reject
+the report even if another method passed twice. Check the same case with a
+failed or skipped method. An intact report must pass. The named cases are in
+[the device selection](../../scripts/android/device_tests.py) and the negative
+controls run with `python3 -m unittest discover -s scripts/android`.
+
+#### BUC-NAV-10 · Read the complete map notice offline
+
+With double-size text, open the credits and scroll to the attribution and
+source link. The complete notice must be present as soon as the dialog
+appears, including after closing and reopening it. Use the same vendor file
+for the compiled string and the packaged asset. Reject a missing or empty
+input at build time. Locate the notice by its stable identifier, compare
+all whitespace with the packaged file and check that the layout reaches
+its end without overflow. Keep dismissal visible throughout.
 
 ## Release build (signed)
 

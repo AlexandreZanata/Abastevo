@@ -113,7 +113,7 @@ VALUES(gen_random_uuid(),$1,'PRO','ACTIVE',1,now()-interval '1 hour','synthetic 
 		t.Errorf("written after the deletion:\n%s\n%s", before, after)
 	}
 
-	if err = eraseAccountPrivateData(pool)(t.Context(), accountapp.ErasureClaim{AccountID: gone, RequestedAt: privateErasureRuleSince}); err != nil {
+	if err = eraseAccountPrivateData(pool, nil)(t.Context(), accountapp.ErasureClaim{AccountID: gone, RequestedAt: privateErasureRuleSince}); err != nil {
 		t.Fatal(err)
 	}
 	pass()

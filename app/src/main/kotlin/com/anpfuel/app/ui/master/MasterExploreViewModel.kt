@@ -32,6 +32,8 @@ import java.math.RoundingMode
 import java.time.Instant
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -121,6 +123,12 @@ class MasterExploreViewModel @Inject constructor(
     private var lastPriceQuery: PriceQuery? = null
     private var lastCursor: String? = null
 
+    /** The step in progress: a question, a choice or the next page. */
+    private var step: Job? = null
+
+    /** Runs the last step again, for an answer that did not come. */
+    private var again: () -> Unit = {}
+
     init {
         viewModelScope.launch {
             runCatching {
@@ -140,49 +148,63 @@ class MasterExploreViewModel @Inject constructor(
         ask()
     }
 
-    fun ask() {
-        val question = _uiState.value.question
+    fun ask() = ask(_uiState.value.question)
+
+    private fun ask(question: String) {
         if (question.isBlank()) return
         // Failed asks keep the previous interpretation on screen:
         // only a successful ask replaces context.
         _uiState.update {
             it.copy(
-                isLoading = true, refusal = null, error = null, lastQuestion = question, coverageNote = null,
+                isLoading = true, isLoadingMore = false, refusal = null, error = null, lastQuestion = question,
+                coverageNote = null,
             )
         }
         adopted = null
-        viewModelScope.launch {
-            runCatching {
-                val now = Instant.now()
-                val result = MasterQuestions.interpret(question, now)
-                applyInterpretation(result.query, result.state.name, result.alternatives, null)
-            }.onFailure {
-                _uiState.update { it.copy(isLoading = false, error = R.string.map_sheet_price_load_failed) }
+        start({ ask(question) }) {
+            val now = Instant.now()
+            val result = MasterQuestions.interpret(question, now)
+            applyInterpretation(result.query, result.state.name, result.alternatives, null)
+        }
+    }
+
+    /** One step at a time: the answer of an older one would land under another question. */
+    private fun start(repeat: () -> Unit, work: suspend () -> Unit) {
+        again = repeat
+        step?.cancel()
+        step = viewModelScope.launch {
+            try {
+                work()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isLoading = false, isLoadingMore = false, error = R.string.map_sheet_price_load_failed) }
             }
         }
     }
 
+    fun retry() = again()
+
     fun chooseAlternative(index: Int) {
         val pending = pendingAlternatives ?: return
-        val chosen = pending.getOrNull(index) ?: return
+        choose(pending.getOrNull(index) ?: return)
+    }
+
+    private fun choose(chosen: Any) {
         adopted = chosen
-        _uiState.update { it.copy(isLoading = true, refusal = null, error = null) }
-        viewModelScope.launch {
-            runCatching {
-                applyInterpretation(chosen, InterpretationState.RESOLVED.name, emptyList(), null)
-            }.onFailure {
-                _uiState.update { it.copy(isLoading = false, error = R.string.map_sheet_price_load_failed) }
-            }
-        }
+        _uiState.update { it.copy(isLoading = true, isLoadingMore = false, refusal = null, error = null) }
+        start({ choose(chosen) }) { applyInterpretation(chosen, InterpretationState.RESOLVED.name, emptyList(), null) }
     }
 
     private var pendingAlternatives: List<Any>? = null
 
     private suspend fun applyInterpretation(query: Any?, state: String, alternatives: List<Any>, cursor: String?) {
-        pendingAlternatives = if (state == InterpretationState.NEEDS_CHOICE.name) alternatives else null
+        if (state != InterpretationState.UNSUPPORTED.name) {
+            pendingAlternatives = if (state == InterpretationState.NEEDS_CHOICE.name) alternatives else null
+        }
         when (state) {
             InterpretationState.UNSUPPORTED.name -> {
-                // Refusals keep every held row and route: only the reason surfaces.
+                // Refusals keep every held choice, row and route: only the reason surfaces.
                 _uiState.update { it.copy(isLoading = false, refusal = R.string.master_explore_unsupported) }
                 return
             }
@@ -289,29 +311,33 @@ class MasterExploreViewModel @Inject constructor(
                     interpretation = it.interpretation?.copy(survey = survey(page)), hasMore = page.nextCursor != null,
                 )
             }
-        } catch (e: Exception) {
-            if (e is PremiumValidationException) {
-                // The only refusal before the wire: a city that the catalog does not have.
-                _uiState.update { it.copy(isLoading = false, refusal = R.string.road_city_not_found) }
-            } else {
-                _uiState.update { it.copy(isLoading = false, isOffline = true, error = R.string.map_sheet_price_load_failed) }
-            }
+        } catch (_: PremiumValidationException) {
+            // The only refusal before the wire: a city that the catalog does not have.
+            _uiState.update { it.copy(isLoading = false, refusal = R.string.road_city_not_found) }
         }
     }
 
     fun loadMore() {
+        if (_uiState.value.isLoading || _uiState.value.isLoadingMore) return
+        loadPage(lastCursor ?: return)
+    }
+
+    /**
+     * Another page under the held rows, or without a cursor the first one in their place. Trying again takes the
+     * first page: the server refuses the next page of a list that changed or is 15 minutes old.
+     */
+    private fun loadPage(cursor: String?) {
         val query = lastPriceQuery ?: return
-        val cursor = lastCursor ?: return
-        if (_uiState.value.isLoadingMore) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingMore = true) }
-            runCatching {
-                val page = ranking(query, cursor)
-                lastCursor = page.nextCursor
-                val more = rows(query, page)
-                _uiState.update { it.copy(isLoadingMore = false, rows = it.rows + more, hasMore = page.nextCursor != null) }
-            }.onFailure {
-                _uiState.update { it.copy(isLoadingMore = false, error = R.string.map_sheet_price_load_failed) }
+        _uiState.update { it.copy(isLoadingMore = true, error = null) }
+        start({ loadPage(null) }) {
+            val page = ranking(query, cursor)
+            val rows = rows(query, page)
+            lastCursor = page.nextCursor
+            _uiState.update {
+                it.copy(
+                    isLoadingMore = false, rows = if (cursor == null) rows else it.rows + rows, empty = cursor == null && rows.isEmpty(),
+                    interpretation = it.interpretation?.copy(survey = survey(page)), hasMore = page.nextCursor != null,
+                )
             }
         }
     }
@@ -341,10 +367,6 @@ class MasterExploreViewModel @Inject constructor(
         if (area.ibgeCode.isEmpty()) return state.displayName
         val city = catalog.getCatalogMunicipalities(state).firstOrNull { it.ibgeCode == area.ibgeCode }?.municipality
         return "${city ?: area.ibgeCode} · ${area.state}"
-    }
-
-    fun dismissError() {
-        _uiState.update { it.copy(error = null) }
     }
 
     private fun survey(page: RankingPage): SurveyWeek? = runCatching {

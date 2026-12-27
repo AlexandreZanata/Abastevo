@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,7 +54,7 @@ import com.anpfuel.app.mapper.AppErrorMapper
 import com.anpfuel.app.ui.components.EmptyState
 import com.anpfuel.app.ui.components.ErrorState
 import com.anpfuel.app.ui.components.FuelProductSelectorButton
-import com.anpfuel.app.ui.components.FuelProductSelectorDialog
+import com.anpfuel.app.ui.components.FuelProductSelectorSheet
 import com.anpfuel.app.ui.components.StationsNavigateHintBanner
 import com.anpfuel.app.ui.components.OfflineBanner
 import com.anpfuel.app.ui.components.SkeletonCard
@@ -63,6 +64,8 @@ import com.anpfuel.app.ui.components.StationPriceRow
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.weekpicker.SurveyWeekChipAction
+import com.anpfuel.app.ui.weekpicker.SurveyWeekNotice
+import com.anpfuel.app.ui.weekpicker.surveyWeekLabel
 import com.anpfuel.app.ui.model.StationPriceUiModel
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.domain.valueobject.BrazilianState
@@ -136,8 +139,14 @@ fun StationsScreen(
         }
     }
 
+    var discounts by remember { mutableStateOf<DiscountDraft?>(null) }
+    LaunchedEffect(viewModel, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { discounts = viewModel.discountDraft() }
+    }
+
     StationsContent(
         uiState = uiState,
+        discounts = discounts,
         onNavigateBack = onNavigateBack,
         onFuelProductSelected = { fuelProduct -> viewModel.onFuelProductSelected(fuelProduct, locale) },
         onSearchQueryChanged = { query -> viewModel.onSearchQueryChanged(query, locale) },
@@ -189,7 +198,10 @@ internal fun StationsContent(
     onLoadMoreServerStations: () -> Unit = {},
     onLoadMoreAnpStations: () -> Unit = {},
     modifier: Modifier = Modifier,
-    weekPickerAction: @Composable () -> Unit = { SurveyWeekChipAction(onWeekChanged = onWeekChanged) },
+    weekPickerAction: @Composable () -> Unit = {
+        SurveyWeekChipAction(onWeekChanged = onWeekChanged, shownWeek = uiState.surveyWeek)
+    },
+    discounts: DiscountDraft? = null,
 ) {
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
@@ -228,6 +240,18 @@ internal fun StationsContent(
                 }
             }
 
+            if (uiState.awaitedWeek != null && uiState.surveyWeek != null) {
+                item(key = StationsListKeys.AWAITED_WEEK) {
+                    SurveyWeekNotice(
+                        text = stringResource(
+                            R.string.stations_awaited_week,
+                            surveyWeekLabel(uiState.awaitedWeek),
+                            surveyWeekLabel(uiState.surveyWeek),
+                        ),
+                    )
+                }
+            }
+
             item(key = StationsListKeys.FUEL_LABEL) {
                 Text(
                     text = stringResource(R.string.history_fuel_product_label),
@@ -244,7 +268,7 @@ internal fun StationsContent(
                     enabled = !uiState.isDownloading,
                 )
                 if (fuelPickerOpen) {
-                    FuelProductSelectorDialog(
+                    FuelProductSelectorSheet(
                         selected = uiState.selectedFuelProduct,
                         onSelect = { product ->
                             fuelPickerOpen = false
@@ -393,6 +417,11 @@ internal fun StationsContent(
                     }
                     if (anpStations.isNotEmpty()) {
                         item(key = "anp-source") { AnpSourceLink() }
+                        if (discounts != null) {
+                            item(key = "personal-discounts") {
+                                PersonalDiscountsButton(anpStations, uiState.selectedFuelProduct, discounts)
+                            }
+                        }
                     }
                     items(anpStations, key = { StationsListKeys.anpRow(it.cnpjDigits) }) { station ->
                         StationPriceRow(
@@ -540,6 +569,7 @@ internal fun StationsContent(
                 }
             }
         }
+        discounts?.let { PersonalDiscountsSheet(anpStations, uiState.selectedFuelProduct, it) }
     }
 }
 
@@ -550,6 +580,7 @@ internal fun StationsContent(
  */
 internal object StationsListKeys {
     const val OFFLINE_BANNER = "offline"
+    const val AWAITED_WEEK = "awaited-week"
     const val FUEL_LABEL = "fuel-label"
     const val FUEL_SELECTOR = "fuel-selector"
     const val SEARCH = "search"

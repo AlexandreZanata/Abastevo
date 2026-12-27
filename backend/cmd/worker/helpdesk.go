@@ -5,6 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	evidencemedia "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/media"
 	helpdeskpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/adapters"
 	helpdeskjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/adapters/jobs"
 	helpdeskapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/application"
@@ -21,6 +22,8 @@ func registerHelpdesk(handlers map[string]jobs.Handler, cfg config.Config, raw *
 	if cfg.R2 != nil {
 		objects = helpdeskpg.Objects{Config: cfg.R2}
 	}
-	handlers[helpdeskapp.ProcessKind] = helpdeskjobs.Process{Processor: helpdeskapp.Processor{Store: store, Objects: objects, Clock: time.Now}}
+	handlers[helpdeskapp.ProcessKind] = helpdeskjobs.Process{Processor: helpdeskapp.Processor{
+		Store: store, Objects: objects, Clock: time.Now, Compact: strongCompression(cfg, evidencemedia.CompactHelpPicture),
+	}}
 	handlers[helpdeskapp.SweepKind] = helpdeskjobs.Sweep{Sweeper: helpdeskapp.Sweeper{Store: store, Objects: objects, Clock: time.Now}}
 }

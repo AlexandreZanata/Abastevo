@@ -15,12 +15,12 @@ final class EnterpriseChecklistRunTests: XCTestCase {
     private let hour: Int64 = 3_600_000
 
     private func applicable(_ assetId: String? = nil, context: String = "DEPARTURE", mode: String = "WARN",
-                            version: Int64 = 1, required: Bool = true) -> EnterpriseChecklistApplicable {
+                            version: Int64 = 1, required: Bool = true, photo: Bool = false) -> EnterpriseChecklistApplicable {
         EnterpriseChecklistApplicable(
             assetId: assetId ?? asset, context: context, required: required, templateId: required ? template : nil,
             name: required ? "Synthetic departure" : nil, version: required ? version : nil,
             items: required ? [
-                EnterpriseChecklistItem(position: 1, label: "Synthetic brakes", critical: true, optional: false, photoOnNotOk: false),
+                EnterpriseChecklistItem(position: 1, label: "Synthetic brakes", critical: true, optional: false, photoOnNotOk: photo),
                 EnterpriseChecklistItem(position: 2, label: "Synthetic body", critical: false, optional: true, photoOnNotOk: false),
             ] : [],
             policyRevision: required ? 3 : nil, policyMode: required ? mode : nil, evaluatedAtMillis: now,
@@ -122,6 +122,26 @@ final class EnterpriseChecklistRunTests: XCTestCase {
         XCTAssertEqual(next.answers, [nil, nil])
         XCTAssertEqual(next.applicable.version, 2)
         XCTAssertEqual(book.runs.map(\.id), [next.id])
+    }
+
+    func testFailedRefreshKeepsOnlyAValidOpenRunAndPhotoAdviceTracksTheAnswer() throws {
+        var book = book()
+        let id = try book.start(applicable(photo: true), nowMillis: now).id
+        XCTAssertTrue(book.canResume(assetId: asset, context: "DEPARTURE", nowMillis: now))
+        XCTAssertFalse(book.canResume(assetId: otherAsset, context: "DEPARTURE", nowMillis: now))
+        XCTAssertFalse(book.canResume(assetId: asset, context: "RETURN", nowMillis: now))
+        XCTAssertFalse(book.canResume(assetId: asset, context: "DEPARTURE", nowMillis: now + hour + 1))
+        try book.answer(runId: id, position: 1, answer: .notOk, note: "", nowMillis: now)
+        try book.answer(runId: id, position: 2, answer: .ok, note: "", nowMillis: now)
+        XCTAssertEqual(book.open(assetId: asset, context: "DEPARTURE")?.needsPhoto, true)
+        XCTAssertThrowsError(try book.complete(runId: id, envelope: envelope(at: now), acknowledged: true, nowMillis: now)) {
+            XCTAssertEqual($0 as? EnterpriseChecklistFailure, .photoRequired)
+        }
+        XCTAssertEqual(book.open(assetId: asset, context: "DEPARTURE")?.answered, 2)
+        try book.answer(runId: id, position: 1, answer: .ok, note: "", nowMillis: now)
+        XCTAssertEqual(book.open(assetId: asset, context: "DEPARTURE")?.needsPhoto, false)
+        _ = try book.complete(runId: id, envelope: envelope(at: now), acknowledged: false, nowMillis: now)
+        XCTAssertFalse(book.canResume(assetId: asset, context: "DEPARTURE", nowMillis: now))
     }
 
     func testCompletionNeedsEveryAnswerAndTheAcknowledgement() throws {

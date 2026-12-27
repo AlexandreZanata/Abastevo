@@ -12,6 +12,7 @@ import (
 	entdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/entitlement/domain"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -102,12 +103,18 @@ type fakeGitHub struct {
 	logins []string
 	gist   domain.Gist
 	err    error
+	asked  *[]string // the gist IDs asked for, when set
 }
 
 func (f fakeGitHub) Contributors(context.Context) ([]string, string, error) {
 	return f.logins, "", f.err
 }
-func (f fakeGitHub) Gist(context.Context, string) (domain.Gist, error) { return f.gist, f.err }
+func (f fakeGitHub) Gist(_ context.Context, id string) (domain.Gist, error) {
+	if f.asked != nil {
+		*f.asked = append(*f.asked, id)
+	}
+	return f.gist, f.err
+}
 
 func testService(t *testing.T, pool *pgxpool.Pool, github fakeGitHub, now time.Time) *application.Service {
 	t.Helper()
@@ -130,14 +137,16 @@ func seedClaim(t *testing.T, pool *pgxpool.Pool, accountID, login, state, proof 
 }
 
 // assertAuditHasNoClaimSecrets is CTB-13: decided claims clear their code and
-// audit rows must not keep a copy of it (or the operation id).
+// audit rows must not keep a copy of it (or the operation id). A grant is
+// written in its documented form, which has no session of its own.
 func assertAuditHasNoClaimSecrets(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	var leaks int
 	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM admin_audit_events
 		WHERE coalesce(before::text, '') || coalesce(after::text, '') LIKE '%abastevo-contributor-%'
 		   OR coalesce(before::text, '') || coalesce(after::text, '') LIKE '%OperationID%'
-		   OR coalesce(before::text, '') || coalesce(after::text, '') LIKE '%operation_id%'`).Scan(&leaks); err != nil || leaks != 0 {
+		   OR coalesce(before::text, '') || coalesce(after::text, '') LIKE '%operation_id%'
+		   OR coalesce(before::text, '') || coalesce(after::text, '') LIKE '%SessionID%'`).Scan(&leaks); err != nil || leaks != 0 {
 		t.Fatalf("audit rows with claim secrets=%d err=%v", leaks, err)
 	}
 }
@@ -238,17 +247,29 @@ func TestClaim_CTB04_Proof(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	updated, err := service.SetClaimProof(context.Background(), accountID, claim.ID, "gist1")
-	if err != nil || updated.ProofStatus != domain.ProofUnverified {
-		t.Fatalf("missing code proof=%+v err=%v", updated, err)
+	// Only a gist ID is a question for GitHub; the claim keeps what it had.
+	var asked []string
+	service.GitHub = fakeGitHub{asked: &asked}
+	for _, other := range []string{"", "..", "public", "starred", "https://gist.github.com/octocat/a1"} {
+		if _, err := service.SetClaimProof(context.Background(), accountID, claim.ID, other); !errors.Is(err, domain.ErrInvalid) {
+			t.Fatalf("%q: err=%v", other, err)
+		}
+	}
+	if own, err := service.ListOwnClaims(context.Background(), accountID); err != nil || len(own) != 1 || own[0].GistID != "" || len(asked) != 0 {
+		t.Fatalf("claims=%+v err=%v asked=%v", own, err, asked)
+	}
+	service.GitHub = fakeGitHub{gist: domain.Gist{Owner: "octocat", Files: []string{"no code"}}, asked: &asked}
+	updated, err := service.SetClaimProof(context.Background(), accountID, claim.ID, "a1")
+	if err != nil || updated.ProofStatus != domain.ProofUnverified || updated.GistID != "a1" || !slices.Equal(asked, []string{"a1"}) {
+		t.Fatalf("missing code proof=%+v err=%v asked=%v", updated, err, asked)
 	}
 	service.GitHub = fakeGitHub{gist: domain.Gist{Owner: "octocat", Files: []string{"x " + claim.Code + " y"}}}
-	updated, err = service.SetClaimProof(context.Background(), accountID, claim.ID, "gist2")
+	updated, err = service.SetClaimProof(context.Background(), accountID, claim.ID, "A2")
 	if err != nil || updated.ProofStatus != domain.ProofVerified {
 		t.Fatalf("verified proof=%+v err=%v", updated, err)
 	}
 	service.GitHub = fakeGitHub{err: ErrGitHubUnavailable}
-	updated, err = service.SetClaimProof(context.Background(), accountID, claim.ID, "gist3")
+	updated, err = service.SetClaimProof(context.Background(), accountID, claim.ID, "a3")
 	if err != nil || updated.ProofStatus != domain.ProofUnverified {
 		t.Fatalf("github down proof=%+v err=%v", updated, err)
 	}

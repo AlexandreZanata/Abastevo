@@ -46,6 +46,9 @@ type Processor struct {
 	Store   ProcessStore
 	Objects Objects
 	Clock   func() time.Time
+	// Compact makes the stored picture smaller (B-BR-M08). Nil stores the
+	// rewritten one as it is.
+	Compact func(clean []byte) []byte
 }
 
 func (p Processor) now() time.Time {
@@ -83,7 +86,7 @@ func (p Processor) Process(ctx context.Context, fileID string) error {
 	var output, thumbnail []byte
 	var done Processed
 	if complete {
-		output, thumbnail, done, complete = rewrite(file.Kind, raw)
+		output, thumbnail, done, complete = rewrite(file.Kind, raw, p.Compact)
 	}
 	if !complete {
 		if err := p.Store.Refuse(ctx, file.ID); err != nil {
@@ -169,7 +172,7 @@ func ContentType(kind domain.Kind) string {
 // rewrite applies the rule of the kind to hostile bytes and, for a picture,
 // makes its small copy when it can. A parser that panics refuses the file like
 // any other malformed input.
-func rewrite(kind domain.Kind, raw []byte) (output, thumbnail []byte, done Processed, ok bool) {
+func rewrite(kind domain.Kind, raw []byte, compact func([]byte) []byte) (output, thumbnail []byte, done Processed, ok bool) {
 	defer func() {
 		if recover() != nil {
 			output, thumbnail, done, ok = nil, nil, Processed{}, false
@@ -188,6 +191,13 @@ func rewrite(kind domain.Kind, raw []byte) (output, thumbnail []byte, done Proce
 			return nil, nil, Processed{}, false
 		}
 		thumbnail, _ = media.Thumbnail(pixels)
+		if compact != nil {
+			// The size that clients get is the one of the stored picture.
+			smaller := compact(encoded)
+			if stored, err := evidencemedia.Inspect(smaller); err == nil {
+				encoded, dims = smaller, stored
+			}
+		}
 		return encoded, thumbnail, Processed{Width: dims.Width, Height: dims.Height}, true
 	case domain.Recording:
 		recording, err := media.SanitizeRecording(raw)

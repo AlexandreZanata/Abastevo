@@ -30,12 +30,13 @@ class PunctuatedCityPricesTest {
         val context = ImportTestAssets.applicationContext()
         database = Room.inMemoryDatabaseBuilder(context, AnpFuelDatabase::class.java).build()
         val importer = ImportTestCatalogSupport.createBatchImporter(context, database)
-        val summary = importer.importWeeklySummary(
+        importer.importWeeklySummary(
             ImportTestAssets.resolveSampleFile(context, ImportTestAssets.SUMMARY_SAMPLE),
+            ImportTestAssets.sampleWeek,
         )
         importer.importStationDetail(
             file = ImportTestAssets.resolveSampleFile(context, ImportTestAssets.STATION_SAMPLE),
-            surveyWeekId = summary.surveyWeekId,
+            surveyWeek = ImportTestAssets.sampleWeek,
         )
     }
 

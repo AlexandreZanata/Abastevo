@@ -19,6 +19,60 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+func listFines(refs *[]native.FineRef) func(context.Context) (native.FineListing, error) {
+	return func(context.Context) (native.FineListing, error) { return native.FineListing{Refs: *refs}, nil }
+}
+
+func TestFineDiscoveryNamesUnknownFilesAndReadsTheKnownOnes(t *testing.T) {
+	p := freshJobsDB(t)
+	ctx := context.Background()
+	ref := func(year string) native.FineRef {
+		return native.FineRef{URL: "https://www.gov.br" + native.FineResourcePrefix + "multas-aplicadas-" + year + ".csv", Period: year}
+	}
+	listing := native.FineListing{Refs: []native.FineRef{ref("2025"), ref("2026")}, Unknown: []string{"https://www.gov.br/sicom-2026.xlsx"}}
+	d := FineDiscovery{Pool: p, Serial: adapters.NativeSourceSerial(p), List: func(context.Context) (native.FineListing, error) {
+		if len(listing.Refs) == 0 {
+			return listing, errors.New("private listing failure")
+		}
+		return listing, nil
+	}, Inspect: func(_ context.Context, r native.FineRef) (application.InventoryEntry, error) {
+		return application.InventoryEntry{URL: r.URL, Label: r.Period, SHA256: strings.Repeat("a", 64), Bytes: 100}, nil
+	}, Enqueue: func(ctx context.Context, payload ImportPayload, key string) (platformjobs.EnqueueResult, error) {
+		raw, e := json.Marshal(payload)
+		if e != nil {
+			return platformjobs.EnqueueResult{}, e
+		}
+		return platformjobs.Enqueue(ctx, p, NativeFineImportKind, raw, key, 3, time.Time{})
+	}}
+	queued := func() string {
+		var years string
+		if e := p.QueryRow(ctx, "SELECT coalesce(string_agg(payload->>'edition', ',' ORDER BY payload->>'edition'), '') FROM job_queue WHERE kind=$1", NativeFineImportKind).Scan(&years); e != nil {
+			t.Fatal(e)
+		}
+		return years
+	}
+	told := func(e error) {
+		t.Helper()
+		if e == nil || !strings.Contains(e.Error(), "unknown-address: ") || !strings.Contains(e.Error(), "https://www.gov.br/sicom-2026.xlsx") || strings.Contains(e.Error(), "private") {
+			t.Fatal("unknown file not named", e)
+		}
+	}
+	told(d.Handle(ctx, platformjobs.Job{}))
+	told(d.Handle(ctx, platformjobs.Job{}))
+	if got := queued(); got != "2025,2026" {
+		t.Fatal("known files not queued", got)
+	}
+	listing.Refs = nil
+	told(d.Handle(ctx, platformjobs.Job{}))
+	listing = native.FineListing{Refs: []native.FineRef{ref("2025"), ref("2026")}}
+	if e := d.Handle(ctx, platformjobs.Job{}); e != nil {
+		t.Fatal("known page reported", e)
+	}
+	if got := queued(); got != "2025,2026" {
+		t.Fatal("known files queued again", got)
+	}
+}
+
 func TestFineDiscoveryCursorRecoveryCorrectionDeadBudgetAndConcurrency(t *testing.T) {
 	p := freshJobsDB(t)
 	ctx := context.Background()
@@ -28,7 +82,7 @@ func TestFineDiscoveryCursorRecoveryCorrectionDeadBudgetAndConcurrency(t *testin
 	refs := []native.FineRef{ref("2025"), ref("2020"), ref("2024")}
 	var inspected []string
 	hashes := map[string]string{"2020": strings.Repeat("a", 64), "2024": strings.Repeat("b", 64), "2025": strings.Repeat("c", 64)}
-	d := FineDiscovery{Pool: p, Serial: adapters.NativeSourceSerial(p), List: func(context.Context) ([]native.FineRef, error) { return refs, nil }, Inspect: func(_ context.Context, r native.FineRef) (application.InventoryEntry, error) {
+	d := FineDiscovery{Pool: p, Serial: adapters.NativeSourceSerial(p), List: listFines(&refs), Inspect: func(_ context.Context, r native.FineRef) (application.InventoryEntry, error) {
 		inspected = append(inspected, r.Period)
 		return application.InventoryEntry{URL: r.URL, Label: r.Period, SHA256: hashes[r.Period], Bytes: 100}, nil
 	}, Enqueue: func(ctx context.Context, payload ImportPayload, key string) (platformjobs.EnqueueResult, error) {
@@ -132,7 +186,7 @@ func TestFineDiscoveryFailuresKeepCursorAndEnqueueNothing(t *testing.T) {
 	ctx := context.Background()
 	ref := native.FineRef{URL: "https://www.gov.br" + native.FineResourcePrefix + "multas-aplicadas-2025.csv", Period: "2025"}
 	entry := application.InventoryEntry{URL: ref.URL, Label: ref.Period, SHA256: strings.Repeat("a", 64), Bytes: 10}
-	d := FineDiscovery{Pool: p, Serial: adapters.NativeSourceSerial(p), List: func(context.Context) ([]native.FineRef, error) { return []native.FineRef{ref}, nil }, Inspect: func(context.Context, native.FineRef) (application.InventoryEntry, error) { return entry, nil }, Enqueue: func(context.Context, ImportPayload, string) (platformjobs.EnqueueResult, error) {
+	d := FineDiscovery{Pool: p, Serial: adapters.NativeSourceSerial(p), List: listFines(&[]native.FineRef{ref}), Inspect: func(context.Context, native.FineRef) (application.InventoryEntry, error) { return entry, nil }, Enqueue: func(context.Context, ImportPayload, string) (platformjobs.EnqueueResult, error) {
 		return platformjobs.EnqueueResult{}, errors.New("private enqueue failure")
 	}}
 	for _, tc := range []struct {
@@ -140,17 +194,17 @@ func TestFineDiscoveryFailuresKeepCursorAndEnqueueNothing(t *testing.T) {
 		change func(*FineDiscovery)
 	}{
 		{"list failure", func(d *FineDiscovery) {
-			d.List = func(context.Context) ([]native.FineRef, error) { return nil, errors.New("private source failure") }
+			d.List = func(context.Context) (native.FineListing, error) {
+				return native.FineListing{}, errors.New("private source failure")
+			}
 		}},
 		{"duplicate refs", func(d *FineDiscovery) {
-			d.List = func(context.Context) ([]native.FineRef, error) { return []native.FineRef{ref, ref}, nil }
+			d.List = listFines(&[]native.FineRef{ref, ref})
 		}},
 		{"foreign period", func(d *FineDiscovery) {
-			d.List = func(context.Context) ([]native.FineRef, error) {
-				r := ref
-				r.Period = "2024"
-				return []native.FineRef{r}, nil
-			}
+			r := ref
+			r.Period = "2024"
+			d.List = listFines(&[]native.FineRef{r})
 		}},
 		{"inspect failure", func(d *FineDiscovery) {
 			d.Inspect = func(context.Context, native.FineRef) (application.InventoryEntry, error) {
@@ -201,12 +255,13 @@ func TestFineDiscoverySevenVerifiedResourcesKeepPeriodAndOneStepBudget(t *testin
 	for _, file := range []string{"multas-aplicadas-2025.csv", "multas-aplicadas-2016a2019.csv", "multas-aplicadas-2020.csv", "multas-2021-junho22.xlsx", "multas-aplicadas-2022.csv", "multas-aplicadas-2023.csv", "multas-aplicadas-2024.csv"} {
 		page.WriteString(`<a href="https://www.gov.br` + native.FineResourcePrefix + file + `">misleading label</a>`)
 	}
-	refs, e := native.ParseFineListingPage(native.FineListingPage, []byte(page.String()))
+	listing, e := native.ParseFineListingPage(native.FineListingPage, []byte(page.String()))
+	refs := listing.Refs
 	if e != nil || len(refs) != 7 {
 		t.Fatal("seven source hrefs", e)
 	}
 	var inspected []string
-	d := FineDiscovery{Pool: p, Serial: adapters.NativeSourceSerial(p), List: func(context.Context) ([]native.FineRef, error) { return refs, nil }, Inspect: func(_ context.Context, ref native.FineRef) (application.InventoryEntry, error) {
+	d := FineDiscovery{Pool: p, Serial: adapters.NativeSourceSerial(p), List: listFines(&refs), Inspect: func(_ context.Context, ref native.FineRef) (application.InventoryEntry, error) {
 		inspected = append(inspected, ref.Period)
 		return application.InventoryEntry{URL: ref.URL, Label: ref.Period, SHA256: strings.Repeat("a", 64), Bytes: 100}, nil
 	}, Enqueue: func(ctx context.Context, payload ImportPayload, key string) (platformjobs.EnqueueResult, error) {

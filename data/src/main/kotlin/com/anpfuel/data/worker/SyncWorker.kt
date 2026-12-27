@@ -10,6 +10,8 @@ import com.anpfuel.application.usecase.sync.SyncPriceTablesUseCase
 import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.event.SyncRequestSource
 import com.anpfuel.domain.exception.DomainException
+import com.anpfuel.domain.repository.UserPreferencesRepository
+import com.anpfuel.domain.rule.WeekSelectionBeforeSyncRule
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
@@ -23,13 +25,26 @@ class SyncWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val syncPriceTablesUseCase: SyncPriceTablesUseCase,
     private val autoDownloadLatestWeekUseCase: AutoDownloadLatestWeekUseCase,
+    private val userPreferencesRepository: UserPreferencesRepository,
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
         val source = resolveSource()
         return try {
             val syncResult = when (val autoOutcome = autoDownloadLatestWeekUseCase(source)) {
-                is AutoDownloadLatestWeekOutcome.Disabled -> syncPriceTablesUseCase(source)
+                is AutoDownloadLatestWeekOutcome.Disabled -> {
+                    // BR-018: a null target would silently import the latest survey during scheduled work.
+                    if (source == SyncRequestSource.MANUAL) {
+                        syncPriceTablesUseCase(source)
+                    } else {
+                        val policy = userPreferencesRepository.getPreferences()
+                        if (policy.autoDownloadLatestWeek || WeekSelectionBeforeSyncRule.requiresWeekSelection(
+                                policy.activeSurveyWeek, policy.autoDownloadLatestWeek,
+                            )
+                        ) return Result.success()
+                        syncPriceTablesUseCase(source, targetSurveyWeek = policy.activeSurveyWeek)
+                    }
+                }
                 is AutoDownloadLatestWeekOutcome.UpToDate -> {
                     return Result.success()
                 }
@@ -75,11 +90,13 @@ class SyncWorker @AssistedInject constructor(
             params: WorkerParameters,
             syncPriceTablesUseCase: SyncPriceTablesUseCase,
             autoDownloadLatestWeekUseCase: AutoDownloadLatestWeekUseCase,
+            userPreferencesRepository: UserPreferencesRepository,
         ): SyncWorker = SyncWorker(
             context,
             params,
             syncPriceTablesUseCase,
             autoDownloadLatestWeekUseCase,
+            userPreferencesRepository,
         )
     }
 }

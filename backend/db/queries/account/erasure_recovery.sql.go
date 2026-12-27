@@ -68,7 +68,8 @@ type CountCompletedErasuresSinceParams struct {
 }
 
 // Of these accounts, those whose deletion was requested since the rule and is
-// completed: the request ended without erasing what they still hold.
+// completed: the request ended without erasing what they still hold. A request
+// counts for as long as it is kept (PurgeErasureRequests).
 func (q *Queries) CountCompletedErasuresSince(ctx context.Context, arg CountCompletedErasuresSinceParams) (int32, error) {
 	row := q.db.QueryRow(ctx, countCompletedErasuresSince, arg.AccountIds, arg.RuleSince)
 	var column_1 int32
@@ -197,11 +198,18 @@ func (q *Queries) OpenErasureRequests(ctx context.Context, ruleSince pgtype.Time
 const pendingAccountErasureContributor = `-- name: PendingAccountErasureContributor :many
 SELECT contributor_id FROM account_erasure_intents
 WHERE account_id = $1 AND completed_at IS NULL
-ORDER BY contributor_id LIMIT 1
+ORDER BY md5(contributor_id || $2::text), contributor_id LIMIT 1
 `
 
-func (q *Queries) PendingAccountErasureContributor(ctx context.Context, accountID pgtype.UUID) ([]string, error) {
-	rows, err := q.db.Query(ctx, pendingAccountErasureContributor, accountID)
+type PendingAccountErasureContributorParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	Nonce     string      `json:"nonce"`
+}
+
+// Every claim draws one of the identities still to erase, so one that keeps
+// failing never holds the others.
+func (q *Queries) PendingAccountErasureContributor(ctx context.Context, arg PendingAccountErasureContributorParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, pendingAccountErasureContributor, arg.AccountID, arg.Nonce)
 	if err != nil {
 		return nil, err
 	}
@@ -213,6 +221,133 @@ func (q *Queries) PendingAccountErasureContributor(ctx context.Context, accountI
 			return nil, err
 		}
 		items = append(items, contributor_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const purgeBindingHistory = `-- name: PurgeBindingHistory :execrows
+DELETE FROM account_binding_audit WHERE id IN (
+ SELECT h.id FROM account_binding_audit h WHERE h.contributor_id = ANY($1::text[])
+ ORDER BY h.occurred_at, h.id LIMIT $2
+)
+`
+
+type PurgeBindingHistoryParams struct {
+	ContributorIds []string `json:"contributor_ids"`
+	BatchSize      int32    `json:"batch_size"`
+}
+
+// The caller answers for the identities: the history of one in use tells its
+// holders apart and must stay (B-BR-EXP-08).
+func (q *Queries) PurgeBindingHistory(ctx context.Context, arg PurgeBindingHistoryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeBindingHistory, arg.ContributorIds, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeErasedIdentityDevices = `-- name: PurgeErasedIdentityDevices :execrows
+DELETE FROM cloud_devices WHERE id IN (
+ SELECT d.id FROM cloud_devices d WHERE d.contributor_id::text = ANY($1::text[])
+ ORDER BY d.created_at, d.id LIMIT $2
+)
+`
+
+type PurgeErasedIdentityDevicesParams struct {
+	ContributorIds []string `json:"contributor_ids"`
+	BatchSize      int32    `json:"batch_size"`
+}
+
+// A cloud device names the account and the identity that synced. The keys of an
+// erased identity are revoked, so no request can use its devices any more.
+func (q *Queries) PurgeErasedIdentityDevices(ctx context.Context, arg PurgeErasedIdentityDevicesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeErasedIdentityDevices, arg.ContributorIds, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeErasureIntents = `-- name: PurgeErasureIntents :execrows
+DELETE FROM account_erasure_intents
+WHERE contributor_id = ANY($1::text[]) AND completed_at < $2::timestamptz
+`
+
+type PurgeErasureIntentsParams struct {
+	ContributorIds []string           `json:"contributor_ids"`
+	Before         pgtype.Timestamptz `json:"before"`
+}
+
+func (q *Queries) PurgeErasureIntents(ctx context.Context, arg PurgeErasureIntentsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeErasureIntents, arg.ContributorIds, arg.Before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeErasureRequests = `-- name: PurgeErasureRequests :one
+WITH gone AS (
+ DELETE FROM account_erasure_requests WHERE account_id IN (
+  SELECT r.account_id FROM account_erasure_requests r
+  WHERE r.completed_at >= $1::timestamptz AND r.completed_at < $2::timestamptz
+  AND NOT EXISTS (SELECT 1 FROM account_erasure_intents i WHERE i.account_id = r.account_id)
+  ORDER BY r.completed_at, r.account_id LIMIT $3
+ ) RETURNING completed_at
+)
+SELECT count(*) AS purged, min(gone.completed_at)::timestamptz AS oldest FROM gone
+`
+
+type PurgeErasureRequestsParams struct {
+	RuleSince pgtype.Timestamptz `json:"rule_since"`
+	Before    pgtype.Timestamptz `json:"before"`
+	BatchSize int32              `json:"batch_size"`
+}
+
+type PurgeErasureRequestsRow struct {
+	Purged int64              `json:"purged"`
+	Oldest pgtype.Timestamptz `json:"oldest"`
+}
+
+func (q *Queries) PurgeErasureRequests(ctx context.Context, arg PurgeErasureRequestsParams) (PurgeErasureRequestsRow, error) {
+	row := q.db.QueryRow(ctx, purgeErasureRequests, arg.RuleSince, arg.Before, arg.BatchSize)
+	var i PurgeErasureRequestsRow
+	err := row.Scan(&i.Purged, &i.Oldest)
+	return i, err
+}
+
+const settledErasedIdentities = `-- name: SettledErasedIdentities :many
+SELECT asked.id::text FROM unnest($1::text[]) AS asked(id)
+WHERE NOT EXISTS (
+ SELECT 1 FROM account_erasure_intents i WHERE i.contributor_id = asked.id
+ AND (i.completed_at IS NULL OR i.completed_at >= $2::timestamptz)
+)
+`
+
+type SettledErasedIdentitiesParams struct {
+	ContributorIds []string           `json:"contributor_ids"`
+	Before         pgtype.Timestamptz `json:"before"`
+}
+
+// Of these erased identities, those whose deletions all ended before the
+// cutoff. One still open, or ended since, keeps the history of its identity.
+func (q *Queries) SettledErasedIdentities(ctx context.Context, arg SettledErasedIdentitiesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, settledErasedIdentities, arg.ContributorIds, arg.Before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var asked_id string
+		if err := rows.Scan(&asked_id); err != nil {
+			return nil, err
+		}
+		items = append(items, asked_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
