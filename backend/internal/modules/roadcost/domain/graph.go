@@ -250,15 +250,40 @@ func (q *queue) pop() queued {
 // Path returns the fastest road between two seats, or false when no road
 // connects them.
 func (g *Graph) Path(from, to City, avoidTolls bool) (Path, bool) {
+	return g.NewSearch().Path(from, to, avoidTolls)
+}
+
+// Search holds reusable integer buffers for one search at a time. A returned
+// path keeps none of them.
+type Search struct {
+	graph       *Graph
+	cost        []uint64
+	via, origin []uint32
+	pending     queue
+}
+
+// NewSearch creates one independent search slot on the immutable graph.
+func (g *Graph) NewSearch() *Search {
+	return &Search{graph: g}
+}
+
+// Path searches the graph. Only the cost needs to be reset because every
+// reachable vertex gets a new predecessor when its cost improves.
+func (work *Search) Path(from, to City, avoidTolls bool) (Path, bool) {
+	g := work.graph
+	if work.cost == nil {
+		size := len(g.start) - 1
+		work.cost = make([]uint64, size)
+		work.via = make([]uint32, size)
+		work.origin = make([]uint32, size)
+	}
 	const unseen = math.MaxUint64
-	cost := make([]uint64, len(g.start)-1)
-	via := make([]uint32, len(cost))
-	origin := make([]uint32, len(cost))
+	cost, via, origin := work.cost, work.via, work.origin
 	for at := range cost {
 		cost[at] = unseen
 	}
 	cost[from.vertex] = 0
-	pending := queue{{0, from.vertex}}
+	pending := append(work.pending[:0], queued{0, from.vertex})
 	for len(pending) > 0 {
 		next := pending.pop()
 		if next.cost > cost[next.vertex] {
@@ -279,6 +304,7 @@ func (g *Graph) Path(from, to City, avoidTolls bool) (Path, bool) {
 			}
 		}
 	}
+	work.pending = pending[:0]
 	if cost[to.vertex] == unseen {
 		return Path{}, false
 	}

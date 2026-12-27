@@ -68,6 +68,10 @@ notice and never added to the total.
   drawn by the person's own map keeps the lanes it uses.
 - Each toll counts once per pass. A round trip is two routes: the return is
   matched against the reversed bearings, so one-way charges are not doubled.
+- The API reuses search memory only within each calculation slot. Separate
+  public and commercial slots share the immutable graph and completed routes.
+  A previous search cannot change a later route, including failed searches,
+  reverse directions or a change in toll preference.
 - The app matches on the device. The route and the position never leave it.
 
 ## B-BR-ROAD-04 Vehicle classes for tolls

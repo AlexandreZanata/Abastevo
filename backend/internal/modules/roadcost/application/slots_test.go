@@ -18,7 +18,7 @@ func TestPublicSearchesCannotHoldThePaidSlots(t *testing.T) {
 	public.wait = time.Millisecond
 	paid := public.WithOwnSlots()
 	for range parallelPaths {
-		public.slots <- struct{}{}
+		<-public.slots
 	}
 	if _, err := public.Trip(t.Context(), "3550308", "3304557", false); !errors.Is(err, ErrBusy) {
 		t.Fatalf("the public slots were free: %v", err)

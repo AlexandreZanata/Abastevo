@@ -60,7 +60,7 @@ type pathKey struct {
 	avoid    bool
 }
 
-// Service is immutable after New, apart from the bounded path cache.
+// Service shares immutable data, a bounded path cache and exclusive search slots.
 type Service struct {
 	documents   map[string]Document
 	graphBytes  Document
@@ -71,7 +71,7 @@ type Service struct {
 	vehicles    []Record
 	floor       domain.FreightFloor
 	graph       *domain.Graph
-	slots       chan struct{}
+	slots       chan *domain.Search
 	wait        time.Duration
 	paths       *pathCache
 }
@@ -85,8 +85,16 @@ type pathCache struct {
 // anonymous routes can never hold the ones of the paid API.
 func (s *Service) WithOwnSlots() *Service {
 	own := *s
-	own.slots = make(chan struct{}, parallelPaths)
+	own.slots = searchSlots(s.graph)
 	return &own
+}
+
+func searchSlots(graph *domain.Graph) chan *domain.Search {
+	slots := make(chan *domain.Search, parallelPaths)
+	for range parallelPaths {
+		slots <- graph.NewSearch()
+	}
+	return slots
 }
 
 type manifest struct {
@@ -109,7 +117,7 @@ func New(files fs.FS) (*Service, error) {
 	}
 	s := &Service{
 		documents: map[string]Document{}, generatedOn: listed.GeneratedOn, byID: map[string]domain.Toll{},
-		slots: make(chan struct{}, parallelPaths), wait: pathWait,
+		wait:  pathWait,
 		paths: &pathCache{paths: map[pathKey]domain.Path{}},
 	}
 	bodies := map[string][]byte{}
@@ -154,6 +162,7 @@ func New(files fs.FS) (*Service, error) {
 	if s.graph, err = domain.DecodeGraph(bodies[graphFile]); err != nil {
 		return nil, err
 	}
+	s.slots = searchSlots(s.graph)
 	cities := make([][3]string, 0)
 	for _, city := range s.graph.Cities() {
 		cities = append(cities, [3]string{city.IBGE, city.Name, city.UF})
@@ -237,15 +246,16 @@ func (s *Service) path(ctx context.Context, key pathKey, from, to domain.City) (
 	}
 	turn := time.NewTimer(s.wait)
 	defer turn.Stop()
+	var search *domain.Search
 	select {
-	case s.slots <- struct{}{}:
-		defer func() { <-s.slots }()
+	case search = <-s.slots:
+		defer func() { s.slots <- search }()
 	case <-turn.C:
 		return domain.Path{}, ErrBusy
 	case <-ctx.Done():
 		return domain.Path{}, ctx.Err()
 	}
-	path, ok = s.graph.Path(from, to, key.avoid)
+	path, ok = search.Path(from, to, key.avoid)
 	if !ok {
 		return domain.Path{}, ErrNoRoute
 	}
