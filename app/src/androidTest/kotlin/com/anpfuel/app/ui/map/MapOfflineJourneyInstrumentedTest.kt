@@ -175,6 +175,9 @@ class MapOfflineJourneyInstrumentedTest {
         compose.onNodeWithTag("native-route-build").performScrollTo().performClick()
         compose.waitUntil(90_000) { compose.onAllNodesWithTag("native-route-error").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("native-route-error").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("native-route-preview").assertDoesNotExist()
+        compose.onNodeWithText("Santa Catarina").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Brazil_Santa Catarina", substring = true).assertDoesNotExist()
         // Explicit recovery action inside the sheet (the shell has its own Downloads entry).
         compose.onAllNodesWithText(text(R.string.map_downloads)).onLast().performScrollTo().assertIsDisplayed()
         compose.runOnIdle { engine.cancelRoute() }

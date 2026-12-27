@@ -23,6 +23,7 @@ import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.FilterChip
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
+import com.anpfuel.domain.map.MapRegionCatalog
 import com.anpfuel.domain.routing.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -145,7 +146,9 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.testTag("native-route-error"),
                 )
-                if(state.missingMaps.isNotEmpty()) Text(state.missingMaps.joinToString("\n"))
+                if (state.missingMaps.isNotEmpty()) {
+                    Text(state.missingMaps.joinToString("\n", transform = MapRegionCatalog::displayName))
+                }
                 if (state.offerDownloads) Button(onClick=onDownloads) { Text(stringResource(R.string.map_downloads)) }
             }
             if(state.building) LinearProgressIndicator(Modifier.fillMaxWidth())

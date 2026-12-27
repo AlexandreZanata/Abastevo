@@ -28,6 +28,14 @@ Base: `8a4503c`; isolated worktree because maintained dev contains another agent
   saving. Respect a manual choice without prompting for GPS in that session.
   Finish onboarding only after the first usable survey has been selected.
 
+## Offline route recovery
+
+BUC-NAV-07. When a requested route crosses into a region without installed data,
+the planner names the missing region with the same display label as guidance
+and offers Downloads. Keep the SDK identifier for lookup. A trip from Curitiba
+to an uncovered point in Santa Catarina must show "Santa Catarina" in the
+missing-map list, with no preview for the failed request.
+
 ## Returning driver without a network
 
 BUC-NAV-06 (Appendix A2, steps 2–10). With two imported ANP summaries, the
