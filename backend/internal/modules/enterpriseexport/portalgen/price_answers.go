@@ -79,6 +79,8 @@ func (g *generator) weekSummary(facts fuelFacts) string {
 				continue
 			}
 			switch {
+			case facts.Comparison.Matched != nil:
+				sentences = append(sentences, "A lista de postos mudou. Veja abaixo a comparação dos postos presentes nas duas pesquisas.")
 			case !change.Comparable:
 				sentences = append(sentences, "A amostra de postos mudou em relação à pesquisa anterior; por isso não calculamos variação.")
 			case change.HasMeanDelta && change.MeanDelta > 0:

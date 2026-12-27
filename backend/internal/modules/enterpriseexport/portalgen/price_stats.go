@@ -63,6 +63,8 @@ type comparisonRow struct {
 }
 
 type comparisonView struct {
+	Matched        *matchedGasoline
+	CurrentPeriod  string
 	PreviousPeriod string
 	Rows           []comparisonRow
 }
@@ -118,5 +120,5 @@ func (g *generator) comparison(current []analytics.Summary, level, code, fuel st
 		}
 		return rows[i].Code < rows[j].Code
 	})
-	return &comparisonView{PreviousPeriod: periodLabel(g.previous.SurveyStart, g.previous.SurveyEnd), Rows: rows}
+	return &comparisonView{CurrentPeriod: g.period, PreviousPeriod: periodLabel(g.previous.SurveyStart, g.previous.SurveyEnd), Rows: rows}
 }
