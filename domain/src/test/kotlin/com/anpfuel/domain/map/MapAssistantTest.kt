@@ -71,6 +71,19 @@ class MapAssistantTest {
         for (bad in listOf("geo:0,0", "https://example.invalid", "00.123, -00.456", "Posto\nSol", "")) {
             assertNull(MapAssistant.placeName(bad))
         }
+        assertEquals("Posto S\u00E3o Jos\u00E9", MapAssistant.placeName("Posto Sa\u0303o Jose\u0301"))
+        assertEquals("Posto Sao Jose", MapAssistant.withoutAccents("Posto S\u00E3o Jos\u00E9"))
+    }
+
+    @Test
+    fun aWebAddressWithoutItsSchemeIsStillNotAName() {
+        for (bad in listOf("www.example.invalid", "ABAST: WWW.exemplo.com", "posto.com.br", "example.invalid/posto")) {
+            assertNull(MapAssistant.placeName(bad), bad)
+            assertNull(lookup(bad), bad)
+        }
+        for (name in listOf("AUTO POSTO WWW.8 LTDA", "VITTA.COM COMBUSTIVEIS", "S.A/FILIAL", "J.COM. DE PETROLEO")) {
+            assertEquals(name, MapAssistant.placeName(name))
+        }
     }
 
     @Test
