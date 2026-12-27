@@ -287,7 +287,10 @@ weeks on the phone stay as they are.
 - **B-BR-APP-SURVEY-06.** The file of a week is the one that the ANP page links
   under its dates, whatever its name, inside the survey folder. The text of the
   link and the name of the file say which of the two files it is; a link that
-  says neither is left out, and nothing outside that folder is asked for. When
+  says neither is left out, and nothing outside that folder is asked for. One
+  name decides something: a file with the dates of a week that shares no day with
+  the heading is not taken, because some sections also link files of past weeks
+  ([B-BR-ANP-DATE-01](../architecture/data-sources.md#discovery-strategy-for-syncjob)). When
   the page answers 404 or 410, and only then, the app reads the same page below
   the second root of the
   [contract](../../contracts/testdata/anp-source/source-v1.json), and stays there
