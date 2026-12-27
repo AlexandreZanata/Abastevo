@@ -272,8 +272,10 @@ a fresh build. Do not let a prior preview start a different route.
 B-BR-MAP23-07. Suspend the ETA, matched-road flag and both turns together
 when the provider goes quiet, the sample is unreliable or a route is being
 replaced. Ignore callbacks from a listener after its trip ends. On recovery
-show only fresh directions. Discard queued announcements on the first good
-sample after interruption and allow new announcements on subsequent fixes.
+show only fresh directions. The first good sample after the interruption
+speaks its own announcement, because the engine creates it from that position
+and gives it only once (B-BR-NAV-04 in `maps/engine/ROUTING.md`). Announce
+nothing during the interruption.
 Keep Stop and voice controls available throughout the interruption.
 
 B-BR-MAP23-08. Identify the CoMaps engine separately from OpenStreetMap

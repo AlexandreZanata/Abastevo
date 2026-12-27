@@ -13,22 +13,45 @@ internal class GuidanceContinuity {
     @Volatile private var snapshot: Snapshot? = null
     private var interruption = 0L
     private var lastFix: NavigationFix? = null
-    private var muteNext = false
+    private var displaced: NavigationFix? = null
+    private var agreeing = 0
+
+    /** The last accepted fix replaced a wrong or frozen position instead of continuing from it. */
+    var relocated = false
+        private set
     private var completed = 0.0
     private var roadOrigin: Double? = 0.0
     private var tripOrigin = 0.0
 
     fun accept(fix: NavigationFix, nowNanos: Long): Boolean {
         val previous = lastFix
-        if (!NavigationFixPolicy.acceptsGuidance(fix, nowNanos, previous)) {
+        relocated = !NavigationFixPolicy.acceptsGuidance(fix, nowNanos, previous)
+        if (relocated && !confirmsDisplacement(fix, nowNanos)) {
+            relocated = false
             interrupt()
             return false
         }
+        displaced = null
         if (previous != null && nowNanos - previous.elapsedRealtimeNanos > NavigationFixPolicy.MAX_AGE_NANOS) {
             interrupt()
         }
         lastFix = fix
         return true
+    }
+
+    /** A lone jump or alternating positions never agree. An unusable sample does not count. */
+    private fun confirmsDisplacement(fix: NavigationFix, nowNanos: Long): Boolean {
+        val reference = lastFix ?: return false
+        if (fix.elapsedRealtimeNanos <= reference.elapsedRealtimeNanos ||
+            !NavigationFixPolicy.acceptsGuidance(fix, nowNanos, null)) return false
+        val before = displaced
+        if (before != null && fix.elapsedRealtimeNanos <= before.elapsedRealtimeNanos) return false
+        val agrees = before != null &&
+            fix.elapsedRealtimeNanos - before.elapsedRealtimeNanos <= NavigationFixPolicy.MAX_AGE_NANOS &&
+            NavigationFixPolicy.acceptsGuidance(fix, nowNanos, before)
+        agreeing = if (agrees) agreeing + 1 else 1
+        displaced = fix
+        return agreeing >= RELOCATION_FIXES
     }
 
     /**
@@ -70,10 +93,13 @@ internal class GuidanceContinuity {
         return nowNanos - accepted.elapsedRealtimeNanos in 0..NavigationFixPolicy.MAX_AGE_NANOS
     }
 
+    /**
+     * Drops the pending read and the visible snapshot. The next accepted fix
+     * keeps its cue: the SDK creates it on request from the current position.
+     */
     fun interrupt() {
         interruption++
         snapshot = null
-        muteNext = true
     }
 
     fun replacement() {
@@ -118,11 +144,7 @@ internal class GuidanceContinuity {
             tripOrigin + (100.0 - tripOrigin) * (matched - origin) / (100.0 - origin)
         }
         completed = maxOf(completed, estimate.coerceIn(0.0, 100.0))
-        val visible = progress.copy(
-            completionPercent = completed,
-            notifications = if (muteNext) emptyList() else progress.notifications,
-        )
-        muteNext = false
+        val visible = progress.copy(completionPercent = completed)
         snapshot = Snapshot(timestamp, visible.copy(notifications = emptyList()))
         return visible
     }
@@ -136,9 +158,14 @@ internal class GuidanceContinuity {
         interruption++
         snapshot = null
         lastFix = null
-        muteNext = false
+        displaced = null
+        relocated = false
         completed = 0.0
         roadOrigin = 0.0
         tripOrigin = 0.0
+    }
+
+    private companion object {
+        const val RELOCATION_FIXES = 3
     }
 }

@@ -197,6 +197,33 @@ void stationaryCar() {
     assert(!reacquired.snapped && close(reacquired.bearing, moving.bearing));
 }
 
+// B-BR-NAV-02: the position of a car at rest can settle behind the place it reached.
+void stoppedBehindItsProgress() {
+    const auto stop = [](double back, double aside, double speed) {
+        Navigator n;
+        assert(n.bind({point(0), point(5000)}, 5000));
+        for (int t = 1; t <= 20; ++t) assert(feed(n, t, point(12 * t), 12).snapped);
+        Frame last{};
+        for (int t = 21; t <= 110; ++t) {
+            const double settled = std::min(1.0, (t - 20) / 12.0);
+            const auto f = n.update({point(240 - back * settled, aside * settled), 12, speed, 0, t * second}, t * second);
+            assert(f && f->traveled >= 240 - 0.1);
+            last = *f;
+        }
+        return last;
+    };
+    for (double back : {0.0, 30.0, 45.0, 90.0}) {
+        const auto rest = stop(back, 0, 0);
+        assert(!rest.offRoute && close(rest.traveled, 240) && close(rest.lateral, 0));
+        assert(close(rest.position.lon * degree, back > 18 ? 240 - back : 240));
+    }
+    // The distance to the road still counts, and so does a place far behind or a moving car.
+    const auto aside = stop(45, 40, 0);
+    assert(aside.offRoute && close(aside.lateral, 40));
+    assert(stop(160, 0, 0).offRoute);
+    assert(stop(45, 0, 3).offRoute);
+}
+
 void courseContinuity() {
     Navigator n;
     assert(n.bind({point(0), point(500)}, 500));
@@ -237,6 +264,20 @@ void cameraBands() {
         assert(feed(n, 33, point(32 * threshold), threshold - 1.2).zoom == zoom);
         assert(feed(n, 50, point(49 * threshold), threshold + 0.1).zoom == zoom - 1);
     }
+}
+
+// The camera keeps this zoom beside the line, so it must follow the speed there too.
+void zoomBesideTheLine() {
+    Navigator n;
+    assert(n.bind({point(0), point(5000)}, 5000));
+    assert(feed(n, 1, point(4), 4).zoom == 18);
+    int last = 18;
+    for (int t = 2; t <= 40; ++t) {
+        const auto f = feed(n, t, point(4 + 28 * (t - 1), 16), 28);
+        assert(!f.snapped && !f.offRoute && f.zoom <= last);
+        last = f.zoom;
+    }
+    assert(last == 15);
 }
 
 void retracedStreet() {
@@ -330,6 +371,133 @@ void firstMovingFixPrefersEarlierParallelPassageWithMatchingCourse() {
     }
 }
 
+// B-BR-NAV-02: the session guard marks the third displaced fix that agrees with the two before it.
+void relocation() {
+    const auto send = [](Navigator& n, int time, Point p, double speed, double bearing, bool relocated = false) {
+        return n.update({p, 5, speed, bearing, time * second}, time * second, relocated);
+    };
+    const std::vector<Point> thereAndBack{point(0), point(3000), point(0)};
+    for (double speed : {10.0, 22.0}) {
+        Navigator n;
+        assert(n.bind(thereAndBack, 6000));
+        // Three kilometres off the road. An unconfirmed jump leaves the matcher as it was.
+        assert(n.update({point(0, 3000), 30, 0, 0, second}, second));
+        assert(!send(n, 2, point(speed), speed, 90));
+        assert(!send(n, 3, point(2 * speed), speed, 90));
+        const auto found = send(n, 4, point(3 * speed), speed, 90, true);
+        assert(found && found->snapped && !found->offRoute && found->segment == 0);
+        assert(close(found->traveled, 3 * speed) && close(found->bearing, 90));
+        const auto next = send(n, 5, point(4 * speed), speed, 90);
+        assert(next && next->snapped && close(next->traveled, 4 * speed));
+    }
+
+    // A minute without movement ends on the leg of the drive, outbound and on the return.
+    for (bool returning : {false, true}) {
+        Navigator n;
+        assert(n.bind(thereAndBack, 6000));
+        const auto place = [returning](double along) { return point(returning ? 3000 - along : along); };
+        const double course = returning ? 270 : 90;
+        const double origin = returning ? 3000 : 0;
+        if (returning) {
+            assert(send(n, 1, point(2990), 10, 90));
+            assert(send(n, 2, point(3000), 10, 90));
+        }
+        for (int t = 3; t <= 13; ++t) assert(send(n, t, place(10 * (t - 3)), 10, course));
+        for (int t = 14; t <= 73; ++t) {
+            const auto frozen = send(n, t, place(100), 10, course);
+            assert(frozen && close(frozen->traveled, origin + 100));
+        }
+        assert(!send(n, 74, place(1420), 22, course));
+        const auto found = send(n, 76, place(1464), 22, course, true);
+        assert(found && found->snapped && close(found->traveled, origin + 1464));
+        assert(found->segment == (returning ? 1 : 0));
+    }
+
+    // The wrong position lay further along the same road. Progress returns to the car.
+    Navigator ahead;
+    assert(ahead.bind(thereAndBack, 6000));
+    const auto wrong = send(ahead, 1, point(2500), 20, 90);
+    assert(wrong && close(wrong->traveled, 2500));
+    const auto recovered = send(ahead, 4, point(60), 20, 90, true);
+    assert(recovered && recovered->snapped && recovered->segment == 0 && close(recovered->traveled, 60));
+
+    // A stopped car cannot tell the two legs apart. It stays where it was observed until it moves.
+    Navigator stopped;
+    assert(stopped.bind(thereAndBack, 6000));
+    assert(send(stopped, 1, point(100, 3000), 0, 0));
+    const auto waiting = send(stopped, 4, point(1000), 0, 0, true);
+    assert(waiting && !waiting->snapped && !waiting->offRoute && close(waiting->position.lon * degree, 1000));
+    assert(!send(stopped, 5, point(1000), 0, 0)->snapped);
+    const auto moving = send(stopped, 6, point(1010), 10, 90);
+    assert(moving && moving->snapped && moving->segment == 0 && close(moving->traveled, 1010));
+    // Waiting beside a part of the road that was already driven is not a detour either.
+    assert(stopped.bind(thereAndBack, 6000));
+    assert(send(stopped, 1, point(2500), 20, 90));
+    assert(send(stopped, 4, point(1000), 0, 0, true));
+    for (int t = 5; t <= 9; ++t) {
+        const auto still = send(stopped, t, point(1000), 0, 0);
+        assert(still && !still->snapped && !still->offRoute && close(still->lateral, 0));
+    }
+    assert(close(send(stopped, 10, point(1010), 10, 90)->traveled, 1010));
+    // On a street with a single passage there is nothing to wait for.
+    assert(stopped.bind({point(0), point(3000)}, 3000));
+    assert(send(stopped, 1, point(100, 3000), 0, 0));
+    const auto only = send(stopped, 4, point(1000), 0, 0, true);
+    assert(only && only->snapped && close(only->traveled, 1000));
+
+    // Relocated beside the road: a detour is still a detour and the road is found again later.
+    Navigator detour;
+    assert(detour.bind(thereAndBack, 6000));
+    assert(send(detour, 1, point(10), 10, 90));
+    assert(!send(detour, 4, point(900, 200), 10, 90, true)->snapped);
+    assert(!send(detour, 5, point(910, 200), 10, 90)->offRoute);
+    assert(send(detour, 6, point(920, 200), 10, 90)->offRoute);
+    const auto back = send(detour, 9, point(950), 10, 90);
+    assert(back && back->snapped && !back->offRoute && close(back->traveled, 950));
+
+    // The mark changes only the comparison with the previous place, never the other limits.
+    assert(!send(detour, 9, point(950), 10, 90, true));
+    assert(!detour.update({point(950), 51, 10, 90, 10 * second}, 10 * second, true));
+}
+
+// The current leg onward comes first, with or without a course, and only then an earlier passage.
+void relocationKeepsTheLap() {
+    // Two laps of one block. The second lap runs 4 m beside the first.
+    const std::vector<Point> laps{point(0), point(400), point(400, 300), point(0, 300), point(0),
+                                  point(0, 4), point(400, 4), point(400, 304), point(0, 304)};
+    const auto segment = [&](bool laterLap, double course) {
+        Navigator n;
+        assert(n.bind(laps, 3200));
+        int time = 0;
+        const auto drive = [&](double x, double y, double bearing) {
+            ++time;
+            assert(n.update({point(x, y), 5, 10, bearing, time * second}, time * second));
+        };
+        if (laterLap) {
+            for (int x = 0; x < 400; x += 10) drive(x, 0, 90);
+            for (int y = 0; y < 300; y += 10) drive(400, y, 360);
+            for (int x = 400; x > 0; x -= 10) drive(x, 300, 270);
+            for (int y = 300; y > 4; y -= 10) drive(0, y, 180);
+        }
+        for (int x = 0; x <= 50; x += 10) drive(x, laterLap ? 4 : 0, 90);
+        // One metre from the second lap and three from the first.
+        ++time;
+        const auto f = n.update({point(350, 3), 5, 10, course, time * second}, time * second, true);
+        assert(f && f->snapped && !f->offRoute);
+        return f->segment;
+    };
+    assert(segment(false, 90) == 0);
+    assert(segment(true, 90) == 5);
+    assert(segment(true, 0) == 5);
+
+    // The new place sets speed and heading at once. Smoothing them from the old place would turn the map slowly.
+    Navigator turned;
+    assert(turned.bind(laps, 3200));
+    for (int t = 1; t <= 5; ++t) assert(turned.update({point(5 * t), 5, 5, 90, t * second}, t * second));
+    const auto f = turned.update({point(400, 150), 5, 20, 360, 6 * second}, 6 * second, true);
+    assert(f && f->segment == 1 && close(f->speed, 20) && close(std::remainder(f->bearing, 360), 0));
+}
+
 void benchmark() {
     Navigator n;
     std::vector<Point> road;
@@ -358,10 +526,14 @@ int main(int argc, char**) {
     crossings();
     hysteresis();
     stationaryCar();
+    stoppedBehindItsProgress();
     courseContinuity();
     cameraBands();
+    zoomBesideTheLine();
     retracedStreet();
     firstMovingFixPrefersEarlierParallelPassageWithMatchingCourse();
+    relocation();
+    relocationKeepsTheLap();
     if (argc > 1) benchmark();
     std::cout << "Road navigation contracts passed\n";
 }

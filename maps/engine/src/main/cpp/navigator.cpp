@@ -14,6 +14,7 @@ constexpr double radians = 3.141592653589793 / 180;
 constexpr double earth = 6371008.8;
 constexpr double scaleY = radians * earth;
 constexpr double maxSpeed = 90;
+constexpr double settledRoad = 100;
 constexpr int64_t second = 1000000000;
 
 double wrap(double value) {
@@ -209,6 +210,48 @@ Navigator::Projection Navigator::nearest(const Fix& f, double lower, double uppe
     return best;
 }
 
+// The first stretch from lower onward within the snap radius, at its closest
+// point. With a course, only edges that lead that way count.
+std::optional<Navigator::Projection> Navigator::passage(const Fix& f, double lower,
+                                                        std::optional<double> course) const {
+    std::optional<Projection> best;
+    const double radius = snapRadius(f.accuracy);
+    const auto* end = segments_.data() + segments_.size();
+    for (const auto* s = &at(lower); s != end; ++s) {
+        const double x = wrap(f.position.lon - s->start.lon) * s->scaleX;
+        const double y = (f.position.lat - s->start.lat) * scaleY;
+        const double dx = s->delta.lon * s->scaleX;
+        const double dy = s->delta.lat * scaleY;
+        const double local = std::clamp((x * dx + y * dy) / s->length,
+                                        std::clamp(lower - s->prefix, 0.0, s->length), s->length);
+        const double t = local / s->length;
+        const double lateral = std::hypot(x - t * dx, y - t * dy);
+        const bool fits = lateral <= radius && (!course || std::abs(wrap(s->heading - *course)) <= 45);
+        if (fits && (!best || lateral < best->lateral)) {
+            best = Projection{std::max(lower, s->prefix + local), lateral};
+        }
+        if (!fits && best) break;
+    }
+    return best;
+}
+
+std::optional<Navigator::Projection> Navigator::relocate(const Fix& f) const {
+    if (f.speed < 1) {
+        // Two passages of one street look alike at rest. Wait for a moving fix.
+        const auto only = passage(f, 0, std::nullopt);
+        if (!only) return std::nullopt;
+        const double after = only->along + 2 * snapRadius(f.accuracy);
+        if (after < length_ && passage(f, after, std::nullopt)) return std::nullopt;
+        return only;
+    }
+    if (f.bearing != 0) {
+        if (const auto next = passage(f, along_, f.bearing)) return next;
+        if (const auto earlier = passage(f, 0, f.bearing)) return earlier;
+    }
+    if (const auto next = passage(f, along_, std::nullopt)) return next;
+    return passage(f, 0, std::nullopt);
+}
+
 void Navigator::deviation(bool far, bool near, int64_t time) {
     if ((off_ && !near) || (!off_ && !far)) {
         streak_ = 0;
@@ -222,14 +265,20 @@ void Navigator::deviation(bool far, bool near, int64_t time) {
     }
 }
 
-std::optional<Frame> Navigator::update(const Fix& fix, int64_t now) {
+std::optional<Frame> Navigator::update(const Fix& fix, int64_t now, bool relocated) {
     if (segments_.empty() || !valid(fix, now)) return std::nullopt;
     double dt = 0;
     if (previous_) {
         if (fix.nanos <= previous_->nanos) return std::nullopt;
-        dt = (fix.nanos - previous_->nanos) / static_cast<double>(second);
-        const double tolerance = fix.accuracy + previous_->accuracy + 5;
-        if (distance(previous_->position, fix.position) > dt * maxSpeed + tolerance) return std::nullopt;
+        if (relocated) {
+            // The old place says nothing about speed or course. The leg still does.
+            previous_.reset();
+            relocated_ = true;
+        } else {
+            dt = (fix.nanos - previous_->nanos) / static_cast<double>(second);
+            const double tolerance = fix.accuracy + previous_->accuracy + 5;
+            if (distance(previous_->position, fix.position) > dt * maxSpeed + tolerance) return std::nullopt;
+        }
     }
 
     const double since = (fix.nanos - lastSnap_) / static_cast<double>(second);
@@ -242,13 +291,25 @@ std::optional<Frame> Navigator::update(const Fix& fix, int64_t now) {
     const bool atStart = !lastSnap_ && distance(segments_.front().start, fix.position) <= snap;
     const double end = atStart ? std::min(length_, 2 * snap) :
                        lastSnap_ ? std::min(length_, along_ + reach) : length_;
-    const auto match = nearest(fix, along_, end);
+    const auto place = relocated_ ? relocate(fix) : std::nullopt;
+    if (place) {
+        relocated_ = off_ = false;
+        streak_ = 0;
+        along_ = place->along;
+    }
+    // Until a passage is chosen, measure the distance to the whole road.
+    const auto match = place ? *place : relocated_ ? nearest(fix, 0, length_) : nearest(fix, along_, end);
     const double outside = std::max(25.0, fix.accuracy * 2);
+    double lateral = match.lateral;
+    if (lastSnap_ && !relocated_ && fix.speed < 1) {
+        // The position of a stopped car can settle behind the held progress. That is still the road.
+        lateral = std::min(lateral, nearest(fix, std::max(0.0, along_ - settledRoad), along_).lateral);
+    }
     if (dt > 15) streak_ = 0;
-    deviation(match.lateral > outside, match.lateral <= snap, fix.nanos);
-    const bool snapped = !off_ && match.lateral <= snap;
+    deviation(lateral > outside, match.lateral <= snap, fix.nanos);
+    const bool snapped = !relocated_ && !off_ && match.lateral <= snap;
     if (snapped) {
-        const bool stationary = lastSnap_ && fix.speed < 1.0 &&
+        const bool stationary = !place && lastSnap_ && fix.speed < 1.0 &&
                                 match.along - along_ <= fix.accuracy + anchorAccuracy_;
         if (!stationary) {
             along_ = std::min(length_, match.along);
@@ -269,7 +330,7 @@ std::optional<Frame> Navigator::update(const Fix& fix, int64_t now) {
     // An absent course is not a turn towards north. Smooth only between known directions.
     if (snapped || (fix.bearing != 0 && (!previous_ || fix.speed >= 1.0))) {
         const double target = snapped ? road.heading : fix.bearing;
-        if (!heading_ || dt > 15) {
+        if (!heading_ || !previous_ || dt > 15) {
             heading_ = heading(target);
         } else {
             heading_ = heading(*heading_ + (1 - std::exp(-dt / 0.6)) * wrap(target - *heading_));
@@ -284,7 +345,7 @@ std::optional<Frame> Navigator::update(const Fix& fix, int64_t now) {
     const double fraction = along_ / length_;
     const double traveled = fraction * meters_;
     return Frame{position, camera, heading_.value_or(0), speed_, meters_ - traveled, traveled, 100 * fraction,
-                 match.lateral, ahead, zoom_, road.index, off_, snapped, heading_.has_value()};
+                 lateral, ahead, zoom_, road.index, off_, snapped, heading_.has_value()};
 }
 
 } // namespace road

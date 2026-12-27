@@ -4,6 +4,7 @@ import androidx.annotation.Keep
 import com.anpfuel.domain.routing.NativeRoutePreview
 import com.anpfuel.domain.routing.NavigationFix
 import com.anpfuel.domain.routing.NavigationFixPolicy
+import kotlin.math.abs
 
 /** Ephemeral display output. Do not put positions into generated toString methods. */
 class RoadGuidance internal constructor(values: DoubleArray) {
@@ -33,6 +34,24 @@ internal fun NavigationFix.sdkCourse(match: RoadGuidance?, needsGeometry: Boolea
     return if (speedMetersPerSecond < 1f && heading > 0f) heading else measured
 }
 
+/**
+ * A car below 1 m/s cannot prove by its progress that it follows the road.
+ * Within the SDK's own matching limit the current instruction still applies.
+ * Either the reported or the smoothed speed may say that it is at rest.
+ */
+internal fun NavigationFix.isStoppedBeside(match: RoadGuidance?): Boolean = match != null &&
+    minOf(speedMetersPerSecond.toDouble(), match.speedMetersPerSecond) < 1.0 &&
+    match.lateralMeters <= maxOf(SDK_MATCHING_METERS, accuracyMeters.toDouble())
+
+private const val SDK_MATCHING_METERS = 30.0
+
+/**
+ * The SDK describes another place of this road. Both lengths come from distances rounded by up to 5%.
+ * A relocated car that is not matched yet still has its old place here, so there is nothing to compare.
+ */
+internal fun RoadGuidance.isElsewhere(nativeRemainingMeters: Double, relocated: Boolean): Boolean =
+    (snapped || !relocated) && abs(remainingMeters - nativeRemainingMeters) > 100 + 0.1 * maxOf(remainingMeters, nativeRemainingMeters)
+
 /** One active car preview per owner. Rebind on rebuild and close on teardown. */
 class DynamicRoadNavigator : AutoCloseable {
     // Every native call, including disposal, runs under this instance's monitor.
@@ -57,13 +76,14 @@ class DynamicRoadNavigator : AutoCloseable {
         return isBound
     }
 
+    /** Set [relocated] only for a displaced fix that the session accepted after repeated agreement. */
     @Synchronized
-    fun update(fix: NavigationFix, nowNanos: Long): RoadGuidance? {
+    fun update(fix: NavigationFix, nowNanos: Long, relocated: Boolean = false): RoadGuidance? {
         if (!isBound || !NavigationFixPolicy.accepts(fix, nowNanos)) return null
         val accepted = NavigationJni.advance(
             handle, fix.latitude, fix.longitude, fix.accuracyMeters.toDouble(),
             fix.speedMetersPerSecond.toDouble(), fix.matchingCourseDegrees,
-            fix.elapsedRealtimeNanos, nowNanos, output,
+            fix.elapsedRealtimeNanos, nowNanos, relocated, output,
         )
         return if (accepted) RoadGuidance(output) else null
     }
@@ -119,7 +139,7 @@ private object NavigationJni {
     external fun destroy(handle: Long)
     external fun advance(
         handle: Long, lat: Double, lon: Double, accuracy: Double, speed: Double, bearing: Double,
-        timestamp: Long, now: Long, output: DoubleArray,
+        timestamp: Long, now: Long, relocated: Boolean, output: DoubleArray,
     ): Boolean
 
     external fun fastest(

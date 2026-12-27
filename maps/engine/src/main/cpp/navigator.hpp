@@ -42,7 +42,8 @@ struct Frame {
 class Navigator final {
 public:
     bool bind(const std::vector<Point>& path, double meters);
-    std::optional<Frame> update(const Fix& fix, int64_t now);
+    // The caller sets relocated for a fix confirmed by the two before it.
+    std::optional<Frame> update(const Fix& fix, int64_t now, bool relocated = false);
 
 private:
     struct Segment {
@@ -58,6 +59,8 @@ private:
 
     const Segment& at(double along) const;
     Projection nearest(const Fix& fix, double lower, double upper) const;
+    std::optional<Projection> passage(const Fix& fix, double lower, std::optional<double> course) const;
+    std::optional<Projection> relocate(const Fix& fix) const;
     void deviation(bool far, bool near, int64_t time);
 
     std::vector<Segment> segments_;
@@ -67,7 +70,7 @@ private:
     int64_t lastSnap_ = 0, candidateSince_ = 0;
     double anchorAccuracy_ = 0;
     int streak_ = 0, zoom_ = 0;
-    bool off_ = false;
+    bool off_ = false, relocated_ = false;
 };
 
 } // namespace road

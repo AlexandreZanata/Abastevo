@@ -39,10 +39,10 @@ Java_com_anpfuel_maps_engine_NavigationJni_destroy(JNIEnv*, jobject, jlong handl
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_anpfuel_maps_engine_NavigationJni_advance(JNIEnv* env, jobject, jlong handle,
         jdouble lat, jdouble lon, jdouble accuracy, jdouble speed, jdouble bearing,
-        jlong timestamp, jlong now, jdoubleArray output) {
+        jlong timestamp, jlong now, jboolean relocated, jdoubleArray output) {
     if (!handle || !output || env->GetArrayLength(output) != frameSize) return JNI_FALSE;
     auto* nav = reinterpret_cast<Navigator*>(handle);
-    const auto f = nav->update({{lat, lon}, accuracy, speed, bearing, timestamp}, now);
+    const auto f = nav->update({{lat, lon}, accuracy, speed, bearing, timestamp}, now, relocated == JNI_TRUE);
     if (!f) return JNI_FALSE;
     const double values[] = {f->position.lat, f->position.lon, f->bridgeCourse(), f->speed,
         f->remaining, f->traveled, f->percent, f->lateral, f->lookAhead, f->camera.lat,

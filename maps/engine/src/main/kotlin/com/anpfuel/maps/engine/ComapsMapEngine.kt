@@ -688,7 +688,7 @@ class ComapsMapEngine(
             // position onto the planned road before the SDK checks for a detour.
             val generation = guidanceGeneration
             val revision = routeRevision
-            val match = navigator.update(fix, nowNanos)
+            val match = navigator.update(fix, nowNanos, continuity.relocated)
             if (navigator.isBound && match == null) return rejectGuidanceFix()
             val heading = fix.sdkCourse(match, reroute.needsGeometry)
             val before = if (fix.speedMetersPerSecond > 0f && match?.snapped == true && !reroute.needsGeometry) {
@@ -724,16 +724,14 @@ class ComapsMapEngine(
                 return GuidanceFeed(null, arrived = true, routeRevision = routeRevision)
             }
 
-            // Drain the native queue once per update, even when the cue is unsafe to publish.
             val info = latest
-            val notifications = Framework.nativeGenerateNotifications(true).orEmpty().toList()
             if (info == null) {
                 continuity.interrupt()
-                updateGuidanceCamera(fix, null)
+                updateGuidanceCamera(fix, match, onRoad = false)
                 val expired = reroute.update(true, true, fix.elapsedRealtimeNanos)
                 return GuidanceFeed(null, routeRevision = routeRevision, deviation = true, rerouteRecoverable = expired)
             }
-            val progress = info.toNavigationProgress(notifications)
+            val progress = info.toNavigationProgress(emptyList())
             val state = info.routingSessionState
             val onRoute = state == RoutingInfo.RoutingSessionState.OnRoute
             val rebuilding = state == RoutingInfo.RoutingSessionState.RouteRebuilding ||
@@ -755,12 +753,19 @@ class ComapsMapEngine(
             val current = match?.takeIf { revision == routeRevision }
             val expired = reroute.update(
                 rebuilding, !onRoute || current?.offRoute == true,
-                fix.elapsedRealtimeNanos, onRoute, progress.completionPercent,
+                fix.elapsedRealtimeNanos, onRoute, progress.completionPercent, fix.isStoppedBeside(current),
+                continuity.relocated, current?.isElsewhere(progress.remainingMeters, continuity.relocated) == true,
             )
             val snapped = current?.takeIf { onRoute && it.snapped && !it.offRoute }
-            updateGuidanceCamera(fix, snapped)
-            if (!onRoute || reroute.pauseForDeviation) return continuity.pause(progress, routeRevision, expired)
-            val visible = continuity.publish(progress, snapped?.completionPercent) ?: return rejectGuidanceFix()
+            updateGuidanceCamera(fix, match, onRoad = snapped != null)
+            // The SDK gives each cue once, so ask only for the fix that may speak it. During a rebuild
+            // the only answer is the recalculation notice, which would delay the first turn afterwards.
+            val paused = !onRoute || reroute.pauseForDeviation
+            val notifications = if (paused && !rebuilding) emptyList() else
+                Framework.nativeGenerateNotifications(true).orEmpty().toList()
+            if (paused) return continuity.pause(progress, routeRevision, expired)
+            val visible = continuity.publish(progress.copy(notifications = notifications), snapped?.completionPercent)
+                ?: return rejectGuidanceFix()
             GuidanceFeed(
                 progress = visible,
                 notifications = visible.notifications,
@@ -768,7 +773,7 @@ class ComapsMapEngine(
                 streetAfterTurn = info.nextNextStreet?.takeIf { it.isNotBlank() },
                 routeRevision = routeRevision,
                 matchingRoad = snapped != null,
-                cameraZoom = snapped?.zoom,
+                cameraZoom = match?.zoom,
             )
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
@@ -784,12 +789,8 @@ class ComapsMapEngine(
         return GuidanceFeed(null, unreliableFix = true, routeRevision = routeRevision)
     }
 
-    private fun updateGuidanceCamera(fix: NavigationFix, snapped: RoadGuidance?) {
-        val frame = if (snapped == null) {
-            MapCamera(fix.latitude, fix.longitude, 16)
-        } else {
-            MapCamera(snapped.cameraLatitude, snapped.cameraLongitude, snapped.zoom)
-        }
+    private fun updateGuidanceCamera(fix: NavigationFix, match: RoadGuidance?, onRoad: Boolean) {
+        val frame = guidanceFrame(fix, match, onRoad)
         if (driveCamera.update(frame, runCatching { Framework.nativeGetDrawScale() }.getOrDefault(0))) {
             alignGuidanceCamera()
         }

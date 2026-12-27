@@ -21,6 +21,24 @@ and voice remain consistent. A single existing preview needs no graph search.
 Use the app's NavigationFixPolicy. Reject duplicate or decreasing monotonic
 timestamps, speeds above 90 m/s and displacements above 90 m/s plus both
 accuracy radii and 5 m of slack. Rejected samples must leave the position and progress intact.
+A wrong first position or a frozen sensor must not lock the trip to that place.
+Accept the third displaced fix in a row when each one is valid by itself and
+lies within the same displacement limit and the 15 s freshness limit of the one
+before it. A fix that agrees with the last accepted one starts the count again,
+so a single jump or positions that alternate between two places never move the
+car. After such a relocation the matcher keeps the current leg as its
+reference. It takes the first passage from that leg onward that is within the
+snap radius and agrees with the measured course, and only then an earlier one.
+A stopped car beside two passages of the same street has no course. Show its
+observed position until it moves instead of choosing a leg.
+The SDK never returns to an earlier edge of its road. If the wrong place lay
+ahead on the route, the SDK keeps describing that place until it rebuilds. When
+its remaining distance still differs from the relocated and matched car, beyond
+the rounding of both distances, show recalculation instead of the instruction of
+the old place, also for a stopped car. End this when the SDK progress advances,
+both distances agree again or a rebuilt road arrives. The first SDK progress
+after a relocation can be lower, and it is the reference for later
+confirmations.
 If the first usable fix is within snapping range of the origin, prefer the
 departure corridor (two snap radii) over later visits to the same street.
 For a moving first fix shared by two close parallel legs, prefer the earlier
@@ -51,8 +69,18 @@ outside observations over at least 1.5 s confirm a deviation. Two close
 observations at least 0.5 s apart restore snapping. Hold progress during the
 deviation. If only the matcher reports a deviation and three consecutive fresh
 SDK updates over at least two seconds confirm OnRoute, resume the native
-instructions and progress. A native detour always takes precedence. Smooth heading around true north and adapt guidance framing to
-speed. Look ahead along the road up to the last vertex.
+instructions and progress. Updates count as consecutive up to the 15 s
+freshness limit, because some devices report a position only every few seconds.
+A stopped car cannot give that confirmation, since its progress does not
+advance. While it is below 1 m/s, the SDK reports OnRoute and the observed
+position is within max(30 m, accuracy) of the road, keep the instruction on
+screen instead of counting towards a failed recalculation. That is the SDK's
+own matching limit. Beyond it the old instruction could belong to another
+street, so the pause stays. The position of a stopped car can also settle
+behind the place it reached. Measure its distance to the last 100 m of road
+already driven as well, without moving progress back. A native detour always
+takes precedence. Smooth heading around true north and adapt guidance framing
+to speed. Look ahead along the road up to the last vertex.
 
 When a moving fix projects exactly onto a junction shared by consecutive
 edges, the outgoing edge owns the turn. Keep a fix just before it on the
@@ -75,7 +103,9 @@ saved browsing camera untouched. Resume browsing updates after guidance.
 
 Replay generated fixes over both synthetic paths and a real offline CoMaps
 preview. Check order, repeated junctions, turns, duplicates, stale fixes,
-camera movement, distance, deviation recovery, missing routes and disposal.
+a first position 3 km away, beside the road and on it further ahead, a position
+frozen for a minute, a single jump, camera movement, distance, deviation
+recovery, missing routes and disposal.
 Report timings and counts only. Benchmark results depend on hardware.
 
 ### Reproduce
@@ -124,7 +154,8 @@ manager outside navigation. Keep the previous generation until readers exit.
 During guidance, the turn banner opens the written directions. Camera controls
 offer zoom, orientation, overview and recenter. The footer contains progress,
 arrival, voice and Stop. A lost signal or a detour invalidates the last list
-and arrival estimate. Verify that no old voice cue plays on recovery. Stop
+and arrival estimate. On recovery the voice announces the turn ahead of the
+current position, never one already passed. Stop
 from the foreground notification as well as from the app. Without an
 available local voice, follow the visual instructions. For an optional
 [assistant search](../../docs/android/map-assistant.md), finish guidance first.
@@ -237,10 +268,16 @@ Invalidate the previous geometry on a replacement, and never rebind the
 same replacement twice when its callback precedes the OnRoute update.
 
 During a pause, hide the last maneuver, spoken turn, secondary street and
-cached directions. Consume and discard pending native voice output on a
-pause and on the first reliable fix after a loss, rejection or replacement.
-Resume visible directions on that reliable fix. Never resurface a cached
-progress snapshot past its freshness limit. Preserve the completed share
+cached directions. The SDK keeps no queue of turns. It creates a cue at the
+moment of the call, from the current position on the current road, and does
+not repeat it. The first reliable fix after a loss, a rejection, a superseded
+fix, a pause or a replacement therefore restores the visible directions and
+speaks its own cue. Never ask for a cue for a refused, superseded or expired
+fix, for a road replaced while waiting, or during a pause, because an unspoken
+cue is lost. The exception is a rebuild in progress. There the SDK only
+answers with its recalculation notice, which is discarded. Stop speech that
+belongs to the previous road before speaking on the new one. Never resurface a
+cached progress snapshot past its freshness limit. Preserve the completed share
 of the trip when switching between native and matched progress. After a
 rebuild, scale only the remaining share from the new road position.
 Reject invalid native percentages, distances or times before updating this
@@ -250,6 +287,11 @@ At rest, displacement within the combined uncertainty of the last anchor
 and current fix cannot advance the car. Preserve its heading without a
 credible moving sample. Use a one metre per second margin around automatic
 zoom transitions to prevent alternating camera commands near a threshold.
+Keep the zoom for the current speed when the car leaves the snap radius too.
+Only the camera centre changes to the observed position. A fixed zoom there
+would alternate with the speed zoom beside a line drawn some metres off, and
+the last zoom would stay wrong after a change of speed. Use a fixed level only
+without a matcher.
 When two visits to a retraced street are within snapping range, prefer the
 earlier one unless movement and course both support reaching the reverse leg
 in the elapsed time. Where accuracy distinguishes a separate return carriageway,
@@ -257,11 +299,15 @@ score that lane independently.
 
 BUC-NAV-06. Replay a missed turn, identical SDK status, signal gaps, a route
 replacement with and without a callback, stale fixes across that replacement,
-a stationary car and a return leg after missed samples. Verify that the first
-reliable update restores visual instructions without replaying a stale cue,
-progress never retreats and stopping clears all guidance state. Check both
-the C++ matcher contracts and Kotlin session tests, then repeat the offline
-route and vehicle replays from BUC-NAV-01 and BUC-NAV-02.
+a car stopped for 90 s on the road, beside it and behind its last progress, and
+a return leg after missed samples. Verify that the first reliable update
+restores visual instructions and speaks the cue the SDK gives for that
+position, also when the next turn on a new road is already close.
+Stop, a change of user, a disabled provider and a road replaced during the
+wait must speak nothing. Progress never retreats and stopping clears all
+guidance state. Check both the C++ matcher contracts and Kotlin session tests,
+then repeat the offline route and vehicle replays from BUC-NAV-01 and
+BUC-NAV-02.
 
 ## B-BR-NAV-05 · Keep the car current under rendering load
 
