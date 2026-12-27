@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -92,6 +93,23 @@ class ForumFeedViewModelTest {
 
     private fun page(post: ForumPostSummary, cursor: String?) =
         ForumFeedPage(listOf(post), cursor, "snapshot", "2026-11-05T12:00:00Z")
+
+    @Test
+    fun immediateFirstPagePublishesPostsAndSupportsPagination() {
+        Dispatchers.setMain(UnconfinedTestDispatcher(dispatcher.scheduler))
+        coEvery { getForumFeed(any(), any(), any(), "cursor-1", any()) } returns page(samplePost2, null)
+
+        val vm = ForumFeedViewModel(getForumCategories, getForumFeed)
+        assertNull(vm.state.value.error)
+        assertFalse(vm.state.value.loading)
+        assertEquals(listOf(samplePost1), vm.state.value.items)
+        assertEquals("cursor-1", vm.state.value.nextCursor)
+
+        vm.loadMore()
+        assertEquals(listOf(samplePost1, samplePost2), vm.state.value.items)
+        assertNull(vm.state.value.nextCursor)
+        assertFalse(vm.state.value.loadingMore)
+    }
 
     @Test
     fun selectingAFilterWhileLoadingAnotherPageRestoresPagination() = runTest(dispatcher) {

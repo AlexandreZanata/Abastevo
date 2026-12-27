@@ -67,6 +67,7 @@ class ForumFeedViewModel @Inject constructor(
 
     private var feedJob: Job? = null
     private var moreJob: Job? = null
+    private val usedCursors = mutableSetOf<String>()
 
     init {
         loadInitial()
@@ -104,8 +105,6 @@ class ForumFeedViewModel @Inject constructor(
         if (kept.size == shown.size) return
         _state.update { state -> state.copy(items = state.items.filter { it.id in kept || it !in shown }) }
     }
-
-    private val usedCursors = mutableSetOf<String>()
 
     fun loadInitial() = firstPage(_state.value.copy(loading = true), fetchCategories = true)
 
