@@ -41,6 +41,15 @@ class VehicleReplayTest {
     @get:Rule val compose = createComposeRule()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val engine get() = MapEngineHolder.engine
+    private var pixels = IntArray(0)
+
+    private fun readFrame(image: Bitmap): IntArray {
+        val size = image.width * image.height
+        if (pixels.size != size) pixels = IntArray(size)
+        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        return pixels
+    }
+
     private val camera = object : MapCameraStore {
         override fun load() = MapCamera(-25.4295, -49.2719, 16)
         override fun save(camera: MapCamera) = Unit
@@ -74,8 +83,8 @@ class VehicleReplayTest {
         }
         compose.waitUntil(60_000) { engine.isInitialized() && engine.isRenderingReady() }
         // A surface can exist while the initial camera is still travelling
-        // from a world view. Wait for the actual street view before planning.
-        waitForStreets(origin)
+        // from a world view. Check the street paint before planning starts moving the camera.
+        waitForStreets(origin, requirePaint = true)
         val result = AtomicReference<NativeRouteResult>()
         val done = CountDownLatch(1)
         val start = SystemClock.elapsedRealtime()
@@ -134,9 +143,7 @@ class VehicleReplayTest {
                     if (count % 2 != 0) continue
                     val image = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
                     try {
-                        val pixels = IntArray(image.width * image.height)
-                        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
-                        if (!renderedVehicleOnRoute(pixels, image.width, image.height)) continue
+                        if (!renderedVehicleOnRoute(readFrame(image), image.width, image.height)) continue
                         compose.onNodeWithTag("guidance-arrival").assertIsDisplayed()
                         compose.onNodeWithTag("guidance-progress-bar").assertIsDisplayed()
                         waitForStreets(origin)
@@ -169,7 +176,9 @@ class VehicleReplayTest {
         }
     }
 
-    private fun waitForStreets(origin: RoutePoint) {
+    private fun waitForStreets(origin: RoutePoint, requirePaint: Boolean = false) {
+        var painted = !requirePaint
+        var nextCapture = 0L
         var scale = 0
         var centered = false
         val until = SystemClock.elapsedRealtime() + 60_000L
@@ -180,26 +189,65 @@ class VehicleReplayTest {
                     centered = hypot(frame.center.latitude - origin.latitude, frame.center.longitude - origin.longitude) < 0.02
                 }
             }
-            if (centered && scale >= 14) break
+            if (centered && scale >= 14) {
+                if (painted) break
+                if (SystemClock.elapsedRealtime() >= nextCapture) {
+                    val image = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+                    try {
+                        painted = renderedStreetFrame(readFrame(image), image.width, image.height, requireVehicle = false)
+                    } finally {
+                        image.recycle()
+                    }
+                    if (painted) break
+                    nextCapture = SystemClock.elapsedRealtime() + 1_000L
+                }
+            }
             Thread.sleep(250)
         } while (SystemClock.elapsedRealtime() < until)
         android.util.Log.i("VehicleReplay", "streetScale=$scale centered=$centered")
         assertTrue("expected a street-level view around the route, scale=$scale", centered && scale >= 14)
+        assertTrue("expected painted streets before route planning", painted)
+    }
+
+    @Test fun vehicleAndRouteCannotHideMissingMapTiles() {
+        val width = 240
+        val height = 480
+        fun frame(blank: (Int, Int) -> Boolean): Boolean {
+            val pixels = IntArray(width * height) {
+                if (blank(it % width, it / width)) 0xf7f7f7 else 0xdadad6
+            }
+            fun stripe(x: Int, y: Int, w: Int, h: Int, color: Int) {
+                for (row in y until y + h) pixels.fill(color, row * width + x, row * width + x + w)
+            }
+            stripe(30, 209, 90, 6, 0x005bd2)
+            stripe(30, 210, 90, 4, 0x0087ff)
+            stripe(114, 206, 12, 10, 0x0f84ef)
+            stripe(115, 207, 10, 2, 0x2fb8ef)
+            stripe(124, 212, 2, 4, 0xf04451)
+            return renderedVehicleOnRoute(pixels, width, height)
+        }
+        assertTrue(frame { _, _ -> false })
+        assertFalse(frame { _, y -> y >= height * 5 / 8 })
+        assertFalse(frame { x, y -> x in 60..179 && y in 150..269 })
     }
 }
 
 // BUC-NAV-02. Match the installed light map style and the app's textured vehicle.
 // The route alone also appears in a preview. The blue origin pin has no windows or tail lights.
-internal fun renderedVehicleOnRoute(pixels: IntArray, width: Int, height: Int): Boolean {
+internal fun renderedVehicleOnRoute(pixels: IntArray, width: Int, height: Int): Boolean =
+    renderedStreetFrame(pixels, width, height, requireVehicle = true)
+
+private fun renderedStreetFrame(pixels: IntArray, width: Int, height: Int, requireVehicle: Boolean): Boolean {
     val short = minOf(width, height)
     val radius = (short / 12).coerceAtLeast(24)
     val columns = width / radius + 1
-    val cells = Array(columns * (height / radius + 1)) { IntArray(5) }
+    val cells = Array(columns * (height / radius + 1)) { IntArray(6) }
     var lane = 0
     var outline = 0
     // Reject an early route overlay floating above unpainted tiles. This fixed
     // downtown 3D fixture has grey buildings across the middle half of the map.
     val painted = IntArray(4)
+    val lower = IntArray(4)
     var minX = width
     var maxX = 0
     var minY = height
@@ -210,12 +258,15 @@ internal fun renderedVehicleOnRoute(pixels: IntArray, width: Int, height: Int): 
             val r = color ushr 16 and 255
             val g = color ushr 8 and 255
             val b = color and 255
-            if (y in height / 4 until height * 3 / 4 && r in 155..229 &&
-                g in (r - 8)..(r + 8) && b in (r - 18)..(r + 8)
-            ) {
-                painted[x * 4 / width]++
+            val building = r in 155..229 && g in (r - 8)..(r + 8) && b in (r - 18)..(r + 8)
+            if (building && y in height / 4 until height * 3 / 4) {
+                val column = x * 4 / width
+                painted[column]++
+                if (y >= height * 5 / 8) lower[column]++
             }
+            if (!requireVehicle) continue
             val part = when {
+                building -> 5
                 r in 222..255 && g in 38..86 && b in 54..102 -> 4 // tail lights
                 r in 26..70 && g in 159..203 && b >= 225 -> 3 // glass
                 r <= 24 && g in 77..113 && b in 187..223 -> 1 // outline
@@ -242,6 +293,12 @@ internal fun renderedVehicleOnRoute(pixels: IntArray, width: Int, height: Int): 
         }
     }
     if (painted.count { it >= width * height / 200 } < 3) return false
+    // The far blocks may load first. Require 8% building paint in three quarters
+    // of the lower street band, then 12.5% in the same 2x2 window as the car.
+    if (lower.count { it >= width * height / 400 } < 3) return false
+    if (!requireVehicle) return true
     if (lane < short || outline < short / 8 || maxOf(maxX - minX, maxY - minY) < short / 6) return false
-    return cells.any { it[0] >= 40 && it[1] >= 8 && it[2] >= 24 && it[3] >= 8 && it[4] >= 4 }
+    return cells.any {
+        it[0] >= 40 && it[1] >= 8 && it[2] >= 24 && it[3] >= 8 && it[4] >= 4 && it[5] >= radius * radius / 2
+    }
 }

@@ -118,11 +118,14 @@ directions or map data are imported from those products.
   sequence of fixes along the computed Curitiba route. A successful match
   alone does not prove rendering. In the same light-style frame require
   painted downtown tiles, an extended route with its border and a nearby
-  vehicle with a roof, windows and tail lights. Check street-level camera
-  scale, then inspect the turn, labels and control overlap in the test-only
-  cache image `vehicle-replay.png`. This check is specific to the pinned
-  style and downtown fixture. Recheck its positive and negative controls
-  if the vehicle art or map palette changes.
+  vehicle with a roof, windows and tail lights. Before planning, require
+  visible street tiles within the existing camera timeout. During guidance, check
+  both the lower street band and the area around the car. A distant skyline
+  above blank tiles must fail even if the route and car are visible.
+  Check street-level camera scale, then inspect the turn, labels and control
+  overlap in the test-only cache image `vehicle-replay.png`. This check is
+  specific to the pinned style and downtown fixture. Recheck its positive
+  and negative controls if the vehicle art or map palette changes.
   Compare with `LiveDirectionsTest` at double font size in dark mode.
   Keep timings for route building separate from replay time and UI latency.
 - For an authorized field study, use the same public endpoints, day, device,
