@@ -63,6 +63,7 @@ import org.junit.runner.RunWith
 class GamesScreenDeviceTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val frames = ControlledArcadeFrames()
     private lateinit var preferences: GamesPreferences
 
     @Before fun prepareOnlyTestGameStorage() {
@@ -94,8 +95,11 @@ class GamesScreenDeviceTest {
         show(); waitForSelector("RUN")
         rule.onNodeWithTag("games_choose_RUN").performScrollTo().performClick()
         rule.onNodeWithTag("games_start").performScrollTo().performClick()
+        waitForGame { session.simulation.tick == 30 }
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        rule.runOnUiThread { frames.assertIdle() }
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        waitForGame { session.phase == GamePhase.PAUSED && session.simulation.tick == 30 }
         rule.onNodeWithTag("games_resume").performScrollTo().assertIsDisplayed().performClick()
         rule.onNodeWithTag("games_pause").performScrollTo().performClick()
         rule.onNodeWithTag("games_resume").performScrollTo().assertIsDisplayed()
@@ -127,12 +131,14 @@ class GamesScreenDeviceTest {
         rule.onNodeWithTag("games_choose_FLIGHT").performClick()
         capture("flight-tutorial")
         rule.onNodeWithTag("games_start").performScrollTo().performClick()
+        playFlight()
         capture("flight-play")
         rule.onNodeWithTag("games_pause").performScrollTo().performClick()
         rule.onNodeWithText(context.getString(R.string.games_select_other)).performScrollTo().performClick()
         rule.onNodeWithTag("games_choose_RUN").performScrollTo().performClick()
         capture("run-tutorial")
         rule.onNodeWithTag("games_start").performScrollTo().performClick()
+        waitForGame { session.simulation.tick == 180 }
         capture("run-play")
         rule.onNodeWithTag("games_pause").performScrollTo().performClick()
         capture("run-paused")
@@ -157,15 +163,15 @@ class GamesScreenDeviceTest {
             swipe(center, Offset(0f, center.y), 60)
         }
         waitForGame { (session.simulation as FuelRun).lane == -1 }
-        rule.onNodeWithTag("games_action_RIGHT").performClick()
+        rule.onNodeWithTag("games_action_RIGHT").performScrollTo().performClick()
         waitForGame { (session.simulation as FuelRun).lane == 0 }
-        rule.onNodeWithTag("games_action_JUMP").performClick()
+        rule.onNodeWithTag("games_action_JUMP").performScrollTo().performClick()
         waitForGame { (session.simulation as FuelRun).jumpTicks > 0 }
         waitForGame { (session.simulation as FuelRun).jumpTicks == 0 }
-        rule.onNodeWithTag("games_action_SLIDE").performClick()
+        rule.onNodeWithTag("games_action_SLIDE").performScrollTo().performClick()
         waitForGame { (session.simulation as FuelRun).slideTicks > 0 }
         capture("run-input")
-        rule.onNodeWithTag("games_pause").performClick()
+        rule.onNodeWithTag("games_pause").performScrollTo().performClick()
         waitForGame { session.phase == GamePhase.PAUSED }
     }
 
@@ -177,13 +183,14 @@ class GamesScreenDeviceTest {
         rule.onNodeWithTag("games_final_score").performScrollTo().assertIsDisplayed()
         capture("flight-results")
         rule.onNodeWithTag("games_restart").performScrollTo().performClick()
-        rule.onNodeWithTag("games_action_IMPULSE").performClick()
+        rule.onNodeWithTag("games_action_IMPULSE").performScrollTo().performClick()
         waitForGame { session.phase == GamePhase.RUNNING && (session.simulation as FuelFlight).velocity < 0 }
+        waitForGame { (session.simulation as FuelFlight).velocity >= 0 }
         rule.onNodeWithTag("games_playfield").performTouchInput { click(center) }
-        waitForGame { (session.simulation as FuelFlight).velocity < 0 }
+        waitForGame { session.phase == GamePhase.RUNNING && (session.simulation as FuelFlight).velocity < 0 }
         capture("flight-input")
-        rule.onNodeWithTag("games_pause").performClick()
-        rule.onNodeWithTag("games_resume").assertIsDisplayed()
+        rule.onNodeWithTag("games_pause").performScrollTo().performClick()
+        rule.onNodeWithTag("games_resume").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun settingsPersistAcrossStoreRecreation() {
@@ -204,34 +211,52 @@ class GamesScreenDeviceTest {
         rule.onNodeWithTag("games_start").performScrollTo().assertIsDisplayed()
         capture("flight-tutorial-pt-dark")
         rule.onNodeWithTag("games_start").performClick()
-        // Bounded test driver uses the same native action port as the buttons.
-        waitForGame(timeout = 10_000) {
-            val flight = session.simulation as FuelFlight
-            if (flight.y > 650 && flight.velocity >= 0) action(com.anpfuel.domain.games.GameAction.IMPULSE)
-            flight.tick >= 180
-        }
-        rule.onNodeWithTag("games_action_IMPULSE").assertIsDisplayed()
-        rule.onNodeWithTag("games_pause").assertIsDisplayed()
+        playFlight()
+        rule.onNodeWithTag("games_action_IMPULSE").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("games_pause").performScrollTo().assertIsDisplayed()
         capture("flight-play-pt-dark")
-        rule.onNodeWithTag("games_pause").performClick()
+        rule.onNodeWithTag("games_pause").performScrollTo().performClick()
         val localized = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
             setLocale(Locale.forLanguageTag("pt-BR"))
         })
         rule.onNodeWithText(localized.getString(R.string.games_select_other)).performScrollTo().performClick()
         rule.onNodeWithTag("games_choose_RUN").performScrollTo().performClick()
         rule.onNodeWithTag("games_start").performScrollTo().performClick()
-        waitForGame(timeout = 10_000) { session.simulation.tick >= 180 }
+        waitForGame { session.simulation.tick == 180 }
         capture("run-play-pt-dark")
-        rule.onNodeWithTag("games_pause").performClick()
-        rule.onNodeWithTag("games_resume").assertIsDisplayed()
+        rule.onNodeWithTag("games_pause").performScrollTo().performClick()
+        rule.onNodeWithTag("games_resume").performScrollTo().assertIsDisplayed()
     }
 
-    private fun waitForGame(timeout: Long = 5_000, predicate: ArcadeView.() -> Boolean) {
-        rule.waitUntil(timeout) {
-            var matches = false
-            rule.runOnUiThread { matches = checkNotNull(findArcade(rule.activity.window.decorView)).predicate() }
-            matches
+    @Test fun displayChoreographerFinishesAnUnassistedFlight() {
+        show(displayClock = true)
+        waitForSelector("FLIGHT")
+        rule.onNodeWithTag("games_choose_FLIGHT").performScrollTo().performClick()
+        rule.onNodeWithTag("games_start").performScrollTo().performClick()
+        rule.waitUntil(15_000) {
+            rule.onAllNodesWithTag("games_final_score").fetchSemanticsNodes().size == 1
         }
+        rule.onNodeWithTag("games_final_score").performScrollTo().assertIsDisplayed()
+        rule.runOnUiThread {
+            val session = checkNotNull(findArcade(rule.activity.window.decorView)).session
+            assertEquals(GamePhase.FINISHED, session.phase)
+            assertEquals(29, session.simulation.tick)
+        }
+    }
+
+    private fun playFlight() = waitForGame {
+        val flight = session.simulation as FuelFlight
+        if (flight.y > 650 && flight.velocity >= 0) action(com.anpfuel.domain.games.GameAction.IMPULSE)
+        flight.tick == 180 && session.phase == GamePhase.RUNNING
+    }
+
+    private fun waitForGame(predicate: ArcadeView.() -> Boolean) {
+        rule.runOnIdle {
+            val view = checkNotNull(findArcade(rule.activity.window.decorView))
+            frames.advanceUntil(view, predicate)
+            if (view.session.phase != GamePhase.RUNNING) frames.assertIdle()
+        }
+        rule.waitForIdle()
     }
     private fun findArcade(view: View): ArcadeView? {
         if (view is ArcadeView) return view
@@ -247,7 +272,12 @@ class GamesScreenDeviceTest {
         screenshot.recycle()
     }
 
-    private fun show(fontScale: Float = 1f, dark: Boolean = false, language: String? = null) {
+    private fun show(
+        fontScale: Float = 1f,
+        dark: Boolean = false,
+        language: String? = null,
+        displayClock: Boolean = false,
+    ) {
         rule.setContent {
             val density = LocalDensity.current
             val host = LocalContext.current
@@ -256,8 +286,12 @@ class GamesScreenDeviceTest {
                     setLocale(Locale.forLanguageTag(language))
                 })
             }
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale),
-                LocalContext provides localized, LocalConfiguration provides localized.resources.configuration) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale),
+                LocalContext provides localized,
+                LocalConfiguration provides localized.resources.configuration,
+                LocalArcadeFrames provides if (displayClock) LocalArcadeFrames.current else frames,
+            ) {
                 AnpFuelTheme(dynamicColor = false, darkTheme = dark) { GamesScreen(onNavigateBack = {}, preferences = preferences) }
             }
         }

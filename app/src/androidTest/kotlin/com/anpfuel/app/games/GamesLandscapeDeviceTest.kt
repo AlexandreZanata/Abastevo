@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
@@ -38,6 +39,7 @@ import org.junit.runner.RunWith
 class GamesLandscapeDeviceTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val frames = ControlledArcadeFrames()
     private lateinit var preferences: GamesPreferences
 
     @Before fun prepareOnlyTestStorage() {
@@ -65,7 +67,7 @@ class GamesLandscapeDeviceTest {
         }
         for (label in listOf(R.string.games_left, R.string.games_right, R.string.games_jump, R.string.games_slide)) {
             val layouts = mutableListOf<TextLayoutResult>()
-            rule.onNodeWithText(context.getString(label), useUnmergedTree = true)
+            rule.onNodeWithText(rule.activity.getString(label), useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             assertEquals("Default-scale control label must fit one line", 1, layouts.single().lineCount)
         }
@@ -92,16 +94,19 @@ class GamesLandscapeDeviceTest {
     private fun show(fontScale: Float) {
         rule.setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale),
+                LocalArcadeFrames provides frames,
+            ) {
                 AnpFuelTheme(dynamicColor = false, darkTheme = true) {
                     GamesScreen(onNavigateBack = {}, preferences = preferences)
                 }
             }
         }
         rule.waitUntil(5_000) {
-            rule.onNodeWithTag("games_choose_RUN").fetchSemanticsNode().config.let {
-                !it.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)
-            }
+            rule.onAllNodesWithTag("games_choose_RUN").fetchSemanticsNodes().singleOrNull()?.let {
+                !it.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)
+            } ?: false
         }
     }
     private fun capture(name: String) {

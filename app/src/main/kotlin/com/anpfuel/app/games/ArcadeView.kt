@@ -16,8 +16,25 @@ import com.anpfuel.domain.games.GameId
 import com.anpfuel.domain.games.GamePhase
 import kotlin.math.min
 
+/** B-BR-GME-M04. The display owns time. A callback is consumed once or removed when paused. */
+internal interface ArcadeFrames {
+    fun post(callback: Choreographer.FrameCallback)
+    fun remove(callback: Choreographer.FrameCallback)
+}
+
+internal object DisplayArcadeFrames : ArcadeFrames {
+    override fun post(callback: Choreographer.FrameCallback) = Choreographer.getInstance().postFrameCallback(callback)
+    override fun remove(callback: Choreographer.FrameCallback) = Choreographer.getInstance().removeFrameCallback(callback)
+}
+
 /** Display-synchronized, bounded native rendering; no Compose work per simulation tick. */
-class ArcadeView(context: Context, val session: ArcadeSession) : View(context), Choreographer.FrameCallback {
+class ArcadeView internal constructor(
+    context: Context,
+    val session: ArcadeSession,
+    private val frames: ArcadeFrames,
+) : View(context), Choreographer.FrameCallback {
+    constructor(context: Context, session: ArcadeSession) : this(context, session, DisplayArcadeFrames)
+
     // Idle preview constructor for Android layout/accessibility tooling.
     constructor(context: Context) : this(context, ArcadeSession(GameId.FLIGHT, 1))
 
@@ -63,7 +80,7 @@ class ArcadeView(context: Context, val session: ArcadeSession) : View(context), 
 
     fun pause() {
         session.pause()
-        Choreographer.getInstance().removeFrameCallback(this)
+        frames.remove(this)
         scheduled = false
         touching = false
         lastDrawFrame = 0
@@ -87,7 +104,7 @@ class ArcadeView(context: Context, val session: ArcadeSession) : View(context), 
     private fun schedule() {
         if (!scheduled && isAttachedToWindow && isShown && windowVisibility == VISIBLE && session.phase == GamePhase.RUNNING) {
             scheduled = true
-            Choreographer.getInstance().postFrameCallback(this)
+            frames.post(this)
         }
     }
 
