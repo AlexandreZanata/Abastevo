@@ -240,7 +240,8 @@ private fun AssistantResults(
         ) { Text(stringResource(R.string.map_assistant_lookup)) }
         if (tooLong) Feedback(R.string.map_assistant_invalid, isError = true)
         if (submitted) {
-            val matches = remember(ui.selectableByUuid, service, reply) { ui.assistantMatches(reply, service) }
+            // A pasted line often ends with a break. The lookup itself accepts one line only.
+            val matches = remember(ui.selectableByUuid, service, reply) { ui.assistantMatches(reply.trim(), service) }
             when {
                 matches == null -> Feedback(R.string.map_assistant_invalid, isError = true)
                 matches.isEmpty() -> Feedback(R.string.map_assistant_empty)

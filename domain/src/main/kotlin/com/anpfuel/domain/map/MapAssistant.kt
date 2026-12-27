@@ -17,7 +17,8 @@ object MapAssistant {
     const val MAX_REPLY_LENGTH = 96
     private const val LIMIT = 5
     private val cityLabel = Regex("""\p{L}[\p{L} '’\-]*\p{L}(?: ?/ ?[A-Z]{2})?""")
-    private val placeLabel = Regex("""[\p{L}0-9 '’&\-]{2,80}""")
+    /** The signs that names in the public station register use, plus accents typed as separate marks. */
+    private val placeLabel = Regex("""[\p{L}\p{M}0-9 '’`´&.,/()ºª+\-]{2,80}""")
     private val marks = Regex("""\p{M}+""")
     private val separators = Regex("""[^\p{L}0-9]+""")
 
