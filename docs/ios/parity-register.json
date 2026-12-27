@@ -226,7 +226,12 @@
         "PortableLocation",
         "LocationSignals"
       ],
-      "acceptance": "Cidade manual, localização negada e mudança de cidade."
+      "acceptance": "Cidade manual, localização negada e mudança de cidade.",
+      "reviewed": {
+        "change": "0ff810cd592d",
+        "as": "pending",
+        "why": "Keep state and municipality results visible while typing with a software keyboard and large text on a small screen."
+      }
     },
     "weeks": {
       "android": [
@@ -244,7 +249,12 @@
         "AnpSurveyCatalog",
         "AnpXlsxImport"
       ],
-      "acceptance": "Importar, atualizar, cancelar e reabrir sem internet."
+      "acceptance": "Importar, atualizar, cancelar e reabrir sem internet.",
+      "reviewed": {
+        "change": "b9c0a8c12b27",
+        "as": "pending",
+        "why": "When the ANP catalog is unavailable, list only locally imported summaries by date and allow retry. Verify a saved selection still exists before activating it. Keep the previous week on failure and refresh Home and Stations after switching."
+      }
     },
     "price-history": {
       "android": [
@@ -1106,9 +1116,9 @@
       ],
       "acceptance": "Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta.",
       "reviewed": {
-        "change": "5bb55a9605fd",
+        "change": "f30d0490dbee",
         "as": "pending",
-        "why": "Scope the inbox, replies and system notices to the active signed-in session and discard stale refreshes, including across sign-out."
+        "why": "Schedule one price alert evaluation after a successful week change, including activation of a saved summary. A station-only update must not announce a new weekly import."
       }
     },
     "update-notice": {
@@ -1375,7 +1385,7 @@
         "StationComparison"
       ],
       "reviewed": {
-        "change": "12bc2f79ca7e",
+        "change": "644effecf4f2",
         "as": "pending",
         "why": "Import a complete valid survey and expose it atomically. Preserve the previous data across invalid weeks, disk errors or interruption."
       }
@@ -2598,9 +2608,27 @@
     },
     {
       "unit": "city",
+      "state": "pending",
+      "what": "Keep state and municipality results visible while typing with a software keyboard and large text on a small screen.",
+      "risk": "medium",
+      "since": "14573cfcf"
+    },
+    {
+      "unit": "city",
       "state": "different",
       "what": "A city chosen from a page returns to that page; Android goes to Explore.",
       "why": "iOS navigation: a page returns to the one that opened it"
+    },
+    {
+      "unit": "weeks",
+      "state": "pending",
+      "what": "When the ANP catalog is unavailable, list only locally imported summaries by date and allow retry. Verify a saved selection still exists before activating it. Keep the previous week on failure and refresh Home and Stations after switching.",
+      "risk": "high",
+      "since": "14573cfcf",
+      "texts": [
+        "week_picker_local_hint",
+        "week_picker_retry_catalog"
+      ]
     },
     {
       "unit": "weeks",
@@ -3251,6 +3279,13 @@
       "what": "Scope the inbox, replies and system notices to the active signed-in session and discard stale refreshes, including across sign-out.",
       "risk": "high",
       "since": "79cd10795"
+    },
+    {
+      "unit": "notifications",
+      "state": "pending",
+      "what": "Schedule one price alert evaluation after a successful week change, including activation of a saved summary. A station-only update must not announce a new weekly import.",
+      "risk": "high",
+      "since": "14573cfcf"
     },
     {
       "unit": "notifications",

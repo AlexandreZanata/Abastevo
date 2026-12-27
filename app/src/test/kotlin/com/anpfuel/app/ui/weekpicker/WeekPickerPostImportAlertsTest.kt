@@ -114,6 +114,24 @@ class WeekPickerPostImportAlertsTest {
     }
 
     @Test
+    fun activatingALocalSummarySchedulesOnlyAfterTheChoiceSucceeds() = runTest(dispatcher) {
+        coEvery { downloaded() } returns setOf(older.surveyWeek)
+        coEvery { discover() } returns DiscoverSurveyWeekCatalogOutcome.Failure(AppError.SyncNetworkError)
+        coEvery { select.selectDownloaded(older.surveyWeek, downloaded) } returnsMany listOf(
+            SelectWeekAndSyncResult.Failed(AppError.StorageFull),
+            SelectWeekAndSyncResult.Success(SyncPriceTablesResult(SyncJobOutcome.NO_NEW_DATA)),
+        )
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.onLocalWeekTapped(older.surveyWeek)
+        advanceUntilIdle()
+        verify(exactly = 0) { scheduler.enqueuePriceDropEvaluation() }
+        vm.retrySync()
+        advanceUntilIdle()
+        verify(exactly = 1) { scheduler.enqueuePriceDropEvaluation() }
+    }
+
+    @Test
     fun `a failed download runs nothing`() = runTest(dispatcher) {
         coEvery { download(older) } returns DownloadSurveyWeekResult.Failed(AppError.SyncNetworkError)
         val vm = viewModel()

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="week_picker_local_hint">Каталог ANP недоступен. Выберите неделю, сохранённую на этом устройстве.</string>
+    <string name="week_picker_retry_catalog">Загрузить каталог ANP ещё раз</string>
+</resources>

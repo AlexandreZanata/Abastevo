@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
@@ -38,6 +43,7 @@ import com.anpfuel.app.ui.components.AnpTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -45,7 +51,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -94,6 +101,7 @@ fun WeekPickerRoute(
         onRetryCatalog = viewModel::loadCatalog,
         onUseLatestWeek = viewModel::useLatestWeek,
         onSelectWeek = viewModel::onWeekRowTapped,
+        onSelectLocalWeek = viewModel::onLocalWeekTapped,
         onDownloadWeek = viewModel::downloadWeek,
         onRetrySync = viewModel::retrySync,
         onCancelSync = viewModel::cancelSync,
@@ -110,6 +118,7 @@ fun WeekPickerScreen(
     onNavigateBack: (() -> Unit)? = null,
     onUseLatestWeek: (() -> Unit)? = null,
     onSelectWeek: ((SurveyWeekCatalogEntry) -> Unit)? = null,
+    onSelectLocalWeek: ((SurveyWeek) -> Unit)? = null,
     onDownloadWeek: ((SurveyWeekCatalogEntry) -> Unit)? = null,
     onRetrySync: (() -> Unit)? = null,
     onCancelSync: (() -> Unit)? = null,
@@ -130,6 +139,7 @@ fun WeekPickerScreen(
             onRetryCatalog = onRetryCatalog,
             onUseLatestWeek = onUseLatestWeek,
             onSelectWeek = onSelectWeek,
+            onSelectLocalWeek = onSelectLocalWeek,
             onDownloadWeek = onDownloadWeek,
             onRetrySync = onRetrySync,
             onCancelSync = onCancelSync,
@@ -147,6 +157,7 @@ fun WeekPickerContent(
     onRetryCatalog: () -> Unit,
     onUseLatestWeek: (() -> Unit)? = null,
     onSelectWeek: ((SurveyWeekCatalogEntry) -> Unit)? = null,
+    onSelectLocalWeek: ((SurveyWeek) -> Unit)? = null,
     onDownloadWeek: ((SurveyWeekCatalogEntry) -> Unit)? = null,
     onRetrySync: (() -> Unit)? = null,
     onCancelSync: (() -> Unit)? = null,
@@ -156,6 +167,9 @@ fun WeekPickerContent(
     val locale = LocalConfiguration.current.locales[0]
     val sections = groupSurveyWeekCatalogByYear(uiState.catalog)
     val latestWeek = uiState.catalog.firstOrNull()?.surveyWeek
+    val localWeeks = uiState.localWeeks
+    // Put new errors and their actions in view, while restoring the same list across rotation.
+    val listState = key(uiState.syncError != null, uiState.catalogError != null) { rememberLazyListState() }
 
     Column(
         modifier = modifier
@@ -168,11 +182,54 @@ fun WeekPickerContent(
                 WeekPickerLoadingSkeleton(showLatestAction = uiState.showLatestCta && onUseLatestWeek != null)
             }
 
+            localWeeks.isNotEmpty() && onSelectLocalWeek != null -> {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(WeekListSpacing),
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                ) {
+                    item(key = "local-status") {
+                        Text(
+                            text = stringResource(R.string.week_picker_local_hint),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.headingSemantics(),
+                        )
+                    }
+                    if (uiState.syncError != null && onRetrySync != null) {
+                        item(key = "selection-error") {
+                            ErrorState(
+                                message = stringResource(AppErrorMapper.toStringRes(uiState.syncError)),
+                                onRetry = onRetrySync,
+                            )
+                        }
+                    }
+                    item(key = "retry-catalog") {
+                        OutlinedButton(
+                            onClick = onRetryCatalog,
+                            enabled = !uiState.isSyncing,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.week_picker_retry_catalog))
+                        }
+                    }
+                    items(items = localWeeks, key = { "saved-${it.startDate}-${it.endDate}" }) { week ->
+                        WeekPickerRow(
+                            surveyWeek = week,
+                            isLatest = false,
+                            isDownloaded = true,
+                            locale = locale,
+                            onClick = if (uiState.isSyncing) null else ({ onSelectLocalWeek(week) }),
+                        )
+                    }
+                }
+            }
+
             uiState.catalogError != null -> {
                 ErrorState(
                     message = stringResource(AppErrorMapper.toStringRes(uiState.catalogError)),
                     onRetry = onRetryCatalog,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 )
             }
 
@@ -199,19 +256,29 @@ fun WeekPickerContent(
                     }
                 }
 
-                if (uiState.syncError != null && onRetrySync != null) {
-                    ErrorState(
-                        message = stringResource(AppErrorMapper.toStringRes(uiState.syncError)),
-                        onRetry = onRetrySync,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(WeekListSpacing),
                     contentPadding = PaddingValues(bottom = 16.dp),
                 ) {
+                    if (uiState.syncError != null && onRetrySync != null) {
+                        item(key = "selection-error") {
+                            ErrorState(
+                                message = stringResource(AppErrorMapper.toStringRes(uiState.syncError)),
+                                onRetry = onRetrySync,
+                            )
+                        }
+                        item(key = "retry-catalog") {
+                            OutlinedButton(
+                                onClick = onRetryCatalog,
+                                enabled = !uiState.isSyncing,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.week_picker_retry_catalog))
+                            }
+                        }
+                    }
                     // Every week holds the same two datasets: say it once, not per row.
                     item(key = "contents") {
                         WeekContentsCard()
@@ -230,12 +297,17 @@ fun WeekPickerContent(
                             )
                         }
 
-                        items(
+                        itemsIndexed(
                             items = section.entries,
-                            key = { entry -> entry.surveyWeek.endDate.toString() },
-                        ) { entry ->
+                            key = { index, entry ->
+                                val week = entry.surveyWeek
+                                "catalog-${week.startDate}-${week.endDate}-$index"
+                            },
+                        ) { _, entry ->
                             WeekPickerRow(
-                                entry = entry,
+                                surveyWeek = entry.surveyWeek,
+                                publishedAt = entry.publishedAt,
+                                operationalNote = entry.operationalNote,
                                 isLatest = entry.surveyWeek == latestWeek,
                                 isDownloaded = entry.surveyWeek in uiState.downloadedWeeks,
                                 locale = locale,
@@ -394,6 +466,16 @@ private fun WeekTag(
     compact: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // A passive status inside a selectable card must not consume taps or present a disabled action.
+    if (compact && onClick == null && icon == null) {
+        Text(
+            text = label,
+            color = scheme.onPrimary,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = modifier.background(scheme.primary, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+        return
+    }
     Surface(
         onClick = onClick ?: {},
         enabled = onClick != null,
@@ -421,8 +503,7 @@ private fun WeekTag(
             Text(
                 text = label,
                 style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                softWrap = false,
+                softWrap = true,
             )
         }
     }
@@ -523,15 +604,18 @@ fun WeekPickerConfirmDialog(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WeekPickerRow(
-    entry: SurveyWeekCatalogEntry,
+    surveyWeek: SurveyWeek,
     isLatest: Boolean,
     locale: Locale,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     isDownloaded: Boolean = false,
     onDownload: (() -> Unit)? = null,
+    publishedAt: LocalDate? = null,
+    operationalNote: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     WeekCardFrame(modifier = modifier) {
@@ -567,18 +651,15 @@ fun WeekPickerRow(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            text = SurveyWeekFormatter.formatRangeCompact(entry.surveyWeek, locale),
+                            text = SurveyWeekFormatter.formatRangeCompact(surveyWeek, locale),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = scheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
                         )
                         if (isLatest) {
                             WeekTag(
@@ -587,18 +668,21 @@ fun WeekPickerRow(
                                 filled = true,
                                 onClick = null,
                                 compact = true,
+                                modifier = Modifier.align(Alignment.CenterVertically),
                             )
                         }
                     }
-                    entry.publishedAt?.let { publishedAt ->
+                    publishedAt?.let { date ->
                         val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
                         Text(
-                            text = stringResource(R.string.week_picker_updated_at, publishedAt.format(formatter)),
+                            text = stringResource(R.string.week_picker_updated_at, date.format(formatter)),
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.onSurfaceVariant,
                         )
                     }
                 }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 if (isDownloaded) {
                     WeekTag(
                         label = stringResource(R.string.week_picker_downloaded_tag),
@@ -615,7 +699,7 @@ fun WeekPickerRow(
                     )
                 }
             }
-            entry.operationalNote?.let { note ->
+            operationalNote?.let { note ->
                 OperationalNoteBanner(note = note)
             }
         }

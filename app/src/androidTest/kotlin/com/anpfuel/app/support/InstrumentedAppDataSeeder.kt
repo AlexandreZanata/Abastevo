@@ -83,13 +83,7 @@ object InstrumentedAppDataSeeder {
     }
 
     suspend fun seedAppendixA2PostSyncState(context: Context) {
-        clearAppStorage(context)
-        seedPostSyncState(
-            context = context,
-            municipality = "Curitiba",
-            state = BrazilianState.PARANA,
-            surveyWeek = SurveyWeek.fromIsoDates("2026-06-07", "2026-06-13"),
-        )
+        seedReturningUserWithStation(context, "POSTO MODELO")
         // R3.1.5 needs a city with import history but no current-week
         // data, so its row carries the no-data badge (NEVER_IN_ANP
         // rows show no subtitle by design).
@@ -243,20 +237,45 @@ object InstrumentedAppDataSeeder {
                     stationImportedAt = null,
                 ),
             )
+            val historical = AveragePriceEntity(
+                id = "historical-$municipality-ethanol",
+                surveyWeekId = surveyWeekId,
+                state = state.abbreviation,
+                municipality = municipality.uppercase(),
+                fuelProduct = "ETHANOL",
+                stationCount = 12,
+                unit = "R$/l",
+                avgPrice = 3.61,
+                minPrice = 3.40,
+                maxPrice = 3.85,
+                stdDev = 0.09,
+            )
             database.averagePriceDao().insertAll(
                 listOf(
-                    AveragePriceEntity(
-                        id = "avg-$municipality-ethanol",
+                    historical,
+                    historical.copy(
+                        id = "historical-curitiba-ethanol",
+                        state = BrazilianState.PARANA.abbreviation,
+                        municipality = "CURITIBA",
+                    ),
+                ),
+            )
+            database.surveyWeekDao().updateStationImportedAt(surveyWeekId, 1_718_197_200_000L)
+            database.stationPriceDao().insertAll(
+                listOf(
+                    StationPriceEntity(
+                        id = "historical-station-ethanol",
                         surveyWeekId = surveyWeekId,
-                        state = state.abbreviation,
-                        municipality = municipality.uppercase(),
+                        cnpj = "11222333000181",
+                        legalName = "POSTO HISTORICO",
+                        tradeName = "POSTO HISTORICO",
+                        address = "RUA MODELO, 100",
+                        municipality = "CURITIBA",
+                        state = BrazilianState.PARANA.abbreviation,
+                        brand = "BRANCA",
                         fuelProduct = "ETHANOL",
-                        stationCount = 12,
-                        unit = "R$/l",
-                        avgPrice = 3.61,
-                        minPrice = 3.40,
-                        maxPrice = 3.85,
-                        stdDev = 0.09,
+                        price = 3.55,
+                        collectedAt = "2026-06-02",
                     ),
                 ),
             )
