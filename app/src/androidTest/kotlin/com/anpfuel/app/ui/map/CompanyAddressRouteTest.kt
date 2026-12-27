@@ -16,9 +16,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.app.AcceptedTermsRule
 import com.anpfuel.app.MainActivity
 import com.anpfuel.app.ui.theme.AnpFuelTheme
-import com.anpfuel.data.local.map.MapGenerationEntity
-import com.anpfuel.data.local.map.MapPackageEntity
-import com.anpfuel.data.map.MapPackageStore
 import com.anpfuel.maps.engine.MapEngineHolder
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -69,7 +66,7 @@ class CompanyAddressRouteTest {
     }
 
     private fun show() = compose.activityRule.scenario.onActivity { activity ->
-        val map = MapScreenViewModel(NoPackages)
+        val map = MapScreenViewModel(NoMapPackages)
         val guidance = testGuidance()
         activity.setContent {
             if (shown) {
@@ -116,18 +113,5 @@ class CompanyAddressRouteTest {
             compose.onAllNodesWithTag("native-route-close").fetchSemanticsNodes().isNotEmpty() &&
                 compose.onAllNodesWithText(query, substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-    }
-
-    private object NoPackages : MapPackageStore {
-        override suspend fun insertGeneration(generation: MapGenerationEntity, packages: List<MapPackageEntity>) = Unit
-        override suspend fun generation(generation: String): MapGenerationEntity? = null
-        override suspend fun activeGeneration(): MapGenerationEntity? = null
-        override suspend fun packages(generation: String) = emptyList<MapPackageEntity>()
-        override suspend fun updatePackage(
-            generation: String, packageId: String, status: String, downloadedBytes: Long,
-            etag: String?, error: String?, updatedAtMillis: Long,
-        ) = Unit
-        override suspend fun activate(generation: String, activatedAtMillis: Long) = Unit
-        override suspend fun deleteInactive(generation: String) = Unit
     }
 }

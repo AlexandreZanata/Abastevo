@@ -283,19 +283,6 @@ fun MapScreen(
         requestOrigin = true
     }
 
-    fun searchStations(query: String, routeToOnlyMatch: Boolean) {
-        discovery?.onSearch(discUi?.municipalityCode ?: "4106902", query) { results ->
-            if (searchText.trim() == query.trim()) {
-                val marker = results.singleOrNull()?.takeIf { routeToOnlyMatch && it.canRouteByCoordinates }
-                if (marker != null && planner != null) {
-                    marker.stationRoutePoint()?.let { openPoint(it, stationUuid = marker.uuid) }
-                } else {
-                    showSearchResults = results.isNotEmpty()
-                }
-            }
-        }
-    }
-
     // Close what would reopen empty, or on an older route, now that the private part is gone.
     LaunchedEffect(planner) {
         if (planner == null) return@LaunchedEffect
@@ -588,7 +575,10 @@ fun MapScreen(
                                 // The driver picks the station even when only one matches: a suggestion never opens a route.
                                 onSearchCity = { name ->
                                     searchText = name
-                                    searchStations(name, routeToOnlyMatch = false)
+                                    discovery.onSuggestedName(discUi.municipalityCode, name) { searched, results ->
+                                        searchText = searched
+                                        showSearchResults = results.isNotEmpty()
+                                    }
                                 },
                             )
                         }
@@ -601,7 +591,18 @@ fun MapScreen(
                             showSearchResults = false
                         }
                     },
-                    onSearch = { query -> searchStations(query, routeToOnlyMatch = true) },
+                    onSearch = { query ->
+                        discovery?.onSearch(discUi?.municipalityCode ?: "4106902", query) { results ->
+                            if (searchText.trim() == query.trim()) {
+                                val marker = results.singleOrNull()?.takeIf { it.canRouteByCoordinates }
+                                if (marker != null && planner != null) {
+                                    marker.stationRoutePoint()?.let { openPoint(it, stationUuid = marker.uuid) }
+                                } else {
+                                    showSearchResults = results.isNotEmpty()
+                                }
+                            }
+                        }
+                    },
                     searching = discUi?.searching == true,
                     searchStatus = when {
                         discUi?.searchFailed == true -> stringResource(R.string.map_station_search_failed)

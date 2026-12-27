@@ -45,7 +45,8 @@ mean that the station does not exist. In that case the sheet offers the
 regular station search of the selected city. Only that tap sends the checked
 name, as typing it in the map search field would. A final dot or comma is
 left out, because that search compares names literally. The results open as a list
-even when one station matches, and the driver picks it.
+even when one station matches, and the driver picks it. Most registered names
+have no accents, so a name that finds nothing is searched once more without them.
 
 Only tapping a current match selects the existing pin by UUID and opens
 its station details. Review the address before requesting a route with the

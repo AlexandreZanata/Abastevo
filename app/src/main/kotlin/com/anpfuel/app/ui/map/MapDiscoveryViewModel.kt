@@ -12,6 +12,7 @@ import com.anpfuel.domain.discovery.ServerStation
 import com.anpfuel.domain.discovery.ServerStationPage
 import com.anpfuel.domain.discovery.StationLocationQuality
 import com.anpfuel.domain.discovery.bestPinnedStation
+import com.anpfuel.domain.map.MapAssistant
 import com.anpfuel.domain.map.MapRegionPoint
 import com.anpfuel.domain.map.StationPinPage
 import com.anpfuel.domain.map.StationPinQuery
@@ -574,6 +575,21 @@ class MapDiscoveryViewModel @Inject constructor(
                 ?.ibgeCode ?: _ui.value.municipalityCode
         }
         loadSearch(code, text, limit.coerceIn(1, 100), moveToMatch = true, onResults)
+    }
+
+    /**
+     * Searches a name suggested outside the map. The city search compares names literally and most
+     * registered ones have no accents, so a name that finds nothing is tried once more without them.
+     * [onResults] also receives the text that was searched last.
+     */
+    fun onSuggestedName(
+        municipalityCode: String,
+        name: String,
+        onResults: (String, List<MapOverlayMarker>) -> Unit,
+    ) = onSearch(municipalityCode, name) { found ->
+        val plain = MapAssistant.withoutAccents(name)
+        if (found.isEmpty() && plain != name) onSearch(municipalityCode, plain) { onResults(plain, it) }
+        else onResults(name, found)
     }
 
     fun clearSearch() {
