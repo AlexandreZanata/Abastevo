@@ -96,6 +96,7 @@ python3 "$ROOT/scripts/app_tutorial/tutorial_contract.py" stale --report-only
 echo "== offline road navigation and vehicle marker =="
 bash "$ROOT/maps/engine/test-navigation.sh"
 python3 -B -m unittest discover -s "$ROOT/scripts/maps" -p 'test_navigation_vehicle.py'
+python3 -B -m unittest discover -s "$ROOT/scripts/maps" -p 'test_comaps_license_inventory.py'
 
 echo "== local visual library =="
 python3 -B -m unittest discover -s "$ROOT/scripts/visual_library" -p 'test_*.py'

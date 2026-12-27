@@ -6,6 +6,7 @@ import re
 import tempfile
 import unittest
 import zipfile
+import xml.etree.ElementTree as ET
 
 script = Path(__file__).with_name('audit-comaps-release.py')
 spec = importlib.util.spec_from_file_location('audit', script)
@@ -14,6 +15,24 @@ spec.loader.exec_module(audit)
 
 
 class LicenseInventoryTest(unittest.TestCase):
+    def test_public_credits_separate_the_engine_and_map_data_in_each_language(self):
+        root = audit.REPO_ROOT
+        resources = root / 'app/src/main/res'
+        for folder in ('values', 'values-de', 'values-es', 'values-fr', 'values-ja',
+                       'values-pt-rBR', 'values-ru', 'values-zh-rCN'):
+            with self.subTest(folder=folder):
+                texts = {entry.get('name'): ''.join(entry.itertext())
+                         for path in (resources / folder).glob('*.xml')
+                         for entry in ET.parse(path).findall('string')}
+                for owner in ('OpenStreetMap', '©', 'ODbL'):
+                    self.assertIn(owner, texts['map_attribution'])
+                self.assertIn('CoMaps', texts['map_engine_credits'])
+                self.assertIn('Apache', texts['map_engine_license'])
+        readme = (root / 'README.md').read_text()
+        for ref in ('maps/engine/vendor/SOURCE_OFFER.md', 'maps/engine/vendor/NOTICE',
+                    'maps/engine/vendor/LICENSE', 'https://www.openstreetmap.org/copyright'):
+            self.assertIn(ref, readme)
+
     def test_sbom_lists_every_patch_in_the_build_and_source_offer(self):
         vendor = audit.REPO_ROOT / 'maps/engine/vendor'
         builder = script.with_name('build-comaps-aar.sh').read_text()

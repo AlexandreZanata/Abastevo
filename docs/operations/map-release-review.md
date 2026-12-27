@@ -27,9 +27,11 @@ Run from the repository root for SDK `b4d8bd3d1506d1a8`.
    upstream checkout. Compare the AAR, JAR and both native libraries with the
    [SBOM](../../maps/engine/vendor/sbom.cdx.json).
 2. Inspect `assets/abastevo-map-licenses/notices.zip` in the SDK. Its
-   `SOURCE_OFFER.md` covers map data. Check the public derived-data offer and
-   attribution separately from SDK source access. Record the human decision
-   against [SRC-COMAPS](../architecture/sources/register.md) before distribution.
+   `SOURCE_OFFER.md` covers map data. Check the [map data offer](../../maps/engine/vendor/MAP_DATA.md)
+   and attribution separately from SDK source access. Verify anonymous
+   availability for the actual generations and their dependencies. Reconcile
+   the [maintainer decision](../architecture/sources/register.md#comaps-engine-decision)
+   with the SDK hash, patches and ABIs. Reopen it if any of them changed.
 3. For the exact Play candidate, retain the AAB digest, application ID,
    version, signing verification and results for APKs derived from that AAB.
    Check the native libraries, notices, languages and 16 KB alignment in the
