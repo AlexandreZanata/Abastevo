@@ -2,6 +2,7 @@ package com.anpfuel.data.remote
 
 import com.anpfuel.domain.model.PriceTable
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
+import com.anpfuel.domain.valueobject.PriceTableType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -12,11 +13,11 @@ import org.jsoup.Jsoup
 /**
  * Discovers ANP [PriceTable] download URLs from the public listing page (UC-001).
  *
- * SEC06-A bounded discovery: approved listing origins only, capped
- * listing bytes (the whole response never buffers unbounded), and the
- * same filename-pattern classification as before (origin policy is
- * separate from name patterns). Provided via NetworkModule (not
- * constructor injection: the test seam has no binding).
+ * SEC06-A limits listing origins and response bytes. Dated filenames take
+ * precedence. A complete catalog section can provide the week and type
+ * for undated workbooks (B-BR-ANP-REDISCOVERY-01). NetworkModule supplies
+ * the production client without the local test overrides.
+ * The caller still checks the periods inside the downloaded workbooks.
  */
 class AnpListingScraper(
     private val okHttpClient: OkHttpClient,
@@ -55,17 +56,47 @@ class AnpListingScraper(
         baseUrl: String = AnpEndpoints.LISTING_PAGE_URL,
     ): List<PriceTable> {
         val document = Jsoup.parse(html, baseUrl)
-        return document.select("a[href]")
+        val urls = document.select("a[href]")
             .asSequence()
             .mapNotNull { anchor ->
                 val href = anchor.attr("abs:href").ifBlank { anchor.attr("href") }
                 href.takeIf { it.isNotBlank() }
             }
             .filter { AnpPriceTableUrlParser.isPriceTableUrl(it) }
-            .distinct()
-            .mapNotNull { AnpPriceTableUrlParser.toPriceTable(it) }
-            .sortedWith(compareByDescending<PriceTable> { it.surveyWeek.endDate }.thenBy { it.tableType.name })
-            .toList()
+            .toSet()
+        val tables = urls.mapNotNullTo(mutableListOf(), AnpPriceTableUrlParser::toPriceTable)
+        if (tables.size < urls.size) {
+            val catalog = AnpListingWeekCatalogParser.parse(document, baseUrl)
+            tables += undatedWorkbooks(catalog, tables, urls)
+        }
+        return tables.sortedWith(compareByDescending<PriceTable> { it.surveyWeek.endDate }.thenBy { it.tableType.name })
+    }
+
+    /** A workbook such as revendas_lpc-5.xlsx gets its week and role only from a complete section. */
+    private fun undatedWorkbooks(
+        catalog: List<SurveyWeekCatalogEntry>,
+        dated: List<PriceTable>,
+        urls: Set<String>,
+    ): List<PriceTable> {
+        val entries = catalog.distinctBy { Triple(it.surveyWeek, it.summaryUrl, it.stationUrl) }
+        val byWeek = entries.groupingBy { it.surveyWeek }.eachCount()
+        val byUrl = entries.flatMap { listOf(it.summaryUrl, it.stationUrl) }.groupingBy { it }.eachCount()
+        val known = dated.mapTo(mutableSetOf()) { it.surveyWeek to it.tableType }
+        return buildList {
+            for (entry in entries) {
+                val week = entry.surveyWeek
+                if (byWeek[week] != 1 || byUrl[entry.summaryUrl] != 1 || byUrl[entry.stationUrl] != 1) continue
+                if (entry.summaryUrl !in urls || entry.stationUrl !in urls) continue
+                if (!isFetchableListingUrl(entry.summaryUrl) || !isFetchableListingUrl(entry.stationUrl)) continue
+                fun addMissing(type: PriceTableType, url: String) {
+                    if ((week to type) !in known) {
+                        add(PriceTable.create(week, type, url, id = AnpPriceTableUrlParser.priceTableId(url)))
+                    }
+                }
+                addMissing(PriceTableType.WEEKLY_SUMMARY, entry.summaryUrl)
+                addMissing(PriceTableType.STATION_DETAIL, entry.stationUrl)
+            }
+        }
     }
 
     internal fun clearListingCache() {

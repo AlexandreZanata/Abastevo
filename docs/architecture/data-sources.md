@@ -46,6 +46,16 @@ the existing link-text fallback for irregular historical filenames within
 the same section. A date range split by a link still ends the preceding
 section even when the new heading cannot be joined.
 
+B-BR-ANP-REDISCOVERY-01 / BUC-ANP-REDISCOVERY-01. After a driver selects
+an older week, refreshing it or downloading station detail later must still
+find both workbooks. If the names contain no usable dates, use only a
+complete catalog section with approved URLs and distinct roles. Keep the
+same URL-based discovery ID across requests. Do not assign a shared URL
+to different weeks or roles, combine separate sections or replace a dated
+workbook. A recognized but invalid date range must not become an
+undated link through its label. Preserve dated links outside the visible catalog. Reuse the
+listing response and keep the import checks on the requested period.
+
 1. Fetch the ANP listing page HTML.
 2. Extract all `href` links matching `arquivos-lpc/{year}/(resumo_semanal|revendas)_lpc_*.xlsx`
    and group them under the `dd/mm/yyyy a dd/mm/yyyy` week headers.

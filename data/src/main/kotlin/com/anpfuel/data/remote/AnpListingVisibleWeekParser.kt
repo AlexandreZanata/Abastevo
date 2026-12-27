@@ -91,7 +91,7 @@ internal object AnpListingVisibleWeekParser {
             val priceTable = AnpPriceTableUrlParser.toPriceTable(href)
             if (priceTable != null && priceTable.surveyWeek != surveyWeek) return@forEach
             val tableType = priceTable?.tableType
-                ?: AnpPriceTableUrlParser.inferTableTypeFromLinkText(anchor.text())
+                ?: AnpPriceTableUrlParser.inferUndatedTableType(href, anchor.text())
                 ?: return@forEach
             when (tableType) {
                 PriceTableType.WEEKLY_SUMMARY -> hasSummary = true

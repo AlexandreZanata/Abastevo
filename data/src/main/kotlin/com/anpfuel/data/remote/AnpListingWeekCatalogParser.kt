@@ -4,6 +4,7 @@ import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.time.LocalDate
 
@@ -18,8 +19,10 @@ internal object AnpListingWeekCatalogParser {
         RegexOption.IGNORE_CASE,
     )
 
-    fun parse(html: String, baseUrl: String): List<SurveyWeekCatalogEntry> {
-        val document = Jsoup.parse(html, baseUrl)
+    fun parse(html: String, baseUrl: String): List<SurveyWeekCatalogEntry> =
+        parse(Jsoup.parse(html, baseUrl), baseUrl)
+
+    fun parse(document: Document, baseUrl: String): List<SurveyWeekCatalogEntry> {
         val bodyHtml = document.body()?.let(AnpListingWeekHeaderParser::joinFormattedDates)?.html() ?: return emptyList()
         val headers = WEEK_HEADER_PATTERN.findAll(bodyHtml).toList()
         if (headers.isEmpty()) {
@@ -59,7 +62,7 @@ internal object AnpListingWeekCatalogParser {
             val priceTable = AnpPriceTableUrlParser.toPriceTable(href)
             if (priceTable != null && priceTable.surveyWeek != surveyWeek) return@forEach
             val tableType = priceTable?.tableType
-                ?: AnpPriceTableUrlParser.inferTableTypeFromLinkText(anchor.text())
+                ?: AnpPriceTableUrlParser.inferUndatedTableType(href, anchor.text())
                 ?: return@forEach
             val sourceUrl = priceTable?.sourceUrl ?: href
             val updatedAt = AnpListingUpdatedAtParser.parseUpdatedAt(anchorContextText(anchor))

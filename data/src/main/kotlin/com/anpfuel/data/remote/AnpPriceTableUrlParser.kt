@@ -58,6 +58,10 @@ object AnpPriceTableUrlParser {
         }
     }
 
+    // An invalid date range is not a missing date. Never reassign it to the section week.
+    internal fun inferUndatedTableType(url: String, linkText: String): PriceTableType? =
+        if (parseUrlMetadata(url) == null) inferTableTypeFromLinkText(linkText) else null
+
     fun inferTableTypeFromLinkText(linkText: String): PriceTableType? {
         val normalized = linkText.lowercase()
         return when {
@@ -107,6 +111,6 @@ object AnpPriceTableUrlParser {
         val endDate: String,
     )
 
-    private fun priceTableId(sourceUrl: String): DomainId =
+    internal fun priceTableId(sourceUrl: String): DomainId =
         DomainId.from(UUID.nameUUIDFromBytes(sourceUrl.toByteArray()).toString())
 }
