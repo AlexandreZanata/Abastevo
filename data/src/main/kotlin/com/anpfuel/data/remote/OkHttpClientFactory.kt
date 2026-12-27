@@ -43,7 +43,6 @@ object OkHttpClientFactory {
         OkHttpClient.Builder()
             // Retire idle sockets before the server's minute, including on the write paths.
             .connectionPool(ConnectionPool(5, 30, TimeUnit.SECONDS))
-            .retryOnConnectionFailure(false)
             .addInterceptor(HttpsOnlyInterceptor())
             .addInterceptor(AnpUserAgentInterceptor())
             .addInterceptor(retry)

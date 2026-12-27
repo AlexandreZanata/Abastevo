@@ -52,6 +52,7 @@ class SavedUseCasesTest {
         override suspend fun recording(owner: SavedOwner) = recordings[owner]?.let { RecordingState(it.first, it.second, 0, it.third.size) }.also { onRecordingRead() }
         override suspend fun appendRecording(owner: SavedOwner, id: String, points: List<TripPoint>): Int {
             val r = recordings[owner]?.takeIf { it.first == id } ?: throw SavedValidationException("recording-missing")
+            if (r.third.size + points.size > SavedBounds.MAX_POINTS_PER_TRIP) throw SavedValidationException("track-points-invalid")
             r.third += points; return r.third.size
         }
         override suspend fun finishRecording(owner: SavedOwner, id: String, save: Boolean, nowMillis: Long): SavedTrip? {
@@ -138,6 +139,28 @@ class SavedUseCasesTest {
         try { export(ExchangeFormat.KML); fail() } catch (e: SavedValidationException) { assertEquals("nothing-to-export", e.code) }
     }
 
+    private fun longTrip(name: String) = SavedTrip(
+        id(), SavedTripKind.RECORDED_TRACK, name,
+        List(SavedBounds.MAX_POINTS_PER_TRIP) { TripPoint(GeoPoint(-25_000_000L - it * 100, -49_000_000L), 90_000, 1_790_000_000_000 + it * 2_000L) },
+        createdAtMillis = 0,
+    )
+
+    @Test fun `an export that this app could not import again is refused and each trip still goes alone`() = runTest {
+        val trips = List(6) { longTrip("Trip $it") }
+        trips.forEach { store.saveTrip(owners.current(), it) }
+        val export = ExportExchangeUseCase(store, owners)
+        val refusal = runCatching { export(ExchangeFormat.GPX) }.exceptionOrNull()
+        assertEquals("export-too-large", (refusal as? SavedValidationException)?.code)
+        // Whatever the export hands out comes back complete.
+        val all = GeoExchange.parse(export(ExchangeFormat.KML), 0, ::id)
+        assertEquals(trips.map { it.id }, all.trips.map { it.id })
+        assertTrue(all.trips.all { it.points.size == SavedBounds.MAX_POINTS_PER_TRIP })
+        for (format in ExchangeFormat.entries) {
+            val one = GeoExchange.parse(export(format, tripId = trips.first().id), 0, ::id).trips.single()
+            assertEquals(trips.first().points.map { it.point }, one.points.map { it.point })
+        }
+    }
+
     private fun fix(lat: Double, acc: Float = 5f, now: Long = 10_000_000_000L) = NavigationFix(lat, -49.27, acc, 1_790_000_000_000, now)
 
     @Test fun `recording needs an explicit start gates fixes and saves or discards on stop`() = runTest {
@@ -158,6 +181,19 @@ class SavedUseCasesTest {
         recorder.onFix(fix(-26.0), now)
         assertNull(recorder.stop(save = false))
         assertEquals(1, store.trips.size)
+    }
+
+    @Test fun `the recording reports its last possible point and can then be saved whole`() = runTest {
+        val recorder = TrackRecordingUseCase(store, owners, { 9 }, ::id)
+        assertTrue(recorder.start("Long"))
+        val recording = requireNotNull(recorder.state())
+        val before = SavedBounds.MAX_POINTS_PER_TRIP - 1
+        store.appendRecording(owners.current(), recording.id, List(before) { TripPoint(GeoPoint(it.toLong(), 1)) })
+        assertEquals(SavedBounds.MAX_POINTS_PER_TRIP, recorder.onFix(fix(-25.0), 10_000_000_000L))
+        assertNull(recorder.onFix(fix(-25.001), 10_000_000_000L))
+        val saved = requireNotNull(recorder.stop(save = true))
+        assertEquals(SavedBounds.MAX_POINTS_PER_TRIP, saved.points.size)
+        assertNull(recorder.state())
     }
 
     @Test fun `a recording follows its initial owner during fixes and stop`() = runTest {

@@ -22,6 +22,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -54,6 +56,8 @@ private fun messageText(code: String?): String? = when (code) {
     "import-already" -> stringResource(R.string.map25_msg_import_already)
     "import-nothing-new" -> stringResource(R.string.map25_msg_import_nothing_new)
     "export-done" -> stringResource(R.string.map25_msg_export_done)
+    "export-too-large" -> stringResource(R.string.map25_msg_export_too_large)
+    "recording-full" -> stringResource(R.string.map25_msg_recording_full, SavedBounds.MAX_POINTS_PER_TRIP)
     "recording-saved" -> stringResource(R.string.map25_msg_recording_saved)
     "recording-discarded" -> stringResource(R.string.map25_msg_recording_discarded)
     "place-quota", "trip-quota" -> stringResource(R.string.map25_msg_quota, SavedBounds.MAX_PLACES, SavedBounds.MAX_TRIPS)
@@ -66,6 +70,12 @@ private fun messageText(code: String?): String? = when (code) {
         code.startsWith("coordinate-") || code.startsWith("track-") || code.startsWith("too-many") || code.startsWith("duplicate")
     ) stringResource(R.string.map25_msg_file_refused) else stringResource(R.string.map25_msg_error)
 }
+
+/** The owner who asked must survive the system window over this screen, which can recreate it before it answers. */
+private val AskingOwner = Saver<SavedOwner?, ArrayList<String>>(
+    save = { asked -> asked?.let { arrayListOf(it.owner, it.origin) } },
+    restore = { SavedOwner(it[0], it[1]) },
+)
 
 /**
  * MAP-25 saved places/trips: private, local-only list with explicit import/export through the system
@@ -87,7 +97,7 @@ fun SavedScreen(
     // A point count tick is not a reason to reload every stored trip and place.
     LaunchedEffect(serviceState.active) { viewModel.refresh() }
 
-    var pickingFor by remember { mutableStateOf<SavedOwner?>(null) }
+    var pickingFor by rememberSaveable(stateSaver = AskingOwner) { mutableStateOf<SavedOwner?>(null) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val owner = pickingFor
         pickingFor = null
@@ -111,24 +121,28 @@ fun SavedScreen(
         }
     }
 
-    var recordingFor by remember { mutableStateOf<SavedOwner?>(null) }
+    var recordingFor by rememberSaveable(stateSaver = AskingOwner) { mutableStateOf<SavedOwner?>(null) }
+    var askingPermission by remember { mutableStateOf(false) }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         val owner = recordingFor
         recordingFor = null
-        if (owner == null || owner != ui.owner) {
+        askingPermission = false
+        if (owner == null) {
             viewModel.refresh()
         } else if (grants[Manifest.permission.ACCESS_FINE_LOCATION] != true) {
             viewModel.exportConsumed("no-permission")
         } else if (Build.VERSION.SDK_INT >= 33 && grants[Manifest.permission.POST_NOTIFICATIONS] != true) {
             viewModel.exportConsumed("notification-blocked")
         } else {
-            val name = "Trip " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
-            try {
-                ContextCompat.startForegroundService(context, TripRecordingService.startIntent(context, name, owner))
-            } catch (_: IllegalStateException) {
-                viewModel.exportConsumed("recording-failed")
-            } catch (_: SecurityException) {
-                viewModel.exportConsumed("no-permission")
+            viewModel.startRecording(owner) {
+                val name = "Trip " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
+                try {
+                    ContextCompat.startForegroundService(context, TripRecordingService.startIntent(context, name, owner))
+                } catch (_: IllegalStateException) {
+                    viewModel.exportConsumed("recording-failed")
+                } catch (_: SecurityException) {
+                    viewModel.exportConsumed("no-permission")
+                }
             }
         }
     }
@@ -152,9 +166,10 @@ fun SavedScreen(
                 Text(stringResource(R.string.map25_recording_notice), style = MaterialTheme.typography.bodySmall)
                 if (recording == null || displayedOwner == null) {
                     Button(
-                        enabled = displayedOwner != null && !serviceState.active && recordingFor == null,
+                        enabled = displayedOwner != null && !serviceState.active && !askingPermission,
                         onClick = {
                             recordingFor = displayedOwner
+                            askingPermission = true
                             val needed = buildList {
                                 add(Manifest.permission.ACCESS_FINE_LOCATION)
                                 if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
@@ -164,7 +179,8 @@ fun SavedScreen(
                         modifier = Modifier.heightIn(min = 48.dp).testTag("saved-record-start"),
                     ) { Text(stringResource(R.string.map25_record_start)) }
                 } else {
-                    Text(stringResource(R.string.map25_recording_active, if (serviceState.active) serviceState.points else recording.pointCount), modifier = Modifier.testTag("saved-recording-state"))
+                    val stateText = if (ui.interrupted && !serviceState.active) R.string.map25_recording_interrupted else R.string.map25_recording_active
+                    Text(stringResource(stateText, if (serviceState.active) serviceState.points else recording.pointCount), modifier = Modifier.testTag("saved-recording-state"))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = {

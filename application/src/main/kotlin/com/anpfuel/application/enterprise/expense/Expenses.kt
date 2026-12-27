@@ -400,7 +400,8 @@ class ExpenseFlow(
             val original = with(open.fact) { ExpenseReviewValues(category, payer, paidCentavos, companyCentavos) }
             val current = (answer as? EnterpriseAccessResult.Ok)?.value?.takeIf {
                 it.expenseId == expenseId && it.assetId == open.fact.assetId && (it.revision != 1L || it.amounts == original) &&
-                    (previous == null || it == previous || it.sequence > previous.sequence && it.revision >= previous.revision)
+                    (previous == null || it == previous || it.confirms(previous) ||
+                        it.sequence > previous.sequence && it.revision >= previous.revision)
             }
             if (current == null) {
                 val error = (answer as? EnterpriseAccessResult.Err)?.error ?: EnterpriseAccessError.UNAVAILABLE

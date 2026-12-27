@@ -114,7 +114,20 @@ class ExportExchangeUseCase(private val store: SavedPrivateStore, private val ow
         when (format) {
             ExchangeFormat.GPX -> GeoExchange.writeGpx(places, trips)
             ExchangeFormat.KML -> GeoExchange.writeKml(places, trips)
+        }.also(::requireImportable)
+    }
+
+    /** A file that this app would refuse later must not look like a copy of the data now. */
+    private fun requireImportable(file: ByteArray) {
+        try {
+            GeoExchange.parse(file, 0) { UUID.randomUUID().toString() }
+        } catch (refused: SavedValidationException) {
+            throw SavedValidationException(if (refused.code in TOO_LARGE) "export-too-large" else "export-failed")
         }
+    }
+
+    private companion object {
+        val TOO_LARGE = setOf("file-too-large", "xml-too-large", "too-many-records")
     }
 }
 

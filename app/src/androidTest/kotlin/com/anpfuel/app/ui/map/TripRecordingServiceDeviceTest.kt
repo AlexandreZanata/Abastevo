@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.data.local.AnpFuelDatabase
+import com.anpfuel.domain.map.saved.SavedBounds
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -184,6 +185,26 @@ class TripRecordingServiceDeviceTest {
         assertEquals(emptyRecording, rows(current).single())
         waitFor("GPS released") { !TripRecordingServiceState.state.value.active && !isServiceRunning() }
         assertTrue(rows("SELECT seq FROM map_saved_trip_point").isEmpty())
+    }
+
+    @Test fun theLastPossiblePointSavesTheTripAndReleasesGps() {
+        assumeTrue("host grants ACCESS_FINE_LOCATION", granted())
+        if (Build.VERSION.SDK_INT >= 33) shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
+        mockGps()
+        ContextCompat.startForegroundService(context, TripRecordingService.startIntent(context, "Longo"))
+        waitFor("recording active") { TripRecordingServiceState.state.value.active }
+        val before = SavedBounds.MAX_POINTS_PER_TRIP - 1
+        sql(
+            "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ${before - 1}) " +
+                "INSERT INTO map_saved_trip_point (owner_account, origin, trip_id, seq, lat_micro, lon_micro, elevation_cm, time_millis) " +
+                "SELECT t.owner_account, t.origin, t.trip_id, i, -26000000 + i, -49000000, NULL, NULL FROM n, map_saved_trip t WHERE t.state = 'RECORDING'",
+        )
+        sql("UPDATE map_saved_trip SET point_count = $before WHERE state = 'RECORDING'")
+        push(-25.0)
+        waitFor("recording ended by itself") { TripRecordingServiceState.state.value.error == TripRecordingService.FULL }
+        assertFalse(TripRecordingServiceState.state.value.active)
+        assertEquals(listOf("COMPLETE", SavedBounds.MAX_POINTS_PER_TRIP.toString()), rows("SELECT state, point_count FROM map_saved_trip").single())
+        waitFor("service stopped") { !isServiceRunning() }
     }
 
     @Test fun discardRemovesTheRecordingAndSavesNothing() {

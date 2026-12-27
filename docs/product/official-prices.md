@@ -586,4 +586,13 @@ for all stations, plus the round-trip detour the driver enters separately
 for each. Compare with B-BR-HOME-SAVINGS-02, including negative results.
 Order comparable rows by descending net savings, then most recent survey
 date and stable station identity. Keep incomplete rows visible after these
-without inventing zero detours. Show both posted and personal prices.
+without inventing zero detours, ordered by what the driver would pay per
+litre: the personal price when there is one, otherwise the posted price, with
+undated quotes last. Show both posted and personal prices. Name a loss after
+the detour as more expensive, with its positive amount, never as a saving.
+
+What was typed stays while the station list exists, including after rotation
+and after closing the sheet. It is kept in memory for the account that typed
+it; another account starts empty. A discount belongs to one payment condition;
+the detour distance belongs to the station and is the same under all of them.
+Back leaves the offer editor first, then the sheet.

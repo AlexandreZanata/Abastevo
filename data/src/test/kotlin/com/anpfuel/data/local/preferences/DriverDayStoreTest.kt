@@ -37,6 +37,28 @@ class DriverDayStoreTest {
         assertTrue(values.keys.none { "account" in it || "guest" in it })
     }
 
+    @Test fun erasingAnAccountRemovesAllItsVehiclesAndNobodyElse() = runBlocking {
+        val memory = MemoryPreferences()
+        fun saved(owner: String, car: String) = DriverDayStore(
+            read = { memory.prefs.getString(it, null) },
+            write = { key, raw -> memory.prefs.edit().putString(key, raw).commit() },
+            account = owner, vehicle = car, current = { true },
+        )
+        // The first two pairs join into the same text, and one account id starts with the other.
+        val everyone = listOf("a" to "bc", "ab" to "c", "a" to "second", "local" to "bc")
+        everyone.forEach { (owner, car) -> assertTrue(saved(owner, car).save(date, '.', input)) }
+
+        memory.writable = false
+        assertFalse(DriverDayStore.erase(memory.prefs, "a"))
+        memory.writable = true
+        assertTrue(DriverDayStore.erase(memory.prefs, "a"))
+
+        assertEquals(listOf(null, input, null, input).map { it?.earned?.toBigDecimal()?.toInt() },
+            everyone.map { (owner, car) -> saved(owner, car).load(date, '.')?.earned?.toBigDecimal()?.toInt() })
+        assertTrue(DriverDayStore.erase(memory.prefs, "a"))
+        assertTrue(memory.stored.keys.none { "local" in it })
+    }
+
     @Test fun refusesInvalidInputOwnerChangeOrDiskFailure() = runBlocking {
         var valid = true
         val first = open("guest", "first") { valid }

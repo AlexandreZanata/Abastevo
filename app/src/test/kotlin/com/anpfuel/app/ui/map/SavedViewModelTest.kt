@@ -97,6 +97,72 @@ class SavedViewModelTest {
         assertEquals("owner-scope-changed", vm.ui.value.message)
     }
 
+    @Test fun `a document picked while the screen was recreated is imported before the list is read again`() {
+        val file = byteArrayOf(5, 6)
+        coEvery { import(any(), any()) } returns ImportReport(1, 0, 0, false)
+        assertNull(vm.ui.value.owner)
+        vm.readDocument(owner) { file.inputStream() }
+        coVerify(exactly = 1) { import(match { it.contentEquals(file) }, false) }
+        assertEquals("import-done", vm.ui.value.message)
+
+        coEvery { owners.current() } returns SavedOwner("other", "o")
+        var opened = false
+        vm.readDocument(owner) { opened = true; file.inputStream() }
+        assertFalse(opened)
+        coVerify(exactly = 1) { import(any(), any()) }
+    }
+
+    @Test fun `the permission answer starts the recording only for the account that asked`() {
+        assertNull(vm.ui.value.owner)
+        var started = 0
+        vm.startRecording(owner) { started++ }
+        assertEquals(1, started)
+
+        val other = SavedOwner("other", "o")
+        coEvery { owners.current() } returns other
+        coEvery { list() } returns SavedOverview(other, emptyList(), emptyList(), null)
+        vm.startRecording(owner) { started++ }
+        assertEquals(1, started)
+        assertEquals("owner-scope-changed", vm.ui.value.message)
+        assertEquals(other, vm.ui.value.owner)
+    }
+
+    @Test fun `a recording that no service continues is shown as interrupted`() {
+        coEvery { list() } returns SavedOverview(owner, emptyList(), emptyList(), RecordingState("track", "Guest", 1, 40))
+        try {
+            TripRecordingServiceState.update { TripRecordingUiState(active = true, points = 40) }
+            vm.refresh()
+            assertFalse(vm.ui.value.interrupted)
+            TripRecordingServiceState.update { TripRecordingUiState() }
+            vm.refresh()
+            assertTrue(vm.ui.value.interrupted)
+            coEvery { list() } returns SavedOverview(owner, emptyList(), emptyList(), null)
+            vm.refresh()
+            assertFalse(vm.ui.value.interrupted)
+        } finally {
+            TripRecordingServiceState.update { TripRecordingUiState() }
+        }
+    }
+
+    @Test fun `an older message never hides why the recorder ended`() {
+        try {
+            vm.exportConsumed("no-permission")
+            TripRecordingServiceState.update { TripRecordingUiState(active = true) }
+            assertNull(vm.ui.value.message)
+
+            vm.exportConsumed("export-done")
+            TripRecordingServiceState.update { TripRecordingUiState(active = true, points = 10) }
+            assertEquals("export-done", vm.ui.value.message)
+            TripRecordingServiceState.update { TripRecordingUiState(error = TripRecordingService.FULL) }
+            assertNull(vm.ui.value.message)
+
+            vm.exportConsumed("export-done")
+            assertEquals("export-done", vm.ui.value.message)
+        } finally {
+            TripRecordingServiceState.update { TripRecordingUiState() }
+        }
+    }
+
     @Test fun `confirmation of a deleted import never crosses accounts`() {
         val bytes = byteArrayOf(3)
         coEvery { import(bytes, false) } throws SavedValidationException("deleted-records-present")

@@ -4,9 +4,13 @@ import androidx.activity.ComponentActivity
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.onAllNodesWithText
@@ -295,6 +299,44 @@ class DriverWorkScreenRoomTest {
         assertEquals(otherVehicle, vm.uiState.value.shift?.vehicleId)
         assertEquals("RUNNING", vm.uiState.value.shift?.state)
         assertTrue((vm.uiState.value.shift?.version ?: 0) > versionBefore)
+    }
+
+    @Test fun typedEstimateSurvivesRotationAndBackButNotAnotherAccount() {
+        val drafts = DayEstimateDrafts()
+        fun page() = DriverWorkViewModel(store, sessions, context, drafts).also { models.add(it) }
+        val earned = context.getString(com.anpfuel.app.R.string.estimate_earned)
+        val open = context.getString(com.anpfuel.app.R.string.estimate_today)
+        var shown by mutableStateOf<DriverWorkViewModel?>(page())
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            AnpFuelTheme(dynamicColor = false) {
+                shown?.let { DriverWorkScreen(vehicle, {}, viewModel = it) }
+            }
+        }
+        fun waitUntilTyped() = compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("123,45").fetchSemanticsNodes().size == 1
+        }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(open).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(open).performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(earned).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(earned).performScrollTo().performTextInput("123,45")
+        waitUntilTyped()
+
+        restoration.emulateSavedInstanceStateRestore()
+        waitUntilTyped()
+
+        compose.runOnIdle { shown = null }
+        compose.waitForIdle()
+        compose.runOnIdle { models.last().viewModelScope.cancel(); shown = page() }
+        waitUntilTyped()
+
+        sessions.save(TestSessions.session("owner-b"))
+        compose.runOnIdle { shown = null }
+        compose.waitForIdle()
+        compose.runOnIdle { shown = page() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(open).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("123,45").assertCountEquals(0)
+        compose.onAllNodesWithText(earned).assertCountEquals(0)
     }
 
     private fun seedRemovedShift(state: String): DriverShiftEntity {

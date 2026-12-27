@@ -1,10 +1,18 @@
 package com.anpfuel.app.ui.map
 
 import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -13,9 +21,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityOptionsCompat
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -167,6 +178,80 @@ class SavedPlacesDeviceTest {
         compose.onNodeWithTag(tag).assertIsDisplayed().performClick()
         compose.waitUntil(5_000) { vm.ui.value.places.size == 99 }
         assertTrue(runBlocking { store.places(guest) }.none { it.id == last.id })
+    }
+
+    /** Keeps every request, like a system window that is still open. */
+    private class OpenWindows : ActivityResultRegistry() {
+        val requests = mutableListOf<Pair<Int, Any?>>()
+        override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+            requests += requestCode to input
+        }
+    }
+
+    /** The model can know the owner one frame before the button does. */
+    private fun waitUntilEnabled(tag: String) = compose.waitUntil(5_000) {
+        compose.onAllNodes(hasTestTag(tag) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun recreatable(windows: OpenWindows): StateRestorationTester {
+        val owner = object : ActivityResultRegistryOwner { override val activityResultRegistry = windows }
+        return StateRestorationTester(compose).also { tester ->
+            tester.setContent {
+                CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) { SavedScreen(onBack = {}, viewModel = vm) }
+            }
+        }
+    }
+
+    @Test fun aFileChosenWhileTheScreenWasRecreatedIsImportedOnlyForWhoeverAsked() {
+        val file = java.io.File(context.cacheDir, "synthetic-import.gpx").apply { writeBytes(gpx("Casa")) }
+        try {
+            val windows = OpenWindows()
+            val screen = recreatable(windows)
+            waitUntilEnabled("saved-import")
+            compose.onNodeWithTag("saved-import").performClick()
+            screen.emulateSavedInstanceStateRestore()
+            compose.runOnUiThread { windows.dispatchResult(windows.requests.last().first, Uri.fromFile(file)) }
+            compose.waitUntil(5_000) { runBlocking { store.places(guest) }.singleOrNull()?.name == "Casa" }
+
+            compose.onNodeWithTag("saved-import").performClick()
+            screen.emulateSavedInstanceStateRestore()
+            signedIn = "acct-a"
+            compose.runOnUiThread { windows.dispatchResult(windows.requests.last().first, Uri.fromFile(file)) }
+            compose.waitUntil(5_000) {
+                vm.ui.value.owner?.owner == "acct-a" && compose.onAllNodesWithText(text(R.string.map25_msg_error)).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertTrue(runBlocking { store.places(SavedOwner("acct-a", origin)) }.isEmpty())
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test fun aRefusedPermissionIsExplainedAfterRecreationAndTheButtonWorksAgain() {
+        val windows = OpenWindows()
+        val screen = recreatable(windows)
+        waitUntilEnabled("saved-record-start")
+        compose.onNodeWithTag("saved-record-start").performClick()
+        compose.onNodeWithTag("saved-record-start").assertIsNotEnabled()
+        screen.emulateSavedInstanceStateRestore()
+        val refused = mapOf(android.Manifest.permission.ACCESS_FINE_LOCATION to false)
+        compose.runOnUiThread { windows.dispatchResult(windows.requests.last().first, refused) }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(text(R.string.map25_msg_recording_blocked)).fetchSemanticsNodes().isNotEmpty()
+        }
+        waitUntilEnabled("saved-record-start")
+    }
+
+    @Test fun aRecordingThatNoServiceContinuesIsNamedInterrupted() {
+        runBlocking {
+            store.startRecording(guest, "00000000-0000-4000-8000-00000000000a", "Passeio", 1)
+            store.appendRecording(guest, "00000000-0000-4000-8000-00000000000a", List(3) { TripPoint(GeoPoint(it.toLong(), 1)) })
+        }
+        compose.setContent { SavedScreen(onBack = {}, viewModel = vm) }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(text(R.string.map25_recording_interrupted, 3)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("saved-record-stop").performClick()
+        compose.waitUntil(5_000) { runBlocking { store.trips(guest) }.singleOrNull()?.pointCount == 3 }
     }
 
     @Test fun accountSwitchShowsOnlyThatOwnersItemsAndExportsOnlyTheirs() {

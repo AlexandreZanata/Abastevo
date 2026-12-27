@@ -20,6 +20,7 @@
     <string name="map25_record_stop_save">停止して保存</string>
     <string name="map25_record_discard">破棄</string>
     <string name="map25_recording_active">記録中：%1$d 地点を保持</string>
+    <string name="map25_recording_interrupted">記録が中断されました：%1$d 地点を保持。保存または破棄してください。</string>
     <string name="map25_recording_channel">移動の記録</string>
     <string name="map25_recording_notification">移動を記録中</string>
     <string name="map25_recording_stop">停止</string>
@@ -30,7 +31,9 @@
     <string name="map25_msg_import_already">このファイルはすでに読み込み済みです。</string>
     <string name="map25_msg_import_nothing_new">このファイルに新しい項目はありません。既存の項目はそのままです。</string>
     <string name="map25_msg_export_done">ファイルを保存しました。</string>
+    <string name="map25_msg_export_too_large">この項目をまとめると、再び読み込めない大きさのファイルになります。移動を1件ずつ書き出してください。</string>
     <string name="map25_msg_recording_saved">移動を保存しました。</string>
+    <string name="map25_msg_recording_full">記録は1回の移動の上限である %1$d 地点で終了しました。移動は保存されました。</string>
     <string name="map25_msg_recording_discarded">記録を破棄しました。</string>
     <string name="map25_msg_quota">上限に達しました（場所 %1$d 件、移動 %2$d 件）。先に何かを削除してください。自動では削除されません。</string>
     <string name="map25_msg_nothing_to_export">書き出す項目がありません。</string>

@@ -1,17 +1,23 @@
 package com.anpfuel.app.ui.driver
 
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.driver.work.EstimateFields
 import com.anpfuel.app.ui.model.StationPriceUiModel
-import com.anpfuel.app.ui.stations.PersonalDiscounts
+import com.anpfuel.app.ui.stations.DiscountDraft
+import com.anpfuel.app.ui.stations.PersonalDiscountsButton
+import com.anpfuel.app.ui.stations.PersonalDiscountsSheet
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.data.local.preferences.DriverDayStore
 import com.anpfuel.data.local.preferences.PersonalDiscountStore
@@ -60,6 +66,49 @@ class LocalEstimateTest {
         }
     }
 
+    @Composable
+    private fun Discounts(row: StationPriceUiModel, draft: DiscountDraft) {
+        PersonalDiscountsButton(listOf(row), FuelProduct.GASOLINE_REGULAR, draft)
+        PersonalDiscountsSheet(listOf(row), FuelProduct.GASOLINE_REGULAR, draft)
+    }
+
+    @Test fun typedDiscountSurvivesRotationAndBackClosesTheEditorBeforeTheSheet() {
+        val row = StationPriceUiModel(
+            key, "Sample", null, "Street", "5.50", day.toString(), "Street",
+            product = FuelProduct.GASOLINE_REGULAR, pump = PumpPrice(key, null, 550, day),
+        )
+        val draft = DiscountDraft()
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { AnpFuelTheme { Discounts(row, draft) } }
+        fun text(id: Int) = context.getString(id)
+        fun waitFor(value: String, shown: Boolean = true) = compose.waitUntil(10_000) {
+            compose.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() == shown
+        }
+        // Back goes to the window of the sheet, as the system does it.
+        fun pressBack(shown: String) {
+            val window = (compose.onNodeWithText(shown).fetchSemanticsNode().root as ViewRootForTest).view
+            compose.runOnUiThread { requireNotNull(window.findViewTreeOnBackPressedDispatcherOwner()).onBackPressedDispatcher.onBackPressed() }
+        }
+        compose.onNodeWithText(text(R.string.discount_open)).performClick()
+        waitFor(text(R.string.detour_volume))
+        compose.onNodeWithText(text(R.string.detour_volume)).performTextInput("41,5")
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(1)
+        compose.onNodeWithText(text(R.string.discount_edit)).performClick()
+        waitFor(text(R.string.discount_expiry))
+        compose.onNodeWithText(text(R.string.detour_distance)).performScrollTo().performTextInput("7,25")
+
+        restoration.emulateSavedInstanceStateRestore()
+        waitFor("7,25")
+
+        pressBack("7,25")
+        waitFor("41,5")
+        compose.onNodeWithText("7,25").assertDoesNotExist()
+        pressBack("41,5")
+        waitFor("41,5", shown = false)
+        compose.onNodeWithText(text(R.string.discount_open)).performClick()
+        waitFor("41,5")
+    }
+
     @Test fun aPersonalDiscountPreservesTheSourcePriceAndDate() {
         val store = PersonalDiscountStore(context)
         val fuel = FuelProduct.GASOLINE_REGULAR
@@ -71,7 +120,7 @@ class LocalEstimateTest {
         )
         assertTrue(runBlocking { store.save(before, added) })
         try {
-            compose.setContent { AnpFuelTheme { PersonalDiscounts(listOf(row), fuel) } }
+            compose.setContent { AnpFuelTheme { Discounts(row, DiscountDraft()) } }
             compose.onNodeWithText(context.getString(R.string.discount_open)).performClick()
             compose.waitUntil(10_000) { compose.onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(hasScrollToIndexAction()).performScrollToIndex(1)

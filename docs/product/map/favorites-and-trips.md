@@ -9,7 +9,9 @@ B-BR-MAP25-01 (ownership): saved places and trips belong to exactly one owner
 write, delete, export and import is filtered by that owner; another account or the
 guest never sees, exports, overwrites or deletes the record. Logout hides nothing
 destructively and deletes nothing; signing in as another account shows only that
-owner's rows. A file or envelope never carries authority to choose an owner: imports
+owner's rows. When the server confirms that an account was deleted, Android erases
+that account's places, plans, trips and unfinished recording, and nobody else's. An
+erasure that fails or is interrupted is finished when the app starts again. A file or envelope never carries authority to choose an owner: imports
 always land in the current owner, and a record that names another owner is not
 honoured. No automatic cross-account or guest-to-account restore exists.
 
@@ -45,15 +47,21 @@ document is used, nothing is written to disk. Import is all-or-nothing per file 
 idempotent by canonical content hash (re-importing the same file creates nothing).
 Original source ids are kept in `abv:` extensions; exported files carry a license
 notice for public data (ANP open data; community contributions under the Abastevo
-terms; OpenStreetMap map data attribution when a route plan is exported).
+terms; OpenStreetMap map data attribution when a route plan is exported). Android
+exports only what it can import again: a selection beyond the limits above creates no
+file, says so and suggests exporting one trip at a time.
 
 B-BR-MAP25-05 (recording): a track is recorded only after an explicit start with
 precise foreground location, a visible notification and an explicit stop. Starting
 guidance never starts recording and recording never starts at boot or from a map
 view. Fixes follow the guidance quality policy (finite, accuracy <= 50 m, fresh).
 Points are appended to an owner-scoped local row; stopping saves a RECORDED_TRACK,
-discarding deletes it. Process death never restarts recording; an interrupted
-recording is offered for explicit save or discard. On Android the foreground
+discarding deletes it. At 10,000 points the Android recorder saves the trip, stops the
+GPS and says why, on the screen and in a notification that can be dismissed. A message
+shown before a recording starts or ends with a reason is removed, so it never hides that
+reason. Process
+death never restarts recording; an interrupted recording is shown as interrupted, never
+as active, and is offered for explicit save or discard. On Android the foreground
 service binds fixes and stop actions to the owner and recording ID accepted at
 start. Changing owner ends acquisition and leaves interrupted tracks available
 to their own owner. Recovery requires the same owner and ID shown on screen.
@@ -79,4 +87,6 @@ B-BR-MAP25-07 (document handling): document streams and exchange parsing
 run off the UI thread. Refuse unavailable, empty, truncated by a read error
 or oversized inputs. Report success only after writing and closing a real
 output stream. A failed export must not silently duplicate a pending export
-when the screen is recreated. A cancelled picker clears pending state.
+when the screen is recreated. A cancelled picker clears pending state. The answer of
+the file chooser and of the recording permission survives recreation of the screen and
+is compared with the stored session, not with a list that is still loading.

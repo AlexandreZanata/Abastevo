@@ -163,6 +163,9 @@ organization, membership and scope on every request, including retries.
   centavos. The share cannot exceed the total. A new revision starts at
   `SUBMITTED` with the same source, asset and reporting day. Earlier
   values, attachments, decisions and reasons remain available.
+  The app shows the corrected values at once. The next read may only add the
+  server's record time to that decision; any other change needs a higher
+  sequence.
 
 For both writes the command's `revision` names the current **sequence**.
 The result includes that sequence and the submitted revision separately.

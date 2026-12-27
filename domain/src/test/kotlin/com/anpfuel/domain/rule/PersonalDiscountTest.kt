@@ -56,6 +56,23 @@ class PersonalDiscountTest {
         assertEquals(listOf("b", "c", "a"), result.map { it.quote.id })
     }
 
+    @Test fun stationsWithoutADetourFollowTheDriversOwnPrice() {
+        val rows = listOf(
+            station, // 605, or 555 with the discount
+            station.copy(id = "b", cents = 560),
+            station.copy(id = "c", cents = 555, date = today.minusDays(7)),
+            station.copy(id = "undated", cents = 300, date = null),
+            station.copy(id = "future", cents = 310, date = today.plusDays(1)),
+        )
+        val none = emptyMap<String, String>()
+        assertEquals(listOf("c", "b", "a", "undated", "future"), compare(emptyList(), rows, none).map { it.quote.id })
+        assertEquals(listOf("a", "c", "b", "undated", "future"), compare(listOf(flat), rows, none).map { it.quote.id })
+        // A known result after the detour still leads, even with the most expensive pump.
+        val dear = station.copy(id = "z", cents = 900)
+        val ranked = compare(listOf(flat), rows + dear, mapOf("z" to "0"))
+        assertEquals(listOf("z", "a", "c", "b", "undated", "future"), ranked.map { it.quote.id })
+    }
+
     @Test fun percentUsesBasisPointsAndFlatDiscountUsesWholeCentavos() {
         assertEquals(1250L, PersonalDiscount.parseAmount("12,50", true))
         assertEquals(1250L, PersonalDiscount.parseAmount("12.50", true))
