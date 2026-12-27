@@ -33,6 +33,35 @@ func TestEveryHandMadeTableSaysItsDate(t *testing.T) {
 	}
 }
 
+// B-BR-ROAD-10: the reviewed announcement is the newest flag of the release, and the API changes to it by itself.
+func TestTheAnnouncedEnergyFlagIsTheOneOfTheRelease(t *testing.T) {
+	files := func(next string) fstest.MapFS {
+		out := fstest.MapFS{}
+		for _, name := range []string{"manifest.json", "tolls.json", "motor-oils.json", "freight-floor.json", "vehicles.json"} {
+			body, err := snapshot.Dated.ReadFile(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out[name] = &fstest.MapFile{Data: body}
+		}
+		out["energy.json"] = &fstest.MapFile{Data: []byte(`{"flag":{"month":"2026-12"}}`)}
+		if next != "" {
+			out["energy-next.json"] = &fstest.MapFile{Data: []byte(next)}
+		}
+		return out
+	}
+	for next, want := range map[string]time.Month{"": time.December, `{"month":"2027-01"}`: time.January} {
+		if got, err := ReadEditions(files(next)); err != nil || got.EnergyFlag.Month() != want {
+			t.Errorf("with %q: %s (%v), want %s", next, got.EnergyFlag, err, want)
+		}
+	}
+	for _, broken := range []string{"{}", "not json", `{"month":"January"}`} {
+		if _, err := ReadEditions(files(broken)); err == nil {
+			t.Errorf("the announcement %s has a date", broken)
+		}
+	}
+}
+
 func TestATableWithoutItsDateIsRefused(t *testing.T) {
 	files := func() fstest.MapFS {
 		return fstest.MapFS{

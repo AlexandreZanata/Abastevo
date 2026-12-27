@@ -3,7 +3,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"maps"
@@ -379,19 +378,11 @@ func TestTheRegistryAndTheNamesAgeFromTheirLoad(t *testing.T) {
 
 // The hand-made tables of this release, against the days that make them old.
 func TestTheHandMadeTablesAge(t *testing.T) {
-	var energy struct {
-		Flag struct {
-			Month string `json:"month"`
-		} `json:"flag"`
+	editions, err := roadcost.ReadEditions(snapshot.Dated)
+	if err != nil {
+		t.Fatal(err)
 	}
-	raw, err := snapshot.Dated.ReadFile("energy.json")
-	if err == nil {
-		err = json.Unmarshal(raw, &energy)
-	}
-	month, parsed := time.Parse("2006-01", energy.Flag.Month)
-	if err != nil || parsed != nil {
-		t.Fatal(err, parsed)
-	}
+	month := editions.EnergyFlag
 	w := newHealthWorld(t, "2026-12-26")
 	tables := []string{sourcehealth.Tolls, sourcehealth.Freight, sourcehealth.EnergyFlag, sourcehealth.Vehicles, sourcehealth.Lubricants, sourcehealth.MapData}
 	w.now = month.AddDate(0, 1, 3).Add(sourceCheckHour) // the 4th of the next month

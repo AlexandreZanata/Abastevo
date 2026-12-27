@@ -116,9 +116,8 @@ func New(files fs.FS) (*Service, error) {
 	}
 	bodies := map[string][]byte{}
 	filesToCheck := []string{CatalogTolls + ".json", CatalogOperators + ".json", CatalogVehicles + ".json", CatalogEnergy + ".json", CatalogMotorOils + ".json", CatalogFreightFloor + ".json", graphFile}
-	const announcement = "energy-next.json"
-	if _, present := listed.Files[announcement]; present {
-		filesToCheck = append(filesToCheck, announcement)
+	if _, present := listed.Files[energyNextFile]; present {
+		filesToCheck = append(filesToCheck, energyNextFile)
 	}
 	for _, name := range filesToCheck {
 		body, err := fs.ReadFile(files, name)
@@ -134,7 +133,7 @@ func New(files fs.FS) (*Service, error) {
 	for _, name := range []string{CatalogTolls, CatalogOperators, CatalogVehicles, CatalogEnergy, CatalogMotorOils, CatalogFreightFloor} {
 		s.documents[name] = document(bodies[name+".json"])
 	}
-	if next, present := bodies[announcement]; present {
+	if next, present := bodies[energyNextFile]; present {
 		if err := s.prepareEnergy(next); err != nil {
 			return nil, fmt.Errorf("road-costs: %w", err)
 		}

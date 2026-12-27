@@ -2,6 +2,7 @@ package application
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"strings"
@@ -11,7 +12,8 @@ import (
 // Editions says from when each hand-made table of the snapshot is.
 type Editions struct {
 	Tolls, Lubricants, Map time.Time
-	// EnergyFlag is the first day of the month of the flag.
+	// EnergyFlag is the first day of the month of the newest flag: the announced one
+	// when the release carries it, because the API changes to it by itself.
 	EnergyFlag time.Time
 	// Freight is the day of the act, and DieselMilli the price of S10 it was made with.
 	Freight     time.Time
@@ -59,6 +61,16 @@ func ReadEditions(files fs.FS) (Editions, error) {
 		}
 		if err := json.Unmarshal(raw, file.into); err != nil {
 			return Editions{}, fmt.Errorf("road-costs %s: %w", file.name, err)
+		}
+	}
+	switch next, err := fs.ReadFile(files, energyNextFile); {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return Editions{}, err
+	default:
+		energy.Flag.Month = ""
+		if err := json.Unmarshal(next, &energy.Flag); err != nil {
+			return Editions{}, fmt.Errorf("road-costs %s: %w", energyNextFile, err)
 		}
 	}
 	out := Editions{FreightAct: freight.Act, DieselMilli: freight.DieselMilli}

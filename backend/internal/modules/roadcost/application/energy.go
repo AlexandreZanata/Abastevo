@@ -6,6 +6,10 @@ import (
 	"time"
 )
 
+// energyNextFile is the reviewed announcement of the flag of the next month. A
+// snapshot without an announcement does not have it.
+const energyNextFile = "energy-next.json"
+
 type energyFlag struct {
 	Month     string `json:"month"`
 	Name      string `json:"name"`

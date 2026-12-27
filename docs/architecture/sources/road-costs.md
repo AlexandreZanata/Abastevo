@@ -70,7 +70,8 @@ The file is the text `abrg1` and a line feed, then unsigned LEB128 numbers:
 on 23 December. Green continues at zero surcharge. The announcement changes
 the flag month only. It does not renew a distributor tariff or any other
 catalog. Keep the December edition until midnight in Brasília on 1 January.
-The API selects the reviewed flag for each request. Rebuild the static pages
+The API selects the reviewed flag for each request, and the daily check of the
+sources counts the announced month as loaded. Rebuild the static pages
 after the boundary. Cached copies may still show the previous dated flag.
 
 For an early announcement, put just the next monthly flag in

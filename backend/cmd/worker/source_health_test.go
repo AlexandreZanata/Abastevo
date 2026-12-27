@@ -13,6 +13,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/source"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters/native"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/roadcost/adapters/inmet"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/roadcost/snapshot"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/sourcehealth"
 )
@@ -66,6 +67,45 @@ func TestTheSourceCheckAsksWhereTheImportsAsk(t *testing.T) {
 	}
 	if len(readers) != 0 {
 		t.Errorf("readers of no source: %v", slices.Collect(maps.Keys(readers)))
+	}
+}
+
+// B-BR-ROAD-10: the check of the day counts the flag that the release announces, because the API changes to it by itself.
+func TestTheNewestEnergyFlagOfTheReleaseCountsAsLoaded(t *testing.T) {
+	var current struct {
+		Flag struct {
+			Month string `json:"month"`
+		} `json:"flag"`
+	}
+	raw, err := snapshot.Files.ReadFile("energy.json")
+	if err != nil || json.Unmarshal(raw, &current) != nil {
+		t.Fatal("energy.json cannot be read", err)
+	}
+	newest := current.Flag
+	if raw, err := snapshot.Files.ReadFile("energy-next.json"); err == nil && json.Unmarshal(raw, &newest) != nil {
+		t.Fatal("energy-next.json cannot be read")
+	}
+	month, err := time.Parse("2006-01", newest.Month)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signal, err := sourceHealth(config.Config{RoadCostsEnabled: true}, nil).Readers[sourcehealth.EnergyFlag].Signal(t.Context(), month)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources := sourcehealth.Sources()
+	flag := sources[slices.IndexFunc(sources, func(one sourcehealth.Source) bool { return one.ID == sourcehealth.EnergyFlag })]
+	for _, day := range []struct {
+		on   time.Time
+		want sourcehealth.State
+	}{
+		{month.AddDate(0, 0, 4), sourcehealth.Healthy}, // the 5th of its own month
+		{month.AddDate(0, 1, 3), sourcehealth.Healthy},
+		{month.AddDate(0, 1, 4), sourcehealth.Late}, // the 5th of the next one
+	} {
+		if got := sourcehealth.Decide(flag, day.on, signal, sourcehealth.Answered, sourcehealth.Check{}); got.State != day.want {
+			t.Errorf("on %s: %s %s, want %s", day.on.Format(time.DateOnly), got.State, got.Reason, day.want)
+		}
 	}
 }
 
