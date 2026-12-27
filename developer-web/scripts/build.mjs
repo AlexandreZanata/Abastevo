@@ -574,6 +574,10 @@ write(
           <li>Um posto suspenso ou revogado (<code>status</code>) não aparece mais em <code>/v1/data/stations</code>, <code>/v1/data/stations/nearby</code> e nos rankings. As rotas do próprio posto continuam respondendo.</li>
           <li><code>/v1/data/stations/changes</code> continua com todos os postos, também os suspensos e revogados. Um posto que volta a ser ativo aparece de novo na lista, no lugar do momento em que voltou, e mantém o seu <code>created_at</code>.</li>
         </ul>
+        <h3>Corrigido</h3>
+        <ul>
+          <li><code>/v1/data/freight/quote</code>: entre duas cidades, o retorno vazio agora usa a distância do caminho de volta, e não a da ida. Por isso <code>empty_return</code>, <code>floor</code> e <code>total</code> podem mudar para a mesma pergunta com <code>empty_return=true</code>. Com uma distância digitada nada muda.</li>
+        </ul>
       </div>
       <div class="card">
         <h2>[1.2.0] — 2026-12-22</h2>

@@ -1308,7 +1308,7 @@ paths:
       - name: empty_return
         in: query
         schema: {type: boolean, default: false}
-        description: Add the mandatory empty return.
+        description: Add the mandatory empty return, 92% of the displacement of the way back. Between two cities it uses the distance of the reverse route, which can differ from `distance_m`; with a typed distance, that same distance.
       - name: diesel_price_milli
         in: query
         schema: {type: integer, minimum: 1, maximum: 100000}
@@ -2068,7 +2068,7 @@ components:
         distance_m: {type: integer, example: 408000}
         displacement: {type: integer, example: 278599}
         loading: {type: integer, example: 65756}
-        empty_return: {type: integer, example: 0}
+        empty_return: {type: integer, description: 92% of the displacement of the way back. Zero when it was not asked for., example: 0}
         floor: {type: integer, example: 344355}
         toll: {type: integer, example: 5520}
         toll_unknown: {type: integer, description: Tolls on the route without a price for this vehicle., example: 0}
