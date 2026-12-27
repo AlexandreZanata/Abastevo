@@ -1,13 +1,18 @@
 package com.anpfuel.app.ui.weekpicker
 
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -41,6 +46,9 @@ class WeekPickerRowsDeviceTest {
         val locale = context.resources.configuration.locales[0]
         val selected = mutableListOf<SurveyWeek>()
         val actions = mutableListOf<String>()
+        val cancelled = mutableListOf<SurveyWeek>()
+        val waiting = mutableStateOf<SurveyWeek?>(null)
+        val shortDialog = mutableStateOf(false)
         val catalog = weeks.map {
             SurveyWeekCatalogEntry.create(
                 it,
@@ -57,13 +65,32 @@ class WeekPickerRowsDeviceTest {
         compose.setContent {
             AnpFuelTheme {
                 WeekPickerContent(
-                    uiState = state,
+                    uiState = waiting.value?.let {
+                        state.copy(isSyncing = true, pendingLocalWeek = it, syncError = null)
+                    } ?: state,
                     onRetryCatalog = { actions += "catalog" },
                     onRetrySync = { actions += "sync" },
-                    onSelectLocalWeek = { check(local); selected += it },
+                    onSelectLocalWeek = {
+                        check(local)
+                        selected += it
+                        waiting.value = it
+                    },
+                    onCancelSync = {
+                        cancelled += checkNotNull(waiting.value)
+                        waiting.value = null
+                    },
                     onSelectWeek = { check(!local); selected += it.surveyWeek },
                     modifier = Modifier.height(260.dp),
                 )
+                // Dialog windows have their own constraints, independent of the 260 dp picker.
+                if (shortDialog.value) {
+                    WeekDownloadingDialog(
+                        weekLabel = SurveyWeekFormatter.formatRange(weeks.first(), locale),
+                        onCancel = { shortDialog.value = false },
+                        modifier = Modifier.height(180.dp),
+                        localSelection = true,
+                    )
+                }
             }
         }
 
@@ -72,12 +99,35 @@ class WeekPickerRowsDeviceTest {
             compose.onNode(hasScrollToIndexAction()).performScrollToNode(target)
             compose.onNode(target).assertIsDisplayed().performClick()
         }
-        weeks.forEach { tap(SurveyWeekFormatter.formatRangeCompact(it, locale)) }
+        fun cancelLocalWait(week: SurveyWeek) {
+            val range = SurveyWeekFormatter.formatRange(week, locale)
+            val inDialog = hasAnyAncestor(isDialog())
+            compose.onNode(hasText(context.getString(R.string.state_loading)) and inDialog)
+                .performScrollTo().assertIsDisplayed()
+            compose.onNode(hasText(range) and inDialog).performScrollTo().assertIsDisplayed()
+            compose.onNode(hasContentDescription(context.getString(R.string.a11y_loading)) and inDialog)
+                .assertIsDisplayed()
+            compose.onNode(hasText(context.getString(R.string.week_picker_downloading_title))).assertDoesNotExist()
+            compose.onNode(hasText(context.getString(R.string.week_picker_downloading_message, range))).assertDoesNotExist()
+            compose.onNode(hasText(context.getString(R.string.action_cancel)) and inDialog and hasClickAction())
+                .assertIsDisplayed().performClick()
+            compose.onNode(isDialog()).assertDoesNotExist()
+        }
+
+        weeks.forEach { week ->
+            tap(SurveyWeekFormatter.formatRangeCompact(week, locale))
+            if (local) cancelLocalWait(week)
+        }
         tap(context.getString(R.string.action_retry))
         tap(context.getString(R.string.week_picker_retry_catalog))
         compose.runOnIdle {
             assertEquals(weeks, selected)
+            assertEquals(if (local) weeks else emptyList<SurveyWeek>(), cancelled)
             assertEquals(listOf("sync", "catalog"), actions)
+        }
+        if (local) {
+            compose.runOnIdle { shortDialog.value = true }
+            cancelLocalWait(weeks.first())
         }
     }
 }

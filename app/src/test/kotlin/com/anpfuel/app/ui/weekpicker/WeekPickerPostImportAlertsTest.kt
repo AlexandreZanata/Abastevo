@@ -1,27 +1,34 @@
 package com.anpfuel.app.ui.weekpicker
 
+import app.cash.turbine.test
 import com.anpfuel.application.error.AppError
+import com.anpfuel.application.sync.SyncExecutionLock
 import com.anpfuel.application.usecase.sync.DiscoverSurveyWeekCatalogOutcome
 import com.anpfuel.application.usecase.sync.DiscoverSurveyWeekCatalogUseCase
 import com.anpfuel.application.usecase.sync.DownloadSurveyWeekResult
 import com.anpfuel.application.usecase.sync.DownloadSurveyWeekUseCase
 import com.anpfuel.application.usecase.sync.GetDownloadedSurveyWeeksUseCase
+import com.anpfuel.application.usecase.sync.SelectSurveyWeekUseCase
 import com.anpfuel.application.usecase.sync.SelectWeekAndSyncResult
 import com.anpfuel.application.usecase.sync.SelectWeekAndSyncUseCase
 import com.anpfuel.application.usecase.sync.SyncPriceTablesResult
+import com.anpfuel.application.usecase.sync.SyncPriceTablesUseCase
 import com.anpfuel.data.worker.SyncWorkScheduler
 import com.anpfuel.domain.event.SyncJobOutcome
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.SurveyWeek
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -31,6 +38,8 @@ import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -129,6 +138,47 @@ class WeekPickerPostImportAlertsTest {
         vm.retrySync()
         advanceUntilIdle()
         verify(exactly = 1) { scheduler.enqueuePriceDropEvaluation() }
+    }
+
+    @Test
+    fun cancellingALocalChoiceWaitingForAnImportNeverActivatesNavigatesOrSchedulesAlerts() = runTest(dispatcher) {
+        val lock = SyncExecutionLock()
+        val releaseImport = CompletableDeferred<Unit>()
+        val importJob = launch { lock.withLock { releaseImport.await() } }
+        val activate = mockk<SelectSurveyWeekUseCase>()
+        val sync = SyncPriceTablesUseCase(
+            syncJobRepository = mockk(),
+            priceTableRepository = mockk(),
+            priceTableSyncGateway = mockk(),
+            userPreferencesRepository = mockk(),
+            eventPublisher = mockk(),
+            applyStationDetailRetentionUseCase = mockk(),
+            syncExecutionLock = lock,
+        )
+        coEvery { downloaded() } returns setOf(older.surveyWeek)
+        coEvery { discover() } returns DiscoverSurveyWeekCatalogOutcome.Failure(AppError.SyncNetworkError)
+        val picker = WeekPickerViewModel(discover, SelectWeekAndSyncUseCase(activate, sync), download, downloaded, scheduler)
+        advanceUntilIdle()
+        picker.navigation.test {
+            picker.onLocalWeekTapped(older.surveyWeek)
+            advanceUntilIdle()
+            assertTrue(picker.uiState.value.isSyncing)
+            assertEquals(older.surveyWeek, picker.uiState.value.pendingLocalWeek)
+            assertNull(picker.uiState.value.pendingWeekSelection)
+
+            picker.cancelSync()
+            advanceUntilIdle()
+            assertFalse(picker.uiState.value.isSyncing)
+            assertNull(picker.uiState.value.pendingLocalWeek)
+            assertNull(picker.uiState.value.syncError)
+            assertTrue(importJob.isActive)
+            releaseImport.complete(Unit)
+            advanceUntilIdle()
+            expectNoEvents()
+        }
+        coVerify(exactly = 1) { downloaded() }
+        coVerify(exactly = 0) { activate(any(), any()) }
+        verify(exactly = 0) { scheduler.enqueuePriceDropEvaluation() }
     }
 
     @Test

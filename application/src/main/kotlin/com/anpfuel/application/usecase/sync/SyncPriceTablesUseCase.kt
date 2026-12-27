@@ -22,7 +22,6 @@ import com.anpfuel.domain.repository.PriceTableSyncGateway
 import com.anpfuel.domain.repository.SyncJobRepository
 import com.anpfuel.domain.repository.UserPreferencesRepository
 import com.anpfuel.domain.rule.AutoDownloadLatestWeekRule
-import com.anpfuel.domain.rule.SyncJobConcurrencyRule
 import com.anpfuel.domain.state.SyncJobState
 import com.anpfuel.domain.sync.PriceTableSyncPlanner
 import com.anpfuel.domain.valueobject.DomainId
@@ -56,8 +55,8 @@ class SyncPriceTablesUseCase(
         week: SurveyWeek,
         downloaded: GetDownloadedSurveyWeeksUseCase,
         activation: SurveyWeekActivation,
-    ): Boolean = syncExecutionLock.withLock {
-        if (week !in downloaded()) return@withLock false
+    ): Boolean = syncExecutionLock.withJob(syncJobRepository) {
+        if (week !in downloaded()) return@withJob false
         activation.commit()
         true
     }
@@ -68,7 +67,7 @@ class SyncPriceTablesUseCase(
         preDiscoveredWeekTables: List<PriceTable>? = null,
         // Commit the verified choice under the sync lock before completion can schedule vehicle alerts.
         onSummaryReady: SurveyWeekActivation? = null,
-    ): SyncPriceTablesResult = syncExecutionLock.withLock {
+    ): SyncPriceTablesResult = syncExecutionLock.withJob(syncJobRepository) {
         invokeInternal(
             source = source,
             targetSurveyWeek = targetSurveyWeek,
@@ -89,8 +88,6 @@ class SyncPriceTablesUseCase(
             events += event
             eventPublisher.publish(event)
         }
-
-        prepareForSync()
 
         publish(
             SyncRequested.create(
@@ -163,17 +160,6 @@ class SyncPriceTablesUseCase(
             return weekTables
         }
         return PriceTableSyncPlanner.selectLatestWeekTables(discovered)
-    }
-
-    private suspend fun prepareForSync() {
-        val current = syncJobRepository.getCurrentState()
-        val recovered = SyncJobConcurrencyRule.recoverOrphanedActiveState(current)
-        if (recovered != current) {
-            syncJobRepository.saveState(recovered)
-        } else if (current.isTerminal) {
-            transitionTo(SyncJobState.IDLE)
-        }
-        SyncJobConcurrencyRule.validateCanStartSync(syncJobRepository.getCurrentState())
     }
 
     private suspend fun syncPendingTables(

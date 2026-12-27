@@ -303,6 +303,7 @@ class SyncPriceTablesUseCaseTest {
                 useCase.invoke(SyncRequestSource.MANUAL, targetSurveyWeek = missingWeek)
             }
         }
+        assertEquals(SyncJobState.IDLE, syncState)
 
         coVerify(exactly = 0) { priceTableSyncGateway.downloadPriceTable(any()) }
     }
@@ -393,6 +394,7 @@ class SyncPriceTablesUseCaseTest {
         }
         val task = launch(start = CoroutineStart.UNDISPATCHED) { pick(entry, SurveyWeekSelectionMode.SPECIFIC) }
         task.cancelAndJoin()
+        assertEquals(SyncJobState.IDLE, syncState)
 
         coVerify(exactly = 1) { priceTableSyncGateway.importWeeklySummary(any()) }
         coVerify(exactly = 0) { userPreferencesRepository.selectSurveyWeek(any()) }

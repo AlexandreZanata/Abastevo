@@ -63,6 +63,14 @@ remain individually selectable in both the catalog and the saved list.
 The current-week label must allow the driver to tap the row through it.
 The full date stays readable even if the tags need another line.
 
+BR-015 / BUC-NAV-06. Weekly and on-demand station imports share the same
+job state and exclusion lock. Only its owner may restore idle after a
+cancellation or rejected period. Never publish a successful import for an
+interrupted operation. While a saved choice waits behind an import, show
+progress with the selected dates and let the driver cancel without
+starting another download. A local storage failure leaves the previous
+week selected and the failed choice available for retry.
+
 ## Driver hub vehicle selection
 
 Home tank-cost cards open the vehicle list. Profile and Vehicles open the

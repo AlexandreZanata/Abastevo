@@ -1,5 +1,6 @@
 package com.anpfuel.application.usecase.sync
 
+import com.anpfuel.application.sync.SyncExecutionLock
 import com.anpfuel.domain.event.PriceTableImported
 import com.anpfuel.domain.event.StationDetailRequested
 import com.anpfuel.domain.event.SyncJobOutcome
@@ -19,6 +20,10 @@ import com.anpfuel.domain.valueobject.SurveyWeek
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -28,6 +33,7 @@ import java.io.IOException
 
 class DownloadStationDetailUseCaseTest {
 
+    private val lock = SyncExecutionLock()
     private val syncJobRepository = mockk<SyncJobRepository>()
     private val priceTableRepository = mockk<PriceTableRepository>(relaxed = true)
     private val priceTableSyncGateway = mockk<PriceTableSyncGateway>()
@@ -53,6 +59,7 @@ class DownloadStationDetailUseCaseTest {
             priceTableSyncGateway = priceTableSyncGateway,
             userPreferencesRepository = userPreferencesRepository,
             eventPublisher = eventPublisher,
+            syncExecutionLock = lock,
         )
 
         coEvery { syncJobRepository.getCurrentState() } answers { syncState }
@@ -69,6 +76,41 @@ class DownloadStationDetailUseCaseTest {
                 stationImportedAt = null,
             ),
         )
+    }
+
+    @Test
+    fun aStationRequestCannotRecoverTheStateOfAnActiveWeeklyImport() = runTest {
+        lock.withLock {
+            syncState = SyncJobState.IMPORTING
+            val waiting = launch(start = CoroutineStart.UNDISPATCHED) { useCase(state, municipality) }
+            waiting.cancelAndJoin()
+            assertEquals(SyncJobState.IMPORTING, syncState)
+        }
+        coVerify(exactly = 0) { syncJobRepository.saveState(any()) }
+        coVerify(exactly = 0) { priceTableSyncGateway.discoverPriceTables() }
+    }
+
+    @Test
+    fun aSecondRequestCannotResetTheImportItIsWaitingFor() = runTest {
+        val table = PriceTable.create(
+            surveyWeek = surveyWeek,
+            tableType = PriceTableType.STATION_DETAIL,
+            sourceUrl = stationUrl,
+        )
+        coEvery { priceTableSyncGateway.discoverPriceTables() } returns listOf(table)
+        coEvery { priceTableSyncGateway.downloadPriceTable(table) } returns table.copy(checksum = "station-sha")
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } coAnswers { awaitCancellation() }
+
+        val owner = launch(start = CoroutineStart.UNDISPATCHED) { useCase(state, municipality) }
+        assertEquals(SyncJobState.IMPORTING, syncState)
+        val waiting = launch(start = CoroutineStart.UNDISPATCHED) { useCase(state, municipality) }
+        waiting.cancelAndJoin()
+        assertEquals(SyncJobState.IMPORTING, syncState)
+        owner.cancelAndJoin()
+
+        coVerify(exactly = 1) { priceTableSyncGateway.discoverPriceTables() }
+        coVerify(exactly = 1) { priceTableSyncGateway.importStationDetail(any()) }
+        assertEquals(SyncJobState.IDLE, syncState)
     }
 
     @Test

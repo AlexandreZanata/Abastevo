@@ -8,6 +8,7 @@ import com.anpfuel.domain.event.SyncRequestSource
 import com.anpfuel.domain.event.SurveyWeekSelected
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.model.UserPreferences
+import com.anpfuel.domain.state.SyncJobState
 import com.anpfuel.domain.valueobject.SurveyWeek
 import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
 import io.mockk.coEvery
@@ -157,7 +158,7 @@ class SelectWeekAndSyncUseCaseTest {
     private fun pickerWithLock(lock: SyncExecutionLock) = SelectWeekAndSyncUseCase(
         selectSurveyWeekUseCase,
         SyncPriceTablesUseCase(
-            syncJobRepository = mockk(),
+            syncJobRepository = mockk { coEvery { getCurrentState() } returns SyncJobState.IDLE },
             priceTableRepository = mockk(),
             priceTableSyncGateway = mockk(),
             userPreferencesRepository = mockk(),
@@ -166,6 +167,34 @@ class SelectWeekAndSyncUseCaseTest {
             syncExecutionLock = lock,
         ),
     )
+
+    @Test
+    fun storageFailureWhileRecheckingASavedWeekCanBeRetried() = runTest {
+        val picker = pickerWithLock(SyncExecutionLock())
+        val summaries = mockk<GetDownloadedSurveyWeeksUseCase>()
+        coEvery { summaries() } throws IllegalStateException("SQLITE_FULL")
+
+        assertEquals(
+            SelectWeekAndSyncResult.Failed(AppError.StorageFull),
+            picker.selectDownloaded(latestWeek, summaries),
+        )
+        coVerify(exactly = 0) { selectSurveyWeekUseCase(any(), any()) }
+
+        coEvery { summaries() } returns setOf(latestWeek)
+        stubSelectWeek(latestWeek, SurveyWeekSelectionMode.SPECIFIC)
+        assertInstanceOf(SelectWeekAndSyncResult.Success::class.java, picker.selectDownloaded(latestWeek, summaries))
+        coVerify(exactly = 1) { selectSurveyWeekUseCase(latestWeek, SurveyWeekSelectionMode.SPECIFIC) }
+    }
+
+    @Test
+    fun cancelledLocalCheckNeverActivatesASavedWeek() = runTest {
+        val picker = pickerWithLock(SyncExecutionLock())
+        val summaries = mockk<GetDownloadedSurveyWeeksUseCase>()
+        coEvery { summaries() } throws CancellationException("cancelled recheck")
+        val exception = runCatching { picker.selectDownloaded(latestWeek, summaries) }.exceptionOrNull()
+        assertInstanceOf(CancellationException::class.java, exception)
+        coVerify(exactly = 0) { selectSurveyWeekUseCase(any(), any()) }
+    }
 
     @Test
     fun activationFromStartupCannotOvertakeAnotherSyncCompletion() = runTest {

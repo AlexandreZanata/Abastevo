@@ -9,6 +9,7 @@ import com.anpfuel.domain.exception.DomainException
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.SurveyWeek
 import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -42,7 +43,11 @@ class SelectWeekAndSyncUseCase(
             }
             if (!activated) return null
             SelectWeekAndSyncResult.Success(SyncPriceTablesResult(SyncJobOutcome.NO_NEW_DATA))
-        } catch (exception: DomainException) {
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            // The local catalog can become unreadable while we wait for another import.
+            currentCoroutineContext().ensureActive()
             SelectWeekAndSyncResult.Failed(AppErrorResolver.fromThrowable(exception))
         }
     }

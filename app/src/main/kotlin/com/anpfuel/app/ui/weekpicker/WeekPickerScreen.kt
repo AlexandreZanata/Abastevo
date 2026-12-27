@@ -330,10 +330,12 @@ fun WeekPickerContent(
         }
 
         if (uiState.isSyncing && onCancelSync != null) {
-            uiState.pendingWeekSelection?.surveyWeek?.let { downloadingWeek ->
+            val localWeek = uiState.pendingLocalWeek
+            (localWeek ?: uiState.pendingWeekSelection?.surveyWeek)?.let { week ->
                 WeekDownloadingDialog(
-                    weekLabel = SurveyWeekFormatter.formatRange(downloadingWeek, locale),
+                    weekLabel = SurveyWeekFormatter.formatRange(week, locale),
                     onCancel = onCancelSync,
+                    localSelection = localWeek != null,
                 )
             }
         }
@@ -514,6 +516,7 @@ fun WeekDownloadingDialog(
     weekLabel: String,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    localSelection: Boolean = false,
 ) {
     Dialog(
         onDismissRequest = onCancel,
@@ -531,31 +534,43 @@ fun WeekDownloadingDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                // Keep cancellation in reach while long dates and large text scroll independently.
+                Column(
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Download,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .size(32.dp),
+                    if (!localSelection) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Download,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .padding(16.dp)
+                                    .size(32.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(
+                            if (localSelection) R.string.state_loading else R.string.week_picker_downloading_title,
+                        ),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = if (localSelection) weekLabel else
+                            stringResource(R.string.week_picker_downloading_message, weekLabel),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
                     )
                 }
-                Text(
-                    text = stringResource(R.string.week_picker_downloading_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(R.string.week_picker_downloading_message, weekLabel),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
                 LinearProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()

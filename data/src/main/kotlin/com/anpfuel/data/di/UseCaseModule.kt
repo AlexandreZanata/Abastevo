@@ -223,12 +223,14 @@ object UseCaseModule {
         priceTableSyncGateway: PriceTableSyncGateway,
         userPreferencesRepository: UserPreferencesRepository,
         eventPublisher: DomainEventPublisher,
+        syncExecutionLock: SyncExecutionLock,
     ): DownloadStationDetailUseCase = DownloadStationDetailUseCase(
         syncJobRepository = syncJobRepository,
         priceTableRepository = priceTableRepository,
         priceTableSyncGateway = priceTableSyncGateway,
         userPreferencesRepository = userPreferencesRepository,
         eventPublisher = eventPublisher,
+        syncExecutionLock = syncExecutionLock,
     )
 
     @Provides
