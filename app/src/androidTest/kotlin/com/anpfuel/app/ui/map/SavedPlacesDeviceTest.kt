@@ -10,9 +10,11 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -92,19 +94,19 @@ class SavedPlacesDeviceTest {
         }
         compose.runOnIdle { sheetVm.select(marker, MapPriceSource.ANP) }
         compose.waitForIdle()
-        compose.onNodeWithTag("map-sheet-favorite").performScrollTo()
-        compose.onNodeWithText(text(R.string.map25_favorite_add)).assertIsDisplayed()
-        compose.onNodeWithTag("map-sheet-favorite").performScrollTo().performClick()
+        compose.onNodeWithTag("map-sheet-favorite").assertIsDisplayed().assertHasClickAction()
+            .assertContentDescriptionEquals(text(R.string.map25_favorite_add))
+        compose.onNodeWithTag("map-sheet-favorite").assertIsDisplayed().performClick()
         compose.waitUntil(5_000) { stationId in vm.ui.value.favoriteStationIds && runBlocking { store.stationFavorite(guest, stationId) } != null }
-        compose.onNodeWithTag("map-sheet-favorite").performScrollTo()
-        compose.onNodeWithText(text(R.string.map25_favorite_remove)).assertIsDisplayed()
+        compose.onNodeWithTag("map-sheet-favorite").assertIsDisplayed().assertHasClickAction()
+            .assertContentDescriptionEquals(text(R.string.map25_favorite_remove))
         assertEquals("Posto Sintético", runBlocking { store.stationFavorite(guest, stationId)!!.name })
         // Another account does not see it.
         assertNull(runBlocking { store.stationFavorite(SavedOwner("acct-b", origin), stationId) })
-        compose.onNodeWithTag("map-sheet-favorite").performScrollTo().performClick()
+        compose.onNodeWithTag("map-sheet-favorite").assertIsDisplayed().performClick()
         compose.waitUntil(5_000) { stationId !in vm.ui.value.favoriteStationIds && runBlocking { store.stationFavorite(guest, stationId) } == null }
-        compose.onNodeWithTag("map-sheet-favorite").performScrollTo()
-        compose.onNodeWithText(text(R.string.map25_favorite_add)).assertIsDisplayed()
+        compose.onNodeWithTag("map-sheet-favorite").assertIsDisplayed().assertHasClickAction()
+            .assertContentDescriptionEquals(text(R.string.map25_favorite_add))
     }
 
     private fun gpx(vararg names: String) = GeoExchange.writeGpx(
@@ -174,13 +176,15 @@ class SavedPlacesDeviceTest {
         }
         compose.setContent { SavedScreen(onBack = {}, viewModel = vm) }
         compose.waitUntil(5_000) { vm.ui.value.places.singleOrNull()?.name == "Do visitante" }
-        compose.onNodeWithTag("saved-list").performScrollToNode(hasTestTag("saved-place-00000000-0000-4000-8000-000000000001"))
+        compose.onNodeWithTag("saved-list").performScrollToKey("place-00000000-0000-4000-8000-000000000001")
+        compose.onNodeWithTag("saved-place-00000000-0000-4000-8000-000000000001").assertIsDisplayed()
         compose.onNodeWithText("Do visitante").assertIsDisplayed()
         assertEquals(0, compose.onAllNodesWithTag("saved-place-00000000-0000-4000-8000-000000000002").fetchSemanticsNodes().size)
         signedIn = "acct-a"
         compose.runOnIdle { vm.refresh() }
         compose.waitUntil(5_000) { vm.ui.value.places.singleOrNull()?.name == "Da conta A" }
-        compose.onNodeWithTag("saved-list").performScrollToNode(hasTestTag("saved-place-00000000-0000-4000-8000-000000000002"))
+        compose.onNodeWithTag("saved-list").performScrollToKey("place-00000000-0000-4000-8000-000000000002")
+        compose.onNodeWithTag("saved-place-00000000-0000-4000-8000-000000000002").assertIsDisplayed()
         compose.onNodeWithText("Da conta A").assertIsDisplayed()
         assertEquals(0, compose.onAllNodesWithTag("saved-place-00000000-0000-4000-8000-000000000001").fetchSemanticsNodes().size)
         compose.runOnIdle { vm.prepareExport(ExchangeFormat.GPX) }

@@ -4,10 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -63,15 +63,27 @@ class ProfileEditScreenTest {
 
     private fun field(tag: String): androidx.compose.ui.test.SemanticsNodeInteraction {
         // The IME changes the viewport. Ask the lazy list to compose the field before locating it.
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag(tag))
+        val key = when (tag) {
+            PROFILE_VISIBILITY_SWITCH_TAG -> "visibility"
+            PROFILE_CONSENT_CHECK_TAG -> "consent"
+            PROFILE_SAVE_BUTTON_TAG -> "save"
+            else -> error("Unregistered profile field")
+        }
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey(key)
         return compose.onNodeWithTag(tag).assertIsDisplayed()
+    }
+
+    private fun turnOn(tag: String) {
+        field(tag).assertIsOff().performClick()
+        // A keyboard resize can recycle this lazy item. Read its current semantics.
+        field(tag).assertIsOn()
     }
 
     @Test fun publicWithoutConsentNeverSaves() {
         var saved: ProfileEdit? = null
         render(ProfileUiState(loading = false, read = ProfileRead(null, emptyList())), onSave = { saved = it })
         compose.onNodeWithTag(PROFILE_NAME_FIELD_TAG).performTextInput("Ana")
-        field(PROFILE_VISIBILITY_SWITCH_TAG).assertIsOff().performClick().assertIsOn()
+        turnOn(PROFILE_VISIBILITY_SWITCH_TAG)
         field(PROFILE_CONSENT_CHECK_TAG).assertIsOff()
         field(PROFILE_SAVE_BUTTON_TAG).performClick()
         val error = compose.activity.getString(R.string.profile_consent_error)
@@ -84,8 +96,8 @@ class ProfileEditScreenTest {
         var saved: ProfileEdit? = null
         render(ProfileUiState(loading = false, read = ProfileRead(null, emptyList())), onSave = { saved = it })
         compose.onNodeWithTag(PROFILE_NAME_FIELD_TAG).performTextInput("Ana")
-        field(PROFILE_VISIBILITY_SWITCH_TAG).assertIsOff().performClick().assertIsOn()
-        field(PROFILE_CONSENT_CHECK_TAG).assertIsOff().performClick().assertIsOn()
+        turnOn(PROFILE_VISIBILITY_SWITCH_TAG)
+        turnOn(PROFILE_CONSENT_CHECK_TAG)
         field(PROFILE_SAVE_BUTTON_TAG).performClick()
         val edit = saved ?: throw AssertionError("expected save")
         assertEquals("Ana", edit.displayName)
