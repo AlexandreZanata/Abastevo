@@ -8,23 +8,23 @@ internal fun formatWeekCatalogPocMarkdown(
 ): String = buildString {
     appendLine("# Week catalog POC results")
     appendLine()
-    appendLine("> **Validated:** $validatedOn")
-    appendLine("> **Phase:** 12.2.5 — live ANP listing week catalog discovery")
+    appendLine("> Snapshot checked on $validatedOn")
+    appendLine("> Phase 12.2.5 checks a saved ANP listing.")
     appendLine()
     appendLine("## Gate 12.2.5 checklist")
     appendLine()
     appendLine("| Criterion | Result | Evidence |")
     appendLine("|-----------|--------|----------|")
     appendLine(
-        "| Live listing HTTP 200 | **Pass** | `scripts/validate-week-catalog-poc.sh` |",
+        "| Live listing HTTP 200 | **Not measured** | Local HTML file only |",
     )
     appendLine(
         "| Catalog ≥ 50 weeks (Gate 12.2) | **${if (comparison.catalogEntryCount >= 50) "Pass" else "Fail"}** | " +
             "${comparison.catalogEntryCount} `SurveyWeekCatalogEntry` rows |",
     )
     appendLine(
-        "| Catalog matches complete visible week blocks | **" +
-            "${if (comparison.catalogEntryCount == comparison.completeVisibleWeekBlockCount) "Pass" else "Fail"}** | " +
+        "| Catalog covers complete visible week blocks | **" +
+            "${if (comparison.completeVisibleWeekBlockCount <= comparison.catalogEntryCount) "Pass" else "Fail"}** | " +
             "catalog=${comparison.catalogEntryCount}, complete blocks=${comparison.completeVisibleWeekBlockCount} |",
     )
     appendLine(
@@ -33,7 +33,7 @@ internal fun formatWeekCatalogPocMarkdown(
             "visible headers=${comparison.visibleWeekHeaderCount} |",
     )
     appendLine()
-    appendLine("## Live counts")
+    appendLine("## Counts in the saved listing")
     appendLine()
     appendLine("| Metric | Count |")
     appendLine("|--------|------:|")
@@ -41,19 +41,12 @@ internal fun formatWeekCatalogPocMarkdown(
     appendLine("| Complete visible week blocks (summary + station links) | ${comparison.completeVisibleWeekBlockCount} |")
     appendLine("| Discovered `SurveyWeekCatalogEntry` | ${comparison.catalogEntryCount} |")
     appendLine()
-    appendLine("## Automated validation")
-    appendLine()
-    appendLine("```bash")
-    appendLine("./scripts/validate-week-catalog-poc.sh")
-    appendLine("```")
-    appendLine()
-    appendLine("Or run the JVM live probe directly:")
+    appendLine("## Reproduce with a local listing")
     appendLine()
     appendLine("```bash")
     appendLine("ANP_LIVE_POC=true ANP_LIVE_HTML_PATH=/path/to/listing.html \\")
-    appendLine("  ./gradlew :data:testDebugUnitTest \\")
+    appendLine("  ANP_LIVE_POC_OUTPUT=/path/to/report.md \\")
+    appendLine("  ./gradlew :data:testDebugUnitTest --rerun \\")
     appendLine("  --tests com.anpfuel.data.remote.AnpListingLiveCatalogValidationTest")
     appendLine("```")
-    appendLine()
-    appendLine("User-Agent: `AnpFuel/1.0 (Android; open-source fuel price reader)`")
 }

@@ -1,0 +1,6 @@
+<resources>
+    <string name="crash_consent">L’application a quitté inopinément. Envoyer à Abastevo les versions de l’application et d’Android, le modèle, le type d’écran et la pile (classes, méthodes et lignes) pour analyse ? Sans messages ni saisie. Conservation de 90 jours.</string>
+    <string name="crash_send">Envoyer</string>
+    <string name="crash_discard">Ignorer</string>
+    <string name="crash_not_sent">Rapport non envoyé.</string>
+</resources>

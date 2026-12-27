@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_assistant_title">AI に相談</string>
+    <string name="map_assistant_ask">質問</string>
+    <string name="map_assistant_find">地図で探す</string>
+    <string name="map_assistant_open">営業中</string>
+    <string name="map_assistant_break">休憩</string>
+    <string name="map_assistant_city">今回のみ地図の都市名を含める · %1$s</string>
+    <string name="map_assistant_gas">ガソリンスタンドを1か所提案してください。</string>
+    <string name="map_assistant_ev">EV 充電スポットを1か所提案してください。</string>
+    <string name="map_assistant_when">今営業しているか確認してください。</string>
+    <string name="map_assistant_amenities">トイレと売店のある場所を探してください。</string>
+    <string name="map_assistant_location">都市はブラジルの %1$s です。</string>
+    <string name="map_assistant_no_location">最初に都市名を聞いてください。</string>
+    <string name="map_assistant_format">信頼できる情報源を使い、次の形式で1行だけ回答してください。ABAST: 施設名</string>
+    <string name="map_assistant_preview">送信内容のプレビュー</string>
+    <string name="map_assistant_privacy">この文章だけを共有します。共有先のアプリが保存する場合があります。コピーした文章は他のアプリから読めることがあります。</string>
+    <string name="map_assistant_other">他のアプリ</string>
+    <string name="map_assistant_share">共有</string>
+    <string name="map_assistant_copy">コピー</string>
+    <string name="map_assistant_failed">このアプリで開けませんでした。他のアプリを選ぶか、文章をコピーしてください。</string>
+    <string name="map_assistant_copied">コピーしました</string>
+    <string name="map_assistant_copy_failed">コピーできませんでした。共有をお試しください。</string>
+    <string name="map_assistant_reply">ABAST の行を貼り付けるか、名称を入力してください。AI が間違うこともあるので、ルート検索の前に住所を確認してください。</string>
+    <string name="map_assistant_name">施設名</string>
+    <string name="map_assistant_lookup">読み込み済みの地点を検索</string>
+    <string name="map_assistant_invalid">名称のみ、または ABAST: 施設名 の形式で80文字以内の1行で入力してください。リンクや座標は使用できません。</string>
+    <string name="map_assistant_empty">見つかりません。名称、フィルター、地図の範囲を確認してください。</string>
+    <string name="map_assistant_show">地図で見る</string>
+    <string name="map_assistant_chatgpt">ChatGPT</string>
+    <string name="map_assistant_gemini">Gemini</string>
+    <string name="map_assistant_claude">Claude</string>
+</resources>

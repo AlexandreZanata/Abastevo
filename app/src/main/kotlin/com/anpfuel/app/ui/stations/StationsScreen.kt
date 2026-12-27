@@ -409,6 +409,9 @@ internal fun StationsContent(
                     }
                     if (anpStations.isNotEmpty()) {
                         item(key = "anp-source") { AnpSourceLink() }
+                        item(key = "personal-discounts") {
+                            PersonalDiscounts(anpStations, uiState.selectedFuelProduct)
+                        }
                     }
                     items(anpStations, key = { StationsListKeys.anpRow(it.cnpjDigits) }) { station ->
                         StationPriceRow(

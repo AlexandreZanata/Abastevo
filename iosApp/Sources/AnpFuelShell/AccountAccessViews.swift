@@ -20,6 +20,10 @@ enum AccountAccessCopy {
         case .suspended: return String(localized: "android.auth_error_suspended")
         case .deleted: return String(localized: "android.auth_error_deleted")
         case .offline: return String(localized: "android.auth_error_offline")
+        case .serviceUnavailable: return String(localized: "android.auth_error_server")
+        case .otherAccount: return String(localized: "android.auth_error_other_account")
+        case .retryAfter(let minutes):
+            return String(format: String(localized: "android.auth_error_too_many_minutes"), Int64(minutes))
         case .providerDenied: return String(localized: "android.auth_error_provider")
         case .providerUnavailable: return String(localized: "auth.apple.serverUnavailable")
         case .secureStorage: return String(localized: "android.auth_error_secure_storage")
@@ -153,9 +157,9 @@ struct AccountCodeJourneyView: View {
                 } else {
                     addressSection
                 }
-                AccountAccessErrorSection(error: access.error) { access.clearError() }
                 if viewModel.isAuthWorking {
                     DownloadBar(fraction: nil)
+                    Text(String(localized: "android.auth_working")).font(.bodySmall)
                 } else {
                     Button(String(localized: "android.action_back")) { dismiss() }.buttonStyle(.abastevoWideOutlined)
                 }
@@ -189,6 +193,9 @@ struct AccountCodeJourneyView: View {
                 Text(String(localized: "android.auth_signup_with_email")).font(.titleMedium).accessibilityAddTraits(.isHeader)
             }
             nameField
+            if access.error == .invalidName {
+                AccountAccessErrorSection(error: access.error) { access.clearError() }
+            }
         case .recovery:
             heading(String(localized: "android.auth_lost_key"))
             hint(String(localized: "android.auth_recovery_address_hint"))
@@ -196,6 +203,9 @@ struct AccountCodeJourneyView: View {
             heading(String(localized: "android.auth_recovery_email_title"))
         }
         emailField
+        if journey != .signUp || access.error != .invalidName {
+            AccountAccessErrorSection(error: access.error) { access.clearError() }
+        }
         Button(String(localized: "auth.send_code")) { access.requestCode(for: journey) }
             .buttonStyle(.abastevoWideFilled)
             .disabled(viewModel.isAuthWorking || !access.canRequestCode(for: journey))
@@ -242,6 +252,7 @@ struct AccountCodeJourneyView: View {
         FormField(String(localized: "android.auth_code_label"), text: codeBinding)
             .keyboardType(.numberPad)
             .textContentType(.oneTimeCode)
+        AccountAccessErrorSection(error: access.error) { access.clearError() }
         Button(String(localized: "android.auth_verify_code")) { access.verifyCode(for: journey) { dismiss() } }
             .buttonStyle(.abastevoWideFilled)
             .disabled(viewModel.isAuthWorking || !access.canVerifyCode)
@@ -286,11 +297,15 @@ struct AccountReauthenticationSection: View {
                 FormField(String(localized: "android.auth_key_label"), text: $access.keyEntry, isSecure: true)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .onDisappear { access.keyEntry = "" }
+                AccountAccessErrorSection(error: access.error) { access.clearError() }
                 Button { access.reauthenticateWithKey() } label: {
                     Text(String(localized: "android.auth_key_login")).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.abastevoWideFilled)
                 .disabled(viewModel.isAuthWorking || access.keyEntry.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            } else {
+                AccountAccessErrorSection(error: access.error) { access.clearError() }
             }
             if providers.contains(PortableAuth.providerGoogle) {
                 if GoogleSignInControl.isConfigured {

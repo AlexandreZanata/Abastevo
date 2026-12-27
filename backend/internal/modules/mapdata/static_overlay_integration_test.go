@@ -3,6 +3,7 @@
 package mapdata
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -87,5 +88,30 @@ func TestBuildStaticOverlayRealPostGIS(t *testing.T) {
 	}
 	if overlay.Assertions[0].Prices[0].AmountMilliBRL != 5890 {
 		t.Fatalf("price=%+v", overlay.Assertions[0].Prices[0])
+	}
+
+	// Generate the mobile projection from a real directory point, preserving the full JSON.
+	if _, err := pool.Exec(ctx, `UPDATE directory_stations SET municipality_code='4106902',
+        current_point=ST_SetSRID(ST_MakePoint(-49.2, -25.4),4326)::geography,
+        current_quality='anp-reported' WHERE id='11111111-1111-4111-8111-111111111111'`); err != nil {
+		t.Fatal(err)
+	}
+	next, err := BuildStaticOverlay(ctx, pool, StaticOverlayOptions{OutputRoot: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pins, err := os.ReadFile(filepath.Join(root, "current", "PR.pins"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := next.Files["PR.pins"]
+	if next.Release == result.Release || record.Assertions != 1 || record.Bytes != int64(len(pins)) ||
+		record.SHA256 != sha256Hex(pins) || record.WithPrices != 0 {
+		t.Fatalf("unexpected static pin descriptor %+v", record)
+	}
+	if !bytes.Contains(pins, []byte(`"municipality_code":"4106902"`)) ||
+		!bytes.Contains(pins, []byte(`"station_id":"11111111-1111-4111-8111-111111111111"`)) ||
+		bytes.Contains(pins, []byte("cnpj")) || bytes.Contains(pins, []byte("prices")) {
+		t.Fatal("wrong mobile projection")
 	}
 }

@@ -13,6 +13,8 @@ object DetourSavings {
         text.takeIf(decimal::matches)?.replace(',', '.')?.toBigDecimal()
             ?.takeIf { allowZero || it.signum() > 0 }
 
+    fun validDistance(text: String): Boolean = number(text, allowZero = true) != null
+
     private fun BigDecimal.cents(): Long =
         movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact()
 

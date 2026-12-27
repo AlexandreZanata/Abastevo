@@ -15,6 +15,9 @@ import com.anpfuel.domain.repository.RatingWriteReceipt
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.every
+import io.mockk.verify
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -474,4 +477,54 @@ class FeedbackViewModelTest {
         assertTrue(vm.state.value is FeedbackUiState.Loaded)
     }
 
+
+    @Test fun `vote and report retry use the revision originally displayed`() = runTest {
+        enabled = true
+        val original = comment("c-1").copy(revision = 7)
+        coEvery { reads.comments(any(), any(), any(), any()) } returns FeedbackPageOutcome.Fresh(FeedbackPage(listOf(original), null))
+        val queued = FeedbackWriteOutcome.Queued(com.anpfuel.domain.repository.PendingFeedbackOp("opaque", "vote", "", true))
+        coEvery { writes.vote(any(), any(), any(), any(), eq(7)) } returns queued
+        coEvery { writes.report(any(), any(), any(), any(), eq(7)) } returns queued
+        val vm = preparedVm()
+        vm.loadFirstPage()
+        advanceUntilIdle()
+        vm.submitVote("c-1", "VALID")
+        advanceUntilIdle()
+        vm.retry()
+        advanceUntilIdle()
+        vm.loadFirstPage()
+        advanceUntilIdle()
+        vm.report("c-1", "spam")
+        advanceUntilIdle()
+        vm.retry()
+        advanceUntilIdle()
+        coVerify(exactly = 2) { writes.vote("acc-1", "c-1", "VALID", any(), 7) }
+        coVerify(exactly = 2) { writes.report("acc-1", "c-1", "spam", any(), 7) }
+    }
+
+    @Test fun `a visible offline copy is dated and replaced on reconnect`() = runTest(dispatcher) {
+        enabled = true
+        val online = kotlinx.coroutines.flow.MutableStateFlow(false)
+        val network = object : com.anpfuel.application.port.NetworkConnectivityGateway {
+            override fun observeIsConnected() = online
+        }
+        val page = FeedbackPage(listOf(comment("c-1")), null, cachedAtMillis = 100000L)
+        every { writes.offlineEnabled } returns true
+        every { reads.invalidate() } returns Unit
+        coEvery { reads.comments(any(), any(), any(), any()) } returnsMany listOf(
+            FeedbackPageOutcome.StaleCache(page, java.io.IOException("offline")),
+            FeedbackPageOutcome.Fresh(FeedbackPage(emptyList(), null)),
+        )
+        val vm = FeedbackViewModel(writes, reads, flags, network).also { it.ioDispatcher = dispatcher }
+        vm.prepare("s-1", "GASOLINE", "acc-1")
+        val watch = launch { vm.observeReconnect() }
+        vm.loadFirstPage()
+        advanceUntilIdle()
+        assertNotNull((vm.state.value as FeedbackUiState.Loaded).cachedDate)
+        online.value = true
+        advanceUntilIdle()
+        assertTrue((vm.state.value as FeedbackUiState.Loaded).items.isEmpty())
+        verify(exactly = 1) { reads.invalidate() }
+        watch.cancel()
+    }
 }

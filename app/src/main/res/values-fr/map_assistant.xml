@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_assistant_title">Demander à une IA</string>
+    <string name="map_assistant_ask">Question</string>
+    <string name="map_assistant_find">Trouver sur la carte</string>
+    <string name="map_assistant_open">Ouvert maintenant</string>
+    <string name="map_assistant_break">Pause</string>
+    <string name="map_assistant_city">Inclure la ville de la carte cette fois · %1$s</string>
+    <string name="map_assistant_gas">Propose une station-service.</string>
+    <string name="map_assistant_ev">Propose une borne de recharge pour voitures électriques.</string>
+    <string name="map_assistant_when">Vérifie les heures d’ouverture actuelles.</string>
+    <string name="map_assistant_amenities">Cherche un lieu avec des toilettes et une boutique.</string>
+    <string name="map_assistant_location">Ville : %1$s, Brésil.</string>
+    <string name="map_assistant_no_location">Demande-moi d’abord la ville.</string>
+    <string name="map_assistant_format">Utilise des sources fiables. Réponds sur une seule ligne au format ABAST: nom du lieu</string>
+    <string name="map_assistant_preview">Aperçu du message</string>
+    <string name="map_assistant_privacy">Seul ce texte sera partagé. L’application destinataire peut le conserver. D’autres applications peuvent lire le texte copié.</string>
+    <string name="map_assistant_other">Autre appli</string>
+    <string name="map_assistant_share">Partager</string>
+    <string name="map_assistant_copy">Copier</string>
+    <string name="map_assistant_failed">L’application n’a pas pu ouvrir le message. Choisissez-en une autre ou copiez le texte.</string>
+    <string name="map_assistant_copied">Texte copié</string>
+    <string name="map_assistant_copy_failed">Échec de la copie. Essayez le partage.</string>
+    <string name="map_assistant_reply">Collez la ligne ABAST ou saisissez un nom. Vérifiez l’adresse avant le calcul du trajet. L’IA peut se tromper.</string>
+    <string name="map_assistant_name">Nom du lieu</string>
+    <string name="map_assistant_lookup">Chercher parmi les repères chargés</string>
+    <string name="map_assistant_invalid">Indiquez le nom ou ABAST: nom sur une seule ligne de 80 caractères maximum. Aucun lien ni coordonnées.</string>
+    <string name="map_assistant_empty">Aucun résultat. Vérifiez le nom, les filtres ou la zone de la carte.</string>
+    <string name="map_assistant_show">Voir sur la carte</string>
+    <string name="map_assistant_chatgpt">ChatGPT</string>
+    <string name="map_assistant_gemini">Gemini</string>
+    <string name="map_assistant_claude">Claude</string>
+</resources>

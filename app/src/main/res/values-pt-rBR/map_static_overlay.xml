@@ -1,0 +1,5 @@
+<resources>
+    <string name="map_pins_edition">Mapa de postos · %1$s · ANP, IBGE, © OpenStreetMap (ODbL)</string>
+    <string name="map_pins_offline">Mapa de postos sem conexão · %1$s · ANP, IBGE, © OpenStreetMap (ODbL)</string>
+    <string name="map_pins_unavailable">Mapa de postos indisponível para este estado.</string>
+</resources>

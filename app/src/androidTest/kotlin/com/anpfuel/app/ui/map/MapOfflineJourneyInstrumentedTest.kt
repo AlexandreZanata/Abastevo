@@ -3,6 +3,8 @@ package com.anpfuel.app.ui.map
 import android.content.Context
 import android.net.ConnectivityManager
 import android.provider.Settings
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,9 +22,12 @@ import java.net.Socket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -53,9 +58,16 @@ class MapOfflineJourneyInstrumentedTest {
         }
     }
 
+    private fun openDownloads() {
+        compose.waitUntil(45_000) {
+            compose.onAllNodesWithTag("map-open-downloads").fetchSemanticsNodes().size == 1
+        }
+        compose.onNodeWithTag("map-open-downloads").performScrollTo().assertIsDisplayed().performClick()
+    }
+
     private fun openMap() {
         compose.waitUntil(30_000) {
-            compose.onAllNodesWithContentDescription(text(R.string.nav_map), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription(text(R.string.nav_map), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
         compose.onNodeWithContentDescription(text(R.string.nav_map), useUnmergedTree = true).performClick()
         compose.waitUntil(60_000) { engine.isInitialized() && engine.isRenderingReady() }
@@ -63,6 +75,22 @@ class MapOfflineJourneyInstrumentedTest {
 
     private fun viewport(lat: Double, lon: Double) {
         compose.runOnIdle { engine.setViewport(lat, lon, 15) }
+    }
+
+    private fun nearFixture(latitude: Double, longitude: Double): Boolean =
+        abs(latitude + 25.43) < 0.05 && abs(longitude + 49.27) < 0.05
+
+    // A registered regional file does not prove that the rendered camera is in this city.
+    private fun awaitFixtureCenter() {
+        compose.waitUntil(60_000) {
+            compose.runOnIdle {
+                val shown = engine.liveView()?.center
+                val search = engine.currentCenter()
+                engine.isRenderingReady() &&
+                    shown != null && nearFixture(shown.latitude, shown.longitude) &&
+                    search != null && nearFixture(search.latitude, search.longitude)
+            }
+        }
     }
 
     private fun search(query: String): List<com.anpfuel.maps.engine.MapSearchResult> {
@@ -79,7 +107,7 @@ class MapOfflineJourneyInstrumentedTest {
     @Test fun onlinePhaseDownloadsAndPublishesThroughTheProductionUi() {
         assumeTrue("online phase only", phase() == "online")
         openMap()
-        compose.onNodeWithTag("map-open-downloads").performClick()
+        openDownloads()
         compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("map-download-update").fetchSemanticsNodes().isNotEmpty()
         }
@@ -114,29 +142,47 @@ class MapOfflineJourneyInstrumentedTest {
         openMap()
         viewport(-25.4295, -49.2719)
         compose.waitUntil(60_000) { engine.isDownloadedMapAtScreenCenter() }
+        awaitFixtureCenter()
         assertTrue("regional map registered after restart", engine.downloadedMapsCount() >= 3)
-        compose.onNodeWithTag("map-open-downloads").performClick()
+        openDownloads()
         waitText(text(R.string.map_published))
         compose.onNodeWithTag("map-download-back").performScrollTo().performClick()
 
         // 3. Offline browse/search/POI: real features, names and coordinates.
+        awaitFixtureCenter()
+        val searchStarted = android.os.SystemClock.elapsedRealtime()
         val street = search("Barão do Serro Azul")
+        val elapsed = android.os.SystemClock.elapsedRealtime() - searchStarted
         assertTrue("street search returns features", street.isNotEmpty())
-        assertTrue(street.any { kotlin.math.abs(it.latitude + 25.43) < 0.05 && kotlin.math.abs(it.longitude + 49.27) < 0.05 })
+        val nearby = street.filter { nearFixture(it.latitude, it.longitude) }
+        assertTrue("expected a local street among ${street.size} results in ${elapsed}ms", nearby.isNotEmpty())
+        val choices = street.take(50)
+        val origin = choices.firstOrNull { result ->
+            result.name.equals("Rua Barão do Serro Azul", ignoreCase = true) &&
+                nearFixture(result.latitude, result.longitude) &&
+                choices.none { it.displayName == result.displayName && !nearFixture(it.latitude, it.longitude) }
+        }?.displayName ?: throw AssertionError("expected an unambiguous local street in the route results")
         val poi = search("Praça Tiradentes")
-        assertTrue("named place search returns features: $poi", poi.isNotEmpty())
+        assertTrue("named place search returns features", poi.isNotEmpty())
         assertTrue(poi.all { it.name.isNotBlank() })
 
         // 4. Real route sheet: search result as origin, coordinates as destination.
+        if (compose.onAllNodesWithTag("native-route-open").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("map-controls-toggle").performClick()
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("native-route-open").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("native-route-open").performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.map22_origin), substring = false).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.map22_search_hint)).performTextInput("Barão do Serro Azul")
         // The route sheet is the last composed Search button (map shell has two more).
         compose.onAllNodesWithText(text(R.string.map_search)).onLast().performScrollTo().performClick()
-        compose.waitUntil(30_000) {
-            compose.onAllNodesWithText(street.first().name, substring = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onAllNodesWithText(street.first().name, substring = true).onFirst().performScrollTo().performClick()
+        val resultButton = hasText(origin) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        compose.waitUntil(30_000) { compose.onAllNodes(resultButton).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(resultButton).onFirst().performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("${text(R.string.map22_origin)}: ${origin.take(512)}")
+            .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(text(R.string.map22_destination), substring = false).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.map22_latitude)).performTextInput("-25.4222")
         compose.onNodeWithText(text(R.string.map22_longitude)).performTextInput("-49.2640")
@@ -147,10 +193,7 @@ class MapOfflineJourneyInstrumentedTest {
                 compose.onAllNodesWithTag("native-route-error").fetchSemanticsNodes().isNotEmpty()
         }
         if (compose.onAllNodesWithTag("native-route-preview").fetchSemanticsNodes().isEmpty()) {
-            fail(
-                "offline route must preview; first street result=${street.first()}; sheet=" +
-                    compose.onAllNodes(isRoot()).onLast().printToString(maxDepth = 14).take(3000),
-            )
+            fail("offline route must preview after choosing from ${nearby.size} local matches")
         }
         compose.onNodeWithTag("native-route-preview").performScrollTo().assertIsDisplayed()
 
@@ -162,6 +205,9 @@ class MapOfflineJourneyInstrumentedTest {
         compose.onNodeWithTag("native-route-build").performScrollTo().performClick()
         compose.waitUntil(90_000) { compose.onAllNodesWithTag("native-route-error").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("native-route-error").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("native-route-preview").assertDoesNotExist()
+        compose.onNodeWithText("Santa Catarina").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Brazil_Santa Catarina", substring = true).assertDoesNotExist()
         // Explicit recovery action inside the sheet (the shell has its own Downloads entry).
         compose.onAllNodesWithText(text(R.string.map_downloads)).onLast().performScrollTo().assertIsDisplayed()
         compose.runOnIdle { engine.cancelRoute() }
@@ -175,15 +221,14 @@ class MapOfflineJourneyInstrumentedTest {
         val latch = CountDownLatch(1)
         instrumentation.runOnMainSync { assertTrue(engine.buildRoute(request) { built.set(it); latch.countDown() }) }
         assertTrue(latch.await(60, TimeUnit.SECONDS))
-        assertTrue("offline route ready: ${built.get()}", built.get() is NativeRouteResult.Ready)
+        assertTrue("offline route ready", built.get() is NativeRouteResult.Ready)
         var started = false
         instrumentation.runOnMainSync { started = engine.startGuidance(request) }
         assertTrue("guidance starts offline", started)
         try {
             val now = android.os.SystemClock.elapsedRealtimeNanos()
-            var feed: com.anpfuel.maps.engine.GuidanceFeed? = null
-            instrumentation.runOnMainSync {
-                feed = engine.feedGuidanceFix(NavigationFix(-25.4295, -49.2719, 5f, System.currentTimeMillis(), now), now)
+            val feed = runBlocking(Dispatchers.Main.immediate) {
+                engine.feedGuidanceFix(NavigationFix(-25.4295, -49.2719, 5f, System.currentTimeMillis(), now), now)
             }
             assertNotNull("a good synthetic fix advances native guidance", feed?.progress)
         } finally {
@@ -194,7 +239,7 @@ class MapOfflineJourneyInstrumentedTest {
         viewport(-27.5949, -48.5482)
         val missing = search("Rua Felipe Schmidt")
         assertTrue(
-            "no street-level feature may appear for the missing region: $missing",
+            "no street-level feature may appear for the missing region",
             missing.none { kotlin.math.abs(it.latitude + 27.59) < 0.1 && kotlin.math.abs(it.longitude + 48.55) < 0.1 },
         )
     }

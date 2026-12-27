@@ -115,3 +115,49 @@ generation or official week changes.
 - The current staging sample has 565 assertions, 19 UFs and 102 priced
   assertions for the 2026-10-18..2026-10-24 official week. This is pipeline
   coverage, not a national coverage claim.
+
+## B-BR-MAP-STATIC-01 · Android station pins
+
+Build and verify a new overlay before enabling `-PmapStaticOverlayEnabled=true`
+in an Android build. The switch defaults to false and uses the existing
+`mapDistBaseUrl` HTTPS web origin. Disable it to restore the traditional online
+discovery flow. No new scheduled work or application API is required.
+
+The builder adds a small line-delimited projection for each UF with directory
+stations to the existing manifest. The `pin_format` value is
+`abastevo.station-pins-v1`. A `PR.pins` file starts with a JSON header containing
+format, generation, UF and UTC activation time, followed by one JSON object
+per active directory pin. Keep only the canonical station UUID, public name,
+IBGE municipality code, point and quality. Price, CNPJ and contributor data
+are unnecessary. Unknown and centroid-only records do not grant routing.
+The complete JSON and precompressed JSON remain available with their rights,
+attribution and prices. The compact projection uses the same source tiers.
+The map must credit ANP, IBGE and © OpenStreetMap contributors (ODbL).
+
+In this mode, selecting a city opens its state's snapshot. Panning and name
+search are local, with the existing 15 km and 100-item viewport bounds.
+No position or query text is sent to the static host. A station selection
+opens the existing UUID-based detail and price sheet. An outage must not
+turn a viewport or search into a station API call. A cached snapshot retains
+its activation date, which is not a price collection date. Select a city in
+another UF to switch regions.
+
+Require a short cache lifetime for the moving manifest (300 seconds in the
+current web configuration) and immutable release files. Validate the release
+path, file size, SHA-256, format, state, generation and count before replacing
+the previous copy. TLS authenticates the web origin. A hash alone does not
+authenticate a publisher. Limit a file to 16 MiB, 30,000 pins and 8 KiB per
+line. Keep 64 MiB of station files including staging in app-private storage
+outside backups. Evict least recently used other states first. Never promote
+partial data after process death or a full disk. A successful new manifest
+without the chosen UF retires that state's old pins.
+
+### BUC-MAP-STATIC-01 · Acceptance
+
+Use an isolated builder database and loopback host. Verify that selecting
+another city in the same state, panning and searching send no new request
+within the refresh interval. Stop the host and recreate the reader. Expect
+the previous verified pins with a visible date. Test concurrent refresh,
+oversize, corrupt bytes, wrong state, incomplete transfer, stale temporary
+file, withdrawal, storage pressure and the disabled path. Keep hardware and
+nationwide deployment approval separate from a synthetic rehearsal.

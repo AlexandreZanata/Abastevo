@@ -1,0 +1,17 @@
+<resources>
+    <string name="anp_comparison_compare">Comparar com a cidade</string>
+    <string name="anp_comparison_source">Fonte: ANP</string>
+    <string name="anp_comparison_missing">A ANP não pesquisou este combustível aqui no último ano.</string>
+    <string name="anp_comparison_few">Poucos dados</string>
+    <string name="anp_comparison_locked">A análise exige Premium. O histórico de preços continua grátis.</string>
+    <string name="anp_comparison_offline">Não foi possível carregar. Confira sua conexão.</string>
+    <string name="anp_comparison_low">Mínimo</string>
+    <string name="anp_comparison_high">Máximo</string>
+    <string name="anp_comparison_mean">Média da cidade</string>
+    <string name="anp_comparison_station">Posto</string>
+    <string name="anp_comparison_week">Semana da pesquisa iniciada em</string>
+    <string name="anp_comparison_weeks">semanas</string>
+    <string name="anp_comparison_difference">Posto menos cidade, em média</string>
+    <string name="anp_comparison_trend">Variação da cidade</string>
+    <string name="anp_comparison_sample">Postos pesquisados na cidade</string>
+</resources>

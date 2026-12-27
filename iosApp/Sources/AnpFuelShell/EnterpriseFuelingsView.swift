@@ -382,9 +382,14 @@ private struct EnterpriseFuelingCapture: View {
         }
         switch enterprise.submitFueling(partition: partition, membershipId: membershipId, assetId: assetId,
                                         form: form, evidence: readingEvidence, receipt: receipt, linkedTripId: linkedTripId) {
-        case .success:
-            onSaved(EnterpriseSavedNotice(text: receipt == nil ? String(localized: "android.enterprise_fuelings_saved")
-                                          : String(localized: "android.enterprise_fuelings_saved_with_receipt")))
+        case .success(let result):
+            let notice: String
+            switch result {
+            case .saved: notice = String(localized: "android.enterprise_fuelings_saved")
+            case .withReceipt: notice = String(localized: "android.enterprise_fuelings_saved_with_receipt")
+            case .receiptNotSaved: notice = String(localized: "android.enterprise_fuelings_saved_receipt_not_saved")
+            }
+            onSaved(EnterpriseSavedNotice(text: notice))
             receipt = nil
             dismiss()
         case .failure(let failure):

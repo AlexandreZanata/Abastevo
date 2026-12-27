@@ -390,3 +390,29 @@ These add to the contract's section 12:
 - Public Abastevo Empresas pricing or Data API pages while sales are off. Until then, fleet content is editorial only.
 - Mirroring the price data on other platforms before the rights decision.
 - Paid links, link exchanges, or automated posting to communities.
+
+### SEO-31 and SEO-52 publication gates
+
+Short pt-BR articles live under `/artigos/`, separate from the long,
+translated guides. The guide hub links the article and glossary indexes
+only when they have published entries. Each article has a unique query,
+at least two linked primary sources, ten distinct contextual internal
+links (including a tool, two guides and three data routes) and a dated AI
+disclosure. The query list follows section 7.2 of the multilingual plan.
+No measured query volume is available for this batch. Do not estimate it.
+
+The public editorial policy requires a human review of original Portuguese
+copy. In `landing/content/leituras/`, check every statement and source,
+then set the entry's `humanReviewedOn` to the actual review date. Move a
+missed `datePublished` forward before approval. Keep at most two articles
+per Monday–Sunday week. The gasoline history article also needs an explicit
+`rightsEvidence` URL from the source owner. EDR-394 records risk acceptance,
+not a dataset license. Keep that article withheld until verified.
+
+At build time, require both review and the scheduled date in São Paulo.
+An unpublished entry cannot enter HTML, sitemaps, navigation or social
+previews. Rebuild the landing on the scheduled days to release approved
+entries. Validation includes future drafts. Glossary entries use the same
+review and date gates, with 100–250 words, a guide, a data page and a
+primary source per definition. This adds no new data source or product
+permission under G-D07 to G-D09.

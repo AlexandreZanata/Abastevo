@@ -104,12 +104,58 @@ itself and stays visible.
 | Step | User action | System response |
 |------|-------------|-----------------|
 | 1 | Taps the **Survey week** chip, settings, or **Choose ANP week** on an empty Home | Opens week picker (full screen or bottom sheet) |
-| 2 | Taps **Use latest week** | Sets `activeSurveyWeek` to catalog newest; triggers sync (UC-001) |
-| 3 | Selects historical week (e.g. `31/05–06/06/2026`) | Confirmation for download; sync scoped to that week |
+| 2 | Taps **Use latest week** | Targets the newest catalog week for sync (UC-001). For a returning driver, activates the week once the summary is ready. |
+| 3 | Selects historical week (e.g. `31/05–06/06/2026`) | Uses the saved summary offline or requests the selected week from the catalog. |
 | 4 | Sync completes | Home/prices reflect selected week; chip shows range + “Latest” badge when applicable |
 | 5 | Returns later with cached week | Skips picker; chip allows one-tap week change globally |
 
 **Rules:** BR-006, BR-018, BR-019 — default display follows `activeSurveyWeek`, not implicit “newest in DB” when preference is set.
+
+**B-BR-WEEK-LOCAL-01 / BUC-WEEK-LOCAL-01 (UC-009).** If the ANP catalog is
+unavailable, the picker offers the survey weeks saved on this device, newest
+first. One of the two files is enough
+([B-BR-APP-SURVEY-04](#reading-the-files-of-anp)). The driver can retry the
+catalog. Picking a saved date checks that the week is still there, activates
+that specific week and refreshes prices without downloading a workbook. The
+newest local date alone cannot establish which week ANP published most
+recently. If no week is saved, keep the catalog error and retry action.
+
+Serialize the local presence check and activation with imports. Returning
+drivers keep their last readable week until a manual or scheduled choice is
+ready. A concurrent activation must wait for the current completion event.
+
+For a catalog selection, pass the chosen week and its catalog URLs to
+the sync request. Change the active week only after one of its files was
+imported, or when they were already imported. The selected week must be visible
+before the completion event can schedule vehicle price alerts, including when
+only one file was imported. A failed or cancelled download leaves the prior
+selection in place. Downloading a workbook for later use keeps the active week.
+
+When the summary is imported and its URL has a saved checksum, successfully
+importing only the outstanding station file completes the sync. This operation
+does not announce another weekly import. Activating the saved week still
+triggers one price evaluation ([B-BR-NOTIF-05](notifications.md#b-br-notif-05-local-alerts)).
+
+**B-BR-WEEK-IMPORT-01 / BUC-WEEK-IMPORT-01 (UC-001, UC-007, UC-009).**
+The catalog URL, survey dates and table type must match the download. Judge
+the rows of each workbook against the requested week before writing prices
+([B-BR-APP-SURVEY-02 and 03](#reading-the-files-of-anp)). Accept an import only
+when its receipt identifies that week and table with at least one row. The two
+files are independent: one that fails does not hold the other one, and the file
+that was stored makes its week available. Save a checksum after its own import
+is confirmed or after that file was read and refused, never for a download or a
+write that stopped. On retry, a saved checksum must match that same workbook and
+its locally imported dataset. When neither file was stored, the previous
+selection stays.
+
+**B-BR-WEEK-STATIONS-01 / BUC-WEEK-STATIONS-01 (UC-007).** The rows of a
+station workbook say which survey it belongs to. The first and the last day of
+the week are inside it, as in
+[B-BR-HIST-09](../backend/anp-ingestion.md). A row outside the week or without
+a day is left out, and more than 1% of such rows refuse the file, by
+[B-BR-APP-SURVEY-02 and 03](#reading-the-files-of-anp); the period in the
+heading of the sheet decides nothing. A refused file leaves the averages, the
+station prices and their availability as they were.
 
 ### National search journey (v2 — UC-004)
 
@@ -499,3 +545,31 @@ and the extra fuel (extra km × alternative BRL/L ÷ km/L) half up to cents.
 Show the signed difference after fuel, including loss and tie. No recommendation
 with invalid input. Exclude time, tolls and any guarantee about today's prices.
 Use the same rule on the web. Never include private inputs in public links.
+
+## B-BR-HOME-SAVINGS-03 / BUC-HOME-SAVINGS-03 — Personal discounts
+
+In the ANP station list, a free optional local comparison uses the loaded
+survey rows for one liquid fuel. It assumes the payment method selected by
+the driver for the simulation. Check eligibility and today's price at the
+pump. Never change the source row or mix in community prices. No discount,
+payment selection or route estimate enters a public price, report, share,
+analytics event or backup. Saved offers are device preferences, available
+without an account and removable by the driver.
+
+Enter integer centavos per litre or a percentage with up to two decimals,
+for a full station identity or an exact trimmed case-insensitive brand, a
+fuel, payment method and inclusive local expiry date. ANP labels BRANCA
+and BANDEIRA BRANCA identify independent sellers. Suppress the brand
+option for these labels and ignore previously saved brand offers for them.
+A discount attached to the individual station still applies. An undated quote
+cannot win. Display collection dates even when sorting by savings. Invalid,
+expired or nonmatching offers do not apply. Round the final price per litre
+half up to centavos and use the lowest positive result without stacking.
+A reduction leaving zero or less is invalid for a pump-price comparison.
+
+Use the same reference, volume, actual efficiency and payment condition
+for all stations, plus the round-trip detour the driver enters separately
+for each. Compare with B-BR-HOME-SAVINGS-02, including negative results.
+Order comparable rows by descending net savings, then most recent survey
+date and stable station identity. Keep incomplete rows visible after these
+without inventing zero detours. Show both posted and personal prices.

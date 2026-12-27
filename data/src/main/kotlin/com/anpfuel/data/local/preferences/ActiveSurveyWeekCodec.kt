@@ -1,6 +1,8 @@
 package com.anpfuel.data.local.preferences
 
+import com.anpfuel.domain.exception.DomainException
 import com.anpfuel.domain.valueobject.SurveyWeek
+import java.time.format.DateTimeParseException
 
 internal object ActiveSurveyWeekCodec {
 
@@ -11,6 +13,12 @@ internal object ActiveSurveyWeekCodec {
         if (startDate.isNullOrBlank() || endDate.isNullOrBlank()) {
             return null
         }
-        return SurveyWeek.fromIsoDates(startDate, endDate)
+        return try {
+            SurveyWeek.fromIsoDates(startDate, endDate)
+        } catch (_: DateTimeParseException) {
+            null
+        } catch (_: DomainException) {
+            null
+        }
     }
 }

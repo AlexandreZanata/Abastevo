@@ -24,7 +24,33 @@ enforces it.
 | C4 | Capture conditions are frozen in `manifest.json` → `capture` and applied by `scripts/app_tutorial/emulator.py setup`. Changing a condition (device profile, size, density, locale, theme, status bar, cities, data week) means recapturing every step. |
 | C5 | Privacy: synthetic emulator locations only, public ANP records only, a throwaway username-only account deleted at the end, nothing submitted to the community, forum, ratings or corrections (drafts only), no photos of people or plates, no OCR training images. `FLAG_SECURE` screens are never captured or bypassed; they are described in `textOnlySteps`. |
 | C6 | Captures run on an emulator only. `emulator.py` refuses any serial that is not `emulator-*`; never use a contributor's or the owner's phone. |
-| C7 | Text-only steps (`textOnlySteps`) follow the same staleness rule through their `sources`; update their wording when those screens change. |
+| C7 | Review a text-only step when one of its listed Android sources changes. Use the step's `reviewedAt` commit or, for an unreviewed note, `capture.appSourceCommit`. Refreshing the adjacent image never reviews the text. |
+
+## Review text-only instructions
+
+For each `REVIEW` entry, check the wording against the listed sources and
+the current labels. Find the note in `textOnlySteps` by `feature` and
+`afterStep`. The latter names the image preceding the note in the tutorial.
+List the screen files under `app/src/main` in `sources`. For quoted controls,
+include the locale XML files that define their labels. Any change to a listed
+file or a drawable used by a listed Compose source prompts a review.
+The account recovery instructions in TU13 step 4 quote five controls.
+Track the Android labels for each language published on the site (pt-BR,
+English and Spanish). The contract checks their order in each lesson
+against the Android resources, including changes made only in the app.
+
+Keep protected screens text-only. Correct the instructions if needed, then
+set that note's `reviewedAt` manually to the full 40-character commit SHA
+of the Android sources you checked. Use `git rev-parse HEAD` only if those
+sources are committed. Regenerate the README when the wording changes and
+review the corresponding landing page. Neither `refresh` nor `sync-sources`
+updates `reviewedAt`.
+
+`stale --json` keeps images in `affected` and reports notes separately in
+`affectedTextOnly`. Each entry identifies the note, the `reviewedFrom`
+commit and the reasons for review. An explicit `--base` compares both
+groups against that revision. `validate` checks the SHA format and source
+paths. `stale` checks the required commits in local Git history.
 
 ## Frozen conditions
 
@@ -171,4 +197,4 @@ against a local API, never the public service (C5). The manifest marks them
 `scripts/quick-verify.sh` runs the contract tests and `validate` (blocking) and
 prints the `stale` report (informational; it skips when the clone has no
 history back to the capture commit). Before publishing a landing update, run
-`stale --strict`: it exits 1 while any step is stale.
+`stale --strict`. It exits 1 while any image or text-only note is stale.

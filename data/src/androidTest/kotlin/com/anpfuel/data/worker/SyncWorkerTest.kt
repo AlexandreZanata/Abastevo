@@ -69,6 +69,7 @@ class SyncWorkerTest {
     private lateinit var context: Context
 
     private val week = SurveyWeek.fromIsoDates("2026-06-07", "2026-06-13")
+    private val prefs = FakePrefs()
     private val summaryTable = PriceTable.create(
         surveyWeek = week,
         tableType = PriceTableType.WEEKLY_SUMMARY,
@@ -77,6 +78,7 @@ class SyncWorkerTest {
 
     @Before
     fun setUp() {
+        prefs.selectedWeek = week
         context = ApplicationProvider.getApplicationContext()
         val config = Configuration.Builder()
             .setMinimumLoggingLevel(Log.DEBUG)
@@ -119,7 +121,7 @@ class SyncWorkerTest {
         val name = SyncWorkScheduler.PERIODIC_SYNC_WORK_NAME
         manager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.KEEP, weekly).result.get(5, TimeUnit.SECONDS)
 
-        SyncWorkScheduler(context, FakePrefs()).schedulePeriodicSync()
+        SyncWorkScheduler(context, prefs).schedulePeriodicSync()
 
         val work = manager.getWorkInfosForUniqueWork(name).get(5, TimeUnit.SECONDS).single()
         assertEquals(weekly.id, work.id)
@@ -143,6 +145,25 @@ class SyncWorkerTest {
         )
 
         assertEquals(ListenableWorker.Result.success(), result)
+        assertTrue(events.published.isNotEmpty())
+    }
+
+    @Test
+    fun scheduledWorkWaitsForAWeekButManualWorkKeepsItsExistingPath() = runBlocking {
+        prefs.selectedWeek = null
+        val events = FakeEvents()
+        val gateway = FakeGateway(
+            discover = Result.success(listOf(summaryTable)),
+            download = Result.success(summaryTable),
+        )
+        val (useCase, autoDownload) = useCases(gateway, events)
+        assertEquals(ListenableWorker.Result.success(), runWorker(useCase, autoDownload))
+        assertEquals(0, gateway.discoveryCalls)
+        assertTrue(events.published.isEmpty())
+
+        val manual = workDataOf(SyncWorker.KEY_SOURCE to SyncWorker.SOURCE_MANUAL)
+        assertEquals(ListenableWorker.Result.success(), runWorker(useCase, autoDownload, manual))
+        assertEquals(1, gateway.discoveryCalls)
         assertTrue(events.published.isNotEmpty())
     }
 
@@ -185,7 +206,6 @@ class SyncWorkerTest {
         gateway: FakeGateway,
         events: FakeEvents,
     ): Pair<SyncPriceTablesUseCase, AutoDownloadLatestWeekUseCase> {
-        val prefs = FakePrefs()
         val priceTables = FakePriceTables()
         val syncJobs = FakeSyncJobs()
         val retention = ApplyStationDetailRetentionUseCase(
@@ -214,7 +234,9 @@ class SyncWorkerTest {
     }
 
     private class FakePrefs : UserPreferencesRepository {
+        var selectedWeek: SurveyWeek? = null
         override suspend fun getPreferences(): UserPreferences = UserPreferences(
+            activeSurveyWeek = selectedWeek,
             autoDownloadLatestWeek = false,
             syncStationDetail = false,
         )
@@ -245,7 +267,12 @@ class SyncWorkerTest {
         var discover: Result<List<PriceTable>>,
         var download: Result<PriceTable>,
     ) : PriceTableSyncGateway {
-        override suspend fun discoverPriceTables(): List<PriceTable> = discover.getOrThrow()
+        var discoveryCalls = 0
+
+        override suspend fun discoverPriceTables(): List<PriceTable> {
+            discoveryCalls++
+            return discover.getOrThrow()
+        }
 
         override suspend fun discoverSurveyWeekCatalog(): List<SurveyWeekCatalogEntry> =
             emptyList()
@@ -343,6 +370,7 @@ class SyncWorkerTest {
                             workerParameters,
                             useCase,
                             autoDownloadLatestWeekUseCase,
+                            prefs,
                         )
                     }
                 },

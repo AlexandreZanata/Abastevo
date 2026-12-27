@@ -7,4 +7,5 @@
     <string name="map_route_denied">Sin permiso de ubicación. Edita la ruta para elegir el origen.</string>
     <string name="map_route_invalid">Elige un origen válido y un destino diferente.</string>
     <string name="map_route_missing">Faltan mapas sin conexión para esta ruta. Conéctate para descargarlos.</string>
+    <string name="map_route_choose_origin">Edita la ruta para elegir el origen o usa tu posición actual.</string>
 </resources>

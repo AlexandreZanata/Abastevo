@@ -3,6 +3,10 @@ package com.anpfuel.data.remote
 import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.AuthSessionStore
+import com.anpfuel.application.usecase.feedback.FeedbackWriteOutcome
+import com.anpfuel.application.usecase.feedback.StationFeedbackCommand
+import com.anpfuel.application.usecase.feedback.StationFeedbackCommand.Kind
+import com.anpfuel.data.local.feedback.FeedbackOwner
 import com.anpfuel.domain.portable.PortableAuth
 import com.anpfuel.domain.repository.CommentWriteReceipt
 import com.anpfuel.domain.repository.FeedbackCommentView
@@ -51,7 +55,7 @@ class FeedbackHttpClient(
 
     private data class Session(val familyId: String, val accessToken: String)
 
-    private fun liveSession(): Session {
+    private fun liveSession(owner: FeedbackOwner? = null): Session {
         val stored = try {
             if (auth == null) sessions.load() else when (val result = auth.refreshSession()) {
                 is AuthApiResult.Ok -> result.value
@@ -60,10 +64,81 @@ class FeedbackHttpClient(
         } catch (_: Exception) {
             null
         }
-        if (stored == null || !PortableAuth.isAccessLive(stored, nowEpochSeconds())) {
+        if (stored == null || !PortableAuth.isAccessLive(stored, nowEpochSeconds()) ||
+            owner != null && (stored.accountId != owner.account || stored.familyId != owner.family || owner != offlineOwner())) {
             throw FeedbackException(FeedbackRejectKind.GATE_REQUIRED, "no live account session")
         }
         return Session(stored.familyId, stored.accessToken)
+    }
+
+    private val offlineHttp by lazy {
+        client.newBuilder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
+            .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build()
+    }
+
+    internal fun offlineOwner(): FeedbackOwner? = try {
+        sessions.load()?.takeIf {
+            it.accountId.isNotBlank() && it.familyId.isNotBlank() && PortableAuth.isRefreshLive(it, nowEpochSeconds())
+        }?.let { FeedbackOwner(baseUrl.trimEnd('/'), it.accountId, it.familyId) }
+    } catch (_: Exception) { null }
+
+    internal fun supportsOffline(): Boolean {
+        val request = Request.Builder().url(baseUrl.trimEnd('/') + "/v1/feedback/capabilities")
+            .header("Cache-Control", "no-store").build()
+        return offlineHttp.newCall(request).execute().use { response ->
+            val content = response.body ?: return@use false
+            if (response.code != 200 || response.cacheResponse != null || content.source().request(4097)) return@use false
+            JSONObject(content.string()).opt("idempotent_writes") == true
+        }
+    }
+
+    /** Never resend a frozen command through the unkeyed legacy route, including on a server downgrade. */
+    internal fun deliverOffline(owner: FeedbackOwner, command: StationFeedbackCommand, current: () -> Boolean): FeedbackWriteOutcome {
+        val live = liveSession(owner)
+        val body = JSONObject().put("family_id", live.familyId).put("access_token", live.accessToken).put("offline", true)
+        val collection = "/v1/feedback/comments"
+        val (path, status) = when (command.kind) {
+            Kind.COMMENT -> {
+                body.put("station_id", command.target).put("product", command.product).put("text", command.value)
+                collection to 201
+            }
+            Kind.VOTE -> {
+                body.put("choice", command.value).put("expected_revision", command.revision)
+                "$collection/${encode(command.target)}/votes" to 200
+            }
+            Kind.REPORT -> {
+                body.put("reason", command.value).put("expected_revision", command.revision)
+                "$collection/${encode(command.target)}/report" to 202
+            }
+        }
+        val request = Request.Builder().url(baseUrl.trimEnd('/') + path)
+            .header("Idempotency-Key", command.id).header("Cache-Control", "no-store")
+            .post(body.toString().toRequestBody(JSON_MEDIA)).build()
+        if (!current() || owner != offlineOwner()) throw FeedbackException(FeedbackRejectKind.GATE_REQUIRED, null)
+        return offlineHttp.newCall(request).execute().use { response ->
+            val content = checkNotNull(response.body)
+            check(!content.source().request(65537))
+            val raw = content.string()
+            if (response.code != status) {
+                val refusal = mapFeedbackError(response.code, raw)
+                if (response.code in 400..499 && response.code !in setOf(401, 408, 429) && refusal.kind == FeedbackRejectKind.TRANSPORT) {
+                    throw FeedbackException(FeedbackRejectKind.TARGET_INVALID, "Feedback refused")
+                }
+                throw refusal
+            }
+            when (command.kind) {
+                Kind.COMMENT -> FeedbackWriteOutcome.Commented(commentReceipt(raw))
+                Kind.VOTE -> {
+                    val tally = tallyOf(raw)
+                    check(tally.commentId == command.target && tally.revision == command.revision)
+                    FeedbackWriteOutcome.Voted(VoteWriteReceipt("local:" + tally.commentId + "#" + tally.revision, true, tally), tally)
+                }
+                Kind.REPORT -> {
+                    check(JSONObject(raw).getString("status") == "reported")
+                    FeedbackWriteOutcome.Reported
+                }
+            }
+        }
     }
 
     private fun sessionJson(): JSONObject {

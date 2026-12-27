@@ -1,0 +1,6 @@
+<resources>
+    <string name="crash_consent">Приложение аварийно закрылось. Отправить в Abastevo версии приложения и Android, модель, тип экрана и стек (классы, методы и строки) для анализа? Без сообщений и введённого текста. Хранение 90 дней.</string>
+    <string name="crash_send">Отправить</string>
+    <string name="crash_discard">Удалить</string>
+    <string name="crash_not_sent">Отчёт не отправлен.</string>
+</resources>

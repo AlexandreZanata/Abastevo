@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import io
 import json
+import re
 import struct
 import subprocess
 import sys
@@ -183,6 +184,113 @@ class ContractTest(unittest.TestCase):
     def stale(self, **kwargs) -> dict:
         return tc.stale(self.fx.root, self.fx.load(), kwargs.get("base"), kwargs.get("head"))
 
+    def add_note(self, **overrides):
+        note = {"feature": "demo", "afterStep": "01-route-button.png",
+                "text": "Check the instructions.", "sources": [OTHER], **overrides}
+        self.fx.manifest["textOnlySteps"].append(note)
+        self.fx.save_manifest()
+        self.fx.write("docs/assets/app-tutorial/README.md", tc.render_steps(self.fx.manifest) + "\n")
+        return note
+
+    def test_text_only_change_fails_strict_without_requesting_a_capture(self):
+        self.add_note()
+        self.assertEqual(self.errors(), [])
+        self.fx.write(OTHER, "OtherScreen()\n")
+        code, out = self.fx.cli("stale", "--strict")
+        self.assertEqual(code, 1, out)
+        self.assertIn("REVIEW: 1 text-only", out)
+        self.assertIn(IMAGE, out)
+        self.assertIn(OTHER, out)
+        self.assertNotIn("RECAPTURE", out)
+        code, out = self.fx.cli("stale", "--report-only", "--json")
+        self.assertEqual(code, 0, out)
+        report = json.loads(out)
+        self.assertEqual(report["affected"], [])
+        self.assertEqual(report["affectedTextOnly"], [{
+            "feature": "demo", "afterStep": "01-route-button.png",
+            "reviewedFrom": self.fx.capture_commit, "reasons": [f"source changed: {OTHER}"],
+        }])
+        self.assertEqual(self.stale(head="HEAD")["affectedTextOnly"], [])
+
+    def test_refreshing_an_image_never_reviews_a_note(self):
+        note = self.add_note(sources=[SCREEN])
+        self.fx.write(SCREEN, "NewScreen()\n")
+        self.fx.commit("change shared source")
+        before = self.stale()
+        self.assertEqual(before["affected"][0]["image"], IMAGE)
+        self.assertEqual(len(before["affectedTextOnly"]), 1)
+        self.assertEqual(self.fx.cli("refresh", IMAGE)[0], 0)
+        self.assertEqual(self.fx.load()["textOnlySteps"], [note])
+        self.assertEqual(self.stale()["affected"], [])
+        self.assertEqual(self.stale()["affectedTextOnly"], before["affectedTextOnly"])
+
+    def test_text_review_tracks_a_listed_locale_file_independently_of_image_labels(self):
+        labels = "app/src/main/res/values-pt-rBR/strings.xml"
+        self.add_note(sources=[OTHER, labels])
+        self.assertEqual(self.errors(), [])
+        self.fx.write(labels, strings_xml({"demo_route": "Rota e ir", "demo_other": "Mais"}))
+        self.fx.commit("change only a label on a protected screen")
+        report = self.stale(head="HEAD")
+        self.assertEqual(report["affected"], [])
+        self.assertEqual(report["affectedTextOnly"][0]["reasons"], [f"source changed: {labels}"])
+        code, out = self.fx.cli("stale", "--report-only")
+        self.assertEqual(code, 0, out)
+        self.assertIn(labels, out)
+
+    def test_text_review_tracks_a_drawable_and_ignores_unlisted_changes(self):
+        self.add_note(sources=[SCREEN])
+        self.fx.write(OTHER, "OtherScreen()\n")
+        self.assertEqual(self.stale()["affectedTextOnly"], [])
+        self.fx.write("app/src/main/res/drawable/ic_demo.xml", "<vector changed='true'/>\n")
+        report = self.stale()
+        self.assertEqual(report["affectedTextOnly"][0]["reasons"], [f"drawable used by {SCREEN} changed"])
+        self.assertEqual(report["affected"][0]["image"], IMAGE)
+
+    def test_review_applies_to_its_note_only_and_detects_later_source_changes(self):
+        self.fx.write(OTHER, "First change\n")
+        self.fx.commit("reviewed change")
+        reviewed = self.fx.git("rev-parse", "HEAD").strip()
+        self.add_note(reviewedAt=reviewed)
+        self.add_note(text="Another instruction.")
+        self.assertEqual(self.errors(), [])
+        notes = self.stale(head="HEAD")["affectedTextOnly"]
+        self.assertEqual([n["reviewedFrom"] for n in notes], [self.fx.capture_commit])
+        self.assertEqual(self.stale(base=reviewed)["affectedTextOnly"], [])
+        self.fx.write(OTHER, "Later change\n")
+        notes = self.stale()["affectedTextOnly"]
+        self.assertEqual([n["reviewedFrom"] for n in notes], [reviewed, self.fx.capture_commit])
+
+    def test_note_requires_tracked_sources_and_a_valid_image_anchor(self):
+        note = self.add_note(sources=[], afterStep="02-missing.png")
+        errors = "\n".join(self.errors())
+        self.assertIn("sources", errors)
+        self.assertIn("02-missing.png", errors)
+        note["sources"] = ["app/src/main/../../../landing/content/guias/demo.md"]
+        self.fx.save_manifest()
+        self.assertTrue(any("under app/src/main" in e for e in self.errors()))
+
+    def test_reviewed_at_cannot_be_a_moving_reference_or_an_empty_value(self):
+        note = self.add_note()
+        for value in ("HEAD", self.fx.capture_commit[:12], None, ""):
+            with self.subTest(value=value):
+                note["reviewedAt"] = value
+                self.fx.save_manifest()
+                self.assertTrue(any("reviewedAt" in error for error in self.errors()))
+                code, out = self.fx.cli("stale", "--strict")
+                self.assertEqual(code, 2, out)
+                self.assertIn("reviewedAt", out)
+
+    def test_missing_review_commit_is_never_reported_as_fresh(self):
+        self.add_note(reviewedAt="f" * 40)
+        code, out = self.fx.cli("stale", "--strict")
+        self.assertEqual(code, 2, out)
+        self.assertIn("reviewedAt", out)
+        self.assertIn(IMAGE, out)
+        code, out = self.fx.cli("stale", "--report-only")
+        self.assertEqual(code, 0, out)
+        self.assertIn("SKIP", out)
+        self.assertIn("reviewedAt", out)
+
     def test_no_app_change_is_fresh(self):
         self.assertEqual(self.stale()["affected"], [])
 
@@ -291,6 +399,27 @@ class EmulatorHelperTest(unittest.TestCase):
 
 
 class RealManifestTest(unittest.TestCase):
+    def test_recovery_instructions_follow_android_controls_in_all_site_languages(self):
+        note = next(n for n in tc.load_manifest(tc.ROOT)["textOnlySteps"]
+                    if (n["feature"], n["afterStep"]) == ("account", "01-guest-profile.png"))
+        landing = tc.ROOT / "landing"
+        lesson = json.loads((landing / "static/como-usar/conta-e-privacidade/lesson.json").read_text(encoding="utf-8"))
+        step = next(s for s in lesson["steps"] if s["stepId"] == "tu13-s4")
+        recovery = {"values-pt-rBR": step["recoveryPtBr"]}
+        for language, folder in [("en", "values"), ("es", "values-es")]:
+            path = landing / "content/tutorials" / f"{language}.json"
+            chapter = json.loads(path.read_text(encoding="utf-8"))["chapters"]["TU13"]
+            recovery[folder] = chapter["steps"]["tu13-s4"]["recovery"]
+
+        controls = ["auth_key_login", "nav_profile", "profile_action_manage_account", "auth_google", "auth_lost_key"]
+        for folder, instruction in recovery.items():
+            with self.subTest(folder=folder):
+                source = f"app/src/main/res/{folder}/strings.xml"
+                self.assertIn(source, note["sources"])
+                labels = tc.string_values((tc.ROOT / source).read_text(encoding="utf-8"))
+                quoted = re.findall(r'["“]([^"”]+)["”]', instruction)
+                self.assertEqual(quoted, [labels[key] for key in controls])
+
     def test_repository_manifest_is_valid(self):
         errors = tc.validate(tc.ROOT, tc.load_manifest(tc.ROOT))
         self.assertEqual(errors, [])

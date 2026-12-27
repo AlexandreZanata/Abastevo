@@ -4,6 +4,8 @@ import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.domain.map.saved.*
 import com.anpfuel.domain.routing.NavigationFix
 import java.util.UUID
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Resolves the current owner at call time; a file or caller never chooses it (B-BR-MAP25-01). */
 class SavedOwnerResolver(private val sessions: AuthSessionStore, private val origin: String) {
@@ -91,8 +93,12 @@ class ImportExchangeUseCase(
 ) {
     /** Parsing is pure and finishes (or refuses) before any storage; the whole file lands in the current owner only. */
     suspend operator fun invoke(bytes: ByteArray, confirmDeleted: Boolean = false): ImportReport {
-        val content = GeoExchange.parse(bytes, nowMillis(), newId)
-        return owners.scoped { store.importContent(it, content, confirmDeleted, nowMillis()) }
+        return owners.scoped { owner ->
+            val content = GeoExchange.parse(bytes, nowMillis(), newId)
+            val importedAt = nowMillis()
+            if (owners.current() != owner) throw SavedValidationException("owner-scope-changed")
+            store.importContent(owner, content, confirmDeleted, importedAt)
+        }
     }
 }
 
@@ -122,29 +128,76 @@ class TrackRecordingUseCase(
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
-    private var last: TripPoint? = null
+    private class Active(val owner: SavedOwner, val id: String, var last: TripPoint? = null)
 
-    suspend fun start(name: String): Boolean = owners.scoped { o ->
-        last = null
-        store.startRecording(o, newId(), name.trim().ifEmpty { "Track" }.take(SavedBounds.MAX_NAME), nowMillis())
+    private val mutex = Mutex()
+    private var active: Active? = null
+
+    private fun checkOwner(expected: SavedOwner) {
+        if (owners.current() != expected) throw SavedValidationException("owner-scope-changed")
+    }
+
+    suspend fun start(name: String, expected: SavedOwner = owners.current()): Boolean = mutex.withLock {
+        if (active != null) return@withLock false
+        val id = newId()
+        val startedAt = nowMillis()
+        checkOwner(expected)
+        val started = store.startRecording(expected, id, name.trim().ifEmpty { "Track" }.take(SavedBounds.MAX_NAME), startedAt)
+        checkOwner(expected)
+        if (started) active = Active(expected, id)
+        started
     }
 
     suspend fun state(): RecordingState? = owners.scoped { store.recording(it) }
 
-    /** Returns the stored point count, or null when the fix was rejected or nothing is recording. */
-    suspend fun onFix(fix: NavigationFix, nowNanos: Long): Int? = owners.scoped { o ->
-        val recording = store.recording(o) ?: return@scoped null
-        val point = TrackRecordingPolicy.accept(fix, nowNanos, last) ?: return@scoped null
-        val count = try { store.appendRecording(o, recording.id, listOf(point)) } catch (e: SavedValidationException) {
-            if (e.code == "track-points-invalid") return@scoped null else throw e
+    private suspend fun checkRecording(owner: SavedOwner, id: String) {
+        checkOwner(owner)
+        val recording = store.recording(owner)
+        checkOwner(owner)
+        if (recording?.id != id) throw SavedValidationException("recording-missing")
+    }
+
+    /** A fresh service never acquires an interrupted row. A change retires this acquisition. */
+    private suspend fun <T> withActive(work: suspend (Active) -> T): T? = mutex.withLock {
+        val session = active ?: return@withLock null
+        try {
+            checkRecording(session.owner, session.id)
+            work(session).also { checkOwner(session.owner) }
+        } catch (error: Exception) {
+            active = null
+            throw error
         }
-        last = point
+    }
+
+    suspend fun isCurrent(): Boolean = withActive { true } == true
+
+    /** Returns the stored point count, or null when the fix was rejected or nothing is recording. */
+    suspend fun onFix(fix: NavigationFix, nowNanos: Long): Int? = withActive { session ->
+        val point = TrackRecordingPolicy.accept(fix, nowNanos, session.last) ?: return@withActive null
+        val count = try {
+            store.appendRecording(session.owner, session.id, listOf(point))
+        } catch (e: SavedValidationException) {
+            if (e.code == "track-points-invalid") return@withActive null else throw e
+        }
+        session.last = point
         count
     }
 
-    suspend fun stop(save: Boolean): SavedTrip? = owners.scoped { o ->
-        val recording = store.recording(o) ?: return@scoped null
-        last = null
-        store.finishRecording(o, recording.id, save, nowMillis())
+    suspend fun stop(save: Boolean, expectedId: String? = null): SavedTrip? = withActive { session ->
+        if (expectedId != null && session.id != expectedId) throw SavedValidationException("recording-missing")
+        active = null
+        finish(session.owner, session.id, save)
+    }
+
+    /** Recovery is an explicit action on the row shown to its owner, independent of live GPS. */
+    suspend fun finishInterrupted(owner: SavedOwner, id: String, save: Boolean): SavedTrip? = mutex.withLock {
+        checkRecording(owner, id)
+        finish(owner, id, save).also { checkOwner(owner) }
+    }
+
+    private suspend fun finish(owner: SavedOwner, id: String, save: Boolean): SavedTrip? {
+        val finishedAt = nowMillis()
+        checkOwner(owner)
+        return store.finishRecording(owner, id, save, finishedAt)
     }
 }

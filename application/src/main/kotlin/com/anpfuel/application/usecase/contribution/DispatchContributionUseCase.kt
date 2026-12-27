@@ -70,7 +70,7 @@ class DispatchContributionUseCase(
             // transient backoff. Retrying a permanently refused intent
             // can never help.
             if (refused.message in PERMANENT_REFUSALS) {
-                outbox.refusePermanently(next.commandId,next.revision,refused.message ?: "contribution.refused")
+                outbox.refusePermanently(next.commandId, next.revision, attempt, refused.message ?: "contribution.refused")
                 DispatchOutcome.REFUSED
             } else {
                 outbox.failDispatch(next.commandId,next.revision,attempt,nowMillis())

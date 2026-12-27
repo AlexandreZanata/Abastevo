@@ -15,9 +15,16 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/domain"
 )
 
-// PGStore implements application.Store on a pgx pool.
+// A transaction implements this interface too. Its Begin opens a savepoint,
+// so the existing feedback writes can share one atomic offline receipt.
+type feedbackDB interface {
+	feedback.DBTX
+	Begin(context.Context) (pgx.Tx, error)
+}
+
+// PGStore implements application.Store on a pool or a transaction.
 type PGStore struct {
-	pool *pgxpool.Pool
+	pool feedbackDB
 }
 
 // NewPGStore wires the owned generated queries to a pool.

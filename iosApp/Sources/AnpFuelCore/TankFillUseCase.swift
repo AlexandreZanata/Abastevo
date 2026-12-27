@@ -1,3 +1,5 @@
+import Foundation
+
 /// Thin shared-fixture use case executed by the iPhone shell (P12-T04).
 ///
 /// Given station unit prices in integer milli-BRL and a tank capacity, this
@@ -81,11 +83,38 @@ public struct VehicleTankEstimate: Equatable, Sendable {
         directoryMatches(in: directory, city: city)?.isEmpty == true
     }
 
+    /// Scene restoration compares current public offers. No private trip, user query, GPS fix or route is encoded.
+    public func homeRouteKey(scope: VehicleLocalScope, city: Municipality, week: AnpSurveyWeekRef) -> String? {
+        guard let station, station.matches(city), let cnpj = BrazilianCNPJ.normalized(station.cnpj) else { return nil }
+        let fields: [String?] = ["anp-home-v1", scope.origin, scope.accountId, city.ibgeCode, week.id, cnpj]
+        guard let bytes = try? JSONEncoder().encode(fields) else { return nil }
+        return AnpDigest.sha256Hex(bytes)
+    }
+
+    /// Return to the same public destination even if the vehicle list has reordered or the original card is offscreen.
+    public static func restoredHomeIndex(
+        for key: String, offers: [Self?], scope: VehicleLocalScope, city: Municipality, week: AnpSurveyWeekRef
+    ) -> Int? {
+        guard !key.isEmpty else { return nil }
+        return offers.firstIndex { $0?.homeRouteKey(scope: scope, city: city, week: week) == key }
+    }
+
+    public struct HomeRoute: Identifiable, Sendable {
+        public var id: String { station.id }
+        public let station: StationRecord
+        public let target: MapStationRoute.Target
+    }
+
+    public func homeRoute(in directory: [StationRecord], city: Municipality) -> HomeRoute? {
+        guard let matches = directoryMatches(in: directory, city: city), matches.count == 1,
+              let match = matches.first, CommunityWire.isUuid(match.id),
+              let target = MapStationRoute.target(for: match, in: city) else { return nil }
+        return HomeRoute(station: match, target: target)
+    }
+
     public func routeStation(in directory: [StationRecord], city: Municipality) -> StationRecord? {
-        guard let matches = directoryMatches(in: directory, city: city) else { return nil }
-        guard matches.count == 1, let match = matches.first, CommunityWire.isUuid(match.id),
-              MapStationRoute.pin(for: match) != nil else { return nil }
-        return match
+        guard let route = homeRoute(in: directory, city: city), route.target == .pin else { return nil }
+        return route.station
     }
 }
 

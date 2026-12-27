@@ -51,6 +51,10 @@ struct AccountExportSection: View {
                 let file = AccountExportFile(bytes: localArchive.data, server: false)
                 shareArchive(file, title: String(localized: "account.export.share_local"))
             }
+            if let serverScope {
+                AccountArchivePanel(viewModel: viewModel, scope: serverScope)
+                    .id(serverScope)
+            }
             Button(String(localized: "account.export.request_server"), action: requestServer)
                 .disabled(serverScope == nil || exportTask != nil)
             if exportTask != nil {
@@ -177,6 +181,104 @@ private extension AccountDataExport.Issue {
         case .serviceUnavailable: return String(localized: "account.export.unavailable")
         case .invalidResponse: return String(localized: "account.export.invalid_response")
         case .readFailed: return String(localized: "account.export.read_failed")
+        }
+    }
+}
+
+/// The owner archive is prepared by the server. Keep the existing local and section-by-section reports separate.
+@MainActor
+private struct AccountArchivePanel: View {
+    @ObservedObject var viewModel: AppStateViewModel
+    let scope: AccountDataExportScope
+    @State private var status = AccountArchiveStatus.off
+    @State private var confirmed = false
+    @State private var work: Task<Void, Never>?
+    @State private var selecting = false
+    @State private var selected: AccountArchiveTicket?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if confirmed {
+                Text(String(localized: "account.archive.title")).font(.titleSmall)
+                if work != nil {
+                    ProgressView(String(localized: "account.archive.loading"))
+                } else {
+                    Text(message).font(.bodyMedium)
+                    switch status {
+                    case .available, .failed, .expired:
+                        Button(String(localized: "account.archive.request")) { start(create: true) }
+                    case .ready(let ticket):
+                        Button(String(localized: "account.archive.save")) {
+                            selected = ticket
+                            selecting = true
+                        }
+                    default: EmptyView()
+                    }
+                    if status != .available && status != .signIn {
+                        Button(String(localized: "account.archive.check")) { start() }
+                    }
+                }
+            }
+        }
+        .onAppear { start() }
+        .onDisappear {
+            work?.cancel()
+            work = nil
+            confirmed = false
+            status = .off
+            selected = nil
+            selecting = false
+        }
+        .fileImporter(isPresented: $selecting, allowedContentTypes: [UTType("public.folder")].compactMap { $0 }) { result in
+            defer { selected = nil }
+            guard let selected, selected.scope == scope, selected.scope == viewModel.accountDataExportScope,
+                  status == .ready(selected) else { return }
+            switch result {
+            case .success(let folder): start(destination: (selected, folder))
+            case .failure: status = .unavailable
+            }
+        }
+    }
+
+    private var message: String {
+        switch status {
+        case .available: return String(localized: "account.archive.hint")
+        case .pending: return String(localized: "account.archive.pending")
+        case .ready: return String(localized: "account.archive.ready")
+        case .expired: return String(localized: "account.archive.expired")
+        case .failed: return String(localized: "account.archive.failed")
+        case .limited: return String(localized: "account.archive.limit")
+        case .signIn: return String(localized: "account.archive.sign_in")
+        case .saved: return String(localized: "account.archive.saved")
+        case .unavailable, .off: return String(localized: "account.archive.error")
+        }
+    }
+
+    private func start(create: Bool = false, destination: (AccountArchiveTicket, URL)? = nil) {
+        guard work == nil, scope == viewModel.accountDataExportScope else { return }
+        let client = viewModel.communityGateway
+        work = Task {
+            defer { if !Task.isCancelled { work = nil } }
+            let result: AccountArchiveStatus
+            if let (ticket, folder) = destination {
+                do {
+                    guard folder.startAccessingSecurityScopedResource() else { throw CocoaError(.fileWriteNoPermission) }
+                    defer { folder.stopAccessingSecurityScopedResource() }
+                    try await client.saveAccountArchive(ticket, in: folder)
+                    result = .saved
+                } catch {
+                    result = .failure(error, probe: false)
+                }
+            } else {
+                result = await client.accountArchive(scope: scope, create: create)
+            }
+            guard !Task.isCancelled, scope == viewModel.accountDataExportScope else { return }
+            status = result
+            switch result {
+            case .off: confirmed = false
+            case .limited, .signIn, .unavailable: break
+            default: confirmed = true
+            }
         }
     }
 }

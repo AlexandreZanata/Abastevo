@@ -34,6 +34,7 @@ const PERMISSIONS: Record<string, string> = {
   'coins.manage': 'Moedas: ver e suspender contas',
   'usage.read': 'Uso: consultar',
   'sources.read': 'Fontes de dados: consultar',
+  'crashes.read': 'Travamentos: consultar',
   'audit.read': 'Auditoria: consultar',
 };
 // Roles that most teams need. One exists only after its first use, as a role

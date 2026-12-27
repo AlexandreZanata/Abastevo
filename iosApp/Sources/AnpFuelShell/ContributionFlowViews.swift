@@ -208,8 +208,13 @@ private struct ContributionCameraCover: ViewModifier {
                 BoardCameraView(
                     viewModel: viewModel, station: station, allowsLocal: flow.recoveredDraft == nil,
                     changeStation: flow.isReviewing ? nil : { flow.changeStation() },
-                    refused: { flow.cameraRefused() }, accept: { flow.accept($0, for: station) }
+                    refused: { flow.cameraRefused($0) }, accept: { flow.accept($0, for: station) }
                 )
+            } else {
+                Color.clear.onAppear {
+                    flow.requestStation()
+                    isPresented = false
+                }
             }
         }
         #else

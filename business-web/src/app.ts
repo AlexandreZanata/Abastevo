@@ -1,6 +1,7 @@
 import { CompanyApi, type SessionPort } from './api.js';
 import { CompanyController, unavailableMemberships, type MembershipSource, type Phase, type State } from './controller.js';
 import { CREATE, HOME, LOGIN, organizationPath, setupPath, route } from './model.js';
+import { googleEntry } from './companygoogle.js';
 import { accountKey, keyProblem } from './forms.js';
 import { mountOverview } from './overview.js';
 import { mountSections } from './sections.js';
@@ -216,6 +217,8 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     el<HTMLButtonElement>('logout-button').disabled = state.phase === 'signing-out';
     form.setAttribute('aria-busy', String(busy));
     key.disabled = busy;
+    const googleAction = doc.getElementById('google-login') as HTMLButtonElement | null;
+    if (googleAction) googleAction.disabled = busy;
     // A typed key survives an outage or a wait; it goes once it worked or was refused.
     if (session.authenticated || controller.keyRefused) key.value = '';
     el<HTMLButtonElement>('login-button').disabled = busy;
@@ -311,7 +314,16 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     target = route(browser.location.pathname, browser.location.search);
     void controller.navigate(target);
   }
+  const googleButton = doc.getElementById('google-login') as HTMLButtonElement | null;
+  const cancelGoogle = googleEntry(browser, googleButton, proof => {
+    if (!session.authenticated && !el<HTMLButtonElement>('login-button').disabled) {
+      key.value = '';
+      void controller.signIn(proof, target);
+    }
+  }, message => loginProblem(message, false));
+  browser.addEventListener('pagehide', cancelGoogle);
   form.addEventListener('submit', event => {
+    cancelGoogle();
     event.preventDefault();
     if (el<HTMLButtonElement>('login-button').disabled) return;
     const problem = keyProblem(key.value);

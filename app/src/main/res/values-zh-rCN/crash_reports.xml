@@ -1,0 +1,6 @@
+<resources>
+    <string name="crash_consent">应用意外退出。是否向 Abastevo 发送应用版本、Android 版本、设备型号、屏幕类别和堆栈（类、方法和行号）以供分析？不含消息或输入内容。保留 90 天。</string>
+    <string name="crash_send">发送</string>
+    <string name="crash_discard">丢弃</string>
+    <string name="crash_not_sent">未发送报告。</string>
+</resources>

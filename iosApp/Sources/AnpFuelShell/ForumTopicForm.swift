@@ -121,7 +121,9 @@ private struct ForumTopicFields: View {
     private func below(_ problem: String?, text: String, limit: Int) -> some View {
         HStack(alignment: .top, spacing: 8) {
             if let problem { problemText(problem).padding(.leading, 16) }
-            TextCounter(text: text, limit: limit)
+            TextCounter(text: text, limit: limit, topicFormat: limit == CommunityWire.maxTopicTitleScalars
+                        ? String(localized: "android.forum_topic_title_counter")
+                        : String(localized: "android.forum_topic_body_counter"))
         }
     }
 

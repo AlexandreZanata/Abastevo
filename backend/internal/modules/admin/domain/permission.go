@@ -41,6 +41,7 @@ const (
 	CoinsManage        Permission = "coins.manage"
 	UsageRead          Permission = "usage.read"
 	SourcesRead        Permission = "sources.read"
+	CrashesRead        Permission = "crashes.read"
 	AuditRead          Permission = "audit.read"
 
 	// OwnSession marks a route that any authenticated person may use.
@@ -54,7 +55,7 @@ var Permissions = []Permission{
 	AccountsRead, AccountsBenefits, AccountsBadges, AccountsNames, ContributorsRead, ContributorsManage,
 	ForumRead, ForumPublish, ForumComments, ModerationRead, ModerationDecide, ModerationBlock,
 	HelpdeskRead, HelpdeskReply, ClaimsRead, ClaimsDocuments, ClaimsDecide, ClaimsAuthority,
-	CompaniesRead, CompaniesManage, CompaniesSupport, CoinsReview, CoinsManage, UsageRead, SourcesRead, AuditRead,
+	CompaniesRead, CompaniesManage, CompaniesSupport, CoinsReview, CoinsManage, UsageRead, SourcesRead, CrashesRead, AuditRead,
 }
 
 // routePermissions names the power of every administrative route. A route that
@@ -90,6 +91,7 @@ var routePermissions = map[string]Permission{
 	"GET /v1/admin/audit":                                     AuditRead,
 	"GET /v1/admin/usage":                                     UsageRead,
 	"GET /v1/admin/sources":                                   SourcesRead,
+	"GET /v1/admin/crashes":                                   CrashesRead,
 	"GET /v1/admin/owner-overview":                            OwnerOnly,
 	"GET /v1/admin/pauta/affiliates":                          OwnerOnly,
 	"POST /v1/admin/pauta/affiliates":                         OwnerOnly,

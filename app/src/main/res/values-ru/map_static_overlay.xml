@@ -1,0 +1,5 @@
+<resources>
+    <string name="map_pins_edition">Карта АЗС · %1$s · ANP, IBGE, © OpenStreetMap (ODbL)</string>
+    <string name="map_pins_offline">Карта АЗС офлайн · %1$s · ANP, IBGE, © OpenStreetMap (ODbL)</string>
+    <string name="map_pins_unavailable">Карта АЗС для этого штата недоступна.</string>
+</resources>

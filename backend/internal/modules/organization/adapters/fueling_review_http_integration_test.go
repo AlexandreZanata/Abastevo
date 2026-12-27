@@ -271,6 +271,12 @@ func TestFuelingReviewQueueAndDecisionsThroughCompanyHTTP(t *testing.T) {
 	if told := decisionNotices(t, fx, otherID, author.member); told != "FUELING RETURNED 1 1 1" {
 		t.Fatal("notice of the returned fueling", told)
 	}
+	returns := base + "mine/returns/list"
+	returnNotice := checkMyReturn(t, fx, call, author, driver, returns, otherID, returned["reason"].(string))
+	if len(call(outsider, foreign+"mine/returns/list", map[string]any{"notice_id": returnNotice}, 200, "", "")["items"].([]any)) != 0 {
+		t.Fatal("foreign notice opened a return")
+	}
+	call(author, foreign+"mine/returns/list", empty, 404, "NOT_FOUND", "")
 	if _, err := x.f.Admin.Exec(t.Context(), `UPDATE company_web_sessions SET revoked_at=clock_timestamp() WHERE id=$1`, owner.session); err != nil {
 		t.Fatal(err)
 	}
@@ -282,4 +288,5 @@ func TestFuelingReviewQueueAndDecisionsThroughCompanyHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	call(author, mine, empty, 401, "UNAUTHENTICATED", "")
+	call(author, returns, empty, 401, "UNAUTHENTICATED", "")
 }

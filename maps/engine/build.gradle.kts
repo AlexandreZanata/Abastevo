@@ -7,7 +7,7 @@ plugins {
 }
 
 import java.security.MessageDigest
-val pinnedCandidateRevision = "7ad828883c4aca8a"
+val pinnedCandidateRevision = "dd882eb3e9c715dc"
 val comapsSdkDir = rootProject.extra["comapsSdkDirResolved"] as String
 
 val sdkRoot = file(comapsSdkDir)
@@ -47,14 +47,33 @@ fun verifyCandidateSha256(relativePath: String, expectedSha256: String) {
     }
 }
 
-verifyCandidateSha256("classes.jar", "071120e96b1c27be14d166183dd96b37751119fc4da45c74cb76a3647e0ee66a")
-verifyCandidateSha256("jni/arm64-v8a/liborganicmaps.so", "bb2aed7bdbc26e52fc90d0cfc0cf05e01b2e7aab96119b7f2e1d01533ba1c45b")
-verifyCandidateSha256("jni/armeabi-v7a/liborganicmaps.so", "7d61b573c6a15bcb1bd7de463ec420a02b716f88c872099ff7d8e901f3fba842")
+verifyCandidateSha256("classes.jar", "6ed9e9a3cc1292c5d8ce94120199b82dc3694d1ab77bb94b4727097360899afc")
+verifyCandidateSha256("jni/arm64-v8a/liborganicmaps.so", "906e1f5454422e3c67466cc3d5e17aae5776bf12fee76e51e38d8741bf27ea26")
+verifyCandidateSha256("jni/armeabi-v7a/liborganicmaps.so", "82fc4ceaa62c61861c1e8a1ae50b9a02d7bb9f9eea5640a5ba89b3b5483b2e5c")
 
 android {
     namespace = "app.organicmaps.sdk"
     compileSdk = libs.versions.compileSdk.get().toInt()
+    ndkVersion = "27.0.12077973"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+    // Exercise the SDK under the shipping target, without a legacy-target dialog.
+    testOptions.targetSdk = libs.versions.targetSdk.get().toInt()
+
     defaultConfig {
+        ndk.abiFilters += sdkRoot.resolve("jni").listFiles().orEmpty()
+            .filter { it.resolve("liborganicmaps.so").isFile }
+            .map { it.name }
+            .toSet()
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON", "-DANDROID_STL=c++_static")
+            }
+        }
         minSdk = libs.versions.minSdk.get().toInt()
         consumerProguardFiles("consumer-rules.pro")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

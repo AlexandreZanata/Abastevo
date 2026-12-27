@@ -1,0 +1,20 @@
+<resources>
+    <string name="drive_arrival">预计 %1$s 到达</string>
+    <string name="drive_then">然后 %1$s</string>
+    <string name="drive_previous">上一条路线 · %1$s · %2$s</string>
+    <string name="drive_same">两条路线经过相同的街道</string>
+    <string name="drive_prefer_previous">推荐上一条路线</string>
+    <string name="drive_prefer_current">推荐当前路线</string>
+    <string name="drive_restore">返回上一条路线</string>
+    <string name="drive_avoid_toll">比较避开收费道路的路线</string>
+    <string name="drive_avoid_motorway">比较避开高速公路的路线</string>
+    <string name="drive_now">现在</string>
+    <string name="drive_follow">沿路线行驶</string>
+    <string name="drive_left">左转</string>
+    <string name="drive_right">右转</string>
+    <string name="drive_uturn">掉头</string>
+    <string name="drive_roundabout">在环岛处</string>
+    <string name="drive_exit_left">走左侧出口</string>
+    <string name="drive_exit_right">走右侧出口</string>
+    <string name="drive_straight">直行</string>
+</resources>

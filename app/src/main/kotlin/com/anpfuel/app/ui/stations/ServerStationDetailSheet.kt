@@ -128,6 +128,7 @@ fun ServerStationDetailSheet(
                 )
                 feedbackViewModel.loadFirstPage()
                 feedbackViewModel.loadStats()
+                feedbackViewModel.observeReconnect()
             }
         }
         val context = LocalContext.current

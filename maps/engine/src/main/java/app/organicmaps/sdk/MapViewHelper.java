@@ -26,6 +26,12 @@ public final class MapViewHelper {
 
   public static MapView create(@NonNull Context context, @NonNull LocationHelper helper,
       @Nullable Runnable onRenderingReady, @Nullable Runnable onRenderingInitialized) {
+    return create(context, helper, onRenderingReady, onRenderingInitialized, null);
+  }
+
+  public static MapView create(@NonNull Context context, @NonNull LocationHelper helper,
+      @Nullable Runnable onRenderingReady, @Nullable Runnable onRenderingInitialized,
+      @Nullable Runnable onRenderingFailed) {
     Context host = context;
     while (!(host instanceof LifecycleOwner) && host instanceof ContextWrapper) {
       Context base = ((ContextWrapper) host).getBaseContext();
@@ -35,12 +41,23 @@ public final class MapViewHelper {
     if (!(host instanceof LifecycleOwner)) {
       throw new IllegalArgumentException("Map surface requires an AndroidX lifecycle host");
     }
-    MapView view = new LifecycleMapView(context, (LifecycleOwner) host);
+    LifecycleMapView view = new LifecycleMapView(context, (LifecycleOwner) host);
     view.getMap().setLocationHelper(helper);
+    if (onRenderingFailed != null) {
+      // SDK reports both initial creation and later attachment failures on Main.
+      view.getMap().setCallbackUnsupported(() -> {
+        if (!view.isAttachedToWindow() || view.rejected) return;
+        view.rejected = true;
+        onRenderingFailed.run();
+      });
+    }
     if (onRenderingReady != null) {
       view.getMap().setMapRenderingListener(new MapRenderingListener() {
-        @Override public void onRenderingCreated() { onRenderingReady.run(); }
+        @Override public void onRenderingCreated() {
+          if (!view.rejected) onRenderingReady.run();
+        }
         @Override public void onRenderingRestored() {
+          if (view.rejected) return;
           onRenderingReady.run();
           if (onRenderingInitialized != null) onRenderingInitialized.run();
         }
@@ -48,7 +65,7 @@ public final class MapViewHelper {
           // Native context initialization can finish after onRenderingCreated.
           // Queue through the View so viewport work stays on Android Main.
           view.post(() -> {
-            if (!view.isAttachedToWindow()) return;
+            if (!view.isAttachedToWindow() || view.rejected) return;
             onRenderingReady.run();
             if (onRenderingInitialized != null) onRenderingInitialized.run();
           });
@@ -59,6 +76,7 @@ public final class MapViewHelper {
   }
 
   private static final class LifecycleMapView extends MapView {
+    private boolean rejected;
     private final LifecycleOwner owner;
     private final DefaultLifecycleObserver observer = new DefaultLifecycleObserver() {
       @Override public void onStart(@NonNull LifecycleOwner source) { getMap().onStart(); }

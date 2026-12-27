@@ -241,6 +241,19 @@ an established provider flow that issues a session:
   after deletion at the latest. The queue keeps no account, subject or
   email.
 
+B-BR-EMP-783 and SEC04-D. A pending Android sign-out belongs to the
+displayed owner. If that account changes, skip the pending send and purge,
+close the prompt and reload the current session. Check the expected owner
+under the auth lock before clearing credentials or revoking a session.
+Continue to erase the original owner's local queue before signing out.
+
+BUC-A04. An Android deletion confirmation belongs to the displayed account.
+A change of owner or sign-out invalidates the dialog and any outstanding
+wallet answer. Confirm once. Before issuing a deletion, check the expected
+owner inside the same operation lock as session refresh and deletion. A
+mismatch must never delete or clear the replacement account. Refreshing a
+token for the same account preserves the confirmation.
+
 For account deletion, the iOS client requires a deletion receipt with
 `status: deleted` and `erasure_requested: true` before it confirms the request
 and purges the local owner data. A transport failure keeps local data
@@ -381,6 +394,10 @@ The signed contributor export of BUC-007
 - **EXP-09** Never included: passwords, keys, tokens, codes, salts, hashes,
   provider grants, push tokens, purchase tokens, key fingerprints, private
   object keys, precise location and the data of other people.
+  [Station feedback receipts](../product/community/feedback-delivery.md)
+  are technical retry records. Neither digest nor the optional result ID
+  belongs in the archive. Station ratings and comments remain named in
+  `not_included`.
 - **EXP-10** Each list holds at most 20 000 entries and the document at most
   32 MiB. A list cut by a limit is named in `capped`. Data the document does
   not carry is named in `not_included` and can be asked from support.
@@ -390,6 +407,38 @@ The signed contributor export of BUC-007
   meanwhile, the answer ends shorter than its declared length, so it is never
   taken for a complete document.
 
+### B-BR-EXP-12 / BUC-A04 · Request and save from the account page
+
+The signed-in client checks the latest status without an export ID. A valid
+status or the specific `account.export-not-found` reply confirms availability.
+An absent route, a plain 404 or an unknown reply must never reveal a request
+button. The request is explicit. A pending request can be checked again.
+Failure or expiry permits a new request. A session denial requires a fresh
+account session. Do not retry a write automatically.
+
+Keep each operation, including the system file picker, bound to the account,
+session family and API origin that opened the section. A changed session
+invalidates the result. Check the expected length, 32 MiB limit and SHA-256
+from the ready status against the response headers and actual bytes before
+offering the document. No application cache, notification, analytics or logs
+may contain its contents. The user chooses a destination and controls the
+resulting copy. A saved document may outlive the online copy.
+
+The public site has no signed personal account area. Keep this flow in the
+native apps. The public site should direct owners to their account there when
+the service launches. Do not introduce bearer links, a public file lookup or
+a second sign-in flow on the landing site.
+
 ## Native iOS account data export
 
 The account export uses the active owner, session family and API origin. It gathers the available owner-scoped cloud, subscription, ledger, community, station, privacy and other private projections in one shareable JSON document. Each paginated route uses its server cursor. When a route is unavailable, incomplete or bounded before the end of the data, the export names that section and explains the limit. Fields are allowlisted and authentication credentials, proof material and precise capture data are excluded. The existing local JSON export remains available. The native share interface only receives data after the user requests the export.
+
+### B-BR-A04 / BUC-A04 — Returning after session cleanup
+
+After an expired family leaves storage, access and refresh both refuse with
+`account.session-expired`. Neither grants access. A client can then sign in
+with its saved key, even when that is the only credential. A wrong proof for
+an existing family, a revoked session and a storage error keep their distinct
+verdicts. Before rolling back to an older API, exercise both checks and a
+key-only sign-in against a restored database with a removed family. If the
+older release fails this contract, keep the compatible API and fix forward.

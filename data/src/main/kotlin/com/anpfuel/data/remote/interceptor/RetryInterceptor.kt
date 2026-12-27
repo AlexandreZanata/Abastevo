@@ -1,14 +1,20 @@
 package com.anpfuel.data.remote.interceptor
 
 import com.anpfuel.data.remote.parsePrivacyRetryAfter
+import java.io.EOFException
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.NoRouteToHostException
+import java.net.ProtocolException
+import java.net.SocketException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 import okhttp3.Call
 import okhttp3.Interceptor
+import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
 import okio.BufferedSink
@@ -29,6 +35,7 @@ import okio.BufferedSink
 class RetryInterceptor(
     private val maxRetries: Int = DEFAULT_MAX_RETRIES,
     private val retryableStatuses: Set<Int> = SOURCE_STATUSES,
+    private val recoverDisconnect: Boolean = false,
     private val sleep: (Long) -> Unit = Thread::sleep,
 ) : Interceptor {
 
@@ -38,9 +45,12 @@ class RetryInterceptor(
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val asked = chain.request()
-        val isRead = asked.method in REPEATABLE_METHODS
-        val allowed = if (isRead) maxRetries else 0
-        val request = if (isRead) asked else asked.newBuilder().method(asked.method, asked.body?.let(::SentOnce)).build()
+        val repeatable = asked.repeatableRead()
+        val allowed = if (repeatable) maxRetries else 0
+        val request = if (repeatable) asked else asked.newBuilder()
+            .method(asked.method, asked.body?.let(::SentOnce))
+            .tag(SingleExchange::class.java, SingleExchange())
+            .build()
         val startedNanos = System.nanoTime()
         var retry = 0
         while (true) {
@@ -56,13 +66,26 @@ class RetryInterceptor(
                 throw offline
             } catch (error: IOException) {
                 val wait = backoffMillis(retry)
-                if (retry >= allowed || chain.call().isCanceled() || !fits(chain.call(), startedNanos, wait)) throw error
+                val recover = recoverDisconnect && repeatable && retry == 0 && error.disconnected()
+                if ((!recover && retry >= allowed) || chain.call().isCanceled() || !fits(chain.call(), startedNanos, wait)) throw error
                 wait
             }
             pause(chain.call(), waitMillis)
             retry++
         }
     }
+
+    // Unknown proof headers fail closed. Helpdesk content links carry the capability in the path.
+    private fun Request.repeatableRead(): Boolean =
+        method in REPEATABLE_METHODS && body == null &&
+            !url.encodedPath.startsWith("/v1/helpdesk/") &&
+            headers.names().all { it.lowercase() in READ_HEADERS } &&
+            headers("Accept").none { it.contains("text/event-stream", ignoreCase = true) }
+
+    // OkHttp wraps a peer's EOF before the status line in IOException.
+    private fun IOException.disconnected(): Boolean =
+        this is EOFException || cause is EOFException ||
+            (this is SocketException && this !is ConnectException && this !is NoRouteToHostException)
 
     /** Null when the server asks for a longer wait than a person at the screen can be given. */
     private fun waitMillis(retry: Int, retryAfter: String?): Long? {
@@ -108,6 +131,21 @@ class RetryInterceptor(
         private const val MAX_DOUBLINGS = 2
         private const val CANCEL_CHECK_MILLIS = 50L
 
+        private val READ_HEADERS = setOf(
+            "accept", "accept-language", "cache-control", "if-none-match", "if-range", "range", "user-agent",
+        )
+
+        // OkHttp can follow a 503 with Retry-After: 0 even when connection retries
+        // are disabled. Bodyless signed reads have no RequestBody.isOneShot flag.
+        internal val singleExchangeGuard = Interceptor { chain ->
+            val attempt = chain.request().tag(SingleExchange::class.java)
+            if (attempt != null) {
+                if (attempt.started) throw ProtocolException("request already sent")
+                attempt.started = true
+            }
+            chain.proceed(chain.request())
+        }
+
         private val REPEATABLE_METHODS = setOf("GET", "HEAD")
 
         private val SOURCE_STATUSES = setOf(
@@ -126,7 +164,10 @@ class RetryInterceptor(
     }
 }
 
-/** OkHttp may still try another address before it sends the body, and never sends the body again. */
+/** Each call owns a new tag. Follow-ups on that call run sequentially. */
+private class SingleExchange(var started: Boolean = false)
+
+/** OkHttp cannot automatically replay a write after it starts sending the body. */
 private class SentOnce(private val body: RequestBody) : RequestBody() {
     override fun contentType() = body.contentType()
     override fun contentLength() = body.contentLength()

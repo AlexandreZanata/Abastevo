@@ -69,15 +69,27 @@ The recorded user-approved APK budget remains 80 MiB.
 
 ## Patch reapplication and rollback
 
-The builder accepts only the exact upstream pin. It applies the patch when the
-source is unpatched, accepts it when the reverse check succeeds, and refuses
-patch drift. To roll back the patch without touching unrelated source:
+The builder accepts the pinned source revision and its pinned submodules.
+Use the upstream preparation steps, including the Boost headers and generated
+assets. The host needs a C++20 compiler with UBSan and GNU-compatible linker
+section collection. The builder applies the patches in source-offer order,
+accepts previously applied patches, then independently replays the full stack
+and compares all touched files. To undo the changes in a disposable prepared
+tree, run the following from the Abastevo repository root. Use a fresh tree
+if any check fails.
 
 ```sh
-git -C /data/dev/src/comaps-4587b8ad apply --reverse --check \
-  /data/dev/worktrees/abastevo-map-ev/maps/engine/upstream/ndk-r28-lld.patch
-git -C /data/dev/src/comaps-4587b8ad apply --reverse \
-  /data/dev/worktrees/abastevo-map-ev/maps/engine/upstream/ndk-r28-lld.patch
+(
+  set -eu
+  : "${COMAPS_SOURCE:?Set COMAPS_SOURCE to the isolated SDK checkout}"
+  for change in route-camera-heading guidance-render-queue responsive-startup \
+      explicit-guidance-voice private-diagnostics ndk-r28-lld
+  do
+    patch="$PWD/maps/engine/upstream/$change.patch"
+    git -C "$COMAPS_SOURCE" apply --reverse --check "$patch"
+    git -C "$COMAPS_SOURCE" apply --reverse "$patch"
+  done
+)
 ```
 
 A changed upstream SHA or ABI set invalidates the audit, notices, SBOM and T08
@@ -158,7 +170,7 @@ See MAP-22 evidence for that revision's actual runtime matrix.
 
 ## MAP-23 explicit-guidance revision
 
-The current build input is `7ad828883c4aca8afc46601ea98ed340db5056cbc61df2e1896d8916d98d6837`
+The explicit-guidance input was `7ad828883c4aca8afc46601ea98ed340db5056cbc61df2e1896d8916d98d6837`
 (40,063,612 bytes; `classes.jar`
 `071120e96b1c27be14d166183dd96b37751119fc4da45c74cb76a3647e0ee66a`;
 `arm64-v8a` `bb2aed7bdbc26e52fc90d0cfc0cf05e01b2e7aab96119b7f2e1d01533ba1c45b`;
@@ -169,8 +181,55 @@ longer auto-initializes Android TTS at startup and exposes
 `TtsPlayer.configureNativeNotifications` so the host enables native turn
 instruction text only during explicit foreground guidance. No cloud voice or
 background tracking is added.
-The builder applies all three recorded patches; actual release AARs for both ABIs are
+That builder applied the first three patches; actual release AARs for both ABIs are
 verified/admitted before merge. No resource/endpoint/license gate is bypassed.
 See MAP-23 evidence for this revision's actual runtime matrix; the earlier MAP-14
 comparison and acceptance above describe the prior artifact, not a new clean-clone
 comparison or production certification.
+
+## Responsive startup
+
+The responsive startup build used `b4d8bd3d1506d1a8e4ea7f699aa0c173fad7fd14d9648eb8fa107f9a138db902`
+(40,071,671 bytes; `classes.jar`
+`6ed9e9a3cc1292c5d8ce94120199b82dc3694d1ab77bb94b4727097360899afc`;
+`arm64-v8a` `d9a2fecfbc768742078dd2a8ded522e7e3c15ee6b3069efabdd33eda79a1fbb0`;
+`armeabi-v7a` `4b1bdbe158c0c5250e24ee4489237a8e8b35de1ca2939c08b532a9c900a61613`).
+It preserves the MAP-23 assets, third-party licenses and explicit voice policy.
+The app notice includes the current license alongside the original MIT text.
+The fourth [startup patch](responsive-startup.patch) constructs the framework
+on a worker. Thread checks for objects created in that scope change owner
+exactly once. The Java bridge queues native tasks until UI binding finishes.
+On terminal failure the JNI bridge frees queued and future tasks without invoking them.
+The builder checks ownership, ordering and disposal on the host before compiling each ABI.
+Run the [cold-start scenario](../ROUTING.md#b-br-nav-03--keep-input-responsive-during-a-cold-start)
+in its own app process. A passing build alone does not prove responsiveness
+or production hardware acceptance.
+
+## Guidance render queue
+
+The current build input is `dd882eb3e9c715dc72f7bb545232a5b64479fc66dccd099b728705d0de2cd6e6`
+(40,071,814 bytes). The upstream and submodule pins, `classes.jar`, notices and
+resources are unchanged from responsive startup. Only these two shared
+libraries differ inside the AAR.
+
+- `arm64-v8a` SHA-256 `906e1f5454422e3c67466cc3d5e17aae5776bf12fee76e51e38d8741bf27ea26`
+- `armeabi-v7a` SHA-256 `82fc4ceaa62c61861c1e8a1ae50b9a02d7bb9f9eea5640a5ba89b3b5483b2e5c`
+
+The fifth [patch](guidance-render-queue.patch) bounds the extra work a busy
+frame can perform while following a route. It preserves the order of the
+existing message queue. No new service, library, location source, permission,
+logging or tracking is introduced. The sixth [patch](route-camera-heading.patch) handles coincident points and
+zero distance at a maneuver. It preserves the last heading when neither
+the route geometry nor a GPS bearing can supply a direction.
+
+The builder reconstructs all 16 affected files from the pin and the six
+patches, compares their bytes and runs the same C++ queue contract as [the navigation tests](../test-navigation.sh). Use
+[BUC-NAV-07](../ROUTING.md#buc-nav-07--follow-a-street-through-a-busy-intersection)
+for the Android replay. On a prepared checkout with Boost headers, the
+builder also runs [camera tests](../../../scripts/maps/test-route-camera.sh)
+using the actual CoMaps geometry, both with and without fast math. The
+fourth patch now omits the voice initialization already applied by the third.
+A fresh source tree and a previously prepared one must produce the same
+initialization code. Recheck the
+[release requirements](../../../docs/operations/map-release-review.md)
+against the new artifact before distribution.

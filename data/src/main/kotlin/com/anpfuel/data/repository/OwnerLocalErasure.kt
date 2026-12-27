@@ -33,6 +33,7 @@ class OwnerLocalErasure @Inject constructor(
     private val coinsSnapshots: CoinsSnapshotStore? = null,
     private val coinsExchanges: CoinsExchangeStore? = null,
     private val helpdeskErasure: HelpdeskLocalErasure = HelpdeskLocalErasure {},
+    private val feedback: com.anpfuel.data.local.feedback.StationFeedbackVault? = null,
 ) {
     data class Report(val outboxPurged: Int, val sessionsPurged: Int, val cacheDeleted: Int,val qualityErased:Boolean=true)
 
@@ -50,6 +51,7 @@ class OwnerLocalErasure @Inject constructor(
     suspend fun purgeScope(ownerScope: String): Report {
         if (ownerScope.isBlank()) return Report(0, 0, 0,qualityErased=false)
         val qualityErased=try {quality.eraseOwner(ownerScope)}catch(_:Exception){false}
+        val feedbackErased = try { feedback?.erase(ownerScope) != false } catch (_: Exception) { false }
         runCatching { driverPhotoErasure.clear() }
         runCatching { coinsSnapshots?.clear() }
         runCatching { coinsExchanges?.clear() }
@@ -74,6 +76,6 @@ class OwnerLocalErasure @Inject constructor(
         } catch (_: Exception) {
             0
         }
-        return Report(outboxPurged, sessionsPurged, cacheDeleted,qualityErased)
+        return Report(outboxPurged, sessionsPurged, cacheDeleted, qualityErased && feedbackErased)
     }
 }

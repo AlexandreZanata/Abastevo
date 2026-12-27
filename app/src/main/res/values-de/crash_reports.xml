@@ -1,0 +1,6 @@
+<resources>
+    <string name="crash_consent">Die App wurde unerwartet beendet. App- und Android-Version, Modell, Bildschirmtyp und Aufrufliste (Klassen, Methoden und Zeilen) zur Analyse an Abastevo senden? Ohne Nachrichten und Eingaben. Speicherung für 90 Tage.</string>
+    <string name="crash_send">Senden</string>
+    <string name="crash_discard">Verwerfen</string>
+    <string name="crash_not_sent">Bericht nicht gesendet.</string>
+</resources>

@@ -3,6 +3,16 @@ import XCTest
 @testable import AnpFuelCore
 
 final class ForumJourneysTests: XCTestCase {
+    func testMissingTopicAdviceOnlyBelongsToTopicChanges() {
+        let remove = ForumCommand.removeTopic(topicId: "topic", revision: 2)
+        let comment = ForumCommand.removeComment(commentId: "comment", revision: 2)
+        for status in [403, 404, 409, 429, 503] {
+            let error = SignedTransportError.refused(status: status, code: nil, retryAfterSeconds: nil)
+            XCTAssertEqual(remove.topicUnavailable(after: error), [403, 404].contains(status))
+            XCTAssertFalse(comment.topicUnavailable(after: error))
+        }
+    }
+
     private let postId = "44444444-4444-4444-8444-444444444444"
     private let parentId = "33333333-3333-4333-8333-333333333333"
     private let replyId = "55555555-5555-4555-8555-555555555555"

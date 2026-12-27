@@ -20,6 +20,8 @@ on:
       - 'backend/internal/platform/legalterms/text/**'
       - '!contracts/openapi/**'
       - '!*.md'
+      # Compare the manifest's foreground services with the Play inventory.
+      - 'docs/store/**'
       - '!.github/workflows/backend.yml'
 
 permissions:

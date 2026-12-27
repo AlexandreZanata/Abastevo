@@ -1,0 +1,8 @@
+<resources>
+    <string name="enterprise_unread_total">Sin leer · %1$s</string>
+    <string name="enterprise_returns_title">Devueltos a mí</string>
+    <string name="enterprise_return_open">Abrir registro devuelto</string>
+    <string name="enterprise_returns_empty">Ya no hay registros devueltos que coincidan.</string>
+    <string name="enterprise_returns_copy">Consulta tus avisos de empresa y los registros que te han devuelto.</string>
+    <string name="enterprise_returns_more">Ver más registros devueltos</string>
+</resources>

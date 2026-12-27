@@ -2,6 +2,7 @@ package com.anpfuel.application.usecase.sync
 
 import com.anpfuel.application.error.AppError
 import com.anpfuel.application.error.AppErrorResolver
+import com.anpfuel.application.sync.SyncExecutionLock
 import com.anpfuel.domain.event.DomainEvent
 import com.anpfuel.domain.event.PriceTableDownloaded
 import com.anpfuel.domain.event.PriceTableImported
@@ -17,12 +18,14 @@ import com.anpfuel.domain.repository.PriceTableSyncGateway
 import com.anpfuel.domain.repository.SyncJobRepository
 import com.anpfuel.domain.repository.UserPreferencesRepository
 import com.anpfuel.domain.rule.ActiveSurveyWeekRule
-import com.anpfuel.domain.rule.SyncJobConcurrencyRule
 import com.anpfuel.domain.state.SyncJobState
 import com.anpfuel.domain.valueobject.BrazilianState
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * UC-007 subset — On-demand station detail download for a municipality and survey week.
@@ -40,18 +43,17 @@ class DownloadStationDetailUseCase(
     private val priceTableSyncGateway: PriceTableSyncGateway,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val eventPublisher: DomainEventPublisher,
+    private val syncExecutionLock: SyncExecutionLock,
 ) {
 
     suspend operator fun invoke(
         state: BrazilianState,
         municipality: String,
         surveyWeek: SurveyWeek? = null,
-    ): DownloadStationDetailResult {
+    ): DownloadStationDetailResult = syncExecutionLock.withJob(syncJobRepository) {
         val events = mutableListOf<DomainEvent>()
         val normalizedMunicipality = municipality.trim()
         require(normalizedMunicipality.isNotBlank()) { "Municipality must not be blank" }
-
-        prepareForSync()
 
         val resolvedSurveyWeek = surveyWeek ?: resolveDisplaySurveyWeek()
         val stationDetailRequested = StationDetailRequested.create(
@@ -66,9 +68,11 @@ class DownloadStationDetailUseCase(
 
         transitionTo(SyncJobState.DISCOVERING)
 
-        return try {
+        try {
             val stationTable = findStationTableForWeek(resolvedSurveyWeek)
             syncStationTable(stationTable, events)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: DomainException) {
             throw error
         } catch (error: Throwable) {
@@ -83,13 +87,14 @@ class DownloadStationDetailUseCase(
         val stationDetailRequested = events.filterIsInstance<StationDetailRequested>().single()
 
         transitionTo(SyncJobState.DOWNLOADING)
-        val downloaded = priceTableSyncGateway.downloadPriceTable(stationTable)
-        priceTableRepository.saveDiscoveredPriceTable(downloaded)
+        val downloaded = priceTableSyncGateway.downloadMatchingTable(stationTable)
         publishDownloaded(downloaded, events)
 
         transitionTo(SyncJobState.PARSING)
         transitionTo(SyncJobState.IMPORTING)
         val payload = priceTableSyncGateway.importStationDetail(downloaded)
+        currentCoroutineContext().ensureActive()
+        priceTableRepository.recordConfirmedImport(downloaded, payload)
         publishImported(payload, events)
 
         return completeDownload(
@@ -180,17 +185,6 @@ class DownloadStationDetailUseCase(
         val event = PriceTableImported.create(payload = payload)
         events += event
         eventPublisher.publish(event)
-    }
-
-    private suspend fun prepareForSync() {
-        val current = syncJobRepository.getCurrentState()
-        val recovered = SyncJobConcurrencyRule.recoverOrphanedActiveState(current)
-        if (recovered != current) {
-            syncJobRepository.saveState(recovered)
-        } else if (current.isTerminal) {
-            transitionTo(SyncJobState.IDLE)
-        }
-        SyncJobConcurrencyRule.validateCanStartSync(syncJobRepository.getCurrentState())
     }
 
     private suspend fun resolveDisplaySurveyWeek(): SurveyWeek {

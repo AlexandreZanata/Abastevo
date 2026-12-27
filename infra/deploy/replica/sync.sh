@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Copies the files of the primary server to this one. Runs on the follower as
-# root every two minutes (abastevo-sync.timer); on the primary it does nothing.
+# root every two minutes (abastevo-sync.timer). On the primary the optional
+# archive publisher runs at idle priority, outside the request and refresh paths.
 #
 #   sync.sh          release state and private photos; the rest once a day
 #   sync.sh --all    everything now, with the portal (before a planned change of the primary)
@@ -18,6 +19,15 @@ set -euo pipefail
 umask 022
 mode=${1:-}; [ -z "$mode" ] || [ "$mode" = --all ] || { echo "usage: sync.sh [--all]" >&2; exit 64; }
 exec 9>"${SYNC_LOCK:-/run/abastevo-sync.lock}"; flock -n 9 || { echo "sync: another copy runs"; [ -z "$mode" ]; exit; }
+if [ "${COPY_PORTAL_ARCHIVE:-no}" = yes ]; then
+  [ "${COPY_PORTAL:-no}" != yes ] || { echo "sync: choose one portal copy mode" >&2; exit 64; }
+  if grep -qx 'ABASTEVO_ROLE=primary' "$AGENT_ENV"; then
+    owner=${PORTAL_OWNER:-65532}
+    installed=$(jq -er '.sha | select(test("^[0-9a-f]{40}$"))' "${DEPLOYED_STATE:-/var/lib/abastevo-deploy/current.json}")
+    exec ionice -c3 nice -n 19 setpriv --reuid="$owner" --regid="$owner" --clear-groups \
+      "${PORTAL_RELEASE_BIN:-/usr/local/sbin/portalrelease}" pack --root "$FILES_ROOT/enterprise/portal" --deployment "$installed"
+  fi
+fi
 grep -qx 'ABASTEVO_ROLE=follower' "$AGENT_ENV" || { echo "sync: this server is not the follower"; exit 0; }
 mkdir -p "$SYNC_STATE" "$FILES_ROOT"
 tmp=$(mktemp -d "$FILES_ROOT/.sync.XXXXXX"); sha=""; ok=false
@@ -58,9 +68,51 @@ photos() {
   pull "$MEDIA/" "$MEDIA/" --delete --filter='hide /*/helpdesk/' --filter='hide /*/helpdesk-q/'
 }
 
+# Store a single compressed release. Never expand it or trust this timer run
+# as evidence that no later withdrawal occurred on the primary.
+portal_archive() {
+  local root=enterprise/portal cache="$FILES_ROOT/enterprise/portal/follower" owner=${PORTAL_OWNER:-65532}
+  local work=${tmp#"$FILES_ROOT"/} content digest length state
+  local flags=(--no-links --no-devices --no-specials)
+  install -d -o "$owner" -g "$owner" -m 700 "$FILES_ROOT/$root" "$cache"
+  if [ "$(jq -r .sha "${DEPLOYED_STATE:-/var/lib/abastevo-deploy/current.json}" 2>/dev/null || true)" != "$sha" ]; then
+    rm -f "$cache/receipt.json"
+    echo "sync: the portal archive waits for release $sha"
+    return 0
+  fi
+  # A failed attempt must not leave a stale receipt next to unrelated bytes.
+  if [ -f "$cache/receipt.json" ]; then mv -T "$cache/receipt.json" "$tmp/last"; fi
+  pull "$root/follower/receipt.json" "$work/receipt" "${flags[@]}"
+  pull "$root/state.json" "$work/portal-state" "${flags[@]}"
+  state=$(sha256sum "$tmp/portal-state")
+  content=$(jq -er --arg sha "$sha" --arg state "sha256:${state%% *}" '
+    select(.deployment == $sha and .state_sha256 == $state) |
+    .content_sha256 | select(test("^sha256:[0-9a-f]{64}$"))' "$tmp/receipt")
+  digest=$(jq -er '.archive_sha256 | select(test("^sha256:[0-9a-f]{64}$"))' "$tmp/receipt")
+  length=$(jq -er '.bytes | select(type == "number" and . > 0)' "$tmp/receipt")
+  [ "$(pointer "$root/current")" = "releases/${content#sha256:}" ] || return 1
+  if cmp -s "$tmp/last" "$tmp/receipt" && [ -f "$cache/release.tar.gz" ] &&
+      [ "$(stat -c %s "$cache/release.tar.gz")" = "$length" ]; then
+    mv -T "$tmp/last" "$cache/receipt.json"
+    return 0
+  fi
+  pull "$root/follower/release.tar.gz" "$work/package" "${flags[@]}"
+  [ "$(stat -c %s "$tmp/package")" = "$length" ] || return 1
+  [ "$(sha256sum "$tmp/package" | cut -d' ' -f1)" = "${digest#sha256:}" ] || return 1
+  pull "$root/follower/receipt.json" "$work/after" "${flags[@]}"
+  pull "$root/state.json" "$work/state-after" "${flags[@]}"
+  cmp -s "$tmp/receipt" "$tmp/after" && cmp -s "$tmp/portal-state" "$tmp/state-after" &&
+    [ "$(pointer "$root/current")" = "releases/${content#sha256:}" ] || return 1
+  chmod 600 "$tmp/package" "$tmp/receipt"
+  chown "$owner:$owner" "$tmp/package" "$tmp/receipt"
+  mv -T "$tmp/package" "$cache/release.tar.gz"
+  mv -T "$tmp/receipt" "$cache/receipt.json"
+  echo "sync: cold portal archive received"
+}
+
 portal() {
   local root=enterprise/portal here="$FILES_ROOT/enterprise/portal" target retained name
-  target=$(pointer $root/current)
+  target=$(pointer "$root/current")
   [[ $target =~ ^releases/[0-9a-f]{64}$ ]] || { echo "sync: unexpected portal pointer" >&2; return 1; }
   [ "$(readlink "$here/current" 2>/dev/null || true)" != "$target" ] || return 0
   if [ "$mode" != --all ] && [ "${COPY_PORTAL:-no}" != yes ]; then
@@ -81,10 +133,10 @@ portal() {
   if [ ! -d "$here/releases/$name" ]; then
     pull "$root/$target/" "$root/releases/.sync-$name/"
     # The primary may have withdrawn it meanwhile: only a pointer that still names it is followed.
-    [ "$(pointer $root/current)" = "$target" ] || { rm -rf "$here/releases/.sync-$name"; echo "sync: the portal changed during the copy; run again"; [ "$mode" != --all ]; return; }
+    [ "$(pointer "$root/current")" = "$target" ] || { rm -rf "$here/releases/.sync-$name"; echo "sync: the portal changed during the copy; run again"; [ "$mode" != --all ]; return; }
     mv "$here/releases/.sync-$name" "$here/releases/$name"
   fi
-  retained=$(pointer $root/retained || true)
+  retained=$(pointer "$root/retained" || true)
   if [[ $retained =~ ^retained-generations/[A-Za-z0-9-]+$ ]]; then
     pull "$root/$retained/" "$root/$retained/"
     switch "$here/retained" "$retained"
@@ -128,6 +180,16 @@ daily() {
 
 release_state
 photos
-portal
-daily
+if [ "${COPY_PORTAL_ARCHIVE:-no}" = yes ] && [ "$mode" != --all ]; then
+  # --all may have prepared a full copy ahead of a planned switch. Keep
+  # retiring that copy as before if it ceases to be current.
+  if [ -L "$FILES_ROOT/enterprise/portal/current" ] || [ -e "$FILES_ROOT/enterprise/portal/state.json" ]; then
+    portal
+  fi
+  daily
+  portal_archive
+else
+  portal
+  daily
+fi
 ok=true

@@ -180,6 +180,15 @@ extension IosDeviceProofSigner: DeviceProofSigning, @unchecked Sendable {}
 public protocol SignedSessionSource: Sendable {
     func currentAccountId() -> String?
     func liveSession() async -> PortableAuth.Session?
+    /// Preserve renewal failures for private operations. Nil means a sign-in is needed.
+    func renewedSession(rejectedAccess: String?) async throws -> PortableAuth.Session?
+}
+
+extension SignedSessionSource {
+    public func renewedSession(rejectedAccess: String?) async throws -> PortableAuth.Session? {
+        guard rejectedAccess == nil else { return nil }
+        return await liveSession()
+    }
 }
 
 /// One HTTP exchange. Implementations never follow redirects for signed requests.
@@ -230,7 +239,37 @@ public final class UrlSessionSignedExchange: SignedHttpExchange, @unchecked Send
         self.session = URLSession(configuration: config)
     }
 
+    /// This endpoint may return 32 MiB, so limit the stream before buffering the body.
+    private func archiveResponse(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let config = session.configuration
+        config.timeoutIntervalForRequest = 120
+        config.timeoutIntervalForResource = 900
+        let transfer = URLSession(configuration: config)
+        defer { transfer.invalidateAndCancel() }
+        let (stream, response) = try await transfer.bytes(for: request, delegate: RedirectRefusal())
+        guard let http = response as? HTTPURLResponse, http.url == request.url else {
+            throw SignedTransportError.invalidResponse
+        }
+        let limit = http.statusCode == 200 ? AccountArchiveTicket.maximumBytes : SignedRequestTransport.maxResponseBytes
+        guard http.expectedContentLength <= Int64(limit) else { throw SignedTransportError.oversizedResponse }
+        return try await (Self.collectArchive(stream, limit: limit), http)
+    }
+
+    static func collectArchive<Bytes: AsyncSequence>(_ stream: Bytes, limit: Int) async throws -> Data
+        where Bytes.Element == UInt8 {
+        var body = Data()
+        for try await byte in stream {
+            guard body.count < limit else { throw SignedTransportError.oversizedResponse }
+            body.append(byte)
+        }
+        try Task.checkCancellation()
+        return body
+    }
+
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        if request.httpMethod == "POST", request.url?.path == AccountArchiveTicket.downloadPath {
+            return try await archiveResponse(request)
+        }
         let (data, response) = try await session.data(for: request, delegate: RedirectRefusal())
         guard let http = response as? HTTPURLResponse else {
             throw SignedTransportError.invalidResponse
@@ -551,6 +590,26 @@ public actor SignedRequestTransport {
         return response
     }
 
+    /// Only a ready account archive may exceed the ordinary response limit.
+    func downloadArchive(_ ticket: AccountArchiveTicket, body: Data) async throws -> Data {
+        let scope = ticket.scope
+        guard origin == scope.origin, authority != nil,
+              (1...AccountArchiveTicket.maximumBytes).contains(ticket.size) else { throw SignedTransportError.invalidRequest }
+        try await requireSessionFamily(scope.sessionFamilyId, ownerScope: scope.ownerScope)
+        let response: SignedHttpResponse
+        do {
+            response = try await send(
+                method: "POST", path: AccountArchiveTicket.downloadPath, query: "", body: body,
+                headers: ["Accept-Encoding": "identity"], archive: ticket
+            )
+        } catch {
+            try await requireSessionFamily(scope.sessionFamilyId, ownerScope: scope.ownerScope)
+            throw error
+        }
+        try await requireSessionFamily(scope.sessionFamilyId, ownerScope: scope.ownerScope)
+        return response.body
+    }
+
     // MARK: - Identity ceremonies
 
     private func requestChallenge(fingerprint: String, purpose: String) async throws -> IdentityChallenge {
@@ -643,6 +702,7 @@ public actor SignedRequestTransport {
         query: String,
         body: Data?,
         headers: [String: String],
+        archive: AccountArchiveTicket? = nil,
         reportsUncertainDelivery: Bool = false
     ) async throws -> SignedHttpResponse {
         var text = origin + path
@@ -673,7 +733,14 @@ public actor SignedRequestTransport {
             throw SignedTransportError.offline
         }
         let (data, http) = result
-        if data.count > Self.maxResponseBytes {
+        if let archive, (200..<300).contains(http.statusCode) {
+            guard http.statusCode == 200, http.mimeType?.lowercased() == "application/json",
+                  http.value(forHTTPHeaderField: "Content-Length") == String(archive.size),
+                  http.value(forHTTPHeaderField: "X-Content-SHA256") == archive.digest,
+                  data.count == archive.size, AnpDigest.sha256Hex(data) == archive.digest else {
+                throw SignedTransportError.invalidResponse
+            }
+        } else if data.count > Self.maxResponseBytes {
             throw SignedTransportError.oversizedResponse
         }
         guard http.statusCode >= 200 && http.statusCode < 300 else {

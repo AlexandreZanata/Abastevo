@@ -278,7 +278,21 @@ final class ContributionFlowModel: ObservableObject {
 
     // MARK: Photo
 
-    func cameraRefused() { stationProblem = String(localized: "android.capture_authorization_required") }
+    func cameraRefused(_ reason: PhotoCaptureRefusal) -> String {
+        let message: String
+        switch reason {
+        case .disabled: message = String(localized: "android.capture_disabled")
+        case .policyUnavailable: message = String(localized: "android.capture_policy_unavailable")
+        case .authorizationRequired: message = String(localized: "android.capture_authorization_required")
+        }
+        stationProblem = message
+        return message
+    }
+
+    func requestStation() {
+        guard target == nil else { return }
+        stationProblem = String(localized: "android.capture_pick_station")
+    }
 
     func typePrices() {
         guard target != nil, !isReviewing else { return }
@@ -292,8 +306,9 @@ final class ContributionFlowModel: ObservableObject {
 
     #if os(iOS) && canImport(AVFoundation) && canImport(Vision)
     func accept(_ shot: BoardShot, for station: StationRecord) {
-        guard target?.id == station.id, shot.origin == host.snapshot.apiEnvironment.origin,
-              shot.owner == identity.signedTransport.ownerScope() else { return }
+        guard shot.origin == host.snapshot.apiEnvironment.origin, shot.owner == identity.signedTransport.ownerScope() else { return }
+        guard target?.id == station.id else { return requestStation() }
+        stationProblem = nil
         var replacement: Evidence?
         if let grant = shot.grant {
             guard let owner = shot.owner, grant.admits(stationId: station.id, capturedAtMillis: shot.takenAt) else { return }
@@ -318,7 +333,8 @@ final class ContributionFlowModel: ObservableObject {
 
     /// A gallery photo is read on this device only.
     func openLocal(_ load: @escaping () async -> CGImage?) {
-        guard target != nil, recoveredDraft == nil else { return }
+        guard target != nil else { return requestStation() }
+        guard recoveredDraft == nil else { return }
         let token = beginReading()
         Task {
             let image = await load()
@@ -457,7 +473,8 @@ final class ContributionFlowModel: ObservableObject {
     // MARK: Send
 
     func send() {
-        guard canSend, let target else { return }
+        guard let target else { return requestStation() }
+        guard canSend else { return }
         guard review.check(), let amounts = review.prices(condition: condition) else {
             problem = String(localized: "android.capture_fix_marked_price")
             IosHaptics.warning()
@@ -507,8 +524,9 @@ final class ContributionFlowModel: ObservableObject {
     }
 
     func discardRecovery() {
-        if let recovery, !identity.discardCapture(recovery.id) {
-            stationProblem = String(localized: "capture.recover_unavailable")
+        if let recovery {
+            stationProblem = identity.discardCapture(recovery.id)
+                ? String(localized: "android.capture_cancelled") : String(localized: "capture.recover_unavailable")
         }
         recovery = nil
         appear()

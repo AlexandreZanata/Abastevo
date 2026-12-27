@@ -222,4 +222,27 @@ class SubmitFeedbackUseCaseTest {
         val view = FeedbackCommentView("c-1", "alias-1", "s-1", "GASOLINE", "", 0, "text", 1, 1L, 1L)
         assertEquals(0, view.depth)
     }
+
+    @Test fun `only three validated station writes enter durable delivery and never also hit legacy routes`() = runTest {
+        val (flags, gateway, outbox) = setup()
+        val seen = mutableListOf<StationFeedbackCommand>()
+        val useCase = SubmitFeedbackUseCase(flags, gateway, outbox, StationFeedbackDelivery { account, command ->
+            assertEquals("acc-1", account)
+            seen += command
+            FeedbackWriteOutcome.Queued(com.anpfuel.domain.repository.PendingFeedbackOp(command.id, command.kind.name, "", true))
+        })
+        fun id() = java.util.UUID.randomUUID().toString()
+        assertTrue(useCase.comment("acc-1", id(), "GASOLINE", "text", id()) is FeedbackWriteOutcome.Queued)
+        val op = id()
+        useCase.vote("acc-1", id(), "VALID", op, 9)
+        useCase.report("acc-1", id(), "spam", id(), 5)
+        assertEquals(listOf(0, 9, 5), seen.map { it.revision })
+        assertEquals(op, seen[1].id)
+        assertEquals(listOf("text", "VALID", "spam"), seen.map { it.value })
+        assertTrue(useCase.vote("acc-1", id(), "VALID", id()) is FeedbackWriteOutcome.Rejected)
+        assertTrue(useCase.report("acc-1", id(), "spam", id()) is FeedbackWriteOutcome.Rejected)
+        assertEquals(3, seen.size)
+        assertEquals(0, gateway.calls)
+        assertTrue(outbox.pending().isEmpty())
+    }
 }

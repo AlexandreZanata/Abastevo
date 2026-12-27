@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_assistant_title">Ask AI</string>
+    <string name="map_assistant_ask">Question</string>
+    <string name="map_assistant_find">Find on map</string>
+    <string name="map_assistant_open">Open now</string>
+    <string name="map_assistant_break">Rest stop</string>
+    <string name="map_assistant_city">Include map city once · %1$s</string>
+    <string name="map_assistant_gas">Suggest one gas station.</string>
+    <string name="map_assistant_ev">Suggest one EV charging station.</string>
+    <string name="map_assistant_when">Check if it is open now.</string>
+    <string name="map_assistant_amenities">Look for restrooms and a shop.</string>
+    <string name="map_assistant_location">City: %1$s, Brazil.</string>
+    <string name="map_assistant_no_location">Ask me for the city first.</string>
+    <string name="map_assistant_format">Use reliable sources. Reply with one line only, in the format ABAST: place name</string>
+    <string name="map_assistant_preview">Message preview</string>
+    <string name="map_assistant_privacy">Only this text is shared. The receiving app may keep it. Other apps may read copied text.</string>
+    <string name="map_assistant_other">Other app</string>
+    <string name="map_assistant_share">Share</string>
+    <string name="map_assistant_copy">Copy</string>
+    <string name="map_assistant_failed">This app could not open the message. Choose another or copy it.</string>
+    <string name="map_assistant_copied">Copied</string>
+    <string name="map_assistant_copy_failed">Could not copy. Try sharing instead.</string>
+    <string name="map_assistant_reply">Paste the ABAST line or type a name. Check the address before routing. AI can make mistakes.</string>
+    <string name="map_assistant_name">Place name</string>
+    <string name="map_assistant_lookup">Search loaded pins</string>
+    <string name="map_assistant_invalid">Use only a name or ABAST: name on one line, up to 80 characters. No links or coordinates.</string>
+    <string name="map_assistant_empty">No match on this map. Check the name, filters or map area.</string>
+    <string name="map_assistant_show">Show on map</string>
+    <string name="map_assistant_chatgpt">ChatGPT</string>
+    <string name="map_assistant_gemini">Gemini</string>
+    <string name="map_assistant_claude">Claude</string>
+</resources>

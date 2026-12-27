@@ -393,6 +393,9 @@ const templates = `
   {{template "summary" .Summary}}
   {{with .Detour}}<p><a class="sample-link" href="{{.Href}}">{{.Label}}</a></p>{{end}}
   {{template "comparison" .Comparison}}{{with .Trend}}{{template "trend" .}}{{end}}
+  {{with .CityHistory}}<details><summary>Histórico mensal na cidade</summary>
+  <p>Fonte: ANP. Cálculo Abastevo com todos os postos pesquisados na cidade. A amostra pode mudar a cada semana.</p>
+  {{template "historyMonths" .}}</details>{{end}}
   {{if .Stations}}<h2>Postos com preço nesta pesquisa</h2>
   <p class="muted">{{.StationsTotal}} {{plural .StationsTotal "posto" "postos"}} na amostra.{{if gt .StationsTotal (len .Stations)}} Exibindo {{len .Stations}} de {{.StationsTotal}} postos, pelos menores preços.{{end}}</p>
   <div class="table-wrap"><table>

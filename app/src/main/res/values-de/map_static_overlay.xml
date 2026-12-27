@@ -1,0 +1,5 @@
+<resources>
+    <string name="map_pins_edition">Tankstellenkarte · %1$s · ANP, IBGE, © OpenStreetMap (ODbL)</string>
+    <string name="map_pins_offline">Offline-Tankstellenkarte · %1$s · ANP, IBGE, © OpenStreetMap (ODbL)</string>
+    <string name="map_pins_unavailable">Keine Tankstellenkarte für diesen Bundesstaat verfügbar.</string>
+</resources>

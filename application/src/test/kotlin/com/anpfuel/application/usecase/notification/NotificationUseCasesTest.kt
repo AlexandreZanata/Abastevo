@@ -7,6 +7,7 @@ import com.anpfuel.domain.notification.AccountNotificationCache
 import com.anpfuel.domain.notification.AccountNotificationGateway
 import com.anpfuel.domain.notification.AccountNotificationPage
 import com.anpfuel.domain.notification.AccountNotificationShownStore
+import com.anpfuel.domain.notification.NotificationOwner
 import com.anpfuel.domain.notification.AppNotification
 import com.anpfuel.domain.notification.AppNotificationContent
 import com.anpfuel.domain.notification.AppNotificationSource
@@ -44,11 +45,22 @@ class NotificationUseCasesTest {
         override suspend fun markAllRead() { items.replaceAll { it.copy(read = true) } }
     }
 
-    private class MemoryCache : AccountNotificationCache {
+    private val owner = NotificationOwner("synthetic-family")
+    private class MemoryCache(var owner: NotificationOwner?) : AccountNotificationCache {
         var items = listOf<AppNotification>()
-        override suspend fun load() = items
-        override suspend fun save(items: List<AppNotification>) { this.items = items }
-        override suspend fun clear() { items = emptyList() }
+        override suspend fun currentOwner(): NotificationOwner? {
+            if (owner == null) items = emptyList()
+            return owner
+        }
+        override suspend fun load(owner: NotificationOwner) = if (this.owner == owner) items else emptyList()
+        override suspend fun save(owner: NotificationOwner, items: List<AppNotification>): List<AppNotification>? {
+            if (this.owner != owner) return null
+            this.items = items
+            return items
+        }
+        override suspend fun mark(owner: NotificationOwner, ids: Set<String>?) {
+            if (this.owner == owner) items = items.map { if (ids == null || it.id in ids) it.copy(read = true) else it }
+        }
     }
 
     private fun account(id: String, at: Long, read: Boolean = false) = AppNotification(
@@ -60,12 +72,12 @@ class NotificationUseCasesTest {
 
     private val gateway = mockk<AccountNotificationGateway>(relaxed = true)
     private val inbox = MemoryInbox()
-    private val cache = MemoryCache()
+    private val cache = MemoryCache(owner)
 
     @Test
     fun `feed merges a fresh account page with local alerts and caches the page`() = runTest {
         inbox.add(local("l1", 20))
-        coEvery { gateway.list(any(), any()) } returns AccountNotificationPage(listOf(account("a1", 30), account("a2", 10, read = true)), null, 1)
+        coEvery { gateway.list(any(), any()) } returns AccountNotificationPage(owner, listOf(account("a1", 30), account("a2", 10, read = true)), null, 1)
 
         val feed = LoadNotificationsUseCase(inbox, gateway, cache)()
 
@@ -77,6 +89,7 @@ class NotificationUseCasesTest {
 
     @Test
     fun `signed out shows only local alerts and drops the cached page`() = runTest {
+        cache.owner = null
         cache.items = listOf(account("old", 1))
         inbox.add(local("l1", 20))
         coEvery { gateway.list(any(), any()) } returns null
@@ -119,20 +132,20 @@ class NotificationUseCasesTest {
         cache.items = listOf(account("a1", 30))
         val mark = MarkNotificationsReadUseCase(inbox, gateway, cache)
 
-        mark.mark(listOf(local("l1", 20), account("a1", 30), account("done", 1, read = true)))
+        mark.mark(listOf(local("l1", 20), account("a1", 30), account("done", 1, read = true)), owner)
 
         assertTrue(inbox.items.single().read)
         assertTrue(cache.items.single().read)
-        coVerify(exactly = 1) { gateway.markRead(setOf("a1")) }
+        coVerify(exactly = 1) { gateway.markRead(owner, setOf("a1")) }
     }
 
     @Test
     fun `mark all skips the server when no account item is listed`() = runTest {
         inbox.add(local("l1", 20))
-        MarkNotificationsReadUseCase(inbox, gateway, cache).markAll(hasAccountItems = false)
+        MarkNotificationsReadUseCase(inbox, gateway, cache).markAll(hasAccountItems = false, owner = null)
 
         assertTrue(inbox.items.single().read)
-        coVerify(exactly = 0) { gateway.markAllRead() }
+        coVerify(exactly = 0) { gateway.markAllRead(any()) }
     }
 
     @Test
@@ -140,17 +153,17 @@ class NotificationUseCasesTest {
         val poster = mockk<SystemNotificationPoster>(relaxed = true)
         every { poster.canPost() } returns true
         val shown = mockk<AccountNotificationShownStore>(relaxed = true)
-        coEvery { shown.shownIds() } returns setOf("a1")
+        coEvery { shown.shownIds(owner) } returns setOf("a1")
         coEvery { gateway.list(any(), any()) } returns AccountNotificationPage(
-            listOf(account("a1", 9), account("a2", 8), account("a3", 7, read = true)), null, 2,
+            owner, listOf(account("a1", 9), account("a2", 8), account("a3", 7, read = true)), null, 2,
         )
 
         val posted = SyncAccountNotificationsUseCase(gateway, cache, shown, poster)()
 
         assertEquals(1, posted)
-        coVerify(exactly = 1) { poster.postAccount(match { it.id == "a2" }) }
-        coVerify(exactly = 0) { poster.postAccountSummary(any()) }
-        coVerify { shown.remember(listOf("a1", "a2")) }
+        coVerify(exactly = 1) { poster.postAccount(owner, match { it.id == "a2" }) }
+        coVerify(exactly = 0) { poster.postAccountSummary(any(), any()) }
+        coVerify { shown.remember(owner, listOf("a1", "a2")) }
     }
 
     @Test
@@ -158,12 +171,59 @@ class NotificationUseCasesTest {
         val poster = mockk<SystemNotificationPoster>(relaxed = true)
         every { poster.canPost() } returns false
         val shown = mockk<AccountNotificationShownStore>(relaxed = true)
-        coEvery { gateway.list(any(), any()) } returns AccountNotificationPage(listOf(account("a1", 9)), null, 1)
+        coEvery { gateway.list(any(), any()) } returns AccountNotificationPage(owner, listOf(account("a1", 9)), null, 1)
 
         assertEquals(0, SyncAccountNotificationsUseCase(gateway, cache, shown, poster)())
         coEvery { gateway.list(any(), any()) } returns null
         assertEquals(0, SyncAccountNotificationsUseCase(gateway, cache, shown, poster)())
-        coVerify(exactly = 0) { poster.postAccount(any()) }
+        coVerify(exactly = 0) { poster.postAccount(any(), any()) }
+    }
+
+    @Test
+    fun retainedPageAndWorkerDeliveryFollowTheCurrentSession() = runTest {
+        val previous = NotificationOwner("previous")
+        val poster = mockk<SystemNotificationPoster>(relaxed = true)
+        val shown = mockk<AccountNotificationShownStore>(relaxed = true)
+        every { poster.canPost() } returns true
+        cache.items = listOf(account("current", 7))
+        coEvery { gateway.list(any(), any()) } returns AccountNotificationPage(previous, listOf(account("other", 9)), null, 1)
+
+        val feed = LoadNotificationsUseCase(inbox, gateway, cache)()
+        assertEquals(AccountFeedState.NOT_REFRESHED, feed.accountState)
+        assertEquals(owner, feed.owner)
+        assertEquals(listOf("current"), feed.items.map { it.id })
+        assertEquals(0, SyncAccountNotificationsUseCase(gateway, cache, shown, poster)())
+        coVerify(exactly = 0) { poster.postAccount(any(), any()) }
+        coVerify(exactly = 0) { shown.remember(any(), any()) }
+    }
+
+    @Test
+    fun onlyCurrentReadCommandsReachTheAccountAndLocalReadsStayLocal() = runTest {
+        val previous = NotificationOwner("previous")
+        inbox.add(local("device", 2))
+        cache.items = listOf(account("current", 1))
+        val mark = MarkNotificationsReadUseCase(inbox, gateway, cache)
+        assertTrue(runCatching { mark.mark(listOf(account("other", 3)), previous) }.isFailure)
+        assertTrue(runCatching { mark.markAll(true, previous) }.isFailure)
+        assertTrue(inbox.items.single().read)
+        assertTrue(!cache.items.single().read)
+        coVerify(exactly = 0) { gateway.markRead(any(), any()) }
+        coVerify(exactly = 0) { gateway.markAllRead(any()) }
+        mark.markAll(true, owner)
+        coVerify(exactly = 1) { gateway.markAllRead(owner) }
+        assertTrue(cache.items.single().read)
+    }
+
+    @Test
+    fun aSessionChangeWhileSelectingNoticesCompletesTheWorkerWithoutPosting() = runTest {
+        val poster = mockk<SystemNotificationPoster>(relaxed = true)
+        val shown = mockk<AccountNotificationShownStore>(relaxed = true)
+        every { poster.canPost() } returns true
+        coEvery { gateway.list(any(), any()) } returns AccountNotificationPage(owner, listOf(account("a", 3)), null, 1)
+        coEvery { shown.shownIds(owner) } coAnswers { cache.owner = null; emptySet() }
+        assertEquals(0, SyncAccountNotificationsUseCase(gateway, cache, shown, poster)())
+        coVerify(exactly = 0) { poster.postAccount(any(), any()) }
+        coVerify(exactly = 0) { shown.remember(any(), any()) }
     }
 
     // B-BR-NOTIF-05 weekly local alerts ---------------------------------------------------

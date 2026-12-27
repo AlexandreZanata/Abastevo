@@ -52,6 +52,22 @@ public struct EnterpriseContextDetail: Equatable, Sendable {
     public let panelGuide: EnterprisePanelGuide?
 }
 
+/// A lost reply leaves only one safe retry. The code itself stays in the visit and out of the operation.
+public struct EnterpriseInvitationDecision: Equatable, Sendable {
+    public let accept: Bool
+    public let operationId: String
+
+    public init?(accept: Bool, retrying pending: Self?) {
+        if let pending {
+            guard pending.accept == accept else { return nil }
+            self = pending
+        } else {
+            self.accept = accept
+            operationId = EnterpriseValues.newId()
+        }
+    }
+}
+
 public struct EnterpriseInvitationGrant: Equatable, Hashable, Sendable {
     public static let roles: Set<String> = [
         "OWNER", "ADMIN", "FLEET_MANAGER", "SUPERVISOR", "FINANCE", "APPROVER", "DRIVER", "OPERATIONS_STAFF", "AUDITOR", "DATA_MANAGER",

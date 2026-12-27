@@ -1,0 +1,16 @@
+<resources>
+    <string name="account_archive_title">データを書き出す</string>
+    <string name="account_archive_request">コピーをリクエスト</string>
+    <string name="account_archive_hint">アカウントの非公開 JSON ファイルを取得して、安全な場所に保存してください。</string>
+    <string name="account_archive_pending">コピーを準備中です。しばらくしてからご確認ください。</string>
+    <string name="account_archive_ready">コピーが用意できました。作成から 24 時間で期限が切れます。安全な保存先を選んでください。</string>
+    <string name="account_archive_failed">コピーを作成できませんでした。もう一度リクエストできます。</string>
+    <string name="account_archive_expired">このコピーの期限が切れました。新しくリクエストしてください。</string>
+    <string name="account_archive_limit">上限に達しました。しばらくしてからご確認ください。</string>
+    <string name="account_archive_error">書き出しを完了できませんでした。状態を確認してからやり直してください。</string>
+    <string name="account_archive_sign_in">セッションが変わりました。アカウントを開き直すか、再度ログインしてください。</string>
+    <string name="account_archive_saved">コピーを保存しました。</string>
+    <string name="account_archive_check">状態を確認</string>
+    <string name="account_archive_save">JSON ファイルを保存</string>
+    <string name="account_archive_loading">お待ちください…</string>
+</resources>

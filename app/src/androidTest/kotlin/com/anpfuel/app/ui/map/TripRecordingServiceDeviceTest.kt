@@ -104,6 +104,19 @@ class TripRecordingServiceDeviceTest {
         assertTrue("no recording row may exist", rows("SELECT trip_id FROM map_saved_trip").isEmpty())
     }
 
+    @Test fun locationGrantedButNotificationsDeniedDoesNotStartRecording() {
+        assumeTrue("requires notification runtime permission", Build.VERSION.SDK_INT >= 33)
+        assumeTrue("host grants precise location", granted())
+        assumeTrue("host revokes notifications", ContextCompat.checkSelfPermission(
+            context, Manifest.permission.POST_NOTIFICATIONS,
+        ) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+        mockGps()
+        ContextCompat.startForegroundService(context, TripRecordingService.startIntent(context, "Trip"))
+        waitFor("notifications refusal") { TripRecordingServiceState.state.value.error == "notification-blocked" }
+        assertFalse(TripRecordingServiceState.state.value.active)
+        assertTrue(rows("SELECT trip_id FROM map_saved_trip").isEmpty())
+    }
+
     @Test fun explicitRecordingKeepsOnlyGoodSpacedFixesAndSavesOnStop() {
         assumeTrue("host grants ACCESS_FINE_LOCATION", granted())
         shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
@@ -150,6 +163,27 @@ class TripRecordingServiceDeviceTest {
     private fun isServiceRunning(): Boolean {
         val manager = context.getSystemService(android.app.ActivityManager::class.java)
         return manager.getRunningServices(100).any { it.service.className == TripRecordingService::class.java.name }
+    }
+
+    @Test fun replacementRecordingDoesNotInheritActiveGps() {
+        assumeTrue("host grants ACCESS_FINE_LOCATION", granted())
+        if (Build.VERSION.SDK_INT >= 33) shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
+        mockGps()
+        ContextCompat.startForegroundService(context, TripRecordingService.startIntent(context, "Trip"))
+        waitFor("recording active") { TripRecordingServiceState.state.value.active }
+        // Replace an empty recording while the original service still has a live subscription.
+        sql("UPDATE map_saved_trip SET trip_id = 'replacement' WHERE state = 'RECORDING'")
+        val current = "SELECT state, point_count FROM map_saved_trip WHERE trip_id = 'replacement'"
+        val emptyRecording = listOf("RECORDING", "0")
+        assertEquals(emptyRecording, rows(current).single())
+        push(-25.0)
+        waitFor("callback handled") {
+            val state = TripRecordingServiceState.state.value
+            !state.active || state.points > 0
+        }
+        assertEquals(emptyRecording, rows(current).single())
+        waitFor("GPS released") { !TripRecordingServiceState.state.value.active && !isServiceRunning() }
+        assertTrue(rows("SELECT seq FROM map_saved_trip_point").isEmpty())
     }
 
     @Test fun discardRemovesTheRecordingAndSavesNothing() {

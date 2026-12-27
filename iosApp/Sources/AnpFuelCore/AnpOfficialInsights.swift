@@ -80,6 +80,12 @@ public struct NewerSurveyWeek: Equatable, Sendable {
 }
 
 public enum AnpOfficialRules {
+    /// Nil means the week has not been read. An empty set means it was read without a price for this state.
+    public static func pricedCities(in state: BrazilianState, rows: [AnpMunicipalityAverage]?) -> Set<String>? {
+        guard let rows else { return nil }
+        return Set(rows.lazy.filter { $0.state == state && $0.averageMilli != nil }.map(\.normalizedMunicipality))
+    }
+
     public static let staleThresholdDays = 8
     public static let minimumHistoryWeeks = 2
     public static let periodicCheckSeconds: Int64 = 24 * 60 * 60

@@ -11,6 +11,7 @@ import com.anpfuel.application.usecase.notification.ReadNoticeWeekUseCase
 import com.anpfuel.domain.notification.AppNotification
 import com.anpfuel.domain.notification.AppNotificationContent
 import com.anpfuel.domain.notification.AppNotificationSource
+import com.anpfuel.domain.notification.NotificationOwner
 import com.anpfuel.domain.valueobject.FuelProduct
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -31,6 +32,7 @@ data class NotificationsUiState(
     /** A mark-as-read call to the server failed; the items stay unread. */
     val markFailed: Boolean = false,
     val detail: NoticeDetail? = null,
+    internal val owner: NotificationOwner? = null,
 )
 
 sealed interface NoticeDetail {
@@ -68,6 +70,15 @@ class NotificationsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { inbox.arrivals.collect { refresh() } }
+        viewModelScope.launch {
+            inbox.accountChanges.collect {
+                _state.update { state ->
+                    val local = state.items.filter { it.source == AppNotificationSource.LOCAL }
+                    NotificationsUiState(items = local, unread = local.count { !it.read }, detail = state.detail)
+                }
+                refresh()
+            }
+        }
     }
 
     /** Only the first one shows the loading state: a notice may arrive while the person uses the page. */
@@ -75,16 +86,34 @@ class NotificationsViewModel @Inject constructor(
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
             val feed = load()
-            _state.update { it.copy(loading = false, items = feed.items, unread = feed.unread, accountState = feed.accountState) }
+            ensureActive()
+            _state.update { current ->
+                // A read is monotonic within a session unless the write failed and we are reconciling it.
+                val read = if (current.markFailed || feed.owner != current.owner) emptySet()
+                else current.items.filter { it.read }.toSet()
+                val items = feed.items.map { item ->
+                    if (!item.read && item.copy(read = true) in read) item.copy(read = true) else item
+                }
+                current.copy(
+                    loading = false,
+                    items = items,
+                    unread = items.count { !it.read },
+                    accountState = feed.accountState,
+                    owner = feed.owner,
+                    markFailed = current.markFailed && current.owner == feed.owner,
+                )
+            }
         }
     }
 
     /** Notices with a detail stay in the inbox. Only other kinds return a navigation target. */
     fun open(item: AppNotification): NotificationTarget? {
+        val snapshot = _state.value
+        if ((!snapshot.loading || item.source == AppNotificationSource.ACCOUNT) && item !in snapshot.items) return null
         closeDetail()
         if (!item.read) {
             applyRead { it.id == item.id && it.source == item.source }
-            viewModelScope.launch { guarded { markRead.mark(listOf(item)) } }
+            viewModelScope.launch { guarded(snapshot.owner) { markRead.mark(listOf(item), snapshot.owner) } }
         }
         return when (val notice = item.content) {
             is AppNotificationContent.ForumReply -> NotificationTarget.ForumTopic(notice.topicId)
@@ -141,9 +170,11 @@ class NotificationsViewModel @Inject constructor(
     }
 
     fun markAllRead() {
-        val hasAccountItems = _state.value.items.any { it.source == AppNotificationSource.ACCOUNT && !it.read }
+        val snapshot = _state.value
+        if (snapshot.items.none { !it.read }) return
+        val hasAccountItems = snapshot.items.any { it.source == AppNotificationSource.ACCOUNT && !it.read }
         applyRead { true }
-        viewModelScope.launch { guarded { markRead.markAll(hasAccountItems) } }
+        viewModelScope.launch { guarded(snapshot.owner) { markRead.markAll(hasAccountItems, snapshot.owner) } }
     }
 
     private fun applyRead(predicate: (AppNotification) -> Boolean) {
@@ -153,12 +184,13 @@ class NotificationsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun guarded(block: suspend () -> Unit) {
+    private suspend fun guarded(owner: NotificationOwner?, block: suspend () -> Unit) {
         try {
             block()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
+            if (_state.value.owner != owner) return
             _state.update { it.copy(markFailed = true) }
             refresh()
         }

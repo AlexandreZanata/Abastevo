@@ -109,3 +109,34 @@ Leave the additive schema in place for binary rollback.
 - Confirm the public forum and comment reads show the chosen name and the
   recovery hint appears only on the signed-in profile. Use intentional
   test accounts and remove them when finished.
+
+## Company web sign-in with Google
+
+B-BR-EMP-GOOGLE-01. Accept an optional Google identity proof for the
+`company_web` purpose only with the enterprise service enabled and a
+dedicated Web client ID. Match issuer and subject, never an email address.
+Bind the identity token to a fresh browser nonce, consume it once and
+exchange its non-renewable family for the usual host cookie and in-memory
+CSRF proof. The Android and company audiences must not be interchangeable.
+No third-party script may share the page with the account key or the panel.
+BUC-EMP-GOOGLE-01. Check a disabled client, cancellation, expired and replayed
+proof, wrong presenter, account isolation, membership checks and sign-out.
+
+Use a separate Google Web client and register the HTTPS origin of the
+company site. Keep `ANPFUEL_GOOGLE_COMPANY_AUDIENCE` unset by default.
+To opt in after approval, configure the public client ID on the enterprise
+API, then pass the same value in the environment of
+`npm --prefix business-web run build` before packaging the site. A normal
+release without the build variable omits the Google button and callback
+document. Never supply a client secret to this static build. Run
+`npm --prefix business-web run check` and check the CSP of both documents.
+Only `/empresas/google/` may request Google's Identity Services.
+The panel and the key form continue to work without Google. Check a real
+approved account with an active company link, sign-out, then a revoked link
+before rollout. To withdraw the option, rebuild without the variable first
+and remove the API setting. No schema or account conversion is required.
+
+For the isolated browser test, run
+`python3 business-web/tests/google_browser.py` with Playwright and Chromium
+installed (or set `CHROMIUM_BIN`). Both pages are served on loopback,
+the identity provider is synthetic and external requests are refused.

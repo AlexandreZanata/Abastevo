@@ -52,6 +52,17 @@ the task needs ([docs/README.md](docs/README.md) is the index).
   media, Caddy, k3s; Kotlin, Compose, Material 3, Room, Hilt, WorkManager.
   Adding a dependency needs a stated need, license check and security review.
 
+## Visual identity
+
+Before changing UI, search `python3 scripts/visual_library find TERM` and inspect
+a live example with `python3 scripts/visual_library show SERIAL`. Reuse the
+component, theme and accessibility behavior where possible. Register new
+definitions with `python3 scripts/visual_library sync` and commit the catalog
+with the source. Preserve serials on moves, retire removed definitions and run
+`python3 scripts/visual_library check`. Extend the detectors and tests for new
+frameworks or rendering patterns. See the [local visual library](docs/visual-library/README.md).
+Android and iOS parity remains a separate check.
+
 ## Commands
 
 | Area | Command |

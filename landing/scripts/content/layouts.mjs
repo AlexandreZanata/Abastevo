@@ -410,6 +410,8 @@ export function renderGuidesHub(site, origin, locale) {
         ${tools.length > 0 ? `<section><h2 id="ferramentas">${esc(t(locale, 'chrome.calculators'))}</h2>
         <p>${t(locale, 'chrome.guidesExplain', { tools: toolLink })}</p>
         ${linkList(site, tools.map((entry) => entry.route))}</section>` : ''}
+        ${!isLocale && site.registry.has('/artigos/') ? '<section><h2>Artigos</h2><p><a href="/artigos/">Leituras rápidas sobre combustíveis e custos na estrada</a></p></section>' : ''}
+        ${!isLocale && site.registry.has('/glossario/') ? '<section><h2>Glossário</h2><p><a href="/glossario/">Termos da pesquisa, da bomba e das contas de consumo</a></p></section>' : ''}
         <section><h2 id="sobre-os-guias">${esc(t(locale, 'chrome.howGuides'))}</h2>
         <p>${t(locale, 'chrome.howGuidesBody', { team: teamLink, prices: pricesLink, policy: policyLink })}</p></section>
         </div>

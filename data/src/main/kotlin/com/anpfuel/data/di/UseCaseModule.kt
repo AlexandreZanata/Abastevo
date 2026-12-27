@@ -224,12 +224,14 @@ object UseCaseModule {
         priceTableSyncGateway: PriceTableSyncGateway,
         userPreferencesRepository: UserPreferencesRepository,
         eventPublisher: DomainEventPublisher,
+        syncExecutionLock: SyncExecutionLock,
     ): DownloadStationDetailUseCase = DownloadStationDetailUseCase(
         syncJobRepository = syncJobRepository,
         priceTableRepository = priceTableRepository,
         priceTableSyncGateway = priceTableSyncGateway,
         userPreferencesRepository = userPreferencesRepository,
         eventPublisher = eventPublisher,
+        syncExecutionLock = syncExecutionLock,
     )
 
     @Provides
@@ -1043,10 +1045,12 @@ object UseCaseModule {
         flagProvider: FeedbackFlagProvider,
         gateway: FeedbackGateway,
         outbox: FeedbackOutboxPort,
+        delivery: com.anpfuel.data.repository.DurableStationFeedback,
     ): SubmitFeedbackUseCase = SubmitFeedbackUseCase(
         flagProvider = flagProvider,
         gateway = gateway,
         outbox = outbox,
+        delivery = delivery.takeIf { com.anpfuel.data.worker.StationFeedbackWorker.installed },
     )
 
     @Provides

@@ -386,6 +386,14 @@ public enum ForumCommand: Equatable, Sendable {
     case editTopic(topicId: String, revision: Int64, draft: ForumTopicDraft)
     case removeTopic(topicId: String, revision: Int64)
 
+    public func topicUnavailable(after error: Error) -> Bool {
+        guard case SignedTransportError.refused(let status, _, _) = error, status == 403 || status == 404 else { return false }
+        switch self {
+        case .editTopic, .removeTopic: return true
+        default: return false
+        }
+    }
+
     var target: ForumReactionTarget {
         switch self {
         case .editComment(let id, _, _), .removeComment(let id, _): return .comment(id)

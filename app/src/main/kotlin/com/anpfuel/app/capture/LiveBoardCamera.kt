@@ -217,15 +217,23 @@ internal fun LiveBoardCamera(
     }
 
     DisposableEffect(lifecycleOwner) {
-        val locator = runCatching { MlKitLiveBoardLocator.open() }.getOrNull()
         val analysis = Executors.newSingleThreadExecutor()
+        // Open, use and close on the same queue. Disposal never waits for SDK initialization.
+        val application = context.applicationContext
+        var locator: MlKitLiveBoardLocator.Session? = null
+        analysis.execute {
+            if (!finished.get()) {
+                locator = try { MlKitLiveBoardLocator.open(application) } catch (_: Exception) { null }
+            }
+        }
         val main = ContextCompat.getMainExecutor(context)
         controller.setImageAnalysisAnalyzer(analysis) { proxy ->
             val readAt = SystemClock.elapsedRealtime()
             val generation = session.get()
             val image = proxy.image
             // Drop frames before recognition during shutter checks and lens motion.
-            if (locator == null || image == null || busy.get() || readAt < settledAt.get()) {
+            val reader = locator
+            if (reader == null || image == null || finished.get() || busy.get() || readAt < settledAt.get()) {
                 proxy.close()
                 return@setImageAnalysisAnalyzer
             }
@@ -235,7 +243,7 @@ internal fun LiveBoardCamera(
                 rect.left.toDouble() / proxy.width, rect.top.toDouble() / proxy.height,
                 rect.right.toDouble() / proxy.width, rect.bottom.toDouble() / proxy.height,
             ).rotated(rotation)
-            locator.locate(image, rotation) { found ->
+            reader.locate(image, rotation) { found ->
                 proxy.close()
                 main.execute {
                     if (generation == session.get()) onBoard(found?.inViewport(crop), readAt)
@@ -280,8 +288,8 @@ internal fun LiveBoardCamera(
             previewView.previewStreamState.removeObserver(streamObserver)
             controller.clearImageAnalysisAnalyzer()
             controller.unbind()
+            analysis.execute { locator?.close() }
             analysis.shutdown()
-            locator?.close()
         }
     }
     LaunchedEffect(lifecycleOwner) {

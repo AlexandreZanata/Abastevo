@@ -54,6 +54,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.AnpFuel"
         android:usesCleartextTraffic="false">
+        <!-- B-BR-PC02-INIT-01: LocalTextClients calls MlKit.initialize before the first client. -->
+        <provider
+            android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+            android:authorities="${applicationId}.mlkitinitprovider"
+            tools:node="remove" />
+
         <activity
             android:name=".MainActivity"
             android:windowSoftInputMode="adjustResize"

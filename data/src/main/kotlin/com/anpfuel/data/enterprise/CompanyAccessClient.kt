@@ -5,6 +5,7 @@ import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.domain.enterprise.EnterprisePartition
+import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Decision.Record
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.TimeUnit
@@ -170,6 +171,26 @@ class CompanyAccessClient(
     internal suspend fun readOwnNotice(requestOwner: Owner, context: EnterpriseContextSummary, id: String, body: JSONObject): EnterpriseAccessResult<JSONObject> =
         postForMember(requestOwner, context, ownNoticeRoute(context) + "${EnterprisePartition.requireId(id)}/read", body)
 
+    /** A passive menu badge must not open a session or interrupt the active company's operation. */
+    internal suspend fun countOwnNotices(context: EnterpriseContextSummary): EnterpriseAccessResult<JSONObject> {
+        val binding = currentBinding() ?: return EnterpriseAccessResult.Err(EnterpriseAccessError.SIGN_IN_REQUIRED)
+        if (binding.accountId != context.partition.ownerAccount || binding.origin != context.partition.origin)
+            return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
+        val active = synchronized(monitor) { owner?.takeIf { channel?.binding == binding } }
+            ?: return EnterpriseAccessResult.Err(EnterpriseAccessError.STALE)
+        return post(active, binding, "/v1/orgs/${context.partition.organizationId}/${ownNoticeRoute(context)}count", JSONObject())
+    }
+
+    internal suspend fun returnedRecords(requestOwner: Owner, context: EnterpriseContextSummary,
+        kind: Record, body: JSONObject): EnterpriseAccessResult<JSONObject> {
+        val collection = when (kind) {
+            Record.FUELING -> "fuelings"
+            Record.EXPENSE -> "expenses"
+            Record.TRIP -> "trips"
+        }
+        return postForMember(requestOwner, context, "$collection/mine/returns/list", body)
+    }
+
     private fun ownNoticeRoute(context: EnterpriseContextSummary) =
         "memberships/${EnterprisePartition.requireId(context.membershipId)}/$OWN_NOTICES"
 
@@ -247,7 +268,7 @@ class CompanyAccessClient(
             awaitCompanyResponse(call).use { response ->
                 // Private contexts, author decisions, own balances and own notices must be withdrawn even on an unreadable denial.
                 if (response.code in setOf(403, 404) && (path in CONTEXT_PATHS || path.endsWith("/$OWN_REIMBURSEMENTS") ||
-                        path.contains("/$OWN_NOTICES") || AuthorRoute.entries.any {
+                        path.contains("/$OWN_NOTICES") || path.endsWith("/mine/returns/list") || AuthorRoute.entries.any {
                         path.contains("/${it.collection}/") && path.endsWith("/mine/${it.action}")
                     })) return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
                 val content = response.body ?: return EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE)

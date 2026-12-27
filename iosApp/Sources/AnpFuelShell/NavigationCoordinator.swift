@@ -25,7 +25,7 @@ public struct NavigationDestination: Identifiable {
     let allowsWaze: Bool
     let approximateEntrance: Bool
     let roads: NavigationRoadChoices
-    /// A company trip never leaves for another maps app (B-BR-EMP-535).
+    /// Company trips and station handoffs from Home stay in this app and out of saved guidance.
     let staysInApp: Bool
     /// A saved route brings its own start and stops; nil starts from the current position.
     let origin: EvRoutePoint?
@@ -86,6 +86,8 @@ final class NavigationCoordinator: ObservableObject {
         case idle, planning, preview, originUnavailable, permissionRequested, permissionDenied, providerFailed
         case active(NavigationGuidanceState)
     }
+
+    var needsOrigin: Bool { phase == .originUnavailable || phase == .permissionDenied || phase == .idle }
 
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var destination: NavigationDestination?

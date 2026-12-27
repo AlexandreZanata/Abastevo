@@ -45,6 +45,7 @@ type Service interface {
 	RevokeAll(ctx context.Context, accountID string) error
 	LinkProvider(ctx context.Context, familyID, accessToken, provider, rawToken, audience, nonce string) (domain.ProviderLink, error)
 	LoginWithProvider(ctx context.Context, req application.ProviderLogin) (application.AuthResult, error)
+	LoginWithCompanyGoogle(ctx context.Context, req application.ProviderLogin) (application.AuthResult, error)
 	LinkGoogleNative(ctx context.Context, familyID, accessToken string, req application.ProviderLogin) (domain.ProviderLink, error)
 	UnlinkProvider(ctx context.Context, accountID, provider string) error
 	ListProviders(ctx context.Context, accountID string) ([]domain.ProviderLink, error)
@@ -440,16 +441,25 @@ func (h Handler) linkProvider(w http.ResponseWriter, r *http.Request) {
 // account session. Only Apple consumes optional authorization codes.
 func (h Handler) loginWithProvider(w http.ResponseWriter, r *http.Request) {
 	var dto struct {
-		Provider          string `json:"provider"`
-		IDToken           string `json:"id_token"`
-		Nonce             string `json:"nonce"`
-		AuthorizationCode string `json:"authorization_code"`
+		Purpose           *string `json:"purpose"`
+		Provider          string  `json:"provider"`
+		IDToken           string  `json:"id_token"`
+		Nonce             string  `json:"nonce"`
+		AuthorizationCode string  `json:"authorization_code"`
 	}
 	if err := read(r, &dto); err != nil || !validProvider(dto.Provider) || dto.IDToken == "" || dto.Nonce == "" {
 		bad(w, r)
 		return
 	}
-	got, err := h.Service.LoginWithProvider(r.Context(), application.ProviderLogin{
+	login := h.Service.LoginWithProvider
+	if dto.Purpose != nil {
+		if *dto.Purpose != "company_web" || dto.Provider != "google" || dto.AuthorizationCode != "" {
+			bad(w, r)
+			return
+		}
+		login = h.Service.LoginWithCompanyGoogle
+	}
+	got, err := login(r.Context(), application.ProviderLogin{
 		Provider:          dto.Provider,
 		IDToken:           dto.IDToken,
 		Nonce:             dto.Nonce,

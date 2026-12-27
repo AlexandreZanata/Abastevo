@@ -22,9 +22,7 @@ import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
-import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -273,7 +271,7 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
 
     /** One recognizer per photo; the model check never sends image bytes. */
     private suspend fun openRecognizer(): TextRecognizer {
-        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        val recognizer = localTextClients.open(context)
         try {
             val modules = ModuleInstall.getClient(context)
             if (!withTimeout(5000) { modules.areModulesAvailable(recognizer).await().areModulesAvailable() }) {
@@ -320,8 +318,10 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
     }
 
     /** Device harness readiness: production capture offers retry/manual while the model downloads. */
-    suspend fun prepareModel(): Boolean {
-        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    suspend fun prepareModel(): Boolean = withContext(Dispatchers.Default) { prepareModelOnWorker() }
+
+    private suspend fun prepareModelOnWorker(): Boolean {
+        val recognizer = localTextClients.open(context)
         val modules = ModuleInstall.getClient(context)
         var listener: InstallStatusListener? = null
         try {

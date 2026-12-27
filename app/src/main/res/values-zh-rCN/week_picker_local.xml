@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="week_picker_local_hint">ANP 目录暂时不可用。请选择此设备上已保存的调查周。</string>
+    <string name="week_picker_retry_catalog">重新加载 ANP 目录</string>
+</resources>

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -300,4 +301,40 @@ test('the site reads /v1/road-costs from its own origin and keeps nothing', () =
   assert.doesNotMatch(source, /localStorage|sessionStorage|document\.cookie|innerHTML|geolocation/);
   assert.match(source, /\/v1\/road-costs\/trip/);
   assert.match(source, /\/v1\/road-costs\/freight/);
+});
+
+test('ANEEL changes only the flag month at midnight in Brasilia', (t) => {
+  const dir = changed(t, 'energy.json', (energy) => {
+    energy.flag = { month: '2026-12', name: 'Verde', surcharge_e4: 0 };
+  });
+  const next = { month: '2027-01', name: 'Verde', surcharge_e4: 0 };
+  const body = JSON.stringify(next);
+  const sha256 = createHash('sha256').update(body).digest('hex');
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ files: { 'energy-next.json': { sha256 } } }));
+  fs.writeFileSync(path.join(dir, 'energy-next.json'), body);
+  const dec = loadRoadData(dir, new Date('2027-01-01T02:59:59Z'));
+  const jan = loadRoadData(dir, new Date('2027-01-01T03:00:00Z'));
+  assert.equal(dec.energy.flag.month, '2026-12');
+  assert.deepEqual(jan.energy.flag, next);
+  assert.deepEqual(jan.energy.distributors, dec.energy.distributors);
+  assert.deepEqual(JSON.parse(jan.raw.energy), jan.energy);
+  fs.appendFileSync(path.join(dir, 'energy-next.json'), ' ');
+  assert.throws(() => loadRoadData(dir), /digest mismatch/);
+});
+
+test('the checked-in energy snapshot covers the announced January flag or a later month', () => {
+  const dir = path.join(root, '..', 'backend/internal/modules/roadcost/snapshot');
+  const base = JSON.parse(fs.readFileSync(path.join(dir, 'energy.json'), 'utf8'));
+  const before = loadRoadData(dir, new Date('2027-01-01T02:59:59Z'));
+  assert.deepEqual(before.energy.flag, base.flag);
+  if (base.flag.month === '2026-12') {
+    assert.deepEqual(base.flag, { month: '2026-12', name: 'Verde', surcharge_e4: 0 });
+  }
+  const { energy } = loadRoadData(dir, new Date('2027-01-01T03:00:00Z'));
+  assert.match(energy.flag.month, /^\d{4}-(0[1-9]|1[0-2])$/);
+  assert.equal(energy.flag.month, base.flag.month > '2027-01' ? base.flag.month : '2027-01');
+  if (energy.flag.month === '2027-01') {
+    assert.deepEqual(energy.flag, { month: '2027-01', name: 'Verde', surcharge_e4: 0 });
+  }
+  assert.deepEqual(energy.distributors, base.distributors);
 });

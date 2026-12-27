@@ -28,6 +28,49 @@ Base: `8a4503c`; isolated worktree because maintained dev contains another agent
   saving. Respect a manual choice without prompting for GPS in that session.
   Finish onboarding only after the first usable survey has been selected.
 
+## Offline route recovery
+
+BUC-NAV-07. When a requested route crosses into a region without installed data,
+the planner names the missing region with the same display label as guidance
+and offers Downloads. Keep the SDK identifier for lookup. A trip from Curitiba
+to an uncovered point in Santa Catarina must show "Santa Catarina" in the
+missing-map list, with no preview for the failed request.
+
+## Returning driver without a network
+
+BUC-NAV-06 (Appendix A2, steps 2–10). With two imported ANP summaries, the
+driver can select a different state, see that a municipality lacks data
+for the active week and return to a city with prices. Settings must allow
+a saved survey week to be selected while offline. Home and Stations must
+agree on the chosen date across rotation. The ethanol card opens Stations
+with its fuel selector set to ethanol. Returning to Settings and choosing
+the other saved week must update the accessible date on Home. A repeated
+source label cannot identify the screen or prove that the week changed.
+Operational notes belong to the week they describe.
+
+On a compact screen, drivers must be able to read and select a matching
+state or municipality while typing with enlarged text. Hide the current
+location shortcut and secondary headings while the keyboard occupies the
+window. Restore them when it closes. A location error must remain visible.
+
+Each opening of the week sheet checks saved summaries and connectivity
+once. A rotation keeps the current catalog, pending retry and any active
+download. Reopening after losing the network offers saved weeks even if
+the previous catalog was online. A retry of the failed selection and a
+fresh catalog request must remain separate and reachable on a short screen.
+Two surveys ending on the same day but starting on different days must
+remain individually selectable in both the catalog and the saved list.
+The current-week label must allow the driver to tap the row through it.
+The full date stays readable even if the tags need another line.
+
+BR-015 / BUC-NAV-06. Weekly and on-demand station imports share the same
+job state and exclusion lock. Only its owner may restore idle after a
+cancellation or rejected period. Never publish a successful import for an
+interrupted operation. While a saved choice waits behind an import, show
+progress with the selected dates and let the driver cancel without
+starting another download. A local storage failure leaves the previous
+week selected and the failed choice available for retry.
+
 ## Driver hub vehicle selection
 
 Home tank-cost cards open the vehicle list. Profile and Vehicles open the

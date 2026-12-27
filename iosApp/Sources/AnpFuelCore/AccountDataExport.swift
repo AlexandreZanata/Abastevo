@@ -68,7 +68,7 @@ public struct AccountDataExport: Sendable {
 }
 
 /// Snapshot the active private scope along with the originating client before any read.
-public struct AccountDataExportScope: Equatable, Sendable {
+public struct AccountDataExportScope: Hashable, Sendable {
     public let origin: String
     public let ownerScope: String
     public let sessionFamilyId: String
@@ -561,5 +561,112 @@ enum AccountExportPlan {
             )
         }
         return (topicsReads + commentReads + conversationReads, reactionReads)
+    }
+}
+
+/// A short-lived reference for a file chosen by an authenticated account. No credentials or document bytes.
+public struct AccountArchiveTicket: Sendable, Equatable {
+    public let scope: AccountDataExportScope
+    let id: String
+    let size: Int
+    let digest: String
+
+    static let maximumBytes = 32 * 1024 * 1024
+    static let downloadPath = "/v1/accounts/exports/download"
+}
+
+public enum AccountArchiveStatus: Sendable, Equatable {
+    case off, available, pending, expired, failed, signIn, limited, unavailable, saved
+    case ready(AccountArchiveTicket)
+
+    public static func failure(_ error: Error, probe: Bool) -> Self {
+        switch error {
+        case SignedTransportError.sessionRequired, CommunityWriteError.signInRequired:
+            return .signIn
+        case SignedTransportError.refused(let status, let code, _):
+            switch status {
+            case 401, 403: return .signIn
+            case 404: return probe && code == "account.export-not-found" ? .available : .off
+            case 409 where !probe: return .pending
+            case 410 where !probe: return .expired
+            case 429: return .limited
+            default: return .unavailable
+            }
+        default: return .unavailable
+        }
+    }
+
+    private struct Envelope: Decodable {
+        let export: Metadata
+        struct Metadata: Decodable {
+            let id: String
+            let format: String
+            let status: String
+            let size_bytes: Int?
+            let sha256: String?
+        }
+    }
+
+    static func decode(_ bytes: Data, scope: AccountDataExportScope) -> Self {
+        guard bytes.count <= 16_384,
+              let item = try? JSONDecoder().decode(Envelope.self, from: bytes).export,
+              item.format == "account-export-v1", CommunityWire.isUuid(item.id) else { return .unavailable }
+        switch item.status {
+        case "REQUESTED": return .pending
+        case "FAILED": return .failed
+        case "EXPIRED": return .expired
+        case "READY":
+            guard let size = item.size_bytes, (1...AccountArchiveTicket.maximumBytes).contains(size),
+                  let digest = item.sha256, digest.utf8.count == 64,
+                  digest.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else { return .unavailable }
+            return .ready(AccountArchiveTicket(scope: scope, id: item.id, size: size, digest: digest))
+        default: return .unavailable
+        }
+    }
+}
+
+extension CommunityWriteClient {
+    /// The latest-status read doubles as the capability check. Requesting is always a separate user action.
+    public func accountArchive(scope: AccountDataExportScope, create: Bool = false) async -> AccountArchiveStatus {
+        do {
+            let body = try await archiveBody(scope: scope, id: nil)
+            let response = try await transport.plainPost(
+                path: create ? "/v1/accounts/exports" : "/v1/accounts/exports/status", body: body,
+                expectedOwnerScope: scope.ownerScope, expectedSessionFamilyId: scope.sessionFamilyId
+            )
+            guard response.status == (create ? 202 : 200) else { return .unavailable }
+            return AccountArchiveStatus.decode(response.body, scope: scope)
+        } catch {
+            return .failure(error, probe: !create)
+        }
+    }
+
+    public func downloadAccountArchive(_ ticket: AccountArchiveTicket) async throws -> Data {
+        let body = try await archiveBody(scope: ticket.scope, id: ticket.id)
+        return try await transport.downloadArchive(ticket, body: body)
+    }
+
+    /// Write directly into the chosen directory. A fresh name prevents overwriting an earlier copy.
+    public func saveAccountArchive(_ ticket: AccountArchiveTicket, in folder: URL) async throws {
+        guard folder.isFileURL else { throw SignedTransportError.invalidRequest }
+        let bytes = try await downloadAccountArchive(ticket)
+        let file = folder.appendingPathComponent("abastevo-account-\(UUID().uuidString).json")
+        try Task.checkCancellation()
+        try bytes.write(to: file, options: [.withoutOverwriting, .completeFileProtection])
+        do {
+            try Task.checkCancellation()
+            _ = try await ownerSession(expectedScope: ticket.scope.ownerScope, expectedFamilyId: ticket.scope.sessionFamilyId)
+        } catch {
+            try? FileManager.default.removeItem(at: file)
+            throw error
+        }
+    }
+
+    private func archiveBody(scope: AccountDataExportScope, id: String?) async throws -> Data {
+        guard transport.origin == scope.origin else { throw SignedTransportError.sessionRequired }
+        let session = try await ownerSession(expectedScope: scope.ownerScope, expectedFamilyId: scope.sessionFamilyId)
+        var body = ["family_id": session.familyId, "access_token": session.accessToken]
+        body["export_id"] = id
+        return try JSONSerialization.data(withJSONObject: body)
     }
 }

@@ -159,6 +159,13 @@ type FeedbackComment struct {
 	BusinessGrantID   pgtype.UUID        `json:"business_grant_id"`
 }
 
+type FeedbackOfflineReceipt struct {
+	KeyDigest        string      `json:"key_digest"`
+	AccountID        pgtype.UUID `json:"account_id"`
+	IntentDigest     string      `json:"intent_digest"`
+	CreatedCommentID pgtype.UUID `json:"created_comment_id"`
+}
+
 type FeedbackRating struct {
 	ID        pgtype.UUID        `json:"id"`
 	AccountID pgtype.UUID        `json:"account_id"`

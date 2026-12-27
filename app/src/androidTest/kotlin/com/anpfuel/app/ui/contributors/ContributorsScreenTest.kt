@@ -1,12 +1,14 @@
 package com.anpfuel.app.ui.contributors
 
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.domain.contributor.Contributor
 import com.anpfuel.domain.contributor.ContributorLink
@@ -18,7 +20,7 @@ import org.junit.runner.RunWith
 /** B-BR-CTB public list content states (no ViewModel, no network). */
 @RunWith(AndroidJUnit4::class)
 class ContributorsScreenTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val ana = Contributor(
         displayName = "Ana",
@@ -72,7 +74,7 @@ class ContributorsScreenTest {
     @Test fun errorStateRetries() {
         var retried = false
         render(ContributorsUiState(loading = false, notice = ContributorsNotice.ERROR), onRetry = { retried = true })
-        compose.onNodeWithText("Retry").performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.contributors_retry)).assertIsDisplayed().performClick()
         assertEquals(true, retried)
     }
 

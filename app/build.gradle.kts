@@ -104,13 +104,21 @@ if (automatedVersionName != null) {
     require(Regex("[0-9]+\\.[0-9]+\\.[0-9]+").matches(automatedVersionName)) { "Invalid release version name" }
     require(automatedVersionCode!!.toIntOrNull() in 5..2100000000) { "Invalid release version code" }
 }
+// Keep the offline dialog independent of asynchronous asset reads. The APK
+// also carries the original file, which instrumentation compares verbatim.
+val coMapsNoticeFile = rootProject.layout.projectDirectory.file("maps/engine/vendor/NOTICE")
+val coMapsNotice = providers.fileContents(coMapsNoticeFile).asText.get()
+    .also { require(it.isNotBlank()) { "The CoMaps notice is empty" } }
+    .replace("\\", "\\\\").replace("\"", "\\\"")
+    .replace("\r", "\\r").replace("\n", "\\n")
+
 val prepareLicenseAssets by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("generated/projectLicenses/licenses"))
     from(rootProject.file("LICENSE")) { rename { "Abastevo-LICENSE.txt" } }
     from(rootProject.file("LICENSES/MIT-original.txt"))
     from(rootProject.file("THIRD_PARTY_NOTICES.md"))
     from(rootProject.file("maps/engine/vendor/LICENSE")) { rename { "CoMaps-LICENSE.txt" } }
-    from(rootProject.file("maps/engine/vendor/NOTICE")) { rename { "CoMaps-NOTICE.txt" } }
+    from(coMapsNoticeFile) { rename { "CoMaps-NOTICE.txt" } }
     from(rootProject.file("release/notices/comaps/THIRD_PARTY_NOTICES.md")) { rename { "CoMaps-THIRD_PARTY_NOTICES.md" } }
 }
 
@@ -128,8 +136,11 @@ android {
         // and resources.arsc is stored without compression: docs/android/release.md#apk-size. zh-rTW is not offered, but
         // Android needs a resource in it to put Traditional Chinese first, which opens the app in Chinese.
         resourceConfigurations += setOf("en", "pt-rBR", "es", "fr", "de", "ja", "ru", "zh-rCN", "zh-rTW")
+        buildConfigField("String", "COMAPS_NOTICE", "\"$coMapsNotice\"")
         buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", "\"$googleServerClientId\"")
         buildConfigField("boolean", "PLAY_STORE_BUILD", (androidDistribution == "play").toString())
+        buildConfigField("boolean", "CRASH_REPORTS_ENABLED",
+            (providers.gradleProperty("crashReportsEnabled").orNull == "true").toString())
         buildConfigField("String", "FIREBASE_APP_ID", "\"$firebaseAppId\"")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$firebaseProjectId\"")
         buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")

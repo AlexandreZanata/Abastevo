@@ -64,7 +64,7 @@ func TestMissionNativeSourceFixture(t *testing.T) {
 	}
 	x := tripFixtureOn(t, selfIntakeFixture(t))
 	x.f.GrantReferenceFeed(t)
-	tripReviewGrants(t, x.f)
+	nativeTripReviewGrants(t, x)
 	tripMissionLinkGrant(t, x.f)
 	m := missionFixtureOn(t, x)
 	m.missions.Reservations = m.assets

@@ -1,5 +1,21 @@
 import Foundation
 
+/// EDR-297: commit the fueling once. A failed optional attachment is retried from that saved record.
+public enum EnterpriseFuelingSave: Equatable, Sendable {
+    case saved, withReceipt, receiptNotSaved
+
+    public static func persist(receipt: Data?, save: () throws -> Void, attach: (Data) throws -> Void) throws -> Self {
+        try save()
+        guard let receipt else { return .saved }
+        do {
+            try attach(receipt)
+            return .withReceipt
+        } catch {
+            return .receiptNotSaved
+        }
+    }
+}
+
 public enum EnterpriseFuelingProduct: String, CaseIterable, Codable, Sendable {
     case ethanol = "ETHANOL"
     case gasolineRegular = "GASOLINE_REGULAR"

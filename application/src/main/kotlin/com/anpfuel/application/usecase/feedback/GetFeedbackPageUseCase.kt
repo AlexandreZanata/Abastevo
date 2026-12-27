@@ -46,6 +46,8 @@ class GetFeedbackPageUseCase(
     private val gateway: FeedbackGateway,
     private val cache: FeedbackCacheRepository,
 ) {
+    fun invalidate() = cache.clear()
+
     suspend fun comments(
         stationId: String,
         product: String,
@@ -84,9 +86,11 @@ class GetFeedbackPageUseCase(
             FeedbackPageOutcome.Fresh(page)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (refused: FeedbackException) {
-            FeedbackPageOutcome.Unavailable(refused)
         } catch (transport: Exception) {
+            if (transport is FeedbackException && transport.kind != com.anpfuel.domain.repository.FeedbackRejectKind.TRANSPORT) {
+                cache.clear()
+                return FeedbackPageOutcome.Unavailable(transport)
+            }
             val cached = try {
                 cache.loadComments(stationId.trim(), product.trim())
             } catch (cancelled: CancellationException) {

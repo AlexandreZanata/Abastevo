@@ -307,3 +307,78 @@ func TestPGGoogleNativeFreshLinkIsIdempotentAndCannotStealSubject(t *testing.T) 
 		t.Fatal("native linking changed recovery email ownership or linked a foreign account")
 	}
 }
+
+func TestPGCompanyGoogleProofIsSeparateSingleUseAndCannotRefresh(t *testing.T) {
+	f := freshGoogleService(t)
+	ctx := t.Context()
+	const client = "company-web.apps.example.invalid"
+	const sub = "company-web-subject"
+	const email = "web@example.invalid"
+	raw := "nonce-company-browser-000000000001"
+	req := f.loginRequest(t, sub, email, raw, domain.IssuerGoogle, client, f.verifier.Clock().Add(time.Hour), oidc.GoogleClaims{AuthorizedParty: client})
+	if _, err := f.svc.LoginWithCompanyGoogle(ctx, req); !errors.Is(err, domain.ErrProviderLoginUnavailable) {
+		t.Fatal("unconfigured company client must refuse")
+	}
+	f.svc.CompanyGoogleAudience = client
+	f.verifier.CompanyGoogleAudience = client
+	if _, err := f.svc.LoginWithProvider(ctx, req); !errors.Is(err, domain.ErrOIDCWrongAudience) {
+		t.Fatal("web proof reached native purpose")
+	}
+	native := f.standardRequest(t, sub, email, raw+"native")
+	if _, err := f.svc.LoginWithCompanyGoogle(ctx, native); !errors.Is(err, domain.ErrOIDCWrongAudience) {
+		t.Fatal("native proof reached web purpose")
+	}
+	forged := f.loginRequest(t, sub, email, raw, domain.IssuerGoogle, client, f.verifier.Clock().Add(time.Hour), oidc.GoogleClaims{AuthorizedParty: googleAndroidParty})
+	if _, err := f.svc.LoginWithCompanyGoogle(ctx, forged); !errors.Is(err, domain.ErrOIDCWrongAudience) {
+		t.Fatal("wrong presenter")
+	}
+	mismatch := req
+	mismatch.Nonce += "x"
+	if _, err := f.svc.LoginWithCompanyGoogle(ctx, mismatch); !errors.Is(err, domain.ErrOIDCNonceMismatch) {
+		t.Fatal("wrong nonce")
+	}
+	first, err := f.svc.LoginWithProvider(ctx, native)
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := make(chan application.AuthResult, 6)
+	failures := make(chan error, 6)
+	var wg sync.WaitGroup
+	for range 6 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			result, err := f.svc.LoginWithCompanyGoogle(ctx, req)
+			if err != nil {
+				failures <- err
+			} else {
+				results <- result
+			}
+		}()
+	}
+	wg.Wait()
+	close(failures)
+	for err := range failures {
+		if !errors.Is(err, domain.ErrOIDCNonceReused) {
+			t.Fatalf("unexpected nonce verdict %v", err)
+		}
+	}
+	if len(results) != 1 {
+		t.Fatalf("got %d successful web exchanges", len(results))
+	}
+	got := <-results
+	if got.Created || got.Account.ID != first.Account.ID {
+		t.Fatal("issuer and subject must identify the same account")
+	}
+	family, found, err := f.svc.Store.Family(ctx, got.Session.FamilyID)
+	if err != nil || !found || family.Purpose != domain.SessionPurposeCompanyWeb {
+		t.Fatal("wrong family purpose")
+	}
+	if _, err := f.svc.Refresh(ctx, got.Session.FamilyID, got.Session.RefreshToken); err == nil {
+		t.Fatal("web session must never rotate")
+	}
+	other := f.loginRequest(t, "another-subject", email, raw+"other", domain.IssuerGoogle, client, f.verifier.Clock().Add(time.Hour), oidc.GoogleClaims{AuthorizedParty: client, EmailVerified: true, HostedDomain: "example.invalid"})
+	if result, err := f.svc.LoginWithCompanyGoogle(ctx, other); err == nil && result.Account.ID == first.Account.ID {
+		t.Fatal("email selected an unrelated account")
+	}
+}

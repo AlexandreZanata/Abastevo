@@ -282,15 +282,17 @@ public final class AnpSurveyModel: ObservableObject {
     }
 
     /// UC-005: the cities of a state without a price in the displayed week that had one in another kept week.
-    func citiesWithoutPrices(in state: BrazilianState) async -> Set<String> {
-        guard let displayed = displayWeek else { return [] }
+    func citiesWithoutPrices(in state: BrazilianState) async -> (missing: Set<String>, emptyState: Bool) {
+        guard let displayed = displayWeek else { return ([], false) }
         let store = service.store
         let others = manifests.map(\.week).filter { $0 != displayed }.prefix(8)
         return await Task.detached(priority: .userInitiated) {
-            func cities(_ week: AnpSurveyWeekRef) -> Set<String> {
-                Set((store.averages(weekId: week.id) ?? []).filter { $0.state == state }.map(\.normalizedMunicipality))
+            func cities(_ week: AnpSurveyWeekRef) -> Set<String>? {
+                AnpOfficialRules.pricedCities(in: state, rows: store.averages(weekId: week.id))
             }
-            return others.reduce(into: Set<String>()) { $0.formUnion(cities($1)) }.subtracting(cities(displayed))
+            guard let current = cities(displayed) else { return (Set<String>(), false) }
+            let previous = others.reduce(into: Set<String>()) { $0.formUnion(cities($1) ?? []) }
+            return (previous.subtracting(current), current.isEmpty)
         }.value
     }
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """sync.sh against two folders: real rsync over a fake ssh, no network, no root."""
+import hashlib
 import json
 import os
 import shutil
@@ -109,7 +110,43 @@ PORTAL_OWNER={os.getuid()}
         return json.loads((self.state / "state.json").read_text())
 
 
+def test_cold_archive():
+    with tempfile.TemporaryDirectory() as folder:
+        pair = Pair(Path(folder))
+        pair.settings("COPY_PORTAL_ARCHIVE=yes")
+        source = pair.primary / "enterprise/portal"
+        portal = pair.here / "enterprise/portal"
+        cache = portal / "follower"
+        body = "test bytes"
+        entry = {"deployment": SHA, "content_sha256": f"sha256:{OLD}",
+                 "state_sha256": "sha256:" + hashlib.sha256((source / "state.json").read_bytes()).hexdigest(),
+                 "archive_sha256": "sha256:" + hashlib.sha256(body.encode()).hexdigest(), "bytes": len(body)}
+        write(source / "follower/receipt.json", json.dumps(entry))
+        write(source / "follower/release.tar.gz", body)
+        pair.run()
+        assert (cache / "release.tar.gz").read_text() == body
+        assert json.loads((cache / "receipt.json").read_text()) == entry
+        assert not (portal / "current").is_symlink() and not (portal / "releases").exists()
+        assert "releases/" not in pair.asked
+        pair.run()
+        assert "release.tar.gz" not in pair.asked, "a timer run copied an unchanged archive"
+        write(pair.deployed, json.dumps({"sha": "c" * 40}))
+        pair.run()
+        assert not (cache / "receipt.json").exists()
+        write(pair.deployed, json.dumps({"sha": SHA}))
+        write(source / "follower/release.tar.gz", "bad")
+        pair.run(ok=False)
+        assert not (cache / "receipt.json").exists()
+        write(source / "follower/release.tar.gz", body)
+        pair.run()
+        pair.promote(NEW, OLD, "gen-2")
+        pair.run(ok=False)
+        assert not (cache / "receipt.json").exists() and not (portal / "current").is_symlink()
+        print("PASS: a cold archive stays private, is copied once and loses its receipt after a release change")
+
+
 def main():
+    test_cold_archive()
     with tempfile.TemporaryDirectory() as folder:
         pair = Pair(Path(folder))
         portal = pair.here / "enterprise/portal"

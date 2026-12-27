@@ -8,9 +8,13 @@ import com.anpfuel.domain.portable.PortableAuth
 import com.anpfuel.domain.repository.*
 import io.mockk.*
 import java.io.File
+import java.math.BigInteger
 import java.security.*
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import java.security.interfaces.ECPrivateKey
+import java.security.spec.ECPoint
+import java.security.spec.ECPublicKeySpec
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
 import javax.net.ssl.*
@@ -41,12 +45,37 @@ class TrainingConsentBackendInteropTest {
         every {keys.ensureKey()} returns true
         every {keys.fingerprint()} answers {fixture.getJSONObject(current).getString("fingerprint")}
         every {keys.publicJwk()} answers {fixture.getJSONObject(current).let {it.getString("x") to it.getString("y")}}
-        every {keys.signDigest(any())} answers {
-            val key=KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(Base64.getDecoder().decode(fixture.getJSONObject(current).getString("key"))))
-            val signer=Signature.getInstance("NONEwithECDSAinP1363Format").apply {initSign(key);update(firstArg<ByteArray>())}
-            signer.sign().also {if(tamper) it[0]=(it[0].toInt() xor 1).toByte()}
+        fun deviceKey() = KeyFactory.getInstance("EC").generatePrivate(
+            PKCS8EncodedKeySpec(Base64.getDecoder().decode(fixture.getJSONObject(current).getString("key")))
+        ) as ECPrivateKey
+        fun sign(digest: ByteArray) = Signature.getInstance("NONEwithECDSAinP1363Format").run {
+            initSign(deviceKey())
+            update(digest)
+            sign()
         }
+        every {keys.signDigest(any())} answers {
+            sign(firstArg()).also {if(tamper) it[0]=(it[0].toInt() xor 1).toByte()}
+        }
+        every {keys.signSha256Digest(any())} answers { sign(firstArg()) }
         val identity=mockk<AnonymousProofHttpClient>()
+        // The Go privacy fixture pre-enrolls contributors and exposes no account binding endpoint.
+        // Verify the device's binding signature here before allowing its signed consent calls.
+        every { identity.bind("family", "access", "enrolled", any()) } answers {
+            val owner = fixture.getJSONObject(current)
+            val parts = arg<String>(3).split('.')
+            assertEquals(3, parts.size)
+            assertEquals(owner.getString("fingerprint"), parts[0])
+            val expiry = parts[1].toLong()
+            val decoder = Base64.getUrlDecoder()
+            fun coordinate(name: String) = BigInteger(1, decoder.decode(owner.getString(name)))
+            val point = ECPoint(coordinate("x"), coordinate("y"))
+            val publicKey = KeyFactory.getInstance("EC").generatePublic(ECPublicKeySpec(point, deviceKey().params))
+            val verifier = Signature.getInstance("SHA256withECDSAinP1363Format")
+            verifier.initVerify(publicKey)
+            verifier.update("anpfuel-bind.v1\n$current\nenrolled\n$expiry".toByteArray())
+            assertTrue(verifier.verify(decoder.decode(parts[2])))
+            "{\"binding\":{}}"
+        }
         every {identity.requestChallenge(any(),any())} answers {
             val request=Request.Builder().url("$origin/fixture/challenge/$current").build()
             val nonce=http.newCall(request).execute().use { assertEquals(200,it.code);JSONObject(it.body!!.string()).getString("nonce") }
@@ -73,6 +102,7 @@ class TrainingConsentBackendInteropTest {
         tamper=false;current="other"
         val other=ContributionScope(proof.ownerScope()!!,origin)
         assertFalse(client.consentStatus(other).granted)
+        verify(exactly = 2) { identity.bind("family", "access", "enrolled", any()) }
         try {client.consentStatus(scope);fail<Unit>("foreign scope accepted")}
         catch(_:TrainingConsentException) {}
         http.newCall(Request.Builder().url("$origin/v1/privacy/training-consent").build()).execute().use {assertEquals(401,it.code)}

@@ -82,12 +82,13 @@ func (g *generator) fuelHistory(key summaryKey) []fuelHistoryRow {
 type fuelAreaPage struct {
 	Detour *moduleLink
 	pageBase
-	H1         string
-	Lead       string
-	Summary    []summaryRow
-	Comparison *comparisonView
-	Trend      *trendView
-	History    []fuelHistoryRow
+	H1          string
+	Lead        string
+	Summary     []summaryRow
+	Comparison  *comparisonView
+	Trend       *trendView
+	History     []fuelHistoryRow
+	CityHistory []historyYear
 	// CitiesTitle and Cities list the cities of a state that have the fuel.
 	CitiesTitle string
 	Cities      []fuelGeoRow
@@ -452,6 +453,9 @@ func (g *generator) generateFuelCities(summaries []analytics.Summary, observatio
 				Detour:       g.detourLink(rows, hub.Code),
 				ContextTitle: hub.Label + " em " + state + " e no Brasil", Context: context,
 				Trend: g.trend(g.locales[defaultPortalLocale], code, place, hub.Code),
+			}
+			if points := g.trends.years[trendKey{code, hub.Code}]; len(points) > 0 {
+				data.CityHistory = g.historyYears(points)
 			}
 			facts := fuelFacts{Code: hub.Code, Place: place, Row: rows[0], Comparison: data.Comparison}
 			data.WeekSummary, data.FAQ = g.weekSummary(facts), g.fuelFAQ(facts)

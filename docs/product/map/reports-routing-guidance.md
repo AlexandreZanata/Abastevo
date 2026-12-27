@@ -182,8 +182,120 @@ BUC-MAP-ROUTE. Select A, then B before A resolves. Verify B is the only route
 target. With location denied, use a manual origin or open another navigator.
 Return to the map and verify the destination and preview are still present.
 
+### B-BR-NAV-08 · Distinguish places that share a name
+
+When the offline index supplies a locality, show it with the street or place
+both in the choices and on the selected route point. Keep the SDK order.
+Do not choose silently or infer a locality from the last map position. A
+missing locality must leave the original name usable.
+
+#### BUC-NAV-11 · Pick the intended street offline
+
+With two streets of the same name in different localities, choose the second
+one and verify the label and point belong together. After restarting in
+airplane mode, confirm the rendered center before and after visiting
+Downloads. Require a street near the expected center and select it by the
+complete label in the route sheet. A different city is not a substitute.
+
+### B-BR-NAV-09 · Recover a slow offline lookup
+
+The pinned search engine can end normally with partial results after its
+eight-second soft deadline. Elapsed time alone does not prove truncation.
+For a slow result below the SDK's 30-place limit, allow one further local
+lookup with the same text and reference point if at least eight seconds
+remain before 28 seconds total. Reserve the last two seconds of the existing
+30-second UI deadline for delivery. Never extend that deadline or require
+network access. Return one completed snapshot in SDK order. Keep the first
+if the second cannot start, stalls or returns fewer options. A cancellation
+or replacement makes all earlier callbacks ineligible.
+
+#### BUC-NAV-12 · Keep the local street available after a cold start
+
+Check a first snapshot with one distant result after 9.6 seconds, followed
+by a snapshot with a nearby namesake. Check refusal, late signals, timeout,
+cancellation and fast distant-only queries independently. Preserve the
+airplane-mode journey, local street assertion and explicit user selection.
+
 ## Native iOS MapKit guidance
 
 A reviewed pin or eligible Apple place can open a MapKit driving preview with an explicit origin or a requested fresh fix. The app uses the provider's route and maneuver text. After Start, guidance admits finite fixes at up to 50 m accuracy and a monotonic age of up to 15 seconds. Three distinct admitted fixes beyond the greater of 30 m and twice the reported accuracy trigger a reroute. Automatic reroutes back off: the next one waits 15 seconds, doubling up to 2 minutes while they keep coming within 3 minutes; the person's explicit retry is immediate. A result received more than 60 seconds after rerouting began is refused and the screen offers recovery. Arrival requires two fixes at 25 m accuracy or better, with both the remaining route distance and the fix-to-endpoint distance at 20 m or less.
 
 When-In-Use authorization starts the active location session with the system indicator. The app can continue that session on the lock screen and ducks audio while speaking through a local app-language voice. Text maneuvers remain available when voice is unavailable. Arrival, explicit stop, permission loss, logout, deletion or origin change release resources. Apple Maps is the explicit driving and offline map handoff. Abastevo regional map packages depend on the Android map engine. Physical-device acceptance covers voice, permission changes, background updates and the Apple Maps handoff.
+
+### Home vehicle route handoff
+
+B-BR-MAP22-HOME: preserve the selected public station point through map startup,
+permission denial and screen restoration, even before there is an origin. A
+point from the Home estimate is not a verified map selection and cannot enable
+external navigation. Ask for a manual origin when a fresh fix is unavailable.
+For an address alone show the destination query until the driver picks a match.
+Never save a private trip handoff.
+
+BUC-MAP-ROUTE-HOME (iPhone). Tap the station on the tank estimate, background
+the app while the directory or the entrance is loading, then resume without
+location access. Keep the station and offer manual origin selection. Restore
+only a matching public offer in the same account, API origin, city and survey
+week. The scene keeps an opaque comparison key, never a route, origin, stops
+or search text. A restored offer requires a new action before requesting GPS.
+Closing the preview or switching owners discards the handoff.
+
+## Android vehicle marker and dynamic instructions
+
+B-BR-MAP23-05. Render a single original three-dimensional car on the map's
+own directional position layer. The native renderer owns projection, heading,
+occlusion and transitions between overview, follow and north-up. A position
+without direction retains the engine's point. Never pin a second car to the
+screen. The directional marker also applies to explicit position following
+outside guidance. The map SDK, notices and source offer remain intact.
+
+B-BR-MAP23-06. Use the active offline street geometry for the Abastevo
+navigator. Keep CoMaps responsible for legal turns, avoidances, rerouting
+and arrival. Match in memory. Never substitute a projected point for the
+input position when detecting a departure. Use only fresh, plausible progress
+for the progress bar. Keep travel estimates independent of live traffic.
+When GPS is poor or silent, or the route changes, remove stale maneuvers,
+suspend speech and reopen the updated directions only on explicit request.
+
+BUC-MAP23-VEHICLE. Plan offline, choose Start, see the next instruction,
+street, duration, distance and estimated arrival. Tap the instruction for
+steps, mute, pan away, inspect the overview, recenter, leave the route and
+rejoin it. Lose GPS, receive a new fix, then stop. There must be no leftover
+voice, cached turn list or route geometry from the previous trip.
+
+B-BR-MAP22-ALT. Only compare after an explicit request in the planner. Add one
+avoidance to the current choice, keeping every previous restriction and stop.
+Show the previous estimate alongside the active option. Rank only complete
+offline previews by time then length. Never infer that a requested avoidance
+guarantees free passage. A failed comparison offers the original request for
+a fresh build. Do not let a prior preview start a different route.
+
+B-BR-MAP23-07. Suspend the ETA, matched-road flag and both turns together
+when the provider goes quiet, the sample is unreliable or a route is being
+replaced. Ignore callbacks from a listener after its trip ends. On recovery
+show only fresh directions. Discard queued announcements on the first good
+sample after interruption and allow new announcements on subsequent fixes.
+Keep Stop and voice controls available throughout the interruption.
+
+B-BR-MAP23-08. Identify the CoMaps engine separately from OpenStreetMap
+contributors and ODbL data. Make the upstream notice and a copyable,
+revision-specific source reference available offline in Settings → About.
+Opening the credits never sends a location or launches a web request.
+
+BUC-MAP23-CREDITS. In airplane mode open the credits, read the packaged
+copyright notice, inspect the engine source reference and dismiss at double
+font size. The map and its actions remain usable in all eight languages.
+
+B-BR-MAP23-09. On short, wide displays keep maneuvers and Stop together at
+the leading edge. Reserve the rest of the safe viewport for the moving map,
+excluding camera actions. Respect layout direction, cutouts and the native
+minimum rectangle of 100 pixels per side. Never pass inverted, empty or
+partially measured bounds during a rotation to the renderer.
+
+BUC-MAP23-WIDE. Rotate a running trip at large font size, inspect the turn,
+mute, recenter and stop. The car belongs in the unobstructed area. Return
+to portrait, keeping the current trip and a reachable Stop control.
+
+When the free strip is too small even after measurement (split screen or
+large font), restore the current safe full rectangle instead of retaining
+the previous orientation's frame. Wait for measurement and never submit
+a rectangle smaller than the native minimum.

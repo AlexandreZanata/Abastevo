@@ -201,3 +201,159 @@ final class AccountDataExportTests: XCTestCase {
         try XCTUnwrap(export.sections.first { $0.id == id })
     }
 }
+
+/// Account archive contract, using the real session-only transport with a scripted server.
+final class AccountArchiveTests: XCTestCase {
+    private let id = "a0000000-0000-4000-8000-000000000001"
+    private let origin = "https://archive.example.invalid"
+
+    private final class Signer: DeviceProofSigning {
+        func ensurePublicJwk() -> IosDeviceProofSigner.PublicJwk? {
+            IosDeviceProofSigner.PublicJwk(x: IdentityVectors.jwkX, y: IdentityVectors.jwkY, fingerprint: IdentityVectors.fingerprint)
+        }
+
+        func signProofLines(_ lines: [String]) -> String? { nil }
+        func signBindingStatement(_ statement: String) -> String? { nil }
+    }
+
+    private func fixture(
+        _ exchange: ScriptedExchange, sessions: StaticSessions = StaticSessions(session: nil)
+    ) throws -> (CommunityWriteClient, AccountDataExportScope) {
+        let session = PortableAuth.Session(
+            familyId: "f0000000-0000-4000-8000-000000000001", accountId: id,
+            accessToken: "synthetic", refreshToken: "not-on-wire",
+            accessExpiresAt: 4_000_000_000, absoluteExpiresAt: 4_100_000_000
+        )
+        sessions.set(session)
+        let transport = SignedRequestTransport(
+            origin: origin, signer: Signer(), identityStore: IosDeviceIdentityKeychainStore(useMemoryOnly: true),
+            exchange: exchange, sessions: sessions
+        )
+        let client = CommunityWriteClient(transport: transport, exchange: exchange, sessions: sessions, photoBytes: { _ in nil })
+        let scope = try XCTUnwrap(AccountDataExportScope(
+            origin: origin, ownerScope: try XCTUnwrap(transport.ownerScope()), sessionFamilyId: session.familyId
+        ))
+        return (client, scope)
+    }
+
+    func testChecksTypedAvailabilityBeforeRequestAndRecognizesStates() async throws {
+        let packets: [(Int, String, AccountArchiveStatus)] = [
+            (404, "", .off), (404, #"{"error":{"code":"other"}}"#, .off),
+            (404, #"{"error":{"code":"account.export-not-found"}}"#, .available),
+            (401, "", .signIn), (429, "", .limited), (503, "", .unavailable),
+            (200, "bad", .unavailable)
+        ]
+        for (code, body, expected) in packets {
+            let exchange = ScriptedExchange { _ in .init(code, body) }
+            let (client, scope) = try fixture(exchange)
+            let result = await client.accountArchive(scope: scope)
+            XCTAssertEqual(result, expected)
+            let sent = try XCTUnwrap(exchange.requests.first)
+            XCTAssertEqual(sent.url?.path, "/v1/accounts/exports/status")
+            XCTAssertEqual(sent.httpMethod, "POST")
+            XCTAssertEqual(sent.value(forHTTPHeaderField: "Cache-Control"), "no-store")
+            XCTAssertEqual(Set(FakeIdentityBackend.json(sent).keys), ["family_id", "access_token"])
+        }
+        let states: [(String, AccountArchiveStatus)] = [
+            ("REQUESTED", .pending), ("EXPIRED", .expired), ("FAILED", .failed), ("READY", .unavailable)
+        ]
+        for (name, expected) in states {
+            let body = #"{"export":{"format":"account-export-v1","id":"\#(id)","status":"\#(name)"}}"#
+            let exchange = ScriptedExchange { _ in .init(200, body) }
+            let (client, scope) = try fixture(exchange)
+            let result = await client.accountArchive(scope: scope)
+            XCTAssertEqual(result, expected)
+        }
+    }
+
+    func testDownloadAcceptsOnlyIntactBytesOfTheChosenArchiveAndNeverRetries() async throws {
+        let file = #"{"profile":"\#(String(repeating: "x", count: SignedRequestTransport.maxResponseBytes))"}"#
+        let size = file.utf8.count
+        let hash = AnpDigest.sha256Hex(Data(file.utf8))
+        let ready = #"{"export":{"format":"account-export-v1","id":"\#(id)","status":"READY","size_bytes":\#(size),"sha256":"\#(hash)"}}"#
+        let pending = #"{"export":{"format":"account-export-v1","id":"\#(id)","status":"REQUESTED"}}"#
+        for mode in ["ready", "truncated", "header", "digest", "expired", "change"] {
+            let sessions = StaticSessions(session: nil)
+            let exchange = ScriptedExchange { request in
+                switch request.url?.path {
+                case "/v1/accounts/exports": return .init(202, pending)
+                case "/v1/accounts/exports/status": return .init(200, ready)
+                case "/v1/accounts/exports/download":
+                    if mode == "expired" { return .init(410, "") }
+                    if mode == "change" { sessions.set(nil) }
+                    let bytes = mode == "digest" ? file.replacingOccurrences(of: "profile", with: "changed") : file
+                    return .init(200, mode == "truncated" ? "{}" : bytes, headers: [
+                        "Content-Length": String(size), "Content-Type": "application/json",
+                        "X-Content-SHA256": mode == "header" ? "bad" : hash
+                    ])
+                default: return .init(500, "")
+                }
+            }
+            let (client, scope) = try fixture(exchange, sessions: sessions)
+            let requested = await client.accountArchive(scope: scope, create: true)
+            XCTAssertEqual(requested, .pending)
+            guard case .ready(let ticket) = await client.accountArchive(scope: scope) else { return XCTFail("missing ticket") }
+            do {
+                let bytes = try await client.downloadAccountArchive(ticket)
+                XCTAssertEqual(mode, "ready")
+                XCTAssertTrue(bytes == Data(file.utf8))
+            } catch {
+                let state = AccountArchiveStatus.failure(error, probe: false)
+                XCTAssertNotEqual(mode, "ready")
+                XCTAssertEqual(state, mode == "expired" ? .expired : mode == "change" ? .signIn : .unavailable)
+            }
+            XCTAssertEqual(exchange.requests.count, 3)
+            XCTAssertEqual(FakeIdentityBackend.json(exchange.requests[2])["export_id"] as? String, id)
+        }
+    }
+
+    func testStreamLimitStopsBeforeAddingAnExcessByte() async throws {
+        let stream = AsyncStream<UInt8> { continuation in
+            continuation.yield(1)
+            continuation.yield(2)
+            continuation.finish()
+        }
+        do {
+            _ = try await UrlSessionSignedExchange.collectArchive(stream, limit: 1)
+            XCTFail("Oversized archive accepted")
+        } catch {
+            XCTAssertEqual(error as? SignedTransportError, .oversizedResponse)
+        }
+    }
+
+    func testSaveCreatesVerifiedJSONOnlyInTheSelectedDirectory() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let data = "{}"
+        let digest = AnpDigest.sha256Hex(Data(data.utf8))
+        let exchange = ScriptedExchange { _ in
+            .init(200, data, headers: [
+                "Content-Type": "application/json", "Content-Length": "2", "X-Content-SHA256": digest
+            ])
+        }
+        let (client, scope) = try fixture(exchange)
+        let ticket = AccountArchiveTicket(scope: scope, id: id, size: 2, digest: digest)
+        try await client.saveAccountArchive(ticket, in: folder)
+        try await client.saveAccountArchive(ticket, in: folder)
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        XCTAssertEqual(files.count, 2)
+        for file in files {
+            XCTAssertEqual(file.pathExtension, "json")
+            XCTAssertEqual(try Data(contentsOf: file), Data(data.utf8))
+        }
+    }
+
+    func testFamilyReplacementDuringPickerStopsBeforeSending() async throws {
+        let sessions = StaticSessions(session: nil)
+        let exchange = ScriptedExchange { _ in .init(503, "") }
+        let (client, scope) = try fixture(exchange, sessions: sessions)
+        sessions.set(PortableAuth.Session(
+            familyId: "f0000000-0000-4000-8000-000000000002", accountId: id, accessToken: "other",
+            refreshToken: "other", accessExpiresAt: 4_000_000_000, absoluteExpiresAt: 4_100_000_000
+        ))
+        let result = await client.accountArchive(scope: scope, create: true)
+        XCTAssertEqual(result, .signIn)
+        XCTAssertTrue(exchange.requests.isEmpty)
+    }
+}

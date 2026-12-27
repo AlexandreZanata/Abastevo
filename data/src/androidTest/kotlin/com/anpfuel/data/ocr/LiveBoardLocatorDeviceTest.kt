@@ -114,7 +114,7 @@ class LiveBoardLocatorDeviceTest {
 
     @Test fun boardIsLocatedInUprightAndSensorRotatedFramesAndNotInAnEmptyScene() = runBlocking {
         assertTrue(MlKitImagePriceOcr(context).prepareModel())
-        MlKitLiveBoardLocator.open().use { session ->
+        MlKitLiveBoardLocator.open(context).use { session ->
             val upright = uprightScene(board = true)
             val rotated = sensorRotated(upright)
             val empty = uprightScene(board = false)
@@ -129,7 +129,7 @@ class LiveBoardLocatorDeviceTest {
     }
 
     @Test fun aClosedSessionReportsNoBoard() {
-        val session = MlKitLiveBoardLocator.open()
+        val session = MlKitLiveBoardLocator.open(context)
         session.close()
         val upright = uprightScene(board = true)
         try {

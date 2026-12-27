@@ -61,6 +61,7 @@ private class FakeApi : AuthAccountApi {
     var keyLoginCalls: Int = 0
     var loginAccount: String = "account-1"
     var deletionSession: PortableAuth.Session? = null
+    var revocations: Int = 0
 
     private fun session(): PortableAuth.Session {
         sessions += 1
@@ -85,6 +86,7 @@ private class FakeApi : AuthAccountApi {
     }
 
     override fun revokeAll(familyId: String, accessToken: String): AuthApiResult<Unit> {
+        revocations++
         verdict?.let { return AuthApiResult.Err(it) }
         return AuthApiResult.Ok(Unit)
     }
@@ -133,6 +135,17 @@ private fun signup(flow: AuthFlow, email: String = "case-01@example.invalid"): P
     val login = flow.consumeEmailCode(email, "482916")
     check(login is AuthApiResult.Ok)
     return login.value.session
+}
+
+/** The shared parity vectors exercise the real refresh code through these test ports. */
+internal fun reusesAccessToken(phoneSkew: Long, elapsed: Long): Boolean {
+    val clock = FakeClock(1_000_000L + phoneSkew)
+    val auth = AuthFlow(AuthPorts(FakeStore(), FakeKeys(), clock, FakeNonces(), FakeApi()))
+    val session = signup(auth)
+    clock.now += elapsed
+    val result = auth.refreshSession()
+    check(result is AuthApiResult.Ok)
+    return result.value?.accessToken == session.accessToken
 }
 
 class PortableAuthFlowTest {
@@ -383,6 +396,50 @@ class PortableAuthFlowTest {
         assertEquals(0, api.linkCalls)
         val badProvider = f.beginProviderLogin("github")
         check(badProvider is AuthApiResult.Err)
+    }
+
+    @Test
+    fun deletionWaitingForTheOperationLockRejectsTheReplacementOwner() {
+        val store = FakeStore()
+        val keys = FakeKeys()
+        val api = FakeApi()
+        val original = signup(flow(store = store, keys = keys, api = api))
+        val replacement = original.copy(accountId = "account-2", familyId = "family-2")
+        keys.saved = AuthFlow.KeyBackup("synthetic", "synthetic-replacement-key")
+        // Deterministic interleaving: a login won the operation lock while deletion was waiting.
+        val lock = object : AuthOperationLock {
+            override fun <T> withLock(operation: () -> T): T {
+                store.saved = replacement
+                return operation()
+            }
+        }
+        val f = AuthFlow(AuthPorts(store, keys, FakeClock(1_000_000L), FakeNonces(), api, lock))
+        assertEquals(AuthApiResult.Err(AuthFlow.OTHER_ACCOUNT), f.deleteAccount())
+        assertNull(api.deletionSession)
+        assertEquals(replacement, store.saved)
+        assertEquals(0, store.clears)
+        assertEquals(0, keys.clears)
+    }
+
+    @Test
+    fun logoutWaitingForTheOperationLockCannotRevokeTheNextOwner() {
+        val store = FakeStore()
+        val keys = FakeKeys()
+        val api = FakeApi()
+        val original = signup(flow(store = store, keys = keys, api = api))
+        val replacement = original.copy(accountId = "account-2", familyId = "family-2")
+        val lock = object : AuthOperationLock {
+            override fun <T> withLock(operation: () -> T): T {
+                store.saved = replacement
+                return operation()
+            }
+        }
+        val f = AuthFlow(AuthPorts(store, keys, FakeClock(1_000_000L), FakeNonces(), api, lock))
+        assertEquals(AuthApiResult.Err(AuthFlow.OTHER_ACCOUNT), f.logout())
+        assertEquals(0, api.revocations)
+        assertEquals(replacement, store.saved)
+        assertEquals(0, store.clears)
+        assertEquals(0, keys.clears)
     }
 
     @Test

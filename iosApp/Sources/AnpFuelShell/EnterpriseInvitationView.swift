@@ -47,6 +47,12 @@ struct EnterpriseInvitationView: View {
             // An offer or an answer belongs to this visit; the next one starts with an empty code.
             enterprise.restartInvitation()
         }
+        // A lost connection keeps the masked field. A successful preview has its own visit-bound copy.
+        .onChange(of: enterprise.invitationPreview != nil) { _, shown in
+            if shown { code = "" }
+        }
+        .onChange(of: enterprise.accountId) { _, _ in restart() }
+        .onChange(of: enterprise.origin) { _, _ in restart() }
         .onChange(of: phase) { _, value in
             if value == .background {
                 code = ""

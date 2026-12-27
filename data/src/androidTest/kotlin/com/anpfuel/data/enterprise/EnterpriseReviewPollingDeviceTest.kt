@@ -365,7 +365,7 @@ class EnterpriseReviewPollingDeviceTest {
             val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(anchors) }
                 .trustManagers.single() as X509TrustManager
             val tls = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
-            OkHttpClient.Builder().sslSocketFactory(tls.socketFactory, trust).dns(object : Dns {
+            OkHttpClient.Builder().enterpriseFixtureTransport().sslSocketFactory(tls.socketFactory, trust).dns(object : Dns {
                 override fun lookup(hostname: String): List<InetAddress> {
                     check(hostname == "api.anpfuel.example.invalid") { "Native review refused an unrelated host" }
                     return listOf(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)))

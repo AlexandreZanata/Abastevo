@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.anpfuel.data.map.MapDistribution
 import com.anpfuel.data.map.MapDistributionConfig
@@ -21,10 +22,13 @@ import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -64,6 +68,7 @@ data class MapDownloadsUi(
 /** Enqueue/cancel seam over WorkManager unique work; faked in unit tests. */
 interface MapWorkControl {
     suspend fun enqueue(generation: String, requireUnmetered: Boolean)
+    suspend fun awaitSuccess(generation: String): Boolean
     fun cancel(generation: String)
 }
 
@@ -73,6 +78,17 @@ class WorkManagerControl @Inject constructor(
 ) : MapWorkControl {
     override suspend fun enqueue(generation: String, requireUnmetered: Boolean) {
         MapDownloadScheduler.enqueue(WorkManager.getInstance(context), generation, config.baseUrl, requireUnmetered)
+    }
+
+    override suspend fun awaitSuccess(generation: String): Boolean {
+        val manager = WorkManager.getInstance(context)
+        // KEEP may have retained an older request. Follow the actual work, including backoff.
+        val jobs = manager.getWorkInfosForUniqueWorkFlow(MapDownloadScheduler.uniqueName(generation)).first()
+        val job = jobs.singleOrNull { !it.state.isFinished } ?: jobs.singleOrNull() ?: return false
+        val result = if (job.state.isFinished) job else {
+            manager.getWorkInfoByIdFlow(job.id).first { it == null || it.state.isFinished }
+        }
+        return result?.state == WorkInfo.State.SUCCEEDED
     }
 
     override fun cancel(generation: String) {
@@ -133,6 +149,7 @@ class MapDownloadsViewModel @Inject constructor(
     }
 
     fun refresh() {
+        if (_ui.value.downloading) return
         pollJob?.cancel()
         if (!config.configured) {
             _ui.update {
@@ -170,6 +187,7 @@ class MapDownloadsViewModel @Inject constructor(
     }
 
     fun checkForUpdate() {
+        if (_ui.value.downloading) return
         pollJob?.cancel()
         val region = regionSlug
         if (!config.configured || region == null) {
@@ -262,8 +280,21 @@ class MapDownloadsViewModel @Inject constructor(
             val wifiOnly = requiresUnmetered(generation)
             _ui.update { it.copy(wifiOnly = wifiOnly) }
             work.enqueue(generation, wifiOnly)
+            followActivation(generation)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            _ui.update { it.copy(downloading = false, error = "observe-failed", retryable = true) }
+        }
+    }
+
+    // B-BR-MAP-DL-ACTIVATION-01. READY describes the transfer, ahead of native publication.
+    private suspend fun followActivation(generation: String) = coroutineScope {
+        val outcome = async { work.awaitSuccess(generation) }
+        try {
             while (true) {
                 delay(500)
+                val finished = outcome.isCompleted
                 val rows = store.packages(generation)
                 _ui.update {
                     it.copy(
@@ -275,39 +306,42 @@ class MapDownloadsViewModel @Inject constructor(
                 }
                 val failed = rows.firstOrNull { it.status == PACKAGE_FAILED }
                 if (failed != null) {
-                    _ui.update { it.copy(downloading = false, error = failed.error ?: "download-failed", retryable = true) }
-                    return
+                    showDownloadFailure(failed.error ?: "download-failed")
+                    return@coroutineScope
                 }
-                if (rows.isNotEmpty() && rows.all { it.status == PACKAGE_READY }) {
-                    // The worker flips Room to active; observe the flip.
-                    var guard = 0
-                    while (guard++ < 40) {
-                        delay(500)
-                        val active = store.activeGeneration()
-                        if (active?.generation == generation) {
-                            mobileDataGeneration = null
-                            val wifiOnly = requiresUnmetered(null)
-                            _ui.update {
-                                it.copy(
-                                    downloading = false, activeGeneration = generation,
-                                    wifiOnly = wifiOnly,
-                                    published = repository.publishedState()?.complete == true,
-                                    candidateGeneration = null, candidatePackages = emptyList(),
-                                    candidateDependencies = emptyList(),
-                                )
-                            }
-                            return
-                        }
-                    }
-                    _ui.update { it.copy(downloading = false, error = "activation-pending", retryable = true) }
-                    return
+                val ready = rows.isNotEmpty() && rows.all { it.status == PACKAGE_READY }
+                if (!finished && !ready) continue
+                // Once all bytes are ready, suspend instead of continuously querying Room.
+                if (!outcome.await() || !ready) {
+                    val reason = store.packages(generation).firstOrNull { it.status == PACKAGE_FAILED }?.error
+                    showDownloadFailure(reason ?: "download-failed")
+                    return@coroutineScope
                 }
+                val published = repository.publishedState()
+                if (published?.generation != generation || !published.complete ||
+                    store.activeGeneration()?.generation != generation
+                ) {
+                    showDownloadFailure("activation-pending")
+                    return@coroutineScope
+                }
+                mobileDataGeneration = null
+                val wifiOnly = requiresUnmetered(null)
+                _ui.update {
+                    it.copy(
+                        downloading = false, activeGeneration = generation, published = true,
+                        wifiOnly = wifiOnly, candidateGeneration = null, candidatePackages = emptyList(),
+                        candidateDependencies = emptyList(), error = null, retryable = false,
+                    )
+                }
+                return@coroutineScope
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            _ui.update { it.copy(downloading = false, error = "observe-failed", retryable = true) }
+        } finally {
+            outcome.cancel()
         }
+    }
+
+    private fun showDownloadFailure(error: String) {
+        _ui.update { it.copy(downloading = false, error = error, retryable = true) }
     }
 
     fun cancel() {
@@ -367,6 +401,7 @@ class MapDownloadsViewModel @Inject constructor(
      * and flips without inventing any data.
      */
     fun activateActive() {
+        if (_ui.value.downloading) return
         val generation = _ui.value.activeGeneration ?: return
         viewModelScope.launch {
             val rows = store.packages(generation)

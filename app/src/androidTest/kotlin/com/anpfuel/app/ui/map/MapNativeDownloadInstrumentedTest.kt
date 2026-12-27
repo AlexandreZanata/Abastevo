@@ -30,7 +30,10 @@ class MapNativeDownloadInstrumentedTest {
         }
     }
     private fun openDownloads() {
-        compose.onNodeWithTag("map-open-downloads").performClick()
+        compose.waitUntil(45_000) {
+            compose.onAllNodesWithTag("map-open-downloads").fetchSemanticsNodes().size == 1
+        }
+        compose.onNodeWithTag("map-open-downloads").performScrollTo().assertIsDisplayed().performClick()
     }
     private fun downloadCandidate(generation: String) {
         compose.waitUntil(30_000) {
@@ -52,10 +55,14 @@ class MapNativeDownloadInstrumentedTest {
         ).getString("generation")
         URL("$origin/proof/advance").readBytes()
         val firstGeneration = serverGeneration()
-        waitText(label(R.string.nav_map))
-        compose.onNodeWithContentDescription(label(R.string.nav_map), useUnmergedTree = true).performClick()
+        val tab = label(R.string.nav_map)
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithContentDescription(tab, useUnmergedTree = true)
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1
+        }
+        compose.onNodeWithContentDescription(tab, useUnmergedTree = true).assertIsDisplayed().performClick()
         val engine = MapEngineHolder.engine
-        compose.waitUntil(45_000) { engine.isInitialized() }
+        compose.waitUntil(45_000) { engine.isInitialized() && engine.isRenderingReady() }
         openDownloads()
         downloadCandidate(firstGeneration)
         compose.runOnIdle { engine.setViewport(-25.4284, -49.2733, 15) }
@@ -76,8 +83,12 @@ class MapNativeDownloadInstrumentedTest {
         downloadCandidate(serverGeneration())
         compose.runOnIdle { engine.setViewport(-25.4284, -49.2733, 15) }
         compose.waitUntil(45_000) { engine.isDownloadedMapAtScreenCenter() }
-        compose.runOnUiThread { compose.activity.recreate() }
-        compose.waitUntil(45_000) { engine.isDownloadedMapAtScreenCenter() }
+        val before = compose.activity
+        compose.activityRule.scenario.recreate()
+        assertNotSame("the activity must actually be replaced", before, compose.activity)
+        compose.waitUntil(45_000) {
+            engine.isRenderingReady() && engine.isDownloadedMapAtScreenCenter()
+        }
         assertSame(engine, MapEngineHolder.engine)
         assertTrue(engine.writableDir().orEmpty().contains("com.anpfuel.app.debug/files"))
     }

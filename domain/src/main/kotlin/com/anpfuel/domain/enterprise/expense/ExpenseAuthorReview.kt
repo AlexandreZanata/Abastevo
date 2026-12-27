@@ -2,6 +2,7 @@ package com.anpfuel.domain.enterprise.expense
 
 import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.review.ReviewState
+import java.time.Instant
 
 typealias ExpenseReviewState = ReviewState
 
@@ -16,7 +17,10 @@ data class ExpenseReviewValues(val category: String, val payer: String, val paid
 
 /** The author's current server decision, distinct from the receipt of the immutable first submission. */
 data class ExpenseAuthorReview(val expenseId: String, val assetId: String, val sequence: Long, val revision: Long,
-    val state: ExpenseReviewState, val amounts: ExpenseReviewValues, val reason: String) {
+    val state: ExpenseReviewState, val amounts: ExpenseReviewValues, val reason: String,
+    // A locally projected resubmission has no server instant until the next author read.
+    val recordedAt: Instant? = null,
+) {
     init {
         EnterprisePartition.requireId(expenseId)
         EnterprisePartition.requireId(assetId)
@@ -30,7 +34,7 @@ data class ExpenseAuthorReview(val expenseId: String, val assetId: String, val s
     fun afterCorrection(corrected: ExpenseReviewValues): ExpenseAuthorReview {
         require(state == ExpenseReviewState.RETURNED)
         return copy(sequence = Math.addExact(sequence, 1L), revision = Math.addExact(revision, 1L),
-            state = ExpenseReviewState.SUBMITTED, amounts = corrected, reason = "")
+            state = ExpenseReviewState.SUBMITTED, amounts = corrected, reason = "", recordedAt = null)
     }
 
     override fun toString(): String = "ExpenseAuthorReview(redacted)"

@@ -1,0 +1,5 @@
+<resources>
+    <string name="map_pins_edition">加油站地图 · %1$s · ANP, IBGE, © OpenStreetMap (ODbL)</string>
+    <string name="map_pins_offline">离线加油站地图 · %1$s · ANP, IBGE, © OpenStreetMap (ODbL)</string>
+    <string name="map_pins_unavailable">该州的加油站地图不可用。</string>
+</resources>

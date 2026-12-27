@@ -156,6 +156,12 @@ comments stay; replies by others on erased comments stay readable.
   tallies=N`. Re-running converges zero; after a restore, re-running
   re-tombstones resurrected rows (restore replay uses the same
   command, no separate ledger).
+- The content-only operation leaves technical offline receipts in place.
+  A delayed retry must not recreate a removed comment on an active account.
+  The separate account erasure worker drains receipts in bounded batches,
+  separately from contributor replay. After a restore, confirm that account
+  erasure has run for deleted accounts before reopening writes. Neither
+  feedback nor account exports include technical receipts.
 - No public HTTP export/erase path: owner archives and erasures run
   through the restricted operator tool with the reviewed reason.
 

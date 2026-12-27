@@ -1,0 +1,19 @@
+<resources>
+    <string name="estimate_today">今日の手取り（概算）</string>
+    <string name="estimate_intro">勤務開始日を選択し、該当しない場合はゼロを入力してください。この端末に最新の概算だけを保存します。</string>
+    <string name="estimate_earned">手数料控除後の収入（R$）</string>
+    <string name="estimate_fuel">燃料（R$）</string>
+    <string name="estimate_rent">週のレンタル料（R$）</string>
+    <string name="estimate_days">週の勤務日数（1～7）</string>
+    <string name="estimate_distance">総距離（km）</string>
+    <string name="estimate_cost">その他の費用（R$/km）</string>
+    <string name="estimate_goal">一日の手取り目標（R$）</string>
+    <string name="estimate_rate">損益分岐点（1 km）· %1$s</string>
+    <string name="estimate_parts">日額レンタル料 %1$s · 距離別費用 %2$s</string>
+    <string name="estimate_progress">目標達成率 · %1$d%%</string>
+    <string name="estimate_invalid">金額、距離、勤務日数を確認してください。</string>
+    <string name="estimate_save">概算を保存</string>
+    <string name="estimate_clear">保存した概算を削除</string>
+    <string name="estimate_saved">端末に保存しました</string>
+    <string name="estimate_failed">変更を保存できませんでした</string>
+</resources>

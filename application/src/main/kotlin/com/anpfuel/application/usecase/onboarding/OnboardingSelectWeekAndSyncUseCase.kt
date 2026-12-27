@@ -11,7 +11,9 @@ import com.anpfuel.domain.event.SyncRequestSource
 import com.anpfuel.domain.exception.DomainException
 import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 
 sealed class OnboardingSelectWeekAndSyncResult {
     data class SyncFailed(
@@ -25,7 +27,7 @@ sealed class OnboardingSelectWeekAndSyncResult {
 }
 
 /**
- * UC-002 (v2) — After week selection in onboarding, persist choice and sync that week only.
+ * UC-002 — Select the requested week once its summary is available, before sync completion.
  */
 class OnboardingSelectWeekAndSyncUseCase(
     private val selectSurveyWeekUseCase: SelectSurveyWeekUseCase,
@@ -39,13 +41,9 @@ class OnboardingSelectWeekAndSyncUseCase(
         source: SyncRequestSource = SyncRequestSource.FIRST_LAUNCH,
     ): OnboardingSelectWeekAndSyncResult {
         return try {
-            selectSurveyWeekUseCase(
-                surveyWeek = catalogEntry.surveyWeek,
-                selectionMode = selectionMode,
-            )
-
             val syncResult = syncWithFirstLaunchRetry(
                 catalogEntry = catalogEntry,
+                selectionMode = selectionMode,
                 source = source,
             )
 
@@ -54,7 +52,7 @@ class OnboardingSelectWeekAndSyncUseCase(
                     error = syncResult.error ?: AppError.SyncNetworkError,
                 )
             } else {
-                val onboardingResult = completeOnboardingUseCase.completeAfterSync(syncResult)
+                val onboardingResult = completeOnboardingUseCase.completeAfterSync(syncResult, catalogEntry.surveyWeek)
                 OnboardingSelectWeekAndSyncResult.Completed(
                     syncResult = syncResult,
                     onboardingResult = onboardingResult,
@@ -69,27 +67,27 @@ class OnboardingSelectWeekAndSyncUseCase(
 
     private suspend fun syncWithFirstLaunchRetry(
         catalogEntry: SurveyWeekCatalogEntry,
+        selectionMode: SurveyWeekSelectionMode,
         source: SyncRequestSource,
     ): SyncPriceTablesResult {
-        val preDiscoveredWeekTables = SurveyWeekCatalogMapper.toPriceTables(catalogEntry)
-        val firstResult = syncPriceTablesUseCase(
+        val tables = SurveyWeekCatalogMapper.toPriceTables(catalogEntry)
+        suspend fun syncChoice() = syncPriceTablesUseCase(
             source = source,
             targetSurveyWeek = catalogEntry.surveyWeek,
-            preDiscoveredWeekTables = preDiscoveredWeekTables,
+            preDiscoveredWeekTables = tables,
+            onSummaryReady = {
+                currentCoroutineContext().ensureActive()
+                selectSurveyWeekUseCase(catalogEntry.surveyWeek, selectionMode)
+            },
         )
-        if (
-            source != SyncRequestSource.FIRST_LAUNCH ||
-            firstResult.outcome != SyncJobOutcome.FAILED
-        ) {
+
+        val firstResult = syncChoice()
+        if (source != SyncRequestSource.FIRST_LAUNCH || firstResult.outcome != SyncJobOutcome.FAILED) {
             return firstResult
         }
 
         delay(FIRST_LAUNCH_RETRY_DELAY_MS)
-        return syncPriceTablesUseCase(
-            source = source,
-            targetSurveyWeek = catalogEntry.surveyWeek,
-            preDiscoveredWeekTables = preDiscoveredWeekTables,
-        )
+        return syncChoice()
     }
 
     companion object {

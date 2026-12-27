@@ -24,7 +24,7 @@ struct BoardCameraView: View {
     /// Leaves the camera to choose another station; nil while a photo is under review.
     let changeStation: (() -> Void)?
     /// The service or the account did not allow an evidence photo.
-    let refused: () -> Void
+    let refused: (PhotoCaptureRefusal) -> String
     let accept: (BoardShot) -> Void
     @StateObject private var camera = BoardCameraSession()
     @State private var busy = false
@@ -221,17 +221,24 @@ struct BoardCameraView: View {
         Task {
             let fix = local ? nil : await viewModel.coins.presence.fixForReceipt()
             guard token == generation else { return }
-            let grant = local ? nil : await viewModel.identity.authorizePhotoCapture(stationId: station.id, fix: fix)
+            let authorization = local ? nil : await viewModel.identity.authorizePhotoCapture(stationId: station.id, fix: fix)
             guard token == generation else { return }
             guard phase == .active, origin == viewModel.snapshot.apiEnvironment.origin,
                   !viewModel.isAuthWorking, owner == viewModel.identity.signedTransport.ownerScope() else {
                 close()
                 return
             }
-            if !local && (owner == nil || grant == nil) {
+            let grant: PhotoCaptureGrant?
+            switch authorization {
+            case .success(let accepted) where owner != nil: grant = accepted
+            case nil where local: grant = nil
+            case .failure(let reason):
                 localOption = allowsLocal
-                refused()
-                fail(String(localized: "android.capture_retry_shot"))
+                fail(refused(reason))
+                return
+            default:
+                localOption = allowsLocal
+                fail(refused(.authorizationRequired) + " " + String(localized: "android.capture_retry_shot"))
                 return
             }
             camera.capture { data, instant in

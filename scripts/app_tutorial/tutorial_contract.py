@@ -8,7 +8,7 @@ draw it. This tool keeps that contract honest:
   validate      manifest <-> PNG files <-> sources/strings <-> README (CI)
   stale         app changes since the capture commit -> affected steps, the
                 landing files that use those images and the landing lines
-                that quote changed pt-BR labels
+                that quote changed pt-BR labels, and notes to review
   sync-sources  recompute each step's "sources" from its strings and
                 extraSources (use --write to update the manifest)
 
@@ -167,6 +167,22 @@ def readme_with_steps(readme: str, manifest: dict) -> str:
 
 # ---------------------------------------------------------------- validate
 
+def check_note(note: dict) -> None:
+    """Only paths tracked by changed_paths can support a text-only review."""
+    where = f"text-only step after {note.get('feature')}/{note.get('afterStep')}"
+    sources = note.get("sources")
+    if not isinstance(sources, list) or not sources:
+        raise ContractError(f"{where}: sources must be a non-empty list")
+    for src in sources:
+        if (not isinstance(src, str) or not src.startswith("app/src/main/") or
+                ".." in Path(src).parts or Path(src).as_posix() != src):
+            raise ContractError(f"{where}: source {src!r} must be a path under app/src/main")
+    if "reviewedAt" in note:
+        rev = note["reviewedAt"]
+        if not isinstance(rev, str) or not SHA1.fullmatch(rev):
+            raise ContractError(f"{where}: reviewedAt must be a full 40-character commit SHA")
+
+
 def validate(root: Path, manifest: dict) -> list[str]:
     errors: list[str] = []
     asset_dir = root / Path(MANIFEST_REL).parent
@@ -242,11 +258,16 @@ def validate(root: Path, manifest: dict) -> list[str]:
             errors.append(f"{fid}: step numbers must run 01..{len(numbers):02d} without gaps")
 
     for note in manifest.get("textOnlySteps", []):
-        if note.get("feature") not in feature_ids:
-            errors.append(f"text-only step points at unknown feature {note.get('feature')!r}")
-        for src in note.get("sources", []):
-            if not (root / src).exists():
-                errors.append(f"text-only step source {src} does not exist")
+        anchor = f"{note.get('feature')}/{note.get('afterStep')}"
+        if anchor not in listed:
+            errors.append(f"text-only step points at unknown image {anchor}")
+        try:
+            check_note(note)
+            for src in note["sources"]:
+                if not (root / src).is_file():
+                    errors.append(f"text-only step after {anchor}: source {src} does not exist")
+        except ContractError as exc:
+            errors.append(str(exc))
 
     on_disk = {p.relative_to(asset_dir).as_posix() for p in asset_dir.rglob("*.png")}
     for extra in sorted(on_disk - listed):
@@ -318,26 +339,44 @@ def step_base(manifest: dict, step: dict, override: str | None) -> str:
     return override or step.get("appSourceCommit") or manifest["capture"]["appSourceCommit"]
 
 
+def source_reasons(step: dict, change: dict, paths) -> list[str]:
+    sources = set(step.get("sources", []))
+    reasons = [f"source changed: {src}" for src in sorted(sources.intersection(paths))]
+    reasons.extend(f"drawable used by {src} changed" for src in sorted(sources & change["drawableUsers"]))
+    return reasons
+
+
 def stale(root: Path, manifest: dict, base: str | None, head: str | None) -> dict:
     if head is not None and not has_commit(root, head):
         raise ContractError(f"head {head} is not a commit")
-    bases = sorted({step_base(manifest, step, base) for _, step in iter_steps(manifest)})
-    for rev in bases:
+    bases = {step_base(manifest, step, base): "capture commit" for _, step in iter_steps(manifest)}
+    notes = []
+    for note in manifest.get("textOnlySteps", []):
+        check_note(note)
+        rev = base or note.get("reviewedAt", manifest["capture"]["appSourceCommit"])
+        bases[rev] = (f"text-only step after {note['feature']}/{note['afterStep']}: reviewedAt"
+                      if "reviewedAt" in note and not base else "capture commit")
+        notes.append((note, rev))
+    for rev, label in bases.items():
         if not has_commit(root, rev):
             raise ContractError(
-                f"capture commit {rev} is not in this clone; fetch full history (git fetch --unshallow)")
+                f"{label} {rev} is not in this clone; fetch full history (git fetch --unshallow)")
     changes = {rev: diff_changes(root, rev, head) for rev in bases}
     landing_cache = {p: p.read_text(encoding="utf-8", errors="replace") for p in landing_text_files(root)}
+
+    affected_notes = []
+    for note, rev in notes:
+        change = changes[rev]
+        # A note can name a whole locale resource file as well as Compose sources.
+        reasons = source_reasons(note, change, change["paths"])
+        if reasons:
+            affected_notes.append({"feature": note["feature"], "afterStep": note["afterStep"],
+                                   "reviewedFrom": rev, "reasons": reasons})
 
     affected = []
     for feature, step in iter_steps(manifest):
         change = changes[step_base(manifest, step, base)]
-        sources = set(step.get("sources", []))
-        reasons = []
-        for src in sorted(sources & change["kotlin"]):
-            reasons.append(f"source changed: {src}")
-        for src in sorted(sources & change["drawableUsers"]):
-            reasons.append(f"drawable used by {src} changed")
+        reasons = source_reasons(step, change, change["kotlin"])
         keys = sorted(set(step.get("strings", [])) & set(change["keys"]))
         for key in keys:
             locales = ", ".join(sorted(change["keys"][key]["locales"]))
@@ -368,9 +407,9 @@ def stale(root: Path, manifest: dict, base: str | None, head: str | None) -> dic
             "landingImageUses": image_uses,
             "landingQuotes": quotes,
         })
-    return {"base": ", ".join(b[:12] for b in bases), "head": head or "WORKTREE",
+    return {"base": ", ".join(b[:12] for b in sorted(bases)), "head": head or "WORKTREE",
             "changedPaths": len(set().union(*(c["paths"] for c in changes.values()))) if changes else 0,
-            "affected": affected}
+            "affected": affected, "affectedTextOnly": affected_notes}
 
 
 def diff_changes(root: Path, base: str, head: str | None) -> dict:
@@ -409,10 +448,17 @@ def diff_changes(root: Path, base: str, head: str | None) -> dict:
 def print_stale(report: dict) -> None:
     print(f"app tutorial freshness: captured from {report['base']} vs {report['head'][:12]}, "
           f"{report['changedPaths']} app path(s) changed")
-    if not report["affected"]:
-        print("OK: no captured tutorial step is affected")
+    if not report["affected"] and not report["affectedTextOnly"]:
+        print("OK: no tutorial step is affected")
         return
-    print(f"RECAPTURE: {len(report['affected'])} step(s) are stale")
+    if report["affectedTextOnly"]:
+        print(f"REVIEW: {len(report['affectedTextOnly'])} text-only step(s) are stale")
+        for note in report["affectedTextOnly"]:
+            print(f"- after {note['feature']}/{note['afterStep']} (since {note['reviewedFrom'][:12]})")
+            for reason in note["reasons"]:
+                print(f"    why: {reason}")
+    if report["affected"]:
+        print(f"RECAPTURE: {len(report['affected'])} step(s) are stale")
     for item in report["affected"]:
         print(f"- {item['image']}")
         for reason in item["reasons"]:
@@ -511,7 +557,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(report, ensure_ascii=False, indent=2))
         else:
             print_stale(report)
-        return 1 if (args.strict and report["affected"]) else 0
+        return 1 if args.strict and (report["affected"] or report["affectedTextOnly"]) else 0
     except ContractError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

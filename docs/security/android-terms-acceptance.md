@@ -68,6 +68,11 @@ a tap is never a no-op. The server stays the only record of the grant: the
 card shows the server's state, terms version and decision time, and offers
 revocation at all times. Collection remains OFF.
 
+The document and decision area scroll independently. In short windows and
+at double font size, reserve room for the document and keep the entire
+reading action reachable above system navigation. Scrolling, closing and
+changing orientation never count as acceptance.
+
 ## Use cases
 
 - **BUC-TA01:** first open → terms screen → tick → accept → app. Test: no tick

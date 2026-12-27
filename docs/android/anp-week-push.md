@@ -15,6 +15,10 @@ Server side: [Push delivery](../operations/push-delivery.md).
   When notifications stop, it unsubscribes, deletes the token and turns
   auto-init off again. The join time lives in SharedPreferences, which OS
   backup excludes.
+- **B-BR-NOTIF-07 / BUC-NOTIF-PREF-01.** An existing join marker with the wrong
+  storage type has an unknown timestamp. Recheck it as a stale membership.
+  Reading it does not grant consent. If notifications are disabled, the next
+  reconciliation must still leave the topic. An absent marker remains absent.
 - `AnpWeekMessagingService` hands the data message to `WeekNoticeReceiver`. A valid notice for a week
   newer than the local alert baseline schedules the automatic sync after a
   random 0–30 minute wait, with the same network rule as the daily sync. The

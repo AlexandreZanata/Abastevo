@@ -30,29 +30,6 @@ struct MunicipalityAsset {
     u: String,
 }
 
-#[derive(Debug, Deserialize)]
-struct GeoFeature {
-    properties: GeoProperties,
-    geometry: GeoGeometry,
-}
-
-#[derive(Debug, Deserialize)]
-struct GeoProperties {
-    codarea: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct GeoGeometry {
-    #[serde(rename = "type")]
-    kind: String,
-    coordinates: serde_json::Value,
-}
-
-#[derive(Debug, Deserialize)]
-struct GeoCollection {
-    features: Vec<GeoFeature>,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Validation {
     pub schema_version: String,
@@ -128,46 +105,59 @@ fn fold(value: &str) -> String {
 
 type Ring = Vec<(f64, f64)>;
 
-fn parse_rings(value: &serde_json::Value) -> Vec<Ring> {
-    let mut rings = Vec::new();
-    let Some(outer) = value.as_array() else {
-        return rings;
-    };
-    for ring in outer {
-        let Some(points) = ring.as_array() else {
-            continue;
-        };
-        let mut parsed = Vec::with_capacity(points.len());
-        for point in points {
-            let Some(pair) = point.as_array() else {
-                continue;
-            };
-            if pair.len() >= 2 {
-                if let (Some(lon), Some(lat)) = (pair[0].as_f64(), pair[1].as_f64()) {
-                    parsed.push((lon, lat));
-                }
-            }
-        }
-        if parsed.len() >= 3 {
-            rings.push(parsed);
-        }
-    }
-    rings
+#[derive(Debug, Clone)]
+struct Municipality {
+    uf: &'static str,
+    components: Vec<Vec<Ring>>,
 }
 
-fn rings_for(geometry: &GeoGeometry) -> Vec<Ring> {
-    match geometry.kind.as_str() {
-        "Polygon" => parse_rings(&geometry.coordinates),
-        "MultiPolygon" => {
-            let mut out = Vec::new();
-            if let Some(polys) = geometry.coordinates.as_array() {
-                for poly in polys {
-                    out.extend(parse_rings(poly));
-                }
-            }
-            out
+#[derive(Debug, Clone)]
+pub(crate) struct MunicipalityPolygons {
+    pub(crate) sha256: String,
+    polygons: HashMap<String, Municipality>,
+}
+
+impl MunicipalityPolygons {
+    pub(crate) fn parse(raw: &[u8]) -> Result<Self, String> {
+        let index = crate::ev_geography::StateIndex::from_bytes(raw)?;
+        let sha256 = index.source_sha256.clone();
+        let mut polygons = HashMap::new();
+        for (code, uf, rings) in index.into_municipality_parts() {
+            let municipality = polygons.entry(code).or_insert_with(|| Municipality {
+                uf,
+                components: Vec::new(),
+            });
+            municipality.components.push(rings);
         }
-        _ => Vec::new(),
+        Ok(Self { sha256, polygons })
+    }
+
+    pub(crate) fn check(
+        &self,
+        code: &str,
+        uf: &str,
+        lat: f64,
+        lon: f64,
+    ) -> Result<(), &'static str> {
+        if code.is_empty() {
+            return Err("municipality_unknown");
+        }
+        let area = self
+            .polygons
+            .get(code)
+            .ok_or("municipality_polygon_missing")?;
+        if !area.uf.eq_ignore_ascii_case(uf.trim()) {
+            return Err("municipality_mismatch");
+        }
+        if area
+            .components
+            .iter()
+            .any(|rings| distance_to_polygon_m(lon, lat, rings) <= BUFFER_M)
+        {
+            Ok(())
+        } else {
+            Err("outside_municipality")
+        }
     }
 }
 
@@ -279,12 +269,7 @@ pub fn run(
     for (code, item) in &assets {
         by_name.insert((item.u.clone(), fold(&item.n)), code.clone());
     }
-    let collection: GeoCollection =
-        serde_json::from_slice(&malha_raw).map_err(|e| format!("parse malha: {e}"))?;
-    let mut polygons: HashMap<String, Vec<Ring>> = HashMap::new();
-    for feature in collection.features {
-        polygons.insert(feature.properties.codarea, rings_for(&feature.geometry));
-    }
+    let polygons = MunicipalityPolygons::parse(&malha_raw)?;
     let mut candidate_points: HashMap<String, (f64, f64)> = HashMap::new();
     if let Some(path) = candidates {
         let raw = fs::read_to_string(path).map_err(|e| format!("read candidates: {e}"))?;
@@ -364,19 +349,9 @@ pub fn run(
                     status = "rejected".to_string();
                     reason = "shared_coordinate_cluster".to_string();
                 } else {
-                    let rings = polygons.get(&municipality_code);
-                    match rings {
-                        None => {
-                            status = "rejected".to_string();
-                            reason = "municipality_polygon_missing".to_string();
-                        }
-                        Some(rings) => {
-                            let distance = distance_to_polygon_m(lon, lat, rings);
-                            if distance > BUFFER_M {
-                                status = "rejected".to_string();
-                                reason = "outside_municipality".to_string();
-                            }
-                        }
+                    if let Err(failure) = polygons.check(&municipality_code, &row.state, lat, lon) {
+                        status = "rejected".to_string();
+                        reason = failure.to_string();
                     }
                     if status == "valid" {
                         if let Some((clat, clon)) = candidate_points.get(&row.cnpj) {
@@ -444,7 +419,7 @@ pub fn run(
         schema_version: VALIDATOR_VERSION.to_string(),
         validator_version: VALIDATOR_VERSION.to_string(),
         registry_sha256: sha256_hex(&registry_raw),
-        malha_sha256: sha256_hex(&malha_raw),
+        malha_sha256: polygons.sha256,
         municipalities_sha256: sha256_hex(&municipalities_raw),
         counts,
         reasons,
@@ -549,6 +524,33 @@ mod tests {
         )
         .unwrap();
         (registry, malha, municipalities, candidates)
+    }
+
+    #[test]
+    fn municipality_components_have_independent_holes_and_closed_boundaries() {
+        let mut geo = serde_json::json!({
+            "type":"FeatureCollection",
+            "features":[{"properties":{"codarea":"4106902"},"geometry":{
+                "type":"MultiPolygon","coordinates":[
+                    [[[-50,-26],[-49,-26],[-49,-25],[-50,-25],[-50,-26]],
+                     [[-49.8,-25.8],[-49.2,-25.8],[-49.2,-25.2],[-49.8,-25.2],[-49.8,-25.8]]],
+                    [[[-48,-26],[-47,-26],[-47,-25],[-48,-25],[-48,-26]]]
+                ]
+            }}]
+        });
+        let polygons = MunicipalityPolygons::parse(&serde_json::to_vec(&geo).unwrap()).unwrap();
+        assert_eq!(polygons.check("4106902", "PR", -25.5, -47.5), Ok(()));
+        assert_eq!(
+            polygons.check("4106902", "PR", -25.5, -49.5),
+            Err("outside_municipality")
+        );
+        assert_eq!(polygons.check("4106902", "PR", -25.5, -49.2), Ok(()));
+        assert_eq!(
+            polygons.check("4106902", "SP", -25.5, -47.5),
+            Err("municipality_mismatch")
+        );
+        geo["features"][0]["geometry"]["coordinates"][0][0][0][0] = serde_json::json!(-50.1);
+        assert!(MunicipalityPolygons::parse(&serde_json::to_vec(&geo).unwrap()).is_err());
     }
 
     #[test]

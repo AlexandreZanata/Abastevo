@@ -27,6 +27,17 @@ alert itself is still created locally. Account push remains future work
 - "Mark all as read" marks every listed item read. Opening an item marks it
   read. Replies open the topic, contributions open My contributions and
   vehicle price alerts open Explore.
+- The Android list accepts only the most recent refresh. A tap consumes
+  the displayed unread state once. A server read already in flight must
+  preserve read acknowledgments made in the meantime.
+- B-BR-NOTIF-01/03/04. The last account page, posted IDs, read commands
+  and account notifications in the shade belong to one API origin,
+  account and sign-in family. A renewal in that family keeps them.
+  Signing out, deleting the account or starting a different sign-in family
+  retires those copies. Reconcile the owner again on offline reads, worker
+  delivery and completion of asynchronous operations. Discard legacy pages
+  and posted IDs without an owner. Local alerts and the survey baseline
+  remain on the device. Store an opaque scope, never session credentials.
 - A city drop opens the saved comparison in the inbox, including every fuel
   that fell and both survey periods when recorded. Keep older notices readable
   without guessing dates from the delivery time. A new-week item shows local

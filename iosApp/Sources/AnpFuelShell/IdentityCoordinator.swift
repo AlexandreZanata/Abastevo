@@ -482,10 +482,14 @@ public final class IdentityCoordinator: ObservableObject {
         return await ContributionValidation.isConfirmed(ids, in: outboxItems) { try await client.observationStatus(id: $0).validationState }
     }
 
-    /// Requests a two-minute camera window for evidence; nil keeps the photo as local OCR input only.
+    /// Requests a two-minute camera window for evidence. A refusal never authorizes capture.
     /// `fix` is the position of a member of Abastevo Coins (B-BR-COIN-03).
-    public func authorizePhotoCapture(stationId: String, fix: PresenceFix? = nil) async -> PhotoCaptureGrant? {
-        guard !isOfflineProbe(), CommunityWire.isUuid(stationId), let owner = transport.ownerScope() else { return nil }
+    public func authorizePhotoCapture(
+        stationId: String, fix: PresenceFix? = nil
+    ) async -> Result<PhotoCaptureGrant, PhotoCaptureRefusal> {
+        guard !isOfflineProbe(), CommunityWire.isUuid(stationId), let owner = transport.ownerScope() else {
+            return .failure(.authorizationRequired)
+        }
         let currentOrigin = origin
         do {
             let grant = try await client.authorizePhotoCapture(
@@ -494,12 +498,13 @@ public final class IdentityCoordinator: ObservableObject {
                 expectedOwnerScope: owner,
                 fix: fix
             )
-            guard origin == currentOrigin, owner == transport.ownerScope() else { return nil }
+            guard origin == currentOrigin, owner == transport.ownerScope() else { return .failure(.authorizationRequired) }
             identityNotice = nil
-            return grant
+            return .success(grant)
         } catch {
+            guard origin == currentOrigin, owner == transport.ownerScope() else { return .failure(.authorizationRequired) }
             identityNotice = Self.describe(error)
-            return nil
+            return .failure(PhotoCaptureRefusal(error))
         }
     }
 

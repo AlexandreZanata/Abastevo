@@ -1,0 +1,8 @@
+<resources>
+    <string name="enterprise_unread_total">未読 · %1$s</string>
+    <string name="enterprise_returns_title">自分に差し戻された記録</string>
+    <string name="enterprise_return_open">差し戻された記録を開く</string>
+    <string name="enterprise_returns_empty">該当する差し戻し中の記録はありません。</string>
+    <string name="enterprise_returns_copy">会社からのお知らせと自分に差し戻された記録を確認できます。</string>
+    <string name="enterprise_returns_more">差し戻された記録をさらに表示</string>
+</resources>

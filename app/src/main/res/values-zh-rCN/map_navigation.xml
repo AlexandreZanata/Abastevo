@@ -7,4 +7,5 @@
     <string name="map_route_denied">未获得定位权限。请编辑路线以选择起点。</string>
     <string name="map_route_invalid">请选择有效的起点和不同的终点。</string>
     <string name="map_route_missing">此路线需要更多离线地图，请联网下载。</string>
+    <string name="map_route_choose_origin">编辑路线以选择起点，或使用当前位置。</string>
 </resources>

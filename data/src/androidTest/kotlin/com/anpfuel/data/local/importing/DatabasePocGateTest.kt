@@ -3,6 +3,9 @@ package com.anpfuel.data.local.importing
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.data.local.AnpFuelDatabase
+import com.anpfuel.data.mapper.EntityDomainMapper
+import com.anpfuel.data.parser.SurveyFileRefusedException
+import com.anpfuel.domain.valueobject.SurveyWeek
 import com.anpfuel.data.local.importing.ImportTestCatalogSupport.createBatchImporter
 import com.anpfuel.data.local.fts.MunicipalityFtsMatchExpression
 import kotlinx.coroutines.runBlocking
@@ -84,6 +87,42 @@ class DatabasePocGateTest {
             "Expected database under 15 MB but was $sizeBytes bytes",
             sizeBytes < 15L * 1024 * 1024,
         )
+    }
+
+    /** B-BR-WEEK-IMPORT-01. The files of a week never fill another one, also after the app is opened again. */
+    @Test
+    fun officialWorkbooksCannotPublishAnotherWeekEvenAfterReopeningRoom() = runBlocking {
+        val real = SurveyWeek.fromIsoDates("2026-06-07", "2026-06-13")
+        val next = SurveyWeek.fromIsoDates("2026-06-14", "2026-06-20")
+        val summary = ImportTestAssets.resolveSampleFile(context, ImportTestAssets.SUMMARY_SAMPLE)
+        val details = ImportTestAssets.resolveSampleFile(context, ImportTestAssets.STATION_SAMPLE)
+        val wrongSummary = runCatching { importer.importWeeklySummary(summary, next) }.exceptionOrNull()
+        assertTrue(wrongSummary is SurveyFileRefusedException)
+        assertEquals(0, database.surveyWeekDao().count())
+        assertEquals(0, database.averagePriceDao().count())
+
+        importer.importWeeklySummary(summary, real)
+        val other = EntityDomainMapper.toSurveyWeekEntity(next, 1L)
+        database.surveyWeekDao().insert(other)
+        val wrongDetails = runCatching { importer.importStationDetail(details, next) }.exceptionOrNull()
+        assertTrue(wrongDetails is SurveyFileRefusedException)
+        database.close()
+        database = Room.databaseBuilder(context, AnpFuelDatabase::class.java, databaseName)
+            .allowMainThreadQueries()
+            .build()
+        importer = createBatchImporter(context, database)
+        assertEquals(2344, database.averagePriceDao().count())
+        assertEquals(0, database.stationPriceDao().count())
+        assertEquals(other, database.surveyWeekDao().findById(other.id))
+
+        val imported = importer.importStationDetail(details, real)
+        assertEquals(19676, imported.rowsImported)
+        assertEquals(19676, database.stationPriceDao().count())
+        assertTrue(database.surveyWeekDao().findById(imported.surveyWeekId)?.stationImportedAt != null)
+        assertEquals(other, database.surveyWeekDao().findById(other.id))
+        database.openHelper.readableDatabase.query("PRAGMA foreign_key_check").use {
+            assertEquals(0, it.count)
+        }
     }
 
     private suspend fun importFullWeekSamples() {

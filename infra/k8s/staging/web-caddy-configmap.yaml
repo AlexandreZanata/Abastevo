@@ -19,32 +19,37 @@ data:
     \ {\n\t\tReferrer-Policy no-referrer\n\t\tContent-Security-Policy \"default-src\
     \ 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self';\
     \ font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none';\
-    \ object-src 'none'\"\n\t}\n\theader @ordinarySecurity {\n\t\tReferrer-Policy\
-    \ strict-origin-when-cross-origin\n\t\tContent-Security-Policy \"default-src 'self';\
-    \ script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self';\
-    \ font-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';\
-    \ object-src 'none'\"\n\t}\n\theader {\n\t\tStrict-Transport-Security \"max-age=31536000\"\
-    \n\t\tX-Content-Type-Options nosniff\n\t\tX-Frame-Options DENY\n\t\tPermissions-Policy\
-    \ \"camera=(), microphone=(), geolocation=()\"\n\t\t-Server\n\t}\n}\n\n# How long\
-    \ the CDN in front may answer alone; browsers never see this header.\n# Only a\
-    \ success carries it, and only the public landing and portal import it.\n# Pages\
-    \ need a cache rule at the CDN first. The CSV downloads do not: the CDN\n# stores\
-    \ that file type by itself, so the header can act on them at once.\n(edge_ttl)\
-    \ {\n\theader {\n\t\tCloudflare-CDN-Cache-Control {args[0]}\n\t\tmatch {\n\t\t\
-    \tstatus 200 304\n\t\t}\n\t}\n}\n\n# A server without generated pages: none was\
-    \ ever published here, as on the\n# second server after the loss of the first.\
-    \ A 404 would tell search engines to\n# drop the page and the CDN to replace its\
-    \ good copy; 503 asks for a new visit.\n# A withdrawal also leaves no current\
-    \ release, but the publisher's state.json\n# stays, and then the pages are really\
-    \ gone (404).\n(portal_unpublished) {\n\tnot file {\n\t\troot /srv/portal\n\t\t\
-    try_files /current/portal-manifest.json /state.json\n\t}\n}\n(portal_later) {\n\
-    \theader {\n\t\tRetry-After 300\n\t\tCache-Control no-store\n\t\tContent-Type\
+    \ object-src 'none'\"\n\t}\n\theader @companyGoogle {\n\t\tReferrer-Policy no-referrer\n\
+    \t\tContent-Security-Policy \"default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client;\
+    \ style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/;\
+    \ connect-src 'self' https://accounts.google.com/gsi/; base-uri 'none'; form-action\
+    \ 'self'; frame-ancestors 'none'; object-src 'none'\"\n\t}\n\theader @ordinarySecurity\
+    \ {\n\t\tReferrer-Policy strict-origin-when-cross-origin\n\t\tContent-Security-Policy\
+    \ \"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:;\
+    \ connect-src 'self'; font-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors\
+    \ 'none'; object-src 'none'\"\n\t}\n\theader {\n\t\tStrict-Transport-Security\
+    \ \"max-age=31536000\"\n\t\tX-Content-Type-Options nosniff\n\t\tX-Frame-Options\
+    \ DENY\n\t\tPermissions-Policy \"camera=(), microphone=(), geolocation=()\"\n\t\
+    \t-Server\n\t}\n}\n\n# How long the CDN in front may answer alone; browsers never\
+    \ see this header.\n# Only a success carries it, and only the public landing and\
+    \ portal import it.\n# Pages need a cache rule at the CDN first. The CSV downloads\
+    \ do not: the CDN\n# stores that file type by itself, so the header can act on\
+    \ them at once.\n(edge_ttl) {\n\theader {\n\t\tCloudflare-CDN-Cache-Control {args[0]}\n\
+    \t\tmatch {\n\t\t\tstatus 200 304\n\t\t}\n\t}\n}\n\n# A server without generated\
+    \ pages: none was ever published here, as on the\n# second server after the loss\
+    \ of the first. A 404 would tell search engines to\n# drop the page and the CDN\
+    \ to replace its good copy; 503 asks for a new visit.\n# A withdrawal also leaves\
+    \ no current release, but the publisher's state.json\n# stays, and then the pages\
+    \ are really gone (404).\n(portal_unpublished) {\n\tnot file {\n\t\troot /srv/portal\n\
+    \t\ttry_files /current/portal-manifest.json /state.json\n\t}\n}\n(portal_later)\
+    \ {\n\theader {\n\t\tRetry-After 300\n\t\tCache-Control no-store\n\t\tContent-Type\
     \ \"text/html; charset=utf-8\"\n\t}\n\trespond `<!doctype html>\n<html lang=\"\
     pt-BR\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width\"\
     >\n<title>P\xE1gina em atualiza\xE7\xE3o | Abastevo</title>\n<h1>Esta p\xE1gina\
     \ est\xE1 sendo atualizada</h1>\n<p>Ela volta em alguns minutos. O aplicativo\
     \ continua funcionando.</p>\n<p><a href=\"/\">Ir para o in\xEDcio</a></p>\n</html>\n\
-    ` 503\n}\n\n:8080 {\n\t@companySecurity path /empresas/*\n\t@ordinarySecurity\
+    ` 503\n}\n\n:8080 {\n\t@companySecurity {\n\t\tpath /empresas/*\n\t\tnot path\
+    \ /empresas/google/\n\t}\n\t@companyGoogle path /empresas/google/\n\t@ordinarySecurity\
     \ not path /empresas/*\n\t# gzip only: zstd encoders hold large windows per concurrent\
     \ response and\n\t# OOM-killed a 128 MiB tier under load; the edge caches compressed\
     \ bodies.\n\t# Prevent intermediary script injection on public HTML. Apply after\

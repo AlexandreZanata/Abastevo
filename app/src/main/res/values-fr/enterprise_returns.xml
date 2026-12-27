@@ -1,0 +1,8 @@
+<resources>
+    <string name="enterprise_unread_total">Non lus · %1$s</string>
+    <string name="enterprise_returns_title">Renvoyés pour correction</string>
+    <string name="enterprise_return_open">Ouvrir la fiche renvoyée</string>
+    <string name="enterprise_returns_empty">Aucune fiche correspondante n’est en attente de correction.</string>
+    <string name="enterprise_returns_copy">Consultez les avis de votre entreprise et les fiches qui vous ont été renvoyées.</string>
+    <string name="enterprise_returns_more">Voir plus de dossiers renvoyés</string>
+</resources>

@@ -80,6 +80,7 @@ fun MapHost(
     /** Height of app-owned controls drawn just above recenter; status pills clear them. */
     statusClearance: Dp = 0.dp,
     showRecenterControls: Boolean = true,
+    onStartupErrorChanged: ((Boolean) -> Unit)? = null,
 ) {
     val vm: MapViewModel = hiltViewModel()
     MapHostContent(
@@ -100,6 +101,7 @@ fun MapHost(
         extraControls = extraControls,
         statusClearance = statusClearance,
         showRecenterControls = showRecenterControls,
+        onStartupErrorChanged = onStartupErrorChanged,
     )
 }
 
@@ -131,6 +133,7 @@ fun MapHost(
     /** Height of app-owned controls drawn just above recenter; status pills clear them. */
     statusClearance: Dp = 0.dp,
     showRecenterControls: Boolean = true,
+    onStartupErrorChanged: ((Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val store = cameraStore ?: remember(context) { SharedPreferencesMapCameraStore(context) }
@@ -163,6 +166,7 @@ fun MapHost(
         extraControls = extraControls,
         statusClearance = statusClearance,
         showRecenterControls = showRecenterControls,
+        onStartupErrorChanged = onStartupErrorChanged,
     )
 }
 
@@ -189,6 +193,7 @@ private fun MapHostContent(
     /** Height of app-owned controls drawn just above recenter; status pills clear them. */
     statusClearance: Dp = 0.dp,
     showRecenterControls: Boolean = true,
+    onStartupErrorChanged: ((Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -201,14 +206,14 @@ private fun MapHostContent(
             )
         }
     }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val activity = context as? Activity
-        val deniedForever = !granted && !fine && !coarse &&
+        val deniedForever = !fine && !coarse &&
             (activity == null || !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION))
         vm.onPermissionState(fine, coarse, deniedForever)
-        if (granted) vm.onRecenter()
+        if (active && showRecenterControls && (fine || coarse)) vm.onRecenter()
     }
 
     LaunchedEffect(vm) {
@@ -216,17 +221,13 @@ private fun MapHostContent(
         vm.onGpsState(isGpsEnabled(context))
         vm.ensureInitialized(context.applicationContext)
     }
-    LaunchedEffect(state.ready) {
-        if (!state.ready) {
-            onReady?.invoke(false)
-            return@LaunchedEffect
-        }
-        var rendered = vm.isRenderingReady()
-        while (!rendered) {
-            kotlinx.coroutines.delay(120)
-            rendered = vm.isRenderingReady()
-        }
-        onReady?.invoke(true)
+    // A failed initialization is neither a loading surface nor a usable map.
+    LaunchedEffect(state.initError) {
+        onStartupErrorChanged?.invoke(state.initError != null)
+    }
+    LaunchedEffect(vm, state.rendered) {
+        // A replaced View may have cleared the last surface during composition.
+        onReady?.invoke(state.rendered && vm.state.value.rendered)
     }
     LaunchedEffect(state.ready, state.camera, active) {
         val cam = state.camera
@@ -254,16 +255,17 @@ private fun MapHostContent(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     Box(modifier.fillMaxSize()) {
-        if (state.initError != null && !state.ready) {
+        if (active && state.initError != null && !state.ready) {
             androidx.compose.foundation.layout.Column(
                 modifier = Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    initErrorMessage,
+                    if (vm.canRetryStartup) initErrorMessage
+                    else androidx.compose.ui.res.stringResource(app.organicmaps.sdk.R.string.abastevo_restart_map),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                androidx.compose.material3.TextButton(
+                if (vm.canRetryStartup) androidx.compose.material3.TextButton(
                     onClick = { vm.retryInit(context.applicationContext) },
                     modifier = Modifier.size(width = 160.dp, height = 48.dp).semantics {
                         contentDescription = retryLabel
@@ -286,7 +288,7 @@ private fun MapHostContent(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        if (state.ready && showRecenterControls) {
+        if (active && state.rendered && showRecenterControls) {
             Column(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(
                     start = 16.dp,
@@ -345,7 +347,10 @@ private fun MapHostContent(
                             if (state.hasLocationPermission) {
                                 vm.onRecenter()
                             } else {
-                                permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                                // Offer approximate access too. Navigation checks precise access separately.
+                                permissionLauncher.launch(
+                                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                                )
                             }
                         },
                         modifier = Modifier.size(56.dp).semantics {

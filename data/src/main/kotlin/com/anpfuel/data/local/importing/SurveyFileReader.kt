@@ -24,27 +24,39 @@ import java.time.LocalDate
 /**
  * Reads a whole survey file for one week, and gives its rows only when the file can be trusted (B-BR-APP-SURVEY-02 and
  * 03). Otherwise it throws [SurveyFileRefusedException] and nothing of the file is used. The [SurveyFileReviewRule]
- * needs the rows by fuel of the last stored week.
+ * needs the rows by fuel of the last stored week. `onRow` runs before every row, so that a caller can stop a long file.
  */
 class SurveyFileReader(
     private val summaryParser: WeeklySummarySheetParser = WeeklySummarySheetParser(),
     private val stationParser: StationDetailSheetParser = StationDetailSheetParser(),
 ) {
 
-    fun averages(file: File, week: SurveyWeek, stored: Map<FuelProduct, Int>): List<AveragePriceEntity> {
+    fun averages(
+        file: File,
+        week: SurveyWeek,
+        stored: Map<FuelProduct, Int>,
+        onRow: () -> Unit = {},
+    ): List<AveragePriceEntity> {
         val weekId = DomainId.forSurveyWeek(week).value
         val rows = JudgedRows<AveragePriceEntity>()
         summaryParser.parse(file) { row ->
+            onRow()
             val label = SurveyNames.fuelOf(SurveyFileKind.SUMMARY, row.productLabel)
             rows.add(label, doubt(row, label, week)) { EntityDomainMapper.toAveragePriceEntity(row, weekId, it) }
         }
         return rows.trusted(stored)
     }
 
-    fun stations(file: File, week: SurveyWeek, stored: Map<FuelProduct, Int>): List<StationPriceEntity> {
+    fun stations(
+        file: File,
+        week: SurveyWeek,
+        stored: Map<FuelProduct, Int>,
+        onRow: () -> Unit = {},
+    ): List<StationPriceEntity> {
         val weekId = DomainId.forSurveyWeek(week).value
         val rows = JudgedRows<StationPriceEntity>()
         stationParser.parse(file) { row ->
+            onRow()
             val label = SurveyNames.fuelOf(SurveyFileKind.STATION, row.productLabel)
             rows.add(label, doubt(row, label, week)) { EntityDomainMapper.toStationPriceEntity(row, weekId, it) }
         }

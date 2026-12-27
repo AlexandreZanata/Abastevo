@@ -2,6 +2,11 @@ package com.anpfuel.app.ui.accessibility
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -22,6 +27,8 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class AccessibilityUiTest {
+
+    private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     @get:Rule
     val composeTestRule = createComposeRule()
@@ -54,9 +61,10 @@ class AccessibilityUiTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Something went wrong").assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(R.string.state_error_title)).assertIsDisplayed()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeTestRule.onNodeWithText("Network unavailable.").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Retry").assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(R.string.action_retry)).assertIsDisplayed().assertHasClickAction()
     }
 
     @Test
@@ -81,7 +89,9 @@ class AccessibilityUiTest {
             }
         }
 
-        composeTestRule.onNodeWithText("ANP").assertIsDisplayed()
-        composeTestRule.onNodeWithText("No fuel price data synced yet.").assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(R.string.home_source_anp)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(R.string.home_empty_message)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(R.string.home_choose_survey_week))
+            .performScrollTo().assertIsDisplayed().assertHasClickAction()
     }
 }

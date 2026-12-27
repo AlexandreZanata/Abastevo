@@ -1,0 +1,61 @@
+diff --git a/libs/drape_frontend/frontend_renderer.cpp b/libs/drape_frontend/frontend_renderer.cpp
+--- a/libs/drape_frontend/frontend_renderer.cpp
++++ b/libs/drape_frontend/frontend_renderer.cpp
+@@ -1,4 +1,5 @@
+ #include "drape_frontend/frontend_renderer.hpp"
++#include "drape_frontend/route_frame_budget.hpp"
+
+ #include "drape_frontend/animation/interpolation_holder.hpp"
+ #include "drape_frontend/animation_system.hpp"
+@@ -1884,16 +1885,15 @@
+                                 ? kVSyncIntervalMetalVulkan
+                                 : kVSyncInterval;
+
+-    double availableTime;
+-    do
++    ProcessFrameMessages([this] { return m_myPositionController->IsInRouting(); }, syncInverval,
++                         [this] { return m_frameData.m_timer.ElapsedSeconds(); }, [this]
+     {
+       if (!ProcessSingleMessage(false /* waitForMessage */))
+-        break;
++        return false;
+       m_frameData.m_forceFullRedrawNextFrame = true;
+       m_frameData.m_inactiveFramesCounter = 0;
+-      availableTime = syncInverval - m_frameData.m_timer.ElapsedSeconds();
+-    }
+-    while (availableTime > 0.0);
++      return true;
++    });
+   }
+
+ #ifndef DISABLE_SCREEN_PRESENTATION
+diff --git a/libs/drape_frontend/route_frame_budget.hpp b/libs/drape_frontend/route_frame_budget.hpp
+new file mode 100644
+--- /dev/null
++++ b/libs/drape_frontend/route_frame_budget.hpp
+@@ -0,0 +1,25 @@
++#pragma once
++
++namespace df
++{
++// Process the same queue in the same order as browsing. With busy tiles the
++// render pass can already have spent the entire sync interval. Giving only
++// one message to each such frame lets position updates fall seconds behind.
++template <typename IsRouting, typename Clock, typename ProcessOne>
++void ProcessFrameMessages(IsRouting routing, double syncInterval, Clock elapsed, ProcessOne processOne)
++{
++  unsigned constexpr kRouteBatch = 12;
++  double constexpr kRouteSliceSeconds = 0.002;
++  double const start = elapsed();
++  unsigned processed = 0;
++  while (processOne())
++  {
++    ++processed;
++    double const now = elapsed();
++    if (now < syncInterval)
++      continue;
++    if (!routing() || processed >= kRouteBatch || now - start >= kRouteSliceSeconds)
++      break;
++  }
++}
++}  // namespace df

@@ -143,3 +143,13 @@ third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICE
 Fuel price data is published by [ANP](https://www.gov.br/anp) as open
 government data. Abastevo started from
 [brazil-fuel-prices-app](https://github.com/AlexandreZanata/brazil-fuel-prices-app).
+
+The Android map uses a modified **[CoMaps](https://github.com/comaps/comaps)**
+engine. Abastevo maintains its own navigation layer. See the
+[upstream notice](maps/engine/vendor/NOTICE), [Apache License 2.0](maps/engine/vendor/LICENSE)
+and [exact sources, build recipe and patches](maps/engine/vendor/SOURCE_OFFER.md).
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
+licensed under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+See the [data offer and regional package verification](maps/engine/vendor/MAP_DATA.md).
+On Android, open Settings → About the app → CoMaps map engine to read the
+credits offline.

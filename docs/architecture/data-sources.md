@@ -39,12 +39,40 @@ permanent URL: the listing page is the index.
 
 ## Discovery strategy (for SyncJob)
 
+B-BR-ANP-DATE-01. Read the date range as displayed within a single week
+heading. Adjacent inline formatting may split a day into individual digits.
+Preserve block boundaries, the role of each file and the seven-day limit.
+BUC-ANP-DATE-01. When the first and second digits of a day appear in separate
+bold spans, include the week once, with the correct start date. Dropping a
+link or separating the fragments into different paragraphs must not create
+a complete week. Do not join fragments in a hidden container or a link.
+The heading says the week of a file, whatever the name of the file
+([B-BR-APP-SURVEY-06](../product/official-prices.md#reading-the-files-of-anp)).
+A section may carry a link whose name says other dates. It fills a file that
+the section does not link otherwise, and only when the two weeks share a day,
+because some sections of the official page also link files of past weeks.
+Retain the link-text fallback for irregular historical filenames within the
+same section. A date range split by a link still ends the preceding section
+even when the new heading cannot be joined.
+
 1. Fetch the ANP listing page HTML.
 2. Extract all `href` links matching `arquivos-lpc/{year}/(resumo_semanal|revendas)_lpc_*.xlsx`
    and group them under the `dd/mm/yyyy a dd/mm/yyyy` week headers.
 3. Compare with locally stored `SurveyWeek` records.
 4. Download only missing or updated files.
 5. Parse and import in background (WorkManager, unmetered + charging optional).
+
+### Catalog verification
+
+B-BR-ANP-EVIDENCE-01. A saved listing can establish the visible and
+discoverable week counts. It cannot establish a live HTTP status, a request
+header or the time the listing was fetched. Record the network result
+separately and match the exact input bytes before comparing those results.
+
+BUC-ANP-EVIDENCE-01. Run the catalog test with a saved HTML file. Its
+Markdown report must identify the local input, show all three count checks
+and leave the HTTP result unmeasured even when every count passes. Preserve
+the existing discovery thresholds and keep the live device probes separate.
 
 ## File 1: Weekly Summary (`resumo_semanal_lpc`)
 
@@ -167,9 +195,29 @@ For millions of rows on-device:
 - Store summary data by default (lightweight, covers city search).
 - Make station detail opt-in or rolling window (e.g. last 12 weeks).
 - Use Room with proper indexes: `(survey_week_id, state, municipality, fuel_product)`.
-- FTS5 virtual table for municipality autocomplete.
-- Batch insert in transactions (1000 rows/batch).
-- Consider WAL mode and `PRAGMA synchronous=NORMAL` for import speed.
+- Room FTS4 with the external municipality catalog for autocomplete.
+- Insert at most 1,000 rows per DAO call inside one transaction per workbook.
+- Keep write-ahead logging enabled so readers can continue to see committed prices.
+
+## Android import recovery
+
+**B-BR-ANP-LOCAL-01.** Read and judge each workbook before starting its
+write transaction. Only a file that passes the
+[rules of its rows](../product/official-prices.md#reading-the-files-of-anp)
+can publish its week, and either of the two files may be the first one of the
+week. Stop at the next row or batch when the import is cancelled. Commit the
+week, the batches, the summary or station availability marker, any municipality
+alias changes and the successful audit event together. Preserve the first
+price for every existing business key under [ADR-002](../decisions/002-price-import-immutability.md).
+The independent IBGE catalog seed commits its index in the same transaction
+as the catalog. A failed attempt may leave discovery, download and failure
+events. It must never record success or mask a write error if the audit
+itself runs out of space.
+
+**BUC-ANP-LOCAL-01.** A phone runs out of storage during the second batch.
+After reopening, readers still see the previous complete import. Retrying
+after freeing space adds the missing prices once. A concurrent retry cannot
+overwrite a previously imported row or expose a partial week.
 
 ## Alternative: CSV historical series
 

@@ -51,7 +51,10 @@ guidance never starts recording and recording never starts at boot or from a map
 view. Fixes follow the guidance quality policy (finite, accuracy <= 50 m, fresh).
 Points are appended to an owner-scoped local row; stopping saves a RECORDED_TRACK,
 discarding deletes it. Process death never restarts recording; an interrupted
-recording is offered for explicit save or discard.
+recording is offered for explicit save or discard. On Android the foreground
+service binds fixes and stop actions to the owner and recording ID accepted at
+start. Changing owner ends acquisition and leaves interrupted tracks available
+to their own owner. Recovery requires the same owner and ID shown on screen.
 
 BUC-MAP25: save a station -> restart -> appears only for its owner -> logout/other
 account/guest isolation -> export GPX/KML -> malicious file refused with no row -> import
@@ -63,3 +66,15 @@ confirmation -> record a short track with explicit start/stop -> export it.
 The native iOS client stores private saved places and imported routes or tracks within the current account or guest and API origin. The app purges the departing protected scope on logout, account deletion or an origin switch. Imports are local and atomic, converge on the canonical content identifier, and require explicit restoration of a previously deleted record.
 
 The exporter writes GPX 1.1. The GPX reader accepts UTF-8 within 5 MiB, 64 levels and 200,000 elements and refuses DTDs, external entities, unsafe processing instructions, unknown formats and coordinates or point counts beyond the existing bounds. The caller previews an import and chooses whether to share an export that can disclose private locations. Device acceptance covers Files import and sharing, restart and owner isolation. GPX exports contain saved places and imported routes or tracks.
+
+B-BR-MAP25-06 (reachability): expanded map controls open saved places and
+trips, including when location is denied. The list composes visible entries
+on demand, wraps actions at large font sizes and keeps each action at least
+48 dp tall. Opening a route plan restores its ordered waypoints through the
+owner-scoped loader. A recorded or imported track never opens as a plan.
+
+B-BR-MAP25-07 (document handling): document streams and exchange parsing
+run off the UI thread. Refuse unavailable, empty, truncated by a read error
+or oversized inputs. Report success only after writing and closing a real
+output stream. A failed export must not silently duplicate a pending export
+when the screen is recreated. A cancelled picker clears pending state.

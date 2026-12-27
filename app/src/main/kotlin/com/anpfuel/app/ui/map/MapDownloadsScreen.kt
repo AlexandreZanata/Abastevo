@@ -1,6 +1,7 @@
 package com.anpfuel.app.ui.map
 
 import android.text.format.Formatter
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +42,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -91,9 +94,9 @@ fun MapDownloadsScreen(
                 }
                 ui.unconfigured -> DownloadCard {
                     Text(stringResource(R.string.map_dist_unconfigured), style = MaterialTheme.typography.bodyMedium)
-                    if (ui.missingUrl) Text("map_dist_base_url: missing", style = MaterialTheme.typography.bodySmall)
-                    if (ui.missingKeys) Text("map_dist_keys: missing", style = MaterialTheme.typography.bodySmall)
-                    if (ui.keysInvalid) Text("map_dist_keys: invalid", style = MaterialTheme.typography.bodySmall)
+                    if (ui.missingUrl) Text(stringResource(R.string.map_download_address_missing), style = MaterialTheme.typography.bodySmall)
+                    if (ui.missingKeys) Text(stringResource(R.string.map_download_verification_missing), style = MaterialTheme.typography.bodySmall)
+                    if (ui.keysInvalid) Text(stringResource(R.string.map_download_verification_invalid), style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(onClick = { viewModel.refresh() }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.map_retry))
                     }
@@ -101,11 +104,13 @@ fun MapDownloadsScreen(
                 ui.error != null -> DownloadCard {
                     val retryDesc = stringResource(R.string.map_retry)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
-                        Text(
-                            if (ui.error == "in-use") stringResource(R.string.map_downloads_in_use) else ui.error.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                        val message = mapDownloadMessage(ui.error)
+                        if (message == R.string.map_needs_activation) {
+                            Icon(Icons.Default.Schedule, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
+                        }
+                        Text(stringResource(message), style = MaterialTheme.typography.bodyMedium)
                     }
                     OutlinedButton(
                         onClick = { viewModel.retry() },
@@ -230,6 +235,15 @@ private fun DownloadContent(ui: MapDownloadsUi, viewModel: MapDownloadsViewModel
                     modifier = Modifier.fillMaxWidth().heightIn(min = 6.dp),
                     strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
                 )
+                if (ui.candidatePackages.isNotEmpty() &&
+                    ui.candidatePackages.all { mapPackagePhase(it.status) == MapPackagePhase.READY }
+                ) {
+                    Text(
+                        stringResource(R.string.map_needs_activation),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
             ui.candidatePackages.forEach { pkg -> PackageRow(pkg, ::size) }
             if (ui.downloading) {
@@ -343,7 +357,7 @@ private fun PackageRow(pkg: MapPackageUi, size: (Long) -> String) {
                 )
             }
             pkg.error?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Text(stringResource(mapDownloadMessage(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         }
     }
@@ -386,4 +400,29 @@ private fun DownloadCard(content: @Composable ColumnScope.() -> Unit) {
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
+}
+
+/** BUC-MAP-05: both the full screen and package rows explain the outcome without printing transport details. */
+@StringRes
+internal fun mapDownloadMessage(code: String?): Int = when (code) {
+    "activation-pending" -> R.string.map_needs_activation
+    "in-use" -> R.string.map_downloads_in_use
+    "map-distribution-unconfigured" -> R.string.map_dist_unconfigured
+    "map-region-unknown" -> R.string.map_region_unknown
+    "map-region-mismatch" -> R.string.map_download_region_mismatch
+    "load-failed" -> R.string.map_download_load_failed
+    "network", "network-offline" -> R.string.map_download_network
+    "check-failed", "map-manifest-failed" -> R.string.map_download_check_failed
+    "map-manifest-empty", "map-manifest-too-large" -> R.string.map_download_catalog_invalid
+    "download-failed" -> R.string.map_download_failed
+    "observe-failed" -> R.string.map_download_status_failed
+    "delete-failed" -> R.string.map_download_delete_failed
+    "map-storage-full" -> R.string.map_download_storage_full
+    "map-publish-failed" -> R.string.map_download_save_failed
+    "digest-mismatch", "package-digest-mismatch", "package-publish-mismatch", "package-too-large" -> R.string.map_download_verify_failed
+    "range-mismatch", "package-range-mismatch" -> R.string.map_download_resume_failed
+    "missing-final" -> R.string.map_download_file_missing
+    "unsupported-data-version", "unsupported-package-layout" -> R.string.map_download_incompatible
+    "unknown-generation", "http-404", "http-410" -> R.string.map_download_version_missing
+    else -> if (code?.startsWith("http-") == true) R.string.map_download_service_unavailable else R.string.map_download_action_failed
 }

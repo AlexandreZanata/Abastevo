@@ -9991,13 +9991,13 @@ paths:
           $ref: '#/components/responses/Unavailable'
   /v1/accounts/providers/login:
     post:
-      summary: Sign in with a native Google or Apple identity token.
+      summary: Sign in with a Google or Apple identity token.
       operationId: loginWithProvider
       tags: [accounts]
       security: []
       description: >
         The server verifies issuer, signature, expiry and the configured
-        native audience, then compares the token nonce claim to the lowercase
+        purpose-specific audience, then compares the token nonce claim to the lowercase
         hex SHA-256 of the raw nonce and consumes it once. Issuer and subject
         establish identity. A new Google subject can add an authoritative,
         verified recovery email only if unbound. Google returns
@@ -10032,6 +10032,10 @@ paths:
                   pattern: '^[\x21-\x7E]+$'
                   description: Raw nonce whose SHA-256 hex the app placed in the provider request.
                   example: 3f9c1d2e7a6b4c58
+                purpose:
+                  type: string
+                  enum: [company_web]
+                  description: Google only. Uses a separate Web audience and a single-use company cookie exchange family. Omit for native sign-in.
                 authorization_code:
                   type: string
                   minLength: 1
@@ -10772,6 +10776,29 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Overloaded'
+  /v1/feedback/capabilities:
+    get:
+      summary: Check support for queued station feedback.
+      operationId: feedbackCapabilities
+      tags: [feedback]
+      security: []
+      description: Disabled by default pending approval of offline terms. A client must receive true before dispatching a queued action.
+      responses:
+        '200':
+          description: Current server support for idempotent delivery.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'no-store'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [idempotent_writes]
+                additionalProperties: false
+                properties:
+                  idempotent_writes: {type: boolean, example: false}
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments:
     post:
       summary: Submit a station/fuel comment.
@@ -10782,6 +10809,8 @@ paths:
         Session-authenticated write (P14-T03, B-BR-F01/F03): the author
         derives server-side from the live session; only active accounts
         write. Tombstoned rows and foreign keys share the 404 shape.
+      parameters:
+        - $ref: '#/components/parameters/OfflineFeedbackKey'
       requestBody:
         required: true
         description: Live session plus target and plain text.
@@ -10790,7 +10819,12 @@ paths:
             schema:
               type: object
               required: [family_id, access_token, station_id, product, text]
+              additionalProperties: false
               properties:
+                offline:
+                  type: boolean
+                  enum: [true]
+                  description: Send only with Idempotency-Key after a positive capability check.
                 family_id:
                   type: string
                   format: uuid
@@ -10829,6 +10863,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
     get:
@@ -11030,6 +11070,7 @@ paths:
         choices converge, changes rewrite, authors never vote on
         their own comments. Returns the exact revision tally.
       parameters:
+        - $ref: '#/components/parameters/OfflineFeedbackKey'
         - name: id
           in: path
           required: true
@@ -11046,7 +11087,23 @@ paths:
             schema:
               type: object
               required: [family_id, access_token, choice]
+              oneOf:
+                - required: [offline, expected_revision]
+                - not:
+                    anyOf:
+                      - required: [offline]
+                      - required: [expected_revision]
+              additionalProperties: false
               properties:
+                offline:
+                  type: boolean
+                  enum: [true]
+                  description: Send only with Idempotency-Key after a positive capability check.
+                expected_revision:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+                  description: Required only for a queued command. Bind to the exact revision seen.
                 family_id:
                   type: string
                   format: uuid
@@ -11080,6 +11137,10 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/votes/remove:
@@ -11202,6 +11263,7 @@ paths:
         bounded. A hidden comment answers 404, except to its author,
         whose report contests the decision.
       parameters:
+        - $ref: '#/components/parameters/OfflineFeedbackKey'
         - name: id
           in: path
           required: true
@@ -11218,7 +11280,23 @@ paths:
             schema:
               type: object
               required: [family_id, access_token, reason]
+              oneOf:
+                - required: [offline, expected_revision]
+                - not:
+                    anyOf:
+                      - required: [offline]
+                      - required: [expected_revision]
+              additionalProperties: false
               properties:
+                offline:
+                  type: boolean
+                  enum: [true]
+                  description: Send only with Idempotency-Key after a positive capability check.
+                expected_revision:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+                  description: Required only for a queued command. Bind to the exact revision seen.
                 family_id:
                   type: string
                   format: uuid
@@ -11256,6 +11334,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/feedback/comments/{id}/edit:
@@ -14267,6 +14347,54 @@ paths:
           description: Body exceeds the administrative 16 KiB cap.
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/diagnostics/crashes:
+    post:
+      tags: [usage]
+      operationId: submitAndroidCrash
+      summary: Submit one consented anonymous Android crash (disabled by default)
+      description: 8192 bytes maximum. Six per client per hour. No account headers or exception text.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AndroidCrash'}
+      responses:
+        '204': {description: Counted.}
+        '400': {description: Invalid report.}
+        '404': {description: Disabled.}
+        '413': {description: Oversized report.}
+        '429': {description: Budget exhausted.}
+        '503': {description: Unavailable.}
+  /v1/admin/crashes:
+    get:
+      tags: [admin]
+      operationId: adminCrashGroups
+      summary: Read up to 100 groups for 90 UTC days with crashes.read
+      responses:
+        '200':
+          description: Most frequent signatures first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [groups]
+                additionalProperties: false
+                properties:
+                  groups:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      required: [signature, count, report]
+                      additionalProperties: false
+                      properties:
+                        signature: {type: string, pattern: '^[0-9a-f]{64}$'}
+                        count: {type: integer, format: int64, minimum: 1}
+                        report: {$ref: '#/components/schemas/AndroidCrash'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Disabled.}
+        '503': {description: Unavailable.}
   /v1/usage/web:
     post:
       tags: [usage]
@@ -21873,6 +22001,60 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expenses/mine/returns/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseOwnExpenseReturnsList
+      summary: List my returned expenses
+      description: Only the original submitter can see a current return. An optional notice_id selects at most one current decision for this member, source and company. Unrelated or superseded notices yield an empty list. A cursor is bound to this member, company, source and page size.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseOwnReturnsRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Current returns ordered by record UUID. An empty next_cursor ends the list.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseOwnReturnsPage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/expenses/{expense_id}/mine/read:
     post:
       tags:
@@ -22044,6 +22226,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EnterpriseFuelingReviewPage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fuelings/mine/returns/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseOwnFuelingReturnsList
+      summary: List my returned fuelings
+      description: Only the original submitter can see a current return. An optional notice_id selects at most one current decision for this member, source and company. Unrelated or superseded notices yield an empty list. A cursor is bound to this member, company, source and page size.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fuel.fueling.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseOwnReturnsRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Current returns ordered by record UUID. An empty next_cursor ends the list.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseOwnReturnsPage'
         '400':
           $ref: '#/components/responses/EnterprisePrivateError'
         '401':
@@ -32952,6 +33188,60 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/trips/mine/returns/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseOwnTripReturnsList
+      summary: List my returned trips
+      description: Only the original submitter can see a current return. An optional notice_id selects at most one current decision for this member, source and company. Unrelated or superseded notices yield an empty list. A cursor is bound to this member, company, source and page size.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: trip.trip.start
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseOwnReturnsRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Current returns ordered by record UUID. An empty next_cursor ends the list.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseOwnReturnsPage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/trips/mine/{trip_id}/review/read:
     post:
       tags:
@@ -39998,6 +40288,20 @@ components:
       description: Private organization responses are never cacheable.
       schema: {type: string, enum: [no-store]}
   parameters:
+    OfflineFeedbackKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: >-
+        Random key of one queued action. Required exactly once with offline
+        set to true. Never reuse it for another action. A retry with a valid
+        session of the same account reads the current result without
+        reapplying the original command.
+      schema:
+        type: string
+        format: uuid
+        pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        not: {enum: ['00000000-0000-0000-0000-000000000000']}
     HelpdeskReportID:
       name: report_id
       in: path
@@ -59894,7 +60198,20 @@ components:
           items:
             $ref: '#/components/schemas/AdminAuditEvent'
         next_cursor: {type: string}
-    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, accounts.names, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, coins.review, coins.manage, helpdesk.read, helpdesk.reply, usage.read, sources.read, audit.read]}
+    AndroidCrash:
+      type: object
+      required: [version, android, model, screen, frames]
+      additionalProperties: false
+      properties:
+        version: {type: string, maxLength: 24, pattern: '^[0-9]+([.][0-9]+){1,3}$'}
+        android: {type: integer, minimum: 26, maximum: 100}
+        model: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9 _.()+-]{0,47}$'}
+        screen: {type: string, enum: [startup, home, map, stations, other]}
+        frames:
+          type: array
+          maxItems: 24
+          items: {type: string, pattern: '^[A-Za-z_$][A-Za-z0-9_$.]{0,127}\.([A-Za-z_$][A-Za-z0-9_$-]{0,79}|<init>|<clinit>):[0-9]{1,6}$'}
+    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, accounts.names, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, coins.review, coins.manage, helpdesk.read, helpdesk.reply, usage.read, sources.read, crashes.read, audit.read]}
     AdminOverview:
       type: object
       additionalProperties: false
@@ -67355,6 +67672,34 @@ components:
           minimum: 2
         replayed:
           type: boolean
+    EnterpriseOwnReturnsRequest:
+      type: object
+      additionalProperties: false
+      not: {required: [notice_id, cursor]}
+      properties:
+        limit: {type: integer, minimum: 1, maximum: 100, default: 20}
+        cursor: {type: string, minLength: 1, maxLength: 2048, pattern: '^[A-Za-z0-9_-]+$'}
+        notice_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+    EnterpriseOwnReturnsPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [record_id, reason, returned_at]
+            properties:
+              record_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              reason: {type: string, minLength: 1, maxLength: 280}
+              returned_at: {type: string, format: date-time}
+        next_cursor: {type: string, maxLength: 2048, pattern: '^[A-Za-z0-9_-]*$'}
+        data_mode: {type: string, enum: [SYNTHETIC, PILOT]}
     EnterpriseExpenseReviewListRequest:
       type: object
       additionalProperties: false

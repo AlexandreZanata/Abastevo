@@ -78,7 +78,7 @@ func TestReceiptNativeSourceFixture(t *testing.T) {
 		Credentials: storage.Credentials{AccessKeyID: required("ANPFUEL_TEST_STORAGE_ACCESS_KEY_ID"), SecretAccessKey: required("ANPFUEL_TEST_STORAGE_SECRET_ACCESS_KEY")}, AllowLoopback: true}
 	x := tripFixtureOn(t, selfIntakeFixture(t))
 	x.f.GrantReferenceFeed(t)
-	tripReviewGrants(t, x.f)
+	nativeTripReviewGrants(t, x)
 	grantEmployeeTables(t, x.legalFixtureState)
 	documentGrants(t, x.deviceFixtureState)
 	// EMP-FUEL-011: the default runtime's fueling owner (and its EXP-002 expense) and the FUELING link resolver.

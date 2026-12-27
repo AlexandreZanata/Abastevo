@@ -1,6 +1,20 @@
 package com.anpfuel.data.local.notifications
 
 import android.content.SharedPreferences
+import com.anpfuel.application.portable.AuthAccountApi
+import com.anpfuel.application.portable.AuthApiResult
+import com.anpfuel.application.portable.AuthFlow
+import com.anpfuel.application.portable.AuthKeyStore
+import com.anpfuel.application.portable.AuthPorts
+import com.anpfuel.application.portable.AuthSessionStore
+import com.anpfuel.application.portable.AuthWallClock
+import com.anpfuel.application.portable.PortableNonceSource
+import com.anpfuel.data.radar.RadarSessionStore
+import com.anpfuel.domain.portable.PortableAuth
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.runBlocking
+import com.anpfuel.domain.notification.NotificationOwner
 import com.anpfuel.domain.notification.AppNotification
 import com.anpfuel.domain.notification.AppNotificationContent
 import com.anpfuel.domain.notification.AppNotificationSource
@@ -58,7 +72,10 @@ class LocalNotificationStoreTest {
 
     private val now = 10L * 24 * 60 * 60 * 1000
     private val prefs = MemoryPrefs()
-    private val store = LocalNotificationStore(prefs) { now }
+    private val owner = NotificationOwner("first")
+    private var signedIn: NotificationOwner? = owner
+    private var dismissals = 0
+    private val store = LocalNotificationStore(prefs, { signedIn }, { dismissals++ }) { now }
 
     private fun local(id: String, at: Long = now, content: AppNotificationContent = AppNotificationContent.NewSurveyWeek("2026-11-22", "2026-11-28")) =
         AppNotification(id, AppNotificationSource.LOCAL, content, at, read = false)
@@ -209,21 +226,124 @@ class LocalNotificationStoreTest {
     }
 
     @Test
-    fun `account cache and shown ids are separate and cleared together`() = runTest {
-        store.save(listOf(local("acc")))
-        store.remember(listOf("x", "y"))
-        assertEquals(setOf("x", "y"), store.shownIds())
-        assertEquals(listOf("acc"), store.load().map { it.id })
+    fun theCacheTracksOriginAccountAndFamilyThroughRenewalAndRestart() = runTest {
+        val session = PortableAuth.Session("one", "synthetic", "access", "refresh", 1_000, 2_000)
+        val scope = session.notificationOwner("https://example.invalid")
+        val renewal = session.copy(accessToken = "renewed", refreshToken = "another")
+        assertEquals(scope, renewal.notificationOwner("https://example.invalid"))
+        assertTrue("synthetic" !in scope.scope && "access" !in scope.scope && "refresh" !in scope.scope)
+        assertEquals("NotificationOwner", scope.toString())
+        val other = listOf(
+            session.notificationOwner("https://second.invalid"),
+            session.copy(accountId = "second").notificationOwner("https://example.invalid"),
+            session.copy(familyId = "second").notificationOwner("https://example.invalid"),
+        )
+        val notice = local("one").copy(source = AppNotificationSource.ACCOUNT)
+        for (next in other) {
+            signedIn = scope
+            store.save(scope, listOf(notice))
+            store.remember(scope, listOf(notice.id))
+            val reopened = LocalNotificationStore(prefs, { signedIn }, { dismissals++ }) { now }
+            assertEquals(listOf(notice), reopened.load(scope))
+            signedIn = next
+            assertEquals(emptyList<AppNotification>(), reopened.load(next))
+            assertTrue(reopened.shownIds(next).isEmpty())
+            assertNull(store.save(scope, listOf(notice)))
+            store.remember(scope, listOf(notice.id))
+            var deliveries = 0
+            store.postIfCurrent(scope) { deliveries++ }
+            assertEquals(0, deliveries)
+            store.postIfCurrent(next) { deliveries++ }
+            assertEquals(1, deliveries)
+            assertTrue(reopened.shownIds(next).isEmpty())
+        }
+    }
 
-        store.clear()
-        assertTrue(store.load().isEmpty())
-        assertTrue(store.shownIds().isEmpty())
+    @Test
+    fun latePageAndReadResultsPreserveTheCurrentInbox() = runTest {
+        val unread = local("one").copy(source = AppNotificationSource.ACCOUNT)
+        val another = local("two").copy(source = AppNotificationSource.ACCOUNT)
+        store.save(owner, listOf(unread))
+        store.mark(owner, setOf("one"))
+        assertEquals(listOf(unread.copy(read = true), another), store.save(owner, listOf(unread, another)))
+        val next = NotificationOwner("second")
+        signedIn = next
+        store.save(next, listOf(another))
+        store.mark(owner, null)
+        assertEquals(listOf(another), store.load(next))
+        assertEquals(1, dismissals)
+    }
+
+    @Test
+    fun signOutAndDeletionRetireTheSessionCopiesAndKeepLocalAlerts() = runTest {
+        val origin = "https://example.invalid"
+        val session = PortableAuth.Session("family", "first", "access", "refresh", 1_000, 2_000)
+        val scope = session.notificationOwner(origin)
+        val delegate = object : AuthSessionStore {
+            var stored: PortableAuth.Session? = null
+            override fun save(session: PortableAuth.Session) { stored = session }
+            override fun load() = stored
+            override fun clear() { stored = null }
+        }
+        val inbox = LocalNotificationStore(prefs, { delegate.load()?.notificationOwner(origin) }, { dismissals++ }) { now }
+        val sessions = RadarSessionStore(delegate, onInboxChange = { runBlocking { inbox.accountChanged() } }) {}
+        val api = mockk<AuthAccountApi>()
+        every { api.deleteAccount(any()) } returns AuthApiResult.Ok(Unit)
+        every { api.revokeAll(any(), any()) } returns AuthApiResult.Ok(Unit)
+        val flow = AuthFlow(AuthPorts(
+            sessions, mockk<AuthKeyStore>(relaxed = true), AuthWallClock { 10 }, PortableNonceSource { "test" }, api,
+        ))
+        val device = local("device")
+        val notice = local("account").copy(source = AppNotificationSource.ACCOUNT)
+        inbox.add(device)
+        for (delete in listOf(false, true)) {
+            sessions.save(session)
+            assertTrue(inbox.load(scope).isEmpty())
+            inbox.save(scope, listOf(notice))
+            inbox.remember(scope, listOf(notice.id))
+            sessions.save(session.copy(accessToken = "renewed"))
+            assertEquals(listOf(notice), inbox.load(scope))
+            assertEquals(setOf(notice.id), inbox.shownIds(scope))
+            val result = if (delete) flow.deleteAccount(session.accountId) else flow.logout(session.accountId)
+            assertEquals(AuthApiResult.Ok(Unit), result)
+            assertTrue(!prefs.contains("account_page") && !prefs.contains("account_shown_ids"))
+            assertNull(inbox.save(scope, listOf(notice)))
+            assertEquals(listOf(device), inbox.list())
+        }
+        assertEquals(2, dismissals)
+    }
+
+    @Test
+    fun legacyPageAndPostedIdsRetireWhileLocalAlertsAndWeekRemain() = runTest {
+        val notice = local("device")
+        store.add(notice)
+        store.setNewestWeekEnd("2026-11-28")
+        prefs.edit().putString("account_page", NotificationJsonCodec.encode(listOf(local("legacy"))))
+            .putString("account_shown_ids", "old").apply()
+        assertTrue(store.load(owner).isEmpty())
+        assertTrue(store.shownIds(owner).isEmpty())
+        assertTrue(!prefs.contains("account_page") && !prefs.contains("account_shown_ids"))
+        assertEquals(listOf(notice), store.list())
+        assertEquals("2026-11-28", store.newestWeekEnd())
+    }
+
+    @Test
+    fun `account cache and shown ids are separate and cleared together`() = runTest {
+        store.save(owner, listOf(local("acc")))
+        store.remember(owner, listOf("x", "y"))
+        assertEquals(setOf("x", "y"), store.shownIds(owner))
+        assertEquals(listOf("acc"), store.load(owner).map { it.id })
+
+        signedIn = null
+        store.accountChanged()
+        assertTrue(store.load(owner).isEmpty())
+        assertTrue(store.shownIds(owner).isEmpty())
     }
 
     @Test
     fun `shown ids keep only the most recent ones`() = runTest {
-        store.remember((1..NotificationFeedRule.SHOWN_IDS_MAX + 10).map { "id$it" })
-        val ids = store.shownIds()
+        store.remember(owner, (1..NotificationFeedRule.SHOWN_IDS_MAX + 10).map { "id$it" })
+        val ids = store.shownIds(owner)
         assertEquals(NotificationFeedRule.SHOWN_IDS_MAX, ids.size)
         assertTrue("id${NotificationFeedRule.SHOWN_IDS_MAX + 10}" in ids)
     }

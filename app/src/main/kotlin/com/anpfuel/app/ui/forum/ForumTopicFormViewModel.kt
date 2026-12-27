@@ -20,6 +20,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,7 +48,7 @@ data class ForumTopicFormUiState(
     val municipalityIbge: String = "",
     val selectedFuelProduct: String? = null,
     val publicAlias: String = "",
-    val expectedRevision: Long = 1L,
+    val expectedRevision: Long = 0L,
     val isSubmitting: Boolean = false,
     val isRemoving: Boolean = false,
     val isDirty: Boolean = false,
@@ -60,7 +61,11 @@ data class ForumTopicFormUiState(
     val isAuthenticated: Boolean = false,
     val requireAuthPrompt: Boolean = false,
     val notFoundError: Boolean = false,
-)
+) {
+    val canEdit: Boolean
+        get() = !isLoading && !isSubmitting && !isRemoving && !isRemoved && !notFoundError &&
+            submissionReceipt == null && (!isEditMode || expectedRevision > 0)
+}
 
 @HiltViewModel
 class ForumTopicFormViewModel @Inject constructor(
@@ -75,14 +80,15 @@ class ForumTopicFormViewModel @Inject constructor(
 
     private val topicIdArg: String? = savedStateHandle.get<String>("topicId")?.trim()?.takeIf { it.isNotEmpty() }
     private var lastKnownAccountId: String? = sessionStore?.load()?.accountId
-    private var currentOperationId: String = UUID.randomUUID().toString()
+    private var currentOperationId = UUID.randomUUID().toString()
+    private var removeOperationId = UUID.randomUUID().toString()
 
     private val _state = MutableStateFlow(
         ForumTopicFormUiState(
             isEditMode = topicIdArg != null,
             topicId = topicIdArg,
             isLoading = topicIdArg != null,
-            isAuthenticated = sessionStore?.load() != null,
+            isAuthenticated = lastKnownAccountId != null,
         )
     )
     val state: StateFlow<ForumTopicFormUiState> = _state.asStateFlow()
@@ -115,48 +121,28 @@ class ForumTopicFormViewModel @Inject constructor(
     }
 
     fun checkSessionConsistency() {
-        val currentSession = sessionStore?.load()
-        val currentAccountId = currentSession?.accountId
-        val wasAuthed = _state.value.isAuthenticated
-        val isAuthed = currentSession != null
-
-        if (lastKnownAccountId != null && currentAccountId != null && currentAccountId != lastKnownAccountId) {
-            // Account changed to a different identity: abort in-flight work and reset private draft to preserve intent safety
+        val current = sessionStore?.load()?.accountId
+        val previous = lastKnownAccountId
+        if (current == previous) return
+        lastKnownAccountId = current
+        if (previous != null) {
+            loadJob?.cancel()
             submitJob?.cancel()
             removeJob?.cancel()
-            _state.update {
-                it.copy(
-                    isAuthenticated = isAuthed,
-                    isSubmitting = false,
-                    isRemoving = false,
-                    title = "",
-                    bodyText = "",
-                    selectedCategory = null,
-                    selectedUf = null,
-                    municipalityIbge = "",
-                    selectedFuelProduct = null,
-                    publicAlias = "",
-                    isDirty = false,
-                    actionError = null,
-                    validationError = null,
-                )
-            }
             publicAliasEdited = false
-            lastKnownAccountId = currentAccountId
-            prefillPublicAlias(currentAccountId)
             currentOperationId = UUID.randomUUID().toString()
-        } else if (lastKnownAccountId != currentAccountId) {
-            lastKnownAccountId = currentAccountId
-            _state.update {
-                it.copy(
-                    isAuthenticated = isAuthed,
-                    publicAlias = if (currentAccountId == null && !publicAliasEdited && !it.isEditMode) "" else it.publicAlias,
-                )
-            }
-            prefillPublicAlias(currentAccountId)
-        } else if (wasAuthed != isAuthed) {
-            _state.update { it.copy(isAuthenticated = isAuthed) }
+            removeOperationId = UUID.randomUUID().toString()
+            _state.value = ForumTopicFormUiState(
+                isAuthenticated = current != null,
+                isEditMode = topicIdArg != null,
+                topicId = topicIdArg,
+                notFoundError = topicIdArg != null,
+            )
+        } else {
+            // A guest may complete a draft after signing in, but must explicitly submit it.
+            _state.update { it.copy(isAuthenticated = current != null, requireAuthPrompt = false) }
         }
+        prefillPublicAlias(current)
     }
 
     fun loadTopic(id: String) {
@@ -165,6 +151,11 @@ class ForumTopicFormViewModel @Inject constructor(
         loadJob = viewModelScope.launch {
             try {
                 val topic = getOwnerTopic(id)
+                ensureActive()
+                if (_state.value.expectedRevision != topic.revision) {
+                    removeOperationId = UUID.randomUUID().toString()
+                    currentOperationId = UUID.randomUUID().toString()
+                }
                 _state.update {
                     it.copy(
                         isLoading = false,
@@ -180,69 +171,62 @@ class ForumTopicFormViewModel @Inject constructor(
                     )
                 }
             } catch (e: ForumException.NotFound) {
+                ensureActive()
                 _state.update { it.copy(isLoading = false, notFoundError = true) }
             } catch (e: ForumException.Offline) {
+                ensureActive()
                 _state.update { it.copy(isLoading = false, actionError = ForumActionError.Offline) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                ensureActive()
                 _state.update { it.copy(isLoading = false, actionError = ForumActionError.Generic(e.message)) }
             }
         }
     }
 
-    fun updateTitle(newTitle: String) {
+    private fun edit(state: ForumTopicFormUiState, vararg corrected: ForumTopicValidationError) {
+        val previous = _state.value
+        if (!previous.canEdit || state == previous) return
         currentOperationId = UUID.randomUUID().toString()
-        _state.update {
-            it.copy(
-                title = newTitle,
-                isDirty = true,
-                validationError = if (it.validationError == ForumTopicValidationError.TITLE_EMPTY ||
-                    it.validationError == ForumTopicValidationError.TITLE_TOO_LONG) null else it.validationError,
-            )
-        }
+        _state.value = state.copy(
+            isDirty = true,
+            validationError = state.validationError?.takeUnless { it in corrected },
+        )
     }
 
-    fun updateBodyText(newBody: String) {
-        currentOperationId = UUID.randomUUID().toString()
-        _state.update {
-            it.copy(
-                bodyText = newBody,
-                isDirty = true,
-                validationError = if (it.validationError == ForumTopicValidationError.BODY_EMPTY ||
-                    it.validationError == ForumTopicValidationError.BODY_TOO_LONG) null else it.validationError,
-            )
-        }
-    }
+    fun updateTitle(newTitle: String) = edit(
+        _state.value.copy(title = newTitle),
+        ForumTopicValidationError.TITLE_EMPTY,
+        ForumTopicValidationError.TITLE_TOO_LONG,
+    )
 
-    fun updateCategory(category: ForumCategory?) {
-        currentOperationId = UUID.randomUUID().toString()
-        _state.update {
-            it.copy(
-                selectedCategory = category,
-                isDirty = true,
-                validationError = if (it.validationError == ForumTopicValidationError.CATEGORY_REQUIRED) null else it.validationError,
-            )
-        }
-    }
+    fun updateBodyText(newBody: String) = edit(
+        _state.value.copy(bodyText = newBody),
+        ForumTopicValidationError.BODY_EMPTY,
+        ForumTopicValidationError.BODY_TOO_LONG,
+    )
 
-    fun updateUf(uf: String?) {
-        val sanitized = uf?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
-        _state.update { it.copy(selectedUf = sanitized, isDirty = true) }
-    }
+    fun updateCategory(category: ForumCategory?) = edit(
+        _state.value.copy(selectedCategory = category),
+        ForumTopicValidationError.CATEGORY_REQUIRED,
+    )
 
-    fun updateMunicipalityIbge(ibge: String) {
-        val digitsOnly = ibge.filter { it.isDigit() }.take(7)
-        _state.update { it.copy(municipalityIbge = digitsOnly, isDirty = true) }
-    }
+    fun updateUf(uf: String?) = edit(
+        _state.value.copy(selectedUf = uf?.trim()?.uppercase()?.takeIf(String::isNotEmpty)),
+        ForumTopicValidationError.REGION_INVALID,
+    )
 
-    fun updateFuelProduct(fuelProduct: String?) {
-        _state.update { it.copy(selectedFuelProduct = fuelProduct, isDirty = true) }
-    }
+    fun updateMunicipalityIbge(ibge: String) = edit(
+        _state.value.copy(municipalityIbge = ibge.trim()),
+        ForumTopicValidationError.REGION_INVALID,
+    )
+
+    fun updateFuelProduct(fuelProduct: String?) = edit(_state.value.copy(selectedFuelProduct = fuelProduct))
 
     fun updatePublicAlias(alias: String) {
         publicAliasEdited = true
-        _state.update { it.copy(publicAlias = alias, isDirty = true) }
+        edit(_state.value.copy(publicAlias = alias))
     }
 
     fun onBackPressed(onNavigateBack: () -> Unit) {
@@ -254,6 +238,10 @@ class ForumTopicFormViewModel @Inject constructor(
     }
 
     fun confirmDiscard(onNavigateBack: () -> Unit) {
+        if (!_state.value.showDiscardDialog) return
+        prefillJob?.cancel()
+        submitJob?.cancel()
+        removeJob?.cancel()
         _state.update {
             it.copy(
                 showDiscardDialog = false,
@@ -287,6 +275,8 @@ class ForumTopicFormViewModel @Inject constructor(
     }
 
     fun confirmRemove() {
+        val state = _state.value
+        if (!state.canEdit || !state.isEditMode || !state.isAuthenticated) return
         _state.update { it.copy(showDeleteDialog = true) }
     }
 
@@ -297,6 +287,7 @@ class ForumTopicFormViewModel @Inject constructor(
     fun submit() {
         checkSessionConsistency()
         val s = _state.value
+        if (!s.canEdit || s.showDeleteDialog || s.showDiscardDialog) return
         val trimmedTitle = s.title.trim()
         val trimmedBody = s.bodyText.trim()
 
@@ -322,12 +313,16 @@ class ForumTopicFormViewModel @Inject constructor(
             return
         }
 
-        // Region validation
-        val ibgeInt = s.municipalityIbge.toIntOrNull()
-        val region = if (!s.selectedUf.isNullOrBlank() || ibgeInt != null) {
-            ForumRegion(uf = s.selectedUf, municipalityIbge = ibgeInt)
-        } else {
-            null
+        val code = s.municipalityIbge
+        if (code.isNotEmpty() && (code.length != 7 || code.any { it !in '0'..'9' })) {
+            _state.update { it.copy(validationError = ForumTopicValidationError.REGION_INVALID) }
+            return
+        }
+        val region = try {
+            SubmitForumTopicUseCase.validateRegion(ForumRegion(s.selectedUf, code.toIntOrNull()))
+        } catch (_: ForumException.Invalid) {
+            _state.update { it.copy(validationError = ForumTopicValidationError.REGION_INVALID) }
+            return
         }
 
         if (!s.isAuthenticated) {
@@ -335,7 +330,8 @@ class ForumTopicFormViewModel @Inject constructor(
             return
         }
 
-        submitJob?.cancel()
+        prefillJob?.cancel()
+        val operationId = currentOperationId
         _state.update { it.copy(isSubmitting = true, actionError = null, validationError = null) }
         submitJob = viewModelScope.launch {
             try {
@@ -346,7 +342,7 @@ class ForumTopicFormViewModel @Inject constructor(
                         title = trimmedTitle,
                         bodyText = trimmedBody,
                         category = cat,
-                        operationId = currentOperationId,
+                        operationId = operationId,
                         region = region,
                         fuelProduct = s.selectedFuelProduct,
                         publicAlias = s.publicAlias.trim().takeIf { it.isNotEmpty() },
@@ -356,12 +352,14 @@ class ForumTopicFormViewModel @Inject constructor(
                         title = trimmedTitle,
                         bodyText = trimmedBody,
                         category = cat,
-                        operationId = currentOperationId,
+                        operationId = operationId,
                         region = region,
                         fuelProduct = s.selectedFuelProduct,
                         publicAlias = s.publicAlias.trim().takeIf { it.isNotEmpty() },
                     )
                 }
+                ensureActive()
+                if (receipt.revision != s.expectedRevision) removeOperationId = UUID.randomUUID().toString()
                 _state.update {
                     it.copy(
                         isSubmitting = false,
@@ -371,37 +369,40 @@ class ForumTopicFormViewModel @Inject constructor(
                     )
                 }
             } catch (e: ForumException.Conflict) {
+                ensureActive()
                 _state.update { it.copy(isSubmitting = false, actionError = ForumActionError.Conflict) }
             } catch (e: ForumException.RateLimited) {
+                ensureActive()
                 _state.update { it.copy(isSubmitting = false, actionError = ForumActionError.RateLimited(e.retryAfterSeconds)) }
             } catch (e: ForumException.Offline) {
+                ensureActive()
                 _state.update { it.copy(isSubmitting = false, actionError = ForumActionError.Offline) }
             } catch (e: ForumException.AuthRequired) {
+                ensureActive()
                 _state.update { it.copy(isSubmitting = false, requireAuthPrompt = true) }
             } catch (e: ForumException.Invalid) {
+                ensureActive()
                 _state.update { it.copy(isSubmitting = false, actionError = ForumActionError.Generic(e.code)) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                ensureActive()
                 _state.update { it.copy(isSubmitting = false, actionError = ForumActionError.Generic(e.message)) }
             }
         }
     }
 
     fun executeRemove() {
-        val topicId = _state.value.topicId ?: return
-        val expectedRevision = _state.value.expectedRevision
         checkSessionConsistency()
-        if (!_state.value.isAuthenticated) {
-            _state.update { it.copy(requireAuthPrompt = true, showDeleteDialog = false) }
-            return
-        }
-
-        removeJob?.cancel()
-        _state.update { it.copy(isRemoving = true, actionError = null) }
+        val state = _state.value
+        val topicId = state.topicId ?: return
+        if (!state.showDeleteDialog || !state.canEdit || !state.isAuthenticated) return
+        val operationId = removeOperationId
+        _state.update { it.copy(isRemoving = true, actionError = null, showDeleteDialog = false) }
         removeJob = viewModelScope.launch {
             try {
-                removeForumTopic(topicId = topicId, expectedRevision = expectedRevision)
+                removeForumTopic(topicId, state.expectedRevision, operationId)
+                ensureActive()
                 _state.update {
                     it.copy(
                         isRemoving = false,
@@ -411,16 +412,21 @@ class ForumTopicFormViewModel @Inject constructor(
                     )
                 }
             } catch (e: ForumException.Conflict) {
+                ensureActive()
                 _state.update { it.copy(isRemoving = false, showDeleteDialog = false, actionError = ForumActionError.Conflict) }
             } catch (e: ForumException.RateLimited) {
+                ensureActive()
                 _state.update { it.copy(isRemoving = false, showDeleteDialog = false, actionError = ForumActionError.RateLimited(e.retryAfterSeconds)) }
             } catch (e: ForumException.Offline) {
+                ensureActive()
                 _state.update { it.copy(isRemoving = false, showDeleteDialog = false, actionError = ForumActionError.Offline) }
             } catch (e: ForumException.NotFound) {
+                ensureActive()
                 _state.update { it.copy(isRemoving = false, showDeleteDialog = false, actionError = ForumActionError.TargetMissing) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                ensureActive()
                 _state.update { it.copy(isRemoving = false, showDeleteDialog = false, actionError = ForumActionError.Generic(e.message)) }
             }
         }

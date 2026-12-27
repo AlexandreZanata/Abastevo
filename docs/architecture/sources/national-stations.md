@@ -45,6 +45,29 @@ OpenAPI station contract; `station-locate` applies the ladder (B-BR-MAP-02).
 D1 = yes, D2 = yes (exact number, CNEFE species 6, levels 1-3), D3 =
 evidence only were recorded on 2026-10-27.
 
+### B-BR-MAP-15 / BUC-MAP-15 — Validate ANP points during national preparation
+
+Before using an API point for a review or an L3 assignment, A2 checks
+the API municipality and UF against the registered station. The registry's
+resolved IBGE code selects the official municipality polygon. Accept the
+point inside any component or at most 500 m from its boundary, including
+the boundary of a hole. Use the same distance rule as the
+[standalone validator](../../product/map/discovery.md#b-br-map-15--official-point-validation-mc-a3).
+The national loader keeps its existing coarse envelope, which includes
+offshore municipalities such as Fernando de Noronha. The polygon decides
+municipality membership. Keep the source coordinate text exactly as
+supplied. Never swap axes.
+
+Require a local IBGE municipal GeoJSON snapshot (CC BY 4.0). Bind its digest
+to the summary and default generation. Stop on invalid geometry. Reject
+an individual ANP point when its code or polygon is missing, the API and
+registry disagree, the axes are swapped or it falls outside the buffer.
+Record the reason without publishing the rejected coordinates. Keep the
+station at L5 when independent evidence is absent. A separately proven
+OSM point can still qualify for L2. Follow the
+[reload procedure](../../operations/national-station-reload.md) before
+rebuilding the overlay.
+
 **Decisions owed by the owner (record in PROGRESS before Phase A3/B3):**
 
 - **D1:** may an unconfirmed ANP API point be a pin (L3)? Recommended: yes,

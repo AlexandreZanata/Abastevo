@@ -9,6 +9,9 @@ import com.anpfuel.domain.rule.MunicipalityCatalogCompletenessRule
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 @Singleton
 class MunicipalityCatalogSeeder @Inject constructor(
@@ -23,19 +26,25 @@ class MunicipalityCatalogSeeder @Inject constructor(
             return
         }
 
-        val json = context.assets.open(IbgeMunicipalityAsset.assetFileName())
-            .bufferedReader()
-            .use { it.readText() }
-        val entities = IbgeMunicipalityAsset.parse(json).map { it.toEntity() }
+        // Looking up the preferred city can start on the main thread during Home startup.
+        val entities = withContext(Dispatchers.IO) {
+            val json = context.assets.open(IbgeMunicipalityAsset.assetFileName())
+                .bufferedReader()
+                .use { it.readText() }
+            ensureActive()
+            IbgeMunicipalityAsset.parse(json).map { it.toEntity() }
+        }
 
         MunicipalityCatalogCompletenessRule.validate(entities.size)
 
         database.withTransaction {
+            // Another importer may have completed the seed while the asset was being parsed.
+            if (municipalityCatalogDao.count() > 0) return@withTransaction
             entities.chunked(BATCH_SIZE).forEach { batch ->
                 municipalityCatalogDao.insertAll(batch)
             }
+            ftsIndexer.syncAfterCatalogChange()
         }
-        ftsIndexer.syncAfterCatalogChange()
     }
 
     companion object {

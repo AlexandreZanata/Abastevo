@@ -779,7 +779,7 @@
           "title": "Create account",
           "instruction": "If you see “Continue with Google”, choose your Google Account and confirm your public name on your first visit. For email, tap “Create account with email”, fill in “Public name” and “Email”, then tap “Send code”. Enter the 6-digit code from your email and tap “Verify code”.",
           "expected": "Your name appears on the forum and in comments. Your email stays private. If the app shows your account key, keep it safe.",
-          "recovery": "Already have a key? Use “Sign in with key” first, then “Link Google” from Profile. If you lost your key, tap “I lost my key” and enter your recovery email. Verifying the code replaces your old key and signs you out on other devices.",
+          "recovery": "Already have a key? Use “Sign in with key” first. Then open “Profile” and tap “Manage account”. If “Link Google” is available, tap it and sign in again to confirm. If you lost your key, tap “I lost my key” and enter your recovery email. Verifying the code replaces your old key and signs you out on other devices.",
           "visual": "Account screens are protected from screenshots so account keys never appear in images."
         },
         "tu13-s5": {

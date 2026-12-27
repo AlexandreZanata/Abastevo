@@ -31,7 +31,7 @@ const boardLifetime = 5 * time.Second
 // session, the reads of an account export, which are POSTs, and everything
 // about help reports, which only their owner and support see.
 func unseenWrite(path string) bool {
-	return path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh" ||
+	return path == "/v1/diagnostics/crashes" || path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh" ||
 		path == privacyhttp.AccountExportStatusPath || path == privacyhttp.AccountExportDownloadPath ||
 		strings.HasPrefix(path, "/v1/helpdesk/")
 }

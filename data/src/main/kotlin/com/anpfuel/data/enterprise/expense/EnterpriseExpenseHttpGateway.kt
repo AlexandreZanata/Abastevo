@@ -72,9 +72,9 @@ class EnterpriseExpenseHttpGateway(private val client: CompanyAccessClient) : Ex
         for (i in 0 until history.length()) {
             val row = history.getJSONObject(i)
             row.keysExactly(fields + setOf("kind", "reason", "recorded_at"))
-            EnterpriseTime.parseInstant(row.strictString("recorded_at"))
             val entry = ExpenseAuthorReview(id, asset, row.counter("sequence"), row.counter("revision"),
-                ExpenseReviewState.valueOf(row.strictString("state")), row.amounts(), row.strictString("reason"))
+                ExpenseReviewState.valueOf(row.strictString("state")), row.amounts(), row.strictString("reason"),
+                EnterpriseTime.parseInstant(row.strictString("recorded_at")))
             require(entry.sequence == i + 1L)
             val kind = ReviewCommandKind.parse(row.strictString("kind"))
             entries += ReviewEntry(kind, entry.revision, entry.state, entry.reason)

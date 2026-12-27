@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import java.util.UUID
 
@@ -34,6 +35,7 @@ class LocalGuidanceVoice internal constructor(
     private var audioManager: AudioManager? = null
     private var focusRequest: AudioFocusRequest? = null
     private var focusHeld = false
+    private var utterance: String? = null
 
     @Volatile var available: Boolean = false
         private set
@@ -80,7 +82,9 @@ class LocalGuidanceVoice internal constructor(
                 if (token != generation || initTimeout == null) return@post
                 val instance = tts ?: return@post
                 cancelInitTimeout()
-                if (status == TextToSpeech.SUCCESS && configureLocalVoice(instance, target)) {
+                if (status == TextToSpeech.SUCCESS && configureLocalVoice(instance, target) &&
+                    observeCompletion(instance, token)
+                ) {
                     available = true
                     onAvailability(true)
                 } else {
@@ -123,6 +127,23 @@ class LocalGuidanceVoice internal constructor(
         false
     }
 
+    private fun observeCompletion(instance: TextToSpeech, token: Long): Boolean = runCatching {
+        instance.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+            override fun onDone(utteranceId: String?) = finish(utteranceId)
+            @Deprecated("Also called by the framework's two-argument callback")
+            override fun onError(utteranceId: String?) = finish(utteranceId)
+            override fun onError(utteranceId: String?, errorCode: Int) = finish(utteranceId)
+            override fun onStop(utteranceId: String?, interrupted: Boolean) = finish(utteranceId)
+
+            private fun finish(id: String?) {
+                mainHandler.post {
+                    if (token == generation && id != null && id == utterance) abandonFocus()
+                }
+            }
+        }) == TextToSpeech.SUCCESS
+    }.getOrDefault(false)
+
     private fun cancelInitTimeout() {
         initTimeout?.let(mainHandler::removeCallbacks)
         initTimeout = null
@@ -135,9 +156,12 @@ class LocalGuidanceVoice internal constructor(
             if (!requestFocus()) return false
             val params = Bundle()
             val id = UUID.randomUUID().toString()
-            val status = instance.speak(text, TextToSpeech.QUEUE_ADD, params, id)
+            utterance = id
+            val status = instance.speak(text, TextToSpeech.QUEUE_FLUSH, params, id)
+            if (status != TextToSpeech.SUCCESS) abandonFocus()
             status == TextToSpeech.SUCCESS
         } catch (_: Exception) {
+            abandonFocus()
             false
         }
     }
@@ -190,6 +214,7 @@ class LocalGuidanceVoice internal constructor(
     }
 
     private fun abandonFocus() {
+        utterance = null
         if (!focusHeld) return
         focusHeld = false
         try {

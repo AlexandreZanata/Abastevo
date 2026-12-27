@@ -1,0 +1,19 @@
+<resources>
+    <string name="estimate_today">今日结余估算</string>
+    <string name="estimate_intro">选择开工日期。没有金额时请输入零。设备仅保存最近一次估算。</string>
+    <string name="estimate_earned">扣除手续费后收入（R$）</string>
+    <string name="estimate_fuel">燃油费（R$）</string>
+    <string name="estimate_rent">每周租金（R$）</string>
+    <string name="estimate_days">每周工作天数（1–7）</string>
+    <string name="estimate_distance">总里程（km）</string>
+    <string name="estimate_cost">其他成本（R$/km）</string>
+    <string name="estimate_goal">每日净收入目标（R$）</string>
+    <string name="estimate_rate">每公里保本金额 · %1$s</string>
+    <string name="estimate_parts">每日租金 %1$s · 里程费用 %2$s</string>
+    <string name="estimate_progress">目标进度 · %1$d%%</string>
+    <string name="estimate_invalid">请检查金额、里程和工作天数。</string>
+    <string name="estimate_save">保存估算</string>
+    <string name="estimate_clear">删除已保存的估算</string>
+    <string name="estimate_saved">已存至本机</string>
+    <string name="estimate_failed">未能保存更改</string>
+</resources>

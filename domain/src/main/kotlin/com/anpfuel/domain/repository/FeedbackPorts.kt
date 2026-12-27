@@ -48,6 +48,7 @@ data class FeedbackCommentView(
 data class FeedbackPage(
     val items: List<FeedbackCommentView>,
     val nextCursor: String?,
+    val cachedAtMillis: Long? = null,
 )
 
 /** Server-confirmed rating write with refreshed aggregate. */
@@ -75,6 +76,7 @@ data class PendingFeedbackOp(
     val opId: String,
     val kind: String,
     val payload: String,
+    val durable: Boolean = false,
 )
 
 /** Stable server refusal codes (mirrors `VerdictCode` on the backend). */
@@ -131,6 +133,7 @@ interface FeedbackGateway {
 
 /** First-page cache for offline read fallback (never presented as fresh). */
 interface FeedbackCacheRepository {
+    fun clear() {}
     fun loadComments(stationId: String, product: String): FeedbackPage?
     fun saveComments(stationId: String, product: String, page: FeedbackPage)
 }

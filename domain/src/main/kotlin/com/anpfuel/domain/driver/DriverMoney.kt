@@ -47,6 +47,15 @@ data class DriverOperatingResult(
     val recordedRatios: DriverRatios = DriverRatios(), val modeledRatios: DriverRatios = DriverRatios(), val unknown: String = "",
 )
 object DriverMoney {
+    /** The smallest whole-cent kilometre rate that covers the entered costs. */
+    fun breakEvenPerKm(costs: Long, metres: Long): Long? {
+        amount(costs)
+        require(metres in 0..DriverWorkInput.MAXIMUM_METRES)
+        if (metres == 0L) return null
+        // The validated bounds above leave room for scaling and ceiling division.
+        return (costs * 1000 + metres - 1) / metres
+    }
+
     fun views(earned: List<Long>, cash: List<DriverCashMovement>): DriverMoneyViews {
         require(earned.size <= DRIVER_MAX_ITEMS && cash.size <= DRIVER_MAX_ITEMS)
         val total = bounded(earned.fold(BigInteger.ZERO) { acc, v -> signed(v); acc + v.toBigInteger() })

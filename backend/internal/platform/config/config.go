@@ -131,6 +131,7 @@ const (
 	keyPublicWebOrigins            = "ANPFUEL_PUBLIC_WEB_ORIGINS"
 	keyDriverEnabled               = "ANPFUEL_DRIVER_ENABLED"
 	keyForumEnabled                = "ANPFUEL_FORUM_ENABLED"
+	keyFeedbackOfflineEnabled      = "ANPFUEL_FEEDBACK_OFFLINE_ENABLED"
 	keyCoinsEnabled                = "ANPFUEL_COINS_ENABLED"
 	keyEnterpriseBillingEnabled    = "ANPFUEL_ENTERPRISE_BILLING_ENABLED"
 	keyEnterpriseEnabled           = "ANPFUEL_ENTERPRISE_ENABLED"
@@ -200,11 +201,14 @@ type Config struct {
 	StationClaimsEnabled bool
 	// ForumEnabled gates forum read endpoints, news collection and admin surface.
 	ForumEnabled bool
+	// FeedbackOfflineEnabled gates station feedback retries pending terms approval.
+	FeedbackOfflineEnabled bool
 	// AccountExportEnabled serves the account data export; default off.
 	AccountExportEnabled bool
 	// HelpdeskEnabled serves the help reports; default off. Their retention
 	// runs either way.
-	HelpdeskEnabled bool
+	HelpdeskEnabled     bool
+	CrashReportsEnabled bool
 	// HelpdeskStorageBudgetBytes caps the attachments of all help reports;
 	// zero keeps the default.
 	HelpdeskStorageBudgetBytes int64
@@ -359,6 +363,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("usage_db_configured", c.UsageDatabaseURL != ""),
 		slog.Bool("admin_configured", len(c.AdminKeyHashes) > 0),
 		slog.Bool("forum_enabled", c.ForumEnabled),
+		slog.Bool("feedback_offline_enabled", c.FeedbackOfflineEnabled),
 		slog.Bool("alert_evaluation_enabled", c.AlertEvaluationEnabled),
 		slog.Bool("account_export_enabled", c.AccountExportEnabled),
 		slog.Bool("coins_enabled", c.CoinsEnabled),
@@ -576,6 +581,13 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		return Config{}, err
 	}
 
+	if raw, present := getenv("ANPFUEL_CRASH_REPORTS_ENABLED"); present {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("ANPFUEL_CRASH_REPORTS_ENABLED must be boolean")
+		}
+		cfg.CrashReportsEnabled = enabled
+	}
 	if err := loadHelpdesk(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
@@ -584,6 +596,13 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		return Config{}, err
 	}
 
+	if raw, present := getenv(keyFeedbackOfflineEnabled); present {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("ANPFUEL_FEEDBACK_OFFLINE_ENABLED must be boolean")
+		}
+		cfg.FeedbackOfflineEnabled = enabled
+	}
 	if raw, present := getenv(keyForumEnabled); present {
 		enabled, err := strconv.ParseBool(raw)
 		if err != nil {

@@ -3,6 +3,7 @@
 // pages show. Read-only: a missing or malformed file fails the build, and a
 // value nobody published stays null until the page says so.
 
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { STATES } from './data.mjs';
@@ -168,7 +169,7 @@ function groupBy(items, keyOf) {
 const naturally = (a, b) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });
 
 /** Loads and validates the snapshot. Throws RoadDataError listing every problem. */
-export function loadRoadData(dir) {
+export function loadRoadData(dir, now = new Date()) {
   const data = {};
   const raw = {};
   const errors = [];
@@ -183,6 +184,23 @@ export function loadRoadData(dir) {
   }
   if (errors.length === 0) errors.push(...validate(data));
   if (errors.length > 0) throw new RoadDataError(`Road snapshot ${dir} is invalid:\n  - ${errors.slice(0, 40).join('\n  - ')}`);
+
+  const manifest = path.join(dir, 'manifest.json');
+  const name = 'energy-next.json';
+  const expected = fs.existsSync(manifest) && JSON.parse(fs.readFileSync(manifest, 'utf8')).files?.[name];
+  if (expected) {
+    const body = fs.readFileSync(path.join(dir, name));
+    if (createHash('sha256').update(body).digest('hex') !== expected.sha256) throw new RoadDataError('Energy flag digest mismatch');
+    const { month, name: color, surcharge_e4: cost } = JSON.parse(body);
+    const date = new Date(data.energy.flag.month + '-01T03:00:00Z');
+    date.setUTCMonth(date.getUTCMonth() + 1);
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 7) !== month ||
+        !isText(color) || !Number.isSafeInteger(cost) || cost < 0) throw new RoadDataError('Invalid next energy flag');
+    if (now >= date) {
+      data.energy.flag = {month, name: color, surcharge_e4: cost};
+      raw.energy = JSON.stringify(data.energy);
+    }
+  }
 
   const { tolls } = data.tolls;
   // A charge on a road without a reference stays in its state, under `road: null`;

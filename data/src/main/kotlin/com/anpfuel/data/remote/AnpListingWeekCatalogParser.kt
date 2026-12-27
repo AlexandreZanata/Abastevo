@@ -5,7 +5,6 @@ import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import java.time.LocalDate
 
 /**
  * Groups ANP listing links under week section headers (Phase 12.2.1–12.2.5).
@@ -22,7 +21,7 @@ internal object AnpListingWeekCatalogParser {
 
     fun parse(html: String, baseUrl: String): List<SurveyWeekCatalogEntry> {
         val document = Jsoup.parse(html, baseUrl)
-        val bodyHtml = document.body()?.html() ?: return emptyList()
+        val bodyHtml = document.body()?.let(AnpListingWeekHeaderParser::joinFormattedDates)?.html() ?: return emptyList()
         val headers = WEEK_HEADER_PATTERN.findAll(bodyHtml).toList()
         if (headers.isEmpty()) {
             return emptyList()
@@ -50,40 +49,16 @@ internal object AnpListingWeekCatalogParser {
         baseUrl: String,
     ): SurveyWeekCatalogEntry? {
         val section = Jsoup.parseBodyFragment(sectionHtml, baseUrl)
-        var summaryUrl: String? = null
-        var stationUrl: String? = null
-        var summaryPublishedAt: LocalDate? = null
-        var stationPublishedAt: LocalDate? = null
-
-        section.select("a[href]").forEach { anchor ->
-            val href = anchor.absUrl("href").ifBlank { anchor.attr("href") }
-            // Another address is ANP's to explain: nothing is asked there.
-            if (!AnpEndpoints.isApprovedUrl(href) || !AnpPriceTableUrlParser.isPriceTableUrl(href)) return@forEach
-            val priceTable = AnpPriceTableUrlParser.toPriceTable(href)
-            val tableType = priceTable?.tableType
-                ?: AnpPriceTableUrlParser.inferTableTypeFromLinkText(anchor.text(), href)
-                ?: return@forEach
-            val sourceUrl = priceTable?.sourceUrl ?: href
-            val updatedAt = AnpListingUpdatedAtParser.parseUpdatedAt(anchorContextText(anchor))
-            when (tableType) {
-                PriceTableType.WEEKLY_SUMMARY -> if (summaryUrl == null) {
-                    summaryUrl = sourceUrl
-                    summaryPublishedAt = updatedAt
-                }
-                PriceTableType.STATION_DETAIL -> if (stationUrl == null) {
-                    stationUrl = sourceUrl
-                    stationPublishedAt = updatedAt
-                }
-            }
-        }
-
-        if (summaryUrl == null && stationUrl == null) return null
+        val files = AnpListingWeekHeaderParser.sectionFiles(section, surveyWeek)
+        if (files.isEmpty()) return null
 
         return SurveyWeekCatalogEntry.create(
             surveyWeek = surveyWeek,
-            summaryUrl = summaryUrl,
-            stationUrl = stationUrl,
-            publishedAt = listOfNotNull(summaryPublishedAt, stationPublishedAt).maxOrNull(),
+            summaryUrl = files[PriceTableType.WEEKLY_SUMMARY]?.url,
+            stationUrl = files[PriceTableType.STATION_DETAIL]?.url,
+            publishedAt = files.values
+                .mapNotNull { AnpListingUpdatedAtParser.parseUpdatedAt(anchorContextText(it.link)) }
+                .maxOrNull(),
             operationalNote = parseOperationalNote(section),
         )
     }

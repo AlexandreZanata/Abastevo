@@ -53,8 +53,8 @@ internal class RecordedWork : PriceRadarWork {
 internal open class MemoryPoster : SystemNotificationPoster {
     val posted = mutableListOf<AppNotification>()
     override fun canPost() = true
-    override suspend fun postAccount(notification: AppNotification) = error("not an account notice")
-    override suspend fun postAccountSummary(moreCount: Int) = error("not an account notice")
+    override suspend fun postAccount(owner: com.anpfuel.domain.notification.NotificationOwner, notification: AppNotification) = error("not an account notice")
+    override suspend fun postAccountSummary(owner: com.anpfuel.domain.notification.NotificationOwner, moreCount: Int) = error("not an account notice")
     override suspend fun postLocal(notification: AppNotification) { posted += notification }
     override fun cancelLocal(id: String) { posted.removeAll { it.id == id } }
 }

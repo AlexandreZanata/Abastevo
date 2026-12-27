@@ -79,7 +79,11 @@ test('seo & metadata: title, description, open graph, and icon links across all 
       // Open Graph essentials
       assert.ok(html.includes('<meta property="og:site_name" content="abastevo">'), `${page.rel} must have og:site_name`);
       assert.ok(html.includes('<meta property="og:locale" content="pt_BR">'), `${page.rel} must have og:locale pt_BR`);
-      assert.ok(html.includes(`content="https://abastevo.com.br/assets/brand/og-image-v1.png"`), `${page.rel} must have og-image-v1.png`);
+      const image = page.canonicalPath.startsWith('/guias/')
+        ? '/assets/social/' + page.canonicalPath.slice(1, -1).replaceAll('/', '-') + '.png'
+        : '/assets/brand/og-image-v1.png';
+      assert.ok(html.includes('<meta property="og:image" content="https://abastevo.com.br' + image + '">'), page.rel);
+      assert.ok(fs.existsSync(path.join(tmpOut, image)));
       assert.ok(html.includes('<meta property="og:image:width" content="1200">'), `${page.rel} must have og:image:width 1200`);
       assert.ok(html.includes('<meta property="og:image:height" content="630">'), `${page.rel} must have og:image:height 630`);
 

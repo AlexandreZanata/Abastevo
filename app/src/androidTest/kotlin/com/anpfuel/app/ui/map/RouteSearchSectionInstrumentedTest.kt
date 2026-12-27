@@ -29,6 +29,18 @@ class RouteSearchSectionInstrumentedTest {
         }
     }
 
+    @Test fun matchingStreetNamesShowTheirLocalitiesAndKeepTheSelectedPoint() {
+        val places = listOf(
+            MapSearchResult("Rua Central", -15.6, -56.1, "Vila Norte"),
+            MapSearchResult("Rua Central", -15.7, -56.2, "Vila Sul"),
+        )
+        render(NativeRouteUi(results = places), unplaced = false)
+        compose.onNodeWithText("Rua Central · Vila Norte").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(emptyList<RoutePoint>(), picked) }
+        compose.onNodeWithText("Rua Central · Vila Sul").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(listOf(RoutePoint(-15.7, -56.2, "Rua Central · Vila Sul")), picked) }
+    }
+
     @Test fun anAddressWithoutAPositionAsksTheDriverToChoose() {
         render(NativeRouteUi(results = listOf(MapSearchResult("Synthetic street", -15.6, -56.1))), unplaced = true)
         compose.onNodeWithTag("native-route-unplaced").assertIsDisplayed()

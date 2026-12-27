@@ -8,9 +8,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -36,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -281,27 +284,31 @@ private fun StateListContent(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        OutlinedButton(
-            onClick = onUseCurrentLocation,
-            enabled = !isResolvingLocation,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            if (isResolvingLocation) {
-                CircularProgressIndicator(
-                    modifier = Modifier.height(18.dp),
-                    strokeWidth = 2.dp,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(text = stringResource(R.string.location_resolving_current))
-            } else {
-                Icon(
-                    imageVector = Icons.Default.MyLocation,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = 8.dp),
-                )
-                Text(text = stringResource(R.string.location_use_current))
+        // Keep the results reachable above the IME, including at large font scales.
+        val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        if (!typing) {
+            OutlinedButton(
+                onClick = onUseCurrentLocation,
+                enabled = !isResolvingLocation,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                if (isResolvingLocation) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.height(18.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(text = stringResource(R.string.location_resolving_current))
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.MyLocation,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
+                    Text(text = stringResource(R.string.location_use_current))
+                }
             }
         }
         if (locationResolveError != null) {
@@ -317,7 +324,7 @@ private fun StateListContent(
             onValueChange = onSearchQueryChange,
             label = stringResource(R.string.location_search_state_hint),
         )
-        if (filteredStates.isNotEmpty()) {
+        if (!typing && filteredStates.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.location_state_label),
                 style = MaterialTheme.typography.titleSmall,
@@ -325,7 +332,7 @@ private fun StateListContent(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
-        if (preferredLocation != null) {
+        if (!typing && preferredLocation != null) {
             Text(
                 text = stringResource(
                     R.string.location_current_selection,
@@ -423,15 +430,17 @@ internal fun MunicipalityListContent(
             onValueChange = onSearchQueryChange,
             label = stringResource(R.string.location_search_municipality_hint),
         )
-        Text(
-            text = stringResource(
-                R.string.location_municipality_label,
-                stringResource(BrazilianStateI18n.toStringRes(state)),
-            ),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
+            Text(
+                text = stringResource(
+                    R.string.location_municipality_label,
+                    stringResource(BrazilianStateI18n.toStringRes(state)),
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
 
         when {
             errorMessage != null -> {

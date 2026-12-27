@@ -76,7 +76,7 @@ class DispatchContributionUseCaseTest {
         ready()
         coEvery { gateway.submit(any(), any(), any(), any()) } throws DomainException("contribution.owner-or-origin-changed")
         assertEquals(DispatchOutcome.REFUSED, dispatcher().invoke("row"))
-        coVerify(exactly = 1) { outbox.refusePermanently("row", 1, "contribution.owner-or-origin-changed") }
+        coVerify(exactly = 1) { outbox.refusePermanently("row", 1, "lease", "contribution.owner-or-origin-changed") }
         coVerify(exactly = 0) { outbox.failDispatch(any(), any(), any(), any(), any()) }
         coEvery { gateway.submit(any(), any(), any(), any()) } throws DomainException("contribution.flaky-remote")
         assertEquals(DispatchOutcome.REFUSED, dispatcher().invoke("row"))

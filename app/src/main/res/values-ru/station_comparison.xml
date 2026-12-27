@@ -1,0 +1,17 @@
+<resources>
+    <string name="anp_comparison_compare">Сравнить с городом</string>
+    <string name="anp_comparison_source">Источник: ANP</string>
+    <string name="anp_comparison_missing">За последний год здесь нет данных ANP по этому топливу.</string>
+    <string name="anp_comparison_few">Мало данных</string>
+    <string name="anp_comparison_locked">Анализ доступен в Premium. История цен бесплатна.</string>
+    <string name="anp_comparison_offline">Не удалось загрузить. Проверьте подключение.</string>
+    <string name="anp_comparison_low">Минимум</string>
+    <string name="anp_comparison_high">Максимум</string>
+    <string name="anp_comparison_mean">В среднем по городу</string>
+    <string name="anp_comparison_station">АЗС</string>
+    <string name="anp_comparison_week">Начало недели опроса</string>
+    <string name="anp_comparison_weeks">нед.</string>
+    <string name="anp_comparison_difference">Средняя разница АЗС и города</string>
+    <string name="anp_comparison_trend">Изменение по городу</string>
+    <string name="anp_comparison_sample">АЗС в выборке города</string>
+</resources>

@@ -12,6 +12,7 @@ import com.anpfuel.data.map.PACKAGE_READY
 import androidx.lifecycle.SavedStateHandle
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -35,6 +36,7 @@ class MapDownloadsViewModelTest {
         var generations: MutableMap<String, MapGenerationEntity> = mutableMapOf()
         var packages: MutableList<MapPackageEntity> = mutableListOf()
         var active: MapGenerationEntity? = null
+        var publication: MapPackageRepository.MapPublishedState? = null
         override suspend fun insertGeneration(generation: MapGenerationEntity, packages: List<MapPackageEntity>) {
             generations[generation.generation] = generation
             this.packages.removeAll { it.generation == generation.generation }
@@ -62,6 +64,8 @@ class MapDownloadsViewModelTest {
         val enqueued = mutableListOf<String>()
         val enqueuedUnmetered = mutableListOf<Boolean>()
         val cancelled = mutableListOf<String>()
+        var outcome = CompletableDeferred<Boolean>()
+        override suspend fun awaitSuccess(generation: String) = outcome.await()
         override suspend fun enqueue(generation: String, requireUnmetered: Boolean) {
             enqueued += generation
             enqueuedUnmetered += requireUnmetered
@@ -351,7 +355,13 @@ class MapDownloadsViewModelTest {
                 return signed.envelope.toByteArray()
             }
         }
-        val repo = MapPackageRepository(store, File(System.getProperty("java.io.tmpdir"), "map-vm-test-${System.nanoTime()}"), okhttp3.OkHttpClient(), ioDispatcher = dispatcher)
+        val repo = object : MapPackageRepository(
+            store, File(System.getProperty("java.io.tmpdir"), "map-vm-test-${System.nanoTime()}"),
+            okhttp3.OkHttpClient(), ioDispatcher = dispatcher,
+        ) {
+            override suspend fun publishedState(forceVerify: Boolean): MapPublishedState? =
+                store.publication ?: super.publishedState(forceVerify)
+        }
         return MapDownloadsViewModel(cfg, distribution, repo, store, work, prefs, selection, savedState)
     }
 
@@ -426,6 +436,88 @@ class MapDownloadsViewModelTest {
         assertEquals("Paraná – Leste", restored.ui.value.region?.name)
     }
 
+    private suspend fun readyDownload(store: FakeStore, work: FakeWork): MapDownloadsViewModel {
+        val slug = "brazil-mato-grosso"
+        val selection = MapRegionSelection().apply { requestDownload(slug) }
+        val vm = regionalVm(signed(regionManifest(slug)), store, selection, work)
+        dispatcher.scheduler.runCurrent()
+        store.updatePackage("g-catalog", "a", PACKAGE_READY, 100, null, null, 1L)
+        return vm
+    }
+
+    @Test fun `a slow activation survives scheduled retry and publishes once`() = runTest {
+        val store = FakeStore()
+        val work = FakeWork()
+        val vm = readyDownload(store, work)
+        dispatcher.scheduler.advanceTimeBy(65_000)
+        assertTrue(vm.ui.value.downloading)
+        assertNull(vm.ui.value.error)
+        store.activate("g-catalog", 3L)
+        store.publication = MapPackageRepository.MapPublishedState("g-catalog", "2601", 1, 1)
+        work.outcome.complete(true)
+        dispatcher.scheduler.advanceTimeBy(1_100)
+        assertEquals("g-catalog", vm.ui.value.activeGeneration)
+        assertTrue(vm.ui.value.published)
+        assertFalse(vm.ui.value.downloading)
+        assertNull(vm.ui.value.candidateGeneration)
+        assertEquals(listOf("g-catalog"), work.enqueued)
+    }
+
+    @Test fun `repair waits for publication even when the active id already matches`() = runTest {
+        val store = FakeStore()
+        val work = FakeWork()
+        val vm = readyDownload(store, work)
+        store.activate("g-catalog", 2L)
+        dispatcher.scheduler.advanceTimeBy(2_000)
+        assertTrue(vm.ui.value.downloading)
+        work.outcome.complete(true)
+        dispatcher.scheduler.advanceTimeBy(1_100)
+        assertTrue(vm.ui.value.retryable)
+        assertFalse(vm.ui.value.published)
+        assertEquals("g-catalog", vm.ui.value.candidateGeneration)
+        assertFalse(vm.ui.value.downloading)
+    }
+
+    @Test fun `another publication cannot complete the current request`() = runTest {
+        val store = FakeStore()
+        val work = FakeWork()
+        val vm = readyDownload(store, work)
+        store.activate("g-catalog", 2L)
+        store.publication = MapPackageRepository.MapPublishedState("older", "2601", 1, 1)
+        work.outcome.complete(true)
+        dispatcher.scheduler.advanceTimeBy(1_100)
+        assertFalse(vm.ui.value.published)
+        assertTrue(vm.ui.value.retryable)
+        assertFalse(vm.ui.value.downloading)
+    }
+
+    @Test fun `terminal failure without a package error does not leave a perpetual spinner`() = runTest {
+        val store = FakeStore()
+        val work = FakeWork()
+        val vm = readyDownload(store, work)
+        work.outcome.complete(false)
+        dispatcher.scheduler.advanceTimeBy(1_100)
+        assertFalse(vm.ui.value.downloading)
+        assertTrue(vm.ui.value.retryable)
+        assertEquals("g-catalog", vm.ui.value.candidateGeneration)
+    }
+
+    @Test fun `cancellation during activation ignores late worker completion`() = runTest {
+        val store = FakeStore()
+        val work = FakeWork()
+        val vm = readyDownload(store, work)
+        dispatcher.scheduler.advanceTimeBy(2_000)
+        vm.cancel()
+        dispatcher.scheduler.runCurrent()
+        work.outcome.complete(true)
+        store.activate("g-catalog", 3L)
+        dispatcher.scheduler.advanceTimeBy(1_100)
+        assertFalse(vm.ui.value.downloading)
+        assertNull(vm.ui.value.activeGeneration)
+        assertNull(vm.ui.value.error)
+        assertEquals(listOf("g-catalog"), work.cancelled)
+    }
+
     @Test fun `one-time mobile permission is cleared after activation`() = runTest {
         val slug = "brazil-mato-grosso"
         val selection = MapRegionSelection().apply { requestDownload(slug, allowMobileData = true) }
@@ -437,10 +529,13 @@ class MapDownloadsViewModelTest {
 
         store.updatePackage("g-catalog", "a", PACKAGE_READY, 100, null, null, 1L)
         store.activate("g-catalog", 1L)
+        store.publication = MapPackageRepository.MapPublishedState("g-catalog", "2601", 1, 1)
+        work.outcome.complete(true)
         dispatcher.scheduler.advanceUntilIdle()
         assertNull(viewModel.ui.value.candidateGeneration)
         assertTrue(viewModel.ui.value.wifiOnly)
 
+        work.outcome = CompletableDeferred()
         viewModel.activateActive()
         dispatcher.scheduler.runCurrent()
         assertEquals(listOf(false, true), work.enqueuedUnmetered)

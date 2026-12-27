@@ -275,7 +275,8 @@ public final class AccountAccessModel: ObservableObject {
             flow.loginWithKey(rawKey: key, expectedAccountId: accountId)
         }) { [weak self] host, result in
             guard let self else { return }
-            self.keyEntry = ""
+            // A failed connection can be retried in the same view. Never restore a key after a scope change.
+            if result != .err(PortableAuth.unavailable) { self.keyEntry = "" }
             self.acceptFreshProof(result, host: host)
         }
     }
@@ -561,7 +562,7 @@ extension AccountAccessModel {
         case "link-cross-account-refused", PortableAuth.Verdict.providerEmailInUse:
             return String(localized: "auth.google.already_bound")
         case PortableAuth.Verdict.providerUnavailable, "oidc-unavailable":
-            return String(localized: "auth.google.unavailable")
+            return String(localized: "android.auth_error_google_unavailable")
         case AuthFlow.clientInvalid, PortableAuth.Verdict.codeUnknown, "oidc-nonce-reused":
             return AccountAccessCopy.message(for: .providerDenied)
         default:

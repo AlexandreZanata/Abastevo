@@ -136,7 +136,7 @@ public struct StationDetailSheetView: View {
         if page.directory != .notFound || dossier.officialRead != nil {
             StationFuelChips(selected: $fuel)
             StationCommunityPriceCard(viewModel: viewModel, dossier: dossier, page: page, fuel: fuel, retry: retry)
-            StationOfficialPriceCard(viewModel: viewModel, dossier: dossier, page: page, fuel: fuel)
+            StationOfficialPriceCard(viewModel: viewModel, dossier: dossier, page: page, fuel: fuel, canonicalId: canonicalId)
             if let canonicalId { StationOfficialHistoryCard(viewModel: viewModel, stationId: canonicalId, fuel: fuel) }
             if let canonicalId, viewModel.coins.community.tab != nil {
                 StationGuardianRow(host: viewModel, stationId: canonicalId, attempt: readAttempt)
@@ -197,19 +197,22 @@ struct StationSectionCard<Content: View>: View {
 
 /// A verified position routes at once. An address opens the place search, where the driver confirms the match first.
 @MainActor
-private struct StationRouteCover: View {
+struct StationRouteCover: View {
+    enum HomeSelection { case tapped, restored }
+
     @ObservedObject var viewModel: AppStateViewModel
     let station: StationRecord
     let target: MapStationRoute.Target
+    var home: HomeSelection? = nil
     @State private var destination: NavigationDestination?
 
     var body: some View {
         switch target {
         case .pin:
-            NativeRouteSheetView(viewModel: viewModel, station: station)
+            NativeRouteSheetView(viewModel: viewModel, station: station, home: home)
         case .search(let text):
             if let destination {
-                ActiveNavigationSheetView(viewModel: viewModel, destination: destination)
+                ActiveNavigationSheetView(viewModel: viewModel, destination: destination, automaticOrigin: home != .restored)
             } else {
                 MapDiscoverySearchSheet(
                     viewModel: viewModel, showStations: false, showCharging: false, onFocus: { _ in },
@@ -223,7 +226,7 @@ private struct StationRouteCover: View {
         guard let point = result.coordinate else { return }
         destination = NavigationDestination(
             title: StationText.display(station.name), latitude: point.latitude, longitude: point.longitude,
-            allowsWaze: true, approximateEntrance: true
+            allowsWaze: home == nil, approximateEntrance: true, staysInApp: home != nil
         )
     }
 }
@@ -547,6 +550,7 @@ struct StationOfficialPriceCard: View {
     @ObservedObject var dossier: StationDossierModel
     let page: StationPageState
     let fuel: FuelProduct
+    let canonicalId: String?
 
     var body: some View {
         StationSectionCard(title: String(localized: "android.station_detail_anp_title")) {
@@ -563,6 +567,10 @@ struct StationOfficialPriceCard: View {
                 Text(String(localized: "android.community_official_empty")).font(.bodyLarge)
             }
             if page.isOfficialOld { Text(String(localized: "android.community_stale_label")).font(.bodyLarge) }
+            if let canonicalId {
+                StationComparisonButton(viewModel: viewModel, stationId: canonicalId, fuel: fuel)
+                    .id(canonicalId + fuel.wireCode + (viewModel.privateAccountScope?.sessionFamilyId ?? ""))
+            }
         }
     }
 

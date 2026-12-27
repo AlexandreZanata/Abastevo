@@ -14,6 +14,7 @@ import com.anpfuel.domain.event.SyncRequested
 import com.anpfuel.domain.exception.DomainException
 import com.anpfuel.domain.model.PriceSurvey
 import com.anpfuel.domain.model.PriceTable
+import com.anpfuel.domain.model.SurveyWeekCatalogEntry
 import com.anpfuel.domain.model.UserPreferences
 import com.anpfuel.domain.repository.DomainEventPublisher
 import com.anpfuel.domain.repository.PriceTableRepository
@@ -24,11 +25,16 @@ import com.anpfuel.domain.state.SyncJobState
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.PriceTableType
 import com.anpfuel.domain.valueobject.SurveyWeek
+import com.anpfuel.domain.valueobject.SurveyWeekSelectionMode
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -263,8 +269,12 @@ class SyncPriceTablesUseCaseTest {
         coEvery { userPreferencesRepository.getPreferences() } returns UserPreferences(syncStationDetail = true)
         coEvery { priceTableRepository.findPriceSurveyByWeek(any()) } returns null
         coEvery { priceTableSyncGateway.downloadPriceTable(any()) } answers { firstArg() }
-        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } returns summaryImportPayload()
-        coEvery { priceTableSyncGateway.importStationDetail(any()) } returns stationImportPayload()
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } answers {
+            summaryImportPayload(firstArg<PriceTable>().surveyWeek)
+        }
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } answers {
+            stationImportPayload(firstArg<PriceTable>().surveyWeek)
+        }
 
         for (alone in listOf(summary, stations)) {
             val other = PriceTableType.entries.single { it != alone.tableType }
@@ -389,8 +399,260 @@ class SyncPriceTablesUseCaseTest {
                 useCase.invoke(SyncRequestSource.MANUAL, targetSurveyWeek = missingWeek)
             }
         }
+        assertEquals(SyncJobState.IDLE, syncState)
 
         coVerify(exactly = 0) { priceTableSyncGateway.downloadPriceTable(any()) }
+    }
+
+    private val previousWeek = SurveyWeek.fromIsoDates("2026-05-31", "2026-06-06")
+    private val entry = SurveyWeekCatalogEntry.create(surveyWeek, summaryUrl, stationUrl)
+    private val completed = mutableListOf<Pair<SyncJobOutcome, SurveyWeek?>>()
+
+    private fun manualPicker(withStations: Boolean = false): SelectWeekAndSyncUseCase {
+        var preferences = UserPreferences(activeSurveyWeek = previousWeek, syncStationDetail = withStations)
+        coEvery { userPreferencesRepository.getPreferences() } answers { preferences }
+        coEvery { userPreferencesRepository.selectSurveyWeek(any()) } answers {
+            preferences = preferences.copy(activeSurveyWeek = firstArg<SurveyWeek>())
+            preferences
+        }
+        coEvery { eventPublisher.publish(any()) } answers {
+            val event = firstArg<DomainEvent>()
+            publishedEvents += event
+            // The weekly publisher can start vehicle price comparisons at this very boundary.
+            if (event is SyncJobCompleted) completed += event.payload.outcome to preferences.activeSurveyWeek
+        }
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } returns null
+        coEvery { priceTableSyncGateway.downloadPriceTable(any()) } answers { firstArg<PriceTable>().copy(checksum = "sha") }
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } returns summaryImportPayload()
+        return SelectWeekAndSyncUseCase(SelectSurveyWeekUseCase(userPreferencesRepository, eventPublisher), useCase)
+    }
+
+    @Test
+    fun manualImportPublishesCompletionWithTheChosenWeekAlreadyActive() = runTest {
+        val pick = manualPicker()
+        val result = pick(entry, SurveyWeekSelectionMode.SPECIFIC)
+
+        assertInstanceOf(SelectWeekAndSyncResult.Success::class.java, result)
+        assertEquals(listOf(SyncJobOutcome.SUCCESS to surveyWeek), completed)
+        coVerify(exactly = 1) { userPreferencesRepository.selectSurveyWeek(surveyWeek) }
+    }
+
+    @Test
+    fun manualPartialImportExposesTheSavedSummaryToVehicleAlerts() = runTest {
+        val pick = manualPicker(withStations = true)
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } throws IOException("Station file unavailable")
+
+        pick(entry, SurveyWeekSelectionMode.SPECIFIC)
+
+        assertEquals(listOf(SyncJobOutcome.PARTIAL to surveyWeek), completed)
+        coVerify(exactly = 1) { userPreferencesRepository.selectSurveyWeek(surveyWeek) }
+    }
+
+    @Test
+    fun manualCachedSummarySelectsWithoutAnotherImport() = runTest {
+        val pick = manualPicker()
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } returns PriceSurvey.restore(
+            id = DomainId.forSurveyWeek(surveyWeek),
+            surveyWeek = surveyWeek,
+            summaryImportedAt = Instant.parse("2026-06-14T10:00:00Z"),
+            stationImportedAt = null,
+        )
+        coEvery { priceTableRepository.findPriceTableByUrl(summaryUrl) } returns latestWeekTables().first().copy(checksum = "sha")
+
+        pick(entry, SurveyWeekSelectionMode.SPECIFIC)
+
+        assertEquals(listOf(SyncJobOutcome.NO_NEW_DATA to surveyWeek), completed)
+        coVerify(exactly = 0) { priceTableSyncGateway.downloadPriceTable(any()) }
+        coVerify(exactly = 0) { priceTableSyncGateway.importWeeklySummary(any()) }
+        coVerify(exactly = 1) { userPreferencesRepository.selectSurveyWeek(surveyWeek) }
+    }
+
+    @Test
+    fun manualFailedSummaryKeepsThePreviousWeekAtCompletion() = runTest {
+        val pick = manualPicker()
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } throws IOException("Summary unavailable")
+
+        assertInstanceOf(SelectWeekAndSyncResult.Failed::class.java, pick(entry, SurveyWeekSelectionMode.SPECIFIC))
+
+        assertEquals(listOf(SyncJobOutcome.FAILED to previousWeek), completed)
+        coVerify(exactly = 0) { userPreferencesRepository.selectSurveyWeek(any()) }
+    }
+
+    @Test
+    fun manualCancelledImportCannotPublishLateSuccessOrActivateTheWeek() = runTest {
+        val pick = manualPicker()
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } coAnswers {
+            try {
+                awaitCancellation()
+            } catch (_: CancellationException) {
+                summaryImportPayload()
+            }
+        }
+        val task = launch(start = CoroutineStart.UNDISPATCHED) { pick(entry, SurveyWeekSelectionMode.SPECIFIC) }
+        task.cancelAndJoin()
+        assertEquals(SyncJobState.IDLE, syncState)
+
+        coVerify(exactly = 1) { priceTableSyncGateway.importWeeklySummary(any()) }
+        coVerify(exactly = 0) { userPreferencesRepository.selectSurveyWeek(any()) }
+        assertTrue(completed.isEmpty())
+    }
+
+    private fun pickerWithSavedSummary(checksum: String? = "verified"): SelectWeekAndSyncUseCase {
+        val pick = manualPicker(withStations = true)
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } returns PriceSurvey.restore(
+            id = DomainId.forSurveyWeek(surveyWeek),
+            surveyWeek = surveyWeek,
+            summaryImportedAt = Instant.parse("2026-06-14T10:00:00Z"),
+            stationImportedAt = null,
+        )
+        coEvery { priceTableRepository.findPriceTableByUrl(summaryUrl) } returns latestWeekTables().first().copy(checksum = checksum)
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } returns stationImportPayload()
+        return pick
+    }
+
+    @Test
+    fun manualStationImportCompletesTheVerifiedWeekWithOneActivation() = runTest {
+        val pick = pickerWithSavedSummary()
+
+        val selection = pick(entry, SurveyWeekSelectionMode.SPECIFIC)
+
+        val result = assertInstanceOf(SelectWeekAndSyncResult.Success::class.java, selection).syncResult
+        assertEquals(SyncJobOutcome.SUCCESS, result.outcome)
+        assertEquals(listOf(SyncJobOutcome.SUCCESS to surveyWeek), completed)
+        assertEquals(listOf(stationImportPayload()), result.events.filterIsInstance<PriceTableImported>().map { it.payload })
+        coVerify(exactly = 0) { priceTableSyncGateway.importWeeklySummary(any()) }
+        coVerify(exactly = 1) { priceTableSyncGateway.downloadPriceTable(any()) }
+        coVerify(exactly = 1) { applyStationDetailRetentionUseCase() }
+        coVerify(exactly = 1) { userPreferencesRepository.selectSurveyWeek(surveyWeek) }
+    }
+
+    @Test
+    fun manualStationFailureAloneKeepsThePreviousSelection() = runTest {
+        val pick = pickerWithSavedSummary()
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } throws IOException("Station import failed")
+
+        assertInstanceOf(SelectWeekAndSyncResult.Failed::class.java, pick(entry, SurveyWeekSelectionMode.SPECIFIC))
+
+        assertEquals(listOf(SyncJobOutcome.FAILED to previousWeek), completed)
+        coVerify(exactly = 0) { applyStationDetailRetentionUseCase() }
+        coVerify(exactly = 0) { userPreferencesRepository.selectSurveyWeek(any()) }
+    }
+
+    @Test
+    fun manualStationImportActivatesTheWeekWhileUnconfirmedAveragesFailAgain() = runTest {
+        val pick = pickerWithSavedSummary(checksum = null)
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } throws IOException("Summary import failed")
+
+        assertInstanceOf(SelectWeekAndSyncResult.Success::class.java, pick(entry, SurveyWeekSelectionMode.SPECIFIC))
+
+        assertEquals(listOf(SyncJobOutcome.PARTIAL to surveyWeek), completed)
+        coVerify(exactly = 1) { priceTableSyncGateway.importWeeklySummary(any()) }
+        coVerify(exactly = 0) { priceTableRepository.saveDiscoveredPriceTable(match { it.sourceUrl == summaryUrl }) }
+        coVerify(exactly = 1) { userPreferencesRepository.selectSurveyWeek(surveyWeek) }
+    }
+
+    @Test
+    fun manualSelectionReadsTheAveragesAgainWhenOnlyTheirMetadataWasKept() = runTest {
+        val pick = pickerWithSavedSummary()
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } returns null
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } throws IOException("Missing summary")
+
+        assertInstanceOf(SelectWeekAndSyncResult.Success::class.java, pick(entry, SurveyWeekSelectionMode.SPECIFIC))
+
+        assertEquals(listOf(SyncJobOutcome.PARTIAL to surveyWeek), completed)
+        coVerify(exactly = 1) { priceTableSyncGateway.importWeeklySummary(any()) }
+        coVerify(exactly = 1) { userPreferencesRepository.selectSurveyWeek(surveyWeek) }
+    }
+
+    @Test
+    fun manualImportRejectsAReceiptForAnotherSurveyWeek() = runTest {
+        val pick = manualPicker(withStations = true)
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } returns summaryImportPayload(previousWeek)
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } returns stationImportPayload(previousWeek)
+
+        val result = pick(entry, SurveyWeekSelectionMode.SPECIFIC)
+
+        assertInstanceOf(SelectWeekAndSyncResult.Failed::class.java, result)
+        assertEquals(listOf(SyncJobOutcome.FAILED to previousWeek), completed)
+        assertTrue(publishedEvents.none { it is PriceTableImported })
+        coVerify(exactly = 1) { priceTableSyncGateway.importStationDetail(any()) }
+        coVerify(exactly = 0) { priceTableRepository.saveDiscoveredPriceTable(any()) }
+        coVerify(exactly = 0) { userPreferencesRepository.selectSurveyWeek(any()) }
+    }
+
+    @Test
+    fun manualImportRequiresTheRequestedWeekBeforeUsingADownload() = runTest {
+        val pick = manualPicker()
+        coEvery { priceTableSyncGateway.downloadPriceTable(any()) } answers {
+            firstArg<PriceTable>().copy(surveyWeek = previousWeek, checksum = "other")
+        }
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } returns summaryImportPayload(previousWeek)
+
+        assertInstanceOf(SelectWeekAndSyncResult.Failed::class.java, pick(entry, SurveyWeekSelectionMode.SPECIFIC))
+
+        coVerify(exactly = 0) { priceTableSyncGateway.importWeeklySummary(any()) }
+        coVerify(exactly = 0) { priceTableRepository.saveDiscoveredPriceTable(any()) }
+        coVerify(exactly = 0) { userPreferencesRepository.selectSurveyWeek(any()) }
+    }
+
+    @Test
+    fun manualImportKeepsOnlyTheConfirmedSummaryWhenStationReceiptNamesAnotherWeek() = runTest {
+        val pick = manualPicker(withStations = true)
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } returns stationImportPayload(previousWeek)
+
+        pick(entry, SurveyWeekSelectionMode.SPECIFIC)
+
+        assertEquals(listOf(SyncJobOutcome.PARTIAL to surveyWeek), completed)
+        assertEquals(listOf(summaryImportPayload()), publishedEvents.filterIsInstance<PriceTableImported>().map { it.payload })
+        coVerify(exactly = 1) { priceTableRepository.saveDiscoveredPriceTable(match { it.sourceUrl == summaryUrl }) }
+        coVerify(exactly = 0) { priceTableRepository.saveDiscoveredPriceTable(match { it.sourceUrl == stationUrl }) }
+        coVerify(exactly = 0) { applyStationDetailRetentionUseCase() }
+    }
+
+    @Test
+    fun manualImportRetriesAnUnconfirmedSummaryAgainstMutableMetadata() = runTest {
+        val pick = manualPicker(withStations = true)
+        val stored = latestWeekTables().associateBy { it.sourceUrl }.toMutableMap()
+        val survey = PriceSurvey.restore(DomainId.forSurveyWeek(surveyWeek), surveyWeek, Instant.EPOCH, Instant.EPOCH)
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } returns survey
+        coEvery { priceTableRepository.findPriceTableByUrl(any()) } answers { stored[firstArg<String>()] }
+        coEvery { priceTableRepository.saveDiscoveredPriceTable(any()) } answers {
+            val table = firstArg<PriceTable>()
+            stored[table.sourceUrl] = table
+        }
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } throws IOException("Stations unavailable")
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } throws IOException("Summary unavailable")
+
+        repeat(2) {
+            assertInstanceOf(SelectWeekAndSyncResult.Failed::class.java, pick(entry, SurveyWeekSelectionMode.SPECIFIC))
+        }
+        assertEquals(null, stored[summaryUrl]?.checksum)
+        coVerify(exactly = 2) { priceTableSyncGateway.importWeeklySummary(any()) }
+        coVerify(exactly = 0) { userPreferencesRepository.selectSurveyWeek(any()) }
+
+        coEvery { priceTableSyncGateway.importWeeklySummary(any()) } returns summaryImportPayload()
+        coEvery { priceTableSyncGateway.importStationDetail(any()) } returns stationImportPayload()
+        pick(entry, SurveyWeekSelectionMode.SPECIFIC)
+        pick(entry, SurveyWeekSelectionMode.SPECIFIC)
+        assertEquals(listOf(SyncJobOutcome.FAILED to previousWeek, SyncJobOutcome.FAILED to previousWeek,
+            SyncJobOutcome.SUCCESS to surveyWeek, SyncJobOutcome.NO_NEW_DATA to surveyWeek), completed)
+        assertEquals("sha", stored[summaryUrl]?.checksum)
+        assertEquals("sha", stored[stationUrl]?.checksum)
+        coVerify(exactly = 3) { priceTableSyncGateway.importWeeklySummary(any()) }
+    }
+
+    @Test
+    fun manualImportCannotReuseAnotherPeriodsChecksumAtTheSameUrl() = runTest {
+        val pick = manualPicker()
+        coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } returns
+            PriceSurvey.restore(DomainId.forSurveyWeek(surveyWeek), surveyWeek, Instant.EPOCH, null)
+        coEvery { priceTableRepository.findPriceTableByUrl(summaryUrl) } returns
+            latestWeekTables().first().copy(surveyWeek = previousWeek, checksum = "previous")
+
+        pick(entry, SurveyWeekSelectionMode.SPECIFIC)
+
+        assertEquals(listOf(SyncJobOutcome.SUCCESS to surveyWeek), completed)
+        coVerify(exactly = 1) { priceTableSyncGateway.importWeeklySummary(any()) }
     }
 
     private fun latestWeekTables(): List<PriceTable> = listOf(

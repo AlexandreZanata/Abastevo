@@ -11,7 +11,7 @@ sealed interface MapRouteTarget {
     data class TripStop(val point: RoutePoint, val avoid: Set<RoadAvoidance>) : MapRouteTarget {
         override fun toString(): String = "TripStop(redacted)"
     }
-    data class Address(val query: String) : MapRouteTarget
+    data class Address(val query: String, val publicStation: Boolean = false) : MapRouteTarget
 
     companion object {
         /** The query [fromStationQuery] reads back as a [Point]. */
@@ -30,7 +30,7 @@ sealed interface MapRouteTarget {
                     null
                 }
             }
-            return Address(value.take(256))
+            return Address(value.take(256), publicStation = true)
         }
     }
 }
@@ -54,3 +54,24 @@ internal fun NativeRouteUi.externalStationUri(browser: Boolean = false): String?
         "geo:$pair?q=$pair"
     }
 }
+
+// Only public station handoffs survive recreation. A company stop or query
+// is transient even if the user is waiting for the map to finish starting.
+internal val pendingStationSaver = androidx.compose.runtime.saveable.Saver<MapRouteTarget?, List<String>>(
+    save = { target ->
+        when (target) {
+            is MapRouteTarget.Point -> with(target.point) { listOf("point", "$latitude,$longitude", label) }
+            is MapRouteTarget.Address -> if (target.publicStation) listOf("address", target.query) else null
+            else -> null
+        }
+    },
+    restore = { values ->
+        when {
+            values.size == 3 && values[0] == "point" ->
+                MapRouteTarget.fromStationQuery(values[1], values[2]) as? MapRouteTarget.Point
+            values.size == 2 && values[0] == "address" ->
+                MapRouteTarget.fromStationQuery(values[1], "") as? MapRouteTarget.Address
+            else -> null
+        }
+    },
+)

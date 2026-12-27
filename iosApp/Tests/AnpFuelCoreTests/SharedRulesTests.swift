@@ -7,7 +7,7 @@ import XCTest
 final class SharedRulesTests: XCTestCase {
     private static let files = [
         "savings-v1", "survey-weeks-v1", "contribution-v1", "premium-access-v1", "premium-coins-v1", "limits-v1",
-        "format-v1", "account-input-v1", "invitation-code-v1", "price-radar-v1", "driver-work-v1",
+        "format-v1", "account-input-v1", "invitation-code-v1", "price-radar-v1", "driver-work-v1", "session-arrival-v1",
     ]
 
     func testTheIPhoneGivesTheSharedResults() throws {
@@ -80,6 +80,8 @@ final class SharedRulesTests: XCTestCase {
             return "\(try XCTUnwrap(limits[input], input))"
         case "brl":
             return AnpPriceRounding.formatBrl(milli: try number(input)).replacingOccurrences(of: "\u{A0}", with: " ")
+        case "session-fresh":
+            return String(try PortableAuthFlowTests.reusesAccessToken(skew: number(parts[0]), elapsed: number(parts[1])))
         case "email":
             return "\(AccountInput.isEmail(typed(input)))"
         case "account-key":

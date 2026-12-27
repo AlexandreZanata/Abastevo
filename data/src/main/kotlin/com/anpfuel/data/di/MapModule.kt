@@ -14,8 +14,10 @@ import com.anpfuel.data.map.MapRegionDismissalStore
 import com.anpfuel.data.map.MapRegionResolver
 import com.anpfuel.data.map.RoomMapPackageStore
 import com.anpfuel.data.map.SharedPreferencesMapRegionDismissalStore
+import com.anpfuel.data.map.StaticStationPins
 import com.anpfuel.data.remote.OkHttpClientFactory
 import com.anpfuel.domain.map.MapContractException
+import com.anpfuel.domain.map.StationPinSource
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -78,6 +80,18 @@ object MapModule {
     @Provides
     @Singleton
     fun provideMapRegionDismissalStore(impl: SharedPreferencesMapRegionDismissalStore): MapRegionDismissalStore = impl
+
+    @Provides
+    @Singleton
+    fun provideStationPins(
+        @ApplicationContext context: Context,
+        config: MapDistributionConfig,
+    ): StationPinSource = StaticStationPins(
+        client = mapDistributionHttpClient(config),
+        baseUrl = config.baseUrl,
+        root = File(context.noBackupFilesDir, "station-pins"),
+        enabled = BuildConfig.MAP_STATIC_OVERLAY_ENABLED,
+    )
 
     @Provides
     @Singleton

@@ -433,6 +433,7 @@ sql:
       - db/migrations/000039_claim_decisions_grants.sql
       - db/migrations/000040_comment_business_attribution.sql
       - db/migrations/000302_account_recovery_profile.sql
+      - db/migrations/000521_feedback_offline_receipts.sql
     gen:
       go:
         package: feedback
@@ -884,7 +885,14 @@ sql:
       - db/migrations/000169_organization_roots.sql
       - db/migrations/000170_membership_periods.sql
       - db/migrations/000172_organization_onboarding.sql
+      - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000203_finance_periods.sql
+      - db/migrations/000204_org_notifications.sql
+      - db/migrations/000215_organization_fuelings.sql
+      - db/migrations/000226_organization_trip_reviews.sql
+      - db/migrations/000244_organization_expenses.sql
+      - db/migrations/000279_organization_fueling_review_decisions.sql
+      - db/migrations/000310_organization_expense_reviews.sql
       - db/migrations/000349_organization_approval_levels.sql
       - db/migrations/000350_organization_partial_approval.sql
     gen:
@@ -1348,6 +1356,7 @@ sql:
       - db/migrations/000320_usage_daily_counts.sql
       - db/migrations/000360_pauta_billing.sql
       - db/migrations/000365_owner_overview.sql
+      - db/migrations/000520_crash_counts.sql
     gen:
       go:
         package: usage
