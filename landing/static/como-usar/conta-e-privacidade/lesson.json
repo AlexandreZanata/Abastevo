@@ -109,7 +109,10 @@
       "claimClass": "text-only",
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/auth/AuthScreen.kt",
-        "app/src/main/kotlin/com/anpfuel/app/ui/auth/AccountKeyCard.kt"
+        "app/src/main/kotlin/com/anpfuel/app/ui/auth/AccountKeyCard.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/auth/AuthViewModel.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt"
       ],
       "capturedAt": "2026-11-17",
       "privacyReviewed": true,

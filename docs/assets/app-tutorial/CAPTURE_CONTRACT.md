@@ -34,6 +34,10 @@ the current labels. Find the note in `textOnlySteps` by `feature` and
 List the screen files under `app/src/main` in `sources`. For quoted controls,
 include the locale XML files that define their labels. Any change to a listed
 file or a drawable used by a listed Compose source prompts a review.
+The account recovery instructions in TU13 step 4 quote five controls.
+Track the Android labels for each language published on the site (pt-BR,
+English and Spanish). The contract checks their order in each lesson
+against the Android resources, including changes made only in the app.
 
 Keep protected screens text-only. Correct the instructions if needed, then
 set that note's `reviewedAt` manually to the full 40-character commit SHA

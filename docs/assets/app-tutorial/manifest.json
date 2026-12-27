@@ -2788,7 +2788,9 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt",
         "app/src/main/res/values-pt-rBR/strings.xml",
-        "app/src/main/res/values-pt-rBR/account_access.xml"
+        "app/src/main/res/values-pt-rBR/account_access.xml",
+        "app/src/main/res/values/strings.xml",
+        "app/src/main/res/values-es/strings.xml"
       ],
       "reviewedAt": "d82548af7012c0eb2c6a4cf90559d7921803996d"
     },

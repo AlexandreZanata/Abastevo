@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import io
 import json
+import re
 import struct
 import subprocess
 import sys
@@ -398,6 +399,27 @@ class EmulatorHelperTest(unittest.TestCase):
 
 
 class RealManifestTest(unittest.TestCase):
+    def test_recovery_instructions_follow_android_controls_in_all_site_languages(self):
+        note = next(n for n in tc.load_manifest(tc.ROOT)["textOnlySteps"]
+                    if (n["feature"], n["afterStep"]) == ("account", "01-guest-profile.png"))
+        landing = tc.ROOT / "landing"
+        lesson = json.loads((landing / "static/como-usar/conta-e-privacidade/lesson.json").read_text(encoding="utf-8"))
+        step = next(s for s in lesson["steps"] if s["stepId"] == "tu13-s4")
+        recovery = {"values-pt-rBR": step["recoveryPtBr"]}
+        for language, folder in [("en", "values"), ("es", "values-es")]:
+            path = landing / "content/tutorials" / f"{language}.json"
+            chapter = json.loads(path.read_text(encoding="utf-8"))["chapters"]["TU13"]
+            recovery[folder] = chapter["steps"]["tu13-s4"]["recovery"]
+
+        controls = ["auth_key_login", "nav_profile", "profile_action_manage_account", "auth_google", "auth_lost_key"]
+        for folder, instruction in recovery.items():
+            with self.subTest(folder=folder):
+                source = f"app/src/main/res/{folder}/strings.xml"
+                self.assertIn(source, note["sources"])
+                labels = tc.string_values((tc.ROOT / source).read_text(encoding="utf-8"))
+                quoted = re.findall(r'["“]([^"”]+)["”]', instruction)
+                self.assertEqual(quoted, [labels[key] for key in controls])
+
     def test_repository_manifest_is_valid(self):
         errors = tc.validate(tc.ROOT, tc.load_manifest(tc.ROOT))
         self.assertEqual(errors, [])
