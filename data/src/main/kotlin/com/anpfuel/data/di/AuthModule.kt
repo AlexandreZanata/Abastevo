@@ -26,8 +26,7 @@ import com.anpfuel.data.local.auth.SessionKeyProvider
 import com.anpfuel.data.radar.RadarSessionStore
 import com.anpfuel.data.remote.ApiEnvironment
 import com.anpfuel.data.remote.OkHttpClientFactory
-import com.anpfuel.domain.map.saved.SavedOwner
-import com.anpfuel.domain.radar.PriceRadarStore
+import com.anpfuel.data.repository.ErasedAccountData
 import dagger.Lazy
 import dagger.Module
 import dagger.Provides
@@ -133,8 +132,7 @@ object AuthModule {
         store: AuthSessionStore,
         keyStore: AuthKeyStore,
         api: AuthAccountApi,
-        @Named("apiOrigin") environment: ApiEnvironment,
-        radars: PriceRadarStore,
+        erased: ErasedAccountData,
     ): AuthFlow {
         val ports = AuthPorts(
             store = store,
@@ -143,7 +141,7 @@ object AuthModule {
             nonces = PortableNonceSource { UUID.randomUUID().toString() },
             api = api,
             lock = SerializedAuthOperations(),
-            onAccountErased = { accountId -> radars.erase(SavedOwner(accountId, environment.origin)) },
+            onAccountErased = erased::erase,
         )
         return AuthFlow(ports)
     }

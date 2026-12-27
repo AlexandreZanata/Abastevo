@@ -105,3 +105,5 @@ a different date, even if a long pause moved it outside those two days. Save on
 request only, replacing the last calculation for this owner (or guest) and
 vehicle on this device. A date change starts empty unless that date matches
 the saved calculation. Offer a way to clear it. Never sync or back it up.
+When the server confirms that an account was deleted, erase its saved
+calculations for every vehicle. Signing out keeps them.

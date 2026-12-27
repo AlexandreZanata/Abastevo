@@ -57,6 +57,9 @@ class AnpFuelApplication : Application(), Configuration.Provider {
     lateinit var priceRadars: dagger.Lazy<com.anpfuel.application.usecase.notification.PriceRadars>
 
     @Inject
+    lateinit var erasedAccounts: dagger.Lazy<com.anpfuel.data.repository.ErasedAccountData>
+
+    @Inject
     lateinit var helpdeskFiles: com.anpfuel.data.local.helpdesk.HelpdeskFileStore
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -96,6 +99,7 @@ class AnpFuelApplication : Application(), Configuration.Provider {
         }
         // B-BR-NOTIF-11: a saved radar whose check was never scheduled gets one.
         applicationScope.launch(Dispatchers.IO) { runCatching { priceRadars.get().ensureWork() } }
+        applicationScope.launch(Dispatchers.IO) { runCatching { erasedAccounts.get().finishInterrupted() } }
         maintainWeekNoticeTopic()
     }
 

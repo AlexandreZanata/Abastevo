@@ -29,6 +29,7 @@ import com.anpfuel.data.remote.AnpFileDownloader
 import com.anpfuel.data.remote.AnpListingScraper
 import com.anpfuel.data.remote.ApiEnvironment
 import com.anpfuel.data.remote.NominatimClient
+import com.anpfuel.data.repository.ErasedAccountData
 import com.anpfuel.domain.portable.PortableAuth
 import dagger.Module
 import dagger.Provides
@@ -206,8 +207,8 @@ object EnterpriseDeviceAuthModule {
         EnterpriseRevokingAccountApi(api, sessions, environment.origin, erasure)
 
     @Provides @Singleton
-    fun auth(sessions: AuthSessionStore, keys: AuthKeyStore, api: AuthAccountApi): AuthFlow =
-        AuthModule.provideAuthFlow(sessions, keys, api)
+    fun auth(sessions: AuthSessionStore, keys: AuthKeyStore, api: AuthAccountApi, erased: ErasedAccountData): AuthFlow =
+        AuthModule.provideAuthFlow(sessions, keys, api, erased)
 }
 
 /** Unrelated graph initialization must never send synthetic proof to staging. */
