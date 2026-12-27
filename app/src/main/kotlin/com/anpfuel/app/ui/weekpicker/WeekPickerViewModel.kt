@@ -98,6 +98,7 @@ class WeekPickerViewModel @Inject constructor(
             } else {
                 discoverSurveyWeekCatalogUseCase()
             }
+            ensureActive()
             _uiState.update {
                 it.copy(
                     catalog = (outcome as? DiscoverSurveyWeekCatalogOutcome.Success)?.catalog.orEmpty()
