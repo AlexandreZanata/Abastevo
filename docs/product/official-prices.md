@@ -159,8 +159,11 @@ the week are inside it, as in
 [B-BR-HIST-09](../backend/anp-ingestion.md). A row outside the week or without
 a day is left out, and more than 1% of such rows refuse the file, by
 [B-BR-APP-SURVEY-02 and 03](#reading-the-files-of-anp); the period in the
-heading of the sheet decides nothing. A refused file leaves the averages, the
-station prices and their availability as they were.
+heading of the sheet decides nothing. A row with no value in the known columns,
+such as one with only borders or spaces, is not a row of the survey, between
+prices or after the last one. A row with any value still needs a valid price. A
+refused file leaves the averages, the station prices and their availability as
+they were.
 
 ### National search journey (v2 — UC-004)
 

@@ -61,6 +61,14 @@ Retain the link-text fallback for irregular historical filenames within the
 same section. A date range split by a link still ends the preceding section
 even when the new heading cannot be joined.
 
+B-BR-ANP-REDISCOVERY-01 / BUC-ANP-REDISCOVERY-01. After a driver selects
+an older week, refreshing it or downloading station detail later must still
+find its files. The search for the files reads the same sections as the week
+list, so a name without usable dates changes nothing: the heading says the
+week, the link says which file it is, and the rows of the workbook decide
+whether it is of that week. A dated file that has no heading above it keeps
+the week of its name. Reuse the listing response for both requests.
+
 1. Fetch the ANP listing page HTML.
 2. Extract all `href` links matching `arquivos-lpc/{year}/(resumo_semanal|revendas)_lpc_*.xlsx`
    and group them under the `dd/mm/yyyy a dd/mm/yyyy` week headers.
