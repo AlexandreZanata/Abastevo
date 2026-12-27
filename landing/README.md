@@ -167,7 +167,11 @@ manually. Never share the current browser URL, calculator values or results.
   Prices, consumption and names are never sent.
 - Only `road-lib.ts` and `road-tools.ts` may request `/v1/road-costs`;
   `tools.ts` stays free of network calls. A failed request keeps the typed
-  values working.
+  values working. Trip and freight forms share identical GETs only while
+  they are pending. An edit invalidates the previous display, even if a local
+  value changed and the URL stayed the same. A new submission after success
+  or failure queries the API again. Both city fields search the same index
+  prepared from the public list.
 - Do not ship personal data, real contributor locations or production photos.
 
 See [product](../docs/product/) and [docs index](../docs/README.md).

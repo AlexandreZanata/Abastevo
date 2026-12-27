@@ -168,6 +168,18 @@ async function getJson<T>(path: string): Promise<T> {
   return await response.json() as T;
 }
 
+/** Share a pending GET within one form. Every later submission reads afresh. */
+function calculatorReads<T>() {
+  const pending = new Map<string, Promise<T>>();
+  return (path: string): Promise<T> => {
+    const current = pending.get(path);
+    if (current) return current;
+    const request = getJson<T>(path).finally(() => pending.delete(path));
+    pending.set(path, request);
+    return request;
+  };
+}
+
 interface City extends Option { ibge: string }
 
 /** Cities the server can route between, so none is offered that has no road. */
@@ -194,8 +206,15 @@ function showError(root: HTMLElement, name: string, message: string): void {
 }
 
 function combos(root: HTMLElement, onChange: () => void, onFail: () => void): Combobox<City>[] {
+  // Prepare the public search index once for both fields, even when the visitor
+  // starts typing while the list is still downloading.
+  let index: Promise<City[]> | undefined;
+  const options = () => index ??= loadCities().catch(error => {
+    index = undefined;
+    throw error;
+  });
   return Array.from(root.querySelectorAll<HTMLElement>('[data-road-combo]'))
-    .map((element) => setupCombobox(element, loadCities, onChange, onFail))
+    .map((element) => setupCombobox(element, options, onChange, onFail))
     .filter((combo) => combo !== null);
 }
 
@@ -274,6 +293,7 @@ function setupTrip(form: HTMLFormElement, strings: RoadStrings): void {
   const say = speaker(strings, 'trip');
   const doc = form.ownerDocument;
   let route: [City, City] | null = null;
+  const readTrip = calculatorReads<Trip>();
   let trips: Trip[] = [];
   let turn = 0;
 
@@ -314,7 +334,7 @@ function setupTrip(form: HTMLFormElement, strings: RoadStrings): void {
     button.disabled = true;
     message(say('loading'));
     try {
-      const loaded = await Promise.all(legs.map(([a, b]) => getJson<Trip>(`/v1/road-costs/trip?from=${a.ibge}&to=${b.ibge}`)));
+      const loaded = await Promise.all(legs.map(([a, b]) => readTrip(`/v1/road-costs/trip?from=${a.ibge}&to=${b.ibge}`)));
       if (mine !== turn) return;
       trips = loaded;
       paint();
@@ -398,6 +418,7 @@ function setupFreight(form: HTMLFormElement, strings: RoadStrings): void {
   if (!panel || !result || !button) return;
   const say = speaker(strings, 'freight');
   const tripSay = speaker(strings, 'trip');
+  const readFreight = calculatorReads<FreightResult>();
   const doc = form.ownerDocument;
   const { decimal } = strings;
   let turn = 0;
@@ -516,7 +537,7 @@ function setupFreight(form: HTMLFormElement, strings: RoadStrings): void {
         await local(false);
         return;
       }
-      const data = await getJson<FreightResult>(`/v1/road-costs/freight?${freightQuery(input)}`);
+      const data = await readFreight(`/v1/road-costs/freight?${freightQuery(input)}`);
       if (mine === turn) paint(data, input, toll, route, false);
     } catch (error) {
       if (mine !== turn) return;

@@ -301,3 +301,110 @@ test('the site reads /v1/road-costs from its own origin and keeps nothing', () =
   assert.match(source, /\/v1\/road-costs\/trip/);
   assert.match(source, /\/v1\/road-costs\/freight/);
 });
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+function roadElement() {
+  return Object.assign(new EventTarget(), {
+    children: [], append(...items) { this.children.push(...items); }, replaceChildren(...items) { this.children = items; },
+    setAttribute() {}, removeAttribute() {},
+  });
+}
+
+function mountCalculator(kind, fields, combos = []) {
+  const doc = {
+    getElementById: () => ({ textContent: JSON.stringify({ decimal: ',', data: {} }) }),
+    createElement: roadElement,
+    querySelectorAll: selector => selector === `form[data-road-${kind}]` ? [form] : [],
+  };
+  const result = roadElement(), button = roadElement();
+  const target = { elements: { namedItem: name => fields[name] } };
+  const panel = { querySelector: selector => selector === '[data-tool-result]' ? result : selector.startsWith('form') ? target : null };
+  const form = Object.assign(roadElement(), target, {
+    ownerDocument: doc, closest: () => panel,
+    querySelector: selector => selector.startsWith('button') ? button : selector === '[data-road-result]' ? result : null,
+    querySelectorAll: selector => selector === '[data-road-combo]' ? combos : [],
+  });
+  rules.setupRoadTools(doc);
+  return { form, result, button };
+}
+
+test('B-BR-ROAD-06 freight only shares identical pending reads and uses the latest local toll', async t => {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', url => new Promise(reply => calls.push({ url, reply })));
+  const fields = Object.fromEntries(Object.entries({
+    trajeto: 'km', distancia_km: '408', pedagio_km: '10', carga: 'GENERAL', eixos: '5',
+    diesel_preco: '6,19', diesel_consumo: '2,2', so_cavalo: '', alto_desempenho: '', retorno_vazio: '',
+  }).map(([name, value]) => [name, { value, checked: false, selectedOptions: [] }]));
+  const { form, result, button } = mountCalculator('freight', fields);
+  const submit = () => form.dispatchEvent(new Event('submit'));
+  submit();
+  fields.pedagio_km.value = '20';
+  form.dispatchEvent(new Event('input'));
+  submit();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/v1/road-costs/freight?distance_km=408&axles=5&cargo=GENERAL&combination=true&high_performance=false&empty_return=false');
+  const quote = { floor: 344355, loading: 65756, displacement: 278599, distance_m: 408000, effective_from: '2026-09-30' };
+  calls[0].reply(Response.json(quote));
+  await settle();
+  assert.equal(result.children[1].textContent, lib.moneyText(346355, ','));
+  assert.equal(button.disabled, false);
+  submit();
+  fields.eixos.value = '6';
+  form.dispatchEvent(new Event('change'));
+  submit();
+  assert.equal(calls.length, 3);
+  assert.equal(calls[1].url, calls[0].url);
+  assert.match(calls[2].url, /axles=6/);
+  calls[2].reply(new Response(null, { status: 422 }));
+  await settle();
+  assert.equal(button.disabled, false);
+  submit();
+  assert.equal(calls.length, 4, 'retry after a refused request');
+  calls[3].reply(Response.json({ ...quote, floor: 400000 }));
+  await settle();
+  calls[1].reply(Response.json(quote));
+  await settle();
+  assert.equal(result.children[1].textContent, lib.moneyText(402000, ','), 'late results are ignored');
+});
+
+test('B-BR-ROAD-03 city search prepares the list once and shares only the pending outbound leg', async t => {
+  const calls = [];
+  let catalogs = 0, preparations = 0;
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url !== '/v1/road-costs/cities') return new Promise(reply => calls.push({ url, reply }));
+    if (++catalogs === 1) return new Response(null, { status: 503 });
+    return { ok: true, json: () => ({ get cities() {
+      preparations++;
+      return [['4106902', 'Curitiba', 'PR'], ['3550308', 'São Paulo', 'SP']];
+    } }) };
+  });
+  const combos = [roadElement(), roadElement()].map(input => {
+    const list = roadElement();
+    return { input, list, ownerDocument: { createElement: roadElement }, querySelector: selector => selector.startsWith('input') ? input : list };
+  });
+  const returning = roadElement();
+  const { form, button } = mountCalculator('trip', { veiculo: roadElement(), ida_e_volta: returning }, combos);
+  combos[0].input.dispatchEvent(new Event('focus'));
+  await settle();
+  for (const [index, name] of ['curitiba', 'sao paulo'].entries()) {
+    const { input } = combos[index];
+    for (let i = 1; i <= name.length; i++) {
+      input.value = name.slice(0, i);
+      input.dispatchEvent(new Event('input'));
+      await settle();
+    }
+    input.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Enter' }));
+  }
+  assert.equal(catalogs, 2, 'retry after failed prefetch');
+  assert.equal(preparations, 1);
+  form.dispatchEvent(new Event('submit'));
+  returning.checked = true;
+  returning.dispatchEvent(new Event('change'));
+  assert.deepEqual(calls.map(one => one.url), [
+    '/v1/road-costs/trip?from=4106902&to=3550308', '/v1/road-costs/trip?from=3550308&to=4106902',
+  ]);
+  for (const { reply } of calls) reply(new Response(null, { status: 404 }));
+  await settle();
+  assert.equal(button.disabled, false);
+});
