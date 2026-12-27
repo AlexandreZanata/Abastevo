@@ -6,7 +6,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.data.local.AnpFuelDatabase
 import java.io.File
-import java.security.KeyPairGenerator
 import java.security.Signature
 import java.util.Base64
 import kotlinx.coroutines.runBlocking
@@ -22,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -35,6 +35,8 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class MapNativeLayoutInstrumentedTest {
+    @get:Rule val signingKey = MapEd25519TestKey()
+
     private lateinit var context: Context
     private lateinit var server: MockWebServer
     private lateinit var dbFile: File
@@ -42,7 +44,7 @@ class MapNativeLayoutInstrumentedTest {
     private lateinit var nativeRoot: File
     private var db: AnpFuelDatabase? = null
 
-    private val keyPair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+    private val keyPair get() = signingKey.pair
 
     @Before fun setup() {
         context = ApplicationProvider.getApplicationContext()

@@ -125,12 +125,16 @@ scripts/android/emulator.sh start
 export ANDROID_SERIAL=emulator-5580   # never a personal phone: the tests clear the data of the debug app
 ./gradlew :app:connectedDebugAndroidTest "$(python3 scripts/android/device_tests.py select app)"
 python3 scripts/android/device_tests.py check app
+./gradlew :data:connectedDebugAndroidTest "$(python3 scripts/android/device_tests.py select data)"
+python3 scripts/android/device_tests.py check data
 python3 scripts/android/release_start.py app/build/outputs/apk/release/app-release-unsigned.apk
 scripts/android/emulator.sh stop
 ```
 
 - The APK has ARM code only. The `google_apis` image translates it; other images were not tried.
-- The phone is in airplane mode, so a run neither needs a server nor sends a request to production.
+- The phone runs in airplane mode. The signed map tests use a loopback server, a temporary Ed25519 key and synthetic
+  packages. AndroidKeyStore signs on devices that support signing only. The app's native verifier checks those signatures
+  and rejects modified inputs. The test removes its own alias after each case.
 - `scripts/android/device_tests.py` holds the selection and the reason for each class of `:data` that is left out. The map
   engine, navigation, recognition of photos, private company fixtures and time limits still need a real phone.
 

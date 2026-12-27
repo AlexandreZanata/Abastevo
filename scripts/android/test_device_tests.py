@@ -27,6 +27,10 @@ class SelectionTests(unittest.TestCase):
         self.assertGreater(len(migrations), 20)
         self.assertLessEqual(migrations, device_tests.selected('data'))
 
+    def test_emulator_exercises_platform_map_signing_and_offline_verification(self):
+        for name in ('MapNativeLayoutInstrumentedTest', 'MapPersistenceInstrumentedTest', 'MonocypherEd25519InstrumentedTest'):
+            self.assertIn('com.anpfuel.data.map.' + name, device_tests.selected('data'))
+
     def test_the_arguments_choose_app_classes_and_leave_data_classes_out(self):
         self.assertTrue(device_tests.argument('app').startswith('-Pandroid.testInstrumentationRunnerArguments.class=com.anpfuel.app.'))
         self.assertTrue(device_tests.argument('data').startswith('-Pandroid.testInstrumentationRunnerArguments.notClass=com.anpfuel.data.'))

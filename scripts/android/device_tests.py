@@ -40,7 +40,6 @@ APP = (
 )
 
 FIXTURE = 'needs a private fixture of a disposable company, in stages'
-SIGNATURE = 'makes its Ed25519 key with the default provider, which Android 16 refuses'
 RECOGNITION = 'needs the text recognition model that Google Play services downloads'
 NETWORK = 'needs the network'
 TIME = 'has a time limit, which only a real phone can judge'
@@ -64,10 +63,7 @@ DATA_EXCLUDED = {
     'com.anpfuel.data.local.importing.ImportPerformanceTest': TIME,
     'com.anpfuel.data.local.importing.ImportPipelinePocTest': TIME,
     'com.anpfuel.data.local.importing.MunicipalityCatalogPocTest': TIME,
-    'com.anpfuel.data.map.MapNativeLayoutInstrumentedTest': SIGNATURE,
     'com.anpfuel.data.map.MapOfflineDistributionInstrumentedTest': 'needs a local map server',
-    'com.anpfuel.data.map.MapPersistenceInstrumentedTest': SIGNATURE,
-    'com.anpfuel.data.map.MonocypherEd25519InstrumentedTest': SIGNATURE,
     'com.anpfuel.data.ocr.BoardDecisionDeviceTest': RECOGNITION,
     'com.anpfuel.data.ocr.LiveBoardLocatorDeviceTest': RECOGNITION,
     'com.anpfuel.data.ocr.OcrFormatMatrixDeviceTest': RECOGNITION,

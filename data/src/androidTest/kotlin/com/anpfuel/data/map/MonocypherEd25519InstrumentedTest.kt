@@ -1,11 +1,21 @@
 package com.anpfuel.data.map
 
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.security.InvalidKeyException
+import java.security.KeyFactory
+import java.security.KeyPair
 import java.security.KeyPairGenerator
+import java.security.KeyStore
 import java.security.Signature
+import java.security.spec.ECGenParameterSpec
+import java.util.UUID
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 
 /**
@@ -16,6 +26,8 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class MonocypherEd25519InstrumentedTest {
+    @get:Rule val signingKey = MapEd25519TestKey()
+
     @Test
     fun monocypherVerifiesGoSignedBytesAndRejectsMutations() {
         assertTrue(MonocypherEd25519.isAvailable())
@@ -43,24 +55,19 @@ class MonocypherEd25519InstrumentedTest {
         assertFalse(MonocypherEd25519.verifyRaw(pub, msg, ByteArray(32)))
         assertFalse(MonocypherEd25519.verifyRaw(ByteArray(0), msg, sig))
 
-        // Platform round-trip agrees with Monocypher on-device.
-        val keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+        // A signature from the platform signer must verify independently on this device.
+        val keys = signingKey.pair
         val platformMsg = "abastevo-map-instrumented".toByteArray()
         val platformSig = Signature.getInstance("Ed25519").run {
             initSign(keys.private)
             update(platformMsg)
             sign()
         }
-        assertTrue(
-            Signature.getInstance("Ed25519").run {
-                initVerify(keys.public)
-                update(platformMsg)
-                verify(platformSig)
-            },
-        )
+        assertTrue(signingKey.verify(platformMsg, platformSig))
         val raw = MonocypherEd25519.rawPublicKey(keys.public)!!
         assertTrue(MonocypherEd25519.verifyRaw(raw, platformMsg, platformSig))
         val mutatedPlatform = platformSig.copyOf().also { it[10] = (it[10].toInt() xor 2).toByte() }
+        assertFalse(signingKey.verify(platformMsg, mutatedPlatform))
         assertFalse(MonocypherEd25519.verifyRaw(raw, platformMsg, mutatedPlatform))
     }
 
@@ -68,5 +75,48 @@ class MonocypherEd25519InstrumentedTest {
         val out = ByteArray(s.length / 2)
         for (i in out.indices) out[i] = s.substring(i * 2, i * 2 + 2).toInt(16).toByte()
         return out
+    }
+}
+
+/** On API 35 the platform Ed25519 generator can be backed by AndroidKeyStore. */
+class MapEd25519TestKey : ExternalResource() {
+    private val alias = "map-test-${UUID.randomUUID()}"
+    private var keyStore: KeyStore? = null
+
+    val pair: KeyPair by lazy {
+        val generator = KeyPairGenerator.getInstance("Ed25519")
+        if (generator.provider.name == "AndroidKeyStore") {
+            keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            generator.initialize(
+                KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)
+                    .setAlgorithmParameterSpec(ECGenParameterSpec("ed25519"))
+                    .setDigests(KeyProperties.DIGEST_NONE)
+                    .build(),
+            )
+        }
+        generator.generateKeyPair()
+    }
+
+    /** Some AndroidKeyStore implementations can sign but cannot verify an EdEC public key.
+     * Keep the platform round trip wherever supported and require independent JNI verification
+     * for those signing-only devices, just as for pinned map manifests.
+     */
+    fun verify(message: ByteArray, signature: ByteArray): Boolean {
+        val verifier = Signature.getInstance("Ed25519")
+        try {
+            verifier.initVerify(pair.public)
+        } catch (unsupported: InvalidKeyException) {
+            if (keyStore == null || KeyFactory.getInstance("Ed25519").provider.name != "AndroidKeyStore") {
+                throw unsupported
+            }
+            val raw = checkNotNull(MonocypherEd25519.rawPublicKey(pair.public))
+            return MonocypherEd25519.verifyRaw(raw, message, signature)
+        }
+        verifier.update(message)
+        return verifier.verify(signature)
+    }
+
+    override fun after() {
+        keyStore?.deleteEntry(alias)
     }
 }
