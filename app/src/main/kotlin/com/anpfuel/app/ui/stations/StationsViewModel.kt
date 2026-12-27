@@ -40,6 +40,7 @@ import java.time.LocalDate
 import java.util.Locale
 import javax.inject.Inject
 import androidx.lifecycle.SavedStateHandle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,6 +54,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 data class StationsUiState(
     val isLoading: Boolean = true,
@@ -194,6 +196,16 @@ class StationsViewModel @Inject constructor(
     private var lastLocale: Locale? = null
 
     private val connectivity = MutableStateFlow<Boolean?>(null)
+
+    private var discounts: DiscountDraft? = null
+
+    /** The typed discounts of whoever is signed in now. Another account starts with an empty sheet. */
+    internal suspend fun discountDraft(): DiscountDraft {
+        val account = withContext(Dispatchers.IO) {
+            runCatching { sessionStore?.load()?.accountId.orEmpty() }.getOrDefault("")
+        }
+        return discounts?.takeIf { it.account == account } ?: DiscountDraft(account).also { discounts = it }
+    }
 
     init {
         viewModelScope.launch {

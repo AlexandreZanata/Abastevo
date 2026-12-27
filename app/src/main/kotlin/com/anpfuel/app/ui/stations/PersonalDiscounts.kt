@@ -1,5 +1,6 @@
 package com.anpfuel.app.ui.stations
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,6 +19,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -73,31 +75,43 @@ internal fun netSuffix(net: Long): Int = when {
     else -> R.string.detour_net_tie_suffix
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private fun discountRows(stations: List<StationPriceUiModel>, fuel: FuelProduct): Map<String, StationPriceUiModel> =
+    if (!DiscountComparison.eligible(fuel)) emptyMap()
+    else stations.filter { it.product == fuel && it.pump != null }.associateBy { it.cnpjDigits }
+
 @Composable
-internal fun PersonalDiscounts(stations: List<StationPriceUiModel>, fuel: FuelProduct) {
-    if (!DiscountComparison.eligible(fuel)) return
-    val rows = remember(stations, fuel) {
-        stations.filter { it.product == fuel && it.pump != null }.associateBy { it.cnpjDigits }
-    }
+internal fun PersonalDiscountsButton(stations: List<StationPriceUiModel>, fuel: FuelProduct, draft: DiscountDraft) {
+    val rows = remember(stations, fuel) { discountRows(stations, fuel) }
     if (rows.isEmpty()) return
-    var open by remember(fuel) { mutableStateOf(false) }
-    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+    val form = draft.of(fuel)
+    OutlinedButton(onClick = { form.open = true }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.discount_open))
     }
-    if (open) {
-        ModalBottomSheet(
-            onDismissRequest = { open = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        ) {
-            DiscountList(rows, fuel) { open = false }
-        }
+}
+
+/** Belongs outside the station list: its row can leave the screen when the device rotates, and the sheet must not. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PersonalDiscountsSheet(stations: List<StationPriceUiModel>, fuel: FuelProduct, draft: DiscountDraft) {
+    val rows = remember(stations, fuel) { discountRows(stations, fuel) }
+    val form = draft.of(fuel)
+    if (rows.isEmpty() || !form.open) return
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutine = rememberCoroutineScope()
+    ModalBottomSheet(
+        onDismissRequest = form::close,
+        sheetState = sheet,
+        // The sheet itself would also close from the offer editor, so Back is decided in here.
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
+    ) {
+        BackHandler { coroutine.launch { sheet.hide(); form.close() } }
+        DiscountList(rows, fuel, form)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DiscountList(rows: Map<String, StationPriceUiModel>, fuel: FuelProduct, dismiss: () -> Unit) {
+private fun DiscountList(rows: Map<String, StationPriceUiModel>, fuel: FuelProduct, form: DiscountForm) {
     val context = LocalContext.current.applicationContext
     val store = remember(context) { PersonalDiscountStore(context) }
     var saved by remember { mutableStateOf<Set<PersonalDiscount>?>(null) }
@@ -115,35 +129,31 @@ private fun DiscountList(rows: Map<String, StationPriceUiModel>, fuel: FuelProdu
         CircularProgressIndicator(modifier = Modifier.padding(16.dp))
         return
     }
-    var payment by remember { mutableStateOf(DiscountPayment.CASH) }
-    var near by remember(payment) { mutableStateOf("") }
-    var litres by remember { mutableStateOf("") }
-    var efficiency by remember { mutableStateOf("") }
-    var distances by remember { mutableStateOf(emptyMap<String, String>()) }
-    var editing by remember { mutableStateOf<String?>(null) }
+    val payment = form.payment
+    val distances = form.distances
     val state = rememberLazyListState()
     val coroutine = rememberCoroutineScope()
-    val selected = editing?.let(rows::get)
+    val selected = form.editing?.let(rows::get)
     if (selected != null) {
         EditDiscount(
-            selected, fuel, payment, today, offers, distances[selected.cnpjDigits].orEmpty(),
+            selected, fuel, payment, today, offers, form.offer(selected.cnpjDigits),
             save = { next ->
                 val success = store.save(offers, next)
                 saved = if (success) next else store.load()
                 success
             },
             setDistance = { extra ->
-                distances = distances + (selected.cnpjDigits to extra)
-                editing = null
+                form.distances = distances + (selected.cnpjDigits to extra)
+                form.editing = null
                 coroutine.launch { state.scrollToItem(0) }
             },
-            back = { editing = null },
+            back = { form.editing = null },
         )
         return
     }
-    val ranked = remember(rows, offers, payment, today, near, litres, efficiency, distances) {
+    val ranked = remember(rows, offers, payment, today, form.near, form.litres, form.efficiency, distances) {
         DiscountComparison.rank(
-            rows.values.mapNotNull { it.pump }, offers, fuel, payment, today, near, litres, efficiency, distances,
+            rows.values.mapNotNull { it.pump }, offers, fuel, payment, today, form.near, form.litres, form.efficiency, distances,
         )
     }
     val money = remember { NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR")) }
@@ -163,15 +173,15 @@ private fun DiscountList(rows: Map<String, StationPriceUiModel>, fuel: FuelProdu
                     DiscountPayment.entries.forEach { option ->
                         FilterChip(
                             selected = payment == option,
-                            onClick = { payment = option },
+                            onClick = { form.choose(option) },
                             label = { Text(stringResource(option.label())) },
                         )
                     }
                 }
-                DiscountField(R.string.detour_near, near) { near = it }
-                DiscountField(R.string.detour_volume, litres) { litres = it }
-                DiscountField(R.string.detour_consumption, efficiency) { efficiency = it }
-                OutlinedButton(onClick = dismiss, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_back)) }
+                DiscountField(R.string.detour_near, form.near) { form.near = it }
+                DiscountField(R.string.detour_volume, form.litres) { form.litres = it }
+                DiscountField(R.string.detour_consumption, form.efficiency) { form.efficiency = it }
+                OutlinedButton(onClick = form::close, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_back)) }
             }
         }
         items(ranked, key = { it.quote.id }) { offer ->
@@ -193,7 +203,7 @@ private fun DiscountList(rows: Map<String, StationPriceUiModel>, fuel: FuelProdu
                         Text(stringResource(R.string.detour_status_incomplete))
                     }
                 }
-                OutlinedButton(onClick = { editing = row.cnpjDigits }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { form.editing = row.cnpjDigits }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.discount_edit))
                 }
             }
@@ -226,18 +236,18 @@ private fun EditDiscount(
     payment: DiscountPayment,
     today: LocalDate,
     offers: Set<PersonalDiscount>,
-    distance: String,
+    form: OfferForm,
     save: suspend (Set<PersonalDiscount>) -> Boolean,
     setDistance: (String) -> Unit,
     back: () -> Unit,
 ) {
     val quote = requireNotNull(row.pump)
     val brand = quote.discountBrand
-    var byBrand by remember(brand) { mutableStateOf(false) }
-    var percent by remember { mutableStateOf(false) }
-    var amount by remember(percent) { mutableStateOf("") }
-    var expiry by remember { mutableStateOf("") }
-    var extra by remember { mutableStateOf(distance) }
+    val byBrand = form.byBrand && brand != null
+    val percent = form.percent
+    val amount = form.amount
+    val expiry = form.expiry
+    val extra = form.extra
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -246,10 +256,11 @@ private fun EditDiscount(
         saving = true
         scope.launch {
             failed = !save(next)
-            if (!failed) amount = ""
+            if (!failed) form.amount = ""
             saving = false
         }
     }
+    BackHandler { if (!saving) back() }
     Column(
         modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -260,7 +271,7 @@ private fun EditDiscount(
         OutlinedButton(onClick = back, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.action_back))
         }
-        DiscountField(R.string.detour_distance, extra) { extra = it }
+        DiscountField(R.string.detour_distance, extra) { form.extra = it }
         val distanceValid = extra.isEmpty() || DetourSavings.validDistance(extra)
         if (!distanceValid) Text(stringResource(R.string.discount_bad_distance), color = MaterialTheme.colorScheme.error)
         Button(onClick = { setDistance(extra) }, enabled = distanceValid && !saving, modifier = Modifier.fillMaxWidth()) {
@@ -268,17 +279,17 @@ private fun EditDiscount(
         }
         HorizontalDivider()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!byBrand, onClick = { byBrand = false }, label = { Text(stringResource(R.string.discount_here)) })
+            FilterChip(!byBrand, onClick = { form.byBrand = false }, label = { Text(stringResource(R.string.discount_here)) })
             if (brand != null) {
-                FilterChip(byBrand, onClick = { byBrand = true }, label = { Text(stringResource(R.string.discount_brand, brand)) })
+                FilterChip(byBrand, onClick = { form.byBrand = true }, label = { Text(stringResource(R.string.discount_brand, brand)) })
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!percent, onClick = { percent = false }, label = { Text(stringResource(R.string.discount_flat)) })
-            FilterChip(percent, onClick = { percent = true }, label = { Text(stringResource(R.string.discount_percent)) })
+            FilterChip(!percent, onClick = { form.choosePercent(false) }, label = { Text(stringResource(R.string.discount_flat)) })
+            FilterChip(percent, onClick = { form.choosePercent(true) }, label = { Text(stringResource(R.string.discount_percent)) })
         }
-        DiscountField(if (percent) R.string.discount_percent else R.string.discount_flat, amount) { amount = it }
-        DiscountField(R.string.discount_expiry, expiry, KeyboardType.Text) { expiry = it }
+        DiscountField(if (percent) R.string.discount_percent else R.string.discount_flat, amount) { form.amount = it }
+        DiscountField(R.string.discount_expiry, expiry, KeyboardType.Text) { form.expiry = it }
         val date = try {
             LocalDate.parse(expiry)
         } catch (_: DateTimeParseException) {

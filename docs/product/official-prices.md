@@ -496,3 +496,8 @@ without inventing zero detours, ordered by what the driver would pay per
 litre: the personal price when there is one, otherwise the posted price, with
 undated quotes last. Show both posted and personal prices. Name a loss after
 the detour as more expensive, with its positive amount, never as a saving.
+
+What was typed stays while the station list exists, including after rotation
+and after closing the sheet. It is kept in memory for the account that typed
+it; another account starts empty. Back leaves the offer editor first, then
+the sheet.
