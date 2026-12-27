@@ -1026,9 +1026,9 @@
       ],
       "acceptance": "Tema, idioma do sistema, rede, retenção e limpeza.",
       "reviewed": {
-        "change": "b175d70fc2bf",
+        "change": "f89f03f3439b",
         "as": "pending",
-        "why": "Keep the map engine, applicable license, upstream notice, data credit and corresponding sources readable offline under About."
+        "why": "Keep the map engine, applicable license, upstream notice, data credit and corresponding sources readable offline under About. Match the source offer to the exact renderer in use."
       }
     },
     "help": {
@@ -3133,7 +3133,7 @@
     {
       "unit": "settings",
       "state": "pending",
-      "what": "Keep the map engine, applicable license, upstream notice, data credit and corresponding sources readable offline under About.",
+      "what": "Keep the map engine, applicable license, upstream notice, data credit and corresponding sources readable offline under About. Match the source offer to the exact renderer in use.",
       "risk": "medium",
       "since": "79cd10795"
     },

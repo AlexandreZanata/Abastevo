@@ -40,9 +40,9 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// This immutable public tree contains the complete offer for SDK b4d8bd3d1506.
+// This immutable public tree contains the complete offer for SDK dd882eb3e9c7.
 internal const val MAP_ENGINE_SOURCE =
-    "https://github.com/AlexandreZanata/Abastevo/blob/85a0561f6c9f3113fba6322213fbfada4ca6fe15/maps/engine/vendor/SOURCE_OFFER.md"
+    "https://github.com/AlexandreZanata/Abastevo/blob/fd73d1dbef428d9b98c2ce7292df879a174980c7/maps/engine/vendor/SOURCE_OFFER.md"
 
 @Composable
 internal fun MapEngineCreditsRow() {
