@@ -11,6 +11,8 @@ internal class OfflineSearchSession(
     private val deliver: (List<MapSearchResult>) -> Unit,
 ) {
     private val started = now()
+    private var requested = started
+    private var paused = false
     private var active: Long? = null
     private var snapshot = emptyList<MapSearchResult>()
     private var fallback: List<MapSearchResult>? = null
@@ -28,6 +30,7 @@ internal class OfflineSearchSession(
     private fun request(): Boolean {
         val ticket = nextTicket()
         active = ticket
+        requested = now()
         return launch(ticket)
     }
 
@@ -46,7 +49,8 @@ internal class OfflineSearchSession(
             return
         }
 
-        if (elapsed !in SDK_BUDGET_MS..(RETURN_BY_MS - SDK_BUDGET_MS) || snapshot.size >= SDK_LIMIT) {
+        val slow = now() - requested >= SDK_BUDGET_MS
+        if (!slow || elapsed > RETURN_BY_MS - SDK_BUDGET_MS || snapshot.size >= SDK_LIMIT) {
             finish(snapshot)
             return
         }
@@ -57,6 +61,24 @@ internal class OfflineSearchSession(
         fallback = first
         snapshot = emptyList()
         if (!schedule(RETURN_BY_MS - elapsed, timeout) || !request()) finish(first)
+    }
+
+    /** The maps are being replaced. What the running lookup still reports is not an answer. */
+    fun pause() {
+        if (active == null) return
+        val previous = fallback
+        if (previous != null) return finish(previous, cancelNative = true)
+        // A ticket that was never launched: every pending callback is late now.
+        active = nextTicket()
+        snapshot = emptyList()
+        paused = true
+    }
+
+    /** Repeats a paused lookup. When it cannot start, the caller's own deadline reports the failure. */
+    fun resume() {
+        if (!paused || active == null) return
+        paused = false
+        request()
     }
 
     fun cancel() {

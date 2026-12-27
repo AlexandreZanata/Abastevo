@@ -209,6 +209,12 @@ network access. Return one completed snapshot in SDK order. Keep the first
 if the second cannot start, stalls or returns fewer options. A cancellation
 or replacement makes all earlier callbacks ineligible.
 
+Publishing a downloaded map takes the installed ones away for a moment. A
+lookup running then would end with little or nothing, so its results are
+discarded and it runs once more when the maps are back. If the second lookup
+was running, return the first result. If the maps do not come back, the
+30-second deadline reports the failure; never report that nothing was found.
+
 #### BUC-NAV-12 · Keep the local street available after a cold start
 
 Check a first snapshot with one distant result after 9.6 seconds, followed
