@@ -23,6 +23,7 @@ import com.anpfuel.app.R
 import com.anpfuel.application.port.InboxArrivals
 import com.anpfuel.application.usecase.mapsaved.SavedOwnerResolver
 import com.anpfuel.application.usecase.mapsaved.TrackRecordingUseCase
+import com.anpfuel.domain.map.saved.SavedBounds
 import com.anpfuel.domain.map.saved.SavedFingerprint
 import com.anpfuel.domain.map.saved.SavedOwner
 import com.anpfuel.domain.routing.NavigationFix
@@ -174,7 +175,11 @@ class TripRecordingService : Service() {
         scope.launch {
             try {
                 val count = withContext(Dispatchers.IO) { recorder.onFix(fix, now) }
-                if (count != null && !ending) TripRecordingServiceState.update { it.copy(points = count) }
+                if (count != null && !ending) {
+                    TripRecordingServiceState.update { it.copy(points = count) }
+                    // Decided here, after the recorder released its lock: stopping takes that lock again.
+                    if (count >= SavedBounds.MAX_POINTS_PER_TRIP) finish(save = true, expectedId = null, full = true)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -188,7 +193,7 @@ class TripRecordingService : Service() {
         listener = null
     }
 
-    private fun finish(save: Boolean, expectedId: String?) {
+    private fun finish(save: Boolean, expectedId: String?, full: Boolean = false) {
         if (ending) return
         ending = true
         stopGps()
@@ -202,10 +207,24 @@ class TripRecordingService : Service() {
             } catch (_: Exception) {
                 return@launch fail("recording-failed")
             }
-            TripRecordingServiceState.update { TripRecordingUiState() }
-            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+            TripRecordingServiceState.update { TripRecordingUiState(error = if (full) FULL else null) }
+            runCatching {
+                // The driver did not ask for this end, so the notification stays and says why.
+                if (full) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, endedNotification())
+                stopForeground(if (full) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE)
+            }
             stopSelf()
         }
+    }
+
+    private fun endedNotification(): Notification {
+        val text = getString(R.string.map25_msg_recording_full, SavedBounds.MAX_POINTS_PER_TRIP)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            .setContentTitle(getString(R.string.map25_recording_channel))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .build()
     }
 
     private fun notification(): Notification {
@@ -239,6 +258,8 @@ class TripRecordingService : Service() {
         const val EXTRA_SAVE = "save"
         const val CHANNEL_ID = "trip-recording"
         const val NOTIFICATION_ID = 4202
+        /** Message code: the recording reached the point limit, ended by itself and was saved. */
+        const val FULL = "recording-full"
 
         private const val EXTRA_SCOPE = "recordingScope"
         private const val EXTRA_RECORDING_ID = "recordingId"

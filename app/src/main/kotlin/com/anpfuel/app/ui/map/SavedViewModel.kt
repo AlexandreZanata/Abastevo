@@ -26,6 +26,8 @@ data class SavedUiState(
     val places: List<SavedPlace> = emptyList(),
     val trips: List<TripSummary> = emptyList(),
     val recording: RecordingState? = null,
+    /** The recording was read while no service was recording: it waits for save or discard. */
+    val interrupted: Boolean = false,
     val favoriteStationIds: Set<String> = emptySet(),
     val message: String? = null,
     val pendingImportOwner: SavedOwner? = null,
@@ -80,6 +82,7 @@ class SavedViewModel @Inject constructor(
                 current.copy(
                     owner = overview.owner, loading = false, places = overview.places,
                     trips = overview.trips, recording = overview.recording,
+                    interrupted = overview.recording != null && !TripRecordingServiceState.state.value.active,
                     favoriteStationIds = overview.places.mapNotNull { it.stationId }.toSet(),
                 )
             }

@@ -20,6 +20,7 @@
     <string name="map25_record_stop_save">Arrêter et enregistrer</string>
     <string name="map25_record_discard">Abandonner</string>
     <string name="map25_recording_active">Enregistrement : %1$d points conservés</string>
+    <string name="map25_recording_interrupted">Enregistrement interrompu : %1$d points conservés. Enregistrez-le ou supprimez-le.</string>
     <string name="map25_recording_channel">Enregistrement de trajet</string>
     <string name="map25_recording_notification">Enregistrement d\'un trajet</string>
     <string name="map25_recording_stop">Arrêter</string>
@@ -32,6 +33,7 @@
     <string name="map25_msg_export_done">Fichier enregistré.</string>
     <string name="map25_msg_export_too_large">Ces éléments forment un fichier trop volumineux pour être réimporté. Exportez les trajets un par un.</string>
     <string name="map25_msg_recording_saved">Trajet enregistré.</string>
+    <string name="map25_msg_recording_full">L\'enregistrement s\'est arrêté à %1$d points, le maximum pour un trajet. Le trajet a été enregistré.</string>
     <string name="map25_msg_recording_discarded">Enregistrement abandonné.</string>
     <string name="map25_msg_quota">Limite atteinte (%1$d lieux, %2$d trajets). Supprimez d\'abord quelque chose ; rien n\'a été retiré automatiquement.</string>
     <string name="map25_msg_nothing_to_export">Rien à exporter.</string>

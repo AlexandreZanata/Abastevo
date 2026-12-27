@@ -54,8 +54,10 @@ precise foreground location, a visible notification and an explicit stop. Starti
 guidance never starts recording and recording never starts at boot or from a map
 view. Fixes follow the guidance quality policy (finite, accuracy <= 50 m, fresh).
 Points are appended to an owner-scoped local row; stopping saves a RECORDED_TRACK,
-discarding deletes it. Process death never restarts recording; an interrupted
-recording is offered for explicit save or discard. On Android the foreground
+discarding deletes it. At 10,000 points the Android recorder saves the trip, stops the
+GPS and says why, on the screen and in a notification that can be dismissed. Process
+death never restarts recording; an interrupted recording is shown as interrupted, never
+as active, and is offered for explicit save or discard. On Android the foreground
 service binds fixes and stop actions to the owner and recording ID accepted at
 start. Changing owner ends acquisition and leaves interrupted tracks available
 to their own owner. Recovery requires the same owner and ID shown on screen.

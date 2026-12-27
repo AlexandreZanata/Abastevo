@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.unit.dp
@@ -167,6 +168,19 @@ class SavedPlacesDeviceTest {
         compose.onNodeWithTag(tag).assertIsDisplayed().performClick()
         compose.waitUntil(5_000) { vm.ui.value.places.size == 99 }
         assertTrue(runBlocking { store.places(guest) }.none { it.id == last.id })
+    }
+
+    @Test fun aRecordingThatNoServiceContinuesIsNamedInterrupted() {
+        runBlocking {
+            store.startRecording(guest, "00000000-0000-4000-8000-00000000000a", "Passeio", 1)
+            store.appendRecording(guest, "00000000-0000-4000-8000-00000000000a", List(3) { TripPoint(GeoPoint(it.toLong(), 1)) })
+        }
+        compose.setContent { SavedScreen(onBack = {}, viewModel = vm) }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(text(R.string.map25_recording_interrupted, 3)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("saved-record-stop").performClick()
+        compose.waitUntil(5_000) { runBlocking { store.trips(guest) }.singleOrNull()?.pointCount == 3 }
     }
 
     @Test fun accountSwitchShowsOnlyThatOwnersItemsAndExportsOnlyTheirs() {

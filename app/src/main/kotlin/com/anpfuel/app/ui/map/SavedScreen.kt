@@ -55,6 +55,7 @@ private fun messageText(code: String?): String? = when (code) {
     "import-nothing-new" -> stringResource(R.string.map25_msg_import_nothing_new)
     "export-done" -> stringResource(R.string.map25_msg_export_done)
     "export-too-large" -> stringResource(R.string.map25_msg_export_too_large)
+    "recording-full" -> stringResource(R.string.map25_msg_recording_full, SavedBounds.MAX_POINTS_PER_TRIP)
     "recording-saved" -> stringResource(R.string.map25_msg_recording_saved)
     "recording-discarded" -> stringResource(R.string.map25_msg_recording_discarded)
     "place-quota", "trip-quota" -> stringResource(R.string.map25_msg_quota, SavedBounds.MAX_PLACES, SavedBounds.MAX_TRIPS)
@@ -165,7 +166,8 @@ fun SavedScreen(
                         modifier = Modifier.heightIn(min = 48.dp).testTag("saved-record-start"),
                     ) { Text(stringResource(R.string.map25_record_start)) }
                 } else {
-                    Text(stringResource(R.string.map25_recording_active, if (serviceState.active) serviceState.points else recording.pointCount), modifier = Modifier.testTag("saved-recording-state"))
+                    val stateText = if (ui.interrupted && !serviceState.active) R.string.map25_recording_interrupted else R.string.map25_recording_active
+                    Text(stringResource(stateText, if (serviceState.active) serviceState.points else recording.pointCount), modifier = Modifier.testTag("saved-recording-state"))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = {

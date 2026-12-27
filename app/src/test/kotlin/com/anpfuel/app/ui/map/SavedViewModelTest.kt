@@ -97,6 +97,23 @@ class SavedViewModelTest {
         assertEquals("owner-scope-changed", vm.ui.value.message)
     }
 
+    @Test fun `a recording that no service continues is shown as interrupted`() {
+        coEvery { list() } returns SavedOverview(owner, emptyList(), emptyList(), RecordingState("track", "Guest", 1, 40))
+        try {
+            TripRecordingServiceState.update { TripRecordingUiState(active = true, points = 40) }
+            vm.refresh()
+            assertFalse(vm.ui.value.interrupted)
+            TripRecordingServiceState.update { TripRecordingUiState() }
+            vm.refresh()
+            assertTrue(vm.ui.value.interrupted)
+            coEvery { list() } returns SavedOverview(owner, emptyList(), emptyList(), null)
+            vm.refresh()
+            assertFalse(vm.ui.value.interrupted)
+        } finally {
+            TripRecordingServiceState.update { TripRecordingUiState() }
+        }
+    }
+
     @Test fun `confirmation of a deleted import never crosses accounts`() {
         val bytes = byteArrayOf(3)
         coEvery { import(bytes, false) } throws SavedValidationException("deleted-records-present")

@@ -52,6 +52,7 @@ class SavedUseCasesTest {
         override suspend fun recording(owner: SavedOwner) = recordings[owner]?.let { RecordingState(it.first, it.second, 0, it.third.size) }.also { onRecordingRead() }
         override suspend fun appendRecording(owner: SavedOwner, id: String, points: List<TripPoint>): Int {
             val r = recordings[owner]?.takeIf { it.first == id } ?: throw SavedValidationException("recording-missing")
+            if (r.third.size + points.size > SavedBounds.MAX_POINTS_PER_TRIP) throw SavedValidationException("track-points-invalid")
             r.third += points; return r.third.size
         }
         override suspend fun finishRecording(owner: SavedOwner, id: String, save: Boolean, nowMillis: Long): SavedTrip? {
@@ -180,6 +181,19 @@ class SavedUseCasesTest {
         recorder.onFix(fix(-26.0), now)
         assertNull(recorder.stop(save = false))
         assertEquals(1, store.trips.size)
+    }
+
+    @Test fun `the recording reports its last possible point and can then be saved whole`() = runTest {
+        val recorder = TrackRecordingUseCase(store, owners, { 9 }, ::id)
+        assertTrue(recorder.start("Long"))
+        val recording = requireNotNull(recorder.state())
+        val before = SavedBounds.MAX_POINTS_PER_TRIP - 1
+        store.appendRecording(owners.current(), recording.id, List(before) { TripPoint(GeoPoint(it.toLong(), 1)) })
+        assertEquals(SavedBounds.MAX_POINTS_PER_TRIP, recorder.onFix(fix(-25.0), 10_000_000_000L))
+        assertNull(recorder.onFix(fix(-25.001), 10_000_000_000L))
+        val saved = requireNotNull(recorder.stop(save = true))
+        assertEquals(SavedBounds.MAX_POINTS_PER_TRIP, saved.points.size)
+        assertNull(recorder.state())
     }
 
     @Test fun `a recording follows its initial owner during fixes and stop`() = runTest {

@@ -20,6 +20,7 @@
     <string name="map25_record_stop_save">Остановить и сохранить</string>
     <string name="map25_record_discard">Отменить</string>
     <string name="map25_recording_active">Идёт запись: сохранено точек — %1$d</string>
+    <string name="map25_recording_interrupted">Запись прервана: сохранено точек — %1$d. Сохраните её или удалите.</string>
     <string name="map25_recording_channel">Запись поездки</string>
     <string name="map25_recording_notification">Идёт запись поездки</string>
     <string name="map25_recording_stop">Стоп</string>
@@ -32,6 +33,7 @@
     <string name="map25_msg_export_done">Файл сохранён.</string>
     <string name="map25_msg_export_too_large">Файл с этими записями слишком велик, чтобы импортировать его снова. Экспортируйте поездки по одной.</string>
     <string name="map25_msg_recording_saved">Поездка сохранена.</string>
+    <string name="map25_msg_recording_full">Запись завершилась: достигнут предел одной поездки, точек — %1$d. Поездка сохранена.</string>
     <string name="map25_msg_recording_discarded">Запись отменена.</string>
     <string name="map25_msg_quota">Достигнут лимит (мест: %1$d, поездок: %2$d). Сначала удалите что-нибудь; автоматически ничего не удаляется.</string>
     <string name="map25_msg_nothing_to_export">Нечего экспортировать.</string>
