@@ -32,6 +32,9 @@ Run from the repository root for SDK `dd882eb3e9c715dc`.
    availability for the actual generations and their dependencies. Reconcile
    the [maintainer decision](../architecture/sources/register.md#comaps-engine-decision)
    with the SDK hash, patches and ABIs. Reopen it if any of them changed.
+   `scripts/maps/test_engine_decision.py` compares the SHA-256 in the newest
+   decision with the vendored AAR in the quick verification. Only the
+   owner's recorded answer may change that hash.
 3. For the exact Play candidate, retain the AAB digest, application ID,
    version, signing verification and results for APKs derived from that AAB.
    Check the native libraries, notices, languages and 16 KB alignment in the
