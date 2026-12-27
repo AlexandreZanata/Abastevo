@@ -53,6 +53,18 @@ section even when the new heading cannot be joined.
 4. Download only missing or updated files.
 5. Parse and import in background (WorkManager, unmetered + charging optional).
 
+### Catalog verification
+
+B-BR-ANP-EVIDENCE-01. A saved listing can establish the visible and
+discoverable week counts. It cannot establish a live HTTP status, a request
+header or the time the listing was fetched. Record the network result
+separately and match the exact input bytes before comparing those results.
+
+BUC-ANP-EVIDENCE-01. Run the catalog test with a saved HTML file. Its
+Markdown report must identify the local input, show all three count checks
+and leave the HTTP result unmeasured even when every count passes. Preserve
+the existing discovery thresholds and keep the live device probes separate.
+
 ## File 1: Weekly Summary (`resumo_semanal_lpc`)
 
 **Size:** ~250–350 KB per week  
