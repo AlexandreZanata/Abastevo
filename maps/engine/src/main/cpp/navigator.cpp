@@ -134,7 +134,8 @@ Navigator::Projection Navigator::nearest(const Fix& f, double lower, double uppe
     // A late first fix can fall nearer the opposite carriageway and lock the
     // monotonic progress floor to the return. Only compare plausible positions.
     // The bridge sends 0 for an absent course and 360 for true north.
-    const bool acquiringWithCourse = !lastSnap_ && f.speed >= 1 && f.bearing != 0;
+    const bool hasMovingCourse = f.speed >= 1 && f.bearing != 0;
+    const bool acquiringWithCourse = !lastSnap_ && hasMovingCourse;
     const double uncertaintyRadius = std::min(f.accuracy, snapRadius(f.accuracy));
     std::optional<Projection> aligned;
     double score = std::numeric_limits<double>::infinity();
@@ -147,7 +148,7 @@ Navigator::Projection Navigator::nearest(const Fix& f, double lower, double uppe
     // the reported course agrees and the car had time to drive the entire leg.
     double reverseReach = 0;
     if (first != last && previous_ && previous_->nanos == lastSnap_ &&
-        f.nanos - lastSnap_ <= 15 * second && f.speed >= 1 &&
+        f.nanos - lastSnap_ <= 15 * second && hasMovingCourse &&
         std::abs(wrap(first->heading - f.bearing)) >= 135) {
         const auto from = previous_->position;
         const auto east = wrap(f.position.lon - from.lon) * std::cos((from.lat + f.position.lat) * radians / 2);

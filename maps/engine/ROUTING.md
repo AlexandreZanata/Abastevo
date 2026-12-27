@@ -28,8 +28,12 @@ leg aligned with a measured course over a conflicting return leg when both
 are within the reported uncertainty. Missing course, a stationary sample
 or a distinguishable road must not bias that choice. A due-north course
 is a measurement. Otherwise allow acquisition mid-route.
-Then search only the reachable part of
-the current directed path. Motionless jitter must not increase progress.
+Then search only the reachable part of the current directed path. On a
+retraced street, a reversal within snapping range of the outbound leg
+requires a measured course consistent with the displacement and enough
+time to cover the return. The matcher uses 360 for north and 0 for absent
+course on both acquisition and updates. Motionless jitter must not
+increase progress.
 Display distance is scaled to the preview length. Completion cannot go
 backwards. Rebind on a rebuilt route. Arrival remains the route engine's call.
 

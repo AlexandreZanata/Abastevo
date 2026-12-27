@@ -204,6 +204,22 @@ void retracedStreet() {
     assert(replay(4, 10, 270, 55).segment == 0);
     assert(replay(1, 5, 270).segment == 0);
 
+    // Movement north without a reported course cannot confirm a U-turn.
+    // The JNI bridge sends 0 for missing course and 360 for true north.
+    for (double bearing : {0.0, 360.0}) {
+        Navigator south;
+        assert(south.bind({point(0), point(0, -100), point(0)}, 200));
+        const auto outbound = south.update({point(0, -64), 2, 20, 180, second}, second);
+        assert(outbound && outbound->segment == 0 && close(outbound->traveled, 64));
+        const auto next = south.update({point(0, -58), 2, 20, bearing, 5 * second}, 5 * second);
+        assert(next && next->snapped);
+        if (bearing == 0) {
+            assert(next->segment == 0 && close(next->traveled, 64));
+        } else {
+            assert(next->segment == 1 && close(next->traveled, 142));
+        }
+    }
+
     // Parallel carriageways seven metres apart are distinct at two metre accuracy.
     Navigator divided;
     assert(divided.bind({point(0), point(100), point(100, 7), point(0, 7)}, 207));
