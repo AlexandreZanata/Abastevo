@@ -37,8 +37,14 @@ the middle is refused. It matches station names and
 registered names without accents or case. Up to five matching map pins for
 the selected service appear, exact matches first. The result list uses
 only current map data. It cannot verify assistant claims about opening
-hours, facilities, availability, or prices. Change the map area or filters
-if a pin is missing. Similar names can refer to different places.
+hours, facilities, availability, or prices. Similar names can refer to
+different places.
+
+The map loads only the pins nearest to its centre, so an empty list does not
+mean that the station does not exist. In that case the sheet offers the
+regular station search of the selected city. Only that tap sends the checked
+name, as typing it in the map search field would. The results open as a list
+even when one station matches, and the driver picks it.
 
 Only tapping a current match selects the existing pin by UUID and opens
 its station details. Review the address before requesting a route with the

@@ -60,6 +60,7 @@ class MapAssistantInstrumentedTest {
         val transfers = mutableListOf<Pair<AssistantTarget, String>>()
         val copies = mutableListOf<String>()
         val selections = mutableListOf<MapOverlayMarker>()
+        val citySearches = mutableListOf<String>()
         compose.setContent {
             AnpFuelTheme(darkTheme = false) {
                 MapAssistantSheet(
@@ -67,6 +68,7 @@ class MapAssistantInstrumentedTest {
                     onShare = { app, message -> transfers.add(app to message); false },
                     onCopy = { copies.add(it) },
                     onSelect = { selections.add(it) },
+                    onSearchCity = { citySearches.add(it) },
                     onDismiss = {},
                 )
             }
@@ -109,6 +111,11 @@ class MapAssistantInstrumentedTest {
         compose.onNodeWithTag("assistant-match-0").assertDoesNotExist()
         enterAndSearch("ABAST: Posto\nAurora")
         rejected.assertExists()
+        compose.onNodeWithTag("assistant-search-city").assertDoesNotExist()
+        enterAndSearch("ABAST: Posto Distante")
+        compose.runOnIdle { assertTrue(citySearches.isEmpty()) }
+        tap("assistant-search-city")
+        compose.runOnIdle { assertEquals(listOf("Posto Distante"), citySearches) }
         enterAndSearch("ABAST: Posto Aurora.\n")
         rejected.assertDoesNotExist()
         compose.onNodeWithTag("assistant-match-0").assertExists()

@@ -26,6 +26,7 @@
     <string name="map_assistant_lookup">読み込み済みの地点を検索</string>
     <string name="map_assistant_invalid">名称のみ、または ABAST: 施設名 の形式で80文字以内の1行で入力してください。リンクや座標は使用できません。</string>
     <string name="map_assistant_empty">見つかりません。名称、フィルター、地図の範囲を確認してください。</string>
+    <string name="map_assistant_search_city">市全体で検索</string>
     <string name="map_assistant_show">地図で見る</string>
     <string name="map_assistant_chatgpt">ChatGPT</string>
     <string name="map_assistant_gemini">Gemini</string>

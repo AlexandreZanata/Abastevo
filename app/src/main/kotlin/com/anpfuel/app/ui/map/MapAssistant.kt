@@ -83,6 +83,7 @@ internal fun GuidanceUiState.canAskAssistant() = !active && !starting && !arrive
 internal fun MapAssistantAction(
     discovery: MapDiscoveryViewModel,
     ui: MapDiscoveryUi,
+    onSearchCity: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val guidance by GuidanceServiceState.flow.collectAsState()
@@ -111,6 +112,12 @@ internal fun MapAssistantAction(
                     if (current() && discovery.ui.value.selectableByUuid[marker.uuid] == marker) {
                         open = false
                         discovery.onSelection(marker.uuid)
+                    }
+                },
+                onSearchCity = { name ->
+                    if (current()) {
+                        open = false
+                        onSearchCity(name)
                     }
                 },
                 onDismiss = { open = false },

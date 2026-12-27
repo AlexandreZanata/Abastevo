@@ -25,12 +25,16 @@ object MapAssistant {
     fun city(label: String, consent: Boolean): String? =
         label.takeIf { consent && it.length in 2..65 && cityLabel.matches(it) }
 
-    /** Null means malformed input. Empty means no matching pin on the loaded map. */
-    fun lookup(raw: String, service: MapService, pins: Sequence<AssistantPin>): List<String>? {
+    /** The place name in a reply, or null for malformed input. */
+    fun placeName(raw: String): String? {
         if (raw.length > MAX_REPLY_LENGTH) return null
         val name = raw.trim(' ').removePrefix("ABAST:").trim(' ')
-        if (!placeLabel.matches(name) || name.count(Char::isLetter) < 2) return null
-        val key = normalize(name)
+        return name.takeIf { placeLabel.matches(it) && it.count(Char::isLetter) >= 2 }
+    }
+
+    /** Null means malformed input. Empty means no matching pin on the loaded map. */
+    fun lookup(raw: String, service: MapService, pins: Sequence<AssistantPin>): List<String>? {
+        val key = normalize(placeName(raw) ?: return null)
         val exact = mutableListOf<String>()
         val partial = mutableListOf<String>()
         for (pin in pins) {

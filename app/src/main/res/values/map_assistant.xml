@@ -26,6 +26,7 @@
     <string name="map_assistant_lookup">Search loaded pins</string>
     <string name="map_assistant_invalid">Use only a name or ABAST: name on one line, up to 80 characters. No links or coordinates.</string>
     <string name="map_assistant_empty">No match on this map. Check the name, filters or map area.</string>
+    <string name="map_assistant_search_city">Search the whole city</string>
     <string name="map_assistant_show">Show on map</string>
     <string name="map_assistant_chatgpt">ChatGPT</string>
     <string name="map_assistant_gemini">Gemini</string>

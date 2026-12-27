@@ -26,6 +26,7 @@
     <string name="map_assistant_lookup">搜索已加载的地图标记</string>
     <string name="map_assistant_invalid">仅输入名称或 ABAST: 地点名称，限一行，最多 80 个字符。请勿输入链接或坐标。</string>
     <string name="map_assistant_empty">未找到匹配地点。请检查名称、筛选条件或地图范围。</string>
+    <string name="map_assistant_search_city">在全市搜索</string>
     <string name="map_assistant_show">在地图上查看</string>
     <string name="map_assistant_chatgpt">ChatGPT</string>
     <string name="map_assistant_gemini">Gemini</string>

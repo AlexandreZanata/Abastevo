@@ -283,6 +283,19 @@ fun MapScreen(
         requestOrigin = true
     }
 
+    fun searchStations(query: String, routeToOnlyMatch: Boolean) {
+        discovery?.onSearch(discUi?.municipalityCode ?: "4106902", query) { results ->
+            if (searchText.trim() == query.trim()) {
+                val marker = results.singleOrNull()?.takeIf { routeToOnlyMatch && it.canRouteByCoordinates }
+                if (marker != null && planner != null) {
+                    marker.stationRoutePoint()?.let { openPoint(it, stationUuid = marker.uuid) }
+                } else {
+                    showSearchResults = results.isNotEmpty()
+                }
+            }
+        }
+    }
+
     // Close what would reopen empty, or on an older route, now that the private part is gone.
     LaunchedEffect(planner) {
         if (planner == null) return@LaunchedEffect
@@ -568,7 +581,17 @@ fun MapScreen(
                     onSelectSource = viewModel::selectSource,
                     searchQuery = searchText,
                     assistantAction = if (discovery != null && discUi != null) {
-                        { MapAssistantAction(discovery = discovery, ui = discUi) }
+                        {
+                            MapAssistantAction(
+                                discovery = discovery,
+                                ui = discUi,
+                                // The driver picks the station even when only one matches: a suggestion never opens a route.
+                                onSearchCity = { name ->
+                                    searchText = name
+                                    searchStations(name, routeToOnlyMatch = false)
+                                },
+                            )
+                        }
                     } else null,
                     onSearchQueryChanged = { value ->
                         searchText = value
@@ -578,18 +601,7 @@ fun MapScreen(
                             showSearchResults = false
                         }
                     },
-                    onSearch = { query ->
-                        discovery?.onSearch(discUi?.municipalityCode ?: "4106902", query) { results ->
-                            if (searchText.trim() == query.trim()) {
-                                val marker = results.singleOrNull()?.takeIf { it.canRouteByCoordinates }
-                                if (marker != null && planner != null) {
-                                    marker.stationRoutePoint()?.let { openPoint(it, stationUuid = marker.uuid) }
-                                } else {
-                                    showSearchResults = results.isNotEmpty()
-                                }
-                            }
-                        }
-                    },
+                    onSearch = { query -> searchStations(query, routeToOnlyMatch = true) },
                     searching = discUi?.searching == true,
                     searchStatus = when {
                         discUi?.searchFailed == true -> stringResource(R.string.map_station_search_failed)

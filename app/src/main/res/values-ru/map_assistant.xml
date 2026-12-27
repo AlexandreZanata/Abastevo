@@ -26,6 +26,7 @@
     <string name="map_assistant_lookup">Искать среди точек на карте</string>
     <string name="map_assistant_invalid">Укажите название или ABAST: название в одной строке до 80 символов. Без ссылок и координат.</string>
     <string name="map_assistant_empty">Совпадений нет. Проверьте название, фильтры или область карты.</string>
+    <string name="map_assistant_search_city">Искать по всему городу</string>
     <string name="map_assistant_show">На карту</string>
     <string name="map_assistant_chatgpt">ChatGPT</string>
     <string name="map_assistant_gemini">Gemini</string>

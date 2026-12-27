@@ -64,6 +64,14 @@ class MapAssistantTest {
     }
 
     @Test
+    fun theCitySearchReceivesOnlyTheCheckedName() {
+        assertEquals("Posto Distante", MapAssistant.placeName(" ABAST: Posto Distante "))
+        for (bad in listOf("geo:0,0", "https://example.invalid", "00.123, -00.456", "Posto\nSol", "")) {
+            assertNull(MapAssistant.placeName(bad))
+        }
+    }
+
+    @Test
     fun boundedCandidatesKeepDistinctPinsEvenWhenTheirNamesMatch() {
         val pins = (1..20).asSequence().map { source.first().copy(uuid = it.toString()) }
         assertEquals(listOf("1", "2", "3", "4", "5"), MapAssistant.lookup("Posto", MapService.FUEL, pins))
