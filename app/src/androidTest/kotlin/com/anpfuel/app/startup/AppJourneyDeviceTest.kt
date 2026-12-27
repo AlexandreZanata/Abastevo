@@ -18,6 +18,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import com.anpfuel.app.debug.InstrumentedDbEntryPoint
+import dagger.hilt.android.EntryPointAccessors
 import com.anpfuel.app.MainActivity
 import com.anpfuel.app.R
 import com.anpfuel.app.support.InstrumentedAppDataSeeder
@@ -60,7 +62,14 @@ class AppJourneyDeviceTest {
     fun aReturningDriverReachesHomeAStationAndTheContributionWithoutNetwork() {
         val terms = TermsAcceptanceRule.accept(PublishedLegalDocuments.CURRENT, ticked = true, nowMillis = System.currentTimeMillis())
         check(TermsAcceptancePrefsStore(context).save(terms)) { "terms acceptance could not be seeded" }
-        runBlocking { InstrumentedAppDataSeeder.seedReturningUserWithStation(context, STATION) }
+        // Reproduce startup with a worker that has already opened the application's Room instance.
+        val database = EntryPointAccessors.fromApplication(context, InstrumentedDbEntryPoint::class.java).database()
+        runBlocking {
+            database.surveyWeekDao().count()
+            InstrumentedAppDataSeeder.seedReturningUserWithStation(context, STATION)
+            check(database.surveyWeekDao().count() == 1)
+            check(database.stationPriceDao().count() > 0)
+        }
 
         ActivityScenario.launch(MainActivity::class.java).use { app ->
             val back = { app.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
