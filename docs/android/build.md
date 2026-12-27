@@ -160,11 +160,12 @@ controls run with `python3 -m unittest discover -s scripts/android`.
 #### BUC-NAV-10 · Read the complete map notice offline
 
 With double-size text, open the credits and scroll to the attribution and
-source link. Locate the notice by its stable identifier. Only the loading
-message may delay the comparison. A missing node, read error or changed
-text must fail with its own diagnostic. Compare the entire notice, including
-whitespace, with the packaged file. Check that the layout reaches its end
-without overflow and that dismissal remains visible.
+source link. The complete notice must be present as soon as the dialog
+appears, including after closing and reopening it. Use the same vendor file
+for the compiled string and the packaged asset. Reject a missing or empty
+input at build time. Locate the notice by its stable identifier, compare
+all whitespace with the packaged file and check that the layout reaches
+its end without overflow. Keep dismissal visible throughout.
 
 ## Release build (signed)
 

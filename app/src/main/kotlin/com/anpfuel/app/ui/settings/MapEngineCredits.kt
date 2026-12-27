@@ -20,12 +20,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -34,11 +32,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.anpfuel.app.BuildConfig
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.components.SettingsRow
-import java.io.IOException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 // This immutable public tree contains the complete offer for SDK dd882eb3e9c7.
 internal const val MAP_ENGINE_SOURCE =
@@ -58,16 +54,6 @@ internal fun MapEngineCreditsRow() {
     )
     if (!open) return
 
-    val assets = LocalContext.current.assets
-    val notice by produceState<String?>(null, assets) {
-        value = withContext(Dispatchers.IO) {
-            try {
-                assets.open("licenses/CoMaps-NOTICE.txt").bufferedReader().use { it.readText() }
-            } catch (_: IOException) {
-                ""
-            }
-        }
-    }
     Dialog(
         onDismissRequest = { open = false },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -95,13 +81,8 @@ internal fun MapEngineCreditsRow() {
                     SelectionContainer {
                         Text(MAP_ENGINE_SOURCE, style = MaterialTheme.typography.bodySmall)
                     }
-                    val copy = notice
                     Text(
-                        when {
-                            copy == null -> stringResource(R.string.state_loading)
-                            copy.isBlank() -> stringResource(R.string.state_error_title)
-                            else -> copy
-                        },
+                        BuildConfig.COMAPS_NOTICE,
                         modifier = Modifier.padding(top = 16.dp).testTag("map-engine-notice"),
                         style = MaterialTheme.typography.bodySmall,
                     )

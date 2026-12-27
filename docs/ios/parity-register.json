@@ -23,7 +23,7 @@
         "AnpFuelShell/AppStateViewModel"
       ],
       "reviewed": {
-        "change": "8251a671a9ff",
+        "change": "4a161d3748b2",
         "as": "pending",
         "why": "Recover from invalid or unreadable preference fields at startup. Resolve language without replacing unrelated saved settings."
       }
@@ -361,7 +361,7 @@
       ],
       "acceptance": "Ranking, voto repetido, publicação própria e denúncia.",
       "reviewed": {
-        "change": "1f71b4b395be",
+        "change": "d5c0334aff3f",
         "as": "pending",
         "why": "Keep offline station feedback visible only to the signed-in author, including pending states and cancellation on account change."
       }
@@ -474,7 +474,7 @@
       ],
       "acceptance": "Paginação, busca, escopo regional e reconexão.",
       "reviewed": {
-        "change": "799077f405a3",
+        "change": "f08fffe37c24",
         "as": "pending",
         "why": "Refresh the forum when city, filters or membership change. Preserve the selected topic and edits, ignore superseded replies and validate municipality codes."
       }
@@ -598,7 +598,7 @@
       ],
       "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
       "reviewed": {
-        "change": "b7b407721505",
+        "change": "53e029e72eaf",
         "as": "pending",
         "why": "Distinguish same-named route search choices by locality when available. Verify that the selected point keeps its locality in the route editor."
       }
@@ -616,7 +616,7 @@
         "AnpFuelShell/NavigationCoordinator"
       ],
       "reviewed": {
-        "change": "23a3f6706b24",
+        "change": "f5b90a325115",
         "as": "pending",
         "why": "Match stale-signal, reroute and speech interruption behavior with native iPhone guidance. Verify the current turn at intersections, drop late updates after stop or replacement and recheck the owner before publishing. At shared vertices take the outgoing edge without turning early or changing the stationary lock."
       }
@@ -638,7 +638,7 @@
       ],
       "acceptance": "Apple Maps com região baixada, em modo avião.",
       "reviewed": {
-        "change": "a2561d254d7e",
+        "change": "ef74d3058694",
         "as": "not for iOS",
         "why": "The Android map download screen follows WorkManager, Room and verified CoMaps publication. Apple Maps manages native region storage and activation on iOS."
       }
@@ -858,7 +858,7 @@
       ],
       "acceptance": "Turno manual, perda de sinal, tela bloqueada e parada.",
       "reviewed": {
-        "change": "de9a4dae7fbf",
+        "change": "baf9ae7a23d9",
         "as": "pending",
         "why": "Add the local take-home estimate editor, shift start date, goal progress, break-even rate and explicit save and clear controls."
       }
@@ -1026,7 +1026,7 @@
       ],
       "acceptance": "Tema, idioma do sistema, rede, retenção e limpeza.",
       "reviewed": {
-        "change": "f89f03f3439b",
+        "change": "03a6a4368cf4",
         "as": "pending",
         "why": "Keep the map engine, applicable license, upstream notice, data credit and corresponding sources readable offline under About. Match the source offer to the exact renderer in use."
       }
@@ -1116,7 +1116,7 @@
       ],
       "acceptance": "Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta.",
       "reviewed": {
-        "change": "f30d0490dbee",
+        "change": "39cb99e21a24",
         "as": "pending",
         "why": "Schedule one price alert evaluation after a successful week change, including activation of a saved summary. A station-only update must not announce a new weekly import."
       }
@@ -1689,7 +1689,7 @@
         "DriverRankingActions"
       ],
       "reviewed": {
-        "change": "f6c3519ed83a",
+        "change": "449e0cd801ee",
         "as": "pending",
         "why": "Require the current delivery attempt when recording a final result. Keep each retry idempotent and scoped to the original account."
       }

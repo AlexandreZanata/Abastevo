@@ -39,10 +39,11 @@ class MapEngineCreditsTest {
             }
         }
         compose.onNodeWithTag("map-engine-credits").assertIsDisplayed().performClick()
+        val message = compose.onNodeWithTag("map-engine-notice", useUnmergedTree = true)
+        message.assertTextEquals(notice)
         compose.onNodeWithText(activity.getString(R.string.map_attribution)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(MAP_ENGINE_SOURCE).performScrollTo().assertIsDisplayed()
         val loading = activity.getString(R.string.state_loading)
-        val message = compose.onNodeWithTag("map-engine-notice", useUnmergedTree = true)
         message.performScrollTo()
         compose.waitUntil(10_000) {
             message.fetchSemanticsNode().config[SemanticsProperties.Text].single().text != loading
@@ -53,6 +54,11 @@ class MapEngineCreditsTest {
         val layout = layouts.single()
         assertFalse("The notice overflows its layout", layout.hasVisualOverflow)
         assertEquals(notice.length, layout.getLineEnd(layout.lineCount - 1))
+        compose.onNodeWithText(activity.getString(R.string.action_dismiss)).assertIsDisplayed().performClick()
+        message.assertDoesNotExist()
+
+        compose.onNodeWithTag("map-engine-credits").performClick()
+        message.assertTextEquals(notice).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(activity.getString(R.string.action_dismiss)).assertIsDisplayed().performClick()
         message.assertDoesNotExist()
     }
