@@ -638,9 +638,9 @@
       ],
       "acceptance": "Apple Maps com região baixada, em modo avião.",
       "reviewed": {
-        "change": "4070e28bccaf",
+        "change": "a2561d254d7e",
         "as": "not for iOS",
-        "why": "Android serializes native CoMaps package activation with startup. Apple Maps owns its storage and lifecycle."
+        "why": "The Android map download screen follows WorkManager, Room and verified CoMaps publication. Apple Maps manages native region storage and activation on iOS."
       }
     },
     "saved-places": {

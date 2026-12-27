@@ -388,6 +388,18 @@ WHEN the download is interrupted or its digest/signature fails
 THEN the partial file is not activated, the previous generation remains usable,
 and the user can resume/retry or roll back explicitly.
 
+#### Download activation
+
+- **B-BR-MAP-DL-ACTIVATION-01** — Downloaded packages can be ready while
+  verification, backup, publication or a scheduled retry is still in progress.
+  Observe the unique generation work through completion. Confirm success only
+  when the requested generation is active and its native files are published.
+  A previous active row alone cannot confirm a repair.
+- **BUC-MAP-DL-ACTIVATION-01** — When updating a running map, the driver
+  can wait through a delayed activation without starting another download,
+  or cancel. A terminal failure or incomplete publication offers a retry.
+  Show localized explanations instead of internal error identifiers.
+
 #### Download progress
 
 - **B-BR-MAP-DL-PROGRESS-01** — While a package streams, its stored

@@ -514,6 +514,7 @@ class MapPriceConditionReviewTest {
             }
             val downloadsVm = MapDownloadsViewModel(cfg, dist, repo, store, object : MapWorkControl {
                 override suspend fun enqueue(generation: String, requireUnmetered: Boolean) = Unit
+                override suspend fun awaitSuccess(generation: String) = error("Unexpected download")
                 override fun cancel(generation: String) = Unit
             }, object : com.anpfuel.domain.repository.UserPreferencesRepository {
                 override suspend fun getPreferences() = com.anpfuel.domain.model.UserPreferences()
