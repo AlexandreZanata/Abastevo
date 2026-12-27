@@ -584,7 +584,10 @@
     <string name="map_region_not_now">Nicht jetzt</string>
     <string name="map_downloads_region">Region: %1$s</string>
     <string name="map_region_unknown">Öffne eine Stadt auf der Karte, um die Kartenregion zum Herunterladen zu wählen.</string>
-    <string name="map_attribution">© OpenStreetMap-Mitwirkende</string>
+    <string name="map_attribution">© OpenStreetMap-Mitwirkende (ODbL)</string>
+    <string name="map_engine_credits">Kartenmodul CoMaps</string>
+    <string name="map_engine_license">Von Abastevo angepasst · Apache-Lizenz 2.0</string>
+    <string name="map_engine_source">Quellcode und Änderungen</string>
     <string name="map_search_hint">Stationen suchen…</string>
     <string name="map_filter_service">Dienst</string>
     <string name="map_filter_fuel">Kraftstoff</string>

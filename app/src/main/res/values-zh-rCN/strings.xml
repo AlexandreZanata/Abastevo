@@ -584,7 +584,10 @@
     <string name="map_region_not_now">暂不</string>
     <string name="map_downloads_region">地区：%1$s</string>
     <string name="map_region_unknown">请在地图上打开一个城市，以选择要下载的地图地区。</string>
-    <string name="map_attribution">© OpenStreetMap 贡献者</string>
+    <string name="map_attribution">© OpenStreetMap 贡献者 (ODbL)</string>
+    <string name="map_engine_credits">CoMaps 地图引擎</string>
+    <string name="map_engine_license">由 Abastevo 修改 · Apache 许可证 2.0</string>
+    <string name="map_engine_source">源代码和修改内容</string>
     <string name="map_search_hint">搜索站点…</string>
     <string name="map_filter_service">服务</string>
     <string name="map_filter_fuel">燃油</string>

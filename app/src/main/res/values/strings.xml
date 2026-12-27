@@ -40,7 +40,10 @@
     <string name="map_region_not_now">Not now</string>
     <string name="map_downloads_region">Region: %1$s</string>
     <string name="map_region_unknown">Open a city on the map to choose which map region to download.</string>
-    <string name="map_attribution">© OpenStreetMap contributors</string>
+    <string name="map_attribution">© OpenStreetMap contributors (ODbL)</string>
+    <string name="map_engine_credits">CoMaps map engine</string>
+    <string name="map_engine_license">Modified by Abastevo · Apache License 2.0</string>
+    <string name="map_engine_source">Source code and changes</string>
     <string name="map_search_hint">Search stations…</string>
     <string name="map_filter_service">Service</string>
     <string name="map_filter_fuel">Fuel</string>

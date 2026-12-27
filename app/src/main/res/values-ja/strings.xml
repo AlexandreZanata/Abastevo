@@ -584,7 +584,10 @@
     <string name="map_region_not_now">今はしない</string>
     <string name="map_downloads_region">地域: %1$s</string>
     <string name="map_region_unknown">ダウンロードする地図の地域を選ぶには、地図で都市を開いてください。</string>
-    <string name="map_attribution">© OpenStreetMap 投稿者</string>
+    <string name="map_attribution">© OpenStreetMap 投稿者 (ODbL)</string>
+    <string name="map_engine_credits">CoMaps 地図エンジン</string>
+    <string name="map_engine_license">Abastevo が改変 · Apache ライセンス 2.0</string>
+    <string name="map_engine_source">ソースコードと変更点</string>
     <string name="map_search_hint">スタンドを検索…</string>
     <string name="map_filter_service">サービス</string>
     <string name="map_filter_fuel">燃料</string>

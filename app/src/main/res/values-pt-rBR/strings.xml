@@ -40,7 +40,10 @@
     <string name="map_region_not_now">Agora não</string>
     <string name="map_downloads_region">Região: %1$s</string>
     <string name="map_region_unknown">Abra uma cidade no mapa para escolher a região do mapa a baixar.</string>
-    <string name="map_attribution">© Colaboradores do OpenStreetMap</string>
+    <string name="map_attribution">© Colaboradores do OpenStreetMap (ODbL)</string>
+    <string name="map_engine_credits">Motor de mapas CoMaps</string>
+    <string name="map_engine_license">Adaptado pelo Abastevo · Licença Apache 2.0</string>
+    <string name="map_engine_source">Código-fonte e alterações</string>
     <string name="map_search_hint">Buscar postos…</string>
     <string name="map_filter_service">Serviço</string>
     <string name="map_filter_fuel">Combustível</string>

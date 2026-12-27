@@ -584,7 +584,10 @@
     <string name="map_region_not_now">Не сейчас</string>
     <string name="map_downloads_region">Регион: %1$s</string>
     <string name="map_region_unknown">Откройте город на карте, чтобы выбрать регион карты для загрузки.</string>
-    <string name="map_attribution">© Участники OpenStreetMap</string>
+    <string name="map_attribution">© Участники OpenStreetMap (ODbL)</string>
+    <string name="map_engine_credits">Картографический движок CoMaps</string>
+    <string name="map_engine_license">Адаптировано Abastevo · Лицензия Apache 2.0</string>
+    <string name="map_engine_source">Исходный код и изменения</string>
     <string name="map_search_hint">Поиск станций…</string>
     <string name="map_filter_service">Услуга</string>
     <string name="map_filter_fuel">Топливо</string>
