@@ -190,7 +190,13 @@ class NativeRouteViewModel @Inject constructor(
         if(index !in list.indices || other !in list.indices) return
         invalidate();val item=list.removeAt(index);list.add(other,item);state.update { it.copy(stops=list) };persist()
     }
-    fun avoidance(option:RoadAvoidance) { invalidate();state.update { it.copy(avoid=if(option in it.avoid) it.avoid-option else it.avoid+option) };persist() }
+    fun avoidance(option:RoadAvoidance) {
+        // The chips show the restrictions on screen, which can be those of a comparison.
+        val shown = state.value.avoid
+        invalidate()
+        state.update { it.copy(avoid = if (option in shown) shown - option else shown + option) }
+        persist()
+    }
     fun search(context:Context, query:String) {
         stopSearch(); val token=searchGeneration
         if(query.trim().length !in 2..256) { state.update { it.copy(results=emptyList(),searching=false) };return }
@@ -248,7 +254,6 @@ class NativeRouteViewModel @Inject constructor(
                         state.update {
                             it.copy(building = false, preview = preview, error = null, missingMaps = emptyList(), suggestedRoute = suggested)
                         }
-                        if (previous != null) persist()
                     }
                 }
                 is NativeRouteResult.Failed -> {
@@ -306,7 +311,7 @@ class NativeRouteViewModel @Inject constructor(
             it.copy(
                 building = false, findingOrigin = false, preview = null, error = null, missingMaps = emptyList(),
                 checkingEntrance = keepEntrance && it.checkingEntrance,
-                avoid = if (it.preview == null) it.previousRoute?.avoid ?: it.avoid else it.avoid,
+                avoid = it.previousRoute?.avoid ?: it.avoid,
                 previousRoute = null, suggestedRoute = null,
             )
         }

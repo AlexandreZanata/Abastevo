@@ -73,6 +73,55 @@ class NativeRouteViewModelTest {
         assertEquals(setOf(RoadAvoidance.TOLL), vm.ui.value.avoid)
         vm.cancel()
     }
+    /** A planner whose engine answers only when the test calls the last entry of [callbacks]. */
+    private inner class Planner(val saved: SavedStateHandle = SavedStateHandle()) {
+        val engine = mockk<MapEngine>(relaxed = true)
+        val requests = mutableListOf<NativeRouteRequest>()
+        val callbacks = mutableListOf<(NativeRouteResult) -> Unit>()
+        init {
+            every { engine.buildRoute(capture(requests), any()) } answers {
+                callbacks += secondArg<(NativeRouteResult) -> Unit>()
+                true
+            }
+        }
+        val vm = NativeRouteViewModel(engine, saved)
+        fun ready() = callbacks.last()(NativeRouteResult.Ready(preview))
+        fun recreated() = NativeRouteViewModel(engine, saved).ui.value
+    }
+    private fun comparing(): Planner = Planner().apply {
+        vm.restorePlan(listOf(start, end), setOf(RoadAvoidance.TOLL))
+        vm.build("pt")
+        ready()
+        vm.compareRoute("pt")
+    }
+
+    @Test fun `a finished comparison never becomes the choice of the driver`() = runTest {
+        val planner = comparing()
+        planner.ready()
+        assertEquals(setOf(RoadAvoidance.TOLL, RoadAvoidance.MOTORWAY), planner.vm.ui.value.avoid)
+        assertEquals(setOf(RoadAvoidance.TOLL), planner.recreated().avoid)
+        planner.vm.prepareDestination(end)
+        assertEquals(setOf(RoadAvoidance.TOLL), planner.vm.ui.value.avoid)
+        planner.vm.buildFromCurrentLocation("pt") { start }
+        runCurrent()
+        assertEquals(setOf(RoadAvoidance.TOLL), planner.requests.last().avoid)
+        planner.vm.cancel()
+        assertEquals(setOf(RoadAvoidance.TOLL), planner.vm.ui.value.avoid)
+    }
+
+    @Test fun `each restriction chip changes what it shows beside a comparison`() = runTest {
+        val shown = setOf(RoadAvoidance.TOLL, RoadAvoidance.MOTORWAY)
+        for (option in RoadAvoidance.entries) {
+            val planner = comparing()
+            planner.ready()
+            planner.vm.avoidance(option)
+            val expected = if (option in shown) shown - option else shown + option
+            assertEquals(expected, planner.vm.ui.value.avoid, "$option")
+            assertEquals(expected, planner.recreated().avoid, "$option")
+            planner.vm.cancel()
+        }
+    }
+
     private val dispatcher=StandardTestDispatcher()
     private val start=RoutePoint(-25.43,-49.27,"Origin")
     private val end=RoutePoint(-25.42,-49.26,"Destination")

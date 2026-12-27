@@ -268,6 +268,10 @@ Show the previous estimate alongside the active option. Rank only complete
 offline previews by time then length. Never infer that a requested avoidance
 guarantees free passage. A failed comparison offers the original request for
 a fresh build. Do not let a prior preview start a different route.
+The added avoidance belongs to the comparison, not to the driver: never save
+it, and drop it when the comparison ends, also when both routes are ready.
+Only a tap on a restriction chip changes the driver's choice, starting from
+the restrictions shown on screen.
 
 B-BR-MAP23-07. Suspend the ETA, matched-road flag and both turns together
 when the provider goes quiet, the sample is unreliable or a route is being
