@@ -51,6 +51,19 @@ class MapRouteTargetTest {
         assertNull(ui.copy(destination = RoutePoint(91.0, 3.0, "Bad")).externalStationUri())
     }
 
+    @Test fun `a saved plan name keeps both ends inside the limit`() {
+        assertEquals("Route plan Home → Work", routePlanName("Route plan", "Home", "Work"))
+        val long = "Rua das Palmeiras Imperiais, ".repeat(6)
+        val work = "Avenida Central · Vila Norte"
+        val name = routePlanName("Plano de rota", long, work)
+        assertEquals(120, name.length)
+        assertEquals(true, name.startsWith("Plano de rota Rua das Palmeiras") && name.endsWith("… → $work"))
+        val swapped = routePlanName("Plano de rota", work, long)
+        assertEquals(true, swapped.length <= 120 && swapped.startsWith("Plano de rota $work → Rua das") && swapped.endsWith("…"))
+        val both = routePlanName("Plano de rota", long, long).removePrefix("Plano de rota ").split(" → ")
+        assertEquals(true, both.all { it.length in 48..52 && it.endsWith("…") }, both.toString())
+    }
+
     @Test fun `only native routing data failures or missing regions suggest a map download`() {
         assertEquals(true, NativeRouteUi(error = "native-9", missingMaps = listOf("Region")).offerDownloads)
         assertEquals(false, NativeRouteUi(error = "no-permission").offerDownloads)
