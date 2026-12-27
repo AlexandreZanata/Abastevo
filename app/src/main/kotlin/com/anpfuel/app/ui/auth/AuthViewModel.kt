@@ -154,6 +154,14 @@ class AuthViewModel @Inject constructor(
     private var online = false
     private var signOutTurn = 0
 
+    /** B-BR-AUTH-START-01: the first account snapshot must be able to clear every prompt immediately. */
+    private val _deletionQuestion = MutableStateFlow<DeletionQuestion?>(null)
+    internal val deletionQuestion = _deletionQuestion.asStateFlow()
+    private var walletJob: Job? = null
+    private val _coinsToErase = MutableStateFlow(false)
+    /** The deletion also ends an Abastevo Coins wallet, and says so before the person confirms. */
+    val coinsToErase = _coinsToErase.asStateFlow()
+
     private var refreshGeneration = 0
     private var resendJob: Job? = null
     private var resumeAfterFreshProof: AuthStep? = null
@@ -162,6 +170,7 @@ class AuthViewModel @Inject constructor(
 
     private suspend fun <T> onIo(block: suspend () -> T): T = withContext(ioDispatcher) { block() }
 
+    // BUC-AUTH-START-01: an empty local account can resolve before construction returns.
     init {
         refreshAccount()
         network?.let { source ->
@@ -682,13 +691,6 @@ class AuthViewModel @Inject constructor(
 
     /** A prompt survives rotation in this view model. Dismissal consumes its identity, including late callbacks. */
     internal class DeletionQuestion(val accountId: String)
-
-    private val _deletionQuestion = MutableStateFlow<DeletionQuestion?>(null)
-    internal val deletionQuestion = _deletionQuestion.asStateFlow()
-    private var walletJob: Job? = null
-    private val _coinsToErase = MutableStateFlow(false)
-    /** The deletion also ends an Abastevo Coins wallet, and says so before the person confirms. */
-    val coinsToErase = _coinsToErase.asStateFlow()
 
     internal fun onDeletionAsked(owner: String?) {
         val state = _uiState.value
