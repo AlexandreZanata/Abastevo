@@ -8,7 +8,17 @@ class NavigationFix(
     val latitude: Double, val longitude: Double, val accuracyMeters: Float,
     val timeMillis: Long, val elapsedRealtimeNanos: Long,
     val altitudeMeters: Double = 0.0, val speedMetersPerSecond: Float = 0f, val bearingDegrees: Float = 0f,
-)
+    val hasBearing: Boolean = bearingDegrees != 0f,
+) {
+    /** The matcher reserves zero for unavailable course. Keep raw sensor values for the SDK. */
+    val matchingCourseDegrees: Double
+        get() = when {
+            !hasBearing -> 0.0
+            bearingDegrees == 0f -> 360.0
+            else -> bearingDegrees.toDouble()
+        }
+}
+
 object NavigationFixPolicy {
     private const val MAX_SPEED_MPS = 90.0
     const val MAX_AGE_NANOS = 15_000_000_000L

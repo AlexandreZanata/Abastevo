@@ -212,6 +212,53 @@ void retracedStreet() {
     assert(opposite && opposite->segment == 2 && close(opposite->traveled, 137));
 }
 
+// B-BR-NAV-02: acquisition can happen after leaving the origin's snap radius.
+// A noisy fix between opposing carriageways must not lock progress to the return.
+void firstMovingFixPrefersEarlierParallelPassageWithMatchingCourse() {
+    const std::vector<Point> road{point(0), point(500), point(500, 6), point(0, 6)};
+    Navigator n;
+    assert(n.bind(road, 1006));
+    for (int i = 0; i < 6; ++i) {
+        const auto time = (i + 1) * second;
+        const auto east = 17 + 10 * i;
+        const auto f = n.update({point(east, i == 0 ? 5 : 0), 7, 10, 90, time}, time);
+        assert(f && f->snapped && !f->offRoute && f->segment == 0);
+        assert(close(f->traveled, east) && close(f->bearing, 90));
+        assert(f->camera.lon > f->position.lon && f->percent < 7);
+    }
+
+    // Only ambiguous, opposite passages are candidates. Respect a real return,
+    // a distinguishable carriageway, and the snap limit even at poor accuracy.
+    auto acquire = [&](double accuracy, double speed, double bearing) {
+        assert(n.bind(road, 1006));
+        const auto f = n.update({point(17, 5), accuracy, speed, bearing, second}, second);
+        assert(f && f->snapped);
+        return *f;
+    };
+    assert(acquire(7, 10, 270).segment == 2);
+    assert(acquire(2, 10, 90).segment == 2);
+    assert(acquire(7, 0, 90).segment == 2);
+    assert(acquire(7, 0.9, 90).segment == 2);
+    assert(n.bind({point(0), point(500), point(500, 45), point(0, 45)}, 1045));
+    const auto far = n.update({point(60, 44), 50, 10, 90, second}, second);
+    assert(far && far->snapped && far->segment == 2);
+
+    // A crossing is not an opposing carriageway. Use the outgoing edge at the junction.
+    assert(n.bind({point(0), point(500), point(500, 5), point(17, 5), point(17, -100)}, 1093));
+    const auto junction = n.update({point(17, 5), 7, 10, 90, second}, second);
+    assert(junction && junction->snapped && junction->segment == 3 && close(junction->bearing, 180));
+
+    // The Android bridge reserves zero for missing course and encodes true
+    // north as 360. A missing heading must never be interpreted as north.
+    for (double bearing : {0.0, 360.0, 359.0, 1.0}) {
+        assert(n.bind({point(0), point(0, 500), point(6, 500), point(6)}, 1006));
+        const auto f = n.update({point(5, 17), 7, 10, bearing, second}, second);
+        assert(f && f->snapped);
+        assert(f->segment == (bearing == 0 ? 2 : 0));
+        assert(close(f->bearing, bearing == 0 ? 180 : 0));
+    }
+}
+
 void benchmark() {
     Navigator n;
     std::vector<Point> road;
@@ -241,6 +288,7 @@ int main(int argc, char**) {
     stationaryCar();
     cameraBands();
     retracedStreet();
+    firstMovingFixPrefersEarlierParallelPassageWithMatchingCourse();
     if (argc > 1) benchmark();
     std::cout << "Road navigation contracts passed\n";
 }

@@ -228,7 +228,7 @@ class ComapsMapEngine(
         val surface = ++surfaceGeneration
         return MapViewHelper.create(context, checkNotNull(organicMaps).locationHelper, {
             lastViewport?.let { vp ->
-                if (initialized) {
+                if (initialized && surface == surfaceGeneration && !guiding) {
                     cameraEpoch++
                     cameraKeeper.ask(vp)
                 }
@@ -361,7 +361,7 @@ class ComapsMapEngine(
             if (it.zoom in 1..20) it else it.copy(zoom = lastViewport?.zoom ?: 13)
         }
         // While a camera is owed, the engine's report is neither believed nor kept.
-        val believed = cameraKeeper.believe(shown)?.also { lastViewport = it }
+        val believed = cameraKeeper.believe(shown)?.also { if (!guiding) lastViewport = it }
         return believed ?: lastViewport ?: currentCenter()?.let { MapCamera(it.latitude, it.longitude, 13) }
     }
 

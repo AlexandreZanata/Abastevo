@@ -53,7 +53,7 @@ class DynamicRoadNavigator : AutoCloseable {
         if (!isBound || !NavigationFixPolicy.accepts(fix, nowNanos)) return null
         val accepted = NavigationJni.advance(
             handle, fix.latitude, fix.longitude, fix.accuracyMeters.toDouble(),
-            fix.speedMetersPerSecond.toDouble(), fix.bearingDegrees.toDouble(),
+            fix.speedMetersPerSecond.toDouble(), fix.matchingCourseDegrees,
             fix.elapsedRealtimeNanos, nowNanos, output,
         )
         return if (accepted) RoadGuidance(output) else null

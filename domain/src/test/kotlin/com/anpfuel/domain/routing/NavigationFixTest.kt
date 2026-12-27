@@ -18,6 +18,17 @@ class NavigationFixTest {
         assertFalse(fix().toString().contains("25.43"))
     }
 
+    @Test fun northAndAnUnavailableCourseAreDistinctForMatchingOnly() {
+        val north = NavigationFix(0.0, 0.0, 5f, 1L, now, bearingDegrees = 0f, hasBearing = true)
+        val missing = NavigationFix(0.0, 0.0, 5f, 1L, now)
+        val east = NavigationFix(0.0, 0.0, 5f, 1L, now, bearingDegrees = 90f)
+        assertEquals(0f, north.bearingDegrees)
+        assertEquals(360.0, north.matchingCourseDegrees)
+        assertEquals(0.0, missing.matchingCourseDegrees)
+        assertEquals(90.0, east.matchingCourseDegrees)
+        assertTrue(NavigationFixPolicy.acceptsGuidance(north, now, null))
+    }
+
     @Test fun guidanceKeepsTheSamePhysicalBoundsWithOrWithoutNativeMatching() {
         fun sample(lon: Double, t: Long, speed: Float = 0f) =
             NavigationFix(0.0, lon, 5f, 1L, t, speedMetersPerSecond = speed)

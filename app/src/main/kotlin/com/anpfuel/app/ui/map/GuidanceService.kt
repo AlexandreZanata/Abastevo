@@ -357,6 +357,7 @@ class GuidanceService : Service() {
             altitudeMeters = if (location.hasAltitude()) location.altitude else 0.0,
             speedMetersPerSecond = if (location.hasSpeed()) location.speed else 0f,
             bearingDegrees = if (location.hasBearing()) location.bearing else 0f,
+            hasBearing = location.hasBearing(),
         )
         // accept() checks the owner before validating the sample and releases
         // all resources synchronously if the session no longer matches.

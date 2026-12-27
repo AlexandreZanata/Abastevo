@@ -23,7 +23,12 @@ timestamps, speeds above 90 m/s and displacements above 90 m/s plus both
 accuracy radii and 5 m of slack. Rejected samples must leave the position and progress intact.
 If the first usable fix is within snapping range of the origin, prefer the
 departure corridor (two snap radii) over later visits to the same street.
-Otherwise allow acquisition mid-route. Then search only the reachable part of
+For a moving first fix shared by two close parallel legs, prefer the earlier
+leg aligned with a measured course over a conflicting return leg when both
+are within the reported uncertainty. Missing course, a stationary sample
+or a distinguishable road must not bias that choice. A due-north course
+is a measurement. Otherwise allow acquisition mid-route.
+Then search only the reachable part of
 the current directed path. Motionless jitter must not increase progress.
 Display distance is scaled to the preview length. Completion cannot go
 backwards. Rebind on a rebuilt route. Arrival remains the route engine's call.
@@ -36,7 +41,9 @@ SDK updates over at least two seconds confirm OnRoute, resume the native
 instructions and progress. A native detour always takes precedence. Smooth heading around true north and adapt guidance framing to
 speed. Look ahead along the road up to the last vertex. Keep all fixes and
 geometry in memory only. Clear on cancellation, replacement and teardown.
-Never log or persist a route or a fix.
+Never log or persist a route or a fix. While guiding, polling, a late
+recenter callback, backgrounding and surface recreation must leave the
+saved browsing camera untouched. Resume browsing updates after guidance.
 
 ## BUC-NAV-01 · Acceptance
 

@@ -131,6 +131,12 @@ const Navigator::Segment& Navigator::at(double along) const {
 
 Navigator::Projection Navigator::nearest(const Fix& f, double lower, double upper) const {
     Projection best{};
+    // A late first fix can fall nearer the opposite carriageway and lock the
+    // monotonic progress floor to the return. Only compare plausible positions.
+    // The bridge sends 0 for an absent course and 360 for true north.
+    const bool acquiringWithCourse = !lastSnap_ && f.speed >= 1 && f.bearing != 0;
+    const double uncertaintyRadius = std::min(f.accuracy, snapRadius(f.accuracy));
+    std::optional<Projection> aligned;
     double score = std::numeric_limits<double>::infinity();
     // Consecutive occurrences are distinct even if the path retraces itself.
     // The cumulative length index makes normal updates logarithmic plus a short window.
@@ -164,6 +170,11 @@ Navigator::Projection Navigator::nearest(const Fix& f, double lower, double uppe
         const double t = local / s->length;
         const double lateral = std::hypot(x - t * dx, y - t * dy);
         const double along = std::clamp(s->prefix + local, lower, upper);
+        if (acquiringWithCourse && lateral <= uncertaintyRadius &&
+            (!aligned || lateral + 1e-6 < aligned->lateral) &&
+            std::abs(wrap(s->heading - f.bearing)) <= 45) {
+            aligned = Projection{along, lateral};
+        }
         double penalty = lastSnap_ ? std::min(8.0, 0.08 * (along - lower)) : 0.0;
         if (lastSnap_ && s != first && score <= snapRadius(f.accuracy) &&
             std::abs(wrap(first->heading - s->heading)) >= 165 &&
@@ -180,6 +191,15 @@ Navigator::Projection Navigator::nearest(const Fix& f, double lower, double uppe
             best = {along, lateral};
             score = lateral + penalty;
         }
+    }
+    if (aligned && aligned->along < best.along && best.lateral <= uncertaintyRadius) {
+        // At a shared vertex at() chooses the outgoing edge. Check that exact
+        // course before overriding the geometric match, including at turns.
+        const auto earlier = at(aligned->along).heading;
+        const auto later = at(best.along).heading;
+        if (std::abs(wrap(later - earlier)) >= 165 &&
+            std::abs(wrap(later - f.bearing)) >= 135 &&
+            std::abs(wrap(earlier - f.bearing)) <= 45) return *aligned;
     }
     return best;
 }

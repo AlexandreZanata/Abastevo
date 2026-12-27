@@ -131,7 +131,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun onRecenter() {
-        if (disposed) return
+        if (disposed || engine.isGuiding()) return
         if (!_state.value.hasLocationPermission) {
             _state.update { it.copy(recenterError = "no-permission") }
             return
@@ -160,7 +160,7 @@ class MapViewModel @Inject constructor(
             // camera centers on the user as soon as the fix arrives.
             _state.update { it.copy(recenterError = "no-fix") }
             engine.startMyLocation { fix ->
-                if (disposed) return@startMyLocation
+                if (disposed || engine.isGuiding()) return@startMyLocation
                 _state.update {
                     val base = it.camera ?: defaultCamera
                     it.copy(recenterError = null, camera = base.copy(latitude = fix.latitude, longitude = fix.longitude, zoom = 15))
@@ -170,7 +170,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun setViewport(latitude: Double, longitude: Double, zoom: Int = 13) {
-        if (disposed) return
+        if (disposed || engine.isGuiding()) return
         val next = MapCamera(latitude, longitude, zoom.coerceIn(1, 20))
         cameraStore.save(next)
         _state.update { it.copy(camera = next) }
@@ -180,7 +180,8 @@ class MapViewModel @Inject constructor(
     }
 
     fun syncCameraFromEngine(): MapCamera? {
-        if (disposed || !_state.value.ready) return null
+        // Guidance owns a transient camera. Polling and ON_STOP only sample browsing.
+        if (disposed || !_state.value.ready || engine.isGuiding()) return null
         val current = _state.value.camera ?: defaultCamera
         // Never adopt what is not a place: the next surface would be sent there.
         val native = engine.currentCamera()?.takeIf { it.isOnMap }
