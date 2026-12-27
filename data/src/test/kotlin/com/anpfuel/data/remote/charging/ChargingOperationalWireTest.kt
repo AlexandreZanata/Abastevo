@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Assertions.*
 import java.util.UUID
 import java.time.Instant
+import java.time.format.DateTimeFormatterBuilder
+import java.time.temporal.ChronoUnit
 
 /** Actual Go HTTP process + disposable PostGIS; not a MockWebServer proof. */
 class ChargingOperationalWireTest {
@@ -29,17 +31,29 @@ class ChargingOperationalWireTest {
             override fun clear(accountId:String,origin:String){prefs.remove(accountId)}
         }
         val place="bbbbbbbb-1111-4111-8111-000000000001"
-        val draft=ChargingObservationDraft(place,ChargingConnector.TYPE2,6790,ChargingCondition.STANDARD,
-            java.time.LocalDate.now().toString(),"Synthetic wire",ChargingOperationalEvent(ChargingOperationalStatus.WORKED,ChargingTargetScope.SITE,null,Instant.now().minusSeconds(60).truncatedTo(java.time.temporal.ChronoUnit.MICROS).toString()))
+        // Kotlin emits .123450Z while Go's RFC3339Nano emits .12345Z for the same instant.
+        val observed = Instant.now().minusSeconds(60).truncatedTo(ChronoUnit.SECONDS).plusNanos(123_450_000)
+        val event = ChargingOperationalEvent(
+            ChargingOperationalStatus.WORKED, ChargingTargetScope.SITE, null, observed.toString(),
+        )
+        assertTrue(event.observedAt.endsWith(".123450Z"))
+        val canonical = event.copy(observedAt = DateTimeFormatterBuilder().appendInstant(5).toFormatter().format(observed))
+        val draft = ChargingObservationDraft(
+            place, ChargingConnector.TYPE2, 6790, ChargingCondition.STANDARD,
+            java.time.LocalDate.now().toString(), "Synthetic wire", event,
+        )
         val uc=ChargingCommunityUseCase(client,store,auth,origin)
         assertTrue(uc.save(draft) is ChargingSaveOutcome.Saved)
         val owned=client.mine(family,token,20).single()
-        assertEquals(draft.operational,owned.operational)
-        val changed=draft.copy(note="Synthetic corrected",operational=draft.operational!!.copy(event=ChargingOperationalStatus.DID_NOT_WORK))
+        assertEquals(observed, Instant.parse(checkNotNull(owned.operational).observedAt))
+        assertEquals(canonical, owned.operational)
+        val changed = draft.copy(
+            note = "Synthetic corrected", operational = event.copy(event = ChargingOperationalStatus.DID_NOT_WORK),
+        )
         val operation=UUID.randomUUID().toString()
         repeat(2){assertEquals(2L,client.correctOperation(family,token,owned.id,1,changed,operation))}
         val history=client.history(place,20).single()
-        assertEquals(ChargingOperationalStatus.DID_NOT_WORK,history.operational!!.event)
+        assertEquals(canonical.copy(event = ChargingOperationalStatus.DID_NOT_WORK), history.operational)
         val withdraw=UUID.randomUUID().toString()
         repeat(2){assertEquals(3L,client.withdrawOperation(family,token,owned.id,2,withdraw))}
         assertTrue(client.history(place,20).isEmpty())
