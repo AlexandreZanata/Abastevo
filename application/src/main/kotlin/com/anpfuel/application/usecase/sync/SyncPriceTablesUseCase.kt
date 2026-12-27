@@ -134,13 +134,18 @@ class SyncPriceTablesUseCase(
             )
             val pendingTables = candidateTables.filter { isPendingImport(it) }
 
-            // Only the normal import check can establish that both the summary and its checksum exist.
-            val cachedSummary = candidateTables.any { it.tableType == PriceTableType.WEEKLY_SUMMARY && it !in pendingTables }
+            // B-BR-APP-SURVEY-04: one saved file is enough to show the chosen week, which is the newest one of the
+            // list. Only the normal import check can establish that a file and its checksum exist, and it also counts
+            // the stations that the driver left out after they were saved.
+            val chosenWeekEnd = weekTables.maxOfOrNull { it.surveyWeek.endDate }
+            val activation = onSummaryReady?.takeIf {
+                weekTables.any { it.surveyWeek.endDate == chosenWeekEnd && !isPendingImport(it) }
+            }
             if (pendingTables.isEmpty()) {
-                if (cachedSummary) onSummaryReady?.commit()
-                completeWithNoNewData(events, weekActivated = cachedSummary && onSummaryReady != null)
+                activation?.commit()
+                completeWithNoNewData(events, weekActivated = activation != null)
             } else {
-                syncPendingTables(pendingTables, events, onSummaryReady, cachedSummary)
+                syncPendingTables(pendingTables, events, onSummaryReady, chosenWeekSaved = activation != null)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -171,7 +176,7 @@ class SyncPriceTablesUseCase(
         pendingTables: List<PriceTable>,
         events: MutableList<DomainEvent>,
         onSummaryReady: SurveyWeekActivation?,
-        cachedSummary: Boolean,
+        chosenWeekSaved: Boolean,
     ): SyncPriceTablesResult {
         transitionTo(SyncJobState.DOWNLOADING)
 
@@ -189,7 +194,7 @@ class SyncPriceTablesUseCase(
                 null
             }
         }
-        if (downloadedTables.isEmpty()) lastFailure?.let { throw it }
+        if (downloadedTables.isEmpty() && !chosenWeekSaved) lastFailure?.let { throw it }
 
         transitionTo(SyncJobState.PARSING)
         transitionTo(SyncJobState.IMPORTING)
@@ -221,10 +226,10 @@ class SyncPriceTablesUseCase(
             applyStationDetailRetentionUseCase()
         }
 
-        val outcome = when (imported) {
-            0 -> SyncJobOutcome.FAILED
-            pendingTables.size -> SyncJobOutcome.SUCCESS
-            else -> SyncJobOutcome.PARTIAL
+        val outcome = when {
+            imported == pendingTables.size -> SyncJobOutcome.SUCCESS
+            imported > 0 || chosenWeekSaved -> SyncJobOutcome.PARTIAL
+            else -> SyncJobOutcome.FAILED
         }
 
         val activation = if (outcome == SyncJobOutcome.FAILED) null else onSummaryReady

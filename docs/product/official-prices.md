@@ -125,11 +125,13 @@ drivers keep their last readable week until a manual or scheduled choice is
 ready. A concurrent activation must wait for the current completion event.
 
 For a catalog selection, pass the chosen week and its catalog URLs to
-the sync request. Change the active week only after one of its files was
-imported, or when they were already imported. The selected week must be visible
-before the completion event can schedule vehicle price alerts, including when
-only one file was imported. A failed or cancelled download leaves the prior
-selection in place. Downloading a workbook for later use keeps the active week.
+the sync request. Change the active week as soon as one of its files is on the
+device, imported now or before. A saved week becomes active although its other
+file fails: that file stays pending, and the sync is partial. The selected week
+must be visible before the completion event can schedule vehicle price alerts,
+including when only one file was imported. The prior selection stays when
+nothing of the chosen week is saved and nothing arrives, or when the download is
+cancelled. Downloading a workbook for later use keeps the active week.
 
 When the summary is imported and its URL has a saved checksum, successfully
 importing only the outstanding station file completes the sync. This operation
@@ -145,8 +147,8 @@ files are independent: one that fails does not hold the other one, and the file
 that was stored makes its week available. Save a checksum after its own import
 is confirmed or after that file was read and refused, never for a download or a
 write that stopped. On retry, a saved checksum must match that same workbook and
-its locally imported dataset. When neither file was stored, the previous
-selection stays.
+its locally imported dataset. When no file of the week is on the device, the
+previous selection stays.
 
 **B-BR-WEEK-STATIONS-01 / BUC-WEEK-STATIONS-01 (UC-007).** The rows of a
 station workbook say which survey it belongs to. The first and the last day of

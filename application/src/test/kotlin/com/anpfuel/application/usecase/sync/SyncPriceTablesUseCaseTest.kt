@@ -527,14 +527,84 @@ class SyncPriceTablesUseCaseTest {
     }
 
     @Test
-    fun manualStationFailureAloneKeepsThePreviousSelection() = runTest {
-        val pick = pickerWithSavedSummary()
-        coEvery { priceTableSyncGateway.importStationDetail(any()) } throws IOException("Station import failed")
+    fun aWeekWithSavedAveragesBecomesActiveAlthoughItsStationFileFails() = runTest {
+        val failures = listOf<SyncPriceTablesUseCaseTest.() -> Unit>(
+            { coEvery { priceTableSyncGateway.importStationDetail(any()) } throws IOException("Station import failed") },
+            { coEvery { priceTableSyncGateway.downloadPriceTable(any()) } throws IOException("Station download failed") },
+        )
+        for (fail in failures) {
+            completed.clear()
+            val pick = pickerWithSavedSummary()
+            fail()
 
-        assertInstanceOf(SelectWeekAndSyncResult.Failed::class.java, pick(entry, SurveyWeekSelectionMode.SPECIFIC))
+            val selection = pick(entry, SurveyWeekSelectionMode.SPECIFIC)
 
-        assertEquals(listOf(SyncJobOutcome.FAILED to previousWeek), completed)
+            val result = assertInstanceOf(SelectWeekAndSyncResult.Success::class.java, selection).syncResult
+            assertEquals(AppError.SyncNetworkError, result.error)
+            assertEquals(listOf(SyncJobOutcome.PARTIAL to surveyWeek), completed)
+        }
         coVerify(exactly = 0) { applyStationDetailRetentionUseCase() }
+        // The stations are still asked for the next time.
+        coVerify(exactly = 0) { priceTableRepository.saveDiscoveredPriceTable(match { it.tableType == PriceTableType.STATION_DETAIL && it.checksum != null }) }
+        coVerify(exactly = 2) { userPreferencesRepository.selectSurveyWeek(surveyWeek) }
+    }
+
+    @Test
+    fun aDownloadThatBringsNothingToASavedWeekIsStillAFailure() = runTest {
+        pickerWithSavedSummary()
+        coEvery { priceTableSyncGateway.downloadPriceTable(any()) } throws IOException("Station download failed")
+
+        val result = useCase(SyncRequestSource.MANUAL, surveyWeek, latestWeekTables())
+
+        assertEquals(SyncJobOutcome.FAILED, result.outcome)
+        assertEquals(listOf(SyncJobOutcome.FAILED to previousWeek), completed)
+        coVerify(exactly = 0) { userPreferencesRepository.selectSurveyWeek(any()) }
+    }
+
+    /** B-BR-APP-SURVEY-04: ANP listed only the stations of the week, and they are on the phone. */
+    @Test
+    fun aSavedWeekOfStationsBecomesActiveAlsoAfterTheDriverLeftTheStationsOut() = runTest {
+        for (withStations in listOf(true, false)) {
+            completed.clear()
+            val pick = manualPicker(withStations)
+            coEvery { priceTableRepository.findPriceSurveyByWeek(surveyWeek) } returns PriceSurvey.restore(
+                id = DomainId.forSurveyWeek(surveyWeek),
+                surveyWeek = surveyWeek,
+                summaryImportedAt = null,
+                stationImportedAt = Instant.parse("2026-06-14T10:00:00Z"),
+            )
+            coEvery { priceTableRepository.findPriceTableByUrl(stationUrl) } returns latestWeekTables().last().copy(checksum = "sha")
+
+            val selection = pick(entry.copy(summaryUrl = null), SurveyWeekSelectionMode.SPECIFIC)
+
+            assertInstanceOf(SelectWeekAndSyncResult.Success::class.java, selection)
+            assertEquals(listOf(SyncJobOutcome.NO_NEW_DATA to surveyWeek), completed)
+        }
+        assertTrue(publishedEvents.filterIsInstance<SyncJobCompleted>().all { it.payload.weekImportedOrActivated })
+        coVerify(exactly = 0) { priceTableSyncGateway.downloadPriceTable(any()) }
+        coVerify(exactly = 2) { userPreferencesRepository.selectSurveyWeek(surveyWeek) }
+    }
+
+    @Test
+    fun savedAveragesOfTheWeekBeforeDoNotActivateANewestWeekThatBroughtNothing() = runTest {
+        val pick = manualPicker(withStations = true)
+        val olderSummary = latestWeekTables().first().copy(surveyWeek = previousWeek, sourceUrl = "https://example.com/older.xlsx")
+        val newestStations = latestWeekTables().last()
+        coEvery { priceTableRepository.findPriceSurveyByWeek(previousWeek) } returns PriceSurvey.restore(
+            id = DomainId.forSurveyWeek(previousWeek),
+            surveyWeek = previousWeek,
+            summaryImportedAt = Instant.parse("2026-06-07T10:00:00Z"),
+            stationImportedAt = null,
+        )
+        coEvery { priceTableRepository.findPriceTableByUrl(olderSummary.sourceUrl) } returns olderSummary.copy(checksum = "sha")
+        coEvery { priceTableSyncGateway.downloadPriceTable(any()) } throws IOException("Station download failed")
+
+        val selection = pick(
+            entry.copy(summaryUrl = null), SurveyWeekSelectionMode.LATEST, SyncRequestSource.SCHEDULED, listOf(olderSummary, newestStations),
+        )
+
+        assertInstanceOf(SelectWeekAndSyncResult.Failed::class.java, selection)
+        assertEquals(listOf(SyncJobOutcome.FAILED to previousWeek), completed)
         coVerify(exactly = 0) { userPreferencesRepository.selectSurveyWeek(any()) }
     }
 
