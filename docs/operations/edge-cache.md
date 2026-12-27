@@ -223,9 +223,14 @@ vote tally of a price report is one anonymous read with or without a signature.
 | stations | 8 | `/v1/stations*` except nearby |
 | nearby | 2 | `/v1/stations/nearby`; needs a connection only while the copy in memory is missing |
 | community | 3 | community, forum, feedback, contributors, vote tally of a price report |
-| reference | 3 | ranking, map assertions, quality, charging, public catalogs, shared vehicle proposals |
+| reference | 3 | ranking, map assertions, quality, charging, Pauta catalog, shared vehicle proposals |
+| revendas | 3 | Revendas catalog only, no connection |
 | routes | 2 | trip and freight; processor only, no connection |
 | photos | 16 | driver photos; they wait for the storage without a connection |
+
+The Revendas catalog reads only the configured sales flag and price. It
+uses no database slot and remains `no-store`. Proposals still use the
+reference room so revocation and expiry are checked on every request.
 
 A read waits up to three seconds for its place, with at most 1,024 in the queue
 of a room. Then it gets `503`

@@ -141,6 +141,7 @@ const (
 	roomStations  = "stations"
 	roomNearby    = "nearby"
 	roomCommunity = "community"
+	roomRevendas  = "revendas"
 	roomReference = "reference"
 	roomRoutes    = "routes"
 	roomPhotos    = "photos"
@@ -152,10 +153,12 @@ const (
 // database ten times a station screen, so it never shares their room. A place
 // is mostly spent waiting for the processor between two queries, not in the
 // database: four places for the station screens refused readers while the
-// database was half idle. Routes
-// are calculated in memory, and a driver photo waits for the storage with no
-// connection in hand, so these two are not counted.
-var readRooms = map[string]int{roomStations: 8, roomNearby: 2, roomCommunity: 3, roomReference: 3, roomRoutes: 2, roomPhotos: 16}
+// database was half idle. Routes and the Revendas catalog use memory only.
+// A driver photo waits for storage without holding a connection.
+var readRooms = map[string]int{
+	roomStations: 8, roomNearby: 2, roomCommunity: 3, roomReference: 3,
+	roomRoutes: 2, roomPhotos: 16, roomRevendas: 3,
+}
 
 // readRoomWait is how long a read queues before it is refused: longer than the
 // pause after a release or while the host is short of processor time, shorter
@@ -177,7 +180,9 @@ func readRoom(r *http.Request) string {
 		return roomNearby
 	case "/v1/contributors", "/v1/contributors/stats":
 		return roomCommunity
-	case "/v1/prices/ranking", "/v1/map/assertions", "/v1/pauta/catalog", "/v1/revendas/catalog":
+	case "/v1/revendas/catalog":
+		return roomRevendas
+	case "/v1/prices/ranking", "/v1/map/assertions", "/v1/pauta/catalog":
 		return roomReference
 	case "/v1/road-costs/trip", "/v1/road-costs/freight":
 		return roomRoutes
