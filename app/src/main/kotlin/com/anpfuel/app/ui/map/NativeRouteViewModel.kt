@@ -1,6 +1,7 @@
 package com.anpfuel.app.ui.map
 
 import android.content.Context
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.SavedStateHandle
@@ -63,7 +64,26 @@ class NativeRouteViewModel @Inject constructor(
     private var originJob: Job? = null
     private var entranceJob: Job? = null
     private var searchDeadline: Job? = null
+    private val heldAddress = mutableStateOf<MapRouteTarget?>(null)
+    private var lostPrivateRoute = saved.get<Boolean>(PRIVATE_ROUTE) == true
+
+    /** The company address of the open planner, in memory only. The saved state learns that there is one, never which. */
+    internal var privateAddress: MapRouteTarget?
+        get() = heldAddress.value
+        set(target) {
+            heldAddress.value = target
+            markPrivateRoute()
+        }
+
+    /** True once after the process ended with a company address or a trip open. None of it can come back. */
+    internal fun takeLostPrivateRoute(): Boolean = lostPrivateRoute.also { lostPrivateRoute = false }
+
+    private fun markPrivateRoute() {
+        saved[PRIVATE_ROUTE] = heldAddress.value != null || transientAddress || state.value.tripPreview
+    }
+
     init {
+        saved[PRIVATE_ROUTE] = false
         val coordinates = saved.get<ArrayList<String>>("route-coordinates").orEmpty()
         val labels = saved.get<ArrayList<String>>("route-labels").orEmpty()
         val points = coordinates.mapIndexedNotNull { index, raw -> runCatching {
@@ -114,6 +134,7 @@ class NativeRouteViewModel @Inject constructor(
                 error = if (destination != null && target == null) "invalid" else null,
             )
         }
+        markPrivateRoute()
         persist()
         if (station && target != null && stationUuid != null && repository != null) {
             entranceJob = viewModelScope.launch {
@@ -283,6 +304,7 @@ class NativeRouteViewModel @Inject constructor(
             stops = cleaned.drop(1).dropLast(1),
             avoid = avoid,
         )
+        markPrivateRoute()
         persist()
     }
     fun cancelOriginLookup() {
@@ -312,6 +334,7 @@ class NativeRouteViewModel @Inject constructor(
         stopSearch()
         if (state.value.tripPreview || transientAddress) state.value = NativeRouteUi()
         transientAddress = false
+        markPrivateRoute()
     }
     private fun invalidate(keepEntrance: Boolean = false) {
         ++generation
@@ -347,4 +370,8 @@ class NativeRouteViewModel @Inject constructor(
         saved["route-labels"]=ArrayList(points.map { it.label })
     }
     override fun onCleared() { cancel();super.onCleared() }
+
+    private companion object {
+        const val PRIVATE_ROUTE = "route-private"
+    }
 }

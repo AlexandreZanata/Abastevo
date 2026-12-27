@@ -231,6 +231,13 @@ external navigation. Ask for a manual origin when a fresh fix is unavailable.
 For an address alone show the destination query until the driver picks a match.
 Never save a private trip handoff.
 
+B-BR-MAP22-PRIVATE: a company address stays in memory while the driver picks
+its match. It survives a rotation, also while the map is still starting. It
+is never written to a saved state, which only learns that something private
+was open. After process death the address is gone on purpose: close the
+planner and the route card instead of reopening them empty or on an older
+personal route.
+
 BUC-MAP-ROUTE-HOME (iPhone). Tap the station on the tank estimate, background
 the app while the directory or the entrance is loading, then resume without
 location access. Keep the station and offer manual origin selection. Restore

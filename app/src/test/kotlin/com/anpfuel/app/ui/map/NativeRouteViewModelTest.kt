@@ -299,6 +299,52 @@ class NativeRouteViewModelTest {
         assertEquals(end, NativeRouteViewModel(engine, saved).ui.value.destination)
     }
 
+    @Test fun `a company address survives a rotation in memory and is in no saved key`() {
+        val query = "Rua da Entrega, 100"
+        val address = MapRouteTarget.Address(query)
+        val planner = Planner()
+        val kept = androidx.compose.runtime.mutableStateOf<MapRouteTarget?>(null)
+        RouteTargetState(planner.vm::privateAddress, kept).value = address
+        // The rotated screen has the same view model and starts from what the saver kept.
+        assertNull(kept.value)
+        assertEquals(address, RouteTargetState(planner.vm::privateAddress, androidx.compose.runtime.mutableStateOf(null)).value)
+        for (key in planner.saved.keys()) {
+            assertFalse(planner.saved.get<Any>(key).toString().contains("Entrega"), key)
+        }
+        assertFalse(planner.vm.takeLostPrivateRoute())
+        val afterDeath = NativeRouteViewModel(planner.engine, planner.saved)
+        assertNull(afterDeath.privateAddress)
+        assertTrue(afterDeath.takeLostPrivateRoute())
+        assertFalse(afterDeath.takeLostPrivateRoute())
+    }
+
+    @Test fun `a public address is saved and replaces a private one`() {
+        val planner = Planner()
+        val saved = androidx.compose.runtime.mutableStateOf<MapRouteTarget?>(null)
+        val target = RouteTargetState(planner.vm::privateAddress, saved)
+        val station = MapRouteTarget.fromStationQuery("Rua XV, 100", "Station")
+        target.value = MapRouteTarget.Address("Rua da Entrega, 100")
+        target.value = station
+        assertNull(planner.vm.privateAddress)
+        assertEquals(station, saved.value)
+        assertEquals(station, target.value)
+        assertFalse(NativeRouteViewModel(planner.engine, planner.saved).takeLostPrivateRoute())
+    }
+
+    @Test fun `only an open private route is reported lost after process death`() = runTest {
+        fun lost(open: (NativeRouteViewModel) -> Unit): Boolean {
+            val planner = Planner()
+            open(planner.vm)
+            return NativeRouteViewModel(planner.engine, planner.saved).takeLostPrivateRoute()
+        }
+        assertTrue(lost { it.prepareDestination(end, transientAddress = true) })
+        assertTrue(lost { it.prepareDestination(end, setOf(RoadAvoidance.TOLL)) })
+        assertFalse(lost { it.prepareDestination(end) })
+        assertFalse(lost { it.prepareDestination(end, transientAddress = true); it.cancel() })
+        assertFalse(lost { it.prepareDestination(end, setOf(RoadAvoidance.TOLL)); it.restorePlan(listOf(start, end), emptySet()) })
+        assertFalse(lost { it.prepareDestination(end, transientAddress = true); it.prepareDestination(start) })
+    }
+
     @Test fun `a trip preview uses its own options and never persists private points`() = runTest {
         val engine = mockk<MapEngine>(relaxed = true)
         val request = slot<NativeRouteRequest>()
