@@ -30,7 +30,7 @@ class MlKitStartupContractTest {
             val dir = root.resolve("$module/src/main/kotlin/com/anpfuel/$module")
             Files.walk(dir).use { files ->
                 files.filter { it.toString().endsWith(".kt") }
-                    .filter { Files.readString(it).contains("TextRecognition.getClient(") }
+                    .filter { it.toFile().readText(Charsets.UTF_8).contains("TextRecognition.getClient(") }
                     .map { root.relativize(it).toString() }.toList()
             }
         }
