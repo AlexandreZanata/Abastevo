@@ -32,6 +32,7 @@ class StationDetailSheetParser(
                     if (expectedWeek != null) checkPeriod(row.cell(0), expectedWeek)
                     return@streamSheet
                 }
+                if (row.cells.all { it.isNullOrBlank() }) return@streamSheet
                 val collected = collectionDate(row.cell(COL_COLLECTED_AT))
                 if (expectedWeek != null && collected != null &&
                     (collected < expectedWeek.startDate || collected > expectedWeek.endDate)

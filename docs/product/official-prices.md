@@ -150,8 +150,12 @@ survey period in the sheet heading, require that exact period. Apply the
 inclusive date window from [B-BR-HIST-09](../backend/anp-ingestion.md)
 to each recognized collection date. Skip out-of-window observations while
 keeping in-window prices and rows with no known date. Historical layouts
-can omit the heading or the collection date. If the period conflicts or no
-eligible observations remain, keep the summary and leave station availability
+can omit the heading or the collection date. Ignore rows with no values
+between observations or after the last one, including rows that contain
+only formatting or whitespace. Preserve the order and exact prices of the
+observations. An otherwise eligible row with any value still requires a
+valid price. If the period conflicts or no eligible observations remain,
+keep the summary and leave station availability
 and the station checksum unchanged so the driver can retry.
 
 ### National search journey (v2 — UC-004)
