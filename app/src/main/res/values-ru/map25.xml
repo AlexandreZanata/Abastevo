@@ -30,6 +30,7 @@
     <string name="map25_msg_import_already">Этот файл уже был импортирован.</string>
     <string name="map25_msg_import_nothing_new">В файле нет новых элементов; существующие сохранены.</string>
     <string name="map25_msg_export_done">Файл сохранён.</string>
+    <string name="map25_msg_export_too_large">Файл с этими записями слишком велик, чтобы импортировать его снова. Экспортируйте поездки по одной.</string>
     <string name="map25_msg_recording_saved">Поездка сохранена.</string>
     <string name="map25_msg_recording_discarded">Запись отменена.</string>
     <string name="map25_msg_quota">Достигнут лимит (мест: %1$d, поездок: %2$d). Сначала удалите что-нибудь; автоматически ничего не удаляется.</string>

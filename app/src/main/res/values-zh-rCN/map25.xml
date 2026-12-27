@@ -30,6 +30,7 @@
     <string name="map25_msg_import_already">此文件已导入过。</string>
     <string name="map25_msg_import_nothing_new">此文件没有新内容；现有项目已保留。</string>
     <string name="map25_msg_export_done">文件已保存。</string>
+    <string name="map25_msg_export_too_large">这些项目生成的文件过大，无法再次导入。请逐个导出行程。</string>
     <string name="map25_msg_recording_saved">行程已保存。</string>
     <string name="map25_msg_recording_discarded">录制已放弃。</string>
     <string name="map25_msg_quota">已达上限（%1$d 个地点，%2$d 个行程）。请先删除一些内容；不会自动删除。</string>

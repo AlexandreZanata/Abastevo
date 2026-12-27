@@ -45,7 +45,9 @@ document is used, nothing is written to disk. Import is all-or-nothing per file 
 idempotent by canonical content hash (re-importing the same file creates nothing).
 Original source ids are kept in `abv:` extensions; exported files carry a license
 notice for public data (ANP open data; community contributions under the Abastevo
-terms; OpenStreetMap map data attribution when a route plan is exported).
+terms; OpenStreetMap map data attribution when a route plan is exported). Android
+exports only what it can import again: a selection beyond the limits above creates no
+file, says so and suggests exporting one trip at a time.
 
 B-BR-MAP25-05 (recording): a track is recorded only after an explicit start with
 precise foreground location, a visible notification and an explicit stop. Starting

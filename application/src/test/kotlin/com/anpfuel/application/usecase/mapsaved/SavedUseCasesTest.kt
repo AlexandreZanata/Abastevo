@@ -138,6 +138,28 @@ class SavedUseCasesTest {
         try { export(ExchangeFormat.KML); fail() } catch (e: SavedValidationException) { assertEquals("nothing-to-export", e.code) }
     }
 
+    private fun longTrip(name: String) = SavedTrip(
+        id(), SavedTripKind.RECORDED_TRACK, name,
+        List(SavedBounds.MAX_POINTS_PER_TRIP) { TripPoint(GeoPoint(-25_000_000L - it * 100, -49_000_000L), 90_000, 1_790_000_000_000 + it * 2_000L) },
+        createdAtMillis = 0,
+    )
+
+    @Test fun `an export that this app could not import again is refused and each trip still goes alone`() = runTest {
+        val trips = List(6) { longTrip("Trip $it") }
+        trips.forEach { store.saveTrip(owners.current(), it) }
+        val export = ExportExchangeUseCase(store, owners)
+        val refusal = runCatching { export(ExchangeFormat.GPX) }.exceptionOrNull()
+        assertEquals("export-too-large", (refusal as? SavedValidationException)?.code)
+        // Whatever the export hands out comes back complete.
+        val all = GeoExchange.parse(export(ExchangeFormat.KML), 0, ::id)
+        assertEquals(trips.map { it.id }, all.trips.map { it.id })
+        assertTrue(all.trips.all { it.points.size == SavedBounds.MAX_POINTS_PER_TRIP })
+        for (format in ExchangeFormat.entries) {
+            val one = GeoExchange.parse(export(format, tripId = trips.first().id), 0, ::id).trips.single()
+            assertEquals(trips.first().points.map { it.point }, one.points.map { it.point })
+        }
+    }
+
     private fun fix(lat: Double, acc: Float = 5f, now: Long = 10_000_000_000L) = NavigationFix(lat, -49.27, acc, 1_790_000_000_000, now)
 
     @Test fun `recording needs an explicit start gates fixes and saves or discards on stop`() = runTest {

@@ -30,6 +30,7 @@
     <string name="map25_msg_import_already">This exact file was already imported.</string>
     <string name="map25_msg_import_nothing_new">Nothing new in this file; existing items were kept.</string>
     <string name="map25_msg_export_done">File saved.</string>
+    <string name="map25_msg_export_too_large">These items make a file too large to import again. Export the trips one at a time.</string>
     <string name="map25_msg_recording_saved">Trip saved.</string>
     <string name="map25_msg_recording_discarded">Recording discarded.</string>
     <string name="map25_msg_quota">Limit reached (%1$d places, %2$d trips). Delete something first; nothing was removed automatically.</string>

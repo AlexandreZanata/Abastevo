@@ -30,6 +30,7 @@
     <string name="map25_msg_import_already">Diese Datei wurde bereits importiert.</string>
     <string name="map25_msg_import_nothing_new">Nichts Neues in dieser Datei; vorhandene Einträge blieben erhalten.</string>
     <string name="map25_msg_export_done">Datei gespeichert.</string>
+    <string name="map25_msg_export_too_large">Diese Einträge ergeben eine Datei, die für einen erneuten Import zu groß ist. Exportiere die Fahrten einzeln.</string>
     <string name="map25_msg_recording_saved">Fahrt gespeichert.</string>
     <string name="map25_msg_recording_discarded">Aufzeichnung verworfen.</string>
     <string name="map25_msg_quota">Limit erreicht (%1$d Orte, %2$d Fahrten). Löschen Sie zuerst etwas; es wurde nichts automatisch entfernt.</string>

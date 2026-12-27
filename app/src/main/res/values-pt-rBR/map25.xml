@@ -30,6 +30,7 @@
     <string name="map25_msg_import_already">Este mesmo arquivo já foi importado.</string>
     <string name="map25_msg_import_nothing_new">Nada novo neste arquivo; os itens existentes foram mantidos.</string>
     <string name="map25_msg_export_done">Arquivo salvo.</string>
+    <string name="map25_msg_export_too_large">Estes itens geram um arquivo grande demais para importar de novo. Exporte as viagens uma a uma.</string>
     <string name="map25_msg_recording_saved">Viagem salva.</string>
     <string name="map25_msg_recording_discarded">Gravação descartada.</string>
     <string name="map25_msg_quota">Limite atingido (%1$d locais, %2$d viagens). Exclua algo antes; nada foi removido automaticamente.</string>

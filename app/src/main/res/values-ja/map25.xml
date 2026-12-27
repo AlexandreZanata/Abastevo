@@ -30,6 +30,7 @@
     <string name="map25_msg_import_already">このファイルはすでに読み込み済みです。</string>
     <string name="map25_msg_import_nothing_new">このファイルに新しい項目はありません。既存の項目はそのままです。</string>
     <string name="map25_msg_export_done">ファイルを保存しました。</string>
+    <string name="map25_msg_export_too_large">この項目をまとめると、再び読み込めない大きさのファイルになります。移動を1件ずつ書き出してください。</string>
     <string name="map25_msg_recording_saved">移動を保存しました。</string>
     <string name="map25_msg_recording_discarded">記録を破棄しました。</string>
     <string name="map25_msg_quota">上限に達しました（場所 %1$d 件、移動 %2$d 件）。先に何かを削除してください。自動では削除されません。</string>
