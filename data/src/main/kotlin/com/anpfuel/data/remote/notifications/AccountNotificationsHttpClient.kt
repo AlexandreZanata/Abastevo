@@ -3,6 +3,8 @@ package com.anpfuel.data.remote.notifications
 import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.data.local.notifications.NotificationJsonCodec
+import com.anpfuel.data.local.notifications.notificationOwner
+import com.anpfuel.domain.notification.NotificationOwner
 import com.anpfuel.data.remote.PhotoProofTransport
 import com.anpfuel.domain.notification.AccountNotificationGateway
 import com.anpfuel.domain.notification.AccountNotificationPage
@@ -27,7 +29,7 @@ import org.json.JSONObject
  */
 class AccountNotificationsHttpClient(
     http: OkHttpClient,
-    baseUrl: String,
+    private val baseUrl: String,
     private val auth: AuthFlow,
     private val proof: PhotoProofTransport,
 ) : AccountNotificationGateway {
@@ -48,21 +50,23 @@ class AccountNotificationsHttpClient(
             array.optJSONObject(index)?.let(NotificationJsonCodec::decodeServerItem)
         }
         return AccountNotificationPage(
+            owner = session.notificationOwner(baseUrl),
             items = items,
             nextBefore = root.optString("next_before").takeIf { it.isNotBlank() && it != "null" },
             unread = root.optInt("unread", items.count { !it.read }).coerceAtLeast(0),
         )
     }
 
-    override suspend fun markRead(ids: Set<String>) {
+    override suspend fun markRead(owner: NotificationOwner, ids: Set<String>) {
         if (ids.isEmpty()) return
-        ids.chunked(MAX_LIMIT).forEach { chunk -> signedRead(JSONObject().put("notification_ids", JSONArray(chunk))) }
+        ids.chunked(MAX_LIMIT).forEach { chunk -> signedRead(owner, JSONObject().put("notification_ids", JSONArray(chunk))) }
     }
 
-    override suspend fun markAllRead() = signedRead(JSONObject().put("all", true))
+    override suspend fun markAllRead(owner: NotificationOwner) = signedRead(owner, JSONObject().put("all", true))
 
-    private suspend fun signedRead(selection: JSONObject) {
+    private suspend fun signedRead(owner: NotificationOwner, selection: JSONObject) {
         val session = liveSession() ?: throw IOException("notifications.sign-in-required")
+        if (session.notificationOwner(baseUrl) != owner) throw IOException("notifications.owner-changed")
         val operation = UUID.randomUUID().toString()
         val scope = proof.localScope()
         if (!scope.startsWith("account:${session.accountId}:")) throw IOException("notifications.owner-changed")

@@ -7,6 +7,7 @@ import com.anpfuel.application.usecase.notification.MarkNotificationsReadUseCase
 import com.anpfuel.application.usecase.notification.NoticeWeek
 import com.anpfuel.application.usecase.notification.NotificationFeed
 import com.anpfuel.application.usecase.notification.ReadNoticeWeekUseCase
+import com.anpfuel.domain.notification.NotificationOwner
 import com.anpfuel.domain.notification.AppNotification
 import com.anpfuel.domain.notification.AppNotificationContent
 import com.anpfuel.domain.notification.AppNotificationSource
@@ -50,7 +51,12 @@ class NotificationsViewModelTest {
     private val mark = mockk<MarkNotificationsReadUseCase>(relaxed = true)
     private val readWeek = mockk<ReadNoticeWeekUseCase>()
     private val arrived = MutableSharedFlow<Unit>()
-    private val inbox = object : InboxArrivals { override val arrivals = arrived }
+    private val changed = MutableSharedFlow<Unit>()
+    private val owner = NotificationOwner("test")
+    private val inbox = object : InboxArrivals {
+        override val arrivals = arrived
+        override val accountChanges = changed
+    }
 
     private val reply = AppNotification("a1", AppNotificationSource.ACCOUNT,
         AppNotificationContent.ForumReply("7b0e2a54-0000-4000-8000-000000000001", "Topic", "Ana"), 30, read = false)
@@ -63,7 +69,7 @@ class NotificationsViewModelTest {
     @AfterEach fun tearDown() { Dispatchers.resetMain() }
 
     private fun loaded(): NotificationsViewModel {
-        coEvery { load() } returns NotificationFeed(listOf(reply, drop, decided), 2, AccountFeedState.FRESH)
+        coEvery { load() } returns NotificationFeed(listOf(reply, drop, decided), 2, AccountFeedState.FRESH, owner)
         return NotificationsViewModel(load, mark, readWeek, inbox)
     }
 
@@ -78,7 +84,7 @@ class NotificationsViewModelTest {
 
     @Test
     fun `a notice that arrives leaves the open page as it is until the list is read`() = runTest(dispatcher) {
-        coEvery { load() } returns NotificationFeed(emptyList(), 0, AccountFeedState.FRESH)
+        coEvery { load() } returns NotificationFeed(emptyList(), 0, AccountFeedState.FRESH, owner)
         val vm = NotificationsViewModel(load, mark, readWeek, inbox)
         vm.refresh(); advanceUntilIdle()
         val slow = CompletableDeferred<NotificationFeed>()
@@ -86,10 +92,78 @@ class NotificationsViewModelTest {
         arrived.emit(Unit); runCurrent()
         assertEquals(false, vm.state.value.loading)
 
-        coEvery { load() } returns NotificationFeed(listOf(drop), 1, AccountFeedState.FRESH)
+        coEvery { load() } returns NotificationFeed(listOf(drop), 1, AccountFeedState.FRESH, owner)
         arrived.emit(Unit); advanceUntilIdle()
-        slow.complete(NotificationFeed(emptyList(), 0, AccountFeedState.FRESH)); advanceUntilIdle()
+        slow.complete(NotificationFeed(emptyList(), 0, AccountFeedState.FRESH, owner)); advanceUntilIdle()
         assertEquals(listOf(drop), vm.state.value.items, "the answer of an older reading never replaces a newer one")
+    }
+
+    @Test
+    fun aSessionChangeRetainsOnlyDeviceNoticesWhileReloading() = runTest(dispatcher) {
+        val vm = loaded()
+        vm.refresh()
+        advanceUntilIdle()
+        val next = CompletableDeferred<NotificationFeed>()
+        coEvery { load() } coAnswers { next.await() }
+        changed.emit(Unit)
+        runCurrent()
+        assertEquals(listOf(drop), vm.state.value.items)
+        assertNull(vm.open(reply))
+        coVerify(exactly = 0) { mark.mark(any(), any()) }
+        next.complete(NotificationFeed(listOf(drop), 1, AccountFeedState.SIGNED_OUT))
+        advanceUntilIdle()
+        assertEquals(AccountFeedState.SIGNED_OUT, vm.state.value.accountState)
+    }
+
+    @Test
+    fun mostRecentRefreshWinsEvenWhenAnEarlierRequestFinishesAfterCancellation() = runTest(dispatcher) {
+        val vm = loaded()
+        val first = CompletableDeferred<NotificationFeed>()
+        coEvery { load() } coAnswers { withContext(NonCancellable) { first.await() } }
+        vm.refresh()
+        runCurrent()
+        coEvery { load() } returns NotificationFeed(listOf(drop), 1, AccountFeedState.SIGNED_OUT)
+        vm.refresh()
+        runCurrent()
+        first.complete(NotificationFeed(listOf(reply), 1, AccountFeedState.FRESH, owner))
+        advanceUntilIdle()
+        assertEquals(listOf(drop), vm.state.value.items)
+        assertEquals(AccountFeedState.SIGNED_OUT, vm.state.value.accountState)
+        assertNull(vm.open(reply))
+        coVerify(exactly = 0) { mark.mark(any(), any()) }
+    }
+
+    @Test
+    fun openingAnUnreadRowTwiceAndRepeatingMarkAllConsumeEachActionOnce() = runTest(dispatcher) {
+        val vm = loaded()
+        vm.refresh()
+        advanceUntilIdle()
+        assertTrue(vm.open(reply) is NotificationTarget.ForumTopic)
+        assertNull(vm.open(reply))
+        assertTrue(vm.open(vm.state.value.items.first()) is NotificationTarget.ForumTopic)
+        vm.markAllRead()
+        vm.markAllRead()
+        advanceUntilIdle()
+        assertEquals(0, vm.state.value.unread)
+        coVerify(exactly = 1) { mark.mark(listOf(reply), owner) }
+        coVerify(exactly = 1) { mark.markAll(false, owner) }
+    }
+
+    @Test
+    fun refreshingDuringAReadKeepsTheAcknowledgmentAndAcceptsNewAlerts() = runTest(dispatcher) {
+        val vm = loaded()
+        vm.refresh()
+        advanceUntilIdle()
+        val delayed = CompletableDeferred<NotificationFeed>()
+        coEvery { load() } coAnswers { delayed.await() }
+        vm.refresh()
+        runCurrent()
+        vm.open(reply)
+        runCurrent()
+        delayed.complete(NotificationFeed(listOf(reply, city), 2, AccountFeedState.FRESH, owner))
+        advanceUntilIdle()
+        assertEquals(listOf(reply.copy(read = true), city), vm.state.value.items)
+        assertEquals(1, vm.state.value.unread)
     }
 
     @Test
@@ -111,7 +185,7 @@ class NotificationsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, vm.state.value.unread)
-        coVerify(exactly = 1) { mark.mark(listOf(reply)) }
+        coVerify(exactly = 1) { mark.mark(listOf(reply), owner) }
         assertEquals(NotificationTarget.Contributions, vm.open(decided))
         assertEquals(NotificationTarget.Explore, vm.open(drop))
     }
@@ -154,7 +228,7 @@ class NotificationsViewModelTest {
             assertNull(vm.open(item))
             advanceUntilIdle()
             assertEquals(detail, vm.state.value.detail)
-            coVerify(exactly = 1) { mark.mark(listOf(item)) }
+            coVerify(exactly = 1) { mark.mark(listOf(item), null) }
         }
     }
 
@@ -165,7 +239,7 @@ class NotificationsViewModelTest {
         advanceUntilIdle()
         assertEquals(city.content, (vm.state.value.detail as NoticeDetail.Drop).notice)
         coVerify(exactly = 0) { readWeek(any()) }
-        coVerify(exactly = 1) { mark.mark(listOf(city)) }
+        coVerify(exactly = 1) { mark.mark(listOf(city), null) }
         vm.closeDetail()
         assertNull(vm.state.value.detail)
     }
@@ -179,7 +253,7 @@ class NotificationsViewModelTest {
         advanceUntilIdle()
         assertEquals(NoticeDetail.Week(NoticeWeek.Unavailable), vm.state.value.detail)
         coVerify(exactly = 1) { readWeek(week.content as AppNotificationContent.NewSurveyWeek) }
-        coVerify(exactly = 1) { mark.mark(listOf(week)) }
+        coVerify(exactly = 1) { mark.mark(listOf(week), null) }
     }
 
     @Test
@@ -195,7 +269,7 @@ class NotificationsViewModelTest {
         advanceUntilIdle()
         assertEquals(NoticeDetail.Week(NoticeWeek.MissingCity), vm.state.value.detail)
         coVerify(exactly = 2) { readWeek(notice) }
-        coVerify(exactly = 1) { mark.mark(listOf(week)) }
+        coVerify(exactly = 1) { mark.mark(listOf(week), null) }
     }
 
     @Test
@@ -222,14 +296,14 @@ class NotificationsViewModelTest {
         vm.markAllRead(); advanceUntilIdle()
 
         assertEquals(0, vm.state.value.unread)
-        coVerify(exactly = 1) { mark.markAll(true) }
+        coVerify(exactly = 1) { mark.markAll(true, owner) }
     }
 
     @Test
     fun `a failed server mark is reported and the feed reloads`() = runTest(dispatcher) {
         val vm = loaded()
         vm.refresh(); advanceUntilIdle()
-        coEvery { mark.mark(any()) } throws IOException("offline")
+        coEvery { mark.mark(any(), any()) } throws IOException("offline")
 
         vm.open(reply); advanceUntilIdle()
 

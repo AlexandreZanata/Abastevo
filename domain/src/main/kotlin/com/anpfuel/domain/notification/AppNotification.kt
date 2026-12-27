@@ -94,8 +94,15 @@ data class AppNotification(
     val read: Boolean,
 )
 
+/** Opaque identity for one signed-in inbox. It cannot authorize any request. */
+data class NotificationOwner(val scope: String) {
+    init { require(scope.isNotBlank()) }
+    override fun toString(): String = "NotificationOwner"
+}
+
 /** One page of the account inbox and the server's unread count. */
 data class AccountNotificationPage(
+    val owner: NotificationOwner,
     val items: List<AppNotification>,
     val nextBefore: String?,
     val unread: Int,

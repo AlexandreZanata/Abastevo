@@ -16,6 +16,7 @@ import com.anpfuel.data.enterprise.EnterpriseFencedSessionStore
 import com.anpfuel.data.enterprise.EnterpriseRevokingAccountApi
 import com.anpfuel.data.enterprise.EnterpriseVaultErasure
 import com.anpfuel.data.local.auth.AccountArchiveHttp
+import com.anpfuel.data.local.notifications.LocalNotificationStore
 import com.anpfuel.data.local.auth.AccountHttpApi
 import com.anpfuel.data.local.auth.AndroidKeystoreKeys
 import com.anpfuel.data.local.auth.KeystoreAccountKey
@@ -83,7 +84,7 @@ object AuthModule {
         fence: EnterpriseSessionFence,
     ): AuthSessionStore = EnterpriseFencedSessionStore(KeystoreSessionStore(prefs, keys), fence)
 
-    /** [radars] is lazy because the radars read the account from this same store. */
+    /** Both observers read this same session store, so resolve them only after a change. */
     @Provides
     @Singleton
     fun provideRadarSessionStore(
@@ -91,7 +92,12 @@ object AuthModule {
         keys: SessionKeyProvider,
         fence: EnterpriseSessionFence,
         radars: Lazy<PriceRadars>,
-    ): AuthSessionStore = RadarSessionStore(provideSessionStore(prefs, keys, fence)) { runBlocking { radars.get().accountChanged() } }
+        inbox: Lazy<LocalNotificationStore>,
+    ): AuthSessionStore = RadarSessionStore(
+        provideSessionStore(prefs, keys, fence),
+        onInboxChange = { runBlocking { inbox.get().accountChanged() } },
+        onAccountChange = { runBlocking { radars.get().accountChanged() } },
+    )
 
     @Provides
     @Singleton
