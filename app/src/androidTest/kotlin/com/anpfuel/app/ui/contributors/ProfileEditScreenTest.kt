@@ -1,12 +1,20 @@
 package com.anpfuel.app.ui.contributors
 
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.domain.contributor.ProfileEdit
 import com.anpfuel.domain.contributor.ProfileRead
@@ -21,7 +29,7 @@ import org.junit.runner.RunWith
 /** B-BR-CTB profile form content (no ViewModel, no network). */
 @RunWith(AndroidJUnit4::class)
 class ProfileEditScreenTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private fun render(
         state: ProfileUiState,
@@ -53,12 +61,22 @@ class ProfileEditScreenTest {
         compose.onNodeWithText("Suporte").assertIsDisplayed()
     }
 
+    private fun field(tag: String): androidx.compose.ui.test.SemanticsNodeInteraction {
+        // The IME changes the viewport. Ask the lazy list to compose the field before locating it.
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag(tag))
+        return compose.onNodeWithTag(tag).assertIsDisplayed()
+    }
+
     @Test fun publicWithoutConsentNeverSaves() {
         var saved: ProfileEdit? = null
         render(ProfileUiState(loading = false, read = ProfileRead(null, emptyList())), onSave = { saved = it })
         compose.onNodeWithTag(PROFILE_NAME_FIELD_TAG).performTextInput("Ana")
-        compose.onNodeWithTag(PROFILE_VISIBILITY_SWITCH_TAG).performClick()
-        compose.onNodeWithTag(PROFILE_SAVE_BUTTON_TAG).performClick()
+        field(PROFILE_VISIBILITY_SWITCH_TAG).assertIsOff().performClick().assertIsOn()
+        field(PROFILE_CONSENT_CHECK_TAG).assertIsOff()
+        field(PROFILE_SAVE_BUTTON_TAG).performClick()
+        val error = compose.activity.getString(R.string.profile_consent_error)
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(error))
+        compose.onNodeWithText(error).assertIsDisplayed()
         assertNull(saved)
     }
 
@@ -66,9 +84,9 @@ class ProfileEditScreenTest {
         var saved: ProfileEdit? = null
         render(ProfileUiState(loading = false, read = ProfileRead(null, emptyList())), onSave = { saved = it })
         compose.onNodeWithTag(PROFILE_NAME_FIELD_TAG).performTextInput("Ana")
-        compose.onNodeWithTag(PROFILE_VISIBILITY_SWITCH_TAG).performClick()
-        compose.onNodeWithTag(PROFILE_CONSENT_CHECK_TAG).performClick()
-        compose.onNodeWithTag(PROFILE_SAVE_BUTTON_TAG).performClick()
+        field(PROFILE_VISIBILITY_SWITCH_TAG).assertIsOff().performClick().assertIsOn()
+        field(PROFILE_CONSENT_CHECK_TAG).assertIsOff().performClick().assertIsOn()
+        field(PROFILE_SAVE_BUTTON_TAG).performClick()
         val edit = saved ?: throw AssertionError("expected save")
         assertEquals("Ana", edit.displayName)
         assertEquals(ProfileVisibility.PUBLIC, edit.visibility)
