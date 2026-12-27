@@ -250,8 +250,14 @@ approval by CoMaps, or Play Console verification.
 The current [source offer](../../../maps/engine/vendor/SOURCE_OFFER.md)
 adds patches for [queued updates](../../../maps/engine/upstream/guidance-render-queue.patch)
 and [camera direction](../../../maps/engine/upstream/route-camera-heading.patch) on the same ABIs. The new AAR SHA-256 is
-`dd882eb3e9c715dc72f7bb545232a5b64479fc66dccd099b728705d0de2cd6e6`. Reopen the distribution review for this change.
-The previous artifact decision alone does not certify this build.
+`dd882eb3e9c715dc72f7bb545232a5b64479fc66dccd099b728705d0de2cd6e6`.
+
+On 2026-12-27 the AlexandreZanata project owner authorized distribution of this
+six-patch revision in the Android app, with the same credit, for ARMv7 and
+ARM64, AAR SHA-256
+`dd882eb3e9c715dc72f7bb545232a5b64479fc66dccd099b728705d0de2cd6e6`.
+It is a maintainer decision with the same limits as the previous one.
+A later library needs its own decision.
 
 Keep the [license](../../../maps/engine/vendor/LICENSE), [notice](../../../maps/engine/vendor/NOTICE),
 six source patches, [component inventory](../../../maps/engine/vendor/sbom.cdx.json)
