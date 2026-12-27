@@ -291,6 +291,22 @@ class NativeRouteViewModel @Inject constructor(
 
     fun fail(reason:String) { state.update { it.copy(error=reason) } }
     fun stopSearch() { ++searchGeneration;searchDeadline?.cancel();engine.cancelSearch();state.update { it.copy(searching=false,results=emptyList(),noResults=false) } }
+    /** Ends the calculation and the search. The points stay, also those of a company address or a trip. */
+    fun stopCalculation() {
+        invalidate()
+        stopSearch()
+    }
+
+    /** The stop button. A comparison goes back to the route it started from, which the engine has to build again. */
+    fun stopOrRestore(language: String) {
+        if (state.value.previousRoute == null) stopCalculation()
+        else {
+            stopSearch()
+            restorePrevious(language)
+        }
+    }
+
+    /** Leaves the planner: a company address or a trip is forgotten. */
     fun cancel() {
         invalidate()
         stopSearch()

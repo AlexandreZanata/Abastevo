@@ -273,6 +273,12 @@ it, and drop it when the comparison ends, also when both routes are ready.
 Only a tap on a restriction chip changes the driver's choice, starting from
 the restrictions shown on screen.
 
+B-BR-MAP22-STOP. Cancel in the planner ends the calculation, not the plan:
+origin, destination and stops stay, also for a company address. During a
+comparison it brings back the route that was ready. Closing the planner only
+stops the calculation and starts no other. Dismissing the route on the map is
+what discards a company address or a trip.
+
 B-BR-MAP23-07. Suspend the ETA, matched-road flag and both turns together
 when the provider goes quiet, the sample is unreliable or a route is being
 replaced. Ignore callbacks from a listener after its trip ends. On recovery

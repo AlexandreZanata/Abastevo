@@ -122,6 +122,53 @@ class NativeRouteViewModelTest {
         }
     }
 
+    @Test fun `stopping a comparison brings back the route that was ready`() = runTest {
+        val planner = comparing()
+        planner.vm.stopOrRestore("pt")
+        assertEquals(planner.requests.first(), planner.requests.last())
+        assertEquals(3, planner.requests.size)
+        assertNull(planner.vm.ui.value.previousRoute)
+        planner.ready()
+        assertEquals(preview, planner.vm.ui.value.preview)
+        assertEquals(setOf(RoadAvoidance.TOLL), planner.recreated().avoid)
+        planner.vm.cancel()
+    }
+
+    @Test fun `closing the planner during a comparison calculates nothing and keeps the plan`() = runTest {
+        val planner = comparing()
+        planner.vm.stopCalculation()
+        planner.ready()
+        with(planner.vm.ui.value) {
+            assertFalse(building)
+            assertNull(preview)
+            assertEquals(listOf(start, end), listOf(origin, destination))
+            assertEquals(setOf(RoadAvoidance.TOLL), avoid)
+        }
+        assertEquals(2, planner.requests.size)
+        verify { planner.engine.cancelSearch() }
+        planner.vm.cancel()
+    }
+
+    @Test fun `stopping keeps the points of a company address or trip without saving them`() = runTest {
+        val via = RoutePoint(-25.425, -49.265, "Stop")
+        for (trip in listOf(false, true)) for (compared in listOf(false, true)) {
+            val planner = Planner()
+            planner.vm.prepareDestination(end, setOf(RoadAvoidance.TOLL).takeIf { trip }, transientAddress = !trip)
+            planner.vm.point(RouteInputSlot.ORIGIN, start)
+            planner.vm.point(RouteInputSlot.STOP, via)
+            planner.vm.build("pt")
+            if (compared) {
+                planner.ready()
+                planner.vm.compareRoute("pt")
+            }
+            planner.vm.stopOrRestore("pt")
+            assertEquals(listOf(start, via, end), planner.vm.request("pt")?.points, "trip=$trip compared=$compared")
+            assertNull(planner.recreated().destination)
+            planner.vm.cancel()
+            assertNull(planner.vm.ui.value.destination)
+        }
+    }
+
     private val dispatcher=StandardTestDispatcher()
     private val start=RoutePoint(-25.43,-49.27,"Origin")
     private val end=RoutePoint(-25.42,-49.26,"Destination")

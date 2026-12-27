@@ -95,13 +95,13 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
         )
     }
     ModalBottomSheet(
-        onDismissRequest = { if (state.building) viewModel.cancel(); onDismiss() },
+        onDismissRequest = { if (state.building) viewModel.stopCalculation(); onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = searchFirst),
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max=620.dp).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
                 TextButton(
-                    onClick={if(state.building) viewModel.cancel(); onDismiss()},
+                    onClick={if(state.building) viewModel.stopCalculation(); onDismiss()},
                     modifier=Modifier.heightIn(min=48.dp).testTag("native-route-close"),
                 ) { Text(stringResource(R.string.action_dismiss)) }
             }
@@ -152,11 +152,11 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                 if (state.offerDownloads) Button(onClick=onDownloads) { Text(stringResource(R.string.map_downloads)) }
             }
             if(state.building) LinearProgressIndicator(Modifier.fillMaxWidth())
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Button(onClick={viewModel.build(java.util.Locale.forLanguageTag(AppLocaleHolder.localeTag).language)},enabled=!state.building,modifier=Modifier.testTag("native-route-build")) {Text(stringResource(R.string.map22_preview))}
-                OutlinedButton(onClick=viewModel::cancel) {Text(stringResource(R.string.map_cancel))}
-            }
             val language = java.util.Locale.forLanguageTag(AppLocaleHolder.localeTag).language
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Button(onClick={viewModel.build(language)},enabled=!state.building,modifier=Modifier.testTag("native-route-build")) {Text(stringResource(R.string.map22_preview))}
+                OutlinedButton(onClick={viewModel.stopOrRestore(language)},modifier=Modifier.testTag("native-route-stop")) {Text(stringResource(R.string.map_cancel))}
+            }
             if (!state.building) {
                 state.previousRoute?.let { previous ->
                     Text(
