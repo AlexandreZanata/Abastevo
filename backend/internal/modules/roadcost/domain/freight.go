@@ -47,15 +47,19 @@ type FreightFloor struct {
 	Tables               []FreightTable `json:"tables"`
 }
 
-// FreightRequest is one floor calculation.
-type FreightRequest struct {
-	DistanceMeters  int64
+// FreightClass selects the table, row and axle column independently of the route.
+type FreightClass struct {
 	Axles           int
 	Cargo           string
 	Combination     bool
 	HighPerformance bool
-	// EmptyReturnMeters is zero for a one-way quote.
-	EmptyReturnMeters int64
+}
+
+// FreightRate holds the applicable coefficients for both directions.
+type FreightRate struct {
+	table string
+	axles int
+	cell  Coefficients
 }
 
 // FreightQuote is the floor before tolls.
@@ -68,12 +72,10 @@ type FreightQuote struct {
 	Floor        int64
 }
 
-// Quote applies B-BR-ROAD-06. Every part is rounded half up to the centavo.
-func (f FreightFloor) Quote(req FreightRequest) (FreightQuote, error) {
-	if req.DistanceMeters <= 0 || req.DistanceMeters > MaxDistanceMeters ||
-		req.EmptyReturnMeters < 0 || req.EmptyReturnMeters > MaxDistanceMeters ||
-		req.Axles < MinAxles || req.Axles > MaxAxles {
-		return FreightQuote{}, ErrUnsupportedFreight
+// Rate rejects unsupported cargo before a caller spends a route search.
+func (f FreightFloor) Rate(req FreightClass) (FreightRate, error) {
+	if req.Axles < MinAxles || req.Axles > MaxAxles {
+		return FreightRate{}, ErrUnsupportedFreight
 	}
 	for _, table := range f.Tables {
 		if table.Combination != req.Combination || table.HighPerformance != req.HighPerformance {
@@ -85,21 +87,29 @@ func (f FreightFloor) Quote(req FreightRequest) (FreightQuote, error) {
 			}
 			axles, ok := axleColumn(row.Axles, req.Axles)
 			if !ok {
-				return FreightQuote{}, ErrUnsupportedFreight
+				return FreightRate{}, ErrUnsupportedFreight
 			}
-			cell := row.Axles[axles]
-			quote := FreightQuote{
-				Table:        table.Code,
-				AxlesUsed:    axles,
-				Displacement: divRound(req.DistanceMeters*cell.CCDE4, 100_000),
-				Loading:      cell.CC,
-			}
-			quote.EmptyReturn = divRound(req.EmptyReturnMeters*cell.CCDE4*92, 10_000_000)
-			quote.Floor = quote.Displacement + quote.Loading + quote.EmptyReturn
-			return quote, nil
+			return FreightRate{table: table.Code, axles: axles, cell: row.Axles[axles]}, nil
 		}
 	}
-	return FreightQuote{}, ErrUnsupportedFreight
+	return FreightRate{}, ErrUnsupportedFreight
+}
+
+// Quote applies B-BR-ROAD-06. A one-way request has zero return metres.
+// Each component is rounded once to the nearest centavo, half up.
+func (r FreightRate) Quote(distanceMeters, emptyReturnMeters int64) (FreightQuote, error) {
+	if r.axles == 0 || distanceMeters <= 0 || distanceMeters > MaxDistanceMeters ||
+		emptyReturnMeters < 0 || emptyReturnMeters > MaxDistanceMeters {
+		return FreightQuote{}, ErrUnsupportedFreight
+	}
+	quote := FreightQuote{
+		Table: r.table, AxlesUsed: r.axles,
+		Displacement: divRound(distanceMeters*r.cell.CCDE4, 100_000),
+		Loading:      r.cell.CC,
+		EmptyReturn:  divRound(emptyReturnMeters*r.cell.CCDE4*92, 10_000_000),
+	}
+	quote.Floor = quote.Displacement + quote.Loading + quote.EmptyReturn
+	return quote, nil
 }
 
 // axleColumn follows art. 5, paragraph 5: the next lower column, or the next

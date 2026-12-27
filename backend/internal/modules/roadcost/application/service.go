@@ -303,6 +303,12 @@ func (s *Service) Freight(ctx context.Context, q FreightQuestion) (FreightAnswer
 	if !ok || q.TypedToll < 0 || q.TypedToll > 10_000_000 || (q.DieselPriceMilli > 0) != (q.DieselKmLTenths > 0) {
 		return FreightAnswer{}, ErrInvalid
 	}
+	rate, err := s.floor.Rate(domain.FreightClass{
+		Axles: q.Axles, Cargo: q.Cargo, Combination: q.Combination, HighPerformance: q.HighPerformance,
+	})
+	if err != nil {
+		return FreightAnswer{}, ErrInvalid
+	}
 	answer := FreightAnswer{DistanceMeters: q.DistanceMeters, Toll: q.TypedToll}
 	if q.From != "" || q.To != "" {
 		if q.DistanceMeters != 0 || q.TypedToll != 0 {
@@ -330,11 +336,7 @@ func (s *Service) Freight(ctx context.Context, q FreightQuestion) (FreightAnswer
 			answer.Return = &tolls
 		}
 	}
-	var err error
-	answer.Quote, err = s.floor.Quote(domain.FreightRequest{
-		DistanceMeters: answer.DistanceMeters, Axles: q.Axles, Cargo: q.Cargo,
-		Combination: q.Combination, HighPerformance: q.HighPerformance, EmptyReturnMeters: back,
-	})
+	answer.Quote, err = rate.Quote(answer.DistanceMeters, back)
 	if err != nil {
 		return FreightAnswer{}, ErrInvalid
 	}
