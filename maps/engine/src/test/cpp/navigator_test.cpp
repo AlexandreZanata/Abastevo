@@ -460,6 +460,44 @@ void relocation() {
     assert(!detour.update({point(950), 51, 10, 90, 10 * second}, 10 * second, true));
 }
 
+// The current leg onward comes first, with or without a course, and only then an earlier passage.
+void relocationKeepsTheLap() {
+    // Two laps of one block. The second lap runs 4 m beside the first.
+    const std::vector<Point> laps{point(0), point(400), point(400, 300), point(0, 300), point(0),
+                                  point(0, 4), point(400, 4), point(400, 304), point(0, 304)};
+    const auto segment = [&](bool laterLap, double course) {
+        Navigator n;
+        assert(n.bind(laps, 3200));
+        int time = 0;
+        const auto drive = [&](double x, double y, double bearing) {
+            ++time;
+            assert(n.update({point(x, y), 5, 10, bearing, time * second}, time * second));
+        };
+        if (laterLap) {
+            for (int x = 0; x < 400; x += 10) drive(x, 0, 90);
+            for (int y = 0; y < 300; y += 10) drive(400, y, 360);
+            for (int x = 400; x > 0; x -= 10) drive(x, 300, 270);
+            for (int y = 300; y > 4; y -= 10) drive(0, y, 180);
+        }
+        for (int x = 0; x <= 50; x += 10) drive(x, laterLap ? 4 : 0, 90);
+        // One metre from the second lap and three from the first.
+        ++time;
+        const auto f = n.update({point(350, 3), 5, 10, course, time * second}, time * second, true);
+        assert(f && f->snapped && !f->offRoute);
+        return f->segment;
+    };
+    assert(segment(false, 90) == 0);
+    assert(segment(true, 90) == 5);
+    assert(segment(true, 0) == 5);
+
+    // The new place sets speed and heading at once. Smoothing them from the old place would turn the map slowly.
+    Navigator turned;
+    assert(turned.bind(laps, 3200));
+    for (int t = 1; t <= 5; ++t) assert(turned.update({point(5 * t), 5, 5, 90, t * second}, t * second));
+    const auto f = turned.update({point(400, 150), 5, 20, 360, 6 * second}, 6 * second, true);
+    assert(f && f->segment == 1 && close(f->speed, 20) && close(std::remainder(f->bearing, 360), 0));
+}
+
 void benchmark() {
     Navigator n;
     std::vector<Point> road;
@@ -495,6 +533,7 @@ int main(int argc, char**) {
     retracedStreet();
     firstMovingFixPrefersEarlierParallelPassageWithMatchingCourse();
     relocation();
+    relocationKeepsTheLap();
     if (argc > 1) benchmark();
     std::cout << "Road navigation contracts passed\n";
 }
