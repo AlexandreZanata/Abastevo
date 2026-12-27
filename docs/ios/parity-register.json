@@ -1385,9 +1385,9 @@
         "StationComparison"
       ],
       "reviewed": {
-        "change": "644effecf4f2",
+        "change": "e09d450430d5",
         "as": "pending",
-        "why": "Import a complete valid survey and expose it atomically. Preserve the previous data across invalid weeks, disk errors or interruption."
+        "why": "Verify historical ANP weeks retain their own summary and station URLs on retry, including undated filenames. Skip entirely blank rows while rejecting missing prices and invalid or conflicting periods."
       }
     },
     "rules-savings": {
@@ -3472,6 +3472,13 @@
       "what": "Import a complete valid survey and expose it atomically. Preserve the previous data across invalid weeks, disk errors or interruption.",
       "risk": "high",
       "since": "79cd10795"
+    },
+    {
+      "unit": "rules-official-prices",
+      "state": "pending",
+      "what": "Verify historical ANP weeks retain their own summary and station URLs on retry, including undated filenames. Skip entirely blank rows while rejecting missing prices and invalid or conflicting periods.",
+      "risk": "high",
+      "since": "d2d9d4d05"
     },
     {
       "unit": "rules-savings",
