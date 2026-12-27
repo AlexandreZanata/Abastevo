@@ -149,6 +149,7 @@ class GuidanceEngineInstrumentedTest {
         }
 
         val start = departure.map(::advance)
+        val heard = start.flatMap { it.notifications }.toMutableSet()
         val matched = start.filter { it.matchingRoad }
         assertTrue("accepted real street progress", matched.size >= 3)
         assertTrue(matched.zipWithNext().all { (a, b) ->
@@ -158,7 +159,9 @@ class GuidanceEngineInstrumentedTest {
         reject(fix(previous, tick)) // duplicate timestamp
         reject(fix(destination, tick + 1)) // kilometre-scale jump in one second
         val fresh = advance(previous)
-        assertTrue(fresh.matchingRoad && fresh.notifications.isEmpty())
+        assertTrue(fresh.matchingRoad)
+        assertTrue("a rejected fix must not repeat a cue", fresh.notifications.none { it in heard })
+        heard += fresh.notifications
         assertEquals(revision, fresh.routeRevision)
 
         // Hold the detour in the SDK's manual mode to test the deadline without
@@ -196,7 +199,7 @@ class GuidanceEngineInstrumentedTest {
             if (feed.deviation || feed.progress?.nativeState != "OnRoute") continue
             assertEquals(revision + 1, feed.routeRevision)
             assertFalse(feed.rerouteRecoverable)
-            assertTrue("no stale cue on recovery", feed.notifications.isEmpty())
+            assertTrue("no cue of the previous road on recovery", feed.notifications.none { it in heard })
             val stable = advance(previous)
             assertTrue(stable.matchingRoad && !stable.deviation)
             assertEquals(feed.routeRevision, stable.routeRevision)

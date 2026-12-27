@@ -65,17 +65,26 @@ class GuidanceFeedTest {
         }
     }
 
-    @Test fun firstFixAfterSignalLossRestoresTheEstimateWithoutReplayingSpeech() {
+    /** The feed carries the cue of the current fix. Only the pause itself is silent. */
+    @Test fun firstFixAfterAPauseRestoresTheEstimateAndSpeaksItsOwnTurn() {
         val active = GuidanceUiState(active = true).advance(prompt, 1)
         assertEquals(listOf("Turn"), active.notifications)
-        for (paused in listOf(active.copy(gpsLost = true), active.copy(gpsPoor = true), active.copy(recalculating = true))) {
-            val resumed = paused.advance(prompt.copy(progress = clear.copy(notifications = listOf("Old"))), 3)
-            assertFalse(resumed.instructionsPaused)
-            assertEquals(125_003L, resumed.etaEpochMillis)
-            assertTrue(resumed.notifications.isEmpty())
-            assertTrue(resumed.progress!!.notifications.isEmpty())
-            assertEquals("Rua B", resumed.streetAfterTurn)
-            assertEquals(listOf("Turn"), resumed.advance(prompt, 4).notifications)
+        val pauses = listOf(
+            active.pauseSignal(lost = true), active.pauseSignal(lost = false),
+            active.advance(prompt.copy(unreliableFix = true), 2),
+            active.advance(prompt.copy(deviation = true), 2),
+            active.advance(prompt.copy(rerouteRecoverable = true), 2),
+        )
+        for (paused in pauses) {
+            assertTrue(paused.instructionsPaused && paused.notifications.isEmpty())
+            for (revision in listOf(1L, 2L)) {
+                val resumed = paused.advance(prompt.copy(notifications = listOf("Next"), routeRevision = revision), 3)
+                assertFalse(resumed.instructionsPaused)
+                assertEquals(125_003L, resumed.etaEpochMillis)
+                assertEquals(listOf("Next"), resumed.notifications)
+                assertTrue(resumed.progress!!.notifications.isEmpty())
+                assertEquals("Rua B", resumed.streetAfterTurn)
+            }
         }
     }
 
@@ -89,10 +98,10 @@ class GuidanceFeedTest {
         assertNull(lost.etaEpochMillis)
         assertTrue(lost.advance(prompt.copy(unreliableFix = true), 2).gpsLost)
         val replacement = prompt.copy(routeRevision = 2)
-        assertTrue(active.advance(replacement, 3).notifications.isEmpty())
+        assertEquals(listOf("Turn"), active.advance(replacement, 3).notifications)
         val ready = lost.advance(replacement, 3)
         assertFalse(ready.gpsLost)
-        assertTrue(ready.notifications.isEmpty())
+        assertEquals(listOf("Turn"), ready.notifications)
         assertTrue(ready.voiceMuted)
     }
 }

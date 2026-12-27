@@ -724,16 +724,14 @@ class ComapsMapEngine(
                 return GuidanceFeed(null, arrived = true, routeRevision = routeRevision)
             }
 
-            // Drain the native queue once per update, even when the cue is unsafe to publish.
             val info = latest
-            val notifications = Framework.nativeGenerateNotifications(true).orEmpty().toList()
             if (info == null) {
                 continuity.interrupt()
                 updateGuidanceCamera(fix, null)
                 val expired = reroute.update(true, true, fix.elapsedRealtimeNanos)
                 return GuidanceFeed(null, routeRevision = routeRevision, deviation = true, rerouteRecoverable = expired)
             }
-            val progress = info.toNavigationProgress(notifications)
+            val progress = info.toNavigationProgress(emptyList())
             val state = info.routingSessionState
             val onRoute = state == RoutingInfo.RoutingSessionState.OnRoute
             val rebuilding = state == RoutingInfo.RoutingSessionState.RouteRebuilding ||
@@ -759,8 +757,14 @@ class ComapsMapEngine(
             )
             val snapped = current?.takeIf { onRoute && it.snapped && !it.offRoute }
             updateGuidanceCamera(fix, snapped)
-            if (!onRoute || reroute.pauseForDeviation) return continuity.pause(progress, routeRevision, expired)
-            val visible = continuity.publish(progress, snapped?.completionPercent) ?: return rejectGuidanceFix()
+            // The SDK gives each cue once, so ask only for the fix that may speak it. During a rebuild
+            // the only answer is the recalculation notice, which would delay the first turn afterwards.
+            val paused = !onRoute || reroute.pauseForDeviation
+            val notifications = if (paused && !rebuilding) emptyList() else
+                Framework.nativeGenerateNotifications(true).orEmpty().toList()
+            if (paused) return continuity.pause(progress, routeRevision, expired)
+            val visible = continuity.publish(progress.copy(notifications = notifications), snapped?.completionPercent)
+                ?: return rejectGuidanceFix()
             GuidanceFeed(
                 progress = visible,
                 notifications = visible.notifications,

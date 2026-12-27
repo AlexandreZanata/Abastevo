@@ -63,12 +63,10 @@ internal fun GuidanceUiState.advance(feed: GuidanceFeed, nowMillis: Long): Guida
     if (feed.unreliableFix) return pauseSignal(lost = false)
     val rebuilding = feed.deviation || feed.progress?.let { it.nativeState != "OnRoute" } == true
     val next = feed.progress?.takeUnless { rebuilding || feed.rerouteRecoverable }
-    // The OS may interrupt before the engine sees a bad fix. Drain the first
-    // queued announcement on recovery, without delaying fresh visual guidance.
-    val speak = next != null && !instructionsPaused && (routeRevision == feed.routeRevision || progress == null)
     return copy(
         progress = next?.copy(notifications = emptyList()),
-        notifications = if (speak) feed.notifications else emptyList(),
+        // Each cue belongs to the position and the road of this feed. An earlier pause cannot make it stale.
+        notifications = if (next != null) feed.notifications else emptyList(),
         recalculating = rebuilding && !feed.rerouteRecoverable,
         rerouteFailed = feed.rerouteRecoverable,
         gpsPoor = next == null && !rebuilding && !feed.rerouteRecoverable,

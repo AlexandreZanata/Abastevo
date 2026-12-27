@@ -13,7 +13,6 @@ internal class GuidanceContinuity {
     @Volatile private var snapshot: Snapshot? = null
     private var interruption = 0L
     private var lastFix: NavigationFix? = null
-    private var muteNext = false
     private var completed = 0.0
     private var roadOrigin: Double? = 0.0
     private var tripOrigin = 0.0
@@ -70,10 +69,13 @@ internal class GuidanceContinuity {
         return nowNanos - accepted.elapsedRealtimeNanos in 0..NavigationFixPolicy.MAX_AGE_NANOS
     }
 
+    /**
+     * Drops the pending read and the visible snapshot. The next accepted fix
+     * keeps its cue: the SDK creates it on request from the current position.
+     */
     fun interrupt() {
         interruption++
         snapshot = null
-        muteNext = true
     }
 
     fun replacement() {
@@ -118,11 +120,7 @@ internal class GuidanceContinuity {
             tripOrigin + (100.0 - tripOrigin) * (matched - origin) / (100.0 - origin)
         }
         completed = maxOf(completed, estimate.coerceIn(0.0, 100.0))
-        val visible = progress.copy(
-            completionPercent = completed,
-            notifications = if (muteNext) emptyList() else progress.notifications,
-        )
-        muteNext = false
+        val visible = progress.copy(completionPercent = completed)
         snapshot = Snapshot(timestamp, visible.copy(notifications = emptyList()))
         return visible
     }
@@ -136,7 +134,6 @@ internal class GuidanceContinuity {
         interruption++
         snapshot = null
         lastFix = null
-        muteNext = false
         completed = 0.0
         roadOrigin = 0.0
         tripOrigin = 0.0

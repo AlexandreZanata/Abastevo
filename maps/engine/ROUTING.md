@@ -124,7 +124,8 @@ manager outside navigation. Keep the previous generation until readers exit.
 During guidance, the turn banner opens the written directions. Camera controls
 offer zoom, orientation, overview and recenter. The footer contains progress,
 arrival, voice and Stop. A lost signal or a detour invalidates the last list
-and arrival estimate. Verify that no old voice cue plays on recovery. Stop
+and arrival estimate. On recovery the voice announces the turn ahead of the
+current position, never one already passed. Stop
 from the foreground notification as well as from the app. Without an
 available local voice, follow the visual instructions. For an optional
 [assistant search](../../docs/android/map-assistant.md), finish guidance first.
@@ -237,12 +238,18 @@ Invalidate the previous geometry on a replacement, and never rebind the
 same replacement twice when its callback precedes the OnRoute update.
 
 During a pause, hide the last maneuver, spoken turn, secondary street and
-cached directions. Consume and discard pending native voice output on a
-pause and on the first reliable fix after a loss, rejection or replacement.
-Resume visible directions on that reliable fix. Never resurface a cached
-progress snapshot past its freshness limit. Preserve the completed share
-of the trip when switching between native and matched progress. After a
-rebuild, scale only the remaining share from the new road position.
+cached directions. The SDK keeps no queue of turns. It creates a cue at the
+moment of the call, from the current position on the current road, and does
+not repeat it. The first reliable fix after a loss, a rejection, a superseded
+fix, a pause or a replacement therefore restores the visible directions and
+speaks its own cue. Never ask for a cue for a refused, superseded or expired
+fix, for a road replaced while waiting, or during a pause, because an unspoken
+cue is lost. The exception is a rebuild in progress. There the SDK only
+answers with its recalculation notice, which is discarded. Stop speech that belongs to the previous road before speaking on the
+new one. Never resurface a cached progress snapshot past its freshness limit.
+Preserve the completed share of the trip when switching between native and
+matched progress. After a rebuild, scale only the remaining share from the
+new road position.
 Reject invalid native percentages, distances or times before updating this
 share. The SDK alone announces arrival.
 
@@ -258,10 +265,13 @@ score that lane independently.
 BUC-NAV-06. Replay a missed turn, identical SDK status, signal gaps, a route
 replacement with and without a callback, stale fixes across that replacement,
 a stationary car and a return leg after missed samples. Verify that the first
-reliable update restores visual instructions without replaying a stale cue,
-progress never retreats and stopping clears all guidance state. Check both
-the C++ matcher contracts and Kotlin session tests, then repeat the offline
-route and vehicle replays from BUC-NAV-01 and BUC-NAV-02.
+reliable update restores visual instructions and speaks the cue the SDK gives
+for that position, also when the next turn on a new road is already close.
+Stop, a change of user, a disabled provider and a road replaced during the
+wait must speak nothing. Progress never retreats and stopping clears all
+guidance state. Check both the C++ matcher contracts and Kotlin session tests,
+then repeat the offline route and vehicle replays from BUC-NAV-01 and
+BUC-NAV-02.
 
 ## B-BR-NAV-05 · Keep the car current under rendering load
 

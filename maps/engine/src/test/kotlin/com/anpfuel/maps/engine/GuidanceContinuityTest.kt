@@ -107,31 +107,52 @@ class GuidanceContinuityTest {
         assertEquals(90f, east.sdkCourse(road(Double.NaN), false))
     }
 
-    @Test fun noStaleCueAfterSignalLossRejectionOrReplacement() {
+    /** The SDK creates each cue from the current position, once. The next reliable fix has to speak it. */
+    @Test fun theFirstReliableFixSpeaksItsOwnCueAfterLossRejectionOrReplacement() {
+        fun cue(percent: Double, matched: Double? = null) =
+            checkNotNull(session.publish(progress(percent), matched)).notifications
+        val turn = listOf("Turn")
         assertTrue(sample(1))
-        assertEquals(listOf("Turn"), checkNotNull(session.publish(progress(12.0), null)).notifications)
+        assertEquals(turn, cue(12.0))
         assertTrue(session.read(16 * second)!!.notifications.isEmpty())
         assertNull(session.read(16 * second + 1))
         assertTrue(sample(17))
         val recovery = checkNotNull(session.publish(progress(15.0), null))
-        assertTrue(recovery.notifications.isEmpty())
+        assertEquals(turn, recovery.notifications)
         assertEquals("TurnLeft", recovery.direction)
         assertFalse(sample(17))
         assertNull(session.read(17 * second))
         assertTrue(sample(18))
-        assertTrue(checkNotNull(session.publish(progress(16.0), null)).notifications.isEmpty())
-        assertTrue(sample(19))
-        assertEquals(listOf("Turn"), checkNotNull(session.publish(progress(17.0), null)).notifications)
-        session.replacement()
+        assertEquals(turn, cue(16.0))
+        assertFalse(session.accept(NavigationFix(0.0, 0.0, 55f, 1L, 19 * second), 19 * second))
+        assertFalse(sample(19, 0.1))
         assertNull(session.read(19 * second))
-        assertFalse(sample(18))
-        assertFalse(sample(20, 0.1))
         assertTrue(sample(20))
-        assertTrue(checkNotNull(session.publish(progress(18.0), 0.0)).notifications.isEmpty())
-        session.reset()
+        assertEquals(turn, cue(17.0))
+        session.replacement()
         assertNull(session.read(20 * second))
+        assertFalse(sample(18))
+        assertFalse(sample(21, 0.1))
+        assertTrue(sample(21))
+        assertEquals(turn, cue(18.0, 0.0))
+        session.reset()
+        assertNull(session.read(21 * second))
         assertTrue(sample(1))
         assertEquals(progress(1.0), session.publish(progress(1.0), null))
+    }
+
+    @Test fun aSupersededFixDoesNotSilenceTheCueOfTheFixThatReplacesIt() = runTest {
+        val first = NavigationFix(0.0, 0.0, 3f, 1L, second)
+        val next = NavigationFix(0.0, 0.0, 3f, 1L, second + 20_000_000L)
+        assertTrue(session.accept(first, second))
+        val waiting = async(start = CoroutineStart.UNDISPATCHED) { session.awaitNativeUpdate(first) { second } }
+        waiting.cancel(CancellationException("newer fix"))
+        waiting.join()
+        assertTrue(waiting.isCancelled)
+        assertNull(session.read(second))
+        assertTrue(session.accept(next, next.elapsedRealtimeNanos))
+        assertTrue(session.awaitNativeUpdate(next) { next.elapsedRealtimeNanos })
+        assertEquals(listOf("Turn"), checkNotNull(session.publish(progress(10.0), null)).notifications)
     }
 
     @Test fun pauseRetainsOnlyTheStatusAndNeverLeaksInstructionsOrProgress() {
@@ -150,7 +171,7 @@ class GuidanceContinuityTest {
         assertTrue(paused.nextStreet.isEmpty() && paused.notifications.isEmpty())
         assertNull(session.read(2 * second))
         assertTrue(sample(3))
-        assertTrue(checkNotNull(session.publish(progress(18.0), null)).notifications.isEmpty())
+        assertEquals(listOf("Turn"), checkNotNull(session.publish(progress(18.0), null)).notifications)
     }
 
     @Test fun theNewGeometryOnlyConsumesTheRemainingShareOfTheTrip() {
@@ -188,6 +209,6 @@ class GuidanceContinuityTest {
         assertTrue(sample(10))
         val recovery = checkNotNull(session.publish(progress(26.0), null))
         assertEquals(26.0, recovery.completionPercent)
-        assertTrue(recovery.notifications.isEmpty())
+        assertEquals(listOf("Turn"), recovery.notifications)
     }
 }
