@@ -60,7 +60,7 @@ type pathKey struct {
 	avoid    bool
 }
 
-// Service is immutable after New, apart from the bounded path cache.
+// Service shares immutable data, a bounded path cache and exclusive search slots.
 type Service struct {
 	documents   map[string]Document
 	nextEnergy  Document
@@ -73,7 +73,7 @@ type Service struct {
 	vehicles    []Record
 	floor       domain.FreightFloor
 	graph       *domain.Graph
-	slots       chan struct{}
+	slots       chan *domain.Search
 	wait        time.Duration
 	paths       *pathCache
 }
@@ -87,8 +87,16 @@ type pathCache struct {
 // anonymous routes can never hold the ones of the paid API.
 func (s *Service) WithOwnSlots() *Service {
 	own := *s
-	own.slots = make(chan struct{}, parallelPaths)
+	own.slots = searchSlots(s.graph)
 	return &own
+}
+
+func searchSlots(graph *domain.Graph) chan *domain.Search {
+	slots := make(chan *domain.Search, parallelPaths)
+	for range parallelPaths {
+		slots <- graph.NewSearch()
+	}
+	return slots
 }
 
 type manifest struct {
@@ -111,7 +119,7 @@ func New(files fs.FS) (*Service, error) {
 	}
 	s := &Service{
 		documents: map[string]Document{}, generatedOn: listed.GeneratedOn, byID: map[string]domain.Toll{},
-		slots: make(chan struct{}, parallelPaths), wait: pathWait,
+		wait:  pathWait,
 		paths: &pathCache{paths: map[pathKey]domain.Path{}},
 	}
 	bodies := map[string][]byte{}
@@ -165,6 +173,7 @@ func New(files fs.FS) (*Service, error) {
 	if s.graph, err = domain.DecodeGraph(bodies[graphFile]); err != nil {
 		return nil, err
 	}
+	s.slots = searchSlots(s.graph)
 	cities := make([][3]string, 0)
 	for _, city := range s.graph.Cities() {
 		cities = append(cities, [3]string{city.IBGE, city.Name, city.UF})
@@ -251,15 +260,16 @@ func (s *Service) path(ctx context.Context, key pathKey, from, to domain.City) (
 	}
 	turn := time.NewTimer(s.wait)
 	defer turn.Stop()
+	var search *domain.Search
 	select {
-	case s.slots <- struct{}{}:
-		defer func() { <-s.slots }()
+	case search = <-s.slots:
+		defer func() { s.slots <- search }()
 	case <-turn.C:
 		return domain.Path{}, ErrBusy
 	case <-ctx.Done():
 		return domain.Path{}, ctx.Err()
 	}
-	path, ok = s.graph.Path(from, to, key.avoid)
+	path, ok = search.Path(from, to, key.avoid)
 	if !ok {
 		return domain.Path{}, ErrNoRoute
 	}
@@ -307,6 +317,12 @@ func (s *Service) Freight(ctx context.Context, q FreightQuestion) (FreightAnswer
 	if !ok || q.TypedToll < 0 || q.TypedToll > 10_000_000 || (q.DieselPriceMilli > 0) != (q.DieselKmLTenths > 0) {
 		return FreightAnswer{}, ErrInvalid
 	}
+	rate, err := s.floor.Rate(domain.FreightClass{
+		Axles: q.Axles, Cargo: q.Cargo, Combination: q.Combination, HighPerformance: q.HighPerformance,
+	})
+	if err != nil {
+		return FreightAnswer{}, ErrInvalid
+	}
 	answer := FreightAnswer{DistanceMeters: q.DistanceMeters, Toll: q.TypedToll}
 	if q.From != "" || q.To != "" {
 		if q.DistanceMeters != 0 || q.TypedToll != 0 {
@@ -321,17 +337,9 @@ func (s *Service) Freight(ctx context.Context, q FreightQuestion) (FreightAnswer
 		answer.Totals = domain.SumTolls(trip.Tolls, class, false)
 		answer.Toll = answer.Totals.Amount
 	}
-	var err error
-	answer.Quote, err = s.floor.Quote(domain.FreightRequest{
-		DistanceMeters: answer.DistanceMeters, Axles: q.Axles, Cargo: q.Cargo,
-		Combination: q.Combination, HighPerformance: q.HighPerformance, EmptyReturn: q.EmptyReturn,
-	})
-	if err != nil {
-		return FreightAnswer{}, ErrInvalid
-	}
-	driven := answer.DistanceMeters
+	var back int64
 	if q.EmptyReturn {
-		back := answer.DistanceMeters
+		back = answer.DistanceMeters
 		if answer.Trip != nil {
 			trip, err := s.Trip(ctx, q.To, q.From, q.AvoidTolls)
 			if err != nil {
@@ -341,10 +349,13 @@ func (s *Service) Freight(ctx context.Context, q FreightQuestion) (FreightAnswer
 			tolls := domain.SumTolls(trip.Tolls, class, false)
 			answer.Return = &tolls
 		}
-		driven += back
+	}
+	answer.Quote, err = rate.Quote(answer.DistanceMeters, back)
+	if err != nil {
+		return FreightAnswer{}, ErrInvalid
 	}
 	if q.DieselPriceMilli > 0 {
-		energy, err := domain.TripCostRequest{DistanceMeters: driven, KmLTenths: q.DieselKmLTenths, PriceMilli: q.DieselPriceMilli}.Energy()
+		energy, err := domain.TripCostRequest{DistanceMeters: answer.DistanceMeters + back, KmLTenths: q.DieselKmLTenths, PriceMilli: q.DieselPriceMilli}.Energy()
 		if err != nil {
 			return FreightAnswer{}, ErrInvalid
 		}

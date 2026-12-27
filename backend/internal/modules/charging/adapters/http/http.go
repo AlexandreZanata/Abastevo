@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -42,12 +43,27 @@ func (h Handler) disabled(w http.ResponseWriter, r *http.Request) bool {
 	return false
 }
 
+// Both list and coverage queries select exactly one admitted source. Reject
+// ambiguous selectors before reading a batch or looking up its counts.
+func (h Handler) acceptsProfile(profile string) bool {
+	return profile == "ocm-br-20261021-v1" || profile == "pbe-2026-pdf-v1" ||
+		profile == domain.NationalCatalogProfile || h.PilotEnabled && read.IsStagingPilotProfile(profile)
+}
+
 func (h Handler) places(w http.ResponseWriter, r *http.Request) {
 	if h.disabled(w, r) {
 		return
 	}
-	q := r.URL.Query()
-	for key := range q {
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		httpapi.WriteError(w, r, http.StatusBadRequest, "charging.bad-filter", "invalid query", nil)
+		return
+	}
+	for key, values := range q {
+		if len(values) != 1 {
+			httpapi.WriteError(w, r, http.StatusBadRequest, "charging.bad-filter", "repeated query parameter", nil)
+			return
+		}
 		switch key {
 		case "profile", "revision", "limit", "cursor":
 		default:
@@ -56,8 +72,7 @@ func (h Handler) places(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	profile := q.Get("profile")
-	if profile != "ocm-br-20261021-v1" && profile != "pbe-2026-pdf-v1" &&
-		profile != domain.NationalCatalogProfile && !(h.PilotEnabled && read.IsStagingPilotProfile(profile)) {
+	if !h.acceptsProfile(profile) {
 		httpapi.WriteError(w, r, http.StatusBadRequest, "charging.bad-filter", "unknown profile",
 			[]httpapi.Detail{{Field: "profile", Code: "vocabulary"}})
 		return
@@ -188,14 +203,14 @@ func (h Handler) coverage(w http.ResponseWriter, r *http.Request) {
 	if h.disabled(w, r) {
 		return
 	}
-	q := r.URL.Query()
+	q, err := url.ParseQuery(r.URL.RawQuery)
 	profile := q.Get("profile")
-	if profile == "" {
+	if err != nil || len(q) != 1 || len(q["profile"]) != 1 || profile == "" {
 		httpapi.WriteError(w, r, http.StatusBadRequest, "charging.bad-filter", "profile required",
 			[]httpapi.Detail{{Field: "profile", Code: "required"}})
 		return
 	}
-	if read.IsStagingPilotProfile(profile) && !h.PilotEnabled {
+	if !h.acceptsProfile(profile) {
 		httpapi.WriteError(w, r, http.StatusBadRequest, "charging.bad-filter", "unknown profile", nil)
 		return
 	}

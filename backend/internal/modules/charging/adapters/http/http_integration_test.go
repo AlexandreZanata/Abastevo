@@ -221,6 +221,30 @@ func TestChargingReadsTraversalCoverageAndOpenAPI(t *testing.T) {
 	if coverage["places"] != float64(2) || coverage["groups"] != float64(2) {
 		t.Fatal("coverage miscounted", coverage)
 	}
+	// B-BR-EV-07: the coverage and places endpoints accept the same sources.
+	// Invalid or ambiguous selectors never spend a database connection.
+	before := pool.Stat().AcquireCount()
+	for _, path := range []string{
+		"/v1/charging/places?profile=ocm-br-20261021-v1&revision=rev1&revision=other",
+		"/v1/charging/places?profile=ocm-br-20261021-v1&limit=1&limit=2",
+		"/v1/charging/places?profile=ocm-br-20261021-v1&cursor=&cursor=other",
+		"/v1/charging/places?profile=ocm-br-20261021-v1&profile=%zz",
+		"/v1/charging/coverage?profile=unknown",
+		"/v1/charging/coverage?profile=ocm-br-20261021-v1&profile=pbe-2026-pdf-v1",
+		"/v1/charging/places?profile=ocm-br-20261021-v1&profile=pbe-2026-pdf-v1",
+		"/v1/charging/coverage?profile=ocm-br-20261021-v1&revision=other",
+		"/v1/charging/coverage?profile=ocm-br-20261021-v1&profile=%zz",
+	} {
+		if code, _ := get(path); code != 400 {
+			t.Errorf("bad selector %q returned %d", path, code)
+		}
+	}
+	if calls := pool.Stat().AcquireCount() - before; calls != 0 {
+		t.Errorf("bad selectors acquired %d database connections", calls)
+	}
+	if code, _ := get("/v1/charging/coverage?profile=pbe-2026-pdf-v1"); code != 503 {
+		t.Errorf("a missing batch must remain unavailable, got %d", code)
+	}
 	// Unknown profile refuses; bad limit refuses; unknown param refuses.
 	for _, path := range []string{
 		"/v1/charging/places?profile=bogus-v1",

@@ -77,6 +77,10 @@ notice and never added to the total.
   drawn by the person's own map keeps the lanes it uses.
 - Each toll counts once per pass. A round trip is two routes: the return is
   matched against the reversed bearings, so one-way charges are not doubled.
+- The API reuses search memory only within each calculation slot. Separate
+  public and commercial slots share the immutable graph and completed routes.
+  A previous search cannot change a later route, including failed searches,
+  reverse directions or a change in toll preference.
 - The app matches on the device. The route and the position never leave it.
 
 ## B-BR-ROAD-04 Vehicle classes for tolls
@@ -117,7 +121,10 @@ for both. The calculator starts from the same car, with both values.
 - An axle count without a column uses the next lower column, or the next
   higher when there is none (art. 5, paragraph 5).
 - The mandatory empty return, when it applies, is 92% of CCD x return distance
-  (art. 5, paragraph 6).
+  (art. 5, paragraph 6). In a city-to-city estimate use the reverse route with
+  the same toll preference. For a single typed distance use that distance for
+  each direction. The outbound displacement and loading charge stay unchanged.
+  See the [ANTT guidance on empty returns](https://www.gov.br/antt/pt-br/assuntos/cargas/ciot-para-todos-1/perguntas-frequentes/perguntas-frequentes-ciot/).
 - Tolls are always added on top (art. 3, paragraph 3) and shown apart. Profit,
   taxes and administration are not part of the floor and the screen says so.
 - The diesel cost is information about the trip, never added to the floor.
