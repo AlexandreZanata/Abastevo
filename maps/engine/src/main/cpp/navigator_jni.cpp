@@ -44,7 +44,7 @@ Java_com_anpfuel_maps_engine_NavigationJni_advance(JNIEnv* env, jobject, jlong h
     auto* nav = reinterpret_cast<Navigator*>(handle);
     const auto f = nav->update({{lat, lon}, accuracy, speed, bearing, timestamp}, now);
     if (!f) return JNI_FALSE;
-    const double values[] = {f->position.lat, f->position.lon, f->bearing, f->speed,
+    const double values[] = {f->position.lat, f->position.lon, f->bridgeCourse(), f->speed,
         f->remaining, f->traveled, f->percent, f->lateral, f->lookAhead, f->camera.lat,
         f->camera.lon, static_cast<double>(f->zoom), static_cast<double>(f->segment),
         f->offRoute ? 1.0 : 0.0, f->snapped ? 1.0 : 0.0};

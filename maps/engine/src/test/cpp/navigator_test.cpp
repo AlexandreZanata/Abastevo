@@ -171,6 +171,35 @@ void stationaryCar() {
     assert(!reacquired.snapped && close(reacquired.bearing, moving.bearing));
 }
 
+void courseContinuity() {
+    Navigator n;
+    assert(n.bind({point(0), point(500)}, 500));
+    const auto east = feed(n, 1, point(20));
+    // No bearing outside the corridor, even though the speed sensor is reporting motion.
+    const auto gap = feed(n, 2, point(28, 16), 10, 0);
+    assert(!gap.snapped && close(gap.bearing, east.bearing));
+    assert(close(feed(n, 3, point(36), 10, 0).bearing, east.bearing));
+    const auto resume = feed(n, 24, point(44, 16), 10, 0);
+    assert(!resume.snapped && close(resume.bearing, east.bearing));
+    // True north is a valid new course. The next lost sample holds that measurement.
+    const auto north = feed(n, 45, point(52, 16), 10, 360);
+    assert(!north.snapped && close(north.bearing, 0));
+    assert(close(feed(n, 46, point(60, 16), 10, 0).bearing, north.bearing));
+
+    assert(n.bind({point(0), point(500)}, 500));
+    const auto unknown = feed(n, 1, point(20, 16), 10, 0);
+    assert(!unknown.snapped && unknown.bridgeCourse() == 0);
+    // An unmeasured initial course is not a north-facing starting point for smoothing.
+    assert(close(feed(n, 2, point(28), 10, 0).bearing, 90));
+
+    assert(n.bind({point(0), point(0, 500)}, 500));
+    assert(feed(n, 1, point(0, 20), 10, 0).bridgeCourse() == 360);
+    const auto stopped = feed(n, 2, point(16, 20), 0, 90);
+    assert(!stopped.snapped && stopped.bridgeCourse() == 360);
+    assert(n.bind({point(0), point(0, 500)}, 500));
+    assert(feed(n, 1, point(16, 20), 0, 0).bridgeCourse() == 0);
+}
+
 void cameraBands() {
     for (int threshold : {6, 16, 26}) {
         Navigator n;
@@ -302,6 +331,7 @@ int main(int argc, char**) {
     crossings();
     hysteresis();
     stationaryCar();
+    courseContinuity();
     cameraBands();
     retracedStreet();
     firstMovingFixPrefersEarlierParallelPassageWithMatchingCourse();

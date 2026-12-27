@@ -677,10 +677,7 @@ class ComapsMapEngine(
             val revision = routeRevision
             val match = navigator.update(fix, nowNanos)
             if (navigator.isBound && match == null) return rejectGuidanceFix()
-            val heading = match?.takeIf {
-                !reroute.needsGeometry && it.bearingDegrees.isFinite() &&
-                    ((it.snapped && !it.offRoute) || fix.speedMetersPerSecond < 1f)
-            }?.bearingDegrees?.toFloat() ?: fix.bearingDegrees
+            val heading = fix.sdkCourse(match, reroute.needsGeometry)
             NavigationFixBridge.forward(
                 fix.timeMillis,
                 fix.latitude,

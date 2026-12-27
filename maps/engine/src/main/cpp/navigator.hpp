@@ -33,7 +33,10 @@ struct Frame {
     Point position, camera;
     double bearing, speed, remaining, traveled, percent, lateral, lookAhead;
     int zoom, segment;
-    bool offRoute, snapped;
+    bool offRoute, snapped, hasBearing;
+
+    // On the location bridge, zero is reserved for an unknown course.
+    double bridgeCourse() const { return hasBearing && bearing == 0 ? 360 : bearing; }
 };
 
 class Navigator final {
@@ -58,7 +61,8 @@ private:
     void deviation(bool far, bool near, int64_t time);
 
     std::vector<Segment> segments_;
-    double length_ = 0, meters_ = 0, along_ = 0, heading_ = 0, speed_ = 0;
+    double length_ = 0, meters_ = 0, along_ = 0, speed_ = 0;
+    std::optional<double> heading_;
     std::optional<Fix> previous_;
     int64_t lastSnap_ = 0, candidateSince_ = 0;
     double anchorAccuracy_ = 0;

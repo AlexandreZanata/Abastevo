@@ -24,6 +24,15 @@ class RoadGuidance internal constructor(values: DoubleArray) {
     val snapped = values[14] != 0.0
 }
 
+/** LocationState accepts only positive bearings. Zero means no course on that bridge. */
+internal fun NavigationFix.sdkCourse(match: RoadGuidance?, needsGeometry: Boolean): Float {
+    val measured = matchingCourseDegrees.toFloat()
+    if (needsGeometry || match == null || !match.bearingDegrees.isFinite()) return measured
+    val heading = match.bearingDegrees.toFloat()
+    if (match.snapped && !match.offRoute) return if (heading == 0f) 360f else heading
+    return if (speedMetersPerSecond < 1f && heading > 0f) heading else measured
+}
+
 /** One active car preview per owner. Rebind on rebuild and close on teardown. */
 class DynamicRoadNavigator : AutoCloseable {
     // Every native call, including disposal, runs under this instance's monitor.

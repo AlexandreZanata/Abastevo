@@ -43,7 +43,15 @@ observations at least 0.5 s apart restore snapping. Hold progress during the
 deviation. If only the matcher reports a deviation and three consecutive fresh
 SDK updates over at least two seconds confirm OnRoute, resume the native
 instructions and progress. A native detour always takes precedence. Smooth heading around true north and adapt guidance framing to
-speed. Look ahead along the road up to the last vertex. Keep all fixes and
+speed. Look ahead along the road up to the last vertex.
+When a moving fix leaves the snap radius without a measured course, keep
+the last known heading. Do not interpolate from an unknown heading on
+first acquisition. Preserve zero as the missing-course sentinel when
+forwarding a raw fix to the SDK. Encode true north as 360 for both
+a measured course and a matched street, including after a signal gap.
+When stopped outside the snap radius, a noisy course must not replace
+a held heading, including due north. Clear the held heading on rebind.
+Keep all fixes and
 geometry in memory only. Clear on cancellation, replacement and teardown.
 Never log or persist a route or a fix. While guiding, polling, a late
 recenter callback, backgrounding and surface recreation must leave the

@@ -15,6 +15,28 @@ class GuidanceContinuityTest {
     private fun progress(percent: Double) =
         NavigationProgress(100.0, 20, 50.0, percent, "TurnLeft", "Street", "OnRoute", listOf("Turn"))
 
+    @Test fun measuredNorthRemainsDistinctFromNoCourseOnTheSdkBridge() {
+        fun fix(course: Float, available: Boolean) = NavigationFix(
+            0.0, 0.0, 5f, 1L, second,
+            speedMetersPerSecond = 12f, bearingDegrees = course, hasBearing = available,
+        )
+        val north = fix(0f, true)
+        val east = fix(90f, true)
+        val absent = fix(0f, false)
+        fun road(heading: Double, snapped: Boolean = true) = RoadGuidance(
+            DoubleArray(15).apply { this[2] = heading; this[14] = if (snapped) 1.0 else 0.0 },
+        )
+        assertEquals(360f, north.sdkCourse(null, false))
+        assertEquals(0f, absent.sdkCourse(null, false))
+        assertEquals(0f, fix(80f, false).sdkCourse(null, false))
+        assertEquals(360f, east.sdkCourse(road(0.0), false))
+        assertEquals(124f, east.sdkCourse(road(124.0), false))
+        assertEquals(90f, east.sdkCourse(road(0.0), true))
+        assertEquals(360f, north.sdkCourse(road(90.0), true))
+        assertEquals(0f, absent.sdkCourse(road(90.0, false), false))
+        assertEquals(90f, east.sdkCourse(road(Double.NaN), false))
+    }
+
     @Test fun noStaleCueAfterSignalLossRejectionOrReplacement() {
         assertTrue(sample(1))
         assertEquals(listOf("Turn"), checkNotNull(session.publish(progress(12.0), null)).notifications)

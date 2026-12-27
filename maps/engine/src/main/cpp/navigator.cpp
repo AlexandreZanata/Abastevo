@@ -254,17 +254,21 @@ std::optional<Frame> Navigator::update(const Fix& fix, int64_t now) {
     }
     const auto& road = at(along_);
     const Point position = snapped ? road.point((along_ - road.prefix) / road.length) : fix.position;
-    const double target = snapped ? road.heading : fix.bearing;
     if (!previous_ || dt > 15) {
         speed_ = fix.speed;
         zoom_ = zoomFor(speed_);
-        if (!previous_ || snapped || fix.speed >= 1.0) heading_ = heading(target);
     } else {
         speed_ += (1 - std::exp(-dt / 1.4)) * (fix.speed - speed_);
         // Leave a 1 m/s margin on both sides of each zoom boundary.
         zoom_ = std::clamp(zoom_, zoomFor(speed_ + 1), zoomFor(speed_ - 1));
-        if (snapped || fix.speed >= 1.0) {
-            heading_ = heading(heading_ + (1 - std::exp(-dt / 0.6)) * wrap(target - heading_));
+    }
+    // An absent course is not a turn towards north. Smooth only between known directions.
+    if (snapped || (fix.bearing != 0 && (!previous_ || fix.speed >= 1.0))) {
+        const double target = snapped ? road.heading : fix.bearing;
+        if (!heading_ || dt > 15) {
+            heading_ = heading(target);
+        } else {
+            heading_ = heading(*heading_ + (1 - std::exp(-dt / 0.6)) * wrap(target - *heading_));
         }
     }
     previous_ = fix;
@@ -275,8 +279,8 @@ std::optional<Frame> Navigator::update(const Fix& fix, int64_t now) {
     const Point camera = snapped ? future.point((center - future.prefix) / future.length) : position;
     const double fraction = along_ / length_;
     const double traveled = fraction * meters_;
-    return Frame{position, camera, heading_, speed_, meters_ - traveled, traveled, 100 * fraction,
-                 match.lateral, ahead, zoom_, road.index, off_, snapped};
+    return Frame{position, camera, heading_.value_or(0), speed_, meters_ - traveled, traveled, 100 * fraction,
+                 match.lateral, ahead, zoom_, road.index, off_, snapped, heading_.has_value()};
 }
 
 } // namespace road
