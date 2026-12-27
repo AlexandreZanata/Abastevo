@@ -351,7 +351,7 @@
       ],
       "acceptance": "Ranking, voto repetido, publicação própria e denúncia.",
       "reviewed": {
-        "change": "e0c30878e5d4",
+        "change": "1f71b4b395be",
         "as": "pending",
         "why": "Keep offline station feedback visible only to the signed-in author, including pending states and cancellation on account change."
       }
@@ -546,7 +546,12 @@
         "ContributorCredits",
         "CommunitySafetyClient"
       ],
-      "acceptance": "Créditos, links e atribuição. Validar a titularidade de um perfil de colaborador. Editar e reabrir perfil de colaborador."
+      "acceptance": "Créditos, links e atribuição. Validar a titularidade de um perfil de colaborador. Editar e reabrir perfil de colaborador.",
+      "reviewed": {
+        "change": "5db12650e7c7",
+        "as": "pending",
+        "why": "Verify profile visibility, consent and save controls remain reachable above the keyboard with enlarged text."
+      }
     },
     "map": {
       "android": [
@@ -1011,7 +1016,7 @@
       ],
       "acceptance": "Tema, idioma do sistema, rede, retenção e limpeza.",
       "reviewed": {
-        "change": "9c461848cf00",
+        "change": "b175d70fc2bf",
         "as": "pending",
         "why": "Keep the map engine, applicable license, upstream notice, data credit and corresponding sources readable offline under About."
       }
@@ -1500,7 +1505,7 @@
         "LocationSignals"
       ],
       "reviewed": {
-        "change": "225359f1dfaf",
+        "change": "e421aeada596",
         "as": "different",
         "why": "Room FTS index rebuild and row import form one transaction on Android."
       }
@@ -1674,7 +1679,7 @@
         "DriverRankingActions"
       ],
       "reviewed": {
-        "change": "028d4f150616",
+        "change": "f6c3519ed83a",
         "as": "pending",
         "why": "Require the current delivery attempt when recording a final result. Keep each retry idempotent and scoped to the original account."
       }
@@ -1935,7 +1940,7 @@
         "SavedMapStore"
       ],
       "reviewed": {
-        "change": "27ce1fb764d0",
+        "change": "fcbc6c03c3fa",
         "as": "pending",
         "why": "Preserve consistency of saved route points and include monotonic sample checks, road matching, signal loss and reroute recovery on iPhone."
       }
@@ -2740,6 +2745,13 @@
       "since": "79cd10795"
     },
     {
+      "unit": "contributors",
+      "state": "pending",
+      "what": "Verify profile visibility, consent and save controls remain reachable above the keyboard with enlarged text.",
+      "risk": "medium",
+      "since": "d7844ef2f"
+    },
+    {
       "unit": "map",
       "state": "pending",
       "what": "Match the vehicle marker, alternative comparison, updated guidance screen and opt-in city assistant handoff.",
@@ -3411,7 +3423,7 @@
       "unit": "rules-city",
       "state": "different",
       "what": "Room FTS index rebuild and row import form one transaction on Android.",
-      "why": "The iPhone does not run the Room seeder. Verify the native city index separately during an interrupted install."
+      "why": "Android reads the city file off the UI thread before the transaction. The iPhone uses a separate index. Verify native startup and recovery after interruption independently."
     },
     {
       "unit": "rules-contribution",
