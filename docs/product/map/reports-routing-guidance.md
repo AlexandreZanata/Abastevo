@@ -234,3 +234,34 @@ Show the previous estimate alongside the active option. Rank only complete
 offline previews by time then length. Never infer that a requested avoidance
 guarantees free passage. A failed comparison offers the original request for
 a fresh build. Do not let a prior preview start a different route.
+
+B-BR-MAP23-07. Suspend the ETA, matched-road flag and both turns together
+when the provider goes quiet, the sample is unreliable or a route is being
+replaced. Ignore callbacks from a listener after its trip ends. On recovery
+show only fresh directions. Discard queued announcements on the first good
+sample after interruption and allow new announcements on subsequent fixes.
+Keep Stop and voice controls available throughout the interruption.
+
+B-BR-MAP23-08. Identify the CoMaps engine separately from OpenStreetMap
+contributors and ODbL data. Make the upstream notice and a copyable,
+revision-specific source reference available offline in Settings → About.
+Opening the credits never sends a location or launches a web request.
+
+BUC-MAP23-CREDITS. In airplane mode open the credits, read the packaged
+copyright notice, inspect the engine source reference and dismiss at double
+font size. The map and its actions remain usable in all eight languages.
+
+B-BR-MAP23-09. On short, wide displays keep maneuvers and Stop together at
+the leading edge. Reserve the rest of the safe viewport for the moving map,
+excluding camera actions. Respect layout direction, cutouts and the native
+minimum rectangle of 100 pixels per side. Never pass inverted, empty or
+partially measured bounds during a rotation to the renderer.
+
+BUC-MAP23-WIDE. Rotate a running trip at large font size, inspect the turn,
+mute, recenter and stop. The car belongs in the unobstructed area. Return
+to portrait, keeping the current trip and a reachable Stop control.
+
+When the free strip is too small even after measurement (split screen or
+large font), restore the current safe full rectangle instead of retaining
+the previous orientation's frame. Wait for measurement and never submit
+a rectangle smaller than the native minimum.

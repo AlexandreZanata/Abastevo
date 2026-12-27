@@ -42,23 +42,37 @@ object GuidanceServiceState {
     fun current(): GuidanceUiState = mutable.value
 }
 
+/** A paused route exposes no old maneuver, speech queue or estimated arrival. */
+internal fun GuidanceUiState.pauseSignal(lost: Boolean) = copy(
+    gpsLost = gpsLost || lost,
+    gpsPoor = !lost && !gpsLost,
+    progress = null,
+    notifications = emptyList(),
+    matchingRoad = false,
+    directionAfterTurn = null,
+    streetAfterTurn = null,
+    etaEpochMillis = null,
+)
+
 internal fun GuidanceUiState.advance(feed: GuidanceFeed, nowMillis: Long): GuidanceUiState {
-    val rebuilding = feed.deviation || feed.progress?.nativeState in setOf(
-        "RouteRebuilding", "OffRoute", "RouteNeedsRebuild", "RouteBuilding", "NoValidRoute",
-    )
-    val pause = rebuilding || feed.rerouteRecoverable || feed.unreliableFix || feed.progress == null
+    if (feed.unreliableFix) return pauseSignal(lost = false)
+    val rebuilding = feed.deviation || feed.progress?.let { it.nativeState != "OnRoute" } == true
+    val next = feed.progress?.takeUnless { rebuilding || feed.rerouteRecoverable }
+    // The OS may interrupt before the engine sees a bad fix. Drain the first
+    // queued announcement on recovery, without delaying fresh visual guidance.
+    val speak = next != null && !instructionsPaused && (routeRevision == feed.routeRevision || progress == null)
     return copy(
-        progress = feed.progress,
-        notifications = if (pause) emptyList() else feed.notifications,
+        progress = next?.copy(notifications = emptyList()),
+        notifications = if (speak) feed.notifications else emptyList(),
         recalculating = rebuilding && !feed.rerouteRecoverable,
         rerouteFailed = feed.rerouteRecoverable,
-        gpsPoor = feed.unreliableFix || (feed.progress == null && !rebuilding && !feed.rerouteRecoverable),
+        gpsPoor = next == null && !rebuilding && !feed.rerouteRecoverable,
         gpsLost = false,
         routeRevision = feed.routeRevision,
-        directionAfterTurn = feed.directionAfterTurn.takeUnless { pause },
-        streetAfterTurn = feed.streetAfterTurn.takeUnless { pause },
-        etaEpochMillis = feed.progress?.seconds?.takeIf { !pause && it >= 0 }?.let { nowMillis + it * 1_000L },
-        matchingRoad = !pause && feed.matchingRoad,
+        directionAfterTurn = feed.directionAfterTurn.takeIf { next != null },
+        streetAfterTurn = feed.streetAfterTurn.takeIf { next != null },
+        etaEpochMillis = next?.seconds?.takeIf { it >= 0 }?.let { nowMillis + it * 1_000L },
+        matchingRoad = next != null && feed.matchingRoad,
         cameraZoom = feed.cameraZoom ?: cameraZoom,
     )
 }

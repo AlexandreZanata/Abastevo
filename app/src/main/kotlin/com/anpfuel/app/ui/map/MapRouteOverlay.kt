@@ -2,6 +2,9 @@ package com.anpfuel.app.ui.map
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
@@ -71,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.designsystem.Button
@@ -104,27 +108,27 @@ internal fun MapRouteOverlay(
     val safeInsets = WindowInsets.safeDrawing
     val direction = LocalLayoutDirection.current
     var surfaceSize by remember { mutableStateOf(IntSize.Zero) }
-    var headerHeight by remember { mutableIntStateOf(0) }
-    var cameraHeight by remember { mutableIntStateOf(0) }
-    var footerHeight by remember { mutableIntStateOf(0) }
-    val verticalGap = with(density) { 8.dp.roundToPx() }
-    // In slow traffic keep the car nearer the centre. At road speed give
-    // the driver the entire available forward view without fighting a pan.
-    val usable = (surfaceSize.height - headerHeight - cameraHeight - footerHeight -
-        safeInsets.getTop(density) - safeInsets.getBottom(density) - verticalGap * 2).coerceAtLeast(0)
-    val lead = if (usable > with(density) { 240.dp.roundToPx() }) {
-        (guidance.cameraZoom - 15).coerceIn(0, 3) * usable / 30
-    } else 0
-    val visible = IntRect(
+    val safe = IntRect(
         left = safeInsets.getLeft(density, direction),
-        top = safeInsets.getTop(density) + verticalGap + headerHeight,
+        top = safeInsets.getTop(density),
         right = surfaceSize.width - safeInsets.getRight(density, direction),
-        bottom = surfaceSize.height - safeInsets.getBottom(density) - verticalGap - cameraHeight - footerHeight - lead,
+        bottom = surfaceSize.height - safeInsets.getBottom(density),
     )
+    val wide = guidance.active && with(density) {
+        safe.width.toDp() >= 480.dp && safe.height.toDp() < 440.dp && safe.width > safe.height
+    }
+    val panelWidth = if (wide) with(density) { (safe.width.toDp() * .44f).coerceIn(232.dp, 336.dp) } else 0.dp
+    var headerHeight by remember(wide) { mutableIntStateOf(0) }
+    var cameraHeight by remember(wide) { mutableIntStateOf(0) }
+    var footerHeight by remember(wide) { mutableIntStateOf(0) }
+    val visible = with(density) {
+        measuredDrivingViewport(
+            safe, 8.dp.roundToPx(), headerHeight, cameraHeight, footerHeight,
+            guidance.cameraZoom, panelWidth.roundToPx(), direction == LayoutDirection.Rtl,
+        )
+    }
     LaunchedEffect(guidance.active, visible, surfaceSize) {
-        if (guidance.active && headerHeight > 0 && cameraHeight > 0 && footerHeight > 0) {
-            onGuidanceViewport(visible, surfaceSize)
-        }
+        if (guidance.active && visible != null) onGuidanceViewport(visible, surfaceSize)
     }
     val preview = route.preview
     val progress = guidance.progress
@@ -135,10 +139,45 @@ internal fun MapRouteOverlay(
         route.destination?.label.orEmpty().ifBlank { stringResource(R.string.map22_destination) }
     }
 
-    Column(
-        Modifier.fillMaxSize().onSizeChanged { surfaceSize = it }.safeDrawingPadding().padding(horizontal = 12.dp, vertical = 8.dp)
-            .testTag("map-route-overlay"),
-    ) {
+    val overlay = Modifier.fillMaxSize().onSizeChanged { surfaceSize = it }
+        .safeDrawingPadding().padding(horizontal = 12.dp, vertical = 8.dp).testTag("map-route-overlay")
+    if (wide) {
+        Box(overlay) {
+            Column(
+                Modifier.width(panelWidth).fillMaxHeight().testTag("guidance-side-panel"),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Surface(
+                    modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { headerHeight = it.height },
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.primary,
+                    shadowElevation = 4.dp,
+                ) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        LiveTurnHeader(guidance) { guidanceSteps = loadManeuvers() }
+                    }
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth().onSizeChanged { size ->
+                        footerHeight = size.height
+                        onInsetChanged(0.dp)
+                    },
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shadowElevation = 6.dp,
+                ) {
+                    ActiveGuidancePanel(guidance, preview, onClose, onVoiceMuted, compact = true) {
+                        guidanceSteps = loadManeuvers()
+                    }
+                }
+            }
+            GuidanceCameraControls(
+                progress != null, onCameraAction,
+                Modifier.align(Alignment.BottomEnd).fillMaxWidth().padding(start = panelWidth + 8.dp)
+                    .onSizeChanged { cameraHeight = it.height }.padding(bottom = 8.dp),
+            )
+        }
+    } else Column(overlay) {
         Surface(
             modifier = Modifier.fillMaxWidth().onSizeChanged { headerHeight = it.height },
             shape = MaterialTheme.shapes.large,
@@ -183,27 +222,10 @@ internal fun MapRouteOverlay(
         Spacer(Modifier.weight(1f))
 
         if (guidance.active) {
-            FlowRow(
-                modifier = Modifier.align(Alignment.End).onSizeChanged { cameraHeight = it.height }.padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                GuidanceIcon(Icons.Default.Remove, R.string.map_guidance_zoom_out, "guidance-zoom-out") {
-                    onCameraAction(GuidanceCameraAction.ZOOM_OUT)
-                }
-                GuidanceIcon(Icons.Default.Add, R.string.map_guidance_zoom_in, "guidance-zoom-in") {
-                    onCameraAction(GuidanceCameraAction.ZOOM_IN)
-                }
-                GuidanceIcon(Icons.Default.Explore, R.string.map_guidance_orientation, "guidance-orientation", enabled = progress != null) {
-                    onCameraAction(GuidanceCameraAction.ORIENTATION)
-                }
-                GuidanceIcon(Icons.Default.Route, R.string.map_guidance_overview, "guidance-overview") {
-                    onCameraAction(GuidanceCameraAction.OVERVIEW)
-                }
-                GuidanceIcon(Icons.Default.MyLocation, R.string.map_guidance_recenter, "guidance-recenter") {
-                    onCameraAction(GuidanceCameraAction.RECENTER)
-                }
-            }
+            GuidanceCameraControls(
+                progress != null, onCameraAction,
+                Modifier.align(Alignment.End).onSizeChanged { cameraHeight = it.height }.padding(bottom = 8.dp),
+            )
         }
 
         Surface(
@@ -467,9 +489,9 @@ private fun ActiveGuidancePanel(
     preview: NativeRoutePreview?,
     onStop: () -> Unit,
     onVoiceMuted: (Boolean) -> Unit,
+    compact: Boolean = LocalConfiguration.current.screenHeightDp < 440,
     onManeuvers: () -> Unit,
 ) {
-    val compact = LocalConfiguration.current.screenHeightDp < 440
     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val progress = guidance.progress
         val paused = guidance.instructionsPaused
@@ -524,6 +546,36 @@ private fun ActiveGuidancePanel(
         }
         if (!compact) Button(onClick = onStop, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("guidance-stop")) {
             Text(stringResource(R.string.map23_stop))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GuidanceCameraControls(
+    canOrient: Boolean,
+    onCameraAction: (GuidanceCameraAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        GuidanceIcon(Icons.Default.Remove, R.string.map_guidance_zoom_out, "guidance-zoom-out") {
+            onCameraAction(GuidanceCameraAction.ZOOM_OUT)
+        }
+        GuidanceIcon(Icons.Default.Add, R.string.map_guidance_zoom_in, "guidance-zoom-in") {
+            onCameraAction(GuidanceCameraAction.ZOOM_IN)
+        }
+        GuidanceIcon(Icons.Default.Explore, R.string.map_guidance_orientation, "guidance-orientation", enabled = canOrient) {
+            onCameraAction(GuidanceCameraAction.ORIENTATION)
+        }
+        GuidanceIcon(Icons.Default.Route, R.string.map_guidance_overview, "guidance-overview") {
+            onCameraAction(GuidanceCameraAction.OVERVIEW)
+        }
+        GuidanceIcon(Icons.Default.MyLocation, R.string.map_guidance_recenter, "guidance-recenter") {
+            onCameraAction(GuidanceCameraAction.RECENTER)
         }
     }
 }

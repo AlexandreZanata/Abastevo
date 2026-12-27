@@ -83,7 +83,7 @@ class GuidanceService : Service() {
     private fun signalLost() {
         if (run == null || GuidanceServiceState.current().gpsLost) return
         voice.pause()
-        GuidanceServiceState.update { it.copy(gpsLost = true, notifications = emptyList(), etaEpochMillis = null) }
+        GuidanceServiceState.update { it.pauseSignal(lost = true) }
     }
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
@@ -159,7 +159,7 @@ class GuidanceService : Service() {
             stopSelf()
             return
         }
-        if (!manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+        if (!runCatching { manager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)) {
             GuidanceServiceState.update { it.copy(active = false, starting = false, error = "gps-off") }
             runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
             stopSelf()
@@ -313,9 +313,11 @@ class GuidanceService : Service() {
         val manager = getSystemService(LocationManager::class.java) ?: throw SecurityException("location unavailable")
         locationManager = manager
         val active = object : LocationListenerCompat {
-            override fun onLocationChanged(location: Location) = onFix(location)
+            override fun onLocationChanged(location: Location) {
+                if (listener === this) onFix(location)
+            }
             override fun onProviderDisabled(provider: String) {
-                signalLost()
+                if (listener === this) signalLost()
             }
             // Only a fresh sample may end the lost state.
             override fun onProviderEnabled(provider: String) = Unit
@@ -336,21 +338,15 @@ class GuidanceService : Service() {
     }
 
     private fun stopLocationUpdates() {
-        runCatching {
-            val manager = locationManager ?: getSystemService(LocationManager::class.java)
-            listener?.let { if (manager != null) LocationManagerCompat.removeUpdates(manager, it) }
-        }
+        val previous = listener ?: return
         listener = null
+        val manager = locationManager ?: return
+        locationManager = null
+        runCatching { LocationManagerCompat.removeUpdates(manager, previous) }
     }
 
     private fun onFix(location: Location) {
         val current = run ?: return
-        // Owner/account switch synchronously fences fixes and stops resources.
-        if (!current.checkOwner()) {
-            stopGuidance("owner-changed")
-            stopSelf()
-            return
-        }
         val nowNanos = SystemClock.elapsedRealtimeNanos()
         val fix = NavigationFix(
             latitude = location.latitude,
@@ -362,10 +358,15 @@ class GuidanceService : Service() {
             speedMetersPerSecond = if (location.hasSpeed()) location.speed else 0f,
             bearingDegrees = if (location.hasBearing()) location.bearing else 0f,
         )
-        val accepted = current.accept(fix, nowNanos)
-        if (!accepted) {
-            val poor = !NavigationFixPolicy.accepts(fix, nowNanos)
-            GuidanceServiceState.update { it.copy(gpsPoor = poor, notifications = emptyList(), etaEpochMillis = null) }
+        // accept() checks the owner before validating the sample and releases
+        // all resources synchronously if the session no longer matches.
+        if (!current.accept(fix, nowNanos)) {
+            if (!current.active) {
+                stopGuidance("owner-changed")
+                stopSelf()
+            } else {
+                GuidanceServiceState.update { it.pauseSignal(lost = false) }
+            }
             return
         }
         // LocationManagerCompat delivers this listener on Main. Do not queue
@@ -373,7 +374,7 @@ class GuidanceService : Service() {
         val feed = runCatching { engine.feedGuidanceFix(fix, nowNanos) }.getOrNull()
         if (feed == null || feed.unreliableFix) {
             voice.pause()
-            GuidanceServiceState.update { it.copy(gpsPoor = true, notifications = emptyList(), etaEpochMillis = null) }
+            GuidanceServiceState.update { it.pauseSignal(lost = false) }
             return
         }
         lastFixNanos = fix.elapsedRealtimeNanos
@@ -387,7 +388,7 @@ class GuidanceService : Service() {
         if (next.instructionsPaused || next.routeRevision != previous.routeRevision) voice.pause()
         GuidanceServiceState.update { next }
         if (!next.instructionsPaused && !next.voiceMuted && GuidancePolicy.nativeLocaleFor(activeRequest?.language ?: "en") != null) {
-            next.notifications.firstOrNull()?.let(voice::speak)
+            next.notifications.firstOrNull { it.isNotBlank() }?.let(voice::speak)
         }
     }
 
