@@ -245,6 +245,10 @@ second worker's state and reason untouched. A refusal for the new claim can stil
   It never adds to an existing read retry budget or resumes a partial body.
   Signed reads, capability downloads, the live forum stream, writes, purchases
   and uploads have no such allowance. A lost reply is an unknown outcome.
+  The API name can resolve to several addresses. When one refuses the connection,
+  the factory's clients try the next one in the same call, for reads and signed
+  writes. No request was sent to the dead address, so this is not a repetition.
+  The HTTP library can also resend an unsigned read whose pooled connection broke.
   The caller owns any recovery with a fresh proof and a stable operation ID.
 - `RetryInterceptor` waits before retrying, with exponential backoff, jitter
   and the server's `Retry-After` (more than 5 s ends the attempts). The ANP

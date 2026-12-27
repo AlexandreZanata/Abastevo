@@ -10,6 +10,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import okhttp3.Call
 import okhttp3.Connection
+import okhttp3.Dns
 import okhttp3.EventListener
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -18,11 +19,13 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
+import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.function.Executable
 
 class IdleConnectionTest {
     private val loopback = InetAddress.getByName("127.0.0.1")
@@ -31,7 +34,6 @@ class IdleConnectionTest {
     private fun local(client: OkHttpClient) = client.newBuilder().apply {
         interceptors().removeAll { it is HttpsOnlyInterceptor }
         protocols(listOf(Protocol.HTTP_1_1))
-        retryOnConnectionFailure(false)
         callTimeout(8, TimeUnit.SECONDS)
     }
 
@@ -138,6 +140,49 @@ class IdleConnectionTest {
                 assertEquals(3, server.requestCount)
             }
         }
+    }
+
+    @Test
+    fun everyClientReachesTheLiveAddressWhenTheFirstOneIsDead() {
+        // The local server listens only on 127.0.0.1, so the first address refuses the connection.
+        val addresses = object : Dns {
+            override fun lookup(hostname: String) =
+                listOf(InetAddress.getByAddress(hostname, byteArrayOf(127, 0, 0, 2)), loopback)
+        }
+        val clients = mapOf(
+            "public files" to { OkHttpClientFactory.create() },
+            "single attempt" to { OkHttpClientFactory.create(maxRetries = 0) },
+            "api reads" to { OkHttpClientFactory.createForApiReads() },
+            "private api" to { OkHttpClientFactory.createForPrivateApi() },
+        )
+        val requests = mapOf<String, Request.Builder.() -> Unit>(
+            "unsigned read" to {},
+            "signed read" to { header("Signature", "test-proof") },
+            "signed write" to {
+                post("{}".toRequestBody())
+                header("Signature", "test-proof")
+                header("Idempotency-Key", "test-operation")
+            },
+        )
+        assertAll(
+            clients.flatMap { (client, factory) ->
+                requests.map { (kind, prepare) ->
+                    Executable {
+                        MockWebServer().use { server ->
+                            server.start(loopback, 0)
+                            repeat(4) { server.enqueue(MockResponse().setBody("answer")) }
+                            // A fresh client each time: the dead address is not remembered yet.
+                            val http = local(factory()).dns(addresses).build()
+                            val url = server.url("/path").newBuilder().host("two-addresses.test").build()
+                            val answer = http.newCall(Request.Builder().url(url).apply(prepare).build())
+                                .execute().use { it.body?.string() }
+                            assertEquals("answer", answer, "$client, $kind")
+                            assertEquals(1, server.requestCount, "$client, $kind")
+                        }
+                    }
+                }
+            },
+        )
     }
 
     private fun lostReply(factory: OkHttpClient, prepare: Request.Builder.() -> Unit) {
