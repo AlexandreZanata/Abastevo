@@ -83,13 +83,25 @@ python3 scripts/visual_library sync \
 
 4. Review the appended rows and examples. Commit the sources and register
    together. Keep historical rows unchanged. Changes to a body or line
-   number require no register rewrite. After concurrent registrations, keep
-   the base register and rerun `sync` for local additions before publishing
-   references to their assigned serials.
-5. Run the following checks. The repository part of Quick verification
+   number require no register rewrite.
+5. A row is permanent once it is on `main`. Until then a branch can register
+   its own additions again. When another branch registered first, take the
+   register of the base during the merge and rerun `sync`, repeating the
+   `--move` and `--retire` arguments of the branch. Do this before
+   publishing references to the serials, because the additions get new ones.
+
+```sh
+git merge origin/main
+git checkout origin/main -- docs/visual-library/catalog.tsv
+python3 scripts/visual_library sync
+```
+
+6. Run the following checks. The repository part of Quick verification
    runs both on every change. The visual check compares the register with
-   available Git history, replays all events, rediscovers sources and
-   requires one nonempty, uniquely addressable example per active serial.
+   the merge base with `origin/main`. On `main` itself it also compares with
+   the previous commit, and without `origin/main` only with that one. It
+   replays all events, rediscovers sources and requires one nonempty,
+   uniquely addressable example per active serial.
 
 ```sh
 python3 -B -m unittest discover -s scripts/visual_library -p 'test_*.py'
