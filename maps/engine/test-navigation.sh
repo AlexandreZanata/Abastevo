@@ -9,6 +9,14 @@ esac
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 compiler="${CXX:-g++}"
+# Exercise the actual SDK policy from the patch without downloading upstream.
+patch_path="$PWD/upstream/guidance-render-queue.patch"
+git -C "$work" apply --include='libs/drape_frontend/route_frame_budget.hpp' "$patch_path"
+"$compiler" -std=c++17 -Wall -Wextra -Werror -pedantic -I"$work/libs" \
+    -g -O1 -fno-omit-frame-pointer -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all \
+    ../../scripts/maps/test-route-frame.cpp -o "$work/route-frame"
+ASAN_OPTIONS=detect_leaks=1 "$work/route-frame"
+
 common=(-std=c++17 -Wall -Wextra -Werror -pedantic -Isrc/main/cpp
     src/main/cpp/navigator.cpp src/test/cpp/navigator_test.cpp)
 "$compiler" "${common[@]}" -g -O1 -fno-omit-frame-pointer -no-pie \

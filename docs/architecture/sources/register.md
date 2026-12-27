@@ -242,14 +242,19 @@ subset; no completeness claim about all Brazilian stations or live availability.
 
 On 2026-12-26 the AlexandreZanata project owner authorized use of the CoMaps
 engine with explicit credit on GitHub and in the app. This decision covers
-the [pinned engine and modifications](../../../maps/engine/vendor/SOURCE_OFFER.md)
-for ARMv7 and ARM64, AAR SHA-256
+the four-patch responsive startup revision for ARMv7 and ARM64, AAR SHA-256
 `b4d8bd3d1506d1a8e4ea7f699aa0c173fad7fd14d9648eb8fa107f9a138db902`.
 It is a maintainer decision. It supplies no independent legal opinion,
 approval by CoMaps, or Play Console verification.
 
+The current [source offer](../../../maps/engine/vendor/SOURCE_OFFER.md)
+adds patches for [queued updates](../../../maps/engine/upstream/guidance-render-queue.patch)
+and [camera direction](../../../maps/engine/upstream/route-camera-heading.patch) on the same ABIs. The new AAR SHA-256 is
+`dd882eb3e9c715dc72f7bb545232a5b64479fc66dccd099b728705d0de2cd6e6`. Reopen the distribution review for this change.
+The previous artifact decision alone does not certify this build.
+
 Keep the [license](../../../maps/engine/vendor/LICENSE), [notice](../../../maps/engine/vendor/NOTICE),
-four source patches, [component inventory](../../../maps/engine/vendor/sbom.cdx.json)
+six source patches, [component inventory](../../../maps/engine/vendor/sbom.cdx.json)
 and per-component terms with the distribution. The Android credits are under
 Settings → About the app. The [map data offer](../../../maps/engine/vendor/MAP_DATA.md)
 identifies the embedded ODbL files and the method for retrieving and verifying

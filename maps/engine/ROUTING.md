@@ -262,3 +262,45 @@ reliable update restores visual instructions without replaying a stale cue,
 progress never retreats and stopping clears all guidance state. Check both
 the C++ matcher contracts and Kotlin session tests, then repeat the offline
 route and vehicle replays from BUC-NAV-01 and BUC-NAV-02.
+
+## B-BR-NAV-05 · Keep the car current under rendering load
+
+The driver should see the same trip that the instructions describe. During
+active navigation, drawing a busy frame must not reduce the renderer to a
+single queued update on every frame. Keep the SDK's message order, including
+route changes, loss of location, manual controls and stops. Do not advance
+the raw position, discard older control events, change the routing clock
+or hide the problem by delaying the next instruction.
+
+### BUC-NAV-07 · Follow a street through a busy intersection
+
+Use an offline route with closely spaced turns. Compare the age of position
+updates at the render thread with maneuver progress on the same trajectory.
+Measure before and after under the same display, motion and drawing settings.
+Inspect the car and road together. A correct distance, a screenshot with a
+visible car, or an average frame rate alone cannot establish synchronization.
+
+Keep the normal frame budget while time remains. Once it runs out, allow
+navigation to continue through the same queue only while fewer than 12
+messages have run in this pass and less than 2 ms have elapsed since message
+processing started. Check both bounds after each message. An individual
+handler cannot be preempted. Never wait for a message in the active-frame
+path. Recheck routing after each message so starting or stopping guidance
+changes the budget immediately. Preserve ordinary browsing and the separate
+idle wait.
+
+## B-BR-NAV-06 · Preserve heading through a turn
+
+A position projected onto a route vertex can leave a repeated point and zero
+metres before the turn. Never divide by a zero length or derive an orientation
+from a point to itself. If there is no usable lookahead, convert the current
+GPS bearing from degrees to radians once, or keep the previous heading when
+there is no bearing. Do not anticipate a direction from behind the car.
+
+### BUC-NAV-08 · Leave an intersection with a repeated vertex
+
+Drive east to a right-angle junction, pause on the vertex and continue north.
+At the vertex check that a bearing of 90 degrees yields π/2 radians. Without a
+bearing keep the previous angle. Once the outgoing leg is available, follow it
+even if the preceding two points coincide. Check normal and fast floating-point
+builds against the same geometry.

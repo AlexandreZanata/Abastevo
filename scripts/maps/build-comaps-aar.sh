@@ -3,7 +3,7 @@
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-source_dir= sdk_dir= output_dir= abi=arm64-v8a jobs=3
+source_dir="" sdk_dir="" output_dir="" abi=arm64-v8a jobs=3
 usage() {
   echo "Usage: $0 --source DIR --sdk DIR --output NEW_DIR [--abi arm64-v8a|armeabi-v7a|x86_64] [--jobs N]" >&2
   exit 2
@@ -44,7 +44,10 @@ patch_file="$repo_root/maps/engine/upstream/ndk-r28-lld.patch"
 privacy_patch="$repo_root/maps/engine/upstream/private-diagnostics.patch"
 voice_patch="$repo_root/maps/engine/upstream/explicit-guidance-voice.patch"
 startup_patch="$repo_root/maps/engine/upstream/responsive-startup.patch"
-for applied_patch in "$patch_file" "$privacy_patch" "$voice_patch" "$startup_patch"; do
+render_patch="$repo_root/maps/engine/upstream/guidance-render-queue.patch"
+camera_patch="$repo_root/maps/engine/upstream/route-camera-heading.patch"
+patches=("$patch_file" "$privacy_patch" "$voice_patch" "$startup_patch" "$render_patch" "$camera_patch")
+for applied_patch in "${patches[@]}"; do
   if git -C "$source_dir" apply --check "$applied_patch" 2>/dev/null; then
     git -C "$source_dir" apply "$applied_patch"
   elif ! git -C "$source_dir" apply --reverse --check "$applied_patch" 2>/dev/null; then
@@ -61,7 +64,32 @@ fi
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 printf '%s\n' "$submodules" > "$work_dir/submodules.txt"
-git -C "$source_dir" diff --binary HEAD -- CMakeLists.txt cmake android/sdk libs/base/thread_checker.cpp libs/base/thread_checker.hpp > "$work_dir/runtime-source.diff"
+# Reconstruct all touched files from the public pin. A reverse check on a
+# prepared tree can hide overlapping edits or changes outside patch hunks.
+mapfile -t originals < <(sed -n 's|^--- a/||p' "${patches[@]}" | sort -u)
+mapfile -t targets < <(sed -n 's|^+++ b/||p' "${patches[@]}" | sort -u)
+(( ${#originals[@]} && ${#targets[@]} )) || { echo "Missing patch paths" >&2; exit 2; }
+check_dir="$work_dir/checked"
+mkdir "$check_dir"
+git -C "$source_dir" archive "$pin" -- "${originals[@]}" | tar -x -C "$check_dir"
+for patch in "${patches[@]}"; do
+  git -C "$check_dir" apply --no-index "$patch"
+done
+for file in "${targets[@]}"; do
+  cmp "$source_dir/$file" "$check_dir/$file" || { echo "Source differs from the public patches: $file" >&2; exit 2; }
+done
+# Capture added files too. An unstaged new file is absent from git diff HEAD.
+git -C "$source_dir" diff --binary "$pin" -- "${targets[@]}" > "$work_dir/runtime-source.diff"
+for file in "${targets[@]}"; do
+  if ! git -C "$source_dir" ls-files --error-unmatch -- "$file" >/dev/null 2>&1; then
+    git -C "$source_dir" diff --binary --no-index -- /dev/null "$file" >> "$work_dir/runtime-source.diff" || [[ $? == 1 ]]
+  fi
+done
+echo "Verified ${#targets[@]} source files against ${#patches[@]} public patches"
+c++ -std=c++17 -Wall -Wextra -Werror -I"$source_dir/libs" \
+  "$repo_root/scripts/maps/test-route-frame.cpp" -o "$work_dir/test-route-frame"
+"$work_dir/test-route-frame"
+bash "$repo_root/scripts/maps/test-route-camera.sh" "$source_dir"
 c++ -DRELEASE -std=c++20 -pthread -I"$source_dir/libs" -I"$source_dir" \
   "$source_dir/libs/base/thread_checker.cpp" "$repo_root/scripts/maps/test-startup-ownership.cpp" \
   -o "$work_dir/test-startup-ownership"
@@ -89,7 +117,7 @@ python3 "$repo_root/scripts/maps/prepare-comaps-assets.py" \
 python3 "$repo_root/scripts/maps/verify-comaps-aar.py" \
   --aar "$work_dir/admitted.aar" --abi "$abi" --ndk "$ndk" --output "$output_dir"
 cp "$work_dir/build.log" "$work_dir/submodules.txt" "$work_dir/runtime-source.diff" "$output_dir/"
-cp "$patch_file" "$privacy_patch" "$voice_patch" "$startup_patch" "$output_dir/"
+cp "${patches[@]}" "$output_dir/"
 cp "$source_dir/LICENSE" "$source_dir/NOTICE" "$output_dir/"
 if [[ -f "$source_dir/data/copyright.html" ]]; then cp "$source_dir/data/copyright.html" "$output_dir/"; fi
 printf 'Candidate ready: -PcomapsSdkDir=%s\nThis builder checks static inputs only; consult the versioned MAP-14 acceptance receipt for runtime/gate status.\n' "$(realpath "$output_dir")"

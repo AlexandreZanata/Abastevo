@@ -439,6 +439,8 @@ def write_sbom(out: Path, report: dict) -> None:
                 {"name": "abastevo:patch", "value": "maps/engine/upstream/private-diagnostics.patch"},
                 {"name": "abastevo:patch", "value": "maps/engine/upstream/explicit-guidance-voice.patch"},
                 {"name": "abastevo:patch", "value": "maps/engine/upstream/responsive-startup.patch"},
+                {"name": "abastevo:patch", "value": "maps/engine/upstream/guidance-render-queue.patch"},
+                {"name": "abastevo:patch", "value": "maps/engine/upstream/route-camera-heading.patch"},
             ],
         }
     ]

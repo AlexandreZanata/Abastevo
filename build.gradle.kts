@@ -18,7 +18,7 @@ val configuredMapSdk = providers.gradleProperty("comapsSdkDir").orNull
     ?: mapLocalProperties.getProperty("comaps.sdk.dir")
     ?: mapLocalProperties.getProperty("comapsSdkDir")
     ?: providers.environmentVariable("COMAPS_SDK_DIR").orNull
-val resolvedMapSdk = configuredMapSdk ?: layout.buildDirectory.dir("comaps/b4d8bd3d1506d1a8").get().asFile.absolutePath
+val resolvedMapSdk = configuredMapSdk ?: layout.buildDirectory.dir("comaps/dd882eb3e9c715dc").get().asFile.absolutePath
 if (configuredMapSdk == null) {
     providers.exec {
         commandLine("python3", rootProject.file("scripts/maps/provision-comaps-aar.py"),

@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import json
 import io
@@ -54,6 +55,27 @@ class LicenseInventoryTest(unittest.TestCase):
                 core, = [c for c in sbom['components'] if c['name'] == 'comaps/comaps']
                 patches = [p['value'] for p in core['properties'] if p['name'] == 'abastevo:patch']
                 self.assertEqual(expected, patches)
+
+    def test_source_offer_and_inventory_identify_the_actual_aar_and_its_code(self):
+        vendor = audit.REPO_ROOT / "maps/engine/vendor"
+        offer = (vendor / "SOURCE_OFFER.md").read_text()
+        sbom = json.loads((vendor / "sbom.cdx.json").read_text())
+        files = [component for component in sbom["components"] if component["type"] == "file"]
+        by_name = {component["name"]: component for component in files}
+        self.assertEqual(len(files), len(by_name))
+        aar = vendor / "sdk-release.aar"
+        self.assertIn(hashlib.sha256(aar.read_bytes()).hexdigest(), offer)
+        self.assertIn(f"{aar.stat().st_size:,} bytes", offer)
+        with zipfile.ZipFile(aar) as sdk:
+            native = {name for name in sdk.namelist() if name.endswith(".so")}
+            self.assertEqual(native | {aar.name, "classes.jar"}, set(by_name))
+            for name, component in by_name.items():
+                with self.subTest(file=name):
+                    raw = aar.read_bytes() if name == aar.name else sdk.read(name)
+                    self.assertIn({"alg": "SHA-256", "content": hashlib.sha256(raw).hexdigest()},
+                                  component["hashes"])
+                    self.assertIn({"name": "abastevo:bytes", "value": str(len(raw))},
+                                  component["properties"])
 
     def test_app_and_original_notices_ship_with_the_sdk(self):
         vendor = audit.REPO_ROOT / "maps/engine/vendor"
