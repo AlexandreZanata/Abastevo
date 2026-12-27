@@ -1,10 +1,7 @@
 // Package domain holds the road-cost rules of docs/product/road-costs.md.
 package domain
 
-import (
-	"errors"
-	"slices"
-)
+import "errors"
 
 // ErrUnsupportedFreight means the act has no coefficient for the request.
 var ErrUnsupportedFreight = errors.New("freight combination not covered by the act")
@@ -115,21 +112,24 @@ func (r FreightRate) Quote(distanceMeters, emptyReturnMeters int64) (FreightQuot
 // axleColumn follows art. 5, paragraph 5: the next lower column, or the next
 // higher one when there is no lower column.
 func axleColumn(columns map[int]Coefficients, axles int) (int, bool) {
-	known := make([]int, 0, len(columns))
+	if _, ok := columns[axles]; ok {
+		return axles, true
+	}
+	var lower, higher int
+	var hasLower, hasHigher bool
 	for column := range columns {
-		known = append(known, column)
-	}
-	if len(known) == 0 {
-		return 0, false
-	}
-	slices.Sort(known)
-	best := known[0]
-	for _, column := range known {
-		if column <= axles {
-			best = column
+		if column < axles {
+			if !hasLower || column > lower {
+				lower, hasLower = column, true
+			}
+		} else if !hasHigher || column < higher {
+			higher, hasHigher = column, true
 		}
 	}
-	return best, true
+	if hasLower {
+		return lower, true
+	}
+	return higher, hasHigher
 }
 
 // divRound divides non-negative integers rounding halves up.

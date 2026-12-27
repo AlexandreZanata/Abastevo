@@ -85,3 +85,42 @@ func TestQuoteUsesIndependentEmptyReturnDistance(t *testing.T) {
 		t.Fatalf("got %+v, %v, want %+v", got, err, want)
 	}
 }
+
+// Exercise every subset of the published axle range, including an empty row.
+func TestAxleColumnInEverySparseRow(t *testing.T) {
+	const width = MaxAxles - MinAxles + 1
+	for mask := 0; mask < 1<<width; mask++ {
+		row := make(map[int]Coefficients)
+		for i := range width {
+			if mask&(1<<i) != 0 {
+				row[MinAxles+i] = Coefficients{}
+			}
+		}
+		for axles := MinAxles; axles <= MaxAxles; axles++ {
+			want := 0
+			for column := MinAxles; column <= MaxAxles; column++ {
+				if _, stored := row[column]; stored && (want == 0 || column <= axles) {
+					want = column
+				}
+			}
+			if got, ok := axleColumn(row, axles); got != want || ok != (want != 0) {
+				t.Fatalf("row %b with %d axles: got %d, %t, want %d", mask, axles, got, ok, want)
+			}
+		}
+	}
+}
+
+func TestAxleLookupNeedsNoTemporaryAllocation(t *testing.T) {
+	// The general freight row has seven columns and uses seven for eight axles.
+	row := map[int]Coefficients{2: {}, 3: {}, 4: {}, 5: {}, 6: {}, 7: {}, 9: {}}
+	allocs := testing.AllocsPerRun(100, func() {
+		for _, axles := range []int{5, 8} {
+			if _, found := axleColumn(row, axles); !found {
+				t.Fatalf("no column for %d axles", axles)
+			}
+		}
+	})
+	if allocs != 0 {
+		t.Errorf("exact and fallback lookups allocated %.0f times", allocs)
+	}
+}
