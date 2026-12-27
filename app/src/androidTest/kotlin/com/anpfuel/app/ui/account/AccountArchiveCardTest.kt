@@ -1,10 +1,19 @@
 package com.anpfuel.app.ui.account
 
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
@@ -26,6 +35,7 @@ class AccountArchiveCardTest {
     @Test
     fun accountChecksBeforeOfferingAnExplicitRequestAndNeverAutoDownloads() {
         val calls = AtomicInteger()
+        val downloads = AtomicInteger()
         val gateway = object : ArchiveGateway {
             override fun check(session: PortableAuth.Session, create: Boolean): ArchiveState =
                 when (val step = calls.getAndIncrement()) {
@@ -41,26 +51,52 @@ class AccountArchiveCardTest {
                 file: ArchiveState.Ready,
                 open: () -> OutputStream,
                 current: () -> Boolean,
-            ): ArchiveState = error("Unexpected download")
+            ): ArchiveState {
+                downloads.incrementAndGet()
+                error("Unexpected download")
+            }
         }
         val archive = AccountArchive(gateway) {
             PortableAuth.Session("family", "synthetic", "test-access", "test-refresh", 1000, 2000)
         }
         compose.setContent {
-            AnpFuelTheme(dynamicColor = false) { AccountArchiveCard("synthetic", archive) }
+            AnpFuelTheme(dynamicColor = false) {
+                // The real account page hosts the card in a scrolling column inside the safe area.
+                Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
+                    AccountArchiveCard("synthetic", archive)
+                }
+            }
         }
-        fun item(res: Int) = compose.onNodeWithText(compose.activity.getString(res))
-        fun await(res: Int) {
-            compose.waitUntil(10_000) { runCatching { item(res).assertIsDisplayed() }.isSuccess }
+
+        fun label(res: Int) = compose.activity.getString(res)
+        fun item(res: Int) = compose.onNodeWithText(label(res))
+        fun expectStep(number: Int, status: Int) {
+            compose.waitUntil("Gateway step $number", 10_000) { calls.get() >= number }
+            val text = label(status)
+            compose.waitUntil("Archive state after step $number", 10_000) {
+                compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+            }
+            item(status).performScrollTo().assertIsDisplayed()
+            assertEquals(number, calls.get())
+            assertEquals(0, downloads.get())
         }
-        await(R.string.account_archive_request)
-        item(R.string.account_archive_request).performClick()
-        await(R.string.account_archive_pending)
+        fun button(res: Int) = item(res).performScrollTo().assertIsDisplayed().assertIsEnabled()
+
+        expectStep(1, R.string.account_archive_hint)
+        button(R.string.account_archive_request).performClick()
+        expectStep(2, R.string.account_archive_pending)
         item(R.string.account_archive_request).assertDoesNotExist()
-        item(R.string.account_archive_check).performClick()
-        await(R.string.account_archive_save)
-        item(R.string.account_archive_check).performClick()
-        compose.waitUntil(10_000) { runCatching { item(R.string.account_archive_title).assertDoesNotExist() }.isSuccess }
+        item(R.string.account_archive_save).assertDoesNotExist()
+        button(R.string.account_archive_check).performClick()
+        expectStep(3, R.string.account_archive_ready)
+        button(R.string.account_archive_save)
+        button(R.string.account_archive_check).performClick()
+        val title = label(R.string.account_archive_title)
+        compose.waitUntil("The fourth check hides the card", 10_000) {
+            calls.get() >= 4 && compose.onAllNodesWithText(title).fetchSemanticsNodes().isEmpty()
+        }
+        item(R.string.account_archive_title).assertDoesNotExist()
+        assertEquals(0, downloads.get())
         assertEquals(4, calls.get())
     }
 }

@@ -1,7 +1,7 @@
 package com.anpfuel.app.startup
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.MainActivity
@@ -12,7 +12,7 @@ import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.system.measureTimeMillis
+import kotlin.time.measureTime
 
 /**
  * Phase 9.2.3 — Cold start to home must complete within 2 seconds when cache/preferences exist.
@@ -26,16 +26,12 @@ class AppStartupPerformanceTest {
 
     @Test
     fun reachesHomeScreenWithinTwoSecondsWithCachedPreferences() {
-        val elapsedMs = measureTimeMillis {
+        val elapsedMs = measureTime {
             composeTestRule.waitUntil(timeoutMillis = STARTUP_LIMIT_MS) {
-                try {
-                    composeTestRule.onNodeWithText(HOME_TITLE).assertExists()
-                    true
-                } catch (_: AssertionError) {
-                    false
-                }
+                composeTestRule.onAllNodesWithText(HOME_TITLE)
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1
             }
-        }
+        }.inWholeMilliseconds
 
         println("STARTUP_TO_HOME_MS=$elapsedMs")
         assertTrue(
