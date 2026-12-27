@@ -235,7 +235,7 @@ const templates = `
 {{define "comparison"}}{{if .}}<h2>Comparação com a pesquisa anterior</h2>
 <div class="table-wrap">
   <table>
-    <caption>Pesquisa anterior: {{.PreviousPeriod}}. Variação apenas com a mesma amostra de postos</caption>
+    <caption>Pesquisa anterior: {{.PreviousPeriod}}. Variação da amostra completa apenas com os mesmos postos</caption>
     <thead><tr><th scope="col">Combustível</th><th scope="col" class="num">Postos</th><th scope="col" class="num">Mínimo</th><th scope="col" class="num">Máximo</th><th scope="col" class="num">Média da amostra</th><th scope="col">Situação</th></tr></thead>
     <tbody>
       {{range .Rows}}<tr><td>{{.Fuel}}</td><td class="num">{{.PreviousStations}} → {{.CurrentStations}}</td><td class="num">{{.Min}}</td><td class="num">{{.Max}}</td><td class="num">{{.Mean}}</td><td>{{.Situation}}</td></tr>{{end}}
@@ -245,7 +245,7 @@ const templates = `
 {{if .Matched}}
 <section class="card matched" aria-labelledby="postos-em-comum">
   <h2 id="postos-em-comum">O que mudou nos mesmos postos?</h2>
-  <p>A ANP pesquisou a gasolina comum em {{.Matched.Count}} postos nas duas semanas.</p>
+  <p>Dos postos desta página, {{.Matched.Count}} têm preço de gasolina comum nas duas pesquisas da ANP.</p>
   <dl class="matched-counts" aria-label="Postos por mudança de preço">
     <div><dt>Subiu</dt><dd>{{.Matched.Up}}</dd></div>
     <div><dt>Caiu</dt><dd>{{.Matched.Down}}</dd></div>

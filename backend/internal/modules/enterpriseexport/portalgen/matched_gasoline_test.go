@@ -21,6 +21,19 @@ func TestMatchedGasolinePageSeparatesReturningStationsFromChangedSample(t *testi
 				(*prices)[i].StationID = ppID(7)
 			}
 		}
+		// ANP surveyed this one in both weeks, and it is in no list of the site (B-BR-SEO-70).
+		suspended := (*stations)[0]
+		suspended.StationID, suspended.DisplayName, suspended.OperationStatus = ppID(8), "POSTO SUSPENSO", "suspended"
+		*stations = append(*stations, suspended)
+		for _, week := range []struct {
+			revision, day string
+			amount        int64
+		}{{ppID(902), "2026-10-06", 3000}, {ppID(903), "2026-10-13", 9900}} {
+			*prices = append(*prices, enterpriseexport.Price{
+				PriceID: "suspended-" + week.day, RevisionID: week.revision, StationID: suspended.StationID,
+				FuelProduct: parityGasoline, Unit: "L", Currency: "BRL", CollectedOn: week.day, AmountMilliBRL: week.amount,
+			})
+		}
 	})
 	if _, err := Verify(out, VerifyOptions{SiteURL: seoSite}); err != nil {
 		t.Fatal(err)
@@ -32,7 +45,14 @@ func TestMatchedGasolinePageSeparatesReturningStationsFromChangedSample(t *testi
 			t.Errorf("unexpected matched group on %s", path)
 		}
 	}
+	// The methodology and the rule of the complete sample name this group.
+	if text := pages["metodologia/index.html"]; !strings.Contains(text, "postos presentes nas duas pesquisas") || !strings.Contains(text, "variação da amostra completa só é calculada quando os postos são os mesmos") {
+		t.Error("the methodology does not explain the group of returning stations")
+	}
 	page := pages[route]
+	if !strings.Contains(page, "Variação da amostra completa apenas com os mesmos postos") {
+		t.Error("the caption does not say that the variation is of the complete sample")
+	}
 	if strings.Contains(page, "por isso não calculamos variação") {
 		t.Fatal("contradictory page summary")
 	}
@@ -45,7 +65,7 @@ func TestMatchedGasolinePageSeparatesReturningStationsFromChangedSample(t *testi
 		t.Fatal("missing matched section")
 	}
 	page, _, _ = strings.Cut(section, "</section>")
-	for _, want := range []string{"O que mudou nos mesmos postos?", "5 postos", "04/10/2026 a 10/10/2026", "11/10/2026 a 17/10/2026", "R$ 6,100", "R$ 6,200", "Alta de R$ 0,100/L", "<dd>5</dd>", "0,5%", "Abastevo", "ANP"} {
+	for _, want := range []string{"O que mudou nos mesmos postos?", "Dos postos desta página, 5 têm preço de gasolina comum nas duas pesquisas da ANP.", "04/10/2026 a 10/10/2026", "11/10/2026 a 17/10/2026", "R$ 6,100", "R$ 6,200", "Alta de R$ 0,100/L", "<dd>5</dd>", "0,5%", "Abastevo", "ANP"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("missing %q", want)
 		}
@@ -170,6 +190,28 @@ func TestMatchedGasolineUsesOnlyLatestValidLitrePrices(t *testing.T) {
 	prior, err := g.priorGasoline(enterpriseexport.Snapshot{Prices: prices}, registry)
 	if err != nil || len(prior) != 10 || prior[ppID(1)] != 5999 {
 		t.Fatalf("prior %v, %v", prior, err)
+	}
+	// One week is missing between the two surveys.
+	g.previous = &revs[0]
+	if prior, err := g.priorGasoline(enterpriseexport.Snapshot{Prices: prices}, registry); err != nil || prior != nil {
+		t.Fatalf("prior over a gap %v, %v", prior, err)
+	}
+}
+
+// The group is read only when it comes from the same stations as the row above it.
+func TestMatchedGasolineNeedsTheSampleOfItsRow(t *testing.T) {
+	t.Parallel()
+	prior, current := map[string]int64{}, []observation{}
+	for i := 1; i <= minMunicipality; i++ {
+		prior[ppID(i)] = 6000
+		current = append(current, observation{price: enterpriseexport.Price{StationID: ppID(i), AmountMilliBRL: 6100}})
+	}
+	for stations, matched := range map[int]bool{len(current): true, len(current) + 1: false} {
+		view := &comparisonView{Rows: []comparisonRow{{Code: parityGasoline, CurrentStations: stations}}}
+		view.matchGasoline(current, prior)
+		if (view.Matched != nil) != matched {
+			t.Errorf("row of %d stations and %d prices: %+v", stations, len(current), view.Matched)
+		}
 	}
 }
 

@@ -6,7 +6,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport"
 )
 
-// B-BR-SEO-70 describes the intersection separately from the two full
+// B-BR-SEO-71 describes the intersection separately from the two full
 // samples. Never feed this result back into the full-sample comparison.
 type matchedGasoline struct {
 	Count, Up, Down, Same     int

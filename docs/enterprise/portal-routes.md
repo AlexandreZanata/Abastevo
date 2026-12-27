@@ -302,13 +302,15 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   and shows the previous figures without a variation. A fuel with no summary
   in the previous survey has no row, and a page with no row has no block. The
   price history series is the one exception to the same-stations condition
-  (B-BR-HIST-16).
-- **B-BR-SEO-70 / BUC-SEO-70 Weekly reading for returning stations.**
+  (B-BR-HIST-16). The group of returning stations (B-BR-SEO-71) is a separate
+  reading and changes nothing of this row.
+- **B-BR-SEO-71 / BUC-SEO-71 Weekly reading for returning stations.**
   On a Portuguese regular gasoline city page where the sample changed,
   a driver can see what happened at the stations surveyed in both weeks.
   Keep the B-BR-SEO-10 comparison of the complete samples unchanged.
   Count increases, decreases and unchanged prices only for the intersection
-  of station IDs in two consecutive seven-day surveys. Use the same latest
+  of station IDs in two consecutive seven-day surveys, among the stations that
+  the site lists (B-BR-SEO-70). Use the same latest
   valid BRL observation per station in litres as the station list, before
   its display cap. Require five matches. Never bridge gaps or revisions of
   a single survey. Identify both periods, the ANP source and the calculation
