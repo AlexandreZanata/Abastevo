@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
@@ -24,6 +27,7 @@ import com.anpfuel.domain.portable.PortableAuth
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +38,17 @@ class AccountArchiveCardTest {
 
     @Test
     fun accountChecksBeforeOfferingAnExplicitRequestAndNeverAutoDownloads() {
+        verifyArchive(accessibleCheck = false)
+    }
+
+    @Test
+    fun accessibilityCheckAlsoHidesDisabledArchiveWithoutDownloading() {
+        verifyArchive(accessibleCheck = true)
+    }
+
+    // B-BR-EXP-12: even an immediate status response replaces the prior card.
+    // Off removes all controls and Ready never opens a destination without a user action.
+    private fun verifyArchive(accessibleCheck: Boolean) {
         val calls = AtomicInteger()
         val downloads = AtomicInteger()
         val gateway = object : ArchiveGateway {
@@ -80,7 +95,12 @@ class AccountArchiveCardTest {
             assertEquals(number, calls.get())
             assertEquals(0, downloads.get())
         }
-        fun button(res: Int) = item(res).performScrollTo().assertIsDisplayed().assertIsEnabled()
+        fun button(res: Int): SemanticsNodeInteraction {
+            // Ready inserts Save above Check. Resolve the target again after scrolling settles.
+            item(res).performScrollTo()
+            compose.waitForIdle()
+            return item(res).assertIsDisplayed().assertIsEnabled()
+        }
 
         expectStep(1, R.string.account_archive_hint)
         button(R.string.account_archive_request).performClick()
@@ -90,10 +110,21 @@ class AccountArchiveCardTest {
         button(R.string.account_archive_check).performClick()
         expectStep(3, R.string.account_archive_ready)
         button(R.string.account_archive_save)
-        button(R.string.account_archive_check).performClick()
+        val check = button(R.string.account_archive_check)
+        if (accessibleCheck) {
+            check.performSemanticsAction(SemanticsActions.OnClick) { action -> assertTrue(action()) }
+        } else {
+            check.performClick()
+        }
         val title = label(R.string.account_archive_title)
-        compose.waitUntil("The fourth check hides the card", 10_000) {
-            calls.get() >= 4 && compose.onAllNodesWithText(title).fetchSemanticsNodes().isEmpty()
+        // Distinguish an undelivered action from a stale card within the same ten seconds.
+        val started = android.os.SystemClock.elapsedRealtime()
+        compose.waitUntil("Gateway step 4 after Ready", 10_000) { calls.get() >= 4 }
+        assertEquals(4, calls.get())
+        val remaining = 10_000L - (android.os.SystemClock.elapsedRealtime() - started)
+        assertTrue("The fourth check exceeded the budget", remaining > 0)
+        compose.waitUntil("Off hides the card after step 4", remaining) {
+            compose.onAllNodesWithText(title).fetchSemanticsNodes().isEmpty()
         }
         item(R.string.account_archive_title).assertDoesNotExist()
         assertEquals(0, downloads.get())

@@ -414,7 +414,9 @@ internal fun AccountArchiveCard(owner: String, archive: AccountArchive) {
         if (busy) return
         busy = true
         pickerError = false
-        scope.launch {
+        // Return even a fast status response to the main looper. Retain the
+        // composition job so leaving this account still cancels the update.
+        scope.launch(Dispatchers.Main.immediate) {
             try {
                 val result = withContext(Dispatchers.IO) { operation() }
                 ticket = result
