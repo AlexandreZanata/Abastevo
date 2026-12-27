@@ -58,6 +58,7 @@
         <provider
             android:name="com.google.mlkit.common.internal.MlKitInitProvider"
             android:authorities="${applicationId}.mlkitinitprovider"
+            tools:ignore="MissingClass"
             tools:node="remove" />
 
         <activity

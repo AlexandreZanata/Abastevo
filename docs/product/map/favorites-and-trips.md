@@ -10,9 +10,10 @@ write, delete, export and import is filtered by that owner; another account or t
 guest never sees, exports, overwrites or deletes the record. Logout hides nothing
 destructively and deletes nothing; signing in as another account shows only that
 owner's rows. When the server confirms that an account was deleted, Android erases
-that account's places, plans, trips and unfinished recording, and nobody else's. An
-erasure that fails or is interrupted is finished when the app starts again. A file or envelope never carries authority to choose an owner: imports
-always land in the current owner, and a record that names another owner is not
+that account's places, plans, trips, unfinished recording and the route kept for an
+interrupted guidance, and nobody else's. An erasure that fails or is interrupted is
+finished when the app starts again. A file or envelope never carries authority to
+choose an owner: imports always land in the current owner, and a record that names another owner is not
 honoured. No automatic cross-account or guest-to-account restore exists.
 
 B-BR-MAP25-02 (data): a station favorite keeps the station UUID (compatible with the

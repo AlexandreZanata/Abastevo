@@ -5,11 +5,16 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.data.local.AnpFuelDatabase
+import com.anpfuel.data.local.preferences.LedgerSyncAckMemory
+import com.anpfuel.data.local.saved.InterruptedRoutePlan
 import com.anpfuel.data.local.saved.RoomSavedStore
 import com.anpfuel.data.radar.PriceRadarPreferences
 import com.anpfuel.data.remote.ApiEnvironment
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,8 +58,19 @@ class ErasedAccountDataDeviceTest {
             insert(table, account, if (table.startsWith("driver_")) "android" else server)
         }
 
-        ErasedAccountData(context, ApiEnvironment.STAGING, PriceRadarPreferences(context), RoomSavedStore(database), database).erase("ana")
+        val receipts = LedgerSyncAckMemory(context)
+        runBlocking { for (account in listOf("ana", "bia")) receipts.recordAck(account, server, "costs", 3, 1) }
+        val plan = context.getSharedPreferences(InterruptedRoutePlan.PREFS, Context.MODE_PRIVATE)
+        plan.edit().putString(InterruptedRoutePlan.KEY, """{"owner":"ana"}""").commit()
+
+        ErasedAccountData(
+            context, ApiEnvironment.STAGING, PriceRadarPreferences(context), RoomSavedStore(database), database, receipts,
+        ).erase("ana")
 
         for (table in tables) assertEquals(table, listOf("bia"), texts("SELECT owner_account FROM $table"))
+        assertNull(runBlocking { receipts.lastAck("ana", server, "costs") })
+        assertNotNull(runBlocking { receipts.lastAck("bia", server, "costs") })
+        assertNull(plan.getString(InterruptedRoutePlan.KEY, null))
+        runBlocking { receipts.clearOwner("bia", server) }
     }
 }

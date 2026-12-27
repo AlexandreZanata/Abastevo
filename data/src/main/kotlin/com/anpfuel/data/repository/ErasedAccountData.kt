@@ -5,10 +5,12 @@ import android.content.SharedPreferences
 import com.anpfuel.data.local.AccountRows
 import com.anpfuel.data.local.AnpFuelDatabase
 import com.anpfuel.data.local.preferences.DriverDayStore
+import com.anpfuel.data.local.saved.InterruptedRoutePlan
 import com.anpfuel.data.remote.ApiEnvironment
 import com.anpfuel.domain.map.saved.SavedOwner
 import com.anpfuel.domain.map.saved.SavedPrivateStore
 import com.anpfuel.domain.radar.PriceRadarStore
+import com.anpfuel.domain.repository.LedgerSyncAckStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Named
@@ -17,8 +19,8 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * What this phone keeps for one account: price alerts, day estimates, saved places, route plans, recorded trips,
- * driver records and entries that were still to be sent. It goes away only when the server erased the account.
- * Signing out keeps it.
+ * driver records, entries that were still to be sent, sync receipts and the plan of an interrupted trip. It goes away
+ * only when the server erased the account. Signing out keeps it.
  */
 @Singleton
 class ErasedAccountData internal constructor(
@@ -33,6 +35,7 @@ class ErasedAccountData internal constructor(
         radars: PriceRadarStore,
         saved: SavedPrivateStore,
         database: AnpFuelDatabase,
+        receipts: LedgerSyncAckStore,
     ) : this(
         environment.origin,
         { context.getSharedPreferences("erased_accounts_v1", Context.MODE_PRIVATE) },
@@ -41,6 +44,8 @@ class ErasedAccountData internal constructor(
             { owner -> check(DriverDayStore.erase(context, owner.owner)) { "day estimates kept" } },
             { owner -> saved.clearOwner(owner) },
             { owner -> AccountRows.erase(database, owner.owner, owner.origin) },
+            { owner -> receipts.clearOwner(owner.owner, owner.origin) },
+            { owner -> check(InterruptedRoutePlan.erase(context, owner.owner)) { "interrupted route kept" } },
         ),
     )
 
