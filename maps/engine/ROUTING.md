@@ -111,8 +111,14 @@ directions or map data are imported from those products.
 
 - On the disposable emulator above, run `VehicleReplayTest` in a separate
   instrumentation process. It uses the actual map surface and a generated
-  sequence of fixes on the Curitiba route. Inspect the vehicle, turn, road
-  and control overlap in the test-only cache image `vehicle-replay.png`.
+  sequence of fixes along the computed Curitiba route. A successful match
+  alone does not prove rendering. In the same light-style frame require
+  painted downtown tiles, an extended route with its border and a nearby
+  vehicle with a roof, windows and tail lights. Check street-level camera
+  scale, then inspect the turn, labels and control overlap in the test-only
+  cache image `vehicle-replay.png`. This check is specific to the pinned
+  style and downtown fixture. Recheck its positive and negative controls
+  if the vehicle art or map palette changes.
   Compare with `LiveDirectionsTest` at double font size in dark mode.
   Keep timings for route building separate from replay time and UI latency.
 - For an authorized field study, use the same public endpoints, day, device,
@@ -163,6 +169,15 @@ failure case invokes the pinned SDK's registered rejection callback on an
 attached surface after a real first render. Check that the replacement
 renders, the singleton is retained and a stale callback has no effect.
 This injects the SDK signal, not an actual GPU driver failure.
+
+BUC-MAP-HOST-INIT-01. Inactive tabs retain the native host, while its
+recenter action, location status, startup error and retry action leave
+the accessibility tree. Returning to the selected map tab must show its
+controls on the same engine, including after rotation and recreation.
+Recenter offers coarse and fine location in a single request. Approximate
+access is enough to explore. Starting turn guidance still requires precise
+access. Returning from a permission prompt after leaving the tab must not
+recenter a hidden map.
 
 ## B-BR-NAV-04 · Keep guidance tied to the current road and signal
 

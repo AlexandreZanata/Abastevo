@@ -1,6 +1,9 @@
 package com.anpfuel.app.ui.map
 
+import android.Manifest
 import android.content.pm.ActivityInfo
+import androidx.compose.ui.test.assertIsSelected
+import androidx.test.rule.GrantPermissionRule
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -27,7 +30,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 @RunWith(AndroidJUnit4::class)
 class MapRouteInstrumentedTest {
     @get:Rule(order = 0) val acceptedTerms = com.anpfuel.app.AcceptedTermsRule()
-    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
+    // Isolate tab and surface transitions from the first system prompt on Explore.
+    @get:Rule(order = 1) val approximate = GrantPermissionRule.grant(Manifest.permission.ACCESS_COARSE_LOCATION)
+    @get:Rule(order = 2) val compose = createAndroidComposeRule<MainActivity>()
 
     private fun string(id: Int): String = compose.activity.getString(id)
 
@@ -52,7 +57,10 @@ class MapRouteInstrumentedTest {
         val label = string(R.string.map_recenter)
         waitForContent(timeout) {
             compose.onNodeWithContentDescription(label, substring = false, useUnmergedTree = true)
-                .assertExists()
+                .assertIsDisplayed()
+            compose.onNodeWithTag("map-controls-card").assertIsDisplayed()
+            compose.onNodeWithContentDescription(string(R.string.nav_map), useUnmergedTree = true)
+                .assertIsSelected()
         }
     }
 
@@ -130,7 +138,10 @@ class MapRouteInstrumentedTest {
         waitForContent(10_000) {
             compose.onNodeWithContentDescription(mapTab, substring = false, useUnmergedTree = true)
                 .assertIsDisplayed()
+            compose.onNodeWithContentDescription(exploreTab, useUnmergedTree = true).assertIsSelected()
             compose.onNodeWithTag("map-controls-card").assertDoesNotExist()
+            compose.onNodeWithContentDescription(string(R.string.map_recenter), useUnmergedTree = true)
+                .assertDoesNotExist()
         }
         compose.onNodeWithContentDescription(mapTab, substring = false, useUnmergedTree = true)
             .performClick()

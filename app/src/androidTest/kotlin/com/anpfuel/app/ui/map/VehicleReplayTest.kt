@@ -25,7 +25,9 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.atan2
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.hypot
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -91,43 +93,65 @@ class VehicleReplayTest {
                 state.value = GuidanceUiState(active = true, destinationLabel = destination.label)
             }
             compose.waitForIdle()
-            val base = SystemClock.elapsedRealtime()
-            val utc = System.currentTimeMillis()
+            val output = File(app.cacheDir, "vehicle-replay.png")
+            check(!output.exists() || output.delete()) { "stale replay screenshot" }
+            val deadline = SystemClock.elapsedRealtime() + 90_000L
+            var due = SystemClock.elapsedRealtime()
             var count = 0
             var matches = 0
+            var recentered = false
+            var captured = false
             loop@ for ((a, b) in preview.geometry.zipWithNext()) {
                 val dy = b.latitude - a.latitude
-                val dx = b.longitude - a.longitude
-                val n = ceil(hypot(dx, dy) * 111_320 / 8).toInt().coerceAtLeast(1)
+                val dx = (b.longitude - a.longitude) * cos(Math.toRadians(a.latitude))
+                val meters = hypot(dx, dy) * 111_320
+                if (meters < 0.01) continue
+                val n = ceil(meters / 8).toInt().coerceAtLeast(1)
+                val course = ((Math.toDegrees(atan2(dx, dy)) + 360) % 360).toFloat()
                 for (index in 0 until n) {
-                    val due = base + count * 1_000L
                     Thread.sleep((due - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+                    if (SystemClock.elapsedRealtime() >= deadline) break@loop
+                    // Never catch up with a burst of fixes after a slow renderer or screenshot.
                     val timestamp = SystemClock.elapsedRealtimeNanos()
+                    due = SystemClock.elapsedRealtime() + 1_000L
                     val fix = NavigationFix(
-                        a.latitude + dy * index / n, a.longitude + dx * index / n,
-                        4f, utc + count * 1_000L, timestamp, speedMetersPerSecond = 8f,
+                        a.latitude + dy * index / n, a.longitude + (b.longitude - a.longitude) * index / n,
+                        4f, System.currentTimeMillis(), timestamp, speedMetersPerSecond = (meters / n).toFloat(),
+                        bearingDegrees = if (course == 0f) 360f else course,
                     )
                     instrumentation.runOnMainSync {
                         val feed = checkNotNull(engine.feedGuidanceFix(fix, timestamp))
                         if (feed.matchingRoad) matches++
                         state.value = state.value.advance(feed, System.currentTimeMillis())
                     }
-                    if (++count >= 12) break@loop
+                    count++
+                    if (count == 12) assertTrue("car matched the street geometry", matches >= 5)
+                    if (count < 12 || state.value.progress == null || state.value.instructionsPaused) continue
+                    if (!recentered) {
+                        compose.onNodeWithTag("guidance-recenter").performClick()
+                        recentered = true
+                    }
+                    if (count % 2 != 0) continue
+                    val image = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+                    try {
+                        val pixels = IntArray(image.width * image.height)
+                        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+                        if (!renderedVehicleOnRoute(pixels, image.width, image.height)) continue
+                        compose.onNodeWithTag("guidance-arrival").assertIsDisplayed()
+                        compose.onNodeWithTag("guidance-progress-bar").assertIsDisplayed()
+                        waitForStreets(origin)
+                        output.outputStream().use { out ->
+                            assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, out))
+                        }
+                        captured = true
+                        break@loop
+                    } finally {
+                        image.recycle()
+                    }
                 }
             }
-            assertTrue("car matched the street geometry", matches >= 5)
-            compose.waitUntil(15_000) { state.value.progress != null && !state.value.instructionsPaused }
-            compose.onNodeWithTag("guidance-recenter").performClick()
-            compose.onNodeWithTag("guidance-arrival").assertIsDisplayed()
-            compose.onNodeWithTag("guidance-progress-bar").assertIsDisplayed()
-            waitForStreets(origin)
-            // The SDK reports camera position before the last map tiles arrive.
-            Thread.sleep(5000)
-            val image = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
-            File(app.cacheDir, "vehicle-replay.png").outputStream().use { out ->
-                assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, out))
-            }
-            image.recycle()
+            assertTrue("expected the vehicle and route in one live map frame after $count fixes", captured)
+            assertTrue(state.value.progress != null && !state.value.instructionsPaused)
             compose.onNodeWithTag("guidance-overview").performClick()
             compose.onNodeWithTag("guidance-recenter").performClick()
             compose.onNodeWithTag("guidance-directions").performClick()
@@ -162,4 +186,62 @@ class VehicleReplayTest {
         android.util.Log.i("VehicleReplay", "streetScale=$scale centered=$centered")
         assertTrue("expected a street-level view around the route, scale=$scale", centered && scale >= 14)
     }
+}
+
+// BUC-NAV-02. Match the installed light map style and the app's textured vehicle.
+// The route alone also appears in a preview. The blue origin pin has no windows or tail lights.
+internal fun renderedVehicleOnRoute(pixels: IntArray, width: Int, height: Int): Boolean {
+    val short = minOf(width, height)
+    val radius = (short / 12).coerceAtLeast(24)
+    val columns = width / radius + 1
+    val cells = Array(columns * (height / radius + 1)) { IntArray(5) }
+    var lane = 0
+    var outline = 0
+    // Reject an early route overlay floating above unpainted tiles. This fixed
+    // downtown 3D fixture has grey buildings across the middle half of the map.
+    val painted = IntArray(4)
+    var minX = width
+    var maxX = 0
+    var minY = height
+    var maxY = 0
+    for (y in height / 8 until height * 7 / 8) {
+        for (x in 0 until width) {
+            val color = pixels[y * width + x]
+            val r = color ushr 16 and 255
+            val g = color ushr 8 and 255
+            val b = color and 255
+            if (y in height / 4 until height * 3 / 4 && r in 155..229 &&
+                g in (r - 8)..(r + 8) && b in (r - 18)..(r + 8)
+            ) {
+                painted[x * 4 / width]++
+            }
+            val part = when {
+                r in 222..255 && g in 38..86 && b in 54..102 -> 4 // tail lights
+                r in 26..70 && g in 159..203 && b >= 225 -> 3 // glass
+                r <= 24 && g in 77..113 && b in 187..223 -> 1 // outline
+                r <= 4 && g in 130..140 && b >= 250 -> 0 // route
+                r in 5..24 && g in 121..157 && b >= 230 -> 2 // roof
+                else -> continue
+            }
+            if (part == 0) {
+                lane++
+                minX = minOf(minX, x)
+                maxX = maxOf(maxX, x)
+                minY = minOf(minY, y)
+                maxY = maxOf(maxY, y)
+            }
+            if (part == 1) outline++
+            // Overlapping windows avoid splitting the car at a cell boundary.
+            val cell = y / radius * columns + x / radius
+            cells[cell][part]++
+            if (x >= radius) cells[cell - 1][part]++
+            if (y >= radius) {
+                cells[cell - columns][part]++
+                if (x >= radius) cells[cell - columns - 1][part]++
+            }
+        }
+    }
+    if (painted.count { it >= width * height / 200 } < 3) return false
+    if (lane < short || outline < short / 8 || maxOf(maxX - minX, maxY - minY) < short / 6) return false
+    return cells.any { it[0] >= 40 && it[1] >= 8 && it[2] >= 24 && it[3] >= 8 && it[4] >= 4 }
 }

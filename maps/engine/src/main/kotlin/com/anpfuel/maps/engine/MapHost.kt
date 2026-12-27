@@ -206,14 +206,14 @@ private fun MapHostContent(
             )
         }
     }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val activity = context as? Activity
-        val deniedForever = !granted && !fine && !coarse &&
+        val deniedForever = !fine && !coarse &&
             (activity == null || !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION))
         vm.onPermissionState(fine, coarse, deniedForever)
-        if (granted) vm.onRecenter()
+        if (active && showRecenterControls && (fine || coarse)) vm.onRecenter()
     }
 
     LaunchedEffect(vm) {
@@ -255,7 +255,7 @@ private fun MapHostContent(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     Box(modifier.fillMaxSize()) {
-        if (state.initError != null && !state.ready) {
+        if (active && state.initError != null && !state.ready) {
             androidx.compose.foundation.layout.Column(
                 modifier = Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -288,7 +288,7 @@ private fun MapHostContent(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        if (state.rendered && showRecenterControls) {
+        if (active && state.rendered && showRecenterControls) {
             Column(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(
                     start = 16.dp,
@@ -347,7 +347,10 @@ private fun MapHostContent(
                             if (state.hasLocationPermission) {
                                 vm.onRecenter()
                             } else {
-                                permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                                // Offer approximate access too. Navigation checks precise access separately.
+                                permissionLauncher.launch(
+                                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                                )
                             }
                         },
                         modifier = Modifier.size(56.dp).semantics {
