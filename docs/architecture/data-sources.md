@@ -151,9 +151,27 @@ For millions of rows on-device:
 - Store summary data by default (lightweight, covers city search).
 - Make station detail opt-in or rolling window (e.g. last 12 weeks).
 - Use Room with proper indexes: `(survey_week_id, state, municipality, fuel_product)`.
-- FTS5 virtual table for municipality autocomplete.
-- Batch insert in transactions (1000 rows/batch).
-- Consider WAL mode and `PRAGMA synchronous=NORMAL` for import speed.
+- Room FTS4 with the external municipality catalog for autocomplete.
+- Insert at most 1,000 rows per DAO call inside one transaction per workbook.
+- Keep write-ahead logging enabled so readers can continue to see committed prices.
+
+## Android import recovery
+
+**B-BR-ANP-LOCAL-01.** Parse each workbook before starting its write
+transaction. Only a nonempty summary with a single survey period can
+publish its week. A nonempty station file needs an existing week. Commit
+the batches, the week or station availability marker, any municipality
+alias changes and the successful audit event together. Preserve the first
+price for every existing business key under [ADR-002](../decisions/002-price-import-immutability.md).
+The independent IBGE catalog seed commits its index in the same transaction
+as the catalog. A failed attempt may leave discovery, download and failure
+events. It must never record success or mask a write error if the audit
+itself runs out of space.
+
+**BUC-ANP-LOCAL-01.** A phone runs out of storage during the second batch.
+After reopening, readers still see the previous complete import. Retrying
+after freeing space adds the missing prices once. A concurrent retry cannot
+overwrite a previously imported row or expose a partial week.
 
 ## Alternative: CSV historical series
 

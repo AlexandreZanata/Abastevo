@@ -31,11 +31,13 @@ class MunicipalityCatalogSeeder @Inject constructor(
         MunicipalityCatalogCompletenessRule.validate(entities.size)
 
         database.withTransaction {
+            // Another importer may have completed the seed while the asset was being parsed.
+            if (municipalityCatalogDao.count() > 0) return@withTransaction
             entities.chunked(BATCH_SIZE).forEach { batch ->
                 municipalityCatalogDao.insertAll(batch)
             }
+            ftsIndexer.syncAfterCatalogChange()
         }
-        ftsIndexer.syncAfterCatalogChange()
     }
 
     companion object {

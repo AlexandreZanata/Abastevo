@@ -12,10 +12,12 @@ import com.anpfuel.data.local.catalog.MunicipalityCatalogSeeder
 import com.anpfuel.data.mapper.EntityDomainMapper
 import com.anpfuel.data.parser.StationDetailSheetParser
 import com.anpfuel.data.parser.WeeklySummarySheetParser
-import com.anpfuel.data.parser.dto.AveragePriceRow
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.SurveyWeek
 import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 data class ImportResult(
     val surveyWeekId: String,
@@ -23,7 +25,7 @@ data class ImportResult(
 )
 
 /**
- * Streams parsed ANP rows into Room in batches with audit logging and FTS sync.
+ * B-BR-ANP-LOCAL-01. Parse outside the write lock, then publish each workbook atomically.
  */
 class PriceTableBatchImporter(
     private val database: AnpFuelDatabase,
@@ -37,139 +39,77 @@ class PriceTableBatchImporter(
     private val stationParser: StationDetailSheetParser = StationDetailSheetParser(),
 ) {
 
-    suspend fun importWeeklySummary(file: File): ImportResult {
-        importAuditLogger.append(
-            action = ImportAuditAction.DOWNLOADED,
-            detail = "local WEEKLY_SUMMARY file=${file.name}",
-        )
-        importAuditLogger.append(
-            action = ImportAuditAction.IMPORTED,
-            detail = "WEEKLY_SUMMARY import started file=${file.name}",
-        )
-
-        return try {
-            catalogSeeder.seedIfEmpty()
-
-            var firstRow: AveragePriceRow? = null
-            var surveyWeekId: String? = null
-            val pendingBatch = ArrayList<AveragePriceEntity>(BATCH_SIZE)
-            val batches = mutableListOf<List<AveragePriceEntity>>()
-
-            summaryParser.parse(file) { row ->
-                if (firstRow == null) {
-                    firstRow = row
-                    val surveyWeek = SurveyWeek(row.startDate, row.endDate)
-                    surveyWeekId = DomainId.forSurveyWeek(surveyWeek).value
-                }
-
-                pendingBatch += EntityDomainMapper.toAveragePriceEntity(row, requireNotNull(surveyWeekId))
-                if (pendingBatch.size >= BATCH_SIZE) {
-                    batches += pendingBatch.toList()
-                    pendingBatch.clear()
-                }
+    suspend fun importWeeklySummary(file: File): ImportResult = audited("WEEKLY_SUMMARY") {
+        val rows = ArrayList<AveragePriceEntity>(BATCH_SIZE)
+        var week: SurveyWeek? = null
+        var id: String? = null
+        val context = currentCoroutineContext()
+        summaryParser.parse(file) { row ->
+            context.ensureActive()
+            val period = SurveyWeek(row.startDate, row.endDate)
+            if (week == null) {
+                week = period
+                id = DomainId.forSurveyWeek(period).value
             }
-
-            if (pendingBatch.isNotEmpty()) {
-                batches += pendingBatch.toList()
-            }
-
-            val weekId = requireNotNull(surveyWeekId) { "Summary file contained no data rows" }
-            val headerRow = requireNotNull(firstRow)
-            surveyWeekDao.insert(
-                EntityDomainMapper.toSurveyWeekEntity(
-                    surveyWeek = SurveyWeek(headerRow.startDate, headerRow.endDate),
-                    summaryImportedAt = System.currentTimeMillis(),
-                ),
-            )
-
-            var totalRows = 0
-            for (batch in batches) {
-                totalRows += insertAveragePriceBatch(batch)
-            }
-
+            require(period == week) { "Summary file mixes survey weeks" }
+            rows += EntityDomainMapper.toAveragePriceEntity(row, checkNotNull(id))
+        }
+        val surveyWeek = requireNotNull(week) { "Summary file contained no data rows" }
+        val weekId = checkNotNull(id)
+        catalogSeeder.seedIfEmpty()
+        database.withTransaction {
+            surveyWeekDao.insert(EntityDomainMapper.toSurveyWeekEntity(surveyWeek, System.currentTimeMillis()))
+            insertBatches(rows, averagePriceDao::insertAll)
             aliasMerger.mergeAliasesFromSurveyWeek(weekId)
-
-            importAuditLogger.append(
-                action = ImportAuditAction.IMPORTED,
-                surveyWeekId = weekId,
-                detail = "WEEKLY_SUMMARY imported rows=$totalRows",
-            )
-            ImportResult(surveyWeekId = weekId, rowsImported = totalRows)
-        } catch (error: Exception) {
-            importAuditLogger.append(
-                action = ImportAuditAction.FAILED,
-                detail = "WEEKLY_SUMMARY import failed: ${error.message}",
-            )
-            throw error
+            complete("WEEKLY_SUMMARY", weekId, rows.size)
         }
     }
 
-    suspend fun importStationDetail(file: File, surveyWeekId: String): ImportResult {
-        importAuditLogger.append(
-            action = ImportAuditAction.DOWNLOADED,
-            surveyWeekId = surveyWeekId,
-            detail = "local STATION_DETAIL file=${file.name}",
-        )
-        importAuditLogger.append(
-            action = ImportAuditAction.IMPORTED,
-            surveyWeekId = surveyWeekId,
-            detail = "STATION_DETAIL import started file=${file.name}",
-        )
+    suspend fun importStationDetail(file: File, surveyWeekId: String): ImportResult = audited("STATION_DETAIL", surveyWeekId) {
+        val rows = ArrayList<StationPriceEntity>(BATCH_SIZE)
+        val context = currentCoroutineContext()
+        stationParser.parse(file) { row ->
+            context.ensureActive()
+            rows += EntityDomainMapper.toStationPriceEntity(row, surveyWeekId)
+        }
+        require(rows.isNotEmpty()) { "Station file contained no data rows" }
+        database.withTransaction {
+            // The foreign key requires the week to exist for every station row.
+            insertBatches(rows, stationPriceDao::insertAll)
+            surveyWeekDao.updateStationImportedAt(surveyWeekId, System.currentTimeMillis())
+            complete("STATION_DETAIL", surveyWeekId, rows.size)
+        }
+    }
 
+    private suspend fun <T> insertBatches(rows: List<T>, insert: suspend (List<T>) -> Unit) {
+        for (start in rows.indices step BATCH_SIZE) {
+            currentCoroutineContext().ensureActive()
+            insert(rows.subList(start, minOf(start + BATCH_SIZE, rows.size)))
+        }
+    }
+
+    private suspend fun complete(kind: String, weekId: String, rows: Int): ImportResult {
+        currentCoroutineContext().ensureActive()
+        importAuditLogger.append(ImportAuditAction.IMPORTED, weekId, "$kind imported rows=$rows")
+        return ImportResult(weekId, rows)
+    }
+
+    private suspend fun audited(kind: String, weekId: String? = null, work: suspend () -> ImportResult): ImportResult {
+        importAuditLogger.append(ImportAuditAction.DISCOVERED, weekId, "$kind workbook selected")
+        importAuditLogger.append(ImportAuditAction.DOWNLOADED, weekId, "$kind workbook ready")
         return try {
-            val pendingBatch = ArrayList<StationPriceEntity>(BATCH_SIZE)
-            val batches = mutableListOf<List<StationPriceEntity>>()
-
-            stationParser.parse(file) { row ->
-                pendingBatch += EntityDomainMapper.toStationPriceEntity(row, surveyWeekId)
-                if (pendingBatch.size >= BATCH_SIZE) {
-                    batches += pendingBatch.toList()
-                    pendingBatch.clear()
-                }
+            work()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            // A full database can also refuse the audit. Keep the original cause and no workbook content.
+            try {
+                importAuditLogger.append(ImportAuditAction.FAILED, weekId, "$kind import failed")
+            } catch (auditFailure: Exception) {
+                failure.addSuppressed(auditFailure)
             }
-
-            if (pendingBatch.isNotEmpty()) {
-                batches += pendingBatch.toList()
-            }
-
-            var totalRows = 0
-            for (batch in batches) {
-                totalRows += insertStationPriceBatch(batch)
-            }
-
-            surveyWeekDao.updateStationImportedAt(
-                id = surveyWeekId,
-                stationImportedAt = System.currentTimeMillis(),
-            )
-
-            importAuditLogger.append(
-                action = ImportAuditAction.IMPORTED,
-                surveyWeekId = surveyWeekId,
-                detail = "STATION_DETAIL imported rows=$totalRows",
-            )
-            ImportResult(surveyWeekId = surveyWeekId, rowsImported = totalRows)
-        } catch (error: Exception) {
-            importAuditLogger.append(
-                action = ImportAuditAction.FAILED,
-                surveyWeekId = surveyWeekId,
-                detail = "STATION_DETAIL import failed: ${error.message}",
-            )
-            throw error
+            throw failure
         }
-    }
-
-    private suspend fun insertAveragePriceBatch(batch: List<AveragePriceEntity>): Int {
-        database.withTransaction {
-            averagePriceDao.insertAll(batch)
-        }
-        return batch.size
-    }
-
-    private suspend fun insertStationPriceBatch(batch: List<StationPriceEntity>): Int {
-        database.withTransaction {
-            stationPriceDao.insertAll(batch)
-        }
-        return batch.size
     }
 
     companion object {

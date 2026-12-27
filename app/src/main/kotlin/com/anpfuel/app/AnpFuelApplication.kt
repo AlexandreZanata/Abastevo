@@ -6,7 +6,6 @@ import androidx.work.Configuration
 import com.anpfuel.app.locale.AppLocaleHolder
 import com.anpfuel.app.locale.AppLocales
 import com.anpfuel.data.worker.SyncWorkScheduler
-import com.anpfuel.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -23,9 +22,6 @@ class AnpFuelApplication : Application(), Configuration.Provider {
 
     @Inject
     lateinit var syncWorkScheduler: SyncWorkScheduler
-
-    @Inject
-    lateinit var userPreferencesRepository: UserPreferencesRepository
 
     @Inject
     lateinit var preferenceStore: com.anpfuel.data.local.preferences.UserPreferencesDataStore
@@ -72,20 +68,8 @@ class AnpFuelApplication : Application(), Configuration.Provider {
         helpdeskFiles.removeLeftovers()
         runBlocking(Dispatchers.IO) {
             com.anpfuel.app.diagnostics.CrashRecorder.cleanBeforeConsent(this@AnpFuelApplication)
-            val preferences = userPreferencesRepository.getPreferences()
-            val resolvedTag = if (!preferences.localeUserSelected) {
-                val deviceTag = AppLocales.resolveDeviceLocaleTag(this@AnpFuelApplication)
-                userPreferencesRepository.savePreferences(
-                    preferences.copy(
-                        localeTag = deviceTag,
-                        localeUserSelected = true,
-                    ),
-                )
-                deviceTag
-            } else {
-                AppLocales.normalizeLocaleTag(preferences.localeTag)
-            }
-            AppLocaleHolder.localeTag = resolvedTag
+            val tag = preferenceStore.startupLocale { AppLocales.resolveDeviceLocaleTag(this@AnpFuelApplication) }
+            AppLocaleHolder.localeTag = AppLocales.normalizeLocaleTag(tag)
         }
         // EMP-GPS-002 (EDR-323): the tracking service is not a Hilt entry point; it reads these installed dependencies.
         com.anpfuel.app.ui.enterprise.tracking.OrganizationTrackingHost.installed =

@@ -60,9 +60,9 @@ interface ContributionOutboxRepository {
     /**
      * SEC06-D: persist a permanent refusal distinctly from transient
      * backoff — parks the row (never eligible again) with the stable
-     * reason. Retrying a permanently refused intent can never help.
+     * reason. A replaced attempt must not park the current [nonce] holder.
      */
-    suspend fun refusePermanently(commandId: String, revision: Int, reason: String): Unit =
+    suspend fun refusePermanently(commandId: String, revision: Int, nonce: String, reason: String): Unit =
         throw DomainException("atomic refusal storage unavailable")
     suspend fun enqueue(draft: ContributionDraft, payloadJson: String): QueuedContribution
     /**

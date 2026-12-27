@@ -184,15 +184,54 @@ dependencies {
 - Light + dark theme from day one
 - UiState / UiEvent pattern in ViewModels — no business logic in Composables
 
-### Database — Room + SQLite + FTS5
+### Startup preferences
+
+**B-BR-PREF-START-01.** Before creating the first activity, use the selected locale with the
+existing locale normalization. On first use, store the supported device language only if
+another writer has not already selected one. Update only the two locale keys. A stale or
+incorrectly typed value elsewhere in the store cannot reset an independent choice. An
+invalid survey range has no active week. A missing automatic download preference uses its
+installation default. A present but unreadable download flag cannot enable that download.
+
+**BUC-PREF-START-01.** If the preference file is unreadable, use the device language in
+memory. Leave the file untouched and retry on the next access. An unavailable read grants
+no public catalog, automatic workbook, station detail or metered map download. It does not
+publish a new city scheduling policy. A failed initial locale write cannot stop startup or
+pretend that the choice was saved. Explicit settings writes still report storage failures.
+
+**B-BR-PREF-SYNC-01 / BUC-PREF-SYNC-01 (BR-018, BR-020).** When automatic selection is
+disabled, a scheduled or first-launch worker must have a confirmed active week before it
+discovers or imports a workbook. Pass that exact week to the sync use case. If the policy
+is unavailable, has changed or needs a week selection, wait for the next run. The same
+rule covers a scheduled weekly notice. Keep an explicit manual request on its existing path.
+
+### Database — Room + SQLite + FTS4
 
 - **Room** for type-safe DAOs and migrations
-- **FTS5** virtual table for UC-004 municipality search (`municipality_fts`)
+- **FTS4** virtual table for UC-004 municipality search (`municipality_fts`)
 - **WAL journal mode** enabled for concurrent read during import
-- Batch inserts: 1 000 rows per transaction
+- [One transaction per workbook](data-sources.md#android-import-recovery) with up to 1,000 rows per batch
 - Indexes defined in [architecture.md](android.md#database-schema)
 
+**B-BR-MAP25-SNAPSHOT-01.** Read the complete saved trip and its ordered points in one Room
+transaction for the same account, server and trip ID. A missing point, a sequence gap or a count
+that disagrees with the header makes the trip unavailable. The reader does not repair or erase
+records. A failed recording finalization leaves its editable recording intact.
+
+**BUC-MAP25-SNAPSHOT-01.** A member opens a route while another task deletes it and imports a
+replacement under the same ID. The reader can return one complete version or no route. It
+cannot mix the prior name with replacement points. Clearing this member's copy must preserve
+the same ID for other accounts and origins.
+
 ### Sync — WorkManager + OkHttp
+
+**B-BR-OUTBOX-LEASE-01.** Only the attempt holding the current dispatch nonce may park a
+contribution permanently. Match the command, revision, nonce and in-flight state together
+in the database update. A stale attempt cannot consume another attempt's retry budget.
+
+**BUC-OUTBOX-LEASE-01.** A request waits past its lease. A second worker claims the same
+revision with a new nonce. A permanent refusal reaching the first worker later leaves the
+second worker's state and reason untouched. A refusal for the new claim can still park it.
 
 - `SyncWorker` (Hilt-injected) implements UC-001
 - Constraints: `NetworkType.UNMETERED` when `autoSyncOnWifi` (BR-014)

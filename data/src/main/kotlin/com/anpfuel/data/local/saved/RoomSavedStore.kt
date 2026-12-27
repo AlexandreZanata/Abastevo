@@ -63,9 +63,16 @@ class RoomSavedStore(private val db: AnpFuelDatabase) : SavedPrivateStore {
 
     override suspend fun trips(owner: SavedOwner) = dao.trips(owner.owner, owner.origin).map { it.summary() }
 
-    override suspend fun trip(owner: SavedOwner, id: String): SavedTrip? {
+    override suspend fun trip(owner: SavedOwner, id: String): SavedTrip? =
+        db.withTransaction { readTripLocked(owner, id) }
+
+    // A concurrent delete and re-import can reuse an ID. Both reads need the same snapshot.
+    private suspend fun readTripLocked(owner: SavedOwner, id: String): SavedTrip? {
         val row = dao.tripAnyState(owner.owner, owner.origin, id)?.takeIf { it.state == "COMPLETE" } ?: return null
-        val points = dao.points(owner.owner, owner.origin, id).map { TripPoint(GeoPoint(it.latMicro, it.lonMicro), it.elevationCm, it.timeMillis) }
+        if (row.pointCount !in 1..SavedBounds.MAX_POINTS_PER_TRIP) return null
+        val stored = dao.points(owner.owner, owner.origin, id)
+        if (stored.size != row.pointCount || stored.indices.any { stored[it].seq != it }) return null
+        val points = stored.map { TripPoint(GeoPoint(it.latMicro, it.lonMicro), it.elevationCm, it.timeMillis) }
         return SavedTrip(
             row.tripId, SavedTripKind.valueOf(row.kind), row.name, points, avoidOf(row.avoid), row.sourceId, row.note, row.createdAtMillis,
         )
@@ -141,7 +148,7 @@ class RoomSavedStore(private val db: AnpFuelDatabase) : SavedPrivateStore {
         }
         if (dao.tripCount(owner.owner, owner.origin) >= SavedBounds.MAX_TRIPS) throw SavedValidationException("trip-quota")
         dao.completeRecording(owner.owner, owner.origin, id, row.pointCount)
-        trip(owner, id)
+        readTripLocked(owner, id) ?: throw SavedValidationException("track-points-invalid")
     }
 
     override suspend fun clearOwner(owner: SavedOwner) {

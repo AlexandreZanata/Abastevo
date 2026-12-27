@@ -83,11 +83,10 @@ class RoomContributionOutboxRepository @Inject constructor(
         dao.failClaim(commandId, revision, nonce, failed.attempts, tick)
     }
 
-    override suspend fun refusePermanently(commandId: String, revision: Int, reason: String) {
-        if (commandId.isBlank() || reason.isBlank()) return
-        val row = dao.findById(commandId) ?: return
-        if (row.revision != revision || row.state != OutboxState.IN_FLIGHT.name) return
-        dao.markRefused(commandId, revision, PortableOutbox.MAX_DISPATCH_ATTEMPTS, Long.MAX_VALUE, reason)
+    override suspend fun refusePermanently(commandId: String, revision: Int, nonce: String, reason: String) {
+        if (commandId.isBlank() || nonce.isBlank() || reason.isBlank()) return
+        // The worker can lose its lease between any read and write. Check ownership in the update.
+        dao.markRefused(commandId, revision, nonce, PortableOutbox.MAX_DISPATCH_ATTEMPTS, Long.MAX_VALUE, reason)
     }
 
     override suspend fun enqueue(
