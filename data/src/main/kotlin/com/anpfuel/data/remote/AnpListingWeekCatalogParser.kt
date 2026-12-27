@@ -34,8 +34,18 @@ internal object AnpListingWeekCatalogParser {
                 sectionHtml = sectionHtml(bodyHtml, headers, index),
                 baseUrl = baseUrl,
             )
-        }.sortedByDescending { it.surveyWeek.endDate }
+        }.groupBy { it.surveyWeek }.values.map(::oneWeek).sortedByDescending { it.surveyWeek.endDate }
     }
+
+    /** B-BR-ANP-REDISCOVERY-01: a heading that the page repeats is one week, with the first file of each type. */
+    private fun oneWeek(sections: List<SurveyWeekCatalogEntry>): SurveyWeekCatalogEntry =
+        sections.singleOrNull() ?: SurveyWeekCatalogEntry.create(
+            surveyWeek = sections.first().surveyWeek,
+            summaryUrl = sections.firstNotNullOfOrNull { it.summaryUrl },
+            stationUrl = sections.firstNotNullOfOrNull { it.stationUrl },
+            publishedAt = sections.mapNotNull { it.publishedAt }.maxOrNull(),
+            operationalNote = sections.firstNotNullOfOrNull { it.operationalNote },
+        )
 
     private fun sectionHtml(bodyHtml: String, headers: List<MatchResult>, index: Int): String {
         val sectionStart = headers[index].range.last + 1

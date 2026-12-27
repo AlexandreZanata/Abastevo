@@ -46,6 +46,16 @@ class AnpListingRediscoveryTest {
     }
 
     @Test
+    fun aRepeatedHeadingIsOneWeek() {
+        val once = scraper.parseSurveyWeekCatalogFromHtml(section)
+        assertEquals(once, scraper.parseSurveyWeekCatalogFromHtml(section + section))
+        assertEquals(once, scraper.parseSurveyWeekCatalogFromHtml(heading + summary + heading + station))
+        assertEquals(files(section), files(section + section))
+        // Seven days typed from Monday are the same survey week as the heading that is right.
+        assertEquals(once, scraper.parseSurveyWeekCatalogFromHtml(section + "<p>20/10/2025 a 26/10/2025</p>" + summary))
+    }
+
+    @Test
     fun aDatedFileOutsideTheCatalogKeepsItsOwnWeek() {
         val legacy = station.replace("lpc.xlsx", "lpc_2025-10-12_2025-10-18.xlsx")
         assertEquals(
