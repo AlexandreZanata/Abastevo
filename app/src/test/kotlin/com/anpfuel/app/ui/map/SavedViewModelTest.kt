@@ -144,6 +144,25 @@ class SavedViewModelTest {
         }
     }
 
+    @Test fun `an older message never hides why the recorder ended`() {
+        try {
+            vm.exportConsumed("no-permission")
+            TripRecordingServiceState.update { TripRecordingUiState(active = true) }
+            assertNull(vm.ui.value.message)
+
+            vm.exportConsumed("export-done")
+            TripRecordingServiceState.update { TripRecordingUiState(active = true, points = 10) }
+            assertEquals("export-done", vm.ui.value.message)
+            TripRecordingServiceState.update { TripRecordingUiState(error = TripRecordingService.FULL) }
+            assertNull(vm.ui.value.message)
+
+            vm.exportConsumed("export-done")
+            assertEquals("export-done", vm.ui.value.message)
+        } finally {
+            TripRecordingServiceState.update { TripRecordingUiState() }
+        }
+    }
+
     @Test fun `confirmation of a deleted import never crosses accounts`() {
         val bytes = byteArrayOf(3)
         coEvery { import(bytes, false) } throws SavedValidationException("deleted-records-present")

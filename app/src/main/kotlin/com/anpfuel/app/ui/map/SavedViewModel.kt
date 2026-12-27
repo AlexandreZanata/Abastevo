@@ -16,6 +16,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -56,6 +58,14 @@ class SavedViewModel @Inject constructor(
     private val refreshLock = Mutex()
     private val _ui = MutableStateFlow(SavedUiState())
     val ui: StateFlow<SavedUiState> = _ui.asStateFlow()
+
+    init {
+        // A recording that starts or ends with a reason is newer than the message on the screen.
+        viewModelScope.launch {
+            TripRecordingServiceState.state.map { it.active to it.error }.distinctUntilChanged()
+                .collect { (active, error) -> if (active || error != null) clearMessage() }
+        }
+    }
 
     private fun guarded(code: String, work: suspend () -> Unit) {
         viewModelScope.launch(exchangeDispatcher) {
