@@ -139,6 +139,7 @@ final class CommunityOutboxTests: XCTestCase {
         XCTAssertEqual(CommunityOutbox.classify(SignedTransportError.refused(status: 404, code: "forum.disabled", retryAfterSeconds: nil), nowMillis: now), .retry(code: "forum.disabled", notBeforeMillis: nil))
         XCTAssertEqual(CommunityOutbox.classify(CommunityWriteError.signInRequired, nowMillis: now), .needsSignIn)
         XCTAssertEqual(CommunityOutbox.classify(SignedTransportError.sessionRequired, nowMillis: now), .needsSignIn)
+        XCTAssertEqual(CommunityOutbox.classify(SignedTransportError.originUnavailable, nowMillis: now), .retry(code: "community.origin-unavailable", notBeforeMillis: nil))
         XCTAssertEqual(CommunityOutbox.classify(CommunityWriteError.photoExpired, nowMillis: now), .expired(code: "contribution.photo-expired"))
         XCTAssertEqual(CommunityOutbox.classify(CommunityWriteError.invalid("feedback.text-invalid"), nowMillis: now), .refused(code: "feedback.text-invalid"))
         XCTAssertEqual(CommunityOutbox.classify(URLError(.timedOut), nowMillis: now), .retry(code: "community.unavailable", notBeforeMillis: nil))
@@ -300,6 +301,7 @@ final class CommunityOutboxTests: XCTestCase {
     func testStationCommentFailuresThatProveNothingWasAppliedKeepTheirHandling() async {
         let cases: [(Error, CommunityItemStatus)] = [
             (SignedTransportError.offline, .pending),
+            (SignedTransportError.originUnavailable, .pending),
             (SignedTransportError.refused(status: 401, code: "feedback.auth-required", retryAfterSeconds: nil), .pending),
             (SignedTransportError.refused(status: 408, code: nil, retryAfterSeconds: nil), .pending),
             (SignedTransportError.refused(status: 429, code: "feedback.quota-exceeded", retryAfterSeconds: 60), .pending),
