@@ -29,6 +29,8 @@ export interface LiveItem {
   latE7: number | null;
   lonE7: number | null;
   accuracyM: number | null;
+  speedCmS?: number | null;
+  bearingDeg?: number | null;
   coarse: boolean;
   collectedAt: string | null;
   receivedAt: string | null;
@@ -66,6 +68,7 @@ export interface ReplayData {
   quality: string;
   distanceM: number | null;
   points: ReplayPointItem[];
+  interruptions?: string[];
   simplifiedLines: Array<Array<{ latE7: number; lonE7: number }>>;
   gaps: Array<{ from: string; to: string; reason: string; detectedBy: string }>;
   logbook: Array<{ kind: string; occurredAt: string; summary: string }>;
@@ -111,6 +114,7 @@ export interface OperationsState {
   selectedTripId: string;
   replay: ReplayData | null;
   replayCursorIndex: number;
+  reviewing?: boolean;
   routePlan: RoutePlanData | null;
   maxRevision: number;
   updated?: number;
@@ -121,6 +125,38 @@ export interface OperationsState {
 
 function asNum(v: unknown): number | null { return typeof v === 'number' && Number.isFinite(v) ? v : null; }
 function asStr(v: unknown): string { return typeof v === 'string' ? v : ''; }
+function measurement(value: unknown, max: number): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= max ? value : null;
+}
+
+// Go sends UTC RFC3339Nano. Date.parse alone truncates sub-millisecond fixes.
+function elapsedMs(end: string, start: string): number {
+  const tail = (s: string) => Number((/\.(\d{4,9})Z$/.exec(s)?.[1] ?? '').slice(3).padEnd(6, '0'));
+  return Date.parse(end) - Date.parse(start) + (tail(end) - tail(start)) / 1e6;
+}
+
+function sameScope(a: LiveItem, b: LiveItem): boolean {
+  return a.tripId === b.tripId && a.sessionId === b.sessionId && a.assetId === b.assetId && a.unitId === b.unitId;
+}
+
+// A newer revision can acknowledge a delayed batch. Preserve only a fix that
+// remains visible at the same precision in this response and this session.
+function latestFix(previous: LiveItem | undefined, item: LiveItem): LiveItem {
+  if (!previous || !item.sessionId || !sameScope(previous, item) || previous.coarse !== item.coarse ||
+      previous.latE7 == null || item.latE7 == null || !previous.collectedAt || !item.collectedAt ||
+      !(elapsedMs(item.collectedAt, previous.collectedAt) < 0)) return item;
+  return { ...item, source: previous.source, latE7: previous.latE7, lonE7: previous.lonE7, accuracyM: previous.accuracyM,
+    collectedAt: previous.collectedAt, receivedAt: previous.receivedAt,
+    speedCmS: previous.speedCmS, bearingDeg: previous.bearingDeg,
+    freshness: item.freshness === 'CURRENT' || previous.freshness === 'NO_SIGNAL' ? previous.freshness : item.freshness };
+}
+
+function liveMotion(item: LiveItem) {
+  const active = item.freshness === 'CURRENT' && item.sessionState === 'RECORDING' && item.tripState === 'IN_PROGRESS' &&
+    !item.coarse && measurement(item.accuracyM, 50) !== null && item.latE7 != null && item.lonE7 != null &&
+    item.collectedAt && Number.isFinite(Date.parse(item.collectedAt));
+  return { speedCmS: active ? item.speedCmS ?? null : null, bearingDeg: active ? item.bearingDeg ?? null : null };
+}
 
 function degree(value: unknown, max: number): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || Math.abs(value) > max * 1e7) throw new ApiError('unavailable');
@@ -143,8 +179,8 @@ export class OperationsApi implements OperationsSource {
         tripState: asStr(r.trip_state), statusNote: asStr(r.status_note), unitId: asStr(r.unit_id),
         unitName: asStr(r.unit_name), assetLabel: asStr(r.asset_label), driverName: asStr(r.driver_name),
         freshness: (fr === 'CURRENT' || fr === 'STALE' ? fr : 'NO_SIGNAL') as LiveItem['freshness'],
-        source, latE7: r.lat_e7 == null ? null : degree(r.lat_e7, 90), lonE7: r.lon_e7 == null ? null : degree(r.lon_e7, 180), accuracyM: asNum(r.accuracy_m),
-        coarse: r.coarse === true,
+        source, latE7: r.lat_e7 == null ? null : degree(r.lat_e7, 90), lonE7: r.lon_e7 == null ? null : degree(r.lon_e7, 180), accuracyM: measurement(r.accuracy_m, 10_000),
+        speedCmS: measurement(r.speed_cm_s, 100_000), bearingDeg: measurement(r.bearing_deg, 359), coarse: r.coarse === true,
         collectedAt: typeof r.collected_at === 'string' ? r.collected_at : null,
         receivedAt: typeof r.received_at === 'string' ? r.received_at : null,
         lastCommunicationAt: typeof r.last_communication_at === 'string' ? r.last_communication_at : null,
@@ -164,16 +200,21 @@ export class OperationsApi implements OperationsSource {
 
   async readReplay(orgId: string, tripId: string): Promise<ReplayData> {
     const raw = record(await this.api.privatePost(`/v1/orgs/${orgId}/trips/${tripId}/track/replay`, {}));
+    // An active trip can already have a track before its summary exists.
     const sm = record(raw.summary);
-    const points = (Array.isArray(raw.points) ? raw.points : []).map(pt => {
+    const allowed = sm.quality !== 'INSUFFICIENT';
+    const points = (allowed && !raw.raw_expired && Array.isArray(raw.points) ? raw.points : []).map(pt => {
       const p = record(pt);
       return {
         collectedAt: asStr(p.collected_at), receivedAt: asStr(p.received_at),
         latE7: degree(p.lat_e7, 90), lonE7: degree(p.lon_e7, 180),
-        accuracyM: asNum(p.accuracy_m) ?? 0, speedCmS: asNum(p.speed_cm_s), coarse: p.coarse === true,
+        accuracyM: asNum(p.accuracy_m) ?? 0, speedCmS: measurement(p.speed_cm_s, 100_000), coarse: p.coarse === true,
       };
-    });
-    const lines = (Array.isArray(raw.simplified_lines) ? raw.simplified_lines : []).map(part =>
+    }).sort((a, b) => elapsedMs(a.collectedAt, b.collectedAt));
+    const transitions = record(raw.session).transitions;
+    const interruptions = (Array.isArray(transitions) ? transitions : []).map(record)
+      .filter(t => t.state === 'SUSPENDED' || t.state === 'INTERRUPTED').map(t => asStr(t.occurred_at));
+    const lines = (allowed && Array.isArray(raw.simplified_lines) ? raw.simplified_lines : []).map(part =>
       (Array.isArray(part) ? part : []).map(xy => ({ latE7: degree(xy?.[0], 90), lonE7: degree(xy?.[1], 180) })),
     );
     const gaps = (Array.isArray(raw.gaps) ? raw.gaps : []).map(g => {
@@ -188,7 +229,7 @@ export class OperationsApi implements OperationsSource {
       tripId: asStr(raw.trip_id), tripState: asStr(raw.trip_state),
       rawExpired: raw.raw_expired === true, trimmedCount: asNum(raw.trimmed_count) ?? 0,
       quality: asStr(sm.quality), distanceM: asNum(sm.distance_m),
-      points, simplifiedLines: lines, gaps, logbook,
+      points, interruptions, simplifiedLines: lines, gaps, logbook,
     };
   }
 
@@ -301,6 +342,7 @@ export class OperationsController {
   scene(): PanelMapScene {
     const markers: MapLiveMarker[] = this.state.liveItems.map(it => ({
       tripId: it.tripId, source: it.source,
+      ...liveMotion(it),
       label: this.state.viewMode === 'LIST' ? [it.assetLabel, it.driverName, it.unitName].filter(Boolean).join(' · ') : it.assetLabel || it.driverName || it.tripId.slice(0, 8),
       freshness: it.freshness,
       coarse: it.coarse,
@@ -315,19 +357,26 @@ export class OperationsController {
     let cursorPoint: PanelMapScene['cursorPoint'] = null;
     if (this.state.replay) {
       if (this.state.replay.points.length > 0 && this.state.replay.quality !== 'INSUFFICIENT') {
-        // Split on reported gaps. Never connect missing intervals with a straight route.
+        // A live session may still lack processed gaps. Split on pauses and
+        // intervals above the BR-GPS-024 limit as well as reported gaps.
         let segment: ReplayPointItem[] = [];
-        const gaps = this.state.replay.gaps;
+        const breaks = this.state.replay.gaps.map(g => [Date.parse(g.from), Date.parse(g.to)]);
+        for (const at of this.state.replay.interruptions ?? []) breaks.push([Date.parse(at), Date.parse(at)]);
+        breaks.sort((a, b) => a[0] - b[0]);
+        let index = 0;
         for (const p of this.state.replay.points) {
           const prev = segment.at(-1);
-          if (prev && (p.coarse !== prev.coarse || gaps.some(g => Date.parse(g.from) < Date.parse(p.collectedAt) && Date.parse(g.to) > Date.parse(prev.collectedAt)))) {
+          const interval = prev ? elapsedMs(p.collectedAt, prev.collectedAt) : 0;
+          while (prev && index < breaks.length && breaks[index][1] <= Date.parse(prev.collectedAt)) index++;
+          if (prev && (p.coarse !== prev.coarse || !(interval > 0 && interval <= 180_000) ||
+              index < breaks.length && breaks[index][0] < Date.parse(p.collectedAt))) {
             trackParts.push({ points: segment, dashed: prev.coarse }); segment = [];
           }
           segment.push(p);
         }
         if (segment.length) trackParts.push({ points: segment, dashed: segment[0].coarse });
         const pt = this.state.replay.points[Math.min(this.state.replayCursorIndex, this.state.replay.points.length - 1)];
-        if (pt) cursorPoint = { latE7: pt.latE7, lonE7: pt.lonE7 };
+        if (pt) cursorPoint = { latE7: pt.latE7, lonE7: pt.lonE7, coarse:pt.coarse, accuracyM:pt.accuracyM };
       } else if (this.state.replay.simplifiedLines.length > 0 && this.state.replay.quality !== 'INSUFFICIENT') {
         for (const part of this.state.replay.simplifiedLines) trackParts.push({ points: part, dashed: true });
       }
@@ -383,12 +432,13 @@ export class OperationsController {
       // Freshness and 24h expiry change even when no new revision arrives.
       // Rebuild only the requested pages and retire disappeared positions.
       const all = new Map<string, LiveItem>();
+      const previous = new Map(this.state.liveItems.map(item => [item.tripId, item]));
       let alerts: AlertItem[] = [], maxRevision = 0, partial = false;
       if (perms.includes('gps.location.read_live')) {
         for (let page = 0; page < this.pages; page++) {
           const res = await this.source.listLive(auth.organization.id, maxRevision);
           if (generation !== this.generation) return;
-          for (const item of res.items) all.set(item.tripId, item);
+          for (const item of res.items) all.set(item.tripId, latestFix(all.get(item.tripId) ?? previous.get(item.tripId), item));
           if (!page) alerts = res.alerts;
           partial = res.items.length === 100 && res.maxRevision > maxRevision;
           maxRevision = res.maxRevision;
@@ -406,18 +456,21 @@ export class OperationsController {
       }
       if (generation !== this.generation) return;
       const trip = this.state.selectedTripId, selected = all.get(trip);
-      const before = this.state.liveItems.find(i => i.tripId === trip);
-      let replay = this.state.replay;
-      if (before && !selected) replay = null;
-      if (replay && selected && selected.revision !== before?.revision && may(auth, 'gps.track.read')) {
+      const before = previous.get(trip);
+      const withdrawn = before && (!selected || !sameScope(before, selected) || before.latE7 != null && selected.latE7 == null);
+      let replay = withdrawn || !may(auth, 'gps.track.read') ? null : this.state.replay;
+      if (replay && selected && selected.revision !== before?.revision) {
         replay = await this.source.readReplay(auth.organization.id, trip);
         if (generation !== this.generation) return;
         if (replay.tripId !== trip) throw new ApiError('unavailable');
       }
       const cursor = this.state.replayCursorIndex, end = Math.max(0, (replay?.points.length ?? 0) - 1);
+      const previousTime = this.state.replay?.points[cursor]?.collectedAt;
+      const retained = previousTime && this.state.reviewing && replay ?
+        replay.points.findIndex(point=>point.collectedAt===previousTime) : -1;
       this.state = { ...this.state, phase: 'ready', liveItems, alerts, geofences, geofenceEvents, maxRevision,
-        selectedTripId: before && !selected ? '' : trip, replay, updated: Date.now(), partial,
-        replayCursorIndex: cursor >= (this.state.replay?.points.length ?? 0) - 1 ? end : Math.min(cursor, end),
+        selectedTripId: withdrawn ? '' : trip, replay, updated: Date.now(), partial,
+        replayCursorIndex: this.state.reviewing ? (retained >= 0 ? retained : Math.min(cursor,end)) : end,
         message: incremental && this.state.confirmed ? this.state.message : 'Operação ao vivo atualizada.', confirmed: true };
     } catch (err) {
       if (generation !== this.generation) return;
@@ -459,7 +512,7 @@ export class OperationsController {
       if (!replay.points.length && !replay.simplifiedLines.length) msg = 'Diário da viagem carregado. Nenhuma posição disponível.';
       if (replay.quality === 'INSUFFICIENT') msg = 'Dados insuficientes para reconstrução do trajeto. Exibindo apenas o diário.';
       else if (replay.rawExpired && replay.simplifiedLines.length) msg = 'Prazo de retenção de pontos encerrado. Exibindo geometria simplificada e resumo.';
-      this.state = { ...this.state, phase: 'ready', replay, replayCursorIndex: Math.max(0, replay.points.length - 1), message: msg };
+      this.state = { ...this.state, phase: 'ready', replay, reviewing:false, replayCursorIndex: Math.max(0, replay.points.length - 1), message: msg };
     } catch (err) {
       if (generation !== this.generation) return;
       this.#failed(err);
@@ -467,10 +520,10 @@ export class OperationsController {
     this.onRender(this.state);
   }
 
-  setReplayCursor(index: number): void {
+  setReplayCursor(index: number, reviewing = true): void {
     if (!this.state.replay || this.state.replay.points.length === 0) return;
     const bounded = Math.max(0, Math.min(index, this.state.replay.points.length - 1));
-    this.state = { ...this.state, replayCursorIndex: bounded };
+    this.state = { ...this.state, reviewing, replayCursorIndex: bounded };
     this.onRender(this.state);
   }
 

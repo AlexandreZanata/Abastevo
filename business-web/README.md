@@ -66,6 +66,55 @@ defines the visible refresh interval and map limits. The signed
 [vehicle adapter](../docs/enterprise/modules/imports-notifications-integrations.md#company-connection-registry)
 is separate from the phone recording flow.
 
+### Street maps for company operations
+
+The canvas reads public OpenStreetMap geometry from a regional archive.
+The same archive works as a local file in the map's **Ruas** control or as
+a project-hosted asset. A browser never requests tiles, fonts, routing or
+geocoding from an external provider. Without coverage, the panel keeps the
+position, track, fence and accessible list layers. The independent WGS84
+GeoJSON overlay is still available for private yards.
+
+For private validation, use a public OSM extract with a pinned source and
+SHA-256. Follow the [source register](../docs/architecture/sources/register.md).
+Prepare a node-first regional OSM XML file with the existing offline tools.
+Choose the region from public geography independently of any company.
+Retain its source date, URL, region bounds, digest and the corresponding
+ODbL source offer outside the web artifact. Use a new output path for
+each generation. Never add private geometry, POIs, fleet records or
+organization identifiers to the public archive.
+
+```sh
+osmconvert "$PUBLIC_PBF" --drop-author --drop-version --drop-relations \
+  -b="$PUBLIC_REGION_BOUNDS" -o=region.o5m
+osmfilter region.o5m --keep="highway= building= leisure=park natural=water" \
+  --drop-author --drop-version -o=region.osm
+python3 scripts/streets.py region.osm region.abmap
+sha256sum region.abmap
+python3 -B tests/test_streets.py
+```
+
+`ABMAP1` consists of ASCII `ABMAP1\n`, a little-endian unsigned 32-bit
+header size, a UTF-8 JSON index and independent gzip JSON cells. The
+index carries the input XML digest and maps `floor(latE7/200000):floor(lonE7/200000)`
+to a byte offset relative to the end of the index and a length. Each
+feature is a drawing class, a short label and a flat list of latitude and
+longitude E7 pairs. A complete feature can intersect several cells. The
+renderer removes duplicates before painting. Cells omit incomplete ways
+and the generator rejects author metadata, DTDs and excessive sizes.
+If a dense region exceeds a cell limit, prepare a roads-only extract.
+
+After source and distribution approval, an operator can set both
+`ANPFUEL_COMPANY_STREETS_FILE` (absolute path ending in `.abmap`) and
+`ANPFUEL_COMPANY_STREETS_SHA256` (reviewed digest) for `npm run build`.
+The default build embeds no geography. A configured build verifies the
+copy and includes it under `/empresas/assets/streets-<digest>.abmap`.
+The HTML carries only the digest. Serve it with byte-range support.
+Check for 206 and exact Content-Range. Whole-file responses and
+redirects are refused. No credentials or referrer are sent. Byte ranges
+can reveal the area in use, so keep them out of request logs. The local
+file option sends no archive requests at all.
+
 Run `python3 -B tests/dispatch.py` and `python3 -B tests/workspace.py` after
 building. These loopback-only browser checks use synthetic responses and complement the real API
 and database exercise in `tests/browser.py`.

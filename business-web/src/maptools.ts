@@ -1,3 +1,4 @@
+import { mapDeck } from './mapdeck.js';
 import { maxBytes, readReference, type ReferenceShape } from './geolayer.js';
 import { moment, degreesToE7 } from './format.js';
 import { type MapGeofenceShape } from './mapport.js';
@@ -17,7 +18,7 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
     const n = make(parent, 'button', name, 'button-quiet');
     n.type = 'button'; if (id) n.id = 'ops-' + id; n.onclick = action; return n;
   }
-  const bar = make(panel, 'div'), main = make(panel, 'div', '', 'ops-board');
+  const bar = make(panel, 'div', '', 'ops-overview'), main = make(panel, 'div', '', 'ops-board');
   host.before(bar, main);
   const options = make(bar, 'details', '', 'ops-filters'), summary = make(options, 'summary', 'Filtrar viagens');
   const compact = browser.matchMedia('(max-width: 720px)');
@@ -64,6 +65,8 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
   const select = make(main, 'div', '', 'ops-side'), info = make(select, 'h3'), list = make(select, 'ul', '', 'ops-fleet');
   list.setAttribute('aria-label', 'Viagens monitoradas');
   const more = button(bar, 'Carregar mais viagens', () => void controller.more(), 'more');
+  select.prepend(options);
+  select.append(more);
   const formTools = make(geo, 'div', '', 'state-actions');
   geo.querySelector('button')!.before(formTools);
   function check(label: string) {
@@ -85,15 +88,25 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
   dwell.type = 'number'; dwell.min = '0'; dwell.max = '1440'; dwell.step = 'any'; dwell.defaultValue = '0'; dwell.id = 'ops-dwell';
   let zoom = 1, picking = false, focus: { latE7: number; lonE7: number } | undefined;
   let owner = controller.state.authority;
-  const pan = { x: 0, y: 0, move(dx: number, dy: number) { pan.x += dx; pan.y += dy; drawMap(); } };
+  const pan = { x: 0, y: 0, move(dx: number, dy: number) { deck.disengage(); pan.x += dx; pan.y += dy; drawMap(); } };
   function resetPosition() { pan.x = pan.y = 0; focus = undefined; zoom = 1; }
-  function magnify(amount: number) {
-    zoom *= amount; pan.x *= amount; pan.y *= amount; drawMap();
+  function magnify(amount: number, x=0, y=0) {
+    const next = Math.min(64,Math.max(.008,zoom*amount));
+    pan.x = (pan.x-x)*next/zoom+x; pan.y = (pan.y-y)*next/zoom+y;
+    zoom = next; drawMap();
   }
   const minus = button(tools, 'Afastar', () => { magnify(.5); }, 'zoom-out');
   const plus = button(tools, 'Aproximar', () => { magnify(2); }, 'zoom-in');
-  button(tools, 'Enquadrar frota', () => { resetPosition(); status.value = search.value = ''; controller.unfollow(); }, 'fit');
-  const pick = button(tools, 'Marcar centro da cerca', () => { picking = !picking; drawMap(); }, 'pick');
+  button(tools, 'Ver frota', () => { resetPosition(); status.value = search.value = ''; controller.unfollow(); }, 'fit');
+  const pick = button(tools, 'Nova cerca', () => { picking = !picking; drawMap(); }, 'pick');
+  const deck = mapDeck(doc,browser,controller,main,host,layer,drawMap,resetPosition,focusFence);
+  const zoomPad = make(map,'div','','ops-zoom');
+  for (const [b,label] of [[plus,'+'],[minus,'−']] as const) {
+    b.title=b.textContent!; b.setAttribute('aria-label',b.title); b.textContent=label; zoomPad.append(b);
+  }
+  const layerBar = map.querySelector('.ops-layers')!;
+  layerBar.append(find('fit'),pick);
+  tools.remove();
   const preview = button(formTools, 'Ver no mapa', () => {
     const shape = draft();
     if (!shape) { geo.reportValidity(); return; }
@@ -110,8 +123,17 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
   function focusFence(g: MapGeofenceShape) {
     if (controller.state.viewMode === 'LIST') controller.toggleViewMode();
     resetPosition();
-    focus = g.centerLatE7 !== null && g.centerLonE7 !== null ? {latE7: g.centerLatE7, lonE7: g.centerLonE7} : g.vertices[0];
-    zoom = g.radiusM ? Math.max(.008, Math.min(10, 700 / g.radiusM)) : 1;
+    deck.showZone();
+    let radius = g.radiusM;
+    if (g.centerLatE7 !== null && g.centerLonE7 !== null) {
+      focus = {latE7:g.centerLatE7,lonE7:g.centerLonE7};
+    } else if (g.vertices.length) {
+      const lat = g.vertices.map(v=>v.latE7), lon = g.vertices.map(v=>v.lonE7);
+      const south=Math.min(...lat), north=Math.max(...lat), west=Math.min(...lon), east=Math.max(...lon);
+      focus = {latE7:(north+south)/2,lonE7:(west+east)/2};
+      radius = Math.max(north-south,(east-west)*Math.cos(focus.latE7*Math.PI/1.8e9))*111195/2e7;
+    }
+    zoom = radius ? Math.max(.008, Math.min(10, 700 / radius)) : 1;
     drawMap(); pick.focus();
   }
   function follow(id: string) {
@@ -119,7 +141,7 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
     if (!item || controller.state.phase === 'loading') return;
     if (controller.state.viewMode === 'LIST') controller.toggleViewMode();
     resetPosition();
-    if (compact.matches) options.open = false;
+    if (compact.matches) { options.open = false; host.scrollIntoView({block:'center'}); }
     void controller.openReplay(id);
   }
   function drawMap() {
@@ -128,7 +150,8 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
     scene.markers = scene.markers.filter(v => ids.has(v.tripId));
     const selected = scene.markers.find(m => m.tripId === state.selectedTripId);
     if (selected && state.viewMode === 'MAP' && !focus) {
-      scene.markers = [selected];
+      // Keep neighbours in view without including them in the camera bounds.
+      scene.markers = [...scene.markers.filter(m=>m!==selected),selected];
       if (!scene.trackParts.length && selected.latE7 !== null && selected.lonE7 !== null) {
         scene.focus = { latE7: selected.latE7, lonE7: selected.lonE7 };
       }
@@ -136,17 +159,22 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
     if (focus) scene.focus = focus;
     scene.zoom = zoom;
     scene.pan = pan;
+    scene.zoomBy = magnify;
     scene.reference = reference;
     scene.draft = draft();
     if (picking) scene.pick = (lat, lon) => {
       input('lat').value = (lat / 1e7).toFixed(7); input('lon').value = (lon / 1e7).toFixed(7);
       picking = false; geo.closest('details')!.open = true; drawMap(); input('name').focus();
     };
+    deck.draw(scene);
+    zoomPad.hidden = state.viewMode!=='MAP' || !state.confirmed && !state.replay;
     minus.disabled = zoom <= .008; plus.disabled = zoom >= 64;
     pick.hidden = !state.authority?.permissions?.includes('gps.geofence.manage') ||
-      (!scene.markers.some(v => v.latE7 !== null) && !scene.geofences.length && !scene.trackParts.length && !scene.draft && !reference.length);
+      (!scene.markers.some(v => v.latE7 !== null) && !scene.geofences.length && !scene.trackParts.length && !scene.draft && !reference.length && !scene.streets?.center());
     pick.setAttribute('aria-pressed', String(picking));
-    pick.textContent = picking ? 'Cancelar marcação' : 'Marcar centro da cerca';
+    pick.textContent = picking ? 'Cancelar marcação' : editing ? 'Mover centro' : 'Nova cerca';
+    if (picking) pick.title = 'Toque no mapa para marcar o centro da cerca';
+    else pick.title = 'Marcar o centro da cerca no mapa';
     host.classList.toggle('ops-picking', picking);
     layer.hidden = !state.confirmed && !state.replay;
     if (!state.confirmed && !state.replay && !scene.draft) {
@@ -163,8 +191,15 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
     }
     if (!state.selectedTripId && !state.confirmed) resetPosition();
     const items = filter(), byMap = state.viewMode === 'MAP';
+    if (state.selectedTripId && state.phase==='ready' && state.liveItems.some(t=>t.tripId===state.selectedTripId) &&
+        !items.some(t=>t.tripId===state.selectedTripId)) {
+      resetPosition(); controller.unfollow(); return;
+    }
     options.hidden = counts.hidden = !live;
     summary.textContent = ['Filtrar viagens', search.value.trim(), status.value ? status.selectedOptions[0].text : ''].filter(Boolean).join(' · '); tools.hidden = !byMap; select.hidden = !byMap || !live;
+    if (byMap && options.parentElement!==select) select.prepend(options);
+    if (!byMap && options.parentElement!==bar) bar.prepend(options);
+    if (more.parentElement!==(byMap?select:bar)) (byMap?select:bar).append(more);
     main.classList.toggle('ops-wide', select.hidden);
     counts.replaceChildren();
     if (state.confirmed) for (const [key, label] of Object.entries(activity)) {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { compile, deferred } from './support.mjs';
 const { load, cleanup } = compile();
 process.on('exit', cleanup);
-const { OperationsController } = await load('operations');
+const { OperationsApi, OperationsController } = await load('operations');
 const { ApiError } = await load('api');
 
 function authority(perms) {
@@ -66,6 +66,101 @@ test('EMP-ROUTE-010: OperationsController swaps PanelMapPort adapter without tou
 
 const empty = { items: [], alerts: [], maxRevision: 0 };
 const geofences = { geofences: [], events: [], alerts: [] };
+
+const activeFix = {
+  trip_id: '00000000-0000-4000-8000-000000000100', session_id: '00000000-0000-4000-8000-000000000101',
+  asset_id: '00000000-0000-4000-8000-000000000102', unit_id: '00000000-0000-4000-8000-000000000103',
+  trip_state: 'IN_PROGRESS', session_state: 'RECORDING', source: 'PHONE', freshness: 'CURRENT',
+  lat_e7: 100, lon_e7: 200, coarse: false, accuracy_m: 8, speed_cm_s: 1250, bearing_deg: 270,
+  collected_at: '2026-11-18T10:00:00.123456Z', received_at: '2026-11-18T10:00:01Z',
+  last_communication_at: '2026-11-18T10:00:01Z', revision: 1,
+};
+
+test('live motion is bounded, never guessed and only shown on current precise recordings', async () => {
+  for (const [patch, speed, bearing] of [
+    [{}, 1250, 270], [{ speed_cm_s: 0, bearing_deg: 0 }, 0, 0], [{ speed_cm_s: 100000, bearing_deg: 359 }, 100000, 359],
+    [{ speed_cm_s: 100001, bearing_deg: 360 }, null, null], [{ speed_cm_s: -1, bearing_deg: -1 }, null, null],
+    [{ speed_cm_s: '12', bearing_deg: 1.2 }, null, null], [{ speed_cm_s: null }, null, 270],
+    [{ bearing_deg: null }, 1250, null], [{ freshness: 'STALE' }, null, null], [{ freshness: 'NO_SIGNAL' }, null, null],
+    [{ session_state: 'SUSPENDED' }, null, null], [{ trip_state: 'PAUSED' }, null, null], [{ coarse: true }, null, null],
+    [{ accuracy_m: 50 }, 1250, 270], [{ accuracy_m: 51 }, null, null], [{ accuracy_m: null }, null, null],
+    [{ collected_at: null }, null, null], [{ lat_e7: null, lon_e7: null }, null, null],
+  ]) {
+    const source = new OperationsApi({ async privatePost() { return { items: [{ ...activeFix, ...patch }], max_revision: 1 }; } });
+    const ctrl = new OperationsController(source, () => {});
+    ctrl.select(authority(['gps.location.read_live']));
+    await ctrl.refresh();
+    const [marker] = ctrl.scene().markers;
+    assert.deepEqual([marker.speedCmS, marker.bearingDeg], [speed, bearing], JSON.stringify(patch));
+  }
+});
+
+test('a delayed fix cannot rewind a live session, advance stale motion or cross a scope change', async () => {
+  let item = activeFix;
+  const source = new OperationsApi({ async privatePost() { return { items: item ? [item] : [], max_revision: item?.revision ?? 0 }; } });
+  const ctrl = new OperationsController(source, () => {});
+  ctrl.select(authority(['gps.location.read_live']));
+  const read = async () => { await ctrl.refresh(true); return ctrl.scene().markers[0]; };
+  const first = await read();
+  item = { ...activeFix, lat_e7: 80, lon_e7: 90, collected_at: '2026-11-18T10:00:00.123455Z', source: 'VEHICLE_GPS',
+    accuracy_m: 20, last_communication_at: '2026-11-18T10:10:00Z', freshness: 'STALE', revision: 2 };
+  assert.deepEqual(await read(), { ...first, lastCommunicationAt: item.last_communication_at, freshness: 'STALE', speedCmS: null, bearingDeg: null });
+  item = { ...activeFix, lat_e7: 150, collected_at: '2026-11-18T10:10:00Z', revision: 3 };
+  assert.equal((await read()).latE7, 150);
+  for (const change of [{ session_id: activeFix.unit_id }, { asset_id: activeFix.session_id }, { unit_id: '' }, { coarse: true },
+    { lat_e7: null, lon_e7: null, collected_at: null, freshness: 'NO_SIGNAL' }]) {
+    item = activeFix;
+    ctrl.select(authority(['gps.location.read_live']));
+    await read();
+    item = { ...activeFix, revision: 2, lat_e7: 10, collected_at: '2026-11-18T09:59:00Z', ...change };
+    assert.equal((await read()).latE7, item.lat_e7);
+  }
+  item = null;
+  assert.equal(await read(), undefined);
+});
+
+test('a new session or a withdrawn fix clears the previous selection and its track', async () => {
+  const trip = activeFix.trip_id;
+  for (const patch of [{ session_id: activeFix.unit_id }, { lat_e7: null, lon_e7: null, collected_at: null }]) {
+    let item = activeFix;
+    const ctrl = new OperationsController(new OperationsApi({ async privatePost(path) {
+      return path.endsWith('/track/replay') ? { trip_id: trip, points: [activeFix] } : { items: [item], max_revision: 1 };
+    } }), () => {});
+    ctrl.select(authority(['gps.location.read_live', 'gps.track.read']));
+    await ctrl.refresh(); await ctrl.openReplay(trip);
+    assert.equal(ctrl.state.replay.points.length, 1);
+    item = { ...activeFix, ...patch };
+    await ctrl.refresh(true);
+    assert.equal(ctrl.state.replay, null);
+    assert.equal(ctrl.state.selectedTripId, '');
+  }
+});
+
+test('an unprocessed replay orders fixes by collection and breaks on pauses and intervals over 180 s', async () => {
+  const at = seconds => new Date(seconds * 1000).toISOString();
+  const data = {
+    trip_id: activeFix.trip_id, summary: null,
+    session: { transitions: [{ state: 'SUSPENDED', occurred_at: at(190) }, { state: 'RECORDING', occurred_at: at(193) }] },
+    points: [0, 180, 200, 391, 210, 392].map(t => ({ ...activeFix, collected_at: at(t), lat_e7: t })),
+  };
+  const ctrl = new OperationsController(new OperationsApi({ async privatePost() { return data; } }), () => {});
+  ctrl.select(authority(['gps.track.read']));
+  const loadTrip = () => ctrl.openReplay(data.trip_id);
+  await loadTrip();
+  assert.equal(ctrl.state.replay.distanceM, null);
+  assert.equal(ctrl.state.replay.quality, '');
+  assert.deepEqual(ctrl.scene().trackParts.map(part => part.points.map(pt => pt.latE7)), [[0, 180], [200, 210], [391, 392]]);
+  data.raw_expired = true;
+  data.simplified_lines = [[[0, 200], [180, 200]]];
+  await loadTrip();
+  assert.deepEqual(ctrl.state.replay.points, []);
+  assert.equal(ctrl.scene().trackParts[0].dashed, true);
+  data.raw_expired = false;
+  data.summary = { quality: 'INSUFFICIENT' };
+  await loadTrip();
+  assert.deepEqual(ctrl.state.replay.points, []);
+  assert.deepEqual(ctrl.scene().trackParts, []);
+});
 
 test('an unanswered operation is never shown as "no alert"; the background poll stays silent', async () => {
   const seen = []; let fail = true;
@@ -195,4 +290,23 @@ test('a radius edit preserves recipients, unit and pause state, and refuses stal
   const {target,body} = writes[0];
   assert.equal(target,id); assert.equal(body.unit_id,id); assert.deepEqual(body.recipients,[id]);
   assert.equal(body.revision,4); assert.equal(body.enabled,false); assert.equal(body.radius_m,350);
+});
+
+test('a review stays on the last selected phone fix when the live marker and track advance', async () => {
+  const tripId = '00000000-0000-4000-8000-000000000123';
+  let revision = 1;
+  const controller = new OperationsController({
+    async listLive() { return {...empty,items:[{tripId,latE7:800,lonE7:400,revision}]}; },
+    async readReplay() { return {...REPLAY,tripId,points:Array.from({length:revision+1},(_,i)=>({
+      collectedAt:new Date(i*1000).toISOString(),latE7:i,lonE7:0,accuracyM:100,coarse:true
+    }))}; },
+  },()=>{});
+  controller.select(authority(['gps.location.read_live','gps.track.read']));
+  await controller.refresh();await controller.openReplay(tripId);
+  controller.setReplayCursor(1);revision++;await controller.refresh(true);
+  assert.equal(controller.state.replayCursorIndex,1);
+  assert.equal(controller.scene().cursorPoint.coarse,true);
+  assert.equal(controller.scene().cursorPoint.accuracyM,100);
+  controller.setReplayCursor(2,false);revision++;await controller.refresh(true);
+  assert.equal(controller.state.replayCursorIndex,3);
 });

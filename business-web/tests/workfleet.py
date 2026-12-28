@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Synthetic company board, live positions and geofence controls. No external maps."""
 import argparse
+import gzip
+import struct
 import json
 from pathlib import Path
 from urllib.parse import urlparse
@@ -15,6 +17,7 @@ class Board(Company):
     def __init__(self):
         super().__init__()
         self.directory = [{**COMPANY, "data_mode": "SYNTHETIC"}]
+        self.empty = False
         self.version = 1
         self.replays = 0
         self.refuse = False
@@ -44,6 +47,8 @@ class Board(Company):
         if path.endswith("/tracking/live/list"):
             if self.refuse:
                 return route.fulfill(status=403, json={"error": {"code": "FORBIDDEN"}})
+            if self.empty:
+                return reply(dict(items=[], alerts=[], max_revision=0))
             start = route.request.post_data_json["since_revision"]
             items = [dict(trip_id=uid(100+i), asset_id=uid(210+i), session_id=uid(330+i), revision=(i+1) * 10 + self.version,
                           trip_state="IN_PROGRESS", session_state="RECORDING", driver_name=f"Condutor {i+1:02}",
@@ -53,6 +58,7 @@ class Board(Company):
                           lat_e7=-234000000 + 7000*(i % 9), lon_e7=-465000000 + 12000*(i // 9)) for i in range(start//10, min(start//10+100, 103))]
             if not start:
                 items[0]["lat_e7"] += self.version * 1200
+                items[0].update(collected_at=f"2026-11-20T13:10:{self.version:02}Z", speed_cm_s=1000, bearing_deg=15)
             return reply(dict(items=items, alerts=[], max_revision=items[-1]["revision"] if items else 0))
         if path.endswith("/track/replay"):
             self.replays += 1
@@ -61,6 +67,8 @@ class Board(Company):
             return reply(dict(trip_id=path.split("/")[-3], points=points, summary=dict(quality="GOOD", distance_m=2300),
                               gaps=[], logbook=[], raw_expired=False, simplified_lines=[]))
         if path.endswith("/geofences/list"):
+            if self.empty:
+                return reply(dict(geofences=[], events=[], alerts=[]))
             return reply(dict(geofences=self.fences, events=[dict(id=uid(550), trip_id=uid(100), geofence_name="Pátio norte",
                               event_kind="ENTER", fix_at=self.at, detected_at=self.at, late_suppressed=False)], alerts=[]))
         if path.endswith("/geofences/create"):
@@ -113,10 +121,46 @@ def verify(screenshots):
         expect(page.locator(".ops-fleet button")).to_contain_text("GPS veicular")
         page.locator(".ops-fleet button").press("Enter")
         expect(page.locator("#ops-replay-summary")).to_contain_text("17 ponto")
+        expect(page.locator("#ops-map-host")).to_contain_text("OpenStreetMap")
+        expect(page.locator("#ops-live-card")).to_contain_text("36 km/h")
+        page.locator("#ops-play").click()
+        expect(page.locator("#ops-mode")).to_contain_text("Reprodução")
+        page.clock.fast_forward(1100)
+        assert int(page.locator("#ops-replay-cursor").input_value()) > 0
+        page.locator("#ops-scrub").press("End")
+        expect(page.locator("#ops-mode")).to_have_text("Reprodução")
+        expect(page.locator("#ops-live-card")).to_contain_text("17 de 17")
+        page.locator("#ops-latest").click()
+        expect(page.locator("#ops-mode")).to_contain_text("Ao vivo")
         api.version = 2
         page.clock.fast_forward(15500)
         expect(page.locator("#ops-replay-summary")).to_contain_text("18 ponto")
+        expect(page.locator("#ops-live-card")).to_contain_text("10:10:02")
+        page.locator("#ops-map-host canvas").click()
+        expect(page.locator("#ops-zone-card")).to_contain_text("Pátio norte")
+        page.locator("#ops-dismiss-zone").click()
+        expect(page.locator("#ops-zone-card")).to_be_hidden()
+        page.locator("#ops-zones").click()
+        expect(page.locator("#ops-zones")).to_have_attribute("aria-pressed", "false")
+        page.locator("#ops-zones").click()
+        page.locator("#ops-follow").click()
+        expect(page.locator("#ops-follow")).to_have_attribute("aria-pressed","true")
+        page.locator("#ops-follow").click()
+        page.locator("#ops-expand").click()
+        check_layout(page, "#ops-panel")
+        page.locator("#ops-expand").click()
         page.locator(".ops-layer summary").click()
+        streets = page.locator("#ops-street-file")
+        streets.set_input_files({"name":"invalid.abmap","mimeType":"application/octet-stream","buffer":b"invalid"})
+        expect(page.locator("#ops-street-status")).to_contain_text("Não foi possível")
+        data = gzip.compress(json.dumps([["street", "Rua de teste", [-234014000,-465002000,-234000000,-464996000]]]).encode())
+        index = json.dumps({"version":1,"source":"OpenStreetMap","sha256":"f"*64,
+                            "tiles":{"-1171:-2326":[0,len(data)]}}).encode()
+        streets.set_input_files({"name":"region.abmap","mimeType":"application/octet-stream",
+                                 "buffer":b"ABMAP1\n"+struct.pack("<I",len(index))+index+data})
+        expect(page.locator("#ops-street-status")).to_contain_text("cobertura parcial")
+        page.locator("#ops-street-remove").click()
+        expect(page.locator("#ops-street-status")).to_contain_text("Abra um pacote")
         files = page.locator("#ops-reference")
         files.set_input_files({"name": "bad.geojson", "mimeType": "application/json", "buffer": b"{}"})
         expect(page.locator(".ops-layer")).to_contain_text("Não foi possível abrir")
@@ -179,6 +223,18 @@ def verify(screenshots):
         expect(page.locator("#ops-geofence-list")).not_to_contain_text("Garagem de apoio")
         assert "Condutor 04" not in page.locator("#ops-panel").text_content()
         expect(page.locator(".ops-layer")).not_to_contain_text("Referências no mapa")
+        expect(page.locator("#ops-live-card")).to_be_hidden()
+        expect(page.locator("#ops-map-host canvas")).to_have_count(0)
+        api.refuse, api.empty = False, True
+        page.locator("#ops-toggle-view").click()
+        page.locator("#ops-load").click()
+        expect(page.locator(".ops-fleet")).to_contain_text("Nenhuma posição")
+        page.locator(".ops-layer summary").click()
+        streets.set_input_files({"name":"region.abmap","mimeType":"application/octet-stream",
+                                 "buffer":b"ABMAP1\n"+struct.pack("<I",len(index))+index+data})
+        expect(page.locator("#ops-map-host canvas")).to_have_count(1)
+        expect(page.locator("#ops-pick")).to_be_visible()
+        expect(page.locator("#ops-street-status")).to_contain_text("Ruas carregadas")
         assert api.replays >= 2 and not errors, errors
         assert page.evaluate("localStorage.length+sessionStorage.length") == 0
         browser.close()

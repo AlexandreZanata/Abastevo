@@ -67,8 +67,9 @@ owner-signed AAB, the Console declarations and the CoMaps legal sign-off.
   purpose-specific key resolver to the signed position port only after the
   required external approvals. Validate field accuracy, delay, pause and
   revocation on approved devices before any real operation. The operations
-  map accepts local reference layers. Hosted private tiles and a separate
-  vehicle history still need provider and retention decisions.
+  map supports project-hosted and local regional street archives. National
+  street coverage still needs a reviewed release and source offer. A separate
+  vehicle history needs a retention decision.
 - **Workforce administration.** Keep job titles independent of the system
   role catalog. Custom access policies, a formal job hierarchy and payroll
   require separate product decisions and access review.

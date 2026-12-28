@@ -76,6 +76,7 @@ def run():
         (portal / "consultar").mkdir()
         (portal / "consultar/index.html").write_text("current page")
         shutil.copytree(ROOT / "business-web/dist", tree / "empresas")
+        (tree / "empresas/assets/streets-sample.abmap").write_bytes(b"ABMAP1\n" + b"x" * 2048)
         google = tree / "empresas/google/index.html"
         google.parent.mkdir(exist_ok=True)
         if not google.exists():
@@ -141,6 +142,8 @@ def run():
             assert headers.get("Cache-Control") == "private, no-store" and headers.get("Referrer-Policy") == "no-referrer"
             status, headers, _ = request("/revendas/")
             assert status == 200 and not headers.get("X-Robots-Tag")
+            code, headers, data = request("/empresas/assets/streets-sample.abmap", {"Range": "bytes=0-6"})
+            assert code == 206 and headers["Content-Range"] == "bytes 0-6/2055" and data == b"ABMAP1\n"
             code, headers, _ = request("/empresas")
             assert code == 308 and headers["Location"] == "/empresas/"
             code, headers, _ = request("/empresas/google/")

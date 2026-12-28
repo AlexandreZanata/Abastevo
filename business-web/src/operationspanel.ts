@@ -51,6 +51,8 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
     const root = el('ops-panel');
     root.hidden = state.phase === 'closed';
     tools.draw();
+    // A refresh can move the selected vehicle out of the active filter.
+    if (controller.state !== state) return;
     if (state.phase === 'closed') {
       stopPolling(); controller.activeAdapter().clear(el('ops-map-host'));
       for (const id of ['status','geofence-list','alert-list','replay-logbook','replay-title','replay-summary','replay-cursor-readout']) el('ops-' + id).replaceChildren();

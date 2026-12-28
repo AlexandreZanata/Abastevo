@@ -12327,3 +12327,58 @@ AV-012282	add	business-web	renderer	mountGuide.field	business-web/src/rolehelp.t
 AV-012283	add	business-web	token	--ops-route	business-web/static/assets/business.css
 AV-012284	add	business-web	token	--ops-stale	business-web/static/assets/business.css
 AV-012285	add	business-web	token	--ops-zone	business-web/static/assets/business.css
+AV-012286	add	business-web	css	#ops-live-card	business-web/static/assets/business.css
+AV-012287	add	business-web	css	#ops-live-card span	business-web/static/assets/business.css
+AV-012288	add	business-web	css	#ops-map-host	business-web/static/assets/business.css
+AV-012289	add	business-web	css	#ops-mode	business-web/static/assets/business.css
+AV-012290	add	business-web	css	#ops-mode::before	business-web/static/assets/business.css
+AV-012291	add	business-web	css	#ops-mode[data-phase=history]	business-web/static/assets/business.css
+AV-012292	add	business-web	css	#ops-mode[data-phase=old]	business-web/static/assets/business.css
+AV-012293	add	business-web	css	#ops-panel #ops-playback button	business-web/static/assets/business.css
+AV-012294	add	business-web	css	#ops-panel #ops-playback input	business-web/static/assets/business.css
+AV-012295	add	business-web	css	#ops-panel .ops-expanded	business-web/static/assets/business.css
+AV-012296	add	business-web	css	#ops-panel .ops-layer	business-web/static/assets/business.css
+AV-012297	add	business-web	css	#ops-panel .ops-layers	business-web/static/assets/business.css
+AV-012298	add	business-web	css	#ops-panel .ops-layers button	business-web/static/assets/business.css
+AV-012299	add	business-web	css	#ops-panel .ops-layers button:before	business-web/static/assets/business.css
+AV-012300	add	business-web	css	#ops-panel .ops-layers button[aria-pressed=true]	business-web/static/assets/business.css
+AV-012301	add	business-web	css	#ops-panel .ops-side .ops-filters	business-web/static/assets/business.css
+AV-012302	add	business-web	css	#ops-panel .ops-zoom button	business-web/static/assets/business.css
+AV-012303	add	business-web	css	#ops-playback	business-web/static/assets/business.css
+AV-012304	add	business-web	css	#ops-playback input	business-web/static/assets/business.css
+AV-012305	add	business-web	css	#ops-zone-card	business-web/static/assets/business.css
+AV-012306	add	business-web	css	#ops-zone-card span	business-web/static/assets/business.css
+AV-012307	add	business-web	css	.ops-attribution	business-web/static/assets/business.css
+AV-012308	add	business-web	css	.ops-dash::before	business-web/static/assets/business.css
+AV-012309	add	business-web	css	.ops-expanded .ops-fleet	business-web/static/assets/business.css
+AV-012310	add	business-web	css	.ops-key	business-web/static/assets/business.css
+AV-012311	add	business-web	css	.ops-layers	business-web/static/assets/business.css
+AV-012312	add	business-web	css	.ops-layers button[aria-pressed=true]:is(#ops-streets,#ops-zones,#ops-path)::before	business-web/static/assets/business.css
+AV-012313	add	business-web	css	.ops-line	business-web/static/assets/business.css
+AV-012314	add	business-web	css	.ops-line::before	business-web/static/assets/business.css
+AV-012315	add	business-web	css	.ops-map > *	business-web/static/assets/business.css
+AV-012316	add	business-web	css	.ops-overview	business-web/static/assets/business.css
+AV-012317	add	business-web	css	.ops-overview .field-help	business-web/static/assets/business.css
+AV-012318	add	business-web	css	.ops-overview .ops-stats	business-web/static/assets/business.css
+AV-012319	add	business-web	css	.ops-overview .ops-stats strong	business-web/static/assets/business.css
+AV-012320	add	business-web	css	.ops-pick-hint	business-web/static/assets/business.css
+AV-012321	add	business-web	css	.ops-ring::before	business-web/static/assets/business.css
+AV-012322	add	business-web	css	.ops-side .field-grid	business-web/static/assets/business.css
+AV-012323	add	business-web	css	.ops-zoom	business-web/static/assets/business.css
+AV-012324	add	business-web	renderer	publicStreets	business-web/scripts/build.mjs
+AV-012325	add	business-web	renderer	mapDeck	business-web/src/mapdeck.ts
+AV-012326	add	business-web	renderer	mapDeck.draw	business-web/src/mapdeck.ts
+AV-012327	add	business-web	renderer	mapDeck.node	business-web/src/mapdeck.ts
+AV-012328	add	business-web	renderer	mapDeck.node.n	business-web/src/mapdeck.ts
+AV-012329	add	business-web	renderer	mapDeck.sourceReady	business-web/src/mapdeck.ts
+AV-012330	add	business-web	renderer	CanvasPanelMapAdapter.render.base	business-web/src/mapport.ts
+AV-012331	add	business-web	renderer	paintStreets	business-web/src/streetpaint.ts
+AV-012332	add	business-web	renderer	paintStreets.used	business-web/src/streetpaint.ts
+AV-012333	add	business-web	renderer	parseTile	business-web/src/streets.ts
+AV-012334	add	business-web	renderer	streetLayer	business-web/src/streets.ts
+AV-012335	add	business-web	renderer	streetLayer.at	business-web/src/streets.ts
+AV-012336	add	business-web	renderer	streetLayer.change	business-web/src/streets.ts
+AV-012337	add	business-web	renderer	streetLayer.load	business-web/src/streets.ts
+AV-012338	add	business-web	renderer	streetLayer.reset	business-web/src/streets.ts
+AV-012339	add	business-web	renderer	visibleRoads	business-web/src/streets.ts
+AV-012340	add	business-web	renderer	visibleRoads.seen	business-web/src/streets.ts

@@ -52,6 +52,13 @@ Tracking here uses the driver's phone during a trip the driver started. It says 
 
 Only the latest applicable fix advances the marker. The vehicle adapter does not write phone segments, mileage or a second history. Replay, gaps and distance continue to describe the recorded device track. A position by itself proves neither a person's location nor hours worked. The [connector rules](imports-notifications-integrations.md#company-connection-registry) define the approval boundary.
 
+The company canvas draws streets from an optional, geographically
+indexed OpenStreetMap extract. The [street archive contract](../../../business-web/README.md#street-maps-for-company-operations)
+supports project-hosted byte ranges and local files. The background
+remains independent from fleet records. Collection time governs marker
+movement. Historical playback visits recorded points in collection
+order and hides live markers until the operator returns to live mode.
+
 ### 2.5 Existing constraints this module respects
 
 | Constraint | Source | Consequence here |
@@ -184,7 +191,7 @@ The four distances of a trip (planned, engine estimate, GPS, odometer) are four 
 
 **UC-GPS-05 — Process a track.** Actor: system (job). Main flow: after the trip ends or new segments arrive for an ended trip → order fixes, drop duplicates, derive gaps, compute GPS distance, coverage and quality, simplify the geometry → write a new summary revision → evaluate the divergence signal against the odometer distance. Alternatives: fixes arrive after processing → a new revision supersedes the previous one; the job fails → it is retried and is safe to re-run. Result: a summary whose basis is visible.
 
-**UC-GPS-06 — Follow operations on the live map.** Actor: member with `gps.location.read_live`. Main flow: open the map → the panel polls positions changed since its revision every 15 seconds → each trip in scope appears with collection time, last communication, accuracy and freshness → the access is audited. Alternatives: a position is `STALE` or `NO_SIGNAL` → distinct marker and text; coarse position → an area, not a pin; session `SUSPENDED` → "viagem pausada"; the map component fails → the same data as a list. Result: a current view that never overstates what is known.
+**UC-GPS-06 — Follow operations on the live map.** Actor: member with `gps.location.read_live`. Main flow: open the map → the visible panel refreshes the requested pages every 15 seconds and rechecks a selected track on revision change with separate permission → each trip in scope appears with collection time, last communication, accuracy and freshness → the access is audited. Alternatives: a position is `STALE` or `NO_SIGNAL` → distinct marker and text; coarse position → an area, not a pin; session `SUSPENDED` → "viagem pausada"; the map component fails → the same data as a list. Result: a current view that never overstates what is known.
 
 **UC-GPS-07 — Replay a trip.** Actor: member with `gps.track.read`. Main flow: open a trip → the track is drawn with gaps shown as breaks and logbook events placed at their instants → moving along the timeline shows time, speed and accuracy. Alternatives: raw fixes past retention → the simplified geometry and summary only; quality `INSUFFICIENT` → "dados insuficientes" and the logbook alone. Result: what was recorded, with what is missing visible.
 
