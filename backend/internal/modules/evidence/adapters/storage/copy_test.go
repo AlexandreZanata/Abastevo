@@ -226,6 +226,25 @@ func TestCopyStopsAndContinuesLater(t *testing.T) {
 	readOnly(t, "source", source)
 }
 
+func TestCopyInterruptedDuringAListingSaysSo(t *testing.T) {
+	quickRetries(t)
+	for _, side := range []string{"source", "target"} {
+		t.Run(side, func(t *testing.T) {
+			source, target := filled(t), (&storagetest.Bucket{}).Start(t)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			map[string]*storagetest.Bucket{"source": source, "target": target}[side].Before(func(*http.Request) int {
+				cancel()
+				return 0
+			})
+			// "Transport unavailable" would send the operator to look at a healthy service.
+			if _, err := Copy(ctx, serviceOf(source), serviceOf(target), false, nil); !errors.Is(err, context.Canceled) {
+				t.Fatalf("interrupted during the listing of the %s: %v", side, err)
+			}
+		})
+	}
+}
+
 func TestCopyStopsAtOnceWhenWaitingDoesNotHelp(t *testing.T) {
 	retryWaits = []time.Duration{time.Hour}
 	t.Cleanup(func() { retryWaits = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second} })
