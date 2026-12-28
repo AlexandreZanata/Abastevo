@@ -12240,3 +12240,90 @@ AV-012195	add	chat-web	element	#retry	chat-web/src/index.html
 AV-012196	add	chat-web	element	#session-until	chat-web/src/index.html
 AV-012197	add	chat-web	element	#summary	chat-web/src/index.html
 AV-012198	add	chat-web	renderer	tick	chat-web/src/app.js
+AV-012199	add	business-web	css	#employee-job-summary button	business-web/static/assets/business.css
+AV-012200	add	business-web	css	#employee-list .portal-chip	business-web/static/assets/business.css
+AV-012201	add	business-web	css	#employee-list li	business-web/static/assets/business.css
+AV-012202	add	business-web	css	#employee-list li>div	business-web/static/assets/business.css
+AV-012203	add	business-web	css	#employee-list p	business-web/static/assets/business.css
+AV-012204	add	business-web	css	#invitation-guide ul	business-web/static/assets/business.css
+AV-012205	add	business-web	css	#ops-alert-list li:has(button)	business-web/static/assets/business.css
+AV-012206	add	business-web	css	#ops-geofence-list .ops-event	business-web/static/assets/business.css
+AV-012207	add	business-web	css	#ops-geofence-list .state-actions	business-web/static/assets/business.css
+AV-012208	add	business-web	css	#ops-panel .field-grid	business-web/static/assets/business.css
+AV-012209	add	business-web	css	#ops-panel .ops-board	business-web/static/assets/business.css
+AV-012210	add	business-web	css	#ops-panel .ops-map .state-actions	business-web/static/assets/business.css
+AV-012211	add	business-web	css	#ops-panel .ops-map .state-actions button	business-web/static/assets/business.css
+AV-012212	add	business-web	css	#ops-panel .ops-stats	business-web/static/assets/business.css
+AV-012213	add	business-web	css	#ops-panel .ops-stats div	business-web/static/assets/business.css
+AV-012214	add	business-web	css	#ops-panel .ops-stats strong	business-web/static/assets/business.css
+AV-012215	add	business-web	css	#ops-panel .section-heading	business-web/static/assets/business.css
+AV-012216	add	business-web	css	#ops-panel .section-heading + .field-help	business-web/static/assets/business.css
+AV-012217	add	business-web	css	#ops-panel .section-heading .state-actions	business-web/static/assets/business.css
+AV-012218	add	business-web	css	#ops-panel .section-heading .state-actions button	business-web/static/assets/business.css
+AV-012219	add	business-web	css	#ops-panel .section-heading h2	business-web/static/assets/business.css
+AV-012220	add	business-web	css	#ops-panel details.ops-filters	business-web/static/assets/business.css
+AV-012221	add	business-web	css	#ops-status	business-web/static/assets/business.css
+AV-012222	add	business-web	css	#roles-guide ul	business-web/static/assets/business.css
+AV-012223	add	business-web	css	.ops-board	business-web/static/assets/business.css
+AV-012224	add	business-web	css	.ops-board.ops-wide	business-web/static/assets/business.css
+AV-012225	add	business-web	css	.ops-canvas[tabindex]	business-web/static/assets/business.css
+AV-012226	add	business-web	css	.ops-canvas[tabindex]:active	business-web/static/assets/business.css
+AV-012227	add	business-web	css	.ops-filters summary	business-web/static/assets/business.css
+AV-012228	add	business-web	css	.ops-filters[open] summary	business-web/static/assets/business.css
+AV-012229	add	business-web	css	.ops-filters[open] summary:focus	business-web/static/assets/business.css
+AV-012230	add	business-web	css	.ops-fleet	business-web/static/assets/business.css
+AV-012231	add	business-web	css	.ops-fleet .button-quiet	business-web/static/assets/business.css
+AV-012232	add	business-web	css	.ops-fleet button[aria-pressed=true]	business-web/static/assets/business.css
+AV-012233	add	business-web	css	.ops-fleet small	business-web/static/assets/business.css
+AV-012234	add	business-web	css	.ops-layer input	business-web/static/assets/business.css
+AV-012235	add	business-web	css	.ops-layer label	business-web/static/assets/business.css
+AV-012236	add	business-web	css	.ops-layer summary	business-web/static/assets/business.css
+AV-012237	add	business-web	css	.ops-map	business-web/static/assets/business.css
+AV-012238	add	business-web	css	.ops-map .state-actions	business-web/static/assets/business.css
+AV-012239	add	business-web	css	.ops-picking canvas	business-web/static/assets/business.css
+AV-012240	add	business-web	css	.ops-side	business-web/static/assets/business.css
+AV-012241	add	business-web	css	.ops-side h3	business-web/static/assets/business.css
+AV-012242	add	business-web	css	.ops-signal	business-web/static/assets/business.css
+AV-012243	add	business-web	css	.ops-signal::before	business-web/static/assets/business.css
+AV-012244	add	business-web	css	.ops-stats	business-web/static/assets/business.css
+AV-012245	add	business-web	css	.ops-stats [data-fresh=CURRENT]::before	business-web/static/assets/business.css
+AV-012246	add	business-web	css	.ops-stats [data-fresh=STALE]::before	business-web/static/assets/business.css
+AV-012247	add	business-web	css	.ops-stats div	business-web/static/assets/business.css
+AV-012248	add	business-web	css	.ops-stats div::before	business-web/static/assets/business.css
+AV-012249	add	business-web	css	.ops-stats strong	business-web/static/assets/business.css
+AV-012250	add	business-web	css	.ops-stats:not(:has(div))	business-web/static/assets/business.css
+AV-012251	add	business-web	css	[data-fresh=CURRENT] .ops-signal::before	business-web/static/assets/business.css
+AV-012252	add	business-web	css	[data-fresh=STALE] .ops-signal::before	business-web/static/assets/business.css
+AV-012253	add	business-web	element	#roles-terminate	business-web/static/index.html
+AV-012254	add	business-web	renderer	mountFleet.open.n	business-web/src/fleetpanel.ts
+AV-012255	add	business-web	renderer	mountFleet.options	business-web/src/fleetpanel.ts
+AV-012256	add	business-web	renderer	readReference	business-web/src/geolayer.ts
+AV-012257	add	business-web	renderer	mountMaintenance.project	business-web/src/maintenancepanel.ts
+AV-012258	add	business-web	renderer	mountMaintenance.resetForms	business-web/src/maintenancepanel.ts
+AV-012259	add	business-web	renderer	mapTools	business-web/src/maptools.ts
+AV-012260	add	business-web	renderer	mapTools.button	business-web/src/maptools.ts
+AV-012261	add	business-web	renderer	mapTools.check	business-web/src/maptools.ts
+AV-012262	add	business-web	renderer	mapTools.draft	business-web/src/maptools.ts
+AV-012263	add	business-web	renderer	mapTools.draw	business-web/src/maptools.ts
+AV-012264	add	business-web	renderer	mapTools.drawMap	business-web/src/maptools.ts
+AV-012265	add	business-web	renderer	mapTools.edit	business-web/src/maptools.ts
+AV-012266	add	business-web	renderer	mapTools.find	business-web/src/maptools.ts
+AV-012267	add	business-web	renderer	mapTools.forget	business-web/src/maptools.ts
+AV-012268	add	business-web	renderer	mapTools.make	business-web/src/maptools.ts
+AV-012269	add	business-web	renderer	mapTools.make.n	business-web/src/maptools.ts
+AV-012270	add	business-web	renderer	mapTools.resetForm	business-web/src/maptools.ts
+AV-012271	add	business-web	renderer	mountOperationsPanel.locate	business-web/src/operationspanel.ts
+AV-012272	add	business-web	renderer	mountOperationsPanel.render.linkTrip	business-web/src/operationspanel.ts
+AV-012273	add	business-web	renderer	mountOperationsPanel.render.title	business-web/src/operationspanel.ts
+AV-012274	add	business-web	renderer	mountEmployeeAccess.choice	business-web/src/panel.ts
+AV-012275	add	business-web	renderer	mountEmployeeAccess.directories	business-web/src/panel.ts
+AV-012276	add	business-web	renderer	mountGuide	business-web/src/rolehelp.ts
+AV-012277	add	business-web	renderer	mountGuide.area	business-web/src/rolehelp.ts
+AV-012278	add	business-web	renderer	mountGuide.draw	business-web/src/rolehelp.ts
+AV-012279	add	business-web	renderer	mountGuide.draw.empty	business-web/src/rolehelp.ts
+AV-012280	add	business-web	renderer	mountGuide.draw.line	business-web/src/rolehelp.ts
+AV-012281	add	business-web	renderer	mountGuide.draw.row	business-web/src/rolehelp.ts
+AV-012282	add	business-web	renderer	mountGuide.field	business-web/src/rolehelp.ts
+AV-012283	add	business-web	token	--ops-route	business-web/static/assets/business.css
+AV-012284	add	business-web	token	--ops-stale	business-web/static/assets/business.css
+AV-012285	add	business-web	token	--ops-zone	business-web/static/assets/business.css

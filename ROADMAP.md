@@ -63,6 +63,16 @@ owner-signed AAB, the Console declarations and the CoMaps legal sign-off.
 
 ## Enterprise suite
 
+- **Vehicle GPS delivery.** Connect a reviewed vendor transport and its
+  purpose-specific key resolver to the signed position port only after the
+  required external approvals. Validate field accuracy, delay, pause and
+  revocation on approved devices before any real operation. The operations
+  map accepts local reference layers. Hosted private tiles and a separate
+  vehicle history still need provider and retention decisions.
+- **Workforce administration.** Keep job titles independent of the system
+  role catalog. Custom access policies, a formal job hierarchy and payroll
+  require separate product decisions and access review.
+
 Task specifications live in [docs/enterprise/backlog/](docs/enterprise/backlog/INDEX.md)
 (79 indexed open tasks). Summary:
 

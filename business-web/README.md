@@ -58,6 +58,14 @@ filters across page loads and offers start-time ordering. A vehicle selected
 through fleet search beyond the ten-page picker is checked individually.
 The approvals filter hides confirmed empty queues only.
 
+After a build, `python3 -B tests/workfleet.py` exercises job lookup, a
+paginated synthetic fleet, automatic replay updates, a local reference
+map, fence configuration and loss of permission. Use `--screenshots DIR`
+for local captures. The [web guide](../docs/enterprise/ux-web.md#5-data-and-freshness)
+defines the visible refresh interval and map limits. The signed
+[vehicle adapter](../docs/enterprise/modules/imports-notifications-integrations.md#company-connection-registry)
+is separate from the phone recording flow.
+
 Run `python3 -B tests/dispatch.py` and `python3 -B tests/workspace.py` after
 building. These loopback-only browser checks use synthetic responses and complement the real API
 and database exercise in `tests/browser.py`.

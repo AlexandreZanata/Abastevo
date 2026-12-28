@@ -19,9 +19,9 @@ interface Choice { id: string; name: string }
 export interface Fields { name: string; code?: string; zone?: string; unit?: string }
 interface State {
   kind: Kind; filter: Condition; items: Entry[]; cursor: string; item: Entry | null;
-  units: Choice[]; members: Member[]; membersCursor: string; people: Choice[]; peopleCursor: string; saved: string;
+  units: Choice[]; members: Member[]; membersCursor: string; people: Choice[]; peopleSearch: string; peopleCursor: string; saved: string;
 }
-const initial = (): State => ({ kind: 'units', filter: 'ACTIVE', items: [], cursor: '', item: null, units: [], members: [], membersCursor: '', people: [], peopleCursor: '', saved: '' });
+const initial = (): State => ({ kind: 'units', filter: 'ACTIVE', items: [], cursor: '', item: null, units: [], members: [], membersCursor: '', people: [], peopleSearch: '', peopleCursor: '', saved: '' });
 const label = (v: unknown): v is string => typeof v === 'string' && v.trim() === v && v !== '' && [...v].length <= 120 && !/[\p{Cc}\p{Cs}]/u.test(v);
 const text = (v: unknown, limit: number): v is string => typeof v === 'string' && v.length <= limit;
 
@@ -116,14 +116,15 @@ export class Structure extends CompanyPanel<State> {
       return { members: all, membersCursor: page.membersCursor, message: '' };
     });
   }
-  async findPeople(append = false): Promise<void> {
+  async findPeople(append = false, search = ''): Promise<void> {
+    if (append) search = this.state.peopleSearch;
     const { authority, item, people, peopleCursor } = this.state;
     if (this.locked || !authority || !item || this.state.kind !== 'teams' || !this.people || append && !peopleCursor) return;
     await this.run(async (_, signal) => {
-      const page = await new EmployeeAccessApi(this.api).employees(authority.organization.id, 'ACTIVE', append ? peopleCursor : '', signal);
-      const all = [...(append ? people : []), ...page.items.map(v => ({ id: v.id, name: [v.displayName, v.registrationNumber].filter(Boolean).join(' · ') || 'Funcionário sem nome' }))];
+      const page = await new EmployeeAccessApi(this.api).employees(authority.organization.id, 'ACTIVE', append ? peopleCursor : '', signal, search ? { search } : {});
+      const all = [...(append ? people : []), ...page.items.map(v => ({ id: v.id, name: [v.displayName, v.registrationNumber, v.jobTitle].filter(Boolean).join(' · ') || 'Funcionário sem nome' }))];
       check(new Set(all.map(v => v.id)).size === all.length);
-      return { people: all, peopleCursor: page.nextCursor, message: all.length ? '' : 'Nenhum funcionário ativo.' };
+      return { people: all, peopleSearch: search, peopleCursor: page.nextCursor, message: all.length ? '' : 'Nenhum funcionário ativo.' };
     });
   }
   #valid(kind: Kind, v: Fields): boolean {

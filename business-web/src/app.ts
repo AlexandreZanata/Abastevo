@@ -95,11 +95,21 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   let expiryTimer = 0;
   const api = session instanceof CompanyApi ? session : null;
   const overview = api ? mountOverview(doc, api, message => controller.reset(message), id => { sections.open('missions-title'); void missions?.inspect(id); }, id => sections.open(id)) : null;
-  const panel = api ? mountEmployeeAccess(doc, browser, new EmployeeAccessApi(api), message => controller.reset(message)) : null;
+  const panel = api ? mountEmployeeAccess(doc, browser, new EmployeeAccessApi(api), message => controller.reset(message),
+    (section, owner, id) => {
+      sections.open(section + '-title');
+      if (section === 'roles') void roles?.fromEmployee(owner, id);
+      else void people?.fromEmployee(owner, id);
+    }) : null;
   const roles = api ? mountRolePanel(doc, browser, api, message => controller.reset(message)) : null;
   const delegations = api ? mountDelegations(doc, browser, api, message => controller.reset(message)) : null;
   const fleet = api ? mountFleet(doc, browser, api, message => controller.reset(message), id => { sections.open('missions-title'); void missions?.planFor(id); },
-    (owner, id) => { sections.open('vehicles-title'); void vehicles?.fromFleet(owner, id); }) : null;
+    (owner, id) => { sections.open('vehicles-title'); void vehicles?.fromFleet(owner, id); },
+    (owner, id, kind, meter) => {
+      if (kind === 'map') { sections.open('ops-title'); void ops?.locate(owner, id); }
+      else if (kind === 'checklist') { sections.open('templates-title'); void templates?.fromFleet(owner, id); }
+      else { sections.open('maintenance-title'); void maintenance?.fromFleet(owner, id, kind, meter); }
+    }) : null;
   const missions = api ? mountMissionBoard(doc, browser, new MissionBoardApi(api), message => controller.reset(message)) : null;
   const trips = api ? mountTripReviews(doc, browser, api, message => controller.reset(message), trip => { sections.open('ops-title'); void ops?.showTrack(trip); }) : null;
   const running = api ? mountOpenTrips(doc, browser, api, message => controller.reset(message)) : null;

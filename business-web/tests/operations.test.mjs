@@ -81,7 +81,7 @@ test('saving a geofence reloads the panel and a late answer never reaches anothe
   let saved = 0; const gate = deferred();
   const ctrl = new OperationsController({ async createGeofence() { saved++; }, async listGeofences() { return geofences; }, readReplay() { return gate.promise; } }, () => {});
   ctrl.select(authority(['gps.geofence.manage', 'gps.track.read']));
-  await ctrl.createCircleGeofence('00000000-0000-4000-8000-000000000030', 'Pátio', 1, 1, 100);
+  await ctrl.saveCircle('00000000-0000-4000-8000-000000000030', 'Pátio', 1, 1, 100);
   assert.equal(saved, 1); assert.equal(ctrl.state.phase, 'ready');
   const late = ctrl.openReplay('00000000-0000-4000-8000-000000000100');
   const next = authority(['gps.track.read']); next.organization.id = '00000000-0000-4000-8000-000000000002';
@@ -106,4 +106,93 @@ test('a trip summary never reports positions that do not exist', () => {
   assert.match(trackSummary({ ...REPLAY, rawExpired: true, points: [] }), /Nenhuma posição disponível/);
   assert.match(trackSummary({ ...REPLAY, rawExpired: true, points: [], simplifiedLines: [[{ latE7: 0, lonE7: 0 }]] }), /Pontos brutos expirados.*12,5 km/);
   assert.match(trackSummary({ ...REPLAY, quality: 'INSUFFICIENT' }), /Dados insuficientes/);
+});
+
+test('live scope never grants replay, expired positions vanish and a refusal clears precise locations', async () => {
+  let history = 0, pass = 0;
+  const tripId = '00000000-0000-4000-8000-000000000100';
+  const ctrl = new OperationsController({
+    async listLive() {
+      if (++pass === 4) throw new ApiError('denied');
+      return { ...empty, items: pass === 2 ? [] : [{ tripId, assetLabel: 'A', latE7: 123, lonE7: 456, revision: pass }], maxRevision: pass };
+    },
+    async readReplay() { history++; return REPLAY; },
+  }, () => {});
+  ctrl.select(authority(['gps.location.read_live']));
+  await ctrl.refresh(); await ctrl.openReplay(tripId);
+  assert.equal(history, 0);
+  await ctrl.refresh(true); assert.equal(ctrl.scene().markers.length, 0);
+  await ctrl.refresh(true); assert.equal(ctrl.scene().markers.length, 1);
+  await ctrl.refresh(true); assert.equal(ctrl.scene().markers.length, 0);
+});
+
+test('followed trip refreshes without drawing across a missing interval or retaining another trip', async () => {
+  const tripId = '00000000-0000-4000-8000-000000000100';
+  let reads = 0;
+  const ctrl = new OperationsController({
+    async listLive() { return { ...empty, items: [{ tripId, sessionState: 'RECORDING', tripState: 'IN_PROGRESS', revision: reads + 1 }] }; },
+    async readReplay() { reads++; return { ...REPLAY, tripId, points: [1, 2, 6, 7].map(n => ({ collectedAt: new Date(n * 1000).toISOString(), latE7: n, lonE7: n })),
+      gaps: [{ from: new Date(3000).toISOString(), to: new Date(5000).toISOString() }] }; },
+  }, () => {});
+  ctrl.select(authority(['gps.location.read_live', 'gps.track.read']));
+  await ctrl.refresh(); await ctrl.openReplay(tripId); await ctrl.refresh(true);
+  assert.equal(reads, 2);
+  assert.deepEqual(ctrl.scene().trackParts.map(p => p.points.length), [2, 2]);
+  await ctrl.openReplay('00000000-0000-4000-8000-000000000200');
+  assert.equal(ctrl.state.replay, null);
+});
+
+test('only fence managers can pause a fence, preserving the reviewed polygon, recipients and revision', async () => {
+  const fence = { id: '00000000-0000-4000-8000-000000000123', kind: 'POLYGON', name: 'Base', enabled: true, revision: 4, onEnter: true, onExit: false,
+    dwell: 300, recipients: ['00000000-0000-4000-8000-000000000234'], vertices: [{latE7:0,lonE7:0},{latE7:30,lonE7:10},{latE7:10,lonE7:30}] };
+  const writes = [];
+  const ctrl = new OperationsController({async listGeofences() {return {...geofences,geofences:[fence]};},
+    async changeGeofence(_org,id,body){writes.push({id,body});}}, () => {});
+  ctrl.select(authority(['gps.geofence.manage'])); await ctrl.refresh();
+  const op = '00000000-0000-4000-8000-000000000345';
+  await ctrl.toggleFence(op, {...fence, revision: 1});
+  await ctrl.toggleFence(op, fence);
+  ctrl.select(authority(['gps.track.read'])); await ctrl.toggleFence(op, fence);
+  assert.equal(writes.length, 1);
+  assert.deepEqual(writes[0].body.recipients, fence.recipients);
+  assert.equal(writes[0].body.revision, 4);
+  assert.equal(writes[0].body.enabled, false);
+  assert.equal(writes[0].body.vertices.length, 3);
+});
+
+test('reference map accepts bounded local GeoJSON in lon/lat order without following links', async () => {
+  const { readReference } = await load('geolayer');
+  const line = [[-46.501, -23.402], [-46.5, -23.4]];
+  const fixture = (type, coordinates) => JSON.stringify({type:'FeatureCollection', features: [
+    {type:'Feature', properties:{ name:' Via de teste ', href:'https://invalid.example' }, geometry: {type, coordinates}},
+  ]});
+  const [road] = readReference(fixture('LineString', line));
+  assert.equal(road.name, 'Via de teste');
+  assert.equal(road.rings[0][0].lonE7, -465010000);
+  assert.equal(road.rings[0][0].latE7, -234020000);
+  assert.equal(readReference(fixture('MultiLineString', [line, line])).length, 2);
+  const ring = [...line, [-46.52, -23.38], line[0]];
+  assert.ok(readReference(fixture('Polygon', [ring]))[0].area);
+  for (const data of ['{}', fixture('LineString', [[3,95],[4,8]]), fixture('Polygon',[line]),
+    fixture('Point', [0,0]), fixture('LineString', Array(25001).fill([0,0])), fixture('LineString', [line[0],['1',2]])]) {
+    assert.throws(() => readReference(data));
+  }
+});
+
+test('a radius edit preserves recipients, unit and pause state, and refuses stale revisions', async () => {
+  const id = '00000000-0000-4000-8000-000000000123';
+  const fence = {id, kind:'CIRCLE', name:'Pátio', enabled:false, revision:4, onEnter:true, onExit:false,
+    dwell:300, unitId:id, recipients:[id], centerLatE7:1, centerLonE7:2, radiusM:200, vertices:[] };
+  const writes = [];
+  const ctrl = new OperationsController({async listGeofences(){return {...geofences, geofences:[{...fence}]};},
+    async changeGeofence(_org,target,body){writes.push({target,body});}}, () => {});
+  ctrl.select(authority(['gps.geofence.manage'])); await ctrl.refresh();
+  const edit = (from) => ctrl.saveCircle(id,'Pátio',1,2,350,true,false,600,from);
+  await edit({...fence, revision:3});
+  assert.equal(writes.length,0);
+  await edit(fence);
+  assert.equal(writes.length,1);
+  const {target,body} = writes[0];
+  assert.equal(target,id); assert.equal(body.unit_id,id); assert.deepEqual(body.recipients,[id]);
+  assert.equal(body.revision,4); assert.equal(body.enabled,false); assert.equal(body.radius_m,350);
 });

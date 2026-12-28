@@ -91,6 +91,7 @@ def exercise(browser, origin, screenshots):
 
     page.route("**/v1/**", route)
     page.goto(origin + "/empresas/")
+    expect(page.locator("#login-button")).to_be_enabled()
     page.locator("#account-key").fill("a" * 32)
     page.locator("#account-key").press("Enter")
     notice = page.locator("#suspended-access")

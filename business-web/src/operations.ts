@@ -1,5 +1,5 @@
 import { ApiError, type CompanyTransport } from './api.js';
-import { type Authority, record } from './model.js';
+import { type Authority, record, isUuid, may } from './model.js';
 import { CanvasPanelMapAdapter, ListFallbackMapAdapter, type MapGeofenceShape, type MapLiveMarker, type PanelMapPort, type PanelMapScene } from './mapport.js';
 
 function opsErrorMessage(err: unknown): string {
@@ -14,6 +14,8 @@ function opsErrorMessage(err: unknown): string {
 }
 
 export interface LiveItem {
+  assetId?: string;
+  source?: 'PHONE' | 'VEHICLE_GPS';
   tripId: string;
   sessionId: string;
   sessionState: string;
@@ -77,11 +79,22 @@ export interface RoutePlanData {
   waypoints: Array<{ sequence: number; label: string; source: string; lat_e7: number; lon_e7: number }>;
 }
 
+interface FenceEvent {
+  id: string;
+  tripId: string;
+  geofenceName: string;
+  eventKind: string;
+  fixAt: string;
+  detectedAt: string;
+  lateSuppressed: boolean;
+}
+
 export interface OperationsSource {
   listLive(orgId: string, sinceRevision: number): Promise<{ items: LiveItem[]; alerts: AlertItem[]; maxRevision: number }>;
   readReplay(orgId: string, tripId: string): Promise<ReplayData>;
-  listGeofences(orgId: string): Promise<{ geofences: MapGeofenceShape[]; events: Array<{ id: string; geofenceName: string; eventKind: string; fixAt: string; detectedAt: string; lateSuppressed: boolean }>; alerts: AlertItem[] }>;
+  listGeofences(orgId: string): Promise<{ geofences: MapGeofenceShape[]; events: FenceEvent[]; alerts: AlertItem[] }>;
   createGeofence(orgId: string, payload: Record<string, unknown>): Promise<void>;
+  changeGeofence(orgId: string, id: string, payload: Record<string, unknown>): Promise<void>;
   readRoutePlan(orgId: string, ownerKind: 'MISSION' | 'TRIP', ownerId: string): Promise<{ plan: RoutePlanData | null }>;
   saveRoutePlan(orgId: string, payload: Record<string, unknown>): Promise<{ plan: RoutePlanData }>;
 }
@@ -94,12 +107,14 @@ export interface OperationsState {
   liveItems: LiveItem[];
   alerts: AlertItem[];
   geofences: MapGeofenceShape[];
-  geofenceEvents: Array<{ id: string; geofenceName: string; eventKind: string; fixAt: string; detectedAt: string; lateSuppressed: boolean }>;
+  geofenceEvents: FenceEvent[];
   selectedTripId: string;
   replay: ReplayData | null;
   replayCursorIndex: number;
   routePlan: RoutePlanData | null;
   maxRevision: number;
+  updated?: number;
+  partial?: boolean;
   // True only after the server answered the current company and scope.
   confirmed: boolean;
 }
@@ -107,20 +122,28 @@ export interface OperationsState {
 function asNum(v: unknown): number | null { return typeof v === 'number' && Number.isFinite(v) ? v : null; }
 function asStr(v: unknown): string { return typeof v === 'string' ? v : ''; }
 
+function degree(value: unknown, max: number): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || Math.abs(value) > max * 1e7) throw new ApiError('unavailable');
+  return value;
+}
 export class OperationsApi implements OperationsSource {
   constructor(private readonly api: CompanyTransport) {}
 
   async listLive(orgId: string, sinceRevision: number): Promise<{ items: LiveItem[]; alerts: AlertItem[]; maxRevision: number }> {
     const raw = record(await this.api.privatePost(`/v1/orgs/${orgId}/tracking/live/list`, { since_revision: sinceRevision, limit: 100 }));
-    const items = (Array.isArray(raw.items) ? raw.items : []).map(row => {
+    if (!Array.isArray(raw.items) || raw.items.length > 100 || !Number.isSafeInteger(raw.max_revision)) throw new ApiError('unavailable');
+    const items = raw.items.map(row => {
       const r = record(row);
       const fr = asStr(r.freshness);
+      if (!isUuid(r.trip_id) || !Number.isSafeInteger(r.revision) || Number(r.revision) <= sinceRevision ||
+         (r.lat_e7 == null) !== (r.lon_e7 == null)) throw new ApiError('unavailable');
+      const source: LiveItem['source'] = r.source === 'VEHICLE_GPS' || r.source === 'PHONE' ? r.source : undefined;
       return {
-        tripId: asStr(r.trip_id), sessionId: asStr(r.session_id), sessionState: asStr(r.session_state),
+        assetId: isUuid(r.asset_id) ? r.asset_id : undefined, tripId: asStr(r.trip_id), sessionId: asStr(r.session_id), sessionState: asStr(r.session_state),
         tripState: asStr(r.trip_state), statusNote: asStr(r.status_note), unitId: asStr(r.unit_id),
         unitName: asStr(r.unit_name), assetLabel: asStr(r.asset_label), driverName: asStr(r.driver_name),
         freshness: (fr === 'CURRENT' || fr === 'STALE' ? fr : 'NO_SIGNAL') as LiveItem['freshness'],
-        latE7: asNum(r.lat_e7), lonE7: asNum(r.lon_e7), accuracyM: asNum(r.accuracy_m),
+        source, latE7: r.lat_e7 == null ? null : degree(r.lat_e7, 90), lonE7: r.lon_e7 == null ? null : degree(r.lon_e7, 180), accuracyM: asNum(r.accuracy_m),
         coarse: r.coarse === true,
         collectedAt: typeof r.collected_at === 'string' ? r.collected_at : null,
         receivedAt: typeof r.received_at === 'string' ? r.received_at : null,
@@ -146,12 +169,12 @@ export class OperationsApi implements OperationsSource {
       const p = record(pt);
       return {
         collectedAt: asStr(p.collected_at), receivedAt: asStr(p.received_at),
-        latE7: asNum(p.lat_e7) ?? 0, lonE7: asNum(p.lon_e7) ?? 0,
+        latE7: degree(p.lat_e7, 90), lonE7: degree(p.lon_e7, 180),
         accuracyM: asNum(p.accuracy_m) ?? 0, speedCmS: asNum(p.speed_cm_s), coarse: p.coarse === true,
       };
     });
     const lines = (Array.isArray(raw.simplified_lines) ? raw.simplified_lines : []).map(part =>
-      (Array.isArray(part) ? part : []).map(xy => Array.isArray(xy) ? { latE7: asNum(xy[0]) ?? 0, lonE7: asNum(xy[1]) ?? 0 } : { latE7: 0, lonE7: 0 }),
+      (Array.isArray(part) ? part : []).map(xy => ({ latE7: degree(xy?.[0], 90), lonE7: degree(xy?.[1], 180) })),
     );
     const gaps = (Array.isArray(raw.gaps) ? raw.gaps : []).map(g => {
       const r = record(g);
@@ -173,17 +196,22 @@ export class OperationsApi implements OperationsSource {
     const raw = record(await this.api.privatePost(`/v1/orgs/${orgId}/tracking/geofences/list`, {}));
     const geofences: MapGeofenceShape[] = (Array.isArray(raw.geofences) ? raw.geofences : []).map(item => {
       const r = record(item);
+      if (!isUuid(r.id) || !Number.isSafeInteger(r.revision) || !Array.isArray(r.recipients) || !r.recipients.every(isUuid) ||
+          typeof r.on_enter !== 'boolean' || typeof r.on_exit !== 'boolean' || typeof r.enabled !== 'boolean' ||
+          !Number.isSafeInteger(r.dwell_seconds) || r.unit_id != null && !isUuid(r.unit_id) ||
+          (r.kind !== 'POLYGON' && r.kind !== 'CIRCLE')) throw new ApiError('unavailable');
       return {
-        id: asStr(r.id), name: asStr(r.name), kind: r.kind === 'POLYGON' ? 'POLYGON' : 'CIRCLE',
+        revision: Number(r.revision), unitId: asStr(r.unit_id), onEnter: r.on_enter, onExit: r.on_exit, dwell: Number(r.dwell_seconds), recipients: r.recipients,
+        id: r.id, name: asStr(r.name), kind: r.kind === 'POLYGON' ? 'POLYGON' : 'CIRCLE',
         centerLatE7: asNum(r.center_lat_e7), centerLonE7: asNum(r.center_lon_e7), radiusM: asNum(r.radius_m),
-        vertices: (Array.isArray(r.vertices) ? r.vertices : []).map(v => ({ latE7: asNum(record(v).lat_e7) ?? 0, lonE7: asNum(record(v).lon_e7) ?? 0 })),
+        vertices: (Array.isArray(r.vertices) ? r.vertices : []).map(v => ({ latE7: degree(record(v).lat_e7, 90), lonE7: degree(record(v).lon_e7, 180) })),
         enabled: r.enabled === true,
       };
     });
     const events = (Array.isArray(raw.events) ? raw.events : []).map(item => {
       const r = record(item);
       return {
-        id: asStr(r.id), geofenceName: asStr(r.geofence_name), eventKind: asStr(r.event_kind),
+        id: asStr(r.id), tripId: isUuid(r.trip_id) ? r.trip_id : '', geofenceName: asStr(r.geofence_name), eventKind: asStr(r.event_kind),
         fixAt: asStr(r.fix_at), detectedAt: asStr(r.detected_at), lateSuppressed: r.late_suppressed === true,
       };
     });
@@ -200,6 +228,13 @@ export class OperationsApi implements OperationsSource {
 
   async createGeofence(orgId: string, payload: Record<string, unknown>): Promise<void> {
     await this.api.privatePost(`/v1/orgs/${orgId}/tracking/geofences/create`, payload);
+  }
+
+  async changeGeofence(orgId: string, id: string, payload: Record<string, unknown>): Promise<void> {
+    if (!isUuid(id)) throw new ApiError('denied');
+    const raw = await this.api.privatePost(`/v1/orgs/${orgId}/tracking/geofences/${id}/change`, payload);
+    const fence = record(raw.geofence);
+    if (fence.id !== id || fence.enabled !== payload.enabled || fence.revision !== Number(payload.revision) + 1) throw new ApiError('unavailable');
   }
 
   async readRoutePlan(orgId: string, ownerKind: 'MISSION' | 'TRIP', ownerId: string): Promise<{ plan: RoutePlanData | null }> {
@@ -238,6 +273,9 @@ export class OperationsController {
     liveItems: [], alerts: [], geofences: [], geofenceEvents: [],
     selectedTripId: '', replay: null, replayCursorIndex: 0, routePlan: null, maxRevision: 0, confirmed: false,
   };
+  private generation = 0;
+  private polling = false;
+  private pages = 1;
   private mapAdapter: PanelMapPort;
   private readonly fallbackAdapter = new ListFallbackMapAdapter();
 
@@ -262,8 +300,8 @@ export class OperationsController {
 
   scene(): PanelMapScene {
     const markers: MapLiveMarker[] = this.state.liveItems.map(it => ({
-      tripId: it.tripId,
-      label: it.assetLabel || it.driverName || it.tripId.slice(0, 8),
+      tripId: it.tripId, source: it.source,
+      label: this.state.viewMode === 'LIST' ? [it.assetLabel, it.driverName, it.unitName].filter(Boolean).join(' · ') : it.assetLabel || it.driverName || it.tripId.slice(0, 8),
       freshness: it.freshness,
       coarse: it.coarse,
       latE7: it.latE7,
@@ -277,7 +315,17 @@ export class OperationsController {
     let cursorPoint: PanelMapScene['cursorPoint'] = null;
     if (this.state.replay) {
       if (this.state.replay.points.length > 0 && this.state.replay.quality !== 'INSUFFICIENT') {
-        trackParts.push({ points: this.state.replay.points.map(p => ({ latE7: p.latE7, lonE7: p.lonE7 })) });
+        // Split on reported gaps. Never connect missing intervals with a straight route.
+        let segment: ReplayPointItem[] = [];
+        const gaps = this.state.replay.gaps;
+        for (const p of this.state.replay.points) {
+          const prev = segment.at(-1);
+          if (prev && (p.coarse !== prev.coarse || gaps.some(g => Date.parse(g.from) < Date.parse(p.collectedAt) && Date.parse(g.to) > Date.parse(prev.collectedAt)))) {
+            trackParts.push({ points: segment, dashed: prev.coarse }); segment = [];
+          }
+          segment.push(p);
+        }
+        if (segment.length) trackParts.push({ points: segment, dashed: segment[0].coarse });
         const pt = this.state.replay.points[Math.min(this.state.replayCursorIndex, this.state.replay.points.length - 1)];
         if (pt) cursorPoint = { latE7: pt.latE7, lonE7: pt.lonE7 };
       } else if (this.state.replay.simplifiedLines.length > 0 && this.state.replay.quality !== 'INSUFFICIENT') {
@@ -285,7 +333,7 @@ export class OperationsController {
       }
     }
     return {
-      markers,
+      markers, canReplay: may(this.state.authority, 'gps.track.read'),
       geofences: this.state.geofences,
       trackParts,
       selectedTripId: this.state.selectedTripId,
@@ -294,15 +342,17 @@ export class OperationsController {
   }
 
   select(authority?: Authority): void {
-    if (!authority) { this.clear(); return; }
+    this.generation++; this.polling = false; this.pages = 1;
+    if (!authority || authority.organization.dataMode === 'PILOT') { this.clear(); return; }
     const perms = authority.permissions ?? [];
-    const allowed = perms.includes('gps.location.read_live') || perms.includes('gps.track.read') || perms.includes('gps.geofence.manage') || perms.includes('route.plan.manage');
+    const allowed = perms.includes('gps.location.read_live') || may(authority, 'gps.track.read') || perms.includes('gps.geofence.manage') || perms.includes('route.plan.manage');
     if (!allowed) { this.clear(); return; }
-    this.state = { ...this.state, phase: 'idle', authority, message: 'Selecione atualizar para carregar a operação ao vivo.', liveItems: [], alerts: [], geofences: [], geofenceEvents: [], selectedTripId: '', replay: null, routePlan: null, maxRevision: 0, confirmed: false };
+    this.state = { ...this.state, phase: 'idle', updated: undefined, partial: false, authority, message: 'Selecione atualizar para carregar a operação ao vivo.', liveItems: [], alerts: [], geofences: [], geofenceEvents: [], selectedTripId: '', replay: null, routePlan: null, maxRevision: 0, confirmed: false };
     this.onRender(this.state);
   }
 
   clear(): void {
+    this.generation++; this.polling = false;
     this.state = { phase: 'closed', message: '', authority: null, viewMode: 'MAP', liveItems: [], alerts: [], geofences: [], geofenceEvents: [], selectedTripId: '', replay: null, replayCursorIndex: 0, routePlan: null, maxRevision: 0, confirmed: false };
     this.onRender(this.state);
   }
@@ -312,32 +362,40 @@ export class OperationsController {
     this.onRender(this.state);
   }
 
+  async more() {
+    if (!this.state.partial || this.polling || this.state.phase === 'loading') return;
+    this.pages++; await this.refresh();
+  }
+
   async refresh(incremental = false): Promise<void> {
     const auth = this.state.authority;
     if (!auth) return;
     const perms = auth.permissions ?? [];
-    if (this.state.phase === 'loading') return;
+    if (this.state.phase === 'loading' || incremental && this.polling) return;
+    const generation = ++this.generation;
+    this.polling = true;
     // The background poll stays silent: no busy state and no announcement.
     if (!incremental) {
       this.state = { ...this.state, phase: 'loading', message: 'Atualizando operação ao vivo…' };
       this.onRender(this.state);
     }
     try {
-      let liveItems = this.state.liveItems;
-      let alerts = this.state.alerts;
-      let maxRevision = this.state.maxRevision;
+      // Freshness and 24h expiry change even when no new revision arrives.
+      // Rebuild only the requested pages and retire disappeared positions.
+      const all = new Map<string, LiveItem>();
+      let alerts: AlertItem[] = [], maxRevision = 0, partial = false;
       if (perms.includes('gps.location.read_live')) {
-        const res = await this.source.listLive(auth.organization.id, incremental ? maxRevision : 0);
-        if (incremental && maxRevision > 0) {
-          const merged = new Map(liveItems.map(i => [i.tripId, i]));
-          for (const item of res.items) merged.set(item.tripId, item);
-          liveItems = Array.from(merged.values());
-        } else {
-          liveItems = res.items;
+        for (let page = 0; page < this.pages; page++) {
+          const res = await this.source.listLive(auth.organization.id, maxRevision);
+          if (generation !== this.generation) return;
+          for (const item of res.items) all.set(item.tripId, item);
+          if (!page) alerts = res.alerts;
+          partial = res.items.length === 100 && res.maxRevision > maxRevision;
+          maxRevision = res.maxRevision;
+          if (!partial) break;
         }
-        alerts = res.alerts;
-        maxRevision = Math.max(maxRevision, res.maxRevision);
       }
+      const liveItems = Array.from(all.values());
       let geofences = this.state.geofences;
       let geofenceEvents = this.state.geofenceEvents;
       if (perms.includes('gps.geofence.manage')) {
@@ -346,36 +404,65 @@ export class OperationsController {
         geofenceEvents = gRes.events;
         if (alerts.length === 0) alerts = gRes.alerts;
       }
-      if (this.state.authority !== auth) return;
+      if (generation !== this.generation) return;
+      const trip = this.state.selectedTripId, selected = all.get(trip);
+      const before = this.state.liveItems.find(i => i.tripId === trip);
+      let replay = this.state.replay;
+      if (before && !selected) replay = null;
+      if (replay && selected && selected.revision !== before?.revision && may(auth, 'gps.track.read')) {
+        replay = await this.source.readReplay(auth.organization.id, trip);
+        if (generation !== this.generation) return;
+        if (replay.tripId !== trip) throw new ApiError('unavailable');
+      }
+      const cursor = this.state.replayCursorIndex, end = Math.max(0, (replay?.points.length ?? 0) - 1);
       this.state = { ...this.state, phase: 'ready', liveItems, alerts, geofences, geofenceEvents, maxRevision,
+        selectedTripId: before && !selected ? '' : trip, replay, updated: Date.now(), partial,
+        replayCursorIndex: cursor >= (this.state.replay?.points.length ?? 0) - 1 ? end : Math.min(cursor, end),
         message: incremental && this.state.confirmed ? this.state.message : 'Operação ao vivo atualizada.', confirmed: true };
     } catch (err) {
-      if (this.state.authority !== auth) return;
-      if (err instanceof ApiError && err.kind === 'unauthenticated' && this.sessionLost) {
-        this.sessionLost(opsErrorMessage(err));
-        return;
-      }
-      this.state = { ...this.state, phase: 'failed', confirmed: false, message: opsErrorMessage(err) };
+      if (generation !== this.generation) return;
+      this.#failed(err);
+    } finally {
+      if (generation === this.generation) this.polling = false;
     }
+    this.onRender(this.state);
+  }
+
+  #failed(err: unknown) {
+    this.state = { ...this.state, phase: 'failed', confirmed: false, message: opsErrorMessage(err), liveItems: [], alerts: [],
+      replay: null, geofences: [], geofenceEvents: [], routePlan: null, updated: undefined, partial: false, selectedTripId: '' };
+    if (err instanceof ApiError && ['fresh','unauthenticated'].includes(err.kind)) this.sessionLost?.(opsErrorMessage(err));
+  }
+
+  unfollow() {
+    this.generation++; this.polling = false;
+    this.state = { ...this.state, selectedTripId: '', replay: null, replayCursorIndex: 0, phase: 'ready', message: 'Visão da frota.' };
     this.onRender(this.state);
   }
 
   async openReplay(tripId: string): Promise<void> {
     const auth = this.state.authority;
-    if (!auth) return;
-    this.state = { ...this.state, selectedTripId: tripId, phase: 'loading', message: 'Carregando trajeto da viagem…' };
+    if (!auth || !isUuid(tripId)) return;
+    const permits = may(auth, 'gps.track.read');
+    if (!permits && !this.state.liveItems.some(i => i.tripId === tripId)) return;
+    const generation = ++this.generation;
+    this.polling = false;
+    this.state = { ...this.state, selectedTripId: tripId, replay: null, phase: permits ? 'loading' : 'ready',
+      message: permits ? 'Carregando trajeto da viagem…' : 'Última posição da viagem. Seu acesso não inclui o histórico.' };
     this.onRender(this.state);
+    if (!permits) return;
     try {
       const replay = await this.source.readReplay(auth.organization.id, tripId);
-      if (this.state.authority !== auth) return;
+      if (generation !== this.generation) return;
+      if (replay.tripId !== tripId) throw new ApiError('unavailable');
       let msg = 'Trajeto carregado.';
       if (!replay.points.length && !replay.simplifiedLines.length) msg = 'Diário da viagem carregado. Nenhuma posição disponível.';
-      if (replay.quality === 'INSUFFICIENT') msg = 'Dados insuficientes para reconstrução do trajeto; exibindo apenas o diário.';
-      else if (replay.rawExpired && replay.simplifiedLines.length) msg = 'Prazo de retenção de pontos encerrado; exibindo apenas geometria simplificada e resumo.';
-      this.state = { ...this.state, phase: 'ready', replay, replayCursorIndex: 0, message: msg };
+      if (replay.quality === 'INSUFFICIENT') msg = 'Dados insuficientes para reconstrução do trajeto. Exibindo apenas o diário.';
+      else if (replay.rawExpired && replay.simplifiedLines.length) msg = 'Prazo de retenção de pontos encerrado. Exibindo geometria simplificada e resumo.';
+      this.state = { ...this.state, phase: 'ready', replay, replayCursorIndex: Math.max(0, replay.points.length - 1), message: msg };
     } catch (err) {
-      if (this.state.authority !== auth) return;
-      this.state = { ...this.state, phase: 'failed', replay: null, message: opsErrorMessage(err) };
+      if (generation !== this.generation) return;
+      this.#failed(err);
     }
     this.onRender(this.state);
   }
@@ -387,23 +474,47 @@ export class OperationsController {
     this.onRender(this.state);
   }
 
-  async createCircleGeofence(operationId: string, name: string, centerLatE7: number, centerLonE7: number, radiusM: number): Promise<void> {
+  async saveCircle(operationId: string, name: string, centerLatE7: number, centerLonE7: number, radiusM: number,
+    onEnter = true, onExit = true, dwell = 0, editing?: MapGeofenceShape): Promise<void> {
+    const previous = editing && this.state.geofences.find(g => g.id === editing.id && g.revision === editing.revision);
+    if (editing && (!previous || previous.kind !== 'CIRCLE' || !previous.revision || !isUuid(previous.id))) {
+      this.state = { ...this.state, message: 'A cerca mudou. Abra a versão atual antes de editar.' };
+      this.onRender(this.state);
+      return;
+    }
+    if (![centerLatE7, centerLonE7, radiusM, dwell].every(Number.isSafeInteger) || Math.abs(centerLatE7) > 900000000 ||
+        Math.abs(centerLonE7) > 1800000000 || radiusM < 50 || radiusM > 50000 || !name.trim() || (!onEnter && !onExit && !dwell) ||
+        (dwell !== 0 && (dwell < 60 || dwell > 86400))) return;
+    await this.#saveFence(operationId, { name, kind: 'CIRCLE', center_lat_e7: centerLatE7, center_lon_e7: centerLonE7,
+      radius_m: radiusM, on_enter: onEnter, on_exit: onExit, dwell_seconds: dwell, enabled: previous?.enabled ?? true,
+      ...(previous && { revision: previous.revision, recipients: previous.recipients }),
+      ...(previous?.unitId && { unit_id: previous.unitId }) }, previous?.id);
+  }
+
+  async toggleFence(operationId: string, fence: MapGeofenceShape) {
+    if (!this.state.geofences.includes(fence) || !fence.revision || !isUuid(fence.id)) return;
+    await this.#saveFence(operationId, { revision: fence.revision, name: fence.name, kind: fence.kind, enabled: !fence.enabled,
+      ...(fence.unitId && { unit_id: fence.unitId }), on_enter: fence.onEnter, on_exit: fence.onExit, dwell_seconds: fence.dwell, recipients: fence.recipients,
+      ...(fence.kind === 'CIRCLE' ? { center_lat_e7: fence.centerLatE7, center_lon_e7: fence.centerLonE7, radius_m: fence.radiusM } :
+        { vertices: fence.vertices.map(v => ({ lat_e7: v.latE7, lon_e7: v.lonE7 })) }) }, fence.id);
+  }
+
+  async #saveFence(operationId: string, fields: Record<string, unknown>, id?: string) {
     const auth = this.state.authority;
-    if (!auth || this.state.phase === 'loading') return;
+    if (!auth?.permissions?.includes('gps.geofence.manage') || this.state.phase === 'loading' || !isUuid(operationId)) return;
+    this.generation++; this.polling = false;
     this.state = { ...this.state, phase: 'loading', message: 'Salvando cerca geográfica…' };
     this.onRender(this.state);
+    const body = { schema_version: 1, operation_id: operationId, ...fields };
     try {
-      await this.source.createGeofence(auth.organization.id, {
-        schema_version: 1, operation_id: operationId, name, kind: 'CIRCLE',
-        center_lat_e7: centerLatE7, center_lon_e7: centerLonE7, radius_m: radiusM,
-        on_enter: true, on_exit: true, dwell_seconds: 0, enabled: true,
-      });
+      if (id) await this.source.changeGeofence(auth.organization.id, id, body);
+      else await this.source.createGeofence(auth.organization.id, body);
       if (this.state.authority !== auth) return;
       this.state = { ...this.state, phase: 'idle' };
       await this.refresh(false);
     } catch (err) {
       if (this.state.authority !== auth) return;
-      this.state = { ...this.state, phase: 'failed', message: opsErrorMessage(err) };
+      this.#failed(err);
       this.onRender(this.state);
     }
   }
@@ -427,7 +538,7 @@ export class OperationsController {
       this.state = { ...this.state, phase: 'ready', routePlan: res.plan, message: `Plano de rota revisão ${res.plan.revision} salvo.` };
     } catch (err) {
       if (this.state.authority !== auth) return;
-      this.state = { ...this.state, phase: 'failed', message: opsErrorMessage(err) };
+      this.#failed(err);
     }
     this.onRender(this.state);
   }

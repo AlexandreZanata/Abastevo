@@ -123,6 +123,26 @@ Live operations show collection time, receipt age and quality. Polling
 follows [architecture](architecture.md) and a stale location is visibly
 stale. Navigation visibility never substitutes for API permission.
 
+With live access the visible operations panel polls every 15 seconds.
+The roster covers the requested pages of up to 100 trips each. Counts
+describe those pages before filtering by vehicle, driver, unit or signal.
+A changed revision reloads the selected route only with track permission.
+Collection and upload delays remain visible. Expired positions disappear
+on the next successful read. A failed read clears private results.
+
+Operators can pan, zoom, frame a trip or return to the fleet. The list is
+usable without canvas. Gaps split the track. Dashed lines indicate reduced
+precision. A manager can pick a circle center, preview its radius, choose
+entry, exit and dwell events, and pause or resume a saved fence at its
+current revision. Editing a circle retains its recipients, activation
+state and unit. Alerts and crossings link only to trips already authorized
+in the roster. An older observation cannot reverse a newer fence state.
+Keyboard users can enter coordinates directly. The
+optional GeoJSON reference overlay accepts WGS84 lines and polygons,
+including multipart features, up to 2 MiB, 1,000 shapes and 25,000 points.
+No tile or geocoding service receives positions. Reference data stays in
+memory and clears on failure, sign-out or a company change.
+
 ## 6. Action and failure boundaries
 
 Server-dependent decisions, role changes, budget holds and voucher redemption
