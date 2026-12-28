@@ -1,5 +1,6 @@
 /* Self-hosted OpenAPI 3.1 interactive reference (zero external CDN). */
-function renderReference(spec) {
+// The build invokes this renderer with the public fields from the contract.
+(spec) => {
   const listEl = document.getElementById('ref-list');
   const filterEl = document.getElementById('ref-filter');
   const tagEl = document.getElementById('ref-tag');

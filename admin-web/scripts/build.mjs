@@ -94,10 +94,6 @@ export function build(options = {}) {
 
     // 3. Fingerprint emitted JS and rewrite relative specifiers
     const modules = fingerprintModules(new Map(emitted.map((file) => [file, fs.readFileSync(path.join(tmpDir, file), 'utf8')])));
-    // Let the browser discover the same static imports as the entry script
-    // while reading the head. Execution and cache keys stay with the modules.
-    const hints = [...modules.get('app.js').dependencies]
-      .map(file => `  <link rel="modulepreload" href="${ASSETS_URL}/${file}">\n`).join('');
     const fingerprinted = new Map();
     for (const [file, module] of modules) {
       fingerprinted.set(file, module.file);
@@ -208,7 +204,12 @@ export function build(options = {}) {
         throw new Error(`Required HTML file missing: ${srcRel}`);
       }
       let html = fs.readFileSync(srcPath, 'utf8');
-      if (srcRel === 'app/index.html') html = renderShell(html, landing).replace('</head>', hints + '</head>');
+      if (srcRel === 'app/index.html') {
+        // Discover the same imports while reading the head. Keep execution
+        // and cache keys with the modules themselves.
+        html = renderShell(html, landing).replace('</head>', () =>
+          [...modules.get('app.js').dependencies].map(file => `  <link rel="modulepreload" href="${ASSETS_URL}/${file}">\n`).join('') + '</head>');
+      }
       html = html.replace('  <link rel="stylesheet"', () => `${fontHints(`${ASSETS_URL}/fonts`).map((hint) => `  ${hint}\n`).join('')}  <link rel="stylesheet"`);
       html = html.replaceAll(`"${ASSETS_URL}/styles.css"`, `"${ASSETS_URL}/${cssName}"`);
       html = html.replaceAll(`"${ASSETS_URL}/admin.css"`, `"${ASSETS_URL}/${adminCssName}"`);
