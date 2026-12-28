@@ -34,6 +34,13 @@ const localizedHubTemplates = `
     </div>
     <p class="survey-line"><span><span class="ico ico-calendar" aria-hidden="true"></span>{{msg $locale "period.label"}} · {{$.Period}}</span><span>{{msg $locale "hub.search.note"}}</span></p>
     <div class="scope-chip" data-finder-scope hidden></div>
+    <p class="muted" data-address-hint hidden>{{msg $locale "hub.search.addressHint"}}</p>
+    <div data-address-controls hidden>
+      <p><label for="portal-address">{{msg $locale "hub.search.addressLabel"}}</label>
+        <input id="portal-address" data-address-input type="search" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="address-privacy" placeholder="{{msg $locale "hub.search.addressExample"}}"></p>
+      <p id="address-privacy" class="muted">{{msg $locale "hub.search.addressPrivacy"}}</p>
+      <button type="button" class="link-button" data-address-suggest hidden></button>
+    </div>
     <div class="section-head results-head" data-finder-head hidden>
       <h2><span data-finder-title></span><span class="count" data-finder-count></span></h2>
       <div class="results-controls">
