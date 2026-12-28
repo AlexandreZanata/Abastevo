@@ -18,6 +18,45 @@ is read, against a closed vocabulary of board words. The accepted distance is
 calibrated on real readings so that ordinary words stay as they are. "Aditivado"
 agrees with etanol and diesel, so on its own it never becomes gasoline.
 
+B-BR-PC02-LABEL / BUC-PC02-LABEL. Preserve the price when a board font
+splits the fuel into letters or fragments. Reassemble only a complete known
+name, within a line or across adjacent unambiguous boxes on the same
+baseline. For a tilted word, the reported angles must agree. A digit or
+stroke resembling a letter may stand for that letter inside a complete
+word. Never rewrite amounts, join across a price, infer a fuel from an
+isolated letter, use price order or guess the grade from a truncated diesel
+specification. Conflicting fuel families stay manual. Keep the existing
+confirmation and payment rules.
+
+Complete spaced words include grade, brand and CNG names. Keep the same
+requirements for a brand to identify a product. Spacing in payment and
+promotion terms must retain the warning, and a label such as "T O T A L"
+must still exclude its amount. Never infer a product from a partial word.
+
+A lone bare "Diesel" reading can lose its suffix. If two or more other
+readings identify S10 at exactly the same amount, keep the explicit grade.
+Never apply this exception to an explicit S500 or common label, two bare
+readings, or two fuel rows visible together. Separate letters and digits of
+an S10 or S500 specification must be adjacent on the same line. This
+includes a split inside the digits ("S50" beside "0"). A longer or
+truncated specification cannot supply a known grade. A single price under
+conflicting names remains unassigned even when the recognizer also returns
+the individual words of the line.
+
+When two readings agree on the named rows but repeatedly leave the same
+plausible amount without a fuel, use the remaining bounded views. A single
+stray number or an amount already assigned does not request extra work.
+When the third view still shows this amount, the last crop favors the much
+smaller fuel lettering. Keep the same image bounds and never take more than
+four board readings.
+
+B-BR-PC02-ICONS / BUC-PC02-ICONS. A board with a column of E, G and D
+symbols and a matching column of distinct amounts may identify one ethanol
+row. Require all three symbols, a single E and one aligned price per
+symbol. A zero display can mark a sold-out neighboring row, but can never
+supply a price. A competing label, overlapping rows or a second price makes
+the pattern inconclusive. G and D never specify a grade on their own.
+
 Board parsing preserves two or three decimal places, including a separated
 decimal mark and a per-litre suffix. A raised third digit survives as a
 superscript or as a single smaller digit immediately beside the cents and
@@ -45,6 +84,23 @@ with the Play Services model installed for generated plain, rotated,
 low-light, glare and non-price scenes. Its instrumentation status reports
 correct fuels, spurious rows, spurious unassigned amounts and elapsed
 recognition time per scene. It excludes JPEG generation and model setup.
+
+Run `FuelLabelTypefaceDeviceTest` on an Android device with the Latin
+recognition model available. The test draws six system typefaces at
+four letter spacings and reads five rows per scene. All 120 pairs must
+match the expected grade and price in thousandths of a real.
+Unexpected prices and products fail the test. The test uses no private
+fixtures. Like the other model-dependent tests, it runs separately
+from the offline CI emulator, which has no Play Services model.
+
+```sh
+./gradlew :data:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.anpfuel.data.ocr.FuelLabelTypefaceDeviceTest
+```
+
+`FuelBoardLabelTest` is the deterministic regression suite for word
+fragments, letter spacing, tilted boxes, conflicting headings and
+payment warnings. It runs in the ordinary domain tests without a device.
 
 Dependency review (2026-10-07): final Latin recognizer is the on-device
 Play-Services `com.google.android.gms:play-services-mlkit-text-recognition:19.0.1`.

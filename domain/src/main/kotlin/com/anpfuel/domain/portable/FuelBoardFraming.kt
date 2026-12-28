@@ -40,6 +40,8 @@ object FuelBoardFraming {
 
     /** Digit height the framed reading aims for; small digits are the main cause of missed rows. */
     const val TARGET_PRICE_HEIGHT = 64
+    /** When digits are clear but their small captions are not, double the normal crop target. */
+    const val LABEL_PRICE_HEIGHT = TARGET_PRICE_HEIGHT * 2
     /** Digit height of the compact framed reading; it may shrink a board whose digits are larger. */
     const val COMPACT_PRICE_HEIGHT = 40
     const val MAX_ZOOM = 6.0

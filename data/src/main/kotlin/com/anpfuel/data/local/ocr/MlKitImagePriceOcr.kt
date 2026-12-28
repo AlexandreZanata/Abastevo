@@ -40,13 +40,13 @@ import kotlinx.coroutines.withTimeout
 /**
  * Bounded on-device Latin recognition. Photos/output never leave the device through this adapter.
  *
- * Up to four readings of one photo, stopping as soon as two agree on every row:
+ * Up to four readings of one photo, stopping on agreement unless a price repeatedly lacks a label:
  * 1. the whole photo, which also locates the board ([FuelBoardFraming]);
  * 2. the board alone, straightened and enlarged to a readable digit height,
  *    from the camera's own pixels when the bounded photo was downsampled;
  * 3. the whole photo in contrast-stretched grayscale (dark, hazy or glaring scenes);
- * 4. the board alone at a smaller digit height, which reads large digits and
- *    row icons differently from reading 2.
+ * 4. the board alone at a smaller digit height for oversized digits and icons,
+ *    or a closer crop for repeatedly missed names when there is room to zoom.
  * The readings are reconciled row by row, never merged digit by digit.
  */
 @Singleton
@@ -112,7 +112,11 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                     if (frame != null) add(boardBitmap(detail, upright, frame, enhance = false, digitHeight = FuelBoardFraming.TARGET_PRICE_HEIGHT))
                 }
                 if (frame != null && FuelBoardOcr.needsAnotherView(views)) {
-                    add(boardBitmap(detail, upright, frame, enhance = false, digitHeight = FuelBoardFraming.COMPACT_PRICE_HEIGHT))
+                    val closer = FuelBoardOcr.needsLabelDetail(views) &&
+                        FuelBoardFraming.zoomFor(frame, MAX_VIEW_SIDE, FuelBoardFraming.LABEL_PRICE_HEIGHT) >
+                        FuelBoardFraming.zoomFor(frame, MAX_VIEW_SIDE)
+                    val target = if (closer) FuelBoardFraming.LABEL_PRICE_HEIGHT else FuelBoardFraming.COMPACT_PRICE_HEIGHT
+                    add(boardBitmap(detail, upright, frame, enhance = false, digitHeight = target))
                 }
                 Analysis(views, tokens, frame, width, height)
             } finally { upright.recycle() }
