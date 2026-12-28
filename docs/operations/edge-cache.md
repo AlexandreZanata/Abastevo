@@ -160,7 +160,10 @@ stations and city lists stay cheap even when the edge does not cache.
 
 - `ANPFUEL_PUBLIC_CACHE_MB` is its byte budget (`0` disables it and is the
   recovery). Entries live 15 s at most, never longer than the origin's
-  `max-age`, and replies carry `Age`.
+  `max-age`, and replies carry `Age`. The budget counts the backing
+  capacity of each stored body, the key and an allowance for metadata.
+  The cache reuses its own buffered copy on a miss. Each reader still gets
+  independent headers. Excluded requests skip key construction.
 - Only `/v1/stations*` (never `nearby`), `/v1/quality/*` and `/v1/charging/*`
   responses marked `public` with a positive `max-age` are kept.
 - A request with any header outside a neutral allowlist (signature, session,
