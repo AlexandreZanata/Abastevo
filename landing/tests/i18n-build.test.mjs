@@ -305,7 +305,7 @@ test('production locales: every translation is AI-reviewed, fresh and emitted wi
       ]],
       categories: ['prices-and-taxes', 'choosing-fuel', 'fuel-economy', 'rights-and-quality', 'data-and-transparency'],
       ferramentas: ['tools', ['cost-per-km-calculator', 'ethanol-or-gasoline-calculator', 'fill-up-cost-calculator', 'freight-cost-calculator', 'fuel-consumption-calculator', 'trip-fuel-cost-calculator']],
-      paginas: ['', ['about', 'contributors', 'editorial-policy']],
+      paginas: ['', ['about', 'ai', 'contributors', 'editorial-policy']],
       estradas: ['', ['car-fuel-economy', 'electricity-rates', 'free-flow-tolls', 'highway-phone-numbers', 'minimum-freight-rates', 'motor-oil-quality', 'tolls']],
       tolls: '/en/tolls/',
       disclosure: 'This English version was translated and reviewed with AI against the Portuguese original, which prevails.',
@@ -323,7 +323,7 @@ test('production locales: every translation is AI-reviewed, fresh and emitted wi
       ]],
       categories: ['precios-e-impuestos', 'elegir-combustible', 'ahorro-de-combustible', 'derechos-y-calidad', 'datos-y-transparencia'],
       ferramentas: ['herramientas', ['calculadora-consumo-medio', 'calculadora-costo-de-viaje', 'calculadora-costo-por-km', 'calculadora-de-flete', 'calculadora-etanol-o-gasolina', 'calculadora-llenar-el-tanque']],
-      paginas: ['', ['politica-editorial', 'sobre']],
+      paginas: ['', ['ia', 'politica-editorial', 'sobre']],
       estradas: ['', ['aceite-de-motor', 'consumo-de-autos', 'peaje-free-flow', 'peajes', 'piso-minimo-de-flete', 'tarifa-de-electricidad', 'telefonos-de-rutas']],
       tolls: '/es/peajes/',
       disclosure: 'Esta versión en español fue traducida y revisada con IA a partir del original en portugués, que prevalece.',
@@ -374,7 +374,7 @@ test('production locales: every translation is AI-reviewed, fresh and emitted wi
     const { today } = stages[0];
     buildSite({ projectRoot: root, outDir, canonicalOrigin: origin, storeState: 'prelaunch', today });
     const sitemap = read(outDir, 'sitemap.xml');
-    const fixed = 76 + states.length + brands.length + routes.length;
+    const fixed = 77 + states.length + brands.length + routes.length;
     for (const stage of stages) {
       const readings = dueReadings(stage);
       const listed = renderSitemap(loadSite(root, { readingsDir: stage.readingsDir, today: stage.today }), origin);

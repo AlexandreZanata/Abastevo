@@ -38,6 +38,7 @@ pt-BR strings, so a changed app screen points at the page or field to update.
 | `/termos/` | Community terms | Yes / Yes | Reporting/moderation rules from the moderation policy |
 | `/regulamento-abastevo-coins/` | Terms of the coins program | Yes / Yes | Portuguese only; the app links it before joining and from its rules |
 | `/guias/` + 3 evergreen guides | Education (P26) | Yes / Yes | Retained unchanged by the redesign |
+| `/ia/`, `/en/ai/`, `/es/ia/` | [Chat connection guide](../chat-connect.md), linked from the main menu and footer | Yes / Yes | Clearly label the offline example, local validation and provider limitations. No sign-in, credentials or live integration on the public site. |
 | `/como-usar/` | Tutorial hub: one list per subject with step counts, search, upcoming chapters | Yes / Yes | New in redesign (LR15); crawlable links, no placeholders |
 | `/como-usar/<slug>/` | One chapter per catalog slug. TU01–TU35; TU18, TU24 and TU25 stay listed as planned until the app exposes them | Yes / Yes | Slugs are frozen; read one step at a time (all steps without JavaScript), step list beside, one capture or a written explanation per step. Screens that only exist after a server write are real app components rendered with a fictitious station and prices, labelled as such |
 | `/billing/checkout/return/` and `/billing/checkout/cancel/` | Stripe return and recovery instructions | No / No | Static guidance only. Neither page reads a session identifier, confirms a payment or changes access. |

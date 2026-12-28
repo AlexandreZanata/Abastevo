@@ -1,0 +1,206 @@
+"""Loopback-only synthetic OAuth client and the real Chromium management flow."""
+import base64
+import concurrent.futures
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import ssl
+import sys
+import urllib.parse as url
+
+from playwright.sync_api import sync_playwright
+
+ORIGIN = sys.argv[1]
+assert re.fullmatch(r'https://127\.0\.0\.1:\d+', ORIGIN)
+KEY, OTHER = input(), input()
+DESTINATION = 'https://client.invalid/callback'
+RESOURCE = ORIGIN + '/mcp'
+OUT = os.getenv('CHAT_SCREENSHOTS')
+
+
+def call(path, data=None, token=None, form=False, expected=200, headers=None):
+    # httptest's fresh, self-signed loopback listener is the only destination.
+    client = http.client.HTTPSConnection(ORIGIN[8:], context=ssl._create_unverified_context(), timeout=30)
+    h = {'Accept': 'application/json, text/event-stream'}
+    body = None
+    if data is not None:
+        body = url.urlencode(data) if form else json.dumps(data, separators=(',', ':'))
+        h['Content-Type'] = 'application/x-www-form-urlencoded' if form else 'application/json'
+    if token:
+        h['Authorization'] = 'Bearer ' + token
+        h['MCP-Protocol-Version'] = '2025-11-25'
+    client.request('GET' if data is None else 'POST', path, body=body, headers={**h, **(headers or {})})
+    response = client.getresponse()
+    raw = response.read()
+    client.close()
+    assert response.status == expected, (path.split('?')[0], response.status, expected)
+    assert response.getheader('Cache-Control') == 'no-store'
+    if response.status == 401 and path == '/mcp':
+        assert 'resource_metadata=' in response.getheader('WWW-Authenticate')
+    return json.loads(raw) if raw else {}
+
+
+def shot(page, name):
+    page.evaluate('document.fonts.ready')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    assert page.locator('h1:visible').count() == 1
+    if OUT:
+        page.screenshot(path=Path(OUT) / (name + '.png'), full_page=True)
+
+
+def sign_in(page, key=KEY):
+    page.locator('#key').fill(key)
+    page.locator('#signin button').click()
+    page.locator('#login').wait_for(state='hidden')
+
+
+def authorize(page, prepare=True, deny=False):
+    verifier = secrets.token_urlsafe(48)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
+    params = dict(client_id='demo', redirect_uri=DESTINATION, state=secrets.token_urlsafe(24), response_type='code',
+                  code_challenge_method='S256', code_challenge=challenge, scope='prices.read budget.prepare', resource=RESOURCE)
+    invalid = {**params, 'redirect_uri': DESTINATION + '/wrong'}
+    call('/authorize?' + url.urlencode(invalid), expected=400)
+    page.goto(ORIGIN + '/authorize?' + url.urlencode(params))
+    sign_in(page)
+    page.locator('#consent').wait_for()
+    assert not page.is_checked('#permit')
+    assert page.locator('#portal-query').is_hidden()
+    assert page.locator('#chat-menu').is_hidden()
+    if prepare:
+        page.check('#permit')
+        shot(page, 'consent')
+    page.click('#deny' if deny else '#allow')
+    page.wait_for_url(DESTINATION + '?*')
+    reply = url.parse_qs(url.urlparse(page.url).query)
+    assert reply['state'] == [params['state']] and reply['iss'] == [ORIGIN]
+    if deny:
+        assert reply['error'] == ['access_denied'] and 'code' not in reply
+        return None
+    exchange = dict(client_id='demo', redirect_uri=DESTINATION, resource=RESOURCE,
+                    code=reply['code'][0], code_verifier=verifier, grant_type='authorization_code')
+    for key, bad in [('client_id', 'other'), ('redirect_uri', DESTINATION + '/else'), ('resource', ORIGIN), ('code_verifier', 'a' * 48)]:
+        call('/token', {**exchange, key: bad}, form=True, expected=400)
+    result = call('/token', exchange, form=True)
+    assert 0 < result['expires_in'] <= 600 and 'refresh_token' not in result
+    assert result['scope'] == ('prices.read budget.prepare' if prepare else 'prices.read')
+    return result['access_token']
+
+
+def rpc(token, method, params, seq=1):
+    return call('/mcp', dict(jsonrpc='2.0', id=seq, method=method, params=params), token)
+
+
+def test(browser):
+    call('/mcp', {}, expected=401)
+    call('/mcp', {}, headers={'Origin': 'https://evil.invalid'}, expected=403)
+    call('/manage', {}, expected=403)
+    call('/manage', {}, headers={'Origin': ORIGIN}, expected=401)
+    assert call('/.well-known/oauth-protected-resource/mcp')['authorization_servers'] == [ORIGIN]
+    assert call('/.well-known/oauth-authorization-server')['code_challenge_methods_supported'] == ['S256']
+    context = browser.new_context(ignore_https_errors=True, viewport={'width': 1320, 'height': 850})
+    # Simulate the registered return target locally. No provider traffic.
+    captured = []
+
+    def restrict(route):
+        address = route.request.url
+        if address.startswith(ORIGIN + '/'):
+            if address == ORIGIN + '/manage' and route.request.post_data_json['action'] == 'list':
+                captured.append((route.request.post_data_json, {k: v for k, v in route.request.headers.items() if k.startswith('signature')}))
+            route.continue_()
+        elif address.startswith(DESTINATION + '?'):
+            route.fulfill(status=200, body='OK', content_type='text/plain')
+        else:
+            route.abort()
+    context.route('**/*', restrict)
+    page = context.new_page()
+    page.set_default_timeout(30000)
+    requests = []
+    page.on('request', lambda request: requests.append(request.resource_type))
+    errors = []
+    page.on('pageerror', lambda error: errors.append(error.name))
+    page.goto(ORIGIN)
+    assert page.locator('#home header').bounding_box()['height'] < 150
+    shot(page, 'signin')
+    authorize(page, prepare=False, deny=True)
+    limited = authorize(page, prepare=False)
+    assert len(rpc(limited, 'tools/list', {})['result']['tools']) == 1
+    args = dict(state='SP', fuel='GASOLINE_REGULAR')
+    budget = dict(name='prepare_fuel_budget', arguments={**args, 'litres': 80})
+    assert 'error' in rpc(limited, 'tools/call', budget)
+    call('/revoke', dict(client_id='demo', token=limited), form=True)
+    call('/mcp', {}, limited, expected=401)
+    token = authorize(page)
+    init = rpc(token, 'initialize', dict(protocolVersion='2025-11-25', capabilities={}, clientInfo=dict(name='local', version='1')))
+    assert init['result']['protocolVersion'] == '2025-11-25'
+    call('/mcp', dict(method='notifications/initialized', jsonrpc='2.0'), token, expected=202)
+    assert len(rpc(token, 'tools/list', {})['result']['tools']) == 2
+    for key in ['owner', 'org_id', 'account_id', 'confirm', 'url']:
+        assert 'error' in rpc(token, 'tools/call', dict(name='anp_weekly_price', arguments={**args, key: 'other'}))
+    price = rpc(token, 'tools/call', dict(name='anp_weekly_price', arguments=args))['result']['structuredContent']
+    assert price['quote']['mean_milli_brl_numerator'] == 6290 and price['source'] == 'ANP_WEEKLY'
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: rpc(token, 'tools/call', budget, 3)['result'], range(2)))
+    assert sum(bool(x.get('isError')) for x in results) == 1
+    success = next(x for x in results if not x.get('isError'))
+    assert success['structuredContent']['monthly_brl_cents'] == 50320
+    assert 'csv' not in json.dumps(success)
+    page.goto(ORIGIN)
+    sign_in(page, OTHER)
+    page.get_by_text('Nenhum chat conectado.', exact=False).wait_for()
+    assert not page.locator('#grants article').count()
+    page.click('#exit')
+    page.locator('#login').wait_for()
+    sign_in(page)
+    page.locator('#grants article').wait_for()
+    shot(page, 'connections')
+    before = len(requests)
+    page.fill('#portal-query', 'orçamento')
+    assert 'Orçamentos' in page.locator('#portal-results').inner_text()
+    assert 'Gasolina' not in page.locator('#portal-results').inner_text()
+    page.keyboard.press('Escape')
+    assert len(requests) == before
+    for width in (360, 768, 1440):
+        page.set_viewport_size({'width': width, 'height': 900})
+        for section in ['setup', 'budgets', 'connections']:
+            page.goto(ORIGIN + '/#' + section)
+            page.locator('#' + section + ' h1').wait_for()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (section, width)
+    page.set_viewport_size({'width': 1320, 'height': 850})
+    payload, proof = captured[-1]
+    assert 'signature' in proof
+    call('/manage', payload, headers={'Origin': ORIGIN, **proof}, expected=401)
+    call('/manage', {**payload, 'action': 'logout'}, headers={'Origin': ORIGIN, **proof}, expected=401)
+    page.click('#grants a')
+    page.locator('#queue article').wait_for()
+    shot(page, 'budget')
+    page.set_viewport_size({'width': 390, 'height': 844})
+    shot(page, 'budget-phone')
+    with page.expect_download() as file:
+        page.get_by_text('Confirmar e baixar CSV').click()
+    assert 'ANP_WEEKLY;2026-12-13;2026-12-19;SP;GASOLINE_REGULAR;1;6290;1;80;50320' in file.value.path().read_text()
+    assert rpc(token, 'tools/call', budget, 4)['result']['isError']
+    page.locator('#queue article').wait_for(state='detached')
+    budget['arguments']['litres'] = 100
+    assert 'error' not in rpc(token, 'tools/call', budget, 5)
+    page.locator('#budgets [data-refresh]').click()
+    page.get_by_text('Recusar', exact=True).filter(visible=True).click()
+    page.get_by_text('Pedido descartado.').wait_for()
+    page.click('.portal-menu')
+    page.click('a[href="#connections"]')
+    page.locator('#grants button').click()
+    page.get_by_text('Acesso revogado.').wait_for()
+    call('/mcp', {}, token, expected=401)
+    assert not page.evaluate('localStorage.length + sessionStorage.length')
+    assert not errors, errors
+    context.close()
+
+
+with sync_playwright() as p:
+    chrome = p.chromium.launch(executable_path=os.getenv('CHAT_CHROMIUM'), args=['--disable-background-networking'])
+    test(chrome)
+    chrome.close()

@@ -12043,3 +12043,105 @@ AV-012001	add	portal	css	.matched dl	backend/internal/modules/enterpriseexport/p
 AV-012002	add	portal	css	.matched dt	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
 AV-012003	add	portal	css	.matched p	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
 AV-012004	add	portal	css	.matched-counts div	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012005	add	chat-web	css	#consent	chat-web/src/app.css
+AV-012006	add	chat-web	css	#destination	chat-web/src/app.css
+AV-012007	add	chat-web	css	#home	chat-web/src/app.css
+AV-012008	add	chat-web	css	#login	chat-web/src/app.css
+AV-012009	add	chat-web	css	#notice:empty	chat-web/src/app.css
+AV-012010	add	chat-web	css	#notice:not(:empty)	chat-web/src/app.css
+AV-012011	add	chat-web	css	*	chat-web/src/app.css
+AV-012012	add	chat-web	css	*::after	chat-web/src/app.css
+AV-012013	add	chat-web	css	*::before	chat-web/src/app.css
+AV-012014	add	chat-web	css	.actions	chat-web/src/app.css
+AV-012015	add	chat-web	css	.actions > *	chat-web/src/app.css
+AV-012016	add	chat-web	css	.eyebrow	chat-web/src/app.css
+AV-012017	add	chat-web	css	.records	chat-web/src/app.css
+AV-012018	add	chat-web	css	.records article	chat-web/src/app.css
+AV-012019	add	chat-web	css	.records h2	chat-web/src/app.css
+AV-012020	add	chat-web	css	.records strong	chat-web/src/app.css
+AV-012021	add	chat-web	css	body	chat-web/src/app.css
+AV-012022	add	chat-web	css	code	chat-web/src/app.css
+AV-012023	add	chat-web	css	main	chat-web/src/app.css
+AV-012024	add	chat-web	css	main :focus-visible	chat-web/src/app.css
+AV-012025	add	chat-web	css	main :is(button, a.secondary, a.primary)	chat-web/src/app.css
+AV-012026	add	chat-web	css	main :is(button, a.secondary, a.primary):hover	chat-web/src/app.css
+AV-012027	add	chat-web	css	main :is(h1,h2,h3)	chat-web/src/app.css
+AV-012028	add	chat-web	css	main > section	chat-web/src/app.css
+AV-012029	add	chat-web	css	main a.secondary	chat-web/src/app.css
+AV-012030	add	chat-web	css	main button.secondary	chat-web/src/app.css
+AV-012031	add	chat-web	css	main button:disabled	chat-web/src/app.css
+AV-012032	add	chat-web	css	main h1	chat-web/src/app.css
+AV-012033	add	chat-web	css	main h2	chat-web/src/app.css
+AV-012034	add	chat-web	css	main input[type=checkbox]	chat-web/src/app.css
+AV-012035	add	chat-web	css	main input[type=password]	chat-web/src/app.css
+AV-012036	add	chat-web	css	main label	chat-web/src/app.css
+AV-012037	add	chat-web	css	main p	chat-web/src/app.css
+AV-012038	add	chat-web	element	#allow	chat-web/src/index.html
+AV-012039	add	chat-web	element	#budgets	chat-web/src/index.html
+AV-012040	add	chat-web	element	#clients	chat-web/src/index.html
+AV-012041	add	chat-web	element	#connections	chat-web/src/index.html
+AV-012042	add	chat-web	element	#consent	chat-web/src/index.html
+AV-012043	add	chat-web	element	#deny	chat-web/src/index.html
+AV-012044	add	chat-web	element	#destination	chat-web/src/index.html
+AV-012045	add	chat-web	element	#grants	chat-web/src/index.html
+AV-012046	add	chat-web	element	#hint	chat-web/src/index.html
+AV-012047	add	chat-web	element	#home	chat-web/src/index.html
+AV-012048	add	chat-web	element	#key	chat-web/src/index.html
+AV-012049	add	chat-web	element	#login	chat-web/src/index.html
+AV-012050	add	chat-web	element	#name	chat-web/src/index.html
+AV-012051	add	chat-web	element	#notice	chat-web/src/index.html
+AV-012052	add	chat-web	element	#optional	chat-web/src/index.html
+AV-012053	add	chat-web	element	#permit	chat-web/src/index.html
+AV-012054	add	chat-web	element	#queue	chat-web/src/index.html
+AV-012055	add	chat-web	element	#server	chat-web/src/index.html
+AV-012056	add	chat-web	element	#setup	chat-web/src/index.html
+AV-012057	add	chat-web	element	#signin	chat-web/src/index.html
+AV-012058	add	chat-web	element	main	chat-web/src/index.html
+AV-012059	add	chat-web	page	src/index.html	chat-web/src/index.html
+AV-012060	add	chat-web	renderer	session	chat-web/build.mjs
+AV-012061	add	chat-web	renderer	$	chat-web/src/app.js
+AV-012062	add	chat-web	renderer	action	chat-web/src/app.js
+AV-012063	add	chat-web	renderer	add	chat-web/src/app.js
+AV-012064	add	chat-web	renderer	add.node	chat-web/src/app.js
+AV-012065	add	chat-web	renderer	budget	chat-web/src/app.js
+AV-012066	add	chat-web	renderer	budget.link	chat-web/src/app.js
+AV-012067	add	chat-web	renderer	clearRecords	chat-web/src/app.js
+AV-012068	add	chat-web	renderer	notify	chat-web/src/app.js
+AV-012069	add	chat-web	renderer	reload	chat-web/src/app.js
+AV-012070	add	chat-web	renderer	reset	chat-web/src/app.js
+AV-012071	add	chat-web	renderer	run	chat-web/src/app.js
+AV-012072	add	chat-web	renderer	show	chat-web/src/app.js
+AV-012073	add	chat-web	renderer	signed	chat-web/src/app.js
+AV-012074	add	landing	css	.ai-body	landing/static/assets/styles.css
+AV-012075	add	landing	css	.ai-body .legal-article :is(p, li)	landing/static/assets/styles.css
+AV-012076	add	landing	css	.ai-body .legal-article blockquote	landing/static/assets/styles.css
+AV-012077	add	landing	css	.ai-body article	landing/static/assets/styles.css
+AV-012078	add	landing	css	.ai-body code	landing/static/assets/styles.css
+AV-012079	add	landing	css	.ai-index	landing/static/assets/styles.css
+AV-012080	add	landing	css	.ai-index a	landing/static/assets/styles.css
+AV-012081	add	landing	css	.ai-index a:hover	landing/static/assets/styles.css
+AV-012082	add	landing	css	.ai-index strong	landing/static/assets/styles.css
+AV-012083	add	landing	css	.ai-intro	landing/static/assets/styles.css
+AV-012084	add	landing	css	.ai-intro h1	landing/static/assets/styles.css
+AV-012085	add	landing	css	.ai-intro p	landing/static/assets/styles.css
+AV-012086	add	landing	css	.ai-sample	landing/static/assets/styles.css
+AV-012087	add	landing	css	.ai-sample fieldset	landing/static/assets/styles.css
+AV-012088	add	landing	css	.ai-sample fieldset:has([value="120"]:checked) [data-litres="120"]	landing/static/assets/styles.css
+AV-012089	add	landing	css	.ai-sample fieldset:has([value="40"]:checked) [data-litres="40"]	landing/static/assets/styles.css
+AV-012090	add	landing	css	.ai-sample fieldset:has([value="80"]:checked) [data-litres="80"]	landing/static/assets/styles.css
+AV-012091	add	landing	css	.ai-sample figcaption	landing/static/assets/styles.css
+AV-012092	add	landing	css	.ai-sample input	landing/static/assets/styles.css
+AV-012093	add	landing	css	.ai-sample input:checked + span	landing/static/assets/styles.css
+AV-012094	add	landing	css	.ai-sample input:focus-visible + span	landing/static/assets/styles.css
+AV-012095	add	landing	css	.ai-sample label	landing/static/assets/styles.css
+AV-012096	add	landing	css	.ai-sample label span	landing/static/assets/styles.css
+AV-012097	add	landing	css	.ai-sample legend	landing/static/assets/styles.css
+AV-012098	add	landing	css	.ai-sample output	landing/static/assets/styles.css
+AV-012099	add	landing	css	.ai-sample p	landing/static/assets/styles.css
+AV-012100	add	landing	css	.ai-sample small	landing/static/assets/styles.css
+AV-012101	add	landing	css	.ai-sample strong	landing/static/assets/styles.css
+AV-012102	add	landing	css	.ai-status	landing/static/assets/styles.css
+AV-012103	add	landing	css	.ai-status::before	landing/static/assets/styles.css
+AV-012104	add	landing	renderer	renderAI	landing/scripts/content/layouts.mjs
+AV-012105	add	landing	renderer	renderAI.amounts	landing/scripts/content/layouts.mjs
+AV-012106	add	landing	renderer	renderAI.choices	landing/scripts/content/layouts.mjs

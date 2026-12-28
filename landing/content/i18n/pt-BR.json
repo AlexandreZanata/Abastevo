@@ -4,6 +4,17 @@
     "reviewedBy": "Equipe Editorial Abastevo",
     "reviewedAt": "2026-12-19"
   },
+  "ai": {
+    "status": "Em teste local",
+    "cta": "Ver como conectar",
+    "example": "Simulação com dados fictícios",
+    "question": "Quanto vou gastar com gasolina comum em SP?",
+    "litres": "Litros por mês",
+    "estimate": "Estimativa mensal",
+    "price": "Preço de exemplo",
+    "pending": "Aguardando sua confirmação",
+    "disclosure": "Original em português."
+  },
   "share": {
     "guide": "Compartilhar guia",
     "tool": "Compartilhar calculadora",
@@ -382,6 +393,8 @@
     "revendas": "Revendas",
     "footerEmpresas": "Empresas e gestão de frota",
     "footerApi": "Abastevo API (Desenvolvedores)",
+    "ai": "IA",
+    "footerAI": "Assistentes de IA",
     "footerRevendas": "Comparar carros e plano Revendas",
     "footerAllTools": "Todas as ferramentas",
     "footerPauta": "Pauta para redações",

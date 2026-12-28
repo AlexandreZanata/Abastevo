@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assistentes de IA · Abastevo</title>
+  <link rel="icon" href="/assets/abastevo-logo.svg">
+  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/assets/portal.css">
+  <link rel="stylesheet" href="/assets/app.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body class="portal">
+  <div id="home" class="landing-home"><!-- HOME --></div>
+  <!-- BAR -->
+  <!-- MENU -->
+  <main>
+    <p id="notice" role="status" tabindex="-1"></p>
+    <section id="login">
+      <span class="eyebrow">Assistentes de IA</span>
+      <h1>Conecte seu chat</h1>
+      <p>Use sua conta Abastevo para consultar preços da ANP e revisar orçamentos de combustível.</p>
+      <form id="signin" autocomplete="off">
+        <label for="key">Chave da conta Abastevo</label>
+        <input id="key" type="password" required maxlength="64" autocomplete="off" aria-describedby="hint" spellcheck="false">
+        <p id="hint">Digite a chave apenas no Abastevo. Nunca a envie na conversa.</p>
+        <button>Entrar</button>
+      </form>
+      <noscript>Ative o JavaScript para assinar as solicitações.</noscript>
+    </section>
+    <section id="consent" hidden>
+      <span class="eyebrow">Pedido de conexão</span>
+      <h1 tabindex="-1">Permitir acesso a <span id="name"></span>?</h1>
+      <p>Confira quem receberá a autorização. Continue apenas se você iniciou este pedido.</p>
+      <p id="destination"></p>
+      <h2>Permissões por até 10 minutos</h2>
+      <p>Consultar o preço médio semanal da ANP por estado e combustível.</p>
+      <label id="optional" hidden><input id="permit" type="checkbox"> Permitir também que o chat prepare orçamentos para minha revisão.</label>
+      <p>O chat não acessa seu perfil, empresas ou arquivos. Só você pode confirmar o download no painel.</p>
+      <div class="actions"><button id="allow">Autorizar</button><button class="secondary" id="deny">Recusar</button></div>
+    </section>
+    <section id="connections" hidden>
+      <h1 tabindex="-1">Conexões</h1>
+      <p>Veja quais chats podem agir com sua autorização. Revogar descarta os pedidos em aberto.</p>
+      <div class="actions"><button data-refresh>Atualizar</button><a class="secondary" href="#setup">Conectar um chat</a></div>
+      <div id="grants" class="records"></div>
+    </section>
+    <section id="budgets" hidden>
+      <h1 tabindex="-1">Orçamentos</h1>
+      <p>Confira a média da amostra semanal da ANP e o volume mensal antes de baixar o arquivo.</p>
+      <button data-refresh>Atualizar</button>
+      <div id="queue" class="records"></div>
+    </section>
+    <section id="setup" hidden>
+      <h1 tabindex="-1">Conectar um chat</h1>
+      <p>Escolha um cliente configurado e adicione o servidor MCP nas opções de integração do chat.</p>
+      <h2>Endereço do servidor</h2>
+      <code id="server"></code>
+      <div id="clients" class="records"></div>
+      <h2>Autorize no Abastevo</h2>
+      <p>Escolha OAuth com PKCE e solicite <code>prices.read</code>. Para preparar um orçamento, inclua <code>budget.prepare</code>. O chat deve abrir a tela de autorização.</p>
+      <p>Depois, peça ao chat a média da gasolina comum em SP. Para gerar um arquivo, peça um orçamento de 80 litros por mês e volte a Orçamentos.</p>
+    </section>
+  </main>
+</body>
+</html>
