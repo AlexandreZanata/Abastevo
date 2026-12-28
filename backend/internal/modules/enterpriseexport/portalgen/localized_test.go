@@ -295,7 +295,7 @@ func TestLocalizedSearchAndEnforcementUsePublishedData(t *testing.T) {
 				route   string
 				markers []string
 			}{
-				{searchRoute, []string{tc.searchTitle, `data-portal-finder`, `data-finder-input`, `action="` + searchRoute + `"`, `href="/consultar/"`}},
+				{searchRoute, []string{tc.searchTitle, `data-portal-finder`, `data-finder-input`, `data-address-controls hidden`, `data-address-input`, `data-address-suggest hidden`, `addressSuggestion`, `action="` + searchRoute + `"`, `href="/consultar/"`}},
 				{enforcementRoute, []string{tc.enforcementTitle, tc.disclaimer, `data-portal-fiscal`, `data-fiscal-state`, `data-fiscal-city`, enforcementRoute + tc.record + "/", `href="/fiscalizacao/"`}},
 			} {
 				body := readPortal(t, out, strings.TrimPrefix(check.route, "/")+"index.html")
