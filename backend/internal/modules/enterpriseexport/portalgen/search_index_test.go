@@ -98,6 +98,11 @@ func TestGenerateWritesNationalSearchIndex(t *testing.T) {
 	if !strings.Contains(consultar, "data-portal-finder") || strings.Contains(consultar, "data-search-uf") {
 		t.Fatal("consultar still renders the UF/city selects instead of the smart search")
 	}
+	for _, want := range []string{`data-address-controls hidden`, `for="portal-address"`, `data-address-input`, `data-address-suggest hidden`, "bairro ou rodovia"} {
+		if !strings.Contains(consultar, want) {
+			t.Errorf("missing city address control %q", want)
+		}
+	}
 	if precos := readPortal(t, out, "precos/index.html"); !strings.Contains(precos, "data-portal-prices") || !strings.Contains(precos, `data-prices-state="loading"`) || !strings.Contains(precos, "data-prices-results") || !strings.Contains(precos, `value="GASOLINE_REGULAR"`) {
 		t.Fatal("prices page lacks the fuel explorer")
 	}

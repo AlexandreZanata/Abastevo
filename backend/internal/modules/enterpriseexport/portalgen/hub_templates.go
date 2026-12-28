@@ -41,6 +41,13 @@ const hubTemplates = `
     </div>
     <p class="survey-line"><span><span class="ico ico-calendar" aria-hidden="true"></span>{{if .Period}}Pesquisa ANP · {{surveyLabel}}{{else}}Sem pesquisa publicada{{end}}</span><span>Os preços podem ter mudado desde a coleta.</span></p>
     <div class="scope-chip" data-finder-scope hidden></div>
+    <p class="muted" data-address-hint hidden>Escolha uma cidade para filtrar por rua, bairro ou rodovia.</p>
+    <div data-address-controls hidden>
+      <p><label for="portal-address">Endereço do posto</label>
+        <input id="portal-address" data-address-input type="search" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="address-privacy" placeholder="Ex. Av. Brasil, 120 ou BR-101"></p>
+      <p id="address-privacy" class="muted">Use o endereço público do posto. A busca fica neste navegador.</p>
+      <button type="button" class="link-button" data-address-suggest hidden></button>
+    </div>
     <div class="section-head results-head" data-finder-head hidden>
       <h2><span data-finder-title></span><span class="count" data-finder-count></span></h2>
       <div class="results-controls">

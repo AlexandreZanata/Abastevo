@@ -741,3 +741,78 @@ test('copying says so only after it works, and falls back to the page address', 
   assert.deepEqual(copied, ['https://preview.example/forum/a/b/']);
   assert.equal(preview.status.textContent, shared.copied);
 });
+
+test('address terms handle Brazilian abbreviations and keep street numbers and routes whole', async () => {
+  const { matchAddresses } = await searchModule();
+  const a = station({ a: 'Avenida São João, 012 · Jardim das Flores · 11012-045 · São Paulo/SP' });
+  const b = station({ a: 'Av. São João, 120 · Centro · São Paulo/SP' });
+  const c = station({ a: 'Rodovia BR-040, km 102 · Zona Rural · 5671234 · São Paulo/SP' });
+  const rows = [a, b, c, station(), station({ a: 'São Paulo/SP' })];
+  for (const query of ['av sao joao 12', 'JD. FLORES', 'são joão 012']) {
+    assert.deepEqual(matchAddresses(rows, query).matches, [a]);
+  }
+  assert.deepEqual(matchAddresses(rows, 'rod br040 km 102').matches, [c]);
+  for (const query of ['br 04', 'km 10', 'sao joao 121', 'sao paulo', '11012', '5671234', 'de', '!!!']) {
+    assert.deepEqual(matchAddresses(rows, query), { matches: [], suggestion: '' }, query);
+  }
+  assert.deepEqual(matchAddresses(rows, '').matches, rows);
+});
+
+test('a spelling suggestion needs one unambiguous edit, never changes digits or replaces an exact result', async () => {
+  const { matchAddresses } = await searchModule();
+  const avenue = station({ a: 'Avenida Paulista, 18 · Bela Vista' });
+  for (const word of ['paulsta', 'paullista', 'paulistae', 'paulsita', 'paulxsta']) {
+    assert.deepEqual(matchAddresses([avenue], 'av ' + word + ' 018'), { matches: [], suggestion: 'av paulista 018' });
+  }
+  const exact = station({ a: 'Rua Paulsta, 18' });
+  assert.deepEqual(matchAddresses([avenue, exact], 'paulsta'), { matches: [exact], suggestion: '' });
+  const ambiguous = [station({ a: 'Rua Palmeiras' }), station({ a: 'Rua Palmeiros' })];
+  assert.equal(matchAddresses(ambiguous, 'palmeires').suggestion, '');
+  for (const bad of ['paulsta 81', 'paulsta 180', 'paulsa', 'avx', 'paulsta blla']) {
+    assert.deepEqual(matchAddresses([avenue], bad), { matches: [], suggestion: '' });
+  }
+});
+
+test('the local address filter runs before city result caps and clears with city scope', async () => {
+  const { setupPortalSearch } = await searchModule();
+  const page = fakePage('[data-portal-finder]', {
+    ...FINDER, '[data-finder-status]': 'p', '[data-finder-results]': 'ul', '[data-finder-head]': 'div',
+    '[data-finder-order]': 'select', '[data-finder-clear]': 'button', '[data-finder-all]': 'button',
+    '[data-address-controls]': 'div', '[data-address-input]': 'input', '[data-address-suggest]': 'button',
+  });
+  const el = (name) => page.el['[data-' + name + ']'];
+  const addresses = Array.from({ length: 205 }, (_, i) => station({
+    i: '00000000-0000-4000-8000-' + String(i).padStart(12, '0'),
+    n: 'Posto ' + String(i).padStart(3, '0'), a: 'Rua Paulista, ' + i + ' · Centro · São Paulo/SP',
+  }));
+  const urls = [];
+  el('address-controls').hidden = true;
+  setupPortalSearch({ document: page.doc, search: '?m=3550308', fetch: jsonFetch({
+    '/dados/busca/rel/indice.json': INDEX,
+    '/dados/busca/rel/m/3550308.json': shard(addresses, { municipio: '3550308' }),
+  }, urls) });
+  await wait();
+  assert.equal(el('address-controls').hidden, false);
+  const change = value => { el('address-input').value = value; el('address-input').dispatch('input'); };
+  change('paulsita 204');
+  assert.equal(el('address-suggest').hidden, false);
+  assert.match(el('address-suggest').textContent, /paulista 204/);
+  assert.equal(el('finder-head').hidden, true);
+  el('address-suggest').dispatch('click');
+  assert.equal(el('address-input').value, 'paulista 204');
+  assert.equal(el('address-suggest').hidden, true);
+  assert.equal(el('finder-results').children.length, 1);
+  assert.match(el('finder-results').children[0].children[1].textContent, /Rua Paulista, 204/);
+  assert.doesNotMatch(el('finder-results').children[0].children[1].textContent, /São Paulo.*São Paulo/);
+  change('Centro');
+  el('finder-all').dispatch('click');
+  assert.equal(el('finder-results').children.length, 100);
+  change('paulista');
+  assert.equal(el('finder-results').children.length, 5);
+  change('paulsita 42');
+  el('finder-scope').children[1].dispatch('click');
+  assert.equal(el('address-input').value, '');
+  assert.equal(el('address-suggest').hidden, true);
+  assert.equal(el('address-controls').hidden, true);
+  assert.deepEqual(urls, ['/dados/busca/rel/indice.json', '/dados/busca/rel/m/3550308.json']);
+});
