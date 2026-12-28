@@ -222,7 +222,7 @@ func (s *RunStore) InsertRunTx(ctx context.Context, db syncapp.DBTX, scope kerne
 	return nil
 }
 
-func runRecord(row q.GetChecklistRunRow, answers []q.ChecklistRunAnswersRow) (app.RunRecord, error) {
+func runHeader(row q.GetChecklistRunRow) (app.RunRecord, error) {
 	at, ok := storedInstant(row.OccurredAt, row.OccurredSubmicro)
 	started, okStarted := runInstant(row.StartedAt)
 	received, okReceived := runInstant(row.ReceivedAt)
@@ -231,7 +231,7 @@ func runRecord(row q.GetChecklistRunRow, answers []q.ChecklistRunAnswersRow) (ap
 	recheck, errRecheck := checklist.ParseOutcome(row.RecheckOutcome)
 	outcome, errOutcome := checklist.ParseOutcome(row.Outcome)
 	if !ok || !okStarted || !okReceived || errContext != nil || errDevice != nil || errRecheck != nil || errOutcome != nil || row.Revision < 1 || row.Revision > app.MaxRunRevision ||
-		(row.Revision == 2) != row.ReleasedAt.Valid || len(answers) < 1 || len(answers) > checklist.MaxItems {
+		(row.Revision == 2) != row.ReleasedAt.Valid {
 		return app.RunRecord{}, app.ErrUnavailable
 	}
 	r := app.RunRecord{ID: row.ID, OperationID: row.OperationID, PayloadDigest: row.PayloadDigest, AssetID: row.AssetID, UnitID: row.UnitID, CostCentreID: row.CostCentreID,
@@ -240,6 +240,24 @@ func runRecord(row q.GetChecklistRunRow, answers []q.ChecklistRunAnswersRow) (ap
 		ServerPolicyRevision: int64(row.ServerPolicyRevision), Revision: row.Revision, StartedAt: started, ReceivedAt: received,
 		Declared:      orgtime.Declaration{OccurredAt: at, EntryZone: row.EntryZone, DeviceOffsetSeconds: row.DeviceOffsetSeconds},
 		DeviceOutcome: device, RecheckOutcome: recheck, Outcome: outcome, Acknowledged: row.Acknowledged, Superseded: row.TemplateSuperseded, Differs: row.OutcomeDiffers}
+	if row.ReleasedAt.Valid {
+		released, ok := runInstant(row.ReleasedAt)
+		if !ok || !checklist.CanonicalID(row.ReleasedBy) {
+			return app.RunRecord{}, app.ErrUnavailable
+		}
+		r.Release = &app.ReleaseView{ActorMembershipID: row.ReleasedBy, RecordedAt: released}
+	}
+	return r, nil
+}
+
+func runRecord(row q.GetChecklistRunRow, answers []q.ChecklistRunAnswersRow) (app.RunRecord, error) {
+	if len(answers) < 1 || len(answers) > checklist.MaxItems {
+		return app.RunRecord{}, app.ErrUnavailable
+	}
+	r, err := runHeader(row)
+	if err != nil {
+		return app.RunRecord{}, err
+	}
 	for i, a := range answers {
 		if a.Position != int32(i+1) {
 			return app.RunRecord{}, app.ErrUnavailable
@@ -251,13 +269,6 @@ func runRecord(row q.GetChecklistRunRow, answers []q.ChecklistRunAnswersRow) (ap
 				r.Critical = append(r.Critical, i+1)
 			}
 		}
-	}
-	if row.ReleasedAt.Valid {
-		released, ok := runInstant(row.ReleasedAt)
-		if !ok || !checklist.CanonicalID(row.ReleasedBy) {
-			return app.RunRecord{}, app.ErrUnavailable
-		}
-		r.Release = &app.ReleaseView{ActorMembershipID: row.ReleasedBy, RecordedAt: released}
 	}
 	return r, nil
 }
@@ -369,6 +380,33 @@ func (s *RunStore) ReadRun(ctx context.Context, scope kernel.OrgScope, actor app
 	return view, nil
 }
 
+// queueRunView shares the record checks with ReadRun. The answer table
+// has unique positive positions per run. A gap makes the maximum exceed
+// the count, just as a mismatch with the expected position fails runRecord.
+func queueRunView(row q.ListChecklistRunQueueRow) (app.RunView, error) {
+	if row.AnswerCount < 1 || row.AnswerCount > checklist.MaxItems || row.LastPosition != row.AnswerCount {
+		return app.RunView{}, app.ErrUnavailable
+	}
+	record, err := runHeader(q.GetChecklistRunRow{
+		ID: row.ID, AssetID: row.AssetID, Context: row.Context, TemplateID: row.TemplateID, TemplateVersion: row.TemplateVersion,
+		PolicyRevision: row.PolicyRevision, ServerPolicyRevision: row.ServerPolicyRevision, StartedAt: row.StartedAt, OccurredAt: row.OccurredAt, OccurredSubmicro: row.OccurredSubmicro,
+		DeviceOutcome: row.DeviceOutcome, RecheckOutcome: row.RecheckOutcome, Outcome: row.Outcome, OutcomeDiffers: row.OutcomeDiffers,
+		TemplateSuperseded: row.TemplateSuperseded, Acknowledged: row.Acknowledged, ReceivedAt: row.ReceivedAt, Revision: row.Revision,
+		ReleasedBy: row.ReleasedBy, ReleasedAt: row.ReleasedAt,
+	})
+	if err != nil {
+		return app.RunView{}, err
+	}
+	v := viewOf(record)
+	for _, position := range row.Issues {
+		v.Issues = append(v.Issues, int(position))
+	}
+	for _, position := range row.Critical {
+		v.Critical = append(v.Critical, int(position))
+	}
+	return v, nil
+}
+
 // ListRuns pages the runs the member reaches (B-BR-EMP-700) in queue order
 // (B-BR-EMP-506); each item is the run read's view.
 func (s *RunStore) ListRuns(ctx context.Context, scope kernel.OrgScope, actor app.IncidentActor, member string, filter app.RunQueueFilter) (app.RunQueuePage, error) {
@@ -387,25 +425,26 @@ func (s *RunStore) ListRuns(ctx context.Context, scope kernel.OrgScope, actor ap
 		params.AfterID, params.AfterGroup = filter.After.RunID, int32(filter.After.Group)
 		params.AfterAt = pgtype.Timestamptz{Time: filter.After.CompletedAt.UTC(), Valid: true}
 	}
-	page := app.RunQueuePage{Items: []app.RunView{}}
+	var page app.RunQueuePage
 	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
 		return access.WithinReach(func() (permissions.Reach, error) { return s.Authority.RunReachTx(ctx, tx, scope, actor, member) }, func(reach permissions.Reach) error {
 			params.ReachAll, params.ReachUnits, params.ReachCostCentres, params.ReachAssets = reach.All, reach.Units, reach.CostCentres, reach.Assets
 			queries := q.New(tx)
-			ids, err := queries.ListChecklistRunQueue(ctx, params)
+			rows, err := queries.ListChecklistRunQueue(ctx, params)
 			if err != nil {
 				return err
 			}
-			more := len(ids) > filter.Limit
+			more := len(rows) > filter.Limit
 			if more {
-				ids = ids[:filter.Limit]
+				rows = rows[:filter.Limit]
 			}
-			for _, id := range ids {
-				r, err := readRun(ctx, queries, org, id)
+			page.Items = make([]app.RunView, 0, len(rows))
+			for _, row := range rows {
+				view, err := queueRunView(row)
 				if err != nil {
 					return err
 				}
-				page.Items = append(page.Items, viewOf(r))
+				page.Items = append(page.Items, view)
 			}
 			if more {
 				next := app.KeyOf(page.Items[len(page.Items)-1])

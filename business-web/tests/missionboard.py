@@ -81,7 +81,7 @@ class Synthetic:
             "/v1/org-access/session/login": {**view, "csrf_token": CSRF},
             "/v1/org-access/session/read": view,
             "/v1/org-access/contexts/list": {"account_id": ACCOUNT, "organizations": [{"id": ORG, "membership_id": MEMBER, "name": "Synthetic organization"}], "next_after_org_id": ""},
-            "/v1/org-access/contexts/read": {"account_id": ACCOUNT, "organization": {"id": ORG, "membership_id": MEMBER, "name": "Synthetic organization"}, "permissions": ["idn.employee.read"], "invitation_grants": [], "invitation_validity_days": 7},
+            "/v1/org-access/contexts/read": {"account_id": ACCOUNT, "organization": {"id": ORG, "membership_id": MEMBER, "name": "Synthetic organization"}, "permissions": ["idn.employee.read", "trip.mission.manage", "fleet.asset.read"], "invitation_grants": [], "invitation_validity_days": 7},
         }
         if path in fixed:
             return 200, fixed[path]

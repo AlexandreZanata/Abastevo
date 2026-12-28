@@ -6,12 +6,14 @@ import (
 	"testing"
 	"time"
 
+	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/maintenance"
 	fleetapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/application"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // EDR-284: the run owner composes only from real ports and has no held path.
@@ -59,5 +61,21 @@ func TestRunStoreIntakeAndBlockSourceRefuseWithoutTransaction(t *testing.T) {
 	}
 	if _, err := s.ReadRun(context.Background(), kernel.OrgScope{}, app.IncidentActor{}, id, id, id); err == nil {
 		t.Fatal("company read without scope")
+	}
+}
+
+// A queue projection must reject the same incomplete sequences as runRecord.
+func TestRunQueueRejectsMissingAndGappedAnswers(t *testing.T) {
+	at := pgtype.Timestamptz{Valid: true, Time: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	row := q.ListChecklistRunQueueRow{Context: "DEPARTURE", Revision: 1, StartedAt: at, OccurredAt: at, ReceivedAt: at,
+		DeviceOutcome: "COMPLETED_OK", RecheckOutcome: "COMPLETED_OK", Outcome: "COMPLETED_OK", AnswerCount: 3, LastPosition: 3}
+	if _, err := queueRunView(row); err != nil {
+		t.Fatal("complete sequence", err)
+	}
+	for _, positions := range [][2]int32{{0, 0}, {2, 3}, {41, 41}} {
+		row.AnswerCount, row.LastPosition = positions[0], positions[1]
+		if _, err := queueRunView(row); !errors.Is(err, app.ErrUnavailable) {
+			t.Fatal("invalid answer positions", positions, err)
+		}
 	}
 }

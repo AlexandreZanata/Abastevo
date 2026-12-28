@@ -20,10 +20,16 @@ const MAX_RESULTS = 40;
 const MIN_SAMPLES_FOR_RATE = 5;
 
 /** Rows that have every typed word, in their original order. */
-export function searchRows<T extends readonly unknown[]>(rows: readonly T[], query: string, textOf: (row: T) => string): T[] {
+export function searchRows<T extends readonly unknown[]>(
+  rows: readonly T[], query: string, textOf: (row: T) => string, index?: WeakMap<T, string>,
+): T[] {
   const words = plain(query).split(/\s+/).filter(Boolean);
   return words.length === 0 ? [] : rows.filter((row) => {
-    const text = plain(textOf(row));
+    let text = index?.get(row);
+    if (text === undefined) {
+      text = plain(textOf(row));
+      index?.set(row, text);
+    }
     return words.every((word) => text.includes(word));
   });
 }
@@ -145,25 +151,33 @@ function setupSearch(root: HTMLElement, doc: Document, strings: RoadStrings): vo
   const url = strings.data[mode ?? ''];
   if (!results || !url) return;
   const label = root.querySelector('label')?.textContent ?? '';
-  const render = <T extends readonly unknown[]>(rows: readonly T[], columns: string[], textOf: (row: T) => string, cells: (row: T) => Cell[]): void => {
-    const found = searchRows(rows, input.value, textOf);
-    results.replaceChildren(...(found.length > 0 ? [resultTable(doc, label, columns, found.slice(0, MAX_RESULTS).map(cells))] : []));
-    report(found.length, input.value.trim() !== '');
-  };
-  const update = async (): Promise<void> => {
+  // Each search has one projection of immutable public rows. Do not retain
+  // queries or redo the table for earlier keystrokes queued during download.
+  const index: WeakMap<readonly unknown[], string> = new WeakMap();
+  let turn = 0;
+  const render = async <T extends readonly unknown[]>(columns: string[], textOf: (row: T) => string, cells: (row: T) => Cell[]): Promise<void> => {
+    const mine = ++turn;
     try {
-      if (mode === 'tolls') {
-        render(await loadList<TollRow[]>(url), strings['tolls'] as string[], (row) => `${row[0]} ${row[2]} ${row[3]} ${row[4]}`, (row) => tollCells(row, strings));
-      } else if (mode === 'oils') {
-        render(await loadList<OilRow[]>(url), strings['oils'] as string[], (row) => `${row[0]} ${row[1]}`, (row) => oilCells(row, strings));
-      } else {
-        render(await loadList<VehicleRow[]>(url), strings['vehicles'] as string[], (row) => row.slice(0, 3).join(' '), (row) => vehicleCells(row, strings));
-      }
+      const rows = await loadList<T[]>(url);
+      if (mine !== turn) return;
+      const found = searchRows(rows, input.value, textOf, index);
+      results.replaceChildren(...(found.length > 0 ? [resultTable(doc, label, columns, found.slice(0, MAX_RESULTS).map(cells))] : []));
+      report(found.length, input.value.trim() !== '');
     } catch {
+      if (mine !== turn) return;
       results.replaceChildren();
       empty.hidden = true;
       say('failed');
     }
+  };
+  const update = (): Promise<void> => {
+    if (mode === 'tolls') {
+      return render<TollRow>(strings['tolls'] as string[], (row) => `${row[0]} ${row[2]} ${row[3]} ${row[4]}`, (row) => tollCells(row, strings));
+    }
+    if (mode === 'oils') {
+      return render<OilRow>(strings['oils'] as string[], (row) => `${row[0]} ${row[1]}`, (row) => oilCells(row, strings));
+    }
+    return render<VehicleRow>(strings['vehicles'] as string[], (row) => row.slice(0, 3).join(' '), (row) => vehicleCells(row, strings));
   };
   input.addEventListener('focus', () => { void loadList(url).catch(() => undefined); }, { once: true });
   input.addEventListener('input', () => { void update(); });

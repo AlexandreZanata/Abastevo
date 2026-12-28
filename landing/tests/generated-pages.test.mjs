@@ -147,3 +147,26 @@ test('E-E-A-T: home Organization links /sobre/ and /politica-editorial/; no pers
     assert.doesNotMatch(visibleText(read(route)), /Alexandre|Zanata/, `${route} names no person (D-SEO-09)`);
   }
 });
+
+test('AI guide has local navigation, reviewed translations and the bounded chat contract', () => {
+  const routes = ['/', '/en/', '/es/'];
+  for (const [i, route] of ['/ia/', '/en/ai/', '/es/ia/'].entries()) {
+    const home = read(routes[i]);
+    for (const area of ['topnav', 'site-nav']) {
+      const nav = home.match(new RegExp('<nav class="' + area + '"[\\s\\S]*?</nav>'))[0];
+      assert.ok(nav.includes('href="' + route + '"'), area + route);
+    }
+    const html = read(route);
+    const main = html.match(/<main[\s\S]*?<\/main>/)[0];
+    for (const key of ['prices.read','budget.prepare','anp_weekly_price','prepare_fuel_budget','fuel_budget_status','2026-07-28','OpenAI Agents','Anthropic','Google Gen AI','S256',
+      'ChatGPT','Gemini CLI','Claude Code','2025-11-25','/mcp','CSV','ANP','1000']) assert.ok(main.includes(key), route + key);
+    assert.equal(main.match(/type="radio"/g).length, 3);
+    assert.doesNotMatch(main, /type="password"|access_token|client_secret|<form/);
+    const toc = main.match(/<nav class="ai-index"[\s\S]*?<\/nav>/)[0];
+    const anchors = [...toc.matchAll(/href="#([^"]+)"/g)];
+    assert.ok(anchors.length >= 5);
+    for (const [,id] of anchors) assert.ok(main.includes('id="' + id + '"'));
+    assert.equal(site.hreflangMembers(route).length, 3);
+    if (i) assert.equal(site.registry.get(route).stale, false);
+  }
+});

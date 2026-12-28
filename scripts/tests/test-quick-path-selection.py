@@ -112,7 +112,7 @@ class QuickPathSelection(unittest.TestCase):
                      'tools/station-prep/src/lib.rs', 'app/src/main/Sample.kt',
                      'maps/engine/src/main/MapEngine.kt',
                      'release/android/channel.json', 'release/android/signing-certificate.pem',
-                     'business-web/src/main.ts', 'developer-web/.gitignore',
+                     'business-web/src/main.ts', 'developer-web/.gitignore', 'chat-web/src/app.js',
                      'developer-web/scripts/build.mjs']:
             with self.subTest(path=path):
                 result = classify(path)

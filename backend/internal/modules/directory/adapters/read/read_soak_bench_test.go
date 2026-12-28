@@ -87,19 +87,17 @@ func loadSoakEditions(tb testing.TB) []soakEdition {
 }
 
 type soakPoint struct {
-	elapsedS        float64
-	readP95         float64
-	readErrs        int
-	importLagMS     float64
-	poolAcquired    int32
-	poolAcquireMS   float64
-	walMiB          float64
-	tableMiB        float64
-	indexMiB        float64
-	deadTup         int64
-	backlog         int64
-	checkpoints     int64
-	autovacuumCount int64
+	elapsedS     float64
+	readP95      float64
+	readErrs     int
+	importLagMS  float64
+	poolAcquired int32
+	walMiB       float64
+	tableMiB     float64
+	indexMiB     float64
+	deadTup      int64
+	backlog      int64
+	checkpoints  int64
 }
 
 // soakLeastSquares returns the per-minute slope of y over x (seconds).

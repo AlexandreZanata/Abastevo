@@ -91,3 +91,22 @@ test('a role that opens nothing with its reach says so on the first screen', () 
   assert.match(reachNotice({ permissions: [], scoped: ['trip.trip.read'] }), /uma parte da empresa/);
   for (const other of [undefined, {}, { permissions: ['audit.event.read'] }]) assert.equal(reachNotice(other), '');
 });
+
+test('a supervisor reads just the permitted pages and never gets a company-wide onboarding claim', async () => {
+  const { overviewSources } = await load('overview');
+  const active = { state: 'ACTIVE' };
+  const scope = (permissions, scoped = [], organization = active) => overviewSources({ organization, permissions, scoped });
+  assert.deepEqual(scope([], ['fleet.asset.read']), { fleet: true, missions: false, invites: false, limited: true });
+  assert.deepEqual(scope(['trip.mission.manage']), { fleet: false, missions: true, invites: false, limited: false });
+  assert.equal(scope(['audit.event.read']), null);
+  assert.equal(scope(['fleet.asset.read'], [], { state: 'ARCHIVED' }), null);
+  const empty = { items: [], nextCursor: '' };
+  const fleet = onboarding(null, empty, null);
+  assert.equal(fleet.active, 0);
+  assert.equal(fleet.accepted, null);
+  assert.equal(fleet.completed, null);
+  assert.equal(fleet.open, null);
+  assert.equal(fleet.target, 'fleet-title');
+  assert.equal(onboarding(empty, empty, empty, true).target, 'missions-title');
+  assert.equal(onboarding(null, null, { ...empty, nextCursor: 'next' }).target, '');
+});

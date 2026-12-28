@@ -74,16 +74,19 @@ type Cache struct {
 }
 
 type entry struct {
-	key     string
-	pattern string
-	header  http.Header
-	body    []byte
-	stored  time.Time
-	expires time.Time
-	writes  uint64
+	key        string
+	pattern    string
+	header     http.Header
+	valueCount int
+	public     bool
+	etag       string
+	body       []byte
+	stored     time.Time
+	expires    time.Time
+	writes     uint64
 }
 
-func (e *entry) size() int { return len(e.body) + len(e.key) + entryOverhead }
+func (e *entry) size() int { return cap(e.body) + len(e.key) + entryOverhead }
 
 // flight is one running miss and the readers who wait for it. Its context
 // ends with the first reader's deadline, or when nobody wants the answer.
@@ -138,8 +141,15 @@ func (c *Cache) Middleware(next http.Handler) http.Handler {
 			c.write(w, r, next)
 			return
 		}
-		key, rule := r.URL.RequestURI(), c.rule(r.URL.Path)
-		if len(key) > maxKeyBytes || !rule.Shared && rule.Lifetime <= 0 || !neutral(r.Header) {
+		// Avoid joining path and query into a second string for private
+		// reads, positions, credentials or already oversized queries.
+		rule := c.rule(r.URL.Path)
+		if !rule.Shared && rule.Lifetime <= 0 || len(r.URL.RawQuery) > maxKeyBytes || !neutral(r.Header) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		key := r.URL.RequestURI()
+		if len(key) > maxKeyBytes {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -328,8 +338,16 @@ func (c *Cache) fill(w http.ResponseWriter, r *http.Request, next http.Handler, 
 		if rctx := chi.RouteContext(r.Context()); rctx != nil {
 			pattern = rctx.RoutePattern()
 		}
+		// recorder.Write already copied the handler's bytes. Retain that
+		// buffer unless incremental writes left too much spare capacity.
+		// The byte budget charges the entire retained backing array.
+		body := rec.body.Bytes()
+		if cap(body)-len(body) > len(body)/4 {
+			body = bytes.Clone(body)
+		}
 		shared.entry = &entry{
-			key: key, pattern: pattern, header: rec.header.Clone(), body: bytes.Clone(rec.body.Bytes()),
+			key: key, pattern: pattern, header: rec.header.Clone(), body: body,
+			valueCount: headerValues(rec.header), public: isPublic(rec.header), etag: rec.header.Get("ETag"),
 			stored: started, expires: started.Add(ttl), writes: writes,
 		}
 		c.put(shared.entry)
@@ -337,7 +355,11 @@ func (c *Cache) fill(w http.ResponseWriter, r *http.Request, next http.Handler, 
 		shared.private = true
 	}
 	c.settle(key, shared)
-	copyHeader(w.Header(), rec.header)
+	if e := shared.entry; e != nil {
+		copyValues(w.Header(), e.header, e.valueCount)
+	} else {
+		copyHeader(w.Header(), rec.header)
+	}
 	if rec.status == http.StatusOK && isPublic(rec.header) && matches(r, rec.header) {
 		w.WriteHeader(http.StatusNotModified)
 		return
@@ -415,12 +437,11 @@ func (c *Cache) replay(w http.ResponseWriter, r *http.Request, e *entry) {
 	if rctx := chi.RouteContext(r.Context()); rctx != nil && e.pattern != "" {
 		rctx.RoutePatterns = append(rctx.RoutePatterns[:0], e.pattern)
 	}
-	copyHeader(w.Header(), e.header)
-	public := isPublic(e.header)
-	if public {
+	copyValues(w.Header(), e.header, e.valueCount)
+	if e.public {
 		w.Header().Set("Age", strconv.Itoa(int(math.Ceil(max(0, c.now().Sub(e.stored).Seconds())))))
 	}
-	if public && matches(r, e.header) {
+	if e.public && e.etag != "" && httpapi.IfNoneMatch(r, e.etag) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
@@ -434,8 +455,29 @@ func matches(r *http.Request, header http.Header) bool {
 }
 
 func copyHeader(dst, src http.Header) {
+	copyValues(dst, src, headerValues(src))
+}
+
+func headerValues(src http.Header) int {
+	count := 0
+	for _, values := range src {
+		count += len(values)
+	}
+	return count
+}
+
+func copyValues(dst, src http.Header, count int) {
+	// Give the reader its own values while keeping existing response
+	// headers. Limit capacity so appending to one cannot change another.
+	storage := make([]string, count)
 	for name, values := range src {
-		dst[name] = append([]string(nil), values...)
+		if len(values) == 0 {
+			dst[name] = nil
+			continue
+		}
+		n := copy(storage, values)
+		dst[name] = storage[:n:n]
+		storage = storage[n:]
 	}
 }
 

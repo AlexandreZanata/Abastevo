@@ -75,7 +75,10 @@ Attachment safety is decided in
 ## B-BR-HELP-05 Capacity
 
 - Attachments travel in parts of 1 MiB, so a weak connection resumes instead
-  of restarting.
+  of restarting. Once a part is authorized and has a transfer slot, size
+  its private buffer from the reservation. Reject a short or long part before
+  it takes a storage slot. Still distinguish a size above 1 MiB (413) from a
+  mismatch within the limit (400), even with no Content-Length.
 - Per account: 20 file reservations per hour, 100 MiB per day, 150 MiB stored
   at any moment, and 40 MiB of reservations still waiting for bytes.
 - All reports together store at most the configured budget (default 5 GiB),

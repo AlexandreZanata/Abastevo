@@ -532,10 +532,13 @@ func (q *Queries) InsertIncidentTransition(ctx context.Context, arg InsertIncide
 }
 
 const listIncidentReports = `-- name: ListIncidentReports :many
-SELECT id::text AS id FROM org_incident_reports
+SELECT id::text AS id,report_type,COALESCE(incident_kind,'')::text AS incident_kind,asset_id::text AS asset_id,
+ COALESCE(trip_id::text,'')::text AS trip_id,description,location,blocks_use,reporter_membership_id::text AS reporter_membership_id,
+ occurred_at,occurred_submicro,received_at,state,revision,updated_at
+FROM org_incident_reports
 WHERE org_id=CAST($1::text AS uuid) AND($2::text='' OR id>CAST(NULLIF($2::text,'') AS uuid))
  AND($3::boolean OR unit_id=ANY($4::text[]::uuid[]) OR cost_centre_id=ANY($5::text[]::uuid[]) OR asset_id=ANY($6::text[]::uuid[]))
-ORDER BY id LIMIT $7::int
+ORDER BY org_incident_reports.id LIMIT $7::int
 `
 
 type ListIncidentReportsParams struct {
@@ -548,9 +551,28 @@ type ListIncidentReportsParams struct {
 	RowLimit         int32    `json:"row_limit"`
 }
 
+type ListIncidentReportsRow struct {
+	ID                   string             `json:"id"`
+	ReportType           string             `json:"report_type"`
+	IncidentKind         string             `json:"incident_kind"`
+	AssetID              string             `json:"asset_id"`
+	TripID               string             `json:"trip_id"`
+	Description          string             `json:"description"`
+	Location             pgtype.Text        `json:"location"`
+	BlocksUse            bool               `json:"blocks_use"`
+	ReporterMembershipID string             `json:"reporter_membership_id"`
+	OccurredAt           pgtype.Timestamptz `json:"occurred_at"`
+	OccurredSubmicro     int16              `json:"occurred_submicro"`
+	ReceivedAt           pgtype.Timestamptz `json:"received_at"`
+	State                string             `json:"state"`
+	Revision             int64              `json:"revision"`
+	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
+}
+
 // Only the reports within the member's reach over the stored report
-// (B-BR-EMP-700).
-func (q *Queries) ListIncidentReports(ctx context.Context, arg ListIncidentReportsParams) ([]string, error) {
+// (B-BR-EMP-700). Both pages include text for domain validation.
+// The management response contains only the summary.
+func (q *Queries) ListIncidentReports(ctx context.Context, arg ListIncidentReportsParams) ([]ListIncidentReportsRow, error) {
 	rows, err := q.db.Query(ctx, listIncidentReports,
 		arg.OrgID,
 		arg.AfterID,
@@ -564,13 +586,29 @@ func (q *Queries) ListIncidentReports(ctx context.Context, arg ListIncidentRepor
 		return nil, err
 	}
 	defer rows.Close()
-	var items []string
+	var items []ListIncidentReportsRow
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var i ListIncidentReportsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ReportType,
+			&i.IncidentKind,
+			&i.AssetID,
+			&i.TripID,
+			&i.Description,
+			&i.Location,
+			&i.BlocksUse,
+			&i.ReporterMembershipID,
+			&i.OccurredAt,
+			&i.OccurredSubmicro,
+			&i.ReceivedAt,
+			&i.State,
+			&i.Revision,
+			&i.UpdatedAt,
+		); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -579,10 +617,13 @@ func (q *Queries) ListIncidentReports(ctx context.Context, arg ListIncidentRepor
 }
 
 const listOwnIncidentReports = `-- name: ListOwnIncidentReports :many
-SELECT id::text AS id FROM org_incident_reports
+SELECT id::text AS id,report_type,COALESCE(incident_kind,'')::text AS incident_kind,asset_id::text AS asset_id,
+ COALESCE(trip_id::text,'')::text AS trip_id,description,location,blocks_use,reporter_membership_id::text AS reporter_membership_id,
+ occurred_at,occurred_submicro,received_at,state,revision,updated_at
+FROM org_incident_reports
 WHERE org_id=CAST($1::text AS uuid) AND reporter_membership_id=CAST($2::text AS uuid)
  AND($3::text='' OR id>CAST(NULLIF($3::text,'') AS uuid))
-ORDER BY id LIMIT $4::int
+ORDER BY org_incident_reports.id LIMIT $4::int
 `
 
 type ListOwnIncidentReportsParams struct {
@@ -592,7 +633,25 @@ type ListOwnIncidentReportsParams struct {
 	RowLimit     int32  `json:"row_limit"`
 }
 
-func (q *Queries) ListOwnIncidentReports(ctx context.Context, arg ListOwnIncidentReportsParams) ([]string, error) {
+type ListOwnIncidentReportsRow struct {
+	ID                   string             `json:"id"`
+	ReportType           string             `json:"report_type"`
+	IncidentKind         string             `json:"incident_kind"`
+	AssetID              string             `json:"asset_id"`
+	TripID               string             `json:"trip_id"`
+	Description          string             `json:"description"`
+	Location             pgtype.Text        `json:"location"`
+	BlocksUse            bool               `json:"blocks_use"`
+	ReporterMembershipID string             `json:"reporter_membership_id"`
+	OccurredAt           pgtype.Timestamptz `json:"occurred_at"`
+	OccurredSubmicro     int16              `json:"occurred_submicro"`
+	ReceivedAt           pgtype.Timestamptz `json:"received_at"`
+	State                string             `json:"state"`
+	Revision             int64              `json:"revision"`
+	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ListOwnIncidentReports(ctx context.Context, arg ListOwnIncidentReportsParams) ([]ListOwnIncidentReportsRow, error) {
 	rows, err := q.db.Query(ctx, listOwnIncidentReports,
 		arg.OrgID,
 		arg.MembershipID,
@@ -603,13 +662,29 @@ func (q *Queries) ListOwnIncidentReports(ctx context.Context, arg ListOwnInciden
 		return nil, err
 	}
 	defer rows.Close()
-	var items []string
+	var items []ListOwnIncidentReportsRow
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var i ListOwnIncidentReportsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ReportType,
+			&i.IncidentKind,
+			&i.AssetID,
+			&i.TripID,
+			&i.Description,
+			&i.Location,
+			&i.BlocksUse,
+			&i.ReporterMembershipID,
+			&i.OccurredAt,
+			&i.OccurredSubmicro,
+			&i.ReceivedAt,
+			&i.State,
+			&i.Revision,
+			&i.UpdatedAt,
+		); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

@@ -254,6 +254,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		return regions.Lookup(ip)
 	}}
+	if err := traffic.ObserveOriginRefusals(metricsReg); err != nil {
+		return err
+	}
 	router.Use(traffic.Measure)
 	router.Use(metrics.Observe(metricsReg, httpRequests, httpSeconds, usageRecorder.Observe))
 	organizationTelemetry, err := orgapi.Observe(metricsReg)

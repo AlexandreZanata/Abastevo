@@ -12,7 +12,7 @@ const GROUPS: Record<string, string[]> = {
   company: ['legal', 'ownership', 'notices', 'connections', 'support', 'subscription', 'data', 'pricewatches', 'agreements'],
 };
 // Offered on the first screen and by the empty search, in this order.
-const QUICK = ['approvals', 'missions', 'running', 'fuels', 'expenses', 'employees'];
+const QUICK = ['approvals', 'missions', 'fleet', 'running', 'vehicles', 'fuels', 'expenses', 'employees', 'maintenance', 'triplist'];
 // Offered on the first screen only to who has none of those (B-BR-EMP-865).
 const ALONE = 'audit';
 // Other words people use for a section.

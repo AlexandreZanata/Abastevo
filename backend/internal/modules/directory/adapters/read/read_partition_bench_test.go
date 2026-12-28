@@ -30,8 +30,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const projectionSpec = "read-projection-v1"
-
 // projectionDDL builds one lab projection with canonical read columns
 // and the same three read indexes (GiST point, city covering,
 // municipality btree) as partitioned indexes.

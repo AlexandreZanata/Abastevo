@@ -10,6 +10,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/metrics"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
@@ -19,8 +20,21 @@ import (
 const OwnerOverviewPath = "/v1/admin/owner-overview"
 
 type Traffic struct {
-	Recorder *application.Recorder
-	Region   func(*http.Request) string
+	Recorder      *application.Recorder
+	Region        func(*http.Request) string
+	originRefused func(string)
+}
+
+// ObserveOriginRefusals installs the private counter before routes capture Traffic.
+func (t *Traffic) ObserveOriginRefusals(reg *metrics.Registry) error {
+	counter, err := reg.Counter("web_origin_refused_total", "Website events refused by the origin check.", "reason")
+	if err != nil {
+		return err
+	}
+	t.originRefused = func(reason string) {
+		_ = counter.Inc(reg, map[string]string{"reason": reason})
+	}
+	return nil
 }
 
 func (t Traffic) state(r *http.Request) string {
@@ -65,9 +79,29 @@ func (t Traffic) Measure(next http.Handler) http.Handler {
 		}
 	})
 }
+
+// Only fixed reasons reach the private counter. An empty reason admits the event.
+func webOriginRefusal(origins []string) string {
+	switch {
+	case len(origins) == 0:
+		return "missing"
+	case len(origins) > 1:
+		return "multiple"
+	case origins[0] == "https://abastevo.com.br":
+		return ""
+	case origins[0] == "null":
+		return "opaque"
+	default:
+		return "other"
+	}
+}
+
 func (t Traffic) Web(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != "https://abastevo.com.br" {
+	if reason := webOriginRefusal(r.Header.Values("Origin")); reason != "" {
+		if t.originRefused != nil {
+			t.originRefused(reason)
+		}
 		w.WriteHeader(403)
 		return
 	}

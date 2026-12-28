@@ -69,16 +69,20 @@
           <p id="page-description"></p>
           <button id="finish-setup" type="button" class="button-primary" hidden>Conferir configuração</button>
           <div id="company-choices"></div>
-          <div id="overview-progress" hidden>
-            <dl id="overview-summary"></dl>
-            <ul id="overview-agenda"></ul>
-            <p id="overview-status" role="status" class="field-help"></p>
-            <div class="state-actions">
-              <button id="overview-next" type="button" class="button-primary" hidden></button>
-              <button id="overview-load" type="button" class="button-primary">Conferir próximos passos</button>
+          <div id="overview-grid">
+            <div id="overview-progress" hidden>
+              <h2 id="overview-title">Resumo da operação</h2>
+              <dl id="overview-summary"></dl>
+              <p id="overview-status" role="status" class="field-help"></p>
+              <h3 id="overview-agenda-title" hidden></h3>
+              <ul id="overview-agenda" aria-labelledby="overview-agenda-title"></ul>
+              <div class="state-actions">
+                <button id="overview-next" type="button" class="button-primary" hidden></button>
+                <button id="overview-load" type="button" class="button-primary">Conferir próximos passos</button>
+              </div>
             </div>
+            <div id="overview-quick" data-find="off" hidden><h2 id="overview-quick-title">Acesso rápido</h2><ul id="overview-shortcuts" class="portal-rows" aria-labelledby="overview-quick-title"></ul></div>
           </div>
-          <div id="overview-quick" data-find="off" hidden><h2 id="overview-quick-title">Mais usados</h2><ul id="overview-shortcuts" class="portal-rows" aria-labelledby="overview-quick-title"></ul></div>
           <div class="state-actions" data-find="off">
             <button id="start-setup" class="button-primary" type="button" hidden>Cadastrar ou retomar empresa</button>
             <button id="retry-button" class="button-quiet" type="button" hidden>Atualizar acessos</button>
@@ -260,19 +264,25 @@
           <fieldset id="fleet-controls" hidden>
             <legend class="sr-only">Gerenciar frota</legend>
             <p id="fleet-mode" class="field-help"></p>
-            <form id="fleet-filter" class="inline-form">
-              <label for="fleet-search">Buscar na frota</label>
-              <input id="fleet-search" type="search" maxlength="80" autocomplete="off" placeholder="Nome, placa ou número de frota">
-              <label for="fleet-state">Situação</label>
-              <select id="fleet-state"><option value="">Todas</option><option value="DRAFT">Rascunhos</option><option value="ACTIVE">Ativos</option><option value="INACTIVE">Inativos</option><option value="DISPOSED">Baixados</option><option value="ARCHIVED">Arquivados</option></select>
-              <button type="submit" class="button-quiet">Filtrar frota</button>
+            <form id="fleet-filter" role="search" aria-label="Frota" class="dispatch-filters">
+              <div><label for="fleet-search">Buscar na frota</label>
+              <input id="fleet-search" type="search" maxlength="80" autocomplete="off" placeholder="Nome, placa ou número de frota"></div>
+              <div><label for="fleet-state">Situação</label>
+              <select id="fleet-state"><option value="">Todas</option><option value="DRAFT">Rascunhos</option><option value="ACTIVE">Ativos</option><option value="INACTIVE">Inativos</option><option value="DISPOSED">Baixados</option><option value="ARCHIVED">Arquivados</option></select></div>
+              <div><label for="fleet-type-filter">Tipo de ativo</label>
+              <select id="fleet-type-filter"><option value="">Todos</option><option value="VEHICLE">Veículos</option><option value="MACHINE">Máquinas</option><option value="IMPLEMENT">Implementos</option></select></div>
+              <button type="submit" class="button-primary">Filtrar frota</button>
             </form>
-            <ul id="fleet-list" class="record-list" aria-label="Frota"></ul>
-            <button id="fleet-more" type="button" class="button-quiet" hidden>Carregar mais veículos</button>
+            <div class="list-tools">
+              <p id="fleet-count" class="field-help" role="status"></p>
+              <button id="fleet-clear" type="button" class="button-quiet" hidden>Limpar filtros</button>
+            </div>
             <div class="state-actions">
               <button id="fleet-new" data-needs="fleet.asset.manage" type="button" class="button-primary" hidden>Cadastrar veículo, máquina ou implemento</button>
               <button id="fleet-unit-add" data-needs="org.structure.manage" type="button" class="button-quiet" hidden>Adicionar unidade</button>
             </div>
+            <ul id="fleet-list" class="portal-rows" aria-label="Frota"></ul>
+            <button id="fleet-more" type="button" class="button-quiet" hidden>Carregar mais veículos</button>
             <form id="fleet-unit-form" autocomplete="off" hidden>
               <h3>Nova unidade</h3>
               <div class="field-grid">
@@ -305,6 +315,8 @@
             <section id="fleet-detail" aria-labelledby="fleet-heading" hidden>
               <div class="section-heading">
                 <h3 id="fleet-heading" tabindex="-1"></h3>
+                <button type="button" class="button-quiet" id="fleet-back">Voltar à lista</button>
+                <button type="button" class="button-quiet" id="fleet-agenda">Ver agenda e reservas</button>
                 <button id="fleet-edit" type="button" class="button-quiet">Editar cadastro</button>
               </div>
               <dl id="fleet-fields" class="record-fields"></dl>
@@ -405,12 +417,9 @@
         </section>
         <section id="mission-board" class="mission-board" aria-labelledby="missions-title" hidden>
           <div class="section-heading"><div><p class="eyebrow">MISSÕES</p><h2 id="missions-title" tabindex="-1">Planejamento e atribuição de missões</h2></div><button id="missions-load" class="button-quiet" type="button">Consultar missões</button></div>
-          <p class="field-help">O quadro mostra somente o que o servidor confirmou. As opções seguem seu acesso atual, e o servidor confere cada operação.</p>
+          <p class="field-help">Consulte as missões para conferir horários, designar condutores e verificar reservas.</p>
           <p id="mission-status" role="status" aria-live="polite" aria-atomic="true"></p>
           <button id="mission-retry" class="button-quiet" type="button" hidden>Tentar novamente</button>
-          <p id="mission-listed-at" class="field-help"></p>
-          <ul id="mission-list" class="record-list" aria-label="Missões"></ul>
-          <button id="missions-next" class="button-quiet" type="button" hidden>Mais missões</button>
           <details id="mission-create" data-needs="trip.mission.manage" hidden><summary>Nova missão</summary>
             <form id="mission-create-form" autocomplete="off">
               <div class="field-grid"><div><label for="mission-title">Título da missão</label><input id="mission-title" maxlength="280" required></div><div><label for="mission-vehicle">Veículo</label><select id="mission-vehicle" required aria-describedby="mission-vehicle-help"></select></div><div><label for="mission-start">Início planejado</label><input id="mission-start" type="datetime-local" required aria-describedby="mission-zone"></div><div><label for="mission-end">Fim planejado</label><input id="mission-end" type="datetime-local" required aria-describedby="mission-zone"></div></div>
@@ -419,8 +428,21 @@
               <button id="mission-create-submit" class="button-primary" type="submit">Criar missão</button>
             </form>
           </details>
+          <p id="mission-listed-at" class="field-help"></p>
+          <form id="mission-filters" class="dispatch-filters" role="search" aria-label="Missões carregadas" autocomplete="off" hidden>
+            <div><label for="mission-search">Título ou veículo</label><input id="mission-search" type="search" maxlength="100" placeholder="Buscar nas missões"></div>
+            <div><label for="mission-filter-state">Situação</label><select id="mission-filter-state"></select></div>
+            <div><label for="mission-day">Dia planejado</label><input id="mission-day" type="date" aria-describedby="mission-listed-at"></div>
+            <div><label for="mission-sort">Ordenar por</label><select id="mission-sort"><option value="">Ordem da lista</option><option value="start">Início planejado</option></select></div>
+          </form>
+          <div class="list-tools">
+            <p id="mission-count" role="status" class="field-help"></p>
+            <button id="mission-clear" class="button-quiet" type="button" hidden>Limpar filtros</button>
+          </div>
+          <ul id="mission-list" class="record-list" aria-label="Missões"></ul>
+          <button id="missions-next" class="button-quiet" type="button" hidden>Mais missões</button>
           <section id="mission-detail" class="employee-detail" aria-labelledby="mission-detail-title" hidden>
-            <div class="section-heading"><h3 id="mission-detail-title" tabindex="-1"></h3><button id="mission-reload" class="button-quiet" type="button">Atualizar missão</button></div>
+            <div class="section-heading"><h3 id="mission-detail-title" tabindex="-1"></h3><button id="mission-back" type="button" class="button-quiet">Voltar à lista</button><button id="mission-reload" class="button-quiet" type="button">Atualizar missão</button></div>
             <dl id="mission-fields" class="record-fields"></dl>
             <p id="mission-read-at" class="field-help"></p>
             <p id="mission-warning" class="setup-notice" hidden></p>

@@ -27,6 +27,7 @@ export interface MissionSource {
   mission(org: string, id: string, signal: AbortSignal): Promise<Mission>;
   assignees(org: string, mission: string, cursor: string, signal: AbortSignal): Promise<Page<Assignee>>;
   assets(org: string, cursor: string, signal: AbortSignal): Promise<Page<BoardAsset>>;
+  fleetSelection(org: string, asset: string, signal: AbortSignal): Promise<BoardAsset | null>;
   costCentres(org: string, cursor: string, signal: AbortSignal): Promise<Page<CostCentre>>;
   availability(org: string, asset: string, signal: AbortSignal): Promise<Availability>;
   reservations(org: string, asset: string, signal: AbortSignal): Promise<Page<Reservation>>;
@@ -120,6 +121,16 @@ export class MissionBoardApi implements MissionSource {
     const raw = page(await this.api.privatePost(this.#path(org, 'fleet/assets/list'), this.#list(cursor, { state: 'ACTIVE' }), signal), parseAsset);
     return { items: raw.items.filter(a => a.state === 'ACTIVE' && a.kind !== 'IMPLEMENT' && isUuid(a.unitId)).map(({ state: _state, ...a }) => a), nextCursor: raw.nextCursor };
   }
+  async fleetSelection(org: string, asset: string, signal: AbortSignal): Promise<BoardAsset | null> {
+    try {
+      const row = parseAsset(await this.api.privatePost(this.#path(org, 'fleet/assets/' + this.#id(asset) + '/read'), {}, signal));
+      if (row.id !== asset || row.state !== 'ACTIVE' || row.kind === 'IMPLEMENT' || !isUuid(row.unitId)) return null;
+      return row;
+    } catch (error) {
+      if (error instanceof ApiError && error.kind === 'denied') return null;
+      throw error;
+    }
+  }
   async costCentres(org: string, cursor: string, signal: AbortSignal): Promise<Page<CostCentre>> {
     return page(await this.api.privatePost(this.#path(org, 'settings/places/list'), this.#list(cursor, { kind: 'COST_CENTRE' }), signal), parseCostCentre);
   }
@@ -172,6 +183,29 @@ export function bookedWindow(mission: Mission, agenda: Agenda | null): Reservati
   return agenda.reservations.find(r => ['REQUESTED', 'CONFIRMED'].includes(r.state) &&
     Date.parse(r.startsAt) === Date.parse(mission.startsAt) && Date.parse(r.endsAt) === Date.parse(mission.endsAt)) ?? null;
 }
+export const openMission = (mission: Mission) => mission.state !== 'CANCELLED' && mission.state !== 'COMPLETED';
+export const byStart = (a: Mission, b: Mission) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id);
+
+interface MissionFilters { text: string; state: string; day: string; sort: string }
+const normalized = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+// Filter only the loaded rows. The board displays and edits times in the browser zone.
+// Midnight at the end of a mission belongs to the following shift.
+export function visibleMissions(rows: Mission[], vehicles: Map<string, string>, filters: MissionFilters): Mission[] {
+  const words = normalized(filters.text.trim()).split(/\s+/).filter(Boolean);
+  const start = new Date(filters.day + 'T00:00:00');
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  const matches = rows.filter(m => {
+    if (filters.state && !(filters.state === 'OPEN' ? openMission(m) : m.state === filters.state)) return false;
+    if (filters.day && !(Date.parse(m.startsAt) < end.getTime() && Date.parse(m.endsAt) > start.getTime())) return false;
+    if (!words.length) return true;
+    const text = normalized(m.title + ' ' + (vehicles.get(m.assetId) ?? ''));
+    return words.every(word => text.includes(word));
+  });
+  return filters.sort === 'start' ? matches.sort(byStart) : matches;
+}
+
 // The label comes only from the server's state and answer (B-BR-EMP-471).
 export function missionStateLabel(m: Mission): string {
   switch (m.state) {
@@ -228,9 +262,8 @@ export class MissionBoardController {
     try { await work(epoch, this.#pending.signal); } catch (error) { this.#fail(error, epoch); }
   }
   #upsert(mission: Mission): Mission[] { const found = this.state.missions.some(m => m.id === mission.id); return found ? this.state.missions.map(m => m.id === mission.id ? mission : m) : [mission, ...this.state.missions]; }
-  async #assets(org: string, epoch: number, signal: AbortSignal): Promise<BoardAsset[] | null> { return this.#all(epoch, cursor => this.source.assets(org, cursor, signal)); }
   // Optional reads: a refusal disables only their picker (EDR-305).
-  async #all<T>(epoch: number, read: (cursor: string) => Promise<Page<T>>): Promise<T[] | null> {
+  async #all<T>(epoch: number, read: (cursor: string) => Promise<Page<T>>, capped?: () => void): Promise<T[] | null> {
     const items: T[] = [];
     let cursor = '';
     try {
@@ -241,25 +274,37 @@ export class MissionBoardController {
         if (!next.nextCursor) return items;
         cursor = next.nextCursor;
       }
+      capped?.();
       return items;
     } catch (error) {
       if (error instanceof ApiError && error.kind === 'denied') return null;
       throw error;
     }
   }
-  async load(): Promise<void> {
+  async load(preferred = ''): Promise<void> {
     if (!this.state.authority) return;
     const org = this.#org();
     await this.#run(async (epoch, signal) => {
       const first = await this.source.missions(org, '', signal);
       if (!this.#current(epoch)) return;
       this.#show({ missions: first.items, cursor: first.nextCursor, listedAt: this.#stamp(), selected: null, readAt: '', assignees: [], assigneeCursor: '', agenda: null, warning: null, conflict: false, stale: false });
-      const assets = await this.#assets(org, epoch, signal);
+      let capped = false;
+      const assets = await this.#all(epoch, cursor => this.source.assets(org, cursor, signal), () => { capped = true; });
+      if (!this.#current(epoch)) return;
+      // A fleet search can reach a vehicle beyond the ten-page picker. Re-read
+      // that one record only, with the same authorization and eligibility rules.
+      if (assets && capped && isUuid(preferred) && !assets.some(a => a.id === preferred)) {
+        const selected = await this.source.fleetSelection(org, preferred, signal);
+        if (selected) assets.unshift(selected);
+      }
       if (!this.#current(epoch)) return;
       const costCentres = await this.#all(epoch, cursor => this.source.costCentres(org, cursor, signal));
       if (!this.#current(epoch)) return;
       this.#retry = null;
-      this.#show({ phase: 'ready', assets, costCentres, message: assets === null ? 'A lista de veículos não está disponível para sua conta; criar missões e trocar veículos fica indisponível.' : '' });
+      const message = assets === null ? 'A lista de veículos não está disponível para sua conta. Criar missões e trocar veículos fica indisponível.' :
+        capped ? 'A lista de veículos é parcial. Para planejar com outro veículo, busque em Veículos e condutores.' : '';
+      const unavailable = preferred && assets && !assets.some(a => a.id === preferred);
+      this.#show({ phase: 'ready', assets, costCentres, message: (unavailable ? 'Não foi possível confirmar o veículo escolhido. ' : '') + message });
     }, true);
   }
   async more(): Promise<void> {

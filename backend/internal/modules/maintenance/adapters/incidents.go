@@ -540,12 +540,14 @@ func (s *IncidentStore) ReadReport(ctx context.Context, scope kernel.OrgScope, a
 	return view, nil
 }
 
-func pageIDs(ids []string, limit int) ([]string, string) {
-	if len(ids) > limit {
-		ids = ids[:limit]
-		return ids, ids[len(ids)-1]
-	}
-	return ids, ""
+// pageSummary reuses the detail read's domain checks without selecting
+// operation, account, employee, enrollment or allocation metadata on lists.
+func pageSummary(row q.ListIncidentReportsRow) (app.ReportSummary, error) {
+	return summaryOf(q.GetIncidentReportRow{
+		ID: row.ID, ReportType: row.ReportType, IncidentKind: row.IncidentKind, AssetID: row.AssetID, TripID: row.TripID,
+		Description: row.Description, Location: row.Location, BlocksUse: row.BlocksUse, ReporterMembershipID: row.ReporterMembershipID,
+		OccurredAt: row.OccurredAt, OccurredSubmicro: row.OccurredSubmicro, ReceivedAt: row.ReceivedAt, State: row.State, Revision: row.Revision, UpdatedAt: row.UpdatedAt,
+	})
 }
 
 // reachTx runs one list between two proofs of the member's reach.
@@ -570,19 +572,19 @@ func (s *IncidentStore) ListReports(ctx context.Context, scope kernel.OrgScope, 
 		return app.ReportPage{}, err
 	}
 	org := scope.OrgID().String()
-	page := app.ReportPage{Items: []app.ReportSummary{}}
+	var page app.ReportPage
 	err := s.reachTx(ctx, scope, actor, member, func(queries *q.Queries, reach permission.Reach) error {
-		ids, err := queries.ListIncidentReports(ctx, q.ListIncidentReportsParams{OrgID: org, AfterID: filter.AfterID, ReachAll: reach.All, ReachUnits: reach.Units, ReachCostCentres: reach.CostCentres, ReachAssets: reach.Assets, RowLimit: int32(filter.Limit + 1)})
+		rows, err := queries.ListIncidentReports(ctx, q.ListIncidentReportsParams{OrgID: org, AfterID: filter.AfterID, ReachAll: reach.All, ReachUnits: reach.Units, ReachCostCentres: reach.CostCentres, ReachAssets: reach.Assets, RowLimit: int32(filter.Limit + 1)})
 		if err != nil {
 			return err
 		}
-		ids, page.NextID = pageIDs(ids, filter.Limit)
-		for _, id := range ids {
-			row, err := queries.GetIncidentReport(ctx, q.GetIncidentReportParams{OrgID: org, ID: id})
-			if err != nil {
-				return err
+		page.Items = make([]app.ReportSummary, 0, min(len(rows), filter.Limit))
+		for i, row := range rows {
+			if i == filter.Limit {
+				page.NextID = rows[i-1].ID
+				break
 			}
-			summary, err := summaryOf(row)
+			summary, err := pageSummary(row)
 			if err != nil {
 				return err
 			}
@@ -602,19 +604,19 @@ func (s *IncidentStore) ListOwnReports(ctx context.Context, scope kernel.OrgScop
 		return app.OwnReportPage{}, err
 	}
 	org := scope.OrgID().String()
-	page := app.OwnReportPage{Items: []app.OwnReport{}}
+	var page app.OwnReportPage
 	err := s.readTx(ctx, scope, actor, member, member, app.IncidentOwn, func(queries *q.Queries) error {
-		ids, err := queries.ListOwnIncidentReports(ctx, q.ListOwnIncidentReportsParams{OrgID: org, MembershipID: member, AfterID: filter.AfterID, RowLimit: int32(filter.Limit + 1)})
+		rows, err := queries.ListOwnIncidentReports(ctx, q.ListOwnIncidentReportsParams{OrgID: org, MembershipID: member, AfterID: filter.AfterID, RowLimit: int32(filter.Limit + 1)})
 		if err != nil {
 			return err
 		}
-		ids, page.NextID = pageIDs(ids, filter.Limit)
-		for _, id := range ids {
-			row, err := queries.GetIncidentReport(ctx, q.GetIncidentReportParams{OrgID: org, ID: id})
-			if err != nil {
-				return err
+		page.Items = make([]app.OwnReport, 0, min(len(rows), filter.Limit))
+		for i, row := range rows {
+			if i == filter.Limit {
+				page.NextID = rows[i-1].ID
+				break
 			}
-			summary, err := summaryOf(row)
+			summary, err := pageSummary(q.ListIncidentReportsRow(row))
 			if err != nil || summary.ReporterMembershipID != member {
 				return app.ErrUnavailable
 			}

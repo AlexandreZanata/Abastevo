@@ -2,7 +2,7 @@ import { ApiError, type CompanyTransport } from './api.js';
 import { EmployeeAccessApi } from './employees.js';
 import { type Asset, FleetApi, PERIODS, STATES } from './fleet.js';
 import { MissionBoardApi } from './missions.js';
-import { isDataMode, isUuid, record } from './model.js';
+import { type Authority, isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, instant, known, positive, validReason } from './reviewqueue.js';
 import { supplierNames, type SupplierName } from './suppliers.js';
@@ -165,6 +165,12 @@ export class Vehicles extends CompanyPanel<State> {
   }
   async open(id: string): Promise<void> {
     if (this.locked || !this.state.items.some(v => v.id === id)) return;
+    await this.run(async (base, signal) => ({ ...await this.#read(base, id, signal), message: '' }));
+  }
+  // A vehicle selected on the fleet page may not be on the current agenda page.
+  // Keep the list cursor intact and read its details under the very same context.
+  async fromFleet(owner: Authority, id: string): Promise<void> {
+    if (this.locked || this.state.authority !== owner || !isUuid(id)) return;
     await this.run(async (base, signal) => ({ ...await this.#read(base, id, signal), message: '' }));
   }
   async next(list: 'steps' | 'bookings' | 'blocks' | 'links'): Promise<void> {

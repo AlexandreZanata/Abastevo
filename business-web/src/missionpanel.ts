@@ -1,6 +1,7 @@
-import { type Authority, partial } from './model.js';
-import { AVAILABILITY } from './format.js';
-import { type BoardState, type Mission, type MissionSource, type MissionState, type LoadKind, MissionBoardController, bookedWindow, missionStateLabel } from './missions.js';
+import { type Authority, may, partial } from './model.js';
+import { missionChip } from './overview.js';
+import { AVAILABILITY, dateTime } from './format.js';
+import { type BoardState, type Mission, type MissionSource, type MissionState, type LoadKind, MissionBoardController, visibleMissions, bookedWindow, missionStateLabel } from './missions.js';
 
 // EMP-TRIP-022 DOM for the mission board (SCR-TRIP-03) and the vehicle agenda
 // list view (SCR-FLEET-06, EDR-306). Every label is fixed pt-BR copy over the
@@ -24,7 +25,7 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
   // The draft is cleared only after the server acknowledged the new mission.
   controller.created = () => { el<HTMLFormElement>('mission-create-form').reset(); };
   const zone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return 'UTC'; } })();
-  const when = (value: string): string => { try { return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value)); } catch { return value; } };
+  const when = dateTime;
   const node = <K extends keyof HTMLElementTagNameMap>(tag: K, value: string): HTMLElementTagNameMap[K] => { const item = doc.createElement(tag); item.textContent = value; return item; };
   const option = (value: string, label: string): HTMLOptionElement => { const item = node('option', label); item.value = value; return item; };
   // Built here because the page document is at its size budget.
@@ -36,11 +37,61 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
   reserveSubmit.id = 'mission-reserve-submit'; reserveSubmit.type = 'submit'; reserveSubmit.className = 'button-quiet';
   booking.append(node('legend', 'Reserva do veículo'), purposeLabel, purpose, reserveHelp, reserveSubmit); reserve.append(booking);
   el('mission-cancel-form').before(reserved, reserve);
-  function assetLabel(state: BoardState, id: string): string {
+  let vehiclesById = new Map<string, string>();
+  function assetLabel(id: string): string {
     if (!id) return 'Sem veículo';
-    const asset = state.assets?.find(a => a.id === id);
-    return asset ? [asset.name, asset.fleetNumber, asset.plate].filter(Boolean).join(' · ') : 'Veículo vinculado (fora da lista de veículos ativos)';
+    return vehiclesById.get(id) ?? 'Veículo vinculado (fora da lista de veículos ativos)';
   }
+  const filters = el<HTMLFormElement>('mission-filters'), search = input('mission-search'), day = input('mission-day');
+  const situation = select('mission-filter-state'), sort = select('mission-sort');
+  for (const [value, label] of Object.entries({
+    '': 'Todas', OPEN: 'Em aberto', DRAFT: 'Rascunho', PLANNED: 'Planejada', ASSIGNED: 'Aguardando resposta',
+    ACCEPTED: 'Aceita', DECLINED: 'Recusada', IN_PROGRESS: 'Em andamento', COMPLETED: 'Concluída', CANCELLED: 'Cancelada',
+  })) situation.append(option(value, label));
+  const list = el('mission-list'), count = el('mission-count');
+  function displayList(state: BoardState) {
+    list.replaceChildren();
+    count.textContent = '';
+    filters.hidden = !state.listedAt;
+    el('mission-clear').hidden = true;
+    if (!state.listedAt) {
+      filters.reset();
+      return;
+    }
+    const matches = visibleMissions(state.missions, vehiclesById, {
+      text: search.value, day: day.value, state: situation.value, sort: sort.value,
+    });
+    el('mission-clear').hidden = !(search.value || day.value || situation.value || sort.value);
+    const more = state.cursor ? ' Use “Mais missões” para incluir a próxima página.' : '';
+    const unit = state.missions.length === 1 ? ' missão carregada.' : ' missões carregadas.';
+    count.textContent = matches.length + ' de ' + state.missions.length + unit + more;
+    if (!matches.length) {
+      const empty = state.missions.length || state.cursor ? 'Nenhum resultado nesta consulta. Ajuste os filtros.' :
+        partial(state.authority, 'trip.mission.manage') ? 'Nenhuma missão no seu alcance.' :
+        state.assets?.length ? 'Nenhuma missão. Abra “Nova missão” para planejar a primeira.' : 'Nenhuma missão nesta consulta.';
+      list.append(node('li', empty));
+    }
+    for (const m of matches) {
+      const item = node('li', ''), open = node('button', 'Abrir missão');
+      open.setAttribute('aria-label', 'Abrir ' + m.title);
+      open.type = 'button';
+      open.className = 'button-quiet';
+      open.onclick = () => { focused = ''; void controller.select(m.id); };
+      if (state.selected?.id === m.id) item.setAttribute('aria-current', 'true');
+      const summary = node('div', '');
+      summary.append(node('strong', m.title), node('p', when(m.startsAt) + ' até ' + when(m.endsAt)),
+        node('p', assetLabel(m.assetId) + ' · Revisão ' + m.revision));
+      item.append(summary, missionChip(doc, m), open);
+      list.append(item);
+    }
+  }
+  filters.onsubmit = event => { event.preventDefault(); displayList(controller.state); };
+  // A text field also fires change on blur. Rebuilding the list then would
+  // remove the pressed button before the browser could dispatch its click.
+  search.oninput = day.oninput = () => displayList(controller.state);
+  situation.onchange = sort.onchange = () => displayList(controller.state);
+  el('mission-clear').onclick = () => { filters.reset(); displayList(controller.state); search.focus(); };
+  el('mission-back').onclick = () => (list.querySelector<HTMLButtonElement>('[aria-current] button') ?? search).focus();
   function personLabel(state: BoardState, id: string): string {
     if (!id) return 'Ninguém designado';
     const person = state.assignees.find(a => a.id === id);
@@ -48,7 +99,7 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
   }
   function fields(state: BoardState, m: Mission): [string, string][] {
     const plan = m.plan, centre = plan?.costCentreId ? state.costCentres?.find(c => c.id === plan.costCentreId) : undefined;
-    const rows: [string, string][] = [['Situação', missionStateLabel(m)], ['Revisão', String(m.revision)], ['Início planejado', when(m.startsAt)], ['Fim planejado', when(m.endsAt)], ['Veículo', assetLabel(state, m.assetId)], ['Pessoa designada', personLabel(state, m.assigneeId)]];
+    const rows: [string, string][] = [['Situação', missionStateLabel(m)], ['Revisão', String(m.revision)], ['Início planejado', when(m.startsAt)], ['Fim planejado', when(m.endsAt)], ['Veículo', assetLabel(m.assetId)], ['Pessoa designada', personLabel(state, m.assigneeId)]];
     if (m.answer === 'DECLINE') rows.push(['Motivo da recusa', m.answerReason || 'Não informado']);
     rows.push(['Destino', plan ? plan.destinationText || 'Unidade da empresa vinculada' : 'Não planejado'], ['Motivo', plan?.reason || 'Não planejado'],
       ['Centro de custo', !plan?.costCentreId ? 'Não informado' : centre ? `${centre.name} (${centre.code})` : 'Centro de custo vinculado'],
@@ -61,7 +112,7 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
     el('mission-agenda').hidden = value === null;
     for (const id of ['agenda-causes', 'agenda-reservations', 'agenda-blocks']) el(id).replaceChildren();
     if (!value) { el('agenda-availability').textContent = ''; el('agenda-note').textContent = ''; return; }
-    el('agenda-title').textContent = `Agenda do veículo — ${assetLabel(state, value.assetId)}`;
+    el('agenda-title').textContent = `Agenda do veículo — ${assetLabel(value.assetId)}`;
     el('agenda-availability').textContent = `Disponibilidade agora: ${AVAILABILITY[value.availability.availability] ?? 'Não confirmada'} (avaliada em ${when(value.availability.evaluatedAt)}).`;
     for (const cause of value.availability.causes) el('agenda-causes').append(node('li', `${CAUSES[cause.kind] ?? 'Outro motivo'}: ${AVAILABILITY[cause.availability] ?? 'Não confirmada'}${cause.from ? ` · de ${when(cause.from)}` : ''}${cause.to ? ` até ${when(cause.to)}` : ''}${cause.reasonKind ? ` · ${BLOCKS[cause.reasonKind] ?? 'Bloqueio'}` : ''}`));
     if (value.reservations.length === 0) el('agenda-reservations').append(node('li', 'Nenhuma reserva registrada.'));
@@ -79,24 +130,13 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
     el('mission-retry').hidden = state.phase !== 'failed' || !controller.retryable;
     el('missions-load').textContent = state.listedAt ? 'Atualizar missões' : 'Consultar missões';
     el('mission-listed-at').textContent = state.listedAt ? `Lista consultada em ${when(state.listedAt)}. Horários no fuso deste navegador (${zone}).` : '';
-    const list = el('mission-list'); list.replaceChildren();
-    if (state.listedAt && state.missions.length === 0) list.append(node('li', 'Nenhuma missão nesta empresa. Crie uma missão para planejar a operação.'));
-    for (const m of state.missions) {
-      const item = node('li', ''), open = node('button', 'Abrir missão');
-      open.setAttribute('aria-label','Abrir ' + m.title);
-      open.type = 'button'; open.className = 'button-quiet'; open.addEventListener('click', () => { void controller.select(m.id); });
-      if (detail?.id === m.id) item.setAttribute('aria-current', 'true');
-      const summary = node('div','');
-      summary.append(node('strong',m.title), node('p',`${when(m.startsAt)} até ${when(m.endsAt)}`),
-        node('p',`${missionStateLabel(m)} · Revisão ${m.revision} · Veículo: ${assetLabel(state, m.assetId)}`));
-      item.append(summary, open);
-      list.append(item);
-    }
+    vehiclesById = new Map(state.assets?.map(a => [a.id, [a.name, a.fleetNumber, a.plate].filter(Boolean).join(' · ')]));
+    displayList(state);
     el('missions-next').hidden = state.cursor === '';
     el('mission-create').hidden = !state.listedAt || state.assets === null || partial(state.authority, 'trip.mission.manage');
     el('mission-zone').textContent = `Informe os horários no fuso deste navegador (${zone}).`;
     const vehicles = select('mission-vehicle'), chosen = vehicles.value; vehicles.replaceChildren(option('', 'Selecione um veículo'));
-    for (const a of state.assets ?? []) vehicles.append(option(a.id, assetLabel(state, a.id)));
+    for (const a of state.assets ?? []) vehicles.append(option(a.id, assetLabel(a.id)));
     vehicles.value = chosen;
     el('mission-detail').hidden = detail === null;
     const values = el('mission-fields'); values.replaceChildren();
@@ -117,7 +157,11 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
         purpose.value = '';
       }
       // Focus moves once per opened mission, after its reads settle.
-      if (!busy && detail.id !== focused) { focused = detail.id; el('mission-detail-title').focus({ preventScroll: true }); }
+      if (!busy && detail.id !== focused) {
+        focused = detail.id;
+        const heading = el('mission-detail-title');
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView({ block: 'start' }); }
       // A new server revision resets the draft; otherwise the choice is kept.
       const centres = select('plan-cost-centre'), centre = changed ? detail.plan?.costCentreId ?? '' : centres.value;
       centres.replaceChildren(option('', 'Sem centro de custo'));
@@ -129,7 +173,7 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
       people.value = state.assignees.some(a => a.id === person) ? person : '';
       el('assignees-next').hidden = state.assigneeCursor === '';
       const swap = select('vehicle-asset'), next = swap.value; swap.replaceChildren(option('', 'Selecione o novo veículo'));
-      for (const a of state.assets ?? []) if (a.id !== detail.assetId) swap.append(option(a.id, assetLabel(state, a.id)));
+      for (const a of state.assets ?? []) if (a.id !== detail.assetId) swap.append(option(a.id, assetLabel(a.id)));
       swap.value = state.assets?.some(a => a.id === next) ? next : '';
       el('mission-plan-form').hidden = !PLAN.includes(detail.state);
       el('mission-assign-form').hidden = !ASSIGN.includes(detail.state);
@@ -139,7 +183,15 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
       reserved.hidden = booked === null || !VEHICLE.includes(detail.state);
       reserved.textContent = booked === null ? '' : booked.state === 'CONFIRMED' ? 'O veículo está reservado para o horário desta missão.' : 'A reserva do veículo para o horário desta missão foi pedida e ainda não foi confirmada.';
       el('mission-cancel-form').hidden = !ASSIGN.includes(detail.state);
-    } else { shown = ''; focused = ''; }
+    } else {
+      shown = focused = '';
+      for (const id of ['mission-detail-title', 'mission-read-at', 'mission-warning', 'assign-employee', 'vehicle-asset', 'plan-cost-centre', 'agenda-title']) el(id).replaceChildren();
+      if (!state.authority) {
+        for (const form of root.querySelectorAll('form')) form.reset();
+        el<HTMLDetailsElement>('mission-create').open = false;
+        purpose.value = '';
+      }
+    }
     agenda(state);
     for (const control of root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button,input,select')) control.disabled = busy || state.authority === null;
     if (state.phase === 'denied' && lastPhase !== 'denied') el('missions-title').focus({ preventScroll: true });
@@ -211,7 +263,7 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
       }
       const owner = controller.state.authority;
       if (!owner) return;
-      await controller.load();
+      await controller.load(id);
       if (controller.state.authority !== owner) return;
       if (controller.state.phase !== 'ready' || !controller.state.assets?.some(a => a.id === id)) {
         el('missions-title').focus();
@@ -222,7 +274,7 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
       input('mission-title').focus();
     },
     select(authority?: Authority): void {
-      if (!authority) { clear(); return; }
+      if (!authority || !may(authority, 'trip.mission.manage')) { clear(); return; }
       const next = JSON.stringify(authority);
       if (identity === next) return;
       clear(); identity = next; controller.open(authority);

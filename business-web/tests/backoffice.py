@@ -817,6 +817,12 @@ def factor(origin, dsn, key):
         with psycopg.connect(dsn) as db:
             return db.execute("SELECT confirmed_at IS NOT NULL FROM admin_second_factors").fetchall()
 
+    def logout(page):
+        with page.expect_response(lambda answer: answer.url == admin + "/v1/admin/session" and answer.request.method == "DELETE") as session:
+            page.locator("#logout-button").click()
+        assert session.value.status == 204
+        expect(page.locator("#view-login")).to_be_visible()
+
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         owner, other = [browser.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 1000}, locale="pt-BR",
@@ -848,8 +854,7 @@ def factor(origin, dsn, key):
         expect(other.locator("#view-login")).to_be_visible()
         print("PASS: the owner keeps the recovery codes, activates the factor, and the other session ends")
 
-        owner.locator("#logout-button").click()
-        expect(owner.locator("#view-login")).to_be_visible()
+        logout(owner)
         send_key(owner, admin, key)
         expect(owner.locator("#login-error")).to_contain_text("Informe o código")
         viewports(owner, "login-code")
@@ -860,7 +865,7 @@ def factor(origin, dsn, key):
         send_code(owner, right[:3] + " " + right[3:])
         expect(owner.locator("#view-overview")).to_be_visible()
         assert owner.locator("#admin-key").input_value() == ""
-        owner.locator("#logout-button").click()
+        logout(owner)
         send_key(owner, admin, key)
         send_code(owner, right)
         expect(owner.locator("#login-error")).to_contain_text("Código recusado")

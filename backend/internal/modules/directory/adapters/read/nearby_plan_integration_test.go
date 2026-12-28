@@ -66,7 +66,12 @@ func TestNearbyCursorPageMeasuresOnlyItsNeighbourhood(t *testing.T) {
 		if err := json.Unmarshal(raw, &plan); err != nil {
 			t.Fatal(err)
 		}
-		if rows := plan[0].Plan.sorted(); rows < 21 || rows > 60 {
+		// The root returns the candidates measured by the reader. A SQL
+		// sort would measure and order the same candidates a second time.
+		if rows := plan[0].Plan.sorted(); rows != 0 {
+			t.Errorf("page %d: PostgreSQL sorted %.0f candidates already ranked by the reader", page, rows)
+		}
+		if rows := plan[0].Plan.Rows; rows < 21 || rows > 60 {
 			t.Fatalf("page %d measured %.0f stations for a page of 20", page, rows)
 		}
 		filter, err = application.ValidateNearby(filter.Lat, filter.Lon, filter.RadiusM, filter.Limit, next)

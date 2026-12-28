@@ -9,12 +9,12 @@ import (
 	"io"
 	"math/rand/v2"
 	"net"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	application "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/application"
@@ -285,7 +285,9 @@ func TestNearbyIndexAnswersWhileItIsReplaced(t *testing.T) {
 func TestNearbyIndexLoadsAsSoonAsTheDatabaseAnswers(t *testing.T) {
 	pool := freshPool(t)
 	seedDirectory(t, pool)
-	target := net.JoinHostPort(pool.Config().ConnConfig.Host, strconv.Itoa(int(pool.Config().ConnConfig.Port)))
+	// The proxy listens on loopback. Its upstream can be TCP or a local socket.
+	upstream := pool.Config().ConnConfig
+	network, target := pgconn.NetworkAddress(upstream.Host, upstream.Port)
 	reserved, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -321,7 +323,7 @@ func TestNearbyIndexLoadsAsSoonAsTheDatabaseAnswers(t *testing.T) {
 			if err != nil {
 				return
 			}
-			server, err := net.Dial("tcp", target)
+			server, err := net.Dial(network, target)
 			if err != nil {
 				client.Close()
 				continue

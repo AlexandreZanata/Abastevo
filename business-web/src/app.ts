@@ -66,7 +66,7 @@ const COPY: Partial<Record<Phase, [string, string]>> = {
   loading: ['Carregando seu espaço', 'Verificando seu acesso. Aguarde um instante.'],
   choose: ['Escolha sua empresa', 'Abra uma empresa para consultar os dados e as ações permitidas para sua conta.'],
   empty: ['Nenhuma empresa por aqui ainda', 'Solicite acesso ao piloto gratuito ou retome um cadastro para conferir a aprovação. Se recebeu um convite, aceite pelo aplicativo.'],
-  ready: ['Visão geral da operação', 'Consulte a equipe, prepare a frota e acompanhe as missões da empresa.'],
+  ready: ['Visão geral da operação', 'Acompanhe o trabalho da equipe e abra as tarefas da sua rotina.'],
   denied: ['Acesso não disponível', 'Não foi possível confirmar seu acesso a esta empresa. Volte ao início ou atualize seus acessos.'],
   unavailable: ['Suas empresas estão indisponíveis', 'Não foi possível carregar seus acessos agora. Tente novamente em instantes.'],
   'signing-out': ['Encerrando sua sessão', 'Aguarde um instante.'],
@@ -98,7 +98,8 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const panel = api ? mountEmployeeAccess(doc, browser, new EmployeeAccessApi(api), message => controller.reset(message)) : null;
   const roles = api ? mountRolePanel(doc, browser, api, message => controller.reset(message)) : null;
   const delegations = api ? mountDelegations(doc, browser, api, message => controller.reset(message)) : null;
-  const fleet = api ? mountFleet(doc, browser, api, message => controller.reset(message), id => { sections.open('missions-title'); void missions?.planFor(id); }) : null;
+  const fleet = api ? mountFleet(doc, browser, api, message => controller.reset(message), id => { sections.open('missions-title'); void missions?.planFor(id); },
+    (owner, id) => { sections.open('vehicles-title'); void vehicles?.fromFleet(owner, id); }) : null;
   const missions = api ? mountMissionBoard(doc, browser, new MissionBoardApi(api), message => controller.reset(message)) : null;
   const trips = api ? mountTripReviews(doc, browser, api, message => controller.reset(message), trip => { sections.open('ops-title'); void ops?.showTrack(trip); }) : null;
   const running = api ? mountOpenTrips(doc, browser, api, message => controller.reset(message)) : null;

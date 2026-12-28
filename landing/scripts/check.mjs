@@ -57,6 +57,7 @@ export function checkDist(options = {}) {
   const distDir = options.distDir || path.join(root, 'dist');
   const origin = (options.origin || 'https://abastevo.com.br').replace(/\/$/, '');
   const localeRegistry = loadLocales(root);
+  const defaultLanguage = localeRegistry.locales.find((locale) => locale.code === localeRegistry.default).hreflang;
   const localePrefixes = localeRegistry.locales
     .filter((locale) => locale.prefix !== '')
     .map((locale) => ({ prefix: locale.prefix, htmlLang: locale.htmlLang }));
@@ -412,7 +413,9 @@ export function checkDist(options = {}) {
         errors.push(`${route} hreflang x-default (${xd}) must match a group link`);
       }
       const xdRoute = xd.startsWith(`${origin}/`) ? xd.slice(origin.length) : xd;
-      if (/^\/[a-z]{2}(?:\/|$)/.test(xdRoute)) {
+      // Two-letter slugs such as /ia/ are pages unless registered as locale prefixes.
+      if (localePrefixes.some(({ prefix }) => xdRoute === prefix || xdRoute.startsWith(`${prefix}/`))
+          || !links.some((link) => link.hreflang === defaultLanguage && link.href === xd)) {
         errors.push(`${route} hreflang x-default (${xd}) must point to the unprefixed default locale`);
       }
     }

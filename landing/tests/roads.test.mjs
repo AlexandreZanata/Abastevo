@@ -405,6 +405,69 @@ test('B-BR-ROAD-06 freight only shares identical pending reads and uses the late
   assert.equal(result.children[1].textContent, lib.moneyText(402000, ','), 'late results are ignored');
 });
 
+test('B-BR-ROAD-11 search prepares public rows once and renders only the latest pending input', async t => {
+  let attempts = 0, preparations = 0, paints = 0;
+  const row = ['Óleo', 'Example', 20, 1, 2026];
+  Object.defineProperty(row, 0, { get() { preparations++; return 'Óleo'; } });
+  t.mock.method(globalThis, 'fetch', async () => ++attempts === 1
+    ? new Response(null, { status: 503 })
+    : { ok: true, json: () => [row] });
+  const input = roadElement(), status = roadElement(), empty = roadElement();
+  const elements = { input, '[data-road-status]': status, '[data-road-empty]': empty, '[data-road-results]': { replaceChildren() { paints++; } } };
+  const root = { dataset: { roadSearch: 'oils' }, querySelector: selector => elements[selector] };
+  pages.setupRoadPage({
+    getElementById: () => ({ textContent: JSON.stringify({ decimal: ',', data: { oils: '/test-oils.json' }, search: { failed: 'Failed' } }) }),
+    querySelector: () => ({ querySelectorAll: () => [root] }),
+  });
+  const type = value => { input.value = value; input.dispatchEvent(new Event('input')); };
+  type('x');
+  await settle();
+  assert.equal(status.textContent, 'Failed');
+  type('o');
+  type('xyz');
+  await settle();
+  assert.equal(empty.hidden, false);
+  assert.equal(paints, 2, 'one failure then only the current result');
+  type('zz');
+  await settle();
+  type('');
+  await settle();
+  assert.equal(empty.hidden, true);
+  assert.equal(preparations, 1, 'public label prepared only once across keystrokes');
+  assert.equal(attempts, 2);
+});
+
+test('B-BR-ROAD-07 the car picker prepares only complete versions once and retries after failed focus', async t => {
+  let attempts = 0, preparations = 0;
+  const row = ['Ágil', 'Flex', '1.0', 'FLEX', 93, 110, 134, 150, 'agil'];
+  const incomplete = [...row];
+  incomplete[6] = null;
+  Object.defineProperty(row, 4, { get() { preparations++; return 93; } });
+  t.mock.method(globalThis, 'fetch', async () => ++attempts === 1
+    ? new Response(null, { status: 503 })
+    : { ok: true, json: () => [incomplete, row] });
+  const input = roadElement(), list = roadElement();
+  const elements = { 'input[role="combobox"]': input, '[role="listbox"]': list, select: roadElement(), '[data-road-result]': roadElement() };
+  const picker = {
+    closest: () => ({ querySelector: selector => selector.startsWith('form') ? {} : null }),
+    ownerDocument: { createElement: roadElement }, querySelector: selector => elements[selector],
+  };
+  rules.setupRoadTools({
+    getElementById: () => ({ textContent: JSON.stringify({ decimal: ',', data: { vehicles: '/test-cars.json' } }) }),
+    querySelectorAll: selector => selector === '[data-road-car]' ? [picker] : [],
+  });
+  input.dispatchEvent(new Event('focus'));
+  await settle();
+  for (const value of ['ag', 'agil', 'agil flex']) {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    assert.deepEqual(list.children.map(option => option.textContent), ['Ágil Flex']);
+  }
+  assert.equal(attempts, 2);
+  assert.equal(preparations, 1);
+});
+
 test('B-BR-ROAD-03 city search prepares the list once and shares only the pending outbound leg', async t => {
   const calls = [];
   let catalogs = 0, preparations = 0;

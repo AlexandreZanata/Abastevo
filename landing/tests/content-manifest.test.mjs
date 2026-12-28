@@ -98,13 +98,13 @@ test('the shipped content manifest and Markdown sources validate', () => {
   // Each locale ships editorial, legal and tutorial pages alongside its calculators.
   for (const code of ['en', 'es']) {
     const localized = count([...site.registry.values()].filter((e) => e.locale === code && !e.hub));
-    assert.deepEqual(localized, { 'tutorial-hub': 1, tutorial: 32, guide: 13, tool: 6, page: code === 'en' ? 6 : 5, road: 7, 'road-area': site.roads.states.length }, `${code} translations`);
+    assert.deepEqual(localized, { 'tutorial-hub': 1, tutorial: 32, guide: 13, tool: 6, page: code === 'en' ? 7 : 6, road: 7, 'road-area': site.roads.states.length }, `${code} translations`);
   }
   assert.equal(kinds.tool, 6);
   assert.equal(kinds.road, 7);
   // One toll page per state and, in Portuguese only, one page per car brand.
   assert.equal(kinds['road-area'], site.roads.states.length + site.roads.brands.length);
-  assert.equal(kinds.page, 2);
+  assert.equal(kinds.page, 3);
   assert.equal(kinds.category, 5);
   assert.equal(kinds['html-guide'], 3);
   assert.ok(kinds.guide >= 10);

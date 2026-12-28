@@ -1,0 +1,160 @@
+# Chat connections
+
+## Rules
+
+- **B-BR-CHAT-01.** A separate, opt-in web portal grants a named, preconfigured
+  public OAuth client at most ten minutes of access. The account holder signs
+  in on Abastevo, sees the destination and scopes and explicitly consents.
+  No AI API key, dynamic registration, refresh, organization access, account
+  identifier or general-purpose API proxy. Refuse incomplete configuration.
+- **B-BR-CHAT-02.** Reuse key login, active web session checks and the frozen
+  request signature profile. Keep all credentials out of storage on the web.
+  Bind the browser key at login, spend each challenge and authorization code
+  once, and recheck the underlying account and family. Bind grants to the
+  exact client, callback, resource and S256 verifier. Revocation removes
+  queued work and blocks later use, including concurrent retries.
+- **B-BR-CHAT-03.** A read returns only the latest published weekly ANP sample
+  for one state and liquid fuel, with survey dates and observation count.
+  Use the official ranking policy. No community data or live-price claim.
+  Preparing a monthly fuel budget requires an additional permission. Use the
+  unrounded mean, round the final BRL amount half up to cents and freeze the
+  preview for the owner. Only their separately signed confirmation produces
+  the CSV, once. A denial produces no file. No payment or publication.
+- **B-BR-CHAT-04.** Keep pending work and hashed grants in bounded volatile
+  memory. One instance only. Restart disconnects everyone. Audit fixed events
+  and outcomes without arguments, credentials, account or network identifiers.
+
+## What a user can do
+
+The public guide at `/ia/` (also `/en/ai/` and `/es/ia/`) works without
+JavaScript. Its example prices are fictional. The separate Portuguese portal
+requires JavaScript, Web Crypto, a secure origin and an Abastevo account key.
+There is no public service address in this release.
+
+1. Open the operator's trusted portal. Sign in there only. Under **Conectar
+   um chat**, copy the MCP URL and the registered public client ID.
+2. Configure the client for Streamable HTTP with OAuth. Check the client's
+   name and callback before allowing access. Leave the additional checkbox
+   clear for reads. Deny an unexpected request.
+3. Ask for the most recent weekly regular gasoline survey in SP, with dates
+   and sample size. For a budget, request both scopes before consent, check
+   the extra box and ask for a monthly estimate for 80 litres.
+4. Open **Orçamentos** in a separate tab, signing in again with the same
+   account if necessary. Refresh the list. Review the client, survey,
+   volume and amount. Reject or confirm and download the CSV. A lost download
+   cannot be replayed. There is no upload, payment or change to a fuel price.
+5. Ask the chat to check that budget using its receipt. It may see your
+   decision while the connection is valid. A different grant cannot look up
+   the receipt, even when it belongs to the same account.
+6. Choose **Revogar acesso** under **Conexões** to disconnect. Closing a tab
+   or signing out of a different session does not revoke a connection.
+   Revocation cannot recall an existing file or a provider's conversation.
+
+## Local verification
+
+Use an isolated, disposable loopback PostGIS database only. Set
+`ANPFUEL_TEST_DATABASE_URL` privately as for backend integration tests.
+The browser cases require Python Playwright and Chromium. Set
+`CHAT_CHROMIUM` to a local browser executable if needed and optionally
+`CHAT_SCREENSHOTS` to a directory outside the checkout.
+
+```sh
+npm --prefix chat-web run build
+npm --prefix chat-web test
+npm --prefix chat-web/tests/sdk ci --ignore-scripts
+npm --prefix chat-web/tests/sdk audit
+(cd backend && CHAT_SDK=1 go test -race -tags=integration,chatbrowser -count=1 ./cmd/chatconnect ./internal/modules/chat/...)
+npm --prefix landing ci
+npm --prefix landing run build
+npm --prefix landing run check
+python3 landing/tests/ai_browser.py
+```
+
+The integration suite creates synthetic accounts and a weekly sample, starts
+the handler over ephemeral loopback TLS and intercepts the callback in a test
+browser. No AI account, provider app, shared secret or paid AI API is needed.
+The [wire contract](../../contracts/chat-connect.md) is deliberately narrow.
+The [interop suite](../../chat-web/tests/sdk/clients.mjs) enables a second
+pass with `CHAT_SDK=1`. Its test-only npm lockfile pins the TypeScript clients
+and adapters below. They provide independent protocol implementations and
+real tool invocation. No SDK is included in the portal or Go executable.
+Use Node 26, install with lifecycle scripts disabled, run the dependency audit
+and keep the packages out of the served directory. The child process receives
+only PATH and the ephemeral test CA. It uses in-memory OAuth state, a static
+public client and an origin-restricted fetch. It has no model credentials.
+
+| Local software | License | Behavior covered |
+|---|---|---|
+| [MCP TypeScript client](https://ts.sdk.modelcontextprotocol.io/v2/clients/connect) 2.6.0 | Apache-2.0 | Discovery, OAuth code + PKCE, consent in Chromium, 2026 metadata and receipt checks |
+| MCP SDK 1.32.3 | MIT | Legacy initialization, listing and tool transport on the same grant |
+| [OpenAI Agents Core](https://openai.github.io/openai-agents-js/guides/mcp/) 0.25.0 | MIT | Streamable HTTP server adapter, price, 40-litre estimate, status after download |
+| [Anthropic SDK](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) 1.25.0 | Apache-2.0 | Runnable MCP tools, price, 80-litre estimate, status after rejection |
+| [Google Gen AI](https://googleapis.github.io/js-genai/) 3.12.0 | Apache-2.0 | MCP tool declarations and calls, price, 120-litre estimate, status after download |
+
+Only the MCP client handles OAuth in this test. The three adapters consume
+that grant locally. No provider managed the redirect, logged in a user or
+selected a tool through model inference. Check the exact protocol version,
+public client configuration, scopes, resource parameter, callback and workspace
+policies before any provider trial. Provider plans or approvals may apply.
+
+| Client | What to check against its documentation |
+|---|---|
+| [ChatGPT](https://developers.openai.com/plugins/build/auth) | Preconfigured OAuth client, public token exchange, actual redirect URL and tool discovery with an authentication challenge |
+| [Claude Code](https://code.claude.com/docs/en/mcp) | Remote HTTP transport and a registered client with a fixed callback port. Web Claude is a separate client. |
+| [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) | OAuth configuration and exact callback. Compatibility with the Gemini app is undetermined. |
+
+## Operator boundary
+
+`backend/cmd/chatconnect` is absent from deployment manifests. A private lab
+instance needs all the following settings. Keep database credentials outside
+the repository, command history, URLs shown to users and all client settings.
+
+| Variable | Requirement |
+|---|---|
+| `ABASTEVO_CHAT_ENABLED` | Explicit `true` |
+| `ANPFUEL_PRICE_RANKING_ENABLED` | Explicit `true` for the official ranking feature |
+| `ABASTEVO_CHAT_ORIGIN` | Dedicated HTTPS origin, including any port, without a path or trailing slash |
+| `ABASTEVO_CHAT_PORTAL` | Absolute path to the built `chat-web/dist` with only trusted immutable assets |
+| `ABASTEVO_CHAT_DATABASE_URL` | Dedicated server-only connection to a migrated disposable database with just the account, web session and official reader privileges needed |
+| `ABASTEVO_CHAT_REGISTRY` | JSON public client allowlist, for example `{"clients":[{"client_id":"demo","name":"Chat de teste","redirect_uri":"https://client.invalid/callback"}]}` |
+
+After setting these privately, run `go run ./cmd/chatconnect` from `backend/`.
+Use a single isolated host and a local HTTPS terminator forwarding only the
+dedicated origin to `127.0.0.1:8787`. Preserve Host. Enforce TLS, reject unknown
+hosts and cross-origin traffic, cap request rates and sizes and disable caches,
+request tracing, access URL, header and body logs at every hop. Do not share
+this origin with unrelated scripts or products. Keep the listener inaccessible
+to untrusted local processes. The process caps concurrent posts at eight,
+posts at 600 per minute and login attempts at 20 per minute in addition to
+account policy. These shared limits can be exhausted by another client.
+
+Authentication uses the existing account key login and fresh web family
+(`company_web`). No company role or organization is selected. The token
+returned by account login stays inside the adapter and is discarded after
+verification. Standard account and session records follow account retention.
+The portal has no persistent credential storage. Signed decisions and MCP
+operations check current account and session status. Grants, pending budgets
+and anti-replay records expire in memory and are swept on use. A restart
+invalidates them. The audit records fixed event types and outcomes only.
+
+Before public availability, require an independent OAuth and origin security
+review, deployment and privacy review, provider-specific interoperability
+tests and an operator decision about storage and failover. The current
+single-process locks do not coordinate replicas. A future app can open
+the trusted portal in the system browser. Native management would need its
+own reviewed signed-session binding and the same owner confirmation rules.
+
+## Interoperability rules
+
+- **B-BR-CHAT-05.** Support both the 2025-11-25 initialization handshake
+  and the 2026-07-28 stateless discovery flow. Reject inconsistent HTTP
+  metadata before invoking tools. Keep OAuth required on both paths. The
+  requested budget scope must be available to a standard SDK during initial
+  discovery, with the actual choice left to the owner and off by default.
+- **B-BR-CHAT-06.** Only the originating grant can check a budget's status
+  using an opaque receipt. A receipt cannot approve, reject or retrieve a
+  file. Review decisions are final. Include a human-readable BRL amount
+  alongside the exact survey data so clients need no floating point math.
+- **B-BR-CHAT-07.** The web panel identifies registered clients, lets the
+  user copy public settings individually, shows the remaining lifetime and
+  makes failures recoverable without resubmitting a decision automatically.
