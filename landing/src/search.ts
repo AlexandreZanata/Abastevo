@@ -1370,11 +1370,103 @@ function setupPostShare(doc: Document, target: ShareTarget | undefined): void {
   });
 }
 
+// B-BR-SEO-72. Work in cents for budgets and thousandths for litre prices.
+// No form, storage or request is involved in this comparison.
+export function budgetCents(text: string): number | null {
+  const match = /^(\d+)(?:[,.](\d{1,2}))?$/.exec(text.trim());
+  if (!match) return null;
+  const cents = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+  return cents > 0 && Number.isSafeInteger(cents * 10) ? cents : null;
+}
+
+export function budgetForLitres(prices: readonly number[], litres: number, cents: number) {
+  const limit = Math.floor(cents * 10 / litres);
+  let count = 0;
+  while (count < prices.length && prices[count] <= limit) count++;
+  return { limit, count };
+}
+
+function setupFuelBudget(doc: Document): void {
+  const root = doc.querySelector<HTMLElement>('[data-fuel-budget]');
+  if (!root) return;
+  const prices = (root.dataset.fuelBudget ?? '').split(',').map(Number);
+  const n = prices.length;
+  const sum = prices.reduce((a, b) => a + b, 0);
+  if (n < 10 || !Number.isSafeInteger(2 * sum + n) ||
+      prices.some((price, i) => price <= 0 || !Number.isSafeInteger(price) ||
+        !Number.isSafeInteger(price * 1000 + 9) || (i > 0 && price < prices[i - 1]))) return;
+  const mean = Math.floor((2 * sum + n) / (2 * n));
+  const limit = prices[n - 1 - Math.floor(n / 10)];
+  const guide = doc.querySelector<HTMLElement>('[data-budget-guide]');
+  const controls = root.querySelector<HTMLElement>('[data-budget-controls]');
+  const litresInput = root.querySelector<HTMLInputElement>('[data-litres]');
+  const amountInput = root.querySelector<HTMLInputElement>('[data-amount]');
+  const examples = root.querySelector<HTMLElement>('[data-budget-examples]');
+  const result = root.querySelector<HTMLElement>('[data-budget-check]');
+  const error = root.querySelector<HTMLElement>('[data-budget-error]');
+  const volume = root.querySelector<HTMLElement>('[data-volume]');
+  const meanCost = root.querySelector<HTMLElement>('[data-mean-cost]');
+  const meanCount = root.querySelector<HTMLElement>('[data-mean-count]');
+  const limitCost = root.querySelector<HTMLElement>('[data-limit-cost]');
+  const limitCount = root.querySelector<HTMLElement>('[data-limit-count]');
+  if (!controls || !litresInput || !amountInput || !examples || !result || !error ||
+      !volume || !meanCost || !meanCount || !limitCost || !limitCount) return;
+
+  const coverage = (count: number): string => `${count} de ${n} postos`;
+  const update = (): void => {
+    const value = litresInput.value.trim();
+    const litres = Number(value);
+    const validVolume = /^\d+$/.test(value) && litres >= 1 && litres <= 1000;
+    const amount = amountInput.value.trim();
+    const cents = budgetCents(amount);
+    const invalidAmount = amount !== '' && cents === null;
+    litresInput.setAttribute('aria-invalid', String(!validVolume));
+    amountInput.setAttribute('aria-invalid', String(invalidAmount));
+    error.textContent = !validVolume ? 'Informe de 1 a 1.000 litros inteiros.'
+      : invalidAmount ? 'Informe um valor positivo sem separador de milhar, como 250,50.' : '';
+    error.hidden = !error.textContent;
+    result.textContent = '';
+    result.hidden = true;
+    if (guide) {
+      guide.hidden = true;
+      guide.textContent = '';
+    }
+    examples.hidden = !validVolume;
+    if (!validVolume) return;
+    volume.textContent = litres + ' L';
+    const show = (price: number, cost: HTMLElement, count: HTMLElement): void => {
+      // A cent can also cover the next price for small volumes.
+      const needed = Math.ceil(price * litres / 10);
+      cost.textContent = formatMilliBRL(needed * 10).slice(0, -1);
+      count.textContent = coverage(budgetForLitres(prices, litres, needed).count);
+    };
+    show(mean, meanCost, meanCount);
+    show(limit, limitCost, limitCount);
+    if (cents !== null) {
+      const fit = budgetForLitres(prices, litres, cents);
+      const threshold = formatMilliBRL(fit.limit) + '/L';
+      result.textContent = `Para ${litres} L, seu orçamento cobria ${coverage(fit.count)} da amostra, até ${threshold}.`;
+      if (guide) {
+        guide.textContent = fit.count === 0
+          ? `Nenhum preço da pesquisa cabia no orçamento para ${litres} L. Seu limite era ${threshold}.`
+          : `Para ${litres} L, os preços de até ${threshold} cabiam no seu orçamento.`;
+        guide.hidden = false;
+      }
+      result.hidden = false;
+    }
+  };
+  litresInput.addEventListener('input', update);
+  amountInput.addEventListener('input', update);
+  update();
+  controls.hidden = false;
+}
+
 export function setupPortalChrome(runtime: SearchRuntime = {}): void {
   const doc = runtime.document ?? (typeof document === 'undefined' ? undefined : document);
   if (!doc) return;
   const fetcher = runtime.fetch ?? (typeof fetch === 'undefined' ? undefined : fetch);
   revealCurrentSection(doc);
+  setupFuelBudget(doc);
   setupRowsAndPickers(doc, runtime.navigate ?? ((href: string) => location.assign(href)));
   setupDocIndex(doc);
   setupPostShare(doc, runtime.share ?? (typeof navigator === 'undefined' ? undefined : (navigator as ShareTarget)));

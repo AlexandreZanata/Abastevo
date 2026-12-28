@@ -80,6 +80,7 @@ func (g *generator) fuelHistory(key summaryKey) []fuelHistoryRow {
 }
 
 type fuelAreaPage struct {
+	Budget *fuelBudget
 	Detour *moduleLink
 	pageBase
 	H1          string
@@ -451,6 +452,7 @@ func (g *generator) generateFuelCities(summaries []analytics.Summary, observatio
 				pageBase: base, H1: h1, Lead: lead, Summary: rows,
 				Comparison: g.comparison(summaries, analytics.LevelMunicipality, code, hub.Code), History: g.fuelHistory(key),
 				Stations: stationRows, StationsTotal: total,
+				Budget:       cityFuelBudget(rows[0], current),
 				Detour:       g.detourLink(rows, hub.Code),
 				ContextTitle: hub.Label + " em " + state + " e no Brasil", Context: context,
 				Trend: g.trend(g.locales[defaultPortalLocale], code, place, hub.Code),

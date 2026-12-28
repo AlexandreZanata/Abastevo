@@ -405,6 +405,42 @@ const templates = `
 </main>
 {{template "foot" .}}{{end}}
 
+{{define "fuelBudget"}}{{with .Budget}}
+  <section class="matched" aria-labelledby="orcamento" data-fuel-budget="{{.Prices}}">
+    <h2 id="orcamento">Quanto reservar para abastecer?</h2>
+    <p class="muted">A ANP pesquisou {{.Total}} postos de {{$.Period}}. Os preços podem ter mudado.</p>
+    <div data-budget-controls hidden>
+      <div class="grid summary-grid">
+        <div><label for="litros">Litros inteiros (1 a 1.000)</label>
+          <input id="litros" data-litres type="text" inputmode="numeric" autocomplete="off" value="40" aria-describedby="orcamento-erro"></div>
+        <div><label for="valor">Meu orçamento em R$ (opcional)</label>
+          <input id="valor" data-amount type="text" inputmode="decimal" autocomplete="off" placeholder="Ex. 250,00" aria-describedby="orcamento-erro"></div>
+      </div>
+    </div>
+    <div aria-live="polite" aria-atomic="true">
+      <p id="orcamento-erro" data-budget-error hidden></p>
+      <p class="notice" data-budget-check hidden></p>
+      <div data-budget-examples>
+        <h3>Valores para <span data-volume>40 L</span></h3>
+        <div class="grid summary-grid">
+          <div class="card">
+            <h3>Pela média da amostra</h3>
+            <strong class="price" data-mean-cost>{{.Mean.Cost}}</strong>
+            <p>{{brl .Mean.Price}}/L · <span data-mean-count>{{.Mean.Count}} de {{.Total}} postos</span></p>
+          </div>
+          <div class="card">
+            <h3>Para cobrir pelo menos 90%</h3>
+            <strong class="price" data-limit-cost>{{.Limit.Cost}}</strong>
+            <p>{{brl .Limit.Price}}/L · <span data-limit-count>{{.Limit.Count}} de {{.Total}} postos</span></p>
+          </div>
+        </div>
+      </div>
+    </div>
+    {{if $.Stations}}<p><a class="sample-link" href="#postos-pesquisados">Ver postos e preços da pesquisa</a></p>{{end}}
+    <p class="matched-source">Cálculo do Abastevo com dados da ANP. A segunda referência usa o menor preço que cobria ao menos 9 em cada 10 postos da amostra, incluindo empates. Confira o preço na bomba.</p>
+  </section>
+{{end}}{{end}}
+
 {{define "fuelArea"}}{{template "head" .}}{{template "crumbs" .}}
 <main id="conteudo" class="wrap">
   <h1>{{.H1}}</h1>
@@ -413,11 +449,13 @@ const templates = `
   <h2>Resumo da amostra</h2>
   {{template "summary" .Summary}}
   {{with .Detour}}<p><a class="sample-link" href="{{.Href}}">{{.Label}}</a></p>{{end}}
+  {{template "fuelBudget" .}}
   {{template "comparison" .Comparison}}{{with .Trend}}{{template "trend" .}}{{end}}
   {{with .CityHistory}}<details><summary>Histórico mensal na cidade</summary>
   <p>Fonte: ANP. Cálculo Abastevo com todos os postos pesquisados na cidade. A amostra pode mudar a cada semana.</p>
   {{template "historyMonths" .}}</details>{{end}}
-  {{if .Stations}}<h2>Postos com preço nesta pesquisa</h2>
+  {{if .Stations}}<h2{{if .Budget}} id="postos-pesquisados"{{end}}>Postos com preço nesta pesquisa</h2>
+  {{if .Budget}}<p class="notice" data-budget-guide hidden></p>{{end}}
   <p class="muted">{{.StationsTotal}} {{plural .StationsTotal "posto" "postos"}} na amostra.{{if gt .StationsTotal (len .Stations)}} Exibindo {{len .Stations}} de {{.StationsTotal}} postos, pelos menores preços.{{end}}</p>
   <div class="table-wrap"><table>
     <caption>Preços encontrados nesta amostra e período; não é preço ao vivo</caption>
