@@ -205,14 +205,18 @@ function showError(root: HTMLElement, name: string, message: string): void {
   else input?.removeAttribute('aria-invalid');
 }
 
-function combos(root: HTMLElement, onChange: () => void, onFail: () => void): Combobox<City>[] {
-  // Prepare the public search index once for both fields, even when the visitor
-  // starts typing while the list is still downloading.
-  let index: Promise<City[]> | undefined;
-  const options = () => index ??= loadCities().catch(error => {
+/** Share the preparation of one public option list, including pending work.
+ * Keep only the successful index, never the input or its matches. */
+function prepareOptions<T>(load: () => Promise<T[]>): () => Promise<T[]> {
+  let index: Promise<T[]> | undefined;
+  return () => index ??= load().catch(error => {
     index = undefined;
     throw error;
   });
+}
+
+function combos(root: HTMLElement, onChange: () => void, onFail: () => void): Combobox<City>[] {
+  const options = prepareOptions(loadCities);
   return Array.from(root.querySelectorAll<HTMLElement>('[data-road-combo]'))
     .map((element) => setupCombobox(element, options, onChange, onFail))
     .filter((combo) => combo !== null);
@@ -384,9 +388,9 @@ function setupCarPicker(root: HTMLElement, strings: RoadStrings): void {
   const note = root.querySelector<HTMLElement>('[data-road-result]');
   if (!form || !use || !note) return;
   const say = speaker(strings, 'car');
-  const load = async (): Promise<Car[]> => (await loadList<VehicleRow[]>(strings.data['vehicles'] ?? ''))
+  const load = prepareOptions(async (): Promise<Car[]> => (await loadList<VehicleRow[]>(strings.data['vehicles'] ?? ''))
     .filter((row) => [row[4], row[5], row[6], row[7]].every((value) => value))
-    .map((row) => ({ row, label: `${row[0]} ${row[1]}`, detail: row[2], text: plain(row.slice(0, 3).join(' ')) }));
+    .map((row) => ({ row, label: `${row[0]} ${row[1]}`, detail: row[2], text: plain(row.slice(0, 3).join(' ')) })));
   let car: Car | null = null;
   const apply = (): void => {
     if (!car) {
