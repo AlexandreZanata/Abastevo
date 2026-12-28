@@ -33,7 +33,7 @@ func TestBrowser(t *testing.T) {
 	origin := "https://" + host.Listener.Addr().String()
 	portal := "../../../chat-web/"
 	dist := os.DirFS(portal + "dist")
-	ready := readiness(dist, pool.Ping)
+	ready := readiness(dist, pool)
 	if err := ready(t.Context()); err != nil {
 		t.Fatal("chat cannot start", err)
 	}

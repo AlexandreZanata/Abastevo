@@ -25,11 +25,16 @@ func TestListenerOnlyBindsPrivateIPv4OnDedicatedPort(t *testing.T) {
 	}
 }
 
-func TestPortalRequiresRegularNonemptyAssets(t *testing.T) {
+func samplePortal() fstest.MapFS {
 	portal := fstest.MapFS{}
 	for _, path := range []string{"index.html", "assets/app.js", "assets/portal.js", "assets/app.css", "assets/portal.css", "assets/site.css"} {
 		portal[path] = &fstest.MapFile{Data: []byte("synthetic")}
 	}
+	return portal
+}
+
+func TestPortalRequiresRegularNonemptyAssets(t *testing.T) {
+	portal := samplePortal()
 	if err := checkPortal(portal); err != nil {
 		t.Fatal(err)
 	}

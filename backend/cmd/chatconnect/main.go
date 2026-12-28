@@ -127,7 +127,7 @@ func run() error {
 		return err
 	}
 	defer pool.Close()
-	ready := readiness(portal.FS(), pool.Ping)
+	ready := readiness(portal.FS(), pool)
 	if err = ready(ctx); err != nil {
 		return err
 	}

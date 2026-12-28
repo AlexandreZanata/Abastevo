@@ -60,6 +60,9 @@ func synthetic(t *testing.T) (*orgtest.Fixture, accounts, string, string) {
 func TestPostGISActiveWebOwnerAndSurvey(t *testing.T) {
 	f, admin, key, other := synthetic(t)
 	pool := chatRuntime(t, f)
+	t.Run("readiness requires a writable primary", func(t *testing.T) {
+		checkWritableReadiness(t, pool)
+	})
 	a := newAccounts(pool)
 	ctx := t.Context()
 	if len(f.Organizations) != 2 {

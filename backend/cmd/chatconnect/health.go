@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"net/netip"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func listenAddress(raw string) (string, bool) {
@@ -31,11 +34,22 @@ func checkPortal(portal fs.FS) error {
 	return nil
 }
 
-func readiness(portal fs.FS, ping func(context.Context) error) func(context.Context) error {
+func readiness(portal fs.FS, pool *pgxpool.Pool) func(context.Context) error {
 	return func(ctx context.Context) error {
 		if err := checkPortal(portal); err != nil {
 			return err
 		}
-		return ping(ctx)
+		// A replica can answer a ping while refusing login and revocation.
+		// Read only server and transaction state, never application data.
+		var writable bool
+		err := pool.QueryRow(ctx, `SELECT NOT pg_is_in_recovery()
+			AND NOT current_setting('transaction_read_only')::boolean`).Scan(&writable)
+		if err != nil {
+			return err
+		}
+		if !writable {
+			return errors.New("chat requires a writable primary")
+		}
+		return nil
 	}
 }
