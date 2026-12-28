@@ -109,6 +109,7 @@ echo "== staging deploy agent =="
 make -C "$ROOT" test-deploy-agent
 python3 "$ROOT/infra/k8s/staging/test-manifests.py"
 python3 "$ROOT/infra/deploy/chat/test_deploy.py"
+python3 -B "$ROOT/infra/deploy/chat/test_verify.py"
 
 # The report script copies the portal's fuel slugs and reads the locale
 # registry; its tests take under a second and fail when either drifts.
