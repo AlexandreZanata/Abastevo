@@ -461,6 +461,17 @@ object FuelBoardOcr {
                 }
         }
         val commonCaptions = tokens.filter { normalize(it.text.trim()) == "COMUM" }
+        // A tilted full-width caption can be close enough to the next row to borrow its
+        // S10 or S500 child. Bind only grades with a matching, enclosing diesel caption.
+        val dieselGradeTops = labelTokens.mapNotNull { grade ->
+            if (grade.text.length !in 3..5) return@mapNotNull null
+            val spec = normalize(grade.text)
+            if (!explicitGrade.matches(spec)) return@mapNotNull null
+            val caption = original.singleOrNull { other ->
+                encloses(other, grade) && normalize(other.text) == "DIESEL $spec"
+            } ?: return@mapNotNull null
+            grade to caption.top
+        }.toMap()
         val anchors = labelTokens.map { token ->
             var text=normalize(token.text)
             var box=token
@@ -468,6 +479,7 @@ object FuelBoardOcr {
                 val suffix = (labelTokens + commonCaptions).filter { other ->
                     other!=token && other.top>=token.top+token.height*0.35 && other.top-token.bottom <= token.height*0.65 &&
                         abs(other.cx-token.cx)<=max(other.right-other.left,token.right-token.left)*0.7 &&
+                        !(text.startsWith("GASOLINA") && (dieselGradeTops[other] ?: Int.MIN_VALUE) > token.bottom) &&
                         normalize(other.text).let { n -> n.startsWith("ADITIV") || n == "COMUM" || premiumMarker(n) || explicitGrade.matches(n) }
                 }.minByOrNull { it.top }
                 if (suffix!=null) { text+=" "+normalize(suffix.text);box=Token(text,minOf(token.left,suffix.left),token.top,maxOf(token.right,suffix.right),suffix.bottom,token.angle) }

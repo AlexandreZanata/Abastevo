@@ -13,7 +13,13 @@ brands need the word "gasolina". Bare diesel follows the existing S500 review
 convention. A nearby S10 or S500 suffix can qualify a split diesel heading. A
 conflicting price or unsupported specification requires manual choice.
 
-B-BR-PC02-RETRY / BUC-PC02-RETRY. Before processing a new crop or reverting
+B-BR-PC02-GRADE / BUC-PC02-GRADE. On closely spaced rows, a separate
+S10 or S500 element already enclosed in its matching diesel caption below
+a gasoline row belongs to that diesel caption. Do not borrow the element
+to qualify gasoline. If the enclosing caption is absent, mismatched or
+overlapping the gasoline line, keep the existing ambiguity checks.
+
+B-BR-PC02-REREAD / BUC-PC02-REREAD. Before processing a new crop or reverting
 to the original, invalidate previous automatic rows, unassigned prices and
 the previous confirmation, including saved suggestions. If the reader fails,
 times out or the draft is restored mid-read, retain edits, removals and payment

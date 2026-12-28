@@ -1686,9 +1686,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "67a676549aa5",
+        "change": "3b85cfbaa93d",
         "as": "pending",
-        "why": "Match split and overlapping fuel grades, stacked captions, exact prices including raised thousandths and conditional warnings. Replicate bounded image retries and corroborated LED displays while keeping uncertain suggestions for human review. Run equivalent generated board controls on iOS."
+        "why": "Match split and overlapping fuel grades, stacked captions without borrowing a separate diesel grade, exact prices including raised thousandths and conditional warnings. Replicate bounded image retries and corroborated LED displays while keeping uncertain suggestions for human review. Run equivalent generated board controls on iOS."
       }
     },
     "rules-community": {

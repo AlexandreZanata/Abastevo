@@ -59,6 +59,28 @@ class FuelBoardRowGeometryTest {
         )) assertTrue(FuelBoardOcr.associate(tokens).rows.none { it.amountMilli == 6720L })
     }
 
+    @Test fun dieselGradeOnTheNextLineDoesNotInvalidateAPricedGasolineCaption() {
+        val gasoline = box("GASOLINA PREMIUM 7,23", 25, 40, 440, 54)
+        val premium = Row(FuelProduct.GASOLINE_PREMIUM_GRADE, 7230L)
+        for ((grade, product) in listOf("S10" to FuelProduct.DIESEL_S10, "S-10" to FuelProduct.DIESEL_S10,
+            "S500" to FuelProduct.DIESEL_S500)) {
+            val name = box("DIESEL $grade", 24, 111, 198, 32)
+            val child = box(grade, 153, 115, 60, 28)
+            val next = listOf(name, box("DIESEL", 24, 111, 113, 30), child, box("5,98", 376, 120, 92, 48))
+            val rows = listOf(gasoline) + next
+            for (tokens in listOf(rows, rows.reversed(), rows + child)) {
+                assertEquals(setOf(premium, Row(product, 5980L)), FuelBoardOcr.associate(tokens).rows.toSet(), grade)
+            }
+            // Unowned or conflicting specifications must still prevent a guess.
+            val otherGrade = if (grade == "S500") "S10" else "S500"
+            for (tokens in listOf(listOf(child), listOf(child, name.copy(text = "DIESEL")),
+                listOf(child, name.copy(text = "DIESEL $otherGrade")),
+                listOf(child, name.copy(top = 82)), listOf(child, name.copy(right = 169)))) {
+                assertTrue(premium !in FuelBoardOcr.associate(listOf(gasoline) + tokens).rows)
+            }
+        }
+    }
+
     @Test fun aFullGradedGasolineLineOwnsItsPriceWhenItsChildrenMatch() {
         val name = box("GASOLINA", 12, 10, 168, 42)
         val attached = listOf(box("GASOLINA ADITIVADA6.83", 12, 10, 520, 42),
