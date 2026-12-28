@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -48,6 +49,18 @@ type BudgetOverrunLine struct {
 	Over        string `json:"over_centavos"`
 }
 
+// Match the existing JSON member order even on the busiest refusal paths.
+type errorBody struct {
+	Code    string   `json:"code"`
+	Details []Detail `json:"details"`
+	Message string   `json:"message"`
+	TraceID string   `json:"trace_id"`
+}
+
+type errorEnvelope struct {
+	Error errorBody `json:"error"`
+}
+
 // WriteError renders the ApiError envelope with a safe display message.
 // Coordinates, raw input, SQL and keys never belong in code/message/details;
 // callers pass machine codes plus a static safe message.
@@ -55,15 +68,9 @@ func WriteError(w http.ResponseWriter, r *http.Request, status int, code, messag
 	if details == nil {
 		details = []Detail{}
 	}
-	traceID := r.Header.Get("X-Request-ID")
-	body, _ := json.Marshal(map[string]any{
-		"error": map[string]any{
-			"code":     code,
-			"message":  message,
-			"trace_id": traceID,
-			"details":  details,
-		},
-	})
+	body, _ := json.Marshal(errorEnvelope{Error: errorBody{
+		Code: code, Details: details, Message: message, TraceID: r.Header.Get("X-Request-ID"),
+	}})
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
@@ -93,7 +100,11 @@ func ParseCursor(secret []byte, raw, filterHash string, now time.Time) (string, 
 // ETag returns the quoted entity tag for a response body.
 func ETag(body []byte) string {
 	sum := sha256.Sum256(body)
-	return fmt.Sprintf(`W/"%x"`, sum)
+	var tag [len(`W/""`) + sha256.Size*2]byte
+	copy(tag[:], `W/"`)
+	hex.Encode(tag[3:len(tag)-1], sum[:])
+	tag[len(tag)-1] = '"'
+	return string(tag[:])
 }
 
 // IfNoneMatch reports whether the client already holds etag. The comparison
@@ -101,7 +112,7 @@ func ETag(body []byte) string {
 // tag.
 func IfNoneMatch(r *http.Request, etag string) bool {
 	etag = strings.TrimPrefix(etag, "W/")
-	for _, tag := range strings.Split(r.Header.Get("If-None-Match"), ",") {
+	for tag := range strings.SplitSeq(r.Header.Get("If-None-Match"), ",") {
 		tag = strings.TrimSpace(tag)
 		if tag == "*" || strings.TrimPrefix(tag, "W/") == etag {
 			return true

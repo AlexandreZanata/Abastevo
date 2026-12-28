@@ -174,6 +174,10 @@ manually. Never share the current browser URL, calculator values or results.
   prepared from the public list. Changing the vehicle during a route lookup
   keeps the loading message visible. The selected vehicle is applied once
   all requested legs have arrived.
+- Toll, motor oil and consumption searches prepare their public row text once
+  per control. The car picker likewise prepares only complete fuel pairs.
+  Overlapping inputs use the newest value, a failed list can be retried and
+  the index contains no search history.
 - Do not ship personal data, real contributor locations or production photos.
 
 See [product](../docs/product/) and [docs index](../docs/README.md).

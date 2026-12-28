@@ -24,6 +24,36 @@ test('build: a module changes its name with every module it imports', () => {
   assert.throws(() => fingerprintModules(new Map([['a.js', "import './b.js';\nimport { b } from './b.js';"], ['b.js', "import { a } from './a.js';"]])), /circular/);
 });
 
+test('the app discovers exactly its static imports from HTML, including nested modules', () => {
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'adm-web-modules-'));
+  try {
+    const { fingerprinted } = build({ projectRoot: root, outDir });
+    const read = file => fs.readFileSync(path.join(outDir, file), 'utf8');
+    const expected = new Set();
+    function walk(file) {
+      for (const [, child] of read('assets/' + file).matchAll(/(?:from|import) ['"]\.\/([^'"]+)['"]/g)) {
+        if (expected.has(child)) continue;
+        expected.add(child);
+        walk(child);
+      }
+    }
+    walk(fingerprinted['app.js']);
+    assert.ok(expected.has(fingerprinted['validators.js']));
+    assert.ok(expected.has(fingerprinted['support.js']));
+    for (const folder of fs.readdirSync(outDir, { withFileTypes: true })) {
+      if (!folder.isDirectory() || folder.name === 'assets') continue;
+      const page = folder.name + '/index.html';
+      const html = read(page);
+      const hints = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map(m => m[1]);
+      assert.deepEqual(hints.sort(), [...expected].map(f => '/admin/assets/' + f).sort(), page);
+      assert.doesNotMatch(html.split('</head>')[1], /modulepreload/);
+    }
+    assert.doesNotMatch(read('404.html'), /modulepreload/);
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test('build: dist has pages, fingerprinted assets, noindex and fonts', () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'adm-web-build-'));
   try {

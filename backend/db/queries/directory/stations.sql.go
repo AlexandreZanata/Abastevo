@@ -718,15 +718,13 @@ WITH closest AS MATERIALIZED (
 SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
     ST_AsText(current_point) AS current_point_wkt, current_quality,
     current_revision_id, created_at,
-    ST_Y(current_point::geometry)::float8 AS lat, ST_X(current_point::geometry)::float8 AS lon,
-    ST_Distance(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) AS distance_m
+    ST_Y(current_point::geometry)::float8 AS lat, ST_X(current_point::geometry)::float8 AS lon
 FROM directory_stations
 WHERE current_point IS NOT NULL AND status NOT IN ('suspended', 'revoked')
     AND ST_DWithin(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography,
         LEAST($3::int, (SELECT reach_m FROM closest)))
     AND (NOT $4::boolean
         OR directory_stations.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography >= $5::float8 * 0.99 - 1)
-ORDER BY distance_m ASC, id::text ASC
 `
 
 type NearbyStationsParams struct {
@@ -753,7 +751,6 @@ type NearbyStationsRow struct {
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 	Lat               float64            `json:"lat"`
 	Lon               float64            `json:"lon"`
-	DistanceM         interface{}        `json:"distance_m"`
 }
 
 // A page never measures every station of the radius: the index hands over the
@@ -792,7 +789,6 @@ func (q *Queries) NearbyStations(ctx context.Context, arg NearbyStationsParams) 
 			&i.CreatedAt,
 			&i.Lat,
 			&i.Lon,
-			&i.DistanceM,
 		); err != nil {
 			return nil, err
 		}
@@ -944,16 +940,88 @@ func (q *Queries) SearchStations(ctx context.Context, arg SearchStationsParams) 
 	return items, nil
 }
 
-const stationCNPJ = `-- name: StationCNPJ :one
-SELECT normalized_value FROM directory_identifiers
-WHERE station_id = $1 AND kind = 'CNPJ' AND valid_to IS NULL
+const stationDetail = `-- name: StationDetail :one
+SELECT s.id, s.display_name, s.legal_name, s.address_source, s.address, s.municipality_code, s.state,
+    ST_AsText(s.current_point) AS current_point_wkt, s.current_quality, s.current_revision_id,
+    (i.normalized_value IS NOT NULL)::boolean AS identified, COALESCE(i.normalized_value, '')::text AS active_cnpj,
+    COALESCE(a.source, '')::text AS official_source,
+    COALESCE(a.display_name, '')::text AS official_display_name,
+    a.municipality_code AS official_municipality, a.state AS official_state,
+    a.finished_at AS official_finished_at
+FROM directory_stations AS s
+LEFT JOIN LATERAL (
+    SELECT normalized_value FROM directory_identifiers
+    WHERE station_id = s.id AND kind = 'CNPJ' AND valid_to IS NULL
+    LIMIT 1
+) AS i ON TRUE
+LEFT JOIN LATERAL (
+    SELECT a.source, COALESCE(a.source_display_name, a.display_name)::text AS display_name,
+        a.municipality_code, a.state, r.finished_at
+    FROM registry_assertions AS a
+    JOIN registry_source_runs AS r ON r.id = a.run_id
+    WHERE a.source_key = i.normalized_value
+        AND a.source IN ('registry-csv', 'registry-api')
+        AND r.state = 'complete'
+    ORDER BY r.finished_at DESC NULLS LAST, r.started_at DESC
+    LIMIT 1
+) AS a ON TRUE
+WHERE s.id = COALESCE($1::uuid, (
+    SELECT station_id FROM directory_identifiers
+    WHERE kind = 'CNPJ' AND normalized_value = $2::text AND valid_to IS NULL
+))
 `
 
-func (q *Queries) StationCNPJ(ctx context.Context, stationID pgtype.UUID) (string, error) {
-	row := q.db.QueryRow(ctx, stationCNPJ, stationID)
-	var normalized_value string
-	err := row.Scan(&normalized_value)
-	return normalized_value, err
+type StationDetailParams struct {
+	StationID pgtype.UUID `json:"station_id"`
+	Cnpj      string      `json:"cnpj"`
+}
+
+type StationDetailRow struct {
+	ID                   pgtype.UUID        `json:"id"`
+	DisplayName          string             `json:"display_name"`
+	LegalName            pgtype.Text        `json:"legal_name"`
+	AddressSource        pgtype.Text        `json:"address_source"`
+	Address              []byte             `json:"address"`
+	MunicipalityCode     pgtype.Text        `json:"municipality_code"`
+	State                pgtype.Text        `json:"state"`
+	CurrentPointWkt      interface{}        `json:"current_point_wkt"`
+	CurrentQuality       pgtype.Text        `json:"current_quality"`
+	CurrentRevisionID    pgtype.UUID        `json:"current_revision_id"`
+	Identified           bool               `json:"identified"`
+	ActiveCnpj           string             `json:"active_cnpj"`
+	OfficialSource       string             `json:"official_source"`
+	OfficialDisplayName  string             `json:"official_display_name"`
+	OfficialMunicipality pgtype.Text        `json:"official_municipality"`
+	OfficialState        pgtype.Text        `json:"official_state"`
+	OfficialFinishedAt   pgtype.Timestamptz `json:"official_finished_at"`
+}
+
+// Read the public station by ID or resolve its active CNPJ. Keep the
+// station, identifier and latest complete official source in one snapshot.
+// The two lateral lookups follow SearchPageReferences.
+func (q *Queries) StationDetail(ctx context.Context, arg StationDetailParams) (StationDetailRow, error) {
+	row := q.db.QueryRow(ctx, stationDetail, arg.StationID, arg.Cnpj)
+	var i StationDetailRow
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.LegalName,
+		&i.AddressSource,
+		&i.Address,
+		&i.MunicipalityCode,
+		&i.State,
+		&i.CurrentPointWkt,
+		&i.CurrentQuality,
+		&i.CurrentRevisionID,
+		&i.Identified,
+		&i.ActiveCnpj,
+		&i.OfficialSource,
+		&i.OfficialDisplayName,
+		&i.OfficialMunicipality,
+		&i.OfficialState,
+		&i.OfficialFinishedAt,
+	)
+	return i, err
 }
 
 const stationPairDistanceM = `-- name: StationPairDistanceM :one

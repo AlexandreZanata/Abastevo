@@ -96,31 +96,6 @@ func wktString(v any) string {
 	return s
 }
 
-// station maps one row plus its active CNPJ to the public DTO. Coordinates
-// surface only when a reviewed point exists; otherwise quality reports
-// unknown and coordinates stay null — honest, never fabricated.
-func (r *Reader) station(ctx context.Context, q *directory.Queries, id pgtype.UUID, display string, legalName, addressSource, muni, state pgtype.Text, wkt any, quality pgtype.Text, rev pgtype.UUID, address []byte) (application.Station, error) {
-	var cnpj *string
-	if value, err := q.StationCNPJ(ctx, id); err == nil {
-		cnpj = &value
-	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return application.Station{}, err
-	}
-	// Source-separated official anchor: latest complete official
-	// evidence for this CNPJ, or nil for community-only stations. The
-	// lookup is used by single-station/nearby reads; search resolves
-	// the same source predicates in a bounded batch.
-	var official *application.OfficialAnchor
-	if cnpj != nil {
-		if anchor, err := q.FindOfficialAssertion(ctx, *cnpj); err == nil {
-			official = officialAnchor(anchor.Source, anchor.DisplayName, *cnpj, anchor.MunicipalityCode, anchor.State, anchor.RunFinishedAt)
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return application.Station{}, err
-		}
-	}
-	return stationView(id, display, legalName, addressSource, muni, state, wkt, quality, rev, address, cnpj, official)
-}
-
 // stationView maps the same DTO for single and batched reference reads.
 func stationView(id pgtype.UUID, display string, legalName, addressSource, muni, state pgtype.Text, wkt any, quality pgtype.Text, rev pgtype.UUID, address []byte, cnpj *string, official *application.OfficialAnchor) (application.Station, error) {
 	coords, err := parseWKT(wktString(wkt))
@@ -213,11 +188,16 @@ func (r *Reader) Search(ctx context.Context, f application.SearchFilter) ([]appl
 	if err != nil {
 		return nil, "", err
 	}
+	// The last row only tells us whether a next page exists.
+	more := len(rows) > f.Limit
+	if more {
+		rows = rows[:f.Limit]
+	}
 	ids := make([]pgtype.UUID, 0, len(rows))
 	for _, row := range rows {
 		ids = append(ids, row.ID)
 	}
-	references := map[pgtype.UUID]directory.SearchPageReferencesRow{}
+	references := make(map[pgtype.UUID]directory.SearchPageReferencesRow, len(ids))
 	if len(ids) > 0 {
 		refs, err := q.SearchPageReferences(ctx, ids)
 		if err != nil {
@@ -227,7 +207,7 @@ func (r *Reader) Search(ctx context.Context, f application.SearchFilter) ([]appl
 			references[ref.StationID] = ref
 		}
 	}
-	var out []application.Station
+	out := make([]application.Station, 0, len(rows))
 	for _, row := range rows {
 		ref, ok := references[row.ID]
 		if !ok {
@@ -241,7 +221,10 @@ func (r *Reader) Search(ctx context.Context, f application.SearchFilter) ([]appl
 		}
 		out = append(out, st)
 	}
-	return page(out, f.Limit, func(s application.Station) string { return s.ID })
+	if more {
+		return out, out[len(out)-1].ID, nil
+	}
+	return out, "", nil
 }
 
 // pageReference maps the identifier and official source of one page row.
@@ -249,10 +232,12 @@ func pageReference(ref directory.SearchPageReferencesRow) (*string, *application
 	if ref.Cnpj == "" {
 		return nil, nil
 	}
+	// Keep only the identifier alive, not the full query row.
+	cnpj := ref.Cnpj
 	if ref.OfficialSource == "" {
-		return &ref.Cnpj, nil
+		return &cnpj, nil
 	}
-	return &ref.Cnpj, officialAnchor(ref.OfficialSource, ref.OfficialDisplayName, ref.Cnpj, ref.OfficialMunicipality, ref.OfficialState, ref.OfficialFinishedAt)
+	return &cnpj, officialAnchor(ref.OfficialSource, ref.OfficialDisplayName, cnpj, ref.OfficialMunicipality, ref.OfficialState, ref.OfficialFinishedAt)
 }
 
 func officialAnchor(source, displayName, cnpj string, municipality, state pgtype.Text, finishedAt pgtype.Timestamptz) *application.OfficialAnchor {
@@ -269,7 +254,7 @@ func officialAnchor(source, displayName, cnpj string, municipality, state pgtype
 // Nearby walks reviewed positions by distance with keyset pagination.
 // References resolve in one bounded batch, like Search: a page costs at
 // most two round trips, never one identifier plus one official lookup per
-// row. Single-station reads keep the per-row helper.
+// row. The shared page selector orders both database and index candidates.
 func (r *Reader) Nearby(ctx context.Context, f application.NearbyFilter) ([]application.NearbyStation, string, error) {
 	page, err := newNearbyPage(f)
 	if err != nil {
@@ -295,7 +280,7 @@ func (r *Reader) Nearby(ctx context.Context, f application.NearbyFilter) ([]appl
 	for _, station := range stations {
 		ids = append(ids, rows[station.at].ID)
 	}
-	references := map[pgtype.UUID]directory.SearchPageReferencesRow{}
+	references := make(map[pgtype.UUID]directory.SearchPageReferencesRow, len(ids))
 	if len(ids) > 0 {
 		refs, err := q.SearchPageReferences(ctx, ids)
 		if err != nil {
@@ -329,27 +314,33 @@ func (r *Reader) Detail(ctx context.Context, id string) (application.Station, er
 	if err != nil {
 		return application.Station{}, err
 	}
-	q := directory.New(r.pool)
-	row, err := q.GetStation(ctx, uid)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return application.Station{}, application.ErrUnknownStation
-		}
-		return application.Station{}, err
-	}
-	return r.station(ctx, q, row.ID, row.DisplayName, row.LegalName, row.AddressSource, row.MunicipalityCode, row.State,
-		row.CurrentPointWkt, row.CurrentQuality, row.CurrentRevisionID, row.Address)
+	return r.detail(ctx, directory.StationDetailParams{StationID: uid})
 }
 
-// page trims limit+1 rows to a page plus the next sort key.
-func page[T any](items []T, limit int, key func(T) string) ([]T, string, error) {
-	if len(items) <= limit {
-		if items == nil {
-			items = []T{}
-		}
-		return items, "", nil
+// detail reads the station, its active identifier and its official source
+// together. A concurrent retirement cannot split one response across snapshots.
+func (r *Reader) detail(ctx context.Context, key directory.StationDetailParams) (application.Station, error) {
+	row, err := directory.New(r.pool).StationDetail(ctx, key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return application.Station{}, application.ErrUnknownStation
 	}
-	return items[:limit], key(items[limit-1]), nil
+	if err != nil {
+		return application.Station{}, err
+	}
+	var cnpj *string
+	if row.Identified {
+		value := row.ActiveCnpj
+		cnpj = &value
+	}
+	if key.Cnpj != "" && (cnpj == nil || *cnpj != key.Cnpj) {
+		return application.Station{}, application.ErrUnknownStation
+	}
+	var official *application.OfficialAnchor
+	if cnpj != nil && row.OfficialSource != "" {
+		official = officialAnchor(row.OfficialSource, row.OfficialDisplayName, *cnpj, row.OfficialMunicipality, row.OfficialState, row.OfficialFinishedAt)
+	}
+	return stationView(row.ID, row.DisplayName, row.LegalName, row.AddressSource, row.MunicipalityCode, row.State,
+		row.CurrentPointWkt, row.CurrentQuality, row.CurrentRevisionID, row.Address, cnpj, official)
 }
 
 // ByCNPJ resolves only an existing active identifier; it never runs intake.
@@ -358,22 +349,7 @@ func (r *Reader) ByCNPJ(ctx context.Context, raw string) (application.Station, e
 	if err != nil {
 		return application.Station{}, application.ErrInvalidFilter
 	}
-	q := directory.New(r.pool)
-	row, err := q.ResolveActiveIdentifier(ctx, directory.ResolveActiveIdentifierParams{Kind: "CNPJ", Value: cnpj.Normalized()})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return application.Station{}, application.ErrUnknownStation
-	}
-	if err != nil {
-		return application.Station{}, err
-	}
-	station, err := r.Detail(ctx, uuidString(row.ID))
-	if err != nil {
-		return application.Station{}, err
-	}
-	if station.CNPJNormalized == nil || *station.CNPJNormalized != cnpj.Normalized() {
-		return application.Station{}, application.ErrUnknownStation
-	}
-	return station, nil
+	return r.detail(ctx, directory.StationDetailParams{Cnpj: cnpj.Normalized()})
 }
 
 func stringValue(value *string) string {

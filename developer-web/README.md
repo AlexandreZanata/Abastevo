@@ -12,6 +12,7 @@ npm test        # Verifies routes, CSP hygiene, OpenAPI parity, plan pricing and
 ## Documentation conventions
 
 - **Contract-first OpenAPI 3.1.0:** generated directly from `contracts/openapi/commercial-v1.yaml` (validated with `vacuum v0.30.6`).
+- **Interactive reference (SCR-DEV-03):** the build embeds the public fields displayed by the explorer in its versioned external script. Opening or filtering the reference makes no additional contract request. The complete OpenAPI JSON and YAML remain available as separate downloads.
 - **Shared look (B-BR-SEO-67):** the header, tokens, buttons, fonts and brand files come from the home at build time through `landing/scripts/site-chrome.mjs`; `static/assets/developers.css` only holds what the portal adds. One light black-and-white theme, no inline styles. Assets carry `?v=<hash>` because the portal caches them for one hour.
 - **Console frame:** after sign-in the console leaves the site header and uses the black strip, menu and search of the [portal design system](../docs/product/portal-design-system.md), one page at a time (`#consumo`, `#chaves`, `#plano`, `#frete`).
 - **Diátaxis Framework:** Tutorials, How-to Guides, Reference and Explanation.
