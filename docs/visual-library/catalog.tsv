@@ -12240,3 +12240,9 @@ AV-012195	add	chat-web	element	#retry	chat-web/src/index.html
 AV-012196	add	chat-web	element	#session-until	chat-web/src/index.html
 AV-012197	add	chat-web	element	#summary	chat-web/src/index.html
 AV-012198	add	chat-web	renderer	tick	chat-web/src/app.js
+AV-012199	add	landing	renderer	matchAddresses	landing/src/search.ts
+AV-012200	add	landing	renderer	matchAddresses.suggestions	landing/src/search.ts
+AV-012201	add	landing	renderer	setupConsultar.setAddressCity	landing/src/search.ts
+AV-012202	add	landing	renderer	addChatNotice	landing/scripts/build.mjs
+AV-012203	add	landing	renderer	addChatNotice.end	landing/scripts/build.mjs
+AV-012204	add	landing	renderer	addChatNotice.paragraphs	landing/scripts/build.mjs

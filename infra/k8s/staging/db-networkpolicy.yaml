@@ -25,6 +25,7 @@
                   "operator": "In",
                   "values": [
                     "abastevo-temp-api",
+                    "abastevo-temp-chat",
                     "abastevo-daily-backup",
                     "abastevo-registry-sync",
                     "abastevo-monitoring",

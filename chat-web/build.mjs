@@ -21,6 +21,6 @@ put('app.css', read('app.css'));
 put('app.js', read('app.js'));
 const page = read('index.html')
   .replace('<!-- HOME -->', () => siteHeader({ origin: SITE_ORIGIN, brand }))
-  .replace('<!-- BAR -->', portalBar({ brand, home: '/', menu, session, hidden: true }))
+  .replace('<!-- BAR -->', portalBar({ brand, home: '/conectar/', menu, session, hidden: true }))
   .replace('<!-- MENU -->', portalNav({ id: menu, label: 'Assistentes de IA', groups: [{ label: 'Assistentes de IA', links }] }));
 writeFileSync('dist/index.html', page);

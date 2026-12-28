@@ -306,6 +306,14 @@
       "intro": "De onde vêm os números que você vê no abastevo, o que eles comprovam e o que não comprovam."
     }
   },
+  "chatPrivacy": {
+    "title": "Conexão opcional com um chat de IA",
+    "choice": "Quando houver um conector configurado, digite sua chave apenas no Abastevo. Antes de autorizar, confira o nome do chat e o endereço de retorno. Se recusar, o chat não recebe acesso. A conexão não entrega sua chave, seu perfil ou dados de empresas ao chat.",
+    "prices": "O chat envia o estado e o combustível. Recebe a média semanal da ANP, o período e o número de observações. O acesso dura até 10 minutos a partir da entrada no painel, com limite de 120 chamadas por conexão.",
+    "budget": "Com sua permissão adicional, o chat envia os litros por mês e recebe a estimativa e um recibo. Com ele, o mesmo chat pode consultar se o pedido está pendente, confirmado ou recusado. São até 10 orçamentos distintos por conexão, um pendente por vez. Só você pode confirmar e baixar o CSV no painel.",
+    "access": "O Abastevo mantém a autorização, os pedidos e as decisões na memória do conector. Eles expiram com o acesso e são removidos nas verificações seguintes. Os registros da sessão da conta seguem as regras da política acima.",
+    "revoke": "Em Conexões, escolha Revogar acesso para encerrar a conexão e descartar pedidos pendentes. Fechar a aba não revoga o acesso. Excluir a conta impede novas consultas. Nem a revogação nem a exclusão apagam arquivos baixados ou conversas guardadas pelo provedor do chat. Para excluir essas conversas, consulte os controles de privacidade do provedor."
+  },
   "chrome": {
     "guidesHeading": "Guias sobre combustíveis",
     "guidesLead": "Entenda os preços, escolha o combustível e conheça seus direitos no posto.",

@@ -1,6 +1,6 @@
 # Image builds run from the repository root (see infra/docker/Dockerfile).
 # Default-ignore everything; re-include only the Go build inputs plus the
-# pinned Rust preparer source and embedded contracts. Android sources, docs, samples, raw
+# pinned Rust preparer source, portal inputs and embedded contracts. Android sources, docs, samples, raw
 # fixtures and local env files never enter the build context.
 *
 !backend/
@@ -41,3 +41,50 @@ contracts/testdata/anp-source/*
 !LICENSES/
 LICENSES/*
 !LICENSES/MIT-original.txt
+
+# The chat portal is compiled offline. No SDK fixtures, installed packages,
+# prebuilt distributions or client registrations belong to this context.
+!chat-web/
+chat-web/*
+!chat-web/build.mjs
+!chat-web/src/
+chat-web/src/*
+!chat-web/src/app.css
+!chat-web/src/app.js
+!chat-web/src/index.html
+!contracts/i18n/
+contracts/i18n/*
+!contracts/i18n/locales.json
+!landing/
+landing/*
+!landing/scripts/
+landing/scripts/*
+!landing/scripts/site-chrome.mjs
+!landing/scripts/content/
+landing/scripts/content/*
+!landing/scripts/content/*.mjs
+!landing/scripts/portal/
+landing/scripts/portal/*
+!landing/scripts/portal/shell.mjs
+!landing/scripts/portal/portal.js
+!landing/scripts/portal/portal.css
+!landing/content/
+landing/content/*
+!landing/content/i18n/
+landing/content/i18n/*
+!landing/content/i18n/*.json
+!landing/static/
+landing/static/*
+!landing/static/index.html
+!landing/static/assets/
+landing/static/assets/*
+!landing/static/assets/styles.css
+!landing/static/assets/language-picker.css
+!landing/static/assets/fonts/
+landing/static/assets/fonts/*
+!landing/static/assets/fonts/*.woff2
+!landing/static/assets/fonts/OFL-*.txt
+!landing/static/assets/fonts/provenance.json
+!landing/static/assets/brand/
+landing/static/assets/brand/*
+!landing/static/assets/brand/*.svg

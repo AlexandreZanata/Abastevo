@@ -15,14 +15,14 @@ reviewedAt: 2026-12-28
 
 ## Antes de conectar
 
-**Prueba local, sin servicio público activo.** Probamos un cliente local con cuentas y precios ficticios. No se ha publicado ningún conector en plataformas de IA. La demostración de arriba funciona en este navegador y no envía mensajes.
+**Las conexiones con cuentas reales aún no se han verificado.** Probamos el flujo en un entorno local con cuentas y precios ficticios. La demostración de arriba funciona en este navegador y no envía mensajes. Antes de empezar, pide al responsable de la instalación la dirección del panel y comprueba si tu chat está registrado.
 
 En una instalación configurada necesitas una cuenta de Abastevo con clave, un navegador actualizado y un chat que admita servidores MCP remotos con OAuth. MCP permite al chat usar herramientas. OAuth permite conceder acceso temporal. Abastevo no pide una clave de API de IA. El chat puede requerir un plan o la autorización de un administrador.
 
 ## Cómo autorizar
 
-1. Abre el panel de asistentes de una instalación de confianza. Ingresa la clave de tu cuenta **solo en Abastevo**. En **Conectar um chat**, comprueba que el cliente esté en la lista y copia la dirección del servidor y el identificador público.
-2. En el chat, añade una integración MCP por HTTP con esa dirección. Elige OAuth. Si se exige un secreto o el cliente no aparece, detente y consulta la configuración con el responsable.
+1. Abre el panel de asistentes en una pestaña aparte. Ingresa la clave de tu cuenta **solo en Abastevo**. En **Conectar um chat**, comprueba que el cliente esté en la lista y copia la dirección del servidor que termina en `/mcp` y el identificador público.
+2. En el chat, añade una integración MCP por HTTP con esa dirección. Elige OAuth. Si se exige un secreto o el cliente no aparece, detente. El responsable de la instalación debe configurar ese acceso por separado.
 3. En la ventana de Abastevo, verifica el nombre del cliente y la dirección de retorno. Si no iniciaste la solicitud, elige **Recusar**.
 4. Para consultar, autoriza solo `prices.read`. Para preparar también un archivo, solicita `budget.prepare` junto con la consulta y marca la opción adicional. Al principio está desmarcada.
 5. Elige **Autorizar** y vuelve a la conversación. El acceso termina en un máximo de 10 minutos desde el inicio de sesión en Abastevo.
@@ -58,17 +58,19 @@ Con el recibo de la solicitud, el mismo chat puede usar `fuel_budget_status` par
 
 **Qué probamos con software oficial.** En un entorno aislado, los adaptadores de [OpenAI Agents](https://openai.github.io/openai-agents-js/guides/mcp/), [Anthropic](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) y [Google Gen AI](https://googleapis.github.io/js-genai/) consultaron precios ficticios, prepararon presupuestos y verificaron decisiones. Usamos clientes MCP de 2025 y 2026. No se envió ningún mensaje a un modelo.
 
-Ninguno de estos tres clientes se ha conectado en una prueba real. El panel de gestión está en portugués.
+El panel está en portugués. Comprueba las opciones de tu cuenta antes de intentar conectarte.
 
-- **[ChatGPT](https://developers.openai.com/plugins/build/auth)**. Su documentación describe la autenticación de integraciones MCP con OAuth. Comprueba si el entorno admite un cliente público predefinido y verifica la URL de retorno que muestra la configuración.
-- **[Claude Code](https://code.claude.com/docs/en/mcp)**. El cliente de terminal documenta servidores HTTP y un puerto fijo para el retorno de OAuth. Comprueba el identificador del cliente y el puerto registrado. Falta probar Claude en la web.
-- **[Gemini CLI](https://geminicli.com/docs/tools/mcp-server/)**. El cliente de terminal documenta OAuth y un retorno configurable. La dirección debe coincidir exactamente con la registrada. Esto no confirma la compatibilidad con la aplicación Gemini.
+- **[ChatGPT](https://developers.openai.com/plugins/build/auth)**. Si la configuración ofrece OAuth con un cliente público predefinido, elige esa opción. Comprueba que la dirección de retorno que muestra ChatGPT coincida exactamente con la de **Conectar um chat**. Puede variar según la integración.
+- **[Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)**. En un conector personalizado, elige OAuth y **Your own OAuth client**. Usa el identificador registrado. Si el cliente es público, deja vacío el campo del secreto. Si tu organización gestiona los conectores, pide autorización al administrador.
+- **[Gemini Apps](https://support.google.com/gemini/answer/17209137)**. Google describe aplicaciones personalizadas para adultos en Estados Unidos que usan el inglés, una cuenta personal y el historial activado. La disponibilidad en Brasil sigue sin confirmarse. Si aparece la opción, el responsable debe comprobar el retorno y el método de autenticación en [Google Connected Apps](https://developers.google.com/connected-apps/mcp/oauth) antes de registrar el cliente.
+
+**En la terminal.** [Claude Code](https://code.claude.com/docs/en/mcp) y [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) son clientes distintos de las aplicaciones anteriores. Comprueba la dirección de retorno registrada para cada uno. Si el retorno es local, usa el puerto fijo del registro.
 
 ## Configuración técnica
 
-El responsable de la instalación debe habilitar el servicio y la consulta de precios, configurar HTTPS y registrar previamente cada cliente público con su dirección de retorno exacta. El servidor usa [MCP por HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) versión `2025-11-25` o con [descubrimiento por solicitud](https://modelcontextprotocol.io/specification/2026-07-28/basic/lifecycle) en la versión `2026-07-28` en `/mcp`. Consulta los metadatos en `/.well-known/oauth-protected-resource/mcp` y `/.well-known/oauth-authorization-server`.
+El responsable de la instalación debe habilitar el servicio y la consulta de precios, configurar HTTPS y registrar previamente cada cliente con su dirección de retorno exacta. Los clientes confidenciales requieren una configuración aparte entre el operador y el proveedor. Nunca ingreses un secreto en el panel ni en la conversación. El servidor usa [MCP por HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) versión `2025-11-25` o con [descubrimiento por solicitud](https://modelcontextprotocol.io/specification/2026-07-28/basic/lifecycle) en la versión `2026-07-28` en `/mcp`. Consulta los metadatos en `/.well-known/oauth-protected-resource/mcp` y `/.well-known/oauth-authorization-server`.
 
-Usa el flujo de código de autorización con PKCE `S256`, un valor de `state` único y la dirección completa del recurso en `resource` en ambos pasos. Valida `state` y el emisor `iss` al volver. Canjea el código una sola vez en un máximo de 60 segundos. El token solo sirve para ese recurso. No hay registro dinámico ni renovación automática.
+Usa el flujo de código de autorización con PKCE `S256`, un valor de `state` único y la dirección completa del recurso en `resource` en ambos pasos. Valida `state` y el emisor `iss` al volver. Canjea el código una sola vez en un máximo de 60 segundos. El token solo sirve para ese recurso. Se requiere autenticación para listar las herramientas. No hay registro dinámico ni renovación automática. Cuando caduque el acceso, autoriza una nueva conexión.
 
 ## Privacidad y revocación
 

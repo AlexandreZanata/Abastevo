@@ -202,7 +202,7 @@ func (s *server) mcp(w http.ResponseWriter, r *http.Request) {
 			result["receipt"] = receipt
 			result["monthly_brl_cents"] = budget.Cents
 			result["litres"] = budget.Litres
-			result["review_url"] = s.Origin + "/#budgets"
+			result["review_url"] = s.Origin + "/conectar/#budgets"
 		} else {
 			s.Audit.Info("chat", "event", "price")
 		}

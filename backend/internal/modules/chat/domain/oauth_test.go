@@ -6,7 +6,7 @@ import (
 )
 
 func TestOnlyBoundAuthorizationRequestsWithS256(t *testing.T) {
-	client := Client{"synthetic", "Test chat", "https://client.invalid/callback"}
+	client := Client{ID: "synthetic", Name: "Test chat", Redirect: "https://client.invalid/callback"}
 	raw := "client_id=synthetic&redirect_uri=https://client.invalid/callback&state=once&response_type=code&code_challenge_method=S256&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&resource=https://test.invalid/mcp&scope=prices.read+budget.prepare"
 	parse := func(s string) bool {
 		_, err := ParseRequest(s, []Client{client}, "https://test.invalid/mcp")
@@ -29,8 +29,8 @@ func TestOnlyBoundAuthorizationRequestsWithS256(t *testing.T) {
 
 func TestRegistryRefusesAmbiguousConsentAndInsecureEndpoints(t *testing.T) {
 	const origin = "https://chat.invalid"
-	registered := Client{"demo", "Test Chat", "https://example.invalid/callback"}
-	local := Client{"local", "Local Chat", "http://127.0.0.1:4848/callback"}
+	registered := Client{ID: "demo", Name: "Test Chat", Redirect: "https://example.invalid/callback"}
+	local := Client{ID: "local", Name: "Local Chat", Redirect: "http://127.0.0.1:4848/callback"}
 	if !ValidClients(origin, []Client{registered, local}) {
 		t.Fatal("a fixed loopback client and an HTTPS client should be valid")
 	}
@@ -40,19 +40,42 @@ func TestRegistryRefusesAmbiguousConsentAndInsecureEndpoints(t *testing.T) {
 		}
 	}
 	for _, bad := range []Client{
-		{registered.ID, local.Name, local.Redirect},
-		{local.ID, local.Name, registered.Redirect},
-		{local.ID, "test chat", local.Redirect},
-		{local.ID, "Test  Chat ", local.Redirect},
-		{local.ID, " Test Chat", local.Redirect},
-		{local.ID, local.Name, "http://localhost/callback"},
-		{local.ID, local.Name, "http://example.invalid:8080/callback"},
-		{local.ID, local.Name, local.Redirect + "?extra"},
-		{local.ID, local.Name, local.Redirect + "#extra"},
-		{local.ID, local.Name, "https://user@example.invalid/callback"},
+		{ID: registered.ID, Name: local.Name, Redirect: local.Redirect},
+		{ID: local.ID, Name: local.Name, Redirect: registered.Redirect},
+		{ID: local.ID, Name: "test chat", Redirect: local.Redirect},
+		{ID: local.ID, Name: "Test  Chat ", Redirect: local.Redirect},
+		{ID: local.ID, Name: " Test Chat", Redirect: local.Redirect},
+		{ID: local.ID, Name: local.Name, Redirect: "http://localhost/callback"},
+		{ID: local.ID, Name: local.Name, Redirect: "http://example.invalid:8080/callback"},
+		{ID: local.ID, Name: local.Name, Redirect: local.Redirect + "?extra"},
+		{ID: local.ID, Name: local.Name, Redirect: local.Redirect + "#extra"},
+		{ID: local.ID, Name: local.Name, Redirect: "https://user@example.invalid/callback"},
 	} {
 		if ValidClients(origin, []Client{registered, bad}) {
 			t.Errorf("ambiguous or unsafe client accepted: %v", bad)
+		}
+	}
+}
+
+func TestHostedCallbacksHaveCanonicalFixedAddresses(t *testing.T) {
+	const issuer = "https://chat.invalid"
+	for _, target := range []string{
+		"https://chatgpt.com/connector_platform_oauth_redirect",
+		"https://claude.ai/api/mcp/auth_callback",
+		"https://oauth-redirect.googleusercontent.com/r/synthetic-123",
+	} {
+		client := Client{ID: "test", Name: "Synthetic", Redirect: target}
+		if !ValidClients(issuer, []Client{client}) {
+			t.Fatal("canonical hosted callback refused")
+		}
+	}
+	for _, target := range []string{
+		"https://*.invalid/cb", "https://client.invalid/r/*", "https://client.invalid/a//cb",
+		"https://client.invalid/a/../cb", "https://client.invalid:0/cb", "https://client.invalid:99999/cb",
+		"https://client.invalid/a/%2E/cb", "https://client.invalid/a%2fcb", issuer + "/cb", issuer + ":443/cb",
+	} {
+		if ValidClients(issuer, []Client{{ID: "test", Name: "Synthetic", Redirect: target}}) {
+			t.Errorf("noncanonical callback accepted: %s", target)
 		}
 	}
 }

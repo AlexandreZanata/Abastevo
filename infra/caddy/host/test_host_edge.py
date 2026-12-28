@@ -56,6 +56,8 @@ STUB = """{
 }
 :30251 {
 	bind 127.0.0.1
+	@chat host www.abastevo.com.br
+	respond @chat "chat {method} {uri} {http.request.header.Cookie}" 200
 	respond "web {method} {uri}" 200
 }
 """
@@ -72,6 +74,8 @@ OTHER = """{
 }
 :29251 {
 	bind 127.0.0.1
+	@chat host www.abastevo.com.br
+	respond @chat "chat {method} {uri} {http.request.header.Cookie}" 200
 	respond "other-web {method} {uri}" 200
 }
 """
@@ -169,7 +173,26 @@ def check_split_list():
     assert below and all(any(path.startswith(rule.rstrip("*")) for rule in covered) for path in below), (below, covered)
 
 
+def check_chat(edge: Edge):
+    for method, path in (
+            ("GET", "/.well-known/oauth-protected-resource/mcp"),
+            ("GET", "/.well-known/oauth-authorization-server"),
+            ("GET", "/authorize?client_id=synthetic"), ("GET", "/conectar/"),
+            ("GET", "/assets/app.js"), ("POST", "/challenge"), ("POST", "/manage"),
+            ("POST", "/mcp"), ("POST", "/token"), ("POST", "/revoke")):
+        status, headers, body = edge.get(WWW, path, method=method, headers={"Cookie": "probe=private"})
+        assert (status, body) == (200, f"chat {method} {path}"), (method, path, status, body)
+        assert "no-store" in headers["Cache-Control"] and headers["Referrer-Policy"] == "no-referrer"
+    for path in ("/", "/precos/", "/assets/other.js"):
+        status, headers, _ = edge.get(WWW, path)
+        assert status == 301 and headers["Location"] == "https://" + APEX + path
+    assert edge.get(WWW, "/readyz")[0] == 404
+    assert edge.get(WWW, "/mcp", method="POST", body="x" * 70000)[0] == 413
+    print("PASS: www connector isolation, limits, legacy redirects and no cookies")
+
+
 def check_routes(edge: Edge):
+    check_chat(edge)
     for host, path, expected in (
             (APEX, "/", "web GET /"),
             (APEX, "/precos/", "web GET /precos/"),
@@ -270,7 +293,7 @@ def check_only_cloudflare(tree: Path):
     switched = edge_file.read_text().replace("\t# import abastevo_only_cloudflare\n", "\timport abastevo_only_cloudflare\n")
     assert switched != edge_file.read_text(), "the switch is gone or already on"
     edge_file.write_text(switched)
-    hosts = ((APEX, "/"), (APEX, "/v1/stations"), (ADMIN, "/admin/login/"), (ADMIN, "/v1/admin/me"),
+    hosts = ((WWW, "/conectar/"), (APEX, "/"), (APEX, "/v1/stations"), (ADMIN, "/admin/login/"), (ADMIN, "/v1/admin/me"),
              (API, "/v1/stations"), (API, "/"), (DEVELOPERS, "/developers/"), (DEVELOPERS, "/v1/stations"))
     with Edge(tree, f"abastevo-host-direct-{os.getpid()}") as edge:
         edge.start_upstreams()
@@ -331,6 +354,7 @@ def check_two_servers(tree: Path):
         edge.start_upstreams("other")
         edge.wait()
         time.sleep(1)
+        check_chat(edge)
         assert answers(edge, FIRST) == {"api": 30, "other-api": 10}
         for path in SPLIT:
             assert set(answers(edge, path, 8)) == {"api", "other-api"}, path
@@ -368,12 +392,14 @@ def check_two_servers(tree: Path):
         edge.start_upstreams("other")
         edge.wait()
         time.sleep(1)
+        check_chat(edge)
         assert answers(edge, "/v1/stations", 8) == {"api": 8}
         assert answers(edge, "/precos/", 8) == {"other-web": 8}
         for method, path, headers in MAIN:
             assert "api" not in answers(edge, path, 2, method=method, headers=headers), (method, path, headers)
         edge.stop_upstreams("other")
         until(edge, "/precos/", "web")
+        assert edge.get(WWW, "/mcp", method="POST")[0] == 502
         assert answers(edge, "/v1/stations", 8) == {"api": 8}
         for path, wanted in (("/health/ready", "api GET /health/ready"), ("/precos/", "web GET /precos/")):
             assert docker("exec", edge.name, "wget", "-q", "-O", "-", f"http://127.0.0.1:8081{path}").strip() == wanted
@@ -387,6 +413,7 @@ def check_write_hold(edge: Edge):
     assert (status, headers["Retry-After"], headers["Content-Type"]) == (503, "30", "application/json"), (status, body)
     assert json.loads(body)["error"]["code"] == "request.overloaded"
     assert edge.get(ADMIN, "/v1/admin/me", "DELETE")[0] == 503
+    assert edge.get(WWW, "/token", method="POST")[0] == 503
     assert edge.get(APEX, "/v1/stations")[0] == 200 and edge.get(APEX, "/v1/account/me")[0] == 200
     docker("exec", edge.name, "rm", "/run/abastevo/hold-writes")
     assert edge.get(APEX, "/v1/account/me", "POST", {}, "{}")[0] == 200

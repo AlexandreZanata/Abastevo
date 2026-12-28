@@ -70,6 +70,22 @@ test('company pilot describes approval, company data, personal separation and li
  assert.match(privacy,/histórico operacional e de auditoria/);
 });
 
+test('the separate chat notice covers grants, external copies and revocation in every policy locale', () => {
+ const pages = {
+  'privacidade': ['chave', 'estado', 'combustível', 'litros', 'recibo', 'Revogar acesso', 'provedor', 'arquivos', 'memória'],
+  'en/privacy': ['account key', 'state', 'fuel', 'litres', 'receipt', 'Revoke access', 'provider', 'files', 'memory'],
+  'es/privacidad': ['clave', 'estado', 'combustible', 'litros', 'recibo', 'Revocar acceso', 'proveedor', 'archivos', 'memoria'],
+ };
+ for (const [route, topics] of Object.entries(pages)) {
+  const body = main(read(route));
+  const notice = body.match(/<aside id="conexao-chat"[^>]*>([\s\S]*?)<\/aside>/);
+  assert.ok(notice && notice.index > body.lastIndexOf('</article>'), route);
+  for (const term of ['10 min', 'ANP', 'CSV', '120', ...topics]) assert.ok(notice[1].includes(term), route + ' ' + term);
+  assert.doesNotMatch(notice[1], /<script|<form|<iframe|<img/);
+ }
+ assert.doesNotMatch(main(read('termos')), /id="conexao-chat"/);
+});
+
 test('the published legal documents carry one day',()=>{
  const landing=name=>fs.readFileSync(new URL('../'+name,import.meta.url),'utf8');
  const day=landing('static/privacidade/index.html').match(/data-policy-version="(\d{4}-\d\d-\d\d)-v/)[1];

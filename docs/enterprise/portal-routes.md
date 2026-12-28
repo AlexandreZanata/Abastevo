@@ -123,6 +123,26 @@ A synthetic 6,000-station scale test measured a 2,000-station SP shard at
 70,029; the regional design is selected. Real-scale measurement remains OWED
 while the real edition is blocked by ESP-07.
 
+**B-BR-SEO-73 / BUC-SEO-73 Search within a city by address.** On the
+Portuguese, English and Spanish station finders, a visitor selects a city
+and can narrow its results by street, number, district or road, with or
+without a name or CNPJ. Match the public address line already present in
+the city file. Exclude the trailing municipality and postal code. Apply the
+filter to the entire city before price sorting and display limits. Show the
+address on filtered rows. Keep the selected fuel, source dates, station
+links and price order. Clearing the address restores the wider selection.
+
+Compare whole terms, ignoring accents, punctuation, common Portuguese
+connectors and leading zeros in numeric terms. Expand common street
+abbreviations. Never correct a number or match only its prefix. With no
+exact result, offer at most one unambiguous spelling alternative for one
+alphabetic word of at least five letters, within one insertion, deletion,
+substitution or adjacent transposition. The visitor must accept it. Never
+select a station automatically. The field has no form name and never feeds
+the national prefix lookup, URLs, storage or network requests. Removing
+or changing the city clears the field and its suggestion. The existing
+HTML directory stays available without JavaScript.
+
 ## Search-engine contract (SEO-01–SEO-08, SEO-12)
 
 Owner decisions D-SEO-01..09 were accepted on 2026-11-14 in the
