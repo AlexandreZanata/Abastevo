@@ -1686,9 +1686,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "f8f964a2b55b",
+        "change": "c884520e86e2",
         "as": "pending",
-        "why": "Match tilted headings and payment warnings, verify seven-segment displays, restore contrast on faded price cards and retry clipped or narrow captions. Keep unreadable digits, incomplete grades and competing offers for review."
+        "why": "Match split and overlapping fuel grades, stacked captions, exact prices including raised thousandths and conditional warnings. Replicate bounded image retries and corroborated LED displays while keeping uncertain suggestions for human review. Run equivalent generated board controls on iOS."
       }
     },
     "rules-community": {

@@ -14,6 +14,7 @@ import com.anpfuel.domain.enterprise.attachment.ReceiptMoneyReading
 import com.anpfuel.domain.enterprise.attachment.ReceiptOriginal
 import com.anpfuel.domain.enterprise.attachment.ReceiptTextLine
 import com.anpfuel.domain.portable.FuelBoardDetail
+import com.anpfuel.domain.portable.FuelBoardDetail.Retry
 import com.anpfuel.domain.portable.FuelBoardGlare
 import com.anpfuel.domain.portable.FuelBoardFraming
 import com.anpfuel.domain.portable.FuelBoardOcr
@@ -101,7 +102,7 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                 val panel = FuelBoardPanel.read(width, height, first) { x, y, w, h ->
                     IntArray(w * h).also { upright.getPixels(it, 0, w, x, y, w, h) }
                 }
-                if (panel != null) {
+                if (panel != null && !panel.needsConfirmation) {
                     val frame = FuelBoardFraming.locate(panel.tokens, width, height)
                     return@withContext Analysis(listOf(panel.result), listOf(panel.tokens), frame, width, height)
                 }
@@ -120,11 +121,30 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                         add(boardBitmap(detail, upright, frame, enhance = false, digitHeight = FuelBoardFraming.TARGET_PRICE_HEIGHT))
                     }
                 }
-                if (frame != null && FuelBoardDetail.retryCaptions(frame, views)) {
+                val confirmedPanel = panel?.takeIf {
+                    views.size == 2 && views.first().conflictingProducts.isEmpty() && it.confirmedBy(views.last())
+                }
+                val retryGrades = FuelBoardDetail.retryGrades(views)
+                if (frame != null && confirmedPanel != null) {
+                    // The validated lamps replace the raw digits. Keep any other disputes and warnings.
+                    views[0] = confirmedPanel.corroborated(views.first(), views.last())
+                    tokens[0] = confirmedPanel.tokens
+                    add(contrastBoard(upright, frame, Retry.INVERTED_PANEL))
+                    add(wideBoard(upright, frame, Retry.WIDE_GRAY))
+                } else if (frame != null && FuelBoardDetail.retryColoredText(views)) {
+                    add(contrastBoard(upright, frame, Retry.MIN_CHANNEL))
+                    add(contrastBoard(upright, frame, Retry.WIDE_MIN_CHANNEL))
+                } else if (frame != null && (retryGrades || FuelBoardDetail.retryUnclear(views, tokens))) {
+                    add(wideBoard(upright, frame, if (retryGrades) Retry.WIDE_COLOR else Retry.WIDE_GRAY))
+                    val mode = if (retryGrades) Retry.INVERTED_GRAY else Retry.MIDTONES
+                    add(contrastBoard(upright, frame, mode))
+                } else if (frame != null && FuelBoardDetail.retryCaptions(frame, views)) {
                     add(boardView(upright, frame, enhance = true, scale = detailScale(frame, close = true)))
                     add(boardView(upright, frame, enhance = false, scale = FuelBoardDetail.wideScale(frame),
                         stretchX = FuelBoardDetail.LETTER_WIDTH))
-                } else if (frame == null || FuelBoardOcr.needsAnotherView(views)) {
+                } else if (frame == null || FuelBoardOcr.needsAnotherView(views) ||
+                    FuelBoardDetail.missingCommon(views, tokens)
+                ) {
                     add(boardView(upright, whole, enhance = true, scale = 1f))
                     // A scene too dark for the first reading may show its board only now.
                     if (frame == null) {
@@ -254,14 +274,26 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
         return try { compact(copy) } finally { copy.recycle() }
     }
 
-    private suspend fun contrastBoard(source: Bitmap, frame: FuelBoardFraming.Frame): Bitmap {
-        val image = boardView(source, frame, enhance = false, scale = detailScale(frame))
+    private fun wideBoard(source: Bitmap, frame: FuelBoardFraming.Frame, mode: Retry): Bitmap =
+        boardView(source, frame, enhance = mode == Retry.WIDE_GRAY, scale = mode.scale(frame, MAX_VIEW_SIDE),
+            stretchX = mode.stretchX)
+
+    private suspend fun contrastBoard(
+        source: Bitmap,
+        frame: FuelBoardFraming.Frame,
+        mode: Retry? = null,
+    ): Bitmap {
+        val image = boardView(source, frame, enhance = mode?.invert == true,
+            scale = mode?.scale(frame, MAX_VIEW_SIDE) ?: detailScale(frame), stretchX = mode?.stretchX ?: 1f)
         try {
             val row = IntArray(image.width)
             for (y in 0 until image.height) {
                 kotlin.coroutines.coroutineContext.ensureActive()
                 image.getPixels(row, 0, row.size, 0, y, row.size, 1)
-                FuelBoardDetail.stretch(row)
+                when (mode) {
+                    Retry.MIN_CHANNEL, Retry.WIDE_MIN_CHANNEL -> FuelBoardDetail.minimumChannel(row)
+                    else -> FuelBoardDetail.stretch(row, invert = mode?.invert == true)
+                }
                 image.setPixels(row, 0, row.size, 0, y, row.size, 1)
             }
             return image

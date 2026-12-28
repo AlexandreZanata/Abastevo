@@ -39,6 +39,61 @@ still triggers the review warning. This tolerance cannot supply a product,
 edit a value or filter an amount. Do not approximate short codes, numbers,
 partial words or substrings. An alert in any reading survives reconciliation.
 
+B-BR-PC02-ELEMENTS / BUC-PC02-ELEMENTS. A price line duplicated by
+matching word and digit boxes contributes only one heading. A separate
+grade can overlap a bold diesel label slightly on the same baseline.
+Accept digits beside an attached D only when a distinct DIESEL COMUM
+caption below the icon confirms the row. Veto competing digits, an
+unrelated number, an uncertain grade or a payment condition. When an
+entire gasoline line includes an explicit additive or premium grade and
+a decimal price, match it against its own word boxes. Preserve all digits
+and never combine elements across rows. Check the price element for a
+raised thousandth before merging it into a caption.
+
+B-BR-PC02-CAPTION / BUC-PC02-CAPTION. For paired gasoline and additive
+words in a small caption, require the full length and recognizable parts
+of both names. A logo alone cannot establish a product. A weak fragment
+inside unrelated small print must not outrank a complete heading. Keep
+competing fuel names, incomplete captions and conflicting prices manual.
+
+B-BR-PC02-RETRY / BUC-PC02-RETRY. When two rows agree, let a repeated
+vertical stroke between price digits or a partially recovered set of
+unassigned prices select wider grayscale lettering and a higher-contrast
+crop. A vertical stroke never supplies a decimal separator. Keep the same
+four views, image bounds, conflict rules, payment warnings and confirmation.
+Agreement on S10 cannot close a board when both views also show an
+explicit common diesel caption with no assigned price. Use the remaining
+view budget without inferring a second grade from the first amount.
+
+If the generic reading disagrees on an uncertain display, require two
+further matching readings for that fuel. The two confirmed displays do
+not validate other prices on the same panel.
+
+Two well-formed lamp readings in a larger, partly unreadable LED stack
+can replace the first pass only if an independent crop confirms both
+fuel and price pairs. Keep uncertain rows under review. Reject overlapping
+panels, extra decimals, sold-out digits, ambiguous labels and unexplained
+plausible prices. Never count generic OCR of the same lamps as a second
+vote in that first view. Revisit uncertain displays with an inverted grayscale
+crop and wider lettering. When the crop loses a grade next to a common
+diesel caption, try wider color text and inverted grayscale. When the
+first two readings agree on the common caption but cannot separate two
+diesel offers, try the minimum RGB channel at two scales. This increases
+contrast between white lettering and a saturated background. Color
+selects no product or amount.
+
+B-BR-PC02-DETACHED / BUC-PC02-DETACHED. Read a separate full diesel grade
+above an additive caption with the same digit and letter substitutions as a
+grade on the fuel line. Preserve the trailing S when the recognizer joins
+it to DIESEL. Its digits must be adjacent. A truncated, longer or
+unsupported grade stays manual. When two views show a distinct explicit
+DIESEL COMUM or DIESEL S500 price alongside another bare diesel price,
+require a separate S10 reading that accounts for exactly the latter. A
+different price, a condition, a conflicting grade or a shared amount
+blocks this recovery. When S10 itself cannot be confirmed, all four
+readings must agree on both amounts and identify the same explicit common
+price. Only the common price can be offered. Keep the other value manual.
+
 A lone bare "Diesel" reading can lose its suffix. If two or more other
 readings identify S10 at exactly the same amount, keep the explicit grade.
 Never apply this exception to an explicit S500 or common label, two bare
@@ -255,3 +310,60 @@ Final genuine POCO run: 12/12 images processed, 21/40 supported exact rows,
 Precision 21/22 (95.45%), recall 21/40 (52.5%); p50 331.5ms, p95/cold 769ms.
 All other offered rows matched the manual smoke labels. This challenge corpus
 makes crop, omission and human correction essential; no broad accuracy claim.
+
+
+## Reproducible synthetic boards
+
+B-BR-PC02-CORPUS / BUC-PC02-CORPUS. Evaluate name, grade and exact amount
+together on generated Android JPEGs. Fix cases before recognition and
+preserve every result, including misses, spurious suggestions, negative
+controls and missed payment hints. Keep generated results separate from
+real photos. Neither dataset authorizes automatic submission.
+
+The test-only generator and its versioned catalog specify each case before
+drawing. Case IDs select 20 font/layout combinations, five rows in all
+120 orders per combination, varied price strings, illumination, tilt and
+JPEG quality. Another 240 controls have prices without fuel offers.
+The catalog digest is stable. Font rasterization and JPEG bytes can vary
+between Android builds, so record the actual pixel input digest separately.
+
+The [v1 catalog](../../scripts/ocr-boards-v1.tsv) has no header. Each UTF-8
+line contains the numeric ID, level, font and layout, width, height, JPEG
+quality, payment hint and five tab-separated cells. Each cell encodes
+`product:caption:milli-BRL`. A dash denotes an absent hint or a non-offer.
+Check the SHA-256 over all LF-terminated lines in ID order. Changing the
+labels or case generator requires a new catalog revision.
+
+Run on a disposable test device with the Latin model installed. Install the
+data module's debug test APK and invoke the runner directly to retain its
+output between extraction and teardown. Select one device with
+`ANDROID_SERIAL`. The following example collects 22 non-overlapping shards
+in a new local directory. Commands assume Bash.
+
+```bash
+set -euo pipefail
+./gradlew :data:assembleDebugAndroidTest
+adb install -r -t data/build/outputs/apk/androidTest/debug/data-debug-androidTest.apk
+results=$(mktemp -d)
+pkg=com.anpfuel.data.test
+for ((start=0; start<2640; start+=120)); do
+    adb shell am instrument -w -r \
+        -e class com.anpfuel.data.local.ocr.SyntheticBoardCorpusDeviceTest \
+        -e measureBoards true -e firstBoard "$start" -e endBoard "$((start+120))" \
+        "$pkg/androidx.test.runner.AndroidJUnitRunner" > "$results/$start.log"
+    grep -q '^INSTRUMENTATION_STATUS_CODE: 0' "$results/$start.log"
+    grep -q '^INSTRUMENTATION_CODE: -1' "$results/$start.log"
+    adb exec-out run-as "$pkg" cat files/synthetic-board-results.jsonl > "$results/$start.jsonl"
+done
+python3 scripts/score-synthetic-boards.py "$results"/*.jsonl \
+    --minimum-exact 11760 --maximum-wrong 120 --maximum-missed-warnings 8
+```
+
+The scorer requires all 2,640 unique IDs and JPEG hashes. This validation
+target requires 98% of 12,000 expected pairs, at most 120 unlisted pairs,
+at least 392 of 400 payment hints, and zero suggestions on negative images.
+`clean` counts exact row sets with the expected payment flag. Report
+`unresolved`, extra warnings and durations above the 15-second UI budget
+separately. These are engine measurements. Verify production model loading,
+camera capture and the confirmation flow on the intended devices before
+relying on the measurements for release.

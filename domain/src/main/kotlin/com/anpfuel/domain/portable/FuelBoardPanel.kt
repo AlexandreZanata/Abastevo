@@ -4,7 +4,25 @@ import com.anpfuel.domain.portable.FuelBoardOcr.Token
 
 /** A validated stack is a single reading, with distinct sources for the captions and digits. */
 object FuelBoardPanel {
-    class Reading(val tokens: List<Token>, val result: FuelBoardOcr.Result)
+    class Reading(val tokens: List<Token>, val result: FuelBoardOcr.Result) {
+        /** Two clear prices in a larger stack may guide image retries but are never a complete reading. */
+        val needsConfirmation get() = result.rows.size < 3
+
+        /** Every pair, including the exact grade, must have appeared together in the next crop. */
+        fun confirmedBy(crop: FuelBoardOcr.Result): Boolean =
+            needsConfirmation && !crop.bareDieselOnly && crop.conflictingProducts.isEmpty() &&
+                crop.orphans.none(FuelBoardOcr::plausible) && crop.rows.containsAll(result.rows)
+
+        /** A disagreement outside the two verified displays must survive replacing the raw view. */
+        fun corroborated(raw: FuelBoardOcr.Result, crop: FuelBoardOcr.Result): FuelBoardOcr.Result {
+            require(confirmedBy(crop) && raw.conflictingProducts.isEmpty())
+            val disputed = raw.rows.filter { row ->
+                result.rows.none { it.product == row.product } && row !in crop.rows
+            }.map { it.product }.toSet()
+            return result.copy(conditional = raw.conditional || result.conditional, unresolved = true,
+                conflictingProducts = disputed)
+        }
+    }
 
     fun read(
         width: Int,
@@ -20,7 +38,7 @@ object FuelBoardPanel {
     private const val RAISED_DIGITS = "⁰¹²³⁴⁵⁶⁷⁸⁹"
 
     internal fun resolve(raw: List<Token>, prices: List<Token>, uncertain: List<Token>): Reading? {
-        if (prices.size < 3 || raw.size + prices.size > 512) return null
+        if (prices.size < 2 || prices.size + uncertain.size < 3 || raw.size + prices.size > 512) return null
         val regions = (prices + uncertain).sortedBy { it.top }
         if (regions.zipWithNext().any { (a, b) -> a.bottom > b.top }) return null
         // A generic OCR token covering those same segments is not a second independent price.
@@ -54,7 +72,9 @@ object FuelBoardPanel {
         }
         val tokens = remaining + prices
         val result = FuelBoardOcr.associate(tokens)
-        if (result.bareDieselOnly || result.conflictingProducts.isNotEmpty() || result.orphans.isNotEmpty()) return null
+        if (result.bareDieselOnly || result.conflictingProducts.isNotEmpty()) return null
+        // Out-of-range background text may coexist with a retry hint, never with a complete reading.
+        if (result.orphans.any { prices.size >= 3 || FuelBoardOcr.plausible(it) }) return null
         val amounts = prices.map { price ->
             PortablePriceOcr.parseCandidates(price.text).singleOrNull()?.priceMilli ?: return null
         }

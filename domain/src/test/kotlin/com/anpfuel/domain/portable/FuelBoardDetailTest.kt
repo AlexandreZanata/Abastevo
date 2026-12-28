@@ -44,6 +44,8 @@ class FuelBoardDetailTest {
         val row = intArrayOf(0, 0x808080, 0xffffff, 0xff0000)
         FuelBoardDetail.stretch(row)
         assertArrayEquals(intArrayOf(-0x1000000, 0xff808080.toInt(), -1, -0x1000000), row)
+        FuelBoardDetail.stretch(row, invert = true)
+        assertArrayEquals(intArrayOf(-1, 0xff7f7f7f.toInt(), -0x1000000, -1), row)
     }
 
     @Test fun twoTargetedReadsRequirePersistentMissingTextAndProgressOnAConflict() {
@@ -80,5 +82,60 @@ class FuelBoardDetailTest {
             assertTrue(frame.uprightWidth * scale * FuelBoardDetail.LETTER_WIDTH <= 1821)
             assertTrue(frame.uprightHeight * scale <= 1821)
         }
+    }
+
+    @Test fun clarifyOnlyPersistentSeparatorNoiseOrPartiallyRecoveredLabels() {
+        val rows = listOf(Row(FuelProduct.ETHANOL, 4230), Row(FuelProduct.DIESEL_S10, 6250))
+        val recovered = Row(FuelProduct.GASOLINE_REGULAR, 5920)
+        val full = Result(rows, false, false)
+        val first = full.copy(orphans = listOf(5920, 6310), unresolved = true)
+        val second = full.copy(rows = rows + recovered)
+        fun use(a: Result, b: Result, x: String = "", y: String = "") =
+            FuelBoardDetail.retryUnclear(listOf(a, b), listOf(x, y).map { listOf(FuelBoardOcr.Token(it, 0, 0, 42, 18)) })
+        assertTrue(use(first, second))
+        assertFalse(use(first, full))
+        assertFalse(use(first.copy(orphans = listOf(5920)), second))
+        assertFalse(use(first.copy(orphans = listOf(5920, 310)), second))
+        assertFalse(use(first.copy(conflictingProducts = setOf(recovered.product)), second))
+        assertFalse(use(first, second.copy(rows = listOf(recovered))))
+        assertTrue(use(full, full, "5l92", "5|92"))
+        for (other in listOf("5|29", "5|922", "5,92", "5l9", "5|92%")) {
+            assertFalse(use(full, full, "5l92", other))
+        }
+        assertFalse(use(full, full.copy(rows = rows.take(1)), "5l92", "5|92"))
+        assertFalse(FuelBoardDetail.retryUnclear(listOf(full), emptyList()))
+        assertFalse(FuelBoardDetail.retryUnclear(listOf(full, full, full), emptyList()))
+        assertTrue(FuelBoardOcr.associate(listOf(FuelBoardOcr.Token("5l92", 0, 0, 42, 18))).orphans.isEmpty())
+    }
+
+    @Test fun extraDetailFitsTheSamePixelBudget() {
+        for (width in listOf(110, 2048)) for (height in listOf(250, 2048)) {
+            val frame = FuelBoardFraming.Frame(0, 0, width, height, 25, -21.0, true)
+            for (mode in FuelBoardDetail.Retry.entries) {
+                val scale = mode.scale(frame, 2048)
+                assertTrue(scale > 0)
+                assertTrue(frame.uprightWidth * scale * mode.stretchX < 2049)
+                assertTrue(frame.uprightHeight * scale < 2049)
+            }
+        }
+    }
+
+    @Test fun agreementCannotHideASecondExplicitDieselHeading() {
+        val low = Result(listOf(Row(FuelProduct.DIESEL_S10, 6520)), false, false)
+        val paired = low.copy(rows = low.rows + Row(FuelProduct.DIESEL_S500, 6410))
+        fun words(text: String) = listOf(FuelBoardOcr.Token(text, 0, 0, 150, 36))
+        val repeat = listOf(words("Diesel comum"), words("DIESEL S500"))
+        assertTrue(FuelBoardDetail.missingCommon(listOf(low, low), repeat))
+        assertFalse(FuelBoardDetail.missingCommon(listOf(paired, paired), repeat))
+        assertFalse(FuelBoardDetail.missingCommon(listOf(low, low), listOf(words("DIESEL"), repeat[0])))
+        assertFalse(FuelBoardDetail.missingCommon(listOf(low, low, low), repeat + listOf(repeat[0])))
+        assertFalse(FuelBoardDetail.missingCommon(listOf(low, low), emptyList()))
+    }
+
+    @Test fun minimumChannelSeparatesWhiteAndBrightSaturatedInk() {
+        val row = intArrayOf(0xffffff, 0xffff00, 0x01ffcd, 0xc0c0c0, 0x123021)
+        FuelBoardDetail.minimumChannel(row)
+        assertArrayEquals(intArrayOf(-1, -0x1000000, 0xff010101.toInt(), 0xffc0c0c0.toInt(),
+            0xff121212.toInt()), row)
     }
 }

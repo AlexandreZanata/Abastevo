@@ -25,11 +25,15 @@ object FuelBoardOcr {
         val bareDieselOnly: Boolean = false,
         /** A distinct S500 heading had a zero display in this same reading. */
         val separateSoldOutS500: Boolean = false,
+        /** Explicit S500 or COMUM price when a second row has only a generic Diesel heading. */
+        val explicitCommonPrice: Long? = null,
     ) {
         val competingProducts: Set<FuelProduct> get() = competingAmounts.keys
     }
     private val price = Regex("(?<![0-9/.-])[0-9]{1,4}[.,][0-9]{2,3}(?![0-9/])")
     private val iconPrice = Regex("^[EGDS][0-9]{1,2}[.,][0-9]{2,3}$")
+    private val wholeLedLine = Regex("""(ETANOL|ALCOOL|GASOLINA|GNV) ([2-9][0-9]{2})""")
+    private val dieselIconDigits = Regex("""D[2-9][0-9]{2}""")
     private val zeroDisplay = Regex("^(?:R\\$ ?)?0?0[.,] ?0{2,3}$")
     private val integerFragment = Regex("^[1-9][.,]?$")
     private val fractionFragment = Regex("^[0-9]{2,3}$")
@@ -86,6 +90,15 @@ object FuelBoardOcr {
                 manual += votes.keys
             }
         }
+        // A repeated explicit COMUM caption must not lose its price to a second row whose S10
+        // qualifier was lost. With no clear S10 reading require unanimity on all four views.
+        if (FuelProduct.DIESEL_S500 in conflicts && FuelProduct.DIESEL_S10 !in conflicts) {
+            val specific = rows.singleOrNull { it.product == FuelProduct.DIESEL_S10 }
+            recoverCommonPrice(views, specific)?.let { commonPrice ->
+                conflicts.remove(FuelProduct.DIESEL_S500)
+                rows += Row(FuelProduct.DIESEL_S500, commonPrice)
+            }
+        }
         // A missing suffix can lose to repeated explicit S10 readings at the exact same price.
         // Two bare readings require additional evidence in both: another S500 row is sold out.
         // Keep the normal ambiguity rule for explicit grades and rows seen together.
@@ -110,6 +123,33 @@ object FuelBoardOcr {
         }
         return Result(rows, views.any { it.conditional }, unresolved,
             manual.distinct().take(MAX_ORPHANS), conflicts, competing.filterKeys { it in conflicts })
+    }
+
+    private fun recoverCommonPrice(views: List<Result>, specific: Row?): Long? {
+        val repeated = views.filter { FuelProduct.DIESEL_S500 in it.conflictingProducts }
+        if (repeated.size < 2) return null
+        val common = repeated.first().explicitCommonPrice ?: return null
+        val explained = repeated.first().competingAmounts[FuelProduct.DIESEL_S500] ?: return null
+        if (explained.size != 2 || common !in explained || !explained.all(::plausible)) return null
+        if (specific == null) {
+            if (repeated.size != MAX_VIEWS || views.size != MAX_VIEWS) return null
+        } else if (common == specific.amountMilli || specific.amountMilli !in explained) return null
+        for (view in views) {
+            if (view.conditional || FuelProduct.DIESEL_S10 in view.conflictingProducts) return null
+            if (view.competingAmounts.any { (fuel, amounts) ->
+                    fuel != FuelProduct.DIESEL_S500 && amounts.any { it in explained }
+                }) return null
+            for (row in view.rows) {
+                if (row != specific && (row.amountMilli in explained ||
+                    row.product == FuelProduct.DIESEL_S10 || row.product == FuelProduct.DIESEL_S500)) return null
+            }
+        }
+        return common.takeIf {
+            repeated.all { view ->
+                view.explicitCommonPrice == common && specific !in view.rows &&
+                    view.competingAmounts[FuelProduct.DIESEL_S500] == explained
+            }
+        }
     }
 
     /**
@@ -198,7 +238,7 @@ object FuelBoardOcr {
         val valid = input.take(512)
             .filter { it.text.length <= 256 && it.right > it.left && it.bottom > it.top }
             .distinct()
-        return FuelBoardLabels.join(unpackDieselLine(valid)).map { token ->
+        return FuelBoardLabels.join(unpackGradedLines(valid)).map { token ->
             val text = repairLabelWords(token.text.replace(spacedDecimal, "$1").replace(perLitre, "")
                 .replace(gluedSpec, "$1 $2"))
                 .replace(superscript) { SUPERSCRIPTS.indexOf(it.value.single()).toString() }
@@ -211,18 +251,38 @@ object FuelBoardOcr {
     private val emptyLed = Regex("""(?:000|00O|0O0|O00)""")
     private val combinedDiesel = Regex("""DIESEL\s+(S(?:[1LI][0O]|5[0O][0O]))([2-9][0-9]{2})""")
 
-    /** Recover a missing decimal only in a full diesel line with both of its matching word boxes. */
-    private fun unpackDieselLine(tokens: List<Token>): List<Token> {
-        val joined = tokens.filter { it.text.length in 13..16 && it.text.last().isDigit() }
+    private val combinedGasoline = Regex("""GASOLINA (ADITIVADA|PREMIUM) ?([2-9][.,][0-9]{2,3})""")
+
+    /** Match the full line against its children before removing redundant boxes. */
+    private fun unpackGradedLines(tokens: List<Token>): List<Token> {
+        val joined = tokens.filter { it.text.length in 13..24 && it.text.last().isDigit() }
         if (joined.isEmpty()) return tokens
         val additions = mutableListOf<Token>()
         val consumed = mutableSetOf<Token>()
         for (line in joined) {
-            val match = combinedDiesel.matchEntire(normalize(line.text)) ?: continue
+            val text = normalize(line.text)
+            val match = combinedDiesel.matchEntire(text)
+            val gasoline = if (match == null) combinedGasoline.matchEntire(text) ?: continue else null
             fun child(box: Token) = box != line && box.left >= line.left - 2 && box.top >= line.top - 2 &&
                 box.right <= line.right + 2 && box.bottom <= line.bottom + 2
             val children = tokens.filter(::child)
-            if (children.size != 2) continue
+            if (gasoline != null) {
+                val (grade, amount) = gasoline.destructured
+                val parts = children.sortedBy { it.left }
+                val words = parts.map { normalize(it.text) }
+                if (words != listOf("GASOLINA", grade, amount) && words != listOf("GASOLINA", grade + amount)) continue
+                if (parts.any { it in consumed || abs(line.cy - it.cy) > line.height * 0.3 } ||
+                    parts.zipWithNext().any { (left, right) -> right.left - left.right !in -2..line.height * 2 }
+                ) continue
+                // The price element has the actual right edge and cap height for a raised thousandth.
+                val extra = if (twoDecimals.matches(amount)) raisedDigit(parts.last(), tokens) else null
+                additions += line.copy(text = "GASOLINA $grade $amount" + extra?.text.orEmpty(),
+                    right = max(line.right, extra?.right ?: line.right))
+                consumed += line
+                consumed += parts
+                continue
+            }
+            if (match == null || children.size != 2) continue
             val name = children.singleOrNull { normalize(it.text) == "DIESEL" } ?: continue
             val rest = children.singleOrNull { normalize(it.text) == match.groupValues[1] + match.groupValues[2] } ?: continue
             if (rest.left - name.right !in -2..name.height || abs(rest.cy - name.cy) > line.height * 0.3 ||
@@ -275,6 +335,15 @@ object FuelBoardOcr {
         return if (completed.isEmpty()) withGrades else withGrades.filterNot { it in completed }
     }
 
+    private fun raisedDigit(value: Token, candidates: List<Token>): Token? =
+        candidates.singleOrNull { digit ->
+            val height = value.height.toDouble()
+            digit.text.length == 1 && digit.text[0] in '0'..'9' &&
+                (digit.left - value.right) in 0..(height * 0.25).toInt() &&
+                digit.height / height in 0.3..0.7 &&
+                abs(digit.top - value.top) <= height * 0.2 && digit.bottom < value.bottom
+        }
+
     /** Some boards print a much smaller final digit above the cents. Never infer a missing digit. */
     private fun recoverRaisedDigits(tokens: List<Token>): List<Token> {
         val digits = tokens.filter { it.text.length == 1 && it.text[0] in '0'..'9' }
@@ -290,12 +359,7 @@ object FuelBoardOcr {
                 }
             ) return@mapNotNull null
             if (digits.isEmpty() || !twoDecimals.matches(text)) return@mapNotNull value
-            val raised = digits.singleOrNull { digit ->
-                val height = value.height.toDouble()
-                (digit.left - value.right) in 0..(height * 0.25).toInt() &&
-                    digit.height / height in 0.3..0.7 &&
-                    abs(digit.top - value.top) <= height * 0.2 && digit.bottom < value.bottom
-            } ?: return@mapNotNull value
+            val raised = raisedDigit(value, digits) ?: return@mapNotNull value
             value.copy(text = text + raised.text, right = raised.right)
         }
     }
@@ -359,7 +423,36 @@ object FuelBoardOcr {
         // A full gasoline caption already contains its premium qualifier. An OCR
         // child at the same height must not compete with that caption as a second suffix.
         val premiumCaptions = candidates.filter { normalize(it.text) == "GASOLINA PREMIUM" }
+        // Small print below a complete caption can contain a distant near-match to a fuel.
+        // Ignore only a weak word inside a separate, otherwise unrelated line of text.
+        val additiveCaptions = candidates.filter { normalize(it.text) == "GASOLINA ADITIVADA" }
+        fun smallPrint(token: Token): Boolean {
+            if (additiveCaptions.isEmpty() || token.text.length !in 7..10) return false
+            val word = normalize(token.text)
+            if (product(word) != null || uncertainProduct(word) == null) return false
+            return additiveCaptions.any { caption ->
+                token.top > caption.bottom && token.top - caption.bottom <= caption.height * 3 &&
+                    token.height <= caption.height && abs(caption.cx - token.cx) <= (caption.right - caption.left) * 1.5
+            } && tokens.any { line ->
+                ' ' in line.text && encloses(line, token) && line.text.none(Char::isDigit) &&
+                    line !in candidates && line !in invalidHeadings
+            }
+        }
+        // A wide parent line such as "ETANOL 432" would also match the next price below.
+        // Remove only an exact duplicate of a name and its adjacent three-digit display.
+        fun duplicateLedLine(line: Token): Boolean {
+            if (' ' !in line.text) return false
+            val match = wholeLedLine.matchEntire(normalize(line.text)) ?: return false
+            val name = candidates.singleOrNull {
+                it != line && encloses(line, it) && normalize(it.text) == match.groupValues[1]
+            } ?: return false
+            return tokens.any { digits ->
+                digits.text == match.groupValues[2] && encloses(line, digits) &&
+                    digits.left >= name.right - 2 && abs(name.cy - digits.cy) <= line.height * 0.35
+            }
+        }
         val labelTokens = candidates.filterNot { token ->
+            smallPrint(token) || duplicateLedLine(token) ||
             (premiumCaptions.isNotEmpty() && normalize(token.text) == "PREMIUM" &&
                 premiumCaptions.any { it.top == token.top && encloses(it, token) }) ||
                 invalidHeadings.any { it != token && encloses(it, token) } ||
@@ -410,13 +503,33 @@ object FuelBoardOcr {
             found.filterNot { (token,fuel) -> found.any { (parent,parentFuel) -> parent!=token && parentFuel!=null && parentFuel!=fuel && encloses(parent,token) && parent.text.length>token.text.length } ||
                 found.any { (parent,parentFuel) -> fuel==FuelProduct.GASOLINE_REGULAR && parentFuel==FuelProduct.GASOLINE_PREMIUM && normalize(parent.text).replace(" ", "").startsWith("GGRID") && token.height<parent.height*0.5 && token.top>=parent.top && token.top-parent.bottom<=parent.height && abs(token.left-parent.left)<=parent.height*2.5 } }
         }
+        // An icon can touch a display that has lost its separator. D alone is not a grade:
+        // require a wide box and its own explicit caption underneath the icon, never "D500".
+        fun commonDieselDisplay(token: Token): Boolean {
+            if (token.text.length != 4 || !dieselIconDigits.matches(token.text) || token.text == "D500" ||
+                conditional || token.right - token.left < 3.0 * token.height
+            ) return false
+            fun sameBand(other: Token) = abs(other.cy - token.cy) <= token.height * 0.8
+            if (invalidHeadings.any(::sameBand) || anchors.any { (label, fuel) ->
+                    fuel != FuelProduct.DIESEL_S500 && sameBand(label)
+                }) return false
+            if (tokens.any { other -> other != token && sameBand(other) &&
+                    (price.containsMatchIn(other.text) || numericFragment.matches(other.text) ||
+                        dieselIconDigits.matches(other.text) || zeroDisplay.matches(other.text))
+                }) return false
+            return anchors.singleOrNull { (label, fuel) ->
+                fuel == FuelProduct.DIESEL_S500 && normalize(label.text) == "DIESEL COMUM" &&
+                    token.left in label.left..label.right && label.height <= token.height * 0.5 &&
+                    label.top >= token.cy && label.top <= token.bottom && label.right <= token.right - token.height * 1.5
+            } != null
+        }
         val values = tokens
             .filterNot { token -> tokens.any { child -> child!=token && encloses(token,child) && price.containsMatchIn(child.text) && child.text.length<token.text.length } }
             .map { token ->
                 // A row icon read as part of the number ("E4,64"): keep the digits' own box.
                 // The name usually sits between the icon and the digits, so the digits' box is
                 // estimated from their own height instead of the merged width.
-                if (iconPrice.matches(token.text.trim())) token.text.trim().drop(1).let { digits ->
+                if (iconPrice.matches(token.text.trim()) || commonDieselDisplay(token)) token.text.trim().drop(1).let { digits ->
                     token.copy(text = digits, left = max(token.left + (token.right - token.left) / (digits.length + 1),
                         token.right - (token.height * 0.5 * digits.length).toInt()))
                 } else token
@@ -441,6 +554,8 @@ object FuelBoardOcr {
             }
         val matches = mutableListOf<Row>()
         var onlyBareDiesel = true
+        val explicitCommon = mutableSetOf<Long>()
+        val genericDiesel = mutableSetOf<Long>()
         val uncertainMatches = mutableMapOf<FuelProduct, MutableList<Long>>()
         val orphans = mutableListOf<Long>()
         var unresolved = anchors.any { (_, fuel) -> fuel == null }
@@ -533,8 +648,13 @@ object FuelBoardOcr {
                 if (amount !in orphans && orphans.size < MAX_ORPHANS) orphans += amount
                 continue
             }
-            if (fuel == FuelProduct.DIESEL_S500 && normalize(best.third.text.trim()) != "DIESEL") {
-                onlyBareDiesel = false
+            if (fuel == FuelProduct.DIESEL_S500) {
+                val name = normalize(best.third.text.trim())
+                if (name == "DIESEL") genericDiesel += amount
+                else {
+                    onlyBareDiesel = false
+                    if (name == "DIESEL COMUM" || name == "DIESEL S500") explicitCommon += amount
+                }
             }
             matches += Row(fuel,amount)
         }
@@ -554,7 +674,10 @@ object FuelBoardOcr {
         }
         val bare = onlyBareDiesel && commonCaptions.isEmpty() && rows.any { it.product == FuelProduct.DIESEL_S500 }
         return Result(rows, conditional, unresolved, orphans, conflicts, competing,
-            bareDieselOnly = bare, separateSoldOutS500 = bare && commonUnavailable)
+            bareDieselOnly = bare, separateSoldOutS500 = bare && commonUnavailable,
+            explicitCommonPrice = explicitCommon.singleOrNull()?.takeIf {
+                soldOut.isEmpty() && genericDiesel.size == 1 && it !in genericDiesel && FuelProduct.DIESEL_S500 !in uncertainMatches
+            })
     }
 
 
@@ -579,7 +702,15 @@ object FuelBoardOcr {
                 premium -> text.startsWith("GASOLINA") && !premiumMarker(text) && !text.contains("DIESEL")
                 else -> text == "GASOLINA"
             }
+            // A bold DIESEL and its explicit grade may have overlapping OCR boxes.
+            // Only accept a small overlap of similar-sized text on the same baseline.
+            val overlap = heading.right - suffix.left
+            val touchingGrade = diesel && explicitGrade.matches(qualifier) && overlap > 2 &&
+                overlap <= minOf(heading.right - heading.left, suffix.right - suffix.left) * 0.25 &&
+                minOf(heading.height, suffix.height) >= max(heading.height, suffix.height) * 0.8 &&
+                abs(suffix.cy - heading.cy) <= minOf(heading.height, suffix.height) * 0.2
             matches && text.length <= 32 && !price.containsMatchIn(text) && (
+                touchingGrade ||
                 (suffix.left >= heading.right - 2 && suffix.left - heading.right <= max(heading.height, suffix.height) * (if (diesel) 6 else 2) &&
                     abs(suffix.cy - heading.cy) <= max(heading.height, suffix.height) * 0.65) ||
                     (premium && suffix.top >= heading.bottom - 2 && suffix.top - heading.bottom <= heading.height * 0.65 &&
@@ -686,11 +817,20 @@ object FuelBoardOcr {
         // Kotlin/JVM and Android disagree about the Unicode separators matched by \s.
         // Normalize the label before both word and diesel-spec parsing.
         val spaced = if (text.all { it.code < 128 }) text else text.replace(unicodeSpace, " ")
+        // Normalize a grade before geometry joins a separate additive caption to its lower edge.
+        if (spaced.length in 3..5) {
+            val grade = normalize(spaced)
+            if (standaloneSpec.matches(grade)) return repairSpec(grade)
+        }
         val repaired = FuelBoardLabels.restore(spaced)
         val label = spacedGrade.replace(repaired) { match ->
             "S" + match.groupValues[1].filterNot(Char::isWhitespace)
         }
-        val words = label.split(' ').map { word -> repairWord(word) ?: word }
+        val parts = label.split(' ')
+        if (parts.size == 2 && pairedAdditive(normalize(parts[0]), normalize(parts[1]))) {
+            return "GASOLINA ADITIVADA"
+        }
+        val words = parts.map { word -> repairWord(word) ?: word }
         if (words.size == 3 && normalize(words.first()) in brandHeaders && normalize(words.last()) == "COMUM") {
             val name = normalize(words[1])
             if (name.length in 6..8 && name.startsWith("GA") && name.endsWith("NA") &&
@@ -704,11 +844,23 @@ object FuelBoardOcr {
     // The final digit must not be the start of the amount or part of an unsupported longer grade.
     private val spacedGrade = Regex("""(?i)\bS\s*-?\s*([1IL]\s+[0O]|5\s*[0O]\s*[0O])\b(?![.,]\d|\s+\d\b(?![.,]))""")
 
+    /** Treat a leading 6 as G only when both complete words support the same caption. */
+    private fun pairedAdditive(name: String, grade: String): Boolean {
+        if (name.length != 8 || grade.length != 9 || name.first() !in "6G" ||
+            !name.endsWith("NA") || name.drop(1).any { it !in 'A'..'Z' } ||
+            !grade.startsWith("AD") || !grade.endsWith('A') || grade.any { it !in 'A'..'Z' } ||
+            "ITV".any { it !in grade }
+        ) return false
+        return levenshtein(name.drop(1), "ASOLINA") <= 1 && levenshtein(grade, "ADITIVADA") <= 4
+    }
+
     private val brandHeaders = setOf("SHELL", "BR", "IPIRANGA", "PETROBRAS")
 
     private fun repairWord(word: String): String? {
         val raw = normalize(word)
         val core = raw.trim { !it.isLetterOrDigit() }
+        // A trailing S belongs to a specification whose digits may be in a separate box.
+        if (core == "DIESELS") return null
         if (core.length !in 4..11 || core in BOARD_WORDS || core.count { it.isLetter() } < core.length - 1) return null
         if (gridLogo.matches(core)) return if (core.startsWith("GG")) "GGRID" else "GRID"
         // Losing one of the two thin LI strokes is common in compressed uppercase lettering.
