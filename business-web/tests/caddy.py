@@ -139,6 +139,12 @@ def run():
             status, headers, _ = request("/revendas/?p=00000000-0000-4000-8000-000000000001")
             assert status == 200 and headers.get("X-Robots-Tag") == "noindex, nofollow"
             assert headers.get("Cache-Control") == "private, no-store" and headers.get("Referrer-Policy") == "no-referrer"
+            # The private www virtual host cannot fall back to a landing file
+            # or expose pod liveness when the connector is absent.
+            for route in ("/", "/readyz", "/empresas/", "/admin/", "/assets/missing.js"):
+                assert request(route, {"Host": "www.abastevo.com.br"})[0] == 404, route
+            status, headers, body = request("/conectar/", {"Host": "www.abastevo.com.br"})
+            assert status == 503 and b"<html" not in body and "no-store" in headers["Cache-Control"]
             status, headers, _ = request("/revendas/")
             assert status == 200 and not headers.get("X-Robots-Tag")
             code, headers, _ = request("/empresas")

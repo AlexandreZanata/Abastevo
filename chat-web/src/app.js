@@ -3,7 +3,7 @@ import '/assets/portal.js';
 const $ = id => document.getElementById(id);
 const pages = ['connections', 'budgets', 'setup'];
 const authorization = location.pathname === '/authorize' ? location.search.slice(1) : '';
-if (authorization) history.replaceState(null, '', '/');
+if (authorization) history.replaceState(null, '', '/conectar/');
 let session, preview, timer, nextExpiry, busy = false;
 const bytes = value => new TextEncoder().encode(value);
 const base64 = data => btoa(String.fromCharCode(...new Uint8Array(data)));

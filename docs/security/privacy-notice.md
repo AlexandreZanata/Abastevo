@@ -62,6 +62,7 @@ policy](privacy-policy.md) for the wider Android inventory.
 | Google issuer and subject | Sign-in and explicit account linking | While linked | Account backend | Unlink/delete; verified authoritative email follows the recovery-address row |
 | Recovery and recovery-email audit | Account security and accountability | 180 days | Restricted backend operations | Minute account sweeper; only ID, account ID, action and timestamp |
 | Sessions: salted token hashes and times | Keep the person signed in | 30 days, then 7 days; a revoked one, or one that a cloud device names, has no fixed period | Server only | Daily retention; the deletion of the account revokes them |
+| Optional [chat connection](../product/chat-connect.md): client, scope, session proof, grant and receipt digests, requested state, fuel, monthly litres, estimate and decision | Share a weekly ANP sample, optionally prepare a budget and report its status | Volatile server state, usable for at most ten minutes from login. Expired entries are swept on use. The account session follows its own rule above. | The registered client sees only results within its grant. Only the owner can decide and download. The connector audit records event types and outcomes only. | Revoking the connection drops its grant and pending work. An inactive account fails the next check. Restart clears process memory. Copies held by a provider or downloaded by the user remain outside this control. |
 | Consumed sign-in nonces (Google, Apple) | Refuse a sign-in token used before | 7 days after use | Server only | Daily retention |
 | Which account used which contributor identity, and when; the phones that synced | Keep the prices of an earlier holder out of a later holder's export; let only a registered phone sync | While the identity lives; 35 days after its erasure. An erasure completed before the [start date of this rule](retention.md#history-of-erased-identities) keeps it. The 35 days do not run while a deletion request for the identity is open or failed. The receipt of a phone enrolled in an organization stays in the records of that organization | Account export of that account; restricted operators | Daily retention, 35 days after the identity is erased; none for the records of an organization |
 | Account deletion queue and deletion receipts | Finish and prove the deletion | 35 days after it is complete; then only the receipt, naming nobody | Restricted operators | Daily retention |
@@ -91,6 +92,13 @@ policy](privacy-policy.md) for the wider Android inventory.
 | Encrypted backups | Disaster recovery | 7 daily + 4 weekly (35 days max); database copies made before a release or an activation: 35 days max and the newest 20, except that the newest one stays until the next release. A server that stops being the primary makes no more copies, and [its last ones are deleted by hand](../operations/two-servers.md#planned-change-of-the-primary) | The owner only, who alone has the private half of the key and its password. The servers and one operator machine keep the files and cannot open them ([backup.md](../operations/backup.md#encryption)) | Expiry; [short-lived files and rows](../operations/backup.md#short-lived-data) are left out so short retention survives backup |
 
 ## Enforcement
+
+Before entering a key and before approving an optional chat connection,
+show the link to the [connector notice](https://abastevo.com.br/privacidade/#conexao-chat).
+It accompanies the privacy policy in each published site language. Keep
+this operational explanation separate from the versioned policy, terms and
+their acceptance. A refusal issues no grant. A closed tab alone does not
+revoke access.
 
 - `evidence-sweep-every-minute`: quarantine/final/orphan/hash lifecycle.
 - `privacy-retention-daily`: challenges, identity idempotency windows,

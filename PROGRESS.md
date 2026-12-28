@@ -1,5 +1,12 @@
 # Current delivery
 
+- **INTEGRATION_PENDING**, dev based on `684b26601`. [Help reports](docs/operations/backup.md#before-turning-help-reports-on),
+  [connector](docs/operations/chat-activation.md) and enforcement health.
+  Targeted checks cover private storage, retries, PostGIS permissions, both
+  proxy roles, authorization and revocation. The protected PR, signed
+  deployment and per-provider trials require separate evidence. Do not
+  infer provider availability or catalog publication from local checks.
+
 - [EV planning](iosApp/PARITY.md#b-br-map28-waypoints--buc-map28--charging-along-the-previewed-route) on `codex/ios-equivalencia`, PR #314. **INTEGRATION_PENDING**. The route preview feeds personal stops and avoidances to MapKit. Use the registered connector and discard late results on edits. At `95ba51980` the [iPad and compact driving scenarios](https://github.com/AlexandreZanata/Abastevo/actions/runs/50670139534/job/156352086962) passed. A center tap failed to open the compact savings comparison. Follow-up `c720c4612` and `612c589d8` made the entire outlined button interactive. At [612c589d8](https://github.com/AlexandreZanata/Abastevo/actions/runs/50678850303), [iPhone Simulator](https://github.com/AlexandreZanata/Abastevo/actions/runs/50678850303/job/156379598029) passed 769 core and 15 UI tests, and the [archive job](https://github.com/AlexandreZanata/Abastevo/actions/runs/50678850303/job/156379597778) passed the unsigned Release archive, both iPad checks and both compact iPhone checks (including center and edge taps on Simulate). Uploading `compact-screens` timed out in GitHub's artifact service, leaving the separate ad-variant step skipped. The other 10 PR checks passed. Six portrait store captures passed `scripts/ios_store_screens.py`. Integrated main `f7d1640f4` (PR #319). Next re-verify the full workflow including the ad variant, plus physical-device, staging, legal and signing gates.
 
 - [Active driving](iosApp/PARITY.md#b-br-map23-camera--buc-map23--follow-the-active-drive) on `codex/ios-equivalencia`, PR #314. **INTEGRATION_PENDING**. Integrated main `b7b412d86` at `dc806f5c5` and `f7d1640f4`. MapKit follows the accepted fix and supports manual zoom, overview, orientation, voice, live maneuvers and explicit stop. Passed iPhone (`testDriveControlsAndLiveManeuvers`, `testDriveSignalLossWithAccessibilityText`), iPad and compact simulator checks at [612c589d8](https://github.com/AlexandreZanata/Abastevo/actions/runs/50678850303). Physical lock-screen audio, driving and offline Apple Maps remain open.

@@ -260,6 +260,7 @@ function fakeServer({ size, processing = ['READY'], answers = [] } = {}) {
       server.puts.push({ index, route });
       const answer = answers.shift();
       if (answer === 'drop') throw new forms.Failure(0, 'offline');
+      if (typeof answer === 'object' && answer) return answer;
       if (answer) return { status: answer, retryAfter: answer === 503 ? 3 : 0 };
       server.received.add(index);
       server.stored.set(index, Buffer.from(await bytes.arrayBuffer()));
@@ -321,6 +322,37 @@ test('a busy server is waited for, an expired address is renewed and a lost rese
   await send(item, lost);
   assert.notEqual(item.token, before);
   assert.equal(lost.declared.client_token, item.token);
+});
+
+test('B-BR-HELP-05 busy parts stop after 90 seconds and still resume without repeating earlier parts', async () => {
+  const bytes = randomBytes(MIB + 11);
+  for (const status of [429, 503]) {
+    for (const [retryAfter, seconds] of [[1, [2, 4, 8, 16, 30, 30]], [30, [30, 30, 30]], [60, [60]], [600, []]]) {
+      const answers = [undefined, ...Array(9).fill({ status, retryAfter })];
+      const server = fakeServer({ size: bytes.length, answers });
+      const item = attachment(bytes);
+      const token = item.token;
+      await assert.rejects(send(item, server),
+        (error) => error instanceof forms.Failure && error.status === status && error.retryAfter === retryAfter);
+      assert.deepEqual(server.waits, seconds.map((s) => s * 1000));
+      assert.equal(server.puts.length, 2 + seconds.length);
+      answers.length = server.puts.length = 0;
+      await send(item, server);
+      assert.deepEqual(server.puts.map((put) => put.index), [1]);
+      assert.equal(server.declared.client_token, token);
+      assert.equal(item.state, 'ready');
+    }
+  }
+});
+
+test('B-BR-HELP-05 each part gets its own budget and can honour a delay over 30 seconds', async () => {
+  const bytes = randomBytes(MIB + 11);
+  const server = fakeServer({ size: bytes.length, answers: [
+    { status: 429, retryAfter: 50 }, undefined, { status: 503, retryAfter: 60 },
+  ] });
+  await send(attachment(bytes), server);
+  assert.deepEqual(server.waits.slice(0, 2), [50_000, 60_000]);
+  assert.deepEqual(server.puts.map((put) => put.index), [0, 0, 1, 1]);
 });
 
 test('a refused file says so, stays refused and is never sent again', async () => {

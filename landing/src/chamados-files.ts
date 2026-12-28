@@ -42,7 +42,9 @@ type Outcome = 'sent' | 'renew' | 'gone';
 
 async function sendPart(path: string, bytes: Blob, ports: Ports): Promise<Outcome> {
   let drops = 0;
-  for (let attempt = 1; ; attempt++) {
+  let remaining = 90;
+  let backoff = 2;
+  while (true) {
     let answer;
     try {
       answer = await ports.put(path, bytes);
@@ -56,9 +58,14 @@ async function sendPart(path: string, bytes: Blob, ports: Ports): Promise<Outcom
     if (answer.status === 403 || answer.status === 409) return 'renew';
     if (answer.status === 404) return 'gone';
     const busy = answer.status === 429 || answer.status >= 500;
-    if (!busy || attempt > 7) throw new Failure(answer.status, '', answer.retryAfter);
-    // Longer each time: about 90 seconds in all, without sending the part over and over.
-    await ports.wait(Math.min(30, Math.max(answer.retryAfter, 2 ** (attempt - 1))) * 1000);
+    // As on Android, cap our backoff, never the server's Retry-After.
+    if (!busy || remaining <= 0 || answer.retryAfter > remaining) {
+      throw new Failure(answer.status, '', answer.retryAfter);
+    }
+    const pause = Math.max(answer.retryAfter, Math.min(backoff, remaining));
+    await ports.wait(pause * 1000);
+    remaining -= pause;
+    backoff = Math.min(30, backoff * 2);
   }
 }
 
