@@ -160,6 +160,20 @@ test('AI guide has local navigation, reviewed translations and the bounded chat 
     const main = html.match(/<main[\s\S]*?<\/main>/)[0];
     for (const key of ['prices.read','budget.prepare','anp_weekly_price','prepare_fuel_budget','fuel_budget_status','2026-07-28','OpenAI Agents','Anthropic','Google Gen AI','S256',
       'ChatGPT','Gemini CLI','Claude Code','2025-11-25','/mcp','CSV','ANP','1000']) assert.ok(main.includes(key), route + key);
+    // Hosted clients have different setup from their terminal counterparts.
+    for (const source of ['developers.openai.com/plugins/build/auth',
+      'support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp',
+      'support.google.com/gemini/answer/17209137', 'developers.google.com/connected-apps/mcp/oauth',
+      'code.claude.com/docs/en/mcp', 'geminicli.com/docs/tools/mcp-server/']) {
+      assert.ok(main.includes('href="https://' + source + '"'), route + source);
+    }
+    for (const phrase of ['Gemini Apps', 'Your own OAuth client', 'Conectar um chat']) {
+      assert.ok(main.includes(phrase), route + phrase);
+    }
+    assert.match(main, [/conexões com contas reais ainda não foram verificadas/i,
+      /connections with real accounts have not been verified/i,
+      /conexiones con cuentas reales aún no se han verificado/i][i]);
+    assert.doesNotMatch(main, /href="(?:https?:\/\/(?:[\w-]+\.)*abastevo\.com\.br)?\/(?:conectar|mcp|authorize)(?:[?#"/])/i);
     assert.equal(main.match(/type="radio"/g).length, 3);
     assert.doesNotMatch(main, /type="password"|access_token|client_secret|<form/);
     const toc = main.match(/<nav class="ai-index"[\s\S]*?<\/nav>/)[0];
