@@ -85,16 +85,29 @@ func prices(reader official.RankingReader) func(context.Context, domain.Query) (
 	}
 }
 
-func run() error {
+func registration(origin, metadata, private string) ([]domain.Client, []domain.ClientDigest, bool) {
 	var registry struct {
 		Clients []domain.Client `json:"clients"`
 	}
+	var secrets struct {
+		Digests []domain.ClientDigest `json:"digests"`
+	}
+	if httpapi.DecodeJSON([]byte(metadata), &registry) != nil ||
+		private != "" && (httpapi.DecodeJSON([]byte(private), &secrets) != nil || len(secrets.Digests) == 0) {
+		return nil, nil, false
+	}
+	_, ok := domain.NewRegistry(origin, registry.Clients, secrets.Digests)
+	return registry.Clients, secrets.Digests, ok
+}
+
+func run() error {
 	origin := os.Getenv("ABASTEVO_CHAT_ORIGIN")
+	clients, digests, validClients := registration(origin, os.Getenv("ABASTEVO_CHAT_REGISTRY"), os.Getenv("ABASTEVO_CHAT_SECRET_DIGESTS"))
 	dsn := os.Getenv("ABASTEVO_CHAT_DATABASE_URL")
 	path := os.Getenv("ABASTEVO_CHAT_PORTAL")
 	addr, validAddr := listenAddress(os.Getenv("ABASTEVO_CHAT_LISTEN"))
 	if !validAddr || os.Getenv("ABASTEVO_CHAT_ENABLED") != "true" || os.Getenv("ANPFUEL_PRICE_RANKING_ENABLED") != "true" || !filepath.IsAbs(path) || dsn == "" ||
-		httpapi.DecodeJSON([]byte(os.Getenv("ABASTEVO_CHAT_REGISTRY")), &registry) != nil || !domain.ValidClients(origin, registry.Clients) {
+		!validClients {
 		return errors.New("chat disabled or invalid configuration")
 	}
 	portal, err := os.OpenRoot(path)
@@ -118,7 +131,7 @@ func run() error {
 	if err = ready(ctx); err != nil {
 		return err
 	}
-	handler := web.New(web.Config{Origin: origin, Clients: registry.Clients, Accounts: newAccounts(pool), Price: prices(read.NewReader(pool)), Portal: portal.FS(), Ready: ready, Audit: slog.Default()})
+	handler := web.New(web.Config{Origin: origin, Clients: clients, Digests: digests, Accounts: newAccounts(pool), Price: prices(read.NewReader(pool)), Portal: portal.FS(), Ready: ready, Audit: slog.Default()})
 	srv := http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 8 * time.Second, WriteTimeout: 12 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10, ErrorLog: log.New(io.Discard, "", 0)}
 	stopping, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

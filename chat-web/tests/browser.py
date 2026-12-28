@@ -19,6 +19,8 @@ from playwright.sync_api import sync_playwright
 ORIGIN = sys.argv[1]
 assert re.fullmatch(r'https://127\.0\.0\.1:\d+', ORIGIN)
 KEY, OTHER = input(), input()
+# Only the local Python client receives these ephemeral test credentials.
+PRIVATE = {'client_secret_basic': input(), 'client_secret_post': input()}
 DESTINATION = 'https://client.invalid/callback'
 RESOURCE = ORIGIN + '/mcp'
 OUT = os.getenv('CHAT_SCREENSHOTS')
@@ -60,12 +62,21 @@ def sign_in(page, key=KEY):
     page.locator('#login').wait_for(state='hidden')
 
 
-def authorize(page, prepare=True, deny=False):
+def identify(client, form):
+    if client == 'client_secret_post':
+        return {**form, 'client_secret': PRIVATE[client]}, {}
+    credentials = (client + ':' + PRIVATE[client]).encode()
+    return ({k: v for k, v in form.items() if k != 'client_id'},
+            {'Authorization': 'Basic ' + base64.b64encode(credentials).decode()})
+
+
+def authorize(page, prepare=True, deny=False, client='demo'):
+    callback = DESTINATION if client == 'demo' else 'https://client.invalid/' + client
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
-    params = dict(client_id='demo', redirect_uri=DESTINATION, state=secrets.token_urlsafe(24), response_type='code',
+    params = dict(client_id=client, redirect_uri=callback, state=secrets.token_urlsafe(24), response_type='code',
                   code_challenge_method='S256', code_challenge=challenge, scope='prices.read budget.prepare', resource=RESOURCE)
-    invalid = {**params, 'redirect_uri': DESTINATION + '/wrong'}
+    invalid = {**params, 'redirect_uri': callback + '/wrong'}
     call('/authorize?' + url.urlencode(invalid), expected=400)
     page.goto(ORIGIN + '/authorize?' + url.urlencode(params))
     sign_in(page)
@@ -78,17 +89,24 @@ def authorize(page, prepare=True, deny=False):
         page.check('#permit')
         shot(page, 'consent')
     page.click('#deny' if deny else '#allow')
-    page.wait_for_url(DESTINATION + '?*')
+    page.wait_for_url(callback + '?*')
     reply = url.parse_qs(url.urlparse(page.url).query)
     assert reply['state'] == [params['state']] and reply['iss'] == [ORIGIN]
     if deny:
         assert reply['error'] == ['access_denied'] and 'code' not in reply
         return None
-    exchange = dict(client_id='demo', redirect_uri=DESTINATION, resource=RESOURCE,
+    exchange = dict(client_id=client, redirect_uri=callback, resource=RESOURCE,
                     code=reply['code'][0], code_verifier=verifier, grant_type='authorization_code')
-    for key, bad in [('client_id', 'other'), ('redirect_uri', DESTINATION + '/else'), ('resource', ORIGIN), ('code_verifier', 'a' * 48)]:
-        call('/token', {**exchange, key: bad}, form=True, expected=400)
-    result = call('/token', exchange, form=True)
+    if client in PRIVATE:
+        # A confidential client cannot fall back to a public exchange.
+        call('/token', exchange, form=True, expected=400)
+        exchange, headers = identify(client, exchange)
+        call('/token', {**exchange, 'code_verifier': 'a' * 48}, form=True, headers=headers, expected=400)
+    else:
+        headers = {}
+        for key, bad in [('client_id', 'other'), ('redirect_uri', callback + '/else'), ('resource', ORIGIN), ('code_verifier', 'a' * 48)]:
+            call('/token', {**exchange, key: bad}, form=True, expected=400)
+    result = call('/token', exchange, form=True, headers=headers)
     assert 0 < result['expires_in'] <= 600 and 'refresh_token' not in result
     assert result['scope'] == ('prices.read budget.prepare' if prepare else 'prices.read')
     return result['access_token']
@@ -105,7 +123,12 @@ def test(browser):
     call('/manage', {}, expected=403)
     call('/manage', {}, headers={'Origin': ORIGIN}, expected=401)
     assert call('/.well-known/oauth-protected-resource/mcp')['authorization_servers'] == [ORIGIN]
-    assert call('/.well-known/oauth-authorization-server')['code_challenge_methods_supported'] == ['S256']
+    metadata = call('/.well-known/oauth-authorization-server')
+    assert metadata['code_challenge_methods_supported'] == ['S256']
+    assert metadata['token_endpoint_auth_methods_supported'] == ['none', *PRIVATE]
+    assert metadata['revocation_endpoint_auth_methods_supported'] == ['none', *PRIVATE]
+    assert metadata['authorization_response_iss_parameter_supported'] is True
+    assert 'registration_endpoint' not in metadata
     context = browser.new_context(ignore_https_errors=True, viewport={'width': 1320, 'height': 850})
     # Simulate the registered return target locally. No provider traffic.
     captured = []
@@ -120,7 +143,8 @@ def test(browser):
                     return
                 captured.append((route.request.post_data_json, {k: v for k, v in route.request.headers.items() if k.startswith('signature')}))
             route.continue_()
-        elif address.startswith(DESTINATION + '?'):
+        elif address.startswith(DESTINATION + '?') or any(
+                address.startswith('https://client.invalid/' + name + '?') for name in PRIVATE):
             route.fulfill(status=200, body='OK', content_type='text/plain')
         else:
             route.abort()
@@ -182,10 +206,11 @@ def test(browser):
     assert page.locator('#session-until').is_visible()
     shot(page, 'connections')
     page.click('a[href="#setup"]:visible >> nth=0')
-    page.locator('#clients article').wait_for()
+    page.locator('#clients article').filter(has_text=DESTINATION).wait_for()
+    assert page.locator('#clients article').count() == 3
     assert DESTINATION in page.locator('#clients').inner_text()
     shot(page, 'setup')
-    for selector, expected in [('#copy-server', RESOURCE), ('#clients button', 'demo'),
+    for selector, expected in [('#copy-server', RESOURCE), ('#clients article:first-child button', 'demo'),
                                ('#copy-example', page.locator('#example').inner_text())]:
         page.click(selector)
         assert page.evaluate('window.publicCopy') == expected
@@ -242,6 +267,19 @@ def test(browser):
     page.locator('#grants button').click()
     page.get_by_text('Acesso revogado.').wait_for()
     call('/mcp', {}, token, expected=401)
+    assert not page.evaluate('localStorage.length + sessionStorage.length')
+    for client in PRIVATE:
+        restricted = authorize(page, prepare=False, client=client)
+        assert len(rpc(restricted, 'tools/list', {})['result']['tools']) == 1
+        unlink = dict(client_id=client, token=restricted)
+        call('/revoke', unlink, form=True, expected=400)
+        response = rpc(restricted, 'tools/call', dict(name='anp_weekly_price', arguments=args))
+        assert response['result']['structuredContent']['mean_brl_per_litre'] == '6.290'
+        form, headers = identify(client, unlink)
+        call('/revoke', form, form=True, headers=headers)
+        call('/mcp', {}, restricted, expected=401)
+    page.goto(ORIGIN + '/conectar/')
+    print('Confidential OAuth Basic and POST with S256, ANP and revocation: OK')
     assert not page.evaluate('localStorage.length + sessionStorage.length')
     assert not errors, errors
     context.close()

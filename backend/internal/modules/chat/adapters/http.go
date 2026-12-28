@@ -29,6 +29,7 @@ type Accounts interface {
 type Config struct {
 	Origin   string
 	Clients  []domain.Client
+	Digests  []domain.ClientDigest
 	Portal   fs.FS
 	Accounts Accounts
 	Price    func(context.Context, domain.Query) (domain.Quote, error)
@@ -38,6 +39,7 @@ type Config struct {
 
 type server struct {
 	Config
+	registry         domain.Registry
 	ledger           *app.Service
 	probe            sync.Mutex
 	mu               sync.Mutex
@@ -48,10 +50,12 @@ type server struct {
 }
 
 func New(c Config) http.Handler {
-	if !domain.ValidClients(c.Origin, c.Clients) || c.Accounts == nil || c.Price == nil || c.Audit == nil || c.Portal == nil {
+	registry, valid := domain.NewRegistry(c.Origin, c.Clients, c.Digests)
+	if !valid || c.Accounts == nil || c.Price == nil || c.Audit == nil || c.Portal == nil {
 		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(503) })
 	}
-	return &server{Config: c, ledger: app.New(time.Now, c.Accounts.Live), challenges: map[string]challenge{}, slots: make(chan struct{}, 8)}
+	c.Digests = nil
+	return &server{Config: c, registry: registry, ledger: app.New(time.Now, c.Accounts.Live), challenges: map[string]challenge{}, slots: make(chan struct{}, 8)}
 }
 
 func write(w http.ResponseWriter, status int, v any) {
@@ -128,7 +132,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			write(w, 200, object{"resource": s.Origin + "/mcp", "authorization_servers": []string{s.Origin}, "scopes_supported": []string{domain.Read, domain.Prepare}, "bearer_methods_supported": []string{"header"}})
 			return
 		case "/.well-known/oauth-authorization-server":
-			write(w, 200, object{"issuer": s.Origin, "authorization_endpoint": s.Origin + "/authorize", "token_endpoint": s.Origin + "/token", "revocation_endpoint": s.Origin + "/revoke", "authorization_response_iss_parameter_supported": true, "response_types_supported": []string{"code"}, "grant_types_supported": []string{"authorization_code"}, "code_challenge_methods_supported": []string{"S256"}, "token_endpoint_auth_methods_supported": []string{"none"}, "revocation_endpoint_auth_methods_supported": []string{"none"}, "scopes_supported": []string{domain.Read, domain.Prepare}})
+			methods := s.registry.Methods()
+			write(w, 200, object{"issuer": s.Origin, "authorization_endpoint": s.Origin + "/authorize", "token_endpoint": s.Origin + "/token", "revocation_endpoint": s.Origin + "/revoke", "authorization_response_iss_parameter_supported": true, "response_types_supported": []string{"code"}, "grant_types_supported": []string{"authorization_code"}, "code_challenge_methods_supported": []string{"S256"}, "token_endpoint_auth_methods_supported": methods, "revocation_endpoint_auth_methods_supported": methods, "scopes_supported": []string{domain.Read, domain.Prepare}})
 			return
 		case "/authorize":
 			if _, err := domain.ParseRequest(r.URL.RawQuery, s.Clients, s.Origin+"/mcp"); err != nil {
@@ -185,21 +190,35 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *server) token(w http.ResponseWriter, r *http.Request) {
 	raw, err := body(r, "application/x-www-form-urlencoded")
 	form, parseErr := url.ParseQuery(string(raw))
-	good := err == nil && parseErr == nil && len(r.Header.Values("Authorization")) == 0
+	good := err == nil && parseErr == nil
 	for _, vs := range form {
 		good = good && len(vs) == 1 && vs[0] != ""
 	}
-	if good && r.URL.Path == "/revoke" && form.Has("client_id") && form.Has("token") && (len(form) == 2 || len(form) == 3 && form.Get("token_type_hint") == "access_token") {
-		s.ledger.RevokeToken(form.Get("client_id"), form.Get("token"))
+	if !good {
+		write(w, 400, object{"error": "invalid_request"})
+		return
+	}
+	clientID, ok := s.authenticateClient(r, form)
+	if !ok {
+		status := http.StatusBadRequest
+		if len(r.Header.Values("Authorization")) > 0 {
+			status = http.StatusUnauthorized
+			w.Header().Set("WWW-Authenticate", `Basic realm="chat"`)
+		}
+		write(w, status, object{"error": "invalid_client"})
+		return
+	}
+	if r.URL.Path == "/revoke" && form.Has("token") && (len(form) == 1 || len(form) == 2 && form.Get("token_type_hint") == "access_token") {
+		s.ledger.RevokeToken(clientID, form.Get("token"))
 		s.Audit.Info("chat", "event", "revoke_requested")
 		w.WriteHeader(200)
 		return
 	}
-	if !good || r.URL.Path != "/token" || len(form) != 6 || form.Get("grant_type") != "authorization_code" || form.Get("resource") != s.Origin+"/mcp" {
+	if r.URL.Path != "/token" || len(form) != 5 || !form.Has("code") || !form.Has("redirect_uri") || !form.Has("code_verifier") || form.Get("grant_type") != "authorization_code" || form.Get("resource") != s.Origin+"/mcp" {
 		write(w, 400, object{"error": "invalid_request"})
 		return
 	}
-	reply, ok := s.ledger.Exchange(r.Context(), form.Get("code"), form.Get("client_id"), form.Get("redirect_uri"), form.Get("code_verifier"))
+	reply, ok := s.ledger.Exchange(r.Context(), form.Get("code"), clientID, form.Get("redirect_uri"), form.Get("code_verifier"))
 	s.Audit.Info("chat", "event", "exchange", "allowed", ok)
 	if !ok {
 		write(w, 400, object{"error": "invalid_grant"})

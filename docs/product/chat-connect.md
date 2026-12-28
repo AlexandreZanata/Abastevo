@@ -3,7 +3,7 @@
 ## Rules
 
 - **B-BR-CHAT-01.** A separate, opt-in web portal grants a named, preconfigured
-  public OAuth client at most ten minutes of access. The account holder signs
+  OAuth client at most ten minutes of access. The account holder signs
   in on Abastevo, sees the destination and scopes and explicitly consents.
   No AI API key, dynamic registration, refresh, organization access, account
   identifier or general-purpose API proxy. Refuse incomplete configuration.
@@ -34,7 +34,8 @@ The operator supplies a dedicated HTTPS origin. Open the portal at
 and portal run separately.
 
 1. Open the operator's trusted portal. Sign in there only. Under **Conectar
-   um chat**, copy the MCP URL and the registered public client ID.
+   um chat**, copy the MCP URL and the registered client ID. Confidential clients
+   require separate setup by their operator. Never enter a client secret here.
 2. Configure the client for Streamable HTTP with OAuth. Check the client's
    name and callback before allowing access. Leave the additional checkbox
    clear for reads. Deny an unexpected request.
@@ -93,17 +94,39 @@ public client and an origin-restricted fetch. It has no model credentials.
 | [Anthropic SDK](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) 1.25.0 | Apache-2.0 | Runnable MCP tools, price, 80-litre estimate, status after rejection |
 | [Google Gen AI](https://googleapis.github.io/js-genai/) 3.12.0 | Apache-2.0 | MCP tool declarations and calls, price, 120-litre estimate, status after download |
 
-Only the MCP client handles OAuth in this test. The three adapters consume
-that grant locally. No provider managed the redirect, logged in a user or
+In the SDK pass, only the MCP client handles OAuth. The three adapters
+consume its grant locally. The separate loopback client also exercises
+two confidential registrations with ephemeral credentials on its private
+pipe. It checks PKCE, read-only consent, price lookup and authenticated
+revocation for each method. No provider managed the redirect, logged in a user or
 selected a tool through model inference. Check the exact protocol version,
-public client configuration, scopes, resource parameter, callback and workspace
+client configuration, scopes, resource parameter, callback and workspace
 policies before any provider trial. Provider plans or approvals may apply.
 
-| Client | What to check against its documentation |
+## Hosted connector requirements
+
+The adapters above exercise tool calls locally. Testing a hosted connection
+requires an eligible provider account, operator approval and a registered
+redirect URI. Verify each URI against the provider's own configuration
+before activation. Never register a wildcard or guess a callback ID.
+
+| Hosted client | Prerequisites and limits |
 |---|---|
-| [ChatGPT](https://developers.openai.com/plugins/build/auth) | Preconfigured OAuth client, public token exchange, actual redirect URL and tool discovery with an authentication challenge |
-| [Claude Code](https://code.claude.com/docs/en/mcp) | Remote HTTP transport and a registered client with a fixed callback port. Web Claude is a separate client. |
-| [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) | OAuth configuration and exact callback. Compatibility with the Gemini app is undetermined. |
+| [ChatGPT](https://developers.openai.com/plugins/build/auth) | Use predefined OAuth with a public client when offered. The issuer in approval and denial responses enables the stable `https://chatgpt.com/connector_platform_oauth_redirect` callback for eligible clients. Some configurations display an individual callback instead. Register only the exact URI displayed. Verified-domain OIDC linking is outside this profile. |
+| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Choose OAuth and “Your own OAuth client” with the registered ID and exact `https://claude.ai/api/mcp/auth_callback`. Leave the secret blank for a public registration. Managed workspaces may require admin approval. |
+| [Gemini Apps](https://support.google.com/gemini/answer/17209137) | The linked help currently limits custom apps to US adults using English, a personal account and History. Availability in Brazil remains unverified. [Google Connected Apps](https://developers.google.com/connected-apps/mcp/oauth) requires DCR or manual client credentials in Play Console. Confirm the exact Google callback and client authentication method before provisioning a confidential client. |
+
+Use the MCP URL ending in `/mcp`. This service requires `resource` in both
+requests, explicit scopes, S256, and authenticated discovery of tools.
+A client requiring an anonymous tool list, automatic client registration,
+refresh tokens or different authorization parameters needs a separate
+compatibility review. Reconnect after expiry. No provider secret or account
+key belongs in a chat, prompt, public client configuration or log.
+
+[Claude Code](https://code.claude.com/docs/en/mcp) and
+[Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) are separate
+clients. Verify their own exact callback and OAuth settings, including
+a fixed port for any local loopback callback.
 
 ## Operator boundary
 
@@ -119,7 +142,23 @@ and all client settings.
 | `ABASTEVO_CHAT_ORIGIN` | Dedicated HTTPS origin, including any port, without a path or trailing slash |
 | `ABASTEVO_CHAT_PORTAL` | Absolute path to the built `chat-web/dist` with only trusted immutable assets |
 | `ABASTEVO_CHAT_DATABASE_URL` | Dedicated server-only connection to a migrated database with just the account, web session and official reader privileges needed |
-| `ABASTEVO_CHAT_REGISTRY` | JSON public client allowlist, for example `{"clients":[{"client_id":"demo","name":"Chat de teste","redirect_uri":"https://client.invalid/callback"}]}` |
+| `ABASTEVO_CHAT_REGISTRY` | JSON registration allowlist without secrets, for example `{"clients":[{"client_id":"demo","name":"Chat de teste","redirect_uri":"https://client.invalid/callback"}]}` |
+| `ABASTEVO_CHAT_SECRET_DIGESTS` | Private JSON only for confidential registrations. Supply one unique digest per client as described below |
+
+**B-BR-CHAT-10.** Default public clients use `none`. A confidential client
+must explicitly register `token_endpoint_auth_method` as
+`client_secret_basic` or `client_secret_post`. Bind that method to the same
+client at exchange and revocation. Require S256 and the same explicit owner
+consent for both client types. Refuse incomplete or ambiguous registration.
+
+For each confidential client provision a unique, high-entropy secret
+out of band. Use 32 or more random bytes encoded as unpadded base64url
+or hex, with 43–128 unreserved ASCII characters. Supply only its SHA-256
+digest of the exact encoded ASCII text without a trailing newline as
+64 lowercase hexadecimal characters in a separate secret. The JSON
+shape is `{"digests":[{"client_id":"<id>","sha256":"<hex>"}]}`. Never
+put the digest in the client list. Rotation requires restarting the
+single instance and reconnecting affected users.
 
 After setting these privately, run `go run ./cmd/chatconnect` from `backend/`.
 Run exactly one instance behind an HTTPS terminator forwarding only the
