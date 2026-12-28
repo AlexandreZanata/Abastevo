@@ -12243,16 +12243,19 @@ AV-012198	add	chat-web	renderer	tick	chat-web/src/app.js
 AV-012199	add	landing	renderer	matchAddresses	landing/src/search.ts
 AV-012200	add	landing	renderer	matchAddresses.suggestions	landing/src/search.ts
 AV-012201	add	landing	renderer	setupConsultar.setAddressCity	landing/src/search.ts
-AV-012202	add	portal	template	gasolineFrequency	backend/internal/modules/enterpriseexport/portalgen/templates.go
-AV-012203	add	android	compose	StationHistoryButton	app/src/main/kotlin/com/anpfuel/app/ui/stations/StationComparisonSheet.kt
-AV-012204	add	landing	renderer	appendFrequency	landing/src/search.ts
-AV-012205	add	landing	renderer	appendFrequency.line	landing/src/search.ts
-AV-012206	add	landing	renderer	appendFrequency.link	landing/src/search.ts
-AV-012207	add	portal	css	#anp-history	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012208	add	portal	css	.frequency-link	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012209	add	portal	css	.frequency-link a	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012210	add	portal	css	td .frequency-link	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012211	add	portal	css	[data-prices-table] .frequency-link	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012212	add	portal	css	[data-prices-table]:has(.frequency-link) :is(th, td)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012213	add	portal	css	[data-prices-table]:has(.frequency-link) :is(th, td):first-child	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012214	add	portal	css	[data-prices-table]:has(.frequency-link) td:nth-child(2)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012202	add	landing	renderer	addChatNotice	landing/scripts/build.mjs
+AV-012203	add	landing	renderer	addChatNotice.end	landing/scripts/build.mjs
+AV-012204	add	landing	renderer	addChatNotice.paragraphs	landing/scripts/build.mjs
+AV-012205	add	android	compose	StationHistoryButton	app/src/main/kotlin/com/anpfuel/app/ui/stations/StationComparisonSheet.kt
+AV-012206	add	landing	renderer	appendFrequency	landing/src/search.ts
+AV-012207	add	landing	renderer	appendFrequency.line	landing/src/search.ts
+AV-012208	add	landing	renderer	appendFrequency.link	landing/src/search.ts
+AV-012209	add	portal	css	#anp-history	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012210	add	portal	css	.frequency-link	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012211	add	portal	css	.frequency-link a	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012212	add	portal	css	td .frequency-link	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012213	add	portal	template	gasolineFrequency	backend/internal/modules/enterpriseexport/portalgen/templates.go
+AV-012214	add	portal	css	[data-prices-table] .frequency-link	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012215	add	portal	css	[data-prices-table]:has(.frequency-link) :is(th, td)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012216	add	portal	css	[data-prices-table]:has(.frequency-link) :is(th, td):first-child	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012217	add	portal	css	[data-prices-table]:has(.frequency-link) td:nth-child(2)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css

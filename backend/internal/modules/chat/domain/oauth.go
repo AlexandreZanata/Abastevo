@@ -3,7 +3,9 @@ package domain
 import (
 	"encoding/base64"
 	"net/url"
+	"path"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -14,6 +16,7 @@ type Client struct {
 	ID       string `json:"client_id"`
 	Name     string `json:"name"`
 	Redirect string `json:"redirect_uri"`
+	Method   string `json:"token_endpoint_auth_method,omitempty"`
 }
 type Request struct {
 	Client                  Client
@@ -25,9 +28,42 @@ var label = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9 ._-]{0,59}$`)
 var state = regexp.MustCompile(`^[!-~]{1,512}$`)
 var Verifier = regexp.MustCompile(`^[a-zA-Z0-9._~-]{43,128}$`)
 
+var hostLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
+func canonicalHost(u *url.URL) bool {
+	if len(u.Hostname()) > 253 || strings.HasSuffix(u.Host, ":") {
+		return false
+	}
+	for _, part := range strings.Split(u.Hostname(), ".") {
+		if !hostLabel.MatchString(part) {
+			return false
+		}
+	}
+	if port := u.Port(); port != "" {
+		p, err := strconv.ParseUint(port, 10, 16)
+		return err == nil && p != 0 && strconv.FormatUint(p, 10) == port
+	}
+	return true
+}
+
+func validCallback(raw string, issuer *url.URL) bool {
+	u, err := url.Parse(raw)
+	if err != nil || !canonicalHost(u) || u.User != nil || u.RawQuery != "" || u.ForceQuery ||
+		strings.ContainsAny(raw, "*%#\\") || u.Path == "" || u.String() != raw {
+		return false
+	}
+	if strings.Contains(u.Path, "//") || (u.Path != "/" && path.Clean(u.Path) != strings.TrimSuffix(u.Path, "/")) {
+		return false
+	}
+	if u.Scheme == "https" {
+		return strings.TrimSuffix(u.Host, ":443") != strings.TrimSuffix(issuer.Host, ":443")
+	}
+	return u.Scheme == "http" && u.Port() != "" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost")
+}
+
 func ValidClients(origin string, clients []Client) bool {
 	issuer, err := url.Parse(origin)
-	if err != nil || issuer.Scheme != "https" || issuer.Hostname() == "" || origin != "https://"+issuer.Host || len(clients) == 0 || len(clients) > 32 {
+	if err != nil || issuer.Scheme != "https" || !canonicalHost(issuer) || origin != "https://"+issuer.Host || len(clients) == 0 || len(clients) > 32 {
 		return false
 	}
 	ids := map[string]bool{}
@@ -36,10 +72,10 @@ func ValidClients(origin string, clients []Client) bool {
 	for _, c := range clients {
 		// The review screen identifies the client by its display name.
 		name := strings.ToLower(strings.Join(strings.Fields(c.Name), " "))
-		u, err := url.Parse(c.Redirect)
-		if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || strings.ContainsAny(c.Redirect, "#\\") || u.Path == "" || u.String() != c.Redirect ||
-			(u.Scheme != "https" && !(u.Scheme == "http" && u.Port() != "" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost"))) ||
-			!identifier.MatchString(c.ID) || !label.MatchString(c.Name) || ids[c.ID] || names[name] || callbacks[c.Redirect] {
+		if c.Method != "" && c.Method != Public && c.Method != SecretBasic && c.Method != SecretPost {
+			return false
+		}
+		if !validCallback(c.Redirect, issuer) || !identifier.MatchString(c.ID) || !label.MatchString(c.Name) || ids[c.ID] || names[name] || callbacks[c.Redirect] {
 			return false
 		}
 		ids[c.ID] = true

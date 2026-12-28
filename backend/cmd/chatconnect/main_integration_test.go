@@ -58,12 +58,17 @@ func synthetic(t *testing.T) (*orgtest.Fixture, accounts, string, string) {
 }
 
 func TestPostGISActiveWebOwnerAndSurvey(t *testing.T) {
-	f, a, key, other := synthetic(t)
+	f, admin, key, other := synthetic(t)
+	pool := chatRuntime(t, f)
+	t.Run("readiness requires a writable primary", func(t *testing.T) {
+		checkWritableReadiness(t, pool)
+	})
+	a := newAccounts(pool)
 	ctx := t.Context()
 	if len(f.Organizations) != 2 {
 		t.Fatal("expected two organization fixtures")
 	}
-	price := prices(read.NewReader(f.Admin))
+	price := prices(read.NewReader(pool))
 	q, err := price(ctx, domain.Query{State: "SP", Fuel: "GASOLINE_REGULAR"})
 	if err != nil || q.Numerator != 6290 || q.Count != 1 {
 		t.Fatal(q, err)
@@ -116,7 +121,7 @@ func TestPostGISActiveWebOwnerAndSurvey(t *testing.T) {
 	if a.Live(cancelled, first) {
 		t.Fatal("outage accepted")
 	}
-	if err = a.service.SuspendAccount(ctx, first.Owner); err != nil || a.Live(ctx, first) || !a.Live(ctx, second) {
+	if err = admin.service.SuspendAccount(ctx, first.Owner); err != nil || a.Live(ctx, first) || !a.Live(ctx, second) {
 		t.Fatal("suspension", err)
 	}
 	if err = a.Logout(ctx, second); err != nil || a.Live(ctx, second) {

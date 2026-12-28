@@ -11,7 +11,7 @@ client, with top-level browser navigation for authorization.
 
 This profile follows [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
 and [OAuth security guidance](https://www.rfc-editor.org/rfc/rfc9700.html).
-Use a separately registered public client. No client secret, implicit flow,
+Use a pre-registered public or confidential OAuth client. No implicit flow,
 dynamic registration, refresh token, cookies or third-party access tokens.
 
 1. Read `GET /.well-known/oauth-protected-resource/mcp` (also at the
@@ -28,12 +28,14 @@ dynamic registration, refresh token, cookies or third-party access tokens.
    byte, including the path. HTTPS is required except for a fixed HTTP port
    on localhost or 127.0.0.1 in a local test. No query or fragment.
    Register at most 32 clients per instance. IDs and callbacks must be
-   unique. Display names must also differ after folding case and spaces.
+   unique. Use canonical hostnames and literal paths without wildcards,
+   dot segments or percent escapes. Use a callback host and port distinct
+   from the issuer. Display names must also differ after folding case and spaces.
 
 | Parameter | Value |
 |---|---|
 | `response_type` | `code` |
-| `client_id`, `redirect_uri` | Registered public client ID and corresponding return address |
+| `client_id`, `redirect_uri` | Registered client ID and corresponding return address |
 | `state` | 1–512 visible ASCII characters, no spaces |
 | `resource` | Absolute MCP URL |
 | `scope` | `prices.read` or `prices.read budget.prepare` |
@@ -44,16 +46,30 @@ dynamic registration, refresh token, cookies or third-party access tokens.
    Discard state after use. Do not log callback URLs or retain them in
    history. Consent may narrow the requested scopes.
 4. Within 60 seconds, POST a form (`application/x-www-form-urlencoded`) to
-   `/token` with `grant_type=authorization_code`, `client_id`, `redirect_uri`,
+   `/token` with `grant_type=authorization_code`, `redirect_uri`,
    `resource`, `code`, `code_verifier`. Use 43–128 unreserved ASCII characters
    for the verifier. A successful JSON response includes `access_token`,
    `token_type=Bearer`, `expires_in` in seconds and the actual `scope`.
    Invalid forms or grants return HTTP 400. Reusing a redeemed code with
    the bound parameters invalidates the grant.
+   The server advertises the methods used by its configured clients.
+   Authenticate the same client at `/token` and `/revoke` according to its
+   registered [OAuth client method](https://www.rfc-editor.org/rfc/rfc6749.html#section-2.3.1).
+
+   - `none` (default) sends `client_id` in the form and no secret.
+   - `client_secret_basic` sends the ID and secret via HTTP Basic only.
+     Omit both fields from the form.
+   - `client_secret_post` sends both `client_id` and `client_secret` as
+     form fields without an Authorization header.
+
+   Mixed or duplicate credentials and method changes are refused. Client
+   authentication failures return `invalid_client` with HTTP 400 or, for
+   an Authorization header, HTTP 401 and a Basic challenge. A client
+   secret never substitutes for consent, matching resource or PKCE.
 5. Send the opaque token only in the Authorization Bearer header to this
    resource. A bearer can be reused until expiry or revocation. It is not
    sender-constrained. Keep it out of prompts, URLs and browser storage.
-   POST a form with `client_id`, `token` and optionally
+   Authenticate the client as above and POST a form with `token` and optionally
    `token_type_hint=access_token` to `/revoke`. HTTP 200 does not disclose
    token existence. The user can also revoke in the portal.
 
@@ -106,7 +122,7 @@ from `status` onwards omitted for a price read.
     "observations": 1, "mean_milli_brl_numerator": 6290, "mean_milli_brl_denominator": 1
   },
   "status": "pending_confirmation", "receipt": "abcdefghijklmnopqrstuvwxyz", "litres": 80,
-  "monthly_brl_cents": 50320, "review_url": "https://chat.invalid/#budgets"
+  "monthly_brl_cents": 50320, "review_url": "https://chat.invalid/conectar/#budgets"
 }
 ```
 
@@ -139,6 +155,12 @@ Do not invent a price or retry a disputed action automatically. Reconnect on
 retry later on 503. POST bodies are capped at 16 KiB.
 
 ## Owner-only portal
+
+The portal entry is `GET /conectar/`. The server also serves `GET /` in the
+local lab. The public proxy may redirect the bare root to the public site.
+Replace `/authorize` and its query in browser history with `/conectar/`
+before asking the owner to sign in. The private operator probe `GET /readyz`
+requires the configured Host and is excluded from public routing.
 
 [Browser signing](../chat-web/src/app.js) and the [server adapter](../backend/internal/modules/chat/adapters/manage.go)
 use the existing Abastevo signature profile with an ephemeral non-extractable

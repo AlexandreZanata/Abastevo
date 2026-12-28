@@ -15,39 +15,58 @@ data:
     \ X-Robots-Tag noindex; robots\n# disallows them and the portal search shards,\
     \ and refuses AI training\n# crawlers (GPTBot, ClaudeBot).\n# The robots response\
     \ mirrors the rendered landing/static/robots.txt.\n{\n\tadmin off\n\tpersist_config\
-    \ off\n\tauto_https off\n}\n\n(security_headers) {\n\theader @companySecurity\
-    \ {\n\t\tReferrer-Policy no-referrer\n\t\tContent-Security-Policy \"default-src\
-    \ 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self';\
-    \ font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none';\
-    \ object-src 'none'\"\n\t}\n\theader @companyGoogle {\n\t\tReferrer-Policy no-referrer\n\
-    \t\tContent-Security-Policy \"default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client;\
-    \ style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/;\
-    \ connect-src 'self' https://accounts.google.com/gsi/; base-uri 'none'; form-action\
-    \ 'self'; frame-ancestors 'none'; object-src 'none'\"\n\t}\n\theader @ordinarySecurity\
-    \ {\n\t\tReferrer-Policy strict-origin-when-cross-origin\n\t\tContent-Security-Policy\
-    \ \"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:;\
-    \ connect-src 'self'; font-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors\
-    \ 'none'; object-src 'none'\"\n\t}\n\theader {\n\t\tStrict-Transport-Security\
-    \ \"max-age=31536000\"\n\t\tX-Content-Type-Options nosniff\n\t\tX-Frame-Options\
-    \ DENY\n\t\tPermissions-Policy \"camera=(), microphone=(), geolocation=()\"\n\t\
-    \t-Server\n\t}\n}\n\n# How long the CDN in front may answer alone; browsers never\
-    \ see this header.\n# Only a success carries it, and only the public landing and\
-    \ portal import it.\n# Pages need a cache rule at the CDN first. The CSV downloads\
-    \ do not: the CDN\n# stores that file type by itself, so the header can act on\
-    \ them at once.\n(edge_ttl) {\n\theader {\n\t\tCloudflare-CDN-Cache-Control {args[0]}\n\
-    \t\tmatch {\n\t\t\tstatus 200 304\n\t\t}\n\t}\n}\n\n# A server without generated\
-    \ pages: none was ever published here, as on the\n# second server after the loss\
-    \ of the first. A 404 would tell search engines to\n# drop the page and the CDN\
-    \ to replace its good copy; 503 asks for a new visit.\n# A withdrawal also leaves\
-    \ no current release, but the publisher's state.json\n# stays, and then the pages\
-    \ are really gone (404).\n(portal_unpublished) {\n\tnot file {\n\t\troot /srv/portal\n\
-    \t\ttry_files /current/portal-manifest.json /state.json\n\t}\n}\n(portal_later)\
-    \ {\n\theader {\n\t\tRetry-After 300\n\t\tCache-Control no-store\n\t\tContent-Type\
-    \ \"text/html; charset=utf-8\"\n\t}\n\trespond `<!doctype html>\n<html lang=\"\
-    pt-BR\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width\"\
-    >\n<title>P\xE1gina em atualiza\xE7\xE3o | Abastevo</title>\n<h1>Esta p\xE1gina\
-    \ est\xE1 sendo atualizada</h1>\n<p>Ela volta em alguns minutos. O aplicativo\
-    \ continua funcionando.</p>\n<p><a href=\"/\">Ir para o in\xEDcio</a></p>\n</html>\n\
+    \ off\n\tauto_https off\n\t# Exclude request context from proxy failures, including\
+    \ authorization\n\t# URLs and the headers of a disconnected MCP client.\n\tlog\
+    \ {\n\t\texclude http.handlers.reverse_proxy http.log.error\n\t}\n\tlog proxy_errors\
+    \ {\n\t\tinclude http.handlers.reverse_proxy http.log.error\n\t\tformat filter\
+    \ {\n\t\t\twrap json\n\t\t\tfields {\n\t\t\t\trequest delete\n\t\t\t}\n\t\t}\n\
+    \t}\n}\n\n# www is a different origin. Never serve static landing files or probe\
+    \ the\n# private readiness route here. Only the primary runs the single grant\
+    \ store.\nhttp://www.abastevo.com.br:8080 {\n\theader >Cache-Control \"private,\
+    \ no-store, no-transform\"\n\t@outside not path /conectar/ /authorize /challenge\
+    \ /manage /mcp /token /revoke /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource\
+    \ /.well-known/oauth-protected-resource/mcp /assets/OFL-Manrope.txt /assets/OFL-Source-Sans-3.txt\
+    \ /assets/abastevo-logo.svg /assets/abastevo-wordmark.svg /assets/app.css /assets/app.js\
+    \ /assets/favicon-dark.svg /assets/favicon-mono.svg /assets/manrope-latin-ext-wght.3911b66d.woff2\
+    \ /assets/manrope-latin-wght.a30ddcd3.woff2 /assets/portal.css /assets/portal.js\
+    \ /assets/site.css /assets/source-sans-3-latin-ext-wght.a85a7459.woff2 /assets/source-sans-3-latin-wght.19143dca.woff2\n\
+    \trespond @outside 404\n\trequest_body {\n\t\tmax_size 64KiB\n\t}\n\treverse_proxy\
+    \ abastevo-temp-chat:8787 {\n\t\theader_up Host www.abastevo.com.br\n\t\theader_up\
+    \ -Cookie\n\t\theader_down -Set-Cookie\n\t\ttransport http {\n\t\t\tdial_timeout\
+    \ 1s\n\t\t\tresponse_header_timeout 18s\n\t\t}\n\t}\n\thandle_errors {\n\t\theader\
+    \ Cache-Control no-store\n\t\trespond 503\n\t}\n}\n\n(security_headers) {\n\t\
+    header @companySecurity {\n\t\tReferrer-Policy no-referrer\n\t\tContent-Security-Policy\
+    \ \"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src\
+    \ 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors\
+    \ 'none'; object-src 'none'\"\n\t}\n\theader @companyGoogle {\n\t\tReferrer-Policy\
+    \ no-referrer\n\t\tContent-Security-Policy \"default-src 'self'; script-src 'self'\
+    \ https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style;\
+    \ frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/;\
+    \ base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'\"\
+    \n\t}\n\theader @ordinarySecurity {\n\t\tReferrer-Policy strict-origin-when-cross-origin\n\
+    \t\tContent-Security-Policy \"default-src 'self'; script-src 'self'; style-src\
+    \ 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri\
+    \ 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'\"\n\t\
+    }\n\theader {\n\t\tStrict-Transport-Security \"max-age=31536000\"\n\t\tX-Content-Type-Options\
+    \ nosniff\n\t\tX-Frame-Options DENY\n\t\tPermissions-Policy \"camera=(), microphone=(),\
+    \ geolocation=()\"\n\t\t-Server\n\t}\n}\n\n# How long the CDN in front may answer\
+    \ alone; browsers never see this header.\n# Only a success carries it, and only\
+    \ the public landing and portal import it.\n# Pages need a cache rule at the CDN\
+    \ first. The CSV downloads do not: the CDN\n# stores that file type by itself,\
+    \ so the header can act on them at once.\n(edge_ttl) {\n\theader {\n\t\tCloudflare-CDN-Cache-Control\
+    \ {args[0]}\n\t\tmatch {\n\t\t\tstatus 200 304\n\t\t}\n\t}\n}\n\n# A server without\
+    \ generated pages: none was ever published here, as on the\n# second server after\
+    \ the loss of the first. A 404 would tell search engines to\n# drop the page and\
+    \ the CDN to replace its good copy; 503 asks for a new visit.\n# A withdrawal\
+    \ also leaves no current release, but the publisher's state.json\n# stays, and\
+    \ then the pages are really gone (404).\n(portal_unpublished) {\n\tnot file {\n\
+    \t\troot /srv/portal\n\t\ttry_files /current/portal-manifest.json /state.json\n\
+    \t}\n}\n(portal_later) {\n\theader {\n\t\tRetry-After 300\n\t\tCache-Control no-store\n\
+    \t\tContent-Type \"text/html; charset=utf-8\"\n\t}\n\trespond `<!doctype html>\n\
+    <html lang=\"pt-BR\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"\
+    width=device-width\">\n<title>Página em atualização | Abastevo</title>\n<h1>Esta\
+    \ página está sendo atualizada</h1>\n<p>Ela volta em alguns minutos. O aplicativo\
+    \ continua funcionando.</p>\n<p><a href=\"/\">Ir para o início</a></p>\n</html>\n\
     ` 503\n}\n\n:8080 {\n\t@companySecurity {\n\t\tpath /empresas/*\n\t\tnot path\
     \ /empresas/google/\n\t}\n\t@companyGoogle path /empresas/google/\n\t@ordinarySecurity\
     \ not path /empresas/*\n\t# gzip only: zstd encoders hold large windows per concurrent\

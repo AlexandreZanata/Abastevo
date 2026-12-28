@@ -11,7 +11,7 @@
 # Hosts:
 #   abastevo.com.br             landing, portal, /empresas/ company app, /v1 API
 #                               (the Android app and the company plane use it)
-#   www.abastevo.com.br         301 to the apex
+#   www.abastevo.com.br         connector endpoints only, 301 to the apex otherwise
 #   api.abastevo.com.br         API only (/v1, /health)
 #   admin.abastevo.com.br       admin panel (/admin/) + same-origin /v1 API;
 #                               /v1/admin answers only here (404 elsewhere)
@@ -254,8 +254,47 @@ abastevo.com.br {
 
 www.abastevo.com.br {
 	import abastevo_tls
+	import abastevo_origin
 	header Strict-Transport-Security "max-age=31536000"
-	redir https://abastevo.com.br{uri} 301
+	# The web tier has a dedicated www virtual host. Never send these URLs
+	# to the landing app, even on failure. Use the existing link to the
+	# primary. Unlike static pages, do not replay a request on error.
+	@connector path /conectar/ /authorize /challenge /manage /mcp /token /revoke /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp /assets/OFL-Manrope.txt /assets/OFL-Source-Sans-3.txt /assets/abastevo-logo.svg /assets/abastevo-wordmark.svg /assets/app.css /assets/app.js /assets/favicon-dark.svg /assets/favicon-mono.svg /assets/manrope-latin-ext-wght.3911b66d.woff2 /assets/manrope-latin-wght.a30ddcd3.woff2 /assets/portal.css /assets/portal.js /assets/site.css /assets/source-sans-3-latin-ext-wght.a85a7459.woff2 /assets/source-sans-3-latin-wght.19143dca.woff2
+	handle @connector {
+		@paused {
+			not method GET HEAD OPTIONS
+			file {
+				root /run/abastevo
+				try_files /hold-writes
+			}
+		}
+		header @paused Retry-After 30
+		respond @paused 503
+		header {
+			>Cache-Control "private, no-store, no-transform"
+			>Referrer-Policy no-referrer
+			>X-Robots-Tag "noindex, nofollow"
+			-Cloudflare-CDN-Cache-Control
+			-Set-Cookie
+		}
+		request_body {
+			max_size 64KiB
+		}
+		reverse_proxy {
+			import abastevo_to_connector
+			header_up -Cookie
+			transport http {
+				dial_timeout 1s
+				response_header_timeout 20s
+			}
+		}
+	}
+	handle /readyz {
+		respond 404
+	}
+	handle {
+		redir https://abastevo.com.br{uri} 301
+	}
 }
 
 admin.abastevo.com.br {

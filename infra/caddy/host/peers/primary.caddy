@@ -17,3 +17,7 @@
 	lb_policy first
 	import abastevo_peer_health /robots.txt
 }
+# In-memory grants are primary-only. Never retry against the other web tier.
+(abastevo_to_connector) {
+	to 127.0.0.1:30251
+}
