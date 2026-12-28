@@ -13,6 +13,15 @@ Both lists read a page in one ordered query between two authorization checks.
 The cursor is the last returned report ID when another row exists. A failed
 read or authorization check discards the whole page.
 
+### Checklist run queue
+
+The queue reads each page in a single snapshot within the manager's reach.
+It orders runs by priority, then by newest completion and run ID. It returns
+the same view as an individual run read. Only the positions of issues and
+critical issues are returned from the answers. A run with no visible answers,
+more than 40 answers or a gap in positions starting at 1 makes the page
+unavailable.
+
 ### Work order review and invoice evidence
 
 BR-MAINT-022 through BR-MAINT-027 and UC-MAINT-04/05 apply to each server revision. The direct limit defaults to disabled. No browser field can enable it. Approval requires a current selected quote, an independent reviewer and the exact selected amount. The immutable quote command identifies the selector for that revision. Returning a quote preserves the reason and requires a new selection. The same applies to older quotes with no recorded selector. `quote_required` and `selector_membership_id` distinguish these cases. Rejection with a reason is possible only while requested or quoted. An expired selection requires a new quote for approval. Decision retries are bound to the reviewer.
