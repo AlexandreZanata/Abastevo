@@ -33,11 +33,13 @@ type Config struct {
 	Accounts Accounts
 	Price    func(context.Context, domain.Query) (domain.Quote, error)
 	Audit    *slog.Logger
+	Ready    func(context.Context) error
 }
 
 type server struct {
 	Config
 	ledger           *app.Service
+	probe            sync.Mutex
 	mu               sync.Mutex
 	challenges       map[string]challenge
 	window           time.Time
@@ -108,6 +110,20 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == "GET" {
 		switch path {
+		case "/readyz":
+			if s.Ready == nil || !s.probe.TryLock() {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			defer s.probe.Unlock()
+			ctx, cancel := context.WithTimeout(r.Context(), time.Second)
+			defer cancel()
+			if err := s.Ready(ctx); err != nil {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
 		case "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource":
 			write(w, 200, object{"resource": s.Origin + "/mcp", "authorization_servers": []string{s.Origin}, "scopes_supported": []string{domain.Read, domain.Prepare}, "bearer_methods_supported": []string{"header"}})
 			return
@@ -120,7 +136,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			fallthrough
-		case "/":
+		case "/", "/conectar/":
 			http.ServeFileFS(w, r, s.Portal, "index.html")
 			return
 		default:

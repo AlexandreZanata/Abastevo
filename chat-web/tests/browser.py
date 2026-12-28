@@ -70,6 +70,7 @@ def authorize(page, prepare=True, deny=False):
     page.goto(ORIGIN + '/authorize?' + url.urlencode(params))
     sign_in(page)
     page.locator('#consent').wait_for()
+    assert page.url == ORIGIN + '/conectar/'
     assert not page.is_checked('#permit')
     assert page.locator('#portal-query').is_hidden()
     assert page.locator('#chat-menu').is_hidden()
@@ -160,13 +161,14 @@ def test(browser):
     assert sum(bool(x.get('isError')) for x in results) == 1
     success = next(x for x in results if not x.get('isError'))
     assert success['structuredContent']['monthly_brl_cents'] == 50320
+    assert success['structuredContent']['review_url'] == ORIGIN + '/conectar/#budgets'
     assert 'csv' not in json.dumps(success)
     receipt = success['structuredContent']['receipt']
     def status(value):
         return rpc(token, 'tools/call', dict(name='fuel_budget_status', arguments={'receipt': value}), 6)['result']
     assert status(receipt)['structuredContent'] == {'status': 'pending_confirmation'}
     assert status('x' * 26)['isError']
-    page.goto(ORIGIN)
+    page.goto(ORIGIN + '/conectar/')
     sign_in(page, OTHER)
     page.get_by_text('Nenhum chat conectado.', exact=False).wait_for()
     assert not page.locator('#grants article').count()
@@ -192,7 +194,7 @@ def test(browser):
     page.set_viewport_size({'width': 360, 'height': 800})
     shot(page, 'setup-phone')
     page.set_viewport_size({'width': 1320, 'height': 850})
-    page.goto(ORIGIN + '/#connections')
+    page.goto(ORIGIN + '/conectar/#connections')
     fail_list = True
     page.click('#connections [data-refresh]')
     page.locator('#retry').wait_for()
@@ -210,7 +212,7 @@ def test(browser):
     for width in (360, 768, 1440):
         page.set_viewport_size({'width': width, 'height': 900})
         for section in ['setup', 'budgets', 'connections']:
-            page.goto(ORIGIN + '/#' + section)
+            page.goto(ORIGIN + '/conectar/#' + section)
             page.locator('#' + section + ' h1').wait_for()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (section, width)
     page.set_viewport_size({'width': 1320, 'height': 850})
@@ -274,7 +276,7 @@ def sdk_test(browser):
                     page.click('#allow')
                     page.wait_for_url(DESTINATION + '?*')
                     result = page.url
-                    page.goto(ORIGIN + '/#budgets')
+                    page.goto(ORIGIN + '/conectar/#budgets')
                     sign_in(page)
                 elif 'litres' in message:
                     litres = message['litres']

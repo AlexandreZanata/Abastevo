@@ -18,3 +18,8 @@ test('setup exposes copyable public fields and an accessible way to retry listin
   assert.doesNotMatch(script, /writeText\((?:.*key|.*token|.*secret)/i);
   assert.match(script, /navigator\.clipboard\.writeText/);
 });
+
+test('the portal and cleared authorization history use the dedicated entry', () => {
+  assert.match(read('index.html'), /href="\/conectar\/"/);
+  assert.match(read('assets/app.js'), /history\.replaceState\(null, '', '\/conectar\/'\)/);
+});

@@ -106,7 +106,7 @@ from `status` onwards omitted for a price read.
     "observations": 1, "mean_milli_brl_numerator": 6290, "mean_milli_brl_denominator": 1
   },
   "status": "pending_confirmation", "receipt": "abcdefghijklmnopqrstuvwxyz", "litres": 80,
-  "monthly_brl_cents": 50320, "review_url": "https://chat.invalid/#budgets"
+  "monthly_brl_cents": 50320, "review_url": "https://chat.invalid/conectar/#budgets"
 }
 ```
 
@@ -139,6 +139,12 @@ Do not invent a price or retry a disputed action automatically. Reconnect on
 retry later on 503. POST bodies are capped at 16 KiB.
 
 ## Owner-only portal
+
+The portal entry is `GET /conectar/`. The server also serves `GET /` in the
+local lab. The public proxy may redirect the bare root to the public site.
+Replace `/authorize` and its query in browser history with `/conectar/`
+before asking the owner to sign in. The private operator probe `GET /readyz`
+requires the configured Host and is excluded from public routing.
 
 [Browser signing](../chat-web/src/app.js) and the [server adapter](../backend/internal/modules/chat/adapters/manage.go)
 use the existing Abastevo signature profile with an ephemeral non-extractable

@@ -29,7 +29,9 @@
 The public guide at `/ia/` (also `/en/ai/` and `/es/ia/`) works without
 JavaScript. Its example prices are fictional. The separate Portuguese portal
 requires JavaScript, Web Crypto, a secure origin and an Abastevo account key.
-There is no public service address in this release.
+The operator supplies a dedicated HTTPS origin. Open the portal at
+`/conectar/` on that origin. Local labs can also open `/`. The guide
+and portal run separately.
 
 1. Open the operator's trusted portal. Sign in there only. Under **Conectar
    um chat**, copy the MCP URL and the registered public client ID.
@@ -105,28 +107,44 @@ policies before any provider trial. Provider plans or approvals may apply.
 
 ## Operator boundary
 
-`backend/cmd/chatconnect` is absent from deployment manifests. A private lab
-instance needs all the following settings. Keep database credentials outside
-the repository, command history, URLs shown to users and all client settings.
+`backend/cmd/chatconnect` requires explicit operator configuration. Keep
+database credentials outside the repository, command history, URLs shown to users
+and all client settings.
 
 | Variable | Requirement |
 |---|---|
 | `ABASTEVO_CHAT_ENABLED` | Explicit `true` |
 | `ANPFUEL_PRICE_RANKING_ENABLED` | Explicit `true` for the official ranking feature |
+| `ABASTEVO_CHAT_LISTEN` | Optional. Defaults to `127.0.0.1:8787`. Only that address or a literal private RFC 1918 IPv4 pod address on port 8787 is allowed |
 | `ABASTEVO_CHAT_ORIGIN` | Dedicated HTTPS origin, including any port, without a path or trailing slash |
 | `ABASTEVO_CHAT_PORTAL` | Absolute path to the built `chat-web/dist` with only trusted immutable assets |
-| `ABASTEVO_CHAT_DATABASE_URL` | Dedicated server-only connection to a migrated disposable database with just the account, web session and official reader privileges needed |
+| `ABASTEVO_CHAT_DATABASE_URL` | Dedicated server-only connection to a migrated database with just the account, web session and official reader privileges needed |
 | `ABASTEVO_CHAT_REGISTRY` | JSON public client allowlist, for example `{"clients":[{"client_id":"demo","name":"Chat de teste","redirect_uri":"https://client.invalid/callback"}]}` |
 
 After setting these privately, run `go run ./cmd/chatconnect` from `backend/`.
-Use a single isolated host and a local HTTPS terminator forwarding only the
-dedicated origin to `127.0.0.1:8787`. Preserve Host. Enforce TLS, reject unknown
-hosts and cross-origin traffic, cap request rates and sizes and disable caches,
+Run exactly one instance behind an HTTPS terminator forwarding only the
+dedicated origin. Preserve Host. Keep the pod port internal and limit ingress
+to the trusted proxy and the readiness probe. For a local lab use loopback.
+Enforce TLS, reject unknown hosts and cross-origin traffic, cap request
+rates and sizes and disable caches,
 request tracing, access URL, header and body logs at every hop. Do not share
 this origin with unrelated scripts or products. Keep the listener inaccessible
 to untrusted local processes. The process caps concurrent posts at eight,
 posts at 600 per minute and login attempts at 20 per minute in addition to
 account policy. These shared limits can be exhausted by another client.
+
+**B-BR-CHAT-08.** Refuse startup without a private listener, the built
+portal entry point, its scripts and styles, and a reachable database. On
+the private listener probe `GET /readyz` with the exact configured Host.
+Keep this route off the public proxy. Expect an empty 204 while the portal
+files remain present and the database responds, or 503 on dependency
+failure. This probe reads no user data. It does not certify database
+privileges, sample availability, provider enrollment or user consent.
+Keep `/conectar/`, `/authorize` and the portal's absolute asset paths
+on this same origin. A public proxy can redirect the bare root to the
+public site. Clear the authorization query from the browser history
+at `/conectar/`. Open the signed-in review at `/conectar/#budgets`.
+Drain active requests before stopping the instance.
 
 Authentication uses the existing account key login and fresh web family
 (`company_web`). No company role or organization is selected. The token

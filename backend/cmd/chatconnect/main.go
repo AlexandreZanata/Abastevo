@@ -1,5 +1,5 @@
 // Command chatconnect runs one explicitly configured instance behind a local
-// TLS terminator. It is intentionally absent from production manifests.
+// TLS terminator using a private listener.
 package main
 
 import (
@@ -10,6 +10,9 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
 	"time"
 
 	accountpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
@@ -89,7 +92,8 @@ func run() error {
 	origin := os.Getenv("ABASTEVO_CHAT_ORIGIN")
 	dsn := os.Getenv("ABASTEVO_CHAT_DATABASE_URL")
 	path := os.Getenv("ABASTEVO_CHAT_PORTAL")
-	if os.Getenv("ABASTEVO_CHAT_ENABLED") != "true" || os.Getenv("ANPFUEL_PRICE_RANKING_ENABLED") != "true" || path == "" || dsn == "" ||
+	addr, validAddr := listenAddress(os.Getenv("ABASTEVO_CHAT_LISTEN"))
+	if !validAddr || os.Getenv("ABASTEVO_CHAT_ENABLED") != "true" || os.Getenv("ANPFUEL_PRICE_RANKING_ENABLED") != "true" || !filepath.IsAbs(path) || dsn == "" ||
 		httpapi.DecodeJSON([]byte(os.Getenv("ABASTEVO_CHAT_REGISTRY")), &registry) != nil || !domain.ValidClients(origin, registry.Clients) {
 		return errors.New("chat disabled or invalid configuration")
 	}
@@ -98,9 +102,6 @@ func run() error {
 		return err
 	}
 	defer portal.Close()
-	if _, err = portal.Stat("index.html"); err != nil {
-		return err
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cfg, err := pgxpool.ParseConfig(dsn)
@@ -113,12 +114,24 @@ func run() error {
 		return err
 	}
 	defer pool.Close()
-	if err = pool.Ping(ctx); err != nil {
+	ready := readiness(portal.FS(), pool.Ping)
+	if err = ready(ctx); err != nil {
 		return err
 	}
-	handler := web.New(web.Config{Origin: origin, Clients: registry.Clients, Accounts: newAccounts(pool), Price: prices(read.NewReader(pool)), Portal: portal.FS(), Audit: slog.Default()})
-	srv := http.Server{Addr: "127.0.0.1:8787", Handler: handler, ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 8 * time.Second, WriteTimeout: 12 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10, ErrorLog: log.New(io.Discard, "", 0)}
-	return srv.ListenAndServe()
+	handler := web.New(web.Config{Origin: origin, Clients: registry.Clients, Accounts: newAccounts(pool), Price: prices(read.NewReader(pool)), Portal: portal.FS(), Ready: ready, Audit: slog.Default()})
+	srv := http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 8 * time.Second, WriteTimeout: 12 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10, ErrorLog: log.New(io.Discard, "", 0)}
+	stopping, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	done := make(chan error, 1)
+	go func() { done <- srv.ListenAndServe() }()
+	select {
+	case err := <-done:
+		return err
+	case <-stopping.Done():
+		drain, cancel := context.WithTimeout(context.Background(), 13*time.Second)
+		defer cancel()
+		return srv.Shutdown(drain)
+	}
 }
 func main() {
 	if run() != nil {
