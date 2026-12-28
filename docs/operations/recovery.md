@@ -25,7 +25,9 @@ has the commands, from choosing the copy to the two open files, `db.dump` and
 
 1. Stop API/worker traffic (disable writes at the edge; keep the
    database reachable for the operator only).
-2. Restore the snapshot into the isolated database and verify
+2. For a new empty helpdesk store, first follow the
+   [sectioned restore](#empty-helpdesk-storage) below instead of a single
+   `pg_restore`. Otherwise restore the snapshot as usual. In either case verify
    row counts plus the migration ledger (`migrate` reports current;
    checksum mismatch fails the drill).
 3. Replay every deletion ledger row present in the restored snapshot:
@@ -61,6 +63,55 @@ has the commands, from choosing the copy to the two open files, `db.dump` and
    ([a restored backup](backoffice-second-factor.md#right-codes-are-refused)):
    their present codes are refused.
 8. Smoke the release endpoints, then reopen traffic.
+
+## Empty helpdesk storage
+
+Use this procedure only for a verified daily copy that excludes both
+`helpdesk/` and `helpdesk-q/`, with a fresh isolated database and private
+storage. Verify the archive list and the destination. Both prefixes must be
+empty and dedicated to this recovery. The script cannot inspect object
+storage. Never run it for a role switch, a shared or external bucket, an
+in-place repair, or an archive with surviving attachments. Keep the original
+backup intact. Without proof of these conditions stop and reconcile the
+objects with the owner first.
+
+Use the release checkout, the already verified and opened dump, a compatible
+PostgreSQL client and the isolated recovery cluster with the original roles
+provisioned. Set the connection outside the command line. The example uses
+the restore owner and starts from a new database on that cluster. Keep the
+API and worker disconnected throughout. Preserve the access grants in the
+dump. Discarding the ACLs can restore default public function privileges.
+
+```bash
+set -euo pipefail
+target="anpfuel_drill_$(date -u +%Y%m%dT%H%M%SZ)"
+createdb --template=template0 "$target"
+restore_section() {
+    pg_restore --no-owner --exit-on-error --section="$1" --dbname="$target" db.dump
+}
+restore_section pre-data
+restore_section data
+psql -X -v ON_ERROR_STOP=1 -v empty_private_helpdesk=confirmed \
+    --dbname="$target" -f infra/db/restore-helpdesk.sql
+restore_section post-data
+```
+
+The [offline step](../../infra/db/restore-helpdesk.sql) locks the file table
+before the purge trigger and indexes exist. It marks missing ready objects
+removed, clears part receipts and expires pending reservations. It preserves
+messages, declaration totals, original timestamps and existing purge jobs.
+It never disables triggers or adds storage deletions. A retry of an interrupted
+upload must reserve again and send all parts. A missing ready file needs a new
+upload. The usual hourly, daily and per-report limits still apply.
+
+On any error keep traffic closed. Check the failure before starting over in
+another fresh database. After post-data verify the purge trigger is enabled,
+the original purge count and message history are intact, no files are ready
+or uploaded, no parts are marked received and no reservations are held.
+Verify runtime privileges before opening a connection from the application.
+Resume at step 2 above, including ledger checks and erasure replay. Run
+`bash scripts/tests/test-restore-helpdesk.sh` for a disposable regression test
+with synthetic data.
 
 ## Sources for a new host
 

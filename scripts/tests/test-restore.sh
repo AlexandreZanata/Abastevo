@@ -298,5 +298,6 @@ done
 # 8. Scrub drill fixtures from the disposable source.
 scrub_fixtures
 
+bash scripts/tests/test-restore-helpdesk.sh
 echo "restore-drill: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]
