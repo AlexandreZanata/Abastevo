@@ -23,7 +23,7 @@ async function directory<T>(read:(cursor:string)=>Promise<Page<T>>, signal:Abort
   throw new ApiError('unavailable');
 }
 
-export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, lost:(message:string)=>void, plan:(id:string)=>void) {
+export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, lost:(message:string)=>void, plan:(id:string)=>void, agenda:(owner:Authority,id:string)=>void) {
   const el = <T extends HTMLElement = HTMLElement>(id:string) => doc.getElementById('fleet-'+id) as T;
   const input = (id:string) => el<HTMLInputElement>(id);
   const select = (id:string) => el<HTMLSelectElement>(id);
@@ -52,6 +52,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
   let authority:Authority|undefined, scope = new AbortController(), busy = false;
   let assets:Asset[] = [], units:Unit[] = [], people:Employee[] = [], current:Asset|undefined, editing:Asset|undefined;
   let keepTanks = false, cursor = '', filter = '', sought = '', retryRead:(()=>Promise<void>)|undefined;
+  let kind:Asset['kind']|undefined, listed = '';
   const labels = ['GASOLINE_REGULAR','GASOLINE_ADDITIVED','GASOLINE_PREMIUM_GRADE','ETHANOL','DIESEL_S10','DIESEL_S500'];
   for (const key of labels) select('product').append(option(key,PRODUCTS[key]));
   const status = (message:string) => { el('status').textContent = message; };
@@ -72,17 +73,18 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     history.clear(); held.clear();
     scope.abort(); scope = new AbortController(); commands.select('');
     authority = undefined; busy = false; current = editing = undefined; retryRead = undefined;
-    assets = []; units = []; people = []; cursor = filter = sought = '';
+    assets = []; units = []; people = []; cursor = filter = sought = listed = ''; kind = undefined;
     for (const f of root.querySelectorAll('form')) f.reset();
     resetFields(); input('search').value = '';
-    for (const id of ['list','fields','driver','unit','assigned','heading','next']) el(id).replaceChildren();
-    for (const id of ['controls','unit-form','form','detail','new','unit-add']) el(id).hidden = true;
+    for (const id of ['list','fields','driver','unit','assigned','heading','next','count','form-title']) el(id).replaceChildren();
+    for (const id of ['controls','unit-form','form','detail','new','unit-add','more','clear']) el(id).hidden = true;
     root.hidden = true; status(''); updateControls();
   }
   function selectCompany(next?:Authority) {
     clear();
     if (!next) return;
     held.select(next);
+    if (!may(next,'fleet.asset.read') && !may(next,'meter.reading.correct')) return;
     authority = next; commands.select(next.organization.id); root.hidden = false;
     const pilot = next.organization.dataMode === 'PILOT';
     input('plate').parentElement!.hidden = input('serial').parentElement!.hidden = pilot;
@@ -90,8 +92,9 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     input('search').placeholder = pilot ? 'Identificador ou número de frota' : 'Nome, placa ou número de frota';
     el('mode').textContent = pilot ? 'Use apenas códigos internos da frota.' : 'Ambiente de testes. Use apenas dados fictícios.';
     el('identity-help').textContent = pilot ? 'Identifique o veículo pelo número interno de frota.' : 'Informe pelo menos um identificador. A placa deve ter sete letras ou números.';
-    el('load').hidden = !can('fleet.asset.read');
-    status(can('fleet.asset.read') ? 'Consulte a frota para cadastrar um veículo ou retomar um rascunho.' : 'Você não tem acesso à frota desta empresa.');
+    controls.hidden = el('load').hidden = !can('fleet.asset.read');
+    el('load').textContent = 'Consultar frota';
+    status(can('fleet.asset.read') ? 'Consulte toda a frota ou filtre para localizar um cadastro.' : 'Seu acesso permite conferir as leituras retidas.');
   }
   async function run(work:(org:string, signal:AbortSignal)=>Promise<void>, isWrite=false) {
     if (!authority || busy || !can('fleet.asset.read') || !isWrite && commands.pending) return;
@@ -138,32 +141,70 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
   function displayList() {
     const list = el('list');
     list.replaceChildren();
+    const unitNames = new Map(units.map(unit => [unit.id, unit.name]));
     for (const asset of assets) {
-      const label = [asset.name,asset.fleet_number,asset.plate].filter(Boolean).join(' · ');
-      const row = node('li','');
-      row.append(node('p',KINDS[asset.kind]+' · '+STATES[asset.state]),button('Abrir '+label,()=>void open(asset.id)));
+      const label = [asset.name, asset.fleet_number, asset.plate].filter(Boolean).join(' · ');
+      const row = node('li',''), details = node('span',''), chip = node('span',STATES[asset.state]);
+      chip.className = 'portal-chip';
+      if (asset.state === 'ACTIVE') chip.dataset.tone = 'ok';
+      if (asset.state === 'DRAFT') chip.dataset.tone = 'wait';
+      const subtitle = [KINDS[asset.kind], asset.category.label, unitNames.get(asset.unit_id)].filter(Boolean).join(' · ');
+      details.append(node('strong',label),node('small',subtitle));
+      const openRow = button('',()=>void open(asset.id));
+      openRow.className = '';
+      openRow.setAttribute('aria-label','Abrir '+label+' · '+subtitle+' · '+STATES[asset.state]);
+      openRow.append(details,chip);
+      if (current?.id === asset.id && !el('detail').hidden) row.setAttribute('aria-current','true');
+      row.append(openRow);
       list.append(row);
     }
-    if (!list.children.length) list.append(node('li',sought || filter ? 'Nenhum resultado nesta consulta.' : partial(authority,'fleet.asset.read') ? 'Nenhum veículo na parte da empresa que você acompanha.' : 'Nenhum veículo cadastrado.'));
-    el('more').hidden = !cursor;
+    if (!assets.length && listed) {
+      list.append(node('li',sought || filter || kind ? 'Nenhum resultado nesta consulta.' :
+        partial(authority,'fleet.asset.read') ? 'Nenhum veículo na parte da empresa que você acompanha.' : 'Nenhum veículo cadastrado.'));
+    }
+    filterChanged();
+  }
+  function filterChanged() {
+    const search = input('search').value.trim(), state = select('state').value, type = select('type-filter').value;
+    el('clear').hidden = !(search || state || type || sought || filter || kind);
+    const changed = search !== sought || state !== filter || type !== (kind ?? '');
+    el('more').hidden = changed || !cursor;
+    if (changed && listed) {
+      el('count').textContent = 'Filtros alterados. Use “Filtrar frota” para atualizar a lista.';
+      return;
+    }
+    el('count').textContent = listed && assets.length ? assets.length + (assets.length === 1 ? ' cadastro carregado' : ' cadastros carregados') +
+      (cursor ? ' · Há mais resultados' : '') + ' · Consulta em ' + listed : '';
   }
   async function load(more=false) {
+    const state = more ? filter : select('state').value, search = more ? sought : input('search').value.trim();
+    const type = more ? kind : (select('type-filter').value || undefined) as Asset['kind']|undefined;
     await run(async (org,signal) => {
-      const state = more ? filter : select('state').value, search = more ? sought : input('search').value.trim();
-      const page = await source.assets(org,state,more ? cursor : '',signal,undefined,search);
+      if (!more) {
+        history.clear();
+        current = undefined;
+        el('detail').hidden = true;
+        assets = []; cursor = listed = '';
+        el('list').replaceChildren(); el('count').textContent = '';
+        el('more').hidden = true;
+      }
+      const page = await source.assets(org,state,more ? cursor : '',signal,type,search);
       signal.throwIfAborted();
       if (whole('org.settings.read') && !more) {
         const fresh = await directory(c=>source.units(org,c,signal),signal);
         signal.throwIfAborted(); units = fresh;
       }
-      assets = more ? [...assets,...page.items.filter(x=>!assets.some(a=>a.id===x.id))] : page.items;
-      cursor = page.nextCursor; filter = state; sought = search; controls.hidden = false;
+      const seen = new Set(assets.map(a=>a.id));
+      assets = more ? [...assets,...page.items.filter(x=>!seen.has(x.id))] : page.items;
+      cursor = page.nextCursor; filter = state; sought = search; kind = type;
+      listed = dateTime(new Date().toISOString());
+      el('load').textContent = 'Atualizar frota';
       el('new').hidden = !whole('fleet.asset.manage') || !units.length;
       el('unit-add').hidden = !can('org.structure.manage');
       displayList();
-      status(!assets.length && !filter && !sought && !el('new').hidden ? 'Cadastre o primeiro veículo para planejar uma missão.' :
+      status(!assets.length && !filter && !sought && !kind && !el('new').hidden ? 'Cadastre o primeiro veículo para planejar uma missão.' :
         whole('fleet.asset.manage') && !units.length ? 'É preciso ter acesso a uma unidade ativa para cadastrar um veículo.' :
-        'Frota consultada. Abra um cadastro para ver os próximos passos.');
+        assets.length ? '' : 'Confira os filtros ou consulte toda a frota.');
     });
   }
   function setUnits(selected:string) {
@@ -244,9 +285,10 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       ]);
       signal.throwIfAborted();
       current = asset; people = staff;
-      if (!filter || asset.state === filter) assets = [asset,...assets.filter(x=>x.id!==id)];
-      else assets = assets.filter(x=>x.id!==id);
-      displayList();
+      // Opening a row keeps the order, filters and the user's place in the list.
+      if ((filter && asset.state !== filter) || (kind && asset.kind !== kind)) assets = assets.filter(x=>x.id!==id);
+      else if (assets.some(x=>x.id===id)) assets = assets.map(x=>x.id===id ? asset : x);
+      else if (!sought && listed) assets = [asset,...assets];
       const step = nextStep(asset,meters,assigned), manage = can('fleet.asset.manage');
       if (preserve && editing?.id === id) {
         // The user decides whether to reapply the form after seeing the current revision.
@@ -258,6 +300,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       }
       el('form').hidden = true; editing = undefined;
       el('detail').hidden = false; el('heading').textContent = asset.name;
+      displayList();
       const rows = [
         ['Situação',STATES[asset.state]+' · Revisão '+asset.revision],
         ['Disponibilidade agora',(AVAILABILITY[now.availability] ?? 'Não confirmada')+(now.missing.length ? ' (consulta incompleta)' : '')],
@@ -279,7 +322,8 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       el('mission').hidden = step !== 'mission' || !whole('trip.mission.manage');
       history.open(authority!,asset,meters);
       displayAssignments(asset,assigned);
-      el('next').hidden = !step;
+      el('next').hidden = !step || (!manage && ['edit','meter','activate'].includes(step)) ||
+        step === 'assign' && !can('fleet.asset.assign');
       const copy = {
         edit:'Complete a unidade e o tanque no cadastro para continuar.',
         meter:meterOf(asset) === 'HOUR_METER' ? 'Registre o horímetro antes de ativar.' : 'Registre o hodômetro antes de ativar o veículo.',
@@ -324,6 +368,24 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
   el('more').onclick = () => void load(true);
   el('retry').onclick = () => { if (commands.pending) void save(); else void retryRead?.(); };
   form('filter').onsubmit = event => { event.preventDefault(); void load(); };
+  form('filter').oninput = () => {
+    // An edited query is a new read, so its retry must not replay the previous filters.
+    if (retryRead && !commands.pending) {
+      retryRead = undefined;
+      updateControls();
+      status('Use “Filtrar frota” para consultar os novos filtros.');
+    }
+    filterChanged();
+  };
+  form('filter').onchange = filterChanged;
+  el('clear').onclick = async () => {
+    form('filter').reset(); el('clear').hidden = true;
+    const signal = scope.signal;
+    await load();
+    if (!signal.aborted) input('search').focus();
+  };
+  el('back').onclick = () => (el('list').querySelector<HTMLButtonElement>('[aria-current] button') ?? input('search')).focus();
+  el('agenda').onclick = () => { if (authority && current && !controls.disabled) agenda(authority,current.id); };
   el('new').onclick = () => editor();
   el('edit').onclick = () => { if (current) editor(current); };
   el('unit-add').onclick = () => { el('unit-form').hidden = false; input('unit-name').focus(); };

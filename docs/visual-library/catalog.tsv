@@ -12043,3 +12043,82 @@ AV-012001	add	portal	css	.matched dl	backend/internal/modules/enterpriseexport/p
 AV-012002	add	portal	css	.matched dt	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
 AV-012003	add	portal	css	.matched p	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
 AV-012004	add	portal	css	.matched-counts div	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-002950	move	business-web	css	#overview-agenda div span	business-web/static/assets/business.css
+AV-002956	retire	business-web	css	#overview-quick	business-web/static/assets/business.css
+AV-002957	move	business-web	css	#overview-grid h2	business-web/static/assets/business.css
+AV-012005	add	business-web	css	#approvals-list > li	business-web/static/assets/business.css
+AV-012006	add	business-web	css	#approvals-list li > button	business-web/static/assets/business.css
+AV-012007	add	business-web	css	#approvals-list li > div	business-web/static/assets/business.css
+AV-012008	add	business-web	css	#approvals-list li p	business-web/static/assets/business.css
+AV-012009	add	business-web	css	#approvals-list strong	business-web/static/assets/business.css
+AV-012010	add	business-web	css	#fleet-filter	business-web/static/assets/business.css
+AV-012011	add	business-web	css	#fleet-filter button	business-web/static/assets/business.css
+AV-012012	add	business-web	css	#fleet-list	business-web/static/assets/business.css
+AV-012013	add	business-web	css	#fleet-list button	business-web/static/assets/business.css
+AV-012014	add	business-web	css	#fleet-list button > span:first-child	business-web/static/assets/business.css
+AV-012015	add	business-web	css	#fleet-list li:not(:has(button))	business-web/static/assets/business.css
+AV-012016	add	business-web	css	#fleet-list li[aria-current]	business-web/static/assets/business.css
+AV-012017	add	business-web	css	#fleet-list small	business-web/static/assets/business.css
+AV-012018	add	business-web	css	#fleet-list strong	business-web/static/assets/business.css
+AV-012019	add	business-web	css	#fleet-panel .state-actions:not(:has(button:not([hidden])))	business-web/static/assets/business.css
+AV-012020	add	business-web	css	#fleet-status:empty	business-web/static/assets/business.css
+AV-012021	add	business-web	css	#mission-create	business-web/static/assets/business.css
+AV-012022	add	business-web	css	#mission-create summary	business-web/static/assets/business.css
+AV-012023	add	business-web	css	#mission-filters	business-web/static/assets/business.css
+AV-012024	add	business-web	css	#mission-filters > :nth-child(2)	business-web/static/assets/business.css
+AV-012025	add	business-web	css	#mission-filters input[type="date"]	business-web/static/assets/business.css
+AV-012026	add	business-web	css	#mission-list .portal-chip	business-web/static/assets/business.css
+AV-012027	add	business-web	css	#mission-list strong	business-web/static/assets/business.css
+AV-012028	add	business-web	css	#mission-status:empty	business-web/static/assets/business.css
+AV-012029	add	business-web	css	#overview-agenda .portal-chip	business-web/static/assets/business.css
+AV-012030	add	business-web	css	#overview-agenda-title	business-web/static/assets/business.css
+AV-012031	add	business-web	css	#overview-grid	business-web/static/assets/business.css
+AV-012032	add	business-web	css	#overview-grid:has(#overview-progress:not([hidden])):has(#overview-quick:not([hidden]))	business-web/static/assets/business.css
+AV-012033	add	business-web	css	#overview-shortcuts button	business-web/static/assets/business.css
+AV-012034	add	business-web	css	#overview-summary > :nth-child(3):last-child	business-web/static/assets/business.css
+AV-012035	add	business-web	css	#overview-summary > :only-child	business-web/static/assets/business.css
+AV-012036	add	business-web	css	#vehicles-detail .state-actions	business-web/static/assets/business.css
+AV-012037	add	business-web	css	#vehicles-detail > section	business-web/static/assets/business.css
+AV-012038	add	business-web	css	#vehicles-detail h4	business-web/static/assets/business.css
+AV-012039	add	business-web	css	#vehicles-list > li	business-web/static/assets/business.css
+AV-012040	add	business-web	css	#vehicles-list li > button	business-web/static/assets/business.css
+AV-012041	add	business-web	css	#vehicles-list li > p	business-web/static/assets/business.css
+AV-012042	add	business-web	css	.dispatch-filters > *	business-web/static/assets/business.css
+AV-012043	add	business-web	css	.dispatch-filters > :first-child	business-web/static/assets/business.css
+AV-012044	add	business-web	css	.list-tools	business-web/static/assets/business.css
+AV-012045	add	business-web	css	.list-tools p	business-web/static/assets/business.css
+AV-012046	add	business-web	css	.list-tools:has(p:empty):not(:has(button:not([hidden])))	business-web/static/assets/business.css
+AV-012047	add	business-web	css	.workspace .dispatch-filters	business-web/static/assets/business.css
+AV-012048	add	business-web	css	.workspace .portal-chip	business-web/static/assets/business.css
+AV-012049	add	business-web	css	.workspace .section-heading > div:first-child	business-web/static/assets/business.css
+AV-012050	add	business-web	css	.workspace .section-heading > h3:first-child	business-web/static/assets/business.css
+AV-012051	add	business-web	css	.workspace .section-heading h2	business-web/static/assets/business.css
+AV-012052	add	business-web	css	.workspace > section > .section-heading + .field-help	business-web/static/assets/business.css
+AV-012053	add	business-web	css	.workspace > section > .section-heading > button:only-of-type:not(:disabled)	business-web/static/assets/business.css
+AV-012054	add	business-web	css	.workspace > section[aria-busy="true"] > .section-heading button::before	business-web/static/assets/business.css
+AV-012055	add	business-web	css	:is(#mission-detail,#fleet-detail,#vehicles-detail)	business-web/static/assets/business.css
+AV-012056	add	business-web	css	:is(#mission-detail,#fleet-detail,#vehicles-detail) h3	business-web/static/assets/business.css
+AV-012057	add	business-web	element	#fleet-agenda	business-web/static/index.html
+AV-012058	add	business-web	element	#fleet-back	business-web/static/index.html
+AV-012059	add	business-web	element	#fleet-clear	business-web/static/index.html
+AV-012060	add	business-web	element	#fleet-count	business-web/static/index.html
+AV-012061	add	business-web	element	#fleet-type-filter	business-web/static/index.html
+AV-012062	add	business-web	element	#mission-back	business-web/static/index.html
+AV-012063	add	business-web	element	#mission-clear	business-web/static/index.html
+AV-012064	add	business-web	element	#mission-count	business-web/static/index.html
+AV-012065	add	business-web	element	#mission-day	business-web/static/index.html
+AV-012066	add	business-web	element	#mission-filter-state	business-web/static/index.html
+AV-012067	add	business-web	element	#mission-filters	business-web/static/index.html
+AV-012068	add	business-web	element	#mission-search	business-web/static/index.html
+AV-012069	add	business-web	element	#mission-sort	business-web/static/index.html
+AV-012070	add	business-web	element	#overview-agenda-title	business-web/static/index.html
+AV-012071	add	business-web	element	#overview-grid	business-web/static/index.html
+AV-012072	add	business-web	element	#overview-title	business-web/static/index.html
+AV-012073	add	business-web	renderer	mountApprovals.filter	business-web/src/approvalpanel.ts
+AV-012074	add	business-web	renderer	mountFleet.filterChanged	business-web/src/fleetpanel.ts
+AV-012075	add	business-web	renderer	mountMissionBoard.displayList	business-web/src/missionpanel.ts
+AV-012076	add	business-web	renderer	missionChip	business-web/src/overview.ts
+AV-012077	add	business-web	renderer	missionChip.chip	business-web/src/overview.ts
+AV-012078	add	business-web	renderer	mountOverview.reset	business-web/src/overview.ts
+AV-012079	add	business-web	renderer	mountOverview.scope	business-web/src/overview.ts
+AV-012080	add	business-web	renderer	mountOverview.select	business-web/src/overview.ts

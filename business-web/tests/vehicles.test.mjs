@@ -259,3 +259,29 @@ test('B-BR-EMP-685: a reader and a sold vehicle show how it was held and offer n
   assert.equal(parseTenure({ tenure_id: hold, kind: 'OWNED', starts_at: '2026-06-01T00:00:00Z' }).supplier, '');
   for (const bad of [{ kind: 'OWNED' }, { kind: 'X' }, { supplier_name: undefined }, { supplier_id: 'x' }, { starts_at: 'hoje' }, { expected_end: '2027-02-30' }, { expected_end: '2027-01-01T00:00:00Z' }]) assert.throws(() => parseTenure(tenure(bad)));
 });
+
+test('the fleet handoff rechecks the exact vehicle, rejects stale authority and never requires a first-page match', async () => {
+  const { c, calls } = fixture();
+  await c.fromFleet({ ...auth }, car);
+  await c.fromFleet(auth, 'invalid');
+  await c.open(car);
+  assert.equal(calls.length, 0);
+  await c.fromFleet(auth, car);
+  assert.equal(c.state.item.id, car);
+  assert.equal(c.state.bookings[0].id, booking);
+  assert.ok(calls.every(([path]) => path.startsWith(base + car + '/')));
+  assert.equal(writes(calls).length, 0);
+  const changed = fixture(p => p.endsWith('/read') ? asset(draft, 'ACTIVE') : undefined);
+  await changed.c.fromFleet(auth, car);
+  assert.equal(changed.c.state.item, null);
+  assert.ok(changed.c.state.message);
+  let release;
+  const slow = fixture(p => p.endsWith('/read') ? new Promise(resolve => { release = resolve; }) : undefined);
+  const pending = slow.c.fromFleet(auth, car);
+  await slow.c.fromFleet(auth, draft);
+  assert.ok(slow.calls.every(([path]) => path.startsWith(base + car + '/')));
+  slow.c.clear();
+  release(asset(car, 'ACTIVE'));
+  await pending;
+  assert.equal(slow.c.state.item, null);
+});
