@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 import secrets
 import ssl
+import subprocess
+import select
 import sys
 import urllib.parse as url
 
@@ -105,11 +107,15 @@ def test(browser):
     context = browser.new_context(ignore_https_errors=True, viewport={'width': 1320, 'height': 850})
     # Simulate the registered return target locally. No provider traffic.
     captured = []
+    fail_list = False
 
     def restrict(route):
         address = route.request.url
         if address.startswith(ORIGIN + '/'):
             if address == ORIGIN + '/manage' and route.request.post_data_json['action'] == 'list':
+                if fail_list:
+                    route.fulfill(status=503, body='')
+                    return
                 captured.append((route.request.post_data_json, {k: v for k, v in route.request.headers.items() if k.startswith('signature')}))
             route.continue_()
         elif address.startswith(DESTINATION + '?'):
@@ -118,6 +124,10 @@ def test(browser):
             route.abort()
     context.route('**/*', restrict)
     page = context.new_page()
+    # Keep clipboard tests private to this browser, including permission denial.
+    page.add_init_script('''Object.defineProperty(navigator, 'clipboard', {value: {
+      writeText: async text => { if (window.denyCopy) throw Error(); window.publicCopy = text; }
+    }})''')
     page.set_default_timeout(30000)
     requests = []
     page.on('request', lambda request: requests.append(request.resource_type))
@@ -131,14 +141,16 @@ def test(browser):
     assert len(rpc(limited, 'tools/list', {})['result']['tools']) == 1
     args = dict(state='SP', fuel='GASOLINE_REGULAR')
     budget = dict(name='prepare_fuel_budget', arguments={**args, 'litres': 80})
-    assert 'error' in rpc(limited, 'tools/call', budget)
+    refused = rpc(limited, 'tools/call', budget)['result']
+    assert refused['isError'] and 'budget.prepare' in refused['_meta']['mcp/www_authenticate'][0]
+    assert 'structuredContent' not in refused
     call('/revoke', dict(client_id='demo', token=limited), form=True)
     call('/mcp', {}, limited, expected=401)
     token = authorize(page)
     init = rpc(token, 'initialize', dict(protocolVersion='2025-11-25', capabilities={}, clientInfo=dict(name='local', version='1')))
     assert init['result']['protocolVersion'] == '2025-11-25'
     call('/mcp', dict(method='notifications/initialized', jsonrpc='2.0'), token, expected=202)
-    assert len(rpc(token, 'tools/list', {})['result']['tools']) == 2
+    assert len(rpc(token, 'tools/list', {})['result']['tools']) == 3
     for key in ['owner', 'org_id', 'account_id', 'confirm', 'url']:
         assert 'error' in rpc(token, 'tools/call', dict(name='anp_weekly_price', arguments={**args, key: 'other'}))
     price = rpc(token, 'tools/call', dict(name='anp_weekly_price', arguments=args))['result']['structuredContent']
@@ -149,6 +161,11 @@ def test(browser):
     success = next(x for x in results if not x.get('isError'))
     assert success['structuredContent']['monthly_brl_cents'] == 50320
     assert 'csv' not in json.dumps(success)
+    receipt = success['structuredContent']['receipt']
+    def status(value):
+        return rpc(token, 'tools/call', dict(name='fuel_budget_status', arguments={'receipt': value}), 6)['result']
+    assert status(receipt)['structuredContent'] == {'status': 'pending_confirmation'}
+    assert status('x' * 26)['isError']
     page.goto(ORIGIN)
     sign_in(page, OTHER)
     page.get_by_text('Nenhum chat conectado.', exact=False).wait_for()
@@ -157,7 +174,33 @@ def test(browser):
     page.locator('#login').wait_for()
     sign_in(page)
     page.locator('#grants article').wait_for()
+    assert '1 conexão ativa' in page.locator('#summary').inner_text()
+    assert '1 orçamento' in page.locator('#summary').inner_text()
+    assert page.locator('#session-until').is_visible()
     shot(page, 'connections')
+    page.click('a[href="#setup"]:visible >> nth=0')
+    page.locator('#clients article').wait_for()
+    assert DESTINATION in page.locator('#clients').inner_text()
+    shot(page, 'setup')
+    for selector, expected in [('#copy-server', RESOURCE), ('#clients button', 'demo'),
+                               ('#copy-example', page.locator('#example').inner_text())]:
+        page.click(selector)
+        assert page.evaluate('window.publicCopy') == expected
+    page.evaluate('window.denyCopy = true')
+    page.click('#copy-server')
+    page.get_by_text('O navegador bloqueou a cópia.', exact=False).wait_for()
+    page.set_viewport_size({'width': 360, 'height': 800})
+    shot(page, 'setup-phone')
+    page.set_viewport_size({'width': 1320, 'height': 850})
+    page.goto(ORIGIN + '/#connections')
+    fail_list = True
+    page.click('#connections [data-refresh]')
+    page.locator('#retry').wait_for()
+    assert not page.locator('#queue article').count()
+    fail_list = False
+    page.click('#retry')
+    page.locator('#grants article').wait_for()
+    assert page.locator('#retry').is_hidden()
     before = len(requests)
     page.fill('#portal-query', 'orçamento')
     assert 'Orçamentos' in page.locator('#portal-results').inner_text()
@@ -183,6 +226,7 @@ def test(browser):
     with page.expect_download() as file:
         page.get_by_text('Confirmar e baixar CSV').click()
     assert 'ANP_WEEKLY;2026-12-13;2026-12-19;SP;GASOLINE_REGULAR;1;6290;1;80;50320' in file.value.path().read_text()
+    assert status(receipt)['structuredContent'] == {'status': 'confirmed'}
     assert rpc(token, 'tools/call', budget, 4)['result']['isError']
     page.locator('#queue article').wait_for(state='detached')
     budget['arguments']['litres'] = 100
@@ -200,7 +244,71 @@ def test(browser):
     context.close()
 
 
+def sdk_test(browser):
+    context = browser.new_context(ignore_https_errors=True)
+    def local_only(route):
+        if route.request.url.startswith(ORIGIN + '/'):
+            route.continue_()
+        elif route.request.url.startswith(DESTINATION + '?'):
+            route.fulfill(status=200, body='OK', content_type='text/plain')
+        else:
+            route.abort()
+    context.route('**/*', local_only)
+    page = context.new_page()
+    env = {'PATH': os.environ['PATH'], 'NODE_EXTRA_CA_CERTS': os.environ['CHAT_LOOPBACK_CA']}
+    script = Path(__file__).parent / 'sdk' / 'clients.mjs'
+    with subprocess.Popen(['node', script, ORIGIN], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          text=True, env=env) as proc:
+        try:
+            while True:
+                assert select.select([proc.stdout], [], [], 40)[0], 'SDK timed out'
+                line = proc.stdout.readline()
+                assert line, 'SDK stopped before completing'
+                message = json.loads(line)
+                if 'authorize' in message:
+                    assert message['authorize'].startswith(ORIGIN + '/authorize?')
+                    page.goto(message['authorize'])
+                    sign_in(page)
+                    assert not page.is_checked('#permit')
+                    page.check('#permit')
+                    page.click('#allow')
+                    page.wait_for_url(DESTINATION + '?*')
+                    result = page.url
+                    page.goto(ORIGIN + '/#budgets')
+                    sign_in(page)
+                elif 'litres' in message:
+                    litres = message['litres']
+                    page.click('#budgets [data-refresh]')
+                    page.locator('#queue article').filter(has_text=f'{litres} litros').wait_for()
+                    if litres == 80:
+                        page.locator('#queue button.secondary').click()
+                        result = 'rejected'
+                    else:
+                        with page.expect_download() as file:
+                            page.locator('#queue button').first.click()
+                        assert file.value.path().read_text().endswith(f';{litres};{litres * 629}\n')
+                        result = 'confirmed'
+                    page.locator('#queue article').wait_for(state='detached')
+                elif message.get('revoke'):
+                    page.click('a[href="#connections"]')
+                    page.locator('#grants button').click()
+                    page.get_by_text('Acesso revogado.').wait_for()
+                    result = 'revoked'
+                else:
+                    assert message == {'done': True} and proc.wait(timeout=10) == 0
+                    print('MCP 2025 + 2026, OpenAI Agents, Anthropic and Google Gen AI: OK')
+                    break
+                proc.stdin.write(result + '\n')
+                proc.stdin.flush()
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            context.close()
+
+
 with sync_playwright() as p:
     chrome = p.chromium.launch(executable_path=os.getenv('CHAT_CHROMIUM'), args=['--disable-background-networking'])
     test(chrome)
+    if os.getenv('CHAT_SDK') == '1':
+        sdk_test(chrome)
     chrome.close()

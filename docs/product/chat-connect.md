@@ -43,7 +43,10 @@ There is no public service address in this release.
    account if necessary. Refresh the list. Review the client, survey,
    volume and amount. Reject or confirm and download the CSV. A lost download
    cannot be replayed. There is no upload, payment or change to a fuel price.
-5. Choose **Revogar acesso** under **Conexões** to disconnect. Closing a tab
+5. Ask the chat to check that budget using its receipt. It may see your
+   decision while the connection is valid. A different grant cannot look up
+   the receipt, even when it belongs to the same account.
+6. Choose **Revogar acesso** under **Conexões** to disconnect. Closing a tab
    or signing out of a different session does not revoke a connection.
    Revocation cannot recall an existing file or a provider's conversation.
 
@@ -58,7 +61,9 @@ The browser cases require Python Playwright and Chromium. Set
 ```sh
 npm --prefix chat-web run build
 npm --prefix chat-web test
-(cd backend && go test -race -tags=integration,chatbrowser -count=1 ./cmd/chatconnect ./internal/modules/chat/...)
+npm --prefix chat-web/tests/sdk ci --ignore-scripts
+npm --prefix chat-web/tests/sdk audit
+(cd backend && CHAT_SDK=1 go test -race -tags=integration,chatbrowser -count=1 ./cmd/chatconnect ./internal/modules/chat/...)
 npm --prefix landing ci
 npm --prefix landing run build
 npm --prefix landing run check
@@ -69,7 +74,26 @@ The integration suite creates synthetic accounts and a weekly sample, starts
 the handler over ephemeral loopback TLS and intercepts the callback in a test
 browser. No AI account, provider app, shared secret or paid AI API is needed.
 The [wire contract](../../contracts/chat-connect.md) is deliberately narrow.
-The test client is the only verified client. Check the exact protocol version,
+The [interop suite](../../chat-web/tests/sdk/clients.mjs) enables a second
+pass with `CHAT_SDK=1`. Its test-only npm lockfile pins the TypeScript clients
+and adapters below. They provide independent protocol implementations and
+real tool invocation. No SDK is included in the portal or Go executable.
+Use Node 26, install with lifecycle scripts disabled, run the dependency audit
+and keep the packages out of the served directory. The child process receives
+only PATH and the ephemeral test CA. It uses in-memory OAuth state, a static
+public client and an origin-restricted fetch. It has no model credentials.
+
+| Local software | License | Behavior covered |
+|---|---|---|
+| [MCP TypeScript client](https://ts.sdk.modelcontextprotocol.io/v2/clients/connect) 2.6.0 | Apache-2.0 | Discovery, OAuth code + PKCE, consent in Chromium, 2026 metadata and receipt checks |
+| MCP SDK 1.32.3 | MIT | Legacy initialization, listing and tool transport on the same grant |
+| [OpenAI Agents Core](https://openai.github.io/openai-agents-js/guides/mcp/) 0.25.0 | MIT | Streamable HTTP server adapter, price, 40-litre estimate, status after download |
+| [Anthropic SDK](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) 1.25.0 | Apache-2.0 | Runnable MCP tools, price, 80-litre estimate, status after rejection |
+| [Google Gen AI](https://googleapis.github.io/js-genai/) 3.12.0 | Apache-2.0 | MCP tool declarations and calls, price, 120-litre estimate, status after download |
+
+Only the MCP client handles OAuth in this test. The three adapters consume
+that grant locally. No provider managed the redirect, logged in a user or
+selected a tool through model inference. Check the exact protocol version,
 public client configuration, scopes, resource parameter, callback and workspace
 policies before any provider trial. Provider plans or approvals may apply.
 
@@ -119,3 +143,18 @@ tests and an operator decision about storage and failover. The current
 single-process locks do not coordinate replicas. A future app can open
 the trusted portal in the system browser. Native management would need its
 own reviewed signed-session binding and the same owner confirmation rules.
+
+## Interoperability rules
+
+- **B-BR-CHAT-05.** Support both the 2025-11-25 initialization handshake
+  and the 2026-07-28 stateless discovery flow. Reject inconsistent HTTP
+  metadata before invoking tools. Keep OAuth required on both paths. The
+  requested budget scope must be available to a standard SDK during initial
+  discovery, with the actual choice left to the owner and off by default.
+- **B-BR-CHAT-06.** Only the originating grant can check a budget's status
+  using an opaque receipt. A receipt cannot approve, reject or retrieve a
+  file. Review decisions are final. Include a human-readable BRL amount
+  alongside the exact survey data so clients need no floating point math.
+- **B-BR-CHAT-07.** The web panel identifies registered clients, lets the
+  user copy public settings individually, shows the remaining lifetime and
+  makes failures recoverable without resubmitting a decision automatically.

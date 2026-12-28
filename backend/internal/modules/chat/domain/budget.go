@@ -51,3 +51,9 @@ func (q Quote) Budget(litres int) (Budget, error) {
 	amount.Add(amount, big.NewRat(1, 2))
 	return Budget{q, litres, new(big.Int).Quo(amount.Num(), amount.Denom()).Int64()}, nil
 }
+
+// DisplayMean is for human readers. Budget always uses the exact ratio.
+func (q Quote) DisplayMean() string {
+	mean := big.NewRat(q.Numerator, q.Denominator)
+	return mean.Quo(mean, big.NewRat(1000, 1)).FloatString(3)
+}

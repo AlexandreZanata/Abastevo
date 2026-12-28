@@ -43,7 +43,15 @@ Abra **Orçamentos** no painel do Abastevo. Se necessário, entre novamente na m
 - **Confirmar e baixar CSV** gera uma única vez a planilha com a amostra, a média, o volume e o total em centavos. Só você recebe o arquivo. Para ler a média em reais por litro, divida o numerador pelo denominador e depois por 1000.
 - **Recusar** descarta o pedido. Responder “sim” na conversa não confirma nada. O orçamento não faz uma compra, pagamento ou publicação.
 
+**Acompanhar a decisão**
+
+> Meu orçamento de 80 litros já foi confirmado?
+
+Com o recibo do pedido, o mesmo chat pode usar `fuel_budget_status` para consultar se a revisão está pendente, confirmada ou recusada. O chat recebe a decisão. O recibo não permite aprovar nem baixar o arquivo. Ele perde a validade quando a conexão termina. Evite enviá-lo a outras pessoas.
+
 ## Compatibilidade por cliente
+
+**O que testamos com software oficial.** Em um ambiente isolado, os adaptadores do [OpenAI Agents](https://openai.github.io/openai-agents-js/guides/mcp/), da [Anthropic](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) e do [Google Gen AI](https://googleapis.github.io/js-genai/) consultaram preços fictícios, prepararam orçamentos e verificaram decisões. Usamos clientes MCP de 2025 e 2026. Nenhuma mensagem foi enviada a um modelo.
 
 Nenhum dos três clientes abaixo foi conectado em um teste real. O painel de gestão está em português.
 
@@ -53,7 +61,7 @@ Nenhum dos três clientes abaixo foi conectado em um teste real. O painel de ges
 
 ## Configuração técnica
 
-O responsável pela instalação precisa habilitar o serviço e a consulta de preços, configurar HTTPS e cadastrar previamente cada cliente público com seu endereço de retorno exato. O servidor usa [MCP por HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) na versão `2025-11-25`, em `/mcp`. Consulte os metadados em `/.well-known/oauth-protected-resource/mcp` e `/.well-known/oauth-authorization-server`.
+O responsável pela instalação precisa habilitar o serviço e a consulta de preços, configurar HTTPS e cadastrar previamente cada cliente público com seu endereço de retorno exato. O servidor usa [MCP por HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) na versão `2025-11-25` ou com [descoberta por solicitação](https://modelcontextprotocol.io/specification/2026-07-28/basic/lifecycle) na versão `2026-07-28`, em `/mcp`. Consulte os metadados em `/.well-known/oauth-protected-resource/mcp` e `/.well-known/oauth-authorization-server`.
 
 Use o fluxo de código de autorização com PKCE `S256`, um valor de `state` único e o endereço completo do recurso em `resource` nos dois passos. Valide `state` e o emissor `iss` no retorno. Troque o código uma única vez em até 60 segundos. O token serve apenas para esse recurso. Não há cadastro dinâmico nem renovação automática.
 
@@ -76,3 +84,7 @@ Pode faltar uma amostra publicada para o combustível ou a fonte pode estar indi
 ### Não vejo o orçamento
 
 Confira a conta e a permissão adicional. Atualize o painel. Só cabe um pedido por conexão de cada vez. Pedidos repetidos são recusados. Se o serviço reiniciar, reconecte o chat e faça um novo pedido.
+
+### A cópia ou a conexão falhou
+
+Se **Copiar endereço** ou **Copiar identificador** não funcionar, selecione o texto público e copie manualmente. Se a lista falhar, escolha **Recarregar lista**. Após uma interrupção ao confirmar, verifique os downloads antes de repetir o pedido. A confirmação não gera uma segunda cópia.

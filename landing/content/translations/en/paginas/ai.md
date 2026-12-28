@@ -48,7 +48,15 @@ Open **Orçamentos** in the Abastevo dashboard. Sign back into the same account 
 - **Confirmar e baixar CSV** generates the spreadsheet once with the sample, mean, volume and total in cents. Only you receive the file. For the mean in reais per litre, divide the numerator by the denominator and then by 1000.
 - **Recusar** discards the request. Saying “yes” in chat has no effect. A budget makes no purchase, payment or publication.
 
+**Follow the decision**
+
+> Has my 80-litre budget been confirmed?
+
+With the receipt from the request, the same chat can use `fuel_budget_status` to check whether review is pending, confirmed or rejected. The chat receives the decision. The receipt cannot approve or download the file. It expires with the connection. Keep it private.
+
 ## Client compatibility
+
+**What we tested with official software.** In an isolated environment the [OpenAI Agents](https://openai.github.io/openai-agents-js/guides/mcp/), [Anthropic](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) and [Google Gen AI](https://googleapis.github.io/js-genai/) adapters read fictitious prices, prepared budgets and checked decisions. We used 2025 and 2026 MCP clients. No messages were sent to a model.
 
 None of these three clients has been connected in a live test. The management dashboard is in Portuguese.
 
@@ -58,7 +66,7 @@ None of these three clients has been connected in a live test. The management da
 
 ## Technical setup
 
-The operator must enable the service and price lookups, configure HTTPS and register each public client in advance with its exact redirect address. The server uses [MCP over HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) version `2025-11-25` at `/mcp`. See metadata at `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`.
+The operator must enable the service and price lookups, configure HTTPS and register each public client in advance with its exact redirect address. The server uses [MCP over HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) version `2025-11-25` or [per-request discovery](https://modelcontextprotocol.io/specification/2026-07-28/basic/lifecycle) with `2026-07-28` at `/mcp`. See metadata at `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`.
 
 Use the authorization code flow with PKCE `S256`, unique `state` and the full resource address in `resource` at both steps. Verify `state` and the issuer `iss` on return. Exchange the code only once within 60 seconds. The token is valid only for that resource. There is no dynamic registration or automatic renewal.
 
@@ -81,3 +89,7 @@ A published sample may be missing for the fuel or the source may be unavailable.
 ### I cannot see my budget
 
 Check the account and additional permission. Refresh the dashboard. Each connection can have one pending request at a time. Repeated requests are refused. If the service restarts, reconnect your chat and request a new budget.
+
+### Copying or loading failed
+
+If **Copiar endereço** or **Copiar identificador** fails, select and copy the public text manually. If the list fails, choose **Recarregar lista**. After an interrupted confirmation, check your downloads before repeating the request. Confirmation cannot generate a second copy.

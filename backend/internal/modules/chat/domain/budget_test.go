@@ -4,6 +4,9 @@ import "testing"
 
 func TestBudgetRoundsOnlyOnceAndRejectsUntrustedInputs(t *testing.T) {
 	q := Quote{State: "SP", Fuel: "ETHANOL", Start: "2026-01-04", End: "2026-01-10", Count: 2, Numerator: 10001, Denominator: 2}
+	if q.DisplayMean() != "5.001" {
+		t.Fatal("display amount must be rounded independently")
+	}
 	for litres, want := range map[int]int64{1: 500, 10: 5001, 1000: 500050} {
 		b, err := q.Budget(litres)
 		if err != nil || b.Cents != want {

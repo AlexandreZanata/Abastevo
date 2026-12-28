@@ -12224,3 +12224,19 @@ AV-012179	add	landing	css	.ai-status::before	landing/static/assets/styles.css
 AV-012180	add	landing	renderer	renderAI	landing/scripts/content/layouts.mjs
 AV-012181	add	landing	renderer	renderAI.amounts	landing/scripts/content/layouts.mjs
 AV-012182	add	landing	renderer	renderAI.choices	landing/scripts/content/layouts.mjs
+AV-012183	add	chat-web	css	#clients	chat-web/src/app.css
+AV-012184	add	chat-web	css	#clients article > p	chat-web/src/app.css
+AV-012185	add	chat-web	css	#retry	chat-web/src/app.css
+AV-012186	add	chat-web	css	#session-until	chat-web/src/app.css
+AV-012187	add	chat-web	css	#setup h2	chat-web/src/app.css
+AV-012188	add	chat-web	css	#summary	chat-web/src/app.css
+AV-012189	add	chat-web	css	.public-setting	chat-web/src/app.css
+AV-012190	add	chat-web	css	.public-setting :is(p, code)	chat-web/src/app.css
+AV-012191	add	chat-web	element	#copy-example	chat-web/src/index.html
+AV-012192	add	chat-web	element	#copy-server	chat-web/src/index.html
+AV-012193	add	chat-web	element	#example	chat-web/src/index.html
+AV-012194	add	chat-web	element	#receipt-hint	chat-web/src/index.html
+AV-012195	add	chat-web	element	#retry	chat-web/src/index.html
+AV-012196	add	chat-web	element	#session-until	chat-web/src/index.html
+AV-012197	add	chat-web	element	#summary	chat-web/src/index.html
+AV-012198	add	chat-web	renderer	tick	chat-web/src/app.js
