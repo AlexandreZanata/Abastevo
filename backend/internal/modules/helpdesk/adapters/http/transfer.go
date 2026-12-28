@@ -1,6 +1,7 @@
 package http
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -144,6 +145,32 @@ func busy(w http.ResponseWriter, r *http.Request) {
 	fail(w, r, application.ErrUnavailable)
 }
 
+func readPartBody(body io.Reader, length int64) ([]byte, error) {
+	// Never allocate from an upload header. The server has already checked
+	// the reservation. Leave room for the overrun byte and the final EOF
+	// probe without growing the buffer or copying a complete part.
+	if length < 1 || length > partBytes {
+		return nil, application.ErrInvalid
+	}
+	buf := bytes.NewBuffer(make([]byte, 0, int(length)+1+bytes.MinRead))
+	n, err := buf.ReadFrom(io.LimitReader(body, length+1))
+	if err == nil && n > length && n <= partBytes {
+		// Preserve 413 for oversized chunked bodies without keeping any
+		// more bytes of a part that already exceeds its reservation.
+		var extra int64
+		extra, err = io.Copy(io.Discard, io.LimitReader(body, partBytes+1-n))
+		n += extra
+	}
+	var limit *http.MaxBytesError
+	switch {
+	case errors.As(err, &limit), n > partBytes:
+		return nil, application.ErrTooLarge
+	case err != nil || n != length:
+		return nil, application.ErrInvalid
+	}
+	return buf.Bytes(), nil
+}
+
 func (h *Handler) part(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	target, err := h.Service.Part(r.Context(), chi.URLParam(r, "file_id"), chi.URLParam(r, "index"),
@@ -174,14 +201,9 @@ func (h *Handler) part(w http.ResponseWriter, r *http.Request) {
 	controller := http.NewResponseController(w)
 	_ = controller.SetReadDeadline(time.Now().Add(partDeadline))
 	_ = controller.SetWriteDeadline(time.Now().Add(PartTimeout))
-	data, err := io.ReadAll(io.LimitReader(r.Body, partBytes+1))
-	var limit *http.MaxBytesError
-	switch {
-	case errors.As(err, &limit), len(data) > partBytes:
-		fail(w, r, application.ErrTooLarge)
-		return
-	case err != nil:
-		fail(w, r, application.ErrInvalid)
+	data, err := readPartBody(r.Body, target.Length)
+	if err != nil {
+		fail(w, r, err)
 		return
 	}
 	stored, ok := h.storing.take(r.Context())
