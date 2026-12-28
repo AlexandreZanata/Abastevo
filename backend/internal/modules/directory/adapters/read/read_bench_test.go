@@ -27,9 +27,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/application"
 )
 
-// benchMirrorSearchSQL/benchMirrorNearbySQL are benchmark mirrors of
-// SearchStations/NearbyStations for EXPLAIN capture. TestBenchSQLMirrors
-// fails on drift against stations.sql.
+// benchMirrorSearchSQL mirrors the search predicates for EXPLAIN.
 const benchMirrorSearchSQL = `EXPLAIN (ANALYZE, BUFFERS)
 SELECT id FROM directory_stations
 WHERE ($1::text = '' OR state = $1)
@@ -39,12 +37,21 @@ WHERE ($1::text = '' OR state = $1)
 ORDER BY id ASC
 LIMIT $5::int`
 
-const benchMirrorNearbySQL = `EXPLAIN (ANALYZE, BUFFERS)
-SELECT id FROM directory_stations
-WHERE current_point IS NOT NULL
-    AND ST_DWithin(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $3::int)
-ORDER BY ST_Distance(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) ASC
-LIMIT $4::int`
+// The nearby plan must measure the exact candidate selection, including the
+// spherical index walk and the guard around the radius. Capture the generated
+// statement so the benchmark cannot drift back to an all-station sort.
+func benchNearbySQL(t testing.TB, pool *pgxpool.Pool) (string, []any) {
+	t.Helper()
+	tracer := &searchTracer{name: "NearbyStations"}
+	reader := tracedReader(t, pool, tracer)
+	if _, _, err := reader.Nearby(t.Context(), application.NearbyFilter{Lat: -23.55, Lon: -46.633, RadiusM: 5000, Limit: 20}); err != nil {
+		t.Fatal(err)
+	}
+	if tracer.sql == "" {
+		t.Fatal("nearby statement not captured")
+	}
+	return "EXPLAIN (ANALYZE, BUFFERS) " + tracer.sql, tracer.args
+}
 
 func TestBenchSQLMirrorsAppQueries(t *testing.T) {
 	_, file, _, ok := runtime.Caller(0)
@@ -59,15 +66,18 @@ func TestBenchSQLMirrorsAppQueries(t *testing.T) {
 	app := string(raw)
 	for _, fragment := range []string{
 		"municipality_code = @municipality", "ORDER BY id ASC",
-		"ST_DWithin(current_point", "ORDER BY distance_m ASC",
+		"ST_DWithin(current_point", "ORDER BY s.current_point <->",
 	} {
 		if !strings.Contains(app, fragment) {
 			t.Fatalf("stations.sql lost fragment %q", fragment)
 		}
 	}
+	nearby, _ := benchNearbySQL(t, freshPool(t))
 	if !strings.Contains(benchMirrorSearchSQL, "municipality_code = $2") ||
-		!strings.Contains(benchMirrorNearbySQL, "ST_DWithin(current_point") {
-		t.Fatal("bench mirrors lost their predicates")
+		!strings.Contains(nearby, "ST_DWithin(current_point") ||
+		!strings.Contains(nearby, "ORDER BY s.current_point <->") ||
+		strings.Contains(nearby, "ST_Distance(") {
+		t.Fatal("benchmark predicates or nearby ranking changed")
 	}
 }
 
@@ -252,13 +262,14 @@ func benchSizes(ctx context.Context, pool *pgxpool.Pool, b *testing.B, label str
 
 func benchExplain(ctx context.Context, pool *pgxpool.Pool, b *testing.B, dense string) {
 	b.Helper()
+	nearby, args := benchNearbySQL(b, pool)
 	queries := []struct {
 		name string
 		text string
 		args []any
 	}{
 		{"city", benchMirrorSearchSQL, []any{"SP", dense, "", "", 21}},
-		{"nearby", benchMirrorNearbySQL, []any{-46.633, -23.55, 5000, 21}},
+		{"nearby", nearby, args},
 	}
 	for _, query := range queries {
 		rows, err := pool.Query(ctx, query.text, query.args...)

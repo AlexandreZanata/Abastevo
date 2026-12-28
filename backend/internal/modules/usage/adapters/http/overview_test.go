@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -16,6 +18,7 @@ import (
 	admin "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/metrics"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -262,4 +265,73 @@ func TestTrafficConcurrentVisitsKeepOnlyAggregates(t *testing.T) {
 	}
 	wg.Wait()
 	stored.verify(t, traffic, map[domain.Step]int64{"visit:prices": 64, "visits:unknown": 64})
+}
+
+func TestWebOriginRefusalsCountOnlyFixedReasonsConcurrently(t *testing.T) {
+	const origin = "https://abastevo.com.br"
+	const visit = `{"event":"visit","page":"guide"}`
+	traffic, stored := testTraffic(func(*http.Request) string {
+		t.Error("unexpected region lookup")
+		return "MT"
+	})
+	reg := metrics.NewRegistry()
+	if err := traffic.ObserveOriginRefusals(reg); err != nil {
+		t.Fatal(err)
+	}
+	conflict := metrics.NewRegistry()
+	if _, err := conflict.Counter("web_origin_refused_total", "Conflicting registration.", "wrong"); err != nil {
+		t.Fatal(err)
+	}
+	if err := traffic.ObserveOriginRefusals(conflict); !errors.Is(err, metrics.ErrBadName) {
+		t.Fatalf("conflicting labels: %v", err)
+	}
+
+	post := func(origins []string, body string, want int) {
+		r := httptest.NewRequest("POST", "/v1/usage/web", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		for _, v := range origins {
+			r.Header.Add("Origin", v)
+		}
+		w := httptest.NewRecorder()
+		traffic.Web(w, r)
+		if w.Code != want || w.Body.Len() != 0 || w.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("response %d %v %q, want empty %d with no-store", w.Code, w.Header(), w.Body, want)
+		}
+	}
+
+	post([]string{origin}, "{}", 400)
+	post([]string{origin}, `{"event":"play_click","page":"home"}`, 204)
+	post(nil, visit, 403)
+	post([]string{origin, origin}, visit, 403)
+	post([]string{"null", origin}, visit, 403)
+	for range 3 {
+		post([]string{"null"}, visit, 403)
+	}
+	post([]string{""}, visit, 403)
+	post([]string{origin + ", " + origin}, visit, 403)
+	var wg sync.WaitGroup
+	for i := range 32 {
+		wg.Go(func() {
+			post([]string{fmt.Sprintf("https://preview-%d.example.invalid", i)}, visit, 403)
+		})
+	}
+	wg.Wait()
+	stored.verify(t, traffic, map[domain.Step]int64{"play_click:home": 1})
+	var samples []string
+	for line := range strings.Lines(reg.Expose()) {
+		if !strings.HasPrefix(line, "#") {
+			samples = append(samples, strings.TrimSpace(line))
+		}
+	}
+	slices.Sort(samples)
+	want := []string{
+		"metrics_dropped_total 0",
+		`web_origin_refused_total{reason="missing"} 1`,
+		`web_origin_refused_total{reason="multiple"} 2`,
+		`web_origin_refused_total{reason="opaque"} 3`,
+		`web_origin_refused_total{reason="other"} 34`,
+	}
+	if !slices.Equal(samples, want) {
+		t.Fatalf("unexpected private samples: %q", samples)
+	}
 }

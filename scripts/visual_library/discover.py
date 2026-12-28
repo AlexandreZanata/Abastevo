@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 
 from declarations import Span, android, apple, browser, mask, LITERALS
 
-WEB = {"admin-web", "business-web", "developer-web", "landing"}
+WEB = {"admin-web", "chat-web", "business-web", "developer-web", "landing"}
 BINARY = {".png", ".webp", ".jpg", ".jpeg", ".ico", ".gif", ".avif", ".ttf", ".otf", ".woff2", ".woff", ".mp4"}
 FONTS = {".ttf", ".otf", ".woff2", ".woff"}
 

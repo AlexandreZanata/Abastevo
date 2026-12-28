@@ -2,7 +2,18 @@
   "_review": {
     "status": "reviewed",
     "reviewedBy": "AI review (Codex)",
-    "reviewedAt": "2026-12-20"
+    "reviewedAt": "2026-12-28"
+  },
+  "ai": {
+    "status": "Local testing",
+    "cta": "See how to connect",
+    "example": "Simulation with fictitious data",
+    "question": "How much will I spend on regular gasoline in SP?",
+    "litres": "Litres per month",
+    "estimate": "Monthly estimate",
+    "price": "Example price",
+    "pending": "Awaiting your confirmation",
+    "disclosure": "Translated and reviewed with AI. The Portuguese original prevails."
   },
   "share": {
     "guide": "Share guide",
@@ -382,6 +393,8 @@
     "revendas": "Dealers",
     "footerEmpresas": "Fleet management (PT-BR)",
     "footerApi": "Abastevo API (Developers)",
+    "ai": "AI",
+    "footerAI": "AI assistants",
     "footerRevendas": "Car comparison and dealer plan",
     "footerAllTools": "All tools",
     "footerPauta": "Pauta for newsrooms",

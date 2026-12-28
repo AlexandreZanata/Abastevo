@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assistentes de IA · Abastevo</title>
+  <link rel="icon" href="/assets/abastevo-logo.svg">
+  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/assets/portal.css">
+  <link rel="stylesheet" href="/assets/app.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body class="portal">
+  <div id="home" class="landing-home"><!-- HOME --></div>
+  <!-- BAR -->
+  <!-- MENU -->
+  <main>
+    <p id="session-until" class="portal-chip" hidden></p>
+    <p id="notice" role="status" tabindex="-1"></p>
+    <button type="button" class="secondary" id="retry" data-refresh hidden>Recarregar lista</button>
+    <section id="login">
+      <span class="eyebrow">Assistentes de IA</span>
+      <h1 tabindex="-1">Conecte seu chat</h1>
+      <p>Use sua conta Abastevo para consultar preços da ANP e revisar orçamentos de combustível.</p>
+      <form id="signin" autocomplete="off">
+        <label for="key">Chave da conta Abastevo</label>
+        <input id="key" type="password" required maxlength="64" autocomplete="off" aria-describedby="hint" spellcheck="false">
+        <p id="hint">Digite a chave apenas no Abastevo. Nunca a envie na conversa.</p>
+        <button>Entrar</button>
+      </form>
+      <noscript>Ative o JavaScript para assinar as solicitações.</noscript>
+    </section>
+    <section id="consent" hidden>
+      <span class="eyebrow">Pedido de conexão</span>
+      <h1 tabindex="-1">Permitir acesso a <span id="name"></span>?</h1>
+      <p>Confira quem receberá a autorização. Continue apenas se você iniciou este pedido.</p>
+      <p id="destination"></p>
+      <h2>Permissões por até 10 minutos</h2>
+      <p>Consultar o preço médio semanal da ANP por estado e combustível.</p>
+      <label id="optional" hidden><input id="permit" type="checkbox"> Permitir também que o chat prepare orçamentos para minha revisão.</label>
+      <p id="receipt-hint" hidden>Com a permissão adicional, o chat também pode consultar se você confirmou ou recusou cada pedido desta conexão.</p>
+      <p>O chat não acessa seu perfil, empresas ou arquivos. Só você pode confirmar o download no painel.</p>
+      <div class="actions"><button id="allow">Autorizar</button><button class="secondary" id="deny">Recusar</button></div>
+    </section>
+    <section id="connections" hidden>
+      <h1 tabindex="-1">Conexões</h1>
+      <p id="summary" role="status"></p>
+      <p>Revogar o acesso descarta os pedidos em aberto. Sair desta sessão não desconecta outros acessos.</p>
+      <div class="actions"><button data-refresh>Atualizar</button><a class="secondary" href="#setup">Conectar um chat</a></div>
+      <div id="grants" class="records"></div>
+    </section>
+    <section id="budgets" hidden>
+      <h1 tabindex="-1">Orçamentos</h1>
+      <p>Confira a média da amostra semanal da ANP e o volume mensal antes de baixar o arquivo.</p>
+      <button data-refresh>Atualizar</button>
+      <div id="queue" class="records"></div>
+    </section>
+    <section id="setup" hidden>
+      <h1 tabindex="-1">Conectar um chat</h1>
+      <p>Escolha um cliente configurado e adicione o servidor MCP nas opções de integração do chat.</p>
+      <h2>1. Adicione o servidor MCP</h2>
+      <p>Escolha HTTP com OAuth e PKCE S256. Nunca envie sua chave da conta ao chat.</p>
+      <div class="public-setting"><code id="server"></code><button id="copy-server" type="button">Copiar endereço</button></div>
+      <h2>2. Confira o cliente e o retorno</h2>
+      <p>Use o identificador público correspondente. O endereço de retorno precisa ser idêntico ao mostrado no seu cliente. Se pedirem um segredo, interrompa a conexão.</p>
+      <div id="clients" class="records"></div>
+      <h2>3. Autorize no Abastevo</h2>
+      <p>Escolha OAuth com PKCE e solicite <code>prices.read</code>. Para preparar um orçamento, inclua <code>budget.prepare</code>. O chat deve abrir a tela de autorização.</p>
+      <h2>4. Faça um pedido no chat</h2>
+      <div class="public-setting"><p id="example">Consulte a média da gasolina comum em SP na última pesquisa semanal da ANP, com o período e o tamanho da amostra.</p><button type="button" class="secondary" id="copy-example">Copiar exemplo</button></div>
+      <p>Se autorizou orçamentos, peça uma estimativa para 80 litros por mês. Volte a Orçamentos para decidir sobre o arquivo.</p>
+    </section>
+  </main>
+</body>
+</html>

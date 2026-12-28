@@ -10,6 +10,11 @@ def components(path, source):
 
 
 class Detection(unittest.TestCase):
+    def test_chat_portal_sources(self):
+        self.assertIn(".budget", components("chat-web/src/app.css", ".budget { display: grid; }"))
+        self.assertIn("#permit", components("chat-web/src/index.html", '<input id="permit">'))
+        self.assertFalse(components("chat-web/dist/index.html", '<input id="permit">'))
+
     def test_kotlin(self):
         rows = components("maps/engine/src/main/kotlin/Map.kt", '''
             // @Composable fun Comment() {}

@@ -158,7 +158,7 @@ else
         case "$f" in
             *.md|*.mdc|docs/*|.cursor/*|README*|ROADMAP*|TRADEMARKS*|LICENSE*|.gitignore)
                 ;;
-            .dockerignore|backend/*|contracts/*|infra/*|maps/*|scripts/*|.github/*|Makefile|domain/*|application/*|data/*|app/*|gradle/*|shared/*|iosApp/*|settings.gradle.kts|build.gradle.kts|gradle.properties|landing/*|admin-web/*|business-web/*|developer-web/*|tools/*|release/*)
+            .dockerignore|backend/*|contracts/*|infra/*|maps/*|scripts/*|.github/*|Makefile|domain/*|application/*|data/*|app/*|gradle/*|shared/*|iosApp/*|settings.gradle.kts|build.gradle.kts|gradle.properties|landing/*|admin-web/*|business-web/*|developer-web/*|chat-web/*|tools/*|release/*)
                 DOCS_ONLY=0
                 ;;
             *)
@@ -270,6 +270,11 @@ else
         npm --prefix landing run build
         npm --prefix landing run check
         npm --prefix landing test
+    fi
+    if grep -Eq '^(chat-web/|landing/|contracts/i18n/)' <<< "$CHANGED_ALL" && runs web; then
+        echo "== chat web portal =="
+        npm --prefix chat-web run build
+        npm --prefix chat-web test
     fi
     # Bounded admin web selection (ADR-023 B1): admin-web changes run its
     # typecheck, build, dist check and tests, mirroring the landing. Its

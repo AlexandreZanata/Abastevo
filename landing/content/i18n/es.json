@@ -2,7 +2,18 @@
   "_review": {
     "status": "reviewed",
     "reviewedBy": "AI review (Codex)",
-    "reviewedAt": "2026-12-20"
+    "reviewedAt": "2026-12-28"
+  },
+  "ai": {
+    "status": "Prueba local",
+    "cta": "Cómo conectar",
+    "example": "Simulación con datos ficticios",
+    "question": "¿Cuánto gastaré en gasolina común en SP?",
+    "litres": "Litros por mes",
+    "estimate": "Estimación mensual",
+    "price": "Precio de ejemplo",
+    "pending": "Pendiente de tu confirmación",
+    "disclosure": "Traducción y revisión con IA. Prevalece el original en portugués."
   },
   "share": {
     "guide": "Compartir guía",
@@ -382,6 +393,8 @@
     "revendas": "Concesionarios",
     "footerEmpresas": "Empresas y gestión de flotas (PT-BR)",
     "footerApi": "Abastevo API (Desarrolladores)",
+    "ai": "IA",
+    "footerAI": "Asistentes de IA",
     "footerRevendas": "Comparador y plan para concesionarios",
     "footerAllTools": "Todas las herramientas",
     "footerPauta": "Pauta para redacciones",

@@ -115,7 +115,9 @@ CI on GitHub runs `./gradlew test` on every push and pull request to `main`.
 
 `.github/workflows/android-device.yml` starts the app on a virtual phone for each pull request that changes the Android
 sources, and every week. It is not a required check. It has three parts: the screens and the start of the debug app, the
-database migrations and storage of `:data`, and the first screens of the minified release build.
+database migrations and storage of `:data`, and the first screens of the minified release build. Three phones share the
+screens. A later push of the same pull request that leaves the Android files alone reuses the result
+(`scripts/ci-verified-tree.py`); the weekly run always repeats everything.
 
 The same commands run on a Linux host with KVM and `ANDROID_HOME` set:
 
@@ -123,8 +125,8 @@ The same commands run on a Linux host with KVM and `ANDROID_HOME` set:
 sdkmanager --install platform-tools emulator 'system-images;android-36;google_apis;x86_64'
 scripts/android/emulator.sh start
 export ANDROID_SERIAL=emulator-5580   # never a personal phone: the tests clear the data of the debug app
-./gradlew :app:connectedDebugAndroidTest "$(python3 scripts/android/device_tests.py select app)"
-python3 scripts/android/device_tests.py check app
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+python3 scripts/android/device_run.py        # 2/3 runs only the second of three parts
 ./gradlew :data:connectedDebugAndroidTest "$(python3 scripts/android/device_tests.py select data)"
 python3 scripts/android/device_tests.py check data
 python3 scripts/android/release_start.py app/build/outputs/apk/release/app-release-unsigned.apk
@@ -135,6 +137,11 @@ scripts/android/emulator.sh stop
 - The phone runs in airplane mode. The signed map tests use a loopback server, a temporary Ed25519 key and synthetic
   packages. AndroidKeyStore signs on devices that support signing only. The app's native verifier checks those signatures
   and rejects modified inputs. The test removes its own alias after each case.
+- `scripts/android/device_run.py` gives each class of `:app` a new process and cleared data. The tests of one class share
+  them, so a test must not depend on an earlier one or leave anything behind. The classes of `OWN_PROCESS`, such as the
+  startup journeys, get a new process and cleared data for every test. A class is never repeated after a failure.
+- Fill a field with `typeWithoutKeyboard` unless the keyboard is what the test is about. The real keyboard opens some
+  frames after the text and scrolls the page back to the field, and a tap on a button further down is then lost.
 - `scripts/android/device_tests.py` holds the selection and the reason for each class that is left out. The map engine,
   navigation, recognition of photos, private company fixtures, GPS, the network and time limits stay outside it, and so
   does the whole `:maps:engine` module, which has no part in the workflow. Run those by hand.

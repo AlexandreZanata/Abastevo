@@ -233,3 +233,45 @@ test('parsers refuse malformed server data and the transport admits the board an
  for(const tail of ['units/delete','fleet/assets/delete','fleet/assets/'+vehicle+'/erase','fleet/assets/'+vehicle+'/assignments/end','fleet/assets/'+vehicle+'/meters/install?x=1']) await assert.rejects(transport.privatePost(base+'/'+tail,{}),e=>e.kind==='denied');
  assert.equal(seen.length,allowed);assert.equal(allowed,26);
 });
+
+test('dispatch filters intersect the local day, match accents and fleet numbers and keep the original page order intact', async () => {
+  const { visibleMissions, parseMission } = await load('missions');
+  const local = (day, hour) => new Date(2026, 10, day, hour).toISOString();
+  const make = (id, title, day, from, to, state = 'DRAFT') => parseMission(wireMission({
+    mission_id: uuid(id), title, state, starts_at: local(day, from), ends_at: local(day, to)
+  }));
+  const rows = [make(11, 'Depósito', 16, 23, 26), make(12, 'Depósito', 16, 22, 24),
+    make(13, 'Coleta', 17, 1, 2, 'COMPLETED'), make(14, 'Entrega', 18, 0, 1, 'CANCELLED')];
+  const names = new Map([[vehicle, 'Caminhão · FR-020']]);
+  const ids = filters => visibleMissions(rows, names, { text: '', day: '', state: '', sort: '', ...filters }).map(m => m.id);
+  assert.deepEqual(ids({ day: '2026-11-17' }), [uuid(11), uuid(13)]);
+  assert.deepEqual(ids({ day: '2026-11-17', state: 'OPEN', text: ' DEPOSITO fr-020 ' }), [uuid(11)]);
+  assert.deepEqual(ids({ state: 'OPEN', sort: 'start' }), [uuid(12), uuid(11)]);
+  assert.deepEqual(ids({ text: 'caminhao', state: 'COMPLETED' }), [uuid(13)]);
+  assert.deepEqual(ids({ text: vehicle }), [], 'opaque identifiers are not a search index');
+  assert.deepEqual(ids({}), [uuid(11), uuid(12), uuid(13), uuid(14)]);
+});
+
+test('a fleet selection beyond the active picker cap is re-read, never trusted or silently replaced', async () => {
+  const selected = uuid(6000), path = 'fleet/assets/' + selected + '/read';
+  const paged = {
+    'fleet/assets/list': ({cursor}) => {
+      const offset = Number(cursor || 0);
+      return {items: Array.from({length:100}, (_, i) => wireAsset(uuid(1000+offset+i))), next_cursor: String(offset+100)};
+    },
+  };
+  for (const data of [wireAsset(selected), wireAsset(selected,'IMPLEMENT'), wireAsset(selected,'VEHICLE','INACTIVE'), wireAsset(spare), null]) {
+    const b = board({...paged,[path]: () => { if (!data) throw new ApiError('denied'); return data; }});
+    b.c.open(authority);
+    await b.c.load(selected);
+    assert.equal(b.calls.filter(call => call.path.endsWith(path)).length, 1);
+    assert.equal(b.c.state.assets.some(a => a.id === selected), data?.id === selected && data.kind === 'VEHICLE' && data.state === 'ACTIVE');
+    assert.equal(b.c.state.assets.some(a => a.id === spare), false);
+    assert.match(b.c.state.message, /lista de veículos.*parcial/i);
+    assert.equal(b.writes().length, 0);
+  }
+  const ordinary = board();
+  ordinary.c.open(authority);
+  await ordinary.c.load(spare);
+  assert.equal(ordinary.calls.some(call => call.path.endsWith('/read')), false);
+});

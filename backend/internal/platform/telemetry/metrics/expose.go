@@ -3,7 +3,9 @@ package metrics
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -28,6 +30,22 @@ func formatLabels(values map[string]string) string {
 		parts = append(parts, k+`="`+quote(values[k])+`"`)
 	}
 	return "{" + strings.Join(parts, ",") + "}"
+}
+
+// Copy each bounded set before formatting numbers. Slow scrapes must not
+// hold the same lock that every HTTP handler needs to count requests.
+func (s *seriesSet) writeSamples(b *strings.Builder) {
+	s.mu.Lock()
+	samples := slices.Clone(s.samples)
+	s.mu.Unlock()
+	var number [32]byte
+	for _, v := range samples {
+		b.WriteString(s.name)
+		b.WriteString(v.labels)
+		b.WriteByte(' ')
+		b.Write(strconv.AppendFloat(number[:0], v.value, 'g', -1, 64))
+		b.WriteByte('\n')
+	}
 }
 
 // Expose renders the registry in Prometheus text format: HELP/TYPE
@@ -57,19 +75,11 @@ func (r *Registry) Expose() string {
 	var b strings.Builder
 	for _, c := range counters {
 		fmt.Fprintf(&b, "# HELP %s %s\n# TYPE %s counter\n", c.name, c.help, c.name)
-		c.mu.Lock()
-		for _, key := range c.order {
-			fmt.Fprintf(&b, "%s%s %v\n", c.name, formatLabels(c.values[key]), c.series[key])
-		}
-		c.mu.Unlock()
+		c.writeSamples(&b)
 	}
 	for _, g := range gauges {
 		fmt.Fprintf(&b, "# HELP %s %s\n# TYPE %s gauge\n", g.name, g.help, g.name)
-		g.mu.Lock()
-		for _, key := range g.order {
-			fmt.Fprintf(&b, "%s%s %v\n", g.name, formatLabels(g.values[key]), g.series[key])
-		}
-		g.mu.Unlock()
+		g.writeSamples(&b)
 	}
 	for _, f := range funcs {
 		fmt.Fprintf(&b, "# HELP %s %s\n# TYPE %s %s\n%s %v\n", f.name, f.help, f.name, f.kind, f.name, f.fn())

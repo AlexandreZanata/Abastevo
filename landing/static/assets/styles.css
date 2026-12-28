@@ -2067,3 +2067,41 @@ html.capture-zoom-open { overflow: hidden; }
   .landing-home .topnav a { padding-inline: .5rem; }
 }
 /* /chrome:header */
+
+/* Chat guide. The example works without client scripts or a live connection. */
+.ai-intro, .ai-body { display: grid; gap: clamp(2rem, 6vw, 5rem); overflow-wrap: anywhere; }
+.ai-intro { align-items: center; padding-block: 1rem clamp(3rem, 6vw, 5rem); }
+.ai-status { display: inline-flex; align-items: center; gap: .5rem; padding: .375rem .875rem; border-radius: 2rem; background: #e0f6ec; color: #025a3e; font-weight: 700; }
+.ai-status::before { content: ''; width: .5rem; height: .5rem; background: currentColor; border-radius: 50%; }
+.ai-intro h1 { margin: 1.25rem 0; font: 800 clamp(2.375rem, 5vw, 4.5rem)/1.04 var(--display); letter-spacing: -.055em; text-wrap: balance; }
+.ai-intro p { max-width: 44ch; margin-bottom: 1.75rem; font-size: 1.25rem; line-height: 1.5; color: var(--muted); }
+.ai-sample { min-width: 0; margin: 0; padding: clamp(1.25rem, 3vw, 2rem); border-radius: 1.5rem; background: #101614; color: #fff; }
+.ai-sample figcaption { font-size: .9375rem; color: #d3e6dd; }
+.ai-sample p { margin: 1.5rem 0 1.5rem auto; width: fit-content; max-width: 90%; padding: .875rem 1.125rem; background: #d5f9e9; color: #032e20; font-weight: 600; font-size: 1.0625rem; border-radius: 1rem 1rem 0 1rem; }
+.ai-sample fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
+.ai-sample legend { margin-bottom: .625rem; font-weight: 600; }
+.ai-sample label { display: inline-flex; position: relative; margin: 0 .5rem .5rem 0; cursor: pointer; }
+.ai-sample input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.ai-sample label span { display: grid; place-items: center; padding: .5rem 1rem; min-height: 44px; border: 1px solid #87968e; border-radius: 2rem; font: 700 1rem/1.4 var(--display); }
+.ai-sample input:focus-visible + span { outline: 3px solid #8af7c9; outline-offset: 3px; }
+.ai-sample input:checked + span { background: white; color: #101614; }
+.ai-sample output { display: block; margin-top: 1rem; }
+.ai-sample strong { display: none; font: 800 clamp(2rem, 3vw, 3rem)/1.35 var(--display); letter-spacing: -.045em; }
+.ai-sample fieldset:has([value="40"]:checked) [data-litres="40"],
+.ai-sample fieldset:has([value="80"]:checked) [data-litres="80"],
+.ai-sample fieldset:has([value="120"]:checked) [data-litres="120"] { display: block; }
+.ai-sample small { display: block; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #4b5550; color: #8af7c9; font-weight: 600; font-size: 1rem; }
+.ai-body { align-items: start; border-top: 1px solid var(--line); padding-top: 2.5rem; }
+.ai-index { display: grid; }
+.ai-index strong { margin-bottom: 1rem; font: 700 1.125rem/1.4 var(--display); }
+.ai-index a { display: flex; min-height: 44px; align-items: center; border-bottom: 1px solid var(--line); text-decoration: none; }
+.ai-index a:hover { text-decoration: underline; }
+.ai-body article { min-width: 0; }
+.ai-body .legal-article :is(p, li) { font-size: 1.125rem; line-height: 1.65; }
+.ai-body .legal-article blockquote { border-color: var(--accent); }
+.ai-body code { font-size: .9em; color: #005b3a; }
+@media (min-width: 56rem) {
+  .ai-intro { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .ai-body { grid-template-columns: minmax(14rem, 1fr) minmax(0, 2.5fr); }
+  .ai-index { position: sticky; top: 6rem; max-height: calc(100dvh - 7rem); overflow: auto; }
+}

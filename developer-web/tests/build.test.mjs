@@ -1,3 +1,4 @@
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -105,4 +106,45 @@ test('every page carries the header of the home and one versioned light theme', 
   const css = ['site.css', 'developers.css'].map((name) => fs.readFileSync(path.join(DIST, 'assets', name), 'utf8')).join('\n');
   assert.doesNotMatch(css, /prefers-color-scheme:\s*dark/);
   for (const [, file] of css.matchAll(/url\("?(\/developers\/[^")]+)"?\)/g)) assert.ok(fs.existsSync(path.join(DIST, file.replace('/developers/', '').split('?')[0])), file);
+});
+
+// SCR-DEV-03. Exercise the shipped script with no network and compare what a
+// reader sees with the complete downloadable contract, including local refs.
+test('the interactive reference renders every operation without fetching the full download', () => {
+  const read = (file) => fs.readFileSync(path.join(DIST, file), 'utf8');
+  const spec = JSON.parse(read('openapi.json'));
+  const script = read('assets/reference.js');
+  const resolve = (entry) => entry.$ref ? entry.$ref.slice(2).split('/').reduce((o, key) => o[key], spec) : entry;
+  const node = (tag) => ({
+    tag, children: [], textContent: '', value: '',
+    appendChild(child) { this.children.push(child); },
+    addEventListener(type, fn) { this[type] = fn; },
+    setAttribute(key, value) { this[key] = value; },
+  });
+  const list = node('div');
+  const status = node('p');
+  const document = { createElement: node, getElementById: id => id === 'ref-list' ? list : id === 'ref-status' ? status : node(id) };
+  vm.runInNewContext(script, { document, fetch: () => assert.fail('A separate contract request delays the reference') });
+  let index = 0;
+  for (const [path, item] of Object.entries(spec.paths)) {
+    for (const [method, op] of Object.entries(item)) {
+      if (!op.operationId) continue;
+      const detail = list.children[index++];
+      assert.deepEqual(detail.children[0].children.map(n => n.textContent), [method.toUpperCase(), path, op.summary || op.operationId]);
+      const paragraphs = detail.children.filter(n => n.tag === 'p');
+      if (op.description) assert.equal(paragraphs[0].textContent, op.description);
+      const auth = op.security?.length === 0 ? 'Pública (sandbox)' : 'Bearer abv_data_...';
+      assert.equal(paragraphs.at(-1).textContent, `Tag: ${op.tags[0]} · Autenticação: ${auth} · Operation ID: ${op.operationId}`);
+      const rows = detail.children.find(n => n.tag === 'table')?.children[1].children ?? [];
+      assert.deepEqual(rows.map(tr => tr.children.map(td => td.textContent)),
+        (op.parameters ?? []).map(resolve).map(p => [p.name, p.in, p.required ? 'Sim' : 'Não', p.description || '']));
+      const responses = detail.children.find(n => n.tag === 'ul');
+      assert.deepEqual(responses.children.map(li => li.textContent),
+        Object.entries(op.responses).map(([code, response]) => `${code} — ${resolve(response).description}`));
+    }
+  }
+  assert.equal(list.children.length, index);
+  assert.equal(status.textContent, `${index} endpoint(s) exibido(s) · OpenAPI ${spec.openapi} · Versão ${spec.info.version}`);
+  assert.match(read('reference/index.html'), /href="\/developers\/openapi\.json" download/);
+  assert.equal(read('openapi.yaml'), fs.readFileSync(path.join(ROOT, '..', 'contracts/openapi/commercial-v1.yaml'), 'utf8'));
 });

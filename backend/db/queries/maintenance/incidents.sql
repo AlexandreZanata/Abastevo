@@ -75,17 +75,24 @@ ORDER BY l.document_id;
 
 -- name: ListIncidentReports :many
 -- Only the reports within the member's reach over the stored report
--- (B-BR-EMP-700).
-SELECT id::text AS id FROM org_incident_reports
+-- (B-BR-EMP-700). Both pages include text for domain validation.
+-- The management response contains only the summary.
+SELECT id::text AS id,report_type,COALESCE(incident_kind,'')::text AS incident_kind,asset_id::text AS asset_id,
+ COALESCE(trip_id::text,'')::text AS trip_id,description,location,blocks_use,reporter_membership_id::text AS reporter_membership_id,
+ occurred_at,occurred_submicro,received_at,state,revision,updated_at
+FROM org_incident_reports
 WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND(sqlc.arg(after_id)::text='' OR id>CAST(NULLIF(sqlc.arg(after_id)::text,'') AS uuid))
  AND(sqlc.arg(reach_all)::boolean OR unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR cost_centre_id=ANY(sqlc.arg(reach_cost_centres)::text[]::uuid[]) OR asset_id=ANY(sqlc.arg(reach_assets)::text[]::uuid[]))
-ORDER BY id LIMIT sqlc.arg(row_limit)::int;
+ORDER BY org_incident_reports.id LIMIT sqlc.arg(row_limit)::int;
 
 -- name: ListOwnIncidentReports :many
-SELECT id::text AS id FROM org_incident_reports
+SELECT id::text AS id,report_type,COALESCE(incident_kind,'')::text AS incident_kind,asset_id::text AS asset_id,
+ COALESCE(trip_id::text,'')::text AS trip_id,description,location,blocks_use,reporter_membership_id::text AS reporter_membership_id,
+ occurred_at,occurred_submicro,received_at,state,revision,updated_at
+FROM org_incident_reports
 WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND reporter_membership_id=CAST(sqlc.arg(membership_id)::text AS uuid)
  AND(sqlc.arg(after_id)::text='' OR id>CAST(NULLIF(sqlc.arg(after_id)::text,'') AS uuid))
-ORDER BY id LIMIT sqlc.arg(row_limit)::int;
+ORDER BY org_incident_reports.id LIMIT sqlc.arg(row_limit)::int;
 
 -- name: IncidentTripReports :many
 -- EDR-240: the accepted reports of one trip, as timeline facts.

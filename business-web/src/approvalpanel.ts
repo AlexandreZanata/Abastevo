@@ -18,18 +18,35 @@ export function mountApprovals(doc: Document, api: CompanyTransport, lost: (mess
   make(panel, 'p', '', 'Tudo o que aguarda sua decisão, em um só lugar. Abra a seção para conferir e decidir. Um registro feito por você precisa ser analisado por outra pessoa.', 'field-help');
   const reach = make(panel, 'p', 'reach', 'Seu acesso cobre uma parte da empresa. As contagens incluem só o que você pode analisar.', 'field-help');
   const stamp = make(panel, 'p', 'stamp', '', 'field-help');
+  const toggle = make(panel, 'label', '', '', 'check-label');
+  const pending = make(toggle, 'input', 'pending');
+  pending.type = 'checkbox';
+  toggle.append('Ocultar filas vazias');
   const rows = make(panel, 'ul', 'list', '', 'record-list'); rows.setAttribute('aria-label', 'Filas para analisar');
+  const filter = () => {
+    for (const row of rows.querySelectorAll('li')) row.hidden = pending.checked && !row.querySelector('button');
+  };
+  pending.onchange = filter;
   const c = new Approvals(api, state => {
     reach.hidden = !c.limited;
     stamp.textContent = state.checked && 'Consulta em ' + dateTime(state.checked) + '.';
-    rows.replaceChildren(); rows.hidden = !state.queues;
+    if (!state.authority) pending.checked = false;
+    rows.replaceChildren();
+    toggle.hidden = rows.hidden = !state.queues || state.busy;
     for (const queue of state.queues ?? []) {
       const { label } = QUEUES[queue.key], li = make(rows, 'li');
-      make(li, 'strong', '', label); make(li, 'p', '', waiting(queue));
-      if (queue.failed || queue.count || queue.more) {
+      const details = make(li, 'div');
+      make(details, 'strong', '', label);
+      make(details, 'p', '', waiting(queue));
+      const empty = !queue.failed && !queue.count && !queue.more;
+      const status = queue.failed ? 'Indisponível' : queue.more ? 'Parcial' : queue.count ? 'Pendente' : 'Em dia';
+      const chip = make(li, 'span', '', status, 'portal-chip');
+      chip.dataset.tone = empty ? 'ok' : 'wait';
+      if (!empty) {
         button(li, '', 'Abrir seção', () => { go(queue.key, queue.failed ? '' : queue.state); }).setAttribute('aria-label', 'Abrir seção · ' + label);
       }
     }
+    filter();
     update(state, false);
   }, lost);
   retry.hidden = true;

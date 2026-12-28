@@ -143,11 +143,13 @@ def viewport_checks(page, scope, screenshots):
         page.emulate_media(color_scheme=scheme)
         assert panel.evaluate("(panel) => panel.scrollWidth <= panel.clientWidth && panel.getBoundingClientRect().right <= innerWidth"), f"{scope} {width}"
         if screenshots:
-            # Frame the full panel below the black strip.
-            page.set_viewport_size({"width": width, "height": panel.evaluate("p => p.offsetHeight + 200")})
-            panel.evaluate("p => scrollBy(0, p.getBoundingClientRect().top - 100)")
+            # The search field wraps onto a second row on narrow screens.
+            bar = page.locator(".portal-bar")
+            top = round(bar.bounding_box()["height"]) + 16
+            page.set_viewport_size({"width": width, "height": panel.evaluate("p => p.offsetHeight") + top + 80})
+            panel.evaluate("(p, top) => scrollBy(0, p.getBoundingClientRect().top - top)", top)
             box = panel.bounding_box()
-            assert box["y"] >= page.locator(".portal-bar").bounding_box()["height"]
+            assert box["y"] >= bar.bounding_box()["height"]
             page.screenshot(path=screenshots / f"{scope}-{width}-{scheme}.png", clip={
                 "x": box["x"] - 12, "y": box["y"] - 8, "width": box["width"] + 24, "height": box["height"] + 16,
             })

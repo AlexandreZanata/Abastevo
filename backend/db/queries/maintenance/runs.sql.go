@@ -524,14 +524,34 @@ func (q *Queries) InsertChecklistRunRelease(ctx context.Context, arg InsertCheck
 }
 
 const listChecklistRunQueue = `-- name: ListChecklistRunQueue :many
-SELECT r.id::text AS id FROM(
- SELECT id,occurred_at,CASE WHEN outcome='BLOCKING' THEN 0 WHEN outcome_differs THEN 1 ELSE 2 END AS queue_group
+WITH prioritized AS (
+ SELECT org_id,id,occurred_at,CASE WHEN outcome='BLOCKING' THEN 0 WHEN outcome_differs THEN 1 ELSE 2 END AS queue_group
  FROM org_checklist_runs WHERE org_id=CAST($1::text AS uuid)
-  AND($2::boolean OR unit_id=ANY($3::text[]::uuid[]) OR cost_centre_id=ANY($4::text[]::uuid[]) OR asset_id=ANY($5::text[]::uuid[]))) r
-WHERE $6::text='' OR r.queue_group>$7::int
- OR(r.queue_group=$7::int AND(r.occurred_at<$8::timestamptz
-  OR(r.occurred_at=$8::timestamptz AND r.id>CAST(NULLIF($6::text,'') AS uuid))))
-ORDER BY r.queue_group,r.occurred_at DESC,r.id LIMIT $9::int
+  AND($2::boolean OR unit_id=ANY($3::text[]::uuid[]) OR cost_centre_id=ANY($4::text[]::uuid[]) OR asset_id=ANY($5::text[]::uuid[]))
+), page AS (
+ SELECT r.org_id,r.id,r.occurred_at,r.queue_group FROM prioritized r
+ WHERE $6::text='' OR r.queue_group>$7::int
+  OR(r.queue_group=$7::int AND(r.occurred_at<$8::timestamptz
+   OR(r.occurred_at=$8::timestamptz AND r.id>CAST(NULLIF($6::text,'') AS uuid))))
+ ORDER BY r.queue_group,r.occurred_at DESC,r.id LIMIT $9::int
+)
+SELECT r.id::text AS id,r.asset_id::text AS asset_id,r.context,r.template_id::text AS template_id,r.template_version,
+ r.policy_revision,r.server_policy_revision,r.started_at,r.occurred_at,r.occurred_submicro,r.device_outcome,r.recheck_outcome,
+ r.outcome,r.outcome_differs,r.template_superseded,r.acknowledged,r.received_at,r.revision,
+ COALESCE(l.actor_membership_id::text,'')::text AS released_by,l.recorded_at AS released_at,
+ flags.answer_count,flags.last_position,flags.issues,flags.critical
+FROM page p
+JOIN org_checklist_runs r ON (r.org_id,r.id)=(p.org_id,p.id)
+LEFT JOIN org_checklist_run_releases l ON (l.org_id,l.run_id)=(r.org_id,r.id)
+CROSS JOIN LATERAL (
+ SELECT COUNT(*)::int AS answer_count,COALESCE(MAX(a.position),0)::int AS last_position,
+  COALESCE(array_agg(a.position ORDER BY a.position) FILTER (WHERE a.answer='NOT_OK'),'{}')::int[] AS issues,
+  COALESCE(array_agg(a.position ORDER BY a.position) FILTER (WHERE a.answer='NOT_OK' AND i.critical),'{}')::int[] AS critical
+ FROM org_checklist_run_answers a
+ JOIN org_checklist_template_items i ON (i.org_id,i.template_id,i.version,i.position)=(a.org_id,a.template_id,a.template_version,a.position)
+ WHERE (a.org_id,a.run_id)=(r.org_id,r.id)
+) flags
+ORDER BY p.queue_group,p.occurred_at DESC,p.id
 `
 
 type ListChecklistRunQueueParams struct {
@@ -546,11 +566,41 @@ type ListChecklistRunQueueParams struct {
 	RowLimit         int32              `json:"row_limit"`
 }
 
+type ListChecklistRunQueueRow struct {
+	ID                   string             `json:"id"`
+	AssetID              string             `json:"asset_id"`
+	Context              string             `json:"context"`
+	TemplateID           string             `json:"template_id"`
+	TemplateVersion      int32              `json:"template_version"`
+	PolicyRevision       int32              `json:"policy_revision"`
+	ServerPolicyRevision int32              `json:"server_policy_revision"`
+	StartedAt            pgtype.Timestamptz `json:"started_at"`
+	OccurredAt           pgtype.Timestamptz `json:"occurred_at"`
+	OccurredSubmicro     int16              `json:"occurred_submicro"`
+	DeviceOutcome        string             `json:"device_outcome"`
+	RecheckOutcome       string             `json:"recheck_outcome"`
+	Outcome              string             `json:"outcome"`
+	OutcomeDiffers       bool               `json:"outcome_differs"`
+	TemplateSuperseded   bool               `json:"template_superseded"`
+	Acknowledged         bool               `json:"acknowledged"`
+	ReceivedAt           pgtype.Timestamptz `json:"received_at"`
+	Revision             int64              `json:"revision"`
+	ReleasedBy           string             `json:"released_by"`
+	ReleasedAt           pgtype.Timestamptz `json:"released_at"`
+	AnswerCount          int32              `json:"answer_count"`
+	LastPosition         int32              `json:"last_position"`
+	Issues               []int32            `json:"issues"`
+	Critical             []int32            `json:"critical"`
+}
+
 // EMP-CHECK-004 (EDR-328): the organization's runs in queue order after the
 // given key: the current outcome BLOCKING, then a disagreement held for
 // review, then every other run; the newest declared completion first; then
 // the identifier. Only the runs within the member's reach (B-BR-EMP-700).
-func (q *Queries) ListChecklistRunQueue(ctx context.Context, arg ListChecklistRunQueueParams) ([]string, error) {
+// Limit the authorized keys first. Only issue positions, never answer
+// notes or photos, are part of the queue. Positions are positive and
+// unique per run, so count = last position proves there are no gaps.
+func (q *Queries) ListChecklistRunQueue(ctx context.Context, arg ListChecklistRunQueueParams) ([]ListChecklistRunQueueRow, error) {
 	rows, err := q.db.Query(ctx, listChecklistRunQueue,
 		arg.OrgID,
 		arg.ReachAll,
@@ -566,13 +616,38 @@ func (q *Queries) ListChecklistRunQueue(ctx context.Context, arg ListChecklistRu
 		return nil, err
 	}
 	defer rows.Close()
-	var items []string
+	var items []ListChecklistRunQueueRow
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var i ListChecklistRunQueueRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AssetID,
+			&i.Context,
+			&i.TemplateID,
+			&i.TemplateVersion,
+			&i.PolicyRevision,
+			&i.ServerPolicyRevision,
+			&i.StartedAt,
+			&i.OccurredAt,
+			&i.OccurredSubmicro,
+			&i.DeviceOutcome,
+			&i.RecheckOutcome,
+			&i.Outcome,
+			&i.OutcomeDiffers,
+			&i.TemplateSuperseded,
+			&i.Acknowledged,
+			&i.ReceivedAt,
+			&i.Revision,
+			&i.ReleasedBy,
+			&i.ReleasedAt,
+			&i.AnswerCount,
+			&i.LastPosition,
+			&i.Issues,
+			&i.Critical,
+		); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

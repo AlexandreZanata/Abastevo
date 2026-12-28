@@ -24,13 +24,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.typeWithoutKeyboard
 import com.anpfuel.domain.discovery.ServerStation
 import com.anpfuel.domain.discovery.StationLocationQuality
 import com.anpfuel.domain.valueobject.FuelProduct
@@ -180,7 +180,7 @@ class ContributionSheetsTest {
         val remove = context.getString(R.string.capture_remove_fuel)
         compose.onNodeWithContentDescription(remove).assertDoesNotExist()
         compose.onNodeWithTag("price-ETHANOL").performScrollTo().performClick()
-        compose.onNodeWithTag("price-ETHANOL").performTextReplacement("4,39")
+        compose.onNodeWithTag("price-ETHANOL").typeWithoutKeyboard("4,39")
         compose.onNodeWithTag("price-GASOLINE_REGULAR").performScrollTo().performClick()
         compose.onNodeWithContentDescription(remove).performClick()
         compose.onNodeWithTag("price-GASOLINE_REGULAR").assertDoesNotExist()

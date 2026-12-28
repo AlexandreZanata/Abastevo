@@ -5,6 +5,8 @@ package adapters_test
 import (
 	"bytes"
 	"context"
+	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -123,7 +125,20 @@ func TestChecklistRunQueueOrdersAttentionFirstAndIsOrganizationScoped(t *testing
 	manager := x.handlerFor(t, "FLEET_MANAGER", "ORG", "")
 	before := x.queueState(t)
 	want := []string{r.blockB, r.blockA, r.review, r.released, r.ok}
+	counter := &queryCounter{}
+	config := x.f.Runtime.Config()
+	x.runs.Pool = counter.pool(t, config)
+	start := counter.count.Load()
+	one, err := x.queue(owner, 1, nil)
+	if err != nil || len(one.Items) != 1 || one.Next == nil {
+		t.Fatal("first queue item", err)
+	}
+	singleCost := counter.count.Load() - start
+	start = counter.count.Load()
 	page, err := x.queue(owner, 100, nil)
+	if allCost := counter.count.Load() - start; singleCost != allCost || singleCost == 0 {
+		t.Errorf("queries for one vs all runs: %d vs %d", singleCost, allCost)
+	}
 	if err != nil || page.Next != nil || !slices.Equal(runIDs(page.Items), want) {
 		t.Fatal("queue order", runIDs(page.Items), want, page.Next, err)
 	}
@@ -132,9 +147,7 @@ func TestChecklistRunQueueOrdersAttentionFirstAndIsOrganizationScoped(t *testing
 	}
 	for _, v := range page.Items {
 		read, err := x.runs.ReadRun(t.Context(), x.scope, owner.actor, owner.member, v.AssetID, v.RunID)
-		if err != nil || read.Revision != v.Revision || read.Outcome != v.Outcome || read.DeviceOutcome != v.DeviceOutcome || read.RecheckOutcome != v.RecheckOutcome ||
-			read.Differs != v.Differs || !slices.Equal(read.Issues, v.Issues) || !slices.Equal(read.Critical, v.Critical) || !read.CompletedAt.Equal(v.CompletedAt) ||
-			(read.ReleasedAt == nil) != (v.ReleasedAt == nil) {
+		if err != nil || !reflect.DeepEqual(read, v) {
 			t.Fatal("a queue item differs from the run read", v.RunID, err)
 		}
 	}
@@ -203,6 +216,13 @@ func TestChecklistRunQueueOrdersAttentionFirstAndIsOrganizationScoped(t *testing
 	}
 	if after := x.queueState(t); after != before {
 		t.Fatal("the queue read changed state", before, after)
+	}
+	// Loss of access to the answers must never look like a healthy run.
+	if _, err := x.f.Admin.Exec(t.Context(), "REVOKE SELECT ON org_checklist_run_answers FROM "+pgx.Identifier{config.ConnConfig.User}.Sanitize()); err != nil {
+		t.Fatal(err)
+	}
+	if failed, err := x.queue(owner, 1, nil); !errors.Is(err, maintapp.ErrUnavailable) || len(failed.Items) != 0 || failed.Next != nil {
+		t.Fatal("queue after answer read failure", err)
 	}
 }
 

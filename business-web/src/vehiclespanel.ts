@@ -99,6 +99,17 @@ export function mountVehicles(doc: Document, browser: Window, api: CompanyTransp
   const holdFrom = input(holdGrid, 'hold-from', 'Início (vazio: agora)', 'datetime-local', false), holdTo = input(holdGrid, 'hold-to', 'Fim (opcional)', 'datetime-local', false);
   holdNote.maxLength = 280; button(holdForm, 'hold-save', 'Bloquear uso');
 
+  // Put the day-to-day schedule within reach even after a long history.
+  const jumps = area(detail, 'state-actions');
+  facts.after(jumps);
+  for (const target of [agenda, closed, life, hitch, owner, tenure]) {
+    const heading = target.querySelector('h4')!;
+    heading.tabIndex = -1;
+    button(jumps, '', heading.textContent!, () => {
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'start' });
+    });
+  }
   const forms = [stop, sale, book, holdForm, gotForm, joinForm, moveForm, ownForm], folds = [leave, add, hold, got, join, shift, change];
   const closeForms = () => { for (const f of forms) f.reset(); for (const f of folds) f.open = false; counterpart(); };
   let shown = '', saved = '', pickable: unknown = null, pairable: unknown = null, placed: unknown = null, lessors: unknown = null;
@@ -214,6 +225,7 @@ export function mountVehicles(doc: Document, browser: Window, api: CompanyTransp
     find.hidden = !c.has('idn.employee.read') || state.people.length > 0; morePeople.hidden = !state.peopleCursor;
     if (pickable !== state.people) { pickable = state.people; options(person, { '': 'Sem funcionário definido', ...Object.fromEntries(state.people.map(p => [p.id, p.name])) }); }
     update(state, c.retryable);
+    if (!item) name.textContent = facts.textContent = '';
     if (item && current !== shown && !state.busy) name.focus();
     if (!state.busy) shown = current;
   }

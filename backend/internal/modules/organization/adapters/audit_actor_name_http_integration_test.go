@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -32,6 +31,17 @@ func (c *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.T
 }
 func (c *queryCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
+func (c *queryCounter) pool(t *testing.T, config *pgxpool.Config) *pgxpool.Pool {
+	t.Helper()
+	config.ConnConfig.Tracer = c
+	pool, err := pgxpool.NewWithConfig(t.Context(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	return pool
+}
+
 // B-BR-EMP-868/869, BUC-EMP-430, EDR-456: the trail names who acted, through
 // the composed company HTTP entry and the role the production grants provision.
 func TestAuditTrailNamesWhoActedActualCompanyHTTP(t *testing.T) {
@@ -40,13 +50,7 @@ func TestAuditTrailNamesWhoActedActualCompanyHTTP(t *testing.T) {
 	accounts := *fx.accounts
 	accounts.Store = accountpg.NewPGStore(fx.f.Runtime)
 	statements := &queryCounter{}
-	config := fx.f.Runtime.Config()
-	config.ConnConfig.Tracer = statements
-	pool, err := pgxpool.NewWithConfig(t.Context(), config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
+	pool := statements.pool(t, fx.f.Runtime.Config())
 	router := chi.NewRouter()
 	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{35}, 32), Pool: pool, Accounts: &accounts}); err != nil {
 		t.Fatal(err)
@@ -250,7 +254,7 @@ func TestAuditTrailNamesWhoActedActualCompanyHTTP(t *testing.T) {
 		return statements.count.Load() - start
 	}
 	if one, all := cost(1), cost(100); one != all {
-		t.Fatal(fmt.Sprintf("a page of %d entries takes %d statements and a page of one takes %d", len(newest), all, one))
+		t.Fatalf("a page of %d entries takes %d statements and a page of one takes %d", len(newest), all, one)
 	}
 	if stored() != before {
 		t.Fatal("reading names changed the stored trail")

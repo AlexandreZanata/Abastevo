@@ -819,6 +819,7 @@ export function renderTutorial(site, entry, origin, locale) {
 export function renderPage(site, page, origin, locale) {
   const url = `${origin}${page.route}`;
   const contributors = page.translationOf === '/contribuidores/';
+  const ai = (page.translationOf || page.route) === '/ia/';
   const crumbs = [homeCrumb(locale), { name: page.title, route: page.route }];
   const graph = [
     {
@@ -850,7 +851,7 @@ export function renderPage(site, page, origin, locale) {
   const legalNotice = page.legal
     ? `<p class="callout">${esc(t(locale, 'chrome.legalTranslation'))} <a href="${esc(page.translationOf)}" hreflang="pt-BR" lang="pt-BR">Português</a></p>`
     : '';
-  const main = `${breadcrumbNav(crumbs, locale)}
+  const main = ai ? renderAI(page, locale, crumbs, updated) : `${breadcrumbNav(crumbs, locale)}
       <article class="legal-article">
         <h1>${esc(page.headline)}</h1>
         <p class="article-lead">${esc(page.description)}</p>
@@ -921,6 +922,7 @@ export function renderFooterColumns(site, locale) {
           <h2>${esc(chrome('tools'))}</h2>
           ${link('/ferramentas/', 'footerAllTools')}
           ${link('/revendas/', 'footerRevendas')}
+          ${link('/ia/', 'footerAI')}
           <a href="/empresas/">${esc(chrome('footerEmpresas'))}</a>
           <a href="https://developers.abastevo.com.br/developers/">${esc(chrome('footerApi'))}</a>
           ${tools}
@@ -1178,6 +1180,7 @@ export function renderLocalizedHeader(site, locale, languagePicker) {
     appLink,
     link('/como-usar/', 'navHowTo'),
     ...hubs.slice(1, 3),
+    link('/ia/', 'ai'),
     `<a href="/revendas/" hreflang="pt-BR">${esc(dealers)} <small>${esc(dealersNote)}</small></a>`,
   ].join('\n        ');
   const menu = [
@@ -1187,6 +1190,7 @@ export function renderLocalizedHeader(site, locale, languagePicker) {
     link('/consultar/', 'navConsultData'),
     localizedNavigationLink(site, locale, '/pedagios/', t(locale, 'roads.nav.menu')),
     ...hubs,
+    link('/ia/', 'ai'),
     ...portal,
     link('/sobre/', 'footerAbout'),
     link('/politica-editorial/', 'footerEditorial'),
@@ -1252,4 +1256,46 @@ export function renderHeaderLanguagePicker(members, locale) {
             ${options.join('\n            ')}
           </ul>
         </details>`;
+}
+
+// A self-contained example. Only the signed portal can create a real file.
+function renderAI(page, locale, crumbs, updated) {
+  const label = key => esc(t(locale, 'ai.' + key));
+  const headings = page.headings.filter(h => h.level === 2);
+  const volumes = [40, 80, 120];
+  const brl = cents => 'R$ ' + (cents / 100).toFixed(2).replace('.', locale.code === 'en' ? '.' : ',');
+  const choices = volumes.map(n => `<label><input type="radio" name="litres" value="${n}"${n === 80 ? ' checked' : ''}><span>${n} L</span></label>`).join('');
+  const amounts = volumes.map(n => `<strong data-litres="${n}">${brl(n * 629)}</strong>`).join('');
+  return `${breadcrumbNav(crumbs, locale)}
+    <div class="ai-intro">
+      <div>
+        <span class="ai-status">${label('status')}</span>
+        <h1>${esc(page.headline)}</h1>
+        <p>${esc(page.description)}</p>
+        <a href="#${headings[0].id}" class="btn-dark">${label('cta')}</a>
+      </div>
+      <figure class="ai-sample">
+        <figcaption>${label('example')}</figcaption>
+        <p>${label('question')}</p>
+        <fieldset>
+          <legend>${label('litres')}</legend>
+          ${choices}
+          <output aria-live="polite">${label('estimate')}${amounts}</output>
+        </fieldset>
+        <div>${label('price')} · ${brl(629)}/L</div>
+        <small>${label('pending')}</small>
+      </figure>
+    </div>
+    <div class="ai-body">
+      <nav class="ai-index" aria-label="${esc(t(locale, 'chrome.toc'))}">
+        <strong>${esc(t(locale, 'chrome.toc'))}</strong>
+        ${headings.map(h => `<a href="#${h.id}">${h.html}</a>`).join('')}
+      </nav>
+      <article class="legal-article">
+        <p class="article-meta">${t(locale, 'chrome.pageUpdated', { date: updated, team: esc(t(locale, 'chrome.team')) })}</p>
+        ${locale.prefix ? `<p class="article-editorial">${label('disclosure')} <a href="/ia/" hreflang="pt-BR" lang="pt-BR">Português</a></p>` : ''}
+        ${page.stale ? staleBanner(page, locale) : ''}
+        ${page.html}
+      </article>
+    </div>`;
 }

@@ -17,14 +17,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.account.AccountScreen
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.typeWithoutKeyboard
 import com.anpfuel.application.portable.*
 import com.anpfuel.data.local.auth.AndroidKeystoreKeys
 import com.anpfuel.data.local.auth.KeystoreAccountKey
@@ -85,11 +84,11 @@ class AuthAccountContinuityDeviceTest {
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.ENTRY }
             fun field(resource: Int) = compose.onNodeWithText(compose.activity.getString(resource))
             field(R.string.auth_create_with_email).performScrollTo().performClick()
-            field(R.string.auth_public_name).performScrollTo().performTextInput("Test Person")
-            field(R.string.auth_email_label).performScrollTo().performTextInput("test@example.invalid")
+            field(R.string.auth_public_name).performScrollTo().typeWithoutKeyboard("Test Person")
+            field(R.string.auth_email_label).performScrollTo().typeWithoutKeyboard("test@example.invalid")
             field(R.string.auth_send_code).performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.CODE_SENT }
-            field(R.string.auth_code_label).performScrollTo().performTextInput("012345")
+            field(R.string.auth_code_label).performScrollTo().typeWithoutKeyboard("012345")
             field(R.string.auth_verify_code).performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.KEY_ISSUED }
             assertNull(model.uiState.value.error)
@@ -110,7 +109,7 @@ class AuthAccountContinuityDeviceTest {
             field(R.string.auth_key_login).performScrollTo().performClick()
             field(R.string.auth_lost_key).performScrollTo().performClick()
             field(R.string.auth_recovery_address_hint).performScrollTo().assertIsDisplayed()
-            field(R.string.auth_email_label).performScrollTo().performTextInput("test@example.invalid")
+            field(R.string.auth_email_label).performScrollTo().typeWithoutKeyboard("test@example.invalid")
             field(R.string.auth_send_code).performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.error == AuthUiError.MailDeliveryUnavailable }
             field(R.string.auth_error_mail_delivery).performScrollTo().assertIsDisplayed()
@@ -118,7 +117,7 @@ class AuthAccountContinuityDeviceTest {
             field(R.string.auth_send_code).performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.CODE_SENT }
             field(R.string.auth_recovery_warning).performScrollTo().assertIsDisplayed()
-            field(R.string.auth_code_label).performScrollTo().performTextInput("012345")
+            field(R.string.auth_code_label).performScrollTo().typeWithoutKeyboard("012345")
             field(R.string.auth_verify_code).performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.KEY_ISSUED }
             field(R.string.auth_new_key_title).performScrollTo().assertIsDisplayed()
@@ -210,8 +209,8 @@ class AuthAccountContinuityDeviceTest {
             assertTrue(emailOption.bottom <= publicName.top)
             compose.onNodeWithText(text(R.string.auth_send_code)).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(text(R.string.auth_continue_google)).performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText(text(R.string.auth_public_name)).performScrollTo().performTextInput("Maria Teste")
-            compose.onNodeWithText(text(R.string.auth_email_label)).performScrollTo().performTextInput("maria@example.invalid")
+            compose.onNodeWithText(text(R.string.auth_public_name)).performScrollTo().typeWithoutKeyboard("Maria Teste")
+            compose.onNodeWithText(text(R.string.auth_email_label)).performScrollTo().typeWithoutKeyboard("maria@example.invalid")
 
             gatewayOutcome = GoogleSignInResult.Cancelled
             compose.onNodeWithText(text(R.string.auth_continue_google)).performScrollTo().performClick()
@@ -264,11 +263,11 @@ class AuthAccountContinuityDeviceTest {
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.ENTRY }
             compose.onNodeWithText(text(R.string.auth_key_login)).performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.KEY_ENTRY }
-            compose.onNodeWithTag("account-key-entry").performScrollTo().performTextInput("synthetic-only-key")
+            compose.onNodeWithTag("account-key-entry").performScrollTo().typeWithoutKeyboard("synthetic-only-key")
             compose.onNodeWithTag("account-key-submit").performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.error == AuthUiError.InvalidKeyFormat }
             assertEquals(AuthStep.KEY_ENTRY, model.uiState.value.step)
-            compose.onNodeWithTag("account-key-entry").performScrollTo().performTextReplacement(TEST_KEY)
+            compose.onNodeWithTag("account-key-entry").performScrollTo().typeWithoutKeyboard(TEST_KEY)
             compose.onNodeWithTag("account-key-submit").performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.AUTHENTICATED }
 
@@ -276,7 +275,7 @@ class AuthAccountContinuityDeviceTest {
             compose.waitForIdle()
             compose.onNodeWithText(text(R.string.auth_google)).performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.REAUTHENTICATION }
-            compose.onNodeWithTag("account-key-entry").performScrollTo().performTextInput(TEST_KEY)
+            compose.onNodeWithTag("account-key-entry").performScrollTo().typeWithoutKeyboard(TEST_KEY)
             compose.onNodeWithTag("account-key-submit").performScrollTo().performClick()
             compose.waitUntil(10_000L) { model.uiState.value.step == AuthStep.LINK_GOOGLE }
             gatewayOutcome = GoogleSignInResult.Selected("link-google-token", null)

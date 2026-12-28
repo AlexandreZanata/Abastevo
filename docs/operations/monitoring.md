@@ -16,6 +16,7 @@ Alerts fire on codes and counts, never on identifiers.
 http_requests_total{method,route,class}
 http_request_seconds_total{method,route,class}
 http_refused_total{cause,kind}
+web_origin_refused_total{reason}
 public_cache_reads_total{outcome}
 db_up db_pool_acquired db_pool_idle db_pool_max
 db_pool_waits_total db_pool_wait_seconds_total db_pool_canceled_waits_total
@@ -33,6 +34,13 @@ metrics_dropped_total
   a full [room](edge-cache.md#rooms-for-anonymous-reads) (`503`) and
   `cause="client"` an address without allowance (`429`). `outcome` of a
   cacheable read is `hit`, `joined` (waited for a running read) or `miss`.
+- `web_origin_refused_total` counts only `403` responses from the origin
+  check on `POST /v1/usage/web`. Each refusal has one reason as seen by the
+  API. `missing` means no Origin header, `multiple` more than one value,
+  `opaque` one literal `null`, and `other` any other rejected single value
+  (including an empty or comma-joined value). Compare increases across
+  API instances. These process counters record no supplied values, create
+  no visit and cannot distinguish callers or explain why a header changed.
 - `db_pool_waits_total` also counts a request that opened a new connection
   itself, so a few after a quiet time are normal; a growing
   `db_pool_wait_seconds_total` means that requests queue for the database.

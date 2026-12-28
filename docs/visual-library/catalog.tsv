@@ -12043,3 +12043,200 @@ AV-012001	add	portal	css	.matched dl	backend/internal/modules/enterpriseexport/p
 AV-012002	add	portal	css	.matched dt	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
 AV-012003	add	portal	css	.matched p	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
 AV-012004	add	portal	css	.matched-counts div	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-002950	move	business-web	css	#overview-agenda div span	business-web/static/assets/business.css
+AV-002956	retire	business-web	css	#overview-quick	business-web/static/assets/business.css
+AV-002957	move	business-web	css	#overview-grid h2	business-web/static/assets/business.css
+AV-012005	add	business-web	css	#approvals-list > li	business-web/static/assets/business.css
+AV-012006	add	business-web	css	#approvals-list li > button	business-web/static/assets/business.css
+AV-012007	add	business-web	css	#approvals-list li > div	business-web/static/assets/business.css
+AV-012008	add	business-web	css	#approvals-list li p	business-web/static/assets/business.css
+AV-012009	add	business-web	css	#approvals-list strong	business-web/static/assets/business.css
+AV-012010	add	business-web	css	#fleet-filter	business-web/static/assets/business.css
+AV-012011	add	business-web	css	#fleet-filter button	business-web/static/assets/business.css
+AV-012012	add	business-web	css	#fleet-list	business-web/static/assets/business.css
+AV-012013	add	business-web	css	#fleet-list button	business-web/static/assets/business.css
+AV-012014	add	business-web	css	#fleet-list button > span:first-child	business-web/static/assets/business.css
+AV-012015	add	business-web	css	#fleet-list li:not(:has(button))	business-web/static/assets/business.css
+AV-012016	add	business-web	css	#fleet-list li[aria-current]	business-web/static/assets/business.css
+AV-012017	add	business-web	css	#fleet-list small	business-web/static/assets/business.css
+AV-012018	add	business-web	css	#fleet-list strong	business-web/static/assets/business.css
+AV-012019	add	business-web	css	#fleet-panel .state-actions:not(:has(button:not([hidden])))	business-web/static/assets/business.css
+AV-012020	add	business-web	css	#fleet-status:empty	business-web/static/assets/business.css
+AV-012021	add	business-web	css	#mission-create	business-web/static/assets/business.css
+AV-012022	add	business-web	css	#mission-create summary	business-web/static/assets/business.css
+AV-012023	add	business-web	css	#mission-filters	business-web/static/assets/business.css
+AV-012024	add	business-web	css	#mission-filters > :nth-child(2)	business-web/static/assets/business.css
+AV-012025	add	business-web	css	#mission-filters input[type="date"]	business-web/static/assets/business.css
+AV-012026	add	business-web	css	#mission-list .portal-chip	business-web/static/assets/business.css
+AV-012027	add	business-web	css	#mission-list strong	business-web/static/assets/business.css
+AV-012028	add	business-web	css	#mission-status:empty	business-web/static/assets/business.css
+AV-012029	add	business-web	css	#overview-agenda .portal-chip	business-web/static/assets/business.css
+AV-012030	add	business-web	css	#overview-agenda-title	business-web/static/assets/business.css
+AV-012031	add	business-web	css	#overview-grid	business-web/static/assets/business.css
+AV-012032	add	business-web	css	#overview-grid:has(#overview-progress:not([hidden])):has(#overview-quick:not([hidden]))	business-web/static/assets/business.css
+AV-012033	add	business-web	css	#overview-shortcuts button	business-web/static/assets/business.css
+AV-012034	add	business-web	css	#overview-summary > :nth-child(3):last-child	business-web/static/assets/business.css
+AV-012035	add	business-web	css	#overview-summary > :only-child	business-web/static/assets/business.css
+AV-012036	add	business-web	css	#vehicles-detail .state-actions	business-web/static/assets/business.css
+AV-012037	add	business-web	css	#vehicles-detail > section	business-web/static/assets/business.css
+AV-012038	add	business-web	css	#vehicles-detail h4	business-web/static/assets/business.css
+AV-012039	add	business-web	css	#vehicles-list > li	business-web/static/assets/business.css
+AV-012040	add	business-web	css	#vehicles-list li > button	business-web/static/assets/business.css
+AV-012041	add	business-web	css	#vehicles-list li > p	business-web/static/assets/business.css
+AV-012042	add	business-web	css	.dispatch-filters > *	business-web/static/assets/business.css
+AV-012043	add	business-web	css	.dispatch-filters > :first-child	business-web/static/assets/business.css
+AV-012044	add	business-web	css	.list-tools	business-web/static/assets/business.css
+AV-012045	add	business-web	css	.list-tools p	business-web/static/assets/business.css
+AV-012046	add	business-web	css	.list-tools:has(p:empty):not(:has(button:not([hidden])))	business-web/static/assets/business.css
+AV-012047	add	business-web	css	.workspace .dispatch-filters	business-web/static/assets/business.css
+AV-012048	add	business-web	css	.workspace .portal-chip	business-web/static/assets/business.css
+AV-012049	add	business-web	css	.workspace .section-heading > div:first-child	business-web/static/assets/business.css
+AV-012050	add	business-web	css	.workspace .section-heading > h3:first-child	business-web/static/assets/business.css
+AV-012051	add	business-web	css	.workspace .section-heading h2	business-web/static/assets/business.css
+AV-012052	add	business-web	css	.workspace > section > .section-heading + .field-help	business-web/static/assets/business.css
+AV-012053	add	business-web	css	.workspace > section > .section-heading > button:only-of-type:not(:disabled)	business-web/static/assets/business.css
+AV-012054	add	business-web	css	.workspace > section[aria-busy="true"] > .section-heading button::before	business-web/static/assets/business.css
+AV-012055	add	business-web	css	:is(#mission-detail,#fleet-detail,#vehicles-detail)	business-web/static/assets/business.css
+AV-012056	add	business-web	css	:is(#mission-detail,#fleet-detail,#vehicles-detail) h3	business-web/static/assets/business.css
+AV-012057	add	business-web	element	#fleet-agenda	business-web/static/index.html
+AV-012058	add	business-web	element	#fleet-back	business-web/static/index.html
+AV-012059	add	business-web	element	#fleet-clear	business-web/static/index.html
+AV-012060	add	business-web	element	#fleet-count	business-web/static/index.html
+AV-012061	add	business-web	element	#fleet-type-filter	business-web/static/index.html
+AV-012062	add	business-web	element	#mission-back	business-web/static/index.html
+AV-012063	add	business-web	element	#mission-clear	business-web/static/index.html
+AV-012064	add	business-web	element	#mission-count	business-web/static/index.html
+AV-012065	add	business-web	element	#mission-day	business-web/static/index.html
+AV-012066	add	business-web	element	#mission-filter-state	business-web/static/index.html
+AV-012067	add	business-web	element	#mission-filters	business-web/static/index.html
+AV-012068	add	business-web	element	#mission-search	business-web/static/index.html
+AV-012069	add	business-web	element	#mission-sort	business-web/static/index.html
+AV-012070	add	business-web	element	#overview-agenda-title	business-web/static/index.html
+AV-012071	add	business-web	element	#overview-grid	business-web/static/index.html
+AV-012072	add	business-web	element	#overview-title	business-web/static/index.html
+AV-012073	add	business-web	renderer	mountApprovals.filter	business-web/src/approvalpanel.ts
+AV-012074	add	business-web	renderer	mountFleet.filterChanged	business-web/src/fleetpanel.ts
+AV-012075	add	business-web	renderer	mountMissionBoard.displayList	business-web/src/missionpanel.ts
+AV-012076	add	business-web	renderer	missionChip	business-web/src/overview.ts
+AV-012077	add	business-web	renderer	missionChip.chip	business-web/src/overview.ts
+AV-012078	add	business-web	renderer	mountOverview.reset	business-web/src/overview.ts
+AV-012079	add	business-web	renderer	mountOverview.scope	business-web/src/overview.ts
+AV-012080	add	business-web	renderer	mountOverview.select	business-web/src/overview.ts
+AV-012081	add	chat-web	css	#consent	chat-web/src/app.css
+AV-012082	add	chat-web	css	#destination	chat-web/src/app.css
+AV-012083	add	chat-web	css	#home	chat-web/src/app.css
+AV-012084	add	chat-web	css	#login	chat-web/src/app.css
+AV-012085	add	chat-web	css	#notice:empty	chat-web/src/app.css
+AV-012086	add	chat-web	css	#notice:not(:empty)	chat-web/src/app.css
+AV-012087	add	chat-web	css	*	chat-web/src/app.css
+AV-012088	add	chat-web	css	*::after	chat-web/src/app.css
+AV-012089	add	chat-web	css	*::before	chat-web/src/app.css
+AV-012090	add	chat-web	css	.actions	chat-web/src/app.css
+AV-012091	add	chat-web	css	.actions > *	chat-web/src/app.css
+AV-012092	add	chat-web	css	.eyebrow	chat-web/src/app.css
+AV-012093	add	chat-web	css	.records	chat-web/src/app.css
+AV-012094	add	chat-web	css	.records article	chat-web/src/app.css
+AV-012095	add	chat-web	css	.records h2	chat-web/src/app.css
+AV-012096	add	chat-web	css	.records strong	chat-web/src/app.css
+AV-012097	add	chat-web	css	body	chat-web/src/app.css
+AV-012098	add	chat-web	css	code	chat-web/src/app.css
+AV-012099	add	chat-web	css	main	chat-web/src/app.css
+AV-012100	add	chat-web	css	main :focus-visible	chat-web/src/app.css
+AV-012101	add	chat-web	css	main :is(button, a.secondary, a.primary)	chat-web/src/app.css
+AV-012102	add	chat-web	css	main :is(button, a.secondary, a.primary):hover	chat-web/src/app.css
+AV-012103	add	chat-web	css	main :is(h1,h2,h3)	chat-web/src/app.css
+AV-012104	add	chat-web	css	main > section	chat-web/src/app.css
+AV-012105	add	chat-web	css	main a.secondary	chat-web/src/app.css
+AV-012106	add	chat-web	css	main button.secondary	chat-web/src/app.css
+AV-012107	add	chat-web	css	main button:disabled	chat-web/src/app.css
+AV-012108	add	chat-web	css	main h1	chat-web/src/app.css
+AV-012109	add	chat-web	css	main h2	chat-web/src/app.css
+AV-012110	add	chat-web	css	main input[type=checkbox]	chat-web/src/app.css
+AV-012111	add	chat-web	css	main input[type=password]	chat-web/src/app.css
+AV-012112	add	chat-web	css	main label	chat-web/src/app.css
+AV-012113	add	chat-web	css	main p	chat-web/src/app.css
+AV-012114	add	chat-web	element	#allow	chat-web/src/index.html
+AV-012115	add	chat-web	element	#budgets	chat-web/src/index.html
+AV-012116	add	chat-web	element	#clients	chat-web/src/index.html
+AV-012117	add	chat-web	element	#connections	chat-web/src/index.html
+AV-012118	add	chat-web	element	#consent	chat-web/src/index.html
+AV-012119	add	chat-web	element	#deny	chat-web/src/index.html
+AV-012120	add	chat-web	element	#destination	chat-web/src/index.html
+AV-012121	add	chat-web	element	#grants	chat-web/src/index.html
+AV-012122	add	chat-web	element	#hint	chat-web/src/index.html
+AV-012123	add	chat-web	element	#home	chat-web/src/index.html
+AV-012124	add	chat-web	element	#key	chat-web/src/index.html
+AV-012125	add	chat-web	element	#login	chat-web/src/index.html
+AV-012126	add	chat-web	element	#name	chat-web/src/index.html
+AV-012127	add	chat-web	element	#notice	chat-web/src/index.html
+AV-012128	add	chat-web	element	#optional	chat-web/src/index.html
+AV-012129	add	chat-web	element	#permit	chat-web/src/index.html
+AV-012130	add	chat-web	element	#queue	chat-web/src/index.html
+AV-012131	add	chat-web	element	#server	chat-web/src/index.html
+AV-012132	add	chat-web	element	#setup	chat-web/src/index.html
+AV-012133	add	chat-web	element	#signin	chat-web/src/index.html
+AV-012134	add	chat-web	element	main	chat-web/src/index.html
+AV-012135	add	chat-web	page	src/index.html	chat-web/src/index.html
+AV-012136	add	chat-web	renderer	session	chat-web/build.mjs
+AV-012137	add	chat-web	renderer	$	chat-web/src/app.js
+AV-012138	add	chat-web	renderer	action	chat-web/src/app.js
+AV-012139	add	chat-web	renderer	add	chat-web/src/app.js
+AV-012140	add	chat-web	renderer	add.node	chat-web/src/app.js
+AV-012141	add	chat-web	renderer	budget	chat-web/src/app.js
+AV-012142	add	chat-web	renderer	budget.link	chat-web/src/app.js
+AV-012143	add	chat-web	renderer	clearRecords	chat-web/src/app.js
+AV-012144	add	chat-web	renderer	notify	chat-web/src/app.js
+AV-012145	add	chat-web	renderer	reload	chat-web/src/app.js
+AV-012146	add	chat-web	renderer	reset	chat-web/src/app.js
+AV-012147	add	chat-web	renderer	run	chat-web/src/app.js
+AV-012148	add	chat-web	renderer	show	chat-web/src/app.js
+AV-012149	add	chat-web	renderer	signed	chat-web/src/app.js
+AV-012150	add	landing	css	.ai-body	landing/static/assets/styles.css
+AV-012151	add	landing	css	.ai-body .legal-article :is(p, li)	landing/static/assets/styles.css
+AV-012152	add	landing	css	.ai-body .legal-article blockquote	landing/static/assets/styles.css
+AV-012153	add	landing	css	.ai-body article	landing/static/assets/styles.css
+AV-012154	add	landing	css	.ai-body code	landing/static/assets/styles.css
+AV-012155	add	landing	css	.ai-index	landing/static/assets/styles.css
+AV-012156	add	landing	css	.ai-index a	landing/static/assets/styles.css
+AV-012157	add	landing	css	.ai-index a:hover	landing/static/assets/styles.css
+AV-012158	add	landing	css	.ai-index strong	landing/static/assets/styles.css
+AV-012159	add	landing	css	.ai-intro	landing/static/assets/styles.css
+AV-012160	add	landing	css	.ai-intro h1	landing/static/assets/styles.css
+AV-012161	add	landing	css	.ai-intro p	landing/static/assets/styles.css
+AV-012162	add	landing	css	.ai-sample	landing/static/assets/styles.css
+AV-012163	add	landing	css	.ai-sample fieldset	landing/static/assets/styles.css
+AV-012164	add	landing	css	.ai-sample fieldset:has([value="120"]:checked) [data-litres="120"]	landing/static/assets/styles.css
+AV-012165	add	landing	css	.ai-sample fieldset:has([value="40"]:checked) [data-litres="40"]	landing/static/assets/styles.css
+AV-012166	add	landing	css	.ai-sample fieldset:has([value="80"]:checked) [data-litres="80"]	landing/static/assets/styles.css
+AV-012167	add	landing	css	.ai-sample figcaption	landing/static/assets/styles.css
+AV-012168	add	landing	css	.ai-sample input	landing/static/assets/styles.css
+AV-012169	add	landing	css	.ai-sample input:checked + span	landing/static/assets/styles.css
+AV-012170	add	landing	css	.ai-sample input:focus-visible + span	landing/static/assets/styles.css
+AV-012171	add	landing	css	.ai-sample label	landing/static/assets/styles.css
+AV-012172	add	landing	css	.ai-sample label span	landing/static/assets/styles.css
+AV-012173	add	landing	css	.ai-sample legend	landing/static/assets/styles.css
+AV-012174	add	landing	css	.ai-sample output	landing/static/assets/styles.css
+AV-012175	add	landing	css	.ai-sample p	landing/static/assets/styles.css
+AV-012176	add	landing	css	.ai-sample small	landing/static/assets/styles.css
+AV-012177	add	landing	css	.ai-sample strong	landing/static/assets/styles.css
+AV-012178	add	landing	css	.ai-status	landing/static/assets/styles.css
+AV-012179	add	landing	css	.ai-status::before	landing/static/assets/styles.css
+AV-012180	add	landing	renderer	renderAI	landing/scripts/content/layouts.mjs
+AV-012181	add	landing	renderer	renderAI.amounts	landing/scripts/content/layouts.mjs
+AV-012182	add	landing	renderer	renderAI.choices	landing/scripts/content/layouts.mjs
+AV-012183	add	chat-web	css	#clients	chat-web/src/app.css
+AV-012184	add	chat-web	css	#clients article > p	chat-web/src/app.css
+AV-012185	add	chat-web	css	#retry	chat-web/src/app.css
+AV-012186	add	chat-web	css	#session-until	chat-web/src/app.css
+AV-012187	add	chat-web	css	#setup h2	chat-web/src/app.css
+AV-012188	add	chat-web	css	#summary	chat-web/src/app.css
+AV-012189	add	chat-web	css	.public-setting	chat-web/src/app.css
+AV-012190	add	chat-web	css	.public-setting :is(p, code)	chat-web/src/app.css
+AV-012191	add	chat-web	element	#copy-example	chat-web/src/index.html
+AV-012192	add	chat-web	element	#copy-server	chat-web/src/index.html
+AV-012193	add	chat-web	element	#example	chat-web/src/index.html
+AV-012194	add	chat-web	element	#receipt-hint	chat-web/src/index.html
+AV-012195	add	chat-web	element	#retry	chat-web/src/index.html
+AV-012196	add	chat-web	element	#session-until	chat-web/src/index.html
+AV-012197	add	chat-web	element	#summary	chat-web/src/index.html
+AV-012198	add	chat-web	renderer	tick	chat-web/src/app.js

@@ -98,6 +98,12 @@ def exercise(browser, origin, screenshots):
     expect(row("Orçamentos de manutenção")).to_contain_text("Nada aguardando.")
     expect(row("Orçamentos de manutenção").locator("button")).to_have_count(0)
     expect(page.locator("#approvals-list > li").nth(1)).to_contain_text("Isso não quer dizer que a fila está vazia")
+    calls = len(api.bodies)
+    at("approvals-pending").check()
+    expect(row("Orçamentos de manutenção")).to_be_hidden()
+    expect(page.locator("#approvals-list > li").nth(1)).to_be_visible()
+    expect(row("Viagens retidas")).to_be_visible()
+    assert len(api.bodies) == calls
     api.offline.clear()
     at("approvals-load").click()
     expect(at("approvals-status")).to_have_text("4 registros aguardam decisão.")

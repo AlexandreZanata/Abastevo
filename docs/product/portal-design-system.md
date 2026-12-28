@@ -15,6 +15,7 @@ pages; it never copies the frame. Public pages follow another rule,
 | Administration (`admin-web/`) | `/admin/` | Groups with one icon per link | Work waiting for this person |
 | Company (`business-web/`) | `/empresas/` | Folding groups, one icon per group | Next steps and most used sections |
 | API console (`developer-web/`) | `/developers/console/` | Four pages and the documentation | Usage of the month |
+| Chat connections (`chat-web/`) | `/` on its own origin | Connections, budgets and setup | Authorized clients and pending reviews |
 
 Pauta (`/pauta/`) and the dealer page (`/revendas/`) are public pages with a
 small account box, not portals. They keep the header of the home. When one of
@@ -144,6 +145,7 @@ funcionário" is found, "Novo" is not.
   and the phone; `tests/browser.py` walks every section at three widths, both
   colour schemes and 200% text.
 - `developer-web`: `tests/console_browser.py`.
+- `chat-web` uses [the loopback browser suite](chat-connect.md#local-verification).
 
 Every portal keeps a test that the search calls no address, that a denied section
 is not offered, and that no page scrolls sideways at 360, 768 and 1440 px.
