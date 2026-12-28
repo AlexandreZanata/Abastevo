@@ -1,10 +1,10 @@
 package metrics
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"regexp"
-	"sort"
 	"strings"
 	"sync"
 )
@@ -21,23 +21,6 @@ var (
 )
 
 func validName(s string) bool { return namePattern.MatchString(s) }
-
-// seriesKey joins sorted label pairs into a stable map key.
-func seriesKey(labels map[string]string) string {
-	keys := make([]string, 0, len(labels))
-	for k := range labels {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	var b strings.Builder
-	for _, k := range keys {
-		b.WriteString(k)
-		b.WriteByte(0)
-		b.WriteString(labels[k])
-		b.WriteByte(0)
-	}
-	return b.String()
-}
 
 // Registry owns every metric. The zero value is unusable; build with
 // NewRegistry.
@@ -59,25 +42,28 @@ func NewRegistry() *Registry {
 }
 
 // Counter is a monotonically increasing total partitioned by labels.
-type Counter struct {
-	name   string
-	help   string
-	labels []string
-	mu     sync.Mutex
-	series map[string]float64
-	order  []string
-	values map[string]map[string]string
-}
+type Counter struct{ seriesSet }
 
 // Gauge is a point-in-time value partitioned by labels.
-type Gauge struct {
-	name   string
-	help   string
-	labels []string
-	mu     sync.Mutex
-	series map[string]float64
-	order  []string
-	values map[string]map[string]string
+type Gauge struct{ seriesSet }
+
+// A metric has a fixed label order. Retain only an owned key and the
+// rendered labels per series. Never keep a caller's map between requests.
+type seriesSet struct {
+	name, help string
+	labels     []string
+	mu         sync.Mutex
+	index      map[string]int
+	samples    []sample
+}
+
+type sample struct {
+	labels string
+	value  float64
+}
+
+func newSeriesSet(name, help string, labels []string) seriesSet {
+	return seriesSet{name: name, help: help, labels: append([]string(nil), labels...), index: make(map[string]int)}
 }
 
 // GaugeFunc evaluates once per scrape: cheap readers only (pool stats,
@@ -104,19 +90,40 @@ func checkName(name string, labels []string) error {
 	return nil
 }
 
-func checkValues(names []string, values map[string]string) (map[string]string, error) {
-	if len(values) != len(names) {
-		return nil, fmt.Errorf("%w: label arity", ErrBadName)
+// update checks values even for a known series. Lengths distinguish adjacent
+// values without reserving any delimiter. The common HTTP key fits on the
+// stack. Longer keys grow normally and are never truncated.
+func (s *seriesSet) update(r *Registry, values map[string]string, n float64, add bool) error {
+	if len(values) != len(s.labels) {
+		return fmt.Errorf("%w: label arity", ErrBadName)
 	}
-	out := make(map[string]string, len(values))
-	for _, n := range names {
-		v, ok := values[n]
+	var buf [128]byte
+	key := buf[:0]
+	for _, name := range s.labels {
+		v, ok := values[name]
 		if !ok || strings.ContainsAny(v, "\n\"\\") {
-			return nil, fmt.Errorf("%w: label value", ErrBadName)
+			return fmt.Errorf("%w: label value", ErrBadName)
 		}
-		out[n] = v
+		key = binary.AppendUvarint(key, uint64(len(v)))
+		key = append(key, v...)
 	}
-	return out, nil
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i, ok := s.index[string(key)]; ok {
+		if add {
+			s.samples[i].value += n
+		} else {
+			s.samples[i].value = n
+		}
+		return nil
+	}
+	if len(s.samples) >= MaxSeriesPerMetric {
+		r.refuse()
+		return ErrCardinality
+	}
+	s.index[string(key)] = len(s.samples)
+	s.samples = append(s.samples, sample{labels: formatLabels(values), value: n})
+	return nil
 }
 
 // Counter registers (or returns) a counter with fixed label names.
@@ -132,7 +139,7 @@ func (r *Registry) Counter(name, help string, labels ...string) (*Counter, error
 		}
 		return c, nil
 	}
-	c := &Counter{name: name, help: help, labels: append([]string{}, labels...), series: map[string]float64{}, values: map[string]map[string]string{}}
+	c := &Counter{newSeriesSet(name, help, labels)}
 	r.counters[name] = c
 	return c, nil
 }
@@ -150,7 +157,7 @@ func (r *Registry) Gauge(name, help string, labels ...string) (*Gauge, error) {
 		}
 		return g, nil
 	}
-	g := &Gauge{name: name, help: help, labels: append([]string{}, labels...), series: map[string]float64{}, values: map[string]map[string]string{}}
+	g := &Gauge{newSeriesSet(name, help, labels)}
 	r.gauges[name] = g
 	return g, nil
 }
@@ -196,63 +203,15 @@ func (r *Registry) refuse() {
 // Inc adds one to the named series, dropping (and counting) series
 // past the cap instead of growing memory.
 func (c *Counter) Inc(r *Registry, values map[string]string) error {
-	checked, err := checkValues(c.labels, values)
-	if err != nil {
-		return err
-	}
-	key := seriesKey(checked)
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if _, ok := c.series[key]; !ok {
-		if len(c.series) >= MaxSeriesPerMetric {
-			r.refuse()
-			return ErrCardinality
-		}
-		c.order = append(c.order, key)
-		c.values[key] = checked
-	}
-	c.series[key]++
-	return nil
+	return c.Add(r, 1, values)
 }
 
 // Add adds n to the named series.
 func (c *Counter) Add(r *Registry, n float64, values map[string]string) error {
-	checked, err := checkValues(c.labels, values)
-	if err != nil {
-		return err
-	}
-	key := seriesKey(checked)
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if _, ok := c.series[key]; !ok {
-		if len(c.series) >= MaxSeriesPerMetric {
-			r.refuse()
-			return ErrCardinality
-		}
-		c.order = append(c.order, key)
-		c.values[key] = checked
-	}
-	c.series[key] += n
-	return nil
+	return c.update(r, values, n, true)
 }
 
 // Set replaces the named series value.
 func (g *Gauge) Set(r *Registry, v float64, values map[string]string) error {
-	checked, err := checkValues(g.labels, values)
-	if err != nil {
-		return err
-	}
-	key := seriesKey(checked)
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if _, ok := g.series[key]; !ok {
-		if len(g.series) >= MaxSeriesPerMetric {
-			r.refuse()
-			return ErrCardinality
-		}
-		g.order = append(g.order, key)
-		g.values[key] = checked
-	}
-	g.series[key] = v
-	return nil
+	return g.update(r, values, v, false)
 }
