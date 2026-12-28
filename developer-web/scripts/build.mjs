@@ -140,7 +140,7 @@ fs.rmSync(path.join(ROOT, 'dist'), { recursive: true, force: true });
 fs.mkdirSync(path.join(DIST, 'assets'), { recursive: true });
 
 for (const file of fs.readdirSync(path.join(ROOT, 'static', 'assets'))) {
-  writeAsset(file, fs.readFileSync(path.join(ROOT, 'static', 'assets', file)));
+  if (file !== 'reference.js') writeAsset(file, fs.readFileSync(path.join(ROOT, 'static', 'assets', file)));
 }
 writeAsset('site.css', siteStyles({ fonts: '/developers/assets/fonts', blocks: ['header', 'page'] }));
 for (const name of PORTAL_FILES) writeAsset(name, portalFile(name));
@@ -155,6 +155,37 @@ const jsonText = execFileSync(
   { encoding: 'utf8' },
 );
 write('openapi.json', jsonText);
+
+// SCR-DEV-03. Package the public fields the explorer displays in the same
+// versioned asset as the renderer. SDK downloads keep the entire contract.
+function referenceData(spec) {
+  const resolve = (entry) => {
+    if (!entry.$ref) return entry;
+    const value = entry.$ref.startsWith('#/') && entry.$ref.slice(2).split('/').reduce((o, key) => o?.[key], spec);
+    if (!value) throw new Error(`Unknown reference: ${entry.$ref}`);
+    return value;
+  };
+  const paths = {};
+  for (const [route, item] of Object.entries(spec.paths)) {
+    paths[route] = {};
+    for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
+      if (!item[method]) continue;
+      const { tags, operationId, summary, description, security, parameters, responses } = item[method];
+      paths[route][method] = {
+        tags, operationId, summary, description, security,
+        parameters: parameters?.map(resolve).map(({ name, in: location, required, description }) =>
+          ({ name, in: location, required, description })),
+        responses: Object.fromEntries(Object.entries(responses).map(([code, entry]) =>
+          [code, { description: resolve(entry).description }])),
+      };
+    }
+  }
+  return { openapi: spec.openapi, info: { version: spec.info.version }, paths };
+}
+
+const renderer = fs.readFileSync(path.join(ROOT, 'static', 'assets', 'reference.js'), 'utf8');
+const payload = JSON.stringify(referenceData(JSON.parse(jsonText)));
+writeAsset('reference.js', `(${renderer})(JSON.parse(${JSON.stringify(payload)}));\n`);
 
 write(
   'llms.txt',

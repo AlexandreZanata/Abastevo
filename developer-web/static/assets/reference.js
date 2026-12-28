@@ -1,13 +1,11 @@
 /* Self-hosted OpenAPI 3.1 interactive reference (zero external CDN). */
-(() => {
+function renderReference(spec) {
   const listEl = document.getElementById('ref-list');
   const filterEl = document.getElementById('ref-filter');
   const tagEl = document.getElementById('ref-tag');
   const langEl = document.getElementById('ref-lang');
   const statusEl = document.getElementById('ref-status');
   if (!listEl) return;
-
-  let spec = null;
 
   function el(tag, attrs = {}, text = '') {
     const node = document.createElement(tag);
@@ -60,7 +58,6 @@
   }
 
   function render() {
-    if (!spec) return;
     const q = (filterEl?.value || '').trim().toLowerCase();
     const tag = tagEl?.value || '';
     const lang = langEl?.value || 'curl';
@@ -101,9 +98,7 @@
           thead.appendChild(hr);
           table.appendChild(thead);
           const tbody = el('tbody');
-          for (const rawParam of op.parameters) {
-            const p = rawParam.$ref ? resolveRef(spec, rawParam.$ref) : rawParam;
-            if (!p) continue;
+          for (const p of op.parameters) {
             const tr = el('tr');
             tr.appendChild(el('td', {}, p.name || ''));
             tr.appendChild(el('td', {}, p.in || ''));
@@ -136,8 +131,7 @@
         if (op.responses) {
           det.appendChild(el('h3', {}, 'Respostas'));
           const ul = el('ul');
-          for (const [codeStr, respRaw] of Object.entries(op.responses)) {
-            const resp = respRaw.$ref ? resolveRef(spec, respRaw.$ref) : respRaw;
+          for (const [codeStr, resp] of Object.entries(op.responses)) {
             ul.appendChild(el('li', {}, `${codeStr} — ${(resp && resp.description) || ''}`));
           }
           det.appendChild(ul);
@@ -149,34 +143,18 @@
     statusEl.textContent = `${count} endpoint(s) exibido(s) · OpenAPI ${spec.openapi} · Versão ${spec.info.version}`;
   }
 
-  function resolveRef(root, ref) {
-    if (!ref || !ref.startsWith('#/')) return null;
-    return ref.slice(2).split('/').reduce((acc, part) => (acc ? acc[part] : null), root);
+  const tags = new Set();
+  for (const item of Object.values(spec.paths || {})) {
+    for (const m of ['get', 'post', 'put', 'patch', 'delete']) {
+      if (item[m] && item[m].tags && item[m].tags[0]) tags.add(item[m].tags[0]);
+    }
   }
-
-  fetch('/developers/openapi.json', { cache: 'no-cache' })
-    .then((r) => {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    })
-    .then((data) => {
-      spec = data;
-      const tags = new Set();
-      for (const item of Object.values(spec.paths || {})) {
-        for (const m of ['get', 'post', 'put', 'patch', 'delete']) {
-          if (item[m] && item[m].tags && item[m].tags[0]) tags.add(item[m].tags[0]);
-        }
-      }
-      if (tagEl) {
-        [...tags].sort().forEach((t) => tagEl.appendChild(el('option', { value: t }, t)));
-      }
-      render();
-    })
-    .catch(() => {
-      statusEl.textContent = 'Não foi possível carregar /developers/openapi.json.';
-    });
+  if (tagEl) {
+    [...tags].sort().forEach((t) => tagEl.appendChild(el('option', { value: t }, t)));
+  }
+  render();
 
   filterEl?.addEventListener('input', render);
   tagEl?.addEventListener('change', render);
   langEl?.addEventListener('change', render);
-})();
+}
