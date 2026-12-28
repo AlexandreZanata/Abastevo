@@ -11,6 +11,20 @@ class FuelBoardHeadingTest {
     private fun box(name: String, x: Int, y: Int, width: Int = 100, height: Int = 30, tilt: Float = 0f) =
         Token(name, x, y, x + width, y + height, tilt)
 
+    @Test fun aPremiumCaptionAndItsContainedWordAreOneHeadingInEitherOrder() {
+        val brand = box("PODIUM", 20, 10, 200, 55)
+        val full = box("GASOLINA PREMIUM", 10, 69, 70, 10)
+        val word = box("PREMIUM", 50, 69, 30, 10)
+        val price = box("7,89", 315, 10, 175, 80)
+        val expected = listOf(Row(FuelProduct.GASOLINE_PREMIUM_GRADE, 7890))
+        for (caption in listOf(listOf(full, word), listOf(word, full))) {
+            val result = FuelBoardOcr.associate(listOf(brand, price) + caption)
+            assertEquals(expected, result.rows)
+            assertTrue(result.orphans.isEmpty())
+        }
+        assertTrue(FuelBoardOcr.associate(listOf(word, price)).rows.isEmpty())
+    }
+
     @Test fun tiltedButSeparateRowsCannotCompeteAsColumnHeadings() {
         val expected = listOf(Row(FuelProduct.ETHANOL, 4290))
         for (angle in listOf(3f, 5f, 11f)) {

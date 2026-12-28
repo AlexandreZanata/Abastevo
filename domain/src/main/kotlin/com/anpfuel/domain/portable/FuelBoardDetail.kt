@@ -22,6 +22,10 @@ object FuelBoardDetail {
         }
     }
 
+    /** Stabilize the sampling grid on the last retry without changing the original photo or frame. */
+    fun contrastFrame(frame: FuelBoardFraming.Frame): FuelBoardFraming.Frame =
+        frame.copy(angleDegrees = Math.round(frame.angleDegrees * 10.0) / 10.0)
+
     const val LETTER_WIDTH = 1.55f
 
     /** Preserve every corner when widening tightly spaced letters. */

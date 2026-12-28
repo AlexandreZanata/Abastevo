@@ -57,8 +57,11 @@ B-BR-PC02-COLUMNS / BUC-PC02-COLUMNS. A centered heading directly over a
 price takes precedence over a distant neighboring heading only when both
 headings share the same sloping line. An angle alone cannot identify a row.
 Keep a price under its own row icon apart from the previous fuel even if
-the rest of the caption is illegible. A damaged gasoline heading can use
-its brand and common qualifier as supporting evidence. A damaged diesel
+the rest of the caption is illegible. When a premium caption and its last
+word have the same top edge, keep the full caption if it contains the word
+box and names the fuel. A detached qualifier alone cannot supply a product.
+A damaged gasoline heading can use its brand and common qualifier as
+supporting evidence. A damaged diesel
 grade never supplies the preceding row's price. Read a three-digit price
 joined to a diesel specification only when the line, the Diesel word box
 and the full grade-plus-digits box agree on content and position.
@@ -97,10 +100,12 @@ When the initial reading withholds every row because of conflicting labels,
 try a larger, contrast-normalized crop before comparing the values. On a
 small board where the crop resolves some conflicts but the same price still
 has no name, spend the two remaining readings on a larger view and a wider
-rendering of compressed lettering. If a tilted crop failed to read any name and very few rows
-survived, stretch the middle tones after resampling the straightened region. These alternatives
-share the existing limit of four readings and the 2048-pixel bound. Never
-sharpen a price into a suggestion without a matching fuel heading.
+rendering of compressed lettering. If a tilted crop failed to resolve
+any row, round the tilt to a tenth of a degree before the last retry so
+small differences in the reported slope use the same sampling grid.
+Stretch the middle tones after resampling the straightened region. These
+alternatives share the existing limit of four readings and the 2048-pixel
+bound. Never suggest a price without a matching fuel heading.
 
 When two readings agree on the named rows but repeatedly leave the same
 plausible amount without a fuel, use the remaining bounded views. A single

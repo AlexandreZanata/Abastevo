@@ -356,8 +356,13 @@ object FuelBoardOcr {
         }
         // Classify each box once. Prefer a close element over a line containing both name and price.
         val candidates = tokens.filter { isFuelLabel(it.text) }
+        // A full gasoline caption already contains its premium qualifier. An OCR
+        // child at the same height must not compete with that caption as a second suffix.
+        val premiumCaptions = candidates.filter { normalize(it.text) == "GASOLINA PREMIUM" }
         val labelTokens = candidates.filterNot { token ->
-            invalidHeadings.any { it != token && encloses(it, token) } ||
+            (premiumCaptions.isNotEmpty() && normalize(token.text) == "PREMIUM" &&
+                premiumCaptions.any { it.top == token.top && encloses(it, token) }) ||
+                invalidHeadings.any { it != token && encloses(it, token) } ||
                 price.containsMatchIn(token.text) && candidates.any { child ->
                     child.text.length < token.text.length && encloses(token, child)
                 }

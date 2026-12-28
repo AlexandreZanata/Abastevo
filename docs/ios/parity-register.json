@@ -1686,7 +1686,7 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "616434374191",
+        "change": "f8f964a2b55b",
         "as": "pending",
         "why": "Match tilted headings and payment warnings, verify seven-segment displays, restore contrast on faded price cards and retry clipped or narrow captions. Keep unreadable digits, incomplete grades and competing offers for review."
       }

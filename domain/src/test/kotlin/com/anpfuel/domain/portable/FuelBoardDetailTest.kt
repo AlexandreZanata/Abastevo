@@ -63,6 +63,15 @@ class FuelBoardDetailTest {
         assertFalse(FuelBoardDetail.retryCaptions(null, listOf(first, second)))
     }
 
+    @Test fun lastContrastCropIsStableUnderTinyDifferencesInReportedTilt() {
+        for (angle in listOf(-29.3, -7.1, 2.6, 13.4, 35.0)) {
+            val frame = FuelBoardFraming.Frame(30, 42, 560, 2040, 64, angle, true)
+            for (delta in listOf(-0.04, -0.000001, 0.0, 0.000001, 0.04)) {
+                assertEquals(frame, FuelBoardDetail.contrastFrame(frame.copy(angleDegrees = angle + delta)))
+            }
+        }
+    }
+
     @Test fun widerLetteringKeepsAllFourCornersWithinBounds() {
         for (width in listOf(64, 700, 2048)) for (height in listOf(105, 1024, 2048)) {
             val frame = FuelBoardFraming.Frame(0, 0, width, height, 28, 23.0, true)

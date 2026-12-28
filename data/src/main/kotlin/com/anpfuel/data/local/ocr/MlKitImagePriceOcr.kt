@@ -149,7 +149,7 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                         views.drop(1).all { it.rows.isEmpty() }
                     ) {
                         // The straightened copy did not resolve any line. Stretch the middle tones.
-                        add(contrastBoard(upright, frame))
+                        add(contrastBoard(upright, FuelBoardDetail.contrastFrame(frame)))
                     } else {
                         add(boardBitmap(detail, upright, frame, enhance = false, digitHeight = target))
                     }
