@@ -17,6 +17,7 @@ type Client struct {
 	Name     string `json:"name"`
 	Redirect string `json:"redirect_uri"`
 	Method   string `json:"token_endpoint_auth_method,omitempty"`
+	Unlisted bool   `json:"unlisted,omitempty"`
 }
 type Request struct {
 	Client                  Client
@@ -73,7 +74,13 @@ func ValidClients(origin string, clients []Client) bool {
 	for _, c := range clients {
 		// The review screen identifies the client by its display name.
 		name := strings.ToLower(strings.Join(strings.Fields(c.Name), " "))
-		if c.Method != "" && c.Method != Public && c.Method != SecretBasic && c.Method != SecretPost {
+		switch c.Method {
+		case "", Public:
+			if c.Unlisted {
+				return false
+			}
+		case SecretBasic, SecretPost:
+		default:
 			return false
 		}
 		if !validCallback(c.Redirect, issuer) || !identifier.MatchString(c.ID) || !label.MatchString(c.Name) || ids[c.ID] || names[name] || callbacks[c.Redirect] {
@@ -84,6 +91,18 @@ func ValidClients(origin string, clients []Client) bool {
 		callbacks[c.Redirect] = true
 	}
 	return true
+}
+
+// ListedClients excludes personal registrations from the shared setup directory.
+// Authorization and consent use the full registry, including the exact callback.
+func ListedClients(clients []Client) []Client {
+	listed := make([]Client, 0, len(clients))
+	for _, client := range clients {
+		if !client.Unlisted {
+			listed = append(listed, client)
+		}
+	}
+	return listed
 }
 
 func ParseRequest(raw string, clients []Client, resource string) (Request, error) {

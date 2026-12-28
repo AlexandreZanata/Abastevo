@@ -37,6 +37,18 @@
   authorization request. The account holder can review and approve or decline
   the same permissions as a client omitting the hint.
 
+### Individual callbacks
+
+- **B-BR-CHAT-12.** Operators must mark an individual OAuth registration
+  `"unlisted":true` and use confidential client authentication. Exclude it
+  from the shared setup directory, including its name, ID and callback.
+  A client ID is not proof of identity. The issuer still checks the exact
+  callback, PKCE, signed consent and the registered client credential.
+- **BUC-CHAT-12.** A person connecting a custom chat receives its settings
+  privately from the operator. The consent screen still shows the requesting
+  client and its exact destination. Other people opening setup see only
+  shared clients. Owners can inspect and revoke their own grants as usual.
+
 ## What a user can do
 
 The public guide at `/ia/` (also `/en/ai/` and `/es/ia/`) works without
@@ -47,7 +59,7 @@ The operator supplies a dedicated HTTPS origin. Open the portal at
 and portal run separately.
 
 1. Open the operator's trusted portal. Sign in there only. Under **Conectar
-   um chat**, copy the MCP URL and the registered client ID. Confidential clients
+   um chat**, copy the MCP URL and the listed client ID. Confidential clients
    require separate setup by their operator. Never enter a client secret here.
 2. Configure the client for Streamable HTTP with OAuth. Check the client's
    name and callback before allowing access. Leave the additional checkbox
@@ -127,7 +139,7 @@ before activation. Never register a wildcard or guess a callback ID.
 |---|---|
 | [ChatGPT](https://developers.openai.com/plugins/build/auth) | Use predefined OAuth with a public client when offered. The issuer in approval and denial responses enables the stable `https://chatgpt.com/connector_platform_oauth_redirect` callback for eligible clients. Some configurations display an individual callback instead. Register only the exact URI displayed. Verified-domain OIDC linking is outside this profile. |
 | [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Choose OAuth and “Your own OAuth client” with the registered ID and exact `https://claude.ai/api/mcp/auth_callback`. Leave the secret blank for a public registration. Managed workspaces may require admin approval. |
-| [Gemini Apps](https://support.google.com/gemini/answer/17209137) | The linked help currently limits custom apps to US adults using English, a personal account and History. Availability in Brazil remains unverified. [Google Connected Apps](https://developers.google.com/connected-apps/mcp/oauth) requires DCR or manual client credentials in Play Console. Confirm the exact Google callback and client authentication method before provisioning a confidential client. |
+| [Gemini Apps](https://support.google.com/gemini/answer/17209137) | Check availability in the account. A custom app may offer manual OAuth fields under advanced settings when automatic registration is unavailable. Copy the exact redirect URI there. Treat a user-bound callback as an individual registration. The separate [Google Connected Apps](https://developers.google.com/connected-apps/mcp/oauth) platform also describes manual credentials for Play Console. Neither form proves successful authorization. |
 
 Use the MCP URL ending in `/mcp`. This service requires `resource` in both
 requests, explicit scopes, S256, and authenticated discovery of tools.
@@ -166,6 +178,12 @@ must explicitly register `token_endpoint_auth_method` as
 `client_secret_basic` or `client_secret_post`. Bind that method to the same
 client at exchange and revocation. Require S256 and the same explicit owner
 consent for both client types. Refuse incomplete or ambiguous registration.
+
+For an individual callback, generate a distinct random client ID, use
+an unambiguous personal label and set `unlisted` in the registry before
+starting the connector. Confirm the provider and destination with the
+account holder. This limits directory disclosure. It does not bind the
+registration to an Abastevo identity or replace authorization.
 
 For each confidential client provision a unique, high-entropy secret
 out of band. Use 32 or more random bytes encoded as unpadded base64url

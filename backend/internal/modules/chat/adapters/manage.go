@@ -126,7 +126,7 @@ func (s *server) manage(w http.ResponseWriter, r *http.Request) {
 		}
 		write(w, 200, object{"redirect": req.Client.Redirect + "?" + params.Encode()})
 	case "list":
-		write(w, 200, object{"connections": s.ledger.List(ctx, p), "clients": s.Clients})
+		write(w, 200, object{"connections": s.ledger.List(ctx, p), "clients": s.listed})
 	case "revoke":
 		ok := s.ledger.Revoke(p, c.ID)
 		s.Audit.Info("chat", "event", "disconnect", "allowed", ok)

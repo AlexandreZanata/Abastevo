@@ -1,9 +1,11 @@
 # Current delivery
 
-- **INTEGRATION_PENDING** on dev based on `575a8b7b8`. A hosted ChatGPT
+- **INTEGRATION_PENDING** in [PR #386](https://github.com/AlexandreZanata/Abastevo/pull/386) on dev based on `575a8b7b8`. A hosted ChatGPT
   authorization sent an additional language preference. The [connector
   contract](docs/product/chat-connect.md#hosted-authorization-language-preference)
-  now accepts the bounded hint. Domain regression, local Chromium, SDK,
+  now accepts the bounded hint. Individual confidential clients can be
+  omitted from shared setup while retaining full callback review during
+  consent. Domain regression, local Chromium, SDK,
   PostGIS and race tests passed. Verify the signed deployment and repeat
   hosted authorization after the protected merge.
 - **INTEGRATED** in [PR #384](https://github.com/AlexandreZanata/Abastevo/pull/384)

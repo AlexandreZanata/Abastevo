@@ -122,3 +122,33 @@ func TestHostedCallbacksHaveCanonicalFixedAddresses(t *testing.T) {
 		}
 	}
 }
+
+func TestIndividualRegistrationRequiresClientAuthentication(t *testing.T) {
+	const origin = "https://chat.invalid"
+	client := Client{ID: "personal", Name: "Individual", Redirect: "https://client.invalid/personal", Unlisted: true}
+	for _, method := range []string{"", Public, SecretPost, SecretBasic} {
+		client.Method = method
+		want := method == SecretPost || method == SecretBasic
+		if ValidClients(origin, []Client{client}) != want {
+			t.Errorf("unexpected individual registration decision for %q", method)
+		}
+	}
+}
+
+func TestSetupDirectoryIsSeparateFromIndividualConsent(t *testing.T) {
+	shared := Client{ID: "shared", Name: "Shared", Redirect: "https://client.invalid/shared"}
+	private := Client{ID: "individual", Name: "Personal", Redirect: "https://client.invalid/personal", Method: SecretPost, Unlisted: true}
+	basic := Client{ID: "basic", Name: "Listed", Redirect: "https://client.invalid/shared-basic", Method: SecretBasic}
+	all := []Client{shared, private, basic}
+	listed := ListedClients(all)
+	if len(listed) != 2 || listed[0] != shared || listed[1] != basic {
+		t.Fatal("directory must only contain shared clients in registration order")
+	}
+	listed[0] = Client{}
+	if all[0] != shared || all[1] != private || all[2] != basic {
+		t.Fatal("directory changed the consent registry")
+	}
+	if empty := ListedClients([]Client{private}); empty == nil || len(empty) != 0 {
+		t.Fatal("an empty directory must encode as an array")
+	}
+}

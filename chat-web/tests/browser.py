@@ -84,6 +84,7 @@ def authorize(page, prepare=True, deny=False, client='demo'):
     sign_in(page)
     page.locator('#consent').wait_for()
     assert page.url == ORIGIN + '/conectar/'
+    assert page.locator('#destination').inner_text() == callback
     assert not page.is_checked('#permit')
     assert page.locator('#portal-query').is_hidden()
     assert page.locator('#chat-menu').is_hidden()
@@ -210,7 +211,9 @@ def test(browser):
     shot(page, 'connections')
     page.click('a[href="#setup"]:visible >> nth=0')
     page.locator('#clients article').filter(has_text=DESTINATION).wait_for()
-    assert page.locator('#clients article').count() == 3
+    assert page.locator('#clients article').count() == 2
+    assert 'client_secret_basic' in page.locator('#clients').inner_text()
+    assert 'client_secret_post' not in page.locator('#clients').inner_text()
     assert DESTINATION in page.locator('#clients').inner_text()
     shot(page, 'setup')
     for selector, expected in [('#copy-server', RESOURCE), ('#clients article:first-child button', 'demo'),
