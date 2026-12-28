@@ -109,6 +109,7 @@ func projectLiveItem(v app.LiveTripView) map[string]any {
 		"unit_name":             nullable(v.UnitName),
 		"asset_id":              v.AssetID,
 		"asset_label":           nullable(v.AssetLabel),
+		"source":                nullable(v.Source),
 		"driver_name":           nullable(v.DriverName),
 		"freshness":             string(v.Freshness),
 		"lat_e7":                optionalInt32(v.Lat),

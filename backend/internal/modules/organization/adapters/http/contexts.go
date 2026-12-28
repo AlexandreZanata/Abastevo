@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	company "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/go-chi/chi/v5"
 	"mime"
 	"net/http"
+	"slices"
 	"time"
 )
 
@@ -123,6 +125,9 @@ func (e accountContextEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request
 				return
 			}
 			response = map[string]any{"account_id": session.AccountID, "organization": contextMetadata(v.Organization), "employee_id": v.EmployeeID, "time_zone": v.TimeZone, "permissions": v.Permissions, "scoped_permissions": v.ScopedPermissions, "invitation_grants": v.InvitationGrants, "invitation_validity_days": v.InvitationValidityDays}
+			if slices.Contains(v.Permissions, "auth.role.assign") {
+				response["role_guide"] = roleGuide()
+			}
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(response)
@@ -139,4 +144,27 @@ func RegisterAccountContexts(router chi.Router, enabled bool, source app.Account
 		router.Method(http.MethodPost, AccountContextPrefix+action, accountContextEndpoint{source, cookies, action})
 	}
 	return nil
+}
+
+// roleGuide describes the source catalog. Never treat it as effective authority.
+func roleGuide() map[permissions.Role]map[string][]permissions.Permission {
+	catalog := permissions.SystemCatalog()
+	out := map[permissions.Role]map[string][]permissions.Permission{}
+	for _, key := range []permissions.Role{permissions.Owner, permissions.Admin, permissions.FleetManager, permissions.Supervisor, permissions.Finance, permissions.Approver, permissions.Driver, permissions.OperationsStaff, permissions.Auditor, permissions.DataManager} {
+		rules, err := catalog.Rules(key)
+		if err != nil {
+			continue
+		}
+		groups := map[string][]permissions.Permission{"assigned": {}, "own": {}}
+		for _, r := range rules {
+			switch r.Coverage() {
+			case permissions.AssignedScope:
+				groups["assigned"] = append(groups["assigned"], r.Permission())
+			case permissions.OwnRecords:
+				groups["own"] = append(groups["own"], r.Permission())
+			}
+		}
+		out[key] = groups
+	}
+	return out
 }

@@ -43,12 +43,14 @@ The owner accepted that opening an external maps app could be an explicitly limi
 
 ### 2.3 Later evolutions and out of scope
 
-- **Later:** tracking by dedicated hardware through the ingestion port of [imports-notifications-integrations](imports-notifications-integrations.md) (EMP-INTEG-002); a server routing adapter; route deviation alerts; map matching as a derived layer; per-organization sampling overrides; track export files.
+- **Later:** provisioning and vendor delivery for the reviewed hardware adapter in [imports-notifications-integrations](imports-notifications-integrations.md) (EMP-INTEG-002); a server routing adapter; route deviation alerts; map matching as a derived layer; per-organization sampling overrides; track export files.
 - **Out of scope:** the background-location permission; tracking outside a trip; tracking in personal mode; working-hours or journey computation from positions (EDR-028); driver behaviour scores; live traffic (excluded by ADR-022); sending destinations or positions to an external maps app; reverse geocoding of tracks through public Nominatim, whose policy tells vehicle-tracking services to run their own instance (operations.osmfoundation.org/policies/nominatim, read 2026-11-10).
 
-### 2.4 Phone tracking is not telematics
+### 2.4 Phone and vehicle positions
 
-Tracking here uses the driver's phone during a trip the driver started. It says where that phone was; it knows nothing about ignition, the vehicle's own odometer, fuel level or a phone left behind, and it depends on the phone's battery, permissions and operating-system behaviour. Dedicated telematics is hardware installed in the vehicle and is a separate evolution: its fixes would enter the same track storage with their own source label and the same freshness and quality rules (assumption AS-01).
+Tracking here uses the driver's phone during a trip the driver started. It says where that phone was; it knows nothing about ignition, the vehicle's own odometer, fuel level or a phone left behind, and it depends on the phone's battery, permissions and operating-system behaviour. The live view distinguishes the phone (`PHONE`) from a separately approved vehicle observation (`VEHICLE_GPS`). Vehicle observations can advance the live position and geofences only during the driver's current precise recording. A paused trip, inactive driver, pilot workspace or missing provider approval prevents hardware intake. Stopping the recording closes that path too. There is no remote start.
+
+Only the latest applicable fix advances the marker. The vehicle adapter does not write phone segments, mileage or a second history. Replay, gaps and distance continue to describe the recorded device track. A position by itself proves neither a person's location nor hours worked. The [connector rules](imports-notifications-integrations.md#company-connection-registry) define the approval boundary.
 
 ### 2.5 Existing constraints this module respects
 

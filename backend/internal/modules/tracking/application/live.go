@@ -82,6 +82,7 @@ type LiveRecord struct {
 }
 
 type LiveTripView struct {
+	Source              string
 	TripID              string
 	SessionID           string
 	SessionState        string
@@ -150,6 +151,7 @@ func ProjectLiveView(rec LiveRecord, limits domain.FreshnessLimits, now time.Tim
 	if rec.Fix != nil {
 		lat, lon, acc, coarse := rec.Fix.Lat, rec.Fix.Lon, rec.Fix.Accuracy, rec.Fix.Coarse
 		col, rcv := rec.Fix.CollectedAt.UTC(), rec.Fix.ReceivedAt.UTC()
+		view.Source = rec.Fix.Source
 		view.Lat, view.Lon, view.Accuracy, view.Coarse = &lat, &lon, &acc, &coarse
 		view.CollectedAt, view.ReceivedAt = &col, &rcv
 		view.Speed, view.Bearing = copyPointer(rec.Fix.Speed), copyPointer(rec.Fix.Bearing)

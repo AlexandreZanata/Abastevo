@@ -72,7 +72,7 @@ func (f LiveFix) Validate() error {
 		f.Accuracy < 0 || f.Accuracy > 10_000 ||
 		(f.Speed != nil && (*f.Speed < 0 || *f.Speed > 100_000)) ||
 		(f.Bearing != nil && (*f.Bearing < 0 || *f.Bearing > 359)) ||
-		(f.Source != "" && f.Source != "PHONE") {
+		(f.Source != "" && f.Source != "PHONE" && f.Source != "VEHICLE_GPS") {
 		return ErrInvalid
 	}
 	if f.OperationID != "" {

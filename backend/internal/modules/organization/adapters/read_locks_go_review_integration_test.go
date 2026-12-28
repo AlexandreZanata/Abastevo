@@ -66,7 +66,7 @@ func TestCompanyReadsShareAccountAndRootLocks(t *testing.T) {
 			return e
 		},
 		"employees": func() error {
-			_, e := employees.ListEmployees(ctx, fx.scope, employeeActor(fx), fx.member, employee.EmployeeFilter{Limit: 10})
+			_, e := employees.ListEmployees(ctx, fx.scope, employeeActor(fx), fx.member, employee.EmployeeFilter{Limit: 10, IncludeJobs: true, Search: "synthetic", AccessState: "ACTIVE"})
 			return e
 		},
 	}

@@ -83,10 +83,27 @@ current. It omits the credential and review references.
 The vendor-neutral telematics port accepts signed quality observations for
 the reviewed vehicle while its company trip and driver recording are
 current. It keeps one scoped receipt with provider-attributed counts and
-uses the existing company trip lock. The adapter accepts quality categories
-and observation times. Phone fixes and live positions continue through the
-existing device intake. Vendor transport and credential provisioning need
-their recorded external approvals.
+uses the existing company trip lock. Version 1 accepts only quality categories
+and observation times. Its key never authorizes coordinates.
+
+Version 2 requires a separate `VehicleGPSKey` resolver bound to the approved
+company, resource, purpose and approval revision. The default absent resolver
+denies intake. A provider adapter calls `Telematics.Accept` with the approved
+scope, connection ID, untouched JSON bytes and a hexadecimal HMAC-SHA256
+signature over `abastevo.telematics.v2\n<org_id>\n<connection_id>\n` followed
+by those bytes. The signed envelope contains `schema_version` (2), `batch_id`,
+`trip_id`, `asset_id` and `observations`. Each observation supplies
+`observed_at`, `quality` (`PRECISE`), integer `lat_e7`, `lon_e7` and
+`accuracy_m` (at most 50 m). Times must strictly increase within the
+current recording and cannot be in the future. Both approval limits and
+the 200-observation intake limit apply.
+
+The same transaction checks the active driver and trip, records the
+idempotent receipt and projects the latest fix and geofence events.
+Identical retries do not reapply effects. The phone retains its own device
+proof and track history. There is no public receiver or default vendor key.
+Vendor transport and credential provisioning need their recorded external
+approvals.
 
 ### Fuel card statement reconciliation
 

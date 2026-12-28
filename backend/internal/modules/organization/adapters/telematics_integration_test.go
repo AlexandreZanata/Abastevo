@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	connpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgconnector/adapters"
 	connect "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgconnector/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgconnector/domain"
+	tripapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/application"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -93,7 +95,7 @@ VALUES($1,$2,1,'TELEMATICS','synthetic-provider',$3,$4,8192,3,'APPROVED','synthe
 			t.Fatal(err)
 		}
 		mac := hmac.New(sha256.New, key)
-		mac.Write([]byte("abastevo.telematics.v1\n" + org + "\n" + id + "\n"))
+		mac.Write([]byte("abastevo.telematics.v" + strconv.Itoa(value["schema_version"].(int)) + "\n" + org + "\n" + id + "\n"))
 		mac.Write(raw)
 		return raw, hex.EncodeToString(mac.Sum(nil))
 	}
@@ -135,5 +137,83 @@ VALUES($1,$2,1,'TELEMATICS','synthetic-provider',$3,$4,8192,3,'APPROVED','synthe
  (SELECT count(*) FROM org_tracking_segments WHERE org_id=$1)`, org).Scan(&vendorRows, &phoneRows); err != nil ||
 		vendorRows != 1 || phoneRows != 0 {
 		t.Fatalf("provider evidence altered device tracks: vendor=%d phone=%d err=%v", vendorRows, phoneRows, err)
+	}
+	// Version 1 approvals and keys never admit vehicle positions.
+	value["schema_version"] = 2
+	value["batch_id"] = onboardingID(t)
+	fix := map[string]any{"observed_at": x.at(0).Add(20 * time.Microsecond), "quality": "PRECISE", "lat_e7": -230000000, "lon_e7": -460000000, "accuracy_m": 8}
+	value["observations"] = []map[string]any{fix}
+	raw, sig := body()
+	if _, err := service.Accept(ctx, x.scope, id, raw, sig); !errors.Is(err, domain.ErrDenied) {
+		t.Fatal("missing separate position authority", err)
+	}
+	service.VehicleGPS = func(_ context.Context, scope kernel.OrgScope, review domain.Approval) ([]byte, error) {
+		if scope != x.scope || review.ID != approval || review.Resource != asset || review.Revision != 1 {
+			return nil, domain.ErrDenied
+		}
+		return key, nil
+	}
+	if _, err := service.Accept(ctx, x.scope, id, raw, signature); !errors.Is(err, domain.ErrDenied) {
+		t.Fatal("quality signature admitted positions", err)
+	}
+	fix["accuracy_m"] = 51
+	invalidFix, invalidSig := body()
+	if _, err := service.Accept(ctx, x.scope, id, invalidFix, invalidSig); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatal("inaccurate vehicle fix accepted", err)
+	}
+	if _, err := service.Accept(ctx, foreign, id, raw, sig); !errors.Is(err, domain.ErrDenied) {
+		t.Fatal("cross-tenant position", err)
+	}
+	router := trackRouter(t, x)
+	owner := trackLogin(t, x.person, router)
+	base := "/v1/orgs/" + org + "/tracking/geofences/"
+	matrixCall(t, x.deviceFixtureState, router, owner, base+"create", map[string]any{
+		"schema_version": 1, "operation_id": onboardingID(t), "name": "Test depot", "kind": "CIRCLE",
+		"center_lat_e7": -230000000, "center_lon_e7": -460000000, "radius_m": 500,
+		"on_enter": true, "on_exit": true, "dwell_seconds": 120, "enabled": true,
+	}, 200, "", "", nil)
+	results := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() { _, err := service.Accept(ctx, x.scope, id, raw, sig); results <- err }()
+	}
+	for i := 0; i < 2; i++ {
+		if err := <-results; err != nil {
+			t.Fatal("GPS delivery", err)
+		}
+	}
+	var updates, segments int
+	if err := x.f.Admin.QueryRow(ctx, `SELECT count(*),(SELECT count(*) FROM org_tracking_segments WHERE org_id=$1)
+ FROM org_tracking_live_positions WHERE org_id=$1 AND trip_id=$2 AND source='VEHICLE_GPS' AND operation_id=$3 AND accuracy_m=8`, org, x.trip, value["batch_id"]).Scan(&updates, &segments); err != nil || updates != 1 || segments != 0 {
+		t.Fatal("vehicle projection or phone track isolation", err)
+	}
+	position := matrixCall(t, x.deviceFixtureState, router, owner, "/v1/orgs/"+org+"/trips/"+x.trip+"/location/live/read", map[string]any{}, 200, "", "", nil)
+	if position["source"] != "VEHICLE_GPS" || position["lat_e7"] == nil {
+		t.Fatal("vehicle source absent in audited live projection")
+	}
+	// A delayed fix cannot move the fence state backwards or create a false exit.
+	send := func(at time.Time) error {
+		value["batch_id"] = onboardingID(t)
+		fix["observed_at"], fix["accuracy_m"], fix["lat_e7"] = at, 8, -230200000
+		wire, proof := body()
+		_, err := service.Accept(ctx, x.scope, id, wire, proof)
+		return err
+	}
+	if err := send(x.at(0).Add(10 * time.Microsecond)); err != nil {
+		t.Fatal(err)
+	}
+	var inside bool
+	if err := x.f.Admin.QueryRow(ctx, "SELECT inside FROM org_tracking_geofence_states WHERE org_id=$1 AND trip_id=$2", org, x.trip).Scan(&inside); err != nil || !inside {
+		t.Fatal("late hardware fix moved the geofence backwards", err)
+	}
+	if err := send(x.at(0).Add(30 * time.Microsecond)); err != nil {
+		t.Fatal(err)
+	}
+	listed := matrixCall(t, x.deviceFixtureState, router, owner, base+"list", map[string]any{}, 200, "", "", nil)
+	if events := listed["events"].([]any); len(events) == 0 || events[0].(map[string]any)["event_kind"] != "EXIT" {
+		t.Fatal("newer hardware fix failed to report an exit")
+	}
+	x.lifecycle(t, x.syncFixtureState, tripapp.PauseOperationType, 1, 30)
+	if err := send(x.at(0).Add(31 * time.Second)); !errors.Is(err, domain.ErrDenied) {
+		t.Fatal("vehicle tracking continued while paused", err)
 	}
 }

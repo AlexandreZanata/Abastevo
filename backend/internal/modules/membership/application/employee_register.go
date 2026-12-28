@@ -55,6 +55,7 @@ type EmployeeAction string
 
 const (
 	EmployeeRead   EmployeeAction = "READ"
+	EmployeeLink   EmployeeAction = "LINK"
 	EmployeeReview EmployeeAction = "REVIEW"
 	EmployeeManage EmployeeAction = "MANAGE"
 )
@@ -63,6 +64,8 @@ func EmployeePolicy(action EmployeeAction) access.Policy {
 	switch action {
 	case EmployeeRead:
 		return access.Policy{Permission: "idn.employee.read", Capability: "organizations", Effect: access.Read}
+	case EmployeeLink:
+		return MembershipAccessPolicy(MembershipAccessRead)
 	case EmployeeReview:
 		return access.Policy{Permission: "idn.employee.manage", Capability: "organizations", Effect: access.Read}
 	case EmployeeManage:
@@ -141,19 +144,52 @@ type EmployeeResult struct {
 	IdentityRevision, ProfileRevision int64
 }
 type EmployeeFilter struct {
-	AfterID string
-	State   d.EmployeeState
-	Limit   int
+	privateRegister
+	Search, JobTitle, HomeUnitID string
+	AccessState                  d.EmployeeAccessState
+	WithoutJob, IncludeJobs      bool
+	AfterID                      string
+	State                        d.EmployeeState
+	Limit                        int
 }
 
 func (f EmployeeFilter) Validate() error {
+	switch f.AccessState {
+	case "", "NONE", "INVITED", "ACTIVE", "SUSPENDED":
+	default:
+		return d.ErrInvalid
+	}
+	if f.WithoutJob && f.JobTitle != "" || f.HomeUnitID != "" && !canonicalEmployeeID(f.HomeUnitID) {
+		return d.ErrInvalid
+	}
+	// Match the stored profile's UTF-8, byte and control-character rules.
+	name := f.Search
+	if name == "" {
+		name = "x"
+	}
+	raw := d.EmployeeProfile{DisplayName: name, JobTitle: f.JobTitle}
+	if profile, err := d.CanonicalEmployeeProfile(raw); err != nil || profile != raw {
+		return d.ErrInvalid
+	}
 	if f.Limit < 1 || f.Limit > 100 || f.AfterID != "" && !canonicalEmployeeID(f.AfterID) || f.State != "" && f.State != d.EmployeeActive && f.State != d.EmployeeInactive && f.State != d.EmployeeTerminated {
 		return d.ErrInvalid
 	}
 	return nil
 }
 
+type EmployeeAccessView struct {
+	privateRegister
+	Record       d.EmployeeRecord
+	MembershipID string
+}
+type EmployeeJob struct {
+	privateRegister
+	Title     string
+	Employees int64
+}
 type EmployeePage struct {
+	Jobs        []EmployeeJob
+	JobsPartial bool
 	privateRegister
 	Employees []d.EmployeeRecord
 	NextID    string
@@ -176,6 +212,7 @@ func (f EmployeeMatch) Validate() error {
 type EmployeeRegister interface {
 	WriteEmployee(context.Context, kernel.OrgScope, EmployeeActor, string, string, EmployeeWrite) (EmployeeResult, bool, error)
 	ReadEmployee(context.Context, kernel.OrgScope, EmployeeActor, string, string) (d.EmployeeRecord, error)
+	ReadEmployeeAccess(context.Context, kernel.OrgScope, EmployeeActor, string, string) (EmployeeAccessView, error)
 	ListEmployees(context.Context, kernel.OrgScope, EmployeeActor, string, EmployeeFilter) (EmployeePage, error)
 	MatchEmployees(context.Context, kernel.OrgScope, EmployeeActor, string, EmployeeMatch) (EmployeePage, error)
 }
@@ -247,6 +284,18 @@ func (s EmployeeService) Read(ctx context.Context, scope kernel.OrgScope, a Empl
 		return d.EmployeeRecord{}, e
 	}
 	return s.Repository.ReadEmployee(ctx, scope, a, decision.Subject().MembershipID(), id)
+}
+
+// ReadAccess requests an additional fresh membership management check inside
+// the scoped employee transaction. The ordinary register never carries this ID.
+func (s EmployeeService) ReadAccess(ctx context.Context, scope kernel.OrgScope, a EmployeeActor, decision access.Decision, id string) (EmployeeAccessView, error) {
+	if !canonicalEmployeeID(id) {
+		return EmployeeAccessView{}, d.ErrInvalid
+	}
+	if err := s.check(ctx, scope, a, decision, id, EmployeeRead); err != nil {
+		return EmployeeAccessView{}, err
+	}
+	return s.Repository.ReadEmployeeAccess(ctx, scope, a, decision.Subject().MembershipID(), id)
 }
 func (s EmployeeService) List(ctx context.Context, scope kernel.OrgScope, a EmployeeActor, decision access.Decision, f EmployeeFilter) (EmployeePage, error) {
 	if !s.Enabled {
