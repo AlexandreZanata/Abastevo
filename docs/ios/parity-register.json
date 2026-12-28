@@ -185,9 +185,9 @@
       ],
       "acceptance": "Fontes ANP e comunidade, preço vencido, avaliação e resposta.",
       "reviewed": {
-        "change": "3f22a6136232",
+        "change": "4a56701a8826",
         "as": "pending",
-        "why": "Suggesting a correction is a sheet with one row per choice, a label for the new value and a confirmation before reporting a closure"
+        "why": "Offer the regular gasoline history browser action on the station page, with a selectable URL on failure."
       }
     },
     "station-profile": {
@@ -2172,7 +2172,12 @@
       ],
       "suites": [
         "PublicWebLinks"
-      ]
+      ],
+      "reviewed": {
+        "change": "28eaa7eb4ac1",
+        "as": "pending",
+        "why": "Route canonical station IDs to the localized public ANP history target without private parameters."
+      }
     },
     "rules-prices-format": {
       "android": [
@@ -2690,6 +2695,17 @@
         "station_correction_address_field",
         "station_correction_closed_confirm",
         "station_correction_name_field"
+      ]
+    },
+    {
+      "unit": "station-page",
+      "state": "pending",
+      "what": "Offer the regular gasoline history browser action on the station page, with a selectable URL on failure.",
+      "risk": "low",
+      "since": "209dc9420",
+      "texts": [
+        "anp_history_copy",
+        "anp_history_web"
       ]
     },
     {
@@ -3784,6 +3800,13 @@
       "what": "Keep cached inbox pages in the current authenticated session and clear them on sign-out. Release pending system notices only for the matching session.",
       "risk": "high",
       "since": "75d4854bb"
+    },
+    {
+      "unit": "rules-share-links",
+      "state": "pending",
+      "what": "Route canonical station IDs to the localized public ANP history target without private parameters.",
+      "risk": "low",
+      "since": "209dc9420"
     },
     {
       "unit": "rules-settings",

@@ -101,10 +101,12 @@ is print-friendly through the existing `@media print` rules.
 
 `/dados/` links bounded exports from the latest revision: station identity CSV,
 latest station prices CSV and national/state/municipality summary CSV, plus a
-JSON manifest with hashes, byte/row counts and notes. CSVs are UTF-8, carry source
+JSON manifest with hashes, byte/row counts and notes. Complete five-week
+regular gasoline histories add a current count under B-BR-SEO-75. CSVs are
+UTF-8, carry source
 and period columns, omit private fields and prefix dangerous leading spreadsheet
 characters (`=`, `+`, `-`, `@`, tab) with an apostrophe. Downloads do not include
-history, user media, CPF, contributor GPS or internal documents, and the page
+individual historical prices, user media, CPF, contributor GPS or internal documents, and the page
 states the pending rights and precision gates.
 
 ### Search implementation
@@ -371,6 +373,31 @@ as follows; tests in `portalgen` prove each rule on fixtures.
     central prices otherwise. Compare with 99% of the unrounded median,
     including equality. Retain half a milli-BRL when displaying a median
     between two adjacent milli-BRL values.
+
+- **B-BR-SEO-75 / BUC-SEO-75 Follow a gasoline comparison.** The
+  municipality directory in each language and the regular gasoline
+  municipality table show the same five-week count as the station. A
+  reader can follow the link to its evidence. Preserve station order,
+  displayed prices, ties, caps, canonical URLs and other fuels. Include
+  zero and omit the comparison when a history is incomplete. Every
+  station page has an `anp-history` target for Android and web links.
+  It leads to the count when available and the dated history otherwise.
+  - Search and the price explorer show the same link when regular
+    gasoline is selected and the selected price matches the latest
+    weekly observation. Its existing price shard can carry an optional
+    integer `lowWeeks` from 0 through 5. Never treat absence as zero,
+    transfer this count to another fuel or require an extra request.
+    Use a new immutable search release and a separate `v2-` download
+    path even when regenerating the same input snapshot.
+  - Compute the comparison once per snapshot before generating any of
+    these views. With eligible histories, the download manifest uses
+    `abastevo-downloads-v2` and adds `gasolina-frequencia.csv` to the
+    three unchanged files. With none, keep the original v1 census.
+    Export one summary row per eligible station ordered by public station
+    ID. Include municipality, date range, weeks observed, qualifying count
+    and the closing survey's revision, URL and checksum. Keep historical
+    prices on the individual station page. The portal verifier must reject
+    inconsistent versions, file lists, hashes, headers or row counts.
 
 - **B-BR-SEO-11 Fuel by area pages.** `/precos/{fuel}/{uf}/` exists when the
   state has a summary for that fuel, in the fuel's canonical unit, in the

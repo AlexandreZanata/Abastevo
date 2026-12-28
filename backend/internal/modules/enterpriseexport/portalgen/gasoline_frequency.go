@@ -136,3 +136,12 @@ func (r *gasolineFrequency) view(l portalLocale) *gasolineFrequencyView {
 	}
 	return v
 }
+
+func (r *gasolineFrequency) label(l portalLocale) string {
+	return l.text("explorer.frequency", "count", l.integer(r.Count))
+}
+
+// An older price in the same survey must not inherit the latest comparison.
+func (r *gasolineFrequency) matches(price int64) bool {
+	return r != nil && r.Weeks[0].Price == price
+}

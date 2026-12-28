@@ -68,3 +68,16 @@ text. Use only the public city, product, 50 L reference, surveyed prices and
 ANP period. The editable simulation is private. Grant read access to one
 random cache file only. Fall back to the text on an image failure. No automatic
 posting to a social network or group.
+
+## B-BR-SHARE-07 / BUC-SHARE-05 — Open ANP history
+
+On the Android station page, regular gasoline at a canonical station has
+a free action beside the city comparison. On tap open the web station's
+`#anp-history` target in a browser, outside the app's verified link loop.
+Use the portal language for English and Spanish and Brazilian Portuguese
+otherwise. Offer a selectable link if no browser can open it. No request
+is made before the tap. Use only the public UUID without query data.
+Sharing keeps the original canonical URL. The web history has its own
+survey dates, independent of the app's active survey. It may be incomplete
+(see [B-BR-SEO-75](../enterprise/portal-routes.md)).
+Premium city comparisons retain their existing entitlements.

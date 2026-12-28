@@ -770,15 +770,27 @@ func checkDownloadArtifacts(dir string, files map[string]FileDigest) error {
 		} else if release != releaseValue {
 			return fmt.Errorf("portalcheck: mixed download release")
 		}
+		var schema string
+		if err := json.Unmarshal(decoded["schema"], &schema); err != nil || (schema != DownloadsSchema && schema != frequencySchema) {
+			return fmt.Errorf("portalcheck: unknown download schema")
+		}
+		names := []string{"estacoes.csv", "precos.csv", "resumos.csv"}
+		_, included := files["dados/"+releaseValue+"/"+frequencyFile]
+		if included != (schema == frequencySchema) {
+			return fmt.Errorf("portalcheck: inconsistent gasoline history download")
+		}
+		if included {
+			names = append(names, frequencyFile)
+		}
 		var entries []downloadEntry
-		if err := json.Unmarshal(decoded["files"], &entries); err != nil || len(entries) != 3 {
+		if err := json.Unmarshal(decoded["files"], &entries); err != nil || len(entries) != len(names) {
 			return fmt.Errorf("portalcheck: invalid download file census")
 		}
 		byName := map[string]downloadEntry{}
 		for _, entry := range entries {
 			byName[entry.Name] = entry
 		}
-		for _, name := range []string{"estacoes.csv", "precos.csv", "resumos.csv"} {
+		for _, name := range names {
 			filePath := "dados/" + releaseValue + "/" + name
 			digest, ok := files[filePath]
 			if !ok {
@@ -788,7 +800,7 @@ func checkDownloadArtifacts(dir string, files map[string]FileDigest) error {
 			if !ok || entry.SHA256 != digest.SHA256 || entry.Bytes != digest.Bytes {
 				return fmt.Errorf("portalcheck: download manifest digest mismatch")
 			}
-			if err := checkCSVHeader(dir, filePath, name, digest); err != nil {
+			if err := checkDownloadCSV(dir, filePath, entry); err != nil {
 				return err
 			}
 		}
@@ -799,7 +811,7 @@ func checkDownloadArtifacts(dir string, files map[string]FileDigest) error {
 	return nil
 }
 
-func checkCSVHeader(dir, path, name string, digest FileDigest) error {
+func checkDownloadCSV(dir, path string, entry downloadEntry) error {
 	body, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(path)))
 	if err != nil {
 		return fmt.Errorf("portalcheck: unreadable download CSV")
@@ -810,11 +822,12 @@ func checkCSVHeader(dir, path, name string, digest FileDigest) error {
 		return fmt.Errorf("portalcheck: invalid download CSV")
 	}
 	expected := map[string][]string{
+		frequencyFile:  frequencyColumns,
 		"estacoes.csv": {"station_id", "display_name", "cnpj", "municipality_code", "municipality_name", "state", "operation_status", "location_quality", "address_street", "address_number", "address_district", "address_postal_code", "latest_fuel_count"},
 		"precos.csv":   {"station_id", "display_name", "cnpj", "state", "municipality_code", "fuel", "unit", "condition", "amount_milli_brl", "amount_brl", "collected_on", "survey_start", "survey_end", "revision_id", "source_url", "source_checksum"},
 		"resumos.csv":  {"revision_id", "survey_start", "survey_end", "geography_level", "geography_code", "fuel", "unit", "condition", "station_count", "source_observations", "min_milli_brl", "max_milli_brl", "spread_milli_brl", "method"},
 	}
-	want, ok := expected[name]
+	want, ok := expected[entry.Name]
 	if !ok || len(header) != len(want) {
 		return fmt.Errorf("portalcheck: unexpected download CSV header")
 	}
@@ -823,8 +836,26 @@ func checkCSVHeader(dir, path, name string, digest FileDigest) error {
 			return fmt.Errorf("portalcheck: download CSV header field %q not allowed", header[i])
 		}
 	}
-	if digest.Bytes == 0 {
-		return fmt.Errorf("portalcheck: empty download CSV")
+	reader.ReuseRecord = true
+	n := 0
+	for {
+		row, err := reader.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return fmt.Errorf("portalcheck: malformed download CSV")
+		}
+		if entry.Name == frequencyFile {
+			count, err := strconv.Atoi(row[6])
+			if err != nil || count < 0 || count > frequencyWeeks || row[5] != strconv.Itoa(frequencyWeeks) || !isUUID(row[0]) {
+				return fmt.Errorf("portalcheck: invalid gasoline frequency row")
+			}
+		}
+		n++
+	}
+	if n != entry.Rows || (entry.Name == frequencyFile && n == 0) {
+		return fmt.Errorf("portalcheck: inconsistent download row count")
 	}
 	return nil
 }
@@ -1463,6 +1494,9 @@ func checkSearchIndexes(dir string, files map[string]FileDigest, release string)
 				return fmt.Errorf("portalcheck: invalid price search file %s", rel)
 			}
 			for _, row := range shard.Rows {
+				if row.LowWeeks != nil && (fuel != parityGasoline || shard.Unit != "L" || *row.LowWeeks < 0 || *row.LowWeeks > frequencyWeeks) {
+					return fmt.Errorf("portalcheck: invalid gasoline frequency in price search")
+				}
 				if !isUUID(row.ID) || row.Milli <= 0 || (row.UF != "" && !isUF(row.UF)) {
 					return fmt.Errorf("portalcheck: invalid price search row")
 				}

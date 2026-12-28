@@ -414,6 +414,8 @@
     "station.noObservation": "Sem preço ANP nesta pesquisa.",
     "station.noObservationDetail": "O posto pode não ter sido amostrado ou pode não ter uma observação válida no período. A ausência não significa preço zero.",
     "station.spot": "À vista",
+    "data.frequency": "Gasolina comum por posto, semanas pelo menos 1% abaixo da mediana (CSV)",
+    "explorer.frequency": "Gasolina comum pelo menos 1% abaixo da mediana em {count} de 5 semanas",
     "frequency.title": "Gasolina comum pelo menos 1% abaixo da mediana",
     "frequency.count": "{count} de 5 semanas",
     "frequency.description": "A cada semana, comparamos o preço por litro deste posto com a mediana dos postos pesquisados na cidade.",

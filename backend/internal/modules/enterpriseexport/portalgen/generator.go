@@ -297,7 +297,7 @@ type municipalityPage struct {
 	Detour *moduleLink
 	pageBase
 	NoData        bool
-	Stations      []moduleLink
+	Stations      []cityStationLink
 	StationsTotal int
 	Code          string
 	Name          string
@@ -444,6 +444,7 @@ type generator struct {
 	// Station index and city pages, prepared before any page is written.
 	entries         []stationEntry
 	pricesByStation map[string][]enterpriseexport.Price
+	frequencies     map[string]*gasolineFrequency
 	cities          map[string]*cityInfo
 	observed        map[string][]observation
 	// Page-wide publication facts.
@@ -526,6 +527,7 @@ func Generate(opts Options) (Result, error) {
 	g.tmpl, err = template.New("portal").Funcs(template.FuncMap{
 		"brl": brl, "brlPtr": brlPtr, "dateBR": dateBR,
 		"msg":              portalLocale.text,
+		"frequencyLabel":   func(r *gasolineFrequency) string { return r.label(g.locales[defaultPortalLocale]) },
 		"stationFrequency": func(r *gasolineFrequency) *gasolineFrequencyView { return r.view(g.locales[defaultPortalLocale]) },
 		"playInvite":       g.playInvite,
 		"tabTitle":         tabTitle,
@@ -634,6 +636,31 @@ func Generate(opts Options) (Result, error) {
 			}
 		}
 	}
+	stateStations, municipalityStations, municipalityState, municipalityName, err := geography(observations)
+	if err != nil {
+		return Result{}, err
+	}
+	g.cityState = municipalityState
+	latestSummaries := summariesFor(projection, latest)
+	g.fuelHubs = planFuelHubs(latestSummaries)
+	g.weeks = surveyWeeks(snapshot.Revisions, projection)
+	g.latest = latest
+	latestRankings := rankingsFor(projection, latest)
+	previous := previousRevision(snapshot.Revisions, latest)
+	previousSummaries := summariesForRevision(projection, previous)
+	g.previous, g.previousSummaries = previous, indexSummaries(previousSummaries)
+	published := publicationLabel(manifest.BuiltAt)
+	period := ""
+	if latest != nil {
+		period = periodLabel(latest.SurveyStart, latest.SurveyEnd)
+		g.periodShort = periodShort(latest.SurveyStart, latest.SurveyEnd)
+		g.surveyDate = dateBR(latest.SurveyEnd)
+		g.dataDate = revisionDataDate(*latest, g.buildDate)
+	}
+	g.period, g.published, g.inputHash = period, published, combinedHash
+	g.observed = obsByStation
+	g.prepareStationIndex(snapshot, stations, revisions, obsByStation)
+	g.frequencies = gasolineFrequencies(g.weeks, stations, g.pricesByStation)
 	// Search files have immutable cache headers, so format changes need a
 	// fresh URL even when the input snapshot has not changed.
 	searchDigest := sha256.Sum256([]byte(manifest.ContentSHA256 + "\x00" + GeneratorRevision))
@@ -664,7 +691,7 @@ func Generate(opts Options) (Result, error) {
 			return Result{}, err
 		}
 	}
-	indexes, searchIdx, err := buildSearchIndexes(listed, observations, fiscalSearchRows(official, stations, true), searchRelease)
+	indexes, searchIdx, err := buildSearchIndexes(listed, observations, fiscalSearchRows(official, stations, true), searchRelease, g.frequencies)
 	if err != nil {
 		return Result{}, err
 	}
@@ -674,30 +701,6 @@ func Generate(opts Options) (Result, error) {
 			return Result{}, err
 		}
 	}
-	stateStations, municipalityStations, municipalityState, municipalityName, err := geography(observations)
-	if err != nil {
-		return Result{}, err
-	}
-	g.cityState = municipalityState
-	latestSummaries := summariesFor(projection, latest)
-	g.fuelHubs = planFuelHubs(latestSummaries)
-	g.weeks = surveyWeeks(snapshot.Revisions, projection)
-	g.latest = latest
-	latestRankings := rankingsFor(projection, latest)
-	previous := previousRevision(snapshot.Revisions, latest)
-	previousSummaries := summariesForRevision(projection, previous)
-	g.previous, g.previousSummaries = previous, indexSummaries(previousSummaries)
-	published := publicationLabel(manifest.BuiltAt)
-	period := ""
-	if latest != nil {
-		period = periodLabel(latest.SurveyStart, latest.SurveyEnd)
-		g.periodShort = periodShort(latest.SurveyStart, latest.SurveyEnd)
-		g.surveyDate = dateBR(latest.SurveyEnd)
-		g.dataDate = revisionDataDate(*latest, g.buildDate)
-	}
-	g.period, g.published, g.inputHash = period, published, combinedHash
-	g.observed = obsByStation
-	g.prepareStationIndex(snapshot, stations, revisions, obsByStation)
 	g.prepareGeography(latestSummaries, municipalityState, municipalityName)
 	g.planFuelAreas(latestSummaries)
 	if g.trends, err = g.loadTrends(manifest); err != nil {
@@ -710,6 +713,10 @@ func Generate(opts Options) (Result, error) {
 		return Result{}, err
 	}
 	release := releaseSlug(manifest.ContentSHA256)
+	if len(g.frequencies) > 0 {
+		// A v1 manifest may already have been cached for this snapshot.
+		release = "v2-" + release
+	}
 	downloadFiles, manifestLink, err := g.writeDownloads(snapshot, latest, stations, observations, latestSummaries, release, period, published, combinedHash)
 	if err != nil {
 		return Result{}, err

@@ -17,6 +17,17 @@ object PublicWebLinks {
     fun station(stationId: String): String? =
         stationId.takeIf { canonicalId.matches(it) }?.let { "$ORIGIN/postos/${it.lowercase(Locale.ROOT)}/" }
 
+    /** B-BR-SHARE-07. A browser destination, separate from the shared canonical link. */
+    fun stationHistory(stationId: String, language: String): String? {
+        val id = stationId.takeIf { canonicalId.matches(it) }?.lowercase(Locale.ROOT) ?: return null
+        val route = when (language) {
+            "en" -> "en/stations"
+            "es" -> "es/estaciones"
+            else -> "postos"
+        }
+        return "$ORIGIN/$route/$id/#anp-history"
+    }
+
     /** `/precos/{uf}/{slug}/`, or null without a known state or a name that yields a slug. */
     fun city(uf: String?, municipality: String?): String? {
         val state = uf?.trim()?.uppercase(Locale.ROOT)?.let(BrazilianState::fromAbbreviation) ?: return null

@@ -324,7 +324,7 @@ func (g *generator) generateMunicipalities(summaries []analytics.Summary, observ
 		if !city.HasData {
 			limit = noDataStationsCap
 		}
-		stationList, total := stationRows(city, g.observed, limit)
+		stationList, total := g.stationRows(city, limit)
 		base.Modules = append(g.cityModules(city),
 			g.fuelStateModule(uf, fuels),
 			g.fuelModule("Preço por combustível no Brasil", fuels),
@@ -506,7 +506,6 @@ func duplicateIndexes(entries []stationEntry, key func(stationEntry) string) []i
 
 func (g *generator) generateStations(snapshot enterpriseexport.Snapshot, stations map[string]enterpriseexport.Station, revisions map[string]enterpriseexport.Revision, official *officialDataset, variants []localizedPortal) error {
 	pricesByStation, observations := g.pricesByStation, g.observed
-	frequencies := gasolineFrequencies(g.weeks, stations, pricesByStation)
 	source := sourceView{}
 	if latest := latestRevision(snapshot.Revisions); latest != nil {
 		source = sourceView{
@@ -608,7 +607,7 @@ func (g *generator) generateStations(snapshot enterpriseexport.Snapshot, station
 		lastMod := entry.facts.LastObserved
 		officialRecords, officialCount := officialStationViews(official, station.StationID, stations)
 		data := stationPage{
-			Frequency: frequencies[station.StationID],
+			Frequency: g.frequencies[station.StationID],
 			pageBase: g.newBase(pageSpec{
 				Route: "/postos/" + station.StationID + "/",
 				Facts: entry.facts.index(),

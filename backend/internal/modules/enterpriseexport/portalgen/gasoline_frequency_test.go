@@ -1,8 +1,11 @@
 package portalgen
 
 import (
+	"encoding/csv"
+	"encoding/json"
 	"fmt"
 	"math"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -139,6 +142,10 @@ func TestGasolineFrequencyPortal(t *testing.T) {
 	if _, err := Generate(Options{SnapshotDir: dir, OutputDir: out, Indexable: true, SiteURL: seoSite, LandingURL: seoSite}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := Verify(out, VerifyOptions{SiteURL: seoSite}); err != nil {
+		t.Fatal(err)
+	}
+	checkFrequencyIntegration(t, out)
 	for _, tc := range []struct{ path, count, median, word string }{
 		{"postos/", "4 de 5", "6,0005", "mediana"}, {"en/stations/", "4 of 5", "6.0005", "median"}, {"es/estaciones/", "4 de 5", "6,0005", "mediana"},
 	} {
@@ -177,5 +184,103 @@ func TestGasolineFrequencyUsesFiveNewestSurveysAndFullCity(t *testing.T) {
 	got := gasolineFrequencies(surveyWeeks(revisions, analytics.Projection{}), stations, prices)[first]
 	if got == nil || got.Weeks[0].Stations != 205 || got.Weeks[0].Price != 5940 || got.Weeks[0].MedianTwice != 14000 || got.Count != 4 {
 		t.Fatalf("truncated sample or stale revision: %+v", got)
+	}
+}
+
+func checkFrequencyIntegration(t *testing.T, out string) {
+	t.Helper()
+	for _, tc := range []struct{ city, station, count, zero string }{
+		{"precos/mt/cuiaba", "postos", "4 de 5", "0 de 5"},
+		{"en/fuel-prices/mt/cuiaba", "en/stations", "4 of 5", "0 of 5"},
+		{"es/precios/mt/cuiaba", "es/estaciones", "4 de 5", "0 de 5"},
+		{"precos/gasolina-comum/mt/cuiaba", "postos", "4 de 5", "0 de 5"},
+	} {
+		body := readPortal(t, out, tc.city+"/index.html")
+		if !strings.Contains(body, tc.count) || !strings.Contains(body, tc.zero) ||
+			!strings.Contains(body, "/"+tc.station+"/"+ppID(1)+"/#anp-history") {
+			t.Errorf("missing frequency or target on %s", tc.city)
+		}
+		station := readPortal(t, out, tc.station+"/"+ppID(1)+"/index.html")
+		if strings.Count(station, `id="anp-history"`) != 1 {
+			t.Errorf("expected one history target on %s", tc.station)
+		}
+	}
+	for _, path := range []string{"dados", "en/data", "es/datos"} {
+		if !strings.Contains(readPortal(t, out, path+"/index.html"), "/dados/v2-frequency/gasolina-frequencia.csv") {
+			t.Errorf("missing download on %s", path)
+		}
+	}
+	var prices struct {
+		Rows []struct {
+			ID  string `json:"i"`
+			Low *int   `json:"lowWeeks"`
+		} `json:"rows"`
+	}
+	readIndexJSON(t, out, "precos/GASOLINE_REGULAR.json", &prices)
+	want := map[string]int{ppID(1): 4, ppID(2): 5, ppID(6): 0}
+	for _, row := range prices.Rows {
+		if n, found := want[row.ID]; found {
+			if row.Low == nil || *row.Low != n {
+				t.Errorf("price search disagrees for %s", row.ID)
+			}
+			delete(want, row.ID)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatal("missing price rows")
+	}
+	var manifest downloadManifest
+	if err := json.Unmarshal([]byte(readPortal(t, out, "dados/v2-frequency/manifest.json")), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Schema != "abastevo-downloads-v2" || len(manifest.Files) != 4 ||
+		manifest.Files[3].Name != "gasolina-frequencia.csv" || manifest.Files[3].Rows != 6 {
+		t.Fatalf("missing versioned export: %s, %d files", manifest.Schema, len(manifest.Files))
+	}
+	body := readPortal(t, out, "dados/v2-frequency/gasolina-frequencia.csv")
+	rows, err := csv.NewReader(strings.NewReader(body)).ReadAll()
+	if err != nil || len(rows) != 7 {
+		t.Fatalf("invalid frequency csv: %d rows, %v", len(rows), err)
+	}
+	first := []string{ppID(1), ppCuiaba, ppID(900), "2026-09-13", "2026-10-17", "5", "4", "https://example.test/anp.xlsx", "sha256:example"}
+	if !slices.Equal(rows[1], first) || rows[2][6] != "5" || rows[6][6] != "0" {
+		t.Errorf("export disagrees with the station page: %v %v %v", rows[1], rows[2], rows[6])
+	}
+
+	const base = "dados/v2-frequency/"
+	files := map[string]FileDigest{base + "manifest.json": {}}
+	for _, v := range manifest.Files {
+		files[base+v.Name] = FileDigest{Bytes: v.Bytes, SHA256: v.SHA256}
+	}
+	if err := checkDownloadArtifacts(out, files); err != nil {
+		t.Fatal(err)
+	}
+	for name, change := range map[string]func(*downloadManifest){
+		"schema":  func(m *downloadManifest) { m.Schema = DownloadsSchema },
+		"missing": func(m *downloadManifest) { m.Files = m.Files[:3] },
+		"hash":    func(m *downloadManifest) { m.Files[3].SHA256 = "incorrect" },
+		"rows":    func(m *downloadManifest) { m.Files[3].Rows++ },
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := manifest
+			m.Files = slices.Clone(manifest.Files)
+			change(&m)
+			writeJSON(t, filepath.Join(out, base+"manifest.json"), m)
+			if err := checkDownloadArtifacts(out, files); err == nil {
+				t.Fatal("invalid manifest accepted")
+			}
+		})
+	}
+	for _, bad := range []string{
+		strings.Replace(body, "station_id,", "unknown,", 1),
+		strings.Replace(body, ",5,4,", ",5,6,", 1),
+		strings.Replace(body, ",5,4,", ",4,4,", 1),
+	} {
+		if err := os.WriteFile(filepath.Join(out, base+frequencyFile), []byte(bad), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := checkDownloadCSV(out, base+frequencyFile, manifest.Files[3]); err == nil {
+			t.Fatal("invalid count or header accepted")
+		}
 	}
 }

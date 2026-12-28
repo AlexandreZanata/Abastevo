@@ -1,13 +1,20 @@
 package com.anpfuel.app.ui.stations
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -21,6 +28,7 @@ import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.data.remote.ranking.StationComparisonClient
 import com.anpfuel.domain.comparison.ComparisonState
 import com.anpfuel.domain.comparison.StationComparison
+import com.anpfuel.domain.share.PublicWebLinks
 import com.anpfuel.domain.valueobject.FuelProduct
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.math.BigDecimal
@@ -34,6 +42,8 @@ internal class StationComparisonViewModel @Inject constructor(private val client
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StationComparisonButton(id: String, fuel: FuelProduct, uf: String?) {
+    val language = LocalConfiguration.current.locales[0].language
+    stationHistoryLink(id, fuel, language)?.let { url -> StationHistoryButton(url) }
     var shown by remember { mutableStateOf(false) }
     OutlinedButton(onClick = { shown = true }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.anp_comparison_compare))
@@ -47,6 +57,37 @@ internal fun StationComparisonButton(id: String, fuel: FuelProduct, uf: String?)
     }
     ModalBottomSheet(onDismissRequest = { shown = false }) {
         StationComparisonContent(state, fuel) { attempt++ }
+    }
+}
+
+internal fun stationHistoryLink(id: String, fuel: FuelProduct, language: String): String? =
+    if (fuel == FuelProduct.GASOLINE_REGULAR) PublicWebLinks.stationHistory(id, language) else null
+
+// Resolve a browser, since the app also handles verified /postos/ links.
+internal fun openStationHistory(launchBrowser: () -> Unit): Boolean = try {
+    launchBrowser()
+    true
+} catch (_: ActivityNotFoundException) {
+    false
+} catch (_: SecurityException) {
+    false
+}
+
+@Composable
+private fun StationHistoryButton(url: String) {
+    val context = LocalContext.current
+    var showLink by remember(url) { mutableStateOf(false) }
+    OutlinedButton(
+        onClick = {
+            showLink = !openStationHistory {
+                val browser = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply { selector = browser })
+            }
+        },
+        modifier = Modifier.fillMaxWidth().testTag("station_anp_history"),
+    ) { Text(stringResource(R.string.anp_history_web)) }
+    if (showLink) {
+        SelectionContainer { Text(stringResource(R.string.anp_history_copy, url)) }
     }
 }
 

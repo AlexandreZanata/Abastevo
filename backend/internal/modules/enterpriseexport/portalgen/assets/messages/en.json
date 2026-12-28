@@ -414,6 +414,8 @@
     "station.noObservation": "No ANP price in this survey.",
     "station.noObservationDetail": "The survey may have left out the station or found no valid observation for this period. A gap does not mean the price was zero.",
     "station.spot": "Payment in full",
+    "data.frequency": "Regular gasoline by station, weeks at least 1% below the median (CSV)",
+    "explorer.frequency": "Regular gasoline at least 1% below the median in {count} of 5 weeks",
     "frequency.title": "Regular gasoline at least 1% below the median",
     "frequency.count": "{count} of 5 weeks",
     "frequency.description": "Each week we compare the price per litre at this station with the median of the stations surveyed in the city.",

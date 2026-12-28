@@ -21,7 +21,7 @@ func (p localizedPortal) explorer(page precosPage) *localizedExplorer {
 	copy := map[string]string{}
 	for _, key := range []string{
 		"loading", "empty", "unavailable", "results", "country", "area", "ascending", "descending",
-		"limit", "state", "city", "remove", "station", "stations",
+		"limit", "state", "city", "remove", "station", "stations", "frequency",
 	} {
 		copy[key] = p.catalog.Messages["explorer."+key]
 	}
@@ -177,7 +177,17 @@ func (p localizedPortal) addCity(data *localizedPage, page municipalityPage) {
 	for _, station := range page.Stations {
 		link := p.localizedLink(station.Label, station.Href)
 		if station.Note != "" {
-			link.Note += " · " + station.Note
+			if link.Note != "" {
+				link.Note += " · "
+			}
+			link.Note += station.Note
+		}
+		if station.Frequency != nil {
+			if link.Note != "" {
+				link.Note += " · "
+			}
+			link.Note += station.Frequency.label(p.portalLocale)
+			link.Href += "#anp-history"
 		}
 		data.appendModule(stationHeader, link)
 	}
