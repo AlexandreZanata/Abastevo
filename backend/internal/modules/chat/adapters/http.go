@@ -40,6 +40,7 @@ type Config struct {
 type server struct {
 	Config
 	registry         domain.Registry
+	listed           []domain.Client
 	ledger           *app.Service
 	probe            sync.Mutex
 	mu               sync.Mutex
@@ -55,7 +56,7 @@ func New(c Config) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(503) })
 	}
 	c.Digests = nil
-	return &server{Config: c, registry: registry, ledger: app.New(time.Now, c.Accounts.Live), challenges: map[string]challenge{}, slots: make(chan struct{}, 8)}
+	return &server{Config: c, registry: registry, listed: domain.ListedClients(c.Clients), ledger: app.New(time.Now, c.Accounts.Live), challenges: map[string]challenge{}, slots: make(chan struct{}, 8)}
 }
 
 func write(w http.ResponseWriter, status int, v any) {

@@ -23,9 +23,9 @@ dynamic registration, refresh token, cookies or third-party access tokens.
    both scopes so SDKs can offer the optional permission. Read-only consent
    is the default even if both were requested. Check the actual token scope.
 2. Generate a fresh unguessable state and PKCE verifier for this attempt.
-   Navigate to `GET /authorize` with exactly the following unique,
-   URL-encoded fields. The callback must match a configured URI byte for
-   byte, including the path. HTTPS is required except for a fixed HTTP port
+   Navigate to `GET /authorize` with the following unique, URL-encoded
+   fields. All are required except the language hint. The callback must
+   match a configured URI byte for byte, including the path. HTTPS is required except for a fixed HTTP port
    on localhost or 127.0.0.1 in a local test. No query or fragment.
    Register at most 32 clients per instance. IDs and callbacks must be
    unique. Use canonical hostnames and literal paths without wildcards,
@@ -40,6 +40,7 @@ dynamic registration, refresh token, cookies or third-party access tokens.
 | `resource` | Absolute MCP URL |
 | `scope` | `prices.read` or `prices.read budget.prepare` |
 | `code_challenge_method`, `code_challenge` | `S256` and the unpadded base64url SHA-256 of the verifier |
+| `ui_locales` (optional) | One display preference of up to 256 bytes. Separate language tags with one ASCII space. Each tag starts with 2–8 ASCII letters, optionally followed by hyphen-separated subtags of 1–8 ASCII letters or digits. Discarded before consent. |
 
 3. Invalid input fails locally with HTTP 400. On the registered callback,
    compare both `state` and `iss` before handling `code` or `error=access_denied`.
@@ -176,7 +177,7 @@ Proof failure returns 401 and consumed or unavailable decisions return 409.
 | `login` | `account_key` | Session expiry `expires` |
 | `preview` | Original authorization query `request` without question mark | `client`, `scope`, single-use preview `id` |
 | `allow`, `deny` | Preview `id`, optional boolean `prepare` | Validated `redirect` |
-| `list` | None | Registered `clients` and the owner's `connections` with any pending snapshot |
+| `list` | None | Listed `clients` only (exclude registrations with `unlisted: true`) and the owner's `connections` with any pending snapshot |
 | `revoke` | Connection `id` | Empty object |
 | `confirm`, `reject` | Pending `id` | Semicolon-separated `csv` on confirmation only, otherwise an empty object |
 | `logout` | None | Empty object |

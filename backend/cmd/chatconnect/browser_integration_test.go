@@ -44,7 +44,7 @@ func TestBrowser(t *testing.T) {
 		secret := rand.Text() + rand.Text()
 		sum := sha256.Sum256([]byte(secret))
 		private = append(private, secret)
-		clients = append(clients, domain.Client{ID: method, Name: method, Redirect: "https://client.invalid/" + method, Method: method})
+		clients = append(clients, domain.Client{ID: method, Name: method, Redirect: "https://client.invalid/" + method, Method: method, Unlisted: method == domain.SecretPost})
 		digests = append(digests, domain.ClientDigest{ID: method, SHA256: hex.EncodeToString(sum[:])})
 	}
 	public, _ := json.Marshal(map[string]any{"clients": clients})
