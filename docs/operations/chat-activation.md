@@ -17,6 +17,15 @@
   primary receipt, registers exact clients, validates the private service and
   only then enables the external origin. Verify each provider separately.
   Disabling the edge and stopping the single process invalidates grants.
+- **B-BR-CHAT-OPS-03.** After rollout, the API and connector must match the
+  agent's verified release. Both hosts must agree on the revision and OAuth
+  profile. Only the writable primary may have a live connector pod. The
+  verifier may inspect Secret references and must never request Secret
+  contents or disclose client data.
+- **BUC-CHAT-OPS-02.** After both roles have settled, the operator checks
+  each host against the intended revision, role and authentication methods.
+  A missing check, unexpected response or transition during the check
+  requires investigation. Verification never changes or restarts a workload.
 
 ## Operator checklist
 
@@ -78,6 +87,57 @@ on the basis of an SDK test.
    action, pending budget review in the portal, revocation and rejection of
    the old grant. Keep a separate result per provider. Do not infer that an
    application was enrolled from discovery or its name in a registry.
+
+## Manual post-deploy verification
+
+After the separate connector rollout, run [verify.py](../../infra/deploy/chat/verify.py)
+on **each** host. Use the 40-character merge SHA from the signed release and
+the expected role from the operator checklist. Choose the profile from the
+approved registration plan before checking discovery. All four profiles
+include public clients. The order follows [Registry.Methods](../../backend/internal/modules/chat/domain/registry.go).
+
+| Profile | Required methods for both token exchange and revocation, in order |
+| --- | --- |
+| `public` | `none` |
+| `post` | `none`, `client_secret_post` |
+| `basic` | `none`, `client_secret_basic` |
+| `both` | `none`, `client_secret_basic`, `client_secret_post` |
+
+For the current production profile use `post` on both hosts. Run the matching
+command on each host from the release checkout, with `REVISION` set to the
+same approved SHA. The host needs Python 3, k3s, curl, the origin certificate
+and the local agent receipts.
+
+```sh
+# Writable primary
+python3 -B infra/deploy/chat/verify.py "$REVISION" primary post
+# Standby
+python3 -B infra/deploy/chat/verify.py "$REVISION" standby post
+```
+
+The single-file verifier can also read its source from standard input with
+`python3 -B - "$REVISION" "$ROLE" post < infra/deploy/chat/verify.py`.
+It checks the agent's plan and deployment receipts, the PostgreSQL role,
+the image references, readiness, live pod counts and the declared network
+policy. The API needs one ready pod on each host. The connector needs one
+on the primary and zero on the standby. The standby HTTPS check reaches
+the primary through the existing peer route.
+
+Origin checks use loopback HTTPS with the expected host, certificate and
+exact paths, without query parameters or redirects. The only POST is an
+anonymous MCP initialization. It must return 401 with the protected
+resource challenge. No tool runs or user sign-ins are required.
+
+Require exit status 0 and a single JSON record with `result` equal to `OK`
+on each host. A failure reports only the failing stage. Investigate the
+release or configuration before repeating. Do not restart the connector
+to clear a verification failure. Matching discovery methods cannot prove
+individual client registration or parity of private settings. Keep the
+separate operator checks for those, signature verification, the CDN and
+end-to-end provider consent.
+
+Run `python3 -B infra/deploy/chat/test_verify.py` locally for the synthetic
+verification suite. It replaces all host, database and HTTPS calls.
 
 ## Failure, promotion and rollback
 

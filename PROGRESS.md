@@ -1,13 +1,16 @@
 # Current delivery
 
-- **INTEGRATION_PENDING** in [PR #386](https://github.com/AlexandreZanata/Abastevo/pull/386) on dev based on `575a8b7b8`. A hosted ChatGPT
-  authorization sent an additional language preference. The [connector
-  contract](docs/product/chat-connect.md#hosted-authorization-language-preference)
-  now accepts the bounded hint. Individual confidential clients can be
-  omitted from shared setup while retaining full callback review during
-  consent. Domain regression, local Chromium, SDK,
-  PostGIS and race tests passed. Verify the signed deployment and repeat
-  hosted authorization after the protected merge.
+- **INTEGRATION_PENDING** on dev from `244b2f1a9`. Isolated
+  [empty-store recovery](docs/operations/recovery.md#empty-helpdesk-storage)
+  retires absent files before post-data. The
+  [connector check](docs/operations/chat-activation.md#manual-post-deploy-verification)
+  compares each host with the intended signed revision and role. Verify both
+  after the protected merge. Live consent remains a separate acceptance step.
+- **INTEGRATED** in [PR #386](https://github.com/AlexandreZanata/Abastevo/pull/386)
+  at `244b2f1a9`. Both origins passed the signed deployment checks.
+  A hosted ChatGPT request with a bounded language hint reached account
+  sign-in. Individual confidential registrations stay out of shared setup.
+  [Connection contract](docs/product/chat-connect.md#hosted-authorization-language-preference).
 - **INTEGRATED** in [PR #384](https://github.com/AlexandreZanata/Abastevo/pull/384)
   at `575a8b7b8`. [Help reports](docs/operations/backup.md#before-turning-help-reports-on),
   [connector](docs/operations/chat-activation.md) and enforcement health
