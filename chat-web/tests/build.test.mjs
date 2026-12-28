@@ -9,6 +9,20 @@ test('the consent surface is local and uses the shared portal kit', () => {
   assert.doesNotMatch(read('assets/app.js'), /innerHTML|localStorage|sessionStorage|indexedDB|console\./);
 });
 
+test('the owner can read the external chat notice before login and consent', () => {
+  const html = read('index.html');
+  for (const [id, action] of [['login', 'id="key"'], ['consent', 'id="allow"']]) {
+    const section = html.split('<section id="' + id + '"')[1].split('</section>')[0];
+    const before = section.split(action)[0];
+    assert.match(before, /<a href="https:\/\/abastevo\.com\.br\/privacidade\/#conexao-chat" target="_blank" rel="noopener noreferrer">[^<]+nova aba\)<\/a>/);
+  }
+  const consent = html.split('<section id="consent"')[1].split('id="allow"')[0];
+  assert.match(consent, /até 10 minutos/);
+  assert.match(consent, /id="receipt-hint" hidden>[^<]+litros[^<]+estimativa[^<]+confirmou ou recusou/);
+  assert.match(consent, /revogar.*Conexões/);
+  assert.match(consent, /não apaga.*conversa.*provedor.*arquivos/);
+});
+
 test('setup exposes copyable public fields and an accessible way to retry listing', () => {
   const html = read('index.html');
   for (const marker of ['id="copy-server"', 'id="retry"', 'id="summary"', 'id="session-until"', 'id="copy-example"']) {

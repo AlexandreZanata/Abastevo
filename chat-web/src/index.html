@@ -21,7 +21,8 @@
     <section id="login">
       <span class="eyebrow">Assistentes de IA</span>
       <h1 tabindex="-1">Conecte seu chat</h1>
-      <p>Use sua conta Abastevo para consultar preços da ANP e revisar orçamentos de combustível.</p>
+      <p>Entre para revisar o pedido do chat ou gerenciar suas conexões. Entrar não autoriza o chat.</p>
+      <p><a href="https://abastevo.com.br/privacidade/#conexao-chat" target="_blank" rel="noopener noreferrer">Como seus dados são usados (nova aba)</a></p>
       <form id="signin" autocomplete="off">
         <label for="key">Chave da conta Abastevo</label>
         <input id="key" type="password" required maxlength="64" autocomplete="off" aria-describedby="hint" spellcheck="false">
@@ -36,10 +37,11 @@
       <p>Confira quem receberá a autorização. Continue apenas se você iniciou este pedido.</p>
       <p id="destination"></p>
       <h2>Permissões por até 10 minutos</h2>
-      <p>Consultar o preço médio semanal da ANP por estado e combustível.</p>
+      <p>O chat pode consultar a média semanal da ANP por estado e combustível. Não recebe sua chave, seu perfil, dados de empresas nem arquivos.</p>
       <label id="optional" hidden><input id="permit" type="checkbox"> Permitir também que o chat prepare orçamentos para minha revisão.</label>
-      <p id="receipt-hint" hidden>Com a permissão adicional, o chat também pode consultar se você confirmou ou recusou cada pedido desta conexão.</p>
-      <p>O chat não acessa seu perfil, empresas ou arquivos. Só você pode confirmar o download no painel.</p>
+      <p id="receipt-hint" hidden>Com essa permissão, o chat envia os litros por mês, recebe a estimativa e pode consultar se você confirmou ou recusou o pedido. Só você pode baixar o CSV no painel.</p>
+      <p>Você pode revogar o acesso em Conexões. Isso não apaga a conversa no provedor nem os arquivos que você baixou.</p>
+      <p><a href="https://abastevo.com.br/privacidade/#conexao-chat" target="_blank" rel="noopener noreferrer">Privacidade da conexão (nova aba)</a></p>
       <div class="actions"><button id="allow">Autorizar</button><button class="secondary" id="deny">Recusar</button></div>
     </section>
     <section id="connections" hidden>
