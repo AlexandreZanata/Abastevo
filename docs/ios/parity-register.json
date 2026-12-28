@@ -413,9 +413,9 @@
       ],
       "acceptance": "Câmera real, recusa, OCR, sanitização e falha de envio.",
       "reviewed": {
-        "change": "550aef0a5012",
+        "change": "2d8a748de4ee",
         "as": "pending",
-        "why": "The no-station-nearby notice is a tinted card with a title and a line of help"
+        "why": "Invalidate automatic and unassigned prices and reset confirmation before opening a crop or rereading a private photo. Preserve edits, removals and warnings on timeout, stale callbacks and missing files. Keep the no-station-nearby notice as a tinted card with a title and a line of help."
       }
     },
     "my-contributions": {
@@ -1686,7 +1686,7 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "c884520e86e2",
+        "change": "67a676549aa5",
         "as": "pending",
         "why": "Match split and overlapping fuel grades, stacked captions, exact prices including raised thousandths and conditional warnings. Replicate bounded image retries and corroborated LED displays while keeping uncertain suggestions for human review. Run equivalent generated board controls on iOS."
       }

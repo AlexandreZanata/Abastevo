@@ -825,6 +825,115 @@ class CaptureOcrViewModelTest {
         assertFalse(saved.keys().any { it.contains("frame", ignoreCase = true) }, "geometry is never persisted")
     }
 
+    @Test fun `expired crop cannot reuse original automatic prices or confirmation`() = runTest(dispatcher) {
+        val saved = SavedStateHandle()
+        val pixels = object : ImagePriceOcr {
+            override suspend fun recognize(bytes: ByteArray): FuelBoardOcr.Result {
+                if (bytes[0].toInt() == 2) kotlinx.coroutines.awaitCancellation()
+                return FuelBoardOcr.Result(
+                    listOf(FuelBoardOcr.Row(FuelProduct.DIESEL_S10, 6190)),
+                    conditional = true, unresolved = true, orphans = listOf(4390L),
+                )
+            }
+        }
+        val vm = viewModel(true, true, pixels = pixels, saved = saved)
+        vm.preparePhoto(byteArrayOf(1), "image/jpeg")
+        vm.processing.first { !it }
+        vm.setFuelAmount(FuelProduct.GASOLINE_REGULAR, "6,70")
+        vm.removeFuel(FuelProduct.ETHANOL)
+        vm.confirmDefaultPrice(true)
+        assertTrue(vm.defaultPriceConfirmed.value)
+        assertEquals("6,190", vm.fuelAmounts.value[FuelProduct.DIESEL_S10])
+        assertEquals(listOf("4,390"), vm.unassignedAmounts.value)
+        vm.replacePhoto(byteArrayOf(2), "image/jpeg")
+        vm.processing.first { !it }
+        assertEquals("ocr.unavailable", vm.photoRefused.value)
+        assertFalse(vm.defaultPriceConfirmed.value)
+        for (draft in listOf(vm, viewModel(true, true, saved = saved))) {
+            assertEquals(mapOf(FuelProduct.GASOLINE_REGULAR to "6,70"), draft.fuelAmounts.value)
+            assertTrue(draft.unassignedAmounts.value.isEmpty())
+            assertTrue(draft.conditional.value)
+            assertTrue(FuelProduct.ETHANOL in draft.removedFuels.value)
+        }
+        vm.reanalyzeOriginal(byteArrayOf(1), "image/jpeg")
+        vm.processing.first { !it }
+        assertNull(vm.photoRefused.value)
+        assertEquals("6,190", vm.fuelAmounts.value[FuelProduct.DIESEL_S10])
+        assertFalse(vm.defaultPriceConfirmed.value)
+    }
+
+    @Test fun `failed reanalysis never restores old suggestions from a saved draft`() = runTest(dispatcher) {
+        val saved = SavedStateHandle(mapOf(
+            "conditional" to true,
+            "amount.ETHANOL" to "4,190",
+            "unassigned" to arrayListOf("5,790"),
+        ))
+        val pixels = object : ImagePriceOcr {
+            override suspend fun recognize(bytes: ByteArray): FuelBoardOcr.Result = error("unavailable")
+        }
+        val vm = viewModel(true, true, pixels = pixels, saved = saved)
+        vm.reanalyzeOriginal(byteArrayOf(1), "image/jpeg")
+        val during = viewModel(true, true, saved = saved)
+        assertTrue(during.fuelAmounts.value.isEmpty())
+        assertTrue(during.unassignedAmounts.value.isEmpty())
+        vm.confirmDefaultPrice(true)
+        vm.processing.first { !it }
+        assertEquals("ocr.unavailable", vm.photoRefused.value)
+        assertTrue(vm.conditional.value)
+        assertFalse(vm.defaultPriceConfirmed.value)
+        assertTrue(vm.fuelAmounts.value.isEmpty())
+        assertTrue(vm.unassignedAmounts.value.isEmpty())
+    }
+
+    @Test fun `unreadable original invalidates the old attachment before disk access`() = runTest(dispatcher) {
+        for (missing in listOf(true, false)) {
+            val saved = SavedStateHandle(mapOf(
+                "conditional" to true, "reviewUri" to "original", "photoId" to "old",
+                "amount.ETHANOL" to "4,190", "capturedAt" to 9876L,
+            ))
+            val vm = viewModel(true, true, saved = saved)
+            vm.confirmDefaultPrice(true)
+            var reads = 0
+            vm.rereadOriginal("stale") { reads++; null }
+            assertTrue(vm.defaultPriceConfirmed.value)
+            assertEquals("old", vm.photoId.value)
+            vm.rereadOriginal("original") { capturedAt ->
+                assertEquals(9876L, capturedAt)
+                reads++
+                if (missing) null else throw java.io.IOException("unavailable")
+            }
+            assertTrue(vm.processing.value)
+            assertFalse(vm.defaultPriceConfirmed.value)
+            assertTrue(vm.fuelAmounts.value.isEmpty())
+            assertNull(vm.photoId.value)
+            vm.processing.first { !it }
+            assertEquals(1, reads)
+            assertEquals("ocr.unavailable", vm.photoRefused.value)
+            assertNull(vm.photoId.value)
+            assertTrue(vm.conditional.value)
+        }
+    }
+
+    @Test fun `a late original file never replaces another review`() = runTest(dispatcher) {
+        val vm = viewModel(true, true)
+        vm.rememberReviewUri("original")
+        val loading = CompletableDeferred<Unit>()
+        val bytes = CompletableDeferred<ByteArray>()
+        vm.rereadOriginal("original") {
+            loading.complete(Unit)
+            bytes.await()
+        }
+        loading.await()
+        vm.rememberReviewUri("replacement")
+        bytes.complete(byteArrayOf(1))
+        vm.processing.first { !it }
+        assertNull(vm.photoId.value)
+        assertNull(vm.photoRefused.value)
+        vm.rereadOriginal("replacement") { byteArrayOf(2) }
+        vm.processing.first { !it }
+        assertEquals("photo-1", vm.photoId.value)
+    }
+
     @Test fun `cancelled late OCR cannot restore rows or enqueue`() = runTest(dispatcher) {
         val delayed = CompletableDeferred<FuelBoardOcr.Result>()
         val pixels = object : ImagePriceOcr { override suspend fun recognize(bytes: ByteArray) = delayed.await() }

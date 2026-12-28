@@ -126,6 +126,10 @@ class OfflineManualOcrDeviceTest {
             val saved = SavedStateHandle(mapOf("capturedAt" to System.currentTimeMillis(), "reviewUri" to photo.toString()))
             val vm = compose.runOnIdle { review(context, saved, noModel) }
             cleanup = vm
+            val files = PrivateCaptureFiles(context)
+            fun readOriginal() {
+                vm.rereadOriginal(photo.toString()) { capturedAt -> files.read(photo, capturedAt) }
+            }
             var submitClicks = 0
             compose.setContent {
                 AnpFuelTheme(dynamicColor = false) {
@@ -146,7 +150,7 @@ class OfflineManualOcrDeviceTest {
                                 conditional = false, onAmount = vm::setFuelAmount, onRemoveFuel = vm::removeFuel,
                                 onAddFuel = vm::addFuel, onAssignUnassigned = vm::assignUnassigned,
                                 onDismissUnassigned = vm::dismissUnassigned,
-                                onReanalyze = { vm.reanalyzeOriginal(jpeg, "image/jpeg") },
+                                onReanalyze = ::readOriginal,
                                 onRetake = {}, onCrop = {},
                             )
                         }
@@ -161,7 +165,9 @@ class OfflineManualOcrDeviceTest {
             }
 
             fun retry(attempt: Int) {
-                compose.runOnIdle { vm.reanalyzeOriginal(jpeg, "image/jpeg") }
+                compose.runOnIdle {
+                    if (attempt == 1) vm.reanalyzeOriginal(jpeg, "image/jpeg") else readOriginal()
+                }
                 compose.waitUntil(20_000) { calls.get() == attempt && !vm.processing.value }
                 compose.runOnIdle {
                     assertEquals("synthetic-$attempt", vm.photoId.value)
@@ -191,6 +197,18 @@ class OfflineManualOcrDeviceTest {
             compose.runOnIdle {
                 assertEquals(1, submitClicks)
                 assertNull(vm.submit.value)
+            }
+            // A missing private file invalidates the attachment but keeps the contributor's edit.
+            assertTrue(file.delete())
+            compose.runOnIdle { readOriginal() }
+            compose.waitUntil(20_000) { !vm.processing.value }
+            compose.onNodeWithTag("send-prices").assertIsNotEnabled()
+            compose.runOnIdle {
+                assertEquals(2, calls.get())
+                assertNull(vm.photoId.value)
+                assertEquals("ocr.unavailable", vm.photoRefused.value)
+                assertEquals("4,39", vm.fuelAmounts.value[FuelProduct.ETHANOL])
+                assertEquals(1, submitClicks)
             }
         } finally {
             cleanup?.viewModelScope?.cancel()

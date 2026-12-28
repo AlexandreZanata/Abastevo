@@ -355,9 +355,8 @@ fun CaptureScreen(
                             onAssignUnassigned = viewModel::assignUnassigned,
                             onDismissUnassigned = viewModel::dismissUnassigned,
                             onReanalyze = {
-                                scope.launch {
-                                    val bytes = withContext(Dispatchers.IO) { files.read(reviewPhotoUri, viewModel.originalCapturedAtMillis) }
-                                    if (bytes != null) viewModel.reanalyzeOriginal(bytes, "image/jpeg")
+                                viewModel.rereadOriginal(reviewPhotoUri.toString()) { capturedAt ->
+                                    files.read(reviewPhotoUri, capturedAt)
                                 }
                             },
                             onCrop = { bytes -> viewModel.replacePhoto(bytes, "image/jpeg") },

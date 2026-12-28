@@ -13,6 +13,15 @@ brands need the word "gasolina". Bare diesel follows the existing S500 review
 convention. A nearby S10 or S500 suffix can qualify a split diesel heading. A
 conflicting price or unsupported specification requires manual choice.
 
+B-BR-PC02-RETRY / BUC-PC02-RETRY. Before processing a new crop or reverting
+to the original, invalidate previous automatic rows, unassigned prices and
+the previous confirmation, including saved suggestions. If the reader fails,
+times out or the draft is restored mid-read, retain edits, removals and payment
+warnings. Only the current successful reading may add automatic prices. Require
+fresh confirmation for a conditional price after processing ends. Begin
+this transition before loading the original file. A missing file, an I/O
+error or a stale review URI cannot provide a new price or attachment.
+
 Misspelled fuel words ("Gcsoling", "podiuri") are restored before any geometry
 is read, against a closed vocabulary of board words. The accepted distance is
 calibrated on real readings so that ordinary words stay as they are. "Aditivado"
