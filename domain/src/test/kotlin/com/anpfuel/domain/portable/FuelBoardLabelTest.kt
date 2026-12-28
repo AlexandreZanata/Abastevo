@@ -27,6 +27,25 @@ class FuelBoardLabelTest {
         }
     }
 
+    @Test fun oneDamagedLetterInLongPaymentTermsOnlyRaisesAReviewWarning() {
+        val priced = listOf(box("GASOLINA 5,731", 10, 100, 260))
+        val original = FuelBoardOcr.associate(priced)
+        assertFalse(original.conditional)
+        for (term in listOf("PROMOCAO", "DESCONTO", "DESCONTOS", "CASHBACK", "DINHEIRO", "FIDELIDADE")) {
+            for (index in term.indices) {
+                val damaged = term.replaceRange(index, index + 1, "X")
+                val warned = FuelBoardOcr.associate(priced + box("(${damaged})", 50))
+                assertEquals(original.copy(conditional = true), warned, damaged)
+                assertTrue(FuelBoardOcr.reconcile(listOf(original, warned, original)).conditional)
+            }
+        }
+        assertTrue(FuelBoardOcr.associate(priced + box("Na promuçÃo!", 0)).conditional)
+        for (word in listOf("PAX", "VISÃO", "PISTA", "CREDITA", "PROMOC", "PRXMXCAO", "XPRXMOCAO",
+            "PR7MOCAO", "PRXMOCAO8", "PROMOCIONAL", "FIDELIDADES", "DINHEIR", "ADITIVADA")) {
+            assertEquals(original, FuelBoardOcr.associate(priced + box(word, 0)), word)
+        }
+    }
+
     @Test fun splitWordsPreserveDecimalPrecisionAndPaymentWarnings() {
         val result = FuelBoardOcr.associate(listOf(
             box("PIX", 0, 0), box("GASO LINA 6,07", 0, 70, 218),

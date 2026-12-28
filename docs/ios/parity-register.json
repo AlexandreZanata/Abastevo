@@ -1686,9 +1686,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "d244db3af104",
+        "change": "616434374191",
         "as": "pending",
-        "why": "Recover spaced and fragmented fuel names, preserve diesel grades and payment warnings, and retry repeatedly unlabelled prices with a bounded closer crop. Check icon columns and ambiguous rows on the iPhone reader."
+        "why": "Match tilted headings and payment warnings, verify seven-segment displays, restore contrast on faded price cards and retry clipped or narrow captions. Keep unreadable digits, incomplete grades and competing offers for review."
       }
     },
     "rules-community": {
@@ -3707,6 +3707,13 @@
       "what": "Recover spaced and fragmented fuel names, preserve diesel grades and payment warnings, and retry repeatedly unlabelled prices with a bounded closer crop. Check icon columns and ambiguous rows on the iPhone reader.",
       "risk": "high",
       "since": "b1c9704ad"
+    },
+    {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "Match tilted headings and payment warnings, verify seven-segment displays, restore contrast on faded price cards and retry clipped or narrow captions. Keep unreadable digits, incomplete grades and competing offers for review.",
+      "risk": "high",
+      "since": "63eecc8a4"
     },
     {
       "unit": "rules-community",

@@ -33,10 +33,19 @@ requirements for a brand to identify a product. Spacing in payment and
 promotion terms must retain the warning, and a label such as "T O T A L"
 must still exclude its amount. Never infer a product from a partial word.
 
+B-BR-PC02-WARNING / BUC-PC02-WARNING. A full-length payment or
+promotion word of at least eight letters with one alphabetic substitution
+still triggers the review warning. This tolerance cannot supply a product,
+edit a value or filter an amount. Do not approximate short codes, numbers,
+partial words or substrings. An alert in any reading survives reconciliation.
+
 A lone bare "Diesel" reading can lose its suffix. If two or more other
 readings identify S10 at exactly the same amount, keep the explicit grade.
 Never apply this exception to an explicit S500 or common label, two bare
-readings, or two fuel rows visible together. Separate letters and digits of
+readings without independent grade evidence, or two fuel rows visible
+together. For two bare readings the sole exception requires both to show
+another explicit S500 heading with a zero display and both remaining
+readings to agree on S10 at exactly that amount. Separate letters and digits of
 an S10 or S500 specification must be adjacent on the same line. This
 includes a split inside the digits ("S50" beside "0"). A longer or
 truncated specification cannot supply a known grade. Thin, non-breaking
@@ -44,11 +53,60 @@ and zero-width spaces inside a grade must not change the product. A single
 price under conflicting names remains unassigned even when the recognizer
 also returns the individual words of the line.
 
+B-BR-PC02-COLUMNS / BUC-PC02-COLUMNS. A centered heading directly over a
+price takes precedence over a distant neighboring heading only when both
+headings share the same sloping line. An angle alone cannot identify a row.
+Keep a price under its own row icon apart from the previous fuel even if
+the rest of the caption is illegible. A damaged gasoline heading can use
+its brand and common qualifier as supporting evidence. A damaged diesel
+grade never supplies the preceding row's price. Read a three-digit price
+joined to a diesel specification only when the line, the Diesel word box
+and the full grade-plus-digits box agree on content and position.
+
+B-BR-PC02-SEGMENTS / BUC-PC02-SEGMENTS. A regular stack of three or
+more named rows can use its illuminated displays directly. Require aligned
+decimal marks, three complete seven-segment digits per accepted amount,
+consistent geometry, and clear agreement among competing fits. Exclude
+additional digits and ambiguous shapes. Never infer a value from row order,
+price history or neighboring prices. Read only small regions of the bounded
+upright image after a cheap layout check.
+
+In this layout the display supplies the digits and the text reader supplies
+the headings. Only replace numeric fragments inside the same display.
+Require at least three verified amounts and a one-to-one match to named
+products. An unreadable display stays manual. Keep all other text, payment
+warnings and conflicting offers. An explicit zero or a price with a third
+decimal must not be overwritten, even for a tiny raised last digit. If the panel cannot be verified, fall
+back to ordinary recognition. A verified panel is a single observation,
+never four copies of the same evidence.
+
+B-BR-PC02-CONTEXT / BUC-PC02-CONTEXT. If a crop leaves another complete
+fuel name outside the frame along the same column, use the final retry to
+look at the complete photo at compact scale. Keep the existing retry limit.
+Ignore isolated icons and unrelated advertising in a different column.
+
+B-BR-PC02-GLARE / BUC-PC02-GLARE. On small photos with a clipped fuel
+column, look for at least three aligned light price cards next to the names.
+Normalize local contrast only inside a card with three distinguishable cells.
+Never fill a missing stroke, generate a digit or enhance a low-contrast cell
+from another one. Keep the original whenever the geometry is uncertain or
+the working image exceeds one megapixel. The recognizer still reads the
+entire photo at compact scale in the same last attempt.
+
+When the initial reading withholds every row because of conflicting labels,
+try a larger, contrast-normalized crop before comparing the values. On a
+small board where the crop resolves some conflicts but the same price still
+has no name, spend the two remaining readings on a larger view and a wider
+rendering of compressed lettering. If a tilted crop failed to read any name and very few rows
+survived, stretch the middle tones after resampling the straightened region. These alternatives
+share the existing limit of four readings and the 2048-pixel bound. Never
+sharpen a price into a suggestion without a matching fuel heading.
+
 When two readings agree on the named rows but repeatedly leave the same
 plausible amount without a fuel, use the remaining bounded views. A single
 stray number or an amount already assigned does not request extra work.
-When the third view still shows this amount, the last crop favors the much
-smaller fuel lettering. Keep the same image bounds and never take more than
+When the third view still shows this amount, the default last crop favors
+the much smaller fuel lettering unless an earlier crop cut off a heading. Keep the same image bounds and never take more than
 four board readings.
 
 B-BR-PC02-ICONS / BUC-PC02-ICONS. A board with a column of E, G and D
@@ -98,6 +156,15 @@ from the offline CI emulator, which has no Play Services model.
 ./gradlew :data:connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=com.anpfuel.data.ocr.FuelLabelTypefaceDeviceTest
 ```
+
+B-BR-PC02-REGRESSION / BUC-PC02-REGRESSION. Run
+`python3 scripts/score-ocr.py MANIFEST CANDIDATE --baseline PREVIOUS --output PRIVATE_REPORT`
+on matching private device exports. Both runs must identify every input by
+its manifest digest. The comparison fails if any image loses a correct
+product and price pair or an existing payment warning, or gains an unlisted
+pair. A gain on one photo cannot offset a loss on another. Set
+`--minimum-exact` and `--maximum-wrong` for aggregate thresholds. Keep the
+manifest, exports and reports outside version control.
 
 `FuelBoardLabelTest` is the deterministic regression suite for word
 fragments, letter spacing, tilted boxes, conflicting headings and

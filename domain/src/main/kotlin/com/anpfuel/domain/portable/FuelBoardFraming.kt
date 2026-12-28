@@ -51,6 +51,25 @@ object FuelBoardFraming {
     /** Beyond this the reported angle is not trusted as a board tilt. */
     const val MAX_SKEW_DEGREES = 35.0
 
+    /** A stack can extend several rows past the first legible price on a worn display. */
+    fun clipsFuelColumn(tokens: List<FuelBoardOcr.Token>, frame: Frame): Boolean {
+        val names = FuelBoardOcr.priceBoardTokens(tokens).filter { token ->
+            token.text.length in 3..12 && token.height > 0 &&
+                FuelBoardOcr.normalize(token.text.trim()) in fullFuelNames
+        }
+        val visible = names.filter {
+            it.left in frame.left until frame.right && it.cy in frame.top.toDouble()..frame.bottom.toDouble()
+        }
+        return names.any { outside ->
+            (outside.bottom < frame.top || outside.top > frame.bottom) && visible.any { inside ->
+                abs(outside.left - inside.left) <= frame.priceHeight &&
+                    min(outside.height, inside.height) >= max(outside.height, inside.height) * 0.45
+            }
+        }
+    }
+
+    private val fullFuelNames = setOf("ETANOL", "ALCOOL", "GASOLINA", "DIESEL", "GNV")
+
     private val separatedPrice = Regex("^(?:R\\$ ?)?[0-9]{1,2}[.,] ?[0-9]{2,3}$")
     private val barePrice = Regex("^[0-9]{3}$")
     private val zeroPrice = Regex("^(?:R\\$ ?)?0?0[.,] ?0{2,3}$")
