@@ -125,15 +125,19 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                     views.size == 2 && views.first().conflictingProducts.isEmpty() && it.confirmedBy(views.last())
                 }
                 val retryGrades = FuelBoardDetail.retryGrades(views)
+                val channels = FuelBoardDetail.channelRetries(views, tokens)
                 if (frame != null && confirmedPanel != null) {
                     // The validated lamps replace the raw digits. Keep any other disputes and warnings.
                     views[0] = confirmedPanel.corroborated(views.first(), views.last())
                     tokens[0] = confirmedPanel.tokens
                     add(contrastBoard(upright, frame, Retry.INVERTED_PANEL))
                     add(wideBoard(upright, frame, Retry.WIDE_GRAY))
+                } else if (frame != null && channels.isNotEmpty()) {
+                    for (mode in channels) add(contrastBoard(upright, frame, mode))
                 } else if (frame != null && FuelBoardDetail.retryColoredText(views)) {
                     add(contrastBoard(upright, frame, Retry.MIN_CHANNEL))
-                    add(contrastBoard(upright, frame, Retry.WIDE_MIN_CHANNEL))
+                    val mode = if (FuelBoardDetail.retryColoredText(views.takeLast(2))) Retry.RED else Retry.WIDE_MIN_CHANNEL
+                    add(contrastBoard(upright, frame, mode))
                 } else if (frame != null && (retryGrades || FuelBoardDetail.retryUnclear(views, tokens))) {
                     add(wideBoard(upright, frame, if (retryGrades) Retry.WIDE_COLOR else Retry.WIDE_GRAY))
                     val mode = if (retryGrades) Retry.INVERTED_GRAY else Retry.MIDTONES
@@ -156,6 +160,10 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                     // Still nothing: a far board can be too small in the bounded photo. Search the camera's own pixels.
                     frame = locateInCameraDetail(recognizer, detail, width, height)
                     if (frame != null) add(boardBitmap(detail, upright, frame, enhance = false, digitHeight = FuelBoardFraming.TARGET_PRICE_HEIGHT))
+                }
+                if (frame == null && FuelBoardDetail.retryOverview(views, tokens)) {
+                    add(contrastBoard(upright, whole, Retry.MIN_CHANNEL))
+                    add(contrastBoard(upright, whole, Retry.NEGATIVE_MIN))
                 }
                 if (frame != null && FuelBoardOcr.needsAnotherView(views)) {
                     val closer = FuelBoardOcr.needsLabelDetail(views) &&
@@ -291,6 +299,7 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                 kotlin.coroutines.coroutineContext.ensureActive()
                 image.getPixels(row, 0, row.size, 0, y, row.size, 1)
                 when (mode) {
+                    Retry.RED, Retry.BLUE, Retry.LUMA, Retry.NEGATIVE_MIN -> FuelBoardDetail.channel(row, mode)
                     Retry.MIN_CHANNEL, Retry.WIDE_MIN_CHANNEL -> FuelBoardDetail.minimumChannel(row)
                     else -> FuelBoardDetail.stretch(row, invert = mode?.invert == true)
                 }

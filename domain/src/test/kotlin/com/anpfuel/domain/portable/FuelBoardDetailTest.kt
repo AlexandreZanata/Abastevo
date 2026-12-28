@@ -138,4 +138,113 @@ class FuelBoardDetailTest {
         assertArrayEquals(intArrayOf(-1, -0x1000000, 0xff010101.toInt(), 0xffc0c0c0.toInt(),
             0xff121212.toInt()), row)
     }
+
+    @Test fun repeatedMalformedDisplayRequestsPixelsOnlyInAnAgreedFuelColumn() {
+        fun item(text: String, y: Int, left: Int = 160) = FuelBoardOcr.Token(text, left, y, left + 105, y + 48)
+        val column = listOf(item("4,13", 5), item("562", 84), item("5 98", 250))
+        val label = item("DIESEL", 164, 5)
+        val seen = Result(listOf(Row(FuelProduct.ETHANOL, 4130), Row(FuelProduct.GASOLINE_REGULAR, 5620),
+            Row(FuelProduct.GASOLINE_PREMIUM, 5980)), false, false)
+        for (text in listOf("7162", "B,35")) {
+            val stroke = item(text, 164)
+            val frame = column + label + stroke
+            fun retry(other: List<FuelBoardOcr.Token>, second: Result = seen) =
+                FuelBoardDetail.retryUnclear(listOf(seen, second), listOf(frame, other))
+            assertTrue(retry(frame.reversed()))
+            assertTrue(FuelBoardOcr.associate(frame).rows.isEmpty())
+            assertFalse(retry(frame.dropLast(1)))
+            assertFalse(retry(column + stroke))
+            assertFalse(retry(column + label + stroke.copy(text = "2019")))
+            assertFalse(retry(column + label.copy(text = "TELEFONE") + stroke))
+            assertFalse(retry(column + label + stroke.copy(left = 360, right = 480)))
+            assertFalse(retry(column + label + stroke.copy(bottom = 177)))
+            assertFalse(retry(frame, seen.copy(conditional = true)))
+            assertFalse(retry(frame, seen.copy(rows = seen.rows.drop(1))))
+            assertFalse(retry(frame, seen.copy(conflictingProducts = setOf(FuelProduct.DIESEL_S10))))
+        }
+    }
+
+    @Test fun aSingleContestedDisplayGetsTwoDifferentChannelsWithoutSettlingTheVote() {
+        val common = Row(FuelProduct.ETHANOL, 4370)
+        val gas = Row(FuelProduct.GASOLINE_REGULAR, 6980)
+        val first = Result(listOf(common, gas), false, false)
+        val other = first.copy(rows = listOf(gas.copy(amountMilli = 6989), common))
+        val views = listOf(first, other)
+        val channels = listOf(FuelBoardDetail.Retry.BLUE, FuelBoardDetail.Retry.NEGATIVE_MIN)
+        assertEquals(channels, FuelBoardDetail.channelRetries(views, emptyList()))
+        assertEquals(channels, FuelBoardDetail.channelRetries(views.reversed(), emptyList()))
+        val merged = first.copy(rows = listOf(common, gas.copy(amountMilli = 66980)))
+        assertTrue(FuelBoardDetail.channelRetries(listOf(merged, first), emptyList()).isEmpty())
+        assertEquals(channels, FuelBoardDetail.channelRetries(listOf(first, merged), emptyList()))
+        val differentCents = first.copy(rows = listOf(common, gas.copy(amountMilli = 6680)))
+        assertTrue(FuelBoardDetail.channelRetries(listOf(first, differentCents), emptyList()).isEmpty())
+        val differentThousandth = first.copy(rows = listOf(common, gas.copy(amountMilli = 6987)))
+        assertTrue(FuelBoardDetail.channelRetries(listOf(other, differentThousandth), emptyList()).isEmpty())
+        assertEquals(listOf(common), FuelBoardOcr.reconcile(views + views).rows)
+        for (pair in listOf(views.take(1), views + first, listOf(first, first),
+            listOf(first, other.copy(conditional = true)),
+            listOf(first, other.copy(conflictingProducts = setOf(FuelProduct.DIESEL_S10))),
+            listOf(first, other.copy(rows = other.rows.take(1))),
+            listOf(first, other.copy(rows = other.rows.take(1) + common.copy(amountMilli = 4790))))) {
+            assertTrue(FuelBoardDetail.channelRetries(pair, emptyList()).isEmpty())
+        }
+    }
+
+    @Test fun aDetachedIconCanOnlyRequestContrastWhenTheReadingsAlsoDisagree() {
+        val common = Row(FuelProduct.DIESEL_S10, 6810)
+        val first = Result(listOf(common, Row(FuelProduct.GASOLINE_REGULAR, 6270)), false, false)
+        val other = Result(listOf(common, Row(FuelProduct.DIESEL_S500, 6490)), false, true, listOf(4720))
+        val icon = FuelBoardOcr.Token("E -472", 10, 12, 180, 80)
+        fun retry(text: String, second: Result = other) =
+            FuelBoardDetail.channelRetries(listOf(first, second), listOf(listOf(icon.copy(text = text)), emptyList()))
+        assertEquals(listOf(FuelBoardDetail.Retry.LUMA, FuelBoardDetail.Retry.NEGATIVE_MIN), retry(icon.text))
+        assertTrue(FuelBoardOcr.associate(listOf(icon)).rows.isEmpty())
+        assertTrue(retry(icon.text, first).isEmpty())
+        assertTrue(retry(icon.text, other.copy(orphans = emptyList())).isEmpty())
+        for (word in listOf("E", "-472", "E -4721", "TEL -472", "E -17")) assertTrue(retry(word).isEmpty())
+    }
+
+    @Test fun channelsPreserveDimensionsAndClampToOpaqueGray() {
+        val pixels = intArrayOf(0x2030d0, 0xf04080, 0x303030, 0xc0c0c0)
+        val expected = listOf(
+            FuelBoardDetail.Retry.RED to listOf(32, 240, 48, 192),
+            FuelBoardDetail.Retry.BLUE to listOf(208, 128, 48, 192),
+            FuelBoardDetail.Retry.LUMA to listOf(0, 126, 0, 255),
+            FuelBoardDetail.Retry.NEGATIVE_MIN to listOf(223, 191, 207, 63),
+        )
+        for ((mode, gray) in expected) {
+            val row = pixels.copyOf()
+            FuelBoardDetail.channel(row, mode)
+            assertEquals(gray.map { -0x1000000 or (it * 0x10101) }, row.toList())
+        }
+    }
+
+    @Test fun aLetterInTheUnitsColumnCanTriggerChannelsWithoutClearingWarnings() {
+        val rows = listOf(Row(FuelProduct.GASOLINE_REGULAR, 6850), Row(FuelProduct.DIESEL_S10, 7260),
+            Row(FuelProduct.GASOLINE_PREMIUM, 6990))
+        val read = Result(rows, false, false)
+        val views = listOf(read.copy(conditional = true), read)
+        val names = listOf(FuelBoardOcr.Token("ETANOL", 10, 20, 110, 55))
+        val column = listOf("B,84", "6,85", "7,26", "6,99").mapIndexed { index, text ->
+            FuelBoardOcr.Token(text, 160, index * 80 + 10, 260, index * 80 + 60)
+        }
+        val words = names + column
+        assertEquals(2, FuelBoardDetail.channelRetries(views, listOf(words, words.reversed())).size)
+        assertTrue(FuelBoardDetail.channelRetries(views, listOf(words, words.drop(1))).isEmpty())
+        assertTrue(FuelBoardOcr.reconcile(views + read).conditional)
+    }
+
+    @Test fun emptyOverviewRequiresRepeatedBrokenDisplayAndMultipleCaptions() {
+        val empty = Result(emptyList(), false, true)
+        val words = listOf("GASOLINA", "DIESEL", "ETANOL").mapIndexed { index, text ->
+            FuelBoardOcr.Token(text, 10, index * 90 + 10, 100, index * 90 + 50)
+        } + FuelBoardOcr.Token("4l29", 160, 182, 285, 242)
+        fun retry(second: List<FuelBoardOcr.Token>, last: Result = empty) =
+            FuelBoardDetail.retryOverview(listOf(empty, last), listOf(words, second))
+        assertTrue(retry(words.reversed()))
+        assertFalse(retry(words.drop(1)))
+        assertFalse(retry(words.dropLast(1)))
+        assertFalse(retry(words, empty.copy(orphans = listOf(4290))))
+        assertFalse(retry(words, empty.copy(rows = listOf(Row(FuelProduct.ETHANOL, 4290)))))
+    }
 }

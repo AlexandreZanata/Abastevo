@@ -62,6 +62,15 @@ class FuelBoardGradeContextTest {
         assertTrue(!FuelBoardDetail.retryColoredText(listOf(mixed, allBare)))
         assertTrue(!FuelBoardDetail.retryColoredText(listOf(mixed, duplicate.copy(conditional = true))))
         assertTrue(!FuelBoardDetail.retryColoredText(unanimous))
+        val both = FuelBoardOcr.associate(first + t("S10", 10, 41, 40, 25) + common)
+        assertEquals(expected, both.rows.toSet())
+        assertEquals(expected, FuelBoardOcr.reconcile(listOf(mixed, duplicate, mixed, both)).rows.toSet())
+        assertEquals(expected, FuelBoardOcr.reconcile(listOf(both, mixed, duplicate, mixed)).rows.toSet())
+        for (rival in listOf(both.copy(bareDieselOnly = true), both.copy(conditional = true),
+            both.copy(rows = both.rows.map { it.copy(amountMilli = if (it.amountMilli == 6490L) 6830L else 6490L) }))) {
+            val rejected = FuelBoardOcr.reconcile(listOf(mixed, duplicate, mixed, rival))
+            assertTrue(rejected.rows.none { it.product == FuelProduct.DIESEL_S500 })
+        }
         val decision = FuelBoardOcr.reconcile(unanimous)
         assertEquals(listOf(Row(FuelProduct.DIESEL_S500, 6490)), decision.rows)
         assertTrue(decision.unresolved)
@@ -114,5 +123,62 @@ class FuelBoardGradeContextTest {
         }
         val rival = t("DIESEL", 85, 83, 90, 17)
         assertTrue(FuelBoardOcr.associate(listOf(caption, value, rival)).rows.isEmpty())
+    }
+
+    @Test fun miniatureDigitsUnderDieselAreNeitherASpecificationNorASecondPrice() {
+        val diesel = t("DIESEL", 20, 10, 98, 24)
+        val tiny = t("510", 47, 41, 43, 24)
+        val amount = t("7,26", 158, 2, 215, 90)
+        val common = listOf(t("DIESEL COMUM", 10, 170, 110, 25), t("6,98", 158, 143, 205, 87))
+        val s10 = Row(FuelProduct.DIESEL_S10, 7260)
+        val s500 = Row(FuelProduct.DIESEL_S500, 6980)
+        val damaged = listOf(diesel, tiny, amount)
+        val first = FuelBoardOcr.associate(damaged)
+        assertTrue(first.rows.isEmpty())
+        assertEquals(listOf(7260L), first.orphans)
+        assertTrue(first.unresolved)
+        val repeated = FuelBoardOcr.associate(damaged.map { if (it == tiny) it.copy(text = "S10") else it } + common)
+        for (sample in listOf(damaged + common, (damaged + common).reversed())) {
+            val reading = FuelBoardOcr.associate(sample)
+            assertTrue(5100L !in reading.orphans)
+            assertTrue(reading.rows.isEmpty())
+            assertEquals(setOf(s10, s500), FuelBoardOcr.reconcile(listOf(reading, repeated, repeated)).rows.toSet())
+        }
+        for ((text, expected) in listOf("7,269" to 7269L, "5,100" to 5100L)) {
+            val precise = FuelBoardOcr.associate(listOf(diesel, tiny, amount.copy(text = text)))
+            assertTrue(precise.rows.isEmpty())
+            assertEquals(listOf(expected), precise.orphans)
+        }
+        val realPrice = t("510", 158, 2, 215, 90)
+        assertEquals(listOf(Row(FuelProduct.DIESEL_S500, 5100)), FuelBoardOcr.associate(listOf(diesel, realPrice)).rows)
+        for (small in listOf(tiny.copy(text = "572"), tiny.copy(text = "5,10"))) {
+            assertTrue(FuelBoardOcr.associate(listOf(diesel, small, amount)).rows.isEmpty())
+        }
+    }
+
+    @Test fun smallGasolineCaptionCanQualifyAnOverlappingLogoButNeverAnAdjacentRow() {
+        val name = t("GASOLINA", 14, 36, 39, 10)
+        val logo = t("DT Clean", 10, 39, 155, 38)
+        val value = t("7,16", 202, 18, 225, 93)
+        val expected = Row(FuelProduct.GASOLINE_PREMIUM, 7160)
+        fun read(vararg boxes: Token) = FuelBoardOcr.associate(boxes.toList() + value).rows
+        assertEquals(listOf(expected), read(name, logo))
+        assertEquals(listOf(expected), read(logo.copy(text = "DTCiean"), name))
+        assertTrue(read(logo).isEmpty())
+        assertTrue(read(logo.copy(text = "ORIGINAL")).isEmpty())
+        for (word in listOf("ETANOL", "G", "GAS", "DIESEL", "GNV", "COMUM")) {
+            val other = name.copy(text = word)
+            assertTrue(expected !in read(other, logo))
+            assertTrue(expected !in read(other.copy(left = 62, right = 112), name, logo))
+        }
+        val right = t("GASOLINA", 122, 36, 39, 10)
+        for (word in listOf("COMUM", "PREMIUM", "PODIUM", "DIESEL")) {
+            assertTrue(expected !in read(right, logo, t(word, 166, 36, 33, 10)), word)
+            assertTrue(expected !in read(name, logo, t(word, 14, 79, 40, 10)), word)
+        }
+        for (other in listOf(logo.copy(text = "DT Clear"), logo.copy(text = "DT"),
+            logo.copy(top = 132, bottom = 170), logo.copy(left = 77, right = 200))) {
+            assertTrue(expected !in read(name, other))
+        }
     }
 }

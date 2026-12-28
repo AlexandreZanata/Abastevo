@@ -101,6 +101,51 @@ class FuelBoardHeadingTest {
         }
     }
 
+    @Test fun hyphenatedNumericDieselGradesRequireTheWholeLineAndItsTwoElements() {
+        fun board(suffix: String) = listOf(
+            box("DIESEL $suffix", 0, 0, 300, 70),
+            box("DIESEL", 0, 0, 100, 65), box(suffix, 105, 0, 195, 70),
+        )
+        for ((suffix, fuel) in listOf("S-10678" to FuelProduct.DIESEL_S10, "S-500678" to FuelProduct.DIESEL_S500)) {
+            val tokens = board(suffix)
+            val expected = listOf(Row(fuel, 6780L))
+            assertEquals(expected, FuelBoardOcr.associate(tokens).rows)
+            assertEquals(expected, FuelBoardOcr.associate(tokens.reversed()).rows)
+            for (ambiguous in listOf(
+                tokens.dropLast(1), tokens.drop(1), tokens.take(2) + tokens.last().copy(text = "S-10679"),
+                tokens.take(2) + tokens.last().copy(top = 64, bottom = 94),
+                tokens + box("7", 305, 0, 14, 27),
+                tokens + box("TELEFONE", -120, 5),
+                tokens + box("TOTAL", -115, 6),
+            )) assertTrue(FuelBoardOcr.associate(ambiguous).rows.isEmpty())
+        }
+        for (suffix in listOf("S-10", "S-1067", "S-5000678", "S-106789", "S--10678", "S-1O678")) {
+            assertTrue(FuelBoardOcr.associate(board(suffix)).rows.isEmpty(), suffix)
+        }
+        val symbol = listOf(box("E -483", 0, 0, 210), box("E", 0, 0, 30), box("-483", 70, 0))
+        assertTrue(FuelBoardOcr.associate(symbol).rows.isEmpty())
+    }
+
+    @Test fun twoPlausibleS10CentsReadingsCanOutvoteOnlyAnImpossibleLeadingOne() {
+        val fuel = FuelProduct.DIESEL_S10
+        fun reading(amount: Long) = FuelBoardOcr.Result(listOf(Row(fuel, amount)), false, false)
+        val clear = reading(6320L)
+        val merged = reading(16320L)
+        for (views in listOf(listOf(clear, merged, merged, clear), listOf(merged, merged, clear, clear))) {
+            assertEquals(clear.rows, FuelBoardOcr.reconcile(views).rows)
+        }
+        for (views in listOf(
+            listOf(clear, merged), listOf(clear, merged, merged),
+            listOf(clear, clear, reading(6330L), reading(6330L)),
+            listOf(clear, clear, reading(16330L), reading(16330L)),
+            listOf(reading(4320L), reading(4320L), reading(14320L), reading(14320L)),
+            listOf(reading(6321L), reading(6321L), reading(16321L), reading(16321L)),
+            listOf(clear, clear, merged, merged.copy(conditional = true)),
+            listOf(clear, clear, merged, merged.copy(conflictingProducts = setOf(fuel))),
+            listOf(clear, clear, merged, merged.copy(competingAmounts = mapOf(fuel to setOf(6940L)))),
+        )) assertTrue(FuelBoardOcr.reconcile(views).rows.isEmpty())
+    }
+
     @Test fun `a damaged diesel heading cannot give the previous gasoline a second price`() {
         val board = listOf(box("GASOLINA", 0, 0), box("6,50", 140, 0), box("DESELSL7,19", 0, 60, 220, 35))
         val result = FuelBoardOcr.associate(board)

@@ -19,6 +19,21 @@ a gasoline row belongs to that diesel caption. Do not borrow the element
 to qualify gasoline. If the enclosing caption is absent, mismatched or
 overlapping the gasoline line, keep the existing ambiguity checks.
 
+B-BR-PC02-ETHANOL / BUC-PC02-ETHANOL. Withhold the ethanol suggestion
+when a stacked ETANOL / COMUM caption is followed by an aligned, isolated
+ADITIVADO beside a distinct unassigned price. Keep both amounts for
+manual choice. Never identify a product from that qualifier alone.
+
+The five-slot manual review limit must never hide a contradiction
+from reconciliation. Apply the limit after checking for conflicts.
+When a single reading overflows, retain the competing pair ahead of
+unrelated values and order other candidates by their location.
+
+Across readings, an overflowing review list prioritizes prices in
+explicit conflicts, then repeated observations, then values with a
+fuel caption. Use numeric order only to stabilize equal ranks in the
+manual list. No rank resolves a suggestion or changes any amount.
+
 B-BR-PC02-REREAD / BUC-PC02-REREAD. Before processing a new crop or reverting
 to the original, invalidate previous automatic rows, unassigned prices and
 the previous confirmation, including saved suggestions. If the reader fails,
@@ -93,7 +108,8 @@ vote in that first view. Revisit uncertain displays with an inverted grayscale
 crop and wider lettering. When the crop loses a grade next to a common
 diesel caption, try wider color text and inverted grayscale. When the
 first two readings agree on the common caption but cannot separate two
-diesel offers, try the minimum RGB channel at two scales. This increases
+diesel offers, try the minimum RGB channel before widening the text or
+switching channels. This increases
 contrast between white lettering and a saturated background. Color
 selects no product or amount.
 
@@ -108,6 +124,12 @@ different price, a condition, a conflicting grade or a shared amount
 blocks this recovery. When S10 itself cannot be confirmed, all four
 readings must agree on both amounts and identify the same explicit common
 price. Only the common price can be offered. Keep the other value manual.
+
+If the first channel retry still cannot separate those same two
+diesel offers, use the red channel for the last view. A reading showing
+both the S10 price and the matching common price together corroborates
+the common caption only if that price is not attached to a bare heading.
+A price swap or disagreement must still block the recovery.
 
 A lone bare "Diesel" reading can lose its suffix. If two or more other
 readings identify S10 at exactly the same amount, keep the explicit grade.
@@ -135,6 +157,53 @@ supporting evidence. A damaged diesel
 grade never supplies the preceding row's price. Read a three-digit price
 joined to a diesel specification only when the line, the Diesel word box
 and the full grade-plus-digits box agree on content and position.
+
+B-BR-PC02-BOUNDED / BUC-PC02-BOUNDED. A fully numeric S-10 or S-500
+may retain its hyphen when the diesel caption, name and grade-plus-three-digit
+boxes agree. A trailing digit or telephone context cannot supply the price.
+Keep an isolated E next to a dashed number unassigned.
+
+When four views split evenly on a fuel, the only exception to withholding both
+is a repeated plausible one-digit-unit cents reading paired with its exact
+out-of-bounds leading-one duplicate. Require two actual observations of
+each, with no competing amount, uncertain heading or payment hint. Never
+edit digits or accept a single observation under this rule.
+
+B-BR-PC02-SMALL-GRADE / BUC-PC02-SMALL-GRADE. A small 510 directly
+under DIESEL, with a separate large decimal price beside both words,
+could be a misread specification. Use neither the digits as a second
+price nor the caption as proof of S10 or S500. Preserve the real amount
+for review and require independent grade evidence to resolve conflicts.
+
+B-BR-PC02-BRAND-CAPTION / BUC-PC02-BRAND-CAPTION. A full gasoline
+caption printed across the top edge of the DT Clean logo identifies
+additive gasoline. Require a single complete logo and a smaller
+gasoline caption on the same row. Do not classify the brand, a
+standalone icon or the word Original alone. Other nearby product
+or grade captions veto the qualification.
+
+B-BR-PC02-DIGIT-RETRY / BUC-PC02-DIGIT-RETRY. If two partial views
+agree on three or more pairs but repeat a malformed display in the same
+price column, use the remaining two views to re-read the pixels. Only
+a matching fuel caption and aligned displays can trigger this retry.
+Never substitute a decimal point for a digit or turn a letter into a number.
+
+B-BR-PC02-CHANNELS / BUC-PC02-CHANNELS. If the overview and crop
+agree on at least one pair and the same products but disagree on
+one amount, try a single color channel and an inverted, widened view
+only if the crop lost a plausible price to an implausible one or the
+readings disagree over a possible third decimal. When the crop already
+corrected an implausible amount, preserve the standard retry path.
+For a detached icon and dashed number, use stronger luminance contrast
+only if the two views disagree on the set of labels and leave an amount
+unassigned. Neither path supplies a price or label. Keep all four
+readings, all warnings and the same vote and ambiguity checks.
+
+A repeated letter in place of the units digit can also request two
+channels when three aligned prices agree. Retain a warning from either
+view. If no board can be framed even after camera detail, only try an
+enlarged overview when both empty results show the same broken display
+beside multiple fuel captions. Never relax amount validation.
 
 B-BR-PC02-SEGMENTS / BUC-PC02-SEGMENTS. A regular stack of three or
 more named rows can use its illuminated displays directly. Require aligned

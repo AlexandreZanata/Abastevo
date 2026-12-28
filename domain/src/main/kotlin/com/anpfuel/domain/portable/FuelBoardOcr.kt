@@ -60,7 +60,8 @@ object FuelBoardOcr {
      * prices for the fuel only when every rival price is accounted for: two
      * readings give it to a different fuel, so that reading had merely attached
      * a neighbouring row. A rival nobody else explains is a real second price
-     * and the fuel stays manual, unless no fuel could cost that. Ties, lone doubted readings and implausible
+     * and the fuel stays manual, unless no fuel could cost that. A repeated price can beat a
+     * tied, impossible leading-one duplicate. Other ties, lone doubted readings and implausible
      * amounts stay manual. Amounts are never averaged, edited or chosen by size.
      */
     fun reconcile(views: List<Result>): Result {
@@ -77,6 +78,15 @@ object FuelBoardOcr {
             val votes = views.mapNotNull { view -> view.rows.singleOrNull { it.product == fuel }?.amountMilli }
                 .groupingBy { it }.eachCount()
             val winner = votes.maxByOrNull { it.value }?.takeIf { top -> votes.count { it.value == top.value } == 1 }
+                ?: if (fuel !in doubted && votes.size == 2 &&
+                    votes.values.all { it == 2 } && views.none { it.conditional || fuel in it.competingAmounts }
+                ) {
+                    // Keep an actual observed price. Never drop a digit to manufacture a candidate.
+                    votes.entries.singleOrNull { (amount, _) ->
+                        plausible(amount) && amount < 10_000L && amount % 10L == 0L &&
+                            !plausible(amount + 10_000L) && votes.containsKey(amount + 10_000L)
+                    }
+                } else null
             val rivals = competing[fuel].orEmpty().filter(::plausible) - setOfNotNull(winner?.key)
             val explained = rivals.all { rival ->
                 assigned.any { (row, count) -> row.amountMilli == rival && row.product != fuel && count >= 2 }
@@ -121,8 +131,29 @@ object FuelBoardOcr {
             conflicts += ambiguous.map { it.product }
             rows.removeAll(ambiguous.toSet())
         }
+        val disputed = competing.filterKeys { it in conflicts }
         return Result(rows, views.any { it.conditional }, unresolved,
-            manual.distinct().take(MAX_ORPHANS), conflicts, competing.filterKeys { it in conflicts })
+            reviewAmounts(manual.distinct(), views, disputed), conflicts, disputed)
+    }
+
+    /** Rank only the overflow of the manual list, after all automatic decisions are final. */
+    private fun reviewAmounts(
+        amounts: List<Long>,
+        views: List<Result>,
+        disputed: Map<FuelProduct, Set<Long>>,
+    ): List<Long> {
+        if (amounts.size <= MAX_ORPHANS) return amounts
+        val conflicts = disputed.values.flatten().toSet()
+        val labeled = views.flatMap { it.rows }.map { it.amountMilli }.toSet()
+        val support = views.flatMap { view ->
+            (view.orphans + view.rows.map { it.amountMilli }).distinct()
+        }.groupingBy { it }.eachCount()
+        return amounts.sortedWith(
+            compareByDescending<Long> { it in conflicts }
+                .thenByDescending { support.getOrDefault(it, 0) }
+                .thenByDescending { it in labeled }
+                .thenBy { it },
+        ).take(MAX_ORPHANS)
     }
 
     private fun recoverCommonPrice(views: List<Result>, specific: Row?): Long? {
@@ -140,6 +171,10 @@ object FuelBoardOcr {
                     fuel != FuelProduct.DIESEL_S500 && amounts.any { it in explained }
                 }) return null
             for (row in view.rows) {
+                // Both named grades in one reading can confirm the same two prices.
+                if (specific != null && specific in view.rows && !view.bareDieselOnly &&
+                    row.product == FuelProduct.DIESEL_S500 && row.amountMilli == common
+                ) continue
                 if (row != specific && (row.amountMilli in explained ||
                     row.product == FuelProduct.DIESEL_S10 || row.product == FuelProduct.DIESEL_S500)) return null
             }
@@ -238,18 +273,40 @@ object FuelBoardOcr {
         val valid = input.take(512)
             .filter { it.text.length <= 256 && it.right > it.left && it.bottom > it.top }
             .distinct()
-        return FuelBoardLabels.join(unpackGradedLines(valid)).map { token ->
+        val words = FuelBoardLabels.join(unpackGradedLines(valid)).map { token ->
             val text = repairLabelWords(token.text.replace(spacedDecimal, "$1").replace(perLitre, "")
                 .replace(gluedSpec, "$1 $2"))
                 .replace(superscript) { SUPERSCRIPTS.indexOf(it.value.single()).toString() }
             if (token.text == text) token else token.copy(text = text)
         }.distinct()
+        return qualifyGasolineCaption(words)
+    }
+
+    private val additiveLogo = Regex("DT ?C[LI]EAN")
+
+    /** The small fuel name overlaps the upper edge of the logo on the same sign. */
+    private fun qualifyGasolineCaption(words: List<Token>): List<Token> {
+        val logos = words.filter { it.text.length in 7..8 && additiveLogo.matches(normalize(it.text)) }
+        if (logos.isEmpty()) return words
+        return words.map { name ->
+            if (normalize(name.text) != "GASOLINA") return@map name
+            val logo = logos.singleOrNull {
+                name.height <= it.height * 0.5 && name.left >= it.left - 2 && name.right <= it.right + 2 &&
+                    name.top <= it.top && name.bottom >= it.top && name.cy < it.cy
+            } ?: return@map name
+            if (words.any {
+                    it != logo && it != name && it.text.any(Char::isLetter) &&
+                        it.right >= logo.left - logo.height && it.left <= logo.right + logo.height &&
+                        it.bottom >= name.top - name.height && it.top <= logo.bottom + logo.height
+                }) return@map name
+            name.copy(text = "GASOLINA ADITIVADA")
+        }
     }
 
     private val damagedDieselLine = Regex("""^D[IL]?ESEL\s*S[IL1]?[0-9][.,][0-9]{2,3}$""")
     private val rowIcons = setOf("G", "E", "D")
     private val emptyLed = Regex("""(?:000|00O|0O0|O00)""")
-    private val combinedDiesel = Regex("""DIESEL\s+(S(?:[1LI][0O]|5[0O][0O]))([2-9][0-9]{2})""")
+    private val combinedDiesel = Regex("""DIESEL\s+(S(?:[1LI][0O]|5[0O][0O]|-(?:10|500)))([2-9][0-9]{2})""")
 
     private val combinedGasoline = Regex("""GASOLINA (ADITIVADA|PREMIUM) ?([2-9][.,][0-9]{2,3})""")
 
@@ -289,7 +346,13 @@ object FuelBoardOcr {
                 rest.right - rest.left < rest.height * 1.5 || name in consumed || rest in consumed
             ) continue
             val amount = match.groupValues[2]
-            val grade = if (match.groupValues[1].length == 3) "S10" else "S500"
+            val suffix = match.groupValues[1]
+            // A neighboring digit could continue the number, including a raised thousandth.
+            if (tokens.any { next ->
+                    next.left in rest.right - 2..rest.right + rest.height &&
+                        next.top < rest.bottom && next.bottom > rest.top && next.text.any(Char::isDigit)
+                }) continue
+            val grade = if (suffix.replace("-", "").length == 3) "S10" else "S500"
             additions += line.copy(text = "DIESEL $grade " + amount[0] + "," + amount.drop(1))
             consumed += listOf(line, name, rest)
         }
@@ -472,6 +535,7 @@ object FuelBoardOcr {
             } ?: return@mapNotNull null
             grade to caption.top
         }.toMap()
+        val ambiguousGrades = possibleNumericGrades(tokens, labelTokens)
         val anchors = labelTokens.map { token ->
             var text=normalize(token.text)
             var box=token
@@ -510,6 +574,7 @@ object FuelBoardOcr {
             }
             if (text == "PODIUM" && labelTokens.any { other -> other != token && encloses(other, token) && dieselPodium.containsMatchIn(normalize(other.text)) }) fuel = null
             if (text == "GRID" && fuel == FuelProduct.GASOLINE_PREMIUM && labelTokens.any { captionsRow(it, token) }) fuel = FuelProduct.ETHANOL
+            if (box in ambiguousGrades) fuel = null
             box to fuel
         }.distinct().let { found ->
             found.filterNot { (token,fuel) -> found.any { (parent,parentFuel) -> parent!=token && parentFuel!=null && parentFuel!=fuel && encloses(parent,token) && parent.text.length>token.text.length } ||
@@ -536,6 +601,7 @@ object FuelBoardOcr {
             } != null
         }
         val values = tokens
+            .filterNot { it in ambiguousGrades.values }
             .filterNot { token -> tokens.any { child -> child!=token && encloses(token,child) && price.containsMatchIn(child.text) && child.text.length<token.text.length } }
             .map { token ->
                 // A row icon read as part of the number ("E4,64"): keep the digits' own box.
@@ -569,7 +635,7 @@ object FuelBoardOcr {
         val explicitCommon = mutableSetOf<Long>()
         val genericDiesel = mutableSetOf<Long>()
         val uncertainMatches = mutableMapOf<FuelProduct, MutableList<Long>>()
-        val orphans = mutableListOf<Long>()
+        val orphans = linkedSetOf<Long>()
         var unresolved = anchors.any { (_, fuel) -> fuel == null }
         // A separate icon and its own price belong to the next row, even when the name is unreadable.
         val markers = tokens.filter { normalize(it.text.trim()) in rowIcons }
@@ -641,23 +707,25 @@ object FuelBoardOcr {
                 // itself was misread beyond recovery): keep it for manual
                 // fuel choice instead of silently dropping it.
                 unresolved = true
-                if (amount !in orphans && orphans.size < MAX_ORPHANS) orphans += amount
+                orphans += amount
                 continue
             }
             // Ambiguous geometry never auto-assigns — but the value is
             // kept for manual choice instead of being dropped.
             if (ranked.drop(1).any { it.first != best.first && abs(it.second-best.second)<0.35 }) {
                 unresolved = true
-                if (amount !in orphans && orphans.size < MAX_ORPHANS) orphans += amount
+                orphans += amount
                 continue
             }
             val fuel=best.first
             if(fuel==null){
                 unresolved=true
-                uncertainProduct(normalize(best.third.text))?.let { possible ->
+                val uncertain = if (best.third in ambiguousGrades) FuelProduct.DIESEL_S500
+                    else uncertainProduct(normalize(best.third.text))
+                uncertain?.let { possible ->
                     uncertainMatches.getOrPut(possible) { mutableListOf() } += amount
                 }
-                if (amount !in orphans && orphans.size < MAX_ORPHANS) orphans += amount
+                orphans += amount
                 continue
             }
             if (fuel == FuelProduct.DIESEL_S500) {
@@ -673,6 +741,13 @@ object FuelBoardOcr {
         // A low-confidence priced label may veto another view, never create a row.
         val conflicts = uncertainMatches.keys.toMutableSet()
         val competing = mutableMapOf<FuelProduct, Set<Long>>()
+        val ethanolAmount = matches.singleOrNull { it.product == FuelProduct.ETHANOL }?.amountMilli
+        if (ethanolAmount != null && FuelProduct.ETHANOL !in uncertainMatches) {
+            possibleEthanolRival(original, values, orphans, ethanolAmount)?.let { rival ->
+                uncertainMatches[FuelProduct.ETHANOL] = mutableListOf(rival)
+                competing[FuelProduct.ETHANOL] = setOf(ethanolAmount, rival)
+            }
+        }
         val rows = matches.groupBy { it.product }.mapNotNull { (fuel, found) ->
             found.map { it.amountMilli }.toSet().let { if (it.size > 1) competing[fuel] = it }
             val possible=uncertainMatches[fuel].orEmpty()
@@ -680,18 +755,76 @@ object FuelBoardOcr {
             if(amounts.size==1 && possible.isEmpty()) Row(fuel,amounts.single()) else {
                 unresolved=true
                 conflicts += fuel
-                amounts.forEach { if (it !in orphans && orphans.size < MAX_ORPHANS) orphans += it }
+                orphans.addAll(amounts)
                 null
             }
         }
         val bare = onlyBareDiesel && commonCaptions.isEmpty() && rows.any { it.product == FuelProduct.DIESEL_S500 }
-        return Result(rows, conditional, unresolved, orphans, conflicts, competing,
+        // Resolve every conflict before bounding the review list. Detection order can vary by view.
+        val manual = if (orphans.size <= MAX_ORPHANS) orphans.toList() else {
+            val disputed = competing.values.flatten().toSet()
+            values.sortedWith(compareBy({ it.second !in disputed }, { it.first.top }, { it.first.left }, { it.second }))
+                .map { it.second }.filter { it in orphans }.distinct().take(MAX_ORPHANS)
+        }
+        return Result(rows, conditional, unresolved, manual, conflicts, competing,
             bareDieselOnly = bare, separateSoldOutS500 = bare && commonUnavailable,
             explicitCommonPrice = explicitCommon.singleOrNull()?.takeIf {
                 soldOut.isEmpty() && genericDiesel.size == 1 && it !in genericDiesel && FuelProduct.DIESEL_S500 !in uncertainMatches
             })
     }
 
+    /** A tiny 510 can be S10. Withhold the bare diesel classification without inventing a grade. */
+    private fun possibleNumericGrades(tokens: List<Token>, labels: List<Token>): Map<Token, Token> {
+        val digits = tokens.filter { it.text.trim() == "510" }
+        if (digits.isEmpty()) return emptyMap()
+        val prices = tokens.filter { price.matches(it.text.trim().removePrefix("R$").trim()) }
+        return labels.mapNotNull { label ->
+            if (normalize(label.text.trim()) != "DIESEL") return@mapNotNull null
+            val h = label.height.toDouble()
+            val suffix = digits.singleOrNull {
+                it.top - label.bottom in 0..label.height && abs(it.cx - label.cx) <= h * 0.6 &&
+                    it.left >= label.left && it.right <= label.right && it.height.toDouble() in h * 0.5..h * 1.3
+            } ?: return@mapNotNull null
+            if (prices.none {
+                    it.height >= h * 2.5 && it.left - label.right in 0..label.height * 5 &&
+                        it.top < label.cy && it.bottom > suffix.cy
+                }) return@mapNotNull null
+            label to suffix
+        }.toMap()
+    }
+
+    /**
+     * Two stacked captions can survive as ETANOL / COMUM and an isolated ADITIVADO below it.
+     * An unassigned, adjacent price in that layout is grounds to withhold the first suggestion.
+     * It is never enough evidence to assign the second price to any fuel.
+     */
+    private fun possibleEthanolRival(
+        tokens: List<Token>,
+        values: List<Pair<Token, Long>>,
+        orphans: Set<Long>,
+        amount: Long,
+    ): Long? {
+        if (orphans.isEmpty() || !plausible(amount)) return null
+        val first = values.singleOrNull { it.second == amount }?.first ?: return null
+        val h = first.height.toDouble()
+        fun caption(text: String, price: Token) = tokens.singleOrNull {
+            it.right <= price.left && price.left - it.right <= h * 1.5 &&
+                abs(it.cy - price.cy) <= h * 0.45 && normalize(it.text.trim()) == text
+        }
+        val ethanol = caption("ETANOL", first) ?: return null
+        val common = caption("COMUM", first) ?: return null
+        if (ethanol.cy >= first.cy || common.cy <= first.cy || abs(ethanol.cx - common.cx) > h * 0.5) return null
+        val (next, rival) = values.singleOrNull { (other, _) ->
+            other.cy - first.cy in h * 0.9..h * 1.75 && abs(other.cx - first.cx) <= h * 0.4 &&
+                other.height.toDouble() in h * 0.7..h * 1.3
+        } ?: return null
+        if (rival == amount || rival !in orphans || !plausible(rival)) return null
+        val grade = caption("ADITIVADO", next) ?: return null
+        if (abs(grade.cx - common.cx) > h * 0.5) return null
+        if (tokens.any { it != grade && it.left < next.left && abs(it.cy - next.cy) < h * 0.65 &&
+                it.text.any(Char::isLetter) }) return null
+        return rival
+    }
 
     /** The small "ETANOL ADITIVADO" printed under the E icon, left of the brand, when the icon itself was not read. */
     private fun captionsRow(caption: Token, brand: Token): Boolean = normalize(caption.text).startsWith("ETANOL") &&
