@@ -1212,7 +1212,12 @@
         "EnterpriseTrackingDelivery",
         "EnterpriseTransport"
       ],
-      "acceptance": "Política da empresa, histórico privado e interrupções. Validar permissões e coleta no aparelho."
+      "acceptance": "Política da empresa, histórico privado e interrupções. Validar permissões e coleta no aparelho.",
+      "reviewed": {
+        "change": "a310cf8f43f4",
+        "as": "pending",
+        "why": "Open a trip or checklist from an assigned vehicle in the selected company."
+      }
     },
     "company-invitation": {
       "android": [
@@ -1268,7 +1273,12 @@
         "EnterpriseTripLifecycle",
         "EnterpriseRoutePlan"
       ],
-      "acceptance": "Missão, rota, pausa, ocorrência, retorno e encerramento."
+      "acceptance": "Missão, rota, pausa, ocorrência, retorno e encerramento.",
+      "reviewed": {
+        "change": "a528b78cd936",
+        "as": "pending",
+        "why": "Filter departure choices to the selected vehicle from My vehicles."
+      }
     },
     "company-tracking": {
       "android": [
@@ -1292,7 +1302,12 @@
       "suites": [
         "EnterpriseReturnChecklist"
       ],
-      "acceptance": "Saída, retorno e foto obrigatória com recibo."
+      "acceptance": "Saída, retorno e foto obrigatória com recibo.",
+      "reviewed": {
+        "change": "19a6b7c003ea",
+        "as": "pending",
+        "why": "Select the vehicle from the asset shortcut among the eligible checklist options."
+      }
     },
     "company-fuelings": {
       "android": [
@@ -1356,7 +1371,12 @@
       "suites": [
         "EnterpriseFieldRecord"
       ],
-      "acceptance": "Ativos vinculados, medidor e fila."
+      "acceptance": "Ativos vinculados, medidor e fila.",
+      "reviewed": {
+        "change": "5743b6014d2a",
+        "as": "pending",
+        "why": "Recheck the selected vehicle and its current assignment before opening new work."
+      }
     },
     "company-notices": {
       "android": [
@@ -3532,6 +3552,13 @@
     },
     {
       "unit": "company",
+      "state": "pending",
+      "what": "Open a trip or checklist from an assigned vehicle in the selected company.",
+      "risk": "medium",
+      "since": "3437e591d"
+    },
+    {
+      "unit": "company",
       "state": "different",
       "what": "The protection of the company data has no dialog of its own to unlock or to start again.",
       "why": "Data Protection of iOS unlocks the files together with the iPhone",
@@ -3582,6 +3609,13 @@
       ]
     },
     {
+      "unit": "company-trips",
+      "state": "pending",
+      "what": "Filter departure choices to the selected vehicle from My vehicles.",
+      "risk": "medium",
+      "since": "3437e591d"
+    },
+    {
       "unit": "company-tracking",
       "state": "pending",
       "risk": "high",
@@ -3590,6 +3624,13 @@
       "texts": [
         "enterprise_tracking_*"
       ]
+    },
+    {
+      "unit": "company-checklists",
+      "state": "pending",
+      "what": "Select the vehicle from the asset shortcut among the eligible checklist options.",
+      "risk": "medium",
+      "since": "3437e591d"
     },
     {
       "unit": "company-checklists",
@@ -3628,6 +3669,13 @@
       "texts": [
         "enterprise_expenses_*"
       ]
+    },
+    {
+      "unit": "company-assets",
+      "state": "pending",
+      "what": "Recheck the selected vehicle and its current assignment before opening new work.",
+      "risk": "medium",
+      "since": "3437e591d"
     },
     {
       "unit": "company-assets",
