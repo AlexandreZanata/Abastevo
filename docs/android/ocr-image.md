@@ -39,9 +39,10 @@ Never apply this exception to an explicit S500 or common label, two bare
 readings, or two fuel rows visible together. Separate letters and digits of
 an S10 or S500 specification must be adjacent on the same line. This
 includes a split inside the digits ("S50" beside "0"). A longer or
-truncated specification cannot supply a known grade. A single price under
-conflicting names remains unassigned even when the recognizer also returns
-the individual words of the line.
+truncated specification cannot supply a known grade. Thin, non-breaking
+and zero-width spaces inside a grade must not change the product. A single
+price under conflicting names remains unassigned even when the recognizer
+also returns the individual words of the line.
 
 When two readings agree on the named rows but repeatedly leave the same
 plausible amount without a fuel, use the remaining bounded views. A single
@@ -100,7 +101,9 @@ from the offline CI emulator, which has no Play Services model.
 
 `FuelBoardLabelTest` is the deterministic regression suite for word
 fragments, letter spacing, tilted boxes, conflicting headings and
-payment warnings. It runs in the ordinary domain tests without a device.
+payment warnings. The companion `FuelBoardTypographyMatrixTest` varies
+angle, size, spacing and price independently. Both run in the ordinary
+domain tests without a device.
 
 Dependency review (2026-10-07): final Latin recognizer is the on-device
 Play-Services `com.google.android.gms:play-services-mlkit-text-recognition:19.0.1`.

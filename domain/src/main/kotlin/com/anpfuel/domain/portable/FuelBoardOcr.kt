@@ -587,13 +587,17 @@ object FuelBoardOcr {
      */
     internal fun repairLabelWords(text: String): String {
         if (text.none { it.isLetter() }) return text
-        val repaired = FuelBoardLabels.restore(text)
+        // Kotlin/JVM and Android disagree about the Unicode separators matched by \s.
+        // Normalize the label before both word and diesel-spec parsing.
+        val spaced = if (text.all { it.code < 128 }) text else text.replace(unicodeSpace, " ")
+        val repaired = FuelBoardLabels.restore(spaced)
         val label = spacedGrade.replace(repaired) { match ->
             "S" + match.groupValues[1].filterNot(Char::isWhitespace)
         }
         return label.split(' ').joinToString(" ") { word -> repairWord(word) ?: word }
     }
 
+    private val unicodeSpace = Regex("""[\p{Zs}\u200B]""")
     // The final digit must not be the start of the amount or part of an unsupported longer grade.
     private val spacedGrade = Regex("""(?i)\bS\s*-?\s*([1IL]\s+[0O]|5\s*[0O]\s*[0O])\b(?![.,]\d|\s+\d\b(?![.,]))""")
 
