@@ -378,6 +378,7 @@ const templates = `
     <thead><tr><th scope="col">Combustível</th><th scope="col">Unidade</th><th scope="col">Condição</th><th scope="col" class="num">Preço</th><th scope="col">Coleta</th><th scope="col">Fonte</th></tr></thead>
     <tbody>{{range .Observations}}<tr><td>{{.Fuel}}</td><td>{{unitShort .Unit}}</td><td>{{.Condition}}</td><td class="num">{{brl .Amount}}</td><td>{{.Collected}}</td><td>ANP</td></tr>{{end}}</tbody>
   </table></div>{{else}}<div class="notice"><strong>Sem preço ANP nesta pesquisa.</strong><p>O posto pode não ter sido amostrado ou pode não ter uma observação válida no período. A ausência não significa preço zero.</p></div>{{end}}
+  {{with .FlexCalculator}}<p><a class="sample-link" href="{{.Href}}">{{.Label}}</a></p>{{end}}
   <div id="anp-history">
     {{with stationFrequency .Frequency}}{{template "gasolineFrequency" .}}{{end}}
   </div>

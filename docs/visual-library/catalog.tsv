@@ -12403,3 +12403,8 @@ AV-012358	add	portal	css	[data-prices-table]:has(.frequency-link) :is(th, td):fi
 AV-012359	add	portal	css	[data-prices-table]:has(.frequency-link) td:nth-child(2)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
 AV-012360	add	portal	css	td .frequency-link	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
 AV-012361	add	portal	template	gasolineFrequency	backend/internal/modules/enterpriseexport/portalgen/templates.go
+AV-012362	add	landing	css	.road-share	landing/static/assets/roads.css
+AV-012363	add	landing	css	.road-share [data-drive-preview]:not(:empty)	landing/static/assets/roads.css
+AV-012364	add	landing	css	.road-share input	landing/static/assets/roads.css
+AV-012365	add	landing	css	.road-share output	landing/static/assets/roads.css
+AV-012366	add	landing	renderer	setupCarPicker.notify	landing/src/road-tools.ts

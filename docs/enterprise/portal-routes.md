@@ -444,6 +444,13 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   never as a live price or an official statistic. A manual query takes
   precedence and edits stay in the form. The ratio page uses exact sums,
   while the calculator uses the displayed three-decimal prices.
+  A station page on the shared site can instead pass its two displayed
+  litre prices, only when both latest observations in the current survey
+  were collected on the same day. For example, `#posto=4000,6000,2026-10-13`
+  uses ethanol, regular gasoline and their collection date. This is an
+  individual pair, independent of the area minimum. The calculator labels
+  the editable link values separately from averages and removes that
+  attribution on a price edit. No identifier or coordinates travel with them.
 - **B-BR-SEO-13 Gasoline bulletin for the press.** `/precos/boletim-gasolina/`
   ranks the cities of the current survey by the sample mean of regular
   gasoline per litre (B-BR-SEO-10). A city ranks only when that mean exists

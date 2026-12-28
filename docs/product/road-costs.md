@@ -138,6 +138,24 @@ for both. The calculator starts from the same car, with both values.
   price` is below `ethanol km/l / gasoline km/l` of that car. Without them the
   70% reference stays, labelled as a general reference.
 
+- For a mixed trip, use distance shares. Given U urban kilometres out of
+  100, litres per fuel are U / city km/l + (100 − U) / highway km/l.
+  Multiply by the corresponding price per litre. Use unrounded values for
+  parity and costs. A difference strictly below 0.5 percentage points
+  between the price ratio and parity remains a tie.
+
+**BUC-ROAD-07 Compare a flex car on a mixed trip.** Start with editable
+prices, optionally from the station link in B-BR-SEO-12. Pick a version,
+choose city and highway, then adjust the urban share. Show both simulated
+costs per 100 km and their absolute difference. Round only for display.
+On small screens repeat the current verdict next to the distance control.
+For a conclusive verdict, flag a fragile cost advantage if changing ethanol
+km/l alone by 1% against that advantage would reverse the cost ordering.
+This is an illustrative sensitivity check, never a measured error bound.
+Changing a consumption manually detaches the car. Clearing the car removes
+its consumption values. The free calculator keeps the trip, prices and
+vehicle in the browser. It needs no account, route lookup or forecast.
+
 ## B-BR-ROAD-08 Free flow and roadside help
 
 - A route with a gantry warns that there is no booth, that payment without a

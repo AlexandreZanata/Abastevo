@@ -551,3 +551,13 @@ test('B-BR-ROAD-03 city search prepares the list once and shares only the pendin
     assert.equal(calls.length, 3);
   });
 });
+
+test('mixed fuel economy adds litres over distance and preserves both endpoints', () => {
+  assert.equal(rules.tripEconomy(8, 12, 100), 8);
+  assert.equal(rules.tripEconomy(8, 12, 0), 12);
+  assert.ok(Math.abs(rules.tripEconomy(8, 12, 50) - 9.6) < 1e-12);
+  for (let share = 0; share <= 100; share++) {
+    const litres = share / 8.9 + (100 - share) / 10.7;
+    assert.ok(Math.abs(100 / rules.tripEconomy(8.9, 10.7, share) - litres) < 1e-12);
+  }
+});

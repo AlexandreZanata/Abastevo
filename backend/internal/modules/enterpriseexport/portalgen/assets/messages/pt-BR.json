@@ -413,6 +413,7 @@
     "station.observationsCaption": "Observações mais recentes por combustível e unidade, com data de coleta",
     "station.noObservation": "Sem preço ANP nesta pesquisa.",
     "station.noObservationDetail": "O posto pode não ter sido amostrado ou pode não ter uma observação válida no período. A ausência não significa preço zero.",
+    "station.flexCalculator": "Comparar etanol e gasolina com os preços deste posto",
     "station.spot": "À vista",
     "data.frequency": "Gasolina comum por posto, semanas pelo menos 1% abaixo da mediana (CSV)",
     "explorer.frequency": "Gasolina comum pelo menos 1% abaixo da mediana em {count} de 5 semanas",

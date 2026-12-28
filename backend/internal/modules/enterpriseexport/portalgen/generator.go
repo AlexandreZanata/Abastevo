@@ -370,6 +370,7 @@ type stationPage struct {
 	// mirrors them.
 	City            string
 	UF              string
+	FlexCalculator  *moduleLink
 	Observations    []observationView
 	Histories       []historyView
 	Source          sourceView
