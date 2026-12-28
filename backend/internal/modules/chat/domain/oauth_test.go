@@ -2,6 +2,7 @@ package domain
 
 import (
 	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -23,6 +24,48 @@ func TestOnlyBoundAuthorizationRequestsWithS256(t *testing.T) {
 		values.Set(k, v)
 		if parse(values.Encode()) {
 			t.Fatal(k)
+		}
+	}
+}
+
+func TestAuthorizationIgnoresOnlyOneOptionalUILocalesHint(t *testing.T) {
+	client := Client{ID: "synthetic", Name: "Test chat", Redirect: "https://client.invalid/callback"}
+	const resource = "https://test.invalid/mcp"
+	parse := func(raw string) (Request, error) {
+		return ParseRequest(raw, []Client{client}, resource)
+	}
+	v := url.Values{
+		"client_id": {client.ID}, "redirect_uri": {client.Redirect}, "state": {"once"},
+		"response_type": {"code"}, "code_challenge_method": {"S256"},
+		"code_challenge": {"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"},
+		"resource":       {resource}, "scope": {Read + " " + Prepare},
+	}
+	raw := v.Encode()
+	want, err := parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, hint := range []string{"en-US", "pt-BR", "zh-Hant-TW en pt-BR", "es-419"} {
+		got, err := parse(raw + "&ui_locales=" + url.QueryEscape(hint))
+		if err != nil || got != want {
+			t.Errorf("UI preference changed the request for %q", hint)
+		}
+	}
+	for _, hint := range []string{"", "en_US", "en--US", "pt/BR", "en  pt", "en\n", "en&scope=extra", "en " + strings.Repeat("pt ", 85) + "es"} {
+		if _, err := parse(raw + "&ui_locales=" + url.QueryEscape(hint)); err == nil {
+			t.Error("invalid UI preference accepted")
+		}
+	}
+	for _, suffix := range []string{"&ui_locales=en-US", "&%75i_locales=pt", "&state=other", "&unexpected=1", "&scope=other"} {
+		if _, err := parse(raw + "&ui_locales=en" + suffix); err == nil {
+			t.Error("extra parameter accepted")
+		}
+	}
+	for k := range v {
+		incomplete, _ := url.ParseQuery(raw)
+		incomplete.Del(k)
+		if _, err := parse(incomplete.Encode() + "&ui_locales=en-US"); err == nil {
+			t.Errorf("hint replaced %s", k)
 		}
 	}
 }

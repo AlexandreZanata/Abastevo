@@ -76,6 +76,8 @@ def authorize(page, prepare=True, deny=False, client='demo'):
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
     params = dict(client_id=client, redirect_uri=callback, state=secrets.token_urlsafe(24), response_type='code',
                   code_challenge_method='S256', code_challenge=challenge, scope='prices.read budget.prepare', resource=RESOURCE)
+    if client == 'demo':
+        params['ui_locales'] = 'en-US'
     invalid = {**params, 'redirect_uri': callback + '/wrong'}
     call('/authorize?' + url.urlencode(invalid), expected=400)
     page.goto(ORIGIN + '/authorize?' + url.urlencode(params))
@@ -92,6 +94,7 @@ def authorize(page, prepare=True, deny=False, client='demo'):
     page.wait_for_url(callback + '?*')
     reply = url.parse_qs(url.urlparse(page.url).query)
     assert reply['state'] == [params['state']] and reply['iss'] == [ORIGIN]
+    assert 'ui_locales' not in reply
     if deny:
         assert reply['error'] == ['access_denied'] and 'code' not in reply
         return None

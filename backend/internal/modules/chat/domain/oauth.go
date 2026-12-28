@@ -25,6 +25,7 @@ type Request struct {
 
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9._~-]{1,100}$`)
 var label = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9 ._-]{0,59}$`)
+var localeTag = regexp.MustCompile(`^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$`)
 var state = regexp.MustCompile(`^[!-~]{1,512}$`)
 var Verifier = regexp.MustCompile(`^[a-zA-Z0-9._~-]{43,128}$`)
 
@@ -87,7 +88,22 @@ func ValidClients(origin string, clients []Client) bool {
 
 func ParseRequest(raw string, clients []Client, resource string) (Request, error) {
 	v, err := url.ParseQuery(raw)
-	if err != nil || len(v) != 8 || v.Get("resource") != resource || v.Get("response_type") != "code" ||
+	if err != nil {
+		return Request{}, ErrInvalid
+	}
+	// Hosted clients may send a display preference. Keep it out of the grant.
+	if hints, ok := v["ui_locales"]; ok {
+		if len(hints) != 1 || len(hints[0]) > 256 {
+			return Request{}, ErrInvalid
+		}
+		for _, tag := range strings.Split(hints[0], " ") {
+			if !localeTag.MatchString(tag) {
+				return Request{}, ErrInvalid
+			}
+		}
+		delete(v, "ui_locales")
+	}
+	if len(v) != 8 || v.Get("resource") != resource || v.Get("response_type") != "code" ||
 		v.Get("code_challenge_method") != "S256" || !state.MatchString(v.Get("state")) {
 		return Request{}, ErrInvalid
 	}

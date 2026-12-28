@@ -24,6 +24,19 @@
   memory. One instance only. Restart disconnects everyone. Audit fixed events
   and outcomes without arguments, credentials, account or network identifiers.
 
+### Hosted authorization language preference
+
+- **B-BR-CHAT-11.** Accept one optional [`ui_locales`](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)
+  hint on authorization and signed preview. Allow up to 256 bytes of
+  space-separated language tags in the common language-subtag form.
+  Discard the preference before constructing the request. It never grants a
+  scope, selects a redirect, changes the Portuguese UI or reaches the callback,
+  token exchange or stored grant. Continue rejecting duplicates and other
+  unexpected parameters.
+- **BUC-CHAT-11.** A hosted chat sends its interface language with its
+  authorization request. The account holder can review and approve or decline
+  the same permissions as a client omitting the hint.
+
 ## What a user can do
 
 The public guide at `/ia/` (also `/en/ai/` and `/es/ia/`) works without
