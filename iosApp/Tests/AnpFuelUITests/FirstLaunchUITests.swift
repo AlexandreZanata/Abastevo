@@ -1822,6 +1822,8 @@ final class FirstLaunchUITests: XCTestCase {
         if old.exists { _ = old.waitForNonExistence(timeout: 3) }
         // An alert that was already on the screen took the tap.
         if dismissSystemAlert(within: 0) { start.tap() }
+        // A simulator that has just started can lose the tap, and every step would then look in the wrong tab.
+        if !becomesLit(tab, in: app) { tabButton(tab, in: app).tap() }
         for key in path {
             // A path step is a copy key, or the name of something invented. "*" finds it inside a longer label,
             // as in a forum card, which starts with the author.
@@ -2004,6 +2006,16 @@ final class FirstLaunchUITests: XCTestCase {
             (try? button.snapshot()).map { (button: button, middle: $0.frame.midY) }
         }
         return placed.max { $0.middle < $1.middle }?.button ?? matches.firstMatch
+    }
+
+    @MainActor
+    private func becomesLit(_ key: String, in app: XCUIApplication) -> Bool {
+        for _ in 0..<10 {
+            let button = tabButton(key, in: app)
+            if button.exists, button.isSelected { return true }
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        return false
     }
 
     @MainActor

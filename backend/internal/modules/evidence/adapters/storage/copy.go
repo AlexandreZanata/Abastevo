@@ -138,6 +138,10 @@ func listBoth(ctx context.Context, from, to Service) (source, target map[string]
 func (s Service) files(ctx context.Context) (map[string]Object, error) {
 	listed, err := s.List(ctx, "")
 	if err != nil {
+		// The transport hides its cause, and an interruption is not a failure of the service.
+		if ctx.Err() != nil {
+			return nil, context.Cause(ctx)
+		}
 		return nil, err
 	}
 	files := make(map[string]Object, len(listed))

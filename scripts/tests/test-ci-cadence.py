@@ -60,7 +60,7 @@ class CadenceTests(unittest.TestCase):
                 self.assertIn(f'run: python3 scripts/ci-verified-tree.py check --workflow {name}\n', found['scope'])
                 self.assertIn(f'run: python3 scripts/ci-verified-tree.py record --workflow {name}\n', found['record'])
                 self.assertIn('      verified: ${{ steps.tree.outputs.verified }}\n', found['scope'])
-        self.assertIn('REUSED_ON = {"ios": ("push", "pull_request")}\n', (ROOT / 'scripts/ci-verified-tree.py').read_text())
+        self.assertIn('REUSED_ON = {"ios": ("push", "pull_request"), "android-device": ("pull_request",)}\n', (ROOT / 'scripts/ci-verified-tree.py').read_text())
 
     def test_caches_are_written_on_main_and_hold_no_test_result(self):
         for name in ('quick', 'backend', 'ci'):
@@ -149,6 +149,22 @@ class CadenceTests(unittest.TestCase):
         # Five macOS jobs run at a time; a sixth would wait for one to end.
         legs = re.search(r'(?m)^        leg: \[(.*?)\]$', workflow).group(1).split(', ')
         self.assertLessEqual(len(legs) + 2, 5)
+
+    def test_the_device_tests_are_repeated_only_for_other_android_files(self):
+        workflow = (ROOT / '.github/workflows/android-device.yml').read_text()
+        found = jobs(workflow)
+        self.assertEqual(set(found), {'scope', 'phone', 'record'})
+        self.assertIn(SCOPE + '\n', found['scope'])
+        self.assertIn('run: python3 scripts/ci-verified-tree.py check --workflow android-device\n', found['scope'])
+        self.assertIn('    needs: scope\n' + CHECKS + '\n', found['phone'])
+        # Without a condition the record is skipped unless every phone passed.
+        self.assertIn('    needs: phone\n', found['record'])
+        self.assertNotRegex(found['record'], r'(?m)^    if:')
+        self.assertIn('run: python3 scripts/ci-verified-tree.py record --workflow android-device\n', found['record'])
+        self.assertNotIn('continue-on-error', workflow)
+        # The weekly run finds what changed outside the repository, so it never reuses a result.
+        self.assertIn('  schedule:\n', workflow)
+        self.assertNotIn('schedule', re.search(r'(?m)^REUSED_ON = .*$', (ROOT / 'scripts/ci-verified-tree.py').read_text()).group())
 
     def test_ios_legs_cover_every_test_once(self):
         workflow = (ROOT / '.github/workflows/ios.yml').read_text()

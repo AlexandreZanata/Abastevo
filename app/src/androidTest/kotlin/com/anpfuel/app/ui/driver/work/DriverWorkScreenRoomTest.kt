@@ -17,13 +17,13 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.ui.driver.driverTestVehicle
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.typeWithoutKeyboard
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.data.local.AnpFuelDatabase
 import com.anpfuel.data.local.entity.DriverPayoutEntity
@@ -120,14 +120,14 @@ class DriverWorkScreenRoomTest {
         waitFor(vm) { it.shift?.state == "RUNNING" && (it.shift?.version ?: 0) > paused.version }
         val resumed = vm.uiState.value.shift!!
         assertEquals(paused.activeMillis, resumed.activeMillis)
-        compose.onNodeWithText("Hodômetro final (km)").performScrollTo().performTextInput("101")
+        compose.onNodeWithText("Hodômetro final (km)").performScrollTo().typeWithoutKeyboard("101")
         compose.onNodeWithText("Encerrar turno").performScrollTo().performClick()
         waitFor(vm) { it.shift == null && !it.loading }
         val closed = runBlocking { store.findShift("owner-a", "android", first.shiftId) }
         assertEquals("CLOSED", closed?.state)
         assertEquals(100_000L, closed?.startOdometerMetres)
         assertEquals(101_000L, closed?.endOdometerMetres)
-        compose.onNodeWithText("Hodômetro inicial (km)").performScrollTo().performTextInput("101")
+        compose.onNodeWithText("Hodômetro inicial (km)").performScrollTo().typeWithoutKeyboard("101")
         compose.onNodeWithText("Iniciar turno").performScrollTo().performClick()
         waitFor(vm) { it.shift?.state == "RUNNING" }
         assertNotEquals(first.shiftId, vm.uiState.value.shift!!.shiftId)
@@ -138,7 +138,7 @@ class DriverWorkScreenRoomTest {
         val vm = model()
         render(vm, fontScale = 2f)
         compose.onNodeWithText("Salvar ganho").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText("Valor líquido (R$)").performScrollTo().performTextInput("12,50")
+        compose.onNodeWithText("Valor líquido (R$)").performScrollTo().typeWithoutKeyboard("12,50")
         compose.onNodeWithText("Salvar ganho").performScrollTo().performClick()
         waitFor(vm) { it.earnings.size == 1 }
         val earning = vm.uiState.value.earnings.single()
@@ -254,11 +254,11 @@ class DriverWorkScreenRoomTest {
         assertEquals(true, vm.uiState.value.gaps.single().reviewed)
         assertNull(vm.uiState.value.gaps.single().reviewedWorkMillis)
         compose.onNodeWithText("Lacuna pendente:", substring = true).performScrollTo().assertExists()
-        compose.onNodeWithText("Hodômetro final (km)").performScrollTo().performTextInput("101")
+        compose.onNodeWithText("Hodômetro final (km)").performScrollTo().typeWithoutKeyboard("101")
         compose.onNodeWithText("Encerrar turno").performScrollTo().performClick()
         waitFor(vm) { it.message?.contains("Revise todas as lacunas") == true }
         assertEquals("RECOVERY_REQUIRED", runBlocking { store.findShift("owner-a", "android", "legacy") }?.state)
-        compose.onNodeWithText("Minutos trabalhados confirmados").performScrollTo().performTextInput("0")
+        compose.onNodeWithText("Minutos trabalhados confirmados").performScrollTo().typeWithoutKeyboard("0")
         compose.onNodeWithText("Confirmar revisão da lacuna").performScrollTo().performClick()
         waitFor(vm) { it.shift?.state == "PAUSED" && it.gaps.singleOrNull()?.reviewedWorkMillis == 0L }
         assertEquals(1234L, vm.uiState.value.shift!!.activeMillis)
@@ -319,7 +319,7 @@ class DriverWorkScreenRoomTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText(open).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(open).performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText(earned).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText(earned).performScrollTo().performTextInput("123,45")
+        compose.onNodeWithText(earned).performScrollTo().typeWithoutKeyboard("123,45")
         waitUntilTyped()
 
         restoration.emulateSavedInstanceStateRestore()
@@ -371,13 +371,13 @@ class DriverWorkScreenRoomTest {
         }
         compose.runOnIdle { vm.end(row.vehicleId, "101") }
         assertEquals("RECOVERY_REQUIRED", runBlocking { store.findShift("owner-a", "android", row.shiftId) }?.state)
-        compose.onNodeWithText("Minutos trabalhados confirmados").performScrollTo().performTextInput("0")
+        compose.onNodeWithText("Minutos trabalhados confirmados").performScrollTo().typeWithoutKeyboard("0")
         compose.onNodeWithText("Confirmar revisão da lacuna").performScrollTo().performClick()
         waitFor(vm) { it.shift?.state == "PAUSED" }
         compose.onNodeWithText("Retomar").assertDoesNotExist()
         compose.runOnIdle { vm.end(row.vehicleId, "99") }
         assertEquals("PAUSED", runBlocking { store.findShift("owner-a", "android", row.shiftId) }?.state)
-        compose.onNodeWithText("Hodômetro final (km)").performScrollTo().performTextInput("101")
+        compose.onNodeWithText("Hodômetro final (km)").performScrollTo().typeWithoutKeyboard("101")
         compose.onNodeWithText("Encerrar turno").performScrollTo().performClick()
         waitFor(vm) { !it.loading && it.shift == null }
         val closed = runBlocking { store.findShift("owner-a", "android", row.shiftId) }
@@ -425,12 +425,12 @@ class DriverWorkScreenRoomTest {
         compose.onNodeWithText("Salvar configuração").performScrollTo().performClick()
         waitFor(vm) { it.cost?.ownership == "LEASED" }
         compose.onNodeWithText("Semanal").performScrollTo().performClick()
-        compose.onNodeWithText("Meta (R$)").performScrollTo().performTextInput("500")
+        compose.onNodeWithText("Meta (R$)").performScrollTo().typeWithoutKeyboard("500")
         compose.onNodeWithText("Salvar meta").performScrollTo().performClick()
         waitFor(vm) { it.goals.singleOrNull()?.period == "WEEKLY" }
         compose.onNodeWithText("Semanal: R$ 500,00", substring = true).performScrollTo()
         compose.onNodeWithText("Pneus").performScrollTo().performClick()
-        compose.onNodeWithText("Intervalo (km)").performScrollTo().performTextInput("10000")
+        compose.onNodeWithText("Intervalo (km)").performScrollTo().typeWithoutKeyboard("10000")
         compose.onNodeWithText("Salvar plano").performScrollTo().performClick()
         waitFor(vm) { it.maintenance.singleOrNull()?.kind == "TIRES" }
         compose.onNodeWithText("Pneus: próximo", substring = true).performScrollTo()

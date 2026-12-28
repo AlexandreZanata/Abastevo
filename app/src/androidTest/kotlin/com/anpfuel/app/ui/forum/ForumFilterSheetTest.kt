@@ -7,10 +7,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.typeWithoutKeyboard
 import com.anpfuel.domain.discovery.ServerStationPage
 import com.anpfuel.domain.forum.ForumFeedFilters
 import com.anpfuel.domain.repository.MunicipalityCatalogRepository
@@ -79,7 +79,7 @@ class ForumFilterSheetTest {
         row("forum-filter-state")
         compose.onNodeWithText("Mato Grosso").performClick()
         row("forum-filter-city")
-        compose.onNodeWithTag("forum-filter-search").performTextInput("sorr")
+        compose.onNodeWithTag("forum-filter-search").typeWithoutKeyboard("sorr")
         compose.onNodeWithText("Sinop").assertDoesNotExist()
         compose.onNodeWithText("Sorriso").performClick()
         row("forum-filter-fuel")

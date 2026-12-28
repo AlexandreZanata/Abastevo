@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.typeWithoutKeyboard
 import com.anpfuel.domain.valueobject.FuelProduct
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -46,7 +47,7 @@ class HomeEconomyTest {
         compose.onNodeWithTag("home_simulate").performClick()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         fun input(id: Int, text: String) = compose.onNodeWithTag("detour_" + context.getString(id))
-            .performScrollTo().performTextReplacement(text)
+            .performScrollTo().typeWithoutKeyboard(text)
         input(R.string.detour_consumption, "10")
         input(R.string.detour_distance, "8")
         compose.onNodeWithTag("detour_result").assertTextContains("3,73", substring = true)
