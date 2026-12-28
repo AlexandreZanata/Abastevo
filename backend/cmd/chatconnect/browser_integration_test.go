@@ -21,12 +21,19 @@ import (
 // A real TLS portal, the same handler as the command, two fresh key accounts,
 // the migrated survey reader and a loopback-only MCP test client.
 func TestBrowser(t *testing.T) {
-	f, a, key, other := synthetic(t)
+	f, _, key, other := synthetic(t)
+	pool := chatRuntime(t, f)
+	a := newAccounts(pool)
 	var events bytes.Buffer
 	host := httptest.NewUnstartedServer(nil)
 	origin := "https://" + host.Listener.Addr().String()
 	portal := "../../../chat-web/"
-	host.Config.Handler = web.New(web.Config{Origin: origin, Clients: []domain.Client{{ID: "demo", Name: "Chat de teste", Redirect: "https://client.invalid/callback"}}, Accounts: a, Price: prices(read.NewReader(f.Admin)), Portal: os.DirFS(portal + "dist"), Audit: slog.New(slog.NewJSONHandler(&events, nil))})
+	dist := os.DirFS(portal + "dist")
+	ready := readiness(dist, pool.Ping)
+	if err := ready(t.Context()); err != nil {
+		t.Fatal("chat cannot start", err)
+	}
+	host.Config.Handler = web.New(web.Config{Origin: origin, Clients: []domain.Client{{ID: "demo", Name: "Chat de teste", Redirect: "https://client.invalid/callback"}}, Accounts: a, Price: prices(read.NewReader(pool)), Portal: dist, Ready: ready, Audit: slog.New(slog.NewJSONHandler(&events, nil))})
 	host.StartTLS()
 	cmd := exec.CommandContext(t.Context(), "python3", "-B", portal+"tests/browser.py", origin)
 	if os.Getenv("CHAT_SDK") == "1" {

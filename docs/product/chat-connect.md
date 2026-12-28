@@ -176,3 +176,22 @@ own reviewed signed-session binding and the same owner confirmation rules.
 - **B-BR-CHAT-07.** The web panel identifies registered clients, lets the
   user copy public settings individually, shows the remaining lifetime and
   makes failures recoverable without resubmitting a decision automatically.
+
+## Database access
+
+**B-BR-CHAT-09.** Install the dedicated
+[chat database grants](../../infra/db/chat-role.sql) as the migration owner.
+The script creates the `abastevo_chat` NOLOGIN group and grants only the
+columns needed by key login, live web sessions, logout and the ANP survey
+reader. Use one separate ordinary login with INHERIT, membership only in
+this group, no ownership or direct grants and no elevated attributes.
+Supply its credential privately. Keep application, worker and migration
+credentials out of the chat deployment. Provision after migrations with
+`psql -v ON_ERROR_STOP=1 -f infra/db/chat-role.sql` and grant the group
+to the dedicated login. The DB connection for tests must be disposable.
+
+The existing account store locks an account using `SELECT FOR UPDATE`,
+which requires UPDATE on at least one column. Its query reads the whole
+account row to handle the optional display name. The chat adapter never
+updates account metadata and does not expose the account row, key hashes,
+session material or organization information through MCP.

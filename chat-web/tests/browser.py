@@ -99,6 +99,7 @@ def rpc(token, method, params, seq=1):
 
 
 def test(browser):
+    assert call('/readyz', expected=204) == {}
     call('/mcp', {}, expected=401)
     call('/mcp', {}, headers={'Origin': 'https://evil.invalid'}, expected=403)
     call('/manage', {}, expected=403)
