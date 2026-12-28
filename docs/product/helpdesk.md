@@ -96,7 +96,9 @@ Attachment safety is decided in
   and 12; over it the answer is 503 with `Retry-After`. One address also has 10
   transfers a second, 200 at once (429).
 - A client waits about 90 seconds on a busy part before it gives up, with longer
-  pauses each time, never shorter than `Retry-After`.
+  pauses each time, never shorter than `Retry-After`. On Android and on the
+  computer, a delay longer than the remaining 90-second budget stops the
+  automatic retries for that part. Sending again resumes the reservation.
 - A download streams from storage only the range it asks for, and has one
   minute plus a second for each 64 KiB to finish.
 

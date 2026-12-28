@@ -663,7 +663,7 @@ function stationItem(doc: Document, station: SearchStation, row: StationRow): HT
   meta.className = 'muted row-meta';
   const where = row.inCity ? cityState(station) || station.a : station.a || cityState(station);
   const date = collectionDay(row.price?.row?.d, locale);
-  const parts = [where ?? '', row.showAddress && where !== station.a ? station.a ?? '' : '',
+  const parts = [where ?? '', row.showAddress && where !== station.a ? localAddress(station.a) : '',
     date ? searchText(locale, 'collected', 'Coleta em {date}', { date }) : '',
     row.showCNPJ ? formatCNPJ(station.c, locale?.copy.cnpjMissing) : ''];
   if (!row.price) {
@@ -703,6 +703,71 @@ function sortByPrice(stations: SearchStation[], prices: Map<string, PriceRow>, o
   });
 }
 
+// B-BR-SEO-73. Addresses stay separate from the national prefix search.
+const addressAliases = new Map(Object.entries({
+  av: 'avenida', rod: 'rodovia', r: 'rua', estr: 'estrada', est: 'estrada', tv: 'travessa', trav: 'travessa',
+  dr: 'doutor', dra: 'doutora', pres: 'presidente', gov: 'governador', prof: 'professor', dep: 'deputado',
+  mal: 'marechal', cel: 'coronel', sen: 'senador', gen: 'general', jd: 'jardim', vl: 'vila', pq: 'parque',
+  sta: 'santa', sto: 'santo', q: 'quadra', qd: 'quadra', lt: 'lote',
+}));
+const addressConnectors = new Set(['da', 'de', 'do', 'dos', 'das', 'e', 'sn', 'numero']);
+
+// The city is already selected. The trailing postal code may have
+// lost its initial zero in the source spreadsheet.
+function localAddress(line?: string): string {
+  if (typeof line !== 'string') return '';
+  return line.replace(/(?:^| · )[^·]+\/[a-z]{2}$/i, '').replace(/(?:^| · )\d{4,5}[- ]?\d{3}$/, '');
+}
+
+function addressTerms(text: string): string[] {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/\bs[\s/]*n\b/g, ' ')
+    .replace(/\b([a-z]{2})(\d{1,4})\b/g, '$1 $2')
+    .split(/[^a-z0-9]+/)
+    .filter((term) => term && !addressConnectors.has(term))
+    .map((term) => addressAliases.get(term) ?? term.replace(/^0+(?=\d+$)/, ''));
+}
+
+function oneAddressEdit(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1 || !/^[a-z]{4,}$/.test(b)) return false;
+  if (a.length > b.length) [a, b] = [b, a];
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length < b.length) return a.slice(i) === b.slice(i + 1);
+  if (i === a.length) return false;
+  return a.slice(i + 1) === b.slice(i + 1) ||
+    (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+}
+
+export function matchAddresses(stations: SearchStation[], input: string): { matches: SearchStation[]; suggestion: string } {
+  const query = input.slice(0, MAX_QUERY).trim();
+  if (!query) return { matches: stations, suggestion: '' };
+  const terms = addressTerms(query);
+  const matches: SearchStation[] = [];
+  if (!terms.some((word) => word.length >= 2)) return { matches, suggestion: '' };
+
+  const suggestions = new Set<string>();
+  for (const station of stations) {
+    const words = addressTerms(localAddress(station.a));
+    if (!words.length) continue;
+    const missing = terms.filter((term) => !words.includes(term));
+    if (!missing.length) {
+      matches.push(station);
+      continue;
+    }
+    if (matches.length || suggestions.size > 1 || missing.length !== 1 || !/^[a-z]{5,}$/.test(missing[0])) continue;
+    for (const word of words) {
+      if (terms.includes(word) || !oneAddressEdit(missing[0], word)) continue;
+      // Keep the visitor's other words, punctuation and numeric spelling.
+      const corrected = query.replace(/[\p{L}\p{M}\d]+/gu, (part) =>
+        normalizeSearchText(part) === missing[0] ? word : part);
+      if (corrected !== query && corrected.length <= MAX_QUERY) suggestions.add(corrected);
+    }
+  }
+  const suggestion = !matches.length && suggestions.size === 1 ? Array.from(suggestions)[0] : '';
+  return { matches, suggestion };
+}
+
 function setupConsultar(form: HTMLElement, doc: Document, store: SearchStore, runtime: SearchRuntime): void {
   const status = form.querySelector<HTMLElement>('[data-finder-status]');
   const results = form.querySelector<HTMLElement>('[data-finder-results]');
@@ -714,6 +779,12 @@ function setupConsultar(form: HTMLElement, doc: Document, store: SearchStore, ru
   const order = form.querySelector<HTMLSelectElement>('[data-finder-order]');
   const showAll = form.querySelector<HTMLButtonElement>('[data-finder-all]');
   const clear = form.querySelector<HTMLButtonElement>('[data-finder-clear]');
+  const hint = form.querySelector<HTMLElement>('[data-address-hint]');
+  const controls = form.querySelector<HTMLElement>('[data-address-controls]');
+  const address = form.querySelector<HTMLInputElement>('[data-address-input]');
+  const suggest = form.querySelector<HTMLButtonElement>('[data-address-suggest]');
+  let addressCity = '';
+  let suggestion = '';
   const navigate = runtime.navigate ?? ((href: string) => location.assign(href));
   const locale = portalSearchLocale(form);
   const prefix = locale ? form.dataset.stationPrefix : undefined;
@@ -735,7 +806,18 @@ function setupConsultar(form: HTMLElement, doc: Document, store: SearchStore, ru
     status.textContent = text;
     status.className = quiet ? 'search-label' : '';
   };
+  const setAddressCity = (city: string): void => {
+    if (controls) controls.hidden = !city;
+    if (hint) hint.hidden = Boolean(city);
+    if (city === addressCity) return;
+    addressCity = city;
+    if (address) address.value = '';
+    suggestion = '';
+    if (suggest) suggest.hidden = true;
+  };
+  setAddressCity('');
   const reset = (): void => {
+    setAddressCity('');
     view = null;
     if (head) head.hidden = true;
     if (showAll) showAll.hidden = true;
@@ -761,7 +843,17 @@ function setupConsultar(form: HTMLElement, doc: Document, store: SearchStore, ru
 
   const paint = (): void => {
     if (!view) return;
-    const { matches, cap, scope, query } = view;
+    const { cap, scope, query } = view;
+    const filter = scope?.kind === 'city' ? address?.value.trim() ?? '' : '';
+    const result = matchAddresses(view.matches, filter);
+    const matches = result.matches;
+    suggestion = result.suggestion;
+    if (suggest) {
+      suggest.hidden = !suggestion;
+      suggest.textContent = suggestion
+        ? searchText(locale, 'addressSuggestion', 'Buscar por “{address}”', { address: suggestion })
+        : '';
+    }
     const sorted = sortByPrice(matches, prices, order?.value ?? 'name');
     const shown = sorted.slice(0, showAll && !expanded ? Math.min(INITIAL_RESULTS, cap) : cap);
     const names = new Map<string, number>();
@@ -769,7 +861,7 @@ function setupConsultar(form: HTMLElement, doc: Document, store: SearchStore, ru
     results.replaceChildren(...shown.map((station) => stationItem(doc, station, {
       locale, prefix,
       price: priced ? { row: prices.get(station.i), unit } : undefined,
-      inCity: scope?.kind === 'city', showCNPJ: isCNPJQuery(query), showAddress: (names.get(station.n) ?? 0) > 1,
+      inCity: scope?.kind === 'city', showCNPJ: isCNPJQuery(query), showAddress: Boolean(filter) || (names.get(station.n) ?? 0) > 1,
     })));
     const total = matches.length;
     const number = (value: number): string => locale?.number(value) ?? String(value);
@@ -785,9 +877,12 @@ function setupConsultar(form: HTMLElement, doc: Document, store: SearchStore, ru
     }
     if (total === 0) {
       const empty = doc.createElement('li');
-      empty.textContent = searchText(locale, 'emptyItem', 'Nenhum posto encontrado.');
+      empty.textContent = filter
+        ? searchText(locale, 'addressEmpty', 'Nenhum posto encontrado com esse endereço. Confira o número ou tente só o nome da rua.')
+        : searchText(locale, 'emptyItem', 'Nenhum posto encontrado.');
       results.append(empty);
-      say(searchText(locale, 'empty', 'Nenhum posto encontrado {area}.', { area }), Boolean(head));
+      say(filter ? [empty.textContent, suggest?.textContent].filter(Boolean).join(' ')
+        : searchText(locale, 'empty', 'Nenhum posto encontrado {area}.', { area }), Boolean(head));
       return;
     }
     if (heading) {
@@ -814,6 +909,7 @@ function setupConsultar(form: HTMLElement, doc: Document, store: SearchStore, ru
       await loadPrices();
       if (id !== ticket) return;
     }
+    setAddressCity(scope?.kind === 'city' ? scope.code : '');
     view = { matches, cap, scope, query };
     expanded = false;
     paint();
@@ -823,13 +919,17 @@ function setupConsultar(form: HTMLElement, doc: Document, store: SearchStore, ru
     const id = ++ticket;
     const scope = finder.scope();
     const query = finder.query();
+    if (addressCity && (scope?.kind !== 'city' || scope.code !== addressCity)) reset();
     syncClear();
     try {
       if (scope && scope.kind === 'city') {
         say(searchText(locale, 'loading', 'Carregando postos de {place}...', { place: scope.label }));
         const shard = await store.city(scope.code);
         if (id !== ticket) return;
-        const all = filterStations(shard.stations, query, null, shard.stations.length || 1);
+        // Apply both filters to the full city before sorting by price or limiting the list.
+        const all = shard.stations.filter((station) => inScope(station, scope) &&
+          matchesStation(station.n, station.s, station.c, query));
+        all.sort((a, b) => stationNameOrder.compare(a.n, b.n) || a.i.localeCompare(b.i));
         await show(id, all, MAX_TABLE_ROWS, scope, query);
         return;
       }
@@ -889,6 +989,18 @@ function setupConsultar(form: HTMLElement, doc: Document, store: SearchStore, ru
       say(searchText(locale, 'unavailable', 'Índice de busca indisponível. Use a navegação por estado abaixo.'));
     }
   };
+
+  address?.addEventListener('input', () => {
+    expanded = false;
+    paint();
+  });
+  suggest?.addEventListener('click', () => {
+    if (!address || !addressCity || !suggestion) return;
+    address.value = suggestion;
+    expanded = false;
+    paint();
+    address.focus();
+  });
 
   form.addEventListener('submit', (event: Event) => {
     event.preventDefault();

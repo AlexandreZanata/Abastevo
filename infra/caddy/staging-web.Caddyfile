@@ -20,6 +20,44 @@
 	admin off
 	persist_config off
 	auto_https off
+	# Exclude request context from proxy failures, including authorization
+	# URLs and the headers of a disconnected MCP client.
+	log {
+		exclude http.handlers.reverse_proxy http.log.error
+	}
+	log proxy_errors {
+		include http.handlers.reverse_proxy http.log.error
+		format filter {
+			wrap json
+			fields {
+				request delete
+			}
+		}
+	}
+}
+
+# www is a different origin. Never serve static landing files or probe the
+# private readiness route here. Only the primary runs the single grant store.
+http://www.abastevo.com.br:8080 {
+	header >Cache-Control "private, no-store, no-transform"
+	@outside not path /conectar/ /authorize /challenge /manage /mcp /token /revoke /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp /assets/OFL-Manrope.txt /assets/OFL-Source-Sans-3.txt /assets/abastevo-logo.svg /assets/abastevo-wordmark.svg /assets/app.css /assets/app.js /assets/favicon-dark.svg /assets/favicon-mono.svg /assets/manrope-latin-ext-wght.3911b66d.woff2 /assets/manrope-latin-wght.a30ddcd3.woff2 /assets/portal.css /assets/portal.js /assets/site.css /assets/source-sans-3-latin-ext-wght.a85a7459.woff2 /assets/source-sans-3-latin-wght.19143dca.woff2
+	respond @outside 404
+	request_body {
+		max_size 64KiB
+	}
+	reverse_proxy abastevo-temp-chat:8787 {
+		header_up Host www.abastevo.com.br
+		header_up -Cookie
+		header_down -Set-Cookie
+		transport http {
+			dial_timeout 1s
+			response_header_timeout 18s
+		}
+	}
+	handle_errors {
+		header Cache-Control no-store
+		respond 503
+	}
 }
 
 (security_headers) {

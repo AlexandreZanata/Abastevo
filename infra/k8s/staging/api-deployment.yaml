@@ -118,6 +118,10 @@
                 "value": "true"
               },
               {
+                "name": "ANPFUEL_HELPDESK_ENABLED",
+                "value": "true"
+              },
+              {
                 "name": "ANPFUEL_R2_INTERNAL_ENDPOINT",
                 "value": "http://abastevo-temp-storage:9000"
               },

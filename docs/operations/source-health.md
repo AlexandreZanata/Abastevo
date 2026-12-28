@@ -66,9 +66,15 @@ the one to act.
 
 ## Is an import on?
 
-The quality, fines and enforcement imports have switches of their own, and the check
-is right in both cases. This read-only command tells which ones are on. A `last_run`
-of the present UTC day means on; an older day, or none, means off:
+Automatic imports of quality data, fines and enforcement actions require
+`ANPFUEL_QUALITY_IMPORTS_ENABLED` and the discovery schedule for that source.
+For enforcement, the worker also needs both
+`ANPFUEL_QUALITY_ENFORCEMENT_IMPORTS_ENABLED` and
+`ANPFUEL_QUALITY_ENFORCEMENT_DISCOVERY_ENABLED`. If any of the three is off,
+the daily check skips the enforcement page and applies B-BR-HEALTH-05.
+
+This read-only query shows when each scheduled search was last queued.
+It cannot tell whether the worker can run it or published a new edition.
 
 ```sh
 kubectl -n abastevo-temp exec -i abastevo-temp-db-0 -- \
@@ -82,9 +88,9 @@ GROUP BY k.kind ORDER BY k.kind;
 SQL
 ```
 
-It shows the search for new files. When `waiting` grows by one each day, the search is
-on and the import itself is off, so nothing enters. `ops sources` has the answer too,
-after the first check: `switched-off` or `import-off` means off.
+If `waiting` keeps growing, check the import switches and the worker logs.
+For a disabled import, the daily check reports `switched-off` in `ops sources`
+when no data is served and `import-off` while a previous edition is still visible.
 
 ## Turn it on
 

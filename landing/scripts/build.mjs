@@ -19,6 +19,7 @@ import {
   renderTutorial,
   renderFooterColumns,
   renderHomeMain,
+  formatDateLong,
   t,
   renderLocaleHome,
   renderLocalizedHeader,
@@ -98,6 +99,23 @@ function renderHubPlayLink(locale, storeUrl) {
 
 function renderPlayButton(locale, storeUrl, campaign) {
   return `<a href="${playHref(storeUrl, campaign)}" class="store-btn store-pill" target="_blank" rel="noopener" referrerpolicy="no-referrer"><span class="store-btn-icon" aria-hidden="true"><svg fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z"/></svg></span><span class="store-btn-text"><strong>${escapeHtml(t(locale, 'home.app.play.publishedTitle'))}</strong><small>${escapeHtml(t(locale, 'home.app.play.publishedDetail'))}</small></span></a>`;
+}
+
+// The optional connector has its own operating notice. Keep the versioned
+// article identical to the policy the apps display and ask people to accept.
+function addChatNotice(html, locale) {
+  const end = '</article>';
+  if (!html.includes(end)) throw new Error('Missing privacy policy article');
+  const label = key => escapeHtml(t(locale, 'chatPrivacy.' + key));
+  const date = escapeHtml(formatDateLong('2026-12-28', locale));
+  const paragraphs = ['choice', 'prices', 'budget', 'access', 'revoke']
+    .map(key => `        <p>${label(key)}</p>`).join('\n');
+  return html.replace(end, () => `${end}
+      <aside id="conexao-chat" class="legal-article policy-summary" aria-labelledby="conexao-chat-titulo">
+        <h2 id="conexao-chat-titulo">${label('title')}</h2>
+        <p class="article-meta">${date} · ${escapeHtml(t(locale, 'ai.disclosure'))}</p>
+${paragraphs}
+      </aside>`);
 }
 
 function renderShareActions(entry, locale, origin) {
@@ -550,6 +568,7 @@ export function build(options = {}) {
       } else {
         throw new Error(`Unknown page kind for ${entry.route}: ${entry.kind}`);
       }
+      if ((entry.translationOf || entry.route) === '/privacidade/') html = addChatNotice(html, locale);
       const preview = socialImages.get(entry.route);
       if (preview) html = html.replaceAll('/assets/brand/og-image-v1.png', preview);
       html = addPageActions(html, entry, locale, storeState === 'published' ? storeUrl : null, shareOrigin);
