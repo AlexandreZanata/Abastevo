@@ -5,7 +5,7 @@ package read
 // RST-16 spatial reads and precise-location eligibility cost on real
 // PostGIS. Discovery freezes radii 150m/1km/5km/15km (product cap;
 // 20km runs raw-SQL diagnostic only, beyond product bounds) over
-// dense/sparse/empty/border sites against an independent haversine
+// dense/sparse/empty/border sites against an independent Vincenty
 // oracle. Eligibility benchmarks the authoritative capture path
 // (CheckPhotoCaptureLocation with the production Locate wiring:
 // reviewed station plus PostGIS fix distance) separately from
@@ -41,17 +41,6 @@ const (
 	spatialAnchorLon = -46.633000
 	spatialDenseCity = "3550000"
 )
-
-// haversineM is a coarse spherical distance, kept only as a
-// cross-check helper; the oracle uses vincentyInverseM below.
-func haversineM(latA, lonA, latB, lonB float64) float64 {
-	const radius = 6371000.0
-	toRad := math.Pi / 180
-	latARad, latBRad := latA*toRad, latB*toRad
-	half := math.Sin((latB-latA)*toRad/2)*math.Sin((latB-latA)*toRad/2) +
-		math.Cos(latARad)*math.Cos(latBRad)*math.Sin((lonB-lonA)*toRad/2)*math.Sin((lonB-lonA)*toRad/2)
-	return 2 * radius * math.Asin(math.Sqrt(half))
-}
 
 // vincentyEast returns the point nominal metres due east of (lat, lon)
 // on WGS84 (Karney-grade agreement with PostGIS geography to <1 cm at
@@ -126,7 +115,7 @@ func spatialSeed(tb testing.TB, pool *pgxpool.Pool, n int) {
 	}
 }
 
-// oraclePoints loads every pointed station for the haversine oracle.
+// oraclePoints loads every pointed station for the Vincenty oracle.
 func oraclePoints(tb testing.TB, pool *pgxpool.Pool) map[string][2]float64 {
 	tb.Helper()
 	rows, err := pool.Query(context.Background(), `SELECT id, ST_Y(current_point::geometry), ST_X(current_point::geometry) FROM directory_stations WHERE current_point IS NOT NULL`)
@@ -243,7 +232,7 @@ type spatialSite struct {
 }
 
 // TestSpatialOracleAgrees checks the full Nearby result set against the
-// haversine oracle at every frozen radius and site, plus a raw-SQL
+// Vincenty oracle at every frozen radius and site, plus a raw-SQL
 // 20km diagnostic beyond product bounds.
 func TestSpatialOracleAgrees(t *testing.T) {
 	pool, _ := trafficFreshDB(t)
