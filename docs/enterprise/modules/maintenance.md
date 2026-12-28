@@ -4,6 +4,15 @@ Module codes `CHECK` and `MAINT`.
 
 The maintenance module implements private checklist templates, runs and incidents. For BUC-EMP-166..168 the company panel offers template management only with current organization-wide `check.template.manage`. Run and incident queues use `check.incident.manage`. A read hint grants no authority to change a template, release a blocked vehicle or open private evidence. The server checks each request, including fresh proof on management writes. See the scope and remaining acceptance work below. Two personal features touch the same subject and are not reused as storage, because both are keyed by one account and one personal vehicle: the individual driver suite stores a reminder schedule with the bases `ODOMETER`, `DATE` and `ODOMETER_OR_DATE` and no hour basis, work order or supplier (`backend/internal/modules/driver/domain/maintenance.go`, migration `backend/db/migrations/000135_driver_cost_maintenance.sql`; `PARTIAL`, the suite is disabled by flag and has no Android transport, 01-diagnosis §3.2), and the personal ledger has a `maintenance` expense category (`backend/internal/modules/ledger/domain/ledger.go`, `IMPLEMENTED`). The photo upload ingress and its verification job (`backend/internal/modules/evidence/`, `IMPLEMENTED`) are a pattern only: every copy is deleted within 24 hours, which does not fit checklist and incident photos. The job queue with schedules (`backend/internal/platform/jobs/`, `IMPLEMENTED`) is what the due computation runs on. New code lives in `backend/internal/modules/maintenance/` (proposed) and `com.anpfuel.*.enterprise.maintenance` (proposed), as listed in [09-architecture](../architecture.md) §2.
 
+### Incident report pages
+
+For UC-CHECK-03/04 the management queue returns only summaries within the
+member's current reach. The reporter's own list includes description and
+optional location only for reports by that membership in that organization.
+Both lists read a page in one ordered query between two authorization checks.
+The cursor is the last returned report ID when another row exists. A failed
+read or authorization check discards the whole page.
+
 ### Work order review and invoice evidence
 
 BR-MAINT-022 through BR-MAINT-027 and UC-MAINT-04/05 apply to each server revision. The direct limit defaults to disabled. No browser field can enable it. Approval requires a current selected quote, an independent reviewer and the exact selected amount. The immutable quote command identifies the selector for that revision. Returning a quote preserves the reason and requires a new selection. The same applies to older quotes with no recorded selector. `quote_required` and `selector_membership_id` distinguish these cases. Rejection with a reason is possible only while requested or quoted. An expired selection requires a new quote for approval. Decision retries are bound to the reviewer.
