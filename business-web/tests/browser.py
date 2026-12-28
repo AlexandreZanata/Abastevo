@@ -224,6 +224,7 @@ def run(dsn, checks=None, admin_hash="", settings=None):
         do_GET = serve
         do_POST = serve
         do_PUT = serve
+        do_DELETE = serve
 
     with tempfile.TemporaryDirectory(prefix="empresas-browser-") as directory:
         temp = Path(directory)
