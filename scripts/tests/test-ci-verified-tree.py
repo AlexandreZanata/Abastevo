@@ -16,7 +16,7 @@ REPOSITORY = 'owner/project'
 def tree(**changes):
     files = {'.github/workflows/quick.yml': 'a', '.github/workflows/ci.yml': 'b', '.github/workflows/backend.yml': 'c',
              'backend/go.mod': 'd', 'docs/README.md': 'e', 'README.md': 'f', 'app/build.gradle.kts': 'g', 'contracts/openapi/v1.yaml': 'h',
-             '.github/workflows/ios.yml': 'i', 'iosApp/App/Info.plist': 'j', 'contracts/testdata/anp/a.json': 'k'}
+             '.github/workflows/android-device.yml': 'l', '.github/workflows/ios.yml': 'i', 'iosApp/App/Info.plist': 'j', 'contracts/testdata/anp/a.json': 'k'}
     files.update({k: v for k, v in changes.pop('files', {}).items()})
     return b''.join(f'100644 blob {v}\t{k}\0'.encode() for k, v in files.items() if v)
 
@@ -72,6 +72,26 @@ class DigestTests(unittest.TestCase):
             for path in re.findall(r'(?:docs|infra|backend)/[^"\s]*', code):
                 self.assertTrue(path.startswith(read), f'{build}: {path}')
 
+    def test_the_device_tests_count_everything_that_the_app_is_built_from(self):
+        for path in ('backend/go.mod', 'docs/README.md', 'README.md', 'landing/index.html', 'iosApp/New.swift', 'scripts/quick-verify.sh', '.github/workflows/ci.yml'):
+            self.assertEqual(verified.digest('android-device', tree()), verified.digest('android-device', tree(files={path: 'changed'})), path)
+        for path in ('app/build.gradle.kts', 'data/src/New.kt', 'maps/engine/vendor/NOTICE', 'gradle/libs.versions.toml', 'gradle.properties', 'LICENSE', 'THIRD_PARTY_NOTICES.md',
+                     'release/notices/comaps/THIRD_PARTY_NOTICES.md', 'contracts/testdata/anp/a.json', 'backend/internal/platform/legalterms/text/terms.txt', 'new-module/New.kt',
+                     'scripts/android/device_run.py', 'scripts/android/emulator.sh', 'scripts/maps/provision-comaps-aar.py', 'scripts/ci-verified-tree.py', '.github/workflows/android-device.yml'):
+            self.assertNotEqual(verified.digest('android-device', tree()), verified.digest('android-device', tree(files={path: 'changed'})), path)
+
+    def test_the_android_build_reads_nothing_that_the_device_digest_leaves_out(self):
+        unread = verified.UNREAD['android-device']
+        read = tuple(p.decode() for p in verified.READ + verified.DEVICE_READ)
+        build = re.compile(r'"(?:\$rootDir/|\.\./)*((?:%s)[^"]*)"' % '|'.join(map(re.escape, unread)))
+        self.assertTrue(build.search('srcDir("$rootDir/landing/static")'))
+        # Tasks that no build of an APK runs.
+        tools = {'scripts/scan-secrets.sh', 'scripts/publish-github-release.sh'}
+        for path in [ROOT / 'build.gradle.kts', ROOT / 'settings.gradle.kts', *ROOT.glob('*/build.gradle.kts'), *ROOT.glob('*/*/build.gradle.kts')]:
+            code = re.sub(r'(?m)(^|\s)//.*$', '', path.read_text())
+            for name in build.findall(code):
+                self.assertTrue(f'{name}/'.startswith(read) or name in tools, f'{path}: {name}')
+
     def test_ios_counts_only_the_files_that_its_build_and_tests_read(self):
         for path in ('backend/go.mod', 'docs/README.md', 'app/build.gradle.kts', 'contracts/openapi/v1.yaml', 'scripts/ios_adsx.py', '.github/workflows/ci.yml'):
             self.assertEqual(verified.digest('ios', tree()), verified.digest('ios', tree(files={path: 'changed'})), path)
@@ -88,8 +108,8 @@ class DigestTests(unittest.TestCase):
     def test_the_real_tree_has_one_name_per_workflow(self):
         listing = subprocess.run(['git', 'ls-tree', '-r', '-z', 'HEAD'], cwd=ROOT, check=True, capture_output=True).stdout
         names = {verified.artifact_name(w, listing) for w in verified.WORKFLOWS}
-        self.assertEqual(len(names), 4)
-        self.assertTrue(all(re.fullmatch(r'verified-(quick|ci|backend|ios)-[0-9a-f]{64}', n) for n in names))
+        self.assertEqual(len(names), 5)
+        self.assertTrue(all(re.fullmatch(r'verified-(quick|ci|backend|ios|android-device)-[0-9a-f]{64}', n) for n in names))
 
 
 class TrustTests(unittest.TestCase):
