@@ -163,7 +163,9 @@ stations and city lists stay cheap even when the edge does not cache.
   `max-age`, and replies carry `Age`. The budget counts the backing
   capacity of each stored body, the key and an allowance for metadata.
   The cache reuses its own buffered copy on a miss. Each reader still gets
-  independent headers. Excluded requests skip key construction.
+  independent headers. Private routes, non-neutral request headers and
+  queries over the key limit bypass key construction. The full URI is
+  still checked against the key limit before lookup.
 - Only `/v1/stations*` (never `nearby`), `/v1/quality/*` and `/v1/charging/*`
   responses marked `public` with a positive `max-age` are kept.
 - A request with any header outside a neutral allowlist (signature, session,

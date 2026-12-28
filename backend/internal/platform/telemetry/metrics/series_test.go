@@ -2,6 +2,7 @@ package metrics
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"sync"
 	"testing"
@@ -62,22 +63,50 @@ func TestSeriesOwnLabelsAndRejectInvalidUpdates(t *testing.T) {
 	}
 }
 
+func TestFirstCounterAddsToZeroAndGaugePreservesSign(t *testing.T) {
+	reg := NewRegistry()
+	c, _ := reg.Counter("total", "requests")
+	g, _ := reg.Gauge("depth", "queue")
+	neg := math.Copysign(0, -1)
+	if c.Add(reg, neg, nil) != nil || g.Set(reg, neg, nil) != nil {
+		t.Fatal("zero refused")
+	}
+	out := reg.Expose()
+	if !strings.Contains(out, "\ntotal 0\n") || !strings.Contains(out, "\ndepth -0\n") {
+		t.Fatal(out)
+	}
+}
+
 func TestScrapesWhileCountersFillAndReachTheCap(t *testing.T) {
 	reg := NewRegistry()
 	c, _ := reg.Counter("total", "requests", "route")
 	g, _ := reg.Gauge("depth", "queue", "route")
 	var wg sync.WaitGroup
 	const writers = 4
+	var first sync.WaitGroup
+	first.Add(writers)
+	resume := make(chan struct{})
 	for range writers {
 		wg.Go(func() {
 			for i := range MaxSeriesPerMetric {
 				labels := map[string]string{"route": fmt.Sprintf("r%d", i)}
-				if c.Inc(reg, labels) != nil || g.Set(reg, float64(i), labels) != nil {
+				rejected := c.Inc(reg, labels) != nil || g.Set(reg, float64(i), labels) != nil
+				if i == 0 {
+					first.Done()
+					<-resume
+				}
+				if rejected {
 					t.Error("series inside budget rejected")
 					return
 				}
 			}
 		})
+	}
+	first.Wait()
+	firstScrape := reg.Expose()
+	close(resume)
+	if !strings.Contains(firstScrape, fmt.Sprintf("total{route=\"r0\"} %d\n", writers)) {
+		t.Error("missing first increments")
 	}
 	for range 3 {
 		_ = reg.Expose()

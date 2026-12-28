@@ -122,6 +122,11 @@ func (s *seriesSet) update(r *Registry, values map[string]string, n float64, add
 		return ErrCardinality
 	}
 	s.index[string(key)] = len(s.samples)
+	// A counter always starts at positive zero. A gauge stores even the
+	// sign of its first sample verbatim.
+	if add && n == 0 {
+		n = 0
+	}
 	s.samples = append(s.samples, sample{labels: formatLabels(values), value: n})
 	return nil
 }
