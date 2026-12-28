@@ -170,10 +170,15 @@ on **both** servers, in this order:
 1. [Install the key](#install-the-key). Without it the new files make no copy and
    refuse every release.
 2. Install the three agent files together, under its lock. An old library beside a
-   new one refuses the next release at stage `backup`:
+   new one refuses the next release at stage `backup`. Check the effective
+   `ABASTEVO_LOCK_FILE`, service executable and `ABASTEVO_LIBDIR` first. Where
+   the unit uses a versioned `agent/current` link, stage a sibling copy of the
+   active release with just these three files replaced. Switch the symlink
+   atomically while holding that same lock and retain the old release for
+   rollback. The following example assumes the unversioned installation:
 
    ```sh
-   flock /var/lib/abastevo-deploy/agent.lock sh -ec '
+   flock /var/lib/abastevo-deploy/apply.lock sh -ec '
      install -m 0644 infra/deploy/agent/apply.sh /usr/local/lib/abastevo-deploy-agent/apply.sh
      install -m 0644 infra/deploy/agent/runtime/k8s.sh /usr/local/lib/abastevo-deploy-agent/runtime/k8s.sh
      install -m 0755 infra/deploy/agent/abastevo-deploy-agent /usr/local/bin/abastevo-deploy-agent'
@@ -260,10 +265,11 @@ ORDER BY 1;
 
 ### Before turning help reports on
 
-A release changes images, not manifests or scripts. The help reports ship off:
-until `ANPFUEL_HELPDESK_ENABLED=true`, every route answers 503 and nothing is
-received. After the release and its migration, on both servers, do these in
-order and set the switch last:
+The binary defaults to off. The maintained manifest records the enabled
+installation. For a **new** installation or a recovery, override
+`ANPFUEL_HELPDESK_ENABLED=false` until the following steps have succeeded.
+The routes respond with 503 while disabled. After the release and its migration,
+on both servers, do these in order and set the switch last:
 
 1. Bring the [live backup files](#update-the-live-backup-files) up to date,
    keeping the follower's CronJob suspended.
@@ -293,7 +299,14 @@ order and set the switch last:
      ANPFUEL_HELPDESK_ENABLED=true
    ```
 
-7. Smoke test from a phone, on the primary: report a problem with a picture and
+7. Wait for the rollout and for all old API pods to leave, as in
+   `runtime_wait_drained` in the deploy agent. A kept proxy connection may
+   still reach the previous process after rollout status reports success.
+   On both edges an empty JSON object at `POST /v1/helpdesk/reports/list`
+   must now give `400 helpdesk.invalid` rather than `503 helpdesk.unavailable`.
+   This checks the gate without reading a report or proving a signed action.
+
+8. Smoke test from a phone, on the primary: report a problem with a picture and
    a screen recording **larger than 5 MB**; both must become ready. Open them in
    the app and on the computer page, answer from the panel, see the notice and
    close the report. If the recording is refused or stays in processing, set the

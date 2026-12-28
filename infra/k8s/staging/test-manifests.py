@@ -101,6 +101,12 @@ class StagingManifests(unittest.TestCase):
             env = {e["name"]: e.get("value") for e in container["env"]}
             self.assertEqual(env.get("ANPFUEL_R2_INTERNAL_ENDPOINT"), direct, container["name"])
 
+    def test_reports_are_enabled_only_on_the_api(self):
+        containers = obj("api-deployment.yaml")["spec"]["template"]["spec"]["containers"]
+        # The worker keeps retention running even during a rollback.
+        self.assertEqual([(c["name"], e.get("value")) for c in containers for e in c["env"]
+                          if e["name"] == "ANPFUEL_HELPDESK_ENABLED"], [("api", "true")])
+
     def test_storage_answers_only_the_api_pod_and_the_copy_job(self):
         # The storage left the API pod's loopback for the cluster network that
         # neighbour projects share: only the API pod and the Job that copies the
