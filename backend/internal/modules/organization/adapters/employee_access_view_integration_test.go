@@ -34,6 +34,14 @@ func TestEmployeeAccessViewTracksSourceWithoutChangingEmployeeLifecycle(t *testi
 		if e != nil || view.AccessState != want {
 			t.Fatalf("access view: want %s, got %s (%v)", want, view.AccessState, e)
 		}
+		link, err := employees.ReadEmployeeAccess(t.Context(), fx.scope, employeeActor(fx.legalFixtureState), fx.member, created.EmployeeID)
+		if err != nil || ((want == "ACTIVE" || want == "SUSPENDED") != (link.MembershipID != "")) {
+			t.Fatal("membership lookup did not follow the live period", want, err)
+		}
+		filtered, err := employees.ListEmployees(t.Context(), fx.scope, employeeActor(fx.legalFixtureState), fx.member, app.EmployeeFilter{Limit: 100, AccessState: want, Search: "Synthetic access view"})
+		if err != nil || len(filtered.Employees) != 1 {
+			t.Fatal("current access filter", want, err)
+		}
 		identity, _ := view.Employee.Snapshot(fx.scope)
 		if identity.State != d.EmployeeActive || identity.Revision != 1 || view.ProfileRevision != 1 {
 			t.Fatal("access projection changed employee")

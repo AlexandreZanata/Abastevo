@@ -13,11 +13,12 @@ import os
 import threading
 from datetime import datetime, timedelta, timezone
 from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
 
+from checkpanel import Dist
 from panels import offered
 
 DIST = Path(__file__).resolve().parents[1] / "dist"
@@ -34,21 +35,6 @@ ACCOUNT, ORG, MEMBER, MISSION, VEHICLE, SPARE, IMPLEMENT, UNIT = uid(1), uid(2),
 DRIVER, SECOND, CENTRE = uid(40), uid(41), uid(60)
 AT = "2026-11-16T10:00:00Z"
 CSRF = "abv_company_csrf_" + "a" * 64
-
-
-class Dist(SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-    def do_GET(self):
-        path = urlparse(self.path).path
-        if path.startswith("/empresas/assets/") or path in ("/empresas/robots.txt",):
-            self.path = path[len("/empresas"):]
-            return super().do_GET()
-        if path == "/empresas/" or path.startswith("/empresas/organizacoes/") or path == "/empresas/entrar/":
-            self.path = "/index.html"
-            return super().do_GET()
-        self.send_error(404)
 
 
 def asset(i, kind="VEHICLE", state="ACTIVE"):
@@ -162,7 +148,10 @@ def main():
             expect(page.locator("#mission-list li")).to_have_count(1)
             expect(page.locator("#mission-listed-at")).to_contain_text("Lista consultada em")
             opener = page.get_by_role("button", name="Abrir Entrega sintética no cliente")
+            # Vehicle and cost-center choices finish after the first rows appear.
+            expect(opener).to_be_enabled()
             opener.focus()
+            expect(opener).to_be_focused()
             page.keyboard.press("Enter")
             expect(page.locator("#mission-detail")).to_be_visible()
             expect(page.locator("#mission-fields")).to_contain_text("Rascunho")

@@ -44,6 +44,10 @@ PHOTO = ("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYF
 
 
 class Dist(SimpleHTTPRequestHandler):
+    # Reuse loopback connections for the complete ES module graph.
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
+
     def log_message(self, *args):
         pass
 
@@ -176,7 +180,11 @@ def session(browser, origin, api, errors, now=None, section="checks", **device):
         r.fulfill(status=status, headers={"Content-Type": "application/json", "Cache-Control": "no-store"}, body=json.dumps(body))
 
     page.route("**/v1/**", route)
+    failed_assets = []
+    page.on("requestfailed", lambda r: failed_assets.append(r.failure) if "/empresas/assets/" in r.url else None)
     page.goto(origin + "/empresas/")
+    assert not failed_assets, failed_assets
+    expect(page.locator("#login-button")).to_be_enabled()
     page.locator("#account-key").fill("a" * 32)
     page.locator("#account-key").press("Enter")
     expect(page.locator("#organization-select")).to_be_enabled()

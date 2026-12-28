@@ -35,7 +35,9 @@ export function mountStructure(doc: Document, browser: Window, api: CompanyTrans
   make(team, 'h4', '', 'Integrantes');
   const members = make(team, 'ul', 'members', '', 'record-list');
   const moreMembers = button(team, 'members-next', 'Mais integrantes', () => { void c.moreMembers(); });
-  const find = button(team, 'find', 'Incluir funcionário', () => { void c.findPeople(); });
+  const search = input(area(team, 'field-grid'), 'search', 'Nome, matrícula ou cargo', 'search', false);
+  search.maxLength = 200;
+  const find = button(team, 'find', 'Incluir funcionário', () => { void c.findPeople(false, search.value.trim()); });
   const join = form(team, 'join'), person = select(join, 'person', 'Funcionário', {});
   const morePeople = button(join, 'people-next', 'Mais funcionários', () => { void c.findPeople(true); });
   button(join, 'join-save', 'Incluir na equipe');
@@ -82,7 +84,9 @@ export function mountStructure(doc: Document, browser: Window, api: CompanyTrans
     if (!state.members.length) make(members, 'li', '', 'Nenhum integrante nesta equipe.');
     moreMembers.hidden = !state.membersCursor;
     const joinable = c.active && c.people && item?.state === 'ACTIVE';
-    find.hidden = !joinable || state.people.length > 0; join.hidden = !joinable || !state.people.length; morePeople.hidden = !state.peopleCursor;
+    search.parentElement!.hidden = find.hidden = !joinable;
+    if (!joinable) search.value = '';
+    find.textContent = state.people.length ? 'Buscar funcionários' : 'Incluir funcionário'; join.hidden = !joinable || !state.people.length; morePeople.hidden = !state.peopleCursor;
     if (pickable !== state.people) { pickable = state.people; options(person, { '': 'Selecione um funcionário', ...Object.fromEntries(state.people.map(p => [p.id, p.name])) }); }
     move.hidden = edit.hidden = !c.active;
     update(state, c.retryable);

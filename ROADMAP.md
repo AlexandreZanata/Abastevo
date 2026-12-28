@@ -63,6 +63,16 @@ owner-signed AAB, the Console declarations and the CoMaps legal sign-off.
 
 ## Enterprise suite
 
+- **Vehicle GPS delivery.** Connect approved vendor bridges to the local
+  signed v2 receiver and provision each scoped credential only after the
+  required external approvals. Measure fleet-wide sync and audit capacity. Validate field accuracy, delay, pause and
+  revocation on approved devices before any real operation. The national
+  street archive needs a reviewed map distribution release and source offer. A separate
+  vehicle history needs a retention decision.
+- **Workforce administration.** Keep job titles independent of the system
+  role catalog. Custom access policies, a formal job hierarchy and payroll
+  require separate product decisions and access review.
+
 Task specifications live in [docs/enterprise/backlog/](docs/enterprise/backlog/INDEX.md)
 (79 indexed open tasks). Summary:
 

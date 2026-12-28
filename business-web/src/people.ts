@@ -1,5 +1,5 @@
 import { type ApiError, type CompanyTransport } from './api.js';
-import { isDataMode, isUuid, record } from './model.js';
+import { type Authority, isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, day, known, positive, validReason } from './reviewqueue.js';
 
@@ -107,6 +107,10 @@ export class People extends CompanyPanel<State> {
     const units = await this.#units(base, signal);
     const alike = this.has(MANAGE) && item.display_name && !item.merged ? (await this.#page(base, 'matches', { display_name: item.display_name, work_email: item.work_email, work_phone: item.work_phone, exclude_employee_id: id }, '', signal)).items : [];
     return { item, units, matches: alike.filter(v => v.id !== id && !v.merged), duplicates: false, merge: null, licence: null, items: this.state.items.map(v => v.id === id ? item : v).filter(v => v.state === this.state.filter) };
+  }
+  async fromEmployee(owner: Authority, id: string): Promise<void> {
+    if (this.locked || owner !== this.state.authority || !isUuid(id) || !this.has(READ)) return;
+    await this.run(async (base, signal) => ({ ...await this.#read(base, id, signal), message: '' }));
   }
   async open(id: string): Promise<void> {
     if (this.locked || ![...this.state.items, ...this.state.matches].some(v => v.id === id)) return;

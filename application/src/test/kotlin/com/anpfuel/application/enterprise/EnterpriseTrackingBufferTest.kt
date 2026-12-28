@@ -1,20 +1,27 @@
 package com.anpfuel.application.enterprise
 
+import com.anpfuel.application.enterprise.queue.EnterpriseOperationDelivery
+import com.anpfuel.application.enterprise.queue.EnterpriseQueueDeliveryFailure
+import com.anpfuel.application.enterprise.queue.EnterpriseQueueService
 import com.anpfuel.application.enterprise.tracking.*
 import com.anpfuel.domain.enterprise.sync.EnterpriseSyncStatus
 import com.anpfuel.domain.enterprise.tracking.*
 import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 /** EMP-GPS-003 buffer, batches and gaps through the real producers and queue fakes (B-BR-EMP-501..505). Synthetic positions. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class EnterpriseTrackingBufferTest {
-    private class Drive(val x: TrackingFixture) {
+    private class Drive(val x: TrackingFixture, val collector: TrackingCollector = x.collector()) {
         var lon = -56.1
         lateinit var session: String
         lateinit var trip: String
-        val collector = x.collector()
         suspend fun begin() {
             trip = x.startTrip(); x.refresh()
             session = x.tracking.start(x.account(), x.a, trip, x.device()).sessionId
@@ -29,6 +36,96 @@ class EnterpriseTrackingBufferTest {
         }
         fun idle(seconds: Long) { x.platform.wall += seconds * 1000; x.platform.elapsed += seconds * 1000; x.f.wall = x.platform.wall }
         suspend fun view() = x.session(trip)!!
+    }
+
+    @Test fun `foreground delivery sends the first precise fix immediately and groups moving reports every thirty seconds`() = runTest {
+        val d = Drive(TrackingFixture()); d.begin()
+        backgroundScope.launch { d.collector.run() }
+        d.move(1, mock = true); runCurrent()
+        assertEquals(0, d.x.deliveries)
+        d.move(5); runCurrent()
+        assertEquals(1, d.x.server.batches.single().fixes.size)
+        assertEquals(0, d.view().pendingFixes)
+        repeat(2) { d.move(10); runCurrent() }
+        assertEquals(1, d.x.deliveries)
+        assertEquals(2, d.view().pendingFixes)
+        d.move(10); runCurrent()
+        assertEquals(listOf(1, 3), d.x.server.batches.map { it.fixes.size })
+        assertEquals(listOf(1L, 2L), d.x.server.batches.map { it.sequence })
+        assertEquals(0, d.view().pendingFixes)
+        assertTrue(d.collector.tick()); runCurrent()
+        assertEquals(2, d.x.deliveries)
+    }
+
+    @Test fun `economy approximate hidden notification and vault pressure prevent live delivery`() = runTest {
+        for (mode in listOf("economy", "coarse", "hidden", "pressure")) {
+            val d = Drive(TrackingFixture()); d.begin()
+            backgroundScope.launch { d.collector.run() }
+            when (mode) {
+                "economy" -> d.x.platform.batteryLow = true
+                "coarse" -> d.x.platform.permission = LocationPermission.APPROXIMATE
+                "hidden" -> d.x.platform.notification = false
+                "pressure" -> d.x.storagePressure = true
+            }
+            d.move(1); runCurrent()
+            d.move(30); runCurrent()
+            assertEquals(0, d.x.deliveries, mode)
+            if (mode != "hidden") {
+                d.idle(31); assertTrue(d.collector.tick()); runCurrent()
+                assertEquals(1, d.x.deliveries, mode)
+            }
+        }
+    }
+
+    @Test fun `a slow live delivery never overlaps or blocks recording and driver stop`() = runTest {
+        val x = TrackingFixture()
+        val waiting = CompletableDeferred<Unit>()
+        val d = Drive(x, TrackingCollector(x.tracking, x.f.source, x.gate, x.platform.port) { _, _ ->
+            x.deliveries++; waiting.await()
+        })
+        d.begin()
+        backgroundScope.launch { d.collector.run() }
+        d.move(1); runCurrent()
+        assertEquals(1, x.deliveries)
+        repeat(4) { d.move(10); runCurrent() }
+        assertEquals(4, d.view().pendingFixes)
+        assertTrue(d.collector.tick()); runCurrent()
+        assertEquals(1, x.deliveries)
+        assertTrue(d.collector.stopByDriver())
+        assertNull(x.platform.sink)
+        assertEquals(2, d.view().batches.size, "the stop still seals all remaining fixes")
+        waiting.complete(Unit)
+    }
+
+    @Test fun `an offline live batch respects retry after and catches up once the server accepts it`() = runTest {
+        val x = TrackingFixture()
+        var attempts = 0
+        val offline = EnterpriseQueueService(x.f.source, x.f.queue, { _, operations ->
+            attempts++
+            if (attempts == 1) throw EnterpriseQueueDeliveryFailure(retryAfterMillis = 120_000)
+            EnterpriseOperationDelivery(operations.map(x.server::answer))
+        }, x.registry, x.f.clock, { 0 })
+        val d = Drive(x, TrackingCollector(x.tracking, x.f.source, x.gate, x.platform.port) { account, partition ->
+            offline.dispatch(account, partition)
+        })
+        d.begin()
+        backgroundScope.launch { d.collector.run() }
+        d.move(1); runCurrent()
+        assertEquals(1, attempts)
+        repeat(11) { i ->
+            x.f.elapsed += 10_000
+            d.move(10); runCurrent()
+            if (i % 3 == 2) { assertTrue(d.collector.tick()); runCurrent() }
+            assertEquals(1, attempts)
+        }
+        assertEquals(1, d.view().batches.size)
+        assertEquals(11, d.view().pendingFixes)
+        x.f.elapsed += 10_000
+        d.move(10); runCurrent()
+        assertTrue(d.collector.tick()); runCurrent()
+        assertEquals(3, attempts, "one failure, one retry of the same envelope and one catch-up batch")
+        assertEquals(listOf(1, 12), x.server.batches.map { it.fixes.size })
+        assertEquals(0, d.view().pendingFixes)
     }
 
     @Test fun `recorded fixes are durable before they count, sealed after 60 s into one batch and stored once`() = runTest {

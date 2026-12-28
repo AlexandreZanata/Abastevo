@@ -1,7 +1,7 @@
 import { isDataMode, type Authority, isUuid, record, may, validOrganization } from './model.js';
 import { ApiError, type CompanyTransport } from './api.js';
 import { ROLES } from './company.js';
-import { EmployeeAccessApi } from './employees.js';
+import { EmployeeAccessApi, parseEmployee } from './employees.js';
 import { check, instant, known, positive, validReason } from './reviewqueue.js';
 
 export const SCOPES = { SELF: 'Somente os próprios registros', ORG: 'Toda a empresa', UNIT: 'Unidade', COST_CENTRE: 'Centro de custo', TEAM: 'Equipe', ASSET: 'Veículo ou equipamento' };
@@ -22,16 +22,16 @@ interface Handover { digest: string; revision: number; items: { key: string; lab
 interface Target { id: string; name: string }
 export interface RoleIntent {
   action: 'assign' | 'end' | 'change' | 'suspend' | 'reactivate' | 'offboard' | 'revoke';
-  reason: string; cause?: string; id?: string; role?: string; scope?: string; target?: string; until?: string; flags?: string[];
+  reason: string; cause?: string; id?: string; role?: string; scope?: string; target?: string; until?: string; flags?: string[]; terminate?: boolean;
 }
 interface State {
   phase: 'closed' | 'idle' | 'loading' | 'failed' | 'ready' | 'denied';
   authority: Authority | null; memberId: string; member: Member | null; name: string;
-  items: Assignment[]; cursor: string; history: boolean; message: string;
+  items: Assignment[]; cursor: string; history: boolean; role: string; message: string;
   handover: Handover | null; devices: Device[] | null; scope: string; targets: Target[]; more: string;
 }
 function initial(): State {
-  return { phase: 'closed', authority: null, memberId: '', member: null, name: '', items: [], cursor: '', history: false, message: '',
+  return { phase: 'closed', authority: null, memberId: '', member: null, name: '', items: [], cursor: '', history: false, role: '', message: '',
     handover: null, devices: null, scope: '', targets: [], more: '' };
 }
 const reason = (s: unknown): s is string => validReason(s) && !/\p{Cf}/u.test(s);
@@ -154,34 +154,51 @@ export class Roles {
   #post(org: string, tail: string, body: Json, signal: AbortSignal) {
     return this.api.privatePost('/v1/orgs/' + org + '/' + tail, body, signal);
   }
-  async list(next = false, history = false) {
+  async list(next = false, history = false, role = '') {
+    if (next) role = this.state.role;
+    if (role && !known(ROLES, role)) return;
     if (this.locked || !this.roles || next && !this.state.cursor) return;
     const cursor = next ? this.state.cursor : '', member = next ? this.state.memberId : '';
     if (next) history = this.state.history;
     if (!next) this.#show({ ...initial(), authority: this.state.authority, phase: 'idle' });
     await this.#run(async (org, signal) => {
-      const result = await this.#list(org, signal, member, cursor, history);
-      if (!signal.aborted) this.#show({ ...result, phase: 'ready', history, message: result.items.length ? '' : 'Nenhum papel encontrado.' });
+      const result = await this.#list(org, signal, member, cursor, history, role);
+      if (!signal.aborted) this.#show({ ...result, phase: 'ready', history, role, message: result.items.length ? '' : 'Nenhum papel encontrado.' });
     });
   }
-  async #list(org: string, signal: AbortSignal, member: string, cursor: string, history: boolean) {
+  async #list(org: string, signal: AbortSignal, member: string, cursor: string, history: boolean, role = '') {
     const result = page(await this.#post(org, 'roles/list', { page: { limit: 20, ...(cursor && { cursor }) },
-      ...(member && { membership_id: member }), state: history ? 'ALL' : 'ACTIVE' }, signal), cursor);
+      ...(role && { role }), ...(member && { membership_id: member }), state: history ? 'ALL' : 'ACTIVE' }, signal), cursor);
     const items = result.items.map(row => assignment(row, org, member));
-    check(new Set(items.map(i => i.id)).size === items.length && (history || items.every(i => !i.ended)));
+    check((!role || items.every(i => i.role === role)) && new Set(items.map(i => i.id)).size === items.length && (history || items.every(i => !i.ended)));
     return { items, cursor: result.cursor };
   }
-  async open(memberId: string, message = '') {
+  async fromEmployee(owner: Authority, id: string) {
+    if (this.state.authority !== owner || !this.manage || !owner.permissions?.includes('idn.employee.read') || !isUuid(id)) return;
+    await this.#open('', '', id);
+  }
+  async open(memberId: string, message = '') { await this.#open(memberId, message); }
+  async #open(id: string, message: string, employeeId = '') {
     if (this.locked) return;
-    if (!isUuid(memberId)) { this.#show({ message: 'Confira o código do vínculo.' }); return; }
+    if (!employeeId && !isUuid(id)) { this.#show({ message: 'Confira o código do vínculo.' }); return; }
     this.#show({ ...initial(), authority: this.state.authority, phase: 'idle' });
     await this.#run(async (org, signal) => {
-      let member: Member | null = null, name = '';
+      let member: Member | null = null, name = '', memberId = id, expectedState = '';
+      if (employeeId) {
+        const raw = await this.#post(org, 'employees/' + employeeId + '/read', { include_membership: true }, signal);
+        if (signal.aborted) return;
+        const profile = parseEmployee(raw);
+        check(profile.id === employeeId && ['ACTIVE', 'SUSPENDED'].includes(profile.accessState) && isUuid(raw.membership_id));
+        memberId = raw.membership_id;
+        expectedState = profile.accessState;
+        name = [profile.displayName, profile.registrationNumber].filter(Boolean).join(' · ');
+      }
       if (this.manage) {
         const raw = await this.#post(org, 'memberships/' + memberId + '/read', {}, signal);
         if (signal.aborted) return;
         member = membership(raw, memberId); check(instant(raw.observed_at));
-        if (this.state.authority?.permissions?.includes('idn.employee.read')) {
+        if (employeeId) check(member.employee === employeeId && member.state === expectedState);
+        else if (this.state.authority?.permissions?.includes('idn.employee.read')) {
           const profile = await new EmployeeAccessApi(this.api).employee(org, member.employee, signal);
           if (signal.aborted) return;
           check(profile.id === member.employee);
@@ -313,8 +330,8 @@ export class Roles {
     let message = '', state = '';
     if (action === 'offboard' && review && !member.managed) {
       if (!Array.isArray(input.flags) || input.flags.length !== review.items.length || !review.items.every((item, i) => input.flags![i] === item.key)) return;
-      Object.assign(body, { employee_revision: review.revision, handover_digest: review.digest, flags: [...input.flags], terminate_employee: false });
-      message = 'Vínculo encerrado. O cadastro da pessoa foi mantido.' + (input.flags.length ? ' A gestão deve acompanhar as pendências.' : '');
+      Object.assign(body, { employee_revision: review.revision, handover_digest: review.digest, flags: [...input.flags], terminate_employee: input.terminate === true });
+      message = (body.terminate_employee ? 'Funcionário desligado e vínculo encerrado.' : 'Vínculo encerrado. O cadastro da pessoa foi mantido.') + (input.flags.length ? ' A gestão deve acompanhar as pendências.' : '');
       state = 'ENDED';
     } else if (action === 'suspend' && member.state === 'ACTIVE') {
       state = 'SUSPENDED'; message = 'Acesso suspenso.';
@@ -328,7 +345,8 @@ export class Roles {
           raw.operation_id === request.operation_id && raw.reason === request.reason && instant(raw.occurred_at) && raw.notice_state === 'PENDING_NOTIFICATION_CORE');
         if (action === 'offboard') {
           const confirmed = handover(raw);
-          check(raw.end_reason === 'OFFBOARDED' && confirmed.digest === review!.digest && confirmed.items.length === review!.items.length &&
+          check(confirmed.revision === review!.revision + (request.terminate_employee ? 1 : 0) &&
+            (!request.terminate_employee || raw.employee_state === 'TERMINATED') && raw.end_reason === 'OFFBOARDED' && confirmed.digest === review!.digest && confirmed.items.length === review!.items.length &&
             confirmed.items.every((item, i) => item.key === review!.items[i].key && item.revision === review!.items[i].revision));
           return result;
         }

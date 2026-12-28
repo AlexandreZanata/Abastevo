@@ -95,6 +95,21 @@ class TrackingSamplerTest {
         assertEquals(2, c.pending.size)
     }
 
+    @Test fun `live batches require a fresh precise report and pace movement by monotonic time`() {
+        val first = elapsed
+        assertTrue(TrackingBatching.liveDue(obs(speed = 0f), P, false, elapsed, null))
+        assertFalse(TrackingBatching.liveDue(obs(), P, true, elapsed, null))
+        assertFalse(TrackingBatching.liveDue(obs(), LocationPermission.APPROXIMATE, false, elapsed, null))
+        assertFalse(TrackingBatching.liveDue(obs(), LocationPermission.NONE, false, elapsed, null))
+        assertFalse(TrackingBatching.liveDue(obs(age = 15_001), P, false, elapsed, null))
+        advance(29_999)
+        assertFalse(TrackingBatching.liveDue(obs(), P, false, elapsed, first))
+        advance(1)
+        assertFalse(TrackingBatching.liveDue(obs(speed = 0f), P, false, elapsed, first))
+        assertFalse(TrackingBatching.liveDue(obs(speed = null), P, false, elapsed, first))
+        assertTrue(TrackingBatching.liveDue(obs(speed = 1.5f), P, false, elapsed, first))
+    }
+
     @Test fun `gaps open after 180 seconds with their reason, close at the next accepted fix and invent nothing`() {
         advance(1_000)
         var b = observe(empty(), obs()).first

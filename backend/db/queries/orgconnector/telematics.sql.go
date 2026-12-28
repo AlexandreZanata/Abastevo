@@ -55,6 +55,29 @@ func (q *Queries) AddTelematicsEvidence(ctx context.Context, arg AddTelematicsEv
 	return result.RowsAffected(), nil
 }
 
+const lockVehicleGPSDriver = `-- name: LockVehicleGPSDriver :one
+SELECT m.id::text AS id
+FROM org_memberships m
+JOIN org_employee_identities e ON (e.org_id,e.id)=(m.org_id,m.employee_id)
+WHERE m.org_id=$1::text::uuid AND m.id=$2::text::uuid
+  AND m.state='ACTIVE' AND e.state='ACTIVE'
+  AND NOT EXISTS (SELECT 1 FROM org_onboarding_commands c
+                  WHERE c.org_id=m.org_id AND c.kind='CREATED' AND c.terms_kind='PILOT')
+FOR SHARE OF m,e
+`
+
+type LockVehicleGPSDriverParams struct {
+	OrgID        string `json:"org_id"`
+	MembershipID string `json:"membership_id"`
+}
+
+func (q *Queries) LockVehicleGPSDriver(ctx context.Context, arg LockVehicleGPSDriverParams) (string, error) {
+	row := q.db.QueryRow(ctx, lockVehicleGPSDriver, arg.OrgID, arg.MembershipID)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const readTelematicsEvidence = `-- name: ReadTelematicsEvidence :one
 SELECT provider_code,payload_hash,precise,approximate,insufficient,received_at FROM org_telematics_evidence
 WHERE org_id=$1::text::uuid AND connection_id=$2::text::uuid

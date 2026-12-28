@@ -41,6 +41,14 @@ class MyAssetsViewModel @Inject constructor(
             (current.epoch == null || current.epoch == renderedEpoch)
     }
 
+    /** Navigation only. The destination still requires a fresh choice and every review warning. */
+    fun canLaunchFromDetail(owner: EnterpriseContextSummary, assetId: String, renderedEpoch: Long, generation: Long): Boolean {
+        val current = state.value
+        return isCurrent(renderedEpoch, generation) && current.epoch == renderedEpoch && current.context == owner &&
+            current.error == null && !current.busy && !current.unlockRequired && !current.unrecoverable &&
+            current.detail?.id == assetId && current.snapshot?.forbidden == false
+    }
+
     private fun action(renderedEpoch: Long, generation: Long, online: Boolean = false, work: suspend () -> Unit) {
         if (!isCurrent(renderedEpoch, generation) || state.value.busy || online && !connected.value) return
         viewModelScope.launch {
