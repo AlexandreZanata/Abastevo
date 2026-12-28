@@ -64,6 +64,9 @@ never enters Git.
 - Plain TypeScript `7.0.2` (strict), no framework and no runtime dependency.
 - Every root-absolute reference starts with `/admin/`; build and check fail
   otherwise.
+- The app shell hints only the statically imported JavaScript dependencies of
+  its fingerprinted entry module. The browser still executes the original graph.
+  The fallback page carries no module hints and no API is prefetched.
 - Render data with `textContent`/`createElement` only.
 - The CSRF token lives in a module variable, never in web storage. In-app
   navigation uses `history.pushState`; every full load starts at login. Any

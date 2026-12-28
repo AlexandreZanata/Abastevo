@@ -42,10 +42,16 @@ export function fingerprintModules(sources) {
     if (done.has(name)) return done.get(name);
     if (open.has(name)) throw new Error(`circular module import: ${name}`);
     open.add(name);
-    const text = sources.get(name).replace(/((?:from|import) ?)(['"])\.\/([^'"]+)\2/g, (all, keyword, quote, child) =>
-      sources.has(child) ? `${keyword}${quote}./${visit(child).file}${quote}` : all);
+    const dependencies = new Set();
+    const text = sources.get(name).replace(/((?:from|import) ?)(['"])\.\/([^'"]+)\2/g, (all, keyword, quote, child) => {
+      if (!sources.has(child)) return all;
+      const module = visit(child);
+      dependencies.add(module.file);
+      for (const file of module.dependencies) dependencies.add(file);
+      return `${keyword}${quote}./${module.file}${quote}`;
+    });
     open.delete(name);
-    done.set(name, { file: `${name.slice(0, -3)}.${computeHash(text)}.js`, text });
+    done.set(name, { file: `${name.slice(0, -3)}.${computeHash(text)}.js`, text, dependencies });
     return done.get(name);
   };
   for (const name of sources.keys()) visit(name);
@@ -88,6 +94,10 @@ export function build(options = {}) {
 
     // 3. Fingerprint emitted JS and rewrite relative specifiers
     const modules = fingerprintModules(new Map(emitted.map((file) => [file, fs.readFileSync(path.join(tmpDir, file), 'utf8')])));
+    // Let the browser discover the same static imports as the entry script
+    // while reading the head. Execution and cache keys stay with the modules.
+    const hints = [...modules.get('app.js').dependencies]
+      .map(file => `  <link rel="modulepreload" href="${ASSETS_URL}/${file}">\n`).join('');
     const fingerprinted = new Map();
     for (const [file, module] of modules) {
       fingerprinted.set(file, module.file);
@@ -198,7 +208,7 @@ export function build(options = {}) {
         throw new Error(`Required HTML file missing: ${srcRel}`);
       }
       let html = fs.readFileSync(srcPath, 'utf8');
-      if (srcRel === 'app/index.html') html = renderShell(html, landing);
+      if (srcRel === 'app/index.html') html = renderShell(html, landing).replace('</head>', hints + '</head>');
       html = html.replace('  <link rel="stylesheet"', () => `${fontHints(`${ASSETS_URL}/fonts`).map((hint) => `  ${hint}\n`).join('')}  <link rel="stylesheet"`);
       html = html.replaceAll(`"${ASSETS_URL}/styles.css"`, `"${ASSETS_URL}/${cssName}"`);
       html = html.replaceAll(`"${ASSETS_URL}/admin.css"`, `"${ASSETS_URL}/${adminCssName}"`);
