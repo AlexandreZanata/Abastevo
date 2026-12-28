@@ -837,3 +837,85 @@ test('a gasoline comparison cannot be attributed to another fuel, unit or invali
     await assert.rejects(store.prices(fuel), /shard-frequency/);
   }
 });
+
+test('city fuel budgets keep integer price boundaries and discard ambiguous inputs', async () => {
+  const { budgetCents, budgetForLitres } = await searchModule();
+  assert.equal(budgetCents('250,50'), 25050);
+  assert.equal(budgetCents('250.5'), 25050);
+  assert.equal(budgetCents(' 250 '), 25000);
+  for (const bad of ['', '0', '-1', '1e3', '2,001', '2.001', '1.000,00', '1,', 'Infinity', '9999999999999999999']) {
+    assert.equal(budgetCents(bad), null, bad);
+  }
+  // A 3-litre purchase at R$6.333/L costs R$18.999. R$18.99 does not cover it.
+  const prices = [6000, 6200, 6333, 6333, 6333, 6333, 6333, 6333, 6333, 6334];
+  assert.deepEqual(budgetForLitres(prices, 3, 1899), { limit: 6330, count: 2 });
+  assert.deepEqual(budgetForLitres(prices, 3, 1900), { limit: 6333, count: 9 });
+  assert.deepEqual(budgetForLitres(prices, 3, 1901), { limit: 6336, count: 10 });
+});
+
+test('city budgets update locally, clear stale values and leave static HTML intact on malformed data', async () => {
+  const { setupPortalChrome } = await searchModule();
+  const selectors = {
+    '[data-budget-controls]': 'div', '[data-litres]': 'input', '[data-amount]': 'input',
+    '[data-budget-examples]': 'div', '[data-budget-check]': 'p', '[data-budget-error]': 'p',
+    '[data-mean-cost]': 'strong', '[data-limit-cost]': 'strong', '[data-mean-count]': 'span',
+    '[data-limit-count]': 'span', '[data-volume]': 'span',
+  };
+  const wire = (prices) => {
+    const { doc, root, el } = fakePage('[data-fuel-budget]', selectors);
+    const guide = new FakeElement('p');
+    const lookup = doc.querySelector;
+    doc.querySelector = (key) => key === '[data-budget-guide]' ? guide : lookup(key);
+    el['[data-budget-guide]'] = guide;
+    root.dataset.fuelBudget = prices;
+    doc.querySelectorAll = () => [];
+    el['[data-budget-controls]'].hidden = true;
+    el['[data-litres]'].value = '40';
+    setupPortalChrome({ document: doc, fetch: () => assert.fail('unexpected fetch') });
+    return (key) => el['[data-' + key + ']'];
+  };
+  for (const prices of ['1,2', '1,2,3,4,5,6,7,8,9,0', '1,2,3,4,5,6,7,8,9,x', '1,2,3,4,5,6,7,8,9,8']) {
+    assert.equal(wire(prices)('budget-controls').hidden, true);
+  }
+  const rounded = wire('6000,6000,6000,6000,6000,6000,6000,6000,6001,6002');
+  assert.equal(rounded('limit-cost').textContent, 'R$ 240,04');
+  assert.equal(rounded('limit-count').textContent, '9 de 10 postos');
+  rounded('litres').value = '1';
+  rounded('litres').dispatch('input');
+  assert.equal(rounded('mean-cost').textContent, 'R$ 6,00');
+  assert.equal(rounded('mean-count').textContent, '8 de 10 postos');
+  assert.equal(rounded('limit-cost').textContent, 'R$ 6,01');
+  assert.equal(rounded('limit-count').textContent, '10 de 10 postos');
+  const get = wire('6000,6000,6200,6200,6250,6250,6300,6400,6600,6900');
+  assert.equal(get('budget-controls').hidden, false);
+  assert.equal(get('limit-cost').textContent, 'R$ 264,00');
+  assert.equal(get('limit-count').textContent, '9 de 10 postos');
+  const change = (field, value) => { get(field).value = value; get(field).dispatch('input'); };
+  change('amount', '250');
+  assert.match(get('budget-check').textContent, /6 de 10 postos/);
+  assert.match(get('budget-check').textContent, /6,250/);
+  assert.equal(get('budget-guide').hidden, false);
+  assert.match(get('budget-guide').textContent, /R\$ 6,250\/L/);
+  change('litres', '50');
+  assert.match(get('budget-guide').textContent, /Nenhum/);
+  assert.match(get('budget-check').textContent, /0 de 10 postos/);
+  assert.equal(get('limit-cost').textContent, 'R$ 330,00');
+  for (const wrong of ['0', '40,1', '1001', '', '2e1']) {
+    change('litres', wrong);
+    assert.equal(get('budget-examples').hidden, true);
+    assert.equal(get('budget-guide').hidden, true);
+    assert.equal(get('budget-check').textContent, '');
+    assert.equal(get('budget-error').hidden, false);
+  }
+  change('litres', '1');
+  assert.equal(get('budget-examples').hidden, false);
+  assert.equal(get('mean-cost').textContent, 'R$ 6,31');
+  assert.match(get('budget-check').textContent, /10 de 10 postos/);
+  change('amount', '1,234');
+  assert.equal(get('budget-guide').hidden, true);
+  assert.equal(get('budget-check').textContent, '');
+  assert.equal(get('budget-error').hidden, false);
+  change('amount', '');
+  assert.equal(get('budget-error').hidden, true);
+  assert.equal(get('budget-check').hidden, true);
+});

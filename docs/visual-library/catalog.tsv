@@ -12408,3 +12408,7 @@ AV-012363	add	landing	css	.road-share [data-drive-preview]:not(:empty)	landing/s
 AV-012364	add	landing	css	.road-share input	landing/static/assets/roads.css
 AV-012365	add	landing	css	.road-share output	landing/static/assets/roads.css
 AV-012366	add	landing	renderer	setupCarPicker.notify	landing/src/road-tools.ts
+AV-012367	add	landing	renderer	setupFuelBudget	landing/src/search.ts
+AV-012368	add	landing	renderer	setupFuelBudget.update	landing/src/search.ts
+AV-012369	add	landing	renderer	setupFuelBudget.update.show	landing/src/search.ts
+AV-012370	add	portal	template	fuelBudget	backend/internal/modules/enterpriseexport/portalgen/templates.go

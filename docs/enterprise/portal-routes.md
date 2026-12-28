@@ -421,6 +421,28 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   page owns “preço {do combustível} em {cidade}”, so the city page's title
   names all fuels and the stations (“Preços dos combustíveis e postos em
   {Cidade} ({UF})”) and never one fuel.
+- **B-BR-SEO-72 / BUC-SEO-72 Fuel budget in a city.** On the Portuguese
+  fuel-by-city page, a driver can compare two budgets for the same volume
+  and check how many sampled prices fit a personal amount. Require at
+  least ten distinct stations in the current survey for regular or
+  additive gasoline, hydrous ethanol, S10 or S500 diesel sold in BRL/L.
+  Use the final valid observation per station before the 200-row display
+  limit. A mismatch with the summary suppresses this feature.
+  The first reference is the displayed sample mean (B-BR-SEO-10). The
+  second is the observed price at rank `n - floor(n / 10)` in ascending
+  order, counting from one. Count every price at or below the limit,
+  including all ties. The result describes the dated ANP sample. It makes
+  no claim about availability, future prices or unsurveyed stations.
+  Show a 40 L example in static HTML. The optional browser controls take
+  whole litres from 1 through 1,000 and a positive budget in reais to the
+  cent. Round each reference cost up to a cent and count prices whose
+  exact cost fits the displayed amount. For a personal budget, round the
+  affordable price per litre down to a thousandth of a real. Use only
+  integer units. Edited inputs stay in the page, outside forms, URLs,
+  storage and requests. Invalid inputs must never leave a stale answer.
+  A jump link takes the driver to the existing price-sorted station list.
+  Repeat the affordable price at the list without changing its order,
+  ties, display limit or source data. The fragment contains no inputs.
 - **B-BR-SEO-12 Ethanol to gasoline ratio.** The ratio is the sample mean of
   hydrous ethanol divided by the sample mean of regular gasoline, both per
   litre, for the same area and survey. It exists only when each fuel has at
