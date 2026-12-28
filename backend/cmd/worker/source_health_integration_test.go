@@ -491,6 +491,39 @@ func TestTheQualityImportsOnAndOff(t *testing.T) {
 	}
 }
 
+func TestEnforcementHealthNeedsAllImportSwitches(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		disable func(*config.Config)
+	}{
+		{"quality imports", func(c *config.Config) { c.QualityImportsEnabled = false }},
+		{"enforcement imports", func(c *config.Config) { c.QualityEnforcementImportsEnabled = false }},
+		{"enforcement discovery", func(c *config.Config) { c.QualityEnforcementDiscoveryEnabled = false }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newHealthWorld(t, "2026-12-16")
+			on := w.cfg
+			tc.disable(&w.cfg)
+			const id = sourcehealth.Enforcement
+			w.want(w.check(), id, sourcehealth.Off, sourcehealth.ReasonOff)
+			if w.askedOf(address(id)) != 0 {
+				t.Error("requested enforcement while disabled")
+			}
+			w.published("enforcement", "enforcement-v1", "2026-12", "2026-12-15")
+			w.want(w.nextDay(), id, sourcehealth.Healthy, sourcehealth.ReasonImportOff)
+			if w.askedOf(address(id)) != 0 {
+				t.Error("serving a previous edition enabled an enforcement request")
+			}
+			w.cfg = on
+			w.want(w.nextDay(), id, sourcehealth.Healthy, "")
+			if w.askedOf(address(id)) != 1 {
+				t.Error("expected one enforcement request after re-enabling imports")
+			}
+		})
+	}
+}
+
 // Nothing reads the gazette and the news yet: they say so and ask nobody.
 func TestWhatNothingReadsIsOff(t *testing.T) {
 	w := newHealthWorld(t, "2026-12-16")
