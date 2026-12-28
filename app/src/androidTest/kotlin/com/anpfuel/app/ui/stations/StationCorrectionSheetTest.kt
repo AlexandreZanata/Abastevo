@@ -9,10 +9,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.typeWithoutKeyboard
 import com.anpfuel.domain.discovery.ServerStation
 import com.anpfuel.domain.discovery.StationLocationQuality
 import kotlinx.coroutines.CompletableDeferred
@@ -58,7 +58,7 @@ class StationCorrectionSheetTest {
     private fun text(id: Int): String = compose.activity.getString(id)
     private fun option(id: Int) = compose.onNodeWithText(text(id))
     private fun send() = compose.onNodeWithTag("correction-send")
-    private fun type(value: String) = compose.onNodeWithTag("correction-value").performScrollTo().performTextInput(value)
+    private fun type(value: String) = compose.onNodeWithTag("correction-value").performScrollTo().typeWithoutKeyboard(value)
 
     @Test fun aNameIsSentOnlyOnceItIsTyped() {
         render()
