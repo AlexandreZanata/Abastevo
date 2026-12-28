@@ -1,8 +1,8 @@
 # Chat Connect wire contract
 
 [Product rules and local setup](../docs/product/chat-connect.md) apply to a
-dedicated HTTPS origin. The [local client](../chat-web/tests/browser.py)
-exercises the contract end to end with an intercepted callback. It sends
+dedicated HTTPS origin. The [local client](../chat-web/tests/browser.py) and
+[SDK suite](../chat-web/tests/sdk/clients.mjs) exercise the contract end to end with an intercepted callback. They send
 no model prompts or provider credentials. Cross-origin browser requests
 are refused. Keep OAuth and MCP traffic on the client backend or native
 client, with top-level browser navigation for authorization.
@@ -19,6 +19,9 @@ dynamic registration, refresh token, cookies or third-party access tokens.
    configured origin plus `/mcp`. Fetch `GET /.well-known/oauth-authorization-server`
    there and validate the issuer and endpoints. Missing or invalid MCP access
    returns HTTP 401 with a Bearer challenge and resource metadata URL.
+   The generic challenge leaves scope selection to discovery. Metadata lists
+   both scopes so SDKs can offer the optional permission. Read-only consent
+   is the default even if both were requested. Check the actual token scope.
 2. Generate a fresh unguessable state and PKCE verifier for this attempt.
    Navigate to `GET /authorize` with exactly the following unique,
    URL-encoded fields. The callback must match a configured URI byte for
@@ -59,12 +62,24 @@ dynamic registration, refresh token, cookies or third-party access tokens.
 Use [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 with a single JSON-RPC 2.0 message per `POST /mcp`, `Content-Type: application/json`
 and `Accept: application/json, text/event-stream`. This is the stateless
-JSON response subset. Initialize for `2025-11-25` and send that
-`MCP-Protocol-Version` on subsequent requests. Other explicit versions fail.
-No GET stream, batches, server requests or session IDs. Methods include
-`initialize`, `ping`, `tools/list` and `tools/call`. Notifications return
-202. Use distinct integer or string IDs. For example, after initialization
-and listing tools, send each of these separately.
+JSON response subset. No GET stream, batches, server requests or session
+IDs. Both versions support `ping`, `tools/list` and `tools/call`.
+Notifications return 202. Use distinct integer or string IDs.
+
+- **2025-11-25.** Use `initialize` then send the negotiated
+  `MCP-Protocol-Version` on subsequent requests.
+- **[2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http).**
+  Use `server/discover` or call directly. Every request carries
+  `MCP-Protocol-Version`, `Mcp-Method` and, for a tool call, `Mcp-Name`.
+  Match these to the protocol version in `params._meta`, method and tool
+  name. Include `io.modelcontextprotocol/protocolVersion` and
+  `io.modelcontextprotocol/clientCapabilities` in that metadata.
+  A header mismatch returns HTTP 400 with -32020. An unsupported version
+  returns -32022 with supported and requested versions. Results carry
+  `resultType=complete`. Tool lists use `cacheScope=private` and `ttlMs=0`
+  because grants can differ or be revoked.
+
+After legacy initialization and listing tools, send each example separately.
 
 ```json
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"anp_weekly_price","arguments":{"state":"SP","fuel":"GASOLINE_REGULAR"}}}
@@ -84,26 +99,40 @@ from `status` onwards omitted for a price read.
 
 ```json
 {
-  "source": "ANP_WEEKLY", "sampled": true, "unit": "L",
+  "source": "ANP_WEEKLY", "sampled": true, "unit": "L", "mean_brl_per_litre": "6.290",
   "quote": {
     "state": "SP", "fuel": "GASOLINE_REGULAR",
     "survey_week_start": "2026-12-13", "survey_week_end": "2026-12-19",
     "observations": 1, "mean_milli_brl_numerator": 6290, "mean_milli_brl_denominator": 1
   },
-  "status": "pending_confirmation", "litres": 80,
+  "status": "pending_confirmation", "receipt": "abcdefghijklmnopqrstuvwxyz", "litres": 80,
   "monthly_brl_cents": 50320, "review_url": "https://chat.invalid/#budgets"
 }
 ```
 
-Divide the numerator by the denominator and 1000 for BRL per litre. A
-successful preparation queues one immutable snapshot. No MCP method can
-retrieve pending work, confirm it or download a file. Each grant allows
+The display price is rounded to three decimal places. Divide the numerator
+by the denominator and 1000 for the exact mean in BRL per litre. Only the
+exact ratio enters the budget. A successful preparation queues one immutable
+snapshot. Use the returned receipt from that same grant to check the decision.
+
+```json
+{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"fuel_budget_status","arguments":{"receipt":"abcdefghijklmnopqrstuvwxyz"}}}
+```
+
+This read requires both scopes. Its structured result contains only `status`,
+one of `pending_confirmation`, `confirmed` or `rejected`. Only a digest of
+the receipt is retained. Unknown and other grants' receipts are indistinguishable.
+The signed owner workflow uses a separate identifier. No MCP method can
+retrieve the review list, confirm a budget or download a file. Each grant allows
 120 MCP accesses and ten distinct budgets, one pending at a time. A previous
 successful request ID or identical budget remains spent even after rejection.
 There are at most six grants per owner. There is no durable recovery queue.
 
 Malformed messages or version mismatch can return HTTP 400. Unknown methods
-return JSON-RPC error -32601 and invalid or unauthorized calls -32602. A
+return JSON-RPC error -32601 and invalid calls -32602. Budget tools are hidden
+for a read-only grant. An explicit attempt returns an MCP tool error with
+`_meta["mcp/www_authenticate"]` so the client can request new consent.
+The tool's OAuth requirements appear in `securitySchemes` and its `_meta`. A
 missing sample, failed source or rejected preparation returns `isError: true`.
 Do not invent a price or retry a disputed action automatically. Reconnect on
 401, check the configured origin on 403, respect Retry-After on 429 and

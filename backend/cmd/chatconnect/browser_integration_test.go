@@ -4,10 +4,12 @@ package main
 
 import (
 	"bytes"
+	"encoding/pem"
 	"log/slog"
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -27,6 +29,13 @@ func TestBrowser(t *testing.T) {
 	host.Config.Handler = web.New(web.Config{Origin: origin, Clients: []domain.Client{{ID: "demo", Name: "Chat de teste", Redirect: "https://client.invalid/callback"}}, Accounts: a, Price: prices(read.NewReader(f.Admin)), Portal: os.DirFS(portal + "dist"), Audit: slog.New(slog.NewJSONHandler(&events, nil))})
 	host.StartTLS()
 	cmd := exec.CommandContext(t.Context(), "python3", "-B", portal+"tests/browser.py", origin)
+	if os.Getenv("CHAT_SDK") == "1" {
+		cert := filepath.Join(t.TempDir(), "loopback.pem")
+		if err := os.WriteFile(cert, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: host.Certificate().Raw}), 0600); err != nil {
+			t.Fatal(err)
+		}
+		cmd.Env = append(os.Environ(), "CHAT_LOOPBACK_CA="+cert)
+	}
 	cmd.Stdin = strings.NewReader(key + "\n" + other + "\n")
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr

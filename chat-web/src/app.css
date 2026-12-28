@@ -30,3 +30,11 @@ main button:disabled { cursor: wait; opacity: .65; }
   .actions > * { flex: 1 0 100%; }
   main h1 { font-size: 2rem; }
 }
+.public-setting { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; padding: 1rem; background: #f3f6f5; border-radius: 12px; }
+.public-setting :is(p, code) { flex: 1 1 19rem; min-width: 0; margin: 0; color: #111; }
+#setup h2 { margin: 2rem 0 .5rem; }
+#clients { margin: 1rem 0 0; }
+#clients article > p { margin: 1rem 0 .375rem; }
+#summary { font-weight: 600; color: var(--portal-green); }
+#session-until { margin: 0 0 1.25rem; }
+#retry { margin-bottom: 1.5rem; }

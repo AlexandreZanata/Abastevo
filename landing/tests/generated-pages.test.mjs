@@ -158,7 +158,7 @@ test('AI guide has local navigation, reviewed translations and the bounded chat 
     }
     const html = read(route);
     const main = html.match(/<main[\s\S]*?<\/main>/)[0];
-    for (const key of ['prices.read','budget.prepare','anp_weekly_price','prepare_fuel_budget','S256',
+    for (const key of ['prices.read','budget.prepare','anp_weekly_price','prepare_fuel_budget','fuel_budget_status','2026-07-28','OpenAI Agents','Anthropic','Google Gen AI','S256',
       'ChatGPT','Gemini CLI','Claude Code','2025-11-25','/mcp','CSV','ANP','1000']) assert.ok(main.includes(key), route + key);
     assert.equal(main.match(/type="radio"/g).length, 3);
     assert.doesNotMatch(main, /type="password"|access_token|client_secret|<form/);

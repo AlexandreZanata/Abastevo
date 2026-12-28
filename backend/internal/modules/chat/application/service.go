@@ -36,14 +36,16 @@ type Connection struct {
 }
 type grant struct {
 	Connection
-	proof     Proof
-	client    domain.Client
-	challenge string
-	redeemBy  int64
-	token     string
-	calls     int
-	requests  map[string]bool
-	budgets   map[domain.Budget]bool
+	proof          Proof
+	client         domain.Client
+	challenge      string
+	redeemBy       int64
+	token          string
+	calls          int
+	requests       map[string]bool
+	budgets        map[domain.Budget]bool
+	receipts       map[string]string
+	pendingReceipt string
 }
 
 type Service struct {
@@ -153,7 +155,7 @@ func (s *Service) Decide(fp string, p Proof, id string, allow, prepare bool) (do
 	}
 	code := rand.Text() + rand.Text()
 	s.grants[digest(code)] = &grant{Connection: Connection{ID: rand.Text(), Client: req.Client.Name, Scope: req.Scope, Expires: p.Expires},
-		proof: p, client: req.Client, challenge: req.Challenge, redeemBy: s.now().Unix() + 60, requests: map[string]bool{}, budgets: map[domain.Budget]bool{}}
+		proof: p, client: req.Client, challenge: req.Challenge, redeemBy: s.now().Unix() + 60, requests: map[string]bool{}, budgets: map[domain.Budget]bool{}, receipts: map[string]string{}}
 	return req, code, true
 }
 
@@ -256,24 +258,38 @@ func (s *Service) Revoke(p Proof, id string) bool {
 	}
 	return false
 }
-func (s *Service) Prepare(ctx context.Context, a Access, b domain.Budget, request string) bool {
+func (s *Service) Prepare(ctx context.Context, a Access, b domain.Budget, request string) string {
 	s.mu.Lock()
 	source := s.grants[a.key]
 	s.mu.Unlock()
 	if source == nil || !s.live(ctx, source.proof) {
-		return false
+		return ""
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sweep()
 	g := s.grants[a.key]
-	if g == nil || !a.PrepareAllowed || g.Pending != nil || g.requests[digest(request)] || g.budgets[b] || len(g.budgets) >= 10 {
-		return false
+	if g != source || !a.PrepareAllowed || g.Pending != nil || g.requests[digest(request)] || g.budgets[b] || len(g.budgets) >= 10 {
+		return ""
 	}
 	g.requests[digest(request)] = true
 	g.budgets[b] = true
 	g.Pending = &Pending{rand.Text(), b}
-	return true
+	// A caller can follow progress but must never receive the approval ID.
+	receipt := rand.Text()
+	g.pendingReceipt = digest(receipt)
+	g.receipts[g.pendingReceipt] = "pending_confirmation"
+	return receipt
+}
+
+func (s *Service) Status(a Access, receipt string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sweep()
+	if g := s.grants[a.key]; g != nil && a.PrepareAllowed {
+		return g.receipts[digest(receipt)]
+	}
+	return ""
 }
 func (s *Service) Resolve(ctx context.Context, p Proof, id string, confirm bool) (domain.Budget, bool) {
 	s.mu.Lock()
@@ -299,6 +315,12 @@ func (s *Service) Resolve(ctx context.Context, p Proof, id string, confirm bool)
 	}
 	b := g.Pending.Budget
 	g.Pending = nil
+	decision := "confirmed"
+	if !confirm {
+		decision = "rejected"
+	}
+	g.receipts[g.pendingReceipt] = decision
+	g.pendingReceipt = ""
 	if !confirm {
 		return domain.Budget{}, true
 	}

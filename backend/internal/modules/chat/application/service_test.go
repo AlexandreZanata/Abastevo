@@ -55,7 +55,7 @@ func TestConcurrentExchangeAndConfirmationHaveAtMostOneWinner(t *testing.T) {
 	if !ok {
 		t.Fatal("access")
 	}
-	once(func() bool { return s.Prepare(ctx, grant, domain.Budget{Litres: 10}, "id") })
+	once(func() bool { return s.Prepare(ctx, grant, domain.Budget{Litres: 10}, "id") != "" })
 	list := s.List(ctx, p)
 	if len(list) != 1 || list[0].Pending == nil {
 		t.Fatal("preview")
@@ -65,10 +65,10 @@ func TestConcurrentExchangeAndConfirmationHaveAtMostOneWinner(t *testing.T) {
 		t.Fatal("owner leak")
 	}
 	once(func() bool { _, ok := s.Resolve(ctx, p, list[0].Pending.ID, true); return ok })
-	if s.Prepare(ctx, grant, domain.Budget{Litres: 10}, "another") {
+	if s.Prepare(ctx, grant, domain.Budget{Litres: 10}, "another") != "" {
 		t.Fatal("duplicate after confirm")
 	}
-	if !s.Revoke(p, list[0].ID) || s.Prepare(ctx, grant, domain.Budget{Litres: 20}, "new") {
+	if !s.Revoke(p, list[0].ID) || s.Prepare(ctx, grant, domain.Budget{Litres: 20}, "new") != "" {
 		t.Fatal("revoked")
 	}
 }
@@ -136,7 +136,7 @@ func TestDisconnectDuringReviewRevokesThePendingBudget(t *testing.T) {
 	_, code, _ := s.Decide("key", p, s.Preview("key", p, req), true, true)
 	token, _ := s.Exchange(ctx, code, "a", req.Client.Redirect, verifier)
 	access, _ := s.Access(ctx, token.Token)
-	if !s.Prepare(ctx, access, domain.Budget{Litres: 14}, "first") {
+	if s.Prepare(ctx, access, domain.Budget{Litres: 14}, "first") == "" {
 		t.Fatal("prepare")
 	}
 	connection := s.List(ctx, p)[0]
@@ -190,5 +190,40 @@ func TestConsentCannotAcquireUnrequestedPrivilegesOrMoreThanSixGrants(t *testing
 	s.Close("key", p)
 	if len(s.List(ctx, p)) != 0 {
 		t.Fatal("connected after sign-out of the authorizing family")
+	}
+}
+
+func TestReceiptsCannotCrossGrantsOrAuthorizeDownloads(t *testing.T) {
+	ctx := t.Context()
+	now := time.Unix(1000, 0)
+	s := New(func() time.Time { return now }, func(context.Context, Proof) bool { return true })
+	p := Proof{Owner: "test", Expires: 1600}
+	s.Open("key", p)
+	issue := func() Access {
+		req := domain.Request{Client: domain.Client{ID: "a", Redirect: "https://client.invalid/cb"}, Scope: domain.Read + " " + domain.Prepare, Challenge: digest(verifier)}
+		_, code, _ := s.Decide("key", p, s.Preview("key", p, req), true, true)
+		token, _ := s.Exchange(ctx, code, "a", req.Client.Redirect, verifier)
+		a, _ := s.Access(ctx, token.Token)
+		return a
+	}
+	first, second := issue(), issue()
+	for litres, want := range map[int]string{40: "confirmed", 80: "rejected"} {
+		receipt := s.Prepare(ctx, first, domain.Budget{Litres: litres}, want)
+		if receipt == "" || s.Status(first, receipt) != "pending_confirmation" || s.Status(second, receipt) != "" {
+			t.Fatal("receipt needs its originating grant")
+		}
+		if _, ok := s.Resolve(ctx, p, receipt, true); ok {
+			t.Fatal("public receipt used as private approval")
+		}
+		for _, c := range s.List(ctx, p) {
+			if c.Pending != nil {
+				if _, ok := s.Resolve(ctx, p, c.Pending.ID, want == "confirmed"); !ok {
+					t.Fatal("review")
+				}
+			}
+		}
+		if s.Status(first, receipt) != want {
+			t.Fatal("missing decision")
+		}
 	}
 }
