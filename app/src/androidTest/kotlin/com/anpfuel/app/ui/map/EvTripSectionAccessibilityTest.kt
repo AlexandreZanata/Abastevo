@@ -15,13 +15,13 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.typeWithoutKeyboard
 import com.anpfuel.application.usecase.ev.PlanEvTripUseCase
 import com.anpfuel.domain.charging.ChargingConnector
 import com.anpfuel.domain.charging.ChargingCurrent
@@ -131,10 +131,10 @@ class EvTripSectionAccessibilityTest {
             compose.onAllNodesWithTag("ev-vehicle-0").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("ev-vehicle-0").performScrollTo().performClick()
-        compose.onNodeWithTag("ev-soc").performScrollTo().performTextReplacement("30")
-        compose.onNodeWithTag("ev-reserve").performScrollTo().performTextReplacement("10")
-        compose.onNodeWithTag("ev-consumption").performScrollTo().performTextReplacement("180")
-        compose.onNodeWithTag("ev-target").performScrollTo().performTextReplacement("80")
+        compose.onNodeWithTag("ev-soc").performScrollTo().typeWithoutKeyboard("30")
+        compose.onNodeWithTag("ev-reserve").performScrollTo().typeWithoutKeyboard("10")
+        compose.onNodeWithTag("ev-consumption").performScrollTo().typeWithoutKeyboard("180")
+        compose.onNodeWithTag("ev-target").performScrollTo().typeWithoutKeyboard("80")
         compose.onNodeWithTag("ev-plan").performScrollTo().assertHasClickAction().performClick()
         compose.waitUntil(30_000) {
             compose.onAllNodesWithTag("ev-stop-0").fetchSemanticsNodes().isNotEmpty()

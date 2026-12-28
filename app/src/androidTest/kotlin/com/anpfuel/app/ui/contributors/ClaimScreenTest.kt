@@ -9,10 +9,10 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.typeWithoutKeyboard
 import com.anpfuel.domain.contributor.Claim
 import com.anpfuel.domain.contributor.ClaimProof
 import com.anpfuel.domain.contributor.ClaimState
@@ -70,7 +70,7 @@ class ClaimScreenTest {
     @Test fun openClaimCapturesLogin() {
         var login: String? = null
         render(ClaimUiState(loading = false), onOpenClaim = { login = it })
-        compose.onNodeWithTag(CLAIM_LOGIN_FIELD_TAG).performTextInput("octocat")
+        compose.onNodeWithTag(CLAIM_LOGIN_FIELD_TAG).typeWithoutKeyboard("octocat")
         compose.onNodeWithTag(CLAIM_OPEN_BUTTON_TAG).performClick()
         assertEquals("octocat", login)
     }
@@ -84,7 +84,7 @@ class ClaimScreenTest {
             onWithdraw = { withdrawn.add(it) },
         )
         compose.onNodeWithText("octocat").assertIsDisplayed()
-        compose.onNodeWithTag(CLAIM_GIST_FIELD_TAG).performTextInput("gist9")
+        compose.onNodeWithTag(CLAIM_GIST_FIELD_TAG).typeWithoutKeyboard("gist9")
         compose.onNodeWithTag(CLAIM_PROVE_BUTTON_TAG).performClick()
         assertEquals(listOf("c1" to "gist9"), proofs)
         compose.onNodeWithTag(CLAIM_WITHDRAW_BUTTON_TAG).performClick()

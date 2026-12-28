@@ -18,12 +18,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.notification.WeeklyAlertAccess
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.app.ui.typeWithoutKeyboard
 import com.anpfuel.application.usecase.notification.RadarCoverage
 import com.anpfuel.domain.community.FeedCity
 import com.anpfuel.domain.radar.PriceRadar
@@ -112,7 +112,7 @@ class PriceRadarUiTest {
     @Test fun premiumSavesOnlyAValidPrice() {
         editor(RadarDraft(city = city, coverage = found), premium = true)
         compose.onNodeWithTag("radar-save").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithTag("radar-price").performScrollTo().performTextInput("5,9999")
+        compose.onNodeWithTag("radar-price").performScrollTo().typeWithoutKeyboard("5,9999")
         compose.onNodeWithText(text(R.string.radar_price_invalid)).assertExists()
         compose.runOnIdle { state.value = state.value.copy(draft = state.value.draft?.copy(price = "5,99")) }
         compose.onNodeWithText(text(R.string.radar_price_invalid)).assertDoesNotExist()
@@ -126,7 +126,7 @@ class PriceRadarUiTest {
         editor(RadarDraft(city = city, coverage = RadarCoverage.Failed), premium = null)
         compose.onNodeWithText(text(R.string.action_retry)).performScrollTo().performClick()
         compose.onNodeWithTag("radar-city").performScrollTo().performClick()
-        compose.onNodeWithTag("trip-city-search").performTextInput("sorr")
+        compose.onNodeWithTag("trip-city-search").typeWithoutKeyboard("sorr")
         compose.onNodeWithText("Sorriso - MT").performClick()
         assertEquals(listOf("read", "city 5107925"), calls)
     }
