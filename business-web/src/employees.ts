@@ -103,8 +103,8 @@ export class EmployeeAccessApi implements AccessSource {
   }
 }
 export type AccessPhase = 'closed' | 'loading' | 'ready' | 'review' | 'failed' | 'denied';
-export interface AccessState { phase: AccessPhase; query: DirectoryQuery; jobs?: Job[]; partial?: boolean; units: { id: string; name: string }[]; unitCursor: string; authority: Authority | null; employees: Employee[]; nextCursor: string; filter: string; employee: Employee | null; invitations: Invitation[]; invitationCursor: string; admission: Admission | null; duplicates: Employee[]; delivery: Delivery | null; message: string }
-const initial = (): AccessState => ({ phase: 'closed', query: {}, units: [], unitCursor: '', authority: null, employees: [], nextCursor: '', filter: '', employee: null, invitations: [], invitationCursor: '', admission: null, duplicates: [], delivery: null, message: '' });
+export interface AccessState { phase: AccessPhase; query: DirectoryQuery; cursorIncludesJobs: boolean; jobs?: Job[]; partial?: boolean; units: { id: string; name: string }[]; unitCursor: string; authority: Authority | null; employees: Employee[]; nextCursor: string; filter: string; employee: Employee | null; invitations: Invitation[]; invitationCursor: string; admission: Admission | null; duplicates: Employee[]; delivery: Delivery | null; message: string }
+const initial = (): AccessState => ({ phase: 'closed', query: {}, cursorIncludesJobs: false, units: [], unitCursor: '', authority: null, employees: [], nextCursor: '', filter: '', employee: null, invitations: [], invitationCursor: '', admission: null, duplicates: [], delivery: null, message: '' });
 // Refusals of one action. The records stay open; the person's access did not change.
 const ACTION_REFUSALS: Record<string, string> = {
   LIMIT_REACHED: 'O plano da empresa chegou ao limite contratado. Fale com o responsável pelo plano.',
@@ -177,13 +177,14 @@ export class EmployeeAccessController {
         message: page.items.length ? 'Unidades disponíveis para filtrar e cadastrar.' : 'Nenhuma unidade ativa encontrada.' });
     });
   }
-  async list(filter = this.state.filter, cursor = '', query: DirectoryQuery = this.state.query, jobs = false): Promise<void> {
+  // The server binds include_jobs to the cursor. The job menu can outlive that search.
+  async list(filter = this.state.filter, cursor = '', query: DirectoryQuery = this.state.query, jobs = cursor !== '' && this.state.cursorIncludesJobs): Promise<void> {
     const criteria = { ...query };
     if (!this.#allowed('idn.employee.read')) { this.#fail(new ApiError('denied'), this.#epoch); return; }
     const org = this.#org();
     await this.#run(async (epoch, signal) => {
       const page = await this.source.employees(org, filter, cursor, signal, criteria, jobs);
-      if (this.#current(epoch)) this.#show({ phase: 'ready', employees: page.items, query: criteria, ...(jobs && { jobs: page.jobs, partial: page.partial }), nextCursor: page.nextCursor, filter, employee: null, invitations: [], invitationCursor: '', admission: null, duplicates: [] });
+      if (this.#current(epoch)) this.#show({ phase: 'ready', employees: page.items, query: criteria, cursorIncludesJobs: jobs, ...(jobs && { jobs: page.jobs, partial: page.partial }), nextCursor: page.nextCursor, filter, employee: null, invitations: [], invitationCursor: '', admission: null, duplicates: [] });
     });
   }
   async openEmployee(id: string): Promise<void> {

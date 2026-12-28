@@ -78,3 +78,21 @@ test('employee directory uses the same search and job on continuation and valida
  await g.c.issue([supervisor,authority.invitationGrants[0]]);
  assert.equal(g.c.state.delivery,null,'a response missing a grant cannot release a code');
 });
+test('employee directory preserves include_jobs for the cursor that requested it, even after a new search',async()=>{
+ const {EmployeeAccessApi}=await load('employees');
+ const calls=[];
+ const source=new EmployeeAccessApi({async privatePost(_path,body){
+  calls.push(body);
+  return {items:[],next_cursor:body.cursor?'':body.include_jobs?'with-jobs':'plain',
+   ...(body.include_jobs && {jobs:[{title:'Motorista',employees:60}],jobs_partial:false})};
+ }});
+ const c=new EmployeeAccessController(source,()=>{});
+ await c.open(authority);
+ await c.list('ACTIVE','',{search:'base'},true);
+ await c.list(c.state.filter,c.state.nextCursor);
+ assert.deepEqual(calls.at(-1),{limit:50,state:'ACTIVE',search:'base',include_jobs:true,cursor:'with-jobs'});
+ await c.list('ACTIVE','',{job_title:'Motorista'});
+ assert.equal(c.state.jobs[0].title,'Motorista');
+ await c.list(c.state.filter,c.state.nextCursor);
+ assert.deepEqual(calls.at(-1),{limit:50,state:'ACTIVE',job_title:'Motorista',cursor:'plain'});
+});
