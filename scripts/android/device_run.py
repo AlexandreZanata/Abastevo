@@ -26,8 +26,8 @@ APKS = (APK / 'debug/app-debug.apk', APK / 'androidTest/debug/app-debug-androidT
 RESULTS = device_tests.ROOT / 'app/build/outputs/androidTest-results/connected'
 PACKAGE = 'com.anpfuel.app.debug'
 RUNNER = f'{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner'
-# A class that did not end by then hangs. The slowest one needs two minutes on a machine of GitHub.
-LIMIT = 600
+# Seconds. A process that did not end by then hangs: the slowest class needs two minutes on a machine of GitHub.
+CLASS_LIMIT, TEST_LIMIT = 600, 180
 
 # They start the whole app or judge what is left after its process died, so each test needs a phone that never ran it.
 OWN_PROCESS = {
@@ -35,8 +35,9 @@ OWN_PROCESS = {
     'com.anpfuel.app.validation.AppendixA2PostSyncTest',
 }
 
-# Measured on the machines of GitHub: seconds to clear and start the app, and for one test after that.
-START, TEST = 7, 2
+# Measured on the machines of GitHub, only to divide the classes evenly: seconds for a class, for each of its tests, and
+# for a test with its own process.
+START, TEST, OWN_TEST = 3, 2, 8
 
 
 def adb(*command, check=True, timeout=120):
@@ -49,7 +50,7 @@ def adb(*command, check=True, timeout=120):
 
 
 def cost(name, tests):
-    return tests * (START + TEST) if name in OWN_PROCESS else START + tests * TEST
+    return tests * OWN_TEST if name in OWN_PROCESS else START + tests * TEST
 
 
 def share(part, parts, counts):
@@ -78,7 +79,7 @@ def counts(root=device_tests.ROOT):
 
 def results(output):
     """The tests that one instrumentation announced, as (class, method, state, trace), and what stopped it or None."""
-    cases, status, announced, key = [], {}, 0, None
+    cases, status, announced, key, summary = [], {}, 0, None, None
     stopped = 'the instrumentation gave no result'
     for line in output.splitlines():
         if match := re.match(r'INSTRUMENTATION_STATUS: (\w+)=(.*)', line):
@@ -98,17 +99,30 @@ def results(output):
             status, key = {}, None
         elif match := re.match(r'INSTRUMENTATION_(RESULT|FAILED|ABORTED|CODE): ?(.*)', line):
             key = None
+            if match.group(1) == 'RESULT' and match.group(2).startswith('stream='):
+                summary = []
             if match.group(1) == 'CODE':
                 stopped = None if match.group(2) == '-1' and stopped == 'the instrumentation gave no result' else stopped
             elif match.group(1) != 'RESULT' or 'Msg=' in line:
                 stopped = match.group(2)
         elif key:
             status[key] += '\n' + line
+        elif summary is not None:
+            summary.append(line)
     if stopped is None and len(cases) != announced:
         stopped = f'{len(cases)} of {announced} tests ran'
     if stopped is None and not cases:
         stopped = 'it has no test'
+    # A failure after the last test, such as in the end of the class, appears only in the summary.
+    text = '\n'.join(summary or []).strip()
+    if stopped is None and all(case[2] in ('passed', 'skipped') for case in cases) and not re.search(r'(?m)^OK \(\d+ tests?\)', text):
+        stopped = f'the summary names no success: {text}'
     return [tuple(case) for case in cases], stopped
+
+
+def printable(text):
+    """XML has no place for the control characters that a trace may hold."""
+    return re.sub(r'[^\t\n\x20-\ud7ff\ue000-\ufffd]', '?', text)
 
 
 def report(name, cases, stopped, seconds):
@@ -116,35 +130,36 @@ def report(name, cases, stopped, seconds):
     for cls, method, state, trace in cases:
         case = ElementTree.SubElement(suite, 'testcase', classname=cls, name=method)
         if state != 'passed':
-            # XML has no place for the control characters that a trace may hold.
-            ElementTree.SubElement(case, state).text = re.sub(r'[^\t\n\x20-\ud7ff\ue000-\ufffd]', '?', trace)
+            ElementTree.SubElement(case, state).text = printable(trace)
     if stopped:
         case = ElementTree.SubElement(suite, 'testcase', classname=name, name='(the whole class)')
-        ElementTree.SubElement(case, 'error').text = stopped
+        ElementTree.SubElement(case, 'error').text = printable(stopped)
     return suite
 
 
-def instrument(target, *options):
+def instrument(target, *options, limit=CLASS_LIMIT):
     adb('shell', 'pm', 'clear', PACKAGE)
     try:
-        return adb('shell', 'am', 'instrument', '-r', '-w', *options, '-e', 'class', target, RUNNER, check=False, timeout=LIMIT)
+        return adb('shell', 'am', 'instrument', '-r', '-w', *options, '-e', 'class', target, RUNNER, check=False, timeout=limit)
     except subprocess.TimeoutExpired as slow:
         adb('shell', 'am', 'force-stop', PACKAGE)
         output = (slow.stdout or b'').decode(errors='replace').replace('\r', '')
-        return f'{output}\nINSTRUMENTATION_ABORTED: no result after {LIMIT} s\n'
+        return f'{output}\nINSTRUMENTATION_ABORTED: no result after {limit} s\n'
 
 
 def run_class(name):
     if name not in OWN_PROCESS:
         return results(instrument(name))
-    listed, stopped = results(instrument(name, '-e', 'log', 'true'))
+    listed, stopped = results(instrument(name, '-e', 'log', 'true', limit=TEST_LIMIT))
     if stopped:
         return [], stopped
     cases, problems = [], []
     for _, method, _, _ in listed:
-        found, stopped = results(instrument(f'{name}#{method}'))
+        found, stopped = results(instrument(f'{name}#{method}', limit=TEST_LIMIT))
         cases += found
         problems += [f'{method}: {stopped}'] if stopped else []
+        # The next one may hang, and the line of the class comes only after all of them.
+        print(f'       {"stopped" if stopped else found[-1][2]}: {name.rpartition(".")[2]}#{method}', flush=True)
     return cases, '; '.join(problems) or None
 
 
@@ -166,7 +181,7 @@ def main(arguments):
         for _, method, state, trace in bad:
             print(f'       {state}: {method}\n         ' + '\n         '.join(trace.splitlines()[:12]))
         if stopped:
-            print(f'       {stopped}')
+            print('       ' + '\n         '.join(stopped.splitlines()[:20]))
         if bad or stopped:
             (RESULTS / f'logcat-{name}.txt').write_text(adb('logcat', '-d', check=False), encoding='utf-8')
         ElementTree.ElementTree(report(name, cases, stopped, seconds)).write(RESULTS / f'TEST-{name}.xml', encoding='utf-8')

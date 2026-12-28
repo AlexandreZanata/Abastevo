@@ -1,4 +1,6 @@
 """A part never loses a class, and output that stops early is never a pass."""
+import contextlib
+import io
 from pathlib import Path
 import subprocess
 import sys
@@ -77,6 +79,15 @@ class ResultTests(unittest.TestCase):
             with self.subTest(output=output):
                 self.assertIsNotNone(device_run.results(output)[1])
 
+    def test_a_failure_after_the_last_test_is_not_a_pass(self):
+        ran = status(1) + status(0)
+        for summary in ('There was 1 failure:\n1) a.One\njava.lang.AssertionError: left open\n\nFAILURES!!!\nTests run: 1,  Failures: 1',
+                        'Fatal exception when running tests\njava.lang.Error', ''):
+            with self.subTest(summary=summary):
+                cases, stopped = device_run.results(f'{ran}INSTRUMENTATION_RESULT: stream=\n\nTime: 1.2\n{summary}\n\nINSTRUMENTATION_CODE: -1\n')
+                self.assertEqual(cases, [('a.One', 't', 'passed', '')])
+                self.assertIn(summary, stopped)
+
     def test_a_class_that_stopped_fails_the_run_even_when_a_test_passed(self):
         cases, stopped = device_run.results(status(1, total=2) + status(0, total=2) + END)
         with tempfile.TemporaryDirectory() as folder:
@@ -85,8 +96,9 @@ class ResultTests(unittest.TestCase):
             self.assertEqual(device_tests.problems({'a.One'}, [path]), (1, ['failed: a.One#(the whole class)']))
 
     def test_a_trace_with_control_characters_still_makes_a_report(self):
-        suite = device_run.report('a.One', [('a.One', 't', 'failure', 'bad \x00\x1b text')], None, 1)
-        self.assertEqual(device_run.ElementTree.fromstring(device_run.ElementTree.tostring(suite))[0][0].text, 'bad ?? text')
+        for cases, stopped in (([('a.One', 't', 'failure', 'bad \x00\x1b text')], None), ([], 'bad \x00\x1b text')):
+            suite = device_run.report('a.One', cases, stopped, 1)
+            self.assertEqual(device_run.ElementTree.fromstring(device_run.ElementTree.tostring(suite))[0][0].text, 'bad ?? text')
 
 
 class ProcessTests(unittest.TestCase):
@@ -112,7 +124,7 @@ class ProcessTests(unittest.TestCase):
 
         for name, starts, tests in (('a.One', 1, 1), (own, 3, 2)):
             called = []
-            with mock.patch.object(device_run, 'adb', side_effect=adb):
+            with mock.patch.object(device_run, 'adb', side_effect=adb), contextlib.redirect_stdout(io.StringIO()):
                 cases, stopped = device_run.run_class(name)
             self.assertIsNone(stopped)
             self.assertEqual(len(cases), tests)

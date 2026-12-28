@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """The device tests that run on the virtual phone without network, and the proof that they ran.
 
-    ./gradlew :app:connectedDebugAndroidTest "$(python3 scripts/android/device_tests.py select app)"
-    python3 scripts/android/device_tests.py check app
+    ./gradlew :data:connectedDebugAndroidTest "$(python3 scripts/android/device_tests.py select data)"
+    python3 scripts/android/device_tests.py check data
 
-The app module runs a chosen list: each of its tests starts a new process and takes about four seconds. The data
-module runs everything except the classes below, so a new test runs without a change here. The maps/engine module has
-no part in the workflow. Every class that does not run is listed with its reason, and a class in no list fails the
-quick verification.
+The app module runs a chosen list, which device_run.py starts. The data module runs everything except the classes
+below, so a new test runs without a change here. The maps/engine module has no part in the workflow. Every class that
+does not run is listed with its reason, and a class in no list fails the quick verification.
 """
 from pathlib import Path
 import re

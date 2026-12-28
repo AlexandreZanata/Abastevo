@@ -112,6 +112,8 @@ jobs:
           EMULATOR_LOG: ${{ runner.temp }}/emulator.log
       - name: Run the device tests of the app
         if: matrix.part == 'app'
+        # Below the limit of the job, which would cancel it and lose the reports.
+        timeout-minutes: 25
         run: python3 scripts/android/device_run.py ${{ matrix.share }}
       - name: Run the device tests of the data module
         if: matrix.part == 'data'
@@ -121,7 +123,7 @@ jobs:
       - name: Start the minified release build
         if: matrix.part == 'release'
         run: python3 scripts/android/release_start.py app/build/outputs/apk/release/app-release-unsigned.apk
-      - if: failure()
+      - if: ${{ !success() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: android-device-${{ matrix.part }}-${{ strategy.job-index }}
