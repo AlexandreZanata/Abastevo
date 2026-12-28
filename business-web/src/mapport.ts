@@ -114,6 +114,20 @@ export class ListFallbackMapAdapter implements PanelMapPort {
   clear(container: HTMLElement): void { container.replaceChildren(); }
 }
 
+type LabelBox = [number, number, number, number];
+
+// Move only the label. Keep the fix and the hit target at the observed point.
+// A crowded map can omit a caption; the full name is always in the roster.
+export function placeMapLabel(width: number, height: number, x: number, y: number, w: number,
+                              occupied: LabelBox[]): [number, number] | undefined {
+  const top = Math.max(3, Math.min(height - 28, y - 13));
+  const middle = Math.max(4, Math.min(width - w - 4, x - w / 2));
+  const choices: [number, number][] = [[x + 22, top], [x - w - 22, top], [middle, y - 47], [middle, y + 22]];
+  return choices.find(([left, upper]) =>
+    left >= 4 && left + w <= width - 4 && upper >= 3 && upper + 25 <= height - 3 &&
+    !occupied.some(([a,b,c,d]) => left < a+c+2 && left+w+2 > a && upper < b+d+2 && upper+27 > b));
+}
+
 export class CanvasPanelMapAdapter implements PanelMapPort {
   readonly mode = 'CANVAS' as const;
   private backdrops = new WeakMap<Street[], { key:string; canvas:HTMLCanvasElement }>();
@@ -218,7 +232,18 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
       }
       if (cached?.key === key) ctx.drawImage(cached.canvas,0,0,width,height);
     }
-    const occupied: number[][] = [];
+    const occupied: LabelBox[] = [[width-55, 5, 50, 144], [8, height-46, 136, 39]];
+    const vehicles = [];
+    for (const m of scene.markers) {
+      if (scene.history || m.latE7 === null || m.lonE7 === null) continue;
+      const [x, y] = proj(m.latE7, m.lonE7);
+      if (x < -20 || x > width+20 || y < -20 || y > height+20) continue;
+      occupied.push([x-18, y-18, 36, 36]);
+      vehicles.push({ m, x, y });
+    }
+    // Draw the selected vehicle last so it stays visible at shared stops.
+    const selected = vehicles.findIndex(({m}) => m.tripId === scene.selectedTripId);
+    if (selected >= 0) vehicles.push(...vehicles.splice(selected, 1));
     const zones: Array<{shape:MapGeofenceShape; path:Path2D}> = [];
     if (scene.reference?.length) {
       ctx.save();
@@ -246,10 +271,10 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
       if (!ctx || x < 0 || x > width || y < 0 || y > height) return;
       ctx.font = (strong ? '650 13px ' : '500 12px ') + family;
       const w = Math.min(width - 20, ctx.measureText(text).width + 18);
-      const left = Math.max(4, x + w + 23 < width ? x + 22 : x - w - 22);
-      const top = Math.max(3, Math.min(height - 28, y - 13));
-      if (!strong && occupied.some(([a, b, c]) => left < a + c && left + w > a && Math.abs(top - b) < 27)) return;
-      occupied.push([left, top, w]);
+      const place = placeMapLabel(width, height, x, y, w, occupied);
+      if (!place) return;
+      const [left, top] = place;
+      occupied.push([left, top, w, 25]);
       ctx.fillStyle = strong ? ink : page; ctx.beginPath(); ctx.roundRect(left, top, w, 25, 7); ctx.fill();
       ctx.fillStyle = strong ? page : ink; ctx.fillText(text, left + 9, top + 17, w - 18);
     }
@@ -315,11 +340,7 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
 
     ctx.setLineDash([]);
     this.hitBoxes.length = 0;
-    for (const m of scene.markers) {
-      if (scene.history) continue;
-      if (m.latE7 === null || m.lonE7 === null) continue;
-      const [x, y] = proj(m.latE7, m.lonE7);
-      if (x < -20 || x > width+20 || y < -20 || y > height+20) continue;
+    for (const {m, x, y} of vehicles) {
       this.hitBoxes.push({ tripId: m.tripId, x, y });
       ctx.save();
       if (scene.selectedTripId && m.tripId !== scene.selectedTripId) ctx.globalAlpha = .78;

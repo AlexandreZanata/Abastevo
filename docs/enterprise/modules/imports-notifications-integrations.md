@@ -105,6 +105,39 @@ proof and track history. There is no public receiver or default vendor key.
 Vendor transport and credential provisioning need their recorded external
 approvals.
 
+### Local delivery of vehicle GPS batches
+
+A reviewed provider bridge can feed one already signed version 2 batch to
+`vehicle-gps --config /absolute/path/to/binding.json`. Build the command
+from `backend` with `go build ./cmd/vehicle-gps`. Run it under a dedicated
+local account with a trusted private directory outside the checkout.
+The bridge supplies only stdin. The operator controls the command and path.
+There is no listener or automatic activation.
+
+The binding is one regular JSON file, mode `0400` or `0600`, up to 16 KiB.
+Use a separate file per approved connection and asset. Its fields are
+
+| Field | Meaning |
+|---|---|
+| `purpose` | Exactly `vehicle-gps-v2` |
+| `organization_id`, `connection_id`, `asset_id` | Canonical lowercase UUIDs of the authorized company, connection and vehicle |
+| `approval_id`, `approval_revision`, `provider_code`, `credential_ref` | Current approval UUID, positive integer revision, provider code and credential UUID |
+| `key_hex` | 32 random bytes in hexadecimal, dedicated to this approved purpose |
+| `database` | Object with `name`, `user`, `password` and integer `port` for an ordinary restricted PostgreSQL login on the same host at `127.0.0.1` |
+
+Leave `PGSERVICE`, `PGOPTIONS` and `PGPASSWORD` unset. Keep credentials,
+signatures and locations out of command arguments, environment and logs.
+Write the 64 hexadecimal characters of the signature to stdin, then a
+single LF, then the exact JSON bytes covered by the signature, and close
+the pipe. A trailing newline in the body is significant. The body is
+limited to 64 KiB before application of the approval limits.
+
+The command rechecks the current entitlement and binding for every delivery.
+Exit zero prints `accepted` or `replayed`. A nonzero exit does not confirm
+delivery. For a retry, preserve the exact message and batch ID. Disable
+the connection to revoke delivery, then withdraw the binding file. This
+command does not provision a key or grant an approval.
+
 ### Fuel card statement reconciliation
 
 The company routes accept the reviewed `fuel-card-csv-v1` mapping for an

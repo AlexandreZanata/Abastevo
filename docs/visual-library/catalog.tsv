@@ -12382,3 +12382,5 @@ AV-012337	add	business-web	renderer	streetLayer.load	business-web/src/streets.ts
 AV-012338	add	business-web	renderer	streetLayer.reset	business-web/src/streets.ts
 AV-012339	add	business-web	renderer	visibleRoads	business-web/src/streets.ts
 AV-012340	add	business-web	renderer	visibleRoads.seen	business-web/src/streets.ts
+AV-012341	add	business-web	css	#workspace-nav details a:not([aria-current="page"]) > .portal-icon	business-web/static/assets/business.css
+AV-012342	add	business-web	css	#workspace-nav details a[aria-current="page"]	business-web/static/assets/business.css

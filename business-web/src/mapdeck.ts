@@ -79,12 +79,13 @@ export function mapDeck(doc: Document, browser: Window, controller: OperationsCo
   const keyZone=node(footer,'span','Cerca virtual'); keyZone.className='ops-line ops-ring';
   const title=layer.querySelector('summary')!; title.textContent='Ruas e áreas da empresa';
   const pack=node(layer,'div'); title.after(pack);
-  node(pack,'p','Carregue um pacote regional do OpenStreetMap (.abmap). Ele fica apenas nesta página.','street-hint');
+  node(pack,'p','As ruas carregam automaticamente. Para usar outra região, abra um arquivo local (.abmap). Ele fica apenas nesta página.','street-hint');
   const input=node(node(pack,'label','Pacote de ruas'),'input','','street-file');
   input.type='file'; input.accept='.abmap';
-  const remove=action(pack,'street-remove','Remover pacote',()=>{}); remove.hidden=true;
+  const remove=action(pack,'street-remove','Voltar às ruas automáticas',()=>{}); remove.hidden=true;
   const sourceReady=()=>!remove.hidden || !!doc.querySelector('meta[name="company-streets"]');
   const source=streetLayer(doc,input,notice,redraw,remove);
+  const reload=action(pack,'street-reload','Recarregar ruas automáticas',()=>{ roads=true;source.reset();redraw(); });
   const hint=node(map,'p','Toque no mapa para marcar o centro da cerca.'); hint.className='ops-pick-hint'; host.before(hint);
   input.addEventListener('change',()=>{roads=true;redraw();});
   node(layer,'p','Arraste ou use as setas para mover. Ctrl + rolagem ajusta o zoom. A escala é aproximada. A localização pelo app corresponde ao celular. O histórico avança por coletas, sem estimar a posição entre elas.').className='field-help';
@@ -124,6 +125,7 @@ export function mapDeck(doc: Document, browser: Window, controller: OperationsCo
       }
       if (visible && roads) scene.streets=source;
       notice.hidden=!roads;
+      reload.hidden=!remove.hidden;
       if (!fences) scene.geofences=[];
       if (!route) {scene.trackParts=[];scene.cursorPoint=null;}
       scene.history=route && history;

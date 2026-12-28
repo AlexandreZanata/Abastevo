@@ -334,6 +334,8 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 
 /* The unread count of a group is told only while the group is closed. */
 #workspace-nav details[open] > summary .portal-count { display: none; }
+#workspace-nav details a:not([aria-current="page"]) > .portal-icon { display: none; }
+#workspace-nav details a[aria-current="page"] { padding-inline-start: .75rem; }
 
 /* Positions use the portal palette. The accompanying words carry every state. */
 .ops-board { display:grid; grid-template-columns:minmax(0,1fr) minmax(245px,31%); gap:1rem; align-items:start; margin:1rem 0 2rem; }

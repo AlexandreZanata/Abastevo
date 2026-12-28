@@ -310,3 +310,72 @@ test('a review stays on the last selected phone fix when the live marker and tra
   controller.setReplayCursor(2,false);revision++;await controller.refresh(true);
   assert.equal(controller.state.replayCursorIndex,3);
 });
+
+test('visible map reads only GPS changes between full snapshots and clears removed trips on reconciliation',async()=>{
+ const calls=[]; let denied=false;
+ const source=new OperationsApi({async privatePost(path,body){
+   calls.push(body.since_revision);
+   if(denied) throw new ApiError('denied');
+   if(calls.length===1)return {items:[activeFix,{...activeFix,trip_id:activeFix.unit_id,revision:2}],max_revision:2};
+   if(calls.length===2)return {items:[{...activeFix,source:'VEHICLE_GPS',lat_e7:220,revision:3,collected_at:'2026-11-18T10:00:10Z'}],max_revision:3};
+   return {items:[],max_revision:0};
+ }});
+ const ctrl=new OperationsController(source,()=>{});
+ ctrl.select(authority(['gps.location.read_live']));
+ await ctrl.poll();
+ await ctrl.poll();
+ assert.equal(ctrl.scene().markers.length,2);
+ assert.equal(ctrl.scene().markers[0].latE7,220);
+ assert.equal(ctrl.scene().markers[0].source,'VEHICLE_GPS');
+ await ctrl.poll();
+ assert.deepEqual(calls,[0,2,3]);assert.equal(ctrl.state.maxRevision,3);
+ await ctrl.poll(true);assert.equal(ctrl.scene().markers.length,0);
+ denied=true;await ctrl.poll(true);await ctrl.poll(true);
+ assert.equal(ctrl.state.phase,'failed');assert.equal(calls.length,5);
+});
+test('live polling respects Retry-After and never sends a delta under a new organization',async()=>{
+ const calls=[];
+ const ctrl=new OperationsController({async listLive(org,cursor){
+   calls.push(cursor);
+   if(calls.length===2)throw new ApiError('limited','',[],null,{retryAfter:90});
+   return {...empty,maxRevision:48};
+ }},()=>{});
+ ctrl.select(authority(['gps.location.read_live']));await ctrl.poll();
+ await ctrl.poll();await ctrl.poll(true);await ctrl.refresh();assert.deepEqual(calls,[0,48]);
+ ctrl.clear();ctrl.select(authority(['gps.location.read_live']));await ctrl.poll();
+ assert.deepEqual(calls,[0,48,0]);
+});
+
+test('a selected trip crossing the first page boundary stays visible only after a fresh individual read',async()=>{
+ const first=activeFix.trip_id, reads=[]; let pass=0, refuse=false;
+ const api=new OperationsApi({async privatePost(path,body) {
+   if(path.endsWith('/tracking/live/list')){
+     const items=Array.from({length:100},(_,i)=>({...activeFix,
+       trip_id: first.slice(0,-3)+String(100+i+pass),revision:i+pass+1}));
+     return {items,alerts:[],max_revision:100+pass++};
+   }
+   assert.ok(path.endsWith('/trips/'+first+'/location/live/read'));
+   reads.push(body);
+   if(refuse)throw new ApiError('denied');
+   return {...activeFix,source:'VEHICLE_GPS',revision:120,lat_e7:900,collected_at:'2026-11-18T10:01:00Z'};
+ }});
+ const ctrl=new OperationsController(api,()=>{});
+ ctrl.select(authority(['gps.location.read_live']));
+ await ctrl.poll();await ctrl.openReplay(first);await ctrl.poll();
+ assert.equal(ctrl.scene().markers[0].latE7,900);
+ await ctrl.poll(true);
+ assert.equal(ctrl.state.selectedTripId,first);
+ assert.equal(ctrl.scene().markers.find(i=>i.tripId===first).source,'VEHICLE_GPS');
+ assert.deepEqual(reads,[{},{}]);
+ refuse=true;await ctrl.poll();
+ assert.equal(ctrl.state.liveItems.length,0);assert.equal(ctrl.state.selectedTripId,'');
+});
+test('unchanged GPS deltas preserve map focus without rebuilding the fleet',async()=>{
+ let count=0, renders=0;
+ const ctrl=new OperationsController({async listLive(){
+   return count++ ? empty : {...empty,items:[{tripId:'t',revision:1}],maxRevision:1};
+ }},()=>{renders++});
+ ctrl.select(authority(['gps.location.read_live']));await ctrl.poll();
+ const before=renders;await ctrl.poll();
+ assert.equal(renders,before);
+});

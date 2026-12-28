@@ -123,8 +123,16 @@ Live operations show collection time, receipt age and quality. Polling
 follows [architecture](architecture.md) and a stale location is visibly
 stale. Navigation visibility never substitutes for API permission.
 
-With live access the visible operations panel polls every 15 seconds.
-The roster covers the requested pages of up to 100 trips each. Counts
+With live access the panel refreshes immediately on opening or returning
+to the visible map. It reconciles the requested roster every 15 seconds.
+In between, it polls changes since the last revision every three seconds.
+While more pages remain, only a selected vehicle uses the faster read.
+The list view keeps the full cadence. Hidden tabs and hidden sections
+do not poll. A denial suspends automatic reads until explicit retry or a
+new context. Rate limits honor the server delay.
+The roster covers the requested pages of up to 100 trips each plus
+a selected trip that has just moved beyond them. Keeping that trip
+requires a successful individual live read. Counts
 describe those pages before filtering by vehicle, driver, unit or signal.
 A changed revision reloads the selected route only with track permission.
 Collection and upload delays remain visible. Expired positions disappear
@@ -144,14 +152,19 @@ including multipart features, up to 2 MiB, 1,000 shapes and 25,000 points.
 No tile or geocoding service receives positions. Reference data stays in
 memory and clears on failure, sign-out or a company change.
 
-The street layer uses the [regional archive](../../business-web/README.md#street-maps-for-company-operations)
-from the project origin or an operator-selected file. It draws named
-streets, arterial roads, buildings, parks and water behind the operation.
+The street layer automatically requests the [national archive](../../business-web/README.md#street-maps-for-company-operations)
+from the project origin. The street view shows named roads. Wider areas
+use three scales of major highways. Operators can load a regional file
+with buildings, parks and water, then switch back to the automatic map.
 A public coverage centre lets the manager place a first yard with no
 vehicle present. At most 16 cells are read per view, with eight cached
-in memory. At wider scales the map asks for a closer view. The operator
+in memory. Beyond coverage the map asks for a closer view. The operator
 can toggle the background, track and fences independently, expand the
 map and follow the selected vehicle without losing nearby vehicles.
+At national scale the renderer moves captions around visible vehicle
+markers and controls. If there is no room it leaves the name in the
+roster. A selected vehicle draws last at a shared stop. Labels never
+change the coordinates or the hit target.
 A location observation never becomes a street match or a predicted fix.
 
 The live icon moves on a new collection. Direction and speed come from

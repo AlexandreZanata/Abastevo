@@ -11,7 +11,7 @@ export const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'
 export const mount='/empresas';
 export const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex').slice(0,8);
 function publicStreets(out,file,pin){
- if(!file&&!pin)return '';
+ if(!file&&!pin)return '<meta name="company-streets" content="brasil-12fdb3bbbb594e03011569d35d1a1b5d8e56c393928f5932dadaec02a73734bb">';
  if(!file||!file.endsWith('.abmap')||!/^[a-f0-9]{64}$/.test(pin)||!fs.lstatSync(file).isFile())throw new Error('Invalid street pack configuration');
  const dest=path.join(out,'assets','streets-'+pin+'.abmap');
  fs.copyFileSync(file,dest,fs.constants.COPYFILE_EXCL);
@@ -20,7 +20,7 @@ function publicStreets(out,file,pin){
  try{
   let n,first=true;
   while((n=fs.readSync(fd,buf,0,buf.length,null))>0){
-   if(first&&buf.toString('ascii',0,7)!=='ABMAP1\n')throw new Error('Invalid street pack format');
+   if(first&&!['ABMAP1\n','ABMAP2\n'].includes(buf.toString('ascii',0,7)))throw new Error('Invalid street pack format');
    first=false;digest.update(buf.subarray(0,n));
   }
   if(first||digest.digest('hex')!==pin)throw new Error('Unexpected street pack digest');

@@ -9,8 +9,8 @@ type Reader = (offset: number, length: number) => Promise<Uint8Array<ArrayBuffer
 const cell = 200_000, mb = 1024 * 1024;
 function invalid(): never { throw new Error('Invalid street pack'); }
 
-export function tileKeys(b: Bounds): string[] {
-  const [s,n,w,e] = [b.south,b.north,b.west,b.east].map(v => Math.floor(v / cell));
+export function tileKeys(b: Bounds, step=cell): string[] {
+  const [s,n,w,e] = [b.south,b.north,b.west,b.east].map(v => Math.floor(v / step));
   if (![s,n,w,e].every(Number.isSafeInteger) || s > n || w > e || (n-s+1)*(e-w+1) > 16) return [];
   const keys: string[] = [];
   for (let lat = s; lat <= n; lat++) for (let lon = w; lon <= e; lon++) keys.push(lat + ':' + lon);
@@ -35,11 +35,13 @@ async function limited(stream: ReadableStream<Uint8Array>, limit: number) {
 }
 
 export function projectReader(pin: string, request: typeof fetch, signal?: AbortSignal): Reader {
-  if (!/^[a-f0-9]{64}$/.test(pin)) return invalid();
+  if (!/^(?:brasil-)?[a-f0-9]{64}$/.test(pin)) return invalid();
+  const path = pin.startsWith('brasil-') ? '/dados/mapa-dist/empresas/streets-' + pin.slice(7) :
+    '/empresas/assets/streets-' + pin;
   let size = 0;
   return async (offset, length) => {
     const end = offset + length - 1;
-    const res = await request('/empresas/assets/streets-' + pin + '.abmap', {
+    const res = await request(path + '.abmap', {
       headers: { Range: 'bytes=' + offset + '-' + end }, mode: 'same-origin',
       credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal,
     });
@@ -79,35 +81,90 @@ function parseTile(bytes: Uint8Array): Street[] {
   return rows;
 }
 
-export async function openStreets(read: Reader) {
-  const decoder = new TextDecoder('utf-8', {fatal:true});
-  const prefix = await read(0, 11), size = new DataView(prefix.buffer).getUint32(7, true);
-  if (decoder.decode(prefix.subarray(0,7)) !== 'ABMAP1\n' || !size || size > 4 * mb) return invalid();
-  const header = JSON.parse(decoder.decode(await read(11, size)));
-  if (header?.version !== 1 || header.source !== 'OpenStreetMap' || typeof header.sha256 !== 'string' ||
-      !/^[a-f0-9]{64}$/.test(header.sha256) || !header.tiles || typeof header.tiles !== 'object' ||
-      Array.isArray(header.tiles)) return invalid();
-  const tiles = new Map<string, [number, number]>();
-  for (const [name, span] of Object.entries(header.tiles)) {
-    if (tiles.size >= 100_000 || !/^-?\d{1,4}:-?\d{1,4}$/.test(name) || !Array.isArray(span) ||
+type Directory = Map<string, [number, number]>;
+function directory(raw: unknown, base: number, maxEntries: number, maxSize: number, latitude: number,
+                   parent?: string, group=50): Directory {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return invalid();
+  const tiles: Directory = new Map();
+  for (const [name, span] of Object.entries(raw)) {
+    if (tiles.size >= maxEntries || !/^-?\d{1,4}:-?\d{1,4}$/.test(name) || !Array.isArray(span) ||
         span.length !== 2 || !span.every(Number.isSafeInteger) || span[0] < 0 || span[0] > 2e11 ||
-        span[1] <= 0 || span[1] > 2 * mb) return invalid();
+        span[1] <= 0 || span[1] > maxSize) return invalid();
     const [lat,lon] = name.split(':').map(Number);
-    if (Math.abs(lat) >= 4501 || Math.abs(lon) >= 9001) return invalid();
-    tiles.set(name,[span[0] + 11 + size, span[1]]);
+    if (name !== lat+':'+lon || lat < -latitude || lat >= latitude || lon < -2*latitude || lon >= 2*latitude ||
+        parent && parent !== groupKey(name,group)) return invalid();
+    tiles.set(name,[span[0] + base, span[1]]);
   }
   if (!tiles.size) return invalid();
-  // A depot can be drawn before the first driver starts a trip. Use the
-  // closest populated cell to the centre of the public regional extract.
-  const cells = Array.from(tiles.keys(),key=>key.split(':').map(Number));
-  const axis = (i:number) => cells.reduce((sum,c)=>sum+c[i],0)/cells.length;
-  const lat=axis(0), lon=axis(1);
-  const delta = (c:number[]) => (c[0]-lat)**2+(c[1]-lon)**2;
-  const middle = cells.reduce((a,b)=>delta(a)<delta(b)?a:b);
+  return tiles;
+}
+
+function groupKey(name: string, group: number) {
+  const [lat,lon] = name.split(':').map(Number);
+  return Math.floor(lat/group) + ':' + Math.floor(lon/group);
+}
+
+export function streetWindow(b: Bounds, overview: boolean) {
+  for (let level=0; level <= (overview ? 3 : 0); level++) {
+    const keys = tileKeys(b,cell*10**level);
+    if (keys.length) return {level,keys};
+  }
+  return {level:0,keys:[]};
+}
+
+export async function openStreets(read: Reader) {
+  const decoder = new TextDecoder('utf-8', {fatal:true});
+  const prefix = await read(0, 11), size = new DataView(prefix.buffer,prefix.byteOffset).getUint32(7, true);
+  const signature = decoder.decode(prefix.subarray(0,7));
+  const national = signature === 'ABMAP2\n';
+  if (!national && signature !== 'ABMAP1\n' || !size || size > 4 * mb) return invalid();
+  const header = JSON.parse(decoder.decode(await read(11, size)));
+  if (header?.version !== (national ? 2 : 1) || header.source !== 'OpenStreetMap' ||
+      typeof header.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(header.sha256)) return invalid();
+  const base = size + 11;
+  const roots = [national ? directory(header.tiles,base,64800,200*1024,90)
+                          : directory(header.tiles,base,100000,2*mb,4500)];
+  if (header.overview !== undefined) {
+    if (!national || !Array.isArray(header.overview) || header.overview.length !== 3) return invalid();
+    for (let i=1; i<=3; i++) {
+      roots.push(directory(header.overview[i-1],base,5000,200*1024,Math.ceil(450/10**i)));
+    }
+  }
+  // A directory covers 50 x 50 street cells or 10 x 10 highway cells.
+  // Empty regions cost no request. A fleet spanning states never requires
+  // downloading a nationwide street index or walking every cell between trips.
+  const dirs = new Map<string,Promise<Directory>>();
+  async function spanFor(id: string, level: number) {
+    if (!national || !roots[level]) return level === 0 ? roots[0].get(id) : undefined;
+    const group = level ? 10 : 50, parent = groupKey(id,group);
+    const range = roots[level].get(parent);
+    if (!range) return;
+    const key = level+'/'+parent;
+    let pending = dirs.get(key);
+    if (!pending) {
+      pending = read(...range).then(raw=>directory(JSON.parse(decoder.decode(raw)),base,group**2,2*mb,
+        Math.ceil(4500/10**level),parent,group));
+      dirs.set(key,pending);
+      if (dirs.size > 8) dirs.delete(dirs.keys().next().value!);
+    }
+    try { return (await pending).get(id); }
+    catch (err) { if (dirs.get(key)===pending) dirs.delete(key); throw err; }
+  }
+  // With no private geometry the national edition opens on central Brasília.
+  // A local extract opens at the populated cell nearest its own centre.
+  function center() {
+    if (national) return {latE7:-157943000,lonE7:-478820000};
+    const cells = Array.from(roots[0].keys(),key=>key.split(':').map(Number));
+    const axis = (i:number) => cells.reduce((sum,c)=>sum+c[i],0)/cells.length;
+    const lat=axis(0), lon=axis(1);
+    const delta = (c:number[]) => (c[0]-lat)**2+(c[1]-lon)**2;
+    const middle = cells.reduce((a,b)=>delta(a)<delta(b)?a:b);
+    return {latE7:(middle[0]+.5)*cell,lonE7:(middle[1]+.5)*cell};
+  }
   return {
-    center:{latE7:(middle[0]+.5)*cell,lonE7:(middle[1]+.5)*cell},
-    async read(id: string): Promise<Street[]> {
-      const span = tiles.get(id);
+    center:center(), overview:roots.length>1, national,
+    async read(id: string, level=0): Promise<Street[]> {
+      const span = await spanFor(id,level);
       if (!span) return [];
       const bytes = await read(...span);
       const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
@@ -133,11 +190,11 @@ export function streetLayer(doc: Document, input: HTMLInputElement, notice: HTML
   const pin = doc.querySelector<HTMLMetaElement>('meta[name="company-streets"]')?.content;
   let archive: ReturnType<typeof openStreets> | undefined;
   let center: StreetCenter | undefined;
-  let generation = 0, last = '', active: Street[] = [];
+  let overview=false, generation = 0, last = '', active: Street[] = [];
   let abort: AbortController | undefined;
   const cache = new Map<string, Street[]>();
   function reset() {
-    generation++; last = ''; center = undefined; active = []; cache.clear();
+    generation++; overview=false; last = ''; center = undefined; active = []; cache.clear();
     abort?.abort(); abort = undefined; archive = undefined;
     notice.textContent = input.value = ''; remove.hidden = true;
   }
@@ -152,35 +209,43 @@ export function streetLayer(doc: Document, input: HTMLInputElement, notice: HTML
     if (!pending) return;
     pending.then(data => {
       if (pending !== archive) return;
-      center=data.center;
-      if (!last) redraw();
+      center=data.center; overview=data.overview;
+      if (!last || last==='wide' && overview) redraw();
     }, () => {
-      if (pending === archive) notice.textContent = 'Não foi possível abrir este pacote de ruas.';
+      if (pending === archive) notice.textContent = file ? 'Não foi possível abrir este pacote de ruas.' : 'Ruas indisponíveis. Tente novamente ou abra um pacote local.';
     });
   }
   input.onchange = () => { const file = input.files?.[0]; if (file) { change(file); redraw(); } };
   remove.onclick = () => { change(); redraw(); };
-  async function load(keys: string[], owner: number) {
+  async function load(keys: string[], level: number, owner: number) {
     try {
       const source = await archive!;
-      const layers = [];
+      const layers: Street[][] = [];
       let total = 0;
-      for (const key of keys) {
+      // Bound concurrent decodes and preserve draw order across network races.
+      for (let i=0;i<keys.length;i+=3) {
         if (owner !== generation) return;
-        const page = cache.get(key) ?? await source.read(key);
+        const batch = await Promise.all(keys.slice(i,i+3).map(async key=>{
+          const id=level+'/'+key;
+          return {id,page:cache.get(id) ?? await source.read(key,level)};
+        }));
         if (owner !== generation) return;
-        for (const row of page) total += row[2].length;
-        if (total > 1_500_000) return invalid();
-        cache.set(key,page);
-        if (cache.size > 8) cache.delete(cache.keys().next().value!);
-        layers.push(page);
+        for (const {id,page} of batch) {
+          for (const row of page) total += row[2].length;
+          if (total > 1_500_000) return invalid();
+          cache.delete(id);cache.set(id,page);
+          if (cache.size > 8) cache.delete(cache.keys().next().value!);
+          layers.push(page);
+        }
       }
       active = visibleRoads(layers);
-      notice.textContent = !active.length ? 'Sem cobertura de ruas aqui.' :
+      notice.textContent = level ? active.length ? 'Rodovias · aproxime para ver as ruas' : 'Aproxime para ver as ruas.' :
+        !active.length ? 'Sem vias mapeadas nesta área.' :
         layers.some(rows => !rows.length) ? 'Ruas · cobertura parcial' : 'Ruas carregadas';
     } catch {
       if (owner !== generation) return;
-      notice.textContent = 'Não foi possível abrir as ruas. Confira o pacote ou tente novamente.';
+      active=[];
+      notice.textContent = remove.hidden ? 'Ruas indisponíveis. Tente novamente ou abra um pacote local.' : 'Não foi possível abrir as ruas. Confira o pacote ou tente novamente.';
     }
     if (owner === generation) redraw();
   }
@@ -190,11 +255,12 @@ export function streetLayer(doc: Document, input: HTMLInputElement, notice: HTML
     at(b: Bounds): Street[] {
       if (!archive && pin) change();
       if (!archive) { notice.textContent = 'Abra um pacote de ruas para ver esta região.'; return []; }
-      const keys = tileKeys(b), signature = keys.join('/') || 'wide';
+      const {keys,level} = streetWindow(b,overview), signature = keys.length ? level+'/'+keys.join('/') : 'wide';
       if (signature !== last) {
-        generation++; last = signature; active = [];
+        generation++; last = signature;
+        if (!keys.length) active = [];
         notice.textContent = keys.length ? 'Carregando ruas…' : 'Aproxime para ver as ruas.';
-        if (keys.length) void load(keys,generation);
+        if (keys.length) void load(keys,level,generation);
       }
       return active;
     },

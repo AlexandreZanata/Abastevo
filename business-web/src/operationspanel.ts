@@ -38,14 +38,20 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
   const txt = (tag: 'li' | 'p' | 'button', value: string): HTMLElement => { const n = doc.createElement(tag); n.textContent = value; return n; };
 
   function stopPolling(): void { browser.clearInterval(pollTimer); pollTimer = 0; }
+  function visible() { return !doc.hidden && el('ops-panel').getClientRects().length > 0; }
   function startPolling(): void {
     stopPolling();
     pollTimer = browser.setInterval(() => {
-      if (!doc.hidden && el('ops-panel').getClientRects().length && controller.state.authority && controller.state.phase !== 'closed' && controller.state.authority.permissions?.includes('gps.location.read_live')) {
-        void controller.refresh(true);
-      }
-    }, 15_000);
+      if (visible()) void controller.poll();
+    }, 3_000);
   }
+  let wasVisible = false;
+  function resume() {
+    const active = visible() && controller.state.phase !== 'closed';
+    if (active && !wasVisible) void controller.poll(true);
+    wasVisible = active;
+  }
+  doc.addEventListener('visibilitychange',resume);
 
   function render(state: OperationsState): void {
     const root = el('ops-panel');
@@ -137,6 +143,7 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
     });
   });
   const visibility = new ResizeObserver(() => {
+    resume();
     if (controller.state.phase !== 'closed' && el('ops-panel').getClientRects().length) tools.drawMap();
   });
   visibility.observe(el('ops-panel'));
@@ -173,7 +180,10 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
   });
 
   return {
-    select(authority?: Authority): void { controller.select(authority); if (authority) startPolling(); else stopPolling(); },
+    select(authority?: Authority): void {
+      wasVisible=false; controller.select(authority);
+      if (controller.state.authority) { startPolling(); resume(); } else stopPolling();
+    },
     clear(): void { stopPolling(); controller.clear(); },
     async locate(owner: Authority, asset: string) {
       if (owner !== controller.state.authority || !owner.permissions?.includes('gps.location.read_live')) return;

@@ -12,6 +12,7 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
  try{
   const {outDir,assets}=build({outDir:path.join(tmp,'dist')});
   assert.equal(checkDist(outDir),144);
+  assert.match(fs.readFileSync(path.join(outDir,'index.html'),'utf8'),/<meta name="company-streets" content="brasil-[a-f0-9]{64}">/);
   for(const asset of ['rolehelp.js','maptools.js','geolayer.js','streets.js','streetpaint.js','mapdeck.js']) assert.ok(assets[asset],asset);
   assert.ok(assets['companygoogle.js']);
   assert.ok(assets['subscriptions.js']);

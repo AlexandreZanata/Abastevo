@@ -4,6 +4,7 @@ import argparse
 import gzip
 import struct
 import json
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -19,6 +20,14 @@ class Board(Company):
         self.directory = [{**COMPANY, "data_mode": "SYNTHETIC"}]
         self.empty = False
         self.version = 1
+        self.street_reads = []
+        self.live_reads = []
+        self.map_unavailable = False
+        data = gzip.compress(json.dumps([["street", "Avenida de teste", [-234014000,-465002000,-234000000,-464996000]]]).encode())
+        directory = json.dumps({"-1171:-2326":[0,len(data)]}).encode()
+        index = json.dumps({"version":2,"source":"OpenStreetMap","sha256":"f"*64,
+                            "tiles":{"-24:-47":[len(data),len(directory)]}}).encode()
+        self.roads = b"ABMAP2\n"+struct.pack("<I",len(index))+index+data+directory
         self.replays = 0
         self.refuse = False
         self.fences = [dict(id=uid(500), name="Pátio norte", kind="CIRCLE", center_lat_e7=-234017000,
@@ -29,6 +38,17 @@ class Board(Company):
     def route(self, route):
         path = urlparse(route.request.url).path
         reply = lambda value: route.fulfill(json=value, headers={"Cache-Control": "no-store"})
+        if path.startswith("/dados/mapa-dist/"):
+            assert re.fullmatch(r"/dados/mapa-dist/empresas/streets-[0-9a-f]{64}\.abmap", path)
+            assert route.request.url == ORIGIN+path
+            assert "cookie" not in route.request.headers and "referer" not in route.request.headers
+            assert "x-csrf" not in route.request.headers
+            if self.map_unavailable:
+                return route.fulfill(status=503)
+            start, end = map(int, re.fullmatch(r"bytes=(\d+)-(\d+)", route.request.headers["range"]).groups())
+            self.street_reads.append((start,end))
+            return route.fulfill(status=206, body=self.roads[start:end+1],
+                                 headers={"Content-Range":f"bytes {start}-{end}/{len(self.roads)}"})
         if path.endswith("/contexts/read"):
             return reply(dict(account_id=ACCOUNT, organization=self.directory[0],
                               permissions=["gps.location.read_live", "gps.track.read", "gps.geofence.manage",
@@ -45,20 +65,23 @@ class Board(Company):
                               dict(title="Assistente", employees=12), dict(title="Supervisor de operações", employees=3)],
                               jobs_partial=False))
         if path.endswith("/tracking/live/list"):
+            self.live_reads.append(route.request.post_data_json["since_revision"])
             if self.refuse:
                 return route.fulfill(status=403, json={"error": {"code": "FORBIDDEN"}})
             if self.empty:
                 return reply(dict(items=[], alerts=[], max_revision=0))
             start = route.request.post_data_json["since_revision"]
-            items = [dict(trip_id=uid(100+i), asset_id=uid(210+i), session_id=uid(330+i), revision=(i+1) * 10 + self.version,
+            items = [dict(trip_id=uid(100+i), asset_id=uid(210+i), session_id=uid(330+i), revision=(i+1) * 10 + 1,
                           trip_state="IN_PROGRESS", session_state="RECORDING", driver_name=f"Condutor {i+1:02}",
                           unit_name="Unidade " + ("Leste" if i % 2 else "Norte"), asset_label=f"Frota {i+1:02}",
                           source="PHONE" if i % 2 else "VEHICLE_GPS", collected_at=self.at, accuracy_m=6, coarse=False,
                           freshness=["CURRENT", "STALE", "CURRENT", "NO_SIGNAL"][i % 4], last_communication_at=self.at,
-                          lat_e7=-234000000 + 7000*(i % 9), lon_e7=-465000000 + 12000*(i // 9)) for i in range(start//10, min(start//10+100, 103))]
-            if not start:
-                items[0]["lat_e7"] += self.version * 1200
-                items[0].update(collected_at=f"2026-11-20T13:10:{self.version:02}Z", speed_cm_s=1000, bearing_deg=15)
+                          lat_e7=-234000000 + 7000*(i % 9), lon_e7=-465000000 + 12000*(i // 9)) for i in range(103)]
+            items[0]["lat_e7"] += self.version * 1200
+            items[0].update(collected_at=f"2026-11-20T13:10:{self.version:02}Z", speed_cm_s=1000, bearing_deg=15)
+            if self.version > 1:
+                items[0].update(revision=1100+self.version, source="PHONE" if self.version == 3 else "VEHICLE_GPS")
+            items = sorted((row for row in items if row["revision"] > start), key=lambda row: row["revision"])[:100]
             return reply(dict(items=items, alerts=[], max_revision=items[-1]["revision"] if items else 0))
         if path.endswith("/track/replay"):
             self.replays += 1
@@ -111,9 +134,12 @@ def verify(screenshots):
             screenshots.mkdir(parents=True, exist_ok=True)
             page.locator("#employees-title").evaluate("e => e.scrollIntoView({block:'start'})")
             page.screenshot(path=screenshots / "pessoas.png")
+        assert not api.street_reads and not api.live_reads
         open_section(page, "ops")
-        page.locator("#ops-load").click()
         expect(page.locator(".ops-fleet li")).to_have_count(100)
+        expect(page.locator("#ops-street-status")).to_contain_text("cobertura parcial")
+        assert api.street_reads[0] == (0, 10) and len(api.street_reads) == 4
+        assert page.locator("#ops-street-file").input_value() == ""
         page.locator("#ops-more").click()
         expect(page.locator(".ops-fleet li")).to_have_count(103)
         page.locator("#ops-search").fill("frota 01")
@@ -133,9 +159,18 @@ def verify(screenshots):
         page.locator("#ops-latest").click()
         expect(page.locator("#ops-mode")).to_contain_text("Ao vivo")
         api.version = 2
-        page.clock.fast_forward(15500)
+        page.clock.fast_forward(3100)
         expect(page.locator("#ops-replay-summary")).to_contain_text("18 ponto")
         expect(page.locator("#ops-live-card")).to_contain_text("10:10:02")
+        expect(page.locator("#ops-live-card")).to_contain_text("GPS veicular")
+        assert 1031 in api.live_reads, api.live_reads
+        api.version = 3
+        page.clock.fast_forward(3100)
+        expect(page.locator("#ops-live-card")).to_contain_text("10:10:03")
+        expect(page.locator("#ops-live-card")).to_contain_text("App")
+        assert 1102 in api.live_reads, api.live_reads
+        page.clock.fast_forward(15500)
+        expect(page.locator("#ops-replay-summary")).to_contain_text("19 ponto")
         page.locator("#ops-map-host canvas").click()
         expect(page.locator("#ops-zone-card")).to_contain_text("Pátio norte")
         page.locator("#ops-dismiss-zone").click()
@@ -159,8 +194,13 @@ def verify(screenshots):
         streets.set_input_files({"name":"region.abmap","mimeType":"application/octet-stream",
                                  "buffer":b"ABMAP1\n"+struct.pack("<I",len(index))+index+data})
         expect(page.locator("#ops-street-status")).to_contain_text("cobertura parcial")
+        api.map_unavailable = True
         page.locator("#ops-street-remove").click()
-        expect(page.locator("#ops-street-status")).to_contain_text("Abra um pacote")
+        expect(page.locator("#ops-street-status")).to_contain_text("Ruas indisponíveis")
+        expect(page.locator("#ops-live-card")).to_contain_text("Frota 01")
+        api.map_unavailable = False
+        page.locator("#ops-street-reload").click()
+        expect(page.locator("#ops-street-status")).to_contain_text("cobertura parcial")
         files = page.locator("#ops-reference")
         files.set_input_files({"name": "bad.geojson", "mimeType": "application/json", "buffer": b"{}"})
         expect(page.locator(".ops-layer")).to_contain_text("Não foi possível abrir")
@@ -225,6 +265,9 @@ def verify(screenshots):
         expect(page.locator(".ops-layer")).not_to_contain_text("Referências no mapa")
         expect(page.locator("#ops-live-card")).to_be_hidden()
         expect(page.locator("#ops-map-host canvas")).to_have_count(0)
+        refused = len(api.live_reads)
+        page.clock.fast_forward(30000)
+        assert refused == len(api.live_reads)
         api.refuse, api.empty = False, True
         page.locator("#ops-toggle-view").click()
         page.locator("#ops-load").click()

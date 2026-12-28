@@ -2359,9 +2359,9 @@
         "EnterpriseTrackingSession"
       ],
       "reviewed": {
-        "change": "d0d869ddc9b3",
+        "change": "74d5215d62e0",
         "as": "pending",
-        "why": "Match Android collector lifecycle behavior across session changes, device interruptions, restart and recovery. Verify with native iPhone device tests before acceptance."
+        "why": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Send the first precise fix promptly and group moving fixes at 30-second intervals, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance."
       }
     },
     "rules-company-fuelings": {
@@ -2452,7 +2452,12 @@
         "EnterpriseQueue",
         "EnterpriseReviewResults",
         "EnterpriseTransport"
-      ]
+      ],
+      "reviewed": {
+        "change": "334ba3bba041",
+        "as": "not for iOS",
+        "why": "Extract the existing Android vault pressure check for reuse. Queue thresholds and sync behavior are unchanged. The foreground tracking behavior is covered by rules-company-tracking."
+      }
     },
     "android-wiring": {
       "android": [
@@ -3850,7 +3855,7 @@
     {
       "unit": "rules-company-tracking",
       "state": "pending",
-      "what": "Match Android collector lifecycle behavior across session changes, device interruptions, restart and recovery. Verify with native iPhone device tests before acceptance.",
+      "what": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Send the first precise fix promptly and group moving fixes at 30-second intervals, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance.",
       "risk": "high",
       "since": "8d59836c1"
     }

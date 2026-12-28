@@ -4,6 +4,7 @@ import { CanvasPanelMapAdapter, ListFallbackMapAdapter, type MapGeofenceShape, t
 
 function opsErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
+    if (err.kind === 'limited' || err.retryAfter > 0) return 'Consultas temporariamente limitadas. Aguarde a próxima atualização.';
     if (err.code === 'ROUTE_POINT_LIMIT') return 'Limite de pontos excedido (máximo de 100 paradas intermediárias).';
     if (err.code === 'GEOFENCE_INVALID_GEOMETRY') return 'Geometria de cerca geográfica inválida.';
     if (err.code === 'CONFLICT') return 'O registro foi alterado por outra operação. Atualize e tente novamente.';
@@ -93,6 +94,7 @@ interface FenceEvent {
 }
 
 export interface OperationsSource {
+  readLive?(orgId: string, tripId: string): Promise<LiveItem>;
   listLive(orgId: string, sinceRevision: number): Promise<{ items: LiveItem[]; alerts: AlertItem[]; maxRevision: number }>;
   readReplay(orgId: string, tripId: string): Promise<ReplayData>;
   listGeofences(orgId: string): Promise<{ geofences: MapGeofenceShape[]; events: FenceEvent[]; alerts: AlertItem[] }>;
@@ -162,31 +164,39 @@ function degree(value: unknown, max: number): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || Math.abs(value) > max * 1e7) throw new ApiError('unavailable');
   return value;
 }
+function parseLiveItem(row:unknown, sinceRevision: number): LiveItem {
+  const r = record(row);
+  const fr = asStr(r.freshness);
+  if (!isUuid(r.trip_id) || !Number.isSafeInteger(r.revision) || Number(r.revision) <= sinceRevision ||
+     (r.lat_e7 == null) !== (r.lon_e7 == null)) throw new ApiError('unavailable');
+  const source: LiveItem['source'] = r.source === 'VEHICLE_GPS' || r.source === 'PHONE' ? r.source : undefined;
+  return {
+    assetId: isUuid(r.asset_id) ? r.asset_id : undefined, tripId: asStr(r.trip_id), sessionId: asStr(r.session_id), sessionState: asStr(r.session_state),
+    tripState: asStr(r.trip_state), statusNote: asStr(r.status_note), unitId: asStr(r.unit_id),
+    unitName: asStr(r.unit_name), assetLabel: asStr(r.asset_label), driverName: asStr(r.driver_name),
+    freshness: (fr === 'CURRENT' || fr === 'STALE' ? fr : 'NO_SIGNAL') as LiveItem['freshness'],
+    source, latE7: r.lat_e7 == null ? null : degree(r.lat_e7, 90), lonE7: r.lon_e7 == null ? null : degree(r.lon_e7, 180), accuracyM: measurement(r.accuracy_m, 10_000),
+    speedCmS: measurement(r.speed_cm_s, 100_000), bearingDeg: measurement(r.bearing_deg, 359), coarse: r.coarse === true,
+    collectedAt: typeof r.collected_at === 'string' ? r.collected_at : null,
+    receivedAt: typeof r.received_at === 'string' ? r.received_at : null,
+    lastCommunicationAt: typeof r.last_communication_at === 'string' ? r.last_communication_at : null,
+    revision: asNum(r.revision) ?? 0,
+  };
+}
+
 export class OperationsApi implements OperationsSource {
   constructor(private readonly api: CompanyTransport) {}
+
+  async readLive(orgId: string, tripId: string) {
+    const item = parseLiveItem(await this.api.privatePost(`/v1/orgs/${orgId}/trips/${tripId}/location/live/read`, {}),0);
+    if (item.tripId !== tripId) throw new ApiError('unavailable');
+    return item;
+  }
 
   async listLive(orgId: string, sinceRevision: number): Promise<{ items: LiveItem[]; alerts: AlertItem[]; maxRevision: number }> {
     const raw = record(await this.api.privatePost(`/v1/orgs/${orgId}/tracking/live/list`, { since_revision: sinceRevision, limit: 100 }));
     if (!Array.isArray(raw.items) || raw.items.length > 100 || !Number.isSafeInteger(raw.max_revision)) throw new ApiError('unavailable');
-    const items = raw.items.map(row => {
-      const r = record(row);
-      const fr = asStr(r.freshness);
-      if (!isUuid(r.trip_id) || !Number.isSafeInteger(r.revision) || Number(r.revision) <= sinceRevision ||
-         (r.lat_e7 == null) !== (r.lon_e7 == null)) throw new ApiError('unavailable');
-      const source: LiveItem['source'] = r.source === 'VEHICLE_GPS' || r.source === 'PHONE' ? r.source : undefined;
-      return {
-        assetId: isUuid(r.asset_id) ? r.asset_id : undefined, tripId: asStr(r.trip_id), sessionId: asStr(r.session_id), sessionState: asStr(r.session_state),
-        tripState: asStr(r.trip_state), statusNote: asStr(r.status_note), unitId: asStr(r.unit_id),
-        unitName: asStr(r.unit_name), assetLabel: asStr(r.asset_label), driverName: asStr(r.driver_name),
-        freshness: (fr === 'CURRENT' || fr === 'STALE' ? fr : 'NO_SIGNAL') as LiveItem['freshness'],
-        source, latE7: r.lat_e7 == null ? null : degree(r.lat_e7, 90), lonE7: r.lon_e7 == null ? null : degree(r.lon_e7, 180), accuracyM: measurement(r.accuracy_m, 10_000),
-        speedCmS: measurement(r.speed_cm_s, 100_000), bearingDeg: measurement(r.bearing_deg, 359), coarse: r.coarse === true,
-        collectedAt: typeof r.collected_at === 'string' ? r.collected_at : null,
-        receivedAt: typeof r.received_at === 'string' ? r.received_at : null,
-        lastCommunicationAt: typeof r.last_communication_at === 'string' ? r.last_communication_at : null,
-        revision: asNum(r.revision) ?? 0,
-      };
-    });
+    const items = raw.items.map(row => parseLiveItem(row,sinceRevision));
     const alerts = (Array.isArray(raw.alerts) ? raw.alerts : []).map(row => {
       const r = record(row);
       return {
@@ -317,6 +327,9 @@ export class OperationsController {
   private generation = 0;
   private polling = false;
   private pages = 1;
+  private snapshotAt = 0;
+  private retryAt = 0;
+  private paused = false;
   private mapAdapter: PanelMapPort;
   private readonly fallbackAdapter = new ListFallbackMapAdapter();
 
@@ -392,6 +405,7 @@ export class OperationsController {
 
   select(authority?: Authority): void {
     this.generation++; this.polling = false; this.pages = 1;
+    this.snapshotAt = this.retryAt = 0; this.paused = false;
     if (!authority || authority.organization.dataMode === 'PILOT') { this.clear(); return; }
     const perms = authority.permissions ?? [];
     const allowed = perms.includes('gps.location.read_live') || may(authority, 'gps.track.read') || perms.includes('gps.geofence.manage') || perms.includes('route.plan.manage');
@@ -416,11 +430,24 @@ export class OperationsController {
     this.pages++; await this.refresh();
   }
 
-  async refresh(incremental = false): Promise<void> {
+  // Never treat a delta as a full roster. The full pass reconciles expired
+  // rows, age transitions and access even when the revision does not change.
+  async poll(reconcile = false) {
+    const s = this.state;
+    if (this.paused || !s.authority?.permissions?.includes('gps.location.read_live')) return;
+    const changes = !reconcile && s.confirmed && Date.now() - this.snapshotAt < 15_000;
+    if (changes && (s.viewMode !== 'MAP' || s.partial &&
+        (!this.source.readLive || !s.liveItems.some(item => item.tripId === s.selectedTripId)))) return;
+    await this.refresh(true,changes);
+  }
+
+  async refresh(incremental = false, changes = false): Promise<void> {
     const auth = this.state.authority;
     if (!auth) return;
     const perms = auth.permissions ?? [];
-    if (this.state.phase === 'loading' || incremental && this.polling) return;
+    if (this.state.phase === 'loading' || incremental && this.polling || Date.now()<this.retryAt) return;
+    if (!incremental) this.paused = false;
+    const started = Date.now();
     const generation = ++this.generation;
     this.polling = true;
     // The background poll stays silent: no busy state and no announcement.
@@ -431,31 +458,57 @@ export class OperationsController {
     try {
       // Freshness and 24h expiry change even when no new revision arrives.
       // Rebuild only the requested pages and retire disappeared positions.
-      const all = new Map<string, LiveItem>();
       const previous = new Map(this.state.liveItems.map(item => [item.tripId, item]));
-      let alerts: AlertItem[] = [], maxRevision = 0, partial = false;
-      if (perms.includes('gps.location.read_live')) {
-        for (let page = 0; page < this.pages; page++) {
+      const trip = this.state.selectedTripId;
+      const all = changes ? new Map(previous) : new Map<string, LiveItem>();
+      let alerts: AlertItem[] = [], maxRevision = changes ? this.state.maxRevision : 0, partial = false;
+      if (changes && this.state.partial) {
+        // With more pages outstanding the roster cursor is not a high-water
+        // mark. Check just the selected trip until the next reconciliation.
+        if (!this.source.readLive || !previous.has(trip) || !perms.includes('gps.location.read_live')) return;
+        const item = await this.source.readLive(auth.organization.id,trip);
+        if (generation !== this.generation) return;
+        if (item.tripId !== trip) throw new ApiError('unavailable');
+        if (JSON.stringify(item) === JSON.stringify(previous.get(trip))) return;
+        all.set(trip,latestFix(previous.get(trip),item));
+        partial = true; alerts = this.state.alerts;
+      } else if (perms.includes('gps.location.read_live')) {
+        for (let page = 0; page < (changes ? 1 : this.pages); page++) {
           const res = await this.source.listLive(auth.organization.id, maxRevision);
           if (generation !== this.generation) return;
-          for (const item of res.items) all.set(item.tripId, latestFix(all.get(item.tripId) ?? previous.get(item.tripId), item));
+          if (changes && !res.items.length && JSON.stringify(res.alerts) === JSON.stringify(this.state.alerts)) return;
+          for (const item of res.items) {
+            if (changes && !all.has(item.tripId) && all.size >= this.pages * 100) { partial = true; continue; }
+            all.set(item.tripId,latestFix(all.get(item.tripId) ?? previous.get(item.tripId),item));
+          }
           if (!page) alerts = res.alerts;
-          partial = res.items.length === 100 && res.maxRevision > maxRevision;
-          maxRevision = res.maxRevision;
-          if (!partial) break;
+          const nextPage = res.items.length === 100 && res.maxRevision > maxRevision;
+          maxRevision = Math.max(maxRevision,res.maxRevision);
+          if (changes || !nextPage || page+1 === this.pages) {
+            partial ||= nextPage;
+            break;
+          }
+        }
+        // The newest revision sorts last. A moving vehicle can leave the
+        // first page without leaving the fleet. Never pin its old coordinates.
+        if (!changes && partial && previous.has(trip) && !all.has(trip) && this.source.readLive) {
+          const item = await this.source.readLive(auth.organization.id,trip);
+          if (generation !== this.generation) return;
+          if (item.tripId !== trip) throw new ApiError('unavailable');
+          all.set(trip,latestFix(previous.get(trip),item));
         }
       }
       const liveItems = Array.from(all.values());
       let geofences = this.state.geofences;
       let geofenceEvents = this.state.geofenceEvents;
-      if (perms.includes('gps.geofence.manage')) {
+      if (!changes && perms.includes('gps.geofence.manage')) {
         const gRes = await this.source.listGeofences(auth.organization.id);
         geofences = gRes.geofences;
         geofenceEvents = gRes.events;
         if (alerts.length === 0) alerts = gRes.alerts;
       }
       if (generation !== this.generation) return;
-      const trip = this.state.selectedTripId, selected = all.get(trip);
+      const selected = all.get(trip);
       const before = previous.get(trip);
       const withdrawn = before && (!selected || !sameScope(before, selected) || before.latE7 != null && selected.latE7 == null);
       let replay = withdrawn || !may(auth, 'gps.track.read') ? null : this.state.replay;
@@ -468,6 +521,7 @@ export class OperationsController {
       const previousTime = this.state.replay?.points[cursor]?.collectedAt;
       const retained = previousTime && this.state.reviewing && replay ?
         replay.points.findIndex(point=>point.collectedAt===previousTime) : -1;
+      if (!changes) this.snapshotAt = started;
       this.state = { ...this.state, phase: 'ready', liveItems, alerts, geofences, geofenceEvents, maxRevision,
         selectedTripId: withdrawn ? '' : trip, replay, updated: Date.now(), partial,
         replayCursorIndex: this.state.reviewing ? (retained >= 0 ? retained : Math.min(cursor,end)) : end,
@@ -482,6 +536,10 @@ export class OperationsController {
   }
 
   #failed(err: unknown) {
+    this.paused = err instanceof ApiError && ['denied','unauthenticated','fresh'].includes(err.kind);
+    if (err instanceof ApiError && (err.retryAfter > 0 || err.kind === 'limited')) {
+      this.retryAt = Date.now() + (err.retryAfter || 15)*1000;
+    }
     this.state = { ...this.state, phase: 'failed', confirmed: false, message: opsErrorMessage(err), liveItems: [], alerts: [],
       replay: null, geofences: [], geofenceEvents: [], routePlan: null, updated: undefined, partial: false, selectedTripId: '' };
     if (err instanceof ApiError && ['fresh','unauthenticated'].includes(err.kind)) this.sessionLost?.(opsErrorMessage(err));

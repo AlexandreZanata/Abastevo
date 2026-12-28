@@ -38,12 +38,15 @@ export function paintStreets(ctx: CanvasRenderingContext2D, rows: Street[], proj
       ctx.beginPath(); line(road.points); ctx.closePath(); ctx.fill();
     }
   }
-  const density = Math.min(1.8,Math.max(.28,Math.sqrt(scale * 2.1)));
+  // At state and country scale a full-width street casing would obscure
+  // most of the network. Keep a fine, contrasting centreline instead.
+  const wide = scale < .018;
+  const density = Math.min(1.8,Math.max(wide ? .057 : .18,Math.sqrt(scale * 2.1)));
   for (const casing of [true,false]) for (const kind of [...priority].reverse()) {
     const roads = layers.get(kind);
-    if (!roads) continue;
+    if (!roads || wide && casing) continue;
     const major = kind === 'primary' || kind === 'motorway';
-    ctx.strokeStyle = casing ? (dark ? '#131d28':'#cbd1d1') :
+    ctx.strokeStyle = wide ? (dark ? '#bfa47e' : '#be9b61') : casing ? (dark ? '#131d28':'#cbd1d1') :
       major ? (dark ? '#876545':'#ffe3a6') : (dark ? '#475669':'#ffffff');
     ctx.lineWidth = widths[kind]*density + (casing ? 1.6 : 0);
     ctx.beginPath(); for (const {points} of roads) line(points); ctx.stroke();

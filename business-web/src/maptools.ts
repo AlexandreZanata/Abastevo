@@ -209,7 +209,8 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
     }
     stamp.hidden = !live || !state.updated;
     stamp.textContent = state.updated ? 'Consulta às ' + new Date(state.updated).toLocaleTimeString('pt-BR') +
-      ' · Atualização a cada 15 s' + (state.partial ? ' · Existem outras páginas para conferir.' : '') : '';
+      (byMap && (!state.partial || state.selectedTripId) ? ' · ' + (state.partial ? 'Veículo' : 'Posições') + ' a cada 3 s' : '') +
+      ' · Frota a cada 15 s' + (state.partial ? ' · Há mais viagens.' : '') : '';
     more.hidden = !state.partial;
     const old = doc.activeElement instanceof HTMLElement && list.contains(doc.activeElement) ? doc.activeElement.dataset.trip : '';
     const scroll = list.scrollTop;
