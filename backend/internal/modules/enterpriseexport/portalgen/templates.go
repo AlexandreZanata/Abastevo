@@ -1,6 +1,23 @@
 package portalgen
 
 const templates = `
+{{define "gasolineFrequency"}}{{$l := .Locale}}
+<section class="card matched" aria-labelledby="gasoline-frequency">
+  <h2 id="gasoline-frequency">{{msg $l "frequency.title"}}</h2>
+  <div class="price">{{.Count}}</div>
+  <p>{{msg $l "frequency.description"}}</p>
+  <p class="muted">{{.Period}}</p>
+  <details>
+    <summary>{{msg $l "frequency.details"}}</summary>
+    <ul class="station-list">{{range .Rows}}
+      <li><strong>{{.Period}}</strong> · {{.Status}}<br>{{msg $l "frequency.station"}} {{.StationPrice}} · {{.Sample}}</li>
+    {{end}}</ul>
+    <p>{{msg $l "frequency.method"}}</p>
+  </details>
+  <p class="matched-source">{{msg $l "frequency.source"}}</p>
+</section>
+{{end}}
+
 {{define "tabIcons"}}{{if .HasLanding}}
   {{if not .Landing}}<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/manrope-latin-wght.a30ddcd3.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/source-sans-3-latin-wght.19143dca.woff2" crossorigin>
@@ -360,6 +377,7 @@ const templates = `
     <thead><tr><th scope="col">Combustível</th><th scope="col">Unidade</th><th scope="col">Condição</th><th scope="col" class="num">Preço</th><th scope="col">Coleta</th><th scope="col">Fonte</th></tr></thead>
     <tbody>{{range .Observations}}<tr><td>{{.Fuel}}</td><td>{{unitShort .Unit}}</td><td>{{.Condition}}</td><td class="num">{{brl .Amount}}</td><td>{{.Collected}}</td><td>ANP</td></tr>{{end}}</tbody>
   </table></div>{{else}}<div class="notice"><strong>Sem preço ANP nesta pesquisa.</strong><p>O posto pode não ter sido amostrado ou pode não ter uma observação válida no período. A ausência não significa preço zero.</p></div>{{end}}
+  {{with stationFrequency .Frequency}}{{template "gasolineFrequency" .}}{{end}}
   <h2>Histórico por pesquisa</h2>
   {{if .Histories}}{{range .Histories}}<h3>{{.Fuel}} · {{unitShort .Unit}}</h3><div class="table-wrap"><table>
     <caption>Uma linha por pesquisa; lacunas não são preço zero</caption>

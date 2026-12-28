@@ -351,6 +351,27 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   divided by 47 give BRL 6.234/L and BRL 6.509/L rounded. There are 34
   increases, 9 decreases and 4 unchanged prices. The rise survives all
   47 exclusions. The regression test keeps only anonymous price pairs.
+- **B-BR-SEO-74 / BUC-SEO-74 Regular gasoline at one station.** A
+  visitor to a listed station in any portal language can see how often
+  its regular gasoline price was at least 1% below the weekly median of
+  the stations surveyed in its municipality. Show the count out of five,
+  including zero, and a disclosure with dates, station prices, sample
+  sizes, medians and the outcome for each week. Attribute the calculation
+  to Abastevo and the surveys to ANP. Samples may change. Do not forecast
+  a price, recommend a station or influence rankings or structured data.
+  - Use the latest five consecutive seven-day surveys through the newest
+    survey, taking the same revision per week as B-BR-SEO-11. Require a
+    valid observation at this station and at least five distinct listed
+    stations in the municipality in each week. Hide the whole comparison
+    on any gap. Each median includes all eligible stations of that week,
+    even those without a full history, before any display cap.
+  - Use one latest valid BRL/L price per station and week, breaking a
+    collection-date tie by the greater price ID. Require positive values.
+    Take the middle price for an odd sample and the average of the two
+    central prices otherwise. Compare with 99% of the unrounded median,
+    including equality. Retain half a milli-BRL when displaying a median
+    between two adjacent milli-BRL values.
+
 - **B-BR-SEO-11 Fuel by area pages.** `/precos/{fuel}/{uf}/` exists when the
   state has a summary for that fuel, in the fuel's canonical unit, in the
   current survey. `/precos/{fuel}/{uf}/{cidade}/` exists when the municipality

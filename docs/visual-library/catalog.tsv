@@ -12243,3 +12243,4 @@ AV-012198	add	chat-web	renderer	tick	chat-web/src/app.js
 AV-012199	add	landing	renderer	matchAddresses	landing/src/search.ts
 AV-012200	add	landing	renderer	matchAddresses.suggestions	landing/src/search.ts
 AV-012201	add	landing	renderer	setupConsultar.setAddressCity	landing/src/search.ts
+AV-012202	add	portal	template	gasolineFrequency	backend/internal/modules/enterpriseexport/portalgen/templates.go

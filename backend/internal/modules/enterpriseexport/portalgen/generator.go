@@ -363,6 +363,7 @@ type sourceView struct {
 }
 
 type stationPage struct {
+	Frequency *gasolineFrequency
 	pageBase
 	Station stationView
 	// City and UF are the values stationTitle receives; the H1 place label
@@ -524,10 +525,11 @@ func Generate(opts Options) (Result, error) {
 	g.languageNavigation = map[string][]languageLink{}
 	g.tmpl, err = template.New("portal").Funcs(template.FuncMap{
 		"brl": brl, "brlPtr": brlPtr, "dateBR": dateBR,
-		"msg":        portalLocale.text,
-		"playInvite": g.playInvite,
-		"tabTitle":   tabTitle,
-		"group":      func(n int) string { return groupThousands(int64(n)) },
+		"msg":              portalLocale.text,
+		"stationFrequency": func(r *gasolineFrequency) *gasolineFrequencyView { return r.view(g.locales[defaultPortalLocale]) },
+		"playInvite":       g.playInvite,
+		"tabTitle":         tabTitle,
+		"group":            func(n int) string { return groupThousands(int64(n)) },
 		"surveyLabel": func() string {
 			if g.latest == nil {
 				return ""
