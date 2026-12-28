@@ -239,7 +239,12 @@ edit the files of a copy: `SHA256SUMS` would no longer match.
 Attachments of help reports leave after 30 days (B-BR-HELP-10), so no copy keeps
 them: the daily tar and the [follower](two-servers.md) leave out the storage
 prefixes `helpdesk/` and `helpdesk-q/`. After a restore or a change of the
-primary, a report keeps its text and its attachments answer "not found".
+primary, a report keeps its text and missing files cannot be downloaded.
+When recovering into a **new empty attachment store**, follow the
+[isolated restore steps](recovery.md#empty-helpdesk-storage). Restoring the
+file rows unchanged can charge storage for missing objects, accept a missing
+file in a new message and resume after parts that no longer exist. Never
+apply that adjustment to a live replica, a shared store or surviving media.
 
 ### Photos in an external storage
 

@@ -171,3 +171,18 @@ last message and shows its start as one line of at most 120 characters.
 - The Play Console declaration for the `mediaProjection` foreground service is
   accepted before a build with in-app recording reaches `main`.
 - Privacy policy, terms and Data safety describe report files before release.
+
+## B-BR-HELP-11 Recovery without attachment storage
+
+The daily copy keeps the conversation and excludes attachment bytes. Only
+when rebuilding into a fresh, isolated database and a verified empty, dedicated
+attachment store, retire missing ready files and expire outstanding uploads
+before restoring triggers. Keep the original message links, upload history
+and rate limits. Clear part receipts and release the storage reservation.
+Never enqueue a storage deletion for this adjustment.
+
+**BUC-HELP-11.** After this recovery the owner and support can read the original
+messages. Missing attachments cannot be served or attached to another message.
+The owner can start an interrupted upload again from part zero under the usual
+limits. A live promotion or a restore with surviving objects uses a different
+procedure. See [recovery](../operations/recovery.md).
