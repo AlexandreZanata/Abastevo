@@ -413,9 +413,9 @@
       ],
       "acceptance": "Câmera real, recusa, OCR, sanitização e falha de envio.",
       "reviewed": {
-        "change": "550aef0a5012",
+        "change": "2d8a748de4ee",
         "as": "pending",
-        "why": "The no-station-nearby notice is a tinted card with a title and a line of help"
+        "why": "Invalidate automatic and unassigned prices and reset confirmation before opening a crop or rereading a private photo. Preserve edits, removals and warnings on timeout, stale callbacks and missing files. Keep the no-station-nearby notice as a tinted card with a title and a line of help."
       }
     },
     "my-contributions": {
@@ -1706,9 +1706,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "1fbea97fa2bb",
+        "change": "4267cb1151e3",
         "as": "pending",
-        "why": "Verify on-demand text recognition and lifetime of image buffers in live camera and photo flows, including failed first use and concurrent client creation."
+        "why": "Match fuel and grade captions, including overlapping labels, split diesel specifications, competing ethanol offers and raised thousandths. Mirror bounded color retries, corroborated LED readings, conservative tie handling, payment warnings and conflict checks before limiting manual candidates. Run equivalent generated board controls on iOS."
       }
     },
     "rules-community": {
@@ -3753,6 +3753,20 @@
       "what": "Verify on-demand text recognition and lifetime of image buffers in live camera and photo flows, including failed first use and concurrent client creation.",
       "risk": "medium",
       "since": "79cd10795"
+    },
+    {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "Recover spaced and fragmented fuel names, preserve diesel grades and payment warnings, and retry repeatedly unlabelled prices with a bounded closer crop. Check icon columns and ambiguous rows on the iPhone reader.",
+      "risk": "high",
+      "since": "b1c9704ad"
+    },
+    {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "Match tilted headings and payment warnings, verify seven-segment displays, restore contrast on faded price cards and retry clipped or narrow captions. Keep unreadable digits, incomplete grades and competing offers for review.",
+      "risk": "high",
+      "since": "63eecc8a4"
     },
     {
       "unit": "rules-community",

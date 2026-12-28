@@ -13,8 +13,12 @@ import com.anpfuel.data.local.media.BoundedPhotoBitmap
 import com.anpfuel.domain.enterprise.attachment.ReceiptMoneyReading
 import com.anpfuel.domain.enterprise.attachment.ReceiptOriginal
 import com.anpfuel.domain.enterprise.attachment.ReceiptTextLine
+import com.anpfuel.domain.portable.FuelBoardDetail
+import com.anpfuel.domain.portable.FuelBoardDetail.Retry
+import com.anpfuel.domain.portable.FuelBoardGlare
 import com.anpfuel.domain.portable.FuelBoardFraming
 import com.anpfuel.domain.portable.FuelBoardOcr
+import com.anpfuel.domain.portable.FuelBoardPanel
 import com.google.android.gms.common.moduleinstall.InstallStatusListener
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
@@ -40,14 +44,17 @@ import kotlinx.coroutines.withTimeout
 /**
  * Bounded on-device Latin recognition. Photos/output never leave the device through this adapter.
  *
- * Up to four readings of one photo, stopping as soon as two agree on every row:
+ * Up to four readings of one photo, stopping on agreement unless a price repeatedly lacks a label:
  * 1. the whole photo, which also locates the board ([FuelBoardFraming]);
+ *    a verified stack of illuminated displays can finish here with digits read from the lamps;
  * 2. the board alone, straightened and enlarged to a readable digit height,
  *    from the camera's own pixels when the bounded photo was downsampled;
  * 3. the whole photo in contrast-stretched grayscale (dark, hazy or glaring scenes);
- * 4. the board alone at a smaller digit height, which reads large digits and
- *    row icons differently from reading 2.
- * The readings are reconciled row by row, never merged digit by digit.
+ * 4. the board alone at a smaller digit height for oversized digits and icons,
+ *    or a closer crop for repeatedly missed names when there is room to zoom.
+ * On conflict, the crop can use grayscale early, leaving room for a wider view of narrow captions.
+ * A clipped column gets a smaller full view. An unreadable tilted crop can get stronger contrast.
+ * These retries share the same four-reading budget. Reconcile rows, never individual digits.
  */
 @Singleton
 class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val context: Context) : ImagePriceOcr {
@@ -89,7 +96,17 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                 val height = upright.height
                 val detail = if (cameraDetail) bytes else null
                 val whole = FuelBoardFraming.Frame(0, 0, width, height, 1, 0.0, false)
-                val tokens = mutableListOf(read(recognizer, upright))
+                val first = read(recognizer, upright)
+                // Only aligned fuel headings trigger the inexpensive region reads. The panel decoder
+                // supplies the digits once, so repeated generic OCR of the same lamps cannot outvote it.
+                val panel = FuelBoardPanel.read(width, height, first) { x, y, w, h ->
+                    IntArray(w * h).also { upright.getPixels(it, 0, w, x, y, w, h) }
+                }
+                if (panel != null && !panel.needsConfirmation) {
+                    val frame = FuelBoardFraming.locate(panel.tokens, width, height)
+                    return@withContext Analysis(listOf(panel.result), listOf(panel.tokens), frame, width, height)
+                }
+                val tokens = mutableListOf(first)
                 val views = mutableListOf(FuelBoardOcr.associate(tokens[0]))
                 var frame = FuelBoardFraming.locate(tokens[0], width, height)
                 suspend fun add(view: Bitmap) {
@@ -97,8 +114,41 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                     tokens += read
                     views += FuelBoardOcr.associate(read)
                 }
-                if (frame != null) add(boardBitmap(detail, upright, frame, enhance = false, digitHeight = FuelBoardFraming.TARGET_PRICE_HEIGHT))
-                if (frame == null || FuelBoardOcr.needsAnotherView(views)) {
+                if (frame != null) {
+                    if (views[0].rows.isEmpty() && views[0].conflictingProducts.isNotEmpty()) {
+                        add(boardView(upright, frame, enhance = true, scale = detailScale(frame)))
+                    } else {
+                        add(boardBitmap(detail, upright, frame, enhance = false, digitHeight = FuelBoardFraming.TARGET_PRICE_HEIGHT))
+                    }
+                }
+                val confirmedPanel = panel?.takeIf {
+                    views.size == 2 && views.first().conflictingProducts.isEmpty() && it.confirmedBy(views.last())
+                }
+                val retryGrades = FuelBoardDetail.retryGrades(views)
+                val channels = FuelBoardDetail.channelRetries(views, tokens)
+                if (frame != null && confirmedPanel != null) {
+                    // The validated lamps replace the raw digits. Keep any other disputes and warnings.
+                    views[0] = confirmedPanel.corroborated(views.first(), views.last())
+                    tokens[0] = confirmedPanel.tokens
+                    add(contrastBoard(upright, frame, Retry.INVERTED_PANEL))
+                    add(wideBoard(upright, frame, Retry.WIDE_GRAY))
+                } else if (frame != null && channels.isNotEmpty()) {
+                    for (mode in channels) add(contrastBoard(upright, frame, mode))
+                } else if (frame != null && FuelBoardDetail.retryColoredText(views)) {
+                    add(contrastBoard(upright, frame, Retry.MIN_CHANNEL))
+                    val mode = if (FuelBoardDetail.retryColoredText(views.takeLast(2))) Retry.RED else Retry.WIDE_MIN_CHANNEL
+                    add(contrastBoard(upright, frame, mode))
+                } else if (frame != null && (retryGrades || FuelBoardDetail.retryUnclear(views, tokens))) {
+                    add(wideBoard(upright, frame, if (retryGrades) Retry.WIDE_COLOR else Retry.WIDE_GRAY))
+                    val mode = if (retryGrades) Retry.INVERTED_GRAY else Retry.MIDTONES
+                    add(contrastBoard(upright, frame, mode))
+                } else if (frame != null && FuelBoardDetail.retryCaptions(frame, views)) {
+                    add(boardView(upright, frame, enhance = true, scale = detailScale(frame, close = true)))
+                    add(boardView(upright, frame, enhance = false, scale = FuelBoardDetail.wideScale(frame),
+                        stretchX = FuelBoardDetail.LETTER_WIDTH))
+                } else if (frame == null || FuelBoardOcr.needsAnotherView(views) ||
+                    FuelBoardDetail.missingCommon(views, tokens)
+                ) {
                     add(boardView(upright, whole, enhance = true, scale = 1f))
                     // A scene too dark for the first reading may show its board only now.
                     if (frame == null) {
@@ -111,8 +161,26 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                     frame = locateInCameraDetail(recognizer, detail, width, height)
                     if (frame != null) add(boardBitmap(detail, upright, frame, enhance = false, digitHeight = FuelBoardFraming.TARGET_PRICE_HEIGHT))
                 }
+                if (frame == null && FuelBoardDetail.retryOverview(views, tokens)) {
+                    add(contrastBoard(upright, whole, Retry.MIN_CHANNEL))
+                    add(contrastBoard(upright, whole, Retry.NEGATIVE_MIN))
+                }
                 if (frame != null && FuelBoardOcr.needsAnotherView(views)) {
-                    add(boardBitmap(detail, upright, frame, enhance = false, digitHeight = FuelBoardFraming.COMPACT_PRICE_HEIGHT))
+                    val closer = FuelBoardOcr.needsLabelDetail(views) &&
+                        FuelBoardFraming.zoomFor(frame, MAX_VIEW_SIDE, FuelBoardFraming.LABEL_PRICE_HEIGHT) >
+                        FuelBoardFraming.zoomFor(frame, MAX_VIEW_SIDE)
+                    val target = if (closer) FuelBoardFraming.LABEL_PRICE_HEIGHT else FuelBoardFraming.COMPACT_PRICE_HEIGHT
+                    if (FuelBoardFraming.clipsFuelColumn(first, frame)) {
+                        // Keep all rows in view and shrink oversized glyphs on this last attempt.
+                        add(compactOverview(upright, whole))
+                    } else if (kotlin.math.abs(frame.angleDegrees) >= FuelBoardFraming.MIN_SKEW_DEGREES &&
+                        views.drop(1).all { it.rows.isEmpty() }
+                    ) {
+                        // The straightened copy did not resolve any line. Stretch the middle tones.
+                        add(contrastBoard(upright, FuelBoardDetail.contrastFrame(frame)))
+                    } else {
+                        add(boardBitmap(detail, upright, frame, enhance = false, digitHeight = target))
+                    }
                 }
                 Analysis(views, tokens, frame, width, height)
             } finally { upright.recycle() }
@@ -193,18 +261,75 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
         } finally { region.recycle() }
     }
 
+    /** Selected digit heights keep the smaller lettering legible across two distinct scales. */
+    private fun detailScale(frame: FuelBoardFraming.Frame, close: Boolean = false): Float {
+        val wanted = if (close) (150f / frame.priceHeight).coerceIn(2.3f, 6f)
+            else (86f / frame.priceHeight).coerceIn(1.2f, 4.5f)
+        return minOf(wanted, (MAX_VIEW_SIDE / maxOf(frame.uprightWidth, frame.uprightHeight)).toFloat())
+    }
+
+    private suspend fun compactOverview(source: Bitmap, whole: FuelBoardFraming.Frame): Bitmap {
+        val width = source.width
+        val height = source.height
+        fun compact(bitmap: Bitmap) = boardView(bitmap, whole, enhance = false, scale = 0.66f)
+        if (width * height > FuelBoardGlare.MAX_PIXELS) return compact(source)
+        val pixels = IntArray(width * height)
+        source.getPixels(pixels, 0, width, 0, 0, width, height)
+        val adjusted = FuelBoardGlare.restore(width, height, pixels)
+        kotlin.coroutines.coroutineContext.ensureActive()
+        if (!adjusted) return compact(source)
+        val copy = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+        return try { compact(copy) } finally { copy.recycle() }
+    }
+
+    private fun wideBoard(source: Bitmap, frame: FuelBoardFraming.Frame, mode: Retry): Bitmap =
+        boardView(source, frame, enhance = mode == Retry.WIDE_GRAY, scale = mode.scale(frame, MAX_VIEW_SIDE),
+            stretchX = mode.stretchX)
+
+    private suspend fun contrastBoard(
+        source: Bitmap,
+        frame: FuelBoardFraming.Frame,
+        mode: Retry? = null,
+    ): Bitmap {
+        val image = boardView(source, frame, enhance = mode?.invert == true,
+            scale = mode?.scale(frame, MAX_VIEW_SIDE) ?: detailScale(frame), stretchX = mode?.stretchX ?: 1f)
+        try {
+            val row = IntArray(image.width)
+            for (y in 0 until image.height) {
+                kotlin.coroutines.coroutineContext.ensureActive()
+                image.getPixels(row, 0, row.size, 0, y, row.size, 1)
+                when (mode) {
+                    Retry.RED, Retry.BLUE, Retry.LUMA, Retry.NEGATIVE_MIN -> FuelBoardDetail.channel(row, mode)
+                    Retry.MIN_CHANNEL, Retry.WIDE_MIN_CHANNEL -> FuelBoardDetail.minimumChannel(row)
+                    else -> FuelBoardDetail.stretch(row, invert = mode?.invert == true)
+                }
+                image.setPixels(row, 0, row.size, 0, y, row.size, 1)
+            }
+            return image
+        } catch (error: Exception) {
+            image.recycle()
+            throw error
+        }
+    }
+
     /** The board alone: straightened by the text tilt and enlarged to the target digit height. */
-    private fun boardView(source: Bitmap, frame: FuelBoardFraming.Frame, enhance: Boolean, scale: Float): Bitmap {
+    private fun boardView(
+        source: Bitmap,
+        frame: FuelBoardFraming.Frame,
+        enhance: Boolean,
+        scale: Float,
+        stretchX: Float = 1f,
+    ): Bitmap {
         val output = Bitmap.createBitmap(
-            ceil(frame.uprightWidth * scale).toInt().coerceIn(1, MAX_VIEW_SIDE),
+            ceil(frame.uprightWidth * (scale * stretchX)).toInt().coerceIn(1, MAX_VIEW_SIDE),
             ceil(frame.uprightHeight * scale).toInt().coerceIn(1, MAX_VIEW_SIDE), Bitmap.Config.ARGB_8888)
         try {
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG or if (stretchX == 1f) Paint.ANTI_ALIAS_FLAG else 0)
             if (enhance) paint.colorFilter = ColorMatrixColorFilter(stretchedGray(source, frame))
             val matrix = Matrix().apply {
                 postTranslate(-(frame.left + frame.width / 2f), -(frame.top + frame.height / 2f))
                 postRotate(-frame.angleDegrees.toFloat())
-                postScale(scale, scale)
+                postScale(scale * stretchX, scale)
                 postTranslate(output.width / 2f, output.height / 2f)
             }
             Canvas(output).apply { drawColor(Color.GRAY); drawBitmap(source, matrix, paint) }

@@ -111,6 +111,20 @@ class FuelBoardFramingTest {
         assertEquals(FuelBoardFraming.MIN_ZOOM, FuelBoardFraming.zoomFor(large.copy(priceHeight = 400), digitHeight = FuelBoardFraming.COMPACT_PRICE_HEIGHT), 0.001)
     }
 
+    @Test fun `compact overview restores the missing end of the same fuel column only`() {
+        val frame = FuelBoardFraming.Frame(120, 320, 500, 800, 60, 0.0, true)
+        val inside = listOf(t("DIESEL", 162, 405, 224, 425), t("6,25", 340, 380, 450, 440))
+        fun checkWith(extra: FuelBoardOcr.Token) = FuelBoardFraming.clipsFuelColumn(inside + extra, frame)
+        assertTrue(checkWith(t("Gasolina", 149, 40, 245, 56)))
+        val damaged = listOf(t("D1E5EL", 162, 405, 224, 425), t("GASOLINA", 164, 40, 234, 56))
+        assertTrue(FuelBoardFraming.clipsFuelColumn(damaged, frame))
+        assertTrue(checkWith(t("ÁLCOOL", 184, 890, 270, 916)))
+        assertFalse(checkWith(t("Gasolina", 760, 20, 930, 60)))
+        assertFalse(checkWith(t("G", 149, 40, 165, 56)))
+        assertFalse(checkWith(t("GASOLINA", 149, 604, 245, 620)))
+        assertFalse(checkWith(t("PROMOÇÃO", 149, 40, 245, 56)))
+    }
+
     @Test fun `a single labeled OCR line can guide the camera without child elements`() {
         val board = FuelBoardFraming.locate(listOf(t("Gasolina comum 5,99", 100, 120, 480, 155)), 600, 800)
         assertNotNull(board)
