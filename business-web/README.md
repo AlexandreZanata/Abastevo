@@ -37,17 +37,29 @@ it in the address after `#`. A new section appears in the menu by itself, in
 records, and triggers no network request. A sign-out, switch or permission change removes the selection, search text,
 private suggestions, pending view work and any displayed invitation code.
 
-The optional operations summary reads one page each of invitations,
-vehicles and missions on demand. If authorized, it shows the number still
-open and up to three of those missions, ordered by start time with a stable
+The on-demand summary reads one page per permitted source. Fleet and mission
+reads may be scoped. Invitations require company-wide employee read and
+invitation management. A missing source has no counter. Only a complete,
+company-wide view supports a first-mission recommendation. The mission
+summary includes the open count and up to three entries by start time with a stable
 ID tie-breaker. A paginated result describes only the pages received.
 Opening an item reloads the assignment board and checks the current record.
 It never changes the assignment or supersedes a pending command. Failure
 clears old values and allows retry. A successful empty read shows the
 next permitted step, not a fabricated deadline, approval or fleet size.
 
-Run `python3 -B tests/workspace.py` after building. This loopback-only
-browser check uses synthetic responses and complements the real API
+Use the fleet search for an entire authorized fleet. Name or identifier,
+lifecycle and kind travel together on the first request and on continuation.
+An edited query requires a new first page. The row opens the current record,
+with a direct jump to reservations and blocks under the same authority.
+The mission board filters the pages already loaded by title, active vehicle,
+status and overlap with a planned day in the browser zone. It keeps the
+filters across page loads and offers start-time ordering. A vehicle selected
+through fleet search beyond the ten-page picker is checked individually.
+The approvals filter hides confirmed empty queues only.
+
+Run `python3 -B tests/dispatch.py` and `python3 -B tests/workspace.py` after
+building. These loopback-only browser checks use synthetic responses and complement the real API
 and database exercise in `tests/browser.py`.
 
 ### Form refusals

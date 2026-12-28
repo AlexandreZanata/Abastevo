@@ -42,6 +42,31 @@ vehicle, its meter and its driver before planning. The board refreshes its
 authorized choices before selecting a vehicle. The server rechecks the
 assignment and reservation on write.
 
+A missing permission omits its summary counts. Supervisors can consult
+their authorized fleet and mission pages without access to invitations.
+Only complete, organization-wide pages support first-mission advice.
+The agenda names a vehicle only when it matches the authorized fleet page.
+
+### Dispatch and review
+
+Fleet search applies text, asset kind and lifecycle on the server, before
+pagination. The continuation uses the same criteria. Opening a row keeps
+its position. The schedule shortcut reads the same asset and its reservations
+and blocks again under the current context. It cannot interrupt a pending
+operation or grant permission to reserve, transfer or change the asset.
+
+Mission search covers the loaded pages only. Words match the title and the
+available vehicle label without regard to accents or case. A day includes
+any planned interval overlapping that day in the displayed browser time zone.
+An interval ending at midnight does not occupy the next day. Start order
+uses the instant, then the mission ID. Loading more reapplies all filters.
+If the active vehicle picker reaches its ten-page bound, a vehicle chosen
+in the fleet can still be selected after an individual server read verifies
+the ID, active state, kind and unit. It must never silently select a substitute.
+
+Operators can hide confirmed empty approval queues. A failed or partial
+queue stays visible even if no actionable count could be read.
+
 A manager can consult an individual trip or fueling, read its history and
 choose a decision. A return or rejection needs a reason. Reload after a
 revision conflict. On an ambiguous transport failure retry the original

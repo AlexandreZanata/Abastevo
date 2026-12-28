@@ -604,10 +604,10 @@ def browser_checks(origin, dsn):
         page.reload()
         expect(page.locator("#login-view")).to_be_visible()
         assert page.locator("#workspace").is_hidden(), "Reload restored private UI without in-memory CSRF"
-        page.screenshot(path="/tmp/enterprise-plat008-login-desktop.png", full_page=True)
+        page.screenshot(path=Path(tempfile.gettempdir()) / "enterprise-plat008-login-desktop.png", full_page=True)
         page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Mobile horizontal overflow"
-        page.screenshot(path="/tmp/enterprise-plat008-login-mobile.png", full_page=True)
+        page.screenshot(path=Path(tempfile.gettempdir()) / "enterprise-plat008-login-mobile.png", full_page=True)
         print("PASS: no native key submission, refused-login focus, actual TLS/PostGIS account login, company cookie, logout/reuse, reload guard and responsive login")
 
         page.set_viewport_size({"width": 1440, "height": 1000})
@@ -668,9 +668,9 @@ def browser_checks(origin, dsn):
         assert page.evaluate("window.liveMutations") == 0, "Tab return re-announced an unchanged state"
         expect(page.locator("#selected-company")).to_have_text("Empresa B sintética")
         page.set_viewport_size({"width": 1440, "height": 1000})
-        page.screenshot(path="/tmp/enterprise-plat008-workspace-desktop.png", full_page=True)
+        page.screenshot(path=Path(tempfile.gettempdir()) / "enterprise-plat008-workspace-desktop.png", full_page=True)
         page.set_viewport_size({"width": 390, "height": 844})
-        page.screenshot(path="/tmp/enterprise-plat008-workspace-mobile.png", full_page=True)
+        page.screenshot(path=Path(tempfile.gettempdir()) / "enterprise-plat008-workspace-mobile.png", full_page=True)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Workspace horizontal overflow"
         overview = page.locator("#overview-link")
         expect(overview).to_be_hidden()
@@ -1032,13 +1032,13 @@ def setup_checks(browser, origin, dsn):
     page.locator("#setup-refresh").click()
     expect(page.locator("#setup-intake-days")).to_have_value("9")
     no_private_storage()
-    page.screenshot(path="/tmp/enterprise-org014-settings-desktop.png", full_page=True)
+    page.screenshot(path=Path(tempfile.gettempdir()) / "enterprise-org014-settings-desktop.png", full_page=True)
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Setup/settings mobile overflow"
     page.locator("#setup-history-load").focus()
     page.keyboard.press("Enter")
     expect(page.locator("#setup-history-list").get_by_role("button").first).to_be_visible()
-    page.screenshot(path="/tmp/enterprise-org014-settings-mobile.png", full_page=True)
+    page.screenshot(path=Path(tempfile.gettempdir()) / "enterprise-org014-settings-mobile.png", full_page=True)
     page.evaluate("path => {history.pushState({},'',path); dispatchEvent(new PopStateEvent('popstate'));}", "/empresas/organizacoes/" + org_b + "/configuracao/")
     expect(page.locator("#setup-detail")).to_be_visible()
     expect(page.locator("#setup-intake-days")).to_have_value("15")
@@ -1575,7 +1575,12 @@ def reach_checks(browser, page, origin, headers, dsn, org, vehicle, member_name,
             assert offered(person, key), key
         for key in ("budgets", "roles", "fuels", "employees"):
             assert not offered(person, key), key
+        person.locator("#overview-load").click()
+        expect(person.locator("#overview-summary")).to_contain_text("Missões abertas")
+        expect(person.locator("#overview-summary")).not_to_contain_text("Convites")
+        expect(person.locator("#overview-progress")).not_to_contain_text(hidden)
         open_section(person, "fleet")
+        person.locator("#fleet-type-filter").select_option("VEHICLE")
         person.locator("#fleet-load").click()
         expect(person.locator("#fleet-list")).to_contain_text(vehicle)
         expect(person.locator("#fleet-list")).not_to_contain_text(hidden)
@@ -2265,7 +2270,7 @@ def employee_checks(browser, origin, dsn):
         "schema_version": 1, "operation_id": str(uuid.uuid4()), "name": "Empresa de teste IDN016 " + secrets.token_hex(3),
         "time_zone": "America/Cuiaba", "kinds": ["OTHER"], "unit_name": "Unidade sintética",
         "terms": {"version": terms_version, "digest": terms_digest, "accepted": True}})
-    assert organization.status == 201, "Synthetic organization setup failed"
+    assert organization.status == 201, f"Synthetic organization setup failed (HTTP {organization.status})"
     org_id = organization.json()["organization_id"]
     enable_test_operator_capability(dsn, org_id)
     activated = context.request.post(origin + "/v1/orgs/" + org_id + "/organization/activate", headers=headers,
@@ -2276,7 +2281,7 @@ def employee_checks(browser, origin, dsn):
         "schema_version": 1, "operation_id": str(uuid.uuid4()), "name": second_name,
         "time_zone": "America/Cuiaba", "kinds": ["OTHER"], "unit_name": "Unidade B sintética",
         "terms": {"version": terms_version, "digest": terms_digest, "accepted": True}})
-    assert other.status == 201, "Second synthetic organization setup failed"
+    assert other.status == 201, f"Second synthetic organization setup failed (HTTP {other.status})"
     other_org = other.json()["organization_id"]
     enable_test_operator_capability(dsn, other_org)
     other_active = context.request.post(origin + "/v1/orgs/" + other_org + "/organization/activate", headers=headers,
@@ -2749,6 +2754,10 @@ def employee_checks(browser, origin, dsn):
     page.locator("#fleet-driver").select_option(created_employees[-1])
     page.locator("#fleet-assign-submit").click()
     expect(page.locator("#fleet-assigned")).to_contain_text(driver)
+    page.locator("#fleet-agenda").click()
+    expect(page.locator("#vehicles-heading")).to_have_text("Caminhão sintético")
+    expect(page.locator("#vehicles-bookings")).to_contain_text("Nenhuma reserva")
+    page.go_back()
     page.locator("#fleet-mission").click()
     expect(page.locator("#mission-vehicle")).to_have_value(asset)
     expect(page.locator("#mission-title")).to_be_focused()
@@ -2768,6 +2777,13 @@ def employee_checks(browser, origin, dsn):
     page.locator("#assign-employee").select_option(created_employees[-1])
     page.locator("#mission-assign-submit").click()
     expect(page.locator("#mission-fields")).to_contain_text("aguardando resposta")
+    page.locator("#mission-back").click()
+    page.locator("#mission-search").fill("entrega sintetica SYN-01")
+    page.locator("#mission-filter-state").select_option("ASSIGNED")
+    expect(page.locator("#mission-list")).to_contain_text("Entrega sintética")
+    page.locator("#mission-filter-state").select_option("CANCELLED")
+    expect(page.locator("#mission-count")).to_contain_text("0 de")
+    page.locator("#mission-clear").click()
     open_section(page, "overview")
     page.locator("#overview-load").click()
     expect(page.locator("#overview-next")).to_have_text("Acompanhar missões em aberto")
@@ -2892,9 +2908,9 @@ def employee_checks(browser, origin, dsn):
 
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Employee panel mobile overflow"
-    page.screenshot(path="/tmp/enterprise-idn016-employees-mobile.png", full_page=True)
+    page.screenshot(path=Path(tempfile.gettempdir()) / "enterprise-idn016-employees-mobile.png", full_page=True)
     page.set_viewport_size({"width": 1440, "height": 1000})
-    page.screenshot(path="/tmp/enterprise-idn016-employees-desktop.png", full_page=True)
+    page.screenshot(path=Path(tempfile.gettempdir()) / "enterprise-idn016-employees-desktop.png", full_page=True)
     # Keyboard reaches the selected employee and native actions remain operable.
     open_section(page, "employees")
     page.locator("#employees-refresh").focus()
