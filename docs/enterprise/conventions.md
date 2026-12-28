@@ -54,6 +54,7 @@ Module codes used in rule, use-case, screen and task identifiers:
 | `GPS`, `ROUTE` | Tracking, live view, routes, navigation | [modules/gps-navigation](modules/gps-navigation.md) |
 | `FUEL` | Fuelings and consumption | [modules/fuelings](modules/fuelings.md) |
 | `DOC` | Receipts, fiscal documents, attachments | [modules/documents](modules/documents.md) |
+| `FIS` | Proposed company invoice issuance, pending CX-13 | [modules/fiscal-issuance](modules/fiscal-issuance.md) |
 | `EXP`, `APPR`, `BUDG`, `FIN` | Expenses, approvals, budgets, payables | [modules/expenses-finance](modules/expenses-finance.md) |
 | `MAINT`, `CHECK` | Maintenance, checklists, incidents | [modules/maintenance](modules/maintenance.md) |
 | `STOCK` | Internal fuel tanks | [modules/fuel-stock](modules/fuel-stock.md) |

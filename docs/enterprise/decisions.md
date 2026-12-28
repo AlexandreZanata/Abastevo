@@ -554,6 +554,7 @@ proposal, the existing rule governs the dependent tasks until acceptance.
 | CX-10 | No new service or dependency without recorded review — ADR-005, `TARGET_ARCHITECTURE.md`, AGENTS rule 11 | Web map library; PDF report generation; XML parsing; spreadsheet export | Each addition is its own reviewed decision inside the task that needs it; standard-library options are preferred (as D06 did for XLSX). | EMP-GOV-007 and the owning tasks |
 | CX-11 | Grant is "not ownership of the establishment or an organization-wide tenant role"; "No `OWNER` role exists anywhere in this scope" — `STATION_PROFILE_REPRESENTATION.md`, contract freeze | Organization-held authority with teams | The authority stays station-scoped and narrow; holding it by an organization does not make it an organization-wide role (BR-AUTH-015). The freeze text is amended to name the holder kind. | EMP-CLAIM-001 |
 | CX-12 | All sale channels OFF; Android purchase interface disabled; provider notifications off — `STRIPE_ASAAS_OFFER_POLICY.md` | Selling plans; notifying people | Plans stay unsold until the catalog, fiscal treatment and channel decisions are made; pilots run on administrative activation. | EMP-GOV-009, EMP-GOV-014 |
+| CX-13 | [Product vision](product-vision.md) excludes fiscal issuance. | Let authorized companies issue their own invoices. | [Proposed boundary](modules/fiscal-issuance.md) with separate authority, tax rules, archive and per-route acceptance. Incoming consultation and billing keep their original scope. | Open, OQ-17 |
 
 Not conflicts, but boundaries to respect: the personal vehicle ceiling of three (`VEHICLE_REGISTRATION_POLICY.md`) does not apply to organization assets, which are a different entity; the one-shift rule of the driver suite does not apply to organization trips.
 
@@ -593,6 +594,7 @@ Not conflicts, but boundaries to respect: the personal vehicle ceiling of three 
 | OQ-14 | Storage region for documents and tracks | Before real data | With OQ-02 |
 | OQ-15 | Which companies and stations take part in discovery and pilots | Prioritisation, prices | No |
 | OQ-16 | Play distribution status and target API level | Any Play release | No for sideload pilots |
+| OQ-17 | Will the owner admit issuance, for which supplier, operation, regime, jurisdiction, credential custody and ERP series? | Before [issuance work](fiscal/implementation.md) | Yes for issuance only. Fiscal, legal, privacy and homologation evidence remain separate. |
 
 ## 5. What is actually blocking
 
