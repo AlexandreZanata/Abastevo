@@ -1706,7 +1706,7 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "4267cb1151e3",
+        "change": "c2e92a7a3dad",
         "as": "pending",
         "why": "Match fuel and grade captions, including overlapping labels, split diesel specifications, competing ethanol offers and raised thousandths. Mirror bounded color retries, corroborated LED readings, conservative tie handling, payment warnings and conflict checks before limiting manual candidates. Run equivalent generated board controls on iOS."
       }
@@ -2364,7 +2364,7 @@
         "EnterpriseTrackingSession"
       ],
       "reviewed": {
-        "change": "74d5215d62e0",
+        "change": "3e51fdbd5404",
         "as": "pending",
         "why": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Send the first precise fix promptly and group moving fixes at 30-second intervals, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance."
       }
@@ -3783,6 +3783,13 @@
       "what": "Match tilted headings and payment warnings, verify seven-segment displays, restore contrast on faded price cards and retry clipped or narrow captions. Keep unreadable digits, incomplete grades and competing offers for review.",
       "risk": "high",
       "since": "63eecc8a4"
+    },
+    {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "Match fuel and grade captions, including overlapping labels, split diesel specifications, competing ethanol offers and raised thousandths. Mirror bounded color retries, corroborated LED readings, conservative tie handling, payment warnings and conflict checks before limiting manual candidates. Run equivalent generated board controls on iOS.",
+      "risk": "high",
+      "since": "fc48ccf7d"
     },
     {
       "unit": "rules-community",
