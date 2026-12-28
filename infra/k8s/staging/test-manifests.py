@@ -320,6 +320,8 @@ class StagingManifests(unittest.TestCase):
                 else:
                     doc=obj(path.name)["spec"]
                     clients.add((doc["jobTemplate"]["spec"] if "jobTemplate" in doc else doc)["template"]["metadata"]["labels"]["app"])
+        # The opt-in connector is rendered separately from the signed API receipt.
+        clients.add("abastevo-temp-chat")
         # A manual registry run has no manifest; its guard demands this label.
         guard=(ROOT.parent.parent/"scripts"/"load"/"guard_job.py").read_text()
         clients.add(re.search(r'get\("app"\) != "([a-z-]+)"',guard).group(1))

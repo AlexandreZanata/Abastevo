@@ -43,6 +43,8 @@
 
 ## Runbooks
 
+- [Chat connector activation, verification and rollback](chat-activation.md)
+
 | Topic | Runbook |
 |-------|---------|
 | Backups | [backup.md](backup.md) |

@@ -11,7 +11,15 @@
 ARG GOLANG_IMAGE=golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
 ARG RUST_IMAGE=rust:1.99.0-bookworm@sha256:114c7a4425406451c2866b6aafe69fe29b1b298832db1277d411ac73c82d04d6
 ARG RUNTIME_IMAGE=gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+ARG NODE_IMAGE=node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 ARG REVISION=dev
+
+FROM ${NODE_IMAGE} AS chat-portal
+WORKDIR /src/chat-web
+COPY contracts/i18n/locales.json /src/contracts/i18n/locales.json
+COPY landing /src/landing
+COPY chat-web .
+RUN --network=none node build.mjs
 
 FROM ${RUST_IMAGE} AS rust-builder
 # Static musl build so the distroless/static runtime needs no glibc. The
@@ -42,6 +50,7 @@ COPY backend/cmd ./cmd
 COPY backend/internal ./internal
 COPY backend/db ./db
 RUN go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api \
+ && go build -trimpath -ldflags="-s -w" -o /out/chatconnect ./cmd/chatconnect \
  && go build -trimpath -ldflags="-s -w" -o /out/worker ./cmd/worker \
  && go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate \
  && go build -trimpath -ldflags="-s -w" -o /out/station-load ./cmd/station-load \
@@ -55,6 +64,10 @@ LABEL org.opencontainers.image.title="anpfuel-api" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.licenses="LicenseRef-Abastevo-Visible-Attribution-1.0"
 COPY --from=builder --chown=65532:65532 /out/api /api
+# No API route or default process loads the connector. A dedicated pod with
+# its own network policy and database role overrides the entrypoint.
+COPY --from=builder --chown=65532:65532 /out/chatconnect /chatconnect
+COPY --from=chat-portal --chown=65532:65532 /src/chat-web/dist /chat-portal
 # Restricted operator tool (EMP-REL-002, EDR-367): run only through
 # `kubectl exec … -c api -- /ops …` with the container's runtime DSN.
 COPY --from=builder --chown=65532:65532 /out/ops /ops

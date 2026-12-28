@@ -130,6 +130,9 @@ a fixed port for any local loopback callback.
 
 ## Operator boundary
 
+For signed image and two-server setup, follow the
+[connector deployment runbook](../operations/chat-activation.md).
+
 `backend/cmd/chatconnect` requires explicit operator configuration. Keep
 database credentials outside the repository, command history, URLs shown to users
 and all client settings.
@@ -173,7 +176,8 @@ posts at 600 per minute and login attempts at 20 per minute in addition to
 account policy. These shared limits can be exhausted by another client.
 
 **B-BR-CHAT-08.** Refuse startup without a private listener, the built
-portal entry point, its scripts and styles, and a reachable database. On
+portal entry point, its scripts and styles, and a writable primary database.
+Both startup and readiness refuse a standby or read-only transaction. On
 the private listener probe `GET /readyz` with the exact configured Host.
 Keep this route off the public proxy. Expect an empty 204 while the portal
 files remain present and the database responds, or 503 on dependency
