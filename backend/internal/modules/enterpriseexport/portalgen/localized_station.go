@@ -9,6 +9,7 @@ import (
 type localizedStationPage struct {
 	View           stationView
 	Region         moduleLink
+	FlexCalculator *moduleLink
 	Observations   localizedTable
 	Histories      []localizedTable
 	Source         sourceView
@@ -111,6 +112,13 @@ func (p localizedPortal) addStation(data *localizedPage, page stationPage) ldNod
 	switch station.LocationQuality {
 	case "reviewed", "city-centroid":
 		view.View.Location = p.text("station.location." + station.LocationQuality)
+	}
+	if page.FlexCalculator != nil {
+		route, fragment, _ := strings.Cut(page.FlexCalculator.Href, "#")
+		link := p.localizedEditorialResource(route)
+		link.Label = p.text("station.flexCalculator")
+		link.Href += "#" + fragment
+		view.FlexCalculator = &link
 	}
 	view.Observations = p.table("station.observationsCaption", "fuel", "unit", "condition", "price", "date", "source")
 	for _, row := range page.Observations {

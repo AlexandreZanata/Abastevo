@@ -71,7 +71,13 @@ export function carPicker(locale) {
   const s = say(locale);
   return `<div class="tool-form road-form" data-road-car data-road-combo hidden>
                   ${combobox('carro', 'carro', s('car.label'), s('car.example')).replace(' data-road-combo', '')}
-                  ${select('carro-uso', 'uso', s('car.use'), [['city', s('car.city')], ['highway', s('car.highway')]])}
+                  ${select('carro-uso', 'uso', s('car.use'), [['city', s('car.city')], ['highway', s('car.highway')], ['mixed', s('car.mixed')]])}
+                  <div class="road-share" data-road-share hidden>
+                    <label for="carro-cidade">${s('car.share')}</label>
+                    <input id="carro-cidade" type="range" min="0" max="100" step="1" value="50">
+                    <output for="carro-cidade"></output>
+                    <span data-drive-preview aria-hidden="true"></span>
+                  </div>
                   <p class="road-result road-message" data-road-result role="status"></p>
                 </div>
                 `;

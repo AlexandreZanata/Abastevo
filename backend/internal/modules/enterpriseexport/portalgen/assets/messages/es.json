@@ -413,6 +413,7 @@
     "station.observationsCaption": "Últimas observaciones por combustible y unidad, con fecha de recolección",
     "station.noObservation": "Sin precio de la ANP en esta encuesta.",
     "station.noObservationDetail": "La encuesta puede haber omitido la estación o carecer de una observación válida para ese período. La ausencia de datos no significa precio cero.",
+    "station.flexCalculator": "Comparar etanol y gasolina con los precios de esta estación",
     "station.spot": "Pago al contado",
     "station.history": "Historial de precios por encuesta",
     "station.historyCaption": "Una fila por encuesta. Una ausencia no significa precio cero.",

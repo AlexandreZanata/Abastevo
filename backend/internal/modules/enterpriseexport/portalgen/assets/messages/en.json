@@ -413,6 +413,7 @@
     "station.observationsCaption": "Latest observations by fuel and unit, with collection dates",
     "station.noObservation": "No ANP price in this survey.",
     "station.noObservationDetail": "The survey may have left out the station or found no valid observation for this period. A gap does not mean the price was zero.",
+    "station.flexCalculator": "Compare ethanol and gasoline using this station’s prices",
     "station.spot": "Payment in full",
     "station.history": "Price history by survey",
     "station.historyCaption": "One row per survey. A gap does not mean a zero price.",

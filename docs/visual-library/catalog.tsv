@@ -12043,3 +12043,8 @@ AV-012001	add	portal	css	.matched dl	backend/internal/modules/enterpriseexport/p
 AV-012002	add	portal	css	.matched dt	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
 AV-012003	add	portal	css	.matched p	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
 AV-012004	add	portal	css	.matched-counts div	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012005	add	landing	css	.road-share	landing/static/assets/roads.css
+AV-012006	add	landing	css	.road-share [data-drive-preview]:not(:empty)	landing/static/assets/roads.css
+AV-012007	add	landing	css	.road-share input	landing/static/assets/roads.css
+AV-012008	add	landing	css	.road-share output	landing/static/assets/roads.css
+AV-012009	add	landing	renderer	setupCarPicker.notify	landing/src/road-tools.ts
