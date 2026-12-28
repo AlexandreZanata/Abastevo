@@ -107,6 +107,7 @@ type fuelAreaPage struct {
 
 // fuelStationRow is one station of a fuel by city page.
 type fuelStationRow struct {
+	Frequency *gasolineFrequency
 	Position  int
 	Name      string
 	LegalName string
@@ -387,6 +388,13 @@ func (g *generator) generateFuelCities(summaries []analytics.Summary, observatio
 			}
 			current := grouped[fuelCity{hub.Code, code}]
 			stationRows, total := fuelStationRows(current)
+			if hub.Code == parityGasoline {
+				for i, row := range stationRows {
+					if f := g.frequencies[row.StationID]; f.matches(row.Amount) {
+						stationRows[i].Frequency = f
+					}
+				}
+			}
 			phrase := fuelAreaPhrase(hub.Code)
 			h1 := "Preço " + phrase + " em " + place
 			parts := []string{capitalize(fuelName(hub.Code)) + " em " + place + " na pesquisa ANP " + g.periodPhrase() + ".", rangeSentence(rows[0])}

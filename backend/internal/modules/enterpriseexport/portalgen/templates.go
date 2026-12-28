@@ -1,6 +1,23 @@
 package portalgen
 
 const templates = `
+{{define "gasolineFrequency"}}{{$l := .Locale}}
+<section class="card matched" aria-labelledby="gasoline-frequency">
+  <h2 id="gasoline-frequency">{{msg $l "frequency.title"}}</h2>
+  <div class="price">{{.Count}}</div>
+  <p>{{msg $l "frequency.description"}}</p>
+  <p class="muted">{{.Period}}</p>
+  <details>
+    <summary>{{msg $l "frequency.details"}}</summary>
+    <ul class="station-list">{{range .Rows}}
+      <li><strong>{{.Period}}</strong> · {{.Status}}<br>{{msg $l "frequency.station"}} {{.StationPrice}} · {{.Sample}}</li>
+    {{end}}</ul>
+    <p>{{msg $l "frequency.method"}}</p>
+  </details>
+  <p class="matched-source">{{msg $l "frequency.source"}}</p>
+</section>
+{{end}}
+
 {{define "tabIcons"}}{{if .HasLanding}}
   {{if not .Landing}}<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/manrope-latin-wght.a30ddcd3.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/source-sans-3-latin-wght.19143dca.woff2" crossorigin>
@@ -325,7 +342,8 @@ const templates = `
   {{range .Rankings}}{{template "ranking" .}}{{end}}
   {{template "faq" .FAQ}}
   {{end}}
-  {{if .Stations}}<section class="link-module"><h2>Postos em {{.Name}}</h2>{{if gt .StationsTotal (len .Stations)}}<p class="muted">Exibindo {{len .Stations}} de {{.StationsTotal}} postos.</p>{{end}}<ul class="link-list">{{range .Stations}}<li><a href="{{.Href}}">{{.Label}}</a>{{if .Note}} <span class="muted">{{.Note}}</span>{{end}}</li>{{end}}</ul></section>{{end}}
+  {{if .Stations}}<section class="link-module"><h2>Postos em {{.Name}}</h2>{{if gt .StationsTotal (len .Stations)}}<p class="muted">Exibindo {{len .Stations}} de {{.StationsTotal}} postos.</p>{{end}}<ul class="link-list">{{range .Stations}}<li><a href="{{.Href}}">{{.Label}}</a>{{if .Note}} <span class="muted">{{.Note}}</span>{{end}}
+    {{if .Frequency}}<small class="frequency-link"><a href="{{.Href}}#anp-history">{{frequencyLabel .Frequency}}</a></small>{{end}}</li>{{end}}</ul></section>{{end}}
   {{template "modules" .}}
   <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}. Cálculo Abastevo para resumos e rankings.</p></div>
 </main>
@@ -360,6 +378,9 @@ const templates = `
     <thead><tr><th scope="col">Combustível</th><th scope="col">Unidade</th><th scope="col">Condição</th><th scope="col" class="num">Preço</th><th scope="col">Coleta</th><th scope="col">Fonte</th></tr></thead>
     <tbody>{{range .Observations}}<tr><td>{{.Fuel}}</td><td>{{unitShort .Unit}}</td><td>{{.Condition}}</td><td class="num">{{brl .Amount}}</td><td>{{.Collected}}</td><td>ANP</td></tr>{{end}}</tbody>
   </table></div>{{else}}<div class="notice"><strong>Sem preço ANP nesta pesquisa.</strong><p>O posto pode não ter sido amostrado ou pode não ter uma observação válida no período. A ausência não significa preço zero.</p></div>{{end}}
+  <div id="anp-history">
+    {{with stationFrequency .Frequency}}{{template "gasolineFrequency" .}}{{end}}
+  </div>
   <h2>Histórico por pesquisa</h2>
   {{if .Histories}}{{range .Histories}}<h3>{{.Fuel}} · {{unitShort .Unit}}</h3><div class="table-wrap"><table>
     <caption>Uma linha por pesquisa; lacunas não são preço zero</caption>
@@ -422,7 +443,9 @@ const templates = `
   <div class="table-wrap"><table>
     <caption>Preços encontrados nesta amostra e período; não é preço ao vivo</caption>
     <thead><tr><th scope="col">#</th><th scope="col">Posto</th><th scope="col" class="num">Preço</th><th scope="col">Bairro</th><th scope="col">Coleta</th><th scope="col">Empates</th></tr></thead>
-    <tbody>{{range .Stations}}<tr><td>{{.Position}}</td><td><a href="/postos/{{.StationID}}/">{{.Name}}</a>{{if .LegalName}}<small class="station-legal-name muted">{{.LegalName}}</small>{{end}}</td><td class="num">{{brl .Amount}}</td><td>{{if .District}}{{.District}}{{else}}—{{end}}</td><td>{{.Collected}}</td><td>{{if gt .TieCount 1}}<span class="tag">{{.TieCount}} no mesmo preço</span>{{else}}—{{end}}</td></tr>{{end}}</tbody>
+    <tbody>{{range .Stations}}<tr><td>{{.Position}}</td><td><a href="/postos/{{.StationID}}/">{{.Name}}</a>{{if .LegalName}}<small class="station-legal-name muted">{{.LegalName}}</small>{{end}}
+      {{if .Frequency}}<small class="frequency-link"><a href="/postos/{{.StationID}}/#anp-history">{{frequencyLabel .Frequency}}</a></small>{{end}}</td>
+      <td class="num">{{brl .Amount}}</td><td>{{if .District}}{{.District}}{{else}}—{{end}}</td><td>{{.Collected}}</td><td>{{if gt .TieCount 1}}<span class="tag">{{.TieCount}} no mesmo preço</span>{{else}}—{{end}}</td></tr>{{end}}</tbody>
   </table></div>{{end}}
   {{if .History}}<h2>Histórico por pesquisa</h2>
   <div class="table-wrap"><table>

@@ -428,7 +428,7 @@ test('localized explorers use published survey data with translated price contro
           schema: 'abastevo-search-prices-v1', release: 'rel', fuel: 'GASOLINE_REGULAR', label: 'Gasolina comum', unit: 'L', count: 2,
           rows: [
             { i: '00000000-0000-4000-8000-000000000001', n: 'Posto Alfa', u: 'SP', mn: 'São Paulo', v: 5490, d: '2026-10-20' },
-            { i: '00000000-0000-4000-8000-000000000002', n: 'Posto Beta', u: 'MT', mn: 'Sorriso', v: 6990, d: '2026-10-21' },
+            { i: '00000000-0000-4000-8000-000000000002', n: 'Posto Beta', u: 'MT', mn: 'Sorriso', v: 6990, d: '2026-10-21', lowWeeks: 0 },
           ],
         },
       }, urls),
@@ -444,6 +444,9 @@ test('localized explorers use published survey data with translated price contro
     assert.doesNotMatch(status.textContent, /Gasolina comum/);
     const firstRow = page.el['[data-prices-body]'].children[0];
     assert.equal(firstRow.children[0].children[0].href, '/postos/00000000-0000-4000-8000-000000000002/');
+    const history = firstRow.children[0].children[1].children[0];
+    assert.equal(history.href, '/postos/00000000-0000-4000-8000-000000000002/#anp-history');
+    assert.equal(history.textContent, messages['explorer.frequency'].replace('{count}', '0'));
     assert.equal(firstRow.children[2].textContent, fixture.price);
     assert.equal(firstRow.children[3].textContent, fixture.date);
 
@@ -628,6 +631,7 @@ test('consultar shows each price with its collection day, by price, five at a ti
   const stations = [1, 2, 3, 4, 5, 6, 7].map((n) => station({ i: id(n), n: `Posto ${n}`, s: `posto ${n}` }));
   // Station 7 has no price for this fuel.
   const rows = [6290, 6190, 6390, 5990, 6490, 6249].map((v, i) => ({ i: id(i + 1), n: `Posto ${i + 1}`, v, d: '2026-12-14' }));
+  rows[3].lowWeeks = 4;
   setupPortalSearch({ document: page.doc, search: '?uf=SP&q=posto', fetch: jsonFetch({
     '/dados/busca/rel/SP.json': shard(stations),
     '/dados/busca/rel/precos/GASOLINE_REGULAR.json': { schema: 'abastevo-search-prices-v1', release: 'rel', fuel: 'GASOLINE_REGULAR', label: 'Gasolina comum', unit: 'L', count: 6, rows },
@@ -637,6 +641,10 @@ test('consultar shows each price with its collection day, by price, five at a ti
   const names = () => list().map((row) => row.children[0].textContent);
   assert.deepEqual(names(), ['Posto 4', 'Posto 2', 'Posto 6', 'Posto 1', 'Posto 3']);
   assert.equal(list()[0].children[1].textContent, 'São Paulo, SP · Coleta em 14 dez. 2026');
+  const history = list()[0].children[1].children[0].children[0];
+  assert.equal(history.href, '/postos/' + id(4) + '/#anp-history');
+  assert.match(history.textContent, /1% abaixo da mediana em 4 de 5 semanas/);
+  assert.equal(list()[1].children[1].children.length, 0);
   assert.equal(list()[0].children[2].textContent, 'R$ 5,99');
   assert.equal(list()[0].children[2].children[0].textContent, '/L');
   assert.equal(list()[2].children[2].textContent, 'R$ 6,249');
@@ -815,4 +823,17 @@ test('the local address filter runs before city result caps and clears with city
   assert.equal(el('address-suggest').hidden, true);
   assert.equal(el('address-controls').hidden, true);
   assert.deepEqual(urls, ['/dados/busca/rel/indice.json', '/dados/busca/rel/m/3550308.json']);
+});
+
+test('a gasoline comparison cannot be attributed to another fuel, unit or invalid week count', async () => {
+  const { SearchStore } = await searchModule();
+  for (const [fuel, unit, lowWeeks] of [
+    ['ETHANOL', 'L', 0], ['GASOLINE_REGULAR', 'M3', 2], ['GASOLINE_REGULAR', 'L', -1],
+    ['GASOLINE_REGULAR', 'L', 6], ['GASOLINE_REGULAR', 'L', 3.5], ['GASOLINE_REGULAR', 'L', '3'],
+  ]) {
+    const payload = { schema: 'abastevo-search-prices-v1', release: 'rel', fuel, unit, count: 1,
+      rows: [{ i: '00000000-0000-4000-8000-000000000001', n: 'Posto', v: 5990, lowWeeks }] };
+    const store = new SearchStore('/dados/busca/', 'rel', async () => ({ ok: true, json: async () => payload }));
+    await assert.rejects(store.prices(fuel), /shard-frequency/);
+  }
 });

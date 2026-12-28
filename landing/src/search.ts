@@ -71,7 +71,7 @@ export interface SearchIndex {
 
 export interface PrefixShard { schema: string; release: string; key: string; count: number; stations: SearchStation[] }
 
-export interface PriceRow { i: string; n: string; ln?: string; c?: string; m?: string; mn?: string; u?: string; v: number; d?: string }
+export interface PriceRow { i: string; n: string; ln?: string; c?: string; m?: string; mn?: string; u?: string; v: number; d?: string; lowWeeks?: number }
 export interface PriceShard { schema: string; release: string; fuel: string; label: string; unit: string; count: number; rows: PriceRow[] }
 
 export interface FiscalRow { r: string; c: string; st: string; a?: string; d?: string; i?: string; n?: string; ln?: string; m?: string; mn?: string; u?: string }
@@ -396,6 +396,9 @@ export class SearchStore {
     return this.load(`precos/${fuel}.json`, (value) => {
       const shard = checkRelease(value, PRICES_SCHEMA, this.release);
       if (shard.fuel !== fuel || !Array.isArray(shard.rows)) throw new Error('shard-version');
+      if (shard.rows.some((row: PriceRow) => row.lowWeeks !== undefined &&
+          (fuel !== 'GASOLINE_REGULAR' || shard.unit !== 'L' || !Number.isInteger(row.lowWeeks) ||
+           row.lowWeeks < 0 || row.lowWeeks > 5))) throw new Error('shard-frequency');
       return shard as unknown as PriceShard;
     });
   }
@@ -650,6 +653,18 @@ interface StationRow {
   showAddress: boolean;
 }
 
+function appendFrequency(doc: Document, parent: HTMLElement, href: string, weeks?: number, locale?: PortalSearchLocale): void {
+  if (weeks === undefined) return;
+  const line = doc.createElement('small');
+  line.className = 'frequency-link';
+  const link = doc.createElement('a');
+  link.href = href + '#anp-history';
+  link.textContent = searchText(locale, 'frequency', 'Gasolina comum pelo menos 1% abaixo da mediana em {count} de 5 semanas',
+    { count: locale?.number(weeks) ?? String(weeks) });
+  line.append(link);
+  parent.append(line);
+}
+
 function stationItem(doc: Document, station: SearchStation, row: StationRow): HTMLElement {
   const { locale } = row;
   const item = doc.createElement('li');
@@ -675,6 +690,7 @@ function stationItem(doc: Document, station: SearchStation, row: StationRow): HT
       : searchText(locale, 'noPrice', 'sem preço nesta pesquisa'));
   }
   meta.textContent = parts.filter(Boolean).join(' · ');
+  appendFrequency(doc, meta, link.href, row.price?.row?.lowWeeks, locale);
   item.append(meta);
   const price = doc.createElement('span');
   price.className = 'row-price';
@@ -1145,6 +1161,7 @@ function setupPrices(section: HTMLElement, doc: Document, store: SearchStore): v
         link.textContent = row.n;
         name.append(link);
         appendLegalName(doc, name, row.n, row.ln);
+        appendFrequency(doc, name, link.href, row.lowWeeks, locale);
         tr.append(name, cell(doc, place(row) || '—'), cell(doc, locale?.price(row.v) ?? formatMilliBRL(row.v), 'num'), cell(doc, localizedCollectionDate(row.d, locale) || '—'));
         return tr;
       }));

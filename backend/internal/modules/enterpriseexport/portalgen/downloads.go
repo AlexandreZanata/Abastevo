@@ -12,7 +12,31 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport/analytics"
 )
 
-const DownloadsSchema = "abastevo-downloads-v1"
+const (
+	DownloadsSchema = "abastevo-downloads-v1"
+	frequencySchema = "abastevo-downloads-v2"
+	frequencyFile   = "gasolina-frequencia.csv"
+)
+
+// Publish the current indicator only. The underlying weekly observations
+// stay on the station page and out of the public bulk downloads.
+var frequencyColumns = []string{
+	"station_id", "municipality_code", "revision_id", "window_start", "window_end",
+	"weeks_observed", "weeks_at_least_one_percent_below_median", "source_url", "source_checksum",
+}
+
+func (g *generator) frequencyCSV(stations map[string]enterpriseexport.Station) ([]byte, int, error) {
+	rows := make([][]string, 0, len(g.frequencies))
+	revision := g.weeks[0].revision
+	for _, id := range sortedKeys(g.frequencies) {
+		f := g.frequencies[id]
+		rows = append(rows, []string{
+			id, stations[id].MunicipalityCode, revision.RevisionID, f.Weeks[frequencyWeeks-1].Start, f.Weeks[0].End,
+			fmt.Sprint(frequencyWeeks), fmt.Sprint(f.Count), revision.SourceURL, revision.SourceChecksum,
+		})
+	}
+	return writeCSV(frequencyColumns, rows)
+}
 
 type downloadFile struct {
 	Label string
@@ -230,6 +254,20 @@ func (g *generator) writeDownloads(snapshot enterpriseexport.Snapshot, latest *e
 			{Name: "precos.csv", SHA256: g.files["dados/"+release+"/precos.csv"].SHA256, Bytes: g.files["dados/"+release+"/precos.csv"].Bytes, Rows: priceRowsCount},
 			{Name: "resumos.csv", SHA256: g.files["dados/"+release+"/resumos.csv"].SHA256, Bytes: g.files["dados/"+release+"/resumos.csv"].Bytes, Rows: summaryRowsCount},
 		},
+	}
+	if len(g.frequencies) > 0 {
+		body, n, err := g.frequencyCSV(stations)
+		if err != nil {
+			return nil, downloadFile{}, err
+		}
+		path := "dados/" + release + "/" + frequencyFile
+		if err := g.writeAsset(path, body); err != nil {
+			return nil, downloadFile{}, err
+		}
+		file := g.files[path]
+		files = append(files, downloadFile{Label: g.locales[defaultPortalLocale].text("data.frequency"), Href: "/" + path, Rows: n, Bytes: file.Bytes})
+		manifest.Schema = frequencySchema
+		manifest.Files = append(manifest.Files, downloadEntry{Name: frequencyFile, SHA256: file.SHA256, Bytes: file.Bytes, Rows: n})
 	}
 	raw, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {

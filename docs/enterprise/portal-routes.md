@@ -101,10 +101,12 @@ is print-friendly through the existing `@media print` rules.
 
 `/dados/` links bounded exports from the latest revision: station identity CSV,
 latest station prices CSV and national/state/municipality summary CSV, plus a
-JSON manifest with hashes, byte/row counts and notes. CSVs are UTF-8, carry source
+JSON manifest with hashes, byte/row counts and notes. Complete five-week
+regular gasoline histories add a current count under B-BR-SEO-75. CSVs are
+UTF-8, carry source
 and period columns, omit private fields and prefix dangerous leading spreadsheet
 characters (`=`, `+`, `-`, `@`, tab) with an apostrophe. Downloads do not include
-history, user media, CPF, contributor GPS or internal documents, and the page
+individual historical prices, user media, CPF, contributor GPS or internal documents, and the page
 states the pending rights and precision gates.
 
 ### Search implementation
@@ -351,6 +353,52 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   divided by 47 give BRL 6.234/L and BRL 6.509/L rounded. There are 34
   increases, 9 decreases and 4 unchanged prices. The rise survives all
   47 exclusions. The regression test keeps only anonymous price pairs.
+- **B-BR-SEO-74 / BUC-SEO-74 Regular gasoline at one station.** A
+  visitor to a listed station in any portal language can see how often
+  its regular gasoline price was at least 1% below the weekly median of
+  the stations surveyed in its municipality. Show the count out of five,
+  including zero, and a disclosure with dates, station prices, sample
+  sizes, medians and the outcome for each week. Attribute the calculation
+  to Abastevo and the surveys to ANP. Samples may change. Do not forecast
+  a price, recommend a station or influence rankings or structured data.
+  - Use the latest five consecutive seven-day surveys through the newest
+    survey, taking the same revision per week as B-BR-SEO-11. Require a
+    valid observation at this station and at least five distinct listed
+    stations in the municipality in each week. Hide the whole comparison
+    on any gap. Each median includes all eligible stations of that week,
+    even those without a full history, before any display cap.
+  - Use one latest valid BRL/L price per station and week, breaking a
+    collection-date tie by the greater price ID. Require positive values.
+    Take the middle price for an odd sample and the average of the two
+    central prices otherwise. Compare with 99% of the unrounded median,
+    including equality. Retain half a milli-BRL when displaying a median
+    between two adjacent milli-BRL values.
+
+- **B-BR-SEO-75 / BUC-SEO-75 Follow a gasoline comparison.** The
+  municipality directory in each language and the regular gasoline
+  municipality table show the same five-week count as the station. A
+  reader can follow the link to its evidence. Preserve station order,
+  displayed prices, ties, caps, canonical URLs and other fuels. Include
+  zero and omit the comparison when a history is incomplete. Every
+  station page has an `anp-history` target for Android and web links.
+  It leads to the count when available and the dated history otherwise.
+  - Search and the price explorer show the same link when regular
+    gasoline is selected and the selected price matches the latest
+    weekly observation. Its existing price shard can carry an optional
+    integer `lowWeeks` from 0 through 5. Never treat absence as zero,
+    transfer this count to another fuel or require an extra request.
+    Use a new immutable search release and a separate `v2-` download
+    path even when regenerating the same input snapshot.
+  - Compute the comparison once per snapshot before generating any of
+    these views. With eligible histories, the download manifest uses
+    `abastevo-downloads-v2` and adds `gasolina-frequencia.csv` to the
+    three unchanged files. With none, keep the original v1 census.
+    Export one summary row per eligible station ordered by public station
+    ID. Include municipality, date range, weeks observed, qualifying count
+    and the closing survey's revision, URL and checksum. Keep historical
+    prices on the individual station page. The portal verifier must reject
+    inconsistent versions, file lists, hashes, headers or row counts.
+
 - **B-BR-SEO-11 Fuel by area pages.** `/precos/{fuel}/{uf}/` exists when the
   state has a summary for that fuel, in the fuel's canonical unit, in the
   current survey. `/precos/{fuel}/{uf}/{cidade}/` exists when the municipality

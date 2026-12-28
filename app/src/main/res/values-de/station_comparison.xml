@@ -1,4 +1,6 @@
 <resources>
+    <string name="anp_history_web">ANP-Preisverlauf im Web ansehen</string>
+    <string name="anp_history_copy">Der Browser konnte nicht geöffnet werden. Link kopieren: %1$s</string>
     <string name="anp_comparison_compare">Mit der Stadt vergleichen</string>
     <string name="anp_comparison_source">Quelle: ANP</string>
     <string name="anp_comparison_missing">Für diesen Kraftstoff gibt es hier im letzten Jahr keine ANP-Erhebung.</string>

@@ -27,6 +27,21 @@ class PublicWebLinksTest {
     }
 
     @Test
+    fun `the web history uses a validated id and only portal languages`() {
+        val id = "0014bc61-32eb-4425-b3ba-ca5d3e1f1097"
+        for ((language, route) in listOf("en" to "en/stations", "es" to "es/estaciones",
+            "pt" to "postos", "ja" to "postos", "es/../../" to "postos")) {
+            assertEquals(
+                "https://abastevo.com.br/$route/$id/#anp-history",
+                PublicWebLinks.stationHistory(id.uppercase(), language),
+            )
+        }
+        for (bad in listOf("", "05248833000190", "$id?ref=x", "$id#extra", "../$id")) {
+            assertNull(PublicWebLinks.stationHistory(bad, "pt"))
+        }
+    }
+
+    @Test
     fun `a station without a canonical id has no link`() {
         assertNull(PublicWebLinks.station("05248833000190"))
         assertNull(PublicWebLinks.station(""))

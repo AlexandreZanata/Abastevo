@@ -7,6 +7,7 @@ import (
 )
 
 type localizedStationPage struct {
+	Frequency      *gasolineFrequencyView
 	View           stationView
 	Region         moduleLink
 	Observations   localizedTable
@@ -80,6 +81,7 @@ func (p localizedPortal) addStation(data *localizedPage, page stationPage) ldNod
 	entry := p.entries[index]
 	station := entry.station
 	view := &localizedStationPage{View: page.Station, Source: page.Source}
+	view.Frequency = page.Frequency.view(p.portalLocale)
 	data.Station = view
 	data.ShowPeriod = false
 	data.Title = page.Station.Name

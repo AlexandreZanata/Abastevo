@@ -25,6 +25,9 @@ const stationForumTemplates = `
   </div>
   <h2>{{msg $locale "station.observations"}}</h2>
   {{if .Observations.Rows}}{{template "localizedTable" .Observations}}{{else}}<div class="notice"><strong>{{msg $locale "station.noObservation"}}</strong><p>{{msg $locale "station.noObservationDetail"}}</p></div>{{end}}
+  <div id="anp-history">
+    {{with .Frequency}}{{template "gasolineFrequency" .}}{{end}}
+  </div>
   <h2>{{msg $locale "station.history"}}</h2>
   {{range .Histories}}{{template "localizedTable" .}}{{else}}<div class="notice"><strong>{{msg $locale "station.noHistory"}}</strong><p>{{msg $locale "station.noHistoryDetail"}}</p></div>{{end}}
   {{if .Records}}<section>
