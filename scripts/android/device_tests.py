@@ -70,6 +70,7 @@ APP = (
     'com.anpfuel.app.ui.map.LiveDirectionsTest',
     'com.anpfuel.app.ui.map.MapAssistantInstrumentedTest',
     'com.anpfuel.app.ui.account.AccountArchiveCardTest',
+    'com.anpfuel.app.ui.account.AssistantConnectionsCardTest',
     'com.anpfuel.app.ui.enterprise.CompanyReturnsDeviceTest',
     'com.anpfuel.app.capture.MlKitStartupDeviceTest',
     'com.anpfuel.app.capture.OfflineManualOcrDeviceTest',

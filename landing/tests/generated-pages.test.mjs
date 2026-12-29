@@ -170,10 +170,50 @@ test('AI guide has local navigation, reviewed translations and the bounded chat 
     for (const phrase of ['Gemini Apps', 'Your own OAuth client', 'Conectar um chat']) {
       assert.ok(main.includes(phrase), route + phrase);
     }
-    assert.match(main, [/conexões com contas reais ainda não foram verificadas/i,
-      /connections with real accounts have not been verified/i,
-      /conexiones con cuentas reales aún no se han verificado/i][i]);
-    assert.doesNotMatch(main, /href="(?:https?:\/\/(?:[\w-]+\.)*abastevo\.com\.br)?\/(?:conectar|mcp|authorize)(?:[?#"/])/i);
+    assert.doesNotMatch(main, /conexões com contas reais ainda não foram verificadas|connections with real accounts have not been verified|conexiones con cuentas reales aún no se han verificado/i);
+    for (const label of ['Plugins', 'Connect', 'Reconnect', 'Google', 'Gerenciar conta', 'prepare_fleet_budget', 'DIESEL_S10']) {
+      assert.ok(main.includes(label), route + label);
+    }
+    for (const provider of ['chatgpt', 'claude', 'gemini']) {
+      const group = main.match(new RegExp(`<details[^>]*id="ai-${provider}"[^>]*>([\\s\\S]*?)</details>`))?.[1];
+      assert.ok(group, route + provider);
+      const captures = [...group.matchAll(/<img src="(\/assets\/ia\/[a-z]+\/\d+\.[0-9a-f]{8}\.webp)"[^>]*>/g)];
+      assert.ok(captures.some(([, file]) => file.startsWith('/assets/ia/' + provider + '/')));
+      const sequence = {
+        chatgpt: ['chatgpt/01', 'abastevo/01', 'abastevo/02', 'chatgpt/02', 'abastevo/03'],
+        gemini: ['gemini/01', 'gemini/03', 'gemini/02'],
+        claude: ['claude/02', 'claude/01'],
+      };
+      assert.deepEqual(captures.map(([, file]) => file.split('.')[0].slice('/assets/ia/'.length)),
+        sequence[provider], route + provider);
+      const items = [...group.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(m => m[1]);
+      if (provider === 'chatgpt') {
+        assert.match(items[2], /10/);
+        assert.match(items[2], /Autorizar/);
+        assert.match(items[2], /Recusar/);
+        assert.match(items[3], /Try in chat/);
+        assert.match(items[4], /Conexões/);
+        assert.match(items[4], /Revogar acesso/);
+      } else if (provider === 'gemini') {
+        assert.match(items[1], /Configurações avançadas/);
+        assert.match(items[2], /OAuth/);
+      } else {
+        assert.match(items[0], /Plugins/);
+        assert.match(items[1], /Add custom connector/);
+      }
+      for (const [tag, file] of captures) {
+        assert.ok(file.startsWith('/assets/ia/' + provider + '/') || file.startsWith('/assets/ia/abastevo/'));
+        assert.ok(fs.existsSync(path.join(outDir, file)));
+        assert.match(tag, /alt="[^"]+"/);
+        assert.match(tag, /width="\d+" height="\d+"/);
+        assert.match(tag, /loading="lazy"/);
+      }
+      assert.equal((group.match(/class="tutorial-overlay"/g) || []).length, captures.length);
+    }
+    const panel = 'https://www.abastevo.com.br/conectar/';
+    const destinations = [...main.matchAll(/href="((?:https?:\/\/(?:[\w-]+\.)*abastevo\.com\.br)?\/(?:conectar|mcp|authorize)(?:[?#/][^"]*)?)"/gi)];
+    assert.deepEqual(destinations.map(([, href]) => href), [panel]);
+    assert.ok(main.includes(`href="${panel}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"`));
     assert.equal(main.match(/type="radio"/g).length, 3);
     assert.doesNotMatch(main, /type="password"|access_token|client_secret|<form/);
     const toc = main.match(/<nav class="ai-index"[\s\S]*?<\/nav>/)[0];

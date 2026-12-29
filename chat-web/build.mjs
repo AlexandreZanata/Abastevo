@@ -6,7 +6,7 @@ const brand = '/assets';
 const menu = 'chat-menu';
 const links = [
   { href: '#connections', view: 'connections', label: 'Conexões', icon: 'link', find: 'revogar remover chat' },
-  { href: '#budgets', view: 'budgets', label: 'Orçamentos', icon: 'chart', find: 'confirmar baixar CSV recusar' },
+  { href: '#budgets', view: 'budgets', label: 'Orçamentos', icon: 'chart', find: 'confirmar baixar CSV recusar frota viagens consumo rendimento' },
   { href: '#setup', view: 'setup', label: 'Conectar um chat', icon: 'plus', find: 'configurar MCP OAuth' },
 ];
 const session = '<p>Sua conta</p><button type="button" id="exit">Sair</button>';

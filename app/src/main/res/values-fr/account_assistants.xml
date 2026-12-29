@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_assistants_title">Assistants IA</string>
+    <string name="account_assistants_guide">Comment connecter ChatGPT, Gemini ou Claude</string>
+    <string name="account_assistants_access">Si le service accepte les connexions, vous pouvez autoriser la consultation des moyennes hebdomadaires de l’ANP par État et par carburant pendant 10 minutes au maximum. Les estimations de budget exigent une autorisation supplémentaire. Vous pouvez révoquer l’accès dans le portail.</string>
+    <string name="account_assistants_key_path">Pour afficher votre clé Abastevo, accédez à %1$s → %2$s → %3$s → %4$s.</string>
+    <string name="account_assistants_key_missing">Aucune clé n’est enregistrée sur cet appareil. Si vous avez gardé une copie de la clé de ce compte, vous pouvez l’utiliser sans changer de clé.</string>
+    <string name="account_assistants_key_warning">Même après une connexion avec Google, le portail exige votre clé Abastevo. Dans le navigateur, saisissez-la uniquement sur %1$s. Ne l’envoyez jamais dans une conversation.</string>
+    <string name="account_assistants_manage">Gérer les connexions dans le navigateur</string>
+</resources>

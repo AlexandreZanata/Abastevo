@@ -12517,42 +12517,96 @@ AV-010317	retire	portal	css	body.hub .breadcrumbs + main	backend/internal/module
 AV-010318	retire	portal	css	body.hub .breadcrumbs:not(:focus-within)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
 AV-010321	retire	portal	css	body.hub main	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
 AV-010389	retire	portal	template	localizedLinks	backend/internal/modules/enterpriseexport/portalgen/localized_templates.go
-AV-012371	add	business-web	css	.login-layout > .site-crumb	business-web/static/assets/business.css
-AV-012372	add	ios	asset	ic_fuel_cng	iosApp/Assets.xcassets/Artwork/ic_fuel_cng.imageset/ic_fuel_cng.svg
-AV-012373	add	ios	asset	ic_fuel_diesel_s10	iosApp/Assets.xcassets/Artwork/ic_fuel_diesel_s10.imageset/ic_fuel_diesel_s10.svg
-AV-012374	add	ios	asset	ic_fuel_diesel_s500	iosApp/Assets.xcassets/Artwork/ic_fuel_diesel_s500.imageset/ic_fuel_diesel_s500.svg
-AV-012375	add	ios	asset	ic_fuel_ethanol	iosApp/Assets.xcassets/Artwork/ic_fuel_ethanol.imageset/ic_fuel_ethanol.svg
-AV-012376	add	ios	asset	ic_fuel_gasoline_premium	iosApp/Assets.xcassets/Artwork/ic_fuel_gasoline_premium.imageset/ic_fuel_gasoline_premium.svg
-AV-012377	add	ios	asset	ic_fuel_gasoline_premium_grade	iosApp/Assets.xcassets/Artwork/ic_fuel_gasoline_premium_grade.imageset/ic_fuel_gasoline_premium_grade.svg
-AV-012378	add	ios	asset	ic_fuel_gasoline_regular	iosApp/Assets.xcassets/Artwork/ic_fuel_gasoline_regular.imageset/ic_fuel_gasoline_regular.svg
-AV-012379	add	ios	asset	ic_fuel_lpg_p13	iosApp/Assets.xcassets/Artwork/ic_fuel_lpg_p13.imageset/ic_fuel_lpg_p13.svg
-AV-012380	add	ios	asset	ic_home_community	iosApp/Assets.xcassets/Artwork/ic_home_community.imageset/ic_home_community.svg
-AV-012381	add	ios	asset	ic_home_savings	iosApp/Assets.xcassets/Artwork/ic_home_savings.imageset/ic_home_savings.svg
-AV-012382	add	ios	asset	ic_home_trust	iosApp/Assets.xcassets/Artwork/ic_home_trust.imageset/ic_home_trust.svg
-AV-012383	add	landing	css	.rv .rv-top	landing/static/assets/revendas.css
-AV-012384	add	landing	css	.landing-home .topnav a[aria-current]	landing/static/assets/styles.css
-AV-012385	add	landing	css	.landing-home .topnav a[aria-current]::after	landing/static/assets/styles.css
-AV-012386	add	landing	css	.legal-page .site-crumb	landing/static/assets/styles.css
-AV-012387	add	landing	css	.site-crumb strong	landing/static/assets/styles.css
-AV-012388	add	landing	css	html:lang(es) .landing-home .topbar-actions > .topbar-link	landing/static/assets/styles.css
-AV-012389	add	landing	css	html:lang(es) .landing-home .topnav a	landing/static/assets/styles.css
-AV-012390	add	landing	element	nav.site-crumb	landing/static/revendas/index.html
-AV-012391	add	landing	renderer	breadcrumbNav.links	landing/scripts/content/layouts.mjs
-AV-012392	add	landing	renderer	renderLocalizedHeader.menu	landing/scripts/content/layouts.mjs
-AV-012393	add	landing	renderer	links	landing/scripts/site-contract.mjs
-AV-012394	add	landing	renderer	links.nav	landing/scripts/site-contract.mjs
-AV-012395	add	portal	css	.crumb-row	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012396	add	portal	css	.crumb-row + main	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012397	add	portal	css	.crumb-row + main.post-page	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012398	add	portal	css	.site-crumb	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012399	add	portal	css	.site-crumb a	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012400	add	portal	css	.site-crumb strong	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012401	add	portal	css	.site-nav a[aria-current]	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012402	add	portal	css	.topnav a[aria-current]	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012403	add	portal	css	.topnav a[aria-current]::after	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012404	add	portal	css	:lang(es)) .topbar-inner	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012405	add	portal	css	body.hub > main:not(.crumb-row + main)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012406	add	portal	css	html:lang(es) .topbar-actions > .topbar-link	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012407	add	portal	css	html:lang(es) .topnav a	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
-AV-012408	add	portal	template	crumbTrail	backend/internal/modules/enterpriseexport/portalgen/templates.go
-AV-012409	add	portal	template	navLinks	backend/internal/modules/enterpriseexport/portalgen/templates.go
+AV-012371	add	android	compose	AssistantConnectionsCard	app/src/main/kotlin/com/anpfuel/app/ui/account/AssistantConnectionsCard.kt
+AV-012372	add	business-web	css	.login-layout > .site-crumb	business-web/static/assets/business.css
+AV-012373	add	developer-web	css	#docs-index nav	developer-web/static/assets/developers.css
+AV-012374	add	developer-web	css	#pg-command	developer-web/static/assets/developers.css
+AV-012375	add	developer-web	css	#pg-controls	developer-web/static/assets/developers.css
+AV-012376	add	developer-web	css	#pg-copy-wrap	developer-web/static/assets/developers.css
+AV-012377	add	developer-web	css	#pg-request	developer-web/static/assets/developers.css
+AV-012378	add	developer-web	css	#pg-result	developer-web/static/assets/developers.css
+AV-012379	add	developer-web	css	#quickstart pre code	developer-web/static/assets/developers.css
+AV-012380	add	developer-web	css	.hero .card-dark h2	developer-web/static/assets/developers.css
+AV-012381	add	developer-web	css	.hero .cta-row + p	developer-web/static/assets/developers.css
+AV-012382	add	developer-web	css	.hero pre code	developer-web/static/assets/developers.css
+AV-012383	add	developer-web	renderer	firstCall	developer-web/scripts/first-call.mjs
+AV-012384	add	developer-web	renderer	execute	developer-web/static/assets/playground.js
+AV-012385	add	developer-web	renderer	get	developer-web/static/assets/playground.js
+AV-012386	add	developer-web	renderer	preview	developer-web/static/assets/playground.js
+AV-012387	add	ios	asset	ic_fuel_cng	iosApp/Assets.xcassets/Artwork/ic_fuel_cng.imageset/ic_fuel_cng.svg
+AV-012388	add	ios	asset	ic_fuel_diesel_s10	iosApp/Assets.xcassets/Artwork/ic_fuel_diesel_s10.imageset/ic_fuel_diesel_s10.svg
+AV-012389	add	ios	asset	ic_fuel_diesel_s500	iosApp/Assets.xcassets/Artwork/ic_fuel_diesel_s500.imageset/ic_fuel_diesel_s500.svg
+AV-012390	add	ios	asset	ic_fuel_ethanol	iosApp/Assets.xcassets/Artwork/ic_fuel_ethanol.imageset/ic_fuel_ethanol.svg
+AV-012391	add	ios	asset	ic_fuel_gasoline_premium	iosApp/Assets.xcassets/Artwork/ic_fuel_gasoline_premium.imageset/ic_fuel_gasoline_premium.svg
+AV-012392	add	ios	asset	ic_fuel_gasoline_premium_grade	iosApp/Assets.xcassets/Artwork/ic_fuel_gasoline_premium_grade.imageset/ic_fuel_gasoline_premium_grade.svg
+AV-012393	add	ios	asset	ic_fuel_gasoline_regular	iosApp/Assets.xcassets/Artwork/ic_fuel_gasoline_regular.imageset/ic_fuel_gasoline_regular.svg
+AV-012394	add	ios	asset	ic_fuel_lpg_p13	iosApp/Assets.xcassets/Artwork/ic_fuel_lpg_p13.imageset/ic_fuel_lpg_p13.svg
+AV-012395	add	ios	asset	ic_home_community	iosApp/Assets.xcassets/Artwork/ic_home_community.imageset/ic_home_community.svg
+AV-012396	add	ios	asset	ic_home_savings	iosApp/Assets.xcassets/Artwork/ic_home_savings.imageset/ic_home_savings.svg
+AV-012397	add	ios	asset	ic_home_trust	iosApp/Assets.xcassets/Artwork/ic_home_trust.imageset/ic_home_trust.svg
+AV-012398	add	landing	asset	01	landing/static/assets/ia/abastevo/01.webp
+AV-012399	add	landing	asset	02	landing/static/assets/ia/abastevo/02.webp
+AV-012400	add	landing	asset	03	landing/static/assets/ia/abastevo/03.webp
+AV-012401	add	landing	asset	01	landing/static/assets/ia/chatgpt/01.webp
+AV-012402	add	landing	asset	02	landing/static/assets/ia/chatgpt/02.webp
+AV-012403	add	landing	asset	01	landing/static/assets/ia/claude/01.webp
+AV-012404	add	landing	asset	02	landing/static/assets/ia/claude/02.webp
+AV-012405	add	landing	asset	01	landing/static/assets/ia/gemini/01.webp
+AV-012406	add	landing	asset	02	landing/static/assets/ia/gemini/02.webp
+AV-012407	add	landing	asset	03	landing/static/assets/ia/gemini/03.webp
+AV-012408	add	landing	css	.rv .rv-top	landing/static/assets/revendas.css
+AV-012409	add	landing	css	.ai-account	landing/static/assets/styles.css
+AV-012410	add	landing	css	.ai-account .btn-dark	landing/static/assets/styles.css
+AV-012411	add	landing	css	.ai-account a	landing/static/assets/styles.css
+AV-012412	add	landing	css	.ai-clients	landing/static/assets/styles.css
+AV-012413	add	landing	css	.ai-clients a	landing/static/assets/styles.css
+AV-012414	add	landing	css	.ai-clients a:focus-visible	landing/static/assets/styles.css
+AV-012415	add	landing	css	.ai-clients a:hover	landing/static/assets/styles.css
+AV-012416	add	landing	css	.ai-next	landing/static/assets/styles.css
+AV-012417	add	landing	css	.ai-next a	landing/static/assets/styles.css
+AV-012418	add	landing	css	.ai-progress	landing/static/assets/styles.css
+AV-012419	add	landing	css	.ai-provider + .ai-provider	landing/static/assets/styles.css
+AV-012420	add	landing	css	.ai-provider .ai-steps	landing/static/assets/styles.css
+AV-012421	add	landing	css	.ai-provider h3	landing/static/assets/styles.css
+AV-012422	add	landing	css	.ai-provider h3 span	landing/static/assets/styles.css
+AV-012423	add	landing	css	.ai-shot	landing/static/assets/styles.css
+AV-012424	add	landing	css	.ai-shot .tutorial-frame	landing/static/assets/styles.css
+AV-012425	add	landing	css	.ai-shot .tutorial-overlay rect	landing/static/assets/styles.css
+AV-012426	add	landing	css	.ai-steps h4	landing/static/assets/styles.css
+AV-012427	add	landing	css	.ai-steps li	landing/static/assets/styles.css
+AV-012428	add	landing	css	.ai-walkthrough > p	landing/static/assets/styles.css
+AV-012429	add	landing	css	.ai-walkthrough h2	landing/static/assets/styles.css
+AV-012430	add	landing	css	.ai-walkthrough ol	landing/static/assets/styles.css
+AV-012431	add	landing	css	.ai-walkthrough p	landing/static/assets/styles.css
+AV-012432	add	landing	css	.landing-home .ai-walkthrough	landing/static/assets/styles.css
+AV-012433	add	landing	css	.landing-home .topnav a[aria-current]	landing/static/assets/styles.css
+AV-012434	add	landing	css	.landing-home .topnav a[aria-current]::after	landing/static/assets/styles.css
+AV-012435	add	landing	css	.legal-page .site-crumb	landing/static/assets/styles.css
+AV-012436	add	landing	css	.site-crumb strong	landing/static/assets/styles.css
+AV-012437	add	landing	css	html:lang(es) .landing-home .topbar-actions > .topbar-link	landing/static/assets/styles.css
+AV-012438	add	landing	css	html:lang(es) .landing-home .topnav a	landing/static/assets/styles.css
+AV-012439	add	landing	element	nav.site-crumb	landing/static/revendas/index.html
+AV-012440	add	landing	renderer	chatGuide	landing/scripts/content/ai-guide.mjs
+AV-012441	add	landing	renderer	chatGuide.links	landing/scripts/content/ai-guide.mjs
+AV-012442	add	landing	renderer	chatGuide.providers	landing/scripts/content/ai-guide.mjs
+AV-012443	add	landing	renderer	chatGuide.providers.steps	landing/scripts/content/ai-guide.mjs
+AV-012444	add	landing	renderer	chatGuide.providers.steps.boxes	landing/scripts/content/ai-guide.mjs
+AV-012445	add	landing	renderer	breadcrumbNav.links	landing/scripts/content/layouts.mjs
+AV-012446	add	landing	renderer	renderLocalizedHeader.menu	landing/scripts/content/layouts.mjs
+AV-012447	add	landing	renderer	links	landing/scripts/site-contract.mjs
+AV-012448	add	landing	renderer	links.nav	landing/scripts/site-contract.mjs
+AV-012449	add	portal	css	.crumb-row	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012450	add	portal	css	.crumb-row + main	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012451	add	portal	css	.crumb-row + main.post-page	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012452	add	portal	css	.site-crumb	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012453	add	portal	css	.site-crumb a	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012454	add	portal	css	.site-crumb strong	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012455	add	portal	css	.site-nav a[aria-current]	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012456	add	portal	css	.topnav a[aria-current]	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012457	add	portal	css	.topnav a[aria-current]::after	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012458	add	portal	css	:lang(es)) .topbar-inner	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012459	add	portal	css	body.hub > main:not(.crumb-row + main)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012460	add	portal	css	html:lang(es) .topbar-actions > .topbar-link	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012461	add	portal	css	html:lang(es) .topnav a	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012462	add	portal	template	crumbTrail	backend/internal/modules/enterpriseexport/portalgen/templates.go
+AV-012463	add	portal	template	navLinks	backend/internal/modules/enterpriseexport/portalgen/templates.go

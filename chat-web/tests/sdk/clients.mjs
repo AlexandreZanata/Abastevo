@@ -33,25 +33,29 @@ globalThis.fetch = async (target, options) => {
 const info = { name: 'abastevo-interop', version: '1.0' };
 const query = { state: 'SP', fuel: 'GASOLINE_REGULAR' };
 const scope = 'prices.read budget.prepare';
-let token, verifier, authorizing, discovery;
-const state = randomBytes(24).toString('hex');
-const provider = {
-  redirectUrl: redirect,
-  clientMetadata: { redirect_uris: [redirect], token_endpoint_auth_method: 'none', scope },
-  clientInformation: () => ({ client_id: 'demo', token_endpoint_auth_method: 'none' }),
-  state: () => state,
-  discoveryState: () => discovery,
-  saveDiscoveryState: value => { discovery = value; },
-  saveCodeVerifier: value => { verifier = value; },
-  codeVerifier: () => verifier,
-  tokens: () => token,
-  saveTokens: value => { token = value; },
-  redirectToAuthorization: value => { authorizing = value; },
-};
-const options = { versionNegotiation: { mode: 'auto' } };
-const transport = () => new StreamableHTTPClientTransport(url, { authProvider: provider });
-let stage = 'OAuth discovery';
-async function exercise() {
+let stage;
+async function exercise(name, litres) {
+  // Independent SDKs have separate JSON-RPC request ID sequences. Give
+  // each a fresh authorization, as a real connection would receive.
+  stage = name + ' OAuth discovery';
+  seen.clear();
+  let token, verifier, authorizing, discovery;
+  const state = randomBytes(24).toString('hex');
+  const provider = {
+    redirectUrl: redirect,
+    clientMetadata: { redirect_uris: [redirect], token_endpoint_auth_method: 'none', scope },
+    clientInformation: () => ({ client_id: 'demo', token_endpoint_auth_method: 'none' }),
+    state: () => state,
+    discoveryState: () => discovery,
+    saveDiscoveryState: value => { discovery = value; },
+    saveCodeVerifier: value => { verifier = value; },
+    codeVerifier: () => verifier,
+    tokens: () => token,
+    saveTokens: value => { token = value; },
+    redirectToAuthorization: value => { authorizing = value; },
+  };
+  const options = { versionNegotiation: { mode: 'auto' } };
+  const transport = () => new StreamableHTTPClientTransport(url, { authProvider: provider });
   const first = transport();
   await assert.rejects(new Client(info, options).connect(first), UnauthorizedError);
   assert.equal(authorizing.origin, origin);
@@ -81,8 +85,12 @@ async function exercise() {
   assert.equal(listing.ttlMs, 0);
   assert.equal(listing.cacheScope, 'private');
   const tools = listing.tools;
-  assert.deepEqual(tools.map(t => t.name), ['anp_weekly_price', 'prepare_fuel_budget', 'fuel_budget_status']);
+  assert.deepEqual(tools.map(t => t.name), ['anp_weekly_price', 'prepare_fuel_budget', 'fuel_budget_status', 'prepare_fleet_budget']);
   assert.equal(tools[1]._meta.securitySchemes[0].scopes.join(' '), scope);
+  assert.equal(tools[3]._meta.securitySchemes[0].scopes.join(' '), scope);
+  assert.equal(tools[3].annotations.readOnlyHint, false);
+  assert.equal(tools[3].annotations.idempotentHint, false);
+  assert.equal(tools[3].inputSchema.additionalProperties, false);
   const call = (name, args) => client.callTool({ name, arguments: args });
   stage = 'modern price';
   const price = await call('anp_weekly_price', query);
@@ -90,45 +98,66 @@ async function exercise() {
   assert.equal(price.structuredContent.quote.observations, 1);
   const requestInit = { headers: { Authorization: 'Bearer ' + token.access_token } };
   stage = '2025 MCP initialization';
-  const legacy = new LegacyClient(info);
-  await legacy.connect(new LegacyTransport(url, { requestInit }));
-  const legacyTools = (await legacy.listTools()).tools;
-  const anthropic = mcpTools(legacyTools, legacy);
-  const google = mcpToTool(legacy);
-  assert.equal((await google.tool()).functionDeclarations.length, 3);
-  const openai = new MCPServerStreamableHttp({ url: url.href, requestInit });
-  await openai.connect();
-  assert.equal((await openai.listTools()).length, 3);
-  for (const [name, litres, invoke] of [
-    ['OpenAI Agents', 40, (name, args) => openai.callTool(name, args)],
-    ['Anthropic', 80, (name, args) => anthropic.find(tool => tool.name === name).run(args)],
-    ['Google Gen AI', 120, (name, args) => google.callTool([{ name, args }])],
-  ]) {
-    stage = name + ' price';
-    assert.ok(JSON.stringify(await invoke('anp_weekly_price', query)).includes('6.290'));
-    stage = name + ' budget';
-    const prepared = await invoke('prepare_fuel_budget', { ...query, litres });
-    const encoded = JSON.stringify(prepared);
-    assert.ok(encoded.includes('pending_confirmation') && encoded.includes(String(litres * 629)));
-    const receipt = encoded.replaceAll('\\', '').match(/"receipt":"([A-Za-z0-9_-]+)"/)?.[1];
-    assert.ok(receipt);
-    const status = async () => (await call('fuel_budget_status', { receipt })).structuredContent.status;
-    assert.equal(await status(), 'pending_confirmation');
-    stage = name + ' signed review';
-    const decision = await browser({ litres });
-    assert.equal(await status(), decision);
-    const result = JSON.stringify(await invoke('fuel_budget_status', { receipt }));
-    assert.ok(result.includes(decision) && !result.includes('csv'));
+  let adapter, invoke;
+  if (name === 'OpenAI Agents') {
+    adapter = new MCPServerStreamableHttp({ url: url.href, requestInit });
+    await adapter.connect();
+    assert.equal((await adapter.listTools()).length, 4);
+    invoke = (tool, args) => adapter.callTool(tool, args);
+  } else {
+    adapter = new LegacyClient(info);
+    await adapter.connect(new LegacyTransport(url, { requestInit }));
+    const legacyTools = (await adapter.listTools()).tools;
+    assert.equal(legacyTools.length, 4);
+    if (name === 'Anthropic') {
+      const anthropic = mcpTools(legacyTools, adapter);
+      invoke = (tool, args) => anthropic.find(entry => entry.name === tool).run(args);
+    } else {
+      const google = mcpToTool(adapter);
+      assert.equal((await google.tool()).functionDeclarations.length, 4);
+      invoke = (name, args) => google.callTool([{ name, args }]);
+    }
   }
+  stage = name + ' price';
+  assert.ok(JSON.stringify(await invoke('anp_weekly_price', query)).includes('6.290'));
+  stage = name + ' budget';
+  const prepared = await invoke('prepare_fuel_budget', { ...query, litres });
+  const encoded = JSON.stringify(prepared);
+  assert.ok(encoded.includes('pending_confirmation') && encoded.includes(String(litres * 629)));
+  const receipt = encoded.replaceAll('\\', '').match(/"receipt":"([A-Za-z0-9_-]+)"/)?.[1];
+  assert.ok(receipt);
+  const status = async () => (await call('fuel_budget_status', { receipt })).structuredContent.status;
+  assert.equal(await status(), 'pending_confirmation');
+  stage = name + ' signed review';
+  const decision = await browser({ litres });
+  assert.equal(await status(), decision);
+  const result = JSON.stringify(await invoke('fuel_budget_status', { receipt }));
+  assert.ok(result.includes(decision) && !result.includes('csv'));
+  stage = name + ' aggregate fleet budget';
+  const trips = litres;
+  const fleet = await invoke('prepare_fleet_budget', { ...query,
+    trip_km: 120, trips_per_month: trips, km_per_litre_tenths: 30 });
+  const response = JSON.stringify(fleet).replaceAll('\\', '');
+  assert.ok(response.includes('pending_confirmation') && response.includes(String(trips * 40 * 629)));
+  assert.ok(response.includes('monthly_km') && !response.includes('csv'));
+  const fleetReceipt = response.match(/"receipt":"([A-Za-z0-9_-]+)"/)?.[1];
+  assert.ok(fleetReceipt);
+  const fleetStatus = async () => (await call('fuel_budget_status', { receipt: fleetReceipt })).structuredContent.status;
+  assert.equal(await fleetStatus(), 'pending_confirmation');
+  stage = name + ' signed fleet review';
+  const fleetDecision = await browser({ trips });
+  assert.equal(await fleetStatus(), fleetDecision);
   stage = 'revocation';
   await browser({ revoke: true });
   assert.equal((await fetch(url, { method: 'POST', headers: requestInit.headers })).status, 401);
-  await Promise.all([client.close(), legacy.close(), openai.close()]);
-  process.stdout.write('{"done":true}\n');
+  await Promise.all([client.close(), adapter.close()]);
 }
 
 try {
-  await exercise();
+  await exercise('OpenAI Agents', 40);
+  await exercise('Anthropic', 80);
+  await exercise('Google Gen AI', 120);
+  process.stdout.write('{"done":true}\n');
 } catch (error) {
   // Tokens, redirects, query parameters and tool arguments never go to the log.
   process.stderr.write('SDK check failed at ' + stage + ' (' + error.name + ')\n');

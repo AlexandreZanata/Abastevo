@@ -205,7 +205,7 @@ func (h DataHandler) authed(group string, requiredScopes []string, cost int64, f
 
 func (h DataHandler) writeCached(w http.ResponseWriter, r *http.Request, cacheKey string, build func() (any, error)) (int, bool) {
 	if h.Reader.Cache != nil && cacheKey != "" {
-		if body, etag, ok := h.Reader.Cache.Get(cacheKey); ok {
+		if body, etag, ok := h.Reader.Cache.Open(cacheKey); ok {
 			w.Header().Set("ETag", etag)
 			w.Header().Set("Cache-Control", "private, max-age=60")
 			w.Header().Set("Content-Type", "application/json")
@@ -214,7 +214,7 @@ func (h DataHandler) writeCached(w http.ResponseWriter, r *http.Request, cacheKe
 				return http.StatusNotModified, true
 			}
 			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write(body)
+			_, _ = body.WriteTo(w)
 			return http.StatusOK, true
 		}
 	}

@@ -37,3 +37,13 @@ test('the portal and cleared authorization history use the dedicated entry', () 
   assert.match(read('index.html'), /href="\/conectar\/"/);
   assert.match(read('assets/app.js'), /history\.replaceState\(null, '', '\/conectar\/'\)/);
 });
+
+test('fleet estimates explain the aggregate inputs before consent and allow review under budgets', () => {
+  const html = read('index.html');
+  const hint = html.split('id="receipt-hint"')[1].split('</p>')[0];
+  for (const input of ['distância', 'viagens', 'km/L']) assert.ok(hint.includes(input), input);
+  assert.match(html, /900 viagens[^<]+120 km[^<]+3 km\/L/);
+  for (const limit of ['10.000 km', '1.000.000 de viagens', '0,5 a 100 km/L']) assert.ok(html.includes(limit), limit);
+  assert.match(html, /frota[^"]*viagens/);
+  assert.match(read('assets/app.js'), /item\.fleet/);
+});
