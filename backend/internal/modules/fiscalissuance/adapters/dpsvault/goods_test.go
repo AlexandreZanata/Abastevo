@@ -35,7 +35,7 @@ func TestGoodsVaultIsolation(t *testing.T) {
 		t.Fatal("vault types allow cross-model conversion")
 	}
 	raw := []byte("synthetic artifact")
-	for _, kind := range []string{"UNSIGNED", "SIGNED", "MATCHED"} {
+	for _, kind := range []string{"UNSIGNED", "SIGNED", "MATCHED", "REJECTED", "OBSERVED"} {
 		box, err := goods.Seal(org, op, kind, raw)
 		if err != nil || bytes.Contains(box, raw) {
 			t.Fatal("seal goods")
@@ -43,6 +43,7 @@ func TestGoodsVaultIsolation(t *testing.T) {
 		for _, target := range [][3]string{
 			{other, op, kind}, {org, other, kind}, {op, org, kind},
 			{org, op, "SIGNED"}, {org, op, "UNSIGNED"}, {org, op, "MATCHED"},
+			{org, op, "REJECTED"}, {org, op, "OBSERVED"},
 		} {
 			if target == [3]string{org, op, kind} {
 				continue
@@ -52,7 +53,7 @@ func TestGoodsVaultIsolation(t *testing.T) {
 		}
 		out, err := dps.Open(org, op, kind, box)
 		rejected(t, out, err)
-		if kind == "MATCHED" {
+		if kind == "MATCHED" || kind == "REJECTED" {
 			out, err = dps.Seal(org, op, kind, raw)
 			rejected(t, out, err)
 			continue

@@ -70,9 +70,9 @@ func New(active uint32, keys map[uint32][]byte) (*Vault, error) {
 // The fixed scope, canonical UUIDs and literal kind cannot contain NUL.
 // Authenticate the entire header too, separately from key selection.
 func associatedData(scope, org, operation, kind string, header []byte) []byte {
-	shared := kind == "UNSIGNED" || kind == "SIGNED"
+	shared := kind == "UNSIGNED" || kind == "SIGNED" || kind == "OBSERVED"
 	dps := scope == dpsScope && (shared || kind == "NFSE" || kind == "REJECTION")
-	goods := scope == goodsScope && (shared || kind == "MATCHED")
+	goods := scope == goodsScope && (shared || kind == "MATCHED" || kind == "REJECTED")
 	if (!dps && !goods) || !audit.ValidID(org) || !audit.ValidID(operation) {
 		return nil
 	}

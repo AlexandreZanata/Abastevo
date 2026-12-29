@@ -28,6 +28,9 @@ func (v privateNFe) LogValue() slog.Value         { return slog.StringValue(v.St
 type NFeApproval struct {
 	OperationID, ReviewerID, PreviewHash, LeafHash string
 	FirstNumber, FirstLot, Lot, Expires            int64
+	// Supersedes names the rejected attempt that this one corrects. Omit it
+	// when empty: sealed version 1 sources must keep their exact bytes.
+	Supersedes string `json:",omitempty"`
 }
 
 func (NFeApproval) String() string                 { return "[private NF-e approval]" }
@@ -48,6 +51,7 @@ func (a NFeApproval) valid(actor string, number int, now time.Time) bool {
 		return err == nil && hex.EncodeToString(raw) == h
 	}
 	return audit.ValidID(a.OperationID) && audit.ValidID(a.ReviewerID) && a.ReviewerID != actor &&
+		(a.Supersedes == "" || audit.ValidID(a.Supersedes) && a.Supersedes != a.OperationID) &&
 		a.numbering(number).Valid() && validHash(a.PreviewHash) && validHash(a.LeafHash) &&
 		!now.IsZero() && a.Expires > now.Unix()
 }
