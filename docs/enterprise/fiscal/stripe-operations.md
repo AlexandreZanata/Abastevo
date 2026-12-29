@@ -13,7 +13,13 @@ as `STRIPE_API_KEY`. Never print the CLI configuration. Obtain the approved
 Brazilian sandbox account ID from the Dashboard and set `ACCOUNT` locally.
 Check the account and sandbox label independently before any write.
 
-1. Run `stripe login`. An existing session can authorize an additional sandbox.
+1. Check `stripe version` and local help first. On 1.56.0 the installed
+   `stripe login --help` describes updating the current consent with
+   `stripe login` and marks `stripe reauth` deprecated in its own help.
+   Some versions retain the separate [reauthorization flow](https://docs.stripe.com/cli/reauth)
+   described by the [login reference](https://docs.stripe.com/cli/login).
+   Follow the installed flow to add only the dedicated sandbox. Avoid
+   `--new-session`, which would replace the operator's current session.
    Compare the pairing code in the official browser flow with the terminal.
    Authorize only the intended sandbox and permissions. Keep pairing codes,
    approval URLs and credentials out of tickets, chat, logs and Git.
@@ -101,6 +107,42 @@ ambiguous write. Reconcile missing resources under operator review. The
 comes from creation. A later GET cannot verify a saved secret after rotation.
 Verify delivery with a signed test event and rotate the receiver in sync
 with the endpoint.
+
+## Recover an interrupted sandbox creation
+
+**B-BR-FIS-034 / BUC-FIS-STRIPE-RECOVERY.** The same operator may resume
+a sandbox setup after a lost reply. Before each provider POST, atomically
+persist one pending creation alongside its original capacity in private
+state. Bind the account, resource, Stripe version, idempotency key and
+exact arguments by digest. Preserve the first attempt time across retries.
+Never put secret values or raw requests in a pending record.
+
+1. Keep a synchronized host clock and the same protected state directory.
+   With no previous unresolved calls, verified older state remains usable.
+   Reconcile incomplete setups predating this record with the Dashboard
+   before running the new provisioner. A missing record cannot prove an
+   earlier request was never sent.
+2. Check the [Stripe API v1 retry rules](https://docs.stripe.com/error-low-level#post-requests).
+   Within 23 hours and 55 minutes of the first attempt, run the identical
+   provisioning command. This local cutoff reserves five minutes before
+   the 24-hour retention boundary for the CLI and network. A reversed
+   clock, changed request, different capacity, omitted pending webhook,
+   unresolved verification or expired window must stop before another POST.
+   A dispatch check that detects expiration or a clock earlier than the
+   last attempt records a persistent review hold. Correcting the clock
+   cannot clear that hold. An unobserved clock error or a stale backup
+   can still defeat time checks. Do not restore older state to retry.
+3. On every create response, including a replay, read the resource again
+   by ID and verify the current test object and settings before saving the
+   resource or creating a dependent object. A cached success cannot show
+   later edits, deactivation or a consumed link. Persist the confirmed
+   record and clear the pending creation together. A webhook GET cannot
+   confirm that a signing secret still works. Verify signed delivery.
+4. If blocked, keep sales off and preserve the private file. Use the
+   sandbox request log and idempotency key to reconcile actual account,
+   timing and result with the Dashboard. Escalate uncertain creation or
+   secret rotation to the merchant administrator. There is no automatic
+   reset, replacement key, retry loop or import of unverified IDs.
 
 ## Receiver configuration
 

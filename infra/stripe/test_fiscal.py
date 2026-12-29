@@ -478,3 +478,96 @@ class Provisioning(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Duplicate Fiscal link"):
             self.run_plan(links_per_plan=2)
         self.assertEqual(len(self.provider.posts), 12)
+
+    def test_lost_creation_retries_same_post_and_verifies_current_resource(self):
+        self._exercise_lost_creation(drift=False)
+
+    def test_lost_creation_rejects_cached_success_after_provider_drift(self):
+        self._exercise_lost_creation(drift=True)
+
+    def _exercise_lost_creation(self, drift):
+        for key, target in (
+            ("product", "/v1/products"),
+            ("portal", "/v1/billing_portal/configurations"),
+            ("price_starter", "/v1/prices"),
+            ("link_starter_01", "/v1/payment_links"),
+            ("webhook", "/v1/webhook_endpoints"),
+        ):
+            with self.subTest(resource=key):
+                self._lost_resource(key, target, drift)
+
+    def _lost_resource(self, key, target, drift):
+        from contextlib import redirect_stderr
+
+        provider = StripeDouble()
+        root = self.root / key
+        state = root / "fiscal-test.json"
+        errors = io.StringIO()
+        cached = original_args = current_path = None
+        retried = verified = False
+
+        def lost_reply(method, endpoint, *args):
+            nonlocal cached, original_args, current_path, retried, verified
+            if method == "post" and endpoint == target and cached is None:
+                # The provider accepted the request. Only its reply was lost.
+                original_args = args
+                cached = deepcopy(provider(method, endpoint, *args))
+                current_path = endpoint + "/" + cached["id"]
+                raise SystemExit("Synthetic lost creation response")
+            if method == "post" and cached is not None and not retried:
+                self.assertEqual(endpoint, target)
+                self.assertEqual(
+                    args[args.index("-i") + 1],
+                    original_args[original_args.index("-i") + 1],
+                )
+                self.assertTrue(args == original_args, "changed retry body")
+                retried = True
+                return deepcopy(cached)
+            if method == "get" and retried and endpoint == current_path:
+                self.assertFalse(key in json.loads(state.read_text()))
+                verified = True
+            if method == "post" and retried:
+                self.assertTrue(verified, "created a dependent before GET")
+            return provider(method, endpoint, *args)
+
+        def provision():
+            fiscal.provision(root, "test", "acct_Example", webhook=True)
+
+        with patch.object(fiscal, "cli", lost_reply), redirect_stderr(errors):
+            with self.assertRaises(SystemExit) as lost:
+                provision()
+            self.assertIsNotNone(cached)
+            self.assertFalse(key in json.loads(state.read_text()))
+            self.assertFalse("whsec_" in state.read_text())
+            accepted = list(provider.posts)
+            if drift:
+                current = provider.resources[current_path]
+                if key == "product":
+                    current["active"] = False
+                elif key == "portal":
+                    current["features"]["subscription_update"]["enabled"] = True
+                elif key == "price_starter":
+                    current["unit_amount"] += 1
+                elif key == "link_starter_01":
+                    current["restrictions"]["completed_sessions"]["count"] = 1
+                else:
+                    current["status"] = "disabled"
+                with self.assertRaises(SystemExit) as refused:
+                    provision()
+                self.assertFalse("whsec_" in str(refused.exception))
+                self.assertEqual(provider.posts, accepted)
+                self.assertFalse(key in json.loads(state.read_text()))
+                self.assertFalse("whsec_" in state.read_text())
+            else:
+                provision()
+                self.assertEqual(len(provider.posts), 9)
+                self.assertEqual(state.stat().st_mode & 0o777, 0o600)
+                saved = json.loads(state.read_text())
+                self.assertEqual(saved[key]["id"], cached["id"])
+                self.assertTrue(
+                    saved["webhook"]["secret"] == "whsec_synthetic_fixture_only"
+                )
+            self.assertTrue(retried and verified, "missing retry or fresh GET")
+            self.assertFalse("whsec_" in str(lost.exception))
+            output = self.output.getvalue() + errors.getvalue()
+            self.assertFalse("whsec_" in output)

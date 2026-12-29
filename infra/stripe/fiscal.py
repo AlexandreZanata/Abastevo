@@ -2,12 +2,14 @@
 
 import argparse
 import fcntl
+import hashlib
 import json
 import os
 import re
 import stat
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 from revendas import SITE, VERSION, cli
@@ -28,6 +30,8 @@ PLANS = {"starter": 29990, "business": 59990, "scale": 159990}
 META = {"app": "abastevo", "abastevo_billing_scope": "fiscal"}
 RETURN = SITE + "/empresas/"
 MAX_LINKS_PER_PLAN = 16
+# The v1 cache may expire after 24 hours. Allow time for CLI transit.
+CREATE_WINDOW_SECONDS = 24 * 3600 - 5 * 60
 
 
 def fields(values, prefix=""):
@@ -138,10 +142,20 @@ def provision(root, mode, account_id, webhook, verify_only=False, links_per_plan
             verify_only,
             links_per_plan,
         )
+    except (OSError, subprocess.SubprocessError):
+        raise SystemExit(
+            "Fiscal setup interrupted. Keep private state for reconciliation"
+        ) from None
     except (ValueError, KeyError, AttributeError, TypeError, IndexError):
         raise SystemExit("Malformed private state or Stripe response") from None
     finally:
         os.close(fd)
+
+
+def unique_fields(pairs):
+    obj = dict(pairs)
+    require(len(obj) == len(pairs), "Duplicate field in private Fiscal state")
+    return obj
 
 
 def configure(path, directory, account_id, webhook, verify_only, links_per_plan):
@@ -150,18 +164,25 @@ def configure(path, directory, account_id, webhook, verify_only, links_per_plan)
     state = {"account": account_id}
     if path.exists() or path.is_symlink():
         check_private(path, 0o600)
-        state = json.loads(path.read_text())
+        state = json.loads(path.read_text(), object_pairs_hook=unique_fields)
         require(state["account"] == account_id, "Wrong merchant state")
 
     def save():
-        with tempfile.NamedTemporaryFile(
-            mode="w", dir=path.parent, delete=False
-        ) as tmp:
-            json.dump(state, tmp)
-            tmp.flush()
-            os.fsync(tmp.fileno())
-        os.replace(tmp.name, path)
-        os.fsync(directory)
+        candidate = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", dir=path.parent, delete=False
+            ) as tmp:
+                candidate = Path(tmp.name)
+                json.dump(state, tmp)
+                tmp.flush()
+                os.fsync(tmp.fileno())
+            candidate.replace(path)
+            candidate = None
+            os.fsync(directory)
+        finally:
+            if candidate is not None:
+                candidate.unlink(missing_ok=True)
 
     # Slots are appended in rounds across all plans. A crash may leave only
     # a prefix. Never skip a saved slot or silently reduce the requested pool.
@@ -186,6 +207,66 @@ def configure(path, directory, account_id, webhook, verify_only, links_per_plan)
         and (not saved_slots or catalog.issubset(state)),
         "Invalid Fiscal slot inventory",
     )
+    pending_field = "pending_create"
+    if pending_field in state:
+        pending = state[pending_field]
+        requested = catalog | {"link_" + slot for _, slot in slots}
+        if webhook:
+            requested.add("webhook")
+        require(
+            not verify_only
+            and capacity == links_per_plan
+            and type(pending) is dict
+            and "review" not in pending
+            and pending.get("key") in requested - state.keys(),
+            "Reconcile the pending Fiscal creation before changing or verifying setup",
+        )
+
+    def create(key, resource, version, values):
+        # B-BR-FIS-034. Replaying the same key after cache expiry can create
+        # a second object. Preserve the first dispatch time even on a timeout.
+        token = f"abastevo-fiscal-test-{version}-" + key
+        args = ["post", resource, *flags, "--confirm", "-i", token, *fields(values)]
+        request = json.dumps(
+            [account_id, links_per_plan, webhook, args], separators=(",", ":")
+        )
+        intent = {
+            "key": key,
+            "idempotency_key": token,
+            "request_sha256": hashlib.sha256(request.encode()).hexdigest(),
+        }
+        preflight(account_id)
+        now = int(time.time())
+        started = last = now
+        if pending_field in state:
+            previous = state[pending_field]
+            started = previous.get("started_at")
+            last = previous.get("last_attempt_at")
+            require(
+                type(started) is int
+                and type(last) is int
+                and 0 < started <= last < started + CREATE_WINDOW_SECONDS
+                and previous
+                == intent | {"started_at": started, "last_attempt_at": last},
+                "Pending Fiscal request changed. Reconcile before retrying",
+            )
+
+        def check_window(at, earliest):
+            if not earliest <= at < started + CREATE_WINDOW_SECONDS:
+                # A later clock correction must never reopen an expired request.
+                state[pending_field]["review"] = True
+                save()
+                raise SystemExit(
+                    "Outside the Fiscal creation retry window. Reconcile in the sandbox"
+                )
+
+        check_window(now, last)
+        state["links_per_plan"] = links_per_plan
+        state[pending_field] = intent | {"started_at": started, "last_attempt_at": now}
+        save()
+        check_window(int(time.time()), now)
+        return cli(*args)
+
     seen_ids, seen_urls = set(), set()
 
     def unique_link(entry):
@@ -225,19 +306,7 @@ def configure(path, directory, account_id, webhook, verify_only, links_per_plan)
         if key not in state:
             require(not verify_only, "Missing Fiscal state for " + key)
             version = "v2" if is_link else "v1"
-            if state.get("links_per_plan") != links_per_plan:
-                state["links_per_plan"] = links_per_plan
-                save()
-            preflight(account_id)
-            item = cli(
-                "post",
-                resource,
-                *flags,
-                "--confirm",
-                "-i",
-                f"abastevo-fiscal-test-{version}-" + key,
-                *fields(expected | (extra or {})),
-            )
+            item = create(key, resource, version, expected | (extra or {}))
         else:
             require(
                 re.fullmatch(prefix + r"[A-Za-z0-9_]+", saved["id"]), "Invalid state ID"
@@ -245,61 +314,69 @@ def configure(path, directory, account_id, webhook, verify_only, links_per_plan)
             item = cli("get", resource + "/" + saved["id"], *flags)
             require(item["id"] == saved["id"], "Stripe resource mismatch")
 
-        require(
-            re.fullmatch(prefix + r"[A-Za-z0-9_]+", item["id"]), "Invalid Stripe ID"
-        )
-        require(item["livemode"] is False, "Unexpected live resource")
-        entry = {"id": item["id"]}
-        if key == "webhook":
-            item["enabled_events"] = sorted(item["enabled_events"])
-            require(item["status"] == "enabled", "Disabled webhook")
-            entry["secret"] = (saved if saved is not None else item)["secret"]
-            require(
-                re.fullmatch(r"whsec_[A-Za-z0-9_]{14,}", entry["secret"]),
-                "Invalid signing secret",
-            )
-        else:
-            require(item["active"] is True, "Inactive resource")
         if is_link:
             # Response only. Never submit a counter or try to reset one.
             expected["restrictions"]["completed_sessions"]["count"] = 0
-        require(matches(item, expected), "Unexpected Stripe configuration for " + key)
-        if key.startswith("price_"):
+
+        def inspect_resource(obj, secret_source):
             require(
-                not item.get("transform_quantity") and not item.get("tiers"),
-                "Variable price",
+                re.fullmatch(prefix + r"[A-Za-z0-9_]+", obj["id"]), "Invalid Stripe ID"
             )
-        if key == "portal":
-            entry["url"] = item["login_page"]["url"]
-            require(
-                re.fullmatch(
-                    r"https://billing\.stripe\.com/p/login/test_[A-Za-z0-9_]+",
-                    entry["url"],
+            require(obj["livemode"] is False, "Unexpected live resource")
+            entry = {"id": obj["id"]}
+            if key == "webhook":
+                obj["enabled_events"] = sorted(obj["enabled_events"])
+                require(obj["status"] == "enabled", "Disabled webhook")
+                # Only creation discloses a secret. GET cannot attest rotation.
+                entry["secret"] = secret_source["secret"]
+                require(
+                    re.fullmatch(r"whsec_[A-Za-z0-9_]{14,}", entry["secret"]),
+                    "Invalid signing secret",
                 )
-                and not item["features"].get("subscription_pause", {}).get("enabled"),
-                "Invalid portal",
+            else:
+                require(obj["active"] is True, "Inactive resource")
+            require(
+                matches(obj, expected), "Unexpected Stripe configuration for " + key
+            )
+            if key.startswith("price_"):
+                require(
+                    not obj.get("transform_quantity") and not obj.get("tiers"),
+                    "Variable price",
+                )
+            if key == "portal":
+                entry["url"] = obj["login_page"]["url"]
+                pause = obj["features"].get("subscription_pause", {})
+                require(
+                    re.fullmatch(
+                        r"https://billing\.stripe\.com/p/login/test_[A-Za-z0-9_]+",
+                        entry["url"],
+                    )
+                    and not pause.get("enabled"),
+                    "Invalid portal",
+                )
+            if is_link:
+                entry["url"] = obj["url"]
+                require(
+                    re.fullmatch(
+                        r"https://buy\.stripe\.com/test_[A-Za-z0-9_]+", entry["url"]
+                    )
+                    and not obj.get("optional_items")
+                    and not obj["subscription_data"].get("trial_period_days"),
+                    "Invalid fixed payment link",
+                )
+            return entry
+
+        entry = inspect_resource(item, saved if saved is not None else item)
+        if saved is None:
+            # The POST can be a cached success. Check current settings before
+            # saving this ID or creating any resource which depends on it.
+            current = cli("get", resource + "/" + entry["id"], *flags)
+            require(
+                inspect_resource(current, entry) == entry,
+                "Stripe resource changed after creation",
             )
         if is_link:
-            entry["url"] = item["url"]
             unique_link(entry)
-            # An idempotent POST can return a cached creation response even
-            # after a completion. Verify current restrictions on a fresh GET.
-            if saved is None:
-                item = cli("get", resource + "/" + entry["id"], *flags)
-                require(
-                    matches(
-                        item, expected | entry | {"livemode": False, "active": True}
-                    ),
-                    "Unexpected current Fiscal link",
-                )
-            require(
-                re.fullmatch(
-                    r"https://buy\.stripe\.com/test_[A-Za-z0-9_]+", entry["url"]
-                )
-                and not item.get("optional_items")
-                and not item["subscription_data"].get("trial_period_days"),
-                "Invalid fixed payment link",
-            )
             items = cli("get", resource + "/" + item["id"] + "/line_items", *flags)
             require(
                 items["has_more"] is False and len(items["data"]) == 1,
@@ -318,6 +395,7 @@ def configure(path, directory, account_id, webhook, verify_only, links_per_plan)
             require(saved == entry, "Stripe resource drift")
         else:
             state[key] = entry
+            del state[pending_field]
             save()
         return item["id"]
 
@@ -415,6 +493,7 @@ def configure(path, directory, account_id, webhook, verify_only, links_per_plan)
                 "enabled_events": sorted(EVENTS),
             },
         )
+    require(pending_field not in state, "Unresolved Fiscal creation")
     print("Verified Abastevo Fiscal sandbox resources")
 
 
