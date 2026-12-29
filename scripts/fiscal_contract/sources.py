@@ -16,6 +16,7 @@ DOCUMENTS = (
     "ncm",
     "nfe-validation",
     "nfe-integration",
+    "nfe-events",
     "nfse-integration",
     "nfse-cancellation",
     "nfse-review",

@@ -92,6 +92,11 @@ No screen or API exposes them.
 | Any non-final attempt → manual review | Contradictory responses, missed deadline, revoked mandate or unsupported status. An operator may attach evidence and resume reconciliation, never force authorization. |
 | Authorized → cancelled / replaced | Registered cancellation or substitution with linked successor. Event pending, failure or rejection leaves the prior legal state visible. Other registered events append history without rewriting XML. |
 
+**B-BR-FIS-160 to 167 and 170 to 174.** The [offline event and trust
+library](../fiscal/nfe-events.md) decides 110110, 110111, 110112 and number
+disposal from reviewed rules, and verifies or signs with operator anchors. Its
+profile is `UNSUPPORTED`, with no route, journal or credential.
+
 Model contingency as a separate mode with a pending transmission obligation.
 Track delivery, retention, payment, event processing and reconciliation separately.
 Keep historical denied-use records where applicable. Never collapse these
