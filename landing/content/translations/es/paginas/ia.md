@@ -1,7 +1,7 @@
 ---
 title: Cómo conectar tu chat de IA con Abastevo
 headline: Precios de la ANP en tu chat
-description: Aprende a conectar Abastevo con ChatGPT, Gemini o Claude, consultar el precio promedio en tu estado de Brasil y estimar el gasto en combustible.
+description: Conexiones en prueba. Solo se verificó la consulta de precios de la ANP en ChatGPT, con una cuenta de prueba. Gemini y Claude aún no están abiertos al público.
 slug: ia
 schemaType: WebPage
 datePublished: 2026-12-28
@@ -71,7 +71,7 @@ Con el recibo de la solicitud, el mismo chat puede usar `fuel_budget_status` par
 
 El panel está en portugués. MCP permite al chat usar herramientas. OAuth concede acceso temporal. La disponibilidad depende de tu cuenta y organización.
 
-- **[ChatGPT](https://developers.openai.com/plugins/build/auth)**. Con una cuenta de prueba funcionaron la conexión, la consulta de precios y la revocación del acceso. La presencia del complemento en otras cuentas depende de su configuración.
+- **[ChatGPT](https://developers.openai.com/plugins/build/auth)**. Solo se verificó la consulta de precios, en una cuenta de prueba, junto con la conexión y la revocación del acceso. Preparar presupuestos desde ChatGPT aún no se ha verificado. La presencia del complemento en otras cuentas depende de su configuración.
 - **[Gemini Apps](https://support.google.com/gemini/answer/17209137)**. La aplicación personalizada con OAuth es privada del titular. La configuración en [Google Connected Apps](https://developers.google.com/connected-apps/mcp/oauth) requiere comprobar la dirección de retorno. El registro privado no da acceso a otras personas.
 - **[Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)**. En la organización que revisamos, solo el propietario podía añadir el conector. Si configura **Your own OAuth client**, debe usar el identificador registrado y dejar el secreto en blanco para un cliente público.
 

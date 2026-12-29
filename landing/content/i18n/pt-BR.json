@@ -5,10 +5,10 @@
     "reviewedAt": "2026-12-19"
   },
   "ai": {
-    "status": "Guia de conexão",
+    "status": "Em teste",
     "cta": "Escolher meu chat",
     "guide": "Como conectar seu chat",
-    "intro": "Escolha o serviço que você usa. As telas mostram as opções das contas de teste e podem variar conforme o plano e a organização.",
+    "intro": "Veja como foi o teste em cada serviço. Se o Abastevo não aparecer no seu chat, a conexão ainda não está disponível para você. As telas são de contas de teste e podem variar conforme o plano e a organização.",
     "account": "Use a chave da conta somente em www.abastevo.com.br. Nunca envie a chave no chat.",
     "portal": "Abrir painel do Abastevo",
     "google": "Entro com Google. Onde encontro a chave?",

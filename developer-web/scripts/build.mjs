@@ -411,7 +411,8 @@ write(
 
         <section id="etag">
           <h2>Economize cota com ETag</h2>
-          <p>Guarde a resposta <code>200</code> e o <code>ETag</code> de cada consulta de postos. Para atualizar a mesma URL, envie esse valor inteiro em <code>If-None-Match</code>. Com <code>304 Not Modified</code>, reutilize a cópia salva sem tentar ler JSON no corpo. O <code>304</code> não consome a cota mensal e continua sujeito ao limite por minuto.</p>
+          <p>Guarde a resposta <code>200</code> e o <code>ETag</code> de cada consulta de postos, exceto <code>/stations/nearby</code>, que não fica em cache e sempre usa uma chamada. Para atualizar a mesma URL, envie esse valor inteiro em <code>If-None-Match</code>. Com <code>304 Not Modified</code>, reutilize a cópia salva sem tentar ler JSON no corpo. O <code>304</code> não consome a cota mensal e continua sujeito ao limite por minuto.</p>
+          <p>O <code>304</code> só vale por pouco tempo, até cerca de dois minutos depois da primeira resposta. Depois disso, a mesma consulta volta com <code>200</code> e um <code>ETag</code> novo e usa a cota, mesmo que os dados da ANP não tenham mudado. Em <code>/stations/changes</code>, repita o mesmo <code>since</code>: sem esse parâmetro, o <code>ETag</code> muda a cada segundo.</p>
         </section>
 
         <section id="rotacao">

@@ -5,10 +5,10 @@
     "reviewedAt": "2026-12-28"
   },
   "ai": {
-    "status": "Connection guide",
+    "status": "In testing",
     "cta": "Choose my chat",
     "guide": "How to connect your chat",
-    "intro": "Choose the service you use. These screenshots show options from test accounts. Your choices may vary by plan and organization.",
+    "intro": "See how the test went in each service. If Abastevo does not appear in your chat, the connection is not available to you yet. The screenshots come from test accounts and may vary by plan and organization.",
     "account": "Enter your account key only at www.abastevo.com.br. Never send the key in chat.",
     "portal": "Open the Abastevo dashboard",
     "google": "I sign in with Google. Where can I find my key?",

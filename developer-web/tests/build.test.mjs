@@ -174,6 +174,22 @@ test('UC-API-01 takes a visitor from the anonymous sandbox to a station-only key
   assert.doesNotMatch(pg, /ABASTEVO_API_KEY|type="password"/);
 });
 
+test('the ETag guide and the contract say how long the free 304 lasts and which searches never get one', () => {
+  const guide = readPage('docs/index.html').split('<section id="etag">')[1].split('</section>')[0];
+  assert.match(guide, /cerca de dois minutos/);
+  assert.match(guide, /usa a cota, mesmo que os dados da ANP não tenham mudado/);
+  // The sentence that asks for the ETag of every station lookup names the one that has none.
+  assert.match(guide, /<code>ETag<\/code> de cada consulta de postos, exceto <code>\/stations\/nearby<\/code>, que não fica em cache e sempre usa uma chamada\./);
+  assert.match(guide, /<code>\/stations\/changes<\/code>, repita o mesmo <code>since<\/code>/);
+  const spec = JSON.parse(readPage('openapi.json'));
+  const tag = spec.components.headers.ETag.description;
+  for (const fact of ['at most about two minutes', 'consumes quota, even when the ANP data did not change', 'without `since`']) {
+    assert.ok(tag.includes(fact), fact);
+  }
+  const nearby = spec.paths['/v1/data/stations/nearby'].get.responses;
+  assert.ok(!nearby['304'] && !nearby['200'].headers.ETag);
+});
+
 // Run the exact public examples. Both transports are replaced locally and
 // neither example can read the environment of the person running the tests.
 const stationURL = 'https://api.abastevo.com.br/v1/data/stations?state=SP&limit=5';

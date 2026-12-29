@@ -1872,7 +1872,11 @@ components:
         pattern: ^[A-Z]{2}$
   headers:
     ETag:
-      description: Entity tag representing the stable content hash.
+      description: Entity tag of the whole answer, `generated_at` included. A survey, station, price or benchmark answer
+        keeps its tag for at most about two minutes, so the free `304` is possible only in that time. After it the same
+        request answers `200` with a new tag and consumes quota, even when the ANP data did not change. The dataset, toll
+        and vehicle lists, and station changes without `since`, get a new tag every second. A road answer without
+        `generated_at` keeps its tag until its data changes.
       schema:
         type: string
     RateLimitLimit:
