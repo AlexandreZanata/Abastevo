@@ -29,6 +29,10 @@ type BatchPolicy interface {
 	VerifyEvidence(ctx context.Context, scope Scope, lot uint64, lookup bool, soap, processed []byte) error
 }
 
+// BatchPolicyPresent rejects a nil interface and an interface holding a
+// nil implementation before a durable number is consumed.
+func BatchPolicyPresent(p BatchPolicy) bool { return present(p) }
+
 // Batch55 is immutable after admission. It has no submission method.
 type Batch55 struct {
 	sale     goods.Snapshot
@@ -51,7 +55,7 @@ func (Archive55) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, "[privat
 
 // NewBatch55 admits one frozen 4.00 document, without allocating a number.
 func NewBatch55(ctx context.Context, sale goods.Snapshot, lot uint64, signed []byte, frozen [32]byte, policy BatchPolicy) (*Batch55, error) {
-	if sale.Model != "55" || lot == 0 || lot > 999_999_999_999_999 || len(signed) == 0 || len(signed) > 16<<10 || !present(policy) {
+	if sale.Model != "55" || lot == 0 || lot > 999_999_999_999_999 || len(signed) == 0 || len(signed) > 16<<10 || !BatchPolicyPresent(policy) {
 		return nil, ErrInvalid
 	}
 	b := &Batch55{sale: sale, lot: lot, original: bytes.Clone(signed), frozen: frozen, policy: policy}
@@ -62,7 +66,7 @@ func NewBatch55(ctx context.Context, sale goods.Snapshot, lot uint64, signed []b
 }
 
 func (b *Batch55) approved(ctx context.Context) (Scope, error) {
-	if b == nil || !present(b.policy) || !present(ctx) || ctx.Err() != nil || sha256.Sum256(b.original) != b.frozen {
+	if b == nil || !BatchPolicyPresent(b.policy) || !present(ctx) || ctx.Err() != nil || sha256.Sum256(b.original) != b.frozen {
 		return Scope{}, ErrInvalid
 	}
 	unsigned, err := PrepareGoods(b.sale)
@@ -114,11 +118,39 @@ func (c *Client) Recover55(ctx context.Context, b *Batch55) (Archive55, error) {
 	if err != nil || c == nil || c.scope.Issuer != s.Issuer || c.scope.Model != s.Model || c.scope.Municipality != s.Municipality {
 		return Archive55{}, ErrInvalid
 	}
-	p, err := c.Reconcile(ctx, s.AccessKey, s.Digest)
+	soap, pin, err := c.Lookup55(ctx, s.AccessKey, s.Digest)
 	if err != nil {
 		return Archive55{}, err
 	}
-	return b.archive(ctx, p.XML, true, c.scope.CertificateDigest)
+	return b.MatchLookup(ctx, soap, pin)
+}
+
+// LookupIdentity returns only the verified query scope, never the signed
+// document. The operator must durably claim a lookup before I/O.
+func (b *Batch55) LookupIdentity(ctx context.Context) (Scope, error) {
+	return b.approved(ctx)
+}
+
+// Lookup55 adapts the restricted read client to the private journal.
+// It never accepts a caller-selected URL or request body.
+func (c *Client) Lookup55(ctx context.Context, key, digest string) ([]byte, [32]byte, error) {
+	if c == nil || c.scope.Model != "55" || !present(ctx) || ctx.Err() != nil {
+		return nil, [32]byte{}, ErrInvalid
+	}
+	p, err := c.Reconcile(ctx, key, digest)
+	if err != nil {
+		return nil, [32]byte{}, err
+	}
+	return p.XML, c.scope.CertificateDigest, nil
+}
+
+// MatchLookup also rechecks archived query evidence after a restart.
+// VerifyEvidence must independently match the mTLS fingerprint and origin.
+func (b *Batch55) MatchLookup(ctx context.Context, soap []byte, pin [32]byte) (Archive55, error) {
+	if pin == [32]byte{} {
+		return Archive55{}, ErrInvalid
+	}
+	return b.archive(ctx, soap, true, pin)
 }
 
 func (b *Batch55) archive(ctx context.Context, soap []byte, lookup bool, certificate [32]byte) (Archive55, error) {

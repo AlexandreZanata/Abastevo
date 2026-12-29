@@ -1,4 +1,4 @@
-// Package dpsvault protects the exact bytes of restricted Sorriso DPS
+// Package dpsvault protects the exact bytes of restricted Sorriso DPS and NF-e 55
 // artifacts. Callers supply an authorized operation and its organization.
 package dpsvault
 
@@ -19,13 +19,14 @@ const (
 	maxArtifact = 1 << 20
 	format      = 1
 	headerLen   = 5 // format byte followed by a big-endian uint32 key version
-	scope       = "abastevo/fiscal/sorriso-mt/dps/env2/v1"
+	dpsScope    = "abastevo/fiscal/sorriso-mt/dps/env2/v1"
+	goodsScope  = "abastevo/fiscal/sorriso-mt/nfe55/env2/v1"
 )
 
 // ErrInvalid deliberately discloses no key version, input or failure detail.
 var ErrInvalid = errors.New("dpsvault: invalid configuration or artifact")
 
-// Vault is immutable after construction and safe for concurrent use.
+// Vault is the DPS vault. It is immutable and safe for concurrent use.
 type Vault struct {
 	active uint32
 	keys   map[uint32]cipher.AEAD
@@ -68,13 +69,11 @@ func New(active uint32, keys map[uint32][]byte) (*Vault, error) {
 
 // The fixed scope, canonical UUIDs and literal kind cannot contain NUL.
 // Authenticate the entire header too, separately from key selection.
-func associatedData(org, operation, kind string, header []byte) []byte {
-	switch kind {
-	case "UNSIGNED", "SIGNED", "NFSE", "REJECTION":
-	default:
-		return nil
-	}
-	if !audit.ValidID(org) || !audit.ValidID(operation) {
+func associatedData(scope, org, operation, kind string, header []byte) []byte {
+	shared := kind == "UNSIGNED" || kind == "SIGNED"
+	dps := scope == dpsScope && (shared || kind == "NFSE" || kind == "REJECTION")
+	goods := scope == goodsScope && (shared || kind == "MATCHED")
+	if (!dps && !goods) || !audit.ValidID(org) || !audit.ValidID(operation) {
 		return nil
 	}
 	return append([]byte(scope+"\x00"+org+"\x00"+operation+"\x00"+kind+"\x00"), header...)
@@ -82,6 +81,10 @@ func associatedData(org, operation, kind string, header []byte) []byte {
 
 // Seal writes the v1 header followed by the random nonce, ciphertext and tag.
 func (v *Vault) Seal(org, operation, kind string, raw []byte) ([]byte, error) {
+	return v.seal(dpsScope, org, operation, kind, raw)
+}
+
+func (v *Vault) seal(scope, org, operation, kind string, raw []byte) ([]byte, error) {
 	if v == nil || len(raw) == 0 || len(raw) > maxArtifact {
 		return nil, ErrInvalid
 	}
@@ -91,7 +94,7 @@ func (v *Vault) Seal(org, operation, kind string, raw []byte) ([]byte, error) {
 	}
 	header := [headerLen]byte{format}
 	binary.BigEndian.PutUint32(header[1:], v.active)
-	aad := associatedData(org, operation, kind, header[:])
+	aad := associatedData(scope, org, operation, kind, header[:])
 	if aad == nil {
 		return nil, ErrInvalid
 	}
@@ -100,6 +103,10 @@ func (v *Vault) Seal(org, operation, kind string, raw []byte) ([]byte, error) {
 
 // Open only releases authenticated plaintext in a fresh buffer.
 func (v *Vault) Open(org, operation, kind string, box []byte) ([]byte, error) {
+	return v.open(dpsScope, org, operation, kind, box)
+}
+
+func (v *Vault) open(scope, org, operation, kind string, box []byte) ([]byte, error) {
 	if v == nil || len(box) < headerLen || box[0] != format {
 		return nil, ErrInvalid
 	}
@@ -108,7 +115,7 @@ func (v *Vault) Open(org, operation, kind string, box []byte) ([]byte, error) {
 	if gcm == nil || len(body) <= gcm.Overhead() || len(body) > maxArtifact+gcm.Overhead() {
 		return nil, ErrInvalid
 	}
-	aad := associatedData(org, operation, kind, header)
+	aad := associatedData(scope, org, operation, kind, header)
 	if aad == nil {
 		return nil, ErrInvalid
 	}

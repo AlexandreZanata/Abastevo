@@ -1,0 +1,214 @@
+package adapters
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+
+	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/dpsvault"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfe"
+	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/dispatch"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/goods"
+	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
+	"github.com/jackc/pgx/v5"
+)
+
+const nfeReserveAction = "fiscal.nfe.reserved"
+
+// NFeDefinitions belongs to the private operator catalog only.
+func NFeDefinitions() []audit.Definition {
+	return []audit.Definition{{Action: nfeReserveAction, TargetType: "fiscal.nfe"}}
+}
+
+// NFeWorker is never installed by the serving application. Authorize and
+// Policy must perform local checks only, including independent approvals,
+// exclusive ranges and provenance. Signing and transport run after commit.
+// The synthetic operator provides the only submission implementation.
+type NFeWorker struct {
+	privateNFe
+	Store     Store
+	Vault     *dpsvault.GoodsVault
+	Authorize func(context.Context, pgx.Tx, app.Principal, NFeApproval, app.GoodsPreviewInput, string) error
+	Policy    nfe.BatchPolicy
+	LeafDER   []byte
+	Sign      func(context.Context, goods.Snapshot, []byte) ([]byte, error)
+	Submit    func(context.Context, []byte) ([]byte, error)
+	Lookup    func(context.Context, string, string) ([]byte, [32]byte, error)
+}
+
+func (w NFeWorker) scoped(ctx context.Context, p app.Principal, work func(pgx.Tx) error) error {
+	if w.Store.admitted != nil || w.Vault == nil || w.Authorize == nil || !nfe.BatchPolicyPresent(w.Policy) || orgapi.InPilot(ctx) {
+		return app.ErrLegalDenied
+	}
+	return journalError(w.Store.transaction(ctx, p, app.Policy(true), work))
+}
+
+func (w NFeWorker) current(ctx context.Context, tx pgx.Tx, p app.Principal, a NFeApproval, in app.GoodsPreviewInput) (nfeSource, error) {
+	status, err := w.Store.status(ctx, tx, p)
+	if err != nil {
+		return nfeSource{}, app.ErrUnavailable
+	}
+	reader, ok := w.Store.Authority.(app.ProviderReader)
+	if !ok || !status.CanWrite || len(w.LeafDER) == 0 || len(w.LeafDER) > 16<<10 || nfeHash(w.LeafDER) != a.LeafHash {
+		return nfeSource{}, app.ErrLegalDenied
+	}
+	provider, err := reader.FiscalProviderTx(ctx, tx, p, in.EstablishmentID)
+	if err != nil {
+		return nfeSource{}, err
+	}
+	product, at, err := goodsDraftTx(ctx, db.New(tx), p.Scope.OrgID().String(), in.DraftID)
+	if err != nil {
+		return nfeSource{}, err
+	}
+	snapshot, err := in.Snapshot(provider, product, at)
+	if err != nil {
+		return nfeSource{}, err
+	}
+	raw, err := nfe.PrepareGoods(snapshot)
+	if err != nil || snapshot.Model != "55" || !a.valid(p.Actor.AccountID, in.Number, at) || nfeHash(raw) != a.PreviewHash {
+		return nfeSource{}, app.ErrLegalDenied
+	}
+	return nfeSource{Approval: a, Input: in, Product: product, CNPJ: provider.CNPJ, Name: provider.Name, XML: raw}, nil
+}
+
+// Reserve serializes the two counters with the organization root lock.
+// The issuer claim and unique indexes also fence cross-organization races.
+func (w NFeWorker) Reserve(ctx context.Context, p app.Principal, a NFeApproval, in app.GoodsPreviewInput) (bool, error) {
+	if !audit.ValidID(a.OperationID) || !in.ValidReferences() || in.Model != "55" {
+		return false, app.ErrInvalid
+	}
+	var replay bool
+	err := w.scoped(ctx, p, func(tx pgx.Tx) error {
+		src, err := w.current(ctx, tx, p, a, in)
+		if err != nil {
+			return err
+		}
+		if w.Authorize(ctx, tx, p, a, in, "RESERVE") != nil {
+			return app.ErrLegalDenied
+		}
+		org := p.Scope.OrgID().String()
+		event := audit.Event{OperationID: a.OperationID, ActorID: p.Actor.AccountID, Action: nfeReserveAction, TargetType: "fiscal.nfe", TargetID: in.DraftID, RequestHash: src.binding(org, p.Member, p.Actor.AccountID)}
+		replay, err = w.Store.Audit.RecordChangeTx(ctx, tx, p.Scope, event, func(ctx context.Context, tx pgx.Tx) error {
+			return w.claim(ctx, db.New(tx), org, p.Member, src)
+		})
+		if err == nil && replay {
+			_, err = w.read(ctx, tx, p, a.OperationID)
+		}
+		return err
+	})
+	return err == nil && replay, err
+}
+
+func (w NFeWorker) claim(ctx context.Context, q *db.Queries, org, member string, s nfeSource) error {
+	a, in, key := s.Approval, s.Input, s.issuer()
+	issuer := db.ClaimFiscalNFeIssuerParams{OrgID: org, IssuerKey: key, EstablishmentID: in.EstablishmentID, FirstLot: a.FirstLot}
+	if err := q.ClaimFiscalNFeIssuer(ctx, issuer); err != nil {
+		return err
+	}
+	series := db.ClaimFiscalNFeSeriesParams{OrgID: org, IssuerKey: key, Series: int32(in.Series), FirstNo: a.FirstNumber}
+	if err := q.ClaimFiscalNFeSeries(ctx, series); err != nil {
+		return err
+	}
+	pair, err := q.NextFiscalNFeNumbers(ctx, db.NextFiscalNFeNumbersParams{OrgID: org, IssuerKey: key, EstablishmentID: in.EstablishmentID,
+		FirstLot: a.FirstLot, Series: series.Series, FirstNo: series.FirstNo})
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && !a.numbering(in.Number).Next(pair.NextNo, pair.NextLot) {
+		return app.ErrConflict
+	}
+	if err != nil {
+		return err
+	}
+	raw, err := s.privateBytes()
+	if err != nil {
+		return app.ErrUnavailable
+	}
+	box, err := w.Vault.Seal(org, a.OperationID, "UNSIGNED", raw)
+	if err != nil {
+		return app.ErrUnavailable
+	}
+	if err = q.ReserveFiscalNFe(ctx, db.ReserveFiscalNFeParams{OrgID: org, OperationID: a.OperationID, DraftID: in.DraftID, MemberID: member,
+		IssuerKey: key, Series: series.Series, NfeNo: pair.NextNo, LotNo: pair.NextLot, SourceBox: box}); err != nil {
+		return err
+	}
+	_, err = q.BeginFiscalNFe(ctx, db.BeginFiscalNFeParams{OrgID: org, OperationID: a.OperationID, MemberID: member, Expiry: a.Expires})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.ErrLegalDenied
+	}
+	return err
+}
+
+type NFeProgress struct {
+	Stage            dispatch.State
+	Revision, Checks int
+}
+
+type nfeJob struct {
+	privateNFe
+	row      db.ReadFiscalNFeRow
+	source   nfeSource
+	snapshot goods.Snapshot
+	signed   []byte
+	batch    *nfe.Batch55
+}
+
+func (j nfeJob) progress() NFeProgress {
+	return NFeProgress{Stage: dispatch.State(j.row.Stage), Revision: int(j.row.Revision), Checks: int(j.row.Checks)}
+}
+
+// read reconstructs from authenticated artifacts, never from a mutable sale.
+// Recheck every join key and the original actor binding before returning.
+func (w NFeWorker) read(ctx context.Context, tx pgx.Tx, p app.Principal, op string) (nfeJob, error) {
+	org := p.Scope.OrgID().String()
+	r, err := db.New(tx).ReadFiscalNFe(ctx, db.ReadFiscalNFeParams{OrgID: org, OperationID: op})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nfeJob{}, app.ErrMissing
+	}
+	if err != nil || !r.RecordedAt.Valid || !r.DbNow.Valid {
+		return nfeJob{}, app.ErrUnavailable
+	}
+	raw, err := w.Vault.Open(org, op, "UNSIGNED", r.SourceBox)
+	var src nfeSource
+	if err != nil || json.Unmarshal(raw, &src) != nil {
+		return nfeJob{}, app.ErrUnavailable
+	}
+	encoded, err := src.privateBytes()
+	a, in := src.Approval, src.Input
+	if err != nil || !bytes.Equal(raw, encoded) || a.OperationID != op || in.DraftID != r.DraftID || in.EstablishmentID != r.EstablishmentID ||
+		src.issuer() != r.IssuerKey || in.Series != int(r.Series) || int64(in.Number) != r.NfeNo || a.Lot != r.LotNo ||
+		a.FirstNumber != r.FirstNo || a.FirstLot != r.FirstLot || src.binding(org, r.MemberID, r.ActorID) != r.RequestHash {
+		return nfeJob{}, app.ErrUnavailable
+	}
+	snapshot, err := src.snapshot(r.DbNow.Time)
+	if err != nil {
+		return nfeJob{}, err
+	}
+	j := nfeJob{row: r, source: src, snapshot: snapshot}
+	switch j.progress().Stage {
+	case dispatch.Reserved, dispatch.Signing:
+		if len(r.SignedBox) != 0 {
+			return nfeJob{}, app.ErrUnavailable
+		}
+		return j, nil
+	case dispatch.Signed, dispatch.Sending, dispatch.Checking, dispatch.Uncertain, dispatch.Matched, dispatch.Review:
+	default:
+		return nfeJob{}, app.ErrUnavailable
+	}
+	j.signed, err = w.Vault.Open(org, op, "SIGNED", r.SignedBox)
+	if err != nil {
+		return nfeJob{}, app.ErrUnavailable
+	}
+	j.batch, err = w.checkedBatch(ctx, j, j.signed)
+	if err != nil {
+		return nfeJob{}, app.ErrUnavailable
+	}
+	if j.progress().Stage == dispatch.Matched {
+		receipt, e := w.Vault.Open(org, op, "MATCHED", r.EvidenceBox)
+		if e != nil || !validNFeReceipt(ctx, j.batch, r.Checks > 0, receipt) {
+			return nfeJob{}, app.ErrUnavailable
+		}
+	}
+	return j, nil
+}

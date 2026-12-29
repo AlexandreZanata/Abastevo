@@ -185,13 +185,12 @@ to interpret the detached fragment. Keep the original envelope separately.
    effective schemas, signatures and times, and check the assembled XML.
    The wire response carries no echoed lot ID. Never infer a match by lot
    alone. On policy failure no processed document is returned.
-4. Protect both artifacts as private taxpayer data. Before connecting a real
-   worker, implement durable exclusive series, lot, draft and attempt
-   reservation, encrypted immutable history, crash recovery and a single
-   committed send intent. Exercise ambiguous results across processes.
-   The [DPS journal](dps-recovery.md) handles a different number space,
-   artifact type and authority. No such goods journal, legal archive,
-   tax calculation or live authorization is established here.
+4. Protect both artifacts as private taxpayer data. The separate
+   [restricted goods journal](nfe-recovery.md) reserves series, numbers,
+   lots and drafts, encrypts history and permits a single durable send
+   intent in a synthetic exercise. Its scope is separate from the
+   [DPS journal](dps-recovery.md). Hosted custody, legal archiving, tax
+   calculation and live authorization remain release prerequisites.
 
 The [loopback test](../../../backend/internal/modules/fiscalissuance/adapters/nfe/batch_loopback_test.go)
 alone joins the prepared message to a TLS transport. It uses independent

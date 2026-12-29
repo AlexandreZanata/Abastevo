@@ -1488,6 +1488,7 @@ sql:
       - db/migrations/000532_fiscal_stock_history.sql
       - db/migrations/000533_fiscal_dps_recovery.sql
       - db/migrations/000534_fiscal_activity.sql
+      - db/migrations/000535_fiscal_nfe_recovery.sql
     gen:
       go:
         package: fiscal

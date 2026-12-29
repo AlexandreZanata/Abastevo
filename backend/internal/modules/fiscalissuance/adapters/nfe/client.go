@@ -11,6 +11,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net"
@@ -44,8 +45,9 @@ type Scope struct {
 	CertificateDigest           [32]byte `json:"-"`
 }
 
-func (Scope) String() string     { return "[private MT inquiry]" }
-func (s Scope) GoString() string { return s.String() }
+func (Scope) String() string               { return "[private MT inquiry]" }
+func (s Scope) GoString() string           { return s.String() }
+func (v Scope) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, v.String()) }
 
 // Policy is a mandatory independently provisioned trust boundary. Approve
 // verifies the caller, credential, current mandate, original signed digest
@@ -64,8 +66,9 @@ type Config struct {
 	StatusWSDL, QueryWSDL []byte          `json:"-"`
 }
 
-func (Config) String() string     { return "[private MT configuration]" }
-func (c Config) GoString() string { return c.String() }
+func (Config) String() string               { return "[private MT configuration]" }
+func (c Config) GoString() string           { return c.String() }
+func (v Config) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, v.String()) }
 
 type Client struct {
 	scope         Scope
@@ -75,8 +78,9 @@ type Client struct {
 	http          *http.Client
 }
 
-func (Client) String() string     { return "[private MT client]" }
-func (c Client) GoString() string { return c.String() }
+func (Client) String() string               { return "[private MT client]" }
+func (c Client) GoString() string           { return c.String() }
+func (v Client) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, v.String()) }
 
 // Protocol is private restricted evidence. XML preserves the original SOAP response.
 type Protocol struct {
@@ -85,8 +89,9 @@ type Protocol struct {
 	XML        []byte    `json:"-"`
 }
 
-func (Protocol) String() string     { return "[private MT protocol]" }
-func (p Protocol) GoString() string { return p.String() }
+func (Protocol) String() string               { return "[private MT protocol]" }
+func (p Protocol) GoString() string           { return p.String() }
+func (v Protocol) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, v.String()) }
 
 func present(v any) bool {
 	x := reflect.ValueOf(v)
@@ -200,7 +205,7 @@ func (c *Client) read(ctx context.Context, b binding, s Scope, request string) (
 		return Protocol{}, err
 	}
 	result, err := parse(raw, s, b.namespace)
-	if err == ErrUncertain || c.policy.Validate(ctx, s, bytes.Clone(raw)) != nil {
+	if err == ErrUncertain || c.policy.Validate(ctx, s, bytes.Clone(raw)) != nil || ctx.Err() != nil {
 		return Protocol{}, ErrUncertain
 	}
 	return result, err

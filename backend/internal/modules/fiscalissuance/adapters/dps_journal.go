@@ -198,7 +198,11 @@ func (w DPSWorker) scoped(ctx context.Context, p app.Principal, work func(pgx.Tx
 	if w.Store.admitted != nil || w.Vault == nil || w.Authorize == nil || orgapi.InPilot(ctx) {
 		return app.ErrLegalDenied
 	}
-	err := w.Store.transaction(ctx, p, app.Policy(true), work)
+	return journalError(w.Store.transaction(ctx, p, app.Policy(true), work))
+}
+
+// Both private journals hide database details and policy failure text.
+func journalError(err error) error {
 	var pg *pgconn.PgError
 	switch {
 	case err == nil:

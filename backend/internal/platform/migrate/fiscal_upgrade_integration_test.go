@@ -237,10 +237,9 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	assertTrue("SELECT ("+legacyRows+")=$2", org, originalRows)
 	assertTrue(`SELECT used=10 AND observed_from=0 AND replays=0 AND refusals=0
 		AND quota_exceeded=0 AND rate_limited=0 FROM org_fiscal_usage WHERE org_id=$1 AND term_start=1`, org)
-	// Runtime grants always name the current head, including later migrations.
-	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
-		t.Fatal(err)
-	}
+
+	// Reproduce the default privileges installed by an earlier runtime-role
+	// release. Only the four new journal relations must lose these grants.
 	role := fmt.Sprintf("fiscal_runtime_%d", time.Now().UnixNano())
 	quoted := pgx.Identifier{role}.Sanitize()
 	run("CREATE ROLE " + quoted + " NOLOGIN NOSUPERUSER NOBYPASSRLS")
@@ -249,6 +248,45 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 			t.Error(err)
 		}
 	}()
+	run("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO " + quoted)
+	run("CREATE TABLE public.fiscal_acl_before (id integer)")
+	const ordinaryDML = `SELECT bool_and(has_table_privilege($1::name,$2::text,p))
+		FROM unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE']) AS priv(p)`
+	const noJournalAccess = `SELECT NOT has_table_privilege($1::name,$2::text,
+			'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+			AND NOT has_any_column_privilege($1::name,$2::text,'SELECT,INSERT,UPDATE,REFERENCES')`
+	assertTrue(ordinaryDML, role, "public.fiscal_acl_before")
+
+	// B-BR-FIS-039. Roll back the complete 535 DDL on a populated 534
+	// schema. Retain its paid term, activity counters and exact receipts.
+	nfeTables := []string{"org_fiscal_nfe_issuers", "org_fiscal_nfe_series", "org_fiscal_nfe_jobs", "org_fiscal_nfe_steps"}
+	run("UPDATE org_fiscal_usage SET observed_from=1, replays=2, refusals=3, quota_exceeded=1, rate_limited=1 WHERE term_start=1")
+	if err := conn.QueryRow(ctx, preDPS, org).Scan(&priorState); err != nil {
+		t.Fatal(err)
+	}
+	upgradeWithRecovery("000535_fiscal_nfe_recovery.sql", func() {
+		checkDPSUpgrade()
+		assertTrue(ordinaryDML, role, "public.fiscal_acl_before")
+	}, nfeTables...)
+	checkDPSUpgrade()
+	run("CREATE TABLE public.fiscal_acl_after (id integer)")
+	assertTrue(ordinaryDML, role, "public.fiscal_acl_before")
+	assertTrue(ordinaryDML, role, "public.fiscal_acl_after")
+	for _, table := range nfeTables {
+		assertTrue(noJournalAccess, role, table)
+		assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid=$1::text::regclass`, table)
+		assertTrue("SELECT NOT EXISTS (SELECT FROM " + pgx.Identifier{table}.Sanitize() + ")")
+		assertTrue(`SELECT count(*)=2 AND bool_or(polcmd='r') AND bool_or(polcmd='a')
+			FROM pg_policy WHERE polrelid=$1::text::regclass`, table)
+	}
+	run("ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM " + quoted)
+	run("DROP TABLE public.fiscal_acl_before, public.fiscal_acl_after")
+	run("UPDATE org_fiscal_usage SET observed_from=0, replays=0, refusals=0, quota_exceeded=0, rate_limited=0 WHERE term_start=1")
+
+	// Runtime grants always name the current head, including later migrations.
+	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
+		t.Fatal(err)
+	}
 	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
 		t.Fatalf("runtime grants: %v %v", ok, err)
 	}
@@ -256,10 +294,8 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	// A valid organization scope must never give the serving role access
 	// to ciphertext or allow it to reserve numbers or advance a job.
 	scope(org)
-	for _, table := range dpsTables {
-		assertTrue(`SELECT NOT has_table_privilege(current_user,$1::text,
-			'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
-			AND NOT has_any_column_privilege(current_user,$1::text,'SELECT,INSERT,UPDATE,REFERENCES')`, table)
+	for _, table := range append(dpsTables, nfeTables...) {
+		assertTrue(noJournalAccess, role, table)
 		name := pgx.Identifier{table}.Sanitize()
 		for _, sql := range []string{
 			"SELECT * FROM " + name + " LIMIT 0",
@@ -630,7 +666,7 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 	run("ALTER TABLE org_fiscal_cash OWNER TO " + quoted)
 	run("ALTER TABLE org_fiscal_entries OWNER TO " + quoted)
 	run("ALTER TABLE org_fiscal_drafts OWNER TO " + quoted)
-	for _, name := range dpsTables {
+	for _, name := range append(dpsTables, nfeTables...) {
 		run("ALTER TABLE " + pgx.Identifier{name}.Sanitize() + " OWNER TO " + quoted)
 	}
 	run("ALTER TABLE fiscal_checkouts OWNER TO " + quoted)

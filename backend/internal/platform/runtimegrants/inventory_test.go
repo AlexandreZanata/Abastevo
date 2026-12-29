@@ -68,6 +68,38 @@ func TestBuildDerivesLeastPrivilegeWithReviewedExceptions(t *testing.T) {
 	}
 }
 
+// B-BR-FIS-039. SQLC scans include operator queries even when no public
+// route uses them. Never infer serving grants from those SQL statements.
+func TestNFeJournalExcludedFromRuntime(t *testing.T) {
+	x := ReviewedExceptions()
+	c := syntheticCatalog()
+	u := syntheticCode()
+	for _, limit := range x.Limits {
+		if limit.Table != "schema_migrations" {
+			c.Relations = append(c.Relations, Relation{limit.Table, "r"})
+		}
+	}
+	for _, table := range []string{"org_fiscal_nfe_issuers", "org_fiscal_nfe_series", "org_fiscal_nfe_jobs", "org_fiscal_nfe_steps"} {
+		u.AddSQL("INSERT INTO " + table + " (org_id) VALUES ($1)")
+		if !u.Insert[table] {
+			t.Fatal("missing operator reference", table)
+		}
+		inv, err := Build(c, u, x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var excluded bool
+		for _, grant := range inv.Tables {
+			if grant.Name == table {
+				excluded = len(grant.Privileges) == 0
+			}
+		}
+		if !excluded {
+			t.Error("missing runtime exclusion", table)
+		}
+	}
+}
+
 func TestBuildRefusesStaleOrUnsafeInputs(t *testing.T) {
 	base := ReviewedExceptions()
 	if _, err := Build(Catalog{}, NewUsage(), base); err == nil {
