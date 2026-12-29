@@ -63,6 +63,10 @@ export function mountPeople(doc: Document, browser: Window, api: CompanyTranspor
       button(row, '', 'Abrir', () => { void c.open(v.id); }).setAttribute('aria-label', 'Abrir ' + label(v));
     }
     detail.hidden = !item;
+    if (!item) {
+      name.textContent = facts.textContent = '';
+      edit.reset(); permit.reset(); again.reset(); join.reset(); unit.replaceChildren(); other.replaceChildren();
+    }
     const key = item ? [item.id, item.identity, item.profile].join(':') : '';
     if (item && key !== shown) {
       name.textContent = label(item);

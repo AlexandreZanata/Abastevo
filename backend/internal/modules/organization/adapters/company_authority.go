@@ -334,7 +334,7 @@ func (g *EmployeeAuthority) CheckEmployeeTx(ctx context.Context, tx pgx.Tx, scop
 	if g == nil || g.Memberships == nil || g.Roles == nil || g.Capabilities == nil || actor.Validate() != nil || legalIdentity(scope, member) != nil || legalIdentity(scope, target) != nil {
 		return members.ErrRegisterUnavailable
 	}
-	if action != members.EmployeeRead && action != members.EmployeeReview && action != members.EmployeeManage {
+	if action != members.EmployeeRead && action != members.EmployeeReview && action != members.EmployeeManage && (action != members.EmployeeLink || target != scope.OrgID().String()) {
 		return members.ErrRegisterUnavailable
 	}
 	err := (companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities}).check(ctx, tx, scope, app.CompanyActor{AccountID: actor.AccountID, SessionID: actor.SessionID}, member, target, members.EmployeePolicy(action))

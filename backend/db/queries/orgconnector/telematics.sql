@@ -11,3 +11,13 @@ ON CONFLICT DO NOTHING;
 SELECT provider_code,payload_hash,precise,approximate,insufficient,received_at FROM org_telematics_evidence
 WHERE org_id=sqlc.arg('org_id')::text::uuid AND connection_id=sqlc.arg('connection_id')::text::uuid
   AND batch_id=sqlc.arg('batch_id')::text::uuid;
+
+-- name: LockVehicleGPSDriver :one
+SELECT m.id::text AS id
+FROM org_memberships m
+JOIN org_employee_identities e ON (e.org_id,e.id)=(m.org_id,m.employee_id)
+WHERE m.org_id=sqlc.arg('org_id')::text::uuid AND m.id=sqlc.arg('membership_id')::text::uuid
+  AND m.state='ACTIVE' AND e.state='ACTIVE'
+  AND NOT EXISTS (SELECT 1 FROM org_onboarding_commands c
+                  WHERE c.org_id=m.org_id AND c.kind='CREATED' AND c.terms_kind='PILOT')
+FOR SHARE OF m,e;

@@ -153,6 +153,9 @@ def run(dsn, checks=None, admin_hash="", settings=None):
     bucket = os.environ.get("ANPFUEL_TEST_STORAGE_BUCKET", "")
     object_path = re.compile("/" + re.escape(bucket) + r"/org/[a-f0-9-]{36}/export/[a-f0-9-]{36}/[a-f0-9]{64}")
     class Handler(BaseHTTPRequestHandler):
+        # Serve the module graph over persistent connections like the real panel.
+        protocol_version = "HTTP/1.1"
+
         def log_message(self, *_args):
             pass  # Credentials, bodies and query strings never enter test logs.
 
@@ -571,7 +574,10 @@ def browser_checks(origin, dsn):
         assert account_key not in blocked.url and "account-key" not in blocked.url, "Key reached the URL"
         assert blocked.locator("#login-button").is_disabled(), "Native sign-in enabled without the module"
         blocked.close()
+        page.on("requestfailed", lambda r: errors.append(r.failure) if "/empresas/assets/" in r.url else None)
         page.goto(origin + "/empresas/")
+        assert not errors, errors
+        expect(page.locator("#login-button")).to_be_enabled()
         expect(page.locator("#login-view")).to_be_visible()
         page.locator("#account-key").fill("abv_invalid_" + secrets.token_hex(8))
         page.locator("#account-key").press("Enter")
@@ -593,11 +599,13 @@ def browser_checks(origin, dsn):
         assert company["secure"] and company["httpOnly"] and company["sameSite"] == "Strict" and company["path"] == "/"
         assert page.evaluate("localStorage.length + sessionStorage.length") == 0
         assert account_key not in page.locator("body").inner_text()
-        page.locator("#logout-button").click()
+        with page.expect_response(lambda response: response.url.endswith("/org-access/session/logout")) as signed_out:
+            page.locator("#logout-button").click()
+        assert signed_out.value.ok, "Logout was not acknowledged: " + str(signed_out.value.status)
         expect(page.locator("#login-view")).to_be_visible()
         refused = context.request.post(origin + "/v1/org-access/session/read", data={},
                     headers={"Origin": origin, "X-CSRF": csrf, "Cookie": company["name"] + "=" + company["value"]})
-        assert refused.status == 401, "Logged-out company cookie remained valid"
+        assert refused.status == 401, "Logged-out company cookie replay returned " + str(refused.status)
         assert refused.headers.get("cache-control") == "no-store"
         page.locator("#account-key").fill(account_key)
         page.locator("#login-button").click()
@@ -1904,7 +1912,7 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     capture_panel_response(page, "/maintenance/plans/save", lambda: field("save").click())
     expect(field("list")).to_contain_text("Vencendo")
     open_section(page, "maintenance")
-    field("list").locator("button").click()
+    field("list").locator("button").filter(has_text="Inspeção da frota").click()
     open_section(page, "maintenance")
     field("evaluation").fill("2026-09-21")
     open_section(page, "maintenance")
@@ -1917,7 +1925,7 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     capture_panel_response(page, "/maintenance/plans/save", lambda: field("run").click())
     expect(field("detail")).to_be_hidden()
     open_section(page, "maintenance")
-    field("list").locator("button").click()
+    field("list").locator("button").filter(has_text="Inspeção da frota").click()
     expect(field("detail")).to_contain_text("Projeção de vencimento em 22/09/2026")
     open_section(page, "maintenance")
     field("new-order").locator("summary").click()
@@ -2667,7 +2675,12 @@ def employee_checks(browser, origin, dsn):
 
     for action, result in [("confirm", "Confirmação registrada pelo servidor."), ("reject", "Recusa registrada pelo servidor.")]:
         name = add_employee(action)
+        if action == "confirm":
+            page.locator("#invitation-add").click()
+            page.get_by_label("Papel adicional e alcance").select_option("DRIVER:SELF")
         value = issue("ADMIN:ORG")
+        if action == "confirm":
+            assert {(v["role"], v["scope"]) for v in value["invitation"]["grants"]} == {("ADMIN", "ORG"), ("DRIVER", "SELF")}
         close_delivery()
         redeem(value)
         open_employee(name)
@@ -2699,6 +2712,33 @@ def employee_checks(browser, origin, dsn):
     redeem(invite, "ACTIVE")
     open_employee(driver)
     expect(page.locator("#employee-fields")).to_contain_text("Ativo")
+    page.locator("#employee-search").fill("sintetico")
+    page.locator("#employee-access-filter").select_option("ACTIVE")
+    jobs = capture_panel_response(page, "/employees/list", lambda: page.locator("#employee-load-jobs").click())
+    assert any(j["title"] == "Motorista sintético" and j["employees"] >= 1 for j in jobs["jobs"])
+    expect(page.locator("#employee-list")).to_contain_text(driver)
+    page.locator("#employee-job-summary button").filter(has_text="Motorista sintético").click()
+    expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
+    page.get_by_role("button", name="Abrir " + driver, exact=True).click()
+    page.get_by_role("button", name="Papéis e vínculo", exact=True).click()
+    expect(page.locator("#roles-heading")).to_contain_text(driver)
+    expect(page.locator("#roles-list")).to_contain_text("Motorista")
+    page.locator("#roles-guide summary").click()
+    page.locator("#roles-activity").fill("checklist")
+    expect(page.locator("#roles-guide ul")).to_contain_text("Executar checklist")
+    if os.environ.get("EMP_FLEET_SCREENSHOTS"):
+        page.locator("#roles-guide").evaluate("e => e.scrollIntoView({block:'center'})")
+        page.screenshot(path=Path(os.environ["EMP_FLEET_SCREENSHOTS"]) / "permissoes.png")
+    page.locator("#roles-filter").select_option("DRIVER")
+    capture_panel_response(page, "/roles/list", lambda: page.locator("#roles-load").click())
+    expect(page.locator("#roles-list")).to_contain_text("Motorista")
+    open_section(page, "employees")
+    page.get_by_role("button", name="Editar cadastro", exact=True).click()
+    expect(page.locator("#people-heading")).to_contain_text(driver)
+    open_section(page, "employees")
+    page.get_by_role("button", name="Limpar filtros", exact=True).click()
+    expect(page.locator("#employee-access")).to_have_attribute("aria-busy", "false")
+    print("PASS: combined job and access lookup, multi-role admission, employee links, role guide and filtering")
     open_section(page, "overview")
     page.locator("#overview-load").click()
     expect(page.locator("#overview-summary")).to_contain_text("Convites aceitos1")
@@ -2759,6 +2799,31 @@ def employee_checks(browser, origin, dsn):
     expect(page.locator("#vehicles-heading")).to_have_text("Caminhão sintético")
     expect(page.locator("#vehicles-bookings")).to_contain_text("Nenhuma reserva")
     page.go_back()
+    page.locator("#fleet-service-checklist").click()
+    expect(page.locator("#templates-match")).to_contain_text("Caminhão sintético")
+    expect(page.locator("#templates-asset")).to_have_value(asset)
+    open_section(page, "fleet")
+    page.locator("#fleet-service-oil").click()
+    expect(page.locator("#maintenance-asset")).to_have_value(asset)
+    expect(page.locator("#maintenance-name")).to_have_value("Troca de óleo")
+    expect(page.locator("#maintenance-km")).to_have_value("12345,678")
+    for key, text in {"baseline": "2026-09-10", "date": "2026-09-20", "baseKm": "11000",
+                      "distance": "5000", "leadKm": "500"}.items():
+        page.locator("#maintenance-" + key).fill(text)
+    expect(page.locator("#maintenance-forecast")).to_contain_text("3.654,322 km")
+    if os.environ.get("EMP_FLEET_SCREENSHOTS"):
+        size = page.viewport_size
+        page.set_viewport_size({"width": 1440, "height": 1590})
+        page.locator("#maintenance-new-plan").evaluate("e => e.scrollIntoView({block:'center'})")
+        page.screenshot(path=Path(os.environ["EMP_FLEET_SCREENSHOTS"]) / "oleo.png")
+        page.set_viewport_size(size)
+    capture_panel_response(page, "/maintenance/plans/save", lambda: page.locator("#maintenance-save").click())
+    expect(page.locator("#maintenance-list")).to_contain_text("Troca de óleo")
+    open_section(page, "fleet")
+    page.locator("#fleet-service-inspection").click()
+    expect(page.locator("#maintenance-name")).to_have_value("Revisão periódica")
+    open_section(page, "fleet")
+    print("PASS: departure checklist and oil plan use the selected vehicle and confirmed odometer")
     page.locator("#fleet-mission").click()
     expect(page.locator("#mission-vehicle")).to_have_value(asset)
     expect(page.locator("#mission-title")).to_be_focused()

@@ -123,6 +123,60 @@ Live operations show collection time, receipt age and quality. Polling
 follows [architecture](architecture.md) and a stale location is visibly
 stale. Navigation visibility never substitutes for API permission.
 
+With live access the panel refreshes immediately on opening or returning
+to the visible map. It reconciles the requested roster every 15 seconds.
+In between, it polls changes since the last revision every three seconds.
+While more pages remain, only a selected vehicle uses the faster read.
+The list view keeps the full cadence. Hidden tabs and hidden sections
+do not poll. A denial suspends automatic reads until explicit retry or a
+new context. Rate limits honor the server delay.
+The roster covers the requested pages of up to 100 trips each plus
+a selected trip that has just moved beyond them. Keeping that trip
+requires a successful individual live read. Counts
+describe those pages before filtering by vehicle, driver, unit or signal.
+A changed revision reloads the selected route only with track permission.
+Collection and upload delays remain visible. Expired positions disappear
+on the next successful read. A failed read clears private results.
+
+Operators can pan, zoom, frame a trip or return to the fleet. The list is
+usable without canvas. Gaps split the track. Dashed lines indicate reduced
+precision. A manager can pick a circle center, preview its radius, choose
+entry, exit and dwell events, and pause or resume a saved fence at its
+current revision. Editing a circle retains its recipients, activation
+state and unit. Alerts and crossings link only to trips already authorized
+in the roster. An older observation cannot reverse a newer fence state.
+Keyboard users can enter coordinates directly. Selecting a fence on
+the map shows its rules and offers a closer view. The
+optional GeoJSON reference overlay accepts WGS84 lines and polygons,
+including multipart features, up to 2 MiB, 1,000 shapes and 25,000 points.
+No tile or geocoding service receives positions. Reference data stays in
+memory and clears on failure, sign-out or a company change.
+
+The street layer automatically requests the [national archive](../../business-web/README.md#street-maps-for-company-operations)
+from the project origin. The street view shows named roads. Wider areas
+use three scales of major highways. Operators can load a regional file
+with buildings, parks and water, then switch back to the automatic map.
+A public coverage centre lets the manager place a first yard with no
+vehicle present. At most 16 cells are read per view, with eight cached
+in memory. Beyond coverage the map asks for a closer view. The operator
+can toggle the background, track and fences independently, expand the
+map and follow the selected vehicle without losing nearby vehicles.
+At national scale the renderer moves captions around visible vehicle
+markers and controls. If there is no room it leaves the name in the
+roster. A selected vehicle draws last at a shared stop. Labels never
+change the coordinates or the hit target.
+A location observation never becomes a street match or a predicted fix.
+
+The live icon moves on a new collection. Direction and speed come from
+a current, precise observation while the trip and recording are active.
+A replay hides live pins, highlights the recorded portion and advances
+one actual sample per step. Playback speed is independent of driving
+time. A slider selects an instant and the live control returns to the
+latest fix. Pauses, changes of precision, explicit gaps and intervals
+over 180 seconds split the line even before a summary is ready.
+A successful live list, fence list and replay are respectively bounded
+to 512 KiB, 2 MiB and 4 MiB. Error responses keep the 64 KiB ceiling.
+
 ## 6. Action and failure boundaries
 
 Server-dependent decisions, role changes, budget holds and voucher redemption

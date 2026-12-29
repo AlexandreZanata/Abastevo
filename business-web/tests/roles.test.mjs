@@ -182,3 +182,42 @@ test('An old organization can never repopulate the panel after switch, even if i
   assert.equal(calls.length, 1); assert.ok(calls[0].signal.aborted);
   assert.equal(c.state.member, null); assert.equal(c.state.authority.organization.id, uuid(99));
 });
+
+test('the employee shortcut rechecks the person and the current membership before loading assignments',async()=>{
+ const a=authority(['idn.employee.read','idn.membership.manage','auth.role.assign']);
+ const profile={...data,id:employee,display_name:'Equipe A',registration_number:'P1',access_state:'ACTIVE',state:'ACTIVE',home_unit_id:'',profile_revision:1,work_email:'',work_phone:'',job_title:'Base',membership_id:mid};
+ for(const wrong of [false,true]){
+  const f=client((tail)=>tail.startsWith('employees/')?profile:tail.startsWith('memberships/')&&wrong?{...member,employee_id:uuid(42)}:undefined,a);
+  await f.controller.fromEmployee({...a},employee);
+  assert.equal(f.calls.length,0);
+  await f.controller.fromEmployee(a,employee);
+  assert.deepEqual(f.calls[0].body,{include_membership:true});
+  assert.equal(f.calls.some(v=>v.tail==='roles/list'),!wrong);
+  assert.equal(f.controller.state.memberId,wrong?'':mid);
+ }
+ const denied=client(undefined,authority(['idn.employee.read']));
+ await denied.controller.fromEmployee(denied.controller.state.authority,employee);
+ assert.equal(denied.calls.length,0);
+});
+
+test('role filtering remains bound to the next cursor and invalid role keys never travel',async()=>{
+ const f=client(()=>page([role],'next'));
+ await f.controller.list(false,false,'DRIVER'); await f.controller.list(true);
+ assert.equal(f.calls.at(-1).body.role,'DRIVER');
+ await f.controller.list(false,false,'UNKNOWN');assert.equal(f.calls.length,2);
+});
+test('termination is an explicit offboarding choice, bound to the reviewed employee revision',async()=>{
+ const {controller:c,calls}=client((tail,body)=>tail.endsWith('/complete')?{...handover,operation_id:body.operation_id,reason,replayed:false,occurred_at:at,
+   notice_state:'PENDING_NOTIFICATION_CORE',state:'ENDED',end_reason:'OFFBOARDED',revision:4,handover_state:'PENDING_MANAGER',employee_revision:5,employee_state:'TERMINATED'}:undefined);
+ await c.open(mid);await c.preview();
+ await c.apply({action:'offboard',reason,flags:[handover.items[0].key],terminate:true});
+ assert.equal(calls.at(-1).body.terminate_employee,true);
+ assert.equal(c.state.member.state,'ENDED');
+ assert.match(c.state.message,/desligado/);
+});
+test('the activity guide labels every permission of the system catalog', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { PERMISSION_LABEL } = await load('rolehelp');
+  const catalog = readFileSync(new URL('../../contracts/testdata/enterprise/authorization-catalog-v10.psv', import.meta.url), 'utf8');
+  for (const line of catalog.trim().split('\n').slice(1)) assert.ok(PERMISSION_LABEL[line.split('|')[0]], line);
+});

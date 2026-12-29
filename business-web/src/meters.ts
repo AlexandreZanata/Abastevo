@@ -68,7 +68,7 @@ export function parseReading(raw: unknown, kind: Kind, queue = false) {
   return { ...source(v, kind), ...status(v), original: v.recorded_state, reason: v.reason, retroactive: v.retroactive,
     replacement: v.superseded_by, replaces: v.supersedes, previous, next };
 }
-function latest(raw: Json, asset: string, meter: Meter) {
+export function latest(raw: Json, asset: string, meter: Meter) {
   check(isDataMode(raw.data_mode) && raw.id === meter.id && raw.asset_id === asset && isUuid(raw.segment_id) &&
     known(KINDS, raw.kind) && raw.kind === meter.kind && raw.unit === units[raw.kind] && validReason(raw.label) &&
     instant(raw.installed_at) && (raw.removed_at === undefined || instant(raw.removed_at)) &&

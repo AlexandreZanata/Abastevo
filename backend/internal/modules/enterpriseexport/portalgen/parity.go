@@ -128,6 +128,33 @@ func (g *generator) parityLine(level, code string) *areaParity {
 	return line
 }
 
+// Only use the rows on this station's table. latestObservations has
+// already selected one valid BRL observation per product in this survey.
+func (g *generator) stationCalculator(rows []observationView) *moduleLink {
+	if g.opts.LandingURL == "" || g.opts.LandingURL != g.siteURL || g.latest == nil {
+		return nil
+	}
+	var ethanol, gasoline observationView
+	for _, row := range rows {
+		if row.Unit != "L" || row.Amount <= 0 || row.Amount > 30_000 {
+			continue
+		}
+		switch row.FuelCode {
+		case parityEthanol:
+			ethanol = row
+		case parityGasoline:
+			gasoline = row
+		}
+	}
+	if ethanol.CollectedISO == "" || ethanol.CollectedISO != gasoline.CollectedISO {
+		return nil
+	}
+	return &moduleLink{
+		Label: g.locales["pt-BR"].text("station.flexCalculator"),
+		Href:  fmt.Sprintf("/ferramentas/etanol-ou-gasolina/#posto=%d,%d,%s", ethanol.Amount, gasoline.Amount, ethanol.CollectedISO),
+	}
+}
+
 // parityModule links the ratio page from the two fuel hubs it compares.
 func (g *generator) parityModule(fuel string) linkModule {
 	if !g.hasParityPage() || (fuel != parityEthanol && fuel != parityGasoline) {

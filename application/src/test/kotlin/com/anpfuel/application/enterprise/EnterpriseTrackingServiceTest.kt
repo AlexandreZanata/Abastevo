@@ -97,6 +97,7 @@ internal class TrackingFixture {
             EnterpriseLocalRecord(attempt.partition, EnterpriseTrackingProducers.BOOK_RECORD_ID, next.canonicalBytes)
     }
     var storeFails = false
+    var storagePressure = false
     var bufferWrites = 0
     val store = object : EnterpriseTrackingStore {
         override suspend fun read(attempt: EnterpriseQueueAttempt): EnterpriseTrackingSnapshot {
@@ -108,7 +109,7 @@ internal class TrackingFixture {
             val buffers = p.records[EnterpriseTrackingProducers.BUFFER_RECORD_ID]?.let { TrackingBufferBook.decode(it.envelope) }
             val ids = (tracking?.sessions?.flatMap { it.operationIds } ?: emptyList()) + (trips?.trips?.flatMap { it.operationIds } ?: emptyList()) +
                 (buffers?.sessions?.flatMap { it.batchOperationIds } ?: emptyList())
-            return EnterpriseTrackingSnapshot(tracking, trips, ids.associateWith { p.entries.getValue(it) }, buffers)
+            return EnterpriseTrackingSnapshot(tracking, trips, ids.associateWith { p.entries.getValue(it) }, buffers, storagePressure)
         }
         override suspend fun updateBuffer(attempt: EnterpriseQueueAttempt, sessionId: String, change: (SessionBuffer?) -> SessionBuffer?): SessionBuffer? {
             attempt.assertCurrent()

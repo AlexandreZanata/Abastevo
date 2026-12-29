@@ -117,6 +117,12 @@ func TestAccountContextsThroughActualCompanyHTTP(t *testing.T) {
 			t.Fatal("fresh owner is missing a panel control", permission)
 		}
 	}
+	guide, ok := view["role_guide"].(map[string]any)
+	if !ok || len(guide) != 10 || guide["STATION_ADMIN"] != nil ||
+		!slices.Contains(guide["ADMIN"].(map[string]any)["assigned"].([]any), any("auth.role.assign")) ||
+		!slices.Contains(guide["DRIVER"].(map[string]any)["own"].([]any), any("trip.trip.start")) {
+		t.Fatal("manager needs the fleet catalog, with scope and own records distinguished")
+	}
 	// B-BR-EMP-846: the zone that decides the company's today, only on the read.
 	var zone string
 	if e := fx.f.Admin.QueryRow(t.Context(), `SELECT time_zone FROM organizations WHERE org_id=$1`, org).Scan(&zone); e != nil {
@@ -147,6 +153,9 @@ func TestAccountContextsThroughActualCompanyHTTP(t *testing.T) {
 		t.Fatal(e)
 	}
 	view = call("/v1/org-access/contexts/read", selected, 200, nil)
+	if _, ok := view["role_guide"]; ok {
+		t.Fatal("role guide after loss of fresh proof")
+	}
 	// A stale proof retains operational expense correction and current employee,
 	// document, plan, Data usage and fleet panels and the management,
 	// operations and agreement reads; no fresh-only control survives.

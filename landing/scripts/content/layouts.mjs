@@ -499,6 +499,9 @@ function calculator(site, locale, tool, entries, { headingTag, heading, current,
     value: calcSlug(entry),
     current: calcSlug(entry) === sourceSlug ? current : undefined,
   }));
+  const station = sourceSlug === 'etanol-ou-gasolina'
+    ? `\n                <p class="tool-sample" data-tool-station hidden>${esc(t(locale, 'chrome.sampleStation'))} <time></time>. ${esc(t(locale, 'chrome.sampleEdit'))}</p>`
+    : '';
   const sample = ['etanol-ou-gasolina', 'encher-o-tanque'].includes(sourceSlug)
     ? `\n                <p class="tool-sample" data-tool-sample hidden>${esc(t(locale, sourceSlug === 'encher-o-tanque' ? 'chrome.sampleDetour' : 'chrome.samplePrices'))} <time></time>. ${esc(t(locale, 'chrome.sampleEdit'))}</p>`
     : '';
@@ -518,7 +521,7 @@ function calculator(site, locale, tool, entries, { headingTag, heading, current,
                   <${headingTag} id="calculadora">${esc(heading)}</${headingTag}>
                   <button type="button" class="calc-clear" data-tool-clear hidden>${esc(t(locale, 'chrome.clear'))}</button>
                 </div>
-                <p class="tool-fallback" data-tool-fallback>${esc(t(locale, 'chrome.toolFallback'))}</p>${sample}
+                <p class="tool-fallback" data-tool-fallback>${esc(t(locale, 'chrome.toolFallback'))}</p>${sample}${station}
                 ${ROAD_SEARCH[sourceSlug]?.(locale) ?? ''}${sourceSlug === FREIGHT_TOOL ? freightForm(locale) : `<form class="tool-form" data-tool="${esc(sourceSlug)}" novalidate hidden inert>
                   ${TOOL_FORMS[sourceSlug].map((field) => toolField(field, locale, sourceSlug)).join('\n                  ')}
                 </form>`}

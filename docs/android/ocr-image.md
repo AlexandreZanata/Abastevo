@@ -13,10 +13,252 @@ brands need the word "gasolina". Bare diesel follows the existing S500 review
 convention. A nearby S10 or S500 suffix can qualify a split diesel heading. A
 conflicting price or unsupported specification requires manual choice.
 
+B-BR-PC02-GRADE / BUC-PC02-GRADE. On closely spaced rows, a separate
+S10 or S500 element already enclosed in its matching diesel caption below
+a gasoline row belongs to that diesel caption. Do not borrow the element
+to qualify gasoline. If the enclosing caption is absent, mismatched or
+overlapping the gasoline line, keep the existing ambiguity checks.
+
+B-BR-PC02-ETHANOL / BUC-PC02-ETHANOL. Withhold the ethanol suggestion
+when a stacked ETANOL / COMUM caption is followed by an aligned, isolated
+ADITIVADO beside a distinct unassigned price. Keep both amounts for
+manual choice. Never identify a product from that qualifier alone.
+
+The five-slot manual review limit must never hide a contradiction
+from reconciliation. Apply the limit after checking for conflicts.
+When a single reading overflows, retain the competing pair ahead of
+unrelated values and order other candidates by their location.
+
+Across readings, an overflowing review list prioritizes prices in
+explicit conflicts, then repeated observations, then values with a
+fuel caption. Use numeric order only to stabilize equal ranks in the
+manual list. No rank resolves a suggestion or changes any amount.
+
+B-BR-PC02-REREAD / BUC-PC02-REREAD. Before processing a new crop or reverting
+to the original, invalidate previous automatic rows, unassigned prices and
+the previous confirmation, including saved suggestions. If the reader fails,
+times out or the draft is restored mid-read, retain edits, removals and payment
+warnings. Only the current successful reading may add automatic prices. Require
+fresh confirmation for a conditional price after processing ends. Begin
+this transition before loading the original file. A missing file, an I/O
+error or a stale review URI cannot provide a new price or attachment.
+
 Misspelled fuel words ("Gcsoling", "podiuri") are restored before any geometry
 is read, against a closed vocabulary of board words. The accepted distance is
 calibrated on real readings so that ordinary words stay as they are. "Aditivado"
 agrees with etanol and diesel, so on its own it never becomes gasoline.
+
+B-BR-PC02-LABEL / BUC-PC02-LABEL. Preserve the price when a board font
+splits the fuel into letters or fragments. Reassemble only a complete known
+name, within a line or across adjacent unambiguous boxes on the same
+baseline. For a tilted word, the reported angles must agree. A digit or
+stroke resembling a letter may stand for that letter inside a complete
+word. Never rewrite amounts, join across a price, infer a fuel from an
+isolated letter, use price order or guess the grade from a truncated diesel
+specification. Conflicting fuel families stay manual. Keep the existing
+confirmation and payment rules.
+
+Complete spaced words include grade, brand and CNG names. Keep the same
+requirements for a brand to identify a product. Spacing in payment and
+promotion terms must retain the warning, and a label such as "T O T A L"
+must still exclude its amount. Never infer a product from a partial word.
+
+B-BR-PC02-WARNING / BUC-PC02-WARNING. A full-length payment or
+promotion word of at least eight letters with one alphabetic substitution
+still triggers the review warning. This tolerance cannot supply a product,
+edit a value or filter an amount. Do not approximate short codes, numbers,
+partial words or substrings. An alert in any reading survives reconciliation.
+
+B-BR-PC02-ELEMENTS / BUC-PC02-ELEMENTS. A price line duplicated by
+matching word and digit boxes contributes only one heading. A separate
+grade can overlap a bold diesel label slightly on the same baseline.
+Accept digits beside an attached D only when a distinct DIESEL COMUM
+caption below the icon confirms the row. Veto competing digits, an
+unrelated number, an uncertain grade or a payment condition. When an
+entire gasoline line includes an explicit additive or premium grade and
+a decimal price, match it against its own word boxes. Preserve all digits
+and never combine elements across rows. Check the price element for a
+raised thousandth before merging it into a caption.
+
+B-BR-PC02-CAPTION / BUC-PC02-CAPTION. For paired gasoline and additive
+words in a small caption, require the full length and recognizable parts
+of both names. A logo alone cannot establish a product. A weak fragment
+inside unrelated small print must not outrank a complete heading. Keep
+competing fuel names, incomplete captions and conflicting prices manual.
+
+B-BR-PC02-RETRY / BUC-PC02-RETRY. When two rows agree, let a repeated
+vertical stroke between price digits or a partially recovered set of
+unassigned prices select wider grayscale lettering and a higher-contrast
+crop. A vertical stroke never supplies a decimal separator. Keep the same
+four views, image bounds, conflict rules, payment warnings and confirmation.
+Agreement on S10 cannot close a board when both views also show an
+explicit common diesel caption with no assigned price. Use the remaining
+view budget without inferring a second grade from the first amount.
+
+If the generic reading disagrees on an uncertain display, require two
+further matching readings for that fuel. The two confirmed displays do
+not validate other prices on the same panel.
+
+Two well-formed lamp readings in a larger, partly unreadable LED stack
+can replace the first pass only if an independent crop confirms both
+fuel and price pairs. Keep uncertain rows under review. Reject overlapping
+panels, extra decimals, sold-out digits, ambiguous labels and unexplained
+plausible prices. Never count generic OCR of the same lamps as a second
+vote in that first view. Revisit uncertain displays with an inverted grayscale
+crop and wider lettering. When the crop loses a grade next to a common
+diesel caption, try wider color text and inverted grayscale. When the
+first two readings agree on the common caption but cannot separate two
+diesel offers, try the minimum RGB channel before widening the text or
+switching channels. This increases
+contrast between white lettering and a saturated background. Color
+selects no product or amount.
+
+B-BR-PC02-DETACHED / BUC-PC02-DETACHED. Read a separate full diesel grade
+above an additive caption with the same digit and letter substitutions as a
+grade on the fuel line. Preserve the trailing S when the recognizer joins
+it to DIESEL. Its digits must be adjacent. A truncated, longer or
+unsupported grade stays manual. When two views show a distinct explicit
+DIESEL COMUM or DIESEL S500 price alongside another bare diesel price,
+require a separate S10 reading that accounts for exactly the latter. A
+different price, a condition, a conflicting grade or a shared amount
+blocks this recovery. When S10 itself cannot be confirmed, all four
+readings must agree on both amounts and identify the same explicit common
+price. Only the common price can be offered. Keep the other value manual.
+
+If the first channel retry still cannot separate those same two
+diesel offers, use the red channel for the last view. A reading showing
+both the S10 price and the matching common price together corroborates
+the common caption only if that price is not attached to a bare heading.
+A price swap or disagreement must still block the recovery.
+
+A lone bare "Diesel" reading can lose its suffix. If two or more other
+readings identify S10 at exactly the same amount, keep the explicit grade.
+Never apply this exception to an explicit S500 or common label, two bare
+readings without independent grade evidence, or two fuel rows visible
+together. For two bare readings the sole exception requires both to show
+another explicit S500 heading with a zero display and both remaining
+readings to agree on S10 at exactly that amount. Separate letters and digits of
+an S10 or S500 specification must be adjacent on the same line. This
+includes a split inside the digits ("S50" beside "0"). A longer or
+truncated specification cannot supply a known grade. Thin, non-breaking
+and zero-width spaces inside a grade must not change the product. A single
+price under conflicting names remains unassigned even when the recognizer
+also returns the individual words of the line.
+
+B-BR-PC02-COLUMNS / BUC-PC02-COLUMNS. A centered heading directly over a
+price takes precedence over a distant neighboring heading only when both
+headings share the same sloping line. An angle alone cannot identify a row.
+Keep a price under its own row icon apart from the previous fuel even if
+the rest of the caption is illegible. When a premium caption and its last
+word have the same top edge, keep the full caption if it contains the word
+box and names the fuel. A detached qualifier alone cannot supply a product.
+A damaged gasoline heading can use its brand and common qualifier as
+supporting evidence. A damaged diesel
+grade never supplies the preceding row's price. Read a three-digit price
+joined to a diesel specification only when the line, the Diesel word box
+and the full grade-plus-digits box agree on content and position.
+
+B-BR-PC02-BOUNDED / BUC-PC02-BOUNDED. A fully numeric S-10 or S-500
+may retain its hyphen when the diesel caption, name and grade-plus-three-digit
+boxes agree. A trailing digit or telephone context cannot supply the price.
+Keep an isolated E next to a dashed number unassigned.
+
+When four views split evenly on a fuel, the only exception to withholding both
+is a repeated plausible one-digit-unit cents reading paired with its exact
+out-of-bounds leading-one duplicate. Require two actual observations of
+each, with no competing amount, uncertain heading or payment hint. Never
+edit digits or accept a single observation under this rule.
+
+B-BR-PC02-SMALL-GRADE / BUC-PC02-SMALL-GRADE. A small 510 directly
+under DIESEL, with a separate large decimal price beside both words,
+could be a misread specification. Use neither the digits as a second
+price nor the caption as proof of S10 or S500. Preserve the real amount
+for review and require independent grade evidence to resolve conflicts.
+
+B-BR-PC02-BRAND-CAPTION / BUC-PC02-BRAND-CAPTION. A full gasoline
+caption printed across the top edge of the DT Clean logo identifies
+additive gasoline. Require a single complete logo and a smaller
+gasoline caption on the same row. Do not classify the brand, a
+standalone icon or the word Original alone. Other nearby product
+or grade captions veto the qualification.
+
+B-BR-PC02-DIGIT-RETRY / BUC-PC02-DIGIT-RETRY. If two partial views
+agree on three or more pairs but repeat a malformed display in the same
+price column, use the remaining two views to re-read the pixels. Only
+a matching fuel caption and aligned displays can trigger this retry.
+Never substitute a decimal point for a digit or turn a letter into a number.
+
+B-BR-PC02-CHANNELS / BUC-PC02-CHANNELS. If the overview and crop
+agree on at least one pair and the same products but disagree on
+one amount, try a single color channel and an inverted, widened view
+only if the crop lost a plausible price to an implausible one or the
+readings disagree over a possible third decimal. When the crop already
+corrected an implausible amount, preserve the standard retry path.
+For a detached icon and dashed number, use stronger luminance contrast
+only if the two views disagree on the set of labels and leave an amount
+unassigned. Neither path supplies a price or label. Keep all four
+readings, all warnings and the same vote and ambiguity checks.
+
+A repeated letter in place of the units digit can also request two
+channels when three aligned prices agree. Retain a warning from either
+view. If no board can be framed even after camera detail, only try an
+enlarged overview when both empty results show the same broken display
+beside multiple fuel captions. Never relax amount validation.
+
+B-BR-PC02-SEGMENTS / BUC-PC02-SEGMENTS. A regular stack of three or
+more named rows can use its illuminated displays directly. Require aligned
+decimal marks, three complete seven-segment digits per accepted amount,
+consistent geometry, and clear agreement among competing fits. Exclude
+additional digits and ambiguous shapes. Never infer a value from row order,
+price history or neighboring prices. Read only small regions of the bounded
+upright image after a cheap layout check.
+
+In this layout the display supplies the digits and the text reader supplies
+the headings. Only replace numeric fragments inside the same display.
+Require at least three verified amounts and a one-to-one match to named
+products. An unreadable display stays manual. Keep all other text, payment
+warnings and conflicting offers. An explicit zero or a price with a third
+decimal must not be overwritten, even for a tiny raised last digit. If the panel cannot be verified, fall
+back to ordinary recognition. A verified panel is a single observation,
+never four copies of the same evidence.
+
+B-BR-PC02-CONTEXT / BUC-PC02-CONTEXT. If a crop leaves another complete
+fuel name outside the frame along the same column, use the final retry to
+look at the complete photo at compact scale. Keep the existing retry limit.
+Ignore isolated icons and unrelated advertising in a different column.
+
+B-BR-PC02-GLARE / BUC-PC02-GLARE. On small photos with a clipped fuel
+column, look for at least three aligned light price cards next to the names.
+Normalize local contrast only inside a card with three distinguishable cells.
+Never fill a missing stroke, generate a digit or enhance a low-contrast cell
+from another one. Keep the original whenever the geometry is uncertain or
+the working image exceeds one megapixel. The recognizer still reads the
+entire photo at compact scale in the same last attempt.
+
+When the initial reading withholds every row because of conflicting labels,
+try a larger, contrast-normalized crop before comparing the values. On a
+small board where the crop resolves some conflicts but the same price still
+has no name, spend the two remaining readings on a larger view and a wider
+rendering of compressed lettering. If a tilted crop failed to resolve
+any row, round the tilt to a tenth of a degree before the last retry so
+small differences in the reported slope use the same sampling grid.
+Stretch the middle tones after resampling the straightened region. These
+alternatives share the existing limit of four readings and the 2048-pixel
+bound. Never suggest a price without a matching fuel heading.
+
+When two readings agree on the named rows but repeatedly leave the same
+plausible amount without a fuel, use the remaining bounded views. A single
+stray number or an amount already assigned does not request extra work.
+When the third view still shows this amount, the default last crop favors
+the much smaller fuel lettering unless an earlier crop cut off a heading. Keep the same image bounds and never take more than
+four board readings.
+
+B-BR-PC02-ICONS / BUC-PC02-ICONS. A board with a column of E, G and D
+symbols and a matching column of distinct amounts may identify one ethanol
+row. Require all three symbols, a single E and one aligned price per
+symbol. A zero display can mark a sold-out neighboring row, but can never
+supply a price. A competing label, overlapping rows or a second price makes
+the pattern inconclusive. G and D never specify a grade on their own.
 
 Board parsing preserves two or three decimal places, including a separated
 decimal mark and a per-litre suffix. A raised third digit survives as a
@@ -45,6 +287,34 @@ with the Play Services model installed for generated plain, rotated,
 low-light, glare and non-price scenes. Its instrumentation status reports
 correct fuels, spurious rows, spurious unassigned amounts and elapsed
 recognition time per scene. It excludes JPEG generation and model setup.
+
+Run `FuelLabelTypefaceDeviceTest` on an Android device with the Latin
+recognition model available. The test draws six system typefaces at
+four letter spacings and reads five rows per scene. All 120 pairs must
+match the expected grade and price in thousandths of a real.
+Unexpected prices and products fail the test. The test uses no private
+fixtures. Like the other model-dependent tests, it runs separately
+from the offline CI emulator, which has no Play Services model.
+
+```sh
+./gradlew :data:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.anpfuel.data.ocr.FuelLabelTypefaceDeviceTest
+```
+
+B-BR-PC02-REGRESSION / BUC-PC02-REGRESSION. Run
+`python3 scripts/score-ocr.py MANIFEST CANDIDATE --baseline PREVIOUS --output PRIVATE_REPORT`
+on matching private device exports. Both runs must identify every input by
+its manifest digest. The comparison fails if any image loses a correct
+product and price pair or an existing payment warning, or gains an unlisted
+pair. A gain on one photo cannot offset a loss on another. Set
+`--minimum-exact` and `--maximum-wrong` for aggregate thresholds. Keep the
+manifest, exports and reports outside version control.
+
+`FuelBoardLabelTest` is the deterministic regression suite for word
+fragments, letter spacing, tilted boxes, conflicting headings and
+payment warnings. The companion `FuelBoardTypographyMatrixTest` varies
+angle, size, spacing and price independently. Both run in the ordinary
+domain tests without a device.
 
 Dependency review (2026-10-07): final Latin recognizer is the on-device
 Play-Services `com.google.android.gms:play-services-mlkit-text-recognition:19.0.1`.
@@ -124,3 +394,60 @@ Final genuine POCO run: 12/12 images processed, 21/40 supported exact rows,
 Precision 21/22 (95.45%), recall 21/40 (52.5%); p50 331.5ms, p95/cold 769ms.
 All other offered rows matched the manual smoke labels. This challenge corpus
 makes crop, omission and human correction essential; no broad accuracy claim.
+
+
+## Reproducible synthetic boards
+
+B-BR-PC02-CORPUS / BUC-PC02-CORPUS. Evaluate name, grade and exact amount
+together on generated Android JPEGs. Fix cases before recognition and
+preserve every result, including misses, spurious suggestions, negative
+controls and missed payment hints. Keep generated results separate from
+real photos. Neither dataset authorizes automatic submission.
+
+The test-only generator and its versioned catalog specify each case before
+drawing. Case IDs select 20 font/layout combinations, five rows in all
+120 orders per combination, varied price strings, illumination, tilt and
+JPEG quality. Another 240 controls have prices without fuel offers.
+The catalog digest is stable. Font rasterization and JPEG bytes can vary
+between Android builds, so record the actual pixel input digest separately.
+
+The [v1 catalog](../../scripts/ocr-boards-v1.tsv) has no header. Each UTF-8
+line contains the numeric ID, level, font and layout, width, height, JPEG
+quality, payment hint and five tab-separated cells. Each cell encodes
+`product:caption:milli-BRL`. A dash denotes an absent hint or a non-offer.
+Check the SHA-256 over all LF-terminated lines in ID order. Changing the
+labels or case generator requires a new catalog revision.
+
+Run on a disposable test device with the Latin model installed. Install the
+data module's debug test APK and invoke the runner directly to retain its
+output between extraction and teardown. Select one device with
+`ANDROID_SERIAL`. The following example collects 22 non-overlapping shards
+in a new local directory. Commands assume Bash.
+
+```bash
+set -euo pipefail
+./gradlew :data:assembleDebugAndroidTest
+adb install -r -t data/build/outputs/apk/androidTest/debug/data-debug-androidTest.apk
+results=$(mktemp -d)
+pkg=com.anpfuel.data.test
+for ((start=0; start<2640; start+=120)); do
+    adb shell am instrument -w -r \
+        -e class com.anpfuel.data.local.ocr.SyntheticBoardCorpusDeviceTest \
+        -e measureBoards true -e firstBoard "$start" -e endBoard "$((start+120))" \
+        "$pkg/androidx.test.runner.AndroidJUnitRunner" > "$results/$start.log"
+    grep -q '^INSTRUMENTATION_STATUS_CODE: 0' "$results/$start.log"
+    grep -q '^INSTRUMENTATION_CODE: -1' "$results/$start.log"
+    adb exec-out run-as "$pkg" cat files/synthetic-board-results.jsonl > "$results/$start.jsonl"
+done
+python3 scripts/score-synthetic-boards.py "$results"/*.jsonl \
+    --minimum-exact 11760 --maximum-wrong 120 --maximum-missed-warnings 8
+```
+
+The scorer requires all 2,640 unique IDs and JPEG hashes. This validation
+target requires 98% of 12,000 expected pairs, at most 120 unlisted pairs,
+at least 392 of 400 payment hints, and zero suggestions on negative images.
+`clean` counts exact row sets with the expected payment flag. Report
+`unresolved`, extra warnings and durations above the 15-second UI budget
+separately. These are engine measurements. Verify production model loading,
+camera capture and the confirmation flow on the intended devices before
+relying on the measurements for release.

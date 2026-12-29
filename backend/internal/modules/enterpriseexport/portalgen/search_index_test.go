@@ -148,6 +148,16 @@ func TestSearchIndexChecksRefuseTampering(t *testing.T) {
 			}
 			files["dados/busca/"+release+"/p/todos.json"] = FileDigest{}
 		},
+		"gasoline history on ethanol": func(t *testing.T, base string, _ map[string]FileDigest, _ string) {
+			path := filepath.Join(base, "precos", "ETHANOL.json")
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(strings.Replace(string(raw), `"i":"`, `"lowWeeks":0,"i":"`, 1)), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		},
 		"price row without station id": func(t *testing.T, base string, _ map[string]FileDigest, _ string) {
 			path := filepath.Join(base, "precos", "ETHANOL.json")
 			raw, _ := os.ReadFile(path)

@@ -1,6 +1,7 @@
 import { ApiError, type CompanyTransport } from './api.js';
-import { FleetApi, type Asset } from './fleet.js';
-import { isDataMode, isUuid, record } from './model.js';
+import { FleetApi, type Asset, type Meter } from './fleet.js';
+import { latest } from './meters.js';
+import { type Authority, isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, day, known, positive } from './reviewqueue.js';
 import { supplierNames, type SupplierName } from './suppliers.js';
@@ -102,7 +103,9 @@ function parseOrder(raw: unknown) {
 }
 type Order = ReturnType<typeof parseOrder>;
 type Plan = ReturnType<typeof parsePlan>;
+export type Service = 'oil' | 'inspection' | 'orders';
 interface State {
+  focus?: { asset: string; service: Service; odometer?: { km: string; at: string } };
   suppliers: SupplierName[]; vehicles: Asset[]; cursor: string; tab: Tab | ''; plans: Plan[]; orders: Order[];
 }
 const route = (tab: Tab) => 'maintenance/' + ({ plans: 'plans/', orders: 'work-orders/', review: 'work-orders/review/' })[tab];
@@ -123,6 +126,27 @@ export class Maintenance extends CompanyPanel<State> {
     }
     return super.refused(error);
   }
+  async fromFleet(owner: Authority, asset: string, service: Service, meter?: Meter) {
+    const tab = service === 'orders' ? 'orders' : 'plans';
+    if (this.locked || !this.active || this.state.authority !== owner || !isUuid(asset) ||
+      !this.has('fleet.asset.read') || !this.has(TABS[tab])) return;
+    await this.run(async (base, signal) => {
+      const vehicle = await new FleetApi(this.api).detail(owner.organization.id, asset, signal);
+      check(vehicle.state === 'ACTIVE' && (service !== 'oil' || vehicle.kind !== 'IMPLEMENT'));
+      const records = await this.#read(base, tab, signal);
+      let odometer;
+      if (tab === 'plans' && meter?.kind === 'ODOMETER' && isUuid(meter.id) && !meter.removed_at) {
+        const raw = await this.api.privatePost(base + 'fleet/assets/' + asset + '/meters/' + meter.id + '/latest', {}, signal);
+        const detail = latest(raw, asset, meter);
+        if (!detail.removed && detail.current) {
+          const value = detail.current.value.padStart(4, '0');
+          odometer = { km: value.slice(0, -3) + ',' + value.slice(-3), at: detail.current.at };
+        }
+      }
+      return { ...records, ...await this.#suppliers(signal), vehicles: [vehicle], cursor: '', focus: { asset, service, odometer },
+        message: 'Veículo confirmado. Confira o histórico antes de criar outro registro.' };
+    });
+  }
   async vehicles(append = false) {
     const { vehicles, cursor, authority } = this.state;
     if (this.locked || !authority || !this.has('fleet.asset.read') || append && !cursor) return;
@@ -130,7 +154,7 @@ export class Maintenance extends CompanyPanel<State> {
       const page = await new FleetApi(this.api).assets(authority.organization.id, 'ACTIVE', append ? cursor : '', signal);
       const items = [...(append ? vehicles : []), ...page.items];
       check(new Set(items.map(v => v.id)).size === items.length);
-      return { ...(!append && await this.#suppliers(signal)), vehicles: items, cursor: page.nextCursor, message: items.length ? 'Frota ativa consultada.' : 'Não há veículos ativos acessíveis.' };
+      return { ...(!append && await this.#suppliers(signal)), vehicles: items, focus: undefined, cursor: page.nextCursor, message: items.length ? 'Frota ativa consultada.' : 'Não há veículos ativos acessíveis.' };
     });
   }
   // Names only help to choose and to read. An order can be opened without them.
@@ -157,7 +181,7 @@ export class Maintenance extends CompanyPanel<State> {
     if (this.locked || !known(TABS, tab) || !this.has(TABS[tab])) return;
     await this.run(async (base, signal) => {
       const patch = { ...await this.#read(base, tab, signal), ...(tab !== 'plans' && await this.#suppliers(signal)) };
-      return { ...patch, message: patch.plans.length || patch.orders.length ? 'Dados confirmados pelo servidor.' : 'Nenhum registro encontrado.' };
+      return { ...patch, focus: undefined, message: patch.plans.length || patch.orders.length ? 'Dados confirmados pelo servidor.' : 'Nenhum registro encontrado.' };
     });
   }
   #canCreate(tab: 'plans' | 'orders', asset: string) {

@@ -49,10 +49,13 @@ export function mountSections(doc: Document, browser: Window) {
     link.dataset.find = FIND[id] ?? '';
     if (QUICK.includes(id)) link.dataset.quick = String(QUICK.indexOf(id) + 1);
     name.textContent = title.textContent;
+    // The current row echoes the group's decorative icon in its indent.
+    const group = place(id), icon = group.querySelector('summary > .portal-icon');
+    if (icon) link.append(icon.cloneNode(true));
     link.append(name);
     link.hidden = true;
     link.onclick = event => { event.preventDefault(); show(id); };
-    place(id).append(link);
+    group.append(link);
     // The section is the page, so its title is the title of the page.
     title.setAttribute('aria-level', '1');
     title.tabIndex = -1;

@@ -388,6 +388,7 @@ internal fun ChecklistHomePanel(
     onOpenRun: (assetId: String, checklistContext: ChecklistContext) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    initialAssetId: String? = null,
 ) {
     var mode by remember { mutableStateOf<HomeMode>(HomeMode.Picker) }
     LaunchedEffect(assets.context?.partition, assets.epoch) { mode = HomeMode.Picker }
@@ -397,7 +398,8 @@ internal fun ChecklistHomePanel(
                 val asset = assets.snapshot?.assets?.firstOrNull { it.asset.id == id }?.asset
                 if (asset != null) mode = HomeMode.Moment(id, listOf(asset.name, asset.fleetNumber, asset.plate).filter { it.isNotBlank() }.joinToString(" · "))
             },
-            onCancel = onBack, modifier = modifier.testTag("enterprise-checklist-picker"))
+            onCancel = onBack, modifier = modifier.testTag("enterprise-checklist-picker"),
+            accepts = { initialAssetId == null || it.id == initialAssetId })
         is HomeMode.Moment -> Column(modifier.testTag("enterprise-checklist-moment").padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.enterprise_checklists_choose_context), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             Text(stringResource(R.string.enterprise_checklists_vehicle, current.label))

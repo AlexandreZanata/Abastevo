@@ -83,6 +83,7 @@ type searchPriceShard struct {
 }
 
 type searchPriceRow struct {
+	LowWeeks         *int   `json:"lowWeeks,omitempty"`
 	ID               string `json:"i"`
 	LegalName        string `json:"ln,omitempty"`
 	Name             string `json:"n"`
@@ -253,7 +254,7 @@ func marshalIndexFile(path string, value any) (indexFile, error) {
 
 // buildSearchIndexes emits the v2 search files for one release. Fiscal rows
 // are included only when official records exist and stations may be linked.
-func buildSearchIndexes(snapshot enterpriseexport.Snapshot, observations []observation, fiscal []searchFiscalRow, release string) ([]indexFile, searchIndex, error) {
+func buildSearchIndexes(snapshot enterpriseexport.Snapshot, observations []observation, fiscal []searchFiscalRow, release string, frequencies map[string]*gasolineFrequency) ([]indexFile, searchIndex, error) {
 	prices := map[string]map[string]int64{}
 	for _, item := range observations {
 		if prices[item.station.StationID] == nil {
@@ -330,8 +331,13 @@ func buildSearchIndexes(snapshot enterpriseexport.Snapshot, observations []obser
 	units := map[string]string{}
 	for _, item := range observations {
 		station := item.station
+		var lowWeeks *int
+		if f := frequencies[station.StationID]; item.price.FuelProduct == parityGasoline && item.price.Unit == "L" && f.matches(item.price.AmountMilliBRL) {
+			lowWeeks = &f.Count
+		}
 		byFuel[item.price.FuelProduct] = append(byFuel[item.price.FuelProduct], searchPriceRow{
-			ID: station.StationID, Name: station.DisplayName, LegalName: stationLegalName(station), CNPJ: normalizeCNPJValue(station.CNPJ),
+			LowWeeks: lowWeeks,
+			ID:       station.StationID, Name: station.DisplayName, LegalName: stationLegalName(station), CNPJ: normalizeCNPJValue(station.CNPJ),
 			Municipality: station.MunicipalityCode, UF: station.State,
 			MunicipalityName: municipalityLabel(station.MunicipalityCode, station.Address["municipio"]),
 			Milli:            item.price.AmountMilliBRL, CollectedOn: item.price.CollectedOn,
@@ -393,7 +399,7 @@ func buildSearchIndexes(snapshot enterpriseexport.Snapshot, observations []obser
 
 // GeneratorRevision names the generator's output contract; bump it when
 // pure Go changes alter the emitted files without touching templates/assets.
-const GeneratorRevision = "2026-12-25-listed-stations"
+const GeneratorRevision = "2026-12-28-gasoline-frequency"
 
 // allTemplates is the one template source, both parsed and hashed.
 func allTemplates() string {

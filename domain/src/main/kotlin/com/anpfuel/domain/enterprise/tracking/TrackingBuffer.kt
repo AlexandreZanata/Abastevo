@@ -305,6 +305,20 @@ class TrackingBufferBook private constructor(val membershipId: String, val enrol
 
 /** Sealing pending fixes into batch envelopes (B-BR-EMP-504): ≤ 200 fixes and ≤ 8 KiB, never across a gap or a boot. */
 object TrackingBatching {
+    // The ordinary signed intake meters operations per organization, account and device. Keep moving fixes together.
+    private const val LIVE_MILLIS = 30_000L
+
+    /** Only for a report already recorded durably. Never promote an old inbox item, a heartbeat or an economy fix. */
+    fun liveDue(observation: TrackingObservation, precision: LocationPermission?, economy: Boolean, nowElapsed: Long,
+        lastSentElapsed: Long?): Boolean {
+        if (precision != LocationPermission.PRECISE || economy ||
+            nowElapsed - observation.elapsedMillis !in 0..TrackingSamplingPolicy.MAX_AGE_MILLIS) return false
+        if (lastSentElapsed == null) return true
+        val speed = observation.speedMetresPerSecond ?: return false
+        return speed.isFinite() && speed * 100 >= TrackingSamplingPolicy.MOVING_CM_PER_SECOND &&
+            nowElapsed - lastSentElapsed >= LIVE_MILLIS
+    }
+
     /** The oldest pending fixes that one batch may carry: a continuous run that does not cross a closed gap's start. */
     fun nextRun(buffer: SessionBuffer): List<BufferedFix> {
         val pending = buffer.pending

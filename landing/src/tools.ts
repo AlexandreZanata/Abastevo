@@ -33,6 +33,7 @@ export interface ResultView {
   note?: string;
   rows: [string, string][];
   highlight?: [string, string];
+  drivePreview?: string;
 }
 
 export type ToolOutcome =
@@ -94,8 +95,11 @@ const PT_BR_MESSAGES: Record<string, Record<string, string>> = {
     viewThresholdOwn: '{percent} (seu carro)',
     viewThresholdRule: '{percent} (regra geral)',
     viewMaxPrice: 'Etanol compensa até',
-    viewKmEthanol: 'Km com etanol',
-    viewKmGasoline: 'Km com gasolina',
+    viewKmEthanol: 'Etanol em 100 km',
+    drivePreview: '{fuel} · {gap} a menos em 100 km',
+    sensitivity: 'Uma variação de 1% no rendimento do etanol pode inverter o custo por km.',
+    viewDifference: 'Diferença em 100 km',
+    viewKmGasoline: 'Gasolina em 100 km',
     missingConsumption: 'Para usar o consumo do seu carro, preencha os dois consumos (gasolina e etanol) ou deixe ambos em branco.',
     ethanolCheaper: 'Resultado: o etanol tende a sair mais barato por quilômetro rodado.',
     gasolineCheaper: 'Resultado: a gasolina tende a sair mais barata por quilômetro rodado.',
@@ -346,7 +350,9 @@ export function compareEthanolGasoline(input: {
   const threshold = ownConsumption ? (input.kmPerLiterEthanol as number) / (input.kmPerLiterGasoline as number) : DEFAULT_PARITY;
   const ratio = ethanol / gasoline;
   const diff = ratio - threshold;
-  const choice = Math.abs(diff) < TIE_TOLERANCE ? 'empate' : diff < 0 ? 'etanol' : 'gasolina';
+  // Decimal inputs at exactly half a percentage point can land a few
+  // binary digits inside the open interval.
+  const choice = Math.abs(diff) < TIE_TOLERANCE - 1e-12 ? 'empate' : diff < 0 ? 'etanol' : 'gasolina';
   return {
     ratio,
     threshold,
@@ -497,7 +503,21 @@ export const TOOL_SPECS: Record<string, ToolSpec> = {
         highlight: [ctx.t('viewMaxPrice'), ctx.brl(r.maxEthanolPrice, 3)],
       };
       if (r.costPerKmEthanol !== null && r.costPerKmGasoline !== null) {
-        view.rows.push([ctx.t('viewKmEthanol'), ctx.brl(r.costPerKmEthanol, 3)], [ctx.t('viewKmGasoline'), ctx.brl(r.costPerKmGasoline, 3)]);
+        const ethanol = 100 * r.costPerKmEthanol;
+        const gasoline = 100 * r.costPerKmGasoline;
+        const gap = ctx.brl(Math.abs(ethanol - gasoline));
+        view.drivePreview = r.choice === 'empate' ? view.value : ctx.t('drivePreview', { fuel: view.value, gap });
+        // With gasoline fixed, a 1% change in ethanol km/l changes the
+        // break-even cost ratio by 1%. This is a scenario, not an error bar.
+        if (r.choice !== 'empate' && Math.abs(ethanol / gasoline - 1) < 0.01 - 1e-12) {
+          view.note = verdict + ' ' + ctx.t('sensitivity');
+          lines.push(ctx.t('sensitivity'));
+        }
+        view.rows.push(
+          [ctx.t('viewKmEthanol'), ctx.brl(ethanol)],
+          [ctx.t('viewKmGasoline'), ctx.brl(gasoline)],
+          [ctx.t('viewDifference'), gap],
+        );
       }
       return { ok: true, lines, view };
     },
@@ -706,7 +726,22 @@ interface FieldElement {
   focus?(): void;
 }
 
+// A mixed drive can have a repeating decimal. Keep its precision only
+// while the corresponding display value is still owned by the picker.
+const vehicleEconomy = new WeakMap<FieldElement, { display: string; exact: string }>();
+
+export function setVehicleEconomy(field: FieldElement, kmPerLitre: number, places: number, decimal: string): void {
+  field.value = formatNumber(kmPerLitre, places, decimal);
+  vehicleEconomy.set(field, { display: field.value, exact: String(kmPerLitre).replace('.', decimal) });
+}
+
+export function forgetVehicleEconomy(field: FieldElement): void {
+  vehicleEconomy.delete(field);
+}
+
 function fieldValue(el: FieldElement): string {
+  const value = vehicleEconomy.get(el);
+  if (value && value.display === el.value) return value.exact;
   return el.type === 'checkbox' ? (el.checked ? 'on' : '') : el.value;
 }
 
@@ -814,8 +849,8 @@ export function readToolI18n(doc: Document): ToolLocale | null {
 // Public sample prices arrive in the fragment, never in a server request.
 // Treat them as editable suggestions, not as verified or live prices.
 function sampleFromLink(hash: string, decimal: string, detour: boolean) {
-  const match = /^#(medias|desvio)=([1-9]\d{0,4}),([1-9]\d{0,4}),(\d{4}-\d\d-\d\d)$/.exec(hash);
-  if (!match || match[1] !== (detour ? 'desvio' : 'medias')) return null;
+  const match = /^#(medias|posto|desvio)=([1-9]\d{0,4}),([1-9]\d{0,4}),(\d{4}-\d\d-\d\d)$/.exec(hash);
+  if (!match || (match[1] === 'desvio') !== detour) return null;
   const [, , first, second, day] = match;
   const date = new Date(day + 'T00:00:00Z');
   if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day ||
@@ -823,7 +858,7 @@ function sampleFromLink(hash: string, decimal: string, detour: boolean) {
       (detour && Number(first) <= Number(second))) return null;
   const a = formatNumber(Number(first) / 1000, 3, decimal);
   const b = formatNumber(Number(second) / 1000, 3, decimal);
-  return { day, prices: detour ? { preco: a, alternativo: b } : { etanol: a, gasolina: b } };
+  return { day, station: match[1] === 'posto', prices: detour ? { preco: a, alternativo: b } : { etanol: a, gasolina: b } };
 }
 
 export function setupTools(doc: Document, search: string, hash = ''): void {
@@ -837,24 +872,24 @@ export function setupTools(doc: Document, search: string, hash = ''): void {
     const prefill = readPrefill(search, spec);
     const detour = spec.id === 'encher-o-tanque';
     const touched = new Set<string>();
+    const preview = panel.querySelector<HTMLElement>('[data-drive-preview]');
     const update = (showAll = false): void => {
-      renderOutcome(form, result, spec, showAll, locale, touched);
+      const outcome = renderOutcome(form, result, spec, showAll, locale, touched);
+      if (preview) preview.textContent = outcome.ok ? outcome.view.drivePreview ?? '' : '';
     };
-    const note = panel.querySelector<HTMLElement>('[data-tool-sample]');
-    if ((detour || spec.id === 'etanol-ou-gasolina') && Object.keys(prefill).length === 0) {
-      const sample = sampleFromLink(hash, decimal, detour);
-      const time = note?.querySelector<HTMLTimeElement>('time');
-      if (sample && note && time) {
+    const sample = (detour || spec.id === 'etanol-ou-gasolina') && Object.keys(prefill).length === 0
+      ? sampleFromLink(hash, decimal, detour) : null;
+    const note = panel.querySelector<HTMLElement>(sample?.station ? '[data-tool-station]' : '[data-tool-sample]');
+    if (sample && note) {
+      const time = note.querySelector<HTMLTimeElement>('time');
+      if (time) {
         if (detour) Object.assign(prefill, { capacidade: '50', nivel: '0' });
         Object.assign(prefill, sample.prices);
         time.dateTime = sample.day;
         time.textContent = locale?.decimal === '.' ? sample.day : sample.day.split('-').reverse().join('/');
         note.hidden = false;
         form.addEventListener('input', (event) => {
-          const field = event.target;
-          if (Object.keys(sample.prices).some(name => field === form.elements.namedItem(name))) {
-            note.hidden = true;
-          }
+          if (Object.keys(sample.prices).some(name => event.target === form.elements.namedItem(name))) note.hidden = true;
         });
       }
     }

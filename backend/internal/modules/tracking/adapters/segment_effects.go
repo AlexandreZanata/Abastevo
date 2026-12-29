@@ -46,6 +46,19 @@ func touchLiveSessionTx(ctx context.Context, q syncapp.DBTX, scope kernel.OrgSco
 	return nil
 }
 
+// ProjectVehicleGPSTx is called only inside an authorized connector transaction
+// holding the trip lock. It never inserts or rewrites a phone track segment.
+func (s *Store) ProjectVehicleGPSTx(ctx context.Context, tx syncapp.DBTX, scope kernel.OrgScope, trip, session, operation string, fixes []app.StoredFix) error {
+	q, err := s.port(ctx, tx, scope)
+	if err != nil {
+		return err
+	}
+	if len(fixes) == 0 || len(fixes) > app.MaxFixes {
+		return app.ErrMalformed
+	}
+	return projectSegmentLiveAndAlertsTx(ctx, q, scope, trip, session, operation, "VEHICLE_GPS", fixes)
+}
+
 func projectSegmentLiveAndAlertsTx(ctx context.Context, q syncapp.DBTX, scope kernel.OrgScope, tripID, sessionID, operationID, source string, fixes []app.StoredFix) error {
 	ok, err := hasLiveSchemaTx(ctx, q)
 	if err != nil || !ok {
@@ -174,7 +187,20 @@ func evaluateSessionGeofencesTx(ctx context.Context, q syncapp.DBTX, org, tripID
 		default:
 			return storeError(err)
 		}
-		events, nextState := domain.EvaluateGeofence(fr.spec, tripID, sessionID, st, trackFixes, dbNow)
+		// Phone uploads and signed vehicle batches can arrive in either order.
+		// Compare at database precision. A delayed sample cannot undo a newer
+		// crossing, restart dwell time or manufacture a duplicate alert.
+		pending := trackFixes
+		if prevLastFixAt != nil {
+			first := sort.Search(len(trackFixes), func(i int) bool {
+				return trackFixes[i].At.Truncate(time.Microsecond).After(*prevLastFixAt)
+			})
+			pending = trackFixes[first:]
+			if len(pending) == 0 {
+				continue
+			}
+		}
+		events, nextState := domain.EvaluateGeofence(fr.spec, tripID, sessionID, st, pending, dbNow)
 		for _, ev := range events {
 			evID, idErr := jobs.NewUUIDv4()
 			if idErr != nil {

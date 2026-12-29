@@ -48,6 +48,7 @@ Each follows the same twelve sections ([00-conventions](conventions.md) §4).
 | Empresas | [Tracking, routes and navigation](modules/gps-navigation.md) | GPS, ROUTE | [EP07](backlog/ep07-gps-navigation.md) |
 | Empresas | [Fuelings and consumption](modules/fuelings.md) | FUEL | [EP08](backlog/ep08-fuelings.md) |
 | Empresas | [Documents](modules/documents.md) | DOC | [EP09](backlog/ep09-documents.md) |
+| Empresas | [Fiscal issuance proposal](modules/fiscal-issuance.md) · [2027–2030 rules](fiscal/regulatory-calendar.md) · [official interfaces](fiscal/official-sources.md) · [agent guide](fiscal/implementation.md) | FIS | Outside F0–F8, pending CX-13 |
 | Empresas | [Expenses, approvals, budgets, finance](modules/expenses-finance.md) | EXP, APPR, BUDG, FIN | [EP10](backlog/ep10-expenses-finance.md) |
 | Empresas | [Maintenance and checklists](modules/maintenance.md) | MAINT, CHECK | [EP11](backlog/ep11-maintenance.md) |
 | Empresas | [Internal fuel stock](modules/fuel-stock.md) | STOCK | [EP12](backlog/ep12-fuel-stock.md) |

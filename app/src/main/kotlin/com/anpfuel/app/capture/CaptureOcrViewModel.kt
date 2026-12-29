@@ -594,7 +594,9 @@ class CaptureOcrViewModel @Inject constructor(
     fun rememberPendingUri(uri: String?) { savedState["pendingUri"] = uri }
     fun pendingUri(): String? = savedState["pendingUri"]
     fun rememberReviewUri(uri: String?) { savedState["reviewUri"] = uri; _reviewUri.value = uri }
-    fun confirmDefaultPrice(confirmed: Boolean) { _defaultPriceConfirmed.value = confirmed }
+    fun confirmDefaultPrice(confirmed: Boolean) {
+        _defaultPriceConfirmed.value = confirmed && !_processing.value
+    }
 
     /**
      * Server-issued receipt camera window with issuance leeway: phones
@@ -951,20 +953,42 @@ class CaptureOcrViewModel @Inject constructor(
             originalCapturedAtMillis = System.currentTimeMillis()
             savedState["capturedAt"] = originalCapturedAtMillis
         }
-        processPhoto(bytes, mime)
+        processPhoto(mime) { bytes }
     }
 
     /** A contributor crop: recognition and the prepared photo follow it; the shown frame stays on the original. */
-    fun replacePhoto(bytes: ByteArray, mime: String) = processPhoto(bytes, mime, original = false)
+    fun replacePhoto(bytes: ByteArray, mime: String) = processPhoto(mime, original = false) { bytes }
 
     /** Reads the uncropped capture again and re-centres the review on the board found in it. */
-    fun reanalyzeOriginal(bytes: ByteArray, mime: String) = processPhoto(bytes, mime, original = true)
+    fun reanalyzeOriginal(bytes: ByteArray, mime: String) = processPhoto(mime) { bytes }
 
-    private fun processPhoto(bytes: ByteArray, mime: String, original: Boolean = true) {
+    /** Lock the review before opening the private file, including when the file has expired. */
+    internal fun rereadOriginal(uri: String, read: suspend (Long) -> ByteArray?) {
+        if (_reviewUri.value != uri || _processing.value) return
+        val capturedAt = originalCapturedAtMillis
+        processPhoto("image/jpeg") { withContext(Dispatchers.IO) { read(capturedAt) } }
+    }
+
+    private fun clearAutomaticPrices() {
+        _defaultPriceConfirmed.value = false
+        _fuelAmounts.value = _fuelAmounts.value.filterKeys { it in edited }
+        _unassignedAmounts.value = emptyList()
+        savedState.remove<ArrayList<String>>("unassigned")
+        FuelProduct.entries.filterNot { it in edited }.forEach { product ->
+            savedState.remove<String>("amount.${product.name}")
+            if (product in _fuelErrors.value) clearFuelError(product)
+        }
+    }
+
+    private fun processPhoto(mime: String, original: Boolean = true, load: suspend () -> ByteArray?) {
         if (_gateBusy.value || pendingReceipt != null || pendingUri() != null) return
-        if (submitting || _submit.value is SubmitState.Queued) return
+        if (submitting || _submit.value is SubmitState.Queued || _submit.value is SubmitState.Sent ||
+            _submit.value is SubmitState.Partial) return
         recognition?.cancel()
         val ticket = ++generation
+        val uri = _reviewUri.value
+        _processing.value = true
+        clearAutomaticPrices()
         // A new crop or shot must never be queued with a previous attachment, even if
         // the device recreates the draft or decoding throws before a replacement exists.
         val previousPhoto = _photoId.value
@@ -973,17 +997,22 @@ class CaptureOcrViewModel @Inject constructor(
         if (previousPhoto != null && previousPhoto !in queuedPhotoIds) {
             viewModelScope.launch(Dispatchers.IO) { photoFlow.discard(previousPhoto) }
         }
-        _processing.value = true
         _photoRefused.value = null
         _state.value = CaptureOcrUiState.NeedsConfirmation(emptyList(), true)
         recognition = viewModelScope.launch {
             try {
+                val bytes = load()
+                if (ticket != generation || uri != _reviewUri.value) return@launch
+                if (bytes == null) {
+                    _photoRefused.value = "ocr.unavailable"
+                    return@launch
+                }
                 val prepared = withContext(Dispatchers.Default) {
                     photoFlow.prepareAt(bytes, mime, originalCapturedAtMillis).also { result ->
                         if (ticket != generation && result is PhotoFlow.PhotoResult.Ready) photoFlow.discard(result.id)
                     }
                 }
-                if (ticket != generation) {
+                if (ticket != generation || uri != _reviewUri.value) {
                     if (prepared is PhotoFlow.PhotoResult.Ready) withContext(Dispatchers.IO) { photoFlow.discard(prepared.id) }
                     return@launch
                 }
@@ -997,7 +1026,7 @@ class CaptureOcrViewModel @Inject constructor(
                     }
                 }
                 val recognition = withTimeout(15_000) { imageOcr.recognizeFramed(bytes) }
-                if (ticket != generation) return@launch
+                if (ticket != generation || uri != _reviewUri.value) return@launch
                 val result = recognition.result
                 // The frame is relative to the analysed pixels, so only the uncropped capture may move the review.
                 if (original) _boardFrame.value = recognition.frame
@@ -1016,9 +1045,9 @@ class CaptureOcrViewModel @Inject constructor(
                     _fuelAmounts.value[product]?.let { savedState["amount.${product.name}"] = it }
                         ?: savedState.remove<String>("amount.${product.name}")
                 }
-            } catch (_: kotlinx.coroutines.TimeoutCancellationException) { if (ticket == generation) _photoRefused.value = "ocr.unavailable" }
+            } catch (_: kotlinx.coroutines.TimeoutCancellationException) { if (ticket == generation && uri == _reviewUri.value) _photoRefused.value = "ocr.unavailable" }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { if (ticket == generation) _photoRefused.value = _photoRefused.value ?: "ocr.unavailable" }
+            catch (_: Exception) { if (ticket == generation && uri == _reviewUri.value) _photoRefused.value = _photoRefused.value ?: "ocr.unavailable" }
             finally { if (ticket == generation) _processing.value = false }
         }
     }

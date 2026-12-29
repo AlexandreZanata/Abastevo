@@ -10,6 +10,7 @@ import com.anpfuel.application.enterprise.queue.EnterpriseQueueProducerDescripto
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueSource
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueTransaction
 import com.anpfuel.application.enterprise.trip.EnterpriseTripProducers
+import com.anpfuel.domain.enterprise.EnterpriseDeviceClock
 import com.anpfuel.domain.enterprise.EnterpriseLocalRecord
 import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.TimeDeclaration
@@ -63,7 +64,9 @@ import java.time.ZoneId
 /** One protected snapshot: the partition's tracking book, its trip book and every queue entry they name. */
 class EnterpriseTrackingSnapshot(val book: TrackingBook?, val trips: TripBook?, entries: Map<String, EnterpriseQueueEntry>,
     /** EMP-GPS-003: the partition's sealed buffer record (B-BR-EMP-503). */
-    val buffers: TrackingBufferBook? = null) {
+    val buffers: TrackingBufferBook? = null,
+    /** The whole protected partition, including retained receipts and records outside this session. */
+    val storagePressure: Boolean = false) {
     private val values = entries.toMap()
     val entries: Map<String, EnterpriseQueueEntry> get() = values.toMap()
     override fun toString(): String = "EnterpriseTrackingSnapshot(redacted)"
@@ -670,10 +673,33 @@ class EnterpriseTrackingService(
     suspend fun seal(account: EnterpriseQueueAccountLease, partition: EnterprisePartition, sessionId: String, force: Boolean): Int =
         sealAll(attempt(account, partition), sessionId, force)
 
-    private suspend fun sealAll(attempt: EnterpriseQueueAttempt, sessionId: String, force: Boolean): Int {
+    internal enum class Dispatch { IDLE, RETRY, SEALED }
+
+    /** Keep one live batch outstanding. The watchdog retries the ordinary queue and can seal a full offline buffer. */
+    internal suspend fun prepareDispatch(account: EnterpriseQueueAccountLease, partition: EnterprisePartition, sessionId: String,
+        clock: EnterpriseDeviceClock, live: Boolean): Dispatch {
+        val attempt = attempt(account, partition)
+        val snapshot = snapshot(attempt)
+        val collecting = collecting(attempt, snapshot, sessionId) ?: return Dispatch.IDLE
+        if (live && (snapshot.storagePressure || collecting.precision != LocationPermission.PRECISE)) return Dispatch.IDLE
+        val pending = snapshot.entries.values.filter { it.acknowledgement == null }
+        if (pending.any { !it.retry.initial || it.operation.type == TrackingBatchOperations.TYPE }) {
+            if (live) return Dispatch.IDLE
+            val count = snapshot.buffers?.session(sessionId)?.pending?.size ?: 0
+            if (count >= TrackingBatchOperations.MAX_FIXES) sealAll(attempt, sessionId, false, snapshot)
+            // A new envelope must not jump a previous Retry-After. The queue owns retry rebasing on a reboot.
+            if (pending.any { entry -> entry.retry.clock?.let { it.boot == clock.boot && it.elapsedMillis <= clock.elapsedMillis } == true &&
+                    !entry.retry.isDue(clock) }) return Dispatch.IDLE
+            return Dispatch.RETRY
+        }
+        return if (sealAll(attempt, sessionId, live, snapshot) > 0) Dispatch.SEALED else Dispatch.IDLE
+    }
+
+    private suspend fun sealAll(attempt: EnterpriseQueueAttempt, sessionId: String, force: Boolean,
+        initial: EnterpriseTrackingSnapshot? = null): Int {
         var queued = 0
         repeat(MAX_SEALS_PER_CALL) {
-            val snapshot = snapshot(attempt)
+            val snapshot = if (it == 0 && initial != null) initial else snapshot(attempt)
             val local = book(attempt, snapshot).sessionById(sessionId) ?: return queued
             if (local.refused) return queued
             val buffer = snapshot.buffers?.session(sessionId) ?: return queued
@@ -701,12 +727,15 @@ class EnterpriseTrackingService(
     /** What may be collected for a session now (BR-GPS-001/007/014), or null: only a recording, unrefused session of an open trip. */
     suspend fun collecting(account: EnterpriseQueueAccountLease, partition: EnterprisePartition, sessionId: String): TrackingCollecting? {
         val attempt = attempt(account, partition)
-        val snapshot = snapshot(attempt)
+        return collecting(attempt, snapshot(attempt), sessionId)
+    }
+
+    private fun collecting(attempt: EnterpriseQueueAttempt, snapshot: EnterpriseTrackingSnapshot, sessionId: String): TrackingCollecting? {
         val local = book(attempt, snapshot).sessionById(sessionId) ?: return null
         if (local.refused) return null
         val trip = snapshot.trips?.trip(local.tripId) ?: return null
         val member = attempt.enrollment.target.membershipId
-        val organization = partition.organizationId
+        val organization = attempt.partition.organizationId
         val facts: TrackingTripFacts = TrackingDecisions.facts(organization, trip.tripId, member, TrackingDecisions.tripState(localTrip(trip)))
         val precision = TrackingDecisions.rebuild(organization, member, local).collecting(organization, facts) ?: return null
         return TrackingCollecting(local.sessionId, local.tripId, precision)

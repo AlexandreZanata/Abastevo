@@ -76,6 +76,11 @@ def run():
         (portal / "consultar").mkdir()
         (portal / "consultar/index.html").write_text("current page")
         shutil.copytree(ROOT / "business-web/dist", tree / "empresas")
+        maps = earlier / "company-map-dist"
+        (maps / "empresas").mkdir(parents=True)
+        atlas = "streets-" + "e"*64 + ".abmap"
+        (maps / "empresas" / atlas).write_bytes(b"ABMAP2\n" + b"x"*3072)
+        (tree / "empresas/assets/streets-sample.abmap").write_bytes(b"ABMAP1\n" + b"x" * 2048)
         google = tree / "empresas/google/index.html"
         google.parent.mkdir(exist_ok=True)
         if not google.exists():
@@ -110,6 +115,7 @@ def run():
                             "-v", str(config) + ":/etc/caddy/Caddyfile:ro",
                             "-v", str(tree) + ":/srv/landing/current:ro",
                             "-v", str(portal) + ":/srv/portal/current:ro",
+                            "-v", str(maps) + ":/srv/map-dist:ro",
                             "-v", str(retained_assets) + ":/srv/landing/retained-assets:ro",
                             "-v", str(portal_releases) + ":/srv/portal/releases:ro", image,
                             "caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"],
@@ -147,6 +153,11 @@ def run():
             assert status == 503 and b"<html" not in body and "no-store" in headers["Cache-Control"]
             status, headers, _ = request("/revendas/")
             assert status == 200 and not headers.get("X-Robots-Tag")
+            code, headers, data = request("/empresas/assets/streets-sample.abmap", {"Range": "bytes=0-6"})
+            assert code == 206 and headers["Content-Range"] == "bytes 0-6/2055" and data == b"ABMAP1\n"
+            code, headers, data = request("/dados/mapa-dist/empresas/" + atlas, {"Range": "bytes=0-6"})
+            assert code == 206 and headers["Content-Range"] == "bytes 0-6/3079" and data == b"ABMAP2\n"
+            assert "immutable" in headers["Cache-Control"]
             code, headers, _ = request("/empresas")
             assert code == 308 and headers["Location"] == "/empresas/"
             code, headers, _ = request("/empresas/google/")

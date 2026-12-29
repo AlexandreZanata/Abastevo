@@ -70,7 +70,7 @@ function applicable(v: Json, asset: string, context: keyof typeof CONTEXTS) {
   check(isUuid(t.template_id) && text(t.name, 80) && positive(t.version) && instant(t.published_at) && t.target_ids === undefined);
   return { ...result, required: true as const, name: t.name, version: t.version, items: parseItems(t.items, true), policy: parsePolicy(v.policy) };
 }
-type Asset = { id: string; name: string; category: string; categoryName: string; eligible: boolean };
+type Asset = { pinned?: boolean; id: string; name: string; category: string; categoryName: string; eligible: boolean };
 interface View {
   phase: 'closed' | 'idle' | 'loading' | 'failed' | 'ready'; authority: Authority | null;
   items: ReturnType<typeof summary>[]; cursor: string; message: string; detail: ReturnType<typeof parseTemplate> | null;
@@ -165,12 +165,29 @@ export class Templates {
       if (signal.aborted) return;
       const assets = next ? [...this.state.assets] : [];
       for (const a of page.items) {
+        const pinned = assets.findIndex(x => x.id === a.id && x.pinned);
+        if (pinned >= 0) assets.splice(pinned, 1);
         check(!assets.some(x => x.id === a.id));
         assets.push({ id: a.id, name: [a.name, a.fleet_number].filter(Boolean).join(' · '), category: a.category.id, categoryName: a.category.label,
           eligible: a.state === 'ACTIVE' || a.state === 'INACTIVE' });
       }
       this.#show({ phase: 'ready', assets, directoryLoaded: true, nextAsset: page.nextCursor, match: null,
         message: assets.length ? '' : 'Nenhum veículo ou equipamento disponível.' });
+    });
+  }
+  async fromFleet(owner: Authority, id: string) {
+    if (this.locked || this.state.authority !== owner || !isUuid(id) || !this.readFleet) return;
+    this.#show({ match: null });
+    await this.#run(async (org, signal) => {
+      const a = await new FleetApi(this.api).detail(org, id, signal);
+      if (signal.aborted) return;
+      check(a.state === 'ACTIVE');
+      const raw = await this.#post(org, 'assets/' + id + '/applicable', { context: 'DEPARTURE' }, signal);
+      const previous = this.state.assets.find(v => v.id === id);
+      const vehicle = { id, pinned: previous?.pinned ?? !previous, name: [a.name, a.fleet_number].filter(Boolean).join(' · '), category: a.category.id,
+        categoryName: a.category.label, eligible: true };
+      if (!signal.aborted) this.#show({ phase: 'ready', directoryLoaded: true, assets: [vehicle, ...this.state.assets.filter(v => v.id !== id)],
+        match: applicable(raw, id, 'DEPARTURE'), message: 'Checklist de saída conferido para o veículo.' });
     });
   }
   async applicable(asset: string, context: string) {

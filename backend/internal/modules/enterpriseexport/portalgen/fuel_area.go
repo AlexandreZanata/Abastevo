@@ -80,6 +80,7 @@ func (g *generator) fuelHistory(key summaryKey) []fuelHistoryRow {
 }
 
 type fuelAreaPage struct {
+	Budget *fuelBudget
 	Detour *moduleLink
 	pageBase
 	H1          string
@@ -107,6 +108,7 @@ type fuelAreaPage struct {
 
 // fuelStationRow is one station of a fuel by city page.
 type fuelStationRow struct {
+	Frequency *gasolineFrequency
 	Position  int
 	Name      string
 	LegalName string
@@ -387,6 +389,13 @@ func (g *generator) generateFuelCities(summaries []analytics.Summary, observatio
 			}
 			current := grouped[fuelCity{hub.Code, code}]
 			stationRows, total := fuelStationRows(current)
+			if hub.Code == parityGasoline {
+				for i, row := range stationRows {
+					if f := g.frequencies[row.StationID]; f.matches(row.Amount) {
+						stationRows[i].Frequency = f
+					}
+				}
+			}
 			phrase := fuelAreaPhrase(hub.Code)
 			h1 := "Preço " + phrase + " em " + place
 			parts := []string{capitalize(fuelName(hub.Code)) + " em " + place + " na pesquisa ANP " + g.periodPhrase() + ".", rangeSentence(rows[0])}
@@ -451,6 +460,7 @@ func (g *generator) generateFuelCities(summaries []analytics.Summary, observatio
 				pageBase: base, H1: h1, Lead: lead, Summary: rows,
 				Comparison: g.comparison(summaries, analytics.LevelMunicipality, code, hub.Code), History: g.fuelHistory(key),
 				Stations: stationRows, StationsTotal: total,
+				Budget:       cityFuelBudget(rows[0], current),
 				Detour:       g.detourLink(rows, hub.Code),
 				ContextTitle: hub.Label + " em " + state + " e no Brasil", Context: context,
 				Trend: g.trend(g.locales[defaultPortalLocale], code, place, hub.Code),

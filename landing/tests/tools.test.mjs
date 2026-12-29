@@ -230,12 +230,14 @@ function fakeDom(slug) {
   const errors = Object.fromEntries(names.map((n) => [n, el({ hidden: true })]));
   const result = el();
   const fallback = el();
+  const preview = el();
   const sampleDate = el();
   const sample = el({ hidden: true, querySelector: (s) => s === 'time' ? sampleDate : null });
+  const station = el({ hidden: true, querySelector: (s) => s === 'time' ? sampleDate : null });
   const clearListeners = {};
   const clear = el({ hidden: true, addEventListener: (type, fn) => { clearListeners[type] = fn; } });
   const panel = el({ querySelector: (s) => ({
-    '[data-tool-result]': result, '[data-tool-fallback]': fallback, '[data-tool-sample]': sample, '[data-tool-clear]': clear,
+    '[data-tool-result]': result, '[data-tool-fallback]': fallback, '[data-tool-sample]': sample, '[data-tool-station]': station, '[data-drive-preview]': preview, '[data-tool-clear]': clear,
   })[s] ?? null });
   const listeners = {};
   const form = el({
@@ -252,7 +254,7 @@ function fakeDom(slug) {
     ownerDocument: doc,
   });
   doc.querySelectorAll = () => [form];
-  return { doc, form, fields, errors, result, fallback, listeners, sample, sampleDate, clear, clearListeners };
+  return { doc, form, fields, errors, result, fallback, listeners, sample, station, preview, sampleDate, clear, clearListeners };
 }
 
 const nodeText = (node) => [node.textContent, ...node.children.map(nodeText)].filter(Boolean).join(' ');
@@ -523,4 +525,63 @@ test('detour link uses dated editable survey prices, never assumes route or cons
     tools.setupTools(invalid.doc, '', fragment);
     assert.equal(invalid.fields.preco.value, '');
   }
+});
+
+test('single-station values are dated separately from means and never override manual inputs', () => {
+  const hash = '#posto=4690,6590,2026-12-14';
+  const dom = fakeDom('etanol-ou-gasolina');
+  tools.setupTools(dom.doc, '', hash);
+  assert.equal(dom.sample.hidden, true);
+  assert.equal(dom.station.hidden, false);
+  assert.equal(dom.sampleDate.textContent, '14/12/2026');
+  assert.equal(dom.fields.etanol.value, '4,690');
+  assert.equal(dom.fields.gasolina.value, '6,590');
+  assert.match(shown(dom), /gasolina tende a sair/);
+  dom.fields.etanol.value = '4,00';
+  dom.listeners.input({ target: dom.fields.etanol });
+  assert.equal(dom.station.hidden, true);
+  assert.match(shown(dom), /etanol tende a sair/);
+  for (const [slug, query, link] of [
+    ['etanol-ou-gasolina', '?gasolina=5,90', hash],
+    ['etanol-ou-gasolina', '', '#posto=4690,6590,2026-02-29'],
+    ['etanol-ou-gasolina', '', hash + '&posto=1'],
+    ['encher-o-tanque', '', '#posto=6590,4690,2026-12-14'],
+  ]) {
+    const rejected = fakeDom(slug);
+    tools.setupTools(rejected.doc, query, link);
+    assert.equal(rejected.station.hidden, true);
+    assert.equal((rejected.fields.etanol ?? rejected.fields.preco).value, '');
+  }
+  assert.match(page('etanol-ou-gasolina'), /data-tool-station hidden>[^<]+<time><\/time>/);
+  assert.doesNotMatch(page('encher-o-tanque'), /data-tool-station/);
+});
+
+test('a mixed drive compares unrounded costs per 100 km and keeps a strict tie band', () => {
+  const dom = fakeDom('etanol-ou-gasolina');
+  tools.setupTools(dom.doc, '?etanol=4,69&gasolina=6,59');
+  tools.setVehicleEconomy(dom.fields.consumo_etanol, 100 / (50 / 8.9 + 50 / 10.7), 2, ',');
+  tools.setVehicleEconomy(dom.fields.consumo_gasolina, 100 / (50 / 12.6 + 50 / 14.6), 2, ',');
+  dom.listeners.input({ target: dom.form });
+  assert.match(shown(dom), /etanol tende a sair/);
+  assert.match(shown(dom), /71,8%/);
+  assert.match(dom.preview.textContent, /Etanol.*0,46.*100 km/);
+  assert.match(shown(dom), /1% no rendimento do etanol/);
+  assert.match(shown(dom), /R\$ 48,26.*R\$ 48,72.*R\$ 0,46/);
+  dom.fields.consumo_etanol.value = '7,0';
+  dom.listeners.input({ target: dom.fields.consumo_etanol });
+  assert.match(shown(dom), /gasolina tende a sair/);
+  dom.clearListeners.click();
+  assert.doesNotMatch(shown(dom), /100 km/);
+  assert.equal(dom.preview.textContent, '');
+  for (const [ethanol, expected] of [[4.17, 'etanol'], [4.171, 'empate'], [4.23, 'gasolina']]) {
+    assert.equal(tools.compareEthanolGasoline({ gasoline: 6, ethanol }).choice, expected);
+  }
+});
+
+test('the one-percent example flags a possible cost reversal on either side, never a tie or a clear gap', () => {
+  const outcome = (etanol) => tools.runTool('etanol-ou-gasolina', {
+    etanol, gasolina: '10', consumo_gasolina: '10', consumo_etanol: '7',
+  }).view;
+  for (const price of ['6,94', '7,06']) assert.match(outcome(price).note, /1% no rendimento/);
+  for (const price of ['6,75', '6,93', '6,98', '7,02', '7,07', '7,25']) assert.doesNotMatch(outcome(price).note, /1% no rendimento/);
 });

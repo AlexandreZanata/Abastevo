@@ -12,6 +12,7 @@ import com.anpfuel.data.enterprise.VaultKind
 import com.anpfuel.data.enterprise.VaultQueueChange
 import com.anpfuel.data.enterprise.VaultSnapshot
 import com.anpfuel.data.enterprise.protectedqueue.ProtectedQueueCodec
+import com.anpfuel.domain.enterprise.sync.EnterpriseQueueStats
 import com.anpfuel.domain.enterprise.tracking.SessionBuffer
 import com.anpfuel.domain.enterprise.tracking.TrackingBook
 import com.anpfuel.domain.enterprise.tracking.TrackingBufferBook
@@ -60,7 +61,8 @@ class ProtectedTrackingStore(private val persistence: ProtectedEnterprisePersist
             val entry = snapshot.entries["QUEUE:$id"] ?: throw EnterprisePersistenceUnavailable()
             ProtectedQueueCodec.decode(entry.bytes, snapshot, entry.id)
         }
-        VaultQueueChange(EnterpriseTrackingSnapshot(book, trips, entries, buffers))
+        val pressure = EnterpriseQueueStats.underPressure(snapshot.entries.size, 2048L + snapshot.entries.values.sumOf { it.bytes.size.toLong() + 512 })
+        VaultQueueChange(EnterpriseTrackingSnapshot(book, trips, entries, buffers, pressure))
     }
 
     override suspend fun updateBuffer(attempt: EnterpriseQueueAttempt, sessionId: String, change: (SessionBuffer?) -> SessionBuffer?): SessionBuffer? =

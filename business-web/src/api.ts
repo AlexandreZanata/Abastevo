@@ -51,6 +51,18 @@ const PREFIX = '/v1/org-access/session/';
 const KEY_LOGIN = '/v1/accounts/keys/login';
 const IDLE = 30 * 60_000;
 const JSON_LIMIT = 64 * 1024;
+// Only successful responses on paths already admitted by privatePost.
+function successLimit(path: string): number {
+  // A live page carries up to 100 positions and 50 alerts. The fence list
+  // includes polygons and recipients plus up to 100 events and 100 alerts.
+  if (path.endsWith('/tracking/live/list')) return 512 * 1024;
+  if (path.endsWith('/tracking/geofences/list')) return 2 * 1024 * 1024;
+  // Replay returns the whole retained track, including its gaps and logbook.
+  if (path.endsWith('/track/replay')) return 4 * 1024 * 1024;
+  // A preview names every problem of up to 500 lines.
+  if (path.endsWith('/fueling-imports/preview')) return 4 * JSON_LIMIT;
+  return JSON_LIMIT;
+}
 // EMP-CHECK-004 (EDR-329): one audited JPEG of at most 5 MiB, base64 in JSON.
 const CONTENT_LIMIT = 8 * 1024 * 1024;
 const TIMEOUT = 10_000;
@@ -104,8 +116,7 @@ export class CompanyApi implements SessionPort {
     if (response.status === 401 || response.status === 403) return;
     throw new ApiError(response.status === 429 ? 'limited' : 'unavailable', '', [], null, { retryAfter: waitSeconds(response) });
   }
-  // JSON defaults to 64 KiB. Only audited document and export reads have larger bounds;
-  // an oversized body is refused unread.
+  // Bound decoded bytes while streaming. Refusals always keep the default.
   async #json(response: Response, limit = JSON_LIMIT): Promise<Record<string, unknown>> {
     if (!response.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) throw new ApiError('unavailable');
     const reader = response.body?.getReader();
@@ -275,8 +286,7 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:intelligence\/(?:kpis\/overview|consumption\/read|findings\/(?:list|decide)|settings\/(?:read|save))|approvals\/policy\/(?:read|save)|expense-categories\/(?:list|save)|audit\/events\/list|maintenance\/(?:plans\/(?:list|save)|work-orders\/(?:list|save|review\/(?:list|decide)))|stock\/(?:tanks\/(?:list|save)|movements\/(?:list|record))|consolidation\/grants\/list)$/.test(path) &&
         // Station agreements panel: exactly the reads and commands agreements.ts sends.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:station-agreements\/(?:list|propose|[0-9a-f-]{36}\/(?:read|suspend|end))|fueling-authorizations\/(?:list|issue|[0-9a-f-]{36}\/cancel)|fueling-redemptions\/list)$/.test(path)) throw new ApiError('denied');
-    // A preview names every problem of up to 500 lines.
-    return this.#private(path, body, signal, path.endsWith('/fueling-imports/preview') ? 4 * JSON_LIMIT : JSON_LIMIT);
+    return this.#private(path, body, signal, successLimit(path));
   }
   // The public directory answers anyone; no session, token or company travels.
   async publicStation(cnpj: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
