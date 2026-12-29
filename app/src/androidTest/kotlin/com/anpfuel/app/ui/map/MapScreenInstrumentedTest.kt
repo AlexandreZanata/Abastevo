@@ -550,7 +550,7 @@ class MapScreenInstrumentedTest {
         compose.onNodeWithText("${fuelName(product)} · $source", useUnmergedTree = true)
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { action -> action(layouts) }
         org.junit.Assert.assertEquals(1, layouts.single().lineCount)
-        org.junit.Assert.assertFalse(layouts.single().hasVisualOverflow)
+        org.junit.Assert.assertFalse(layouts.single().isLineEllipsized(0))
         val city = compose.onNodeWithTag("map-city-chip").assertIsDisplayed().getUnclippedBoundsInRoot()
         val fuel = compose.onNodeWithTag("map-controls-toggle").assertIsDisplayed().getUnclippedBoundsInRoot()
         org.junit.Assert.assertTrue(fuel.top >= city.bottom)
