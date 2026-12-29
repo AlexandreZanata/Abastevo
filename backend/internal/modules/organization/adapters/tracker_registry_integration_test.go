@@ -15,6 +15,7 @@ import (
 
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgconnector/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -33,6 +34,17 @@ func TestTrackerRegistryScopesActivatesAndRebindsApprovedVehicles(t *testing.T) 
 	fresh := func() map[string]any {
 		return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "provider": "tracker-operator", "device_code": "T-001", "label": "Operação", "expected_seconds": 3, "asset_id": asset}
 	}
+	operations := func() int {
+		t.Helper()
+		var count int
+		if err := database.WithOrgTx(ctx, x.f.Runtime, x.scope, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT (org_asset_current_usage($1,$2)->>'operations')::bigint`, org, asset).Scan(&count)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+	before := operations()
 	pending := fresh()
 	first := call(save, pending, 200, "")["tracker"].(map[string]any)
 	if first["id"] != pending["operation_id"] || first["revision"] != 1.0 || first["asset_id"] != asset || first["asset_label"] == "" || first["connection"] != nil || first["last_received_at"] != nil || len(first) != 11 {
@@ -40,6 +52,9 @@ func TestTrackerRegistryScopesActivatesAndRebindsApprovedVehicles(t *testing.T) 
 	}
 	if call(save, pending, 200, "")["replayed"] != true {
 		t.Fatal("registration retry created a duplicate")
+	}
+	if operations() != before+1 {
+		t.Fatal("a retained tracker must protect exactly one vehicle registration on replay")
 	}
 	tampered := maps.Clone(pending)
 	tampered["expected_seconds"] = 5

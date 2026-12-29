@@ -535,6 +535,16 @@ func (f *Fixture) GrantFleetUsage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// A retained tracker counts as usage. The fleet guard never needs its
+	// label, external device identifier or connection configuration.
+	if err := f.Admin.QueryRow(t.Context(), `SELECT to_regclass('public.org_vehicle_trackers') IS NOT NULL`).Scan(&installed); err != nil {
+		t.Fatal(err)
+	}
+	if installed {
+		if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT(org_id,asset_id) ON org_vehicle_trackers TO "+pgx.Identifier{f.RuntimeRole}.Sanitize()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// The unit and centre guard count open budgets. Asset usage sees
 	// only the identity of a vehicle with a retained orphan operation.
 	if err := f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version='000313')`).Scan(&installed); err != nil {
