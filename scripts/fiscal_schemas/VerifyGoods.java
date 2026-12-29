@@ -218,7 +218,6 @@ class VerifyGoods {
             require(doc.getElementsByTagNameNS("*", tag).getLength() == 1);
         String id = checkGoods(parts[0]);
         require(withQR == "65".equals(field(parts[0], "mod")));
-        if (processed || soap) require(!withQR);
         if (withQR) checkSupplement(parts[1], id, raw, offset);
         var sig = children(signature, "SignedInfo", "SignatureValue", "KeyInfo");
         var signed = children(sig[0], "CanonicalizationMethod", "SignatureMethod", "Reference");

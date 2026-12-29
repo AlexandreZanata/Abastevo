@@ -30,15 +30,30 @@ func TestGoodsSignatureBatchJava(t *testing.T) {
 	})
 	other, receipt := signedSample(t, "65")
 	t.Run("different-pin", func(t *testing.T) { checkJavaGoods(t, other, processed, false, nested) })
-	t.Run("unsupported-model", func(t *testing.T) {
-		// A valid 65 signature with a matching key and digest is still out of scope.
+	// B-BR-FIS-212. The journal keeps this form of 65 too. The supplement is
+	// outside the signature, so an edit of it must fail on its own.
+	t.Run("model-65", func(t *testing.T) {
 		s65 := syntheticGoods("65")
 		digest, err := checkSample(s65, other, receipt, s65.IssuedAt)
 		if err != nil {
 			t.Fatal("invalid synthetic receipt")
 		}
 		prot := strings.NewReplacer(s.AccessKey(), s65.AccessKey(), ref, digest).Replace(doc[end:])
-		checkJavaGoods(t, other, []byte(doc[:start]+string(receipt)+prot), false, nested)
+		whole := doc[:start] + string(receipt) + prot
+		checkJavaGoods(t, other, []byte(whole), true, nested)
+		checkJavaGoods(t, other, []byte(whole), false)
+		for _, change := range [][2]string{
+			{"|3|2</qrCode>", "|3|1</qrCode>"},
+			{"<urlChave>https://example.invalid", "<urlChave>https://other.invalid"},
+			{"<chNFe>" + s65.AccessKey(), "<chNFe>" + s.AccessKey()},
+			{"<digVal>" + digest, "<digVal>" + ref},
+			{"<cStat>100", "<cStat>204"},
+		} {
+			if strings.Count(whole, change[0]) != 1 {
+				t.Fatal("ambiguous synthetic edit")
+			}
+			checkJavaGoods(t, other, []byte(strings.Replace(whole, change[0], change[1], 1)), false, nested)
+		}
 	})
 	for _, change := range [][3]string{
 		{"inherited-namespace", "<nfeProc ", `<nfeProc xmlns:extra="urn:synthetic" `},
@@ -88,6 +103,14 @@ func TestGoodsSignatureSOAPJava(t *testing.T) {
 	const mode = "--soap-batch"
 	wire := `<Envelope xmlns="` + soapNS + `"><Body><nfeDadosMsg xmlns="` + batchService + `">` + string(batch) + `</nfeDadosMsg></Body></Envelope>`
 	checkJavaGoods(t, der, []byte(wire), true, mode)
+	retail, p, _ := newSample65(t)
+	consumer, err := retail.Prepare(t.Context())
+	if err != nil {
+		t.Fatal("model 65 batch")
+	}
+	wire65 := strings.Replace(wire, string(batch), string(consumer), 1)
+	checkJavaGoods(t, p.pin, []byte(wire65), true, mode)
+	checkJavaGoods(t, p.pin, []byte(strings.Replace(wire65, "|3|2</qrCode>", "|3|1</qrCode>", 1)), false, mode)
 	prefixed := strings.NewReplacer("<Envelope xmlns=", "<s:Envelope xmlns:s=", "<Body>", "<s:Body>", "</Body>", "</s:Body>", "</Envelope>", "</s:Envelope>").Replace(wire)
 	for name, changed := range map[string]string{
 		"ancestor-prefix":  prefixed,
