@@ -5,7 +5,7 @@
 
 import { escapeHtml as esc } from './markdown.mjs';
 import { htmlTitle, relatedGuides } from './site.mjs';
-import { STATES, STATE_REGIONS, GITHUB_URL, TOOL_FORMS, TOOL_NAV_LABELS } from './data.mjs';
+import { STATES, STATE_REGIONS, GITHUB_URL, DEVELOPERS_URL, TOOL_FORMS, TOOL_NAV_LABELS } from './data.mjs';
 import { localeRoute } from './i18n.mjs';
 import {
   TOOL_ICONS, bottomSheet, browseHead, collapsible, collapsibleSections, guideGroup, sheetButton, sideList,
@@ -63,11 +63,10 @@ export function breadcrumbNode(items, origin, pageUrl) {
   };
 }
 
+/** The breadcrumb of every page, drawn like the dealer page (B-BR-SEO-77). */
 export function breadcrumbNav(items, locale) {
-  const parts = items.map((item, index) => (index === items.length - 1
-    ? `<li><span aria-current="page">${esc(item.name)}</span></li>`
-    : `<li><a href="${esc(item.route)}"${item.hreflang ? ` hreflang="${esc(item.hreflang)}"` : ''}>${esc(item.name)}</a></li>`));
-  return `<nav class="breadcrumb-nav" aria-label="${esc(t(locale, 'chrome.breadcrumb'))}">\n        <ol class="breadcrumb-list">\n          ${parts.join('\n          ')}\n        </ol>\n      </nav>`;
+  const links = items.slice(0, -1).map((item) => `<a href="${esc(item.route)}"${item.hreflang ? ` hreflang="${esc(item.hreflang)}"` : ''}>${esc(item.name)}</a> / `);
+  return `<nav class="site-crumb" aria-label="${esc(t(locale, 'chrome.breadcrumb'))}">${links.join('')}<strong aria-current="page">${esc(items.at(-1).name)}</strong></nav>`;
 }
 
 export function headHtml({ origin, route, title, description, ogType = 'website', imageAlt, extraMeta = [], jsonLd, scripts = [], styles = [], feed = false, locale, robots, canonical = true, dataScript }) {
@@ -927,7 +926,7 @@ export function renderFooterColumns(site, locale) {
           ${link('/revendas/', 'footerRevendas')}
           ${link('/ia/', 'footerAI')}
           <a href="/empresas/">${esc(chrome('footerEmpresas'))}</a>
-          <a href="https://developers.abastevo.com.br/developers/">${esc(chrome('footerApi'))}</a>
+          <a href="${DEVELOPERS_URL}">${esc(chrome('footerApi'))}</a>
           ${tools}
         </nav>
         <nav aria-label="${esc(t(locale, 'roads.nav.title'))}">
@@ -1167,6 +1166,24 @@ function localizedPortalLinks(locale) {
     .map(([kind, label]) => `<a href="${localeRoute(locale, kind)}">${esc(t(locale, `chrome.${label}`))}</a>`);
 }
 
+// Each language's home, which no header entry stands for.
+const HOMES = new Set(['/', '/en/', '/es/']);
+
+/** `page` on the entry's own page, `true` below it, empty anywhere else. */
+export function currentMark(href, route) {
+  if (!href.startsWith('/') || href.includes('#') || HOMES.has(href)) return '';
+  if (href === route) return 'page';
+  return route.startsWith(href) ? 'true' : '';
+}
+
+/** Marks where the reader is in the bar and in the menu (B-BR-SEO-76). */
+export function markCurrent(header, route) {
+  return header.replace(/<nav class="(?:topnav|site-nav)"[\s\S]*?<\/nav>/g, (nav) => nav.replace(/<a href="([^"]*)"/g, (link, href) => {
+    const mark = currentMark(href, route);
+    return mark ? `${link} aria-current="${mark}"` : link;
+  }));
+}
+
 export function renderLocalizedHeader(site, locale, languagePicker) {
   const homeHref = `${locale.prefix}/`;
   const chrome = (key) => t(locale, `chrome.${key}`);
@@ -1176,15 +1193,15 @@ export function renderLocalizedHeader(site, locale, languagePicker) {
   const hubs = [link('/como-usar/', 'footerHowTo'), link('/guias/', 'guides'), link('/ferramentas/', 'tools'), link('/revendas/', 'revendas')];
   const portal = localizedPortalLinks(locale);
   // B-BR-SEO-66: short labels keep every destination on one line.
-  const dealers = chrome('revendas');
-  const dealersNote = t(locale, 'chrome.linkInPortuguese', { label: '' }).trim();
+  const portugueseNote = t(locale, 'chrome.linkInPortuguese', { label: '' }).trim();
   const nav = [
     `<a href="${localeRoute(locale, 'prices')}">${esc(chrome('navPrices'))}</a>`,
     appLink,
     link('/como-usar/', 'navHowTo'),
     ...hubs.slice(1, 3),
+    `<a href="/revendas/" hreflang="pt-BR">${esc(chrome('revendas'))} <small>${esc(portugueseNote)}</small></a>`,
     link('/ia/', 'ai'),
-    `<a href="/revendas/" hreflang="pt-BR">${esc(dealers)} <small>${esc(dealersNote)}</small></a>`,
+    `<a href="${DEVELOPERS_URL}" hreflang="pt-BR">API <small>${esc(portugueseNote)}</small></a>`,
   ].join('\n        ');
   const menu = [
     sectionLink('explorar', chrome('navExplore')),
@@ -1194,6 +1211,7 @@ export function renderLocalizedHeader(site, locale, languagePicker) {
     localizedNavigationLink(site, locale, '/pedagios/', t(locale, 'roads.nav.menu')),
     ...hubs,
     link('/ia/', 'ai'),
+    `<a href="${DEVELOPERS_URL}" hreflang="pt-BR">${esc(t(locale, 'chrome.linkInPortuguese', { label: 'API' }))}</a>`,
     ...portal,
     link('/sobre/', 'footerAbout'),
     link('/politica-editorial/', 'footerEditorial'),

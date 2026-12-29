@@ -26,7 +26,8 @@ test('learning and legal routes share the home header/footer and resolve home-se
         for (const tag of ['header', 'footer']) {
           const pattern = new RegExp(`<${tag}\\b[\\s\\S]*?</${tag}>`);
           assert.equal(
-            html.match(pattern)?.[0].replace(picker, ''),
+            // Only the current entry is marked (B-BR-SEO-76).
+            html.match(pattern)?.[0].replace(picker, '').replace(/(<a href="[^"]+") aria-current="(?:page|true)"/g, '$1'),
             home.match(pattern)?.[0].replaceAll('href="#', 'href="/#').replace(picker, ''),
             `${section}/${file}: ${tag} parity`,
           );

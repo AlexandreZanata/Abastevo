@@ -51,7 +51,6 @@ func (p localizedPortal) addChrome(data *localizedPage) {
 	if p.hasForum() {
 		product.Links = append(product.Links, p.localizedLink(p.text("nav.forum"), "/forum/"))
 	}
-	data.TopNav = append(data.TopNav, p.localizedLink(p.text("nav.prices"), "/precos/"))
 	cta := p.localizedLink(p.text("nav.findStations"), "/consultar/")
 	data.HeaderCTA = &cta
 	product.Links = append(product.Links, p.localizedLink(p.text("nav.methodology"), "/metodologia/"))
@@ -75,8 +74,6 @@ func (p localizedPortal) addChrome(data *localizedPage) {
 			{Label: p.text("nav.tools"), Href: p.landingPrefix + tools},
 			{Label: p.text("nav.app"), Href: p.landingPrefix + p.Prefix + "/#aplicativo"},
 		}}
-		data.TopNav = append(data.TopNav, learn.Links[3], learn.Links[0], learn.Links[1], learn.Links[2],
-			p.localizedLink(p.text("nav.dealers"), p.landingPrefix+"/revendas/"))
 		data.Footer = append(data.Footer, learn)
 		project.Links = []moduleLink{
 			{Label: p.text("nav.about"), Href: p.landingPrefix + about},

@@ -22,6 +22,7 @@ import {
   formatDateLong,
   t,
   renderLocaleHome,
+  markCurrent,
   renderLocalizedHeader,
   renderLocalizedFooter,
   renderHeaderLanguagePicker,
@@ -586,9 +587,10 @@ export function build(options = {}) {
         if (!footer) throw new Error(`${entry.outputRel}: missing shared footer marker`);
         if (header) {
           const picker = renderHeaderLanguagePicker(switchList, locale);
-          html = html.replace(header, chrome === 'locale'
+          const bar = chrome === 'locale'
             ? renderLocalizedHeader(site, locale, picker)
-            : sharedHeader.replace(languagePickerSlot, picker));
+            : sharedHeader.replace(languagePickerSlot, picker);
+          html = html.replace(header, () => markCurrent(bar, entry.route));
         }
         html = html.replace(footer, chrome === 'locale' ? renderLocalizedFooter(site, locale) : sharedFooter);
       }

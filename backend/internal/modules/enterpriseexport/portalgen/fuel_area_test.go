@@ -64,7 +64,7 @@ func TestFuelByStatePageShowsOneFuelInOneState(t *testing.T) {
 	for _, want := range []string{
 		"<h1>Preço da gasolina comum em Mato Grosso (MT) por cidade</h1>",
 		"em Mato Grosso, em R$ por litro. Não é preço ao vivo nem estatística oficial da ANP.",
-		`<a href="/precos/gasolina-comum/">Gasolina comum</a> · <span aria-current="page">Mato Grosso</span>`,
+		`<a href="/precos/gasolina-comum/">Gasolina comum</a> / <strong aria-current="page">Mato Grosso</strong>`,
 		`href="/precos/gasolina-comum/sp/">Preço da gasolina comum em São Paulo</a>`,
 		`href="/precos/etanol/mt/">Preço do etanol hidratado em Mato Grosso</a>`,
 		`href="/precos/mt/">Preço dos combustíveis em Mato Grosso</a>`,
@@ -333,7 +333,7 @@ func TestFuelByCityPageListsEveryStationWithItsDistrict(t *testing.T) {
 	for _, want := range []string{
 		"<h1>Preço da gasolina comum em Cuiabá (MT)</h1>",
 		"em Cuiabá (MT), em R$ por litro. Não é preço ao vivo nem estatística oficial da ANP.",
-		`<a href="/precos/gasolina-comum/">Gasolina comum</a> · <a href="/precos/gasolina-comum/mt/">Mato Grosso</a> · <span aria-current="page">Cuiabá</span>`,
+		`<a href="/precos/gasolina-comum/">Gasolina comum</a> / <a href="/precos/gasolina-comum/mt/">Mato Grosso</a> / <strong aria-current="page">Cuiabá</strong>`,
 		"6 postos na amostra.",
 		`href="/precos/etanol/mt/cuiaba/">Preço do etanol hidratado em Cuiabá (MT)</a>`,
 		`href="/precos/mt/cuiaba/">Preços dos combustíveis e postos em Cuiabá (MT)</a>`,

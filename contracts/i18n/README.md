@@ -9,6 +9,12 @@ Shared inputs for the two public generators:
   change, run `go generate ./internal/modules/enterpriseexport/portalgen`
   from `backend/`. A Go test requires the copy to match the shared source.
 
+`site-header.json` is the public site header in each language: entries, order,
+labels, targets and the note of a Portuguese-only target. The portal renders
+from its embedded copy (same `go generate`), and `npm run check` in `landing/`
+holds every landing page to it. See B-BR-SEO-76 in
+[search quality](../../docs/product/landing/search-quality.md).
+
 `locales.json` is the single locale registry: codes, URL prefixes, HTML and
 hreflang values, `og:locale`, decimal separators, date formats, `enabled`
 flags, reviewers, section segments and fuel slugs.

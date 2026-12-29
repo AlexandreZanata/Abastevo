@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "rule": "B-BR-SEO-76",
+  "locales": {
+    "pt-BR": [
+      {"id": "prices", "label": "Preços", "href": "/precos/"},
+      {"id": "app", "label": "Aplicativo", "href": "/#aplicativo"},
+      {"id": "help", "label": "Como usar", "href": "/como-usar/"},
+      {"id": "guides", "label": "Guias", "href": "/guias/"},
+      {"id": "tools", "label": "Ferramentas", "href": "/ferramentas/"},
+      {"id": "dealers", "label": "Revendas", "href": "/revendas/"},
+      {"id": "ai", "label": "IA", "href": "/ia/"},
+      {"id": "api", "label": "API", "href": "https://developers.abastevo.com.br/developers/"}
+    ],
+    "en": [
+      {"id": "prices", "label": "Prices", "href": "/en/fuel-prices/"},
+      {"id": "app", "label": "App", "href": "/en/#aplicativo"},
+      {"id": "help", "label": "How to use", "href": "/en/how-to/"},
+      {"id": "guides", "label": "Guides", "href": "/en/guides/"},
+      {"id": "tools", "label": "Tools", "href": "/en/tools/"},
+      {"id": "dealers", "label": "Dealers", "href": "/revendas/", "note": "in Portuguese"},
+      {"id": "ai", "label": "AI", "href": "/en/ai/"},
+      {"id": "api", "label": "API", "href": "https://developers.abastevo.com.br/developers/", "note": "in Portuguese"}
+    ],
+    "es": [
+      {"id": "prices", "label": "Precios", "href": "/es/precios/"},
+      {"id": "app", "label": "Aplicación", "href": "/es/#aplicativo"},
+      {"id": "help", "label": "Cómo usar", "href": "/es/como-usar/"},
+      {"id": "guides", "label": "Guías", "href": "/es/guias/"},
+      {"id": "tools", "label": "Herramientas", "href": "/es/herramientas/"},
+      {"id": "dealers", "label": "Concesionarios", "href": "/revendas/", "note": "en portugués"},
+      {"id": "ai", "label": "IA", "href": "/es/ia/"},
+      {"id": "api", "label": "API", "href": "https://developers.abastevo.com.br/developers/", "note": "en portugués"}
+    ]
+  }
+}

@@ -44,8 +44,8 @@ test('guides content: pages exist with bounded titles, descriptions, breadcrumbs
         `${guide.rel} must declare exact canonical URL`
       );
 
-      assert.ok(html.includes('<nav class="breadcrumb-nav"'), `${guide.rel} must have breadcrumb nav`);
-      assert.ok(/aria-label="(Breadcrumb|Navegação estrutural)"/.test(html), `${guide.rel} breadcrumb nav must carry an accessible label`);
+      assert.ok(html.includes('<nav class="site-crumb"'), `${guide.rel} must have breadcrumb nav`);
+      assert.ok(/<nav class="site-crumb" aria-label="Caminho da página">/.test(html), `${guide.rel} breadcrumb nav must carry an accessible label`);
       assert.ok(html.includes('<a href="/">Início</a>'), `${guide.rel} breadcrumb must link Início`);
       assert.ok(html.includes('<main'), `${guide.rel} must use semantic <main>`);
       assert.ok(html.includes('<article'), `${guide.rel} must use semantic <article>`);

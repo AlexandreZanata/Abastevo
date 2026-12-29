@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEVELOPERS_URL } from './content/data.mjs';
 import { loadLocales } from './content/i18n.mjs';
 import { renderHeaderLanguagePicker } from './content/layouts.mjs';
 import { loadMessages } from './content/site.mjs';
@@ -14,7 +15,7 @@ const ASSETS = path.join(LANDING, 'static', 'assets');
 const read = (...parts) => fs.readFileSync(path.join(...parts), 'utf8');
 
 export const SITE_ORIGIN = 'https://abastevo.com.br';
-export const PORTAL_URL = 'https://developers.abastevo.com.br/developers/';
+export const PORTAL_URL = DEVELOPERS_URL;
 /** Brand files the header and the browser tab need. */
 export const BRAND_FILES = ['abastevo-logo.svg', 'abastevo-wordmark.svg', 'favicon-mono.svg', 'favicon-dark.svg'];
 

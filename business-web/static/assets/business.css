@@ -61,8 +61,7 @@ main { min-width:0; width:100%; }
   max-width:80rem; padding:1.6rem clamp(1rem,4vw,4rem) clamp(3rem,7vw,5rem);
   margin-inline:auto; gap:clamp(1.5rem,4vh,2.5rem) clamp(2.5rem,6vw,6rem);
 }
-.company-crumb { grid-column:1 / -1; display:flex; gap:.7rem; font-size:1rem; }
-.company-crumb a { color:inherit; font-weight:650; text-underline-offset:.17em; }
+.login-layout > .site-crumb { grid-column:1 / -1; }
 .login-layout > * { min-width:0; }
 .welcome-copy h1 {
   font:800 clamp(2.5rem,4.8vw,4.25rem)/1.06 var(--font-display);

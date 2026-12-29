@@ -6,6 +6,7 @@ import { validateAssetLinks } from './assetlinks.mjs';
 import { readIndexNowKey } from './indexnow.mjs';
 import { isPortalRoute } from './content/data.mjs';
 import { loadLocales } from './content/i18n.mjs';
+import { crumbErrors, headerErrors, loadHeaderContract } from './site-contract.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -61,6 +62,8 @@ export function checkDist(options = {}) {
   const localePrefixes = localeRegistry.locales
     .filter((locale) => locale.prefix !== '')
     .map((locale) => ({ prefix: locale.prefix, htmlLang: locale.htmlLang }));
+  // A reduced test site has fewer translations and says which entries change.
+  const headerContract = options.headerContract || loadHeaderContract();
   const errors = [];
 
   if (!fs.existsSync(distDir)) {
@@ -195,6 +198,10 @@ export function checkDist(options = {}) {
       if (!isIndexable) errors.push(`${rel} is noindex and must not declare hreflang`);
       hreflangsByRoute.set(route, hreflangs);
     }
+
+    // B-BR-SEO-76 and B-BR-SEO-77: whole header, current entry, one breadcrumb.
+    const pageLocale = localeRegistry.locales.find(({ prefix }) => prefix && route.startsWith(`${prefix}/`))?.code ?? localeRegistry.default;
+    for (const error of [...headerErrors(content, route, headerContract[pageLocale]), ...crumbErrors(content)]) errors.push(`${rel} ${error}`);
 
     if (content.length > HTML_PAGE_BUDGET) {
       errors.push(`${rel} (${content.length} bytes) exceeds the ${HTML_PAGE_BUDGET}-byte HTML page budget`);
