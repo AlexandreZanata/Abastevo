@@ -1,0 +1,67 @@
+-- name: FiscalBalance :one
+-- A mutation holds the exclusive organization root lock through commit.
+SELECT unit,sequence_no,quantity_after,value_after FROM org_fiscal_entries
+WHERE org_id=sqlc.arg(org_id)::text::uuid AND sku=sqlc.arg(sku)
+ORDER BY sequence_no DESC LIMIT 1;
+
+-- name: FiscalOriginal :one
+SELECT e.sku,e.unit,e.kind,e.quantity_before,e.value_before,e.quantity_after,e.value_after,
+ e.revenue,e.cost,e.expense,e.adjustment,
+ EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id) AS corrected
+FROM org_fiscal_entries e WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.operation_id=sqlc.arg(id)::text::uuid;
+
+-- name: FiscalPost :exec
+INSERT INTO org_fiscal_entries(org_id,operation_id,actor_membership_id,sku,unit,sequence_no,kind,original_id,
+ quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at,reporting_day,reporting_zone)
+VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(operation_id)::text::uuid,sqlc.arg(member)::text::uuid,
+ sqlc.arg(sku),sqlc.arg(unit),sqlc.arg(sequence_no),sqlc.arg(kind),NULLIF(sqlc.arg(original_id)::text,'')::uuid,
+ sqlc.arg(quantity_before),sqlc.arg(value_before),sqlc.arg(quantity_after),sqlc.arg(value_after),
+ sqlc.arg(revenue),sqlc.arg(cost),sqlc.arg(expense),sqlc.arg(adjustment),sqlc.arg(recorded_at),sqlc.arg(reporting_day)::text::date,sqlc.arg(reporting_zone));
+
+-- name: FiscalDraft :exec
+INSERT INTO org_fiscal_drafts(org_id,operation_id,actor_membership_id,sale_id,model,recorded_at,reporting_day,reporting_zone)
+VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(operation_id)::text::uuid,sqlc.arg(member)::text::uuid,
+ sqlc.arg(sale_id)::text::uuid,sqlc.arg(model),sqlc.arg(recorded_at),sqlc.arg(reporting_day)::text::date,sqlc.arg(reporting_zone));
+
+-- name: FiscalWatermark :one
+SELECT clock_timestamp()::timestamptz AS at_time;
+
+-- name: FiscalItems :many
+SELECT DISTINCT ON (sku) sku,unit,sequence_no,quantity_after,value_after FROM org_fiscal_entries
+WHERE org_id=sqlc.arg(org_id)::text::uuid AND sku<>'' AND sku>sqlc.arg(after_sku)::text
+ AND recorded_at<=sqlc.arg(as_of)::timestamptz
+ORDER BY sku,sequence_no DESC LIMIT 101;
+
+-- name: FiscalRecent :many
+SELECT operation_id::text AS operation_id,sku,unit,kind,COALESCE(original_id::text,'')::text AS original_id,
+ quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at
+FROM org_fiscal_entries WHERE org_id=sqlc.arg(org_id)::text::uuid
+ AND (recorded_at,operation_id)<(sqlc.arg(before_at)::timestamptz,sqlc.arg(before_id)::text::uuid)
+ORDER BY recorded_at DESC,operation_id DESC LIMIT 101;
+
+-- name: FiscalDrafts :many
+SELECT d.operation_id::text AS operation_id,d.sale_id::text AS sale_id,d.model,d.recorded_at
+FROM org_fiscal_drafts d WHERE d.org_id=sqlc.arg(org_id)::text::uuid
+ AND (d.recorded_at,d.operation_id)<(sqlc.arg(before_at)::timestamptz,sqlc.arg(before_id)::text::uuid)
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id
+  AND c.recorded_at<=sqlc.arg(as_of)::timestamptz)
+ORDER BY d.recorded_at DESC,d.operation_id DESC LIMIT 101;
+
+-- name: FiscalReport :one
+-- Half-open local calendar boundaries. SUM(bigint) is numeric. Preserve
+-- exact totals as decimal strings all the way to the browser.
+WITH bounds AS (
+ SELECT sqlc.arg(org_id)::text::uuid AS org_id, sqlc.arg(month_start)::date AS since,
+  (sqlc.arg(month_start)::date + INTERVAL '1 month')::date AS until_at
+), totals AS (
+ SELECT COUNT(*) AS entries,COUNT(*) FILTER(WHERE e.kind IN ('SALE','SERVICE')) AS sales,
+  COALESCE(sum(e.revenue),0) AS revenue,COALESCE(sum(e.cost),0) AS cost,
+  COALESCE(sum(e.expense),0) AS expense,COALESCE(sum(e.adjustment),0) AS adjustment
+ FROM org_fiscal_entries e JOIN bounds b ON b.org_id=e.org_id
+ WHERE e.reporting_day>=b.since AND e.reporting_day<b.until_at
+)
+SELECT t.entries,t.sales,t.revenue::text AS revenue,t.cost::text AS cost,t.expense::text AS expense,t.adjustment::text AS adjustment,
+ (t.revenue-t.cost-t.expense+t.adjustment)::text AS result,
+ (SELECT count(*) FROM org_fiscal_drafts d WHERE d.org_id=b.org_id AND d.reporting_day>=b.since AND d.reporting_day<b.until_at
+  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id))::bigint AS open_drafts
+FROM bounds b CROSS JOIN totals t;

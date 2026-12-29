@@ -1,0 +1,159 @@
+// Package application defines the private Fiscal workspace. Issuance is a
+// separate workflow and never a side effect of a posting or subscription.
+package application
+
+import (
+	"context"
+	"errors"
+	"regexp"
+	"time"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/ledger"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	org "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
+	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
+	"github.com/jackc/pgx/v5"
+)
+
+var (
+	ErrPeriodLocked = errors.New("fiscal: period locked")
+	ErrInvalid      = errors.New("fiscal: invalid request")
+	ErrConflict     = errors.New("fiscal: conflicting operation")
+	ErrUnavailable  = errors.New("fiscal: unavailable")
+	ErrMissing      = errors.New("fiscal: record not found")
+	code            = regexp.MustCompile("^[A-Z0-9][A-Z0-9_.-]{0,39}$")
+)
+
+func Policy(write bool) access.Policy {
+	p := access.Policy{Permission: "fiscal.ledger.manage", Capability: "organizations", Effect: access.Read}
+	if write {
+		p.Effect, p.Fresh = access.OperationalWrite, true
+	}
+	return p
+}
+
+type Input struct {
+	Kind             ledger.Kind `json:"kind"`
+	SKU              string      `json:"sku,omitempty"`
+	Unit             string      `json:"unit,omitempty"`
+	Quantity         *int64      `json:"quantity_milli,omitempty"`
+	Amount           *int64      `json:"amount_centavos,omitempty"`
+	OriginalID       string      `json:"original_id,omitempty"`
+	ExpectedRevision *int64      `json:"expected_revision,omitempty"`
+}
+
+func (i Input) Valid() bool {
+	if i.Kind != ledger.Count && i.ExpectedRevision != nil {
+		return false
+	}
+	stock := code.MatchString(i.SKU) && (i.Unit == "UN" || i.Unit == "KG" || i.Unit == "L" || i.Unit == "M") && i.Quantity != nil && i.OriginalID == ""
+	empty := i.SKU == "" && i.Unit == "" && i.Quantity == nil
+	switch i.Kind {
+	case ledger.Purchase, ledger.Sale:
+		return stock && i.Amount != nil
+	case ledger.Withdrawal:
+		return stock && i.Amount == nil
+	case ledger.Count:
+		return stock && i.ExpectedRevision != nil && *i.ExpectedRevision >= 0 && *i.ExpectedRevision < 1<<53
+	case ledger.Reversal, ledger.Return:
+		return empty && i.Amount == nil && audit.ValidID(i.OriginalID)
+	case ledger.Expense, ledger.Service:
+		return empty && i.Amount != nil && i.OriginalID == ""
+	default:
+		return false
+	}
+}
+
+type Prepare struct {
+	SaleID string `json:"sale_id"`
+	Model  string `json:"model"`
+}
+
+type Item struct {
+	Revision int64  `json:"revision"`
+	SKU      string `json:"sku"`
+	Unit     string `json:"unit"`
+	Quantity int64  `json:"quantity_milli"`
+	Value    int64  `json:"value_centavos"`
+}
+type Entry struct {
+	ID         string      `json:"operation_id"`
+	SKU        string      `json:"sku"`
+	Unit       string      `json:"unit"`
+	Kind       ledger.Kind `json:"kind"`
+	Quantity   int64       `json:"quantity_delta_milli"`
+	Value      int64       `json:"value_delta_centavos"`
+	Revenue    int64       `json:"revenue_centavos"`
+	Cost       int64       `json:"cost_centavos"`
+	Expense    int64       `json:"expense_centavos"`
+	Adjustment int64       `json:"adjustment_centavos"`
+	At         time.Time   `json:"recorded_at"`
+	OriginalID string      `json:"original_id"`
+}
+type Draft struct {
+	ID string `json:"operation_id"`
+	Prepare
+	At time.Time `json:"recorded_at"`
+}
+type Status struct {
+	State    string `json:"state"`
+	Plan     string `json:"plan"`
+	Sales    bool   `json:"sales"`
+	Portal   string `json:"portal_url"`
+	CanWrite bool   `json:"can_write"`
+}
+type Overview struct {
+	Next    Position `json:"-"`
+	Cursor  string   `json:"next_cursor"`
+	Items   []Item   `json:"items"`
+	Entries []Entry  `json:"entries"`
+	Drafts  []Draft  `json:"drafts"`
+	Billing Status   `json:"billing"`
+	More    bool     `json:"more"`
+}
+type Principal struct {
+	Scope  kernel.OrgScope
+	Actor  org.CompanyActor
+	Member string
+}
+type Workspace interface {
+	Read(context.Context, Principal, Position) (Overview, error)
+	Report(context.Context, Principal, string) (Report, error)
+	Post(context.Context, Principal, string, Input) (bool, error)
+	PrepareDraft(context.Context, Principal, string, Prepare) (bool, error)
+	Checkout(context.Context, Principal, string, string) (string, error)
+}
+type Authority interface {
+	CheckFiscalTx(context.Context, pgx.Tx, Principal, access.Policy) error
+}
+type Audit interface {
+	RecordChangeTx(context.Context, pgx.Tx, kernel.OrgScope, audit.Event, func(context.Context, pgx.Tx) error) (bool, error)
+}
+type Billing interface {
+	StatusTx(context.Context, pgx.Tx, kernel.OrgScope) (Status, error)
+	CheckoutTx(context.Context, pgx.Tx, Principal, string, string, bool) (string, error)
+}
+
+// Position is authenticated and bound to the active membership by the HTTP
+// gateway. Each stream advances independently at a common journal watermark.
+type Position struct {
+	AsOf                               time.Time
+	SKU                                string
+	BeforeEntry                        time.Time
+	EntryID                            string
+	BeforeDraft                        time.Time
+	DraftID                            string
+	ItemsDone, EntriesDone, DraftsDone bool
+}
+type Report struct {
+	Month      string `json:"month"`
+	Revenue    string `json:"revenue_centavos"`
+	Cost       string `json:"cost_centavos"`
+	Expense    string `json:"expense_centavos"`
+	Adjustment string `json:"adjustment_centavos"`
+	Result     string `json:"result_centavos"`
+	Entries    int64  `json:"entries"`
+	Sales      int64  `json:"sales"`
+	OpenDrafts int64  `json:"open_drafts"`
+}

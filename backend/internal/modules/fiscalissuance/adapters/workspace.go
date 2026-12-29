@@ -1,0 +1,324 @@
+// Package adapters persists the beta operating journal inside the Empresas
+// root lock. Neither a sale nor a draft may dispatch a tax document.
+package adapters
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"time"
+
+	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
+	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/ledger"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
+	billing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgbilling/application"
+	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+const (
+	entryAction = "fiscal.entry.posted"
+	draftAction = "fiscal.draft.prepared"
+)
+
+func Definitions() []audit.Definition {
+	return []audit.Definition{
+		{Action: "fiscal.checkout.started", TargetType: "fiscal.checkout"},
+		{Action: entryAction, TargetType: "fiscal.entry"},
+		{Action: draftAction, TargetType: "fiscal.draft"},
+	}
+}
+
+type Store struct {
+	Pool       *pgxpool.Pool
+	Authority  app.Authority
+	Audit      app.Audit
+	Billing    app.Billing
+	BetaWrites bool
+	Periods    review.PeriodGate
+}
+
+var _ app.Workspace = Store{}
+
+func (s Store) transaction(ctx context.Context, p app.Principal, policy access.Policy, work func(pgx.Tx) error) error {
+	if s.Authority == nil || s.Audit == nil || s.Pool == nil || p.Scope.Validate() != nil || p.Actor.Validate() != nil || !audit.ValidID(p.Member) {
+		return app.ErrUnavailable
+	}
+	return database.WithOrgTx(ctx, s.Pool, p.Scope, func(tx pgx.Tx) error {
+		if err := s.Authority.CheckFiscalTx(ctx, tx, p, policy); err != nil {
+			return err
+		}
+		return work(tx)
+	})
+}
+
+func (s Store) status(ctx context.Context, tx pgx.Tx, p app.Principal) (app.Status, error) {
+	if s.Billing == nil {
+		return app.Status{State: "DISABLED", CanWrite: s.BetaWrites || orgapi.InPilot(ctx)}, nil
+	}
+	return s.Billing.StatusTx(ctx, tx, p.Scope)
+}
+
+func (s Store) change(ctx context.Context, p app.Principal, id, action string, value any, run func(*db.Queries, pgx.Tx) error) (bool, error) {
+	if !audit.ValidID(id) {
+		return false, app.ErrInvalid
+	}
+	org := p.Scope.OrgID().String()
+	raw, err := json.Marshal([]any{1, org, p.Member, action, value})
+	if err != nil {
+		return false, app.ErrUnavailable
+	}
+	digest := sha256.Sum256(raw)
+	target := "fiscal.entry"
+	if action == draftAction {
+		target = "fiscal.draft"
+	}
+	event := audit.Event{OperationID: id, ActorID: p.Actor.AccountID, Action: action, TargetID: id, TargetType: target, RequestHash: hex.EncodeToString(digest[:])}
+	var replay bool
+	err = s.transaction(ctx, p, app.Policy(true), func(tx pgx.Tx) error {
+		var e error
+		replay, e = s.Audit.RecordChangeTx(ctx, tx, p.Scope, event, func(ctx context.Context, tx pgx.Tx) error {
+			state, err := s.status(ctx, tx, p)
+			if err != nil {
+				return err
+			}
+			if !state.CanWrite {
+				return access.ErrEntitlementRequired
+			}
+			return run(db.New(tx), tx)
+		})
+		return e
+	})
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23505" && (pg.TableName == "org_fiscal_entries" || pg.TableName == "org_fiscal_drafts") {
+		return false, app.ErrConflict
+	}
+	return replay, err
+}
+
+func original(ctx context.Context, q *db.Queries, org, id string) (db.FiscalOriginalRow, error) {
+	row, err := q.FiscalOriginal(ctx, db.FiscalOriginalParams{OrgID: org, ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return row, app.ErrMissing
+	}
+	if err == nil && row.Corrected {
+		return row, app.ErrConflict
+	}
+	return row, err
+}
+
+// postingTime freezes the calendar attribution checked by the period gate.
+// An organization time zone change must not reclassify older journal rows.
+func (s Store) postingTime(ctx context.Context, q *db.Queries, tx pgx.Tx, p app.Principal) (pgtype.Timestamptz, review.PeriodFact, error) {
+	if s.Periods == nil {
+		return pgtype.Timestamptz{}, review.PeriodFact{}, app.ErrUnavailable
+	}
+	at, err := q.FiscalWatermark(ctx)
+	if err != nil || !at.Valid {
+		return at, review.PeriodFact{}, app.ErrUnavailable
+	}
+	period, err := s.Periods.StateForOccurrenceTx(ctx, tx, p.Scope, at.Time, "")
+	if err != nil || period.Validate() != nil || period.Zone == "" {
+		return at, review.PeriodFact{}, app.ErrUnavailable
+	}
+	return at, period, nil
+}
+
+func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Input) (bool, error) {
+	if !in.Valid() {
+		return false, app.ErrInvalid
+	}
+	org := p.Scope.OrgID().String()
+	return s.change(ctx, p, id, entryAction, in, func(q *db.Queries, tx pgx.Tx) error {
+		at, period, err := s.postingTime(ctx, q, tx, p)
+		if err != nil {
+			return err
+		}
+		if !period.Writable() {
+			return app.ErrPeriodLocked
+		}
+		cmd := ledger.Command{Kind: in.Kind}
+		if in.Quantity != nil {
+			cmd.QuantityMilli = *in.Quantity
+		}
+		if in.Amount != nil {
+			cmd.AmountCentavos = *in.Amount
+		}
+		if in.OriginalID != "" {
+			r, err := original(ctx, q, org, in.OriginalID)
+			if err != nil {
+				return err
+			}
+			in.SKU, in.Unit = r.Sku, r.Unit
+			cmd.Original = &ledger.Posting{Kind: ledger.Kind(r.Kind), Before: ledger.Balance{QuantityMilli: r.QuantityBefore, ValueCentavos: r.ValueBefore},
+				After: ledger.Balance{QuantityMilli: r.QuantityAfter, ValueCentavos: r.ValueAfter}, QuantityDeltaMilli: r.QuantityAfter - r.QuantityBefore,
+				ValueDeltaCentavos: r.ValueAfter - r.ValueBefore, RevenueCentavos: r.Revenue, CostCentavos: r.Cost, ExpenseCentavos: r.Expense, AdjustmentCentavos: r.Adjustment}
+		}
+		last, err := q.FiscalBalance(ctx, db.FiscalBalanceParams{OrgID: org, Sku: in.SKU})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if in.ExpectedRevision != nil && last.SequenceNo != *in.ExpectedRevision {
+			return app.ErrConflict
+		}
+		if last.SequenceNo > 0 && last.Unit != in.Unit {
+			return app.ErrConflict
+		}
+		post, err := ledger.Apply(ledger.Balance{QuantityMilli: last.QuantityAfter, ValueCentavos: last.ValueAfter}, cmd)
+		if err != nil {
+			return err
+		}
+		return q.FiscalPost(ctx, db.FiscalPostParams{OrgID: org, RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone,
+			OperationID: id, Member: p.Member, Sku: in.SKU, Unit: in.Unit, SequenceNo: last.SequenceNo + 1,
+			Kind: string(in.Kind), OriginalID: in.OriginalID, QuantityBefore: post.Before.QuantityMilli, ValueBefore: post.Before.ValueCentavos, QuantityAfter: post.After.QuantityMilli, ValueAfter: post.After.ValueCentavos, Revenue: post.RevenueCentavos, Cost: post.CostCentavos, Expense: post.ExpenseCentavos, Adjustment: post.AdjustmentCentavos})
+	})
+}
+
+func (s Store) PrepareDraft(ctx context.Context, p app.Principal, id string, in app.Prepare) (bool, error) {
+	if !audit.ValidID(in.SaleID) || (in.Model != "55" && in.Model != "65" && in.Model != "NFSE") {
+		return false, app.ErrInvalid
+	}
+	org := p.Scope.OrgID().String()
+	return s.change(ctx, p, id, draftAction, in, func(q *db.Queries, tx pgx.Tx) error {
+		r, err := original(ctx, q, org, in.SaleID)
+		if err != nil {
+			return err
+		}
+		if (in.Model == "NFSE" && ledger.Kind(r.Kind) != ledger.Service) || (in.Model != "NFSE" && ledger.Kind(r.Kind) != ledger.Sale) {
+			return app.ErrInvalid
+		}
+		at, period, err := s.postingTime(ctx, q, tx, p)
+		if err != nil {
+			return err
+		}
+		return q.FiscalDraft(ctx, db.FiscalDraftParams{OrgID: org, OperationID: id, Member: p.Member, SaleID: in.SaleID, Model: in.Model,
+			RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone})
+	})
+}
+
+func (s Store) Read(ctx context.Context, p app.Principal, position app.Position) (app.Overview, error) {
+	out := app.Overview{Items: []app.Item{}, Entries: []app.Entry{}, Drafts: []app.Draft{}}
+	org := p.Scope.OrgID().String()
+	err := s.transaction(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
+		q := db.New(tx)
+		state, err := s.status(ctx, tx, p)
+		if err != nil {
+			return err
+		}
+		out.Billing = state
+		if position.AsOf.IsZero() {
+			at, err := q.FiscalWatermark(ctx)
+			if err != nil {
+				return err
+			}
+			position.AsOf = at.Time.UTC()
+			position.BeforeEntry, position.BeforeDraft = position.AsOf.Add(time.Microsecond), position.AsOf.Add(time.Microsecond)
+			const zeroID = "00000000-0000-0000-0000-000000000000"
+			position.EntryID, position.DraftID = zeroID, zeroID
+		}
+		asOf := pgtype.Timestamptz{Time: position.AsOf, Valid: true}
+		var items []db.FiscalItemsRow
+		var entries []db.FiscalRecentRow
+		var drafts []db.FiscalDraftsRow
+		if !position.ItemsDone {
+			items, err = q.FiscalItems(ctx, db.FiscalItemsParams{OrgID: org, AsOf: asOf, AfterSku: position.SKU})
+			if err != nil {
+				return err
+			}
+		}
+		if !position.EntriesDone {
+			entries, err = q.FiscalRecent(ctx, db.FiscalRecentParams{OrgID: org, BeforeAt: pgtype.Timestamptz{Time: position.BeforeEntry, Valid: true}, BeforeID: position.EntryID})
+			if err != nil {
+				return err
+			}
+		}
+		if !position.DraftsDone {
+			drafts, err = q.FiscalDrafts(ctx, db.FiscalDraftsParams{OrgID: org, AsOf: asOf, BeforeAt: pgtype.Timestamptz{Time: position.BeforeDraft, Valid: true}, BeforeID: position.DraftID})
+			if err != nil {
+				return err
+			}
+		}
+		const limit = 100
+		position.ItemsDone, position.EntriesDone, position.DraftsDone = len(items) <= limit, len(entries) <= limit, len(drafts) <= limit
+		if !position.ItemsDone {
+			position.SKU = items[limit-1].Sku
+		}
+		if !position.EntriesDone {
+			row := entries[limit-1]
+			position.EntryID, position.BeforeEntry = row.OperationID, row.RecordedAt.Time.UTC()
+		}
+		if !position.DraftsDone {
+			row := drafts[limit-1]
+			position.DraftID, position.BeforeDraft = row.OperationID, row.RecordedAt.Time.UTC()
+		}
+		out.Next = position
+		out.More = len(items) > limit || len(entries) > limit || len(drafts) > limit
+		for _, r := range items[:min(limit, len(items))] {
+			out.Items = append(out.Items, app.Item{Revision: r.SequenceNo, SKU: r.Sku, Unit: r.Unit, Quantity: r.QuantityAfter, Value: r.ValueAfter})
+		}
+		for _, r := range entries[:min(limit, len(entries))] {
+			out.Entries = append(out.Entries, app.Entry{ID: r.OperationID, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID})
+		}
+		for _, r := range drafts[:min(limit, len(drafts))] {
+			out.Drafts = append(out.Drafts, app.Draft{ID: r.OperationID, Prepare: app.Prepare{SaleID: r.SaleID, Model: r.Model}, At: r.RecordedAt.Time.UTC()})
+		}
+		return nil
+	})
+	if err != nil {
+		return app.Overview{}, err
+	}
+	return out, nil
+}
+
+func (s Store) Checkout(ctx context.Context, p app.Principal, id, plan string) (string, error) {
+	if !audit.ValidID(id) || (plan != "STARTER" && plan != "BUSINESS" && plan != "SCALE") {
+		return "", app.ErrInvalid
+	}
+	var result string
+	err := s.transaction(ctx, p, billing.SelectVehiclesPolicy(), func(tx pgx.Tx) error {
+		if s.Billing == nil {
+			return app.ErrUnavailable
+		}
+		hash := sha256.Sum256([]byte("fiscal.checkout.v1:" + p.Scope.OrgID().String() + ":" + p.Member + ":" + plan))
+		event := audit.Event{OperationID: id, ActorID: p.Actor.AccountID, Action: "fiscal.checkout.started", TargetType: "fiscal.checkout", TargetID: id, RequestHash: hex.EncodeToString(hash[:])}
+		replayed, err := s.Audit.RecordChangeTx(ctx, tx, p.Scope, event, func(ctx context.Context, tx pgx.Tx) error {
+			var err error
+			result, err = s.Billing.CheckoutTx(ctx, tx, p, id, plan, false)
+			return err
+		})
+		if err == nil && replayed {
+			result, err = s.Billing.CheckoutTx(ctx, tx, p, id, plan, true)
+		}
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	return result, nil
+}
+
+func (s Store) Report(ctx context.Context, p app.Principal, month string) (app.Report, error) {
+	t, err := time.Parse("2006-01", month)
+	if err != nil || t.Year() < 2000 || t.Year() > 2099 {
+		return app.Report{}, app.ErrInvalid
+	}
+	var row db.FiscalReportRow
+	err = s.transaction(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
+		var e error
+		row, e = db.New(tx).FiscalReport(ctx, db.FiscalReportParams{OrgID: p.Scope.OrgID().String(), MonthStart: pgtype.Date{Time: t, Valid: true}})
+		return e
+	})
+	if err != nil {
+		return app.Report{}, err
+	}
+	return app.Report{Month: month, Revenue: row.Revenue, Cost: row.Cost, Expense: row.Expense, Adjustment: row.Adjustment, Result: row.Result, Entries: row.Entries, Sales: row.Sales, OpenDrafts: row.OpenDrafts}, nil
+}

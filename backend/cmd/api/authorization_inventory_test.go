@@ -74,7 +74,7 @@ func loadAuthorizationInventory(t *testing.T) authorizationInventory {
 func authorizationInventoryMaps(inventory authorizationInventory) (map[string]string, map[string]string, error) {
 	catalog := access.SystemCatalog()
 	rolesVersion, permissionsVersion := catalog.Versions()
-	if inventory.SchemaVersion != 1 || inventory.RolesVersion != rolesVersion || inventory.PermissionsVersion != permissionsVersion || len(inventory.Permissions) != 85 || len(catalog.Permissions()) != 85 {
+	if inventory.SchemaVersion != 1 || inventory.RolesVersion != rolesVersion || inventory.PermissionsVersion != permissionsVersion || len(inventory.Permissions) != 86 || len(catalog.Permissions()) != 86 {
 		return nil, nil, fmt.Errorf("authorization inventory version or permission count drift")
 	}
 	normal, special := map[string]string{}, map[string]string{}
@@ -113,7 +113,7 @@ func authorizationInventoryMaps(inventory authorizationInventory) (map[string]st
 			return nil, nil, fmt.Errorf("unknown authorization inventory status")
 		}
 	}
-	if !slices.Equal(keys, catalog.Permissions()) || routed != 65 || signed != 1 || notRouted != 19 || len(normal) != 311 {
+	if !slices.Equal(keys, catalog.Permissions()) || routed != 66 || signed != 1 || notRouted != 19 || len(normal) != 316 {
 		return nil, nil, fmt.Errorf("authorization inventory does not cover every catalog permission")
 	}
 	expectedBoundaries := map[string]int{"ACCOUNT_CONTEXT": 2, "OWNED_SETUPS": 1, "COMPANY_SESSION": 3, "ORGANIZATION_CREATION": 1, "PERSONAL_INVITATION": 3, "SELF_MEMBERSHIP": 2, "SIGNED_DEVICE": 2, "SELF_DEVICE": 2, "DEVICE_CONTACT": 1, "SIGNED_BATCH": 1, "SIGNED_REVIEW_RESULTS": 1, "SIGNED_REFERENCE_FEED": 1, "SIGNED_ATTACHMENT_SESSION": 1, "SELF_NOTICE": 5, "DOCUMENT_INGRESS": 1}

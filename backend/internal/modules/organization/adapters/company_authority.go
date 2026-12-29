@@ -7,6 +7,7 @@ import (
 	agreeapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/application"
 	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/application"
 	expense "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/expense/application"
+	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	fueling "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/application"
 	intelapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/application"
@@ -94,7 +95,7 @@ func (l *laterApproval) settle(ctx context.Context, tx pgx.Tx, scope kernel.OrgS
 }
 
 func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.CompanyActor, member, target string, policy access.Policy, requestedRole ...permissions.Role) error {
-	if policy != orgsupport.Policy(false) && policy != orgsupport.Policy(true) && policy != budget.Policy(false) && policy != budget.Policy(true) && policy != app.LifecyclePolicy(false) && policy != app.LifecyclePolicy(true) && !connector.CompanyPolicy(policy) && policy != fueling.ReviewPolicy(false) && policy != fueling.ReviewPolicy(true) && policy != fueling.HistoryPolicy(false) && policy != fueling.HistoryPolicy(true) && policy != fueling.VoidPolicy(false) && policy != fueling.VoidPolicy(true) &&
+	if policy != fiscal.Policy(false) && policy != fiscal.Policy(true) && policy != orgsupport.Policy(false) && policy != orgsupport.Policy(true) && policy != budget.Policy(false) && policy != budget.Policy(true) && policy != app.LifecyclePolicy(false) && policy != app.LifecyclePolicy(true) && !connector.CompanyPolicy(policy) && policy != fueling.ReviewPolicy(false) && policy != fueling.ReviewPolicy(true) && policy != fueling.HistoryPolicy(false) && policy != fueling.HistoryPolicy(true) && policy != fueling.VoidPolicy(false) && policy != fueling.VoidPolicy(true) &&
 		(policy != fueling.Policy(fueling.ReadAction) || !guard.OwnTarget) &&
 		policy != expense.ReviewPolicy(expense.ReviewRead) && policy != expense.ReviewPolicy(expense.ReviewDecide) &&
 		policy != expense.ReviewPolicy(expense.OwnRead) && policy != expense.ReviewPolicy(expense.OwnResubmit) &&

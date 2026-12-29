@@ -55,7 +55,7 @@ tags:
   - name: enterprise-sync
     description: Signed current-source operation transport with independent scoped transactions and protected receipts.
   - name: enterprise-finance
-    description: Private organization financial periods; lock, reopen and re-lock with append-only history.
+    description: Private financial periods and the Fiscal beta journal with append-only history.
   - name: enterprise-trips
     description: Private organization trip review; submission arrives through the signed intake, decisions on the current revision.
   - name: enterprise-checklists
@@ -11689,6 +11689,49 @@ paths:
         '409': {description: Conflicting payment evidence.}
         '413': {description: Event exceeds one MiB.}
         '503': {description: Intake unavailable.}
+  /v1/fiscal/webhook:
+    post:
+      tags: [enterprise-finance]
+      summary: Receive signed Stripe events for the Fiscal beta
+      description: The signature covers the raw request body. The event must match the configured mode and Stripe API version.
+      operationId: fiscalWebhook
+      parameters:
+      - name: Stripe-Signature
+        in: header
+        description: Signature for this raw event and timestamp.
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 4096}
+      requestBody:
+        description: Raw JSON snapshot emitted by the configured Stripe endpoint.
+        required: true
+        content:
+          application/json:
+            example:
+              id: evt_example
+              object: event
+              type: invoice_payment.paid
+              api_version: 2026-09-30.endive
+              created: 1790812800
+              livemode: false
+              data:
+                object:
+                  object: invoice_payment
+                  id: inpay_example
+                  livemode: false
+                  invoice: in_example
+                  status: paid
+                  currency: brl
+                  is_default: true
+                  payment: {type: payment_intent, payment_intent: pi_example}
+                  amount_paid: 29990
+                  amount_requested: 29990
+            schema: {type: object, description: Signed Stripe event snapshot.}
+      responses:
+        '200': {description: Processed or safely ignored.}
+        '400': {description: Invalid event or signature.}
+        '409': {description: Conflicting payment evidence.}
+        '413': {description: Event exceeds one MiB.}
+        '503': {description: Intake unavailable.}
   /v1/premium/catalog:
     get:
       tags:
@@ -21674,6 +21717,319 @@ paths:
               example:
                 split_version: 1
                 replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/overview/read:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalOverview
+      summary: Read the private Fiscal beta workspace
+      description: >-
+        Request the first page with an empty object. Each list contains at most 100 rows. While more is true,
+        send next_cursor as cursor to continue through balances, entries and open drafts. Drafts have no tax effect.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Send an empty object for the first page or the exact continuation from the previous response.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalOverviewRequest'
+            example: {}
+      responses:
+        '200':
+          description: Read the private Fiscal beta workspace.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalOverview'
+              example:
+                items: []
+                entries: []
+                drafts: []
+                billing: {state: DISABLED, plan: '', sales: false, can_write: true, portal_url: ''}
+                more: false
+                next_cursor: ''
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/report/read:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalReport
+      summary: Read the monthly operating result
+      description: >-
+        Use the company's local calendar month. Monetary totals are exact decimal strings in centavos.
+        The result is revenue minus cost and expenses plus adjustments. Sales include services. Open drafts
+        count drafts recorded that month whose source sale has no return or reversal at the time of reading.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: The requested calendar month covers all Fiscal postings attributed to that month.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalReportRequest'
+            example: {month: '2027-01'}
+      responses:
+        '200':
+          description: Read the monthly operating result.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalReport'
+              example:
+                month: '2027-01'
+                revenue_centavos: '1300'
+                cost_centavos: '900'
+                expense_centavos: '420'
+                adjustment_centavos: '-30'
+                result_centavos: '-50'
+                entries: 4
+                sales: 1
+                open_drafts: 1
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/entries/post:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalPost
+      summary: Post a merchandise movement or an operating expense
+      description: >-
+        Provide SKU, unit and quantity for stock and the total amount for purchase or sale. COUNT requires the absolute quantity and expected_revision of the measured item, with amount only for surplus. SERVICE and EXPENSE take only amount. RETURN and REVERSAL take only original_id.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Use one stable operation ID per independent posting. Reuse it with the same body on an ambiguous retry.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalPost'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002301
+              kind: PURCHASE
+              sku: TEST-01
+              unit: UN
+              quantity_milli: 2000
+              amount_centavos: 900
+      responses:
+        '200':
+          description: Post a merchandise movement or an operating expense.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalReceipt'
+              example: {operation_id: 7b0e2a54-0000-4000-8000-000000002301, replayed: false}
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/drafts/create:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalPrepare
+      summary: Prepare a non-fiscal draft for an unreversed sale
+      description: >-
+        Records a requested model only. No series, number, signature, transmission or tax effect. A return or reversal removes the draft from the open list.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Identify one eligible sale in this company and the document model requested for review.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalPrepare'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002303
+              model: "55"
+              sale_id: 7b0e2a54-0000-4000-8000-000000002302
+      responses:
+        '200':
+          description: Prepare a non-fiscal draft for an unreversed sale.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalReceipt'
+              example: {operation_id: 7b0e2a54-0000-4000-8000-000000002303, replayed: false}
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/checkout/start:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalCheckout
+      summary: Start an owner-bound Fiscal test checkout
+      description: >-
+        Stripe test mode only. Neither the payment link nor its return URL proves a payment or authorizes a tax document.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: subs.plan.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Choose the proposed monthly sandbox plan. The server determines the card checkout amount.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalCheckout'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002304
+              plan: STARTER
+      responses:
+        '200':
+          description: Start an owner-bound Fiscal test checkout.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalLink'
+              example:
+                url: 'https://buy.stripe.com/test_example?client_reference_id=fiscal_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
         '400':
           $ref: '#/components/responses/EnterprisePrivateError'
         '401':
@@ -56813,7 +57169,7 @@ components:
         permissions:
           type: array
           uniqueItems: true
-          maxItems: 58
+          maxItems: 59
           description: Current UI hints from the organization-wide assignment and session proof. Owning endpoints verify authority again.
           items:
             type: string
@@ -56842,6 +57198,7 @@ components:
             - audit.event.read
             - maint.plan.manage
             - maint.workorder.manage
+            - fiscal.ledger.manage
             - stock.tank.manage
             - stock.movement.record
             - gps.location.read_live
@@ -68131,6 +68488,205 @@ components:
       properties:
         split_version: {type: integer, format: int64, minimum: 1}
         replayed: {type: boolean}
+    EnterpriseFiscalPost:
+      description: One management event in the current organization. Use integer centavos and thousandths.
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, kind]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL]}
+        sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$'}
+        unit: {type: string, enum: [UN, KG, L, M]}
+        quantity_milli: {type: integer, format: int64, minimum: 0, maximum: 1000000000}
+        amount_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+        expected_revision: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
+        original_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+      oneOf:
+      - required: [sku, unit, quantity_milli, amount_centavos]
+        properties:
+          kind: {type: string, enum: [PURCHASE, SALE]}
+          quantity_milli: {type: integer, minimum: 1}
+          amount_centavos: {type: integer, minimum: 1}
+        not:
+          anyOf:
+          - required: [expected_revision]
+          - required: [original_id]
+      - required: [sku, unit, quantity_milli]
+        properties:
+          kind: {type: string, enum: [WITHDRAWAL]}
+          quantity_milli: {type: integer, minimum: 1}
+        not:
+          anyOf:
+          - required: [expected_revision]
+          - required: [amount_centavos]
+          - required: [original_id]
+      - type: object
+        required: [sku, unit, quantity_milli, expected_revision]
+        description: Use zero only for an initial count. Otherwise send the observed item revision. A changed balance requires a fresh count. Supply an amount for surplus.
+        properties:
+          kind: {type: string, enum: [COUNT]}
+        not: {required: [original_id]}
+      - required: [amount_centavos]
+        properties:
+          kind: {type: string, enum: [EXPENSE, SERVICE]}
+          amount_centavos: {type: integer, minimum: 1}
+        not:
+          anyOf:
+          - required: [expected_revision]
+          - required: [sku]
+          - required: [unit]
+          - required: [quantity_milli]
+          - required: [original_id]
+      - required: [original_id]
+        properties:
+          kind: {type: string, enum: [RETURN, REVERSAL]}
+        not:
+          anyOf:
+          - required: [expected_revision]
+          - required: [sku]
+          - required: [unit]
+          - required: [quantity_milli]
+          - required: [amount_centavos]
+    EnterpriseFiscalPrepare:
+      description: Link a requested model to an existing sale for review. Creates no authorization or fiscal number.
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, sale_id, model]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        model: {type: string, enum: ['55', '65', NFSE]}
+    EnterpriseFiscalCheckout:
+      description: Request a test checkout as the verified owner. Amount and currency come from the server.
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, plan]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        plan: {type: string, enum: [STARTER, BUSINESS, SCALE]}
+    EnterpriseFiscalLink:
+      description: Test checkout reference associated with the owner. Treat the link as confidential.
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url: {type: string, format: uri, maxLength: 347, pattern: '^https://buy[.]stripe[.]com/test_[A-Za-z0-9_]+[?]client_reference_id=fiscal_[0-9a-f]{64}$'}
+    EnterpriseFiscalReceipt:
+      description: Audited result for an operation. A replay returns the original reference.
+      type: object
+      additionalProperties: false
+      required: [operation_id, replayed]
+      properties:
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        replayed: {type: boolean}
+    EnterpriseFiscalBilling:
+      description: Server decision about test sales and operational posting access. It grants no signing rights.
+      type: object
+      additionalProperties: false
+      required: [state, plan, sales, portal_url, can_write]
+      properties:
+        state: {type: string, enum: [DISABLED, UNPAID, ACTIVE, REVIEW, ENDED]}
+        plan: {type: string, enum: ['', STARTER, BUSINESS, SCALE]}
+        sales: {type: boolean}
+        portal_url: {type: string, maxLength: 255, pattern: '^($|https://billing[.]stripe[.]com/p/login/test_[A-Za-z0-9_]+$)'}
+        can_write: {type: boolean}
+    EnterpriseFiscalDraft:
+      description: Internal record of an open request. A sale correction removes it from the projection.
+      type: object
+      additionalProperties: false
+      required: [operation_id, sale_id, model, recorded_at]
+      properties:
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        model: {type: string, enum: ['55', '65', NFSE]}
+        recorded_at: {type: string, format: date-time}
+    EnterpriseFiscalItem:
+      description: On-hand balance in thousandths and total acquisition value in centavos. Preserve revision for physical counts.
+      type: object
+      additionalProperties: false
+      required: [sku, unit, quantity_milli, value_centavos, revision]
+      properties:
+        revision: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991}
+        sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$'}
+        unit: {type: string, enum: [UN, KG, L, M]}
+        quantity_milli: {type: integer, format: int64, minimum: 0, maximum: 1000000000}
+        value_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+      anyOf:
+      - properties: {quantity_milli: {type: integer, minimum: 1}}
+      - properties: {value_centavos: {type: integer, maximum: 0}}
+    EnterpriseFiscalEntry:
+      description: Immutable stock and financial movements. Corrections name the original operation and carry signed deltas.
+      type: object
+      additionalProperties: false
+      required: [operation_id, sku, unit, kind, quantity_delta_milli, value_delta_centavos, revenue_centavos, cost_centavos, expense_centavos, adjustment_centavos, recorded_at, original_id]
+      properties:
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        sku: {type: string, maxLength: 40}
+        unit: {type: string, enum: ['', UN, KG, L, M]}
+        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL]}
+        quantity_delta_milli: {type: integer, format: int64, minimum: -1000000000, maximum: 1000000000}
+        value_delta_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
+        revenue_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
+        cost_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
+        expense_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
+        adjustment_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
+        recorded_at: {type: string, format: date-time}
+        original_id: {type: string, maxLength: 36}
+    EnterpriseFiscalOverviewRequest:
+      description: Omit the cursor to start a new read. Keep subsequent cursors in memory only.
+      type: object
+      additionalProperties: false
+      properties:
+        cursor: {type: string, maxLength: 2048, description: Opaque continuation from the previous page.}
+    EnterpriseFiscalOverview:
+      description: Bounded lists of merchandise balances, journal entries and pending drafts at one watermark.
+      type: object
+      additionalProperties: false
+      required: [items, entries, drafts, billing, more, next_cursor]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/EnterpriseFiscalItem'}}
+        entries: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/EnterpriseFiscalEntry'}}
+        drafts: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/EnterpriseFiscalDraft'}}
+        billing: {$ref: '#/components/schemas/EnterpriseFiscalBilling'}
+        more: {type: boolean}
+        next_cursor: {type: string, maxLength: 2048, description: Empty at the end of the lists.}
+      oneOf:
+      - properties: {more: {type: boolean, enum: [false]}, next_cursor: {type: string, maxLength: 0}}
+      - properties: {more: {type: boolean, enum: [true]}, next_cursor: {type: string, minLength: 1}}
+    EnterpriseFiscalMonth:
+      description: Reporting month of the original local posting date.
+      type: string
+      pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'
+    EnterpriseFiscalAmount:
+      type: string
+      description: Exact signed integer centavos with no leading zeros.
+      pattern: '^(0|-?[1-9][0-9]*)$'
+    EnterpriseFiscalReportRequest:
+      description: Read the whole fiscal journal for one calendar month.
+      type: object
+      additionalProperties: false
+      required: [month]
+      properties:
+        month: {$ref: '#/components/schemas/EnterpriseFiscalMonth'}
+    EnterpriseFiscalReport:
+      description: Exact management totals for all pages. Sales count original postings. Open drafts exclude corrected sales.
+      type: object
+      additionalProperties: false
+      required: [month, revenue_centavos, cost_centavos, expense_centavos, adjustment_centavos, result_centavos, entries, sales, open_drafts]
+      properties:
+        month: {$ref: '#/components/schemas/EnterpriseFiscalMonth'}
+        revenue_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        cost_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        expense_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        adjustment_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        result_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        entries: {type: integer, format: int64, minimum: 0}
+        sales: {type: integer, format: int64, minimum: 0}
+        open_drafts: {type: integer, format: int64, minimum: 0}
     EnterpriseExpenseCategories:
       type: object
       additionalProperties: false

@@ -1,0 +1,175 @@
+# Fiscal sandbox billing
+
+**Sorriso, MT beta.** Keep live sales closed. [Estimated prices](economics.md)
+are for validation. [Workspace access](workspace.md) and
+[fiscal authority](implementation.md) have separate checks. A Stripe receipt
+is no evidence of a government authorization or an entitlement to issue.
+
+## Authorize the dedicated sandbox
+
+Use a private interactive terminal on the operator's machine. Avoid shared
+CLI sessions, shell tracing, screen recording and environment overrides such
+as `STRIPE_API_KEY`. Never print the CLI configuration. Obtain the approved
+Brazilian sandbox account ID from the Dashboard and set `ACCOUNT` locally.
+Check the account and sandbox label independently before any write.
+
+1. Run `stripe login`. An existing session can authorize an additional sandbox.
+   Compare the pairing code in the official browser flow with the terminal.
+   Authorize only the intended sandbox and permissions. Keep pairing codes,
+   approval URLs and credentials out of tickets, chat, logs and Git.
+2. Run `stripe switch "$ACCOUNT"` to select that sandbox without a live flag.
+   Use `stripe whoami` in the same private terminal. Verify the current
+   identity, account ID and test environment. An account appearing in the
+   authorized list alone does not establish the current selection.
+3. Stop on a mismatch, expired login or missing sandbox access. Have the
+   merchant administrator grant the sandbox permission before repeating
+   authorization. Check `stripe login --help`, `stripe switch --help` and
+   `stripe whoami --help` locally if these commands are unavailable.
+4. The provisioner checks the account ID and BR country using a read of
+   `/v1/account` before it writes any resources. It rejects live responses.
+   Retain a dedicated state directory per sandbox. Repeat the identity
+   check before listener startup, provisioning, verification and recovery.
+
+## Scope of the provisioner
+
+[The script](../../../infra/stripe/fiscal.py) uses the existing
+[Revendas CLI adapter](../../../infra/stripe/revendas.py), Brazilian merchant
+check and API version. It creates a separate sandbox product, portal, three
+monthly BRL prices and three corresponding card-only links. The optional
+endpoint is dedicated to Fiscal. Every resource uses metadata
+`app=abastevo` and `abastevo_billing_scope=fiscal`. Subscription metadata
+carries the same values. The script refuses live mode. No configuration of
+Revendas, Pauta or the commercial data API changes.
+
+1. Run the offline tests from the repository root. They mock the provider,
+   including mode mismatches, price drift and concurrent operators.
+2. For an authorized sandbox drill, use the intended Brazilian merchant's
+   [signed-in Stripe CLI](https://docs.stripe.com/cli/post) and a persistent
+   operator-owned directory outside the checkout with permissions 0700. Set
+   `ACCOUNT` to the approved test merchant identifier and `STATE` to the
+   directory path. Keep shell tracing off. Do not pass API keys as arguments.
+3. Provision the test resources once. Use the same directory on every run.
+   Leave `--webhook` out for the local beta. That option registers the
+   canonical `POST https://abastevo.com.br/v1/fiscal/webhook` destination.
+   It must stay unused until a dedicated, approved test endpoint is routed
+   there. The production API refuses Fiscal billing configuration.
+
+```sh
+python3 -B -m unittest discover -s infra/stripe
+python3 -B infra/stripe/fiscal.py test --account "$ACCOUNT" --state-dir "$STATE"
+python3 -B infra/stripe/fiscal.py test --account "$ACCOUNT" --state-dir "$STATE" --verify-only
+```
+
+The last command only reads provider resources. Preserve `fiscal-test.json`
+as secret material with permissions 0600. Each successful step stores the
+verified resource atomically. After a crash, check Stripe before retrying.
+[Idempotency keys](https://docs.stripe.com/api/idempotent_requests) can
+expire after 24 hours. Never start over in a fresh directory after an
+ambiguous write. Reconcile missing resources under operator review. The
+[webhook signing secret](https://docs.stripe.com/api/webhook_endpoints/create)
+comes from creation. A later GET cannot verify a saved secret after rotation.
+Verify delivery with a signed test event and rotate the receiver in sync
+with the endpoint.
+
+## Receiver configuration
+
+Use a disposable development database. The [configuration loader](../../../backend/internal/platform/config/fiscal.go)
+requires `ANPFUEL_ENV=development`, `ANPFUEL_ENTERPRISE_ENABLED=true` and
+all three offers. Leave Fiscal variables unset on shared production systems.
+Inject values through the secret manager. Never copy the state file to the
+service, expose bare checkout links or reuse another product's signing secret.
+
+For local testing, run a dedicated [Stripe listener](https://docs.stripe.com/cli/listen)
+in the authorized sandbox with a private terminal. It displays a signing
+secret. Do not log the output. Confirm the sandbox's default API version is
+`2026-09-30.endive` before the drill. Keep other product listeners isolated.
+
+```sh
+stripe listen --events checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed,invoice_payment.paid,charge.refunded,charge.dispute.created,charge.dispute.closed \
+  --forward-to http://127.0.0.1:8080/v1/fiscal/webhook
+```
+
+| Variable | Sandbox value or private state field |
+| --- | --- |
+| `ANPFUEL_FISCAL_MODE` | `test` |
+| `ANPFUEL_FISCAL_SALES` | `false` outside a controlled sandbox checkout test |
+| `ANPFUEL_FISCAL_WEBHOOK_SECRET` | Dedicated listener secret for local forwarding. Use `webhook.secret` only for the corresponding registered endpoint. |
+| `ANPFUEL_FISCAL_PORTAL_URL` | `portal.url` |
+| `ANPFUEL_FISCAL_{PLAN}_PRICE_ID` | `price_{plan}.id` |
+| `ANPFUEL_FISCAL_{PLAN}_LINK_ID` | `link_{plan}.id` |
+| `ANPFUEL_FISCAL_{PLAN}_LINK_URL` | `link_{plan}.url` |
+
+Substitute STARTER, BUSINESS and SCALE for PLAN, lowercase for plan.
+Verify the [prices](https://docs.stripe.com/api/prices/create) of 29990,
+59990 and 159990 centavos respectively. Check one licensed item per
+[Payment Link](https://docs.stripe.com/api/payment-link/create), no trial,
+discounts, automatic tax, optional items or adjustable quantity. The
+[customer portal](https://docs.stripe.com/api/customer_portal/configurations/create)
+permits payment method changes, invoice history and cancellation at term
+end without proration. Test that it cannot change plans. The public page
+is `/fiscal/` and both provider returns lead to `/empresas/` on the public
+site. Return to the isolated development tab to verify local state. Do not
+sign into the public site with test identities.
+
+## Delayed confirmations and retries
+
+- One owner command reserves a reference for 1,800 seconds. Only a retry
+  with the same organization, member, operation ID and plan can retrieve
+  that link while pending and sales remain open. Reuse the original request
+  on a lost response. A second command cannot open another checkout.
+- At expiry, an unresolved reservation enters `REVIEW`. It prevents new
+  checkouts, link replay and paid writes. A signed checkout completed inside
+  the window can still settle after delayed delivery. Completion at or after
+  the deadline requires review. A scheduled cancellation alone cannot
+  reopen checkout after the paid period. Wait for a signed terminal state
+  or a confirmed renewal.
+- Verify the signature over the exact received bytes before comparing
+  retries. For the same event ID, object key order, insignificant JSON
+  whitespace and the top-level `pending_webhooks` count do not change
+  settlement evidence. A changed accepted payment intent or amount yields
+  HTTP 409. Keep the original observation immutable and investigate the
+  discrepancy in the sandbox Dashboard. Use a fresh disposable database
+  for the first drill on this revision. Earlier development snapshots stored
+  raw-body hashes, which can conflict with normalized evidence on replay.
+  Preserve any earlier database separately for reconciliation.
+- Compare the checkout, subscription, invoice and payment in that sandbox
+  with the private audit record. Request redelivery of missing genuine
+  events to the correct receiver, then recheck the company overview. Never
+  edit the journal, insert a fabricated webhook, delete a reservation or
+  grant access from a screenshot. An abandoned attempt without authoritative
+  evidence stays blocked. The beta has no manual override. For another drill
+  use separate synthetic fixtures after reconciling the existing attempt.
+- The reusable hosted link remains available at Stripe until deactivated.
+  A local sales stop or reference timeout cannot invalidate a previously
+  shared URL or prevent a second external payment. Keep links private.
+  Reconcile duplicates and disable the affected sandbox link. Before any
+  commercial release, require one provider session per reservation with
+  idempotent creation, confirmed expiry and a tested recovery process.
+
+## Acceptance and shutdown
+
+- Have a verified owner initiate a checkout from Empresas. Bind an opaque
+  [client reference](https://docs.stripe.com/payment-links/url-parameters)
+  to one pending intent, price, organization and environment. Reject missing,
+  reused or wrong references. Use [Stripe test data](https://docs.stripe.com/testing)
+  only. Check that the browser return alone grants nothing.
+- Match the endpoint version `2026-09-30.endive` and the ten events below.
+  [Verify signatures](https://docs.stripe.com/webhooks) on the raw request.
+  Test duplicate and reordered deliveries, foreign scopes and live payloads.
+  Verify exact currency, gross amount, subscription, customer, link, price
+  and period before credit. Quarantine orphan payments for review.
+- Exercise each case against the actual receiver. Keep sales closed until
+  payment, authorization and reconciliation tests all pass. These instructions
+  describe acceptance criteria and provide no evidence of a successful charge.
+
+| Events | Check |
+| --- | --- |
+| `checkout.session.completed` | Match the reserved checkout once. |
+| `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted` | Reconcile identity, cancellation and term without granting an unpaid extension. |
+| `invoice.paid`, `invoice_payment.paid`, `invoice.payment_failed` | Correlate settlement evidence, renewal and failure without double credit. |
+| `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed` | Reconcile refunds and dispute outcomes with the original payment. |
+
+To stop, close new checkouts and deactivate the specific Fiscal links in
+the sandbox. Preserve the endpoint, portal, records and existing evidence
+during reconciliation. Recheck the purpose and ownership of each resource
+before any provider action. Never test by charging a customer.

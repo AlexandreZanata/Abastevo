@@ -1,0 +1,230 @@
+//go:build integration
+
+package migrate
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
+	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/roles"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+// Exercise the real migration ledger on populated tables, then use the
+// generated release grants on a new, unprivileged role. No triggers are disabled.
+func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	dsn := freshDB(t, testDSN(t))
+	const workspace = "000523_fiscal_workspace.sql"
+	const billing = "000524_fiscal_billing.sql"
+	chain := fstest.MapFS{}
+	files, err := fs.Glob(dbmigrations.Files, "*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		if file >= workspace {
+			break
+		}
+		raw, err := fs.ReadFile(dbmigrations.Files, file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		chain[file] = &fstest.MapFile{Data: raw}
+	}
+	if _, err := Apply(ctx, dsn, chain); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(context.Background())
+
+	run := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := conn.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertTrue := func(sql string, args ...any) {
+		t.Helper()
+		var ok bool
+		if err := conn.QueryRow(ctx, sql, args...).Scan(&ok); err != nil || !ok {
+			t.Fatalf("expected true for %s, got %v (%v)", sql, ok, err)
+		}
+	}
+	wantState := func(err error, code string) {
+		t.Helper()
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != code {
+			t.Fatalf("expected SQLSTATE %s, got %v", code, err)
+		}
+	}
+	upgrade := func(file string, tables ...string) {
+		t.Helper()
+		body, err := fs.ReadFile(dbmigrations.Files, file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Reach the end of the DDL, then force the transaction to abort.
+		chain[file] = &fstest.MapFile{Data: append(append([]byte{}, body...), "\nSELECT 1/0;"...)}
+		_, err = Apply(ctx, dsn, chain)
+		wantState(err, "22012")
+		assertTrue("SELECT NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version=$1)", file[:6])
+		for _, table := range tables {
+			assertTrue("SELECT to_regclass($1) IS NULL", table)
+		}
+		chain[file] = &fstest.MapFile{Data: body}
+		if ids, err := Apply(ctx, dsn, chain); err != nil || len(ids) != 1 || ids[0] != file[:6] {
+			t.Fatalf("retry %s: %v %v", file, ids, err)
+		}
+		if ids, err := Apply(ctx, dsn, chain); err != nil || len(ids) != 0 {
+			t.Fatalf("replay %s: %v %v", file, ids, err)
+		}
+		for _, table := range tables {
+			assertTrue("SELECT to_regclass($1) IS NOT NULL", table)
+		}
+	}
+
+	const org = "00000000-0000-4000-8000-000000000523"
+	const other = "00000000-0000-4000-8000-000000000524"
+	const member = "00000000-0000-4000-8000-000000000101"
+	const buy = "00000000-0000-4000-8000-000000000102"
+	const sale = "00000000-0000-4000-8000-000000000103"
+	const draft = "00000000-0000-4000-8000-000000000104"
+	const checkout = "00000000-0000-4000-8000-000000000105"
+	scope := func(id string) { run("SELECT set_config('anpfuel.org_id',$1,false)", id) }
+	scope(org)
+	run(`INSERT INTO organizations(org_id,has_snapshot,display_name,time_zone,kind_tags,state,suspension_reason)
+		VALUES($1,true,'Synthetic','UTC','{OTHER}','PENDING_SETUP','')`, org)
+	run(`INSERT INTO org_employee_identities(org_id,id,state) VALUES($1,$2,'ACTIVE')`, org, member)
+	run(`INSERT INTO org_memberships(org_id,id,employee_id,access_model,state)
+		VALUES($1,$2,$2,'EXISTING_ACCOUNT','INVITED')`, org, member)
+	for _, id := range []string{buy, sale, draft, checkout} {
+		run(`INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+			VALUES($1,$2,$3,'fiscal.ledger','fiscal',$2,repeat('a',64))`, org, id, member)
+	}
+
+	upgrade(workspace, "org_fiscal_entries", "org_fiscal_drafts")
+	assertTrue(`SELECT count(*)=2 FROM pg_class WHERE oid IN ('org_fiscal_entries'::regclass,
+		'org_fiscal_drafts'::regclass) AND relrowsecurity AND relforcerowsecurity`)
+	const entry = `INSERT INTO org_fiscal_entries(org_id,operation_id,actor_membership_id,sku,unit,
+		recorded_at,reporting_day,reporting_zone,sequence_no,kind,quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment)
+		VALUES ($1,$2,$3,'FILTER','UN','2026-02-01T03:30:00Z','2026-01-31','America/Cuiaba',`
+	run(entry+`1,'PURCHASE',0,0,2000,1000,0,0,0,0)`, org, buy, member)
+
+	upgrade(billing, "fiscal_checkouts", "fiscal_stripe_events")
+	upgrade("000525_fiscal_access_indexes.sql", "fiscal_session_events", "org_fiscal_item_sequence", "org_fiscal_entry_day", "org_fiscal_draft_day")
+	assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='fiscal_checkouts'::regclass`)
+	assertTrue(`SELECT NOT EXISTS (SELECT FROM fiscal_checkouts)
+		AND NOT EXISTS (SELECT FROM fiscal_stripe_events)
+		AND (SELECT count(*) FROM org_audit_events WHERE org_id=$1)=4
+		AND (SELECT count(*) FROM org_fiscal_entries WHERE org_id=$1 AND operation_id=$2 AND value_after=1000)=1`, org, buy)
+
+	// Runtime grants always name the current head, including later migrations.
+	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
+		t.Fatal(err)
+	}
+	role := fmt.Sprintf("fiscal_runtime_%d", time.Now().UnixNano())
+	quoted := pgx.Identifier{role}.Sanitize()
+	run("CREATE ROLE " + quoted + " NOLOGIN NOSUPERUSER NOBYPASSRLS")
+	defer func() {
+		if _, err := conn.Exec(context.Background(), "RESET ROLE; DROP OWNED BY "+quoted+"; DROP ROLE "+quoted); err != nil {
+			t.Error(err)
+		}
+	}()
+	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
+		t.Fatalf("runtime grants: %v %v", ok, err)
+	}
+	run("SET ROLE " + quoted)
+	const insertSale = entry + `2,'SALE',2000,1000,1000,500,750,500,0,0)`
+	const insertDraft = `INSERT INTO org_fiscal_drafts(org_id,operation_id,actor_membership_id,sale_id,model,recorded_at,reporting_day,reporting_zone)
+		VALUES ($1,$2,$3,$4,'55','2026-02-01T03:31:00Z','2026-01-31','America/Cuiaba')`
+	const insertCheckout = `INSERT INTO fiscal_checkouts(org_id,operation_id,actor_membership_id,plan,reference_digest,nonce)
+		VALUES ($1,$2,$3,'STARTER',repeat('b',64),decode(repeat('a',64),'hex'))`
+	for _, wrong := range []string{"", other} {
+		scope(wrong)
+		assertTrue("SELECT NOT EXISTS (SELECT FROM org_fiscal_entries)")
+		_, err := conn.Exec(ctx, insertSale, org, sale, member)
+		wantState(err, "42501")
+	}
+	scope(org)
+	run(insertSale, org, sale, member)
+	for _, wrong := range []string{"", other} {
+		scope(wrong)
+		_, err := conn.Exec(ctx, insertDraft, org, draft, member, sale)
+		wantState(err, "42501")
+		_, err = conn.Exec(ctx, insertCheckout, org, checkout, member)
+		wantState(err, "42501")
+	}
+	scope(org)
+	run(insertDraft, org, draft, member, sale)
+	run(insertCheckout, org, checkout, member)
+	// The company is now in UTC. A 03:30Z sale originally made in Cuiabá
+	// still belongs to January even though UTC already counted February.
+	for month, want := range map[time.Month]int64{time.January: 2, time.February: 0} {
+		report, err := fiscal.New(conn).FiscalReport(ctx, fiscal.FiscalReportParams{OrgID: org, MonthStart: pgtype.Date{Time: time.Date(2026, month, 1, 0, 0, 0, 0, time.UTC), Valid: true}})
+		if err != nil || report.Entries != want || report.OpenDrafts != want/2 {
+			t.Fatal("changed organization zone moved a posted month", month, report, err)
+		}
+	}
+	_, err = conn.Exec(ctx, insertDraft, org, draft, member, sale)
+	wantState(err, "23505")
+	// Provider events have no company scope. Enforce the digest format even
+	// on the runtime connection and reject the same provider event twice.
+	const insertEvent = `INSERT INTO fiscal_stripe_events(event_digest,payload_hash,event_type,reference_digest,
+		session_digest,subscription_digest,customer_digest,invoice_digest,intent_digest,charge_digest,
+		dispute_digest,plan,status,created_unix,start_unix,end_unix,paid_unix,amount,refunded,valid,initial,cancelling,disputed)
+		VALUES (repeat('c',64),decode(repeat('a',64),'hex'),'checkout.session.completed',repeat('b',64),
+		'','',$1,'','','','','STARTER','complete',1,0,0,0,29990,0,false,true,false,false)`
+	_, err = conn.Exec(ctx, insertEvent, "synthetic-raw-id")
+	wantState(err, "23514")
+	scope("")
+	run(insertEvent, "")
+	_, err = conn.Exec(ctx, insertEvent, "")
+	wantState(err, "23505")
+	scope(org)
+	for _, sql := range []string{
+		"UPDATE org_fiscal_entries SET cost=0", "DELETE FROM org_fiscal_entries", "TRUNCATE org_fiscal_entries",
+		"UPDATE org_fiscal_drafts SET model='65'", "DELETE FROM org_fiscal_drafts", "TRUNCATE org_fiscal_drafts",
+		"UPDATE fiscal_checkouts SET plan='SCALE'", "DELETE FROM fiscal_checkouts", "TRUNCATE fiscal_checkouts",
+		"UPDATE fiscal_stripe_events SET valid=true", "DELETE FROM fiscal_stripe_events", "TRUNCATE fiscal_stripe_events",
+	} {
+		_, err := conn.Exec(ctx, sql)
+		wantState(err, "42501")
+	}
+	assertTrue(`SELECT (SELECT count(*) FROM fiscal_checkouts WHERE plan='STARTER')=1
+		AND (SELECT count(*) FROM fiscal_stripe_events WHERE NOT valid)=1
+		AND (SELECT count(*) FROM org_fiscal_entries)=2
+		AND (SELECT count(*) FROM org_fiscal_drafts WHERE sale_id=$1 AND model='55')=1`, sale)
+	const empty = `SELECT NOT EXISTS (SELECT FROM org_fiscal_entries)
+		AND NOT EXISTS (SELECT FROM org_fiscal_drafts) AND NOT EXISTS (SELECT FROM fiscal_checkouts)`
+	for _, wrong := range []string{"", other} {
+		scope(wrong)
+		assertTrue(empty)
+	}
+
+	// FORCE also applies to a non-superuser owner. Change ownership only after
+	// checking the production privileges, on the disposable database.
+	run("RESET ROLE")
+	run("ALTER TABLE org_fiscal_entries OWNER TO " + quoted)
+	run("ALTER TABLE org_fiscal_drafts OWNER TO " + quoted)
+	run("ALTER TABLE fiscal_checkouts OWNER TO " + quoted)
+	run("SET ROLE " + quoted)
+	scope(other)
+	assertTrue(empty)
+	scope(org)
+	assertTrue(`SELECT (SELECT count(*) FROM org_fiscal_entries)=2
+		AND (SELECT count(*) FROM org_fiscal_drafts)=1 AND (SELECT count(*) FROM fiscal_checkouts)=1`)
+}

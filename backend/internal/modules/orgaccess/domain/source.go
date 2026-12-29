@@ -202,7 +202,7 @@ func systemDefinition() sourceDefinition {
 }
 
 const permissionKeys = `
-org.settings.read org.settings.manage org.structure.manage org.legal_entity.manage
+fiscal.ledger.manage org.settings.read org.settings.manage org.structure.manage org.legal_entity.manage
 org.ownership.transfer org.ownership.respond org.lifecycle.manage org.group.manage
 idn.employee.read idn.employee.manage idn.invitation.manage idn.credential.manage idn.membership.manage
 auth.role.read auth.role.assign auth.delegation.manage
@@ -232,6 +232,7 @@ auth.role.assign O O1 - - - - - - -
 auth.delegation.manage O O O O O O - - -
 org.settings.read O O O O O O - - -
 org.settings.manage O O - - - - - - -
+fiscal.ledger.manage O O - - O - - - -
 org.structure.manage O O - - - - - - -
 org.legal_entity.manage O O - - - - - - -
 org.ownership.transfer O - - - - - - - -

@@ -101,6 +101,7 @@ Every permission used by any module is listed here. A module that needs a new ke
 
 | Key | Allows |
 |---|---|
+| `fiscal.ledger.manage` | Whole-company operating ledger, monthly summaries and non-fiscal drafts. No delegation, station authority, legal issuance or Stripe administration (org-permissions-v11, EDR-457). |
 | `org.settings.read` / `org.settings.manage` | Read / change organization settings and policies |
 | `org.structure.manage` | Create, read in full and archive units, cost centres, teams; their active names are read with `org.settings.read` (B-BR-EMP-730) |
 | `org.legal_entity.manage` | Declare legal entities and request verification |
@@ -189,6 +190,7 @@ Cell values: `O` allowed in the whole assigned scope; `S` allowed on own records
 | Assign roles (`auth.role.assign`) | O | O¹ | — | — | — | — | — | — | — |
 | Delegate own role (`auth.delegation.manage`) | O | O | O | O | O | O | — | — | — |
 | Read settings (`org.settings.read`) | O | O | O | O | O | O | — | — | — |
+| Fiscal beta ledger and drafts (`fiscal.ledger.manage`) | O | O | — | — | O | — | — | — | — |
 | Change settings (`org.settings.manage`) | O | O | — | — | — | — | — | — | — |
 | Manage structure (`org.structure.manage`) | O | O | — | — | — | — | — | — | — |
 | Declare legal entities (`org.legal_entity.manage`) | O | O | — | — | — | — | — | — | — |
@@ -536,3 +538,10 @@ current auditor is reduced at the next evaluation.
 B-BR-EMP-869), equal for the three roles that hold it. It is the only employee
 data the key opens: the register and its search need `idn.employee.read`, and
 any other name needs the permission of the screen that shows it.
+
+The [Fiscal beta](fiscal/workspace.md) amendment (`org-permissions-v11`,
+EDR-457) preserves every v10 cell and appends `fiscal.ledger.manage` for
+organization-wide OWNER, ADMIN and FINANCE. It grants no other role, scoped
+assignment or delegation access to the journal. Only the owner may start a
+sandbox checkout under the existing `subs.plan.manage` permission. Neither
+permission enables fiscal transmission.

@@ -47,6 +47,7 @@ var matrixRepresentatives = []matrixRoute{
 	{"idn.membership.manage", "/memberships/{membership_id}/read", true, false},
 	{"org.legal_entity.manage", "/legal-entities/list", false, false},
 	{"org.settings.manage", "/settings/change", true, true},
+	{"fiscal.ledger.manage", "/fiscal/overview/read", false, false},
 	{"org.settings.read", "/settings/read", false, false},
 	{"org.structure.manage", "/units/list", false, false},
 	{"fleet.asset.manage", "/fleet/assets/create", true, true},
@@ -110,7 +111,7 @@ func matrixOracle(t *testing.T) ([]string, map[string]map[string]string) {
 		t.Fatal("authorization test location unavailable")
 	}
 	directory := filepath.Join(filepath.Dir(source), "../../../../../contracts/testdata/enterprise")
-	file, err := os.Open(filepath.Join(directory, "authorization-catalog-v10.psv"))
+	file, err := os.Open(filepath.Join(directory, "authorization-catalog-v11.psv"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,8 +140,8 @@ func matrixOracle(t *testing.T) ([]string, map[string]map[string]string) {
 			cells[parts[0]][role] = cell
 		}
 	}
-	if scanner.Err() != nil || len(cells) != 85 {
-		t.Fatal("authorization oracle must cover all 85 keys")
+	if scanner.Err() != nil || len(cells) != 86 {
+		t.Fatal("authorization oracle must cover all 86 keys")
 	}
 	var inventory struct {
 		Version            int    `json:"schema_version"`
@@ -154,7 +155,7 @@ func matrixOracle(t *testing.T) ([]string, map[string]map[string]string) {
 		} `json:"permissions"`
 	}
 	raw, err := os.ReadFile(filepath.Join(directory, "authorization-routes-v1.json"))
-	if err != nil || json.Unmarshal(raw, &inventory) != nil || inventory.Version != 1 || inventory.Roles != "org-roles-v1" || inventory.PermissionsVersion != "org-permissions-v10" || len(inventory.Permissions) != 85 {
+	if err != nil || json.Unmarshal(raw, &inventory) != nil || inventory.Version != 1 || inventory.Roles != "org-roles-v1" || inventory.PermissionsVersion != "org-permissions-v11" || len(inventory.Permissions) != 86 {
 		t.Fatal("independent route inventory unavailable or invalid")
 	}
 	routed := map[string]string{}
@@ -790,7 +791,7 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 			}
 		})
 	}
-	if exercised != 650 || allowed != 250 || denied != 400 {
+	if exercised != 660 || allowed != 253 || denied != 407 {
 		t.Fatal("runtime matrix coverage drift", exercised, allowed, denied)
 	}
 	t.Logf("actual CompanyOnly HTTP: %d runtime cells (%d allowed/%d denied), 10 ordinary roles; station-only roles excluded; 20 permissions not yet routed; one actual signed Meter producer; Fleet S cells cover only assigned assets, never the organization list; document S cells cover only own documents; trip.trip.start S cells cover only the own mission list; incident, fueling, expense and maintenance request S cells cover only the own record or list; a UNIT-scoped grant opens only the lists filtered by its reach, no other organization-level representative nor another unit's asset", exercised, allowed, denied)

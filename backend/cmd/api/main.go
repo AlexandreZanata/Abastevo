@@ -75,6 +75,7 @@ import (
 	feedbackhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/adapters/http"
 	feedbackapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/application"
 	feedbackdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/domain"
+	fiscalbilling "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/billing"
 	forumadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters"
 	forumhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters/http"
 	forumstream "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters/stream"
@@ -762,7 +763,12 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		defer accountingKeys.Close()
 	}
-	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, PilotOnly: cfg.Env != config.EnvDevelopment, BillingEnabled: cfg.EnterpriseBillingEnabled, ScheduledWork: cfg.EnterpriseScheduledWorkEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
+	fiscalService, fiscalHook, err := fiscalbilling.Register(pool.Underlying(), cfg.Fiscal)
+	if err != nil {
+		return err
+	}
+	router.Method(http.MethodPost, "/v1/fiscal/webhook", fiscalHook)
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{FiscalBilling: fiscalService, Enabled: cfg.EnterpriseEnabled, PilotOnly: cfg.Env != config.EnvDevelopment, BillingEnabled: cfg.EnterpriseBillingEnabled, ScheduledWork: cfg.EnterpriseScheduledWorkEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
 		return err
 	}
 	// Station/fuel feedback (P14-T03). Same closure rule: session

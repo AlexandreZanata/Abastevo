@@ -1466,3 +1466,22 @@ sql:
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true
+
+  - engine: postgresql
+    queries: db/queries/fiscal
+    schema:
+      - db/migrations/000004_identity.sql
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000165_org_audit_events.sql
+      - db/migrations/000169_organization_roots.sql
+      - db/migrations/000170_membership_periods.sql
+      - db/migrations/000523_fiscal_workspace.sql
+      - db/migrations/000524_fiscal_billing.sql
+      - db/migrations/000525_fiscal_access_indexes.sql
+    gen:
+      go:
+        package: fiscal
+        out: db/queries/fiscal
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true

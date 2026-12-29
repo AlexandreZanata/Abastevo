@@ -1,0 +1,218 @@
+// Package http serves private Fiscal beta commands via the Empresas gateway.
+package http
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	company "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/adapters/http"
+	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/ledger"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	guarded "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters/http"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
+	organization "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters/http"
+	org "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
+	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
+	billing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgbilling/application"
+	capability "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
+	"github.com/go-chi/chi/v5"
+)
+
+const prefix = "/v1/orgs/{org_id}/fiscal/"
+
+type records struct{ policy access.Policy }
+
+func (records) Resolve(_ context.Context, scope kernel.OrgScope, _ access.Subject) (permissions.ResourceFacts, error) {
+	return permissions.ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String()}, nil
+}
+
+func (r records) Check(_ context.Context, scope kernel.OrgScope, subject access.Subject, policy access.Policy, facts permissions.ResourceFacts, rules []permissions.Rule) error {
+	if scope.Validate() != nil || scope != subject.Scope() || facts.Validate(scope) != nil || policy != r.policy || facts.OrgID != scope.OrgID() || facts.ID != scope.OrgID().String() || len(rules) == 0 {
+		return access.ErrUnavailable
+	}
+	return nil
+}
+
+type overview struct {
+	Cursor string `json:"cursor,omitempty"`
+}
+type report struct {
+	Month string `json:"month"`
+}
+
+func (report) Credentials() orgapi.Session { return orgapi.Session{} }
+
+func (overview) Credentials() orgapi.Session { return orgapi.Session{} }
+
+func (v *overview) UnmarshalJSON(b []byte) error {
+	type plain overview
+	if !bytes.HasPrefix(bytes.TrimSpace(b), []byte("{")) {
+		return orgapi.Malformed
+	}
+	return httpapi.DecodeJSON(b, (*plain)(v))
+}
+
+type posting struct {
+	orgapi.Command
+	app.Input
+}
+
+// A nil pointer must mean an omitted field. Treating explicit null or
+// empty product links as omission would collapse distinct request bodies
+// into the same audit receipt.
+func (v *posting) UnmarshalJSON(raw []byte) error {
+	type plain posting
+	var parsed plain
+	if err := httpapi.DecodeJSON(raw, &parsed); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return err
+	}
+	for key, value := range fields {
+		if bytes.Equal(value, []byte("null")) {
+			return orgapi.Malformed
+		}
+		switch key {
+		case "sku", "unit", "original_id":
+			if bytes.Equal(value, []byte(`""`)) {
+				return orgapi.Malformed
+			}
+		}
+	}
+	*v = posting(parsed)
+	return nil
+}
+
+type draft struct {
+	orgapi.Command
+	app.Prepare
+}
+type checkout struct {
+	orgapi.Command
+	Plan string `json:"plan"`
+}
+type receipt struct {
+	ID       string `json:"operation_id"`
+	Replayed bool   `json:"replayed"`
+}
+
+func Register(r chi.Router, service app.Workspace, cookies company.Handler, gateway orgapi.Gateway, auth access.Authorization) error {
+	if service == nil || auth.Structure != nil {
+		return app.ErrUnavailable
+	}
+	router, gateway, err := organization.CompanyEntry(r, cookies, gateway)
+	if err != nil {
+		return err
+	}
+	if err := register(router, "overview/read", gateway, auth, app.Policy(false), func(ctx context.Context, p app.Principal, in overview) (any, error) {
+		principal := orgapi.Principal{Scope: p.Scope, MembershipID: p.Member, Actor: orgapi.Actor{AccountID: p.Actor.AccountID}}
+		const route = prefix + "overview/read"
+		raw, err := gateway.OpenCursor(principal, route, "fiscal.v1", in.Cursor)
+		if err != nil {
+			return nil, orgapi.Malformed
+		}
+		var pos app.Position
+		if raw != "" && json.Unmarshal([]byte(raw), &pos) != nil {
+			return nil, orgapi.Malformed
+		}
+		v, err := service.Read(ctx, p, pos)
+		if err != nil || !v.More {
+			return v, err
+		}
+		key, err := json.Marshal(v.Next)
+		if err != nil {
+			return nil, app.ErrUnavailable
+		}
+		v.Cursor, err = gateway.SealCursor(principal, route, "fiscal.v1", string(key))
+		return v, err
+	}); err != nil {
+		return err
+	}
+	if err := register(router, "report/read", gateway, auth, app.Policy(false), func(ctx context.Context, p app.Principal, in report) (any, error) {
+		return service.Report(ctx, p, in.Month)
+	}); err != nil {
+		return err
+	}
+	if err := register(router, "entries/post", gateway, auth, app.Policy(true), func(ctx context.Context, p app.Principal, in posting) (any, error) {
+		if in.Revision != nil {
+			return nil, app.ErrInvalid
+		}
+		again, err := service.Post(ctx, p, in.OperationID, in.Input)
+		return receipt{in.OperationID, again}, err
+	}); err != nil {
+		return err
+	}
+	if err := register(router, "drafts/create", gateway, auth, app.Policy(true), func(ctx context.Context, p app.Principal, in draft) (any, error) {
+		if in.Revision != nil {
+			return nil, app.ErrInvalid
+		}
+		again, err := service.PrepareDraft(ctx, p, in.OperationID, in.Prepare)
+		return receipt{in.OperationID, again}, err
+	}); err != nil {
+		return err
+	}
+	return register(router, "checkout/start", gateway, auth, billing.SelectVehiclesPolicy(), func(ctx context.Context, p app.Principal, in checkout) (any, error) {
+		if in.Revision != nil {
+			return nil, app.ErrInvalid
+		}
+		url, err := service.Checkout(ctx, p, in.OperationID, in.Plan)
+		return map[string]string{"url": url}, err
+	})
+}
+
+func register[T orgapi.Request](router chi.Router, path string, gateway orgapi.Gateway, auth access.Authorization, policy access.Policy, run func(context.Context, app.Principal, T) (any, error)) error {
+	resource := records{policy}
+	auth.Records = resource
+	return guarded.Register(router, prefix+path, gateway, orgapi.Rule{Permission: string(policy.Permission), Write: policy.Effect.Write(), Fresh: policy.Fresh, CompanyOnly: true, Success: http.StatusOK}, auth, policy, resource, func(ctx context.Context, p orgapi.Principal, _ access.Decision, v T) (any, error) {
+		actor, err := organization.CurrentCompanyActor(ctx)
+		if err != nil {
+			return nil, orgapi.Unauthenticated
+		}
+		out, err := run(ctx, app.Principal{Scope: p.Scope, Actor: actor, Member: p.MembershipID}, v)
+		return out, mapped(err, string(policy.Permission))
+	})
+}
+
+func mapped(err error, permission string) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, orgapi.Malformed):
+		return orgapi.Malformed
+	case errors.Is(err, app.ErrPeriodLocked):
+		return orgapi.PeriodLocked
+	case errors.Is(err, app.ErrInvalid), errors.Is(err, ledger.ErrInvalid):
+		return orgapi.ValidationFailed
+	case errors.Is(err, app.ErrConflict), errors.Is(err, ledger.ErrInsufficientStock), errors.Is(err, ledger.ErrStale):
+		return orgapi.Conflict
+	case errors.Is(err, app.ErrMissing), errors.Is(err, org.ErrNotFound), errors.Is(err, access.ErrNoMembership):
+		return orgapi.NotFound
+	case errors.Is(err, audit.ErrReused):
+		return orgapi.OperationReused
+	case errors.Is(err, permissions.ErrPermissionDenied):
+		return orgapi.MissingPermission(permission)
+	case errors.Is(err, access.ErrUnauthenticated), errors.Is(err, org.ErrUnauthenticated):
+		return orgapi.Unauthenticated
+	case errors.Is(err, access.ErrFreshAuthRequired):
+		return orgapi.FreshAuthRequired
+	case errors.Is(err, access.ErrOrgArchived):
+		return orgapi.OrgArchived
+	case errors.Is(err, access.ErrOrgSuspended):
+		return orgapi.OrgSuspended
+	case errors.Is(err, access.ErrSetupIncomplete):
+		return orgapi.OrgSetupIncomplete
+	case errors.Is(err, access.ErrEntitlementRequired), errors.Is(err, capability.ErrEntitlementRequired):
+		return orgapi.EntitlementRequired
+	default:
+		return orgapi.Unavailable
+	}
+}

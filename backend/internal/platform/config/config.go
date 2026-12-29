@@ -314,6 +314,7 @@ type Config struct {
 	// (B-BR-ADS-11); every value is public.
 	RewardedAds   RewardedAdsConfig
 	Revendas      RevendasConfig
+	Fiscal        FiscalConfig
 	Pauta         PautaConfig
 	CommercialAPI CommercialAPIConfig
 	// Push holds the FCM sender key (ADR-029); LogValue shows only whether
@@ -944,6 +945,10 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.Env != EnvDevelopment && cfg.CommercialAPI.BillingMode == "test" {
 		return Config{}, fmt.Errorf("commercial API test checkout requires an isolated development database")
+	}
+	cfg.Fiscal, err = loadFiscal(getenv, cfg)
+	if err != nil {
+		return Config{}, err
 	}
 	cfg.Push = loadPush(getenv)
 	adminHashes, adminOrigin, adminCIDRs, err := loadAdmin(getenv)

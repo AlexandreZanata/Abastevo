@@ -173,6 +173,7 @@ meter_value
 method
 missing_reading_reason
 mode
+model
 modulus
 municipality
 municipality_code
@@ -193,6 +194,7 @@ org_label
 origin_id
 origin_kind
 original
+original_id
 other_fueling_id
 other_revision
 outlier_threshold_percent
@@ -216,6 +218,7 @@ period_month
 period_start
 permissions
 place_id
+plan
 plan_id
 planned_distance_m
 planned_distance_source
@@ -263,6 +266,7 @@ revocation_class
 role
 role_key
 role_name
+sale_id
 schedule_id
 scheduled_at
 schema_version
@@ -273,6 +277,7 @@ selected_quote_cents
 sequence
 severity
 sha256
+sku
 source
 source_account_id
 split_version

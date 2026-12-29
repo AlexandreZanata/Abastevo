@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "roles_version": "org-roles-v1",
- "permissions_version": "org-permissions-v10",
+ "permissions_version": "org-permissions-v11",
  "permissions": [
   {
    "permission": "agree.agreement.manage",
@@ -340,6 +340,18 @@
    "routes": [
     "POST /v1/orgs/{org_id}/intelligence/findings/decide",
     "POST /v1/orgs/{org_id}/intelligence/findings/review/list"
+   ],
+   "reason": ""
+  },
+  {
+   "permission": "fiscal.ledger.manage",
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/fiscal/overview/read",
+   "routes": [
+    "POST /v1/orgs/{org_id}/fiscal/drafts/create",
+    "POST /v1/orgs/{org_id}/fiscal/entries/post",
+    "POST /v1/orgs/{org_id}/fiscal/overview/read",
+    "POST /v1/orgs/{org_id}/fiscal/report/read"
    ],
    "reason": ""
   },
@@ -891,6 +903,7 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/subscriptions/vehicles/select",
    "routes": [
+    "POST /v1/orgs/{org_id}/fiscal/checkout/start",
     "POST /v1/orgs/{org_id}/subscriptions/vehicles/select"
    ],
    "reason": ""

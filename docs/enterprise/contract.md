@@ -2,7 +2,12 @@
 
 [ADR-025](../decisions/025-private-abastevo-empresas-organization-boundary.md) records the maintainer's decision. This contract governs the planned Abastevo Empresas private fleet context.
 
-## Proposed fiscal boundary (CX-13)
+## Fiscal beta and proposed issuance boundary (CX-13)
+
+The [workspace contract](fiscal/workspace.md) owns B-BR-FIS-002 through 010
+and the associated use cases. These rules authorize the management beta.
+[Ledger](fiscal/ledger.md), [panel](fiscal/panel.md) and [sandbox billing](fiscal/stripe-operations.md)
+remain distinct from legal issuance.
 
 - **B-BR-FIS-001 — Separate issuer authority (PROPOSED).** Only an admitted
   supplier or a legally designated and authorized party may initiate the

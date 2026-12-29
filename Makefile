@@ -2,11 +2,20 @@
 # duplicating shell logic. quick-verify is the bounded change-aware gate run
 # by the required "Quick verification" check.
 
-.PHONY: quick-verify test-gate test-flow check-mobile check-rust check-infra test-infra test-deploy test-deploy-agent test-seo test-backup test-restore test-load check-security test-security test-rehearse test-portal-release rehearse-portal check-portal-capacity portal-capacity check-preview-probe preview-portal check-publication-gate preflight-portal-publication smoke-portal-public help
+.PHONY: quick-verify test-fiscal test-gate test-flow check-mobile check-rust check-infra test-infra test-deploy test-deploy-agent test-seo test-backup test-restore test-load check-security test-security test-rehearse test-portal-release rehearse-portal check-portal-capacity portal-capacity check-preview-probe preview-portal check-publication-gate preflight-portal-publication smoke-portal-public help
 
 # PART=repository|go|web|rust runs one part, as the CI runners do.
 quick-verify:
 	PART=$(PART) bash scripts/quick-verify.sh
+
+# Synthetic Fiscal checks. Live providers and the disposable database
+# exercises are kept out of this target.
+test-fiscal:
+	python3 -B -m unittest discover -s scripts/fiscal_pricing
+	python3 -B -m unittest discover -s scripts/fiscal_schemas
+	python3 -B -m unittest discover -s scripts/fiscal_contract
+	python3 -B -m unittest discover -s infra/stripe
+	cd backend && go test -race -count=1 ./internal/modules/fiscalissuance/... ./internal/platform/config
 
 check-mobile:
 	bash scripts/check-mobile.sh
@@ -106,6 +115,7 @@ help:
 	@echo "  quick-verify    bounded task/integration checks (manifest + selection)"
 	@echo "  check-mobile    bounded KMP/iOS selection (static always, toolchain-gated full)"
 	@echo "  check-rust      bounded Rust station-prep selection (fmt, clippy, locked tests)"
+	@echo "  test-fiscal     Fiscal Go, schema, Stripe, contract and pricing checks with synthetic data"
 	@echo "  test-gate       focused harness for gate selection/failure behavior"
 	@echo "  test-flow       synthetic git/fake-gh lifecycle for the merge guard"
 	@echo "  check-infra     staging/prod topology gate"

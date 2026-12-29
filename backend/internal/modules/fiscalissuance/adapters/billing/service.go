@@ -1,0 +1,202 @@
+// Package billing binds the Fiscal workspace to a dedicated test-mode
+// Payment Link. The Stripe inbox is append only and order independent.
+package billing
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"net/http"
+
+	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
+	hook "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/stripehook"
+	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/settlement"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Service struct {
+	pool   *pgxpool.Pool
+	sales  bool
+	portal string
+	links  map[string]string
+	offers map[string]hook.Offer
+}
+
+var _ app.Billing = (*Service)(nil)
+
+// Register exposes the signed provider endpoint even during a sales stop.
+// The platform configuration refuses live mode and incomplete test catalogs.
+func Register(pool *pgxpool.Pool, c config.FiscalConfig) (app.Billing, http.Handler, error) {
+	if c.Mode == "" && !c.Sales {
+		return nil, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) }), nil
+	}
+	if pool == nil || c.Mode != "test" || len(c.Offers) != 3 {
+		return nil, nil, app.ErrUnavailable
+	}
+	s := &Service{pool: pool, portal: c.Portal, sales: c.Sales, offers: map[string]hook.Offer{}, links: map[string]string{}}
+	for code, price := range map[string]int64{"STARTER": 29990, "BUSINESS": 59990, "SCALE": 159990} {
+		o, ok := c.Offers[code]
+		if !ok {
+			return nil, nil, app.ErrUnavailable
+		}
+		s.offers[code] = hook.Offer{PriceID: o.PriceID, LinkID: o.PaymentLinkID, Amount: price}
+		s.links[code] = o.PaymentLinkURL
+	}
+	return s, hook.Handler{Secret: c.Secret, Offers: s.offers, Sink: s.record}, nil
+}
+func digest(v string) string {
+	if v == "" {
+		return ""
+	}
+	hash := sha256.Sum256([]byte("fiscal:test:" + v))
+	return hex.EncodeToString(hash[:])
+}
+func (s *Service) record(ctx context.Context, e hook.Observation) error {
+	if e.EventID == "" || len(e.PayloadHash) != sha256.Size {
+		return hook.ErrConflict
+	}
+	params := db.AddStripeFactParams{EventDigest: digest(e.EventID), PayloadHash: e.PayloadHash, EventType: e.Type,
+		ReferenceDigest: digest(e.ClientReference), SessionDigest: digest(e.Session), SubscriptionDigest: digest(e.Subscription),
+		CustomerDigest: digest(e.Customer), InvoiceDigest: digest(e.Invoice), IntentDigest: digest(e.PaymentIntent), ChargeDigest: digest(e.Charge),
+		DisputeDigest: digest(e.Dispute), Plan: e.Plan, Status: e.Status, CreatedUnix: e.CreatedUnix, StartUnix: e.StartUnix, EndUnix: e.EndUnix, PaidUnix: e.PaidUnix,
+		Amount: e.Amount, Refunded: e.Refunded, Valid: e.Valid, Initial: e.Initial, Cancelling: e.Cancelling, Disputed: e.Disputed}
+	q := db.New(s.pool)
+	n, err := q.AddStripeFact(ctx, params)
+	if err != nil || n == 1 {
+		return err
+	}
+	// Immutable insert-once row, including on a concurrent retry.
+	stored, err := q.StripeEvidence(ctx, params.EventDigest)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(stored, e.PayloadHash) {
+		return hook.ErrConflict
+	}
+	return nil
+}
+
+func facts(records []db.StripeHistoryRow) []settlement.Fact {
+	out := make([]settlement.Fact, 0, len(records))
+	for _, r := range records {
+		out = append(out, settlement.Fact{EventID: r.EventDigest, Type: r.EventType, ClientReference: r.ReferenceDigest, Session: r.SessionDigest,
+			Subscription: r.SubscriptionDigest, Customer: r.CustomerDigest, Invoice: r.InvoiceDigest, PaymentIntent: r.IntentDigest, Charge: r.ChargeDigest,
+			Dispute: r.DisputeDigest, Plan: r.Plan, Status: r.Status, CreatedUnix: r.CreatedUnix, StartUnix: r.StartUnix, EndUnix: r.EndUnix, PaidUnix: r.PaidUnix,
+			Amount: r.Amount, Refunded: r.Refunded, Valid: r.Valid, Initial: r.Initial, Cancelling: r.Cancelling, Disputed: r.Disputed})
+	}
+	return out
+}
+func (s *Service) StatusTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) (app.Status, error) {
+	state, _, err := s.access(ctx, tx, scope)
+	return state, err
+}
+
+// CheckoutAttempts reads one sentinel beyond this limit. Do not sell
+// the next slot when our bounded query could no longer verify it.
+const maxCheckouts = 32
+
+func (s *Service) acceptsNewCheckout(used int) bool {
+	return s.sales && used < maxCheckouts
+}
+
+func (s *Service) access(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) (app.Status, *db.CheckoutAttemptsRow, error) {
+	if err := database.ValidateOrgTx(ctx, tx, scope); err != nil {
+		return app.Status{}, nil, err
+	}
+	q := db.New(tx)
+	rows, err := q.CheckoutAttempts(ctx, scope.OrgID().String())
+	if err != nil {
+		return app.Status{}, nil, err
+	}
+	now, err := q.FiscalClock(ctx)
+	if err != nil {
+		return app.Status{}, nil, err
+	}
+	review := app.Status{State: "REVIEW", Portal: s.portal}
+	if len(rows) > maxCheckouts {
+		return review, nil, nil
+	}
+	sales := s.acceptsNewCheckout(len(rows))
+	out := app.Status{State: "UNPAID", Sales: sales}
+	var pending *db.CheckoutAttemptsRow
+	for i := range rows {
+		r := &rows[i]
+		history, err := q.StripeHistory(ctx, r.ReferenceDigest)
+		if err != nil {
+			return app.Status{}, nil, err
+		}
+		if len(history) > 1024 {
+			return review, nil, nil
+		}
+		v := settlement.Resolve(now, r.CreatedAt.Time.Unix(), r.ReferenceDigest, r.Plan, s.offers[r.Plan].Amount, facts(history))
+		switch v {
+		case "UNPAID":
+			if pending != nil {
+				return review, nil, nil
+			}
+			pending = r
+		case "ENDED":
+			if out.State == "UNPAID" {
+				out = app.Status{State: v, Plan: r.Plan, Portal: s.portal, Sales: sales}
+			}
+		case "ACTIVE":
+			if out.State == "ACTIVE" {
+				return review, nil, nil
+			}
+			out = app.Status{State: v, Plan: r.Plan, Portal: s.portal, CanWrite: true}
+		default:
+			return review, nil, nil
+		}
+	}
+	if pending != nil {
+		if out.State == settlement.Active {
+			return review, nil, nil
+		}
+		out.Plan = pending.Plan
+		out.Sales = false
+	}
+	return out, pending, nil
+}
+
+func (s *Service) CheckoutTx(ctx context.Context, tx pgx.Tx, p app.Principal, id, plan string, replay bool) (string, error) {
+	if !s.sales || s.links[plan] == "" {
+		return "", app.ErrUnavailable
+	}
+	state, pending, err := s.access(ctx, tx, p.Scope)
+	if err != nil {
+		return "", err
+	}
+	if state.State != "UNPAID" && state.State != "ENDED" {
+		return "", app.ErrConflict
+	}
+	var nonce []byte
+	if replay {
+		if pending == nil || pending.OperationID != id || pending.Plan != plan || pending.Member != p.Member {
+			return "", app.ErrConflict
+		}
+		nonce = pending.Nonce
+	} else {
+		if !state.Sales || pending != nil {
+			return "", app.ErrConflict
+		}
+		nonce = make([]byte, 32)
+		rand.Read(nonce)
+		r := db.AddCheckoutParams{OrgID: p.Scope.OrgID().String(), OperationID: id, Member: p.Member, Plan: plan, ReferenceDigest: digest(reference(nonce)), Nonce: nonce}
+		if err := db.New(tx).AddCheckout(ctx, r); err != nil {
+			return "", err
+		}
+	}
+	if len(nonce) != 32 {
+		return "", errors.New("fiscal: invalid checkout binding")
+	}
+	return s.links[plan] + "?client_reference_id=" + reference(nonce), nil
+}
+func reference(nonce []byte) string { return "fiscal_" + hex.EncodeToString(nonce) }

@@ -44,6 +44,7 @@ var defensePosts = map[string]defensehttp.Kind{
 	"/v1/payments/asaas/webhook":          defensehttp.Webhook,
 	"/v1/pauta/webhook":                   defensehttp.Webhook,
 	"/v1/revendas/webhook":                defensehttp.Webhook,
+	"/v1/fiscal/webhook":                  defensehttp.Webhook,
 }
 
 func TestDefenseKnowsEveryRoute(t *testing.T) {
