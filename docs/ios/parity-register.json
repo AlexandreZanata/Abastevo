@@ -413,9 +413,9 @@
       ],
       "acceptance": "Câmera real, recusa, OCR, sanitização e falha de envio.",
       "reviewed": {
-        "change": "2d8a748de4ee",
+        "change": "f8a80af5d72e",
         "as": "pending",
-        "why": "Invalidate automatic and unassigned prices and reset confirmation before opening a crop or rereading a private photo. Preserve edits, removals and warnings on timeout, stale callbacks and missing files. Keep the no-station-nearby notice as a tinted card with a title and a line of help."
+        "why": "Add the optional per-photo checkbox to eligible camera reviews only. Reset it on retake and restore pending submissions without changing the saved choice."
       }
     },
     "my-contributions": {
@@ -1049,9 +1049,9 @@
       ],
       "acceptance": "Exportação parcial, revogação e exclusão.",
       "reviewed": {
-        "change": "b4ea6c50cbbe",
+        "change": "5a45c9d0ca6a",
         "as": "pending",
-        "why": "Keep the complete consent document and its independent decision controls reachable at double text size in short windows."
+        "why": "Reflect version 2 on the iPhone privacy screen, including the separate photo choice, withdrawal and account requirement. Remove the obsolete training-unavailable message when implementing this flow."
       }
     },
     "settings": {
@@ -1683,9 +1683,9 @@
         "PortableOutboxAndSync"
       ],
       "reviewed": {
-        "change": "772a10fbca31",
+        "change": "e32b63e41a61",
         "as": "pending",
-        "why": "Apply a delivery result only to the original attempt and revision, including final refusals after a retry."
+        "why": "Keep the signed OCR evaluation revision with a new photo through durable retries. Never infer authorization for queued or historical uploads."
       }
     },
     "rules-price-board": {
@@ -1706,9 +1706,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "c2e92a7a3dad",
+        "change": "d191ae6da064",
         "as": "pending",
-        "why": "Match fuel and grade captions, including overlapping labels, split diesel specifications, competing ethanol offers and raised thousandths. Mirror bounded color retries, corroborated LED readings, conservative tie handling, payment warnings and conflict checks before limiting manual candidates. Run equivalent generated board controls on iOS."
+        "why": "Port and verify column matching, non-offer rejection, payment warnings and corroborated reading of raised decimals with iPhone camera pixels."
       }
     },
     "rules-community": {
@@ -1878,9 +1878,9 @@
         "PublishedDocuments"
       ],
       "reviewed": {
-        "change": "dded9db59e11",
-        "as": "equivalent",
-        "why": "IosLocalStore.swift asks again for policy 1.6 and PublishedDocuments.json carries its text"
+        "change": "8387ecc0f1b5",
+        "as": "pending",
+        "why": "Validate the explicit OCR_EVALUATION purpose and current account binding. Enforce local opt-out immediately, synchronize withdrawal and reject stale revisions."
       }
     },
     "rules-premium": {
@@ -2364,7 +2364,7 @@
         "EnterpriseTrackingSession"
       ],
       "reviewed": {
-        "change": "3e51fdbd5404",
+        "change": "b003746c96b8",
         "as": "pending",
         "why": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Send the first precise fix promptly and group moving fixes at 30-second intervals, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance."
       }
@@ -2893,6 +2893,13 @@
     },
     {
       "unit": "contribution",
+      "state": "pending",
+      "what": "Add the optional per-photo checkbox to eligible camera reviews only. Reset it on retake and restore pending submissions without changing the saved choice.",
+      "risk": "high",
+      "since": "01747d490"
+    },
+    {
+      "unit": "contribution",
       "state": "different",
       "what": "Saving the reviewed local prices has no intermediate waiting message.",
       "why": "The local iPhone submission runs synchronously. Failures and retries have separate messages.",
@@ -3358,6 +3365,35 @@
     },
     {
       "unit": "privacy",
+      "state": "pending",
+      "what": "Reflect version 2 on the iPhone privacy screen, including the separate photo choice, withdrawal and account requirement. Remove the obsolete training-unavailable message when implementing this flow.",
+      "risk": "high",
+      "since": "01747d490",
+      "texts": [
+        "privacy_ocr_evaluation_body",
+        "training_photo_evaluation_details",
+        "training_photo_opt_in"
+      ],
+      "differs": [
+        "privacy_accept_record",
+        "privacy_confirm_preference",
+        "privacy_consent_check",
+        "privacy_deletion_receipt_note",
+        "privacy_finish_reading",
+        "privacy_modal_hint",
+        "privacy_offline",
+        "privacy_preference_received",
+        "privacy_revoke_delete",
+        "privacy_sign_in",
+        "privacy_training_heading",
+        "training_consent_regrant"
+      ],
+      "ios_texts": [
+        "android.privacy_training_unavailable"
+      ]
+    },
+    {
+      "unit": "privacy",
       "state": "different",
       "what": "The rights of a person are translated in the languages where Android still shows English.",
       "why": "The better text stays; Android can follow",
@@ -3371,6 +3407,16 @@
       "what": "Keep the map engine, applicable license, upstream notice, data credit and corresponding sources readable offline under About. Match the source offer to the exact renderer in use.",
       "risk": "medium",
       "since": "79cd10795"
+    },
+    {
+      "unit": "settings",
+      "state": "pending",
+      "what": "Replace the old training subtitle with the version 2 OCR evaluation choice when the privacy controls ship on iPhone.",
+      "risk": "high",
+      "since": "01747d490",
+      "differs": [
+        "settings_privacy_subtitle"
+      ]
     },
     {
       "unit": "settings",
@@ -3764,6 +3810,13 @@
       "since": "79cd10795"
     },
     {
+      "unit": "rules-contribution",
+      "state": "pending",
+      "what": "Keep the signed OCR evaluation revision with a new photo through durable retries. Never infer authorization for queued or historical uploads.",
+      "risk": "high",
+      "since": "01747d490"
+    },
+    {
       "unit": "rules-price-board",
       "state": "pending",
       "what": "Verify on-demand text recognition and lifetime of image buffers in live camera and photo flows, including failed first use and concurrent client creation.",
@@ -3792,6 +3845,13 @@
       "since": "fc48ccf7d"
     },
     {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "Port and verify column matching, non-offer rejection, payment warnings and corroborated reading of raised decimals with iPhone camera pixels.",
+      "risk": "high",
+      "since": "cac9d5b6e"
+    },
+    {
       "unit": "rules-community",
       "state": "pending",
       "what": "Match durable, encrypted station feedback retries, idempotent delivery and removal on account or session changes.",
@@ -3818,6 +3878,13 @@
       "what": "Sign-out and account erasure also remove the helpdesk files kept on the device, once the iPhone keeps them.",
       "risk": "medium",
       "since": "2bdf342df"
+    },
+    {
+      "unit": "rules-privacy",
+      "state": "pending",
+      "what": "Validate the explicit OCR_EVALUATION purpose and current account binding. Enforce local opt-out immediately, synchronize withdrawal and reject stale revisions.",
+      "risk": "high",
+      "since": "01747d490"
     },
     {
       "unit": "rules-driver",
