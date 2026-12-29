@@ -140,6 +140,7 @@ type Workspace interface {
 	Checkout(context.Context, Principal, string, string) (string, error)
 }
 type Operations interface {
+	OperationStatus(context.Context, Principal, string) (OperationStatus, error)
 	StockRead(context.Context, Principal, StockLookup) (Item, error)
 	StockHistory(context.Context, Principal, StockQuery) (StockHistory, error)
 	ScheduleWorkspace

@@ -110,6 +110,7 @@ jobs_dead
 | `sources_unhealthy` | warning | the [daily check](source-health.md) found sources that changed, are away, are late or hold a file (`name=STATE,…`) | `ops sources` says why, and [the table](source-health.md#look-at-it) what to do. Repeats only when the list changes, or after 30 days |
 | `survey_held` | warning | an ANP week waits for a decision (first day and codes) | [Decide on the week](anp-source-drift.md#accept-a-held-week): its prices are not published meanwhile. Reminds once a day |
 | `source_health_stale` | warning | no source was checked for 30 hours (`age_hours=N`, `code=never_checked`) | Look for the `source-health` job in the worker log and whether its schedule is on |
+| `fiscal_attention` | warning | cases that wait for a person in the Fiscal journals or test billing (`nfe_review=N,…`) | [Look at each signal](../enterprise/fiscal/operations.md#health). Off until `ANPFUEL_FISCAL_ALERTS_ENABLED=true` in the CronJob. Reminds once a day |
 | `backup_stale` | critical | newest manifest older than 26 h | Repair the backup pipeline and key custody before accepting production writes; repeat the restore drill |
 | `eval_failed` | critical | a check could not run (`code=check_failed rule=<name>`) | Read the evaluator log for the raw error (grants, schema, connectivity); the named rule and the rules after it are unknown, never green |
 

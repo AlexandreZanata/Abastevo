@@ -1495,6 +1495,9 @@ sql:
       - db/migrations/000616_fiscal_expense_category.sql
       - db/migrations/000620_fiscal_checkout_resolution.sql
       - db/migrations/000625_fiscal_journal_outcomes.sql
+      - db/migrations/000640_fiscal_append_only.sql
+      - db/migrations/000641_fiscal_operation_status.sql
+      - db/migrations/000642_fiscal_health.sql
     gen:
       go:
         package: fiscal

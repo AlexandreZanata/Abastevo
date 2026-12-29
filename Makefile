@@ -17,7 +17,7 @@ test-fiscal:
 	python3 -B -m unittest discover -s scripts/fiscal_contract
 	python3 -B -m unittest discover -s scripts/fiscal_tax
 	python3 -B -m unittest discover -s infra/stripe
-	cd backend && go test -race -count=1 ./cmd/fiscal-client ./cmd/fiscal-dps ./internal/modules/fiscalissuance/... ./internal/platform/config
+	cd backend && go test -race -count=1 $(FISCAL_GO_FLAGS) ./cmd/fiscal-client ./cmd/fiscal-dps ./internal/modules/fiscalissuance/... ./internal/platform/config
 
 check-mobile:
 	bash scripts/check-mobile.sh

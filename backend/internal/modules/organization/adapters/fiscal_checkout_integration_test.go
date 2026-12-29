@@ -363,6 +363,18 @@ func runFiscalBilling(t *testing.T, cause string) {
 		x.testFiscalActivity(t)
 		return
 	}
+	if cause == "read_slots" {
+		x.testReadSlots(t)
+		return
+	}
+	if cause == "offhost" {
+		x.testOffHostSource(t)
+		return
+	}
+	if cause == "status" {
+		x.testOperationStatus(t)
+		return
+	}
 	if cause == "read_quota" {
 		x.testReadQuota(t)
 		return

@@ -248,7 +248,9 @@ export function build(options = {}) {
   const indexNowKey = readIndexNowKey(staticDir);
 
   // Validate the content manifest and Markdown sources before touching outDir.
+  const fiscal = options.fiscal ?? process.env.ABASTEVO_FISCAL === '1';
   const site = loadSite(root, {
+    fiscal,
     enableLocales: options.enableLocales,
     readingsDir: options.readingsDir,
     today: options.today,
@@ -373,7 +375,7 @@ export function build(options = {}) {
     fs.mkdirSync(path.join(outDir, 'assets', 'brand'), { recursive: true });
 
     // 4. Write fingerprinted JS and CSS
-    for (const asset of fiscalAssets) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
+    if (fiscal) for (const asset of fiscalAssets) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
     for (const asset of editorAssets.values()) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
     fs.writeFileSync(path.join(outDir, 'assets', fingerprintedJsName), jsContent);
     if (searchContent && fingerprintedSearchName) {
@@ -748,6 +750,8 @@ if (process.argv[1] === __filename) {
       options.storeUrl = args[++i];
     } else if (args[i] === '--api-origin' && args[i + 1]) {
       options.apiOrigin = args[++i];
+    } else if (args[i] === '--fiscal') {
+      options.fiscal = true;
     } else if (args[i] === '--out-dir' && args[i + 1]) {
       options.outDir = path.resolve(args[++i]);
     }

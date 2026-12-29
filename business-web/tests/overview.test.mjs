@@ -33,6 +33,9 @@ test('B-BR-EMP-701 keeps partial permissions apart, opens lists with them and re
  assert.equal(may(some,'fuel.fueling.review'),true); assert.equal(partial(some,'fuel.fueling.review'),false);
  assert.equal(may(null,'fleet.asset.read'),false); assert.match(reachNotice(some),/uma parte da empresa/);
  assert.deepEqual((await read({scoped_permissions:['fleet.asset.read','gps.trail.read']},'PILOT')).scoped,['fleet.asset.read']);
+ // B-BR-FIS-190: only the server announces an optional surface.
+ assert.equal('features' in whole,false); assert.deepEqual((await read({features:['fiscal']})).features,['fiscal']);
+ for (const bad of ['fiscal',[1],['fiscal','fiscal'],null]) await assert.rejects(read({features:bad}));
  for (const bad of ['fleet.asset.read',[1],['Fleet'],['fleet.asset.read','fleet.asset.read'],null]) await assert.rejects(read({scoped_permissions:bad}));
  const make=who=>{const c=new ExpenseReviews({privatePost:async()=>({})},()=>{},()=>{});c.select(who);return c;};
  assert.equal(make(some).canReview,true); assert.equal(make(whole).state.authority,null);

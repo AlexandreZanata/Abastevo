@@ -3,7 +3,6 @@ package adapters
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
@@ -22,8 +21,11 @@ type admission struct {
 	principal                   app.Principal
 	policy                      access.Policy
 	clientID, operation         string
+	scopes                      []string
 	status                      app.Status
 	called, replayed, exhausted bool
+	// free marks a status read: it spends no unit and changes nothing.
+	free bool
 }
 
 func (a *admission) once(p app.Principal, policy access.Policy, work func(pgx.Tx) error) error {
@@ -44,7 +46,7 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 	if scope == "" || req.Scope.Validate() != nil || !audit.ValidID(req.Proof.Client) || !audit.ValidID(req.Proof.Request) {
 		return app.MachineResult{}, app.ErrUnauthorized
 	}
-	write := strings.HasSuffix(scope, ".write")
+	write, free := strings.HasSuffix(scope, ".write"), req.Action == client.StatusAction
 	policy := app.Policy(write)
 	if strings.HasPrefix(scope, "cash.") || strings.HasPrefix(scope, "schedule.") {
 		policy = app.CashPolicy(write)
@@ -66,7 +68,7 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 		if !req.Proof.Verify(row.PublicKey, req.Origin, req.Path(), req.Body) {
 			return app.ErrUnauthorized
 		}
-		if !slices.Contains(row.Scopes, scope) {
+		if !client.Allowed(row.Scopes, req.Action) {
 			return app.ErrForbidden
 		}
 		if err = s.Authority.CheckMandateTx(ctx, tx, req.Scope, row.AccountID, row.OwnerID, policy); err != nil {
@@ -122,7 +124,7 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 		// A write still needs the audit lookup for receipt recovery. Reads
 		// can stop here without opening a savepoint or reading the ledger.
 		exhausted := reserved.Used == usage.Limit
-		if exhausted && !write {
+		if exhausted && !write && !free {
 			refused = app.ErrQuota
 			return countRefusal(ctx, q, meter, refused)
 		}
@@ -134,10 +136,15 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 		}
 		var p app.Principal
 		p.Scope, p.Member, p.Actor.AccountID = req.Scope, row.OwnerID, row.AccountID
-		a := &admission{tx: op, principal: p, policy: policy, clientID: key.ClientID, status: state, exhausted: exhausted}
+		a := &admission{tx: op, principal: p, policy: policy, clientID: key.ClientID, scopes: row.Scopes, status: state, exhausted: exhausted, free: free}
 		s.admitted = a
 		out.JSON, refused = run(ctx, operatingPort{s}, p)
 		a.tx = nil
+		if errors.Is(refused, app.ErrBusy) {
+			// Nothing ran. Release the proof with everything else, so
+			// that the same signed request may be sent again.
+			return refused
+		}
 		if refused == nil {
 			if !a.called || write != audit.ValidID(a.operation) || len(out.JSON) == 0 {
 				return app.ErrUnavailable
@@ -186,20 +193,29 @@ func countRefusal(ctx context.Context, q *db.Queries, meter db.RecordFiscalOutco
 	return nil
 }
 
+func limitFree(ctx context.Context, q *db.Queries, key db.FiscalReplayLimitedParams) error {
+	limited, err := q.FiscalReplayLimited(ctx, key)
+	if err != nil {
+		return err
+	}
+	if limited {
+		return app.ErrRate
+	}
+	return nil
+}
+
 func (a *admission) consume(ctx context.Context, q *db.Queries, req app.SignedRequest, meter db.RecordFiscalOutcomeParams) (int64, error) {
 	meter.Outcome = "charged"
 	if a.replayed {
-		limited, err := q.FiscalReplayLimited(ctx, db.FiscalReplayLimitedParams{OrgID: meter.OrgID, ClientID: a.clientID, OperationID: a.operation})
-		if err != nil {
+		if err := limitFree(ctx, q, db.FiscalReplayLimitedParams{OrgID: meter.OrgID, ClientID: a.clientID, OperationID: a.operation}); err != nil {
 			return 0, err
 		}
-		if limited {
-			return 0, app.ErrRate
-		}
+		meter.Outcome = "replay"
+	} else if a.free {
 		meter.Outcome = "replay"
 	}
 	used, err := q.RecordFiscalOutcome(ctx, meter)
-	if errors.Is(err, pgx.ErrNoRows) && !a.replayed {
+	if errors.Is(err, pgx.ErrNoRows) && !a.replayed && !a.free {
 		// A competing read took the last unit. The refusal upsert
 		// rechecks plan and term and fails closed on any mismatch.
 		return 0, app.ErrQuota
@@ -207,9 +223,16 @@ func (a *admission) consume(ctx context.Context, q *db.Queries, req app.SignedRe
 	if err != nil {
 		return 0, app.ErrUnavailable
 	}
+	if a.free {
+		// Status reads share the organization lock. The meter row that was
+		// just written puts them in order before the limit is counted.
+		if err := limitFree(ctx, q, db.FiscalReplayLimitedParams{OrgID: meter.OrgID, ClientID: a.clientID, OperationID: zeroUUID}); err != nil {
+			return 0, err
+		}
+	}
 	n, err := q.RecordFiscalRequest(ctx, db.RecordFiscalRequestParams{
 		OrgID: meter.OrgID, ClientID: a.clientID, RequestID: req.Proof.Request, TermStart: meter.TermStart,
-		Action: req.Action, OperationID: a.operation, Charged: !a.replayed,
+		Action: req.Action, OperationID: a.operation, Charged: !a.replayed && !a.free,
 	})
 	if err != nil {
 		return 0, err

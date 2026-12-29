@@ -927,7 +927,7 @@ export function renderFooterColumns(site, locale) {
           ${link('/revendas/', 'footerRevendas')}
           ${link('/ia/', 'footerAI')}
           <a href="/empresas/">${esc(chrome('footerEmpresas'))}</a>
-          ${localizedNavigationLink(site, locale, '/fiscal/', 'Abastevo Fiscal')}
+          ${site.registry.has('/fiscal/') ? localizedNavigationLink(site, locale, '/fiscal/', 'Abastevo Fiscal') : ''}
           <a href="https://developers.abastevo.com.br/developers/">${esc(chrome('footerApi'))}</a>
           ${tools}
         </nav>
@@ -1098,6 +1098,7 @@ export function renderHomeMain(template, site, locale, storeState) {
   };
   let main = template
     .replace('{{HOME_SEARCH_ACTION}}', () => esc(localeRoute(locale, 'search')))
+    .replace(/<!-- HOME_FISCAL -->([\s\S]*?)<!-- \/HOME_FISCAL -->/, (_, link) => site.registry.has('/fiscal/') ? link : '')
     .replace('<!-- HOME_HERO -->', () => renderHomeHero(locale))
     .replace('<!-- HOME_STATES -->', () => renderHomeStates(locale))
     .replace('<!-- HOME_GUIDES -->', () => renderHomeGuides(site, locale))

@@ -7,6 +7,7 @@ corrections, statement matching and organization lifecycle reporting.
 [Integration clients](clients.md) use independent grants and metered proofs.
 [Goods profiles](products.md) pair current declarations with inventory or open sales.
 [NFS-e review](nfse-review.md) checks open synthetic service drafts.
+[Operations](operations.md) covers the switch, read limits, health and recovery.
 [Issuance](../modules/fiscal-issuance.md) has its own release gates.
 
 - **B-BR-FIS-002 / BUC-FIS-LEDGER.** A current, organization-wide owner,
@@ -74,6 +75,9 @@ actual invoice, collection, stock and accounting records separately.
 
 ## Beta admission
 
+The [Fiscal switch](operations.md#switch) comes first: closed, none of the
+routes below exists.
+
 **B-BR-FIS-008 / BUC-FIS-PILOT.** With billing disabled, writes are limited to
 development or an active company admitted through the existing Empresas
 pilot. A server-side lookup of the pilot declaration, the organizations
@@ -122,7 +126,7 @@ Use the [isolated company setup](../../operations/enterprise-activation.md)
 and a synthetic active company. The beta uses the private Empresas API.
 It does not accept Commercial Data keys or disclose organization data through
 the developer site. For a server integration, follow the [signed API](clients.md)
-and [CLI setup](client-cli.md). That interface has thirteen operational routes
+and [CLI setup](client-cli.md). That interface has fourteen operational routes
 on a separate prefix. It never receives the owner's cookie, a company
 session token or access to checkout. It requires the isolated Fiscal
 billing service. The web gateway has twenty-four routes including the three
@@ -308,6 +312,8 @@ back to the customer into the UNDATED filter. See the
    adapters, pricing, schema guards, CLI orchestration, configuration and
    contract projection. It uses synthetic events and no merchant account.
    The Go SDK and other repository dependencies must be available.
+   `python3 scripts/fiscal-checks.py` runs the same suites as the
+   [continuous gate](operations.md#continuous-checks) and refuses a silent skip.
 2. With a dedicated disposable loopback PostGIS DSN, run the integration
    checks below from `backend/`. They create temporary databases and
    ordinary runtime roles. Do not use a database shared with any deployment.
@@ -383,7 +389,7 @@ Stripe endpoint. Inspect it offline in a trusted tool. Do not publish the
 private API as a service for third-party keys.
 
 The [second generator](../../../scripts/fiscal_contract/machine.py) exports
-the thirteen server integration operations separately. Its authentication
+the fourteen server integration operations separately. Its authentication
 scheme, refusal format, usage headers and cursor scope are specific to this
 transport. The external overview excludes all billing fields. Run both
 projections after changing the canonical contract or operating vocabulary.

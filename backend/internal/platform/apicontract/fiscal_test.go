@@ -28,7 +28,7 @@ import (
 func TestFiscalMachineRouteInventory(t *testing.T) {
 	const base = "/v1/fiscal/organizations/{org_id}/"
 	expected := map[string]string{
-		"overview/read": "ledger.read", "report/read": "ledger.read", "stock/history": "ledger.read", "stock/read": "ledger.read",
+		"overview/read": "ledger.read", "report/read": "ledger.read", "stock/history": "ledger.read", "stock/read": "ledger.read", "operations/read": "any",
 		"entries/post": "ledger.write", "drafts/create": "ledger.write",
 		"cash/read": "cash.read", "cash/movements": "cash.read", "cash/history": "cash.read", "cash/record": "cash.write",
 		"cash/terms": "schedule.read", "cash/schedule": "schedule.write", "cash/agenda": "schedule.read",

@@ -45,7 +45,7 @@ func (s Store) StockHistory(ctx context.Context, p app.Principal, q app.StockQue
 	if newest == 0 {
 		newest = q.Revision
 	}
-	err := s.transaction(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
+	err := s.journal(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
 		rows, err := db.New(tx).FiscalStockWindow(ctx, db.FiscalStockWindowParams{
 			OrgID: p.Scope.OrgID().String(), Sku: q.SKU, Newest: newest, Oldest: max(1, newest-app.StockPageSize),
 		})

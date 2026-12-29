@@ -23,6 +23,7 @@ ROUTES = {
     "cash/schedule": "schedule.write",
     "cash/agenda": "schedule.read",
 }
+STATUS = "operations/read"
 
 
 class FiscalMachineSpec(unittest.TestCase):
@@ -42,8 +43,8 @@ class FiscalMachineSpec(unittest.TestCase):
         spec = self.spec
         self.assertFalse(any(path.startswith(PREFIX) for path in self.source["paths"]))
         self.assertEqual(spec["openapi"], "3.1.0")
-        self.assertEqual(set(spec["paths"]), {PREFIX + name for name in ROUTES})
-        self.assertEqual(len(spec["paths"]), 13)
+        self.assertEqual(set(spec["paths"]), {PREFIX + name for name in (*ROUTES, STATUS)})
+        self.assertEqual(len(spec["paths"]), 14)
         self.assertNotIn("servers", spec)
         security = spec["components"]["securitySchemes"]
         self.assertEqual(set(security), {"FiscalEd25519"})
@@ -89,14 +90,18 @@ class FiscalMachineSpec(unittest.TestCase):
             "webhook",
         ):
             self.assertNotIn(text, json.dumps(spec))
-        for name, scope in ROUTES.items():
+        for name, scope in {**ROUTES, STATUS: "any"}.items():
             item = spec["paths"][PREFIX + name]
             self.assertEqual(set(item), {"post"})
             op = item["post"]
             self.assertEqual(op["security"], [{"FiscalEd25519": []}])
             self.assertEqual(op["x-fiscal-scope"], scope)
             self.assertTrue(
-                op["description"].startswith(f"Requires the {scope} scope. ")
+                op["description"].startswith(
+                    "Accepts any current grant"
+                    if name == STATUS
+                    else f"Requires the {scope} scope. "
+                )
             )
             self.assertEqual(
                 op["parameters"], [{"$ref": "#/components/parameters/EnterpriseOrgID"}]
@@ -120,7 +125,7 @@ class FiscalMachineSpec(unittest.TestCase):
                     private["responses"]["200"]["content"],
                 )
         for key, schema in machine_schemas.items():
-            if key != "FiscalMachineOverview":
+            if not key.startswith("FiscalMachine"):
                 self.assertEqual(schema, canonical[key])
         name = PREFIX + "overview/read"
         media = self.spec["paths"][name]["post"]["responses"]["200"]["content"][
@@ -201,6 +206,27 @@ class FiscalMachineSpec(unittest.TestCase):
             }
             with self.assertRaisesRegex(ValueError, "machine schema binding"):
                 machine.project(source)
+
+    def test_status_confirms_an_operation_without_a_company_counterpart(self):
+        self.assertNotIn(export.BASE + STATUS, self.source["paths"])
+        op = self.spec["paths"][PREFIX + STATUS]["post"]
+        schemas = self.spec["components"]["schemas"]
+        request = schemas["FiscalMachineOperationRequest"]
+        self.assertEqual(request["required"], list(request["properties"]))
+        self.assertFalse(request["additionalProperties"])
+        schema = schemas["FiscalMachineOperationStatus"]
+        example = op["responses"]["200"]["content"]["application/json"]["example"]
+        self.assertEqual(set(example), set(schema["properties"]))
+        self.assertIn(example["state"], schema["properties"]["state"]["enum"])
+        writes = {name for name, scope in ROUTES.items() if scope.endswith(".write")}
+        self.assertEqual(set(schema["properties"]["action"]["enum"]), writes)
+        self.assertLess(example["recorded_at"], example["checked_at"])
+        self.assertIn("61 seconds", op["description"])
+        other = self.spec["paths"][PREFIX + "stock/read"]["post"]["responses"]
+        self.assertEqual(set(op["responses"]), set(other))
+        self.assertEqual(
+            op["responses"]["200"]["headers"], other["200"]["headers"]
+        )
 
     def test_owner_resume_never_reaches_machine_clients(self):
         path = export.BASE + "overview/read"

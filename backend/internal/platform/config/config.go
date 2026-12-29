@@ -219,6 +219,9 @@ type Config struct {
 	// SourceAlertsEnabled lets the alert evaluator tell about it. Both default off.
 	SourceHealthEnabled bool
 	SourceAlertsEnabled bool
+	// FiscalAlertsEnabled lets the alert evaluator count what waits for a person
+	// in the Fiscal journals and test billing (B-BR-FIS-195). Default off.
+	FiscalAlertsEnabled bool
 	// CoinsEnabled lets drivers join Abastevo Coins, earn and exchange
 	// (B-BR-COIN-19). Default off; off still finishes pending visits.
 	CoinsEnabled bool
@@ -372,8 +375,10 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("photo_strong_compression", c.PhotoStrongCompression),
 		slog.Bool("source_health_enabled", c.SourceHealthEnabled),
 		slog.Bool("source_alerts_enabled", c.SourceAlertsEnabled),
+		slog.Bool("fiscal_alerts_enabled", c.FiscalAlertsEnabled),
 		slog.Bool("enterprise_enabled", c.EnterpriseEnabled),
 		slog.Bool("enterprise_scheduled_work_enabled", c.EnterpriseScheduledWorkEnabled),
+		slog.Bool("fiscal_enabled", c.Fiscal.Enabled),
 		slog.Bool("enterprise_billing_enabled", c.EnterpriseBillingEnabled),
 		slog.Bool("enterprise_meter_plausibility", c.EnterpriseMeterPlausibility),
 		slog.Bool("commercial_api_enabled", c.CommercialAPI.Enabled),
@@ -448,6 +453,7 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		keyQualityRevalidationEnabled:         &cfg.QualityRevalidationEnabled,
 		keySourceHealthEnabled:                &cfg.SourceHealthEnabled,
 		keySourceAlertsEnabled:                &cfg.SourceAlertsEnabled,
+		keyFiscalAlertsEnabled:                &cfg.FiscalAlertsEnabled,
 	} {
 		if raw, present := getenv(key); present {
 			enabled, err := strconv.ParseBool(raw)

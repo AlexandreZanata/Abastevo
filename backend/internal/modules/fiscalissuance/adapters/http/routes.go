@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	company "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/adapters/http"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
@@ -229,12 +230,17 @@ func register[T orgapi.Request](router chi.Router, path string, gateway orgapi.G
 	})
 }
 
+// busyRetry spaces the next read after B-BR-FIS-192 refused one.
+const busyRetry = 2 * time.Second
+
 func mapped(err error, permission string) error {
 	switch {
 	case err == nil:
 		return nil
 	case errors.Is(err, orgapi.Malformed):
 		return orgapi.Malformed
+	case errors.Is(err, app.ErrBusy):
+		return &orgapi.RateLimitError{RetryAfter: busyRetry}
 	case errors.Is(err, app.ErrPeriodLocked):
 		return orgapi.PeriodLocked
 	case errors.Is(err, app.ErrScenarioPeriod):

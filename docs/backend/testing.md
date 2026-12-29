@@ -231,3 +231,5 @@ A new product adds a journey to `Journeys()`: compare values, include one
 refusal, use `.invalid` addresses and the synthetic network of `NewClient`.
 Uploading a photo also has its own process test, `TestPublicProcessIdentityAndSignedWrites`.
 The browser side of the same products runs in `panels.yml` and `sites.yml`.
+The Fiscal suites outside the Go module run in `fiscal.yml`, where a check that
+stops running [fails the job](../enterprise/fiscal/operations.md#continuous-checks).

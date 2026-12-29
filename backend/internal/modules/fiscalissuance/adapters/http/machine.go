@@ -25,7 +25,7 @@ func RegisterMachine(r chi.Router, service app.ClientWorkspace, g orgapi.Gateway
 	if service == nil || !g.Enabled || !strings.HasPrefix(g.Origin, "https://") || len(g.CursorSecret) < 32 {
 		return app.ErrUnavailable
 	}
-	for _, action := range []string{"overview/read", "report/read", stockPath, stockReadPath, "entries/post", "drafts/create", "cash/read", movementsPath, "cash/history", "cash/record", "cash/terms", "cash/schedule", "cash/agenda"} {
+	for _, action := range []string{"overview/read", "report/read", stockPath, stockReadPath, client.StatusAction, "entries/post", "drafts/create", "cash/read", movementsPath, "cash/history", "cash/record", "cash/terms", "cash/schedule", "cash/agenda"} {
 		r.Post("/v1/fiscal/organizations/{org_id}/"+action, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "private, no-store")
 			w.Header().Set("Content-Type", "application/json")
@@ -104,6 +104,9 @@ func machineError(w http.ResponseWriter, err error) {
 	case errors.Is(err, app.ErrRate):
 		status, code = 429, "RATE_LIMITED"
 		w.Header().Set("Retry-After", "60")
+	case errors.Is(err, app.ErrBusy):
+		status, code = 429, "RATE_LIMITED"
+		w.Header().Set("Retry-After", strconv.Itoa(int(busyRetry/time.Second)))
 	default:
 		e := mapped(err, "")
 		switch e {
@@ -174,6 +177,12 @@ func invoke(ctx context.Context, ops app.Operations, p app.Principal, req app.Si
 		}
 		token, err := c.seal(v.More, v.Next)
 		return map[string]any{"items": v.Items, "entries": v.Entries, "drafts": v.Drafts, "more": v.More, "next_cursor": token}, err
+	case client.StatusAction:
+		var in operationRead
+		if httpapi.DecodeJSON(raw, &in) != nil {
+			return nil, orgapi.Malformed
+		}
+		return ops.OperationStatus(ctx, p, in.OperationID)
 	case stockReadPath:
 		var in stockRead
 		if httpapi.DecodeJSON(raw, &in) != nil {

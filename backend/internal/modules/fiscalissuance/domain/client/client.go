@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,6 +18,11 @@ import (
 const (
 	MaxBody    = 8192
 	MaxClients = 20
+
+	// StatusAction confirms one operation (B-BR-FIS-193). Every grant may ask.
+	// The answer still depends on what the grant covers.
+	StatusAction = "operations/read"
+	AnyScope     = "any"
 )
 
 func Limit(plan string) int64 {
@@ -33,6 +39,8 @@ func Limit(plan string) int64 {
 
 func RequiredScope(path string) string {
 	switch path {
+	case StatusAction:
+		return AnyScope
 	case "overview/read", "report/read", "stock/history", "stock/read":
 		return "ledger.read"
 	case "entries/post", "drafts/create":
@@ -47,6 +55,19 @@ func RequiredScope(path string) string {
 		return "cash.write"
 	}
 	return ""
+}
+
+// Allowed reports whether a grant may call an action.
+func Allowed(granted []string, action string) bool {
+	scope := RequiredScope(action)
+	return scope == AnyScope && len(granted) > 0 || scope != "" && slices.Contains(granted, scope)
+}
+
+// Covers reports whether a grant reads or writes the area of a write action,
+// and may therefore learn that the company recorded it.
+func Covers(granted []string, action string) bool {
+	area, _, ok := strings.Cut(RequiredScope(action), ".")
+	return ok && slices.ContainsFunc(granted, func(scope string) bool { return strings.HasPrefix(scope, area+".") })
 }
 
 func ValidGrant(scopes []string, days int) bool {

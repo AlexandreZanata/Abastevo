@@ -117,3 +117,13 @@ DELETE FROM org_fiscal_attempts a USING (
  WHERE org_id=sqlc.arg(org_id)::text::uuid AND expires_at<statement_timestamp()
  ORDER BY expires_at LIMIT 32 FOR UPDATE SKIP LOCKED
 ) old WHERE (a.org_id,a.client_id,a.request_id)=(old.org_id,old.client_id,old.request_id);
+
+-- name: FiscalOperationStatus :one
+-- The caller holds the organization lock, so a write in progress has either
+-- committed before this statement or has not started.
+SELECT statement_timestamp()::timestamptz AS checked_at,coalesce(e.action,'')::text AS action,
+ coalesce(e.recorded_at,statement_timestamp())::timestamptz AS recorded_at,
+ EXISTS(SELECT 1 FROM org_fiscal_requests r WHERE r.org_id=e.org_id AND r.operation_id=e.operation_id
+  AND r.client_id=sqlc.arg(client_id)::text::uuid)::boolean AS same_client
+FROM (SELECT) asked LEFT JOIN org_audit_events e
+ ON e.org_id=sqlc.arg(org_id)::text::uuid AND e.operation_id=sqlc.arg(operation_id)::text::uuid;

@@ -206,7 +206,9 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     // An auditor gets the trail and the own notices; every other panel stays closed (B-BR-EMP-866).
     const trail = operational && trailOnly(state.authority);
     for (const feature of panels) {
-      if (operational && (!trail || feature === reports || feature === inbox)) feature?.select(state.authority);
+      // A server without Fiscal announces none: no tab and no request (B-BR-FIS-190).
+      const mounted = feature !== fiscal || state.authority?.features?.includes('fiscal');
+      if (operational && mounted && (!trail || feature === reports || feature === inbox)) feature?.select(state.authority);
       else feature?.clear();
     }
     if (state.phase === 'setup' && state.setupAccountId && (target.kind === 'create' || target.kind === 'setup')) setup?.select(state.setupAccountId, target.kind === 'setup' ? target.id : undefined);

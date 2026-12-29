@@ -8,7 +8,8 @@ import { build } from '../scripts/build.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-fiscal-landing-'));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-build({ projectRoot: path.resolve(import.meta.dirname, '..'), outDir: dir });
+const projectRoot = path.resolve(import.meta.dirname, '..');
+build({ projectRoot, outDir: dir, fiscal: true });
 const read = file => fs.readFileSync(path.join(dir, file), 'utf8');
 
 test('the public page hands off to Empresas without taking money or emitting documents', () => {
@@ -52,4 +53,23 @@ test('the static demo and interactive sale share the same bounded quantity and e
   assert.deepEqual(simulate(6), { remaining: 18, cents: 23100 });
   assert.deepEqual(simulate(24), { remaining: 0, cents: 92400 });
   for (const n of [-1, 0, 25, 1.1, NaN, '1']) assert.throws(() => simulate(n), RangeError);
+});
+
+// B-BR-FIS-190: the switch is closed unless a build asks for the beta.
+test('a normal build has no Fiscal page, link, asset or sitemap entry', () => {
+  const closed = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-fiscal-closed-'));
+  const previous = process.env.ABASTEVO_FISCAL;
+  delete process.env.ABASTEVO_FISCAL;
+  try {
+    build({ projectRoot, outDir: closed });
+    const files = fs.readdirSync(closed, { recursive: true }).map(String);
+    assert.ok(files.includes('index.html') && files.includes(path.join('en', 'index.html')));
+    assert.deepEqual(files.filter(file => /(^|\/)fiscal(\/|\.|$)/.test(file)), []);
+    for (const file of files.filter(name => /\.(html|xml|txt)$/.test(name))) {
+      assert.doesNotMatch(fs.readFileSync(path.join(closed, file), 'utf8'), /\/fiscal\/|Abastevo Fiscal|HOME_FISCAL/, file);
+    }
+  } finally {
+    if (previous !== undefined) process.env.ABASTEVO_FISCAL = previous;
+    fs.rmSync(closed, { recursive: true, force: true });
+  }
 });

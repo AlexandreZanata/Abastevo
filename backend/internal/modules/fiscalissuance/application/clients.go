@@ -15,6 +15,7 @@ var (
 	ErrForbidden    = errors.New("fiscal: unauthorized scope")
 	ErrRate         = errors.New("fiscal: retry budget exhausted")
 	ErrQuota        = errors.New("fiscal: term exhausted")
+	ErrBusy         = errors.New("fiscal: too many journal reads at once")
 )
 
 // QuotaRefusal discloses the allowance only to the verified client that

@@ -372,13 +372,13 @@ test('production locales: every translation is AI-reviewed, fresh and emitted wi
     // Short articles and glossary terms join the pt-BR set as their dates arrive.
     const stages = readingStages(t);
     const { today } = stages[0];
-    buildSite({ projectRoot: root, outDir, canonicalOrigin: origin, storeState: 'prelaunch', today });
+    buildSite({ projectRoot: root, outDir, canonicalOrigin: origin, storeState: 'prelaunch', today, fiscal: true });
     const sitemap = read(outDir, 'sitemap.xml');
     assert.ok(sitemap.includes(`<loc>${origin}/fiscal/</loc>`));
     const fixed = 78 + states.length + brands.length + routes.length;
     for (const stage of stages) {
       const readings = dueReadings(stage);
-      const listed = renderSitemap(loadSite(root, { readingsDir: stage.readingsDir, today: stage.today }), origin);
+      const listed = renderSitemap(loadSite(root, { readingsDir: stage.readingsDir, today: stage.today, fiscal: true }), origin);
       assert.equal((listed.match(/<url>/g) || []).length, fixed + readings.length, `sitemap adds exactly the due readings and the indexable locale pages to the pt-BR set: ${stage.name}`);
       for (const route of readings) assert.ok(listed.includes(`<loc>${origin}${route}</loc>`), `sitemap lists ${route}: ${stage.name}`);
       if (stage === stages[0]) assert.equal(listed, sitemap, 'the build writes the sitemap of the committed files');

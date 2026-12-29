@@ -6,6 +6,13 @@ import (
 	"strings"
 )
 
+// keyFiscalEnabled opens the private Fiscal workspace (B-BR-FIS-190).
+const keyFiscalEnabled = "ANPFUEL_FISCAL_ENABLED"
+
+// keyFiscalAlertsEnabled lets the alert evaluator read the Fiscal health
+// counts (B-BR-FIS-195). It is off in every environment.
+const keyFiscalAlertsEnabled = "ANPFUEL_FISCAL_ALERTS_ENABLED"
+
 // FiscalSingleUse identifies a pool verified by the sandbox provisioner.
 // Configuration alone cannot establish Stripe's completed-session limit.
 const FiscalSingleUse = "single_use_v1"
@@ -13,6 +20,9 @@ const FiscalSingleUse = "single_use_v1"
 // FiscalConfig uses Payment Links on a dedicated Stripe sandbox. No merchant
 // key belongs on this API. Sales and maintenance have independent switches.
 type FiscalConfig struct {
+	// Enabled mounts the workspace and signed routes and announces them to
+	// the panel. It opens neither issuance nor billing.
+	Enabled    bool
 	Mode       string
 	Sales      bool
 	LinkPolicy string
@@ -25,12 +35,37 @@ type FiscalConfig struct {
 func (FiscalConfig) String() string     { return "[fiscal configuration]" }
 func (v FiscalConfig) GoString() string { return v.String() }
 
+// loadFiscalEnabled keeps the beta closed unless development or the value is
+// explicit. An absent environment name also means development to the rest of
+// the configuration; here it stays closed.
+func loadFiscalEnabled(getenv func(string) (string, bool), cfg Config) (bool, error) {
+	raw, _ := getenv(keyFiscalEnabled)
+	switch strings.TrimSpace(raw) {
+	case "false":
+		return false, nil
+	case "true":
+		if !cfg.EnterpriseEnabled {
+			return false, errors.New(keyFiscalEnabled + " requires the enterprise surface")
+		}
+		return true, nil
+	case "":
+		name, _ := getenv(keyEnv)
+		return cfg.EnterpriseEnabled && cfg.Env == EnvDevelopment && strings.TrimSpace(name) == string(EnvDevelopment), nil
+	default:
+		return false, errors.New(keyFiscalEnabled + " must be true or false")
+	}
+}
+
 func loadFiscal(getenv func(string) (string, bool), cfg Config) (FiscalConfig, error) {
+	enabled, err := loadFiscalEnabled(getenv, cfg)
+	if err != nil {
+		return FiscalConfig{}, err
+	}
 	read := func(s string) string { v, _ := getenv("ANPFUEL_FISCAL_" + s); return strings.TrimSpace(v) }
 	bad := errors.New("ANPFUEL_FISCAL_* requires isolated development, unique sandbox links, portal and webhook")
 	badPolicy := errors.New("ANPFUEL_FISCAL_LINK_POLICY must be single_use_v1 for sales or extra links")
 	c := FiscalConfig{
-		Mode: read("MODE"), LinkPolicy: read("LINK_POLICY"),
+		Enabled: enabled, Mode: read("MODE"), LinkPolicy: read("LINK_POLICY"),
 		Portal: read("PORTAL_URL"), Secret: read("WEBHOOK_SECRET"),
 		Offers: make(map[string]CommercialStripeOffer), ExtraLinks: make(map[string][]CommercialStripeOffer),
 	}
@@ -70,7 +105,7 @@ func loadFiscal(getenv func(string) (string, bool), cfg Config) (FiscalConfig, e
 		}
 	}
 	if c.Mode == "" && !c.Sales && c.LinkPolicy == "" && c.Portal == "" && c.Secret == "" && len(c.Offers) == 0 {
-		return FiscalConfig{}, nil
+		return FiscalConfig{Enabled: enabled}, nil
 	}
 	token := regexp.MustCompile("^[A-Za-z0-9_]+$")
 	valid := func(v, prefix string) bool {

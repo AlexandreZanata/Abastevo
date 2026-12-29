@@ -2,10 +2,10 @@
 -- docs/operations/monitoring.md). It can read only the job-queue columns the
 -- job rules need, the lifecycle facts that count companies waiting for
 -- approval, the state and deadline that count coin photos about to expire, the
--- state and sizes that total the attachments of help reports and the state and
--- reason of each data source: no payload, no error text, no company, account or
+-- state and sizes that total the attachments of help reports, the state and
+-- reason of each data source and the counts of public.fiscal_health(): no payload, no error text, no company, account or
 -- station, no other table.
--- Apply after 000501 as the migration owner to an existing ordinary login;
+-- Apply after 000642 as the migration owner to an existing ordinary login;
 -- the operator creates the login and sets its password from a secret first:
 --   psql "<owner DSN>" -v ON_ERROR_STOP=1 -v monitoring_role=abastevo_monitoring -f infra/db/monitoring-role.sql
 -- Idempotent. It refuses a privileged, owning or member login.
@@ -45,4 +45,5 @@ GRANT SELECT (state, pilot, approved, requested_at) ON TABLE public.org_platform
 GRANT SELECT (review_state, review_deadline) ON TABLE public.coin_visits TO :"monitoring_role";
 GRANT SELECT (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until) ON TABLE public.helpdesk_files TO :"monitoring_role";
 GRANT SELECT (source, checked_on, state, reason, detail, checked_at) ON TABLE public.source_checks TO :"monitoring_role";
+GRANT EXECUTE ON FUNCTION public.fiscal_health() TO :"monitoring_role";
 COMMIT;

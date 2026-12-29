@@ -472,7 +472,7 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 	// dispatch proof, including account/family validation, uses the ordinary pool.
 	runtimeAccounts := *fx.accounts
 	runtimeAccounts.Store = accountpg.NewPGStore(fx.f.Runtime)
-	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{53}, 32), Pool: fx.f.Runtime, Accounts: &runtimeAccounts}); err != nil {
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Fiscal: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{53}, 32), Pool: fx.f.Runtime, Accounts: &runtimeAccounts}); err != nil {
 		t.Fatal(err)
 	}
 	owner := matrixNewPerson(t, fx, router)

@@ -67,7 +67,12 @@ has the commands, from choosing the copy to the two open files, `db.dump` and
    changed since the backup
    ([a restored backup](backoffice-second-factor.md#right-codes-are-refused)):
    their present codes are refused.
-8. Smoke the release endpoints, then reopen traffic.
+8. Keep Fiscal closed on the restored side: `ANPFUEL_FISCAL_ENABLED=false`.
+   The copy brings back integration grants that a company revoked after the
+   backup, and lacks later writes, payments and refunds. Reopen it only after
+   [Fiscal after a restore](../enterprise/fiscal/operations.md#after-a-restore).
+9. Smoke the release endpoints, then reopen traffic. Fiscal stays out of this
+   step until its own list is done.
 
 ## Empty helpdesk storage
 

@@ -71,9 +71,31 @@ func TestScopesAndPaidLimits(t *testing.T) {
 			t.Fatal(code)
 		}
 	}
-	for path, scope := range map[string]string{"report/read": "ledger.read", "stock/history": "ledger.read", "stock/read": "ledger.read", "overview/read": "ledger.read", "entries/post": "ledger.write", "drafts/create": "ledger.write", "cash/read": "cash.read", "cash/movements": "cash.read", "cash/history": "cash.read", "cash/record": "cash.write", "cash/agenda": "schedule.read", "cash/terms": "schedule.read", "cash/schedule": "schedule.write", "clients/grant": "", "checkout/start": "", "webhook": "", "": ""} {
+	for path, scope := range map[string]string{"report/read": "ledger.read", "stock/history": "ledger.read", "stock/read": "ledger.read", "overview/read": "ledger.read", "entries/post": "ledger.write", "drafts/create": "ledger.write", "cash/read": "cash.read", "cash/movements": "cash.read", "cash/history": "cash.read", "cash/record": "cash.write", "cash/agenda": "schedule.read", "cash/terms": "schedule.read", "cash/schedule": "schedule.write", "operations/read": "any", "clients/grant": "", "checkout/start": "", "webhook": "", "": ""} {
 		if RequiredScope(path) != scope {
 			t.Fatal(path)
+		}
+	}
+}
+
+// B-BR-FIS-193. Any grant may confirm an operation, never more than its area.
+func TestStatusGrant(t *testing.T) {
+	if ValidGrant([]string{AnyScope}, 1) || Allowed(nil, StatusAction) || !Allowed([]string{"cash.read"}, StatusAction) {
+		t.Fatal("status permission")
+	}
+	if Allowed([]string{"ledger.read"}, "entries/post") || Allowed([]string{"any", ""}, "clients/grant") || !Allowed([]string{"cash.read", "ledger.write"}, "entries/post") {
+		t.Fatal("ordinary permission changed")
+	}
+	for _, tc := range []struct {
+		scope, action string
+		want          bool
+	}{
+		{"ledger.read", "entries/post", true}, {"ledger.write", "drafts/create", true}, {"ledger.write", "cash/record", false},
+		{"cash.read", "cash/record", true}, {"cash.write", "cash/schedule", false}, {"schedule.read", "cash/schedule", true},
+		{"ledger.read", "clients/grant", false}, {"ledger.read", StatusAction, false},
+	} {
+		if Covers([]string{tc.scope}, tc.action) != tc.want {
+			t.Error(tc)
 		}
 	}
 }

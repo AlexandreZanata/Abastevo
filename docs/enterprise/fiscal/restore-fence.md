@@ -159,3 +159,5 @@ The DPS script test uses an isolated source fixture. Only the NF-e drill
 copies between clusters. Both run locally, with synthetic keys in one test
 process. No independent key recovery, off-host continuity, real provider
 authorization, legal review or hosted operation follows from these checks.
+The [synthetic restore drill](operations.md#restore-drill) covers the encrypted
+copy, a separate key file and a destroyed source, still on one computer.
