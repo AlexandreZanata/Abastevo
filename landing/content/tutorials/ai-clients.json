@@ -51,18 +51,60 @@
       ],
       "pt-BR": {
         "title": "Entre no Abastevo",
-        "instruction": "Confira se o endereço começa com https://www.abastevo.com.br/. Digite a chave da conta nesse campo e selecione Entrar. A entrada abre o pedido de autorização. Confira o chat e as permissões antes de autorizar.",
+        "instruction": "Confira se o endereço começa com https://www.abastevo.com.br/. Digite a chave da conta nesse campo e selecione Entrar. A entrada abre o pedido de autorização.",
         "alt": "Campo vazio Chave da conta Abastevo e botão Entrar na página do Abastevo."
       },
       "en": {
         "title": "Sign in to Abastevo",
-        "instruction": "Check that the address starts with https://www.abastevo.com.br/. Enter your account key in this field and select Entrar (Sign in). Signing in opens the access request. Check the chat and permissions before approving.",
+        "instruction": "Check that the address starts with https://www.abastevo.com.br/. Enter your account key in this field and select Entrar (Sign in). Signing in opens the access request.",
         "alt": "Empty Abastevo account key field and Entrar button on the Abastevo page."
       },
       "es": {
         "title": "Ingresa en Abastevo",
-        "instruction": "Comprueba que la dirección comience con https://www.abastevo.com.br/. Escribe la clave de tu cuenta en este campo y pulsa Entrar. Al ingresar se abre la solicitud de acceso. Revisa el chat y los permisos antes de autorizar.",
+        "instruction": "Comprueba que la dirección comience con https://www.abastevo.com.br/. Escribe la clave de tu cuenta en este campo y pulsa Entrar. Al ingresar se abre la solicitud de acceso.",
         "alt": "Campo vacío para la clave de la cuenta Abastevo y botón Entrar en la página de Abastevo."
+      }
+    },
+    {
+      "file": "02.webp",
+      "width": 602,
+      "height": 310,
+      "sha256": "a03ef6a1e5b326cfc0f80c1490f0a2269dbf1fcb68ae5435c69e8d484d15ff36",
+      "shared": true,
+      "boxes": [
+        [
+          1.827,
+          1.935,
+          94.85,
+          30.645
+        ],
+        [
+          2.326,
+          75.484,
+          20.432,
+          20.0
+        ],
+        [
+          24.086,
+          75.484,
+          19.103,
+          20.0
+        ]
+      ],
+      "pt-BR": {
+        "title": "Confira as permissões",
+        "instruction": "Aqui o ChatGPT só pede acesso à consulta de preços por até 10 minutos. Se reconhece o pedido e concorda com o acesso, selecione Autorizar. Caso contrário, escolha Recusar.",
+        "alt": "Permissão para consultar a média semanal da ANP por até 10 minutos e botões Autorizar e Recusar."
+      },
+      "en": {
+        "title": "Review the permissions",
+        "instruction": "Here ChatGPT is asking only to look up prices for up to 10 minutes. If you recognize the request and agree to grant access, select Autorizar (Authorize). Otherwise, select Recusar (Decline).",
+        "alt": "Permission to look up the ANP weekly average for up to 10 minutes, with Autorizar and Recusar buttons."
+      },
+      "es": {
+        "title": "Revisa los permisos",
+        "instruction": "Aquí ChatGPT solo pide consultar precios durante un máximo de 10 minutos. Si reconoces la solicitud y estás de acuerdo, pulsa Autorizar. De lo contrario, pulsa Recusar (Rechazar).",
+        "alt": "Permiso para consultar el promedio semanal de la ANP durante un máximo de 10 minutos y botones Autorizar y Recusar."
       }
     },
     {
@@ -92,6 +134,42 @@
         "title": "Haz la primera consulta",
         "instruction": "Después de autorizar, vuelve a ChatGPT y pulsa Try in chat. Pregunta por el precio promedio de la gasolina común en SP en la última encuesta de la ANP. Pide también la semana y el tamaño de la muestra.",
         "alt": "Botón Try in chat junto a Settings después de la conexión."
+      }
+    },
+    {
+      "file": "03.webp",
+      "width": 560,
+      "height": 158,
+      "sha256": "24e18d182250408b3d5a2b8a8ea1c06d48d2af6101beb11fcfe58ff5c9c71c8d",
+      "shared": true,
+      "boxes": [
+        [
+          2.143,
+          5.696,
+          38.929,
+          43.671
+        ],
+        [
+          2.143,
+          55.063,
+          32.143,
+          39.873
+        ]
+      ],
+      "pt-BR": {
+        "title": "Revogue o acesso quando quiser",
+        "instruction": "No painel do Abastevo, abra Conexões. Para encerrar o acesso antes de expirar, localize ChatGPT e selecione Revogar acesso. Isso descarta pedidos em aberto, mas não apaga a conversa nem os arquivos já baixados.",
+        "alt": "Cartão do ChatGPT com a permissão Somente consultar preços e o botão Revogar acesso."
+      },
+      "en": {
+        "title": "Revoke access at any time",
+        "instruction": "On the Abastevo dashboard, open Conexões (Connections). To end access early, find ChatGPT and select Revogar acesso (Revoke access). This discards pending requests but does not erase the conversation or downloaded files.",
+        "alt": "ChatGPT card with price lookup only and the Revogar acesso button."
+      },
+      "es": {
+        "title": "Revoca el acceso cuando quieras",
+        "instruction": "En el panel de Abastevo, abre Conexões (Conexiones). Para finalizar el acceso antes de que caduque, busca ChatGPT y pulsa Revogar acesso (Revocar acceso). Esto descarta las solicitudes pendientes, pero no borra la conversación ni los archivos descargados.",
+        "alt": "Tarjeta de ChatGPT con permiso solo para consultar precios y botón Revogar acesso."
       }
     }
   ],
@@ -126,6 +204,41 @@
       }
     },
     {
+      "file": "03.webp",
+      "width": 528,
+      "height": 81,
+      "sha256": "a5de86ef1712930836a7d033a0bdbcf6fb6988ee5606d8ecac13d6bed095580b",
+      "boxes": [
+        [
+          0.947,
+          3.704,
+          92.235,
+          46.914
+        ],
+        [
+          1.136,
+          60.494,
+          32.197,
+          34.568
+        ]
+      ],
+      "pt-BR": {
+        "title": "Leia o aviso de cadastro",
+        "instruction": "O aviso informa que o Abastevo não registra clientes automaticamente. Em Configurações avançadas, o Gemini mostra os campos de cadastro manual. Se você não é responsável pela configuração, pare aqui.",
+        "alt": "Aviso de que o servidor não oferece registro automático e opção Configurações avançadas."
+      },
+      "en": {
+        "title": "Read the registration notice",
+        "instruction": "The notice says that Abastevo does not register clients automatically. Under Configurações avançadas (Advanced settings), Gemini shows the manual registration fields. Stop here if you are not responsible for setup.",
+        "alt": "Notice that the server does not support automatic registration and the Configurações avançadas option."
+      },
+      "es": {
+        "title": "Lee el aviso de registro",
+        "instruction": "El aviso indica que Abastevo no registra clientes automáticamente. En Configurações avançadas (Configuración avanzada), Gemini muestra los campos de registro manual. Si no eres responsable de la configuración, detente aquí.",
+        "alt": "Aviso de que el servidor no admite el registro automático y opción Configurações avançadas."
+      }
+    },
+    {
       "file": "02.webp",
       "width": 529,
       "height": 172,
@@ -145,23 +258,52 @@
         ]
       ],
       "pt-BR": {
-        "title": "Identifique o cadastro manual",
-        "instruction": "Se o Gemini pedir o ID e a chave secreta do cliente OAuth, pare aqui. Esses campos exigem configuração privada pelo responsável. Nunca preencha nenhum deles com a chave da sua conta Abastevo.",
+        "title": "Identifique as credenciais do cliente",
+        "instruction": "O ID e a chave secreta identificam o cliente OAuth e exigem configuração privada pelo responsável. Nunca preencha esses campos com a chave da sua conta Abastevo.",
         "alt": "Campos vazios para ID do cliente OAuth e chave secreta do cliente OAuth."
       },
       "en": {
-        "title": "Recognize manual setup",
-        "instruction": "If Gemini asks for an OAuth client ID and secret, stop here. These fields require private setup by the operator. Never put your Abastevo account key in either field.",
+        "title": "Identify the client credentials",
+        "instruction": "The ID and secret identify the OAuth client and require private setup by the operator. Never put your Abastevo account key in either field.",
         "alt": "Empty OAuth client ID and OAuth client secret fields."
       },
       "es": {
-        "title": "Identifica la configuración manual",
-        "instruction": "Si Gemini pide el ID y la clave secreta del cliente OAuth, detente aquí. Estos campos requieren configuración privada por parte del responsable. Nunca escribas la clave de tu cuenta Abastevo en ellos.",
+        "title": "Identifica las credenciales del cliente",
+        "instruction": "El ID y la clave secreta identifican al cliente OAuth. El responsable debe configurarlos de forma privada. Nunca escribas la clave de tu cuenta Abastevo en estos campos.",
         "alt": "Campos vacíos para el ID y la clave secreta del cliente OAuth."
       }
     }
   ],
   "claude": [
+    {
+      "file": "02.webp",
+      "width": 226,
+      "height": 131,
+      "sha256": "6a2943df1db915d296b1722201b58b2c9c8ee8fb448698f461d092fbdf9e7cd9",
+      "boxes": [
+        [
+          2.212,
+          73.282,
+          42.478,
+          23.664
+        ]
+      ],
+      "pt-BR": {
+        "title": "Abra Plugins",
+        "instruction": "Na barra lateral do Claude, escolha Plugins e procure a seção Connectors. Se ela não aparecer, consulte o proprietário da organização.",
+        "alt": "Menu lateral do Claude com Plugins selecionado abaixo de Scheduled."
+      },
+      "en": {
+        "title": "Open Plugins",
+        "instruction": "In the Claude sidebar, select Plugins and look for the Connectors section. If it is missing, ask your organization owner.",
+        "alt": "Claude sidebar with Plugins selected below Scheduled."
+      },
+      "es": {
+        "title": "Abre Plugins",
+        "instruction": "En la barra lateral de Claude, elige Plugins y busca la sección Connectors. Si no aparece, consulta al propietario de la organización.",
+        "alt": "Menú lateral de Claude con Plugins seleccionado debajo de Scheduled."
+      }
+    },
     {
       "file": "01.webp",
       "width": 363,

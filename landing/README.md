@@ -61,8 +61,15 @@ before export, belong under `static/assets/ia/<client>/`. Keep raw captures
 out of the repository. Each step in `content/tutorials/ai-clients.json`
 names a file, dimensions, SHA-256 digest, one or more highlight rectangles
 and reviewed title, instruction and alternative text for all three locales.
-Shared sign-in and consent steps use `shared: true` and the `abastevo/`
-directory. Each rectangle lists left, top, width and height as image percentages.
+Shared sign-in, consent and revocation screens use `shared: true` and the
+`abastevo/` directory. In the ChatGPT example, the account holder sees
+price lookup only. Show the permission decision before the first question,
+and make revocation an optional last step. A reconnect or a tool refresh
+does not guarantee a budget grant. Without the optional checkbox the chat
+can still estimate costs from a published average but cannot create an
+Abastevo budget or CSV. Keep this distinction in all three translations.
+Do not reuse a screen naming a specific provider as evidence of another
+provider's flow. Each rectangle lists left, top, width and height as image percentages.
 The build checks the declared images, gives each one a content-addressed
 URL and overlays the highlights in the page. To verify the guide, run
 `node --test tests/ai-guide.test.mjs tests/generated-pages.test.mjs` and,

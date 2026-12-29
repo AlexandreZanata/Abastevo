@@ -5,12 +5,12 @@ description: Aprende a conectar Abastevo con ChatGPT, Gemini o Claude, consultar
 slug: ia
 schemaType: WebPage
 datePublished: 2026-12-28
-dateModified: 2026-12-28
+dateModified: 2026-12-29
 translationOf: /ia/
-sourceRevision: 2026-12-28
+sourceRevision: 2026-12-29
 translationStatus: reviewed
 reviewedBy: AI review (Codex)
-reviewedAt: 2026-12-28
+reviewedAt: 2026-12-29
 ---
 
 ## Antes de conectar
@@ -26,7 +26,11 @@ La ventana de autorización pide la clave de tu cuenta Abastevo. Escríbela solo
 3. Para consultar precios, mantén solo `prices.read`. Si también quieres preparar un presupuesto, marca el permiso adicional `budget.prepare` si el chat lo solicita. Por defecto está desmarcado.
 4. Selecciona **Autorizar** y vuelve a la conversación. El acceso termina en un máximo de 10 minutos desde el inicio de sesión en Abastevo.
 
-**¿Solo ves la consulta de precios?** En nuestra prueba con ChatGPT, al pulsar **Reconnect** desde una pregunta se solicitó solo la consulta. Para pedir también el presupuesto, empieza en la ficha de Abastevo en **Plugins** y revisa los permisos antes de autorizar.
+**¿Solo ves la consulta de precios?** En ChatGPT, incluso después de usar **Connect**, **Refresh tools** en **Settings** o **Reconnect**, el acceso puede seguir limitado a los precios. En la ventana de Abastevo, busca **Permitir também que o chat prepare orçamentos para minha revisão** (permitir que el chat prepare presupuestos para mi revisión, `budget.prepare`). Decir «sí» en el chat no habilita los presupuestos.
+
+Si no aparece la opción, pide solo una estimación en el chat.
+
+> Usa el promedio publicado por la ANP para estimar el gasto de 80 litros de gasolina común en SP. Muestra el cálculo aquí, sin guardar una solicitud en Abastevo ni generar un CSV.
 
 ## Qué preguntar
 
@@ -36,7 +40,7 @@ La ventana de autorización pide la clave de tu cuenta Abastevo. Escríbela solo
 
 La herramienta `anp_weekly_price` consulta un estado de Brasil o el Distrito Federal y un combustible por vez. Admite gasolina común, etanol, diésel S10 o diésel S500. El promedio semanal representa la muestra. El precio en la estación puede variar. La consulta excluye los precios de la comunidad.
 
-**Preparar un presupuesto**
+**Preparar un presupuesto con el permiso adicional**
 
 > Prepara un presupuesto mensual para 80 litros de gasolina común en SP. Deja el archivo para que lo revise.
 
@@ -99,7 +103,7 @@ Puede faltar una muestra publicada del combustible o la fuente puede estar fuera
 
 ### No veo el presupuesto
 
-Comprueba la cuenta y el permiso adicional. Actualiza el panel. Solo se admite una solicitud pendiente por conexión. Se rechazan las solicitudes repetidas. Si se reinicia el servicio, vuelve a conectar el chat y haz otra solicitud.
+Si la conexión solo permite consultar precios, no hay ninguna solicitud que revisar. Si concediste el permiso adicional, comprueba la cuenta y actualiza el panel. Solo se admite una solicitud pendiente por conexión. Se rechazan las solicitudes repetidas. Si se reinicia el servicio, vuelve a conectar el chat y haz otra solicitud.
 
 ### Falló la copia o la conexión
 

@@ -179,6 +179,28 @@ test('AI guide has local navigation, reviewed translations and the bounded chat 
       assert.ok(group, route + provider);
       const captures = [...group.matchAll(/<img src="(\/assets\/ia\/[a-z]+\/\d+\.[0-9a-f]{8}\.webp)"[^>]*>/g)];
       assert.ok(captures.some(([, file]) => file.startsWith('/assets/ia/' + provider + '/')));
+      const sequence = {
+        chatgpt: ['chatgpt/01', 'abastevo/01', 'abastevo/02', 'chatgpt/02', 'abastevo/03'],
+        gemini: ['gemini/01', 'gemini/03', 'gemini/02'],
+        claude: ['claude/02', 'claude/01'],
+      };
+      assert.deepEqual(captures.map(([, file]) => file.split('.')[0].slice('/assets/ia/'.length)),
+        sequence[provider], route + provider);
+      const items = [...group.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(m => m[1]);
+      if (provider === 'chatgpt') {
+        assert.match(items[2], /10/);
+        assert.match(items[2], /Autorizar/);
+        assert.match(items[2], /Recusar/);
+        assert.match(items[3], /Try in chat/);
+        assert.match(items[4], /Conexões/);
+        assert.match(items[4], /Revogar acesso/);
+      } else if (provider === 'gemini') {
+        assert.match(items[1], /Configurações avançadas/);
+        assert.match(items[2], /OAuth/);
+      } else {
+        assert.match(items[0], /Plugins/);
+        assert.match(items[1], /Add custom connector/);
+      }
       for (const [tag, file] of captures) {
         assert.ok(file.startsWith('/assets/ia/' + provider + '/') || file.startsWith('/assets/ia/abastevo/'));
         assert.ok(fs.existsSync(path.join(outDir, file)));

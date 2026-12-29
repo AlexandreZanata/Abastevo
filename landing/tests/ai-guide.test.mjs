@@ -32,6 +32,19 @@ test('AI guide translations preserve setup links, numbers, permission names and 
   }
 });
 
+test('price-only access keeps the budget optional, with an estimate in chat and no CSV', () => {
+  for (const [code, phrases] of Object.entries({
+    'pt-BR': ['“sim”', 'sem salvar', 'estimativa'],
+    en: ['“yes”', 'without saving', 'estimate'],
+    es: ['«sí»', 'sin guardar', 'estimación'],
+  })) {
+    const note = read(pages[code]).split('\n## ').find(section => section.includes('**Reconnect**'));
+    for (const phrase of ['**Connect**', '**Refresh tools**', 'Permitir também que o chat prepare orçamentos para minha revisão', 'budget.prepare', 'CSV', ...phrases]) {
+      assert.ok(note?.includes(phrase), code + ' ' + phrase);
+    }
+  }
+});
+
 test('the chat notice describes the three additional inputs without changing the app privacy article', () => {
   for (const [code, fields] of Object.entries({
     'pt-BR': ['distância', 'viagens', 'km/L'], en: ['distance', 'trips', 'km/L'], es: ['distancia', 'viajes', 'km/L'],

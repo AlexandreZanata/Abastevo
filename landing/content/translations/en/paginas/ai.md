@@ -5,17 +5,17 @@ description: Learn how to connect Abastevo to ChatGPT, Gemini or Claude, check t
 slug: ai
 schemaType: WebPage
 datePublished: 2026-12-28
-dateModified: 2026-12-28
+dateModified: 2026-12-29
 translationOf: /ia/
-sourceRevision: 2026-12-28
+sourceRevision: 2026-12-29
 translationStatus: reviewed
 reviewedBy: AI review (Codex)
-reviewedAt: 2026-12-28
+reviewedAt: 2026-12-29
 ---
 
 ## Before you connect
 
-**Already sign in with Google?** The dashboard still requires your Abastevo key. On Android, open **Perfil** (Profile), tap **Gerenciar conta** (Manage account) and look for **Chave da sua conta** (Your account key). Tap the eye icon (**Show**) and unlock your device when prompted. If the key is missing from this device, use the copy you saved for the same account.
+**Already sign in with Google?** The dashboard still requires your Abastevo key. On Android, open **Perfil** (Profile), tap **Gerenciar conta** (Manage account) and look for **Chave da sua conta** (Your account key). Tap the eye icon, **Mostrar** (Show), and unlock your device when prompted. If the key is missing from this device, use the copy you saved for the same account.
 
 The authorization window asks for your Abastevo account key. Enter it only at **https://www.abastevo.com.br**. Never send it in a chat. You do not need to provide your Google password or an AI provider API key.
 
@@ -26,7 +26,11 @@ The authorization window asks for your Abastevo account key. Enter it only at **
 3. To check prices, keep only `prices.read`. To prepare a budget as well, tick the additional permission `budget.prepare` if the chat requests it. It starts unchecked.
 4. Select **Autorizar** (Authorize) and return to your chat. Access ends within 10 minutes of signing in to Abastevo.
 
-**Only seeing the price lookup?** In our ChatGPT test, choosing **Reconnect** from a question requested only the lookup. To request the budget permission too, start on the Abastevo page under **Plugins** and check the permissions before granting access.
+**Only seeing the price lookup?** In ChatGPT, access may remain limited to prices even after using **Connect**, **Refresh tools** in **Settings** or **Reconnect**. In the Abastevo window, look for **Permitir também que o chat prepare orçamentos para minha revisão** (allow the chat to prepare budgets for my review, `budget.prepare`). Saying “yes” in chat does not enable budgets.
+
+If the option is missing, ask for an estimate in chat only.
+
+> Use the published ANP average to estimate the cost of 80 litres of regular gasoline in SP. Show the calculation here, without saving a request in Abastevo or generating a CSV.
 
 ## What to ask
 
@@ -36,7 +40,7 @@ The authorization window asks for your Abastevo account key. Enter it only at **
 
 The `anp_weekly_price` tool checks one Brazilian state or federal district and one fuel at a time. Choose regular gasoline, ethanol, S10 diesel or S500 diesel. The weekly mean represents the sample. Pump prices may differ. The lookup excludes community prices.
 
-**Prepare a budget**
+**Prepare a budget with the additional permission**
 
 > Prepare a monthly budget for 80 litres of regular gasoline in SP. Leave the file for me to review.
 
@@ -99,7 +103,7 @@ A published sample may be missing for the fuel or the source may be unavailable.
 
 ### I cannot see my budget
 
-Check the account and additional permission. Refresh the dashboard. Each connection can have one pending request at a time. Repeated requests are refused. If the service restarts, reconnect your chat and request a new budget.
+If your connection only permits price lookups, there is no request to review. If you granted the additional permission, check the account and refresh the dashboard. Each connection can have one pending request at a time. Repeated requests are refused. If the service restarts, reconnect your chat and request a new budget.
 
 ### Copying or loading failed
 

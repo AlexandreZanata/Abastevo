@@ -12296,3 +12296,7 @@ AV-012251	add	landing	renderer	chatGuide.links	landing/scripts/content/ai-guide.
 AV-012252	add	landing	renderer	chatGuide.providers	landing/scripts/content/ai-guide.mjs
 AV-012253	add	landing	renderer	chatGuide.providers.steps	landing/scripts/content/ai-guide.mjs
 AV-012254	add	landing	renderer	chatGuide.providers.steps.boxes	landing/scripts/content/ai-guide.mjs
+AV-012255	add	landing	asset	02	landing/static/assets/ia/abastevo/02.webp
+AV-012256	add	landing	asset	03	landing/static/assets/ia/abastevo/03.webp
+AV-012257	add	landing	asset	02	landing/static/assets/ia/claude/02.webp
+AV-012258	add	landing	asset	03	landing/static/assets/ia/gemini/03.webp

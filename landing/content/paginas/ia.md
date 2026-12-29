@@ -5,7 +5,7 @@ description: Veja como conectar o Abastevo ao ChatGPT, Gemini ou Claude, verific
 slug: ia
 schemaType: WebPage
 datePublished: 2026-12-28
-dateModified: 2026-12-28
+dateModified: 2026-12-29
 ---
 
 ## Antes de conectar
@@ -21,7 +21,11 @@ A janela de autorização pede a chave da conta Abastevo. Digite-a somente em **
 3. Para consultar preços, mantenha apenas `prices.read`. Para também preparar um orçamento, marque a permissão adicional `budget.prepare` se o chat a solicitar. Ela começa desmarcada.
 4. Selecione **Autorizar** e volte à conversa. O acesso termina em até 10 minutos a partir da entrada no Abastevo.
 
-**Só aparece a consulta?** No teste com o ChatGPT, **Reconnect** a partir de uma pergunta solicitou apenas a consulta. Para pedir também o orçamento, comece pela ficha do Abastevo em **Plugins** e confira as permissões antes de autorizar.
+**Só aparece a consulta?** No ChatGPT, mesmo após usar **Connect**, **Refresh tools** em **Settings** ou **Reconnect**, o acesso pode continuar limitado a preços. Na janela do Abastevo, procure a opção **Permitir também que o chat prepare orçamentos para minha revisão** (`budget.prepare`). Dizer “sim” no chat não libera o orçamento.
+
+Se essa opção não aparecer, peça só uma estimativa na conversa.
+
+> Use a média publicada pela ANP para estimar o gasto com 80 litros de gasolina comum em SP. Mostre a conta aqui, sem salvar um pedido no Abastevo nem gerar CSV.
 
 ## O que pedir
 
@@ -31,7 +35,7 @@ A janela de autorização pede a chave da conta Abastevo. Digite-a somente em **
 
 A ferramenta `anp_weekly_price` consulta uma unidade da federação e um combustível por vez. Aceita gasolina comum, etanol, diesel S10 ou diesel S500. A média semanal é uma referência da amostra. O valor na bomba pode mudar. A consulta não mistura preços da comunidade.
 
-**Preparar um orçamento**
+**Preparar um orçamento com a permissão adicional**
 
 > Prepare um orçamento de 80 litros de gasolina comum por mês em SP. Deixe o arquivo para eu revisar.
 
@@ -94,7 +98,7 @@ Pode faltar uma amostra publicada para o combustível ou a fonte pode estar indi
 
 ### Não vejo o orçamento
 
-Confira a conta e a permissão adicional. Atualize o painel. Só cabe um pedido por conexão de cada vez. Pedidos repetidos são recusados. Se o serviço reiniciar, reconecte o chat e faça um novo pedido.
+Se a conexão permite apenas consultar preços, não há pedido para revisar. Se concedeu a permissão adicional, confira a conta e atualize o painel. Só cabe um pedido por conexão de cada vez. Pedidos repetidos são recusados. Se o serviço reiniciar, reconecte o chat e faça um novo pedido.
 
 ### A cópia ou a conexão falhou
 

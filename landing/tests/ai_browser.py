@@ -64,6 +64,15 @@ def guide(page, lang, home, href, width):
         page.locator(f'.ai-clients a[href="#ai-{client}-steps"]').click()
         group = page.locator(f'#ai-{client}')
         assert group.evaluate('el => el.open'), (lang, width, client)
+        actions = {
+            'chatgpt': [('Connect',), ('Entrar',), ('Autorizar', 'Recusar'), ('Try in chat',), ('Revogar acesso',)],
+            'gemini': [('/mcp',), ('Configurações avançadas',), ('OAuth',)],
+            'claude': [('Plugins',), ('Add custom connector',)],
+        }[client]
+        steps = group.locator('.ai-steps > li')
+        assert steps.count() == len(actions)
+        for index, labels in enumerate(actions):
+            assert all(label in steps.nth(index).locator('p').inner_text() for label in labels)
         for capture in group.locator('.tutorial-frame').all():
             capture.scroll_into_view_if_needed()
             capture.locator('img').evaluate('async el => el.decode()')
