@@ -2,6 +2,7 @@
 import argparse
 import os
 import uuid
+from functools import partial
 from pathlib import Path
 
 from browser import EXPORT_STORAGE, disposable_database, run
@@ -37,7 +38,7 @@ def start(page, origin, dsn):
 
 
 def exercise(page, origin, dsn, shots):
-    base, send, company, branch = start(page, origin, dsn)
+    base, _, company, branch = start(page, origin, dsn)
 
     def field(key):
         return page.locator("#fiscal-" + key)
@@ -173,7 +174,7 @@ def exercise(page, origin, dsn, shots):
 
 def undecided(page, origin, dsn, shots):
     print("Two establishments and no default: nothing opens before the choice", flush=True)
-    base, send, company, branch = start(page, origin, dsn)
+    _, send, company, branch = start(page, origin, dsn)
     entity, head = company(HEAD, "Oficina Centro")
     north = branch(entity)
     page.locator("#fiscal-load").click()
@@ -205,8 +206,7 @@ def main():
     channel = "chrome" if args.chrome else None
     for scenario in (exercise, undecided):
         with disposable_database() as dsn:
-            run(dsn, lambda host, db: checks(host, db, channel,
-                                             lambda page, origin, target: scenario(page, origin, target, args.screenshots)))
+            run(dsn, partial(checks, channel=channel, scenario=partial(scenario, shots=args.screenshots)))
     print("PASS: establishment choice, separate balances, transfer, company total, refused undo and one-time default")
 
 
