@@ -14,6 +14,7 @@ from browser import EXPORT_STORAGE, disposable_database, run
 from fiscal_api import setup
 from fiscal_cash import checks
 from fiscal_goods import exercise_goods
+from fiscal_print import A4, closed, many_pages, representation
 from fiscal_product import exercise_products
 from playwright.sync_api import expect
 
@@ -113,7 +114,11 @@ def preview(page, base, headers, draft, sale, archive, screenshots):
     for width in (390, 1440):
         page.set_viewport_size({"width": width, "height": 900})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    representation(page, "#fiscal-preview", {None: (A4, "danfse", (
+        "DANFSe v2.0", "NFS-e SEM VALIDADE JURÍDICA", "Manutenção <teste> & revisão", "Compradora sintética",
+        "R$ 165,00", "QR Code omitido na prévia"))}, (result["sha256"], entity, place, draft, sale), screenshots)
     field("description").fill("Outra descrição")
+    closed(page, "#fiscal-preview")
     expect(field("result")).to_be_hidden()
     expect(field("xml")).to_have_text("")
     field("close").click()
@@ -121,7 +126,7 @@ def preview(page, base, headers, draft, sale, archive, screenshots):
     expect(field("buyer-cnpj")).to_have_value("")
     expect(field("date-help")).to_have_text("")
     assert page.evaluate("localStorage.length + sessionStorage.length") == 0
-    return entity, place
+    return (entity, place), xml
 
 
 def exercise(page, origin, dsn, screenshots, archive, goods_archive):
@@ -208,7 +213,7 @@ def exercise(page, origin, dsn, screenshots, archive, goods_archive):
         capture(page, screenshots)
     provider = None
     if first == "NATIONAL_REVIEW":
-        provider = preview(page, base, headers, draft, sale, archive, screenshots)
+        provider, service = preview(page, base, headers, draft, sale, archive, screenshots)
     elif archive:
         raise AssertionError("A post-cutover clock is required to exercise the restricted XSD")
 
@@ -250,8 +255,10 @@ def exercise(page, origin, dsn, screenshots, archive, goods_archive):
         for width in (390, 1440):
             current.set_viewport_size({"width": width, "height": 900})
             result = current.locator("#fiscal-goods-result")
-            result.locator("h5").scroll_into_view_if_needed()
-            start = result.locator("h5").bounding_box()
+            heading = result.locator("h5").first
+            top = round(current.locator(".portal-bar").bounding_box()["height"]) + 24
+            heading.evaluate("(el, top) => scrollBy(0, el.getBoundingClientRect().top - top)", top)
+            start = heading.bounding_box()
             end = current.locator("#fiscal-goods-qr").bounding_box()
             bottom = end["y"] + end["height"]
             assert 0 < start["y"] < bottom < current.locator("#fiscal-goods-sha").bounding_box()["y"]
@@ -262,7 +269,8 @@ def exercise(page, origin, dsn, screenshots, archive, goods_archive):
     exercise_products(page, base, headers, command, product, goods, first_goods, draft,
                       goods_archive, shot if screenshots else None)
     if provider:
-        exercise_goods(page, base, command, provider, goods_archive, goods_shot if screenshots else None)
+        documents = exercise_goods(page, base, command, provider, goods_archive, goods_shot if screenshots else None, screenshots)
+        many_pages(page, origin, documents["55"], documents["65"], service, screenshots)
     elif goods_archive:
         raise AssertionError("The restricted preview test requires a post-cutover test clock")
 
@@ -292,7 +300,7 @@ if __name__ == "__main__":
         trace, lines = exc.__traceback__, []
         while trace:
             name = Path(trace.tb_frame.f_code.co_filename).name
-            if name in ("fiscal_review.py", "fiscal_product.py", "fiscal_goods.py"):
+            if name in ("fiscal_review.py", "fiscal_product.py", "fiscal_goods.py", "fiscal_print.py"):
                 lines.append(f"{name}#{trace.tb_lineno}")
             trace = trace.tb_next
         raise SystemExit(f"Draft review failed ({type(exc).__name__}, local lines {', '.join(lines)})") from None
