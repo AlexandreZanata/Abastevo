@@ -70132,19 +70132,32 @@ components:
         occurred_on:
           allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
           description: >-
-            Company-local day of the fact, from the source record day to today. It selects the reporting month and the
-            period that must be open. Omit it for today. Another day returns 422 with AFTER_TODAY or TOO_EARLY.
+            Company-local day of the fact, up to today, which is the default. It selects the reporting month. A day before
+            the source record, or for a COUNT before the latest movement of the item, returns 422 TOO_EARLY.
         corrects_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         quantity_delta_milli: {type: integer, format: int64, minimum: -1000000000, maximum: 1000000000}
         value_delta_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
+        expected_acquired_quantity_milli:
+          type: integer
+          minimum: 1
+          maximum: 1000000000
+          description: Purchase state in force that the differences start from. Another state returns 409 STOCK_CHANGED.
+        expected_acquired_value_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
       allOf:
+      - anyOf:
+        - required: [expected_acquired_quantity_milli, expected_acquired_value_centavos]
+          properties: {kind: {type: string, enum: [CORRECTION]}}
+        - not:
+            anyOf:
+            - required: [expected_acquired_quantity_milli]
+            - required: [expected_acquired_value_centavos]
       - anyOf:
         - properties: {kind: {type: string, enum: [CORRECTION]}}
         - not:
             anyOf:
-            - {type: object, required: [corrects_id]}
-            - {type: object, required: [quantity_delta_milli]}
-            - {type: object, required: [value_delta_centavos]}
+            - required: [corrects_id]
+            - required: [quantity_delta_milli]
+            - required: [value_delta_centavos]
       anyOf:
       - not: {type: object, required: [expense_category]}
       - properties: {kind: {type: string, enum: [EXPENSE]}}
@@ -70186,7 +70199,7 @@ components:
           - required: [original_id]
       - type: object
         required: [sku, unit, quantity_milli, amount_centavos]
-        description: Stock held before the first use. Only for an item with no active movement, with no effect on the result.
+        description: Stock held before the first use, for an item with no active movement.
         properties:
           kind: {type: string, enum: [OPENING]}
           quantity_milli: {type: integer, minimum: 1}
@@ -70198,8 +70211,8 @@ components:
       - type: object
         required: [amount_centavos]
         description: >-
-          Money already receivable, payable or in cash before the first use, with no effect on the result. OPENING_CASH
-          needs fin.payment.record, has one active record per company and is not available to API clients.
+          Money receivable, payable or in cash before the first use. OPENING_CASH needs fin.payment.record, is
+          unique per company and refuses API clients.
         properties:
           kind: {type: string, enum: [OPENING_RECEIVABLE, OPENING_PAYABLE, OPENING_CASH]}
           amount_centavos: {type: integer, minimum: 1}
@@ -70213,9 +70226,8 @@ components:
       - type: object
         required: [corrects_id, quantity_delta_milli, value_delta_centavos, expected_revision]
         description: >-
-          Correct a purchase after later movements. Send both signed differences, with zero for the one
-          that does not change, and the observed item revision. The purchase stays in the journal.
-          Units still held absorb their share, the rest is a separate adjustment.
+          Correct a purchase after later movements with both signed differences and the observed item revision.
+          Send the reviewed state too.
         properties:
           kind: {type: string, enum: [CORRECTION]}
           expected_revision: {type: integer, minimum: 1}
@@ -70668,8 +70680,7 @@ components:
         replaces_id:
           allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
           description: >-
-            Current draft of the same merchandise sale, to change its model between 55 and 65. Refused with
-            409 once a numbered job uses that draft. The replaced draft stays in the journal and leaves the open list.
+            Current draft of the sale, to change its model between 55 and 65. Refused with 409 once a numbered job uses it.
       allOf:
       - anyOf:
         - not: {type: object, required: [replaces_id]}
@@ -70902,7 +70913,7 @@ components:
         unit:
           type: string
           enum: [UN, KG, L, M]
-          description: Present only on an undone movement in an earlier unit of the item.
+          description: Only on an undone movement in an earlier unit.
         corrects_id:
           allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
           description: Purchase changed by this correction or by the reversal of one.
@@ -70980,20 +70991,20 @@ components:
         original_id: {type: string, maxLength: 36}
         corrects_id:
           allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
-          description: Purchase changed by this CORRECTION or by the REVERSAL of one. Absent otherwise.
+          description: Purchase changed by this CORRECTION or by the REVERSAL of one.
         acquired_quantity_milli:
           type: integer
           format: int64
           minimum: 0
           maximum: 1000000000
-          description: Present on a PURCHASE once corrected, with acquired_value_centavos. Both are zero for an undone purchase.
+          description: State in force of a corrected PURCHASE. Both are zero if it never happened.
         acquired_value_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
         opening_centavos:
           type: integer
           format: int64
           minimum: -1000000000000
           maximum: 1000000000000
-          description: Present only on an opening receivable or payable and, negative, on its reversal. Never part of the result.
+          description: Only on an opening receivable or payable and, negative, on its reversal.
         occurred_on:
           allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
           description: >-
@@ -71133,13 +71144,12 @@ components:
         occurred_on:
           allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
           description: >-
-            Day of the payment, refund or reversal, with the limits of entries/post. A MATCH has none.
+            Has the limits of entries/post. A MATCH has none.
         transaction_centavos:
           allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}]
           description: >-
-            Total of a bank transaction divided among accounts, never below amount_centavos. Omit it when this
-            payment is the whole transaction. Active parts of one reference share the total, method and direction
-            and never exceed it. A MATCH of a part takes this total in amount_centavos.
+            Total of a bank transaction divided among accounts. Active parts of one reference share the total, method
+            and direction and never exceed it. A MATCH of a part takes this total in amount_centavos.
       allOf:
       - anyOf:
         - not: {type: object, required: [transaction_centavos]}
@@ -71267,7 +71277,7 @@ components:
             Declared day, if any.
         transaction_centavos:
           allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}]
-          description: Total of the bank transaction, present only on a payment that is a smaller part of it.
+          description: Total of the bank transaction when this payment is a part of it.
       allOf:
       - anyOf:
         - not: {type: object, required: [transaction_centavos]}
@@ -71307,8 +71317,8 @@ components:
       - properties: {more: {type: boolean, enum: [true]}, next_cursor: {type: string, minLength: 1}}
     EnterpriseFiscalCashBalance:
       description: >-
-        Present from the month of an active OPENING_CASH. Closing adds every flow after the opening up to the last day
-        of the month. It is not a bank balance.
+        Present from the month of an active OPENING_CASH. Closing adds every later flow up to the end of the month.
+        A REVERSE counts only when its payment does.
       type: object
       additionalProperties: false
       required: [entry_id, opening_day, opening_centavos, closing_centavos]

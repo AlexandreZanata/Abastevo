@@ -222,12 +222,14 @@ The receipt of the question does not keep the identifier.
 ### Purchase corrections
 
 **B-BR-FIS-130 / BUC-FIS-130.** With `ledger.write`, `entries/post` accepts a
-`CORRECTION` with exactly `corrects_id`, `quantity_delta_milli`,
-`value_delta_centavos` and `expected_revision`, all required. Read the
+`CORRECTION` with `corrects_id`, `quantity_delta_milli`,
+`value_delta_centavos` and `expected_revision`, all required. Also send the purchase
+state your differences start from, as in the example. These two fields are optional, but
+only together. Without them, a correction by someone else can go unnoticed. Read the
 [rules](corrections.md#purchases) before retrying a conflict.
 
 ```json
-{"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000002397","kind":"CORRECTION","corrects_id":"7b0e2a54-0000-4000-8000-000000002390","quantity_delta_milli":0,"value_delta_centavos":-9000,"expected_revision":2}
+{"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000002397","kind":"CORRECTION","corrects_id":"7b0e2a54-0000-4000-8000-000000002390","quantity_delta_milli":0,"value_delta_centavos":-9000,"expected_revision":2,"expected_acquired_quantity_milli":100000,"expected_acquired_value_centavos":10000}
 ```
 
 ### Draft replacement
@@ -254,7 +256,8 @@ account with the same reference, method and total. See the
 
 **B-BR-FIS-145 / BUC-FIS-145.** `entries/post` and `cash/record` accept an optional
 `occurred_on`. See the [rules](corrections.md#day-of-the-fact). A refused day returns
-`VALIDATION_FAILED`. Reads include it only on a record that declared one.
+`VALIDATION_FAILED`. Reads include it only on a record that declared one. A `COUNT`
+accepts no day before the latest movement of the item.
 
 ### Monthly operating expenses
 

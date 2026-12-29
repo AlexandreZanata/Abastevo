@@ -150,16 +150,14 @@ func TestFiscalPurchaseCorrectionRefusals(t *testing.T) {
 	x.call(t, x.owner, fiscalPost, fix(buy, 0, 1, 4), 409, "PERIOD_LOCKED", "")
 }
 
-// Two people review the same purchase. Only one difference is recorded.
-func TestFiscalPurchaseCorrectionRace(t *testing.T) {
-	x := expenseSplitFixture(t)
-	const sku = "FIX-3"
-	buy := x.fiscalEntry(t, fiscalBody{"kind": "PURCHASE", "sku": sku, "unit": "UN", "quantity_milli": 3000, "amount_centavos": 900})
+// fiscalRace posts every entry at once from two people and counts the statuses.
+func (x splitFixture) fiscalRace(t *testing.T, bodies []fiscalBody) map[int]int {
+	t.Helper()
 	var group sync.WaitGroup
-	start, codes := make(chan struct{}), make(chan int, 6)
-	for i := range 6 {
+	start, codes := make(chan struct{}), make(chan int, len(bodies))
+	for i, fields := range bodies {
 		person := []matrixPerson{x.owner, x.finance}[i%2]
-		body, err := json.Marshal(fiscalCommand(t, fiscalBody{"kind": "CORRECTION", "corrects_id": buy, "quantity_delta_milli": 0, "value_delta_centavos": 100, "expected_revision": 1}))
+		body, err := json.Marshal(fields)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -177,10 +175,77 @@ func TestFiscalPurchaseCorrectionRace(t *testing.T) {
 	for code := range codes {
 		count[code]++
 	}
+	return count
+}
+
+// Two people review the same purchase. Only one difference is recorded.
+func TestFiscalPurchaseCorrectionRace(t *testing.T) {
+	x := expenseSplitFixture(t)
+	const sku = "FIX-3"
+	buy := x.fiscalEntry(t, fiscalBody{"kind": "PURCHASE", "sku": sku, "unit": "UN", "quantity_milli": 3000, "amount_centavos": 900})
+	bodies := make([]fiscalBody, 6)
+	for i := range bodies {
+		bodies[i] = fiscalCommand(t, fiscalBody{"kind": "CORRECTION", "corrects_id": buy, "quantity_delta_milli": 0, "value_delta_centavos": 100, "expected_revision": 1})
+	}
+	count := x.fiscalRace(t, bodies)
 	if count[200] != 1 || count[409] != 5 {
 		t.Fatal("competing corrections", count)
 	}
 	wantFields(t, x.fiscalStock(t, sku), fiscalBody{"value_centavos": 1000.0, "revision": 2.0})
+}
+
+// B-BR-FIS-130. A fresh stock revision does not make an old purchase state right.
+func TestFiscalPurchaseCorrectionReviewedState(t *testing.T) {
+	x := expenseSplitFixture(t)
+	const sku = "FIX-5"
+	buy := x.fiscalEntry(t, fiscalBody{"kind": "PURCHASE", "sku": sku, "unit": "UN", "quantity_milli": 100000, "amount_centavos": 10000})
+	fix := func(value, revision, quantityNow, valueNow int) fiscalBody {
+		return fiscalCommand(t, fiscalBody{"kind": "CORRECTION", "corrects_id": buy, "quantity_delta_milli": 0, "value_delta_centavos": value,
+			"expected_revision": revision, "expected_acquired_quantity_milli": quantityNow, "expected_acquired_value_centavos": valueNow})
+	}
+	first := fix(-1000, 1, 100000, 10000)
+	x.call(t, x.owner, fiscalPost, first, 200, "", "")
+	// The other person still sees 10000 and wants 8000.
+	x.call(t, x.finance, fiscalPost, fix(-2000, 2, 100000, 10000), 409, "STOCK_CHANGED", "")
+	x.call(t, x.finance, fiscalPost, fix(-1000, 2, 99999, 9000), 409, "STOCK_CHANGED", "")
+	wantFields(t, x.fiscalAccount(t, buy), fiscalBody{"due_centavos": 9000.0, "revision": 2.0})
+	wantFields(t, x.fiscalStock(t, sku), fiscalBody{"value_centavos": 9000.0, "revision": 2.0})
+	x.call(t, x.finance, fiscalPost, fix(-1000, 2, 100000, 9000), 200, "", "")
+	wantFields(t, x.fiscalAccount(t, buy), fiscalBody{"due_centavos": 8000.0})
+	if x.call(t, x.owner, fiscalPost, first, 200, "", "")["replayed"] != true {
+		t.Fatal("a receipt depends on the current state")
+	}
+	for _, field := range []string{"expected_acquired_quantity_milli", "expected_acquired_value_centavos"} {
+		alone, zero, null := fix(1, 3, 100000, 8000), fix(1, 3, 100000, 8000), fix(1, 3, 100000, 8000)
+		delete(alone, field)
+		x.call(t, x.owner, fiscalPost, alone, 400, "MALFORMED", "")
+		zero[field], null[field] = 0, nil
+		x.call(t, x.owner, fiscalPost, zero, 422, "VALIDATION_FAILED", "")
+		x.call(t, x.owner, fiscalPost, null, 400, "MALFORMED", "")
+	}
+	// An older client sends no state. The undo of a correction restores the one before.
+	older := x.fiscalEntry(t, fiscalBody{"kind": "CORRECTION", "corrects_id": buy, "quantity_delta_milli": 0, "value_delta_centavos": 500, "expected_revision": 3})
+	x.fiscalEntry(t, fiscalBody{"kind": "REVERSAL", "original_id": older})
+	x.call(t, x.owner, fiscalPost, fix(1, 5, 100000, 8500), 409, "STOCK_CHANGED", "")
+	x.call(t, x.owner, fiscalPost, fix(1, 5, 100000, 8000), 200, "", "")
+	wantFields(t, x.fiscalAccount(t, buy), fiscalBody{"due_centavos": 8001.0})
+}
+
+// Everyone reviewed the same purchase, each with a later stock revision.
+func TestFiscalPurchaseCorrectionReviewedRace(t *testing.T) {
+	x := expenseSplitFixture(t)
+	const sku = "FIX-6"
+	buy := x.fiscalEntry(t, fiscalBody{"kind": "PURCHASE", "sku": sku, "unit": "UN", "quantity_milli": 3000, "amount_centavos": 900})
+	bodies := make([]fiscalBody, 6)
+	for i := range bodies {
+		bodies[i] = fiscalCommand(t, fiscalBody{"kind": "CORRECTION", "corrects_id": buy, "quantity_delta_milli": 0, "value_delta_centavos": 100,
+			"expected_revision": i + 1, "expected_acquired_quantity_milli": 3000, "expected_acquired_value_centavos": 900})
+	}
+	if count := x.fiscalRace(t, bodies); count[200] != 1 || count[409] != 5 {
+		t.Fatal("corrections from one reviewed state", count)
+	}
+	wantFields(t, x.fiscalStock(t, sku), fiscalBody{"value_centavos": 1000.0, "revision": 2.0})
+	wantFields(t, x.fiscalAccount(t, buy), fiscalBody{"due_centavos": 1000.0})
 }
 
 // B-BR-FIS-131. A plan only holds while it adds up to the amount owed.

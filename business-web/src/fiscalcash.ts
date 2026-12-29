@@ -248,12 +248,12 @@ function movementLine(raw: unknown, filters: MovementFilters) {
   const r = record(raw);
   check(Object.keys(r).length === 6 && isUuid(r.entry_id) && known(origins,r.entry_kind) &&
     day(r.origin_day) && day(r.reporting_day) && r.reporting_day.slice(0,7) === filters.month &&
-    keyCount(r.event,9,'transaction_centavos'));
+    keyCount(r.event,9,'transaction_centavos','occurred_on'));
   check(r.entry_kind === 'SALE' || r.entry_kind === 'PURCHASE' ? validCode(r.sku) : r.sku === '');
   const event = cashEvent(r.event,{id:r.entry_id,kind:r.entry_kind,face:1_000_000_000_000});
   const status: keyof typeof MOVEMENT_STATES = event.kind === 'REVERSE' ? 'REVERSAL' :
     event.reversed ? 'REVERSED' : event.matched ? 'MATCHED' : 'PENDING';
-  check(event.kind !== 'MATCH' && (!filters.method || filters.method === event.method) &&
+  check(event.kind !== 'MATCH' && (event.occurred ?? r.reporting_day) === r.reporting_day && (!filters.method || filters.method === event.method) &&
     (!filters.direction || filters.direction === event.direction) && (!filters.status || status === filters.status));
   return {id:r.entry_id,kind:r.entry_kind,sku:r.sku as string,origin:r.origin_day,day:r.reporting_day,event,status};
 }

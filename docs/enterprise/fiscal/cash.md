@@ -131,7 +131,8 @@ cursor or omit it on first read. Every response below is a JSON object.
   OTHER. Only SETTLE and REFUND can be matched or reversed. A reversed
   transaction shows matched=false. Never send a reference or digest back.
   All cursors are private, up to 2048 characters. Empty iff no more pages.
-  A part of a larger bank transaction also has `transaction_centavos`.
+  A part of a larger bank transaction also has `transaction_centavos`, and
+  an event with a declared [day](corrections.md#day-of-the-fact) has `occurred_on`.
 - `cash/record` accepts `{schema_version:1,operation_id,entry_id,revision,kind}`
   plus the following exclusive fields. SETTLE and REFUND require
   `amount_centavos,method,reference` and accept `transaction_centavos` with

@@ -205,6 +205,25 @@ func (q *Queries) FiscalItems(ctx context.Context, arg FiscalItemsParams) ([]Fis
 	return items, nil
 }
 
+const fiscalLatestDay = `-- name: FiscalLatestDay :one
+SELECT COALESCE(to_char(max(e.reporting_day),'YYYY-MM-DD'),'')::text AS latest FROM org_fiscal_entries e
+WHERE e.org_id=$1::text::uuid AND e.sku=$2 AND e.kind<>'REVERSAL'
+ AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.kind='REVERSAL')
+`
+
+type FiscalLatestDayParams struct {
+	OrgID string `json:"org_id"`
+	Sku   string `json:"sku"`
+}
+
+// B-BR-FIS-145. An undone movement and its reversal cancel out exactly.
+func (q *Queries) FiscalLatestDay(ctx context.Context, arg FiscalLatestDayParams) (string, error) {
+	row := q.db.QueryRow(ctx, fiscalLatestDay, arg.OrgID, arg.Sku)
+	var latest string
+	err := row.Scan(&latest)
+	return latest, err
+}
+
 const fiscalOriginal = `-- name: FiscalOriginal :one
 SELECT e.sku,e.unit,e.kind,to_char(e.reporting_day,'YYYY-MM-DD')::text AS reporting_day,e.quantity_before,e.value_before,e.quantity_after,e.value_after,
  e.revenue,e.cost,e.expense,e.adjustment,e.opening,COALESCE(e.corrects_id::text,'')::text AS corrects_id,

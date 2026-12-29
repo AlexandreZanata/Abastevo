@@ -31,6 +31,8 @@ def without_everyday(spec):
             "quantity_delta_milli",
             "value_delta_centavos",
             "occurred_on",
+            "expected_acquired_quantity_milli",
+            "expected_acquired_value_centavos",
         },
         "Entry": {
             "corrects_id",

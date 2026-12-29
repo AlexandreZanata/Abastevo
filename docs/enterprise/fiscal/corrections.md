@@ -39,6 +39,14 @@ one can be reversed while its closing balance is still the current balance. The
 purchase itself can be reversed only when no correction remains active. Two people
 correcting the same revision produce one row and one conflict.
 
+A signed difference is only right for the purchase state it was computed from. Send that
+state in `expected_acquired_quantity_milli` and `expected_acquired_value_centavos`: the
+quantity and value in force that the operator reviewed. Both are positive, and one never
+comes without the other. When either differs from the state in force, refuse with
+`STOCK_CHANGED`, even if the stock revision is the latest one. The panel always sends
+them. They stay optional for older clients, whose commands and receipts do not change.
+Such a client must read the purchase and the item at the same moment.
+
 **B-BR-FIS-131 / BUC-FIS-131 — Adjusted payable.** The face of the payable stays
 the original value. The amount due becomes the corrected value, or zero for a
 purchase that never happened. Payments already recorded stay as they are. When
@@ -76,7 +84,8 @@ again. Nothing is converted.
 The stock card keeps the undone movements. Its `unit` is the unit at the reviewed
 revision, and a movement in an earlier unit carries its own `unit`. The unit can
 only differ between two movements when the newer one is an original movement that
-starts from zero.
+starts from zero. In the panel, undone movements in an earlier unit never block a balance
+lookup or a purchase correction.
 
 ## Bank transactions
 
@@ -130,6 +139,13 @@ of the month do not include it. `cash/read` returns `balance` from its month onw
 the opening amount plus every later flow up to the end of the month asked. This is
 arithmetic over recorded payments, not a bank balance.
 
+A flow is later when its day, and then its record instant, come after those of the opening.
+A `REVERSE` moves no money. It says that a payment was a mistake, so it follows the payment
+it undoes. Undoing a payment already inside the opening, or dated before it, does not
+change the balance, whatever the day of the undo. Undoing a later payment takes its effect
+out from the day of the undo. Record the replacement with the day the money really moved.
+Without a day it counts as a flow of today.
+
 Only direct finance authority (`fin.payment.record`) records, undoes or sees the
 opening cash. The overview of the ledger never shows it. Signed API clients can record
 the other three openings with `ledger.write`, but not this one.
@@ -146,10 +162,17 @@ is not available.
 the company. `recorded_at` stays the server instant of the record and never changes.
 The day goes from 1 January 2000, or from the day of the record it depends on, to today
 in the company. That record is the original of a return or reversal, the purchase of a
-correction, the account of a payment and the payment of a cash reversal. A later day
+correction, the account of a payment, the payment of a cash reversal and, for a `COUNT`,
+the latest movement of the item. A later day
 returns `422` with `AFTER_TODAY`, an earlier one with `TOO_EARLY`. Without the field
 the day is the local day of the record, as before. A `MATCH`, a draft and a payment
 plan have no declared day.
+
+A `COUNT` is compared with the current balance, so a day before another movement would
+post that movement as a loss or a gain. The latest movement is the greatest day among the
+records of the item, without the undone ones and their reversals. A count made at the end
+of the month can be typed the next morning while nothing else moved. Otherwise count again
+and record it with a day from the latest movement on.
 
 **B-BR-FIS-146 / BUC-FIS-146 — Follow the day of the fact.** The reporting day is the
 declared day. The [period gate](workspace.md) therefore checks that month, and a
@@ -164,7 +187,8 @@ their cost matters, or correct the purchase.
 **B-BR-FIS-147 / BUC-FIS-147 — The day in the panel.** Offer the optional day in the
 posting form and in the payment form. Bound it by today in the time zone of the company,
 not of the device. Show the declared day on the entry, the account and the payment. Undo
-commands in the panel use today.
+commands in the panel use today. Every read of a payment, including `cash/movements`,
+returns `occurred_on` when the payment declared one.
 
 ## Named refusals
 
@@ -174,7 +198,7 @@ API return the same code. A command refused with one of them records nothing.
 | Code | Status | Reason |
 |---|---|---|
 | `STOCK_INSUFFICIENT` | 409 | The item has less than the command takes out |
-| `STOCK_CHANGED` | 409 | The item has a movement later than the reviewed revision, or later than the record to undo |
+| `STOCK_CHANGED` | 409 | The item has a movement later than the reviewed revision, or later than the record to undo, or the purchase left the reviewed state |
 | `STOCK_PRODUCT_MISMATCH` | 422 | The item is held in another [unit](#item-unit) |
 | `OPENING_UNAVAILABLE` | 409 | The item, or the cash of the company, already has active records |
 | `DRAFT_RESERVED` | 409 | A numbered job uses the draft |

@@ -78,7 +78,8 @@ type posting struct {
 // Go matches JSON names without regard to case. Refuse aliases of every
 // field added after the first contract.
 func postingAlias(key string) bool {
-	for _, name := range []string{"expense_category", "corrects_id", "quantity_delta_milli", "value_delta_centavos", "occurred_on"} {
+	for _, name := range []string{"expense_category", "corrects_id", "quantity_delta_milli", "value_delta_centavos", "occurred_on",
+		"expected_acquired_quantity_milli", "expected_acquired_value_centavos"} {
 		if key != name && strings.EqualFold(key, name) {
 			return true
 		}
@@ -104,6 +105,9 @@ func (v *posting) UnmarshalJSON(raw []byte) error {
 		if parsed.OccurredOn != "" {
 			required = append(required, "occurred_on")
 		}
+		if parsed.AcquiredQuantity != nil || parsed.AcquiredValue != nil {
+			required = append(required, "expected_acquired_quantity_milli", "expected_acquired_value_centavos")
+		}
 		if checkFields(raw, false, required...) != nil {
 			return orgapi.Malformed
 		}
@@ -117,7 +121,7 @@ func (v *posting) UnmarshalJSON(raw []byte) error {
 			if parsed.Kind != ledger.Expense || parsed.ExpenseCategory == "" {
 				return orgapi.Malformed
 			}
-		case "corrects_id", "quantity_delta_milli", "value_delta_centavos":
+		case "corrects_id", "quantity_delta_milli", "value_delta_centavos", "expected_acquired_quantity_milli", "expected_acquired_value_centavos":
 			if parsed.Kind != ledger.Correction {
 				return orgapi.Malformed
 			}

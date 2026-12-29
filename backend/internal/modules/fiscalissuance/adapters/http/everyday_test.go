@@ -2,6 +2,7 @@ package http
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
@@ -33,6 +34,42 @@ func TestCorrectionCommand(t *testing.T) {
 		var in posting
 		if httpapi.DecodeJSON([]byte(head+bad), &in) == nil {
 			t.Errorf("accepted %s", bad)
+		}
+	}
+}
+
+// B-BR-FIS-130. The reviewed state is a pair that only a correction carries.
+func TestReviewedPurchaseState(t *testing.T) {
+	const state = `"expected_acquired_quantity_milli":100000,"expected_acquired_value_centavos":10000`
+	const canon = `{"kind":"CORRECTION","expected_revision":2,"corrects_id":"` + everydayID + `","quantity_delta_milli":0,"value_delta_centavos":-9000,` + state + `}`
+	const head = `{"schema_version":1,"operation_id":"` + everydayID + `",`
+	decode := func(tail string) (posting, error) {
+		var p posting
+		err := httpapi.DecodeJSON([]byte(head+tail), &p)
+		return p, err
+	}
+	p, err := decode(canon[1:])
+	if err != nil || !p.Input.Valid() || !machinePostingFields([]byte(head+canon[1:])) {
+		t.Fatal("reviewed state refused", err)
+	}
+	if raw, err := json.Marshal(p.Input); err != nil || string(raw) != canon {
+		t.Fatalf("receipt binding %s", raw)
+	}
+	for _, change := range [][2]string{
+		{`,"expected_acquired_value_centavos":10000`, ``}, {`"expected_acquired_quantity_milli":100000,`, ``},
+		{`:100000,`, `:null,`}, {`"expected_acquired_value`, `"Expected_acquired_value`}, {`"CORRECTION"`, `"COUNT"`},
+	} {
+		if _, err := decode(strings.Replace(canon[1:], change[0], change[1], 1)); err == nil {
+			t.Errorf("accepted %v", change)
+		}
+	}
+	if _, err := decode(`"kind":"SERVICE","amount_centavos":1,` + state + `}`); err == nil {
+		t.Error("only a correction has a reviewed purchase")
+	}
+	for _, change := range [][2]string{{`milli":100000`, `milli":0`}, {`:10000}`, `:0}`}, {`milli":100000`, `milli":-1`},
+		{`milli":100000`, `milli":1000000001`}, {`:10000}`, `:1000000000001}`}} {
+		if p, err := decode(strings.Replace(canon[1:], change[0], change[1], 1)); err != nil || p.Input.Valid() {
+			t.Errorf("valid %v %v", change, err)
 		}
 	}
 }

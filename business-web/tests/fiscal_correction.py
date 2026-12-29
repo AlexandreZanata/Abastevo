@@ -71,6 +71,7 @@ def exercise(page, origin, dsn, shots):
     body = sent.value.request.post_data_json
     assert body["corrects_id"] == buy and body["quantity_delta_milli"] == 0
     assert body["value_delta_centavos"] == -9000 and body["expected_revision"] == 2
+    assert body["expected_acquired_quantity_milli"] == 100000 and body["expected_acquired_value_centavos"] == 10000
     expect(field("status")).to_contain_text("Lançamento registrado")
     expect(form).to_be_hidden()
     refresh()
@@ -114,6 +115,25 @@ def exercise(page, origin, dsn, shots):
     expect(rows).to_have_count(3)
     expect(rows.first).to_contain_text("20 L")
     expect(rows.last).to_contain_text("20 un")
+
+    print("Counting an item that changed unit", flush=True)
+    refresh()
+    field("kind").select_option("COUNT")
+    field("sku").fill(oil)
+    with page.expect_response(base + "stock/read") as lookup:
+        field("count-find").click()
+    assert lookup.value.status == 200
+    expect(field("quantity")).to_be_focused()
+    expect(field("available")).to_contain_text("Saldo consultado")
+    expect(field("help")).to_contain_text("último lançamento do produto")
+    fits(field("create"))
+    field("quantity").fill("20")
+    today = datetime.now(ZoneInfo(ZONE))
+    field("occurred").fill((today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m-%d"))
+    with page.expect_response(base + "entries/post") as sent:
+        field("post").click()
+    assert sent.value.status == 422 and sent.value.request.post_data_json["kind"] == "COUNT"
+    expect(field("status")).to_contain_text("último lançamento do produto")
 
     print("Dividing one bank transaction between two accounts", flush=True)
     freight = post("EXPENSE", amount_centavos=3000)
@@ -231,6 +251,12 @@ def exercise(page, origin, dsn, shots):
     paid = settle("70,00", "", "SYNTHETIC-5002")
     assert paid["occurred_on"] == past and "transaction_centavos" not in paid
     expect(field("cash-events").locator("li")).to_contain_text("/".join(reversed(past.split("-"))))
+    field("cash-view").select_option("MOVEMENTS")
+    field("cash-month").fill(past[:7])
+    with page.expect_response(base + "cash/movements") as listed:
+        field("cash-load").click()
+    assert listed.value.json()["items"][0]["event"]["occurred_on"] == past
+    expect(field("movements-items").locator("li")).to_contain_text("Baixa em " + "/".join(reversed(past.split("-"))))
 
     print("Changing the model of a draft", flush=True)
     drafts = field("drafts")

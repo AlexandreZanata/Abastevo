@@ -113,7 +113,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
       fields(make(host, 'dl', 'cash-balance', '', 'record-fields'), {
         'Saldo no fim do período':exactMoney(held.closing), 'Saldo inicial':money(held.opening), 'Data do saldo inicial':dayText(held.day),
       });
-      make(host, 'p', '', 'Soma ao saldo inicial os movimentos posteriores, até o fim do mês consultado. Não é o saldo do banco.', 'field-help');
+      make(host, 'p', '', 'Soma ao saldo inicial os movimentos posteriores, até o fim do mês consultado. Estornar uma baixa já incluída no saldo inicial não muda este saldo. Não é o saldo do banco.', 'field-help');
       if (c.state.view?.write) button(host, 'cash-opening-undo', 'Estornar saldo inicial', () => {
         void c.openingCash(null, browser.crypto.randomUUID(), confirm('Estornar este saldo?'));
       });
@@ -189,7 +189,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   const occurred = input(grid, 'cash-occurred', 'Data do movimento (opcional)', 'date', false);
   dayField(occurred, () => companyDay(c.state.authority?.timeZone), () => ({ first: '2000-01-01', early: 'Esta data é antiga demais. Confira o ano.' }));
   const wholeHelp = make(payment, 'p', 'cash-whole-help', 'Preencha o total somente se uma única transação do banco pagou mais de uma conta. ' +
-    'Registre a parte de cada conta com a mesma referência, o mesmo meio e o mesmo total. A soma das partes não passa do total. Sem data, vale o dia de hoje.', 'field-help');
+    'Registre a parte de cada conta com a mesma referência, o mesmo meio e o mesmo total. A soma das partes não passa do total. Sem data, vale o dia de hoje. Ao registrar de novo uma baixa estornada, informe a data em que ela aconteceu.', 'field-help');
   whole.setAttribute('aria-describedby', wholeHelp.id);
   occurred.setAttribute('aria-describedby', wholeHelp.id);
   const submit = button(payment, 'cash-post', 'Confirmar baixa');

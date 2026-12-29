@@ -321,7 +321,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       : before && direct ? 'Registre um valor que já existia antes do uso do Fiscal. Ele não entra no resultado. Depois, registre a baixa em “Recebimentos e pagamentos”.'
       : before ? 'Informe a quantidade e o custo total do que já estava em estoque. Use apenas antes do primeiro movimento do produto. O resultado e as contas a pagar não mudam.'
       : direct ? 'Inclua somente despesas ainda não registradas nas despesas da frota ou nas contas a pagar. A categoria é gerencial. Para corrigi-la, estorne a despesa e registre-a novamente.'
-      : counting ? 'Informe o saldo medido, inclusive zero. Preencha o valor somente se o saldo aumentou.'
+      : counting ? 'Informe o saldo medido, inclusive zero. Preencha o valor somente se o saldo aumentou. A contagem é comparada com o saldo atual, por isso a data não pode ser anterior ao último lançamento do produto.'
       : consumption ? 'O custo da retirada será calculado pelo custo médio do estoque.'
       : kind.value === 'SALE' ? 'Informe o total da venda. O custo dos itens sai do estoque pelo custo médio.'
       : 'Use o custo total de aquisição. A compra aumenta o estoque sem duplicar a despesa.';

@@ -61,6 +61,18 @@ test('company-local movements preserve cash direction, origins and manual status
   assert.equal(parseMovements(beyond,query).outflow,900719925474099312346n);
 });
 
+test('a movement keeps the day it declared, which is its reporting day',()=>{
+  const dated=patchEvent({occurred_on:'2027-01-31'});
+  assert.equal(parseMovements({...page,items:[dated]},pending).items[0].event.occurred,'2027-01-31');
+  assert.equal(parseMovements(page,pending).items[0].event.occurred,undefined);
+  const both={...pair,items:[{...reverse,event:{...reverse.event,occurred_on:'2027-01-31'}},reversed]};
+  assert.equal(parseMovements(both,query).items[0].event.occurred,'2027-01-31');
+  const part=patchEvent({occurred_on:'2027-01-31',transaction_centavos:9000});
+  assert.equal(parseMovements({...page,items:[part]},pending).items[0].event.whole,9000);
+  for(const day of ['2027-01-30','2027-02-29','',null])
+    assert.throws(()=>parseMovements({...page,items:[patchEvent({occurred_on:day})]},pending),{kind:'unavailable'});
+});
+
 test('reject invalid or private evidence, crossed reversals, mixed dates, cursors and invented totals',()=>{
   const bad=answer=>assert.throws(()=>parseMovements(answer,query),{kind:'unavailable'});
   for(const patch of [{month:'2026-12'},{extra:true},{net_centavos:2500},{unmatched:2},{unmatched:0},{unmatched:2**53},

@@ -39,7 +39,8 @@ substitute for the documents in the
   purchase that is not reversed, not only while it can be reversed. Start the
   form from the state in force and take the correct quantity and total, never
   signed differences. Compute both exact differences in the browser, show them
-  with the item before confirmation and send the reviewed stock revision. Explain
+  with the item before confirmation and send the reviewed stock revision and
+  purchase state. Explain
   that old sales keep their cost and that the rest appears as an inventory
   adjustment. The [correction rules](corrections.md#purchases) stay on the server.
 - **B-BR-FIS-134 / BUC-FIS-134** Offer `Trocar para` the other model on each open

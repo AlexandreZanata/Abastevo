@@ -47,7 +47,11 @@ func (x splitFixture) testEverydayClients(t *testing.T) {
 	fix := fiscalBody{"kind": "CORRECTION", "corrects_id": buy, "quantity_delta_milli": 0, "value_delta_centavos": 100, "expected_revision": 2}
 	refuse(posting, fix, 409, "STOCK_CHANGED")
 	fix["expected_revision"] = 3
+	fix["expected_acquired_quantity_milli"], fix["expected_acquired_value_centavos"] = 1000, 299
+	refuse(posting, fix, 409, "STOCK_CHANGED")
+	fix["expected_acquired_value_centavos"] = 300
 	post(fix)
+	refuse(posting, fiscalBody{"kind": "COUNT", "sku": sku, "unit": "UN", "quantity_milli": 1, "expected_revision": 4, "occurred_on": past}, 422, "VALIDATION_FAILED")
 	wantFields(t, x.fiscalAccount(t, buy), fiscalBody{"due_centavos": 400.0})
 	refuse(posting, fiscalBody{"kind": "SALE", "sku": sku, "unit": "UN", "quantity_milli": 9000, "amount_centavos": 1}, 409, "STOCK_INSUFFICIENT")
 	refuse(posting, fiscalBody{"kind": "PURCHASE", "sku": sku, "unit": "KG", "quantity_milli": 1, "amount_centavos": 1}, 422, "STOCK_PRODUCT_MISMATCH")
@@ -64,5 +68,8 @@ func (x splitFixture) testEverydayClients(t *testing.T) {
 	refuse(cash, part(buy, 2, 301), 409, "BANK_REFERENCE_IN_USE")
 	refuse(cash, part(buy, 1, 300), 409, "CONFLICT")
 	send(cash, fiscalCommand(t, part(buy, 2, 300)))
+	feed := c.check(t, c.sign(t, "cash/movements", fiscalBody{"month": day[:7]}, 0), 200, "", used+1)
+	used++
+	wantFields(t, feed["items"].([]any)[0].(fiscalBody)["event"].(fiscalBody), fiscalBody{"occurred_on": day})
 	x.clients(t, used, true)
 }

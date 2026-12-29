@@ -51,11 +51,12 @@ test('inconsistent corrections never reach the screen', () => {
   ]) assert.throws(() => parseOverview({...view, ...change}), JSON.stringify(change));
 });
 
+const reviewed = {expected_acquired_quantity_milli: 100000, expected_acquired_value_centavos: 1000};
 test('correction input sends exact signed differences', () => {
   const v = parseOverview(view), source = v.entries[2], stock = v.items[0];
   const fields = (quantity, amount) => correctionInput(source, stock, {id: source.id, quantity, amount});
-  assert.deepEqual(fields('100,000', '12,34'), {kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: 0, value_delta_centavos: 234, expected_revision: 3});
-  assert.deepEqual(fields('80', '10'), {kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: -20000, value_delta_centavos: 0, expected_revision: 3});
+  assert.deepEqual(fields('100,000', '12,34'), {kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: 0, value_delta_centavos: 234, expected_revision: 3, ...reviewed});
+  assert.deepEqual(fields('80', '10'), {kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: -20000, value_delta_centavos: 0, expected_revision: 3, ...reviewed});
   for (const [q, a] of [['100', '10,00'], ['0', '1'], ['1', '0'], ['-1', '1'], ['', ''], ['1.000,5', '1'], ['100', '1,234']]) {
     assert.throws(() => fields(q, a), error => error.kind === 'invalid', q + ' ' + a);
   }
@@ -63,11 +64,11 @@ test('correction input sends exact signed differences', () => {
   assert.throws(() => fields('0', '0'), error => error.code === 'STOCK_INSUFFICIENT');
 });
 
-function fixture(answer) {
+function fixture(answer, overview = view) {
   const calls = [];
   const c = new Fiscal({ async privatePost(path, body) {
     calls.push({path, body});
-    return path.endsWith('/overview/read') ? view : answer(path, body);
+    return path.endsWith('/overview/read') ? overview : answer(path, body);
   } }, () => {}, () => {}, () => {});
   c.select(who);
   return {c, calls};
@@ -88,8 +89,57 @@ test('a correction is sent once after an explicit confirmation', async () => {
   await c.amend(input, uuid(30), fields => { proof = fields; return true; });
   assert.equal(proof.value_delta_centavos, 1000);
   assert.deepEqual(calls[1], {path: base + 'entries/post', body: {schema_version: 1, operation_id: uuid(30), kind: 'CORRECTION',
-    corrects_id: buy.operation_id, quantity_delta_milli: 0, value_delta_centavos: 1000, expected_revision: 3}});
+    corrects_id: buy.operation_id, quantity_delta_milli: 0, value_delta_centavos: 1000, expected_revision: 3, ...reviewed}});
   assert.equal(calls[2].path, base + 'overview/read');
+});
+
+// B-BR-FIS-130. The item comes from a fresh lookup, the purchase from an older page.
+test('a correction carries the purchase state it was reviewed against', async () => {
+  let post;
+  const c = new Fiscal({ async privatePost(path, body) {
+    if (path.endsWith('/overview/read')) return {...view, items: [], entries: [buy]};
+    if (path.endsWith('/stock/read')) return {...item, quantity_milli: 100000, value_centavos: 9000, revision: 2};
+    post = body;
+    throw new ApiError('conflict', 'STOCK_CHANGED');
+  } }, () => {}, () => {}, () => {});
+  c.select(who);
+  await c.load();
+  await c.stockFind('FIX-1');
+  await c.amend({id: buy.operation_id, quantity: '100', amount: '80,00'}, uuid(31), () => true);
+  assert.deepEqual(post, {schema_version: 1, operation_id: uuid(31), kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: 0,
+    value_delta_centavos: -2000, expected_revision: 2, expected_acquired_quantity_milli: 100000, expected_acquired_value_centavos: 10000});
+  assert.match(c.state.message, /outro lançamento/);
+});
+
+// B-BR-FIS-135. Undone rows in an earlier unit are only history.
+test('a balance lookup ignores undone movements in an earlier unit', async () => {
+  const wrong = {...buy, unit: 'KG', corrected: true}, undone = {...wrong, corrected: undefined, operation_id: uuid(62), kind: 'REVERSAL',
+    original_id: buy.operation_id, recorded_at: '2026-12-21T15:00:00Z', quantity_delta_milli: -100000, value_delta_centavos: -10000};
+  const again = {...buy, operation_id: uuid(63), recorded_at: '2026-12-22T15:00:00Z'};
+  const un = {...item, quantity_milli: 100000, value_centavos: 10000, revision: 3};
+  const find = async (items, entries, found) => {
+    const {c, calls} = fixture((path, body) => {
+      if (!path.endsWith('/stock/read')) return {operation_id: body.operation_id, replayed: false};
+      if (!found) throw new ApiError('denied', 'NOT_FOUND');
+      return found;
+    }, {...view, items, entries});
+    await c.load();
+    await c.stockFind('FIX-1');
+    return {c, calls};
+  };
+  for (const items of [[], [un]]) for (const entries of [[again, undone, wrong], [undone], [wrong]]) {
+    const {c, calls} = await find(items, entries, un);
+    assert.equal(c.state.lookup?.item.unit, 'UN');
+    if (entries.length < 3) continue;
+    await c.amend({id: again.operation_id, quantity: '100', amount: '80,00'}, uuid(32), () => true);
+    assert.equal(calls.find(call => call.path.endsWith('entries/post')).body.value_delta_centavos, -2000);
+  }
+  // A live row in another unit, or any row of an unknown item, is still a conflict.
+  for (const [entries, found] of [[[buy], {...un, unit: 'KG'}], [[undone], null], [[wrong], null], [[again], null]]) {
+    const {c} = await find([], entries, found);
+    assert.equal(c.state.lookup, null);
+    assert.match(c.state.message, /Atualize os dados e confira o saldo/);
+  }
 });
 
 test('a draft changes model by naming the one it replaces', async () => {
@@ -239,14 +289,19 @@ test('a declared day is optional, strict and shown beside the record', () => {
 });
 
 test('a refused day keeps the reason of the server', async () => {
+  let reason = 'AFTER_TODAY';
   const f = new Fiscal({ privatePost: async path => {
     if (path.endsWith('overview/read')) return { ...view, entries: [sale, buy], items: [{ ...item, value_centavos: 6000, revision: 2 }] };
-    throw new ApiError('invalid', 'VALIDATION_FAILED', ['occurred_on'], null, {reasons: {occurred_on: 'AFTER_TODAY'}});
+    throw new ApiError('invalid', 'VALIDATION_FAILED', ['occurred_on'], null, {reasons: {occurred_on: reason}});
   } }, () => {}, () => {}, () => {});
   f.select(who);
   await f.load();
   await f.post({kind: 'EXPENSE', amount: '10', occurred: '2026-12-22'}, uuid(90));
   assert.match(f.state.message, /ainda não chegou esse dia/);
+  reason = 'TOO_EARLY';
+  await f.load();
+  await f.post({kind: 'COUNT', sku: 'FIX-1', unit: 'UN', quantity: '1', occurred: '2026-12-01'}, uuid(92));
+  assert.match(f.state.message, /contagem.*último lançamento do produto/);
 });
 
 test('each specific refusal has its own explanation', async () => {
