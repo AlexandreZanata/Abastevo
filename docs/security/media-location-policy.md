@@ -91,6 +91,15 @@ photo requires a new selection. An offline withdrawal blocks new local
 selection immediately. Server confirmation is required to stop eligibility
 on the server. Re-granting cannot restore permission for earlier photos.
 
+A grant without an answer stays on the phone and is never sent again by
+itself. When the person confirms again, the same text keeps its revision and
+another text takes the revision after the one that the server shows. A refusal
+for outdated terms, a stale revision, a conflict or an invalid request leaves
+nothing pending, so the next confirmation is a new decision. On Android the
+status confirms a grant whose reply was lost, and confirming a text that the
+server already holds sends nothing. A withdrawal comes before all of this, and
+a late copy of a grant that the phone sent cannot undo it.
+
 The internal [eligibility query](../../backend/db/queries/privacy/ocr_evaluation.sql)
 checks one capture at a time. It requires a current version, digest, grant
 revision, account binding and signing key, a fresh camera proof issued after
@@ -104,10 +113,15 @@ The legacy training path rejects this grant.
 A server that still pins `ANPFUEL_TRAINING_TERMS_DIGEST` to the v1 text starts
 with the v2 text, and grants need the v2 digest. Any other value stops the
 start. Afterwards replace the pinned value with the SHA-256 of the canonical v2
-file, including its final newline.
-Roll out the accepting server before the new client. Before enabling any
-evaluation worker, require a fresh gate at use time with revocation and
-expiry enforced through the operation, owner-scoped access and aggregate
+file, including its final newline, or remove the variable. The previous images
+refuse to start with the v2 value, so do this only when a return to them is no
+longer planned. Without the variable both start.
+Roll out the accepting server before the new client. The previous API answers
+400 to an upload that carries the selection. After a return to it Android
+tries again until the photo expires, so a long return loses those prices.
+
+Before enabling any evaluation worker, require a fresh gate at use time with
+revocation and expiry enforced through the operation, owner-scoped access and aggregate
 results only. After restoring a backup, keep processing disabled until
 revocation and erasure fences are reconciled. Never use a restored grant
 as standalone authority. No production picture, transcript or identifier

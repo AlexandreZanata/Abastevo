@@ -68,6 +68,12 @@ class TrainingConsentUseCase(
             if (local.load(scope).retryAtMillis > nowMillis()) return@withLock TrainingConsentOutcome.Rejected(TrainingConsentRejectKind.TRANSPORT, "privacy retry pending")
             val server = gateway.consentStatus(scope)
             checkScope(scope)
+            if (server.granted && server.termsVersion == termsVersion && server.termsDigest == termsDigest) {
+                // Another revision would drop the photos already chosen under this one.
+                val state = local.update(scope) { it.alreadyGranted(server.revision) }
+                return@withLock if (!state.granted) TrainingConsentOutcome.RevocationPending
+                else TrainingConsentOutcome.Granted(TrainingConsentReceipt("GRANTED", server.revision, termsVersion, true, purpose = server.purpose))
+            }
             val command = local.update(scope) { it.grant(newCommandId(), termsVersion, termsDigest, server.revision) }.pending!!
             try {
                 checkScope(scope)
@@ -78,7 +84,7 @@ class TrainingConsentUseCase(
                 else TrainingConsentOutcome.Granted(receipt)
             } catch (error: TrainingConsentException) {
                 local.update(scope) {
-                    if (error.kind == TrainingConsentRejectKind.TERMS_OUTDATED) it.discardRefused(command)
+                    if (error.kind in REFUSED) it.discardRefused(command)
                     else it.failed(command, nowMillis(), error.retryAfterSeconds)
                 }
                 throw error
@@ -114,14 +120,7 @@ class TrainingConsentUseCase(
                 } else current
             }
         }
-        val sent = journal.pending
-        if (sent?.grant == true && status.granted && status.revision == sent.revision &&
-            status.termsVersion == sent.termsVersion && status.termsDigest == sent.termsDigest) {
-            // The server stored this ON and only its reply was lost.
-            journal = local.update(scope) {
-                it.acknowledge(sent, TrainingConsentReceipt("GRANTED", status.revision, sent.termsVersion, true))
-            }
-        }
+        if (journal.confirm(status) != journal) journal = local.update(scope) { it.confirm(status) }
         if (journal.pending?.grant == false) return TrainingConsentOutcome.RevocationPending
         if (status.revision < journal.confirmedFloor) {
             return TrainingConsentOutcome.Rejected(TrainingConsentRejectKind.STALE_REVISION, "privacy status is stale")
@@ -185,5 +184,13 @@ class TrainingConsentUseCase(
         } catch (_: Exception) {
             TrainingConsentOutcome.Rejected(TrainingConsentRejectKind.TRANSPORT, "privacy operation unavailable")
         }
+    }
+
+    private companion object {
+        /** The server answered and recorded nothing. The same ON can never succeed: the person confirms again. */
+        val REFUSED = setOf(
+            TrainingConsentRejectKind.TERMS_OUTDATED, TrainingConsentRejectKind.STALE_REVISION,
+            TrainingConsentRejectKind.CONFLICT, TrainingConsentRejectKind.INVALID,
+        )
     }
 }

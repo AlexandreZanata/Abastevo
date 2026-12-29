@@ -163,9 +163,18 @@ final class TrainingConsentTests: XCTestCase {
             try local.requestGrant(id: UUID(), serverRevision: server)
             XCTAssertEqual(local.pending?.termsVersion, TrainingTermsContract.version)
             XCTAssertNotEqual(local.pending?.id, old.id)
-            XCTAssertEqual(local.pending?.revision, 7)
+            XCTAssertEqual(local.pending?.revision, server + 1)
             XCTAssertEqual(local.retryAt, 0)
             XCTAssertEqual(local.attempts, 0)
+            // An older server refuses the text. Once it is updated, the person can confirm again.
+            local.discardRefusedGrant(try XCTUnwrap(local.pending))
+            XCTAssertEqual(local.revisionFloor, server)
+            try local.requestGrant(id: UUID(), serverRevision: server)
+            XCTAssertEqual(local.pending?.revision, server + 1)
+            // The withdrawal still comes after both texts.
+            local.requestRevocation(id: UUID())
+            try local.bindRevocation(try XCTUnwrap(local.pending), serverRevision: server)
+            XCTAssertEqual(local.pending?.revision, server + 2)
         }
         let kept = fresh
         try fresh.requestGrant(id: UUID(), serverRevision: 5)
