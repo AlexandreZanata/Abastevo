@@ -62,10 +62,16 @@ VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(term_start),sqlc.arg(term_end),sqlc
 ON CONFLICT DO NOTHING;
 
 -- name: FiscalReplayLimited :one
-SELECT EXISTS(SELECT 1 FROM org_fiscal_requests
+-- The caller holds the organization write lock through receipt insertion.
+-- A new client or billing term cannot reset a command's rolling window.
+SELECT (EXISTS(SELECT 1 FROM org_fiscal_requests
+ WHERE org_id=sqlc.arg(org_id)::text::uuid AND operation_id=sqlc.arg(operation_id)::text::uuid
+ AND NOT charged AND recorded_at>statement_timestamp()-interval '1 minute'
+ OFFSET 1 LIMIT 1)
+ OR EXISTS(SELECT 1 FROM org_fiscal_requests
  WHERE org_id=sqlc.arg(org_id)::text::uuid AND client_id=sqlc.arg(client_id)::text::uuid
  AND NOT charged AND recorded_at>statement_timestamp()-interval '1 minute'
- OFFSET 119 LIMIT 1)::boolean AS limited;
+ OFFSET 119 LIMIT 1))::boolean AS limited;
 
 -- name: ReserveFiscalAttempt :execrows
 INSERT INTO org_fiscal_attempts(org_id,client_id,request_id)

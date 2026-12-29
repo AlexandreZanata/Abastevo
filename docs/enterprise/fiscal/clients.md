@@ -31,6 +31,15 @@ webhook. Refuse excess usage without committing any business effect.
 Starter allows 25,000, Business 150,000 and Scale 1,000,000 calls.
 These are beta test limits. No overage purchases or document fees.
 
+**B-BR-FIS-023 / BUC-FIS-RECOVERY.** After a signed request passes the
+admission checks, reserve the proof before reading the term counter. If
+the counter is already full, refuse a read with `429 QUOTA_EXCEEDED` before
+business validation or querying the ledger. The reservation survives.
+Concurrent reads still compete for the last unit at commit. Writes must
+reach the normal idempotency check even at full quota. An identical retry
+with a fresh proof recovers its receipt subject to both rolling limits
+below. A different command under the same operation ID remains a conflict.
+
 ## Private owner interface
 
 All paths use POST relative to `/v1/orgs/{org_id}/fiscal/` and the normal
@@ -105,11 +114,18 @@ The proof format is specific to Abastevo, using the [Go Ed25519
 implementation](https://pkg.go.dev/crypto/ed25519). Keep transport and
 credential protections in the [OWASP REST guidance](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html).
 
-The database accepts up to 120 uncharged command replays per client in a
-rolling minute, serialized by the operation lock. An identical retry in a
-later paid term initializes that term at zero usage. A replay receipt is
-still bound to that term. A failed replay has no side effects. This limit
-is independent of the transport budget in the [CLI notes](client-cli.md).
+In a rolling minute the database accepts up to 120 successful uncharged
+replays per client and two per organization and operation ID. The original
+charged write consumes neither budget. The organization lock serializes
+both checks across replicas. Renewal leaves the rolling window intact.
+An accepted replay in a later paid term initializes that term at zero
+usage and records its receipt against the new term.
+
+When either limit is reached, wait at least 60 seconds after
+`429 RATE_LIMITED` (`Retry-After: 60`), then sign the original command
+with a new request ID. The refusal retains only the short-lived proof
+reservation. It creates no receipt, charge or business change. The
+[transport budget](client-cli.md#operational-limits) also applies.
 
 Once the service accepts the identity, current mandate, scope, paid term
 and timestamp, it reserves the request ID before evaluating the operation.
@@ -125,7 +141,7 @@ may not reserve anything. Always generate a new request ID for a retry.
 Use the [workspace checks](workspace.md#reproduce-the-beta-checks) with
 a disposable database only. The [HTTP test](../../../backend/internal/modules/organization/adapters/fiscal_machine_integration_test.go)
 uses an independent signer. It exercises all ten operations and checks
-the seven failure boundaries below.
+the failure cases below.
 
 | Risk | Required outcome |
 |---|---|
@@ -133,7 +149,8 @@ the seven failure boundaries below.
 | Narrow scope, expired grant, revocation or owner replacement | Fail closed. Reappointing the same member cannot restore the earlier assignment. |
 | Reused signed attempt | Only the first accepted proof may reach the business operation, including a refused command. |
 | Two purchases compete for one unit | Exactly one stock entry, audit receipt and charged request commit. |
-| Response lost at the quota boundary | An identical command with a new signed request ID recovers the receipt. Excess retries are rate limited. |
+| Response lost at the quota boundary | Recover the receipt twice with fresh proofs. The next replay in the same minute is rate limited. Another operation retains its own recovery window. |
+| Read submitted at full quota | Stop before invoking the operation, preserve the attempt and reject the same proof on retry. |
 | Paid term ends | Stop until a full matched renewal. A replay in the new term creates its meter at zero. |
 | Refund puts the subscription in review | Stop external access. Preserve ledger history and let an owner revoke credentials. |
 

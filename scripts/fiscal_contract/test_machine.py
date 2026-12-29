@@ -28,6 +28,13 @@ class FiscalMachineSpec(unittest.TestCase):
         cls.source = export.load()
         cls.spec = machine.project(cls.source)
 
+    def test_signed_recovery_and_quota(self):
+        text = " ".join(self.spec["info"]["description"].split())
+        self.assertIn("120 per client", text)
+        self.assertIn("two per organization and operation ID", text)
+        self.assertIn("before business validation", text)
+        self.assertIn("Retry-After", text)
+
     def test_separate_authentication_and_scope(self):
         spec = self.spec
         self.assertFalse(any(path.startswith(PREFIX) for path in self.source["paths"]))

@@ -161,6 +161,15 @@ When using the CLI, back off for at least a minute before retrying that
 code, which also covers the [separate replay limit](clients.md#machine-api).
 Network refusals consume no paid units.
 
+A rolling minute admits up to two free recoveries of the same operation
+within the organization across all clients, and at most 120 per client.
+Preserve the command ID and body while signing each retry with a fresh
+request ID. Changing clients cannot reset the command limit. At full
+quota an admitted read can return `QUOTA_EXCEEDED` before the server
+validates business fields. Stop that read until a new paid term. For
+an uncertain write, retain the original command for recovery even when
+the allowance is exhausted. A new operation ID could duplicate the posting.
+
 Private transport logs use server-generated correlation and the route
 template. Do not use `X-Request-ID` as the signed request ID or business
 operation ID. The CLI generates the former and reads the latter from the

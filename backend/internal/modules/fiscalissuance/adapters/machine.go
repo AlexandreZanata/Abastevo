@@ -117,6 +117,19 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 		if n != 1 {
 			return app.ErrConflict
 		}
+		// A full term cannot serve a new read. Keep its proof reservation,
+		// skip ledger work and leave the final atomic charge to decide races.
+		// Writes must still reach the audit lookup to recover lost receipts.
+		if !write {
+			current, err := termUsage(ctx, q, org, usage)
+			if err != nil {
+				return err
+			}
+			if current.Used == current.Limit {
+				refused = app.ErrQuota
+				return nil
+			}
+		}
 		// Retain the proof reservation on a business refusal. All operating
 		// effects, metering and the durable receipt use a single savepoint.
 		op, err := tx.Begin(ctx)
@@ -153,7 +166,7 @@ func (a *admission) consume(ctx context.Context, q *db.Queries, req app.SignedRe
 	org := req.Scope.OrgID().String()
 	var err error
 	if a.replayed {
-		limited, e := q.FiscalReplayLimited(ctx, db.FiscalReplayLimitedParams{OrgID: org, ClientID: a.clientID})
+		limited, e := q.FiscalReplayLimited(ctx, db.FiscalReplayLimitedParams{OrgID: org, ClientID: a.clientID, OperationID: a.operation})
 		if e != nil {
 			return app.Usage{}, e
 		}

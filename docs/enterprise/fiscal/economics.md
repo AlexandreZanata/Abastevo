@@ -143,21 +143,31 @@ retry can recover a receipt. Successful replays also persist a request row.
 Business refusals can reserve a request ID. Neither consumes a paid unit.
 The [transport control](client-cli.md#operational-limits) allows 10 attempts
 per second per network and process with a 100-call burst when enabled.
-The [database](clients.md#machine-api) permits 120 successful free replays
-per client in a rolling minute. The short-lived request ID reservation
-prevents reuse of one proof. Fresh proofs for the same business operation
-can still accumulate costs.
+The [database](clients.md#machine-api) permits two successful free replays
+per organization and operation ID and 120 per client in a rolling minute.
+This protects recovery of a second lost response. At full quota, an
+authenticated read stops after proof reservation and a counter lookup,
+before ledger queries. The atomic charge still arbitrates concurrent
+requests. Refusals still cost CPU, database time and short-lived storage.
 
 **Stress case.** One Starter account uses 25,000 included calls and one
 misconfigured integration repeats a valid command with fresh proofs
-30 times per minute for 30 days. This is 0.5 retries per second, within
-both limits with evenly spaced traffic. It adds 1,296,000 uncharged
-receipts, or BRL 129.60 at the same assumed reserve. Total volume is
-1,321,000 calls, 5,284% of the allowance. Contribution falls from
-BRL 129.50 to **−BRL 0.10** before overhead. If all 100 Starter customers
-did this from separate networks, the modeled result would be **−BRL 6,010**
-per month. This estimates exposure at unchanged prices. It does not predict
-traffic or prove the infrastructure can handle that load.
+30 times per minute for 30 days, ignoring backoff. This adds 1,296,000
+attempts, or 0.5 per second. At most `2 × 60 × 24 × 30 = 86,400` can
+produce new replay receipts for that one command. At the assumed reserve
+those receipts cost up to BRL 8.64. At this maximum, another 1,209,600
+attempts are still refused. Just BRL 0.88 of the Starter margin buffer
+below remains to cover all those refusals.
+
+If each refusal costs as much as a successful call, the extra cost is
+still BRL 129.60 for all attempts. Total volume is 1,321,000 calls,
+5,284% of the allowance. Contribution falls from BRL 129.50 to
+**−BRL 0.10** before overhead. The same traffic spread evenly across
+15 distinct commands could still produce 1,296,000 uncharged receipts
+within both database limits. At that cost across 100 Starter customers
+the modeled result would be **−BRL 6,010** per month. These are stress
+scenarios at unchanged prices. Measure actual refusal costs before
+projecting savings.
 
 ## Proposed cost controls before commercial rollout
 

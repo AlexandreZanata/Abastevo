@@ -133,6 +133,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	upgrade("000526_fiscal_cash.sql", "org_fiscal_cash", "org_fiscal_cash_reference", "org_fiscal_cash_followup", "org_fiscal_cash_day", "org_fiscal_cash_recent", "org_fiscal_cash_month")
 	upgrade("000527_fiscal_clients.sql", "org_fiscal_clients", "org_fiscal_client_revocations", "org_fiscal_usage", "org_fiscal_requests", "org_fiscal_attempts")
 	upgrade("000528_fiscal_schedules.sql", "org_fiscal_schedules", "org_fiscal_schedule_recent", "org_fiscal_schedule_version")
+	upgrade("000529_fiscal_replay_index.sql", "org_fiscal_replay_operation")
 	assertTrue(`SELECT count(*)=5 FROM pg_class WHERE oid IN ('org_fiscal_attempts'::regclass,'org_fiscal_clients'::regclass,'org_fiscal_client_revocations'::regclass,
 		'org_fiscal_usage'::regclass,'org_fiscal_requests'::regclass) AND relrowsecurity AND relforcerowsecurity`)
 	assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='org_fiscal_cash'::regclass`)
@@ -216,6 +217,53 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	run(insertRequest, org, buy, sale)
 	_, err = conn.Exec(ctx, insertRequest, org, buy, sale)
 	wantState(err, "23505")
+	// Probe the rolling operation window with the ordinary runtime role.
+	// Keep the old term, the new term and the charged original distinct.
+	run("BEGIN")
+	run("INSERT INTO org_fiscal_usage(org_id,term_start,term_end,plan,used) VALUES ($1,20,30,'STARTER',0)", org)
+	const replay = `INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,operation_id,charged,recorded_at)
+ VALUES($1,$2,gen_random_uuid(),$3,'entries/post',$4,false,statement_timestamp()-$5::int*interval '1 second')`
+	checkWindow := func(client, operation string, want bool) {
+		t.Helper()
+		limited, err := fiscal.New(conn).FiscalReplayLimited(ctx, fiscal.FiscalReplayLimitedParams{OrgID: org, ClientID: client, OperationID: operation})
+		if err != nil || limited != want {
+			t.Fatal("unexpected operation window", limited, want, err)
+		}
+	}
+	run(replay, org, buy, 10, sale, 60)
+	run(replay, org, buy, 10, sale, 0)
+	checkWindow(buy, sale, false)
+	run(replay, org, buy, 20, sale, 0)
+	checkWindow(buy, sale, true)
+	checkWindow(member, sale, true)
+	checkWindow(buy, draft, false)
+	scope(other)
+	checkWindow(buy, sale, false)
+	run("ROLLBACK")
+
+	// Each replay here is for a different operation. Probe an untouched
+	// command so only the client limit can deny it, never the two-replay cap.
+	run("BEGIN")
+	const peer = "00000000-0000-4000-8000-000000000109"
+	run(`INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+ VALUES($1,$2,$3,'fiscal.client.granted','fiscal.client',$2,repeat('d',64))`, org, peer, member)
+	run(`INSERT INTO org_fiscal_clients(org_id,client_id,owner_id,assignment_id,account_id,public_key,scopes,created_at,expires_at)
+ VALUES($1,$2,$3,$3,$3,decode(repeat('c',64),'hex'),ARRAY['ledger.write'],statement_timestamp(),statement_timestamp()+interval '1 day')`, org, peer, member)
+	run(`WITH entries AS (
+ INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+ SELECT $1,id,$2,'fiscal.entry.posted','fiscal.entry',id,repeat('e',64)
+ FROM (SELECT gen_random_uuid() AS id FROM generate_series(1,119)) ids
+ RETURNING org_id,operation_id
+)
+INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,operation_id,charged)
+ SELECT org_id,$3,gen_random_uuid(),10,'entries/post',operation_id,false FROM entries`, org, member, buy)
+	checkWindow(buy, draft, false)
+	run(replay, org, buy, 10, sale, 0)
+	checkWindow(buy, draft, true)
+	checkWindow(peer, draft, false)
+	scope(other)
+	checkWindow(buy, draft, false)
+	run("ROLLBACK")
 	run(revokeClient, org, buy, checkout)
 	_, err = conn.Exec(ctx, revokeClient, org, buy, checkout)
 	wantState(err, "23505")

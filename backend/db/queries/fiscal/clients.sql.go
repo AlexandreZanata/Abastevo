@@ -205,19 +205,26 @@ func (q *Queries) FiscalOwnerMandate(ctx context.Context, arg FiscalOwnerMandate
 }
 
 const fiscalReplayLimited = `-- name: FiscalReplayLimited :one
-SELECT EXISTS(SELECT 1 FROM org_fiscal_requests
- WHERE org_id=$1::text::uuid AND client_id=$2::text::uuid
+SELECT (EXISTS(SELECT 1 FROM org_fiscal_requests
+ WHERE org_id=$1::text::uuid AND operation_id=$2::text::uuid
  AND NOT charged AND recorded_at>statement_timestamp()-interval '1 minute'
- OFFSET 119 LIMIT 1)::boolean AS limited
+ OFFSET 1 LIMIT 1)
+ OR EXISTS(SELECT 1 FROM org_fiscal_requests
+ WHERE org_id=$1::text::uuid AND client_id=$3::text::uuid
+ AND NOT charged AND recorded_at>statement_timestamp()-interval '1 minute'
+ OFFSET 119 LIMIT 1))::boolean AS limited
 `
 
 type FiscalReplayLimitedParams struct {
-	OrgID    string `json:"org_id"`
-	ClientID string `json:"client_id"`
+	OrgID       string `json:"org_id"`
+	OperationID string `json:"operation_id"`
+	ClientID    string `json:"client_id"`
 }
 
+// The caller holds the organization write lock through receipt insertion.
+// A new client or billing term cannot reset a command's rolling window.
 func (q *Queries) FiscalReplayLimited(ctx context.Context, arg FiscalReplayLimitedParams) (bool, error) {
-	row := q.db.QueryRow(ctx, fiscalReplayLimited, arg.OrgID, arg.ClientID)
+	row := q.db.QueryRow(ctx, fiscalReplayLimited, arg.OrgID, arg.OperationID, arg.ClientID)
 	var limited bool
 	err := row.Scan(&limited)
 	return limited, err

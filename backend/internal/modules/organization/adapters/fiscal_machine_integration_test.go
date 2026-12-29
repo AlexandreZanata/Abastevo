@@ -21,6 +21,8 @@ import (
 
 func TestFiscalMachineClients(t *testing.T) { runFiscalBilling(t, "machine") }
 
+func TestFiscalMachineReadQuota(t *testing.T) { runFiscalBilling(t, "read_quota") }
+
 type fiscalIntegration struct {
 	id, org string
 	key     ed25519.PrivateKey
@@ -83,7 +85,9 @@ func (c fiscalIntegration) check(t *testing.T, r *http.Request, want int, code s
 		t.Fatalf("machine response %d expected %d", w.Code, want)
 	}
 	if want != 200 {
-		if len(v) != 1 || v["code"] != code || w.Header().Get("X-Fiscal-Used") != "" {
+		if len(v) != 1 || v["code"] != code || w.Header().Get("X-Fiscal-Used") != "" ||
+			w.Header().Get("X-Fiscal-Limit") != "" || w.Header().Get("X-Fiscal-Term-End") != "" ||
+			(code == "RATE_LIMITED") != (w.Header().Get("Retry-After") == "60") {
 			t.Fatal("error contract", v["code"], code)
 		}
 	} else if w.Header().Get("X-Fiscal-Limit") != "25000" || w.Header().Get("X-Fiscal-Used") != strconv.Itoa(used) || w.Header().Get("X-Fiscal-Term-End") == "" || v["billing"] != nil {
@@ -261,6 +265,25 @@ func (x splitFixture) testMachine(t *testing.T) func() {
 	c.check(t, c.sign(t, read, body{}, 0), 429, "QUOTA_EXCEEDED", 0)
 	c.check(t, c.sign(t, post, sale, 0), 200, "", 25000)
 	x.clients(t, 25000, true)
+	// The first recovery response may also be lost. Two concurrent
+	// attempts at a second recovery compete for one remaining receipt.
+	const create = "drafts/create"
+	c.check(t, c.sign(t, create, draft, 0), 200, "", 25000)
+	compete(c.sign(t, create, draft, 0), c.sign(t, create, draft, 0), 429)
+	limited, repeated := c.sign(t, create, draft, 0), c.sign(t, create, draft, 0)
+	repeated.Header.Set("Authorization", limited.Header.Get("Authorization"))
+	c.check(t, limited, 429, "RATE_LIMITED", 0)
+	c.check(t, repeated, 409, "CONFLICT", 0)
+	if err := x.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM org_fiscal_requests
+ WHERE org_id=$1 AND operation_id=$2 AND NOT charged`, c.org, draft["operation_id"]).Scan(&n); err != nil || n != 2 {
+		t.Fatal("recovery receipt count", n, err)
+	}
+	changed := maps.Clone(draft)
+	changed["sale_id"] = onboardingID(t)
+	c.check(t, c.sign(t, create, changed, 0), 409, "OPERATION_ID_REUSED", 0)
+	// A different operation can still be recovered at full paid quota.
+	c.check(t, c.sign(t, "cash/record", cash, 0), 200, "", 25000)
+	x.clients(t, 25000, true)
 	// Protect retries from unbounded receipt growth without spending a unit.
 	// Seed 120 fresh receipts instead of relying on the rate of the test host.
 	_, err = x.f.Admin.Exec(t.Context(), `INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,operation_id,charged)
@@ -270,6 +293,9 @@ func (x splitFixture) testMachine(t *testing.T) func() {
 		t.Fatal("seed replays", err)
 	}
 	c.check(t, c.sign(t, post, sale, 0), 429, "RATE_LIMITED", 0)
+	// Only one replay of this payment exists. The client cap must still
+	// apply even though its own operation window has room.
+	c.check(t, c.sign(t, "cash/record", cash, 0), 429, "RATE_LIMITED", 0)
 	expired := x.integration(t, "ledger.read")
 	tag, err = x.f.Admin.Exec(t.Context(), `UPDATE org_fiscal_clients SET created_at=statement_timestamp()-interval '48 hours',
  expires_at=statement_timestamp()-interval '1 hour' WHERE org_id=$1 AND client_id=$2`, expired.org, expired.id)
@@ -287,6 +313,49 @@ func (x splitFixture) testMachine(t *testing.T) func() {
 		if len(x.clients(t, 0, false)) != 0 {
 			t.Fatal("revocation after refund")
 		}
+	}
+}
+
+func (x splitFixture) testReadQuota(t *testing.T) {
+	t.Helper()
+	type body = map[string]any
+	c := x.integration(t, "schedule.read")
+	peer := x.integration(t, "ledger.read")
+	month := body{"month": "2026-01"}
+	peer.check(t, peer.sign(t, "report/read", month, 0), 200, "", 1)
+	tag, err := x.f.Admin.Exec(t.Context(), "UPDATE org_fiscal_usage SET used=24999 WHERE org_id=$1", c.org)
+	if err != nil || tag.RowsAffected() != 1 {
+		t.Fatal("seed final unit", err)
+	}
+	// Both clients may see one remaining unit. The final atomic charge
+	// must still allow exactly one success across the whole organization.
+	const agenda = "cash/agenda"
+	filter := body{"period": "2026-01"}
+	left, right := c.sign(t, agenda, filter, 0), peer.sign(t, "report/read", month, 0)
+	var a, b *httptest.ResponseRecorder
+	var race sync.WaitGroup
+	race.Go(func() { a = c.do(left) })
+	race.Go(func() { b = peer.do(right) })
+	race.Wait()
+	if a.Code != 200 {
+		a, b = b, a
+	}
+	if a.Code != 200 || a.Header().Get("X-Fiscal-Used") != "25000" || b.Code != 429 || strings.TrimSpace(b.Body.String()) != `{"code":"QUOTA_EXCEEDED"}` {
+		t.Fatal("last read was not atomic", a.Code, b.Code)
+	}
+	// An invalid period would fail business validation if the callback
+	// ran. Full quota stops both that path and valid aggregate reads.
+	bad := body{"period": "2026-13"}
+	fast, duplicate := c.sign(t, agenda, bad, 0), c.sign(t, agenda, bad, 0)
+	duplicate.Header.Set("Authorization", fast.Header.Get("Authorization"))
+	c.check(t, fast, 429, "QUOTA_EXCEEDED", 0)
+	c.check(t, duplicate, 409, "CONFLICT", 0)
+	c.check(t, c.sign(t, agenda, filter, 0), 429, "QUOTA_EXCEEDED", 0)
+	peer.check(t, peer.sign(t, agenda, filter, 0), 403, "FORBIDDEN", 0)
+	x.clients(t, 25000, true)
+	var n int
+	if err := x.f.Admin.QueryRow(t.Context(), "SELECT count(*) FROM org_fiscal_requests WHERE org_id=$1", c.org).Scan(&n); err != nil || n != 2 {
+		t.Fatal("refusal created a durable receipt", n, err)
 	}
 }
 

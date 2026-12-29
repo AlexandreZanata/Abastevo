@@ -95,7 +95,10 @@ allowance. Failed calls and identical command replays consume no units.
 Keep cursors private to the same client and scope. After a failure, sign
 again with a new request ID. When retrying an uncertain write, preserve the
 operation ID and the complete original body. The server limits uncharged
-command replays to 120 per client in a rolling minute."""
+command replays to 120 per client and two per organization and operation ID
+in a rolling minute. Respect Retry-After on RATE_LIMITED. At full quota an
+admitted read can return QUOTA_EXCEEDED before business validation.
+A write can still recover a prior command subject to both replay limits."""
 
 
 def meter_headers():

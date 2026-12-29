@@ -183,6 +183,10 @@ func runFiscalBilling(t *testing.T, cause string) {
 		x.testRenewal(t, advance)
 		return
 	}
+	if cause == "read_quota" {
+		x.testReadQuota(t)
+		return
+	}
 	sale := map[string]any{"operation_id": onboardingID(t), "schema_version": 1, "kind": "SERVICE", "amount_centavos": 2300}
 	x.call(t, x.owner, post, sale, 200, "", "")
 	d := map[string]any{"operation_id": onboardingID(t), "schema_version": 1, "sale_id": sale["operation_id"], "model": "55"}
