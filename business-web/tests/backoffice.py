@@ -175,6 +175,9 @@ def exercise(origin, dsn, key):
         ana.locator("#personal-key-use").click()
         ana.locator("#login-form button[type=submit]").click()
         expect(ana.locator("#session-fingerprint")).to_have_text("Ana Revisora")
+        # The session name renders before the optional second-factor probe.
+        # Wait for navigation to finish before inspecting the exact permitted menu.
+        expect(ana.locator("#view-overview")).to_be_visible()
         assert [name.split("\n")[0] for name in ana.locator("#main-nav a:visible").all_inner_texts()] == ["Início", "Moderação", "Postos"]
         # The menu is only a courtesy: the server refuses the other areas.
         assert ana.evaluate("fetch('/v1/admin/audit').then(r => r.status)") == 403
