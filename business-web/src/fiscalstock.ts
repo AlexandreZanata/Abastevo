@@ -63,7 +63,7 @@ export class StockTrace {
   readonly #pending = new Map<string,Movement>();
   readonly #entries:Map<string,FiscalEntry>;
   readonly #drafts:Overview['drafts'];
-  constructor(view:Overview, readonly item:StockItem) {
+  constructor(view:Overview, readonly item:StockItem, private readonly place:object = {}) {
     this.#drafts = view.drafts;
     this.#positions = [{cursor:'',revision:item.revision,closing:balance(item.quantity,item.value)}];
     this.#entries = new Map(view.entries.map(e => [e.id,e]));
@@ -96,7 +96,7 @@ export class StockTrace {
     decode:(row:unknown)=>FiscalEntry): Promise<StockPage> {
     const {sku,unit,revision} = this.item, position = this.#positions[index];
     const {cursor} = position;
-    const body = {sku,revision,...(cursor && {cursor})};
+    const body = {sku,revision,...(cursor && {cursor}),...this.place};
     check(new TextEncoder().encode(JSON.stringify(body)).length <= 8192);
     const r = record(await api.privatePost(base+'fiscal/stock/history',body,signal));
     check(Object.keys(r).length === 10 && r.sku === sku && r.unit === unit && r.revision === revision &&

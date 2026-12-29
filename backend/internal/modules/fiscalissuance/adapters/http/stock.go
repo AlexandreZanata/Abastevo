@@ -24,7 +24,7 @@ func (stockRead) MaxRequestBytes() int64      { return client.MaxBody }
 func (stockRead) Credentials() orgapi.Session { return orgapi.Session{} }
 func (in *stockRead) UnmarshalJSON(raw []byte) error {
 	var q app.StockLookup
-	if len(raw) > client.MaxBody || httpapi.DecodeJSON(raw, &q) != nil || checkFields(raw, false, "sku") != nil {
+	if len(raw) > client.MaxBody || httpapi.DecodeJSON(raw, &q) != nil || checkFields(raw, false, placed(q.EstablishmentID, "sku")...) != nil {
 		return orgapi.Malformed
 	}
 	in.StockLookup = q
@@ -32,9 +32,10 @@ func (in *stockRead) UnmarshalJSON(raw []byte) error {
 }
 
 type stockHistory struct {
-	SKU      string `json:"sku"`
-	Revision int64  `json:"revision"`
-	Cursor   string `json:"cursor,omitempty"`
+	SKU             string `json:"sku"`
+	Revision        int64  `json:"revision"`
+	Cursor          string `json:"cursor,omitempty"`
+	EstablishmentID string `json:"establishment_id,omitempty"`
 }
 
 func (stockHistory) MaxRequestBytes() int64      { return client.MaxBody }
@@ -42,7 +43,7 @@ func (stockHistory) Credentials() orgapi.Session { return orgapi.Session{} }
 func (in *stockHistory) UnmarshalJSON(raw []byte) error {
 	type plain stockHistory
 	var v plain
-	if len(raw) > client.MaxBody || httpapi.DecodeJSON(raw, &v) != nil || len(v.Cursor) > 2048 || checkFields(raw, v.Cursor != "", "sku", "revision") != nil {
+	if len(raw) > client.MaxBody || httpapi.DecodeJSON(raw, &v) != nil || len(v.Cursor) > 2048 || checkFields(raw, v.Cursor != "", placed(v.EstablishmentID, "sku", "revision")...) != nil {
 		return orgapi.Malformed
 	}
 	*in = stockHistory(v)
@@ -50,10 +51,10 @@ func (in *stockHistory) UnmarshalJSON(raw []byte) error {
 }
 
 func (in stockHistory) filter() string {
-	return "fiscal.stock.v1:" + in.SKU + ":" + strconv.FormatInt(in.Revision, 10)
+	return placeFilter("fiscal.stock.v1:"+in.SKU+":"+strconv.FormatInt(in.Revision, 10), in.EstablishmentID)
 }
 func (in stockHistory) query(from int64) app.StockQuery {
-	return app.StockQuery{SKU: in.SKU, Revision: in.Revision, From: from}
+	return app.StockQuery{SKU: in.SKU, EstablishmentID: in.EstablishmentID, Revision: in.Revision, From: from}
 }
 
 func registerStock(router chi.Router, service app.Operations, gateway orgapi.Gateway, auth access.Authorization) error {

@@ -13,13 +13,13 @@ import (
 
 const fiscalStockWindow = `-- name: FiscalStockWindow :many
 WITH movements AS MATERIALIZED (
- SELECT r.org_id, r.operation_id, r.actor_membership_id, r.sku, r.unit, r.sequence_no, r.kind, r.original_id, r.quantity_before, r.value_before, r.quantity_after, r.value_after, r.revenue, r.cost, r.expense, r.adjustment, r.recorded_at, r.reporting_day, r.reporting_zone, r.expense_category, r.corrects_id, r.acquired_quantity, r.acquired_value, r.opening, r.occurred_on FROM org_fiscal_entries r
- WHERE r.org_id=$2::text::uuid AND r.sku=$3
- AND r.sequence_no BETWEEN $4::bigint AND $5::bigint
+ SELECT r.org_id, r.operation_id, r.actor_membership_id, r.sku, r.unit, r.sequence_no, r.kind, r.original_id, r.quantity_before, r.value_before, r.quantity_after, r.value_after, r.revenue, r.cost, r.expense, r.adjustment, r.recorded_at, r.reporting_day, r.reporting_zone, r.expense_category, r.corrects_id, r.acquired_quantity, r.acquired_value, r.opening, r.occurred_on, r.establishment_id, r.establishment_ref, r.transfer_id FROM org_fiscal_entries r
+ WHERE r.org_id=$2::text::uuid AND r.establishment_id=$3::text::uuid AND r.sku=$4
+ AND r.sequence_no BETWEEN $5::bigint AND $6::bigint
  ORDER BY r.sequence_no DESC LIMIT 51
 )
 SELECT e.sequence_no,e.operation_id::text AS operation_id,e.unit,e.kind,
- COALESCE((SELECT c.unit FROM org_fiscal_entries c WHERE c.org_id=e.org_id AND c.sku=e.sku AND c.sequence_no=$1::bigint),'')::text AS card_unit,
+ COALESCE((SELECT c.unit FROM org_fiscal_entries c WHERE c.org_id=e.org_id AND c.establishment_id=e.establishment_id AND c.sku=e.sku AND c.sequence_no=$1::bigint),'')::text AS card_unit,
  COALESCE(e.original_id::text,'')::text AS original_id,
  e.quantity_before,e.value_before,e.quantity_after,e.value_after,
  e.revenue,e.cost,e.expense,e.adjustment,e.recorded_at,
@@ -37,17 +37,18 @@ SELECT e.sequence_no,e.operation_id::text AS operation_id,e.unit,e.kind,
  COALESCE(o.adjustment,0)::bigint AS source_adjustment,
  COALESCE(o.acquired_quantity,0)::bigint AS source_acquired_quantity,COALESCE(o.acquired_value,0)::bigint AS source_acquired_value
 FROM movements e LEFT JOIN org_fiscal_entries o
- ON o.org_id=e.org_id AND o.operation_id=e.original_id AND o.sku=e.sku AND o.unit=e.unit
+ ON o.org_id=e.org_id AND o.operation_id=e.original_id AND o.establishment_id=e.establishment_id AND o.sku=e.sku AND o.unit=e.unit
  AND o.sequence_no<e.sequence_no
 ORDER BY e.sequence_no DESC
 `
 
 type FiscalStockWindowParams struct {
-	Revision int64  `json:"revision"`
-	OrgID    string `json:"org_id"`
-	Sku      string `json:"sku"`
-	Oldest   int64  `json:"oldest"`
-	Newest   int64  `json:"newest"`
+	Revision        int64  `json:"revision"`
+	OrgID           string `json:"org_id"`
+	EstablishmentID string `json:"establishment_id"`
+	Sku             string `json:"sku"`
+	Oldest          int64  `json:"oldest"`
+	Newest          int64  `json:"newest"`
 }
 
 type FiscalStockWindowRow struct {
@@ -83,12 +84,13 @@ type FiscalStockWindowRow struct {
 	SourceAcquiredValue    int64              `json:"source_acquired_value"`
 }
 
-// The unique organization, SKU, sequence index bounds the input before
+// The unique organization, establishment, SKU, sequence index bounds the input before
 // the correction join. The extra older row proves the opening balance.
 func (q *Queries) FiscalStockWindow(ctx context.Context, arg FiscalStockWindowParams) ([]FiscalStockWindowRow, error) {
 	rows, err := q.db.Query(ctx, fiscalStockWindow,
 		arg.Revision,
 		arg.OrgID,
+		arg.EstablishmentID,
 		arg.Sku,
 		arg.Oldest,
 		arg.Newest,

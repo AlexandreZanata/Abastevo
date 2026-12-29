@@ -27,14 +27,16 @@ WITH movements AS (
   AND c.reporting_day>=$3::date
   AND c.reporting_day<($3::date+INTERVAL '1 month')::date
   AND c.recorded_at<=$1::timestamptz
+  AND ($4::boolean OR EXISTS(SELECT 1 FROM org_fiscal_entries s WHERE s.org_id=c.org_id
+   AND s.operation_id=c.entry_id AND s.establishment_id=$5::text::uuid))
   AND (c.reporting_day,c.recorded_at,c.operation_id)<
-      ($4::text::date,$5::timestamptz,$6::text::uuid)
-  AND ($7::text='' OR c.method=$7::text)
-  AND ($8::text='' OR c.direction=$8::text)
-  AND (NOT $9::boolean OR
+      ($6::text::date,$7::timestamptz,$8::text::uuid)
+  AND ($9::text='' OR c.method=$9::text)
+  AND ($10::text='' OR c.direction=$10::text)
+  AND (NOT $11::boolean OR
    (c.original_id IS NULL AND m.original_id IS NULL AND r.original_id IS NULL))
  ORDER BY c.reporting_day DESC,c.recorded_at DESC,c.operation_id DESC
- LIMIT CASE WHEN $10::boolean THEN 51 END
+ LIMIT CASE WHEN $12::boolean THEN 51 END
 ), page AS (
  SELECT org_id, operation_id, entry_id, kind, original_id, amount_centavos, direction, method, recorded_at, reporting_day, occurred_on, statement_centavos, matched, reversed, pending,
   COALESCE(sum(amount_centavos) FILTER(WHERE direction='IN') OVER (),0) AS incoming,
@@ -54,16 +56,18 @@ ORDER BY p.reporting_day DESC,p.recorded_at DESC,p.operation_id DESC
 `
 
 type FiscalCashMovementsParams struct {
-	AsOf         pgtype.Timestamptz `json:"as_of"`
-	OrgID        string             `json:"org_id"`
-	MonthStart   pgtype.Date        `json:"month_start"`
-	BeforeDay    string             `json:"before_day"`
-	BeforeAt     pgtype.Timestamptz `json:"before_at"`
-	BeforeID     string             `json:"before_id"`
-	Method       string             `json:"method"`
-	Direction    string             `json:"direction"`
-	PendingOnly  bool               `json:"pending_only"`
-	Continuation bool               `json:"continuation"`
+	AsOf            pgtype.Timestamptz `json:"as_of"`
+	OrgID           string             `json:"org_id"`
+	MonthStart      pgtype.Date        `json:"month_start"`
+	Every           bool               `json:"every"`
+	EstablishmentID string             `json:"establishment_id"`
+	BeforeDay       string             `json:"before_day"`
+	BeforeAt        pgtype.Timestamptz `json:"before_at"`
+	BeforeID        string             `json:"before_id"`
+	Method          string             `json:"method"`
+	Direction       string             `json:"direction"`
+	PendingOnly     bool               `json:"pending_only"`
+	Continuation    bool               `json:"continuation"`
 }
 
 type FiscalCashMovementsRow struct {
@@ -97,6 +101,8 @@ func (q *Queries) FiscalCashMovements(ctx context.Context, arg FiscalCashMovemen
 		arg.AsOf,
 		arg.OrgID,
 		arg.MonthStart,
+		arg.Every,
+		arg.EstablishmentID,
 		arg.BeforeDay,
 		arg.BeforeAt,
 		arg.BeforeID,

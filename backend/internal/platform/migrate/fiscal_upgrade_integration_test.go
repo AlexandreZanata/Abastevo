@@ -15,6 +15,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/roles"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -393,7 +394,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The current report reads the current schema, so check it at the head.
-	month := fiscal.FiscalReportParams{OrgID: org, MonthStart: pgtype.Date{Time: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Valid: true}, IncludeExpenses: true}
+	month := fiscal.FiscalReportParams{OrgID: org, EstablishmentID: site.Default, MonthStart: pgtype.Date{Time: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Valid: true}, IncludeExpenses: true}
 	legacy, err := fiscal.New(conn).FiscalReport(ctx, month)
 	if err != nil || legacy.Expense != "925" || !strings.Contains(legacy.ExpenseBreakdown, "UNCLASSIFIED") {
 		t.Fatal("lost legacy expense", legacy, err)
@@ -693,7 +694,7 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 	for month, want := range map[time.Month]string{time.January: "0", time.February: "750"} {
 		start := pgtype.Date{Time: time.Date(2026, month, 1, 0, 0, 0, 0, time.UTC), Valid: true}
 		end := pgtype.Timestamptz{Time: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), Valid: true}
-		flows, err := fiscal.New(conn).FiscalCashFlows(ctx, fiscal.FiscalCashFlowsParams{OrgID: org, MonthStart: start, AsOf: end})
+		flows, err := fiscal.New(conn).FiscalCashFlows(ctx, fiscal.FiscalCashFlowsParams{OrgID: org, EstablishmentID: site.Default, MonthStart: start, AsOf: end})
 		if err != nil || flows.Inflow != want || flows.Net != want || flows.Outflow != "0" {
 			t.Fatal("receipt moved across periods", flows, err)
 		}
@@ -721,7 +722,7 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 	// The company is now in UTC. A 03:30Z sale originally made in Cuiabá
 	// still belongs to January even though UTC already counted February.
 	for month, want := range map[time.Month]int64{time.January: 2, time.February: 0} {
-		report, err := fiscal.New(conn).FiscalReport(ctx, fiscal.FiscalReportParams{OrgID: org, MonthStart: pgtype.Date{Time: time.Date(2026, month, 1, 0, 0, 0, 0, time.UTC), Valid: true}})
+		report, err := fiscal.New(conn).FiscalReport(ctx, fiscal.FiscalReportParams{OrgID: org, EstablishmentID: site.Default, MonthStart: pgtype.Date{Time: time.Date(2026, month, 1, 0, 0, 0, 0, time.UTC), Valid: true}})
 		if err != nil || report.Entries != want || report.OpenDrafts != want/2 {
 			t.Fatal("changed organization zone moved a posted month", month, report, err)
 		}

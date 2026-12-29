@@ -311,6 +311,7 @@ test('a refused day keeps the reason of the server', async () => {
     assert.match(f.state.message, /já inclui.*contagem, estorne, lance o fato e conte de novo/);
     // Nothing comes before an opening, so a count in its place would be a gain.
     assert.match(f.state.message, /saldo inicial, estorne e registre outro com a data e a quantidade de antes do fato/);
+    assert.doesNotMatch(f.state.message, /destino/);
   }
   await f.load();
   await f.post({kind: 'EXPENSE', amount: '10', occurred: '2026-12-01'}, uuid(94));

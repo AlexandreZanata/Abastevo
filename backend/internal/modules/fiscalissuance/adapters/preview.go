@@ -30,6 +30,9 @@ func (s Store) PreviewService(ctx context.Context, p app.Principal, in app.DPSPr
 		if err != nil {
 			return err
 		}
+		if err = s.issuedBy(ctx, tx, p, in.DraftID, in.EstablishmentID); err != nil {
+			return err
+		}
 		row, at, err := reviewServiceTx(ctx, tx, p, in.DraftReview)
 		if err != nil {
 			return err

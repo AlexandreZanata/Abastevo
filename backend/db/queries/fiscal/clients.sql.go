@@ -69,7 +69,7 @@ func (q *Queries) ExpireFiscalAttempts(ctx context.Context, orgID string) error 
 }
 
 const fiscalActiveClients = `-- name: FiscalActiveClients :many
-SELECT c.client_id::text AS client_id,c.scopes,c.public_key,c.created_at,c.expires_at
+SELECT c.client_id::text AS client_id,c.scopes,coalesce(c.establishment_ids::text[],'{}')::text[] AS establishment_ids,c.public_key,c.created_at,c.expires_at
 FROM org_fiscal_clients c
 WHERE c.org_id=$1::text::uuid AND c.expires_at>statement_timestamp()
  AND NOT EXISTS(SELECT 1 FROM org_fiscal_client_revocations r WHERE (r.org_id,r.client_id)=(c.org_id,c.client_id))
@@ -77,11 +77,12 @@ ORDER BY c.created_at DESC,c.client_id LIMIT 21
 `
 
 type FiscalActiveClientsRow struct {
-	ClientID  string             `json:"client_id"`
-	Scopes    []string           `json:"scopes"`
-	PublicKey []byte             `json:"public_key"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	ClientID         string             `json:"client_id"`
+	Scopes           []string           `json:"scopes"`
+	EstablishmentIds []string           `json:"establishment_ids"`
+	PublicKey        []byte             `json:"public_key"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
 }
 
 func (q *Queries) FiscalActiveClients(ctx context.Context, orgID string) ([]FiscalActiveClientsRow, error) {
@@ -96,6 +97,7 @@ func (q *Queries) FiscalActiveClients(ctx context.Context, orgID string) ([]Fisc
 		if err := rows.Scan(
 			&i.ClientID,
 			&i.Scopes,
+			&i.EstablishmentIds,
 			&i.PublicKey,
 			&i.CreatedAt,
 			&i.ExpiresAt,
@@ -112,7 +114,7 @@ func (q *Queries) FiscalActiveClients(ctx context.Context, orgID string) ([]Fisc
 
 const fiscalClientProof = `-- name: FiscalClientProof :one
 SELECT c.account_id::text AS account_id,c.owner_id::text AS owner_id,c.assignment_id::text AS assignment_id,
- c.scopes,c.public_key,c.created_at,c.expires_at
+ c.scopes,coalesce(c.establishment_ids::text[],'{}')::text[] AS establishment_ids,c.public_key,c.created_at,c.expires_at
 FROM org_fiscal_clients c
 WHERE c.org_id=$1::text::uuid AND c.client_id=$2::text::uuid
  AND c.created_at<=statement_timestamp() AND c.expires_at>statement_timestamp()
@@ -125,13 +127,14 @@ type FiscalClientProofParams struct {
 }
 
 type FiscalClientProofRow struct {
-	AccountID    string             `json:"account_id"`
-	OwnerID      string             `json:"owner_id"`
-	AssignmentID string             `json:"assignment_id"`
-	Scopes       []string           `json:"scopes"`
-	PublicKey    []byte             `json:"public_key"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
+	AccountID        string             `json:"account_id"`
+	OwnerID          string             `json:"owner_id"`
+	AssignmentID     string             `json:"assignment_id"`
+	Scopes           []string           `json:"scopes"`
+	EstablishmentIds []string           `json:"establishment_ids"`
+	PublicKey        []byte             `json:"public_key"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
 }
 
 func (q *Queries) FiscalClientProof(ctx context.Context, arg FiscalClientProofParams) (FiscalClientProofRow, error) {
@@ -142,6 +145,7 @@ func (q *Queries) FiscalClientProof(ctx context.Context, arg FiscalClientProofPa
 		&i.OwnerID,
 		&i.AssignmentID,
 		&i.Scopes,
+		&i.EstablishmentIds,
 		&i.PublicKey,
 		&i.CreatedAt,
 		&i.ExpiresAt,
@@ -190,7 +194,11 @@ const fiscalOperationStatus = `-- name: FiscalOperationStatus :one
 SELECT statement_timestamp()::timestamptz AS checked_at,coalesce(e.action,'')::text AS action,
  coalesce(e.recorded_at,statement_timestamp())::timestamptz AS recorded_at,
  EXISTS(SELECT 1 FROM org_fiscal_requests r WHERE r.org_id=e.org_id AND r.operation_id=e.operation_id
-  AND r.client_id=$1::text::uuid)::boolean AS same_client
+  AND r.client_id=$1::text::uuid)::boolean AS same_client,
+ coalesce((SELECT p.establishment_id::text FROM org_fiscal_entries p WHERE p.org_id=e.org_id AND p.operation_id=coalesce(
+   (SELECT c.entry_id FROM org_fiscal_cash c WHERE c.org_id=e.org_id AND c.operation_id=e.operation_id),
+   (SELECT s.entry_id FROM org_fiscal_schedules s WHERE s.org_id=e.org_id AND s.operation_id=e.operation_id),
+   (SELECT d.sale_id FROM org_fiscal_drafts d WHERE d.org_id=e.org_id AND d.operation_id=e.operation_id),e.operation_id)),'')::text AS establishment_id
 FROM (SELECT) asked LEFT JOIN org_audit_events e
  ON e.org_id=$2::text::uuid AND e.operation_id=$3::text::uuid
 `
@@ -202,10 +210,11 @@ type FiscalOperationStatusParams struct {
 }
 
 type FiscalOperationStatusRow struct {
-	CheckedAt  pgtype.Timestamptz `json:"checked_at"`
-	Action     string             `json:"action"`
-	RecordedAt pgtype.Timestamptz `json:"recorded_at"`
-	SameClient bool               `json:"same_client"`
+	CheckedAt       pgtype.Timestamptz `json:"checked_at"`
+	Action          string             `json:"action"`
+	RecordedAt      pgtype.Timestamptz `json:"recorded_at"`
+	SameClient      bool               `json:"same_client"`
+	EstablishmentID string             `json:"establishment_id"`
 }
 
 // The caller holds the organization lock, so a write in progress has either
@@ -218,6 +227,7 @@ func (q *Queries) FiscalOperationStatus(ctx context.Context, arg FiscalOperation
 		&i.Action,
 		&i.RecordedAt,
 		&i.SameClient,
+		&i.EstablishmentID,
 	)
 	return i, err
 }
@@ -271,21 +281,22 @@ func (q *Queries) FiscalReplayLimited(ctx context.Context, arg FiscalReplayLimit
 }
 
 const grantFiscalClient = `-- name: GrantFiscalClient :exec
-INSERT INTO org_fiscal_clients(org_id,client_id,owner_id,assignment_id,account_id,public_key,scopes,created_at,expires_at)
+INSERT INTO org_fiscal_clients(org_id,client_id,owner_id,assignment_id,account_id,public_key,scopes,establishment_ids,created_at,expires_at)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,
  $4::text::uuid,$5::text::uuid,$6,$7,
- statement_timestamp(),statement_timestamp()+$8::integer*interval '24 hours')
+ NULLIF($8::text[],'{}')::uuid[],statement_timestamp(),statement_timestamp()+$9::integer*interval '24 hours')
 `
 
 type GrantFiscalClientParams struct {
-	OrgID        string   `json:"org_id"`
-	ClientID     string   `json:"client_id"`
-	OwnerID      string   `json:"owner_id"`
-	AssignmentID string   `json:"assignment_id"`
-	AccountID    string   `json:"account_id"`
-	PublicKey    []byte   `json:"public_key"`
-	Scopes       []string `json:"scopes"`
-	Days         int32    `json:"days"`
+	OrgID            string   `json:"org_id"`
+	ClientID         string   `json:"client_id"`
+	OwnerID          string   `json:"owner_id"`
+	AssignmentID     string   `json:"assignment_id"`
+	AccountID        string   `json:"account_id"`
+	PublicKey        []byte   `json:"public_key"`
+	Scopes           []string `json:"scopes"`
+	EstablishmentIds []string `json:"establishment_ids"`
+	Days             int32    `json:"days"`
 }
 
 func (q *Queries) GrantFiscalClient(ctx context.Context, arg GrantFiscalClientParams) error {
@@ -297,6 +308,7 @@ func (q *Queries) GrantFiscalClient(ctx context.Context, arg GrantFiscalClientPa
 		arg.AccountID,
 		arg.PublicKey,
 		arg.Scopes,
+		arg.EstablishmentIds,
 		arg.Days,
 	)
 	return err

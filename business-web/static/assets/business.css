@@ -697,6 +697,9 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 }
 
 /* Fiscal cash flows and outstanding positions share the existing company controls. */
+#fiscal-sites .field-grid { gap:1rem; margin-block:1rem .5rem; }
+#fiscal-site-default .inline-form { align-items:end; }
+#fiscal-site-home { max-width:100%; }
 #fiscal-cash { margin-bottom:1.5rem; }
 #fiscal-cash > summary { font-weight:700; cursor:pointer; padding-block:.85rem; }
 #fiscal-cash .record-fields { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
@@ -799,8 +802,8 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 #fiscal-clients-activity p:last-child { margin-bottom:0; }
 #fiscal-clients-create h3, #fiscal-clients-list code { overflow-wrap:anywhere; }
 #fiscal-clients-list code { display:block; margin-block:.35rem 1rem; font-size:.9375rem; }
-#fiscal-clients-scopes { border:1px solid var(--portal-line); min-inline-size:0; margin:0 0 1.25rem; padding:1rem; }
-#fiscal-clients-scopes legend { font-weight:700; }
+#fiscal-clients-scopes, #fiscal-clients-sites { border:1px solid var(--portal-line); min-inline-size:0; margin:0 0 1.25rem; padding:1rem; }
+#fiscal-clients-scopes legend, #fiscal-clients-sites legend { font-weight:700; }
 #fiscal-clients-list input { font-variant-numeric:tabular-nums; }
 
 /* Printable rehearsal of the synthetic fiscal previews (B-BR-FIS-180 to 185).

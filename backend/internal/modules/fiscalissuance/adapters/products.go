@@ -10,6 +10,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/ledger"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/product"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/jackc/pgx/v5"
 )
@@ -18,14 +19,14 @@ import (
 // independent of the balance and does not acquire a posting date or change
 // the valuation. Revisions survive depletion and subsequent restocking.
 func productTx(ctx context.Context, q *db.Queries, org, sku string) (app.Product, error) {
-	stock, err := q.FiscalBalance(ctx, db.FiscalBalanceParams{OrgID: org, Sku: sku})
+	unit, err := q.FiscalItemUnit(ctx, db.FiscalItemUnitParams{OrgID: org, Sku: sku})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return app.Product{}, app.ErrMissing
 	}
 	if err != nil {
 		return app.Product{}, err
 	}
-	v := app.Product{SKU: sku, Unit: stock.Unit, Status: "MISSING", Issuance: "BLOCKED"}
+	v := app.Product{SKU: sku, Unit: unit, Status: "MISSING", Issuance: "BLOCKED"}
 	row, err := q.FiscalProductLatest(ctx, db.FiscalProductLatestParams{OrgID: org, Sku: sku})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return v, nil
@@ -104,7 +105,7 @@ func (s Store) SaveProduct(ctx context.Context, p app.Principal, id string, in a
 		return false, app.ErrInvalid
 	}
 	org := p.Scope.OrgID().String()
-	return s.change(ctx, p, id, productAction, in, func(q *db.Queries, _ pgx.Tx) error {
+	return s.change(ctx, p, id, productAction, in, func(q *db.Queries, _ pgx.Tx, _ site.Directory) error {
 		v, err := productTx(ctx, q, org, in.SKU)
 		if err != nil {
 			return err

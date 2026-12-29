@@ -49,6 +49,7 @@ WITH adjusted AS (
  CROSS JOIN LATERAL (SELECT a.corrects_id IS NOT NULL AND COALESCE(p.cumulative[cardinality(p.cumulative)]<>a.acquired_value
    OR (CASE WHEN e.kind IN ('SALE','SERVICE','OPENING_RECEIVABLE') THEN 1 ELSE -1 END)*COALESCE(c.amount,0)>a.acquired_value,false) AS superseded) v
  WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.recorded_at<=sqlc.arg(as_of)::timestamptz
+ AND (sqlc.arg(every)::boolean OR e.establishment_id=sqlc.arg(establishment_id)::text::uuid)
  AND e.kind IN ('SALE','SERVICE','PURCHASE','EXPENSE','OPENING_RECEIVABLE','OPENING_PAYABLE')
  AND CASE WHEN sqlc.arg(undated)::boolean THEN e.operation_id>sqlc.arg(after_id)::text::uuid
      AND (r.operation_id IS NOT NULL OR v.superseded OR COALESCE(cardinality(p.due_dates),0)=0)

@@ -13,13 +13,14 @@ import (
 
 const fiscalBalance = `-- name: FiscalBalance :one
 SELECT unit,sequence_no,quantity_after,value_after FROM org_fiscal_entries
-WHERE org_id=$1::text::uuid AND sku=$2
+WHERE org_id=$1::text::uuid AND establishment_id=$2::text::uuid AND sku=$3
 ORDER BY sequence_no DESC LIMIT 1
 `
 
 type FiscalBalanceParams struct {
-	OrgID string `json:"org_id"`
-	Sku   string `json:"sku"`
+	OrgID           string `json:"org_id"`
+	EstablishmentID string `json:"establishment_id"`
+	Sku             string `json:"sku"`
 }
 
 type FiscalBalanceRow struct {
@@ -31,7 +32,7 @@ type FiscalBalanceRow struct {
 
 // A mutation holds the exclusive organization root lock through commit.
 func (q *Queries) FiscalBalance(ctx context.Context, arg FiscalBalanceParams) (FiscalBalanceRow, error) {
-	row := q.db.QueryRow(ctx, fiscalBalance, arg.OrgID, arg.Sku)
+	row := q.db.QueryRow(ctx, fiscalBalance, arg.OrgID, arg.EstablishmentID, arg.Sku)
 	var i FiscalBalanceRow
 	err := row.Scan(
 		&i.Unit,
@@ -45,13 +46,15 @@ func (q *Queries) FiscalBalance(ctx context.Context, arg FiscalBalanceParams) (F
 const fiscalCounted = `-- name: FiscalCounted :one
 SELECT COALESCE(to_char(max(e.reporting_day),'YYYY-MM-DD'),'')::text AS latest,COALESCE(max(e.sequence_no),0)::bigint AS sequence_no
 FROM org_fiscal_entries e
-WHERE e.org_id=$1::text::uuid AND e.sku=$2 AND e.kind IN ('COUNT','OPENING')
+WHERE e.org_id=$1::text::uuid AND e.establishment_id=$2::text::uuid AND e.sku=$3
+ AND e.kind IN ('COUNT','OPENING')
  AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.kind='REVERSAL')
 `
 
 type FiscalCountedParams struct {
-	OrgID string `json:"org_id"`
-	Sku   string `json:"sku"`
+	OrgID           string `json:"org_id"`
+	EstablishmentID string `json:"establishment_id"`
+	Sku             string `json:"sku"`
 }
 
 type FiscalCountedRow struct {
@@ -60,12 +63,23 @@ type FiscalCountedRow struct {
 }
 
 // B-BR-FIS-145. An active count or opening already holds every earlier fact
-// of the item. An undone one no longer does.
+// of the item in its establishment. An undone one no longer does.
 func (q *Queries) FiscalCounted(ctx context.Context, arg FiscalCountedParams) (FiscalCountedRow, error) {
-	row := q.db.QueryRow(ctx, fiscalCounted, arg.OrgID, arg.Sku)
+	row := q.db.QueryRow(ctx, fiscalCounted, arg.OrgID, arg.EstablishmentID, arg.Sku)
 	var i FiscalCountedRow
 	err := row.Scan(&i.Latest, &i.SequenceNo)
 	return i, err
+}
+
+const fiscalDefaultEstablishment = `-- name: FiscalDefaultEstablishment :one
+SELECT establishment_id::text AS establishment_id FROM org_fiscal_default_establishments WHERE org_id=$1::text::uuid
+`
+
+func (q *Queries) FiscalDefaultEstablishment(ctx context.Context, orgID string) (string, error) {
+	row := q.db.QueryRow(ctx, fiscalDefaultEstablishment, orgID)
+	var establishment_id string
+	err := row.Scan(&establishment_id)
+	return establishment_id, err
 }
 
 const fiscalDraft = `-- name: FiscalDraft :exec
@@ -130,21 +144,41 @@ func (q *Queries) FiscalDraftCurrent(ctx context.Context, arg FiscalDraftCurrent
 	return i, err
 }
 
+const fiscalDraftEstablishment = `-- name: FiscalDraftEstablishment :one
+SELECT e.establishment_id::text AS establishment_id FROM org_fiscal_drafts d
+JOIN org_fiscal_entries e ON e.org_id=d.org_id AND e.operation_id=d.sale_id
+WHERE d.org_id=$1::text::uuid AND d.operation_id=$2::text::uuid
+`
+
+type FiscalDraftEstablishmentParams struct {
+	OrgID   string `json:"org_id"`
+	DraftID string `json:"draft_id"`
+}
+
+func (q *Queries) FiscalDraftEstablishment(ctx context.Context, arg FiscalDraftEstablishmentParams) (string, error) {
+	row := q.db.QueryRow(ctx, fiscalDraftEstablishment, arg.OrgID, arg.DraftID)
+	var establishment_id string
+	err := row.Scan(&establishment_id)
+	return establishment_id, err
+}
+
 const fiscalDrafts = `-- name: FiscalDrafts :many
 SELECT d.operation_id::text AS operation_id,d.sale_id::text AS sale_id,d.model,d.recorded_at
 FROM org_fiscal_drafts d WHERE d.org_id=$1::text::uuid
- AND (d.recorded_at,d.operation_id)<($2::timestamptz,$3::text::uuid)
+ AND EXISTS (SELECT 1 FROM org_fiscal_entries s WHERE s.org_id=d.org_id AND s.operation_id=d.sale_id AND s.establishment_id=$2::text::uuid)
+ AND (d.recorded_at,d.operation_id)<($3::timestamptz,$4::text::uuid)
  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id
-  AND c.recorded_at<=$4::timestamptz)
- AND NOT EXISTS (SELECT 1 FROM org_fiscal_drafts n WHERE n.org_id=d.org_id AND n.replaces_id=d.operation_id AND n.recorded_at<=$4::timestamptz)
+  AND c.recorded_at<=$5::timestamptz)
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_drafts n WHERE n.org_id=d.org_id AND n.replaces_id=d.operation_id AND n.recorded_at<=$5::timestamptz)
 ORDER BY d.recorded_at DESC,d.operation_id DESC LIMIT 101
 `
 
 type FiscalDraftsParams struct {
-	OrgID    string             `json:"org_id"`
-	BeforeAt pgtype.Timestamptz `json:"before_at"`
-	BeforeID string             `json:"before_id"`
-	AsOf     pgtype.Timestamptz `json:"as_of"`
+	OrgID           string             `json:"org_id"`
+	EstablishmentID string             `json:"establishment_id"`
+	BeforeAt        pgtype.Timestamptz `json:"before_at"`
+	BeforeID        string             `json:"before_id"`
+	AsOf            pgtype.Timestamptz `json:"as_of"`
 }
 
 type FiscalDraftsRow struct {
@@ -157,6 +191,7 @@ type FiscalDraftsRow struct {
 func (q *Queries) FiscalDrafts(ctx context.Context, arg FiscalDraftsParams) ([]FiscalDraftsRow, error) {
 	rows, err := q.db.Query(ctx, fiscalDrafts,
 		arg.OrgID,
+		arg.EstablishmentID,
 		arg.BeforeAt,
 		arg.BeforeID,
 		arg.AsOf,
@@ -184,17 +219,60 @@ func (q *Queries) FiscalDrafts(ctx context.Context, arg FiscalDraftsParams) ([]F
 	return items, nil
 }
 
+const fiscalItemInUse = `-- name: FiscalItemInUse :one
+SELECT EXISTS(SELECT 1 FROM org_fiscal_entries e
+ WHERE e.org_id=$1::text::uuid AND e.establishment_id=$2::text::uuid AND e.sku=$3 AND e.kind<>'REVERSAL'
+ AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.kind='REVERSAL')) AS in_use
+`
+
+type FiscalItemInUseParams struct {
+	OrgID           string `json:"org_id"`
+	EstablishmentID string `json:"establishment_id"`
+	Sku             string `json:"sku"`
+}
+
+// An opening comes before every live movement of the item in its place.
+func (q *Queries) FiscalItemInUse(ctx context.Context, arg FiscalItemInUseParams) (bool, error) {
+	row := q.db.QueryRow(ctx, fiscalItemInUse, arg.OrgID, arg.EstablishmentID, arg.Sku)
+	var in_use bool
+	err := row.Scan(&in_use)
+	return in_use, err
+}
+
+const fiscalItemUnit = `-- name: FiscalItemUnit :one
+SELECT u.unit::text AS unit FROM unnest(ARRAY['KG','L','M','UN']) AS u(unit)
+CROSS JOIN LATERAL (SELECT e.recorded_at FROM org_fiscal_entries e WHERE e.org_id=$1::text::uuid
+ AND e.sku=$2 AND e.unit=u.unit ORDER BY e.recorded_at DESC LIMIT 1) last
+ORDER BY last.recorded_at DESC LIMIT 1
+`
+
+type FiscalItemUnitParams struct {
+	OrgID string `json:"org_id"`
+	Sku   string `json:"sku"`
+}
+
+// The unit of an item in the whole company, whichever place holds it. Two
+// commands never share an instant, so the latest movement decides.
+func (q *Queries) FiscalItemUnit(ctx context.Context, arg FiscalItemUnitParams) (string, error) {
+	row := q.db.QueryRow(ctx, fiscalItemUnit, arg.OrgID, arg.Sku)
+	var unit string
+	err := row.Scan(&unit)
+	return unit, err
+}
+
 const fiscalItems = `-- name: FiscalItems :many
 SELECT DISTINCT ON (sku) sku,unit,sequence_no,quantity_after,value_after FROM org_fiscal_entries
-WHERE org_id=$1::text::uuid AND sku<>'' AND sku>$2::text
- AND recorded_at<=$3::timestamptz
+WHERE org_id=$1::text::uuid AND establishment_id=$2::text::uuid
+ AND sku<>'' AND sku>$3::text
+ AND recorded_at<=$4::timestamptz
 ORDER BY sku,sequence_no DESC LIMIT 101
 `
 
 type FiscalItemsParams struct {
-	OrgID    string             `json:"org_id"`
-	AfterSku string             `json:"after_sku"`
-	AsOf     pgtype.Timestamptz `json:"as_of"`
+	OrgID           string             `json:"org_id"`
+	EstablishmentID string             `json:"establishment_id"`
+	AfterSku        string             `json:"after_sku"`
+	AsOf            pgtype.Timestamptz `json:"as_of"`
 }
 
 type FiscalItemsRow struct {
@@ -206,7 +284,12 @@ type FiscalItemsRow struct {
 }
 
 func (q *Queries) FiscalItems(ctx context.Context, arg FiscalItemsParams) ([]FiscalItemsRow, error) {
-	rows, err := q.db.Query(ctx, fiscalItems, arg.OrgID, arg.AfterSku, arg.AsOf)
+	rows, err := q.db.Query(ctx, fiscalItems,
+		arg.OrgID,
+		arg.EstablishmentID,
+		arg.AfterSku,
+		arg.AsOf,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -233,25 +316,27 @@ func (q *Queries) FiscalItems(ctx context.Context, arg FiscalItemsParams) ([]Fis
 
 const fiscalLatestDay = `-- name: FiscalLatestDay :one
 SELECT COALESCE(to_char(max(e.reporting_day),'YYYY-MM-DD'),'')::text AS latest FROM org_fiscal_entries e
-WHERE e.org_id=$1::text::uuid AND e.sku=$2 AND e.kind<>'REVERSAL'
+WHERE e.org_id=$1::text::uuid AND e.establishment_id=$2::text::uuid AND e.sku=$3 AND e.kind<>'REVERSAL'
  AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.kind='REVERSAL')
 `
 
 type FiscalLatestDayParams struct {
-	OrgID string `json:"org_id"`
-	Sku   string `json:"sku"`
+	OrgID           string `json:"org_id"`
+	EstablishmentID string `json:"establishment_id"`
+	Sku             string `json:"sku"`
 }
 
 // B-BR-FIS-145. An undone movement and its reversal cancel out exactly.
 func (q *Queries) FiscalLatestDay(ctx context.Context, arg FiscalLatestDayParams) (string, error) {
-	row := q.db.QueryRow(ctx, fiscalLatestDay, arg.OrgID, arg.Sku)
+	row := q.db.QueryRow(ctx, fiscalLatestDay, arg.OrgID, arg.EstablishmentID, arg.Sku)
 	var latest string
 	err := row.Scan(&latest)
 	return latest, err
 }
 
 const fiscalOriginal = `-- name: FiscalOriginal :one
-SELECT e.sku,e.unit,e.sequence_no,e.kind,to_char(e.reporting_day,'YYYY-MM-DD')::text AS reporting_day,e.quantity_before,e.value_before,e.quantity_after,e.value_after,
+SELECT e.establishment_id::text AS establishment_id,COALESCE(e.transfer_id::text,'')::text AS transfer_id,
+ e.sku,e.unit,e.sequence_no,e.kind,to_char(e.reporting_day,'YYYY-MM-DD')::text AS reporting_day,e.quantity_before,e.value_before,e.quantity_after,e.value_after,
  e.revenue,e.cost,e.expense,e.adjustment,e.opening,COALESCE(e.corrects_id::text,'')::text AS corrects_id,
  COALESCE(e.acquired_quantity,0)::bigint AS acquired_quantity,COALESCE(e.acquired_value,0)::bigint AS acquired_value,
  COALESCE((SELECT a.acquired_quantity FROM org_fiscal_entries a WHERE a.org_id=e.org_id
@@ -270,6 +355,8 @@ type FiscalOriginalParams struct {
 }
 
 type FiscalOriginalRow struct {
+	EstablishmentID   string `json:"establishment_id"`
+	TransferID        string `json:"transfer_id"`
 	Sku               string `json:"sku"`
 	Unit              string `json:"unit"`
 	SequenceNo        int64  `json:"sequence_no"`
@@ -298,6 +385,8 @@ func (q *Queries) FiscalOriginal(ctx context.Context, arg FiscalOriginalParams) 
 	row := q.db.QueryRow(ctx, fiscalOriginal, arg.OrgID, arg.ID)
 	var i FiscalOriginalRow
 	err := row.Scan(
+		&i.EstablishmentID,
+		&i.TransferID,
 		&i.Sku,
 		&i.Unit,
 		&i.SequenceNo,
@@ -326,14 +415,15 @@ func (q *Queries) FiscalOriginal(ctx context.Context, arg FiscalOriginalParams) 
 const fiscalPost = `-- name: FiscalPost :exec
 INSERT INTO org_fiscal_entries(org_id,operation_id,actor_membership_id,sku,unit,sequence_no,kind,original_id,
  quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at,reporting_day,reporting_zone,expense_category,
- corrects_id,acquired_quantity,acquired_value,opening,occurred_on)
+ corrects_id,acquired_quantity,acquired_value,opening,occurred_on,establishment_id,transfer_id)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,
  $4,$5,$6,$7,NULLIF($8::text,'')::uuid,
  $9,$10,$11,$12,
  $13,$14,$15,$16,$17,$18::text::date,$19,$20,
  NULLIF($21::text,'')::uuid,
  CASE WHEN $21::text<>'' THEN $22::bigint END,
- CASE WHEN $21::text<>'' THEN $23::bigint END,$24::bigint,NULLIF($25::text,'')::date)
+ CASE WHEN $21::text<>'' THEN $23::bigint END,$24::bigint,NULLIF($25::text,'')::date,
+ $26::text::uuid,NULLIF($27::text,'')::uuid)
 `
 
 type FiscalPostParams struct {
@@ -362,6 +452,8 @@ type FiscalPostParams struct {
 	AcquiredValue    int64              `json:"acquired_value"`
 	Opening          int64              `json:"opening"`
 	OccurredOn       string             `json:"occurred_on"`
+	EstablishmentID  string             `json:"establishment_id"`
+	TransferID       string             `json:"transfer_id"`
 }
 
 func (q *Queries) FiscalPost(ctx context.Context, arg FiscalPostParams) error {
@@ -391,12 +483,14 @@ func (q *Queries) FiscalPost(ctx context.Context, arg FiscalPostParams) error {
 		arg.AcquiredValue,
 		arg.Opening,
 		arg.OccurredOn,
+		arg.EstablishmentID,
+		arg.TransferID,
 	)
 	return err
 }
 
 const fiscalRecent = `-- name: FiscalRecent :many
-SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,e.expense_category,COALESCE(e.original_id::text,'')::text AS original_id,
+SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,e.expense_category,COALESCE(e.original_id::text,'')::text AS original_id,COALESCE(e.transfer_id::text,'')::text AS transfer_id,
  e.quantity_before,e.value_before,e.quantity_after,e.value_after,e.revenue,e.cost,e.expense,e.adjustment,e.opening,e.recorded_at,COALESCE(to_char(e.occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,
  EXISTS(SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=e.org_id AND c.original_id=e.operation_id
    AND c.recorded_at<=$1::timestamptz) AS corrected,
@@ -409,18 +503,19 @@ FROM org_fiscal_entries e
 LEFT JOIN LATERAL (SELECT x.operation_id,x.acquired_quantity,x.acquired_value FROM org_fiscal_entries x
   WHERE x.org_id=e.org_id AND x.corrects_id=e.operation_id AND x.recorded_at<=$1::timestamptz
   ORDER BY x.sequence_no DESC LIMIT 1) a ON e.kind='PURCHASE'
-WHERE e.org_id=$2::text::uuid AND e.kind<>'OPENING_CASH'
+WHERE e.org_id=$2::text::uuid AND e.establishment_id=$3::text::uuid AND e.kind<>'OPENING_CASH'
  AND NOT (e.kind='REVERSAL' AND e.opening<0 AND EXISTS(SELECT 1 FROM org_fiscal_entries o
   WHERE o.org_id=e.org_id AND o.operation_id=e.original_id AND o.kind='OPENING_CASH')) AND e.recorded_at<=$1::timestamptz
- AND (e.recorded_at,e.operation_id)<($3::timestamptz,$4::text::uuid)
+ AND (e.recorded_at,e.operation_id)<($4::timestamptz,$5::text::uuid)
 ORDER BY e.recorded_at DESC,e.operation_id DESC LIMIT 101
 `
 
 type FiscalRecentParams struct {
-	AsOf     pgtype.Timestamptz `json:"as_of"`
-	OrgID    string             `json:"org_id"`
-	BeforeAt pgtype.Timestamptz `json:"before_at"`
-	BeforeID string             `json:"before_id"`
+	AsOf            pgtype.Timestamptz `json:"as_of"`
+	OrgID           string             `json:"org_id"`
+	EstablishmentID string             `json:"establishment_id"`
+	BeforeAt        pgtype.Timestamptz `json:"before_at"`
+	BeforeID        string             `json:"before_id"`
 }
 
 type FiscalRecentRow struct {
@@ -430,6 +525,7 @@ type FiscalRecentRow struct {
 	Kind             string             `json:"kind"`
 	ExpenseCategory  string             `json:"expense_category"`
 	OriginalID       string             `json:"original_id"`
+	TransferID       string             `json:"transfer_id"`
 	QuantityBefore   int64              `json:"quantity_before"`
 	ValueBefore      int64              `json:"value_before"`
 	QuantityAfter    int64              `json:"quantity_after"`
@@ -456,6 +552,7 @@ func (q *Queries) FiscalRecent(ctx context.Context, arg FiscalRecentParams) ([]F
 	rows, err := q.db.Query(ctx, fiscalRecent,
 		arg.AsOf,
 		arg.OrgID,
+		arg.EstablishmentID,
 		arg.BeforeAt,
 		arg.BeforeID,
 	)
@@ -473,6 +570,7 @@ func (q *Queries) FiscalRecent(ctx context.Context, arg FiscalRecentParams) ([]F
 			&i.Kind,
 			&i.ExpenseCategory,
 			&i.OriginalID,
+			&i.TransferID,
 			&i.QuantityBefore,
 			&i.ValueBefore,
 			&i.QuantityAfter,
@@ -503,14 +601,14 @@ func (q *Queries) FiscalRecent(ctx context.Context, arg FiscalRecentParams) ([]F
 
 const fiscalReport = `-- name: FiscalReport :one
 WITH bounds AS (
- SELECT $1::text::uuid AS org_id, $2::date AS since,
-  ($2::date + INTERVAL '1 month')::date AS until_at
+ SELECT $3::text::uuid AS org_id, $4::date AS since,
+  ($4::date + INTERVAL '1 month')::date AS until_at
 ), totals AS (
  SELECT COUNT(*) AS entries,COUNT(*) FILTER(WHERE e.kind IN ('SALE','SERVICE')) AS sales,
   COALESCE(sum(e.revenue),0) AS revenue,COALESCE(sum(e.cost),0) AS cost,
   COALESCE(sum(e.expense),0) AS expense,COALESCE(sum(e.adjustment),0) AS adjustment
  FROM org_fiscal_entries e JOIN bounds b ON b.org_id=e.org_id
- WHERE e.reporting_day>=b.since AND e.reporting_day<b.until_at
+ WHERE e.reporting_day>=b.since AND e.reporting_day<b.until_at AND ($1::boolean OR e.establishment_id=$2::text::uuid)
 ), buckets AS (
  -- Gate the second scan on the opt-in flag. Read amounts and original
  -- classifications in the same statement snapshot as the result.
@@ -520,13 +618,16 @@ WITH bounds AS (
    sum(greatest(e.expense,0)) AS charges, sum(greatest(-e.expense,0)) AS reversed
  FROM org_fiscal_entries e JOIN bounds b ON b.org_id=e.org_id
  LEFT JOIN org_fiscal_entries src ON e.kind='REVERSAL' AND src.org_id=e.org_id AND src.operation_id=e.original_id
- WHERE $3::boolean AND e.reporting_day>=b.since AND e.reporting_day<b.until_at
+ WHERE $5::boolean AND ($1::boolean OR e.establishment_id=$2::text::uuid)
+   AND e.reporting_day>=b.since AND e.reporting_day<b.until_at
    AND e.kind IN ('EXPENSE','WITHDRAWAL','REVERSAL') AND COALESCE(src.kind,e.kind) IN ('EXPENSE','WITHDRAWAL')
  GROUP BY 1
 )
 SELECT t.entries,t.sales,t.revenue::text AS revenue,t.cost::text AS cost,t.expense::text AS expense,t.adjustment::text AS adjustment,
  (t.revenue-t.cost-t.expense+t.adjustment)::text AS result,
  (SELECT count(*) FROM org_fiscal_drafts d WHERE d.org_id=b.org_id AND d.reporting_day>=b.since AND d.reporting_day<b.until_at
+  AND ($1::boolean OR EXISTS (SELECT 1 FROM org_fiscal_entries s WHERE s.org_id=d.org_id AND s.operation_id=d.sale_id
+   AND s.establishment_id=$2::text::uuid))
   AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id)
   AND NOT EXISTS (SELECT 1 FROM org_fiscal_drafts n WHERE n.org_id=d.org_id AND n.replaces_id=d.operation_id))::bigint AS open_drafts,
  (SELECT COALESCE(json_agg(json_build_object(
@@ -537,6 +638,8 @@ FROM bounds b CROSS JOIN totals t
 `
 
 type FiscalReportParams struct {
+	Every           bool        `json:"every"`
+	EstablishmentID string      `json:"establishment_id"`
 	OrgID           string      `json:"org_id"`
 	MonthStart      pgtype.Date `json:"month_start"`
 	IncludeExpenses bool        `json:"include_expenses"`
@@ -557,7 +660,13 @@ type FiscalReportRow struct {
 // Half-open local calendar boundaries. SUM(bigint) is numeric. Preserve
 // exact totals as decimal strings all the way to the browser.
 func (q *Queries) FiscalReport(ctx context.Context, arg FiscalReportParams) (FiscalReportRow, error) {
-	row := q.db.QueryRow(ctx, fiscalReport, arg.OrgID, arg.MonthStart, arg.IncludeExpenses)
+	row := q.db.QueryRow(ctx, fiscalReport,
+		arg.Every,
+		arg.EstablishmentID,
+		arg.OrgID,
+		arg.MonthStart,
+		arg.IncludeExpenses,
+	)
 	var i FiscalReportRow
 	err := row.Scan(
 		&i.Entries,
@@ -610,23 +719,116 @@ func (q *Queries) FiscalReviewService(ctx context.Context, arg FiscalReviewServi
 	return i, err
 }
 
+const fiscalSetDefaultEstablishment = `-- name: FiscalSetDefaultEstablishment :exec
+INSERT INTO org_fiscal_default_establishments(org_id,establishment_id,operation_id,actor_membership_id)
+VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,$4::text::uuid)
+`
+
+type FiscalSetDefaultEstablishmentParams struct {
+	OrgID           string `json:"org_id"`
+	EstablishmentID string `json:"establishment_id"`
+	OperationID     string `json:"operation_id"`
+	Member          string `json:"member"`
+}
+
+func (q *Queries) FiscalSetDefaultEstablishment(ctx context.Context, arg FiscalSetDefaultEstablishmentParams) error {
+	_, err := q.db.Exec(ctx, fiscalSetDefaultEstablishment,
+		arg.OrgID,
+		arg.EstablishmentID,
+		arg.OperationID,
+		arg.Member,
+	)
+	return err
+}
+
+const fiscalTransferSides = `-- name: FiscalTransferSides :many
+SELECT operation_id::text AS operation_id,establishment_id::text AS establishment_id FROM org_fiscal_entries
+WHERE org_id=$1::text::uuid AND transfer_id=$2::text::uuid
+ORDER BY quantity_after-quantity_before LIMIT 3
+`
+
+type FiscalTransferSidesParams struct {
+	OrgID      string `json:"org_id"`
+	TransferID string `json:"transfer_id"`
+}
+
+type FiscalTransferSidesRow struct {
+	OperationID     string `json:"operation_id"`
+	EstablishmentID string `json:"establishment_id"`
+}
+
+// Both sides of one transfer, origin first (B-BR-FIS-206).
+func (q *Queries) FiscalTransferSides(ctx context.Context, arg FiscalTransferSidesParams) ([]FiscalTransferSidesRow, error) {
+	rows, err := q.db.Query(ctx, fiscalTransferSides, arg.OrgID, arg.TransferID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FiscalTransferSidesRow
+	for rows.Next() {
+		var i FiscalTransferSidesRow
+		if err := rows.Scan(&i.OperationID, &i.EstablishmentID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const fiscalUnitInUse = `-- name: FiscalUnitInUse :one
 SELECT EXISTS(SELECT 1 FROM org_fiscal_entries e
  WHERE e.org_id=$1::text::uuid AND e.sku=$2 AND e.kind<>'REVERSAL'
- AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.kind='REVERSAL')) AS in_use
+ AND e.unit=ANY(array_remove(ARRAY['KG','L','M','UN'],$3::text))
+ AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.kind='REVERSAL')) AS other_unit
 `
 
 type FiscalUnitInUseParams struct {
 	OrgID string `json:"org_id"`
 	Sku   string `json:"sku"`
+	Unit  string `json:"unit"`
 }
 
 // A return is a real event in the old unit, so only full reversals free it.
+// An item has one unit in the whole company (B-BR-FIS-203).
 func (q *Queries) FiscalUnitInUse(ctx context.Context, arg FiscalUnitInUseParams) (bool, error) {
-	row := q.db.QueryRow(ctx, fiscalUnitInUse, arg.OrgID, arg.Sku)
-	var in_use bool
-	err := row.Scan(&in_use)
-	return in_use, err
+	row := q.db.QueryRow(ctx, fiscalUnitInUse, arg.OrgID, arg.Sku, arg.Unit)
+	var other_unit bool
+	err := row.Scan(&other_unit)
+	return other_unit, err
+}
+
+const fiscalUsedEstablishments = `-- name: FiscalUsedEstablishments :many
+SELECT p.id::text AS id FROM unnest($1::text[]::uuid[]) AS p(id)
+WHERE EXISTS(SELECT 1 FROM org_fiscal_entries e WHERE e.org_id=$2::text::uuid AND e.establishment_id=p.id)
+`
+
+type FiscalUsedEstablishmentsParams struct {
+	Ids   []string `json:"ids"`
+	OrgID string   `json:"org_id"`
+}
+
+// Which of these withdrawn establishments still have postings.
+func (q *Queries) FiscalUsedEstablishments(ctx context.Context, arg FiscalUsedEstablishmentsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, fiscalUsedEstablishments, arg.Ids, arg.OrgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const fiscalWatermark = `-- name: FiscalWatermark :one

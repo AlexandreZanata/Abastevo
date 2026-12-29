@@ -17,7 +17,8 @@ import (
 const reconcilePath = "cash/reconcile"
 
 type statementCompare struct {
-	Lines []app.StatementLine `json:"lines"`
+	Lines           []app.StatementLine `json:"lines"`
+	EstablishmentID string              `json:"establishment_id,omitempty"`
 }
 type statementReconcile struct {
 	orgapi.Command
@@ -31,7 +32,7 @@ func (statementReconcile) MaxRequestBytes() int64    { return client.MaxBody }
 func (s *statementCompare) UnmarshalJSON(raw []byte) error {
 	type plain statementCompare
 	var parsed plain
-	if len(raw) > client.MaxBody || httpapi.DecodeJSON(raw, &parsed) != nil || !statementFields(raw, parsed.Lines, false) {
+	if len(raw) > client.MaxBody || httpapi.DecodeJSON(raw, &parsed) != nil || !statementFields(raw, parsed.Lines, false, placed(parsed.EstablishmentID)...) {
 		return orgapi.Malformed
 	}
 	*s = statementCompare(parsed)
@@ -48,11 +49,11 @@ func (s *statementReconcile) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-func statementFields(raw []byte, lines []app.StatementLine, confirm bool) bool {
+func statementFields(raw []byte, lines []app.StatementLine, confirm bool, extra ...string) bool {
 	if !app.ValidStatement(lines, confirm) {
 		return false
 	}
-	fields := []string{"lines"}
+	fields := append([]string{"lines"}, extra...)
 	row := []string{"reference", "direction", "amount_centavos"}
 	if confirm {
 		fields = append(fields, "schema_version", "operation_id")
@@ -74,7 +75,7 @@ func statementFields(raw []byte, lines []app.StatementLine, confirm bool) bool {
 
 func registerStatement(router chi.Router, service app.StatementWorkspace, gateway orgapi.Gateway, auth access.Authorization) error {
 	if err := register(router, "cash/compare", gateway, auth, app.CashPolicy(false), func(ctx context.Context, p app.Principal, in statementCompare) (any, error) {
-		return service.CompareStatement(ctx, p, in.Lines)
+		return service.CompareStatement(ctx, p, in.EstablishmentID, in.Lines)
 	}); err != nil {
 		return err
 	}

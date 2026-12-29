@@ -31,6 +31,9 @@ func (s Store) PreviewGoods(ctx context.Context, p app.Principal, in app.GoodsPr
 		if err != nil {
 			return err
 		}
+		if err = s.issuedBy(ctx, tx, p, in.DraftID, in.EstablishmentID); err != nil {
+			return err
+		}
 		v, at, err := goodsDraftTx(ctx, db.New(tx), p.Scope.OrgID().String(), in.DraftID)
 		if err != nil {
 			return err

@@ -60,12 +60,12 @@ func TestFiscalMachineRouteInventory(t *testing.T) {
 			count++
 		}
 	}
-	if count != 24 {
-		t.Fatalf("expected twenty-four private Fiscal operations, got %d", count)
+	if count != 26 {
+		t.Fatalf("expected twenty-six private Fiscal operations, got %d", count)
 	}
-	for _, path := range []string{"cash/compare", "cash/reconcile"} {
+	for _, path := range []string{"cash/compare", "cash/reconcile", "establishments/read", "establishments/default"} {
 		if grants.RequiredScope(path) != "" {
-			t.Fatal("private statement review mapped to a machine scope", path)
+			t.Fatal("private operation mapped to a machine scope", path)
 		}
 	}
 }

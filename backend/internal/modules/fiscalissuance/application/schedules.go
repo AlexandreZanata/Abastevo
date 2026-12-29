@@ -31,6 +31,12 @@ type AgendaItem struct {
 	State     string `json:"state"`
 }
 
+// AgendaQuery selects one period of one establishment or the company.
+type AgendaQuery struct {
+	Period          string `json:"period"`
+	EstablishmentID string `json:"establishment_id,omitempty"`
+}
+
 type AgendaPosition struct {
 	AsOf                time.Time
 	Today, Due, ID      string
@@ -52,5 +58,5 @@ type Agenda struct {
 type ScheduleWorkspace interface {
 	Terms(context.Context, Principal, string) (Terms, error)
 	RecordSchedule(context.Context, Principal, string, int64, ScheduleInput) (bool, error)
-	Agenda(context.Context, Principal, string, AgendaPosition) (Agenda, error)
+	Agenda(context.Context, Principal, AgendaQuery, AgendaPosition) (Agenda, error)
 }

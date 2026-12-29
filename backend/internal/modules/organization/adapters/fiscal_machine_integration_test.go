@@ -31,12 +31,20 @@ type fiscalIntegration struct {
 
 func (x splitFixture) integration(t *testing.T, scopes ...string) fiscalIntegration {
 	t.Helper()
+	return x.integrationAt(t, nil, scopes...)
+}
+
+func (x splitFixture) integrationAt(t *testing.T, places []string, scopes ...string) fiscalIntegration {
+	t.Helper()
 	key, secret, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	c := fiscalIntegration{onboardingID(t), x.scope.OrgID().String(), secret, x.router}
 	body := map[string]any{"schema_version": 1, "operation_id": c.id, "days": 90, "public_key": "ed25519:" + base64.RawURLEncoding.EncodeToString(key), "scopes": scopes}
+	if len(places) > 0 {
+		body["establishment_ids"] = places
+	}
 	const grant = "/fiscal/clients/grant"
 	x.call(t, x.finance, grant, body, 403, "FORBIDDEN", "subs.plan.manage")
 	if x.call(t, x.owner, grant, body, 200, "", "")["replayed"] != false || x.call(t, x.owner, grant, body, 200, "", "")["replayed"] != true {

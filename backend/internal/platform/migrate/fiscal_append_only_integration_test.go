@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -32,6 +33,12 @@ var (
 	fiscalClosed      = []string{ // the private journals, B-BR-FIS-035 and 039: nothing for the serving role
 		"org_fiscal_dps_jobs", "org_fiscal_dps_series", "org_fiscal_dps_steps",
 		"org_fiscal_nfe_issuers", "org_fiscal_nfe_jobs", "org_fiscal_nfe_series", "org_fiscal_nfe_steps",
+	}
+	// Histories younger than migration 640: what the serving role holds when the
+	// migrations end, and after the grants of a release. Their own migration
+	// removes the inherited grants.
+	fiscalLater = map[string][2]string{
+		"org_fiscal_default_establishments": {"", "r,a"}, // B-BR-FIS-201
 	}
 	fiscalState = []string{
 		"fiscal_journal_permits", // administrator only, B-BR-FIS-042
@@ -154,12 +161,16 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	holds(migrated, "r,a", fiscalHistory...)
 	holds(migrated, "", slices.Concat(fiscalResolutions, fiscalClosed)...)
 	holds(migrated, "r,a,w", "org_fiscal_usage")
-	for _, table := range slices.Concat(fiscalHistory, fiscalResolutions, fiscalClosed) {
-		if got := answer(`SELECT relrowsecurity::text||relforcerowsecurity||(SELECT string_agg(DISTINCT polcmd::text,'' ORDER BY polcmd::text)
-			FROM pg_policy WHERE polrelid=c.oid) FROM pg_class c WHERE oid=$1::text::regclass`, table); got != "truetruear" {
-			t.Errorf("%s is not limited to reading and appending: %s", table, got)
+	limited := func(tables ...string) {
+		t.Helper()
+		for _, table := range tables {
+			if got := answer(`SELECT relrowsecurity::text||relforcerowsecurity||(SELECT string_agg(DISTINCT polcmd::text,'' ORDER BY polcmd::text)
+				FROM pg_policy WHERE polrelid=c.oid) FROM pg_class c WHERE oid=$1::text::regclass`, table); got != "truetruear" {
+				t.Errorf("%s is not limited to reading and appending: %s", table, got)
+			}
 		}
 	}
+	limited(slices.Concat(fiscalHistory, fiscalResolutions, fiscalClosed)...)
 
 	// B-BR-FIS-193. The action list grows from its current definition, so an
 	// action that another release added first survives.
@@ -191,10 +202,15 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal(err)
 	}
+	later := slices.Sorted(maps.Keys(fiscalLater))
+	for _, table := range later {
+		holds("before the grants of a release", fiscalLater[table][0], table)
+		limited(table)
+	}
 	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	known := slices.Sorted(slices.Values(slices.Concat(fiscalHistory, fiscalResolutions, fiscalClosed, fiscalState)))
+	known := slices.Sorted(slices.Values(slices.Concat(fiscalHistory, fiscalResolutions, later, fiscalClosed, fiscalState)))
 	rows, err := conn.Query(ctx, `SELECT relname::text FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind IN ('r','p')
 		AND relname ~ '^(org_)?fiscal_' ORDER BY relname`)
 	if err != nil {
@@ -210,6 +226,9 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	}
 	const released = "after the grants of a release"
 	holds(released, "r,a", slices.Concat(fiscalHistory, fiscalResolutions)...)
+	for _, table := range later {
+		holds(released, fiscalLater[table][1], table)
+	}
 	holds(released, "", slices.Concat(fiscalClosed, []string{"fiscal_journal_permits"})...)
 	holds(released, "r,a,w", "org_fiscal_usage")
 	holds(released, "r,a,w,d", "org_fiscal_attempts")
@@ -247,7 +266,7 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 		t.Fatal("appended to another company", got)
 	}
 	scope(org)
-	for _, table := range fiscalHistory {
+	for _, table := range slices.Concat(fiscalHistory, later) {
 		name := pgx.Identifier{table}.Sanitize()
 		column := "org_id"
 		if table == "fiscal_stripe_events" {

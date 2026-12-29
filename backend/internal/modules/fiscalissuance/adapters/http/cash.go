@@ -13,7 +13,7 @@ import (
 )
 
 type cashOverview struct {
-	Month  string `json:"month"`
+	app.CashQuery
 	Cursor string `json:"cursor,omitempty"`
 }
 
@@ -22,12 +22,17 @@ func (cashOverview) Credentials() orgapi.Session { return orgapi.Session{} }
 func (v *cashOverview) UnmarshalJSON(raw []byte) error {
 	type plain cashOverview
 	var parsed plain
-	if err := decodeCashPage(raw, &parsed, "month"); err != nil {
+	if err := httpapi.DecodeJSON(raw, &parsed); err != nil {
+		return err
+	}
+	if err := checkFields(raw, true, placed(parsed.EstablishmentID, "month")...); err != nil {
 		return err
 	}
 	*v = cashOverview(parsed)
 	return nil
 }
+
+func (v cashOverview) filter() string { return placeFilter(v.Month, v.EstablishmentID) }
 
 type cashHistory struct {
 	EntryID string `json:"entry_id"`
@@ -152,12 +157,12 @@ func registerCash(router chi.Router, service app.CashWorkspace, gateway orgapi.G
 	const list = "cash/read"
 	const history = "cash/history"
 	if err := register(router, list, gateway, auth, app.CashPolicy(false), func(ctx context.Context, p app.Principal, in cashOverview) (any, error) {
-		cursor := cashCursor(gateway, p, list, in.Month)
+		cursor := cashCursor(gateway, p, list, in.filter())
 		pos, err := cursor.open(in.Cursor)
 		if err != nil {
 			return nil, err
 		}
-		out, err := service.CashRead(ctx, p, in.Month, pos)
+		out, err := service.CashRead(ctx, p, in.CashQuery, pos)
 		if err != nil {
 			return nil, err
 		}

@@ -28,6 +28,8 @@ const (
 	Return     Kind = "RETURN"
 	Reversal   Kind = "REVERSAL"
 	Correction Kind = "CORRECTION"
+	// Transfer is one side of a move between two pools. Only Move creates it.
+	Transfer Kind = "TRANSFER"
 	// Openings describe what existed before the first use of the ledger.
 	Opening           Kind = "OPENING"
 	OpeningReceivable Kind = "OPENING_RECEIVABLE"
@@ -243,6 +245,8 @@ func (p Posting) consistentOriginal() bool {
 	case Count:
 		cmd.QuantityMilli = p.After.QuantityMilli
 		cmd.AmountCentavos = max(0, p.After.ValueCentavos-p.Before.ValueCentavos)
+	case Transfer:
+		return p.consistentMove()
 	case Expense:
 		cmd.AmountCentavos = p.ExpenseCentavos
 	case Service:

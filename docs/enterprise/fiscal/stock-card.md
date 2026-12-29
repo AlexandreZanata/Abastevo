@@ -18,7 +18,8 @@ balance by its exact company stock code, including an item outside the
 current 100-item overview page or one that has been depleted. Use
 `POST /v1/orgs/{org_id}/fiscal/stock/read` or a freshly signed
 `POST /v1/fiscal/organizations/{org_id}/stock/read`. Both accept exactly
-`{"sku":"FILTER-01"}` with the same limits and SKU grammar as history.
+`{"sku":"FILTER-01"}`, plus the optional [establishment](establishments.md#requests),
+with the same limits and SKU grammar as history.
 Apply the same company and client controls. Each successful signed
 lookup consumes one `ledger.read` unit. A miss consumes no paid unit.
 Refusals still count toward the existing abuse controls.
@@ -45,7 +46,8 @@ POST JSON to `/v1/orgs/{org_id}/fiscal/stock/history` or
 (uppercase ASCII letters or digits first, then also dot, hyphen and
 underscore, 1–40 characters) and integer `revision` (1 through
 9007199254740991) as returned by `overview/read` or `stock/read`. This identifies
-an exact historical high-water mark for that SKU. Optionally send
+an exact historical high-water mark for that SKU in one
+[establishment](establishments.md#requests), sent in the same way. Optionally send
 `cursor` (nonempty string up to 2048 characters) from the preceding page
 with the same SKU and revision. Use the normal private proof or a fresh
 [machine signature](clients.md) on every request. No nulls, missing

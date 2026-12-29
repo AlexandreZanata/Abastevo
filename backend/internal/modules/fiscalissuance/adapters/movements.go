@@ -6,6 +6,7 @@ import (
 
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -19,8 +20,12 @@ func (s Store) CashMovements(ctx context.Context, p app.Principal, filter app.Mo
 	}
 	out := app.CashMovements{Month: filter.Month, Items: []app.CashMovement{}}
 	org := p.Scope.OrgID().String()
-	err := s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
+	err := s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx, dir site.Directory) error {
 		q := db.New(tx)
+		of, err := choose(dir, filter.EstablishmentID)
+		if err != nil {
+			return err
+		}
 		snapshot, err := cashSnapshot(ctx, q, org, pos)
 		if err != nil {
 			return err
@@ -30,7 +35,7 @@ func (s Store) CashMovements(ctx context.Context, p app.Principal, filter app.Mo
 			snapshot.BeforeDay = start.AddDate(0, 1, 0).Format(time.DateOnly)
 		}
 		rows, err := q.FiscalCashMovements(ctx, db.FiscalCashMovementsParams{
-			OrgID: org, AsOf: cashAt(snapshot.AsOf), MonthStart: pgtype.Date{Time: start, Valid: true},
+			OrgID: org, Every: of.every, EstablishmentID: of.key, AsOf: cashAt(snapshot.AsOf), MonthStart: pgtype.Date{Time: start, Valid: true},
 			Method: filter.Method, Direction: filter.Direction, PendingOnly: filter.Status == "PENDING",
 			BeforeDay: snapshot.BeforeDay, BeforeAt: cashAt(snapshot.Before), BeforeID: snapshot.ID, Continuation: !first,
 		})

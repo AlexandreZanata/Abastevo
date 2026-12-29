@@ -7,6 +7,7 @@ import (
 
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	"github.com/jackc/pgx/v5"
 )
@@ -103,7 +104,7 @@ func (r *ReadSlots) leave(company string) {
 // journal runs a read of the company journal inside its limits. A company
 // session was verified by the gateway and waits before opening a transaction.
 // A signed request is only known after its proof, so it waits inside.
-func (s Store) journal(ctx context.Context, p app.Principal, policy access.Policy, work func(pgx.Tx) error) error {
+func (s Store) journal(ctx context.Context, p app.Principal, policy access.Policy, work func(pgx.Tx, site.Directory) error) error {
 	if p.Scope.Validate() != nil {
 		return app.ErrUnavailable
 	}
@@ -114,7 +115,7 @@ func (s Store) journal(ctx context.Context, p app.Principal, policy access.Polic
 		}
 		defer s.Reads.leave(company)
 	}
-	return s.transaction(ctx, p, policy, func(tx pgx.Tx) error {
+	return s.located(ctx, p, policy, func(tx pgx.Tx, dir site.Directory) error {
 		if s.admitted != nil && s.Reads != nil {
 			if err := s.Reads.enter(ctx, company, signedReadWait, true); err != nil {
 				return err
@@ -125,6 +126,6 @@ func (s Store) journal(ctx context.Context, p app.Principal, policy access.Polic
 		if err := db.New(tx).LimitFiscalRead(ctx, journalReadTimeout); err != nil {
 			return err
 		}
-		return work(tx)
+		return work(tx, dir)
 	})
 }

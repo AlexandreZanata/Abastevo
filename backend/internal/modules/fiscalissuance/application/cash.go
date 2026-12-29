@@ -132,6 +132,25 @@ type CashOverview struct {
 	Month string     `json:"month"`
 	Items []CashItem `json:"items"`
 	CashTotals
+	// Balances replaces the single balance on the first page of the company.
+	Balances *CashBalances `json:"balances,omitempty"`
+}
+
+// CashBalances lists each establishment that has an opening and adds them.
+type CashBalances struct {
+	Items []EstablishmentBalance `json:"items"`
+	Total string                 `json:"closing_centavos"`
+}
+
+type EstablishmentBalance struct {
+	EstablishmentID string `json:"establishment_id"`
+	CashBalance
+}
+
+// CashQuery selects one origin month of one establishment or the company.
+type CashQuery struct {
+	Month           string `json:"month"`
+	EstablishmentID string `json:"establishment_id,omitempty"`
 }
 
 type CashHistory struct {
@@ -142,7 +161,7 @@ type CashHistory struct {
 
 type CashWorkspace interface {
 	CashMovements(context.Context, Principal, MovementFilter, CashPosition) (CashMovements, error)
-	CashRead(context.Context, Principal, string, CashPosition) (CashOverview, error)
+	CashRead(context.Context, Principal, CashQuery, CashPosition) (CashOverview, error)
 	CashHistory(context.Context, Principal, string, CashPosition) (CashHistory, error)
 	RecordCash(context.Context, Principal, string, int64, CashInput) (bool, error)
 }

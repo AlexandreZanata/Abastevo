@@ -1,8 +1,8 @@
 # Fiscal merchandise and operating costs
 
 This is the calculation contract for the [Go ledger](../../../backend/internal/modules/fiscalissuance/domain/ledger).
-It covers one stock pool per organization, item and compatible unit. It
-keeps merchandise separate from [internal fuel tanks](../modules/fuel-stock.md).
+It covers one stock pool per organization, [establishment](establishments.md),
+item and compatible unit. It keeps merchandise separate from [internal fuel tanks](../modules/fuel-stock.md).
 The ledger produces management figures. [Fiscal issuance](../modules/fiscal-issuance.md)
 has independent permissions, evidence and state transitions under BR-FIS-011.
 
@@ -66,6 +66,7 @@ to issue or assign a tax classification.
 | `CORRECTION` | Signed difference | Signed difference | [Compensate a stored purchase](corrections.md#purchases) after later movements |
 | `OPENING` | Held, positive | Positive carrying value | [Start the stock of an item](corrections.md#openings) with no result |
 | `OPENING_RECEIVABLE`, `OPENING_PAYABLE`, `OPENING_CASH` | Zero | Positive amount | Record an earlier account or the cash held, with no result |
+| `TRANSFER` | Moved, positive | Zero | [Move stock at cost to another establishment](establishments.md#rules) with no result |
 | `RETURN` | Zero | Zero | Compensate a stored goods or service sale in full |
 | `REVERSAL` | Zero | Zero | Compensate an eligible stored original in full |
 

@@ -51,17 +51,21 @@ type ClientGrant struct {
 	PublicKey string   `json:"public_key"`
 	Scopes    []string `json:"scopes"`
 	Days      int      `json:"days"`
+	// Establishments limits the grant. Without it, only the default one.
+	Establishments []string `json:"establishment_ids,omitempty"`
 }
 
 func (ClientGrant) String() string     { return "[private fiscal grant]" }
 func (g ClientGrant) GoString() string { return g.String() }
 
 type ClientView struct {
-	ID          string    `json:"client_id"`
-	Fingerprint string    `json:"fingerprint"`
-	Scopes      []string  `json:"scopes"`
-	CreatedAt   time.Time `json:"created_at"`
-	ExpiresAt   time.Time `json:"expires_at"`
+	ID          string   `json:"client_id"`
+	Fingerprint string   `json:"fingerprint"`
+	Scopes      []string `json:"scopes"`
+	// Establishments is absent on a grant for the default one alone.
+	Establishments []string  `json:"establishment_ids,omitempty"`
+	CreatedAt      time.Time `json:"created_at"`
+	ExpiresAt      time.Time `json:"expires_at"`
 }
 type Usage struct {
 	Enabled   bool   `json:"enabled"`

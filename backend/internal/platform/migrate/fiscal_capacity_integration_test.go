@@ -12,6 +12,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/roles"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -80,7 +81,7 @@ func BenchmarkFiscalReads(b *testing.B) {
 	// B-BR-FIS-044. Position 1,000 is beyond the initial inventory
 	// page. The journal head must be returned without walking the list.
 	b.Run("stock-lookup", func(b *testing.B) {
-		key := fiscal.FiscalBalanceParams{OrgID: org, Sku: "PART-0999"}
+		key := fiscal.FiscalBalanceParams{OrgID: org, EstablishmentID: site.Default, Sku: "PART-0999"}
 		for b.Loop() {
 			item, err := q.FiscalBalance(ctx, key)
 			if err != nil || item.Unit != "UN" || item.SequenceNo != 20 || item.QuantityAfter != 20000 || item.ValueAfter != 10000 {
@@ -90,21 +91,21 @@ func BenchmarkFiscalReads(b *testing.B) {
 	})
 	b.Run("inventory-journal-report", func(b *testing.B) {
 		for b.Loop() {
-			rows, err := q.FiscalItems(ctx, fiscal.FiscalItemsParams{OrgID: org, AsOf: at})
+			rows, err := q.FiscalItems(ctx, fiscal.FiscalItemsParams{OrgID: org, EstablishmentID: site.Default, AsOf: at})
 			if err != nil || len(rows) != 101 || rows[0].SequenceNo != 20 || rows[100].QuantityAfter != 20000 || rows[0].ValueAfter != 10000 {
 				b.Fatal("inventory", err)
 			}
-			entries, err := q.FiscalRecent(ctx, fiscal.FiscalRecentParams{OrgID: org, AsOf: at, BeforeAt: at, BeforeID: "00000000-0000-0000-0000-000000000000"})
+			entries, err := q.FiscalRecent(ctx, fiscal.FiscalRecentParams{OrgID: org, EstablishmentID: site.Default, AsOf: at, BeforeAt: at, BeforeID: "00000000-0000-0000-0000-000000000000"})
 			if err != nil || len(entries) != 101 || entries[0].OperationID != "00000000-0000-4000-8000-000000020000" {
 				b.Fatal("journal", err)
 			}
-			report, err := q.FiscalReport(ctx, fiscal.FiscalReportParams{OrgID: org, MonthStart: start})
+			report, err := q.FiscalReport(ctx, fiscal.FiscalReportParams{OrgID: org, EstablishmentID: site.Default, MonthStart: start})
 			if err != nil || report.Entries != 20000 || report.Result != "0" || report.OpenDrafts != 0 {
 				b.Fatal("report", err)
 			}
 		}
 	})
-	base := fiscal.FiscalCashAccountsParams{OrgID: org, MonthStart: start, AsOf: at, BeforeAt: at, BeforeID: "00000000-0000-0000-0000-000000000000"}
+	base := fiscal.FiscalCashAccountsParams{OrgID: org, EstablishmentID: site.Default, MonthStart: start, AsOf: at, BeforeAt: at, BeforeID: "00000000-0000-0000-0000-000000000000"}
 	// B-BR-FIS-036. Match twenty distinct obligations out of twenty
 	// thousand without rescanning every monthly account for each one.
 	b.Run("statement-20", func(b *testing.B) {
@@ -117,7 +118,7 @@ func BenchmarkFiscalReads(b *testing.B) {
 			if err != nil || len(events) != 20 {
 				b.Fatal("statement candidates", err)
 			}
-			sources := fiscal.FiscalCashAccountsParams{OrgID: org, AsOf: at, BeforeAt: at, BeforeID: base.BeforeID}
+			sources := fiscal.FiscalCashAccountsParams{OrgID: org, EstablishmentID: site.Default, AsOf: at, BeforeAt: at, BeforeID: base.BeforeID}
 			for _, event := range events {
 				if event.Kind != "SETTLE" || event.Direction != "OUT" || event.AmountCentavos != 250 {
 					b.Fatal("statement flow")
@@ -133,7 +134,7 @@ func BenchmarkFiscalReads(b *testing.B) {
 	// B-BR-FIS-043. The API authenticates totals on the first page and
 	// continues at the last visible sorting key, even deep in the month.
 	for _, later := range []bool{false, true} {
-		params := fiscal.FiscalCashMovementsParams{OrgID: org, MonthStart: start, AsOf: at,
+		params := fiscal.FiscalCashMovementsParams{OrgID: org, EstablishmentID: site.Default, MonthStart: start, AsOf: at,
 			BeforeDay: "2026-03-01", BeforeAt: at, BeforeID: base.BeforeID, Continuation: later,
 			Direction: "OUT", Method: "PIX", PendingOnly: true}
 		name, first := "cash-movements-month", "00000000-0000-4000-8000-000000020000"
@@ -160,7 +161,7 @@ func BenchmarkFiscalReads(b *testing.B) {
 			if err != nil || len(rows) != 51 || rows[0].Payable != "5000000" || rows[0].AllUnmatched != 20000 || rows[0].Receivable != "0" {
 				b.Fatal("cash summary", err)
 			}
-			flows, err := q.FiscalCashFlows(ctx, fiscal.FiscalCashFlowsParams{OrgID: org, MonthStart: start, AsOf: at})
+			flows, err := q.FiscalCashFlows(ctx, fiscal.FiscalCashFlowsParams{OrgID: org, EstablishmentID: site.Default, MonthStart: start, AsOf: at})
 			if err != nil || flows.Net != "-5000000" {
 				b.Fatal("cash flows", err)
 			}
@@ -195,7 +196,7 @@ func BenchmarkFiscalReads(b *testing.B) {
              FROM org_fiscal_cash WHERE org_id=$1 AND right(operation_id::text,2)<>'00'`, org, member)
 		run("ANALYZE org_fiscal_cash")
 		run("SET ROLE " + quoted)
-		params := fiscal.FiscalCashMovementsParams{OrgID: org, MonthStart: start, AsOf: at, BeforeDay: "2026-03-01",
+		params := fiscal.FiscalCashMovementsParams{OrgID: org, EstablishmentID: site.Default, MonthStart: start, AsOf: at, BeforeDay: "2026-03-01",
 			BeforeAt: at, BeforeID: base.BeforeID, PendingOnly: true}
 		first, e := q.FiscalCashMovements(ctx, params)
 		if e != nil || len(first) != 51 || first[0].Unmatched != 200 || first[0].Net != "-50000" {
@@ -235,7 +236,7 @@ func BenchmarkFiscalReads(b *testing.B) {
 		seedExpenseMonth(run, org, member)
 		run("ANALYZE org_fiscal_entries")
 		run("SET ROLE " + quoted)
-		params := fiscal.FiscalReportParams{OrgID: org, MonthStart: pgtype.Date{Time: time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC), Valid: true}}
+		params := fiscal.FiscalReportParams{OrgID: org, EstablishmentID: site.Default, MonthStart: pgtype.Date{Time: time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC), Valid: true}}
 		for _, detail := range []bool{false, true} {
 			params.IncludeExpenses = detail
 			b.Run(fmt.Sprintf("detail-%t", detail), func(b *testing.B) {
@@ -330,7 +331,7 @@ func benchmarkFiscalAgenda(b *testing.B, q *fiscal.Queries, run func(string, ...
 		receivable, payable, refreshed string
 	}
 	opening := func(start, end pgtype.Date, undated bool) fiscal.FiscalAgendaParams {
-		return fiscal.FiscalAgendaParams{OrgID: org, AsOf: pgtype.Timestamptz{Time: day(4, 1).Time, Valid: true},
+		return fiscal.FiscalAgendaParams{OrgID: org, EstablishmentID: site.Default, AsOf: pgtype.Timestamptz{Time: day(4, 1).Time, Valid: true},
 			StartDay: start, EndDay: end, Undated: undated, AfterDay: noDue, AfterID: "00000000-0000-0000-0000-000000000000"}
 	}
 	cases := []period{
@@ -429,7 +430,7 @@ func benchmarkStockCard(b *testing.B, q *fiscal.Queries, org string) {
 		newest int64
 	}{{"latest-reversals", 20000}, {"middle", 10000}, {"oldest", 50}} {
 		b.Run(tc.name, func(b *testing.B) {
-			params := fiscal.FiscalStockWindowParams{OrgID: org, Sku: "DEEP", Oldest: max(1, tc.newest-50), Newest: tc.newest}
+			params := fiscal.FiscalStockWindowParams{OrgID: org, EstablishmentID: site.Default, Sku: "DEEP", Oldest: max(1, tc.newest-50), Newest: tc.newest}
 			for b.Loop() {
 				rows, err := q.FiscalStockWindow(b.Context(), params)
 				if err != nil || int64(len(rows)) != params.Newest-params.Oldest+1 {

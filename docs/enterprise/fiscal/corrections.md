@@ -177,7 +177,8 @@ and record it with a day from the latest movement on.
 
 A `COUNT` or an `OPENING` already contains every earlier fact of the item. Posted after it,
 such a fact would move the same units and cost twice. Only active ones matter. An undone
-count or opening contains nothing.
+count or opening contains nothing. Each [establishment](establishments.md) has its own
+counts, so a count in one never holds a fact of another.
 
 - A `PURCHASE`, `SALE`, `WITHDRAWAL` or `RETURN` with a declared day before the latest day
   among those records returns `TOO_EARLY`. On that same day the order of the records
@@ -186,6 +187,8 @@ count or opening contains nothing.
   returns `STOCK_CHANGED`. So does a `REVERSAL` that moves the units of a record made
   before one, even when the count found no difference. The declared day changes neither.
   A correction of the value alone is accepted.
+- A `TRANSFER` takes units from one place and puts them in another, so both sides follow
+  these rules. The later count of the two decides, for the transfer and for its undo.
 - When a count and an earlier fact arrive together, the organization lock lets one in. The
   count that comes second has an outdated revision, and the fact that comes second is early.
 
@@ -228,11 +231,15 @@ API return the same code. A command refused with one of them records nothing.
 | Code | Status | Reason |
 |---|---|---|
 | `STOCK_INSUFFICIENT` | 409 | The item has less than the command takes out |
-| `STOCK_CHANGED` | 409 | The item has a movement later than the reviewed revision, or later than the record to undo, or a [count](#day-of-the-fact) later than the purchase to correct, or the purchase left the reviewed state |
+| `STOCK_CHANGED` | 409 | The item has a movement later than the reviewed revision, or later than the record to undo, or a [count](#day-of-the-fact) later than the purchase to correct or the transfer to undo, or the purchase left the reviewed state |
 | `STOCK_PRODUCT_MISMATCH` | 422 | The item is held in another [unit](#item-unit) |
-| `OPENING_UNAVAILABLE` | 409 | The item, or the cash of the company, already has active records |
+| `OPENING_UNAVAILABLE` | 409 | The item, or the cash, of the establishment already has active records |
 | `DRAFT_RESERVED` | 409 | A numbered job uses the draft |
 | `BANK_REFERENCE_IN_USE` | 409 | The active uses of the bank reference leave no room for this one, or differ in total, method or direction |
+| `ESTABLISHMENT_REQUIRED` | 409 | The company has two or more [establishments](establishments.md) and the request names none |
+| `ESTABLISHMENT_DEFAULT_REQUIRED` | 409 | Nobody chose the default establishment yet |
+| `ESTABLISHMENT_CLOSED` | 409 | The declaration was withdrawn, so it takes no new business |
+| `ESTABLISHMENT_PAIR_REFUSED` | 409 | The two establishments cannot exchange stock |
 
 Every other conflict stays `CONFLICT`, such as a changed account revision, a second
 reversal of one record or a second draft of one sale. The panel explains each code in

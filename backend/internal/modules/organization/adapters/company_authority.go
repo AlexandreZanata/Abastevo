@@ -217,7 +217,9 @@ func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel
 		facts.RequestedRole = requestedRole[0]
 	}
 	if guard.Reach != nil {
-		if target != scope.OrgID().String() || policy.Effect != access.Read {
+		// Only Fiscal applies a partial reach to a write (B-BR-FIS-207).
+		scopedWrite := policy == fiscal.Policy(true) || policy == fiscal.CashPolicy(true)
+		if target != scope.OrgID().String() || policy.Effect != access.Read && !scopedWrite {
 			return app.ErrUnavailable
 		}
 		*guard.Reach, facts.Collection = permissions.Reach{}, true

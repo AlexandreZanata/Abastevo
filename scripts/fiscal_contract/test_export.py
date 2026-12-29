@@ -21,6 +21,71 @@ REFUSALS = {
 }
 
 
+ESTABLISHMENT_CODES = {
+    "ESTABLISHMENT_REQUIRED",
+    "ESTABLISHMENT_DEFAULT_REQUIRED",
+    "ESTABLISHMENT_CLOSED",
+    "ESTABLISHMENT_PAIR_REFUSED",
+}
+CHOOSERS = {
+    # B-BR-FIS-204. Only these reads may ask for the company as a whole.
+    "ReportRequest": True,
+    "CashOverviewRequest": True,
+    "CashMovementsRequest": True,
+    "CashAgendaRequest": True,
+    "CashCompareRequest": True,
+    "OverviewRequest": False,
+    "StockReadRequest": False,
+    "StockHistoryRequest": False,
+    "Post": False,
+}
+
+
+def without_establishments(spec):
+    """Drop the establishments, B-BR-FIS-200 to 209, from a copy."""
+    result = deepcopy(spec)
+    for name in ("read", "default"):
+        del result["paths"][BASE + "establishments/" + name]
+    schemas = result["components"]["schemas"]
+    for name in (
+        "EstablishmentID",
+        "EstablishmentChoice",
+        "EstablishmentsRequest",
+        "Establishments",
+        "Establishment",
+        "EstablishmentDefault",
+        "ClientEstablishments",
+        "CashBalances",
+    ):
+        del schemas["EnterpriseFiscal" + name]
+    for suffix in CHOOSERS:
+        del schemas["EnterpriseFiscal" + suffix]["properties"]["establishment_id"]
+    del schemas["EnterpriseFiscalPost"]["properties"]["destination_id"]
+    del schemas["EnterpriseFiscalPost"]["allOf"][0]
+    del schemas["EnterpriseFiscalPost"]["oneOf"][0]
+    del schemas["EnterpriseFiscalEntry"]["properties"]["transfer_id"]
+    del schemas["EnterpriseFiscalCashOverview"]["properties"]["balances"]
+    for suffix in ("Client", "ClientGrant"):
+        del schemas["EnterpriseFiscal" + suffix]["properties"]["establishment_ids"]
+    error = schemas["EnterpriseError"]["allOf"][1]["properties"]["error"]
+    codes = error["properties"]["code"]
+    codes["enum"] = [c for c in codes["enum"] if c not in ESTABLISHMENT_CODES]
+    for suffix in ("Post", "Entry", "StockMovement"):
+        without_transfer(schemas["EnterpriseFiscal" + suffix])
+    return result
+
+
+def without_transfer(node):
+    if isinstance(node, dict):
+        if isinstance(node.get("enum"), list) and "TRANSFER" in node["enum"]:
+            node["enum"].remove("TRANSFER")
+        for value in node.values():
+            without_transfer(value)
+    elif isinstance(node, list):
+        for value in node:
+            without_transfer(value)
+
+
 def without_everyday(spec):
     """Drop the everyday corrections, B-BR-FIS-130 to 149, from a copy."""
     result = deepcopy(spec)
@@ -102,7 +167,7 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 24)
+        self.assertEqual(len(spec["paths"]), 26)
         self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
@@ -119,10 +184,13 @@ class FiscalSpec(unittest.TestCase):
         self.assertIn("EnterpriseFiscalReport", spec["components"]["schemas"])
         # Budget each extension separately so growth in one cannot mask
         # regressions in the original 20 operations or statement review.
-        existing = without_everyday(spec)
+        one_place = without_establishments(spec)
+        before_places = len(json.dumps(one_place))
+        self.assertLess(len(json.dumps(spec)) - before_places, 12 * 1024)
+        existing = without_everyday(one_place)
         before_everyday = len(json.dumps(existing))
         # The whole block of rules 130 to 149 shares this one.
-        self.assertLess(len(json.dumps(spec)) - before_everyday, 8 * 1024)
+        self.assertLess(before_places - before_everyday, 8 * 1024)
         schemas = existing["components"]["schemas"]
         # B-BR-FIS-112: the short renewal grace of the subscription.
         state = schemas["EnterpriseFiscalBilling"]["properties"]["state"]
@@ -175,6 +243,58 @@ class FiscalSpec(unittest.TestCase):
         self.assertLess(size, 144 * 1024)
         self.assertLess(previous - size, 16 * 1024)
 
+    def test_establishments_are_optional_and_the_sum_is_read_only(self):
+        spec = project(self.source)
+        schemas = spec["components"]["schemas"]
+        prefix = "EnterpriseFiscal"
+        for suffix, total in CHOOSERS.items():
+            shape = schemas[prefix + suffix]
+            name = "EstablishmentChoice" if total else "EstablishmentID"
+            self.assertEqual(
+                shape["properties"]["establishment_id"],
+                {"$ref": "#/components/schemas/" + prefix + name},
+            )
+            self.assertNotIn("establishment_id", shape.get("required", ()))
+        choice = schemas[prefix + "EstablishmentChoice"]["pattern"]
+        place = "7b0e2a54-0000-4000-8000-000000002331"
+        for valid in ("ALL", place):
+            self.assertRegex(valid, choice)
+        for invalid in (
+            "",
+            "all",
+            "ALL ",
+            place.upper(),
+            "00000000-" + place[9:] + "0",
+        ):
+            self.assertNotRegex(invalid, choice)
+        # Only a transfer has a destination, and it never carries a price.
+        post = schemas[prefix + "Post"]
+        transfer = next(
+            branch
+            for branch in post["oneOf"]
+            if branch["properties"]["kind"]["enum"] == ["TRANSFER"]
+        )
+        self.assertCountEqual(
+            transfer["required"],
+            [
+                "establishment_id",
+                "destination_id",
+                "sku",
+                "quantity_milli",
+                "expected_revision",
+            ],
+        )
+        self.assertIn({"required": ["amount_centavos"]}, transfer["not"]["anyOf"])
+        self.assertIn(
+            {"not": {"type": "object", "required": ["destination_id"]}},
+            post["allOf"][0]["anyOf"],
+        )
+        listed = schemas[prefix + "Establishment"]["properties"]
+        self.assertNotIn("cnpj", listed)
+        self.assertEqual(listed["cnpj_suffix"]["pattern"], "^[0-9A-Z]{4}[0-9]{2}$")
+        errors = schemas["EnterpriseError"]["allOf"][1]["properties"]["error"]
+        self.assertLess(ESTABLISHMENT_CODES, set(errors["properties"]["code"]["enum"]))
+
     def test_expense_category_is_optional_only_on_direct_expenses(self):
         schemas = project(self.source)["components"]["schemas"]
         prefix = "EnterpriseFiscalExpense"
@@ -217,7 +337,10 @@ class FiscalSpec(unittest.TestCase):
         schemas = project(self.source)["components"]["schemas"]
         request = schemas["EnterpriseFiscalReportRequest"]
         self.assertEqual(request["required"], ["month"])
-        self.assertEqual(set(request["properties"]), {"month", "include_expenses"})
+        self.assertEqual(
+            set(request["properties"]),
+            {"month", "include_expenses", "establishment_id"},
+        )
         option = request["properties"]["include_expenses"]
         self.assertEqual(option["type"], "boolean")
         self.assertNotIn("enum", option)
@@ -325,7 +448,7 @@ class FiscalSpec(unittest.TestCase):
             shape = schemas[name]
             self.assertFalse(shape["additionalProperties"])
             self.assertCountEqual(shape["required"], fields)
-            self.assertEqual(set(shape["properties"]), fields)
+            self.assertEqual(set(shape["properties"]) - {"establishment_id"}, fields)
             self.assertEqual(set(media["example"]), fields)
         code = schemas["EnterpriseFiscalStockReadRequest"]["properties"]["sku"]
         self.assertEqual(code["type"], "string")
@@ -369,7 +492,7 @@ class FiscalSpec(unittest.TestCase):
             shape = schemas["EnterpriseFiscal" + suffix]
             self.assertFalse(shape["additionalProperties"])
             optional = {
-                "StockHistoryRequest": {"cursor"},
+                "StockHistoryRequest": {"cursor", "establishment_id"},
                 "StockMovement": {"corrects_id", "unit"},
             }.get(suffix, set())
             self.assertCountEqual(
@@ -922,9 +1045,10 @@ class FiscalSpec(unittest.TestCase):
         self.assertEqual(request["required"], ["month"])
         fields = request["properties"]
         self.assertEqual(
-            set(fields), {"month", "cursor", "status", "method", "direction"}
+            set(fields),
+            {"month", "cursor", "status", "method", "direction", "establishment_id"},
         )
-        for key in ("month", "cursor"):
+        for key in ("month", "cursor", "establishment_id"):
             self.assertEqual(
                 fields[key], schemas[prefix + "OverviewRequest"]["properties"][key]
             )
@@ -956,7 +1080,7 @@ class FiscalSpec(unittest.TestCase):
         self.assertEqual(
             set(page["properties"]),
             set(overview["properties"])
-            - {"receivable_centavos", "payable_centavos", "balance"},
+            - {"receivable_centavos", "payable_centavos", "balance", "balances"},
         )
         items = page["properties"]["items"]
         self.assertEqual(items["maxItems"], 50)

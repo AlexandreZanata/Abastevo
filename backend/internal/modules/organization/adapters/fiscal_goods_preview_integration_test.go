@@ -33,7 +33,8 @@ func goodsAt(t *testing.T, x splitFixture, model, entity, site string) productBo
 		if kind == "SALE" {
 			id, amount = sale, 2561
 		}
-		x.call(t, x.finance, fiscalPost, productBody{"schema_version": 1, "operation_id": id, "kind": kind, "sku": "MESA-01", "unit": "M", "quantity_milli": 1250, "amount_centavos": amount}, 200, "", "")
+		x.call(t, x.finance, fiscalPost, productBody{"schema_version": 1, "operation_id": id, "kind": kind, "sku": "MESA-01", "unit": "M", "quantity_milli": 1250, "amount_centavos": amount,
+			"establishment_id": site}, 200, "", "")
 	}
 	x.call(t, x.finance, "/fiscal/drafts/create", productBody{"schema_version": 1, "operation_id": draft, "sale_id": sale, "model": model}, 200, "", "")
 	var in productBody

@@ -10,6 +10,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/cash"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/ledger"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 )
 
@@ -30,6 +31,12 @@ func TestSpecificRefusals(t *testing.T) {
 		{app.ErrConflict, 409, "CONFLICT"},
 		{app.ErrAfterToday, 422, "VALIDATION_FAILED"},
 		{app.ErrTooEarly, 422, "VALIDATION_FAILED"},
+		{site.ErrRequired, 409, "ESTABLISHMENT_REQUIRED"},
+		{site.ErrUndecided, 409, "ESTABLISHMENT_DEFAULT_REQUIRED"},
+		{site.ErrClosed, 409, "ESTABLISHMENT_CLOSED"},
+		{site.ErrPair, 409, "ESTABLISHMENT_PAIR_REFUSED"},
+		{site.ErrDecided, 409, "CONFLICT"},
+		{site.ErrUnknown, 404, "NOT_FOUND"},
 		{errors.New("private detail"), 503, "UNAVAILABLE"},
 	} {
 		err := fmt.Errorf("private detail: %w", c.err)

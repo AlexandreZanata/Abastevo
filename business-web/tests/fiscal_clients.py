@@ -65,7 +65,68 @@ class Clients(Ledger):
         return 200, {"operation_id": op, "replayed": False}
 
 
-def capture(page, directory):
+class Branches(Clients):
+    """Two establishments, so a grant must say which ones it reaches."""
+
+    def __init__(self):
+        super().__init__()
+        self.places = [{"establishment_id": uid(900 + i), "name": name, "cnpj_suffix": suffix, "role": "BRANCH", "legal_group": 1,
+                        "default": i == 0, "active": True} for i, (name, suffix) in enumerate((("Centro", "000101"), ("Filial Norte", "000292")))]
+
+    def answer(self, path, body, csrf):
+        if path == BASE + "fiscal/establishments/read":
+            assert body == {} and csrf == CSRF
+            return 200, {"establishments": self.places, "required": True, "default_required": False, "company": True}
+        if path == BASE + "fiscal/overview/read":
+            if "establishment_id" not in body:
+                return error(409, "ESTABLISHMENT_REQUIRED")
+            assert body == {"establishment_id": self.places[0]["establishment_id"]}
+            body = {}
+        if path == PATH + "grant":
+            self.granted = dict(body)
+            self.clients.append({"client_id": body["operation_id"], "fingerprint": DIGEST, "scopes": body["scopes"], "establishment_ids": body["establishment_ids"],
+                                 "created_at": "2026-12-28T12:00:00Z", "expires_at": "2027-01-12T12:00:00Z"})
+            return 200, {"operation_id": body["operation_id"], "replayed": False}
+        return super().answer(path, body, csrf)
+
+
+def branches(browser, origin, screenshots):
+    errors, api = [], Branches()
+    context, page = session(browser, origin, api, errors, section="fiscal", locale="pt-BR", timezone_id="America/Cuiaba")
+
+    def field(name):
+        return page.locator("#fiscal-clients-" + name)
+
+    page.locator("#fiscal-load").click()
+    expect(page.locator("#fiscal-site")).to_have_value(api.places[0]["establishment_id"])
+    page.locator("#fiscal-clients > summary").click()
+    field("load").click()
+    expect(field("list")).to_contain_text("Só o estabelecimento padrão")
+    expect(field("sites").locator("input")).to_have_count(2)
+    expect(field("sites").locator("input:checked")).to_have_count(0)
+    field("key").fill(ENCODED)
+    field("days").fill("15")
+    field("scope-ledger-read").check()
+    field("grant").click()
+    expect(field("status")).to_contain_text("Escolha de um a 20 estabelecimentos")
+    assert api.granted is None
+    field("key").fill(ENCODED)
+    field("site-2").check()
+    if screenshots:
+        capture(page, screenshots, "clientes-estabelecimentos")
+    with page.expect_event("dialog") as consent:
+        field("grant").click()
+    assert "Filial Norte · CNPJ final 0002-92" in consent.value.message and "Centro" not in consent.value.message
+    expect(field("list").locator("> li")).to_have_count(2)
+    expect(field("list").locator("> li").last).to_contain_text("Filial Norte · CNPJ final 0002-92")
+    assert api.granted["establishment_ids"] == [api.places[1]["establishment_id"]]
+    page.set_viewport_size({"width": 360, "height": 800})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert not errors
+    context.close()
+
+
+def capture(page, directory, label="clientes"):
     directory.mkdir(parents=True, exist_ok=True)
     panel = page.locator("#fiscal-clients")
     for width in (390, 1440):
@@ -75,7 +136,7 @@ def capture(page, directory):
         panel.evaluate("(p, top) => scrollBy(0, p.getBoundingClientRect().top - top)", top)
         box = panel.bounding_box()
         assert box["x"] >= 10 and box["y"] >= top - 2 and box["x"] + box["width"] <= width - 10
-        page.screenshot(path=directory / f"empresas-fiscal-clientes-{width}.png", clip={
+        page.screenshot(path=directory / f"empresas-fiscal-{label}-{width}.png", clip={
             "x": box["x"] - 10, "y": box["y"] - 10, "width": box["width"] + 20, "height": box["height"] + 20})
 
 
@@ -244,11 +305,12 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel="chrome" if args.chrome else None, args=[
                 "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"])
-            exercise(browser, f"http://127.0.0.1:{server.server_port}", args.screenshots)
+            for scenario in (exercise, branches):
+                scenario(browser, f"http://127.0.0.1:{server.server_port}", args.screenshots)
             browser.close()
     finally:
         server.shutdown()
-    print("PASS: owner-only Fiscal clients, activity, consent, quota alerts, manual rotation, replay, expired billing and company change")
+    print("PASS: owner-only Fiscal clients, activity, consent, quota alerts, manual rotation, replay, expired billing, company change and establishments of a grant")
 
 
 if __name__ == "__main__":

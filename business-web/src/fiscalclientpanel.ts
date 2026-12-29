@@ -1,6 +1,7 @@
 import { type Fiscal, PLANS } from './fiscal.js';
 import { CLIENT_LIMIT, type Client, type ClientList, SCOPE_LABELS } from './fiscalclients.js';
 import { count, dateTime, moment } from './format.js';
+import type { Sites } from './fiscalsites.js';
 import type { controls } from './privatepanel.js';
 import { known } from './reviewqueue.js';
 
@@ -64,6 +65,12 @@ export function mountFiscalClients(ui: ReturnType<typeof controls>, browser: Win
     label.append(' ' + name);
     return check;
   });
+  const places = make(create, 'fieldset', 'clients-sites');
+  make(places, 'legend', '', 'Estabelecimentos desta integração');
+  make(places, 'p', '', 'A integração só consulta e registra nos estabelecimentos marcados. Um estabelecimento novo nunca entra sozinho.', 'field-help');
+  const placeList = area(places);
+  const chosenSites = () => [...placeList.querySelectorAll('input')].filter(v => v.checked).map(v => v.value);
+  const siteLabel = (id: string) => c.state.sites?.items.find(i => i.id === id)?.label ?? 'Estabelecimento ' + id.slice(-8);
   button(create, 'clients-grant', 'Cadastrar cliente');
   const clientsTitle = make(content, 'h3', 'clients-title');
   make(content, 'p', '', 'Os horários seguem o fuso deste dispositivo. Uma troca de titular pode invalidar os acessos listados antes do vencimento.', 'field-help');
@@ -86,9 +93,9 @@ export function mountFiscalClients(ui: ReturnType<typeof controls>, browser: Win
     key.value = '';
     if (!box.open || create.hidden || !c.clientAccess || c.locked) return;
     const current = generation;
-    void c.grantClient({key:value, days:days.value, scopes:checks.filter(v => v.checked).map(v => v.value)}, operation(),
+    void c.grantClient({key:value, days:days.value, scopes:checks.filter(v => v.checked).map(v => v.value), sites:chosenSites()}, operation(),
       proof => current === generation && box.open && browser.confirm([company(), 'Autorizar cliente da API Fiscal por ' + proof.days + (proof.days === 1 ? ' dia?' : ' dias?'),
-        'Confira a impressão digital SHA-256 da chave pública', proof.fingerprint, scopes(proof)].join('\n')));
+        'Confira a impressão digital SHA-256 da chave pública', proof.fingerprint, scopes(proof), ...(proof.sites ?? []).map(siteLabel)].join('\n')));
   };
 
   async function copy(id: HTMLInputElement, page: ClientList) {
@@ -116,6 +123,7 @@ export function mountFiscalClients(ui: ReturnType<typeof controls>, browser: Win
     make(row, 'code', '', client.fingerprint);
     const permissions = make(row, 'ul');
     for (const value of client.scopes) make(permissions, 'li', '', SCOPE_LABELS[value]);
+    if (c.state.sites || client.sites.length) make(row, 'p', '', client.sites.map(siteLabel).join('\n') || 'Só o estabelecimento padrão');
     const actions = area(row, 'state-actions');
     button(actions, '', 'Copiar ID', () => { void copy(id, page); });
     if (page.enabled && page.clients.length < CLIENT_LIMIT) button(actions, '', 'Trocar chave', () => {
@@ -192,12 +200,29 @@ export function mountFiscalClients(ui: ReturnType<typeof controls>, browser: Win
     page.clients.forEach((client,index) => drawClient(page,client,index));
   }
 
-  let previous: ClientList | null = null;
+  function drawSites(sites: Sites | null) {
+    places.hidden = !sites;
+    placeList.replaceChildren();
+    sites?.items.forEach((site,index) => {
+      const label = make(placeList, 'label', '', '', 'check-label');
+      const check = make(label, 'input', 'clients-site-' + (index+1));
+      check.type = 'checkbox';
+      check.value = site.id;
+      label.append(' ' + site.label);
+    });
+  }
+  drawSites(null);
+
+  let previous: ClientList | null = null, listed: Sites | null = null;
   return function renderClients(state: Fiscal['state']) {
     box.hidden = !c.clientAccess;
     box.dataset.denied = String(!c.clientAccess);
     if (!c.clientAccess) box.open = false;
     const page = c.clientAccess ? state.clients : null;
+    if (listed !== state.sites) {
+      drawSites(state.sites);
+      listed = state.sites;
+    }
     if (!state.authority || previous !== page) {
       draw(page);
       previous = page;

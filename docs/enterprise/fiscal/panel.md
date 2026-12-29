@@ -431,6 +431,8 @@ are used by this panel.
 | Path | Payload |
 |---|---|
 | `fiscal/overview/read` | Empty object for the first page, then the unchanged `cursor` field |
+| `fiscal/establishments/read` | Empty object, only after a refusal that asks for an [establishment](establishments.md#panel) |
+| `fiscal/establishments/default` | Schema version 1, operation ID and the establishment chosen once |
 | `fiscal/stock/read` | One exact merchandise SKU, outside overview pagination |
 | `fiscal/stock/history` | Stock code, ledger revision and optional opaque history cursor |
 | `fiscal/report/read` | One `month` field in `YYYY-MM` format |
@@ -453,7 +455,7 @@ are used by this panel.
 | `fiscal/cash/agenda` | Due month, `OVERDUE` or `UNDATED`, and optional opaque cursor |
 | `fiscal/cash/record` | Schema version 1, operation ID, entry ID, revision and [event fields](cash.md) |
 | `fiscal/clients/list` | Empty object |
-| `fiscal/clients/grant` | Version 1, operation ID, canonical public key, independent scopes and days |
+| `fiscal/clients/grant` | Version 1, operation ID, canonical public key, independent scopes, days and, with two or more establishments, the chosen ones |
 | `fiscal/clients/revoke` | Version 1, new operation ID and selected client ID |
 | `fiscal/checkout/start` | Operation ID, schema version 1 and plan code. On resume reuse both the ID and the plan. |
 

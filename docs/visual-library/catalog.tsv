@@ -13613,3 +13613,29 @@ AV-013463	add	landing	page	static/fiscal/index.html	landing/static/fiscal/index.
 AV-013464	add	landing	renderer	enableSimulation	landing/src/fiscal.ts
 AV-013465	add	landing	renderer	enableSimulation.update	landing/src/fiscal.ts
 AV-013466	add	landing	token	--fi-space	landing/static/assets/fiscal.css
+AV-012707	move	business-web	css	.company-reference :where(a)	business-web/static/assets/reference.css
+AV-012739	retire	business-web	css	.route-trail	business-web/static/assets/reference.css
+AV-012740	retire	business-web	css	.route-trail a	business-web/static/assets/reference.css
+AV-012755	retire	business-web	element	#guide-return	business-web/static/ajuda.html
+AV-012761	move	business-web	element	nav.site-crumb	business-web/static/ajuda.html
+AV-012790	move	business-web	element	nav.site-crumb	business-web/static/verificar.html
+AV-012800	move	business-web	renderer	dispatchDesk.update.announce	business-web/src/dispatch.ts
+AV-013298	move	business-web	renderer	entryInput	business-web/src/fiscalledger.ts
+AV-013299	move	business-web	renderer	parseOverview	business-web/src/fiscalledger.ts
+AV-013300	move	business-web	renderer	parseOverview.corrected	business-web/src/fiscalledger.ts
+AV-013467	add	business-web	asset	fiscal-draft	business-web/guide/captures/fiscal-draft.jpg
+AV-013468	add	business-web	asset	fiscal-entry	business-web/guide/captures/fiscal-entry.jpg
+AV-013469	add	business-web	asset	fiscal	business-web/guide/captures/fiscal.jpg
+AV-013470	add	business-web	css	#fiscal-clients-sites	business-web/static/assets/business.css
+AV-013471	add	business-web	css	#fiscal-clients-sites legend	business-web/static/assets/business.css
+AV-013472	add	business-web	css	#fiscal-site-default .inline-form	business-web/static/assets/business.css
+AV-013473	add	business-web	css	#fiscal-site-home	business-web/static/assets/business.css
+AV-013474	add	business-web	css	#fiscal-sites .field-grid	business-web/static/assets/business.css
+AV-013475	add	business-web	dom-class	TrackingPolicy	business-web/src/trackingpolicy.ts
+AV-013476	add	business-web	renderer	budgetReview.titled	business-web/src/financepanel.ts
+AV-013477	add	business-web	renderer	mountFiscalClients.chosenSites	business-web/src/fiscalclientpanel.ts
+AV-013478	add	business-web	renderer	mountFiscalClients.drawSites	business-web/src/fiscalclientpanel.ts
+AV-013479	add	business-web	renderer	mountFiscalSites	business-web/src/fiscalsitepanel.ts
+AV-013480	add	business-web	renderer	mountFiscalSites.renderSites	business-web/src/fiscalsitepanel.ts
+AV-013481	add	business-web	renderer	mountOperationsPanel.say	business-web/src/operationspanel.ts
+AV-013482	add	business-web	renderer	TrackingPolicy.select	business-web/src/trackingpolicy.ts

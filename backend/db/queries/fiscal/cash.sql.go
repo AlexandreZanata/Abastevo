@@ -13,7 +13,7 @@ import (
 
 const fiscalCashAccounts = `-- name: FiscalCashAccounts :many
 WITH sources AS (
- SELECT e.org_id,e.operation_id,e.kind,e.sku,e.recorded_at,e.reporting_day,e.occurred_on,
+ SELECT e.org_id,e.operation_id,e.establishment_id,e.kind,e.sku,e.recorded_at,e.reporting_day,e.occurred_on,
   CASE WHEN e.kind='PURCHASE' THEN e.value_after-e.value_before WHEN e.kind='EXPENSE' THEN e.expense
    WHEN e.kind IN ('OPENING_RECEIVABLE','OPENING_PAYABLE') THEN e.opening ELSE e.revenue END::bigint AS face,
   EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.recorded_at<=$1::timestamptz) AS corrected,
@@ -24,12 +24,13 @@ WITH sources AS (
  WHERE e.org_id=$2::text::uuid AND e.recorded_at<=$1::timestamptz
  AND e.kind IN ('PURCHASE','EXPENSE','SALE','SERVICE','OPENING_RECEIVABLE','OPENING_PAYABLE')
  AND (e.operation_id=ANY($3::text[]::uuid[])
-    OR ($3::text[] IS NULL AND date_trunc('month',e.reporting_day::timestamp)=$4::date))
- AND (e.recorded_at,e.operation_id)<($5::timestamptz,$6::text::uuid)
+    OR ($3::text[] IS NULL AND date_trunc('month',e.reporting_day::timestamp)=$4::date
+     AND ($5::boolean OR e.establishment_id=$6::text::uuid)))
+ AND (e.recorded_at,e.operation_id)<($7::timestamptz,$8::text::uuid)
  ORDER BY e.recorded_at DESC,e.operation_id DESC
- LIMIT CASE WHEN $7::boolean THEN 51 END
+ LIMIT CASE WHEN $9::boolean THEN 51 END
 ), amounts AS (
- SELECT s.operation_id,s.kind,s.sku,s.recorded_at,s.reporting_day,s.occurred_on,s.face,s.corrected,s.adjustments,s.current_face,
+ SELECT s.operation_id,s.establishment_id,s.kind,s.sku,s.recorded_at,s.reporting_day,s.occurred_on,s.face,s.corrected,s.adjustments,s.current_face,
   (1+s.corrected::integer+s.adjustments+count(c.operation_id))::bigint AS revision,
   count(c.operation_id) FILTER(WHERE c.original_id IS NULL AND NOT EXISTS(
     SELECT 1 FROM org_fiscal_cash f WHERE f.org_id=c.org_id AND f.original_id=c.operation_id AND f.recorded_at<=$1::timestamptz
@@ -37,50 +38,53 @@ WITH sources AS (
   COALESCE(sum(CASE WHEN c.kind='MATCH' THEN 0
     WHEN (s.kind IN ('SALE','SERVICE','OPENING_RECEIVABLE'))=(c.direction='IN') THEN c.amount_centavos ELSE -c.amount_centavos END),0)::bigint AS paid
  FROM sources s LEFT JOIN org_fiscal_cash c ON c.org_id=s.org_id AND c.entry_id=s.operation_id AND c.recorded_at<=$1::timestamptz
- GROUP BY s.operation_id,s.kind,s.sku,s.recorded_at,s.reporting_day,s.occurred_on,s.face,s.corrected,s.adjustments,s.current_face
+ GROUP BY s.operation_id,s.establishment_id,s.kind,s.sku,s.recorded_at,s.reporting_day,s.occurred_on,s.face,s.corrected,s.adjustments,s.current_face
 ), balances AS (
- SELECT operation_id, kind, sku, recorded_at, reporting_day, occurred_on, face, corrected, adjustments, current_face, revision, unmatched, paid, (CASE WHEN corrected THEN 0 WHEN adjustments>0 THEN current_face ELSE face END-paid) *
+ SELECT operation_id, establishment_id, kind, sku, recorded_at, reporting_day, occurred_on, face, corrected, adjustments, current_face, revision, unmatched, paid, (CASE WHEN corrected THEN 0 WHEN adjustments>0 THEN current_face ELSE face END-paid) *
    (CASE WHEN kind IN ('SALE','SERVICE','OPENING_RECEIVABLE') THEN 1 ELSE -1 END) AS net
  FROM amounts
 ), totals AS (
- SELECT operation_id, kind, sku, recorded_at, reporting_day, occurred_on, face, corrected, adjustments, current_face, revision, unmatched, paid, net, (sum(greatest(net,0)) OVER ())::text AS receivable,
+ SELECT operation_id, establishment_id, kind, sku, recorded_at, reporting_day, occurred_on, face, corrected, adjustments, current_face, revision, unmatched, paid, net, (sum(greatest(net,0)) OVER ())::text AS receivable,
   (sum(greatest(-net,0)) OVER ())::text AS payable,
   (sum(unmatched) OVER ())::bigint AS all_unmatched
  FROM balances
 )
-SELECT operation_id::text AS entry_id,kind,sku,recorded_at,to_char(reporting_day,'YYYY-MM-DD')::text AS source_day,
+SELECT operation_id::text AS entry_id,establishment_id::text AS establishment_id,kind,sku,recorded_at,to_char(reporting_day,'YYYY-MM-DD')::text AS source_day,
  COALESCE(to_char(occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,face,corrected,adjustments,current_face,revision,unmatched,paid,receivable,payable,all_unmatched
 FROM totals
 ORDER BY recorded_at DESC,operation_id DESC LIMIT 51
 `
 
 type FiscalCashAccountsParams struct {
-	AsOf         pgtype.Timestamptz `json:"as_of"`
-	OrgID        string             `json:"org_id"`
-	EntryIds     []string           `json:"entry_ids"`
-	MonthStart   pgtype.Date        `json:"month_start"`
-	BeforeAt     pgtype.Timestamptz `json:"before_at"`
-	BeforeID     string             `json:"before_id"`
-	Continuation bool               `json:"continuation"`
+	AsOf            pgtype.Timestamptz `json:"as_of"`
+	OrgID           string             `json:"org_id"`
+	EntryIds        []string           `json:"entry_ids"`
+	MonthStart      pgtype.Date        `json:"month_start"`
+	Every           bool               `json:"every"`
+	EstablishmentID string             `json:"establishment_id"`
+	BeforeAt        pgtype.Timestamptz `json:"before_at"`
+	BeforeID        string             `json:"before_id"`
+	Continuation    bool               `json:"continuation"`
 }
 
 type FiscalCashAccountsRow struct {
-	EntryID      string             `json:"entry_id"`
-	Kind         string             `json:"kind"`
-	Sku          string             `json:"sku"`
-	RecordedAt   pgtype.Timestamptz `json:"recorded_at"`
-	SourceDay    string             `json:"source_day"`
-	OccurredOn   string             `json:"occurred_on"`
-	Face         int64              `json:"face"`
-	Corrected    bool               `json:"corrected"`
-	Adjustments  int64              `json:"adjustments"`
-	CurrentFace  int64              `json:"current_face"`
-	Revision     int64              `json:"revision"`
-	Unmatched    int64              `json:"unmatched"`
-	Paid         int64              `json:"paid"`
-	Receivable   string             `json:"receivable"`
-	Payable      string             `json:"payable"`
-	AllUnmatched int64              `json:"all_unmatched"`
+	EntryID         string             `json:"entry_id"`
+	EstablishmentID string             `json:"establishment_id"`
+	Kind            string             `json:"kind"`
+	Sku             string             `json:"sku"`
+	RecordedAt      pgtype.Timestamptz `json:"recorded_at"`
+	SourceDay       string             `json:"source_day"`
+	OccurredOn      string             `json:"occurred_on"`
+	Face            int64              `json:"face"`
+	Corrected       bool               `json:"corrected"`
+	Adjustments     int64              `json:"adjustments"`
+	CurrentFace     int64              `json:"current_face"`
+	Revision        int64              `json:"revision"`
+	Unmatched       int64              `json:"unmatched"`
+	Paid            int64              `json:"paid"`
+	Receivable      string             `json:"receivable"`
+	Payable         string             `json:"payable"`
+	AllUnmatched    int64              `json:"all_unmatched"`
 }
 
 // Resolve selected sources or a full origin month under the same watermark.
@@ -93,6 +97,8 @@ func (q *Queries) FiscalCashAccounts(ctx context.Context, arg FiscalCashAccounts
 		arg.OrgID,
 		arg.EntryIds,
 		arg.MonthStart,
+		arg.Every,
+		arg.EstablishmentID,
 		arg.BeforeAt,
 		arg.BeforeID,
 		arg.Continuation,
@@ -106,6 +112,7 @@ func (q *Queries) FiscalCashAccounts(ctx context.Context, arg FiscalCashAccounts
 		var i FiscalCashAccountsRow
 		if err := rows.Scan(
 			&i.EntryID,
+			&i.EstablishmentID,
 			&i.Kind,
 			&i.Sku,
 			&i.RecordedAt,
@@ -132,45 +139,83 @@ func (q *Queries) FiscalCashAccounts(ctx context.Context, arg FiscalCashAccounts
 	return items, nil
 }
 
-const fiscalCashBalance = `-- name: FiscalCashBalance :one
-SELECT o.operation_id::text AS entry_id,o.opening,to_char(o.reporting_day,'YYYY-MM-DD')::text AS opening_day,
- (o.opening+COALESCE((SELECT sum(CASE WHEN c.direction='IN' THEN c.amount_centavos ELSE -c.amount_centavos END) FROM org_fiscal_cash c
-  LEFT JOIN org_fiscal_cash p ON p.org_id=c.org_id AND p.operation_id=c.original_id AND c.kind='REVERSE'
-  WHERE c.org_id=o.org_id AND c.kind<>'MATCH' AND c.recorded_at<=$1::timestamptz
-  AND (COALESCE(p.reporting_day,c.reporting_day),COALESCE(p.recorded_at,c.recorded_at))>(o.reporting_day,o.recorded_at)
-  AND c.reporting_day<($2::date+INTERVAL '1 month')::date),0))::text AS closing
-FROM org_fiscal_entries o WHERE o.org_id=$3::text::uuid AND o.kind='OPENING_CASH' AND o.recorded_at<=$1::timestamptz
- AND o.reporting_day<($2::date+INTERVAL '1 month')::date
- AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=o.org_id AND r.original_id=o.operation_id AND r.recorded_at<=$1::timestamptz)
-ORDER BY o.sequence_no DESC LIMIT 1
+const fiscalCashBalances = `-- name: FiscalCashBalances :many
+WITH opened AS (
+ SELECT DISTINCT ON (o.establishment_id) o.org_id,o.establishment_id,o.operation_id,o.opening,o.reporting_day,o.recorded_at
+ FROM org_fiscal_entries o WHERE o.org_id=$1::text::uuid AND o.kind='OPENING_CASH' AND o.recorded_at<=$2::timestamptz
+ AND ($3::boolean OR o.establishment_id=$4::text::uuid)
+ AND o.reporting_day<($5::date+INTERVAL '1 month')::date
+ AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=o.org_id AND r.original_id=o.operation_id AND r.recorded_at<=$2::timestamptz)
+ ORDER BY o.establishment_id,o.sequence_no DESC
+), flows AS (
+ SELECT o.establishment_id,sum(CASE WHEN c.direction='IN' THEN c.amount_centavos ELSE -c.amount_centavos END) AS net
+ FROM org_fiscal_cash c
+ JOIN org_fiscal_entries e ON e.org_id=c.org_id AND e.operation_id=c.entry_id
+ JOIN opened o ON o.org_id=e.org_id AND o.establishment_id=e.establishment_id
+ LEFT JOIN org_fiscal_cash p ON p.org_id=c.org_id AND p.operation_id=c.original_id AND c.kind='REVERSE'
+ WHERE c.org_id=$1::text::uuid AND c.kind<>'MATCH' AND c.recorded_at<=$2::timestamptz
+ AND (COALESCE(p.reporting_day,c.reporting_day),COALESCE(p.recorded_at,c.recorded_at))>(o.reporting_day,o.recorded_at)
+ AND c.reporting_day<($5::date+INTERVAL '1 month')::date
+ GROUP BY o.establishment_id
+)
+SELECT o.establishment_id::text AS establishment_id,o.operation_id::text AS entry_id,o.opening,to_char(o.reporting_day,'YYYY-MM-DD')::text AS opening_day,
+ (o.opening+COALESCE(f.net,0))::text AS closing,(sum(o.opening+COALESCE(f.net,0)) OVER ())::text AS total
+FROM opened o LEFT JOIN flows f ON f.establishment_id=o.establishment_id
+ORDER BY o.establishment_id
 `
 
-type FiscalCashBalanceParams struct {
-	AsOf       pgtype.Timestamptz `json:"as_of"`
-	MonthStart pgtype.Date        `json:"month_start"`
-	OrgID      string             `json:"org_id"`
+type FiscalCashBalancesParams struct {
+	OrgID           string             `json:"org_id"`
+	AsOf            pgtype.Timestamptz `json:"as_of"`
+	Every           bool               `json:"every"`
+	EstablishmentID string             `json:"establishment_id"`
+	MonthStart      pgtype.Date        `json:"month_start"`
 }
 
-type FiscalCashBalanceRow struct {
-	EntryID    string `json:"entry_id"`
-	Opening    int64  `json:"opening"`
-	OpeningDay string `json:"opening_day"`
-	Closing    string `json:"closing"`
+type FiscalCashBalancesRow struct {
+	EstablishmentID string `json:"establishment_id"`
+	EntryID         string `json:"entry_id"`
+	Opening         int64  `json:"opening"`
+	OpeningDay      string `json:"opening_day"`
+	Closing         string `json:"closing"`
+	Total           string `json:"total"`
 }
 
 // Earlier flows are already inside the opening amount, and so is a payment
 // undone later: a REVERSE follows the payment it names (B-BR-FIS-143). No row
-// without an active opening on or before the last day of the month.
-func (q *Queries) FiscalCashBalance(ctx context.Context, arg FiscalCashBalanceParams) (FiscalCashBalanceRow, error) {
-	row := q.db.QueryRow(ctx, fiscalCashBalance, arg.AsOf, arg.MonthStart, arg.OrgID)
-	var i FiscalCashBalanceRow
-	err := row.Scan(
-		&i.EntryID,
-		&i.Opening,
-		&i.OpeningDay,
-		&i.Closing,
+// for an establishment without an active opening on or before the last day of
+// the month. The window adds the closings without losing a centavo.
+func (q *Queries) FiscalCashBalances(ctx context.Context, arg FiscalCashBalancesParams) ([]FiscalCashBalancesRow, error) {
+	rows, err := q.db.Query(ctx, fiscalCashBalances,
+		arg.OrgID,
+		arg.AsOf,
+		arg.Every,
+		arg.EstablishmentID,
+		arg.MonthStart,
 	)
-	return i, err
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FiscalCashBalancesRow
+	for rows.Next() {
+		var i FiscalCashBalancesRow
+		if err := rows.Scan(
+			&i.EstablishmentID,
+			&i.EntryID,
+			&i.Opening,
+			&i.OpeningDay,
+			&i.Closing,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const fiscalCashEvents = `-- name: FiscalCashEvents :many
@@ -262,14 +307,18 @@ WITH flows AS (
  FROM org_fiscal_cash WHERE org_id=$1::text::uuid AND kind<>'MATCH'
   AND reporting_day>=$2::date AND reporting_day<($2::date+INTERVAL '1 month')::date
   AND recorded_at<=$3::timestamptz
+  AND ($4::boolean OR EXISTS(SELECT 1 FROM org_fiscal_entries e WHERE e.org_id=org_fiscal_cash.org_id
+   AND e.operation_id=org_fiscal_cash.entry_id AND e.establishment_id=$5::text::uuid))
 )
 SELECT incoming::text AS inflow, outgoing::text AS outflow, (incoming-outgoing)::text AS net FROM flows
 `
 
 type FiscalCashFlowsParams struct {
-	OrgID      string             `json:"org_id"`
-	MonthStart pgtype.Date        `json:"month_start"`
-	AsOf       pgtype.Timestamptz `json:"as_of"`
+	OrgID           string             `json:"org_id"`
+	MonthStart      pgtype.Date        `json:"month_start"`
+	AsOf            pgtype.Timestamptz `json:"as_of"`
+	Every           bool               `json:"every"`
+	EstablishmentID string             `json:"establishment_id"`
 }
 
 type FiscalCashFlowsRow struct {
@@ -280,19 +329,31 @@ type FiscalCashFlowsRow struct {
 
 // Actual recording month, including payments against earlier origin months.
 func (q *Queries) FiscalCashFlows(ctx context.Context, arg FiscalCashFlowsParams) (FiscalCashFlowsRow, error) {
-	row := q.db.QueryRow(ctx, fiscalCashFlows, arg.OrgID, arg.MonthStart, arg.AsOf)
+	row := q.db.QueryRow(ctx, fiscalCashFlows,
+		arg.OrgID,
+		arg.MonthStart,
+		arg.AsOf,
+		arg.Every,
+		arg.EstablishmentID,
+	)
 	var i FiscalCashFlowsRow
 	err := row.Scan(&i.Inflow, &i.Outflow, &i.Net)
 	return i, err
 }
 
 const fiscalCashOpened = `-- name: FiscalCashOpened :one
-SELECT EXISTS(SELECT 1 FROM org_fiscal_entries e WHERE e.org_id=$1::text::uuid AND e.kind='OPENING_CASH'
+SELECT EXISTS(SELECT 1 FROM org_fiscal_entries e WHERE e.org_id=$1::text::uuid
+ AND e.establishment_id=$2::text::uuid AND e.kind='OPENING_CASH'
  AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id)) AS opened
 `
 
-func (q *Queries) FiscalCashOpened(ctx context.Context, orgID string) (bool, error) {
-	row := q.db.QueryRow(ctx, fiscalCashOpened, orgID)
+type FiscalCashOpenedParams struct {
+	OrgID           string `json:"org_id"`
+	EstablishmentID string `json:"establishment_id"`
+}
+
+func (q *Queries) FiscalCashOpened(ctx context.Context, arg FiscalCashOpenedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, fiscalCashOpened, arg.OrgID, arg.EstablishmentID)
 	var opened bool
 	err := row.Scan(&opened)
 	return opened, err

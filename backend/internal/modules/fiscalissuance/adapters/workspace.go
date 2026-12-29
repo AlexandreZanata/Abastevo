@@ -13,6 +13,7 @@ import (
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/ledger"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
@@ -33,6 +34,7 @@ const (
 	scheduleAction  = "fiscal.schedule.recorded"
 	entryAction     = "fiscal.entry.posted"
 	draftAction     = "fiscal.draft.prepared"
+	defaultAction   = "fiscal.establishment.default"
 )
 
 func Definitions() []audit.Definition {
@@ -46,6 +48,7 @@ func Definitions() []audit.Definition {
 		{Action: reconcileAction, TargetType: "fiscal.cash"},
 		{Action: scheduleAction, TargetType: "fiscal.schedule"},
 		{Action: draftAction, TargetType: "fiscal.draft"},
+		{Action: defaultAction, TargetType: "fiscal.establishment"},
 	}
 }
 
@@ -62,7 +65,12 @@ type Store struct {
 
 var _ app.Workspace = Store{}
 
+// transaction needs the role for the whole company. See located for the rest.
 func (s Store) transaction(ctx context.Context, p app.Principal, policy access.Policy, work func(pgx.Tx) error) error {
+	return s.open(ctx, p, policy, func(tx pgx.Tx) error { return s.Authority.CheckFiscalTx(ctx, tx, p, policy) }, work)
+}
+
+func (s Store) open(ctx context.Context, p app.Principal, policy access.Policy, prove, work func(pgx.Tx) error) error {
 	if s.admitted != nil {
 		return s.admitted.once(p, policy, work)
 	}
@@ -70,7 +78,7 @@ func (s Store) transaction(ctx context.Context, p app.Principal, policy access.P
 		return app.ErrUnavailable
 	}
 	return database.WithOrgTx(ctx, s.Pool, p.Scope, func(tx pgx.Tx) error {
-		if err := s.Authority.CheckFiscalTx(ctx, tx, p, policy); err != nil {
+		if err := prove(tx); err != nil {
 			return err
 		}
 		return work(tx)
@@ -87,7 +95,7 @@ func (s Store) status(ctx context.Context, tx pgx.Tx, p app.Principal) (app.Stat
 	return s.Billing.StatusTx(ctx, tx, p.Scope)
 }
 
-func (s Store) change(ctx context.Context, p app.Principal, id, action string, value any, run func(*db.Queries, pgx.Tx) error) (bool, error) {
+func (s Store) change(ctx context.Context, p app.Principal, id, action string, value any, run func(*db.Queries, pgx.Tx, site.Directory) error) (bool, error) {
 	if !audit.ValidID(id) {
 		return false, app.ErrInvalid
 	}
@@ -104,8 +112,15 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 	digest := sha256.Sum256(raw)
 	policy := app.Policy(true)
 	target := "fiscal.entry"
+	begin := s.located
 	if action == productAction {
+		// One declaration serves every establishment, so it needs them all.
 		target = "fiscal.product"
+		begin = func(ctx context.Context, p app.Principal, policy access.Policy, work func(pgx.Tx, site.Directory) error) error {
+			return s.transaction(ctx, p, policy, func(tx pgx.Tx) error { return work(tx, site.Directory{}) })
+		}
+	} else if action == defaultAction {
+		target = "fiscal.establishment"
 	} else if action == draftAction {
 		target = "fiscal.draft"
 	} else if action == cashAction || action == reconcileAction {
@@ -115,7 +130,7 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 	}
 	event := audit.Event{OperationID: id, ActorID: p.Actor.AccountID, Action: action, TargetID: id, TargetType: target, RequestHash: hex.EncodeToString(digest[:])}
 	var replay bool
-	err = s.transaction(ctx, p, policy, func(tx pgx.Tx) error {
+	err = begin(ctx, p, policy, func(tx pgx.Tx, dir site.Directory) error {
 		var e error
 		replay, e = s.Audit.RecordChangeTx(ctx, tx, p.Scope, event, func(ctx context.Context, tx pgx.Tx) error {
 			// Only a new operation reaches this callback. An exact
@@ -130,12 +145,12 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 			if !state.CanWrite {
 				return access.ErrEntitlementRequired
 			}
-			return run(db.New(tx), tx)
+			return run(db.New(tx), tx, dir)
 		})
 		return e
 	})
 	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "23505" && (pg.TableName == "org_fiscal_entries" || pg.TableName == "org_fiscal_drafts" || pg.TableName == "org_fiscal_cash" || pg.TableName == "org_fiscal_schedules" || pg.TableName == "org_fiscal_products") {
+	if errors.As(err, &pg) && pg.Code == "23505" && (pg.TableName == "org_fiscal_entries" || pg.TableName == "org_fiscal_drafts" || pg.TableName == "org_fiscal_cash" || pg.TableName == "org_fiscal_schedules" || pg.TableName == "org_fiscal_products" || pg.TableName == "org_fiscal_default_establishments") {
 		return false, app.ErrConflict
 	}
 	if s.admitted != nil {
@@ -144,10 +159,12 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 	return replay, err
 }
 
-func original(ctx context.Context, q *db.Queries, org, id string) (db.FiscalOriginalRow, error) {
+// original finds an earlier posting inside the reach of the caller. One of
+// another establishment answers the same as one that does not exist.
+func original(ctx context.Context, q *db.Queries, dir site.Directory, org, id string) (db.FiscalOriginalRow, error) {
 	row, err := q.FiscalOriginal(ctx, db.FiscalOriginalParams{OrgID: org, ID: id})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return row, app.ErrMissing
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && dir.Record(row.EstablishmentID, "") != nil {
+		return db.FiscalOriginalRow{}, app.ErrMissing
 	}
 	if err == nil && row.Corrected {
 		return row, app.ErrConflict
@@ -187,28 +204,6 @@ func afterSource(occurred, source string) error {
 	return app.CheckOccurrence(occurred, source, occurred)
 }
 
-// afterCount refuses a fact that an active count or opening of the item already
-// holds. Posted after it, the same units would enter the stock twice
-// (B-BR-FIS-145). The source is the position of the record whose units a
-// reversal or a correction changes, or zero.
-func afterCount(ctx context.Context, q *db.Queries, org string, in app.Input, source int64) error {
-	dated := in.OccurredOn != "" && (in.Kind == ledger.Purchase || in.Kind == ledger.Sale || in.Kind == ledger.Withdrawal || in.Kind == ledger.Return)
-	if !dated && source == 0 {
-		return nil
-	}
-	counted, err := q.FiscalCounted(ctx, db.FiscalCountedParams{OrgID: org, Sku: in.SKU})
-	if err != nil {
-		return err
-	}
-	if dated {
-		return afterSource(in.OccurredOn, counted.Latest)
-	}
-	if counted.SequenceNo > source {
-		return ledger.ErrStale
-	}
-	return nil
-}
-
 func originalPosting(r db.FiscalOriginalRow) ledger.Posting {
 	return withAcquired(ledger.Posting{Kind: ledger.Kind(r.Kind), Before: ledger.Balance{QuantityMilli: r.QuantityBefore, ValueCentavos: r.ValueBefore},
 		After: ledger.Balance{QuantityMilli: r.QuantityAfter, ValueCentavos: r.ValueAfter}, QuantityDeltaMilli: r.QuantityAfter - r.QuantityBefore,
@@ -244,136 +239,27 @@ func (s Store) postingTime(ctx context.Context, q *db.Queries, tx pgx.Tx, p app.
 	return at, period, nil
 }
 
-// openingCash guards the company cash balance with the finance authority. A
-// signed client can neither record nor see it.
-func (s Store) openingCash(ctx context.Context, tx pgx.Tx, p app.Principal) error {
+// openingCash guards the cash balance of one establishment with the finance
+// authority over it. A signed client can neither record nor see it.
+func (s Store) openingCash(ctx context.Context, tx pgx.Tx, p app.Principal, key string) error {
 	if s.admitted != nil {
 		return app.ErrMissing
 	}
-	err := s.Authority.CheckFiscalTx(ctx, tx, p, app.CashPolicy(true))
+	reach, err := s.Authority.FiscalReachTx(ctx, tx, p, app.CashPolicy(true))
 	if errors.Is(err, permissions.ErrPermissionDenied) {
 		return app.ErrCashDenied
 	}
-	return err
-}
-
-func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Input) (bool, error) {
-	if !in.Valid() {
-		return false, app.ErrInvalid
+	if err != nil {
+		return err
 	}
-	org := p.Scope.OrgID().String()
-	return s.change(ctx, p, id, entryAction, in, func(q *db.Queries, tx pgx.Tx) error {
-		at, period, err := s.writableDay(ctx, q, tx, p, in.OccurredOn)
-		if err != nil {
-			return err
-		}
-		if in.Kind == ledger.OpeningCash {
-			if err := s.openingCash(ctx, tx, p); err != nil {
-				return err
-			}
-			if used, err := q.FiscalCashOpened(ctx, org); err != nil {
-				return err
-			} else if used {
-				return app.ErrOpening
-			}
-		}
-		cmd, source := ledger.Command{Kind: in.Kind}, int64(0)
-		if in.Quantity != nil {
-			cmd.QuantityMilli = *in.Quantity
-		}
-		if in.Amount != nil {
-			cmd.AmountCentavos = *in.Amount
-		}
-		if in.OriginalID != "" {
-			r, err := original(ctx, q, org, in.OriginalID)
-			if err != nil {
-				return err
-			}
-			if ledger.Kind(r.Kind) == ledger.OpeningCash {
-				if err := s.openingCash(ctx, tx, p); err != nil {
-					return err
-				}
-			}
-			if err := afterSource(in.OccurredOn, r.ReportingDay); err != nil {
-				return err
-			}
-			in.SKU, in.Unit, in.CorrectsID = r.Sku, r.Unit, r.CorrectsID
-			post := originalPosting(r)
-			cmd.Original = &post
-			if in.Kind == ledger.Reversal && post.QuantityDeltaMilli != 0 {
-				source = r.SequenceNo
-			}
-			if r.CorrectsID != "" || r.ActiveCorrections > 0 {
-				cmd.Acquired = &ledger.Balance{QuantityMilli: r.CurrentQuantity, ValueCentavos: r.CurrentValue}
-			}
-		}
-		if in.Kind == ledger.Correction {
-			r, err := original(ctx, q, org, in.CorrectsID)
-			if err != nil {
-				return err
-			}
-			if ledger.Kind(r.Kind) != ledger.Purchase {
-				return app.ErrInvalid
-			}
-			if err := afterSource(in.OccurredOn, r.ReportingDay); err != nil {
-				return err
-			}
-			if !in.Reviewed(r.CurrentQuantity, r.CurrentValue) {
-				return ledger.ErrStale
-			}
-			in.SKU, in.Unit = r.Sku, r.Unit
-			cmd.QuantityMilli, cmd.AmountCentavos = *in.QuantityDelta, *in.ValueDelta
-			if cmd.QuantityMilli != 0 {
-				source = r.SequenceNo
-			}
-			cmd.Acquired = &ledger.Balance{QuantityMilli: r.CurrentQuantity, ValueCentavos: r.CurrentValue}
-		}
-		last, err := q.FiscalBalance(ctx, db.FiscalBalanceParams{OrgID: org, Sku: in.SKU})
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		if in.ExpectedRevision != nil && last.SequenceNo != *in.ExpectedRevision {
-			return ledger.ErrStale
-		}
-		if err := afterCount(ctx, q, org, in, source); err != nil {
-			return err
-		}
-		if in.Kind == ledger.Count && in.OccurredOn != "" {
-			// The quantity is absolute. Before a later movement it would undo it.
-			latest, err := q.FiscalLatestDay(ctx, db.FiscalLatestDayParams{OrgID: org, Sku: in.SKU})
-			if err != nil {
-				return err
-			}
-			if err := afterSource(in.OccurredOn, latest); err != nil {
-				return err
-			}
-		}
-		if last.SequenceNo > 0 && (last.Unit != in.Unit || in.Kind == ledger.Opening) {
-			// B-BR-FIS-135 and 141. Only a fully undone item can start again.
-			refusal := app.ErrUnit
-			if last.Unit == in.Unit {
-				refusal = app.ErrOpening
-			}
-			if last.QuantityAfter != 0 || last.ValueAfter != 0 {
-				return refusal
-			}
-			used, err := q.FiscalUnitInUse(ctx, db.FiscalUnitInUseParams{OrgID: org, Sku: in.SKU})
-			if err != nil {
-				return err
-			}
-			if used {
-				return refusal
-			}
-		}
-		post, err := ledger.Apply(ledger.Balance{QuantityMilli: last.QuantityAfter, ValueCentavos: last.ValueAfter}, cmd)
-		if err != nil {
-			return err
-		}
-		return q.FiscalPost(ctx, db.FiscalPostParams{OrgID: org, RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone,
-			OperationID: id, Member: p.Member, Sku: in.SKU, Unit: in.Unit, SequenceNo: last.SequenceNo + 1,
-			CorrectsID: in.CorrectsID, AcquiredQuantity: post.AcquiredAfter.QuantityMilli, AcquiredValue: post.AcquiredAfter.ValueCentavos,
-			ExpenseCategory: in.ExpenseCategory, Kind: string(in.Kind), OriginalID: in.OriginalID, QuantityBefore: post.Before.QuantityMilli, ValueBefore: post.Before.ValueCentavos, QuantityAfter: post.After.QuantityMilli, ValueAfter: post.After.ValueCentavos, Revenue: post.RevenueCentavos, Cost: post.CostCentavos, Expense: post.ExpenseCentavos, Adjustment: post.AdjustmentCentavos, Opening: post.OpeningCentavos, OccurredOn: in.OccurredOn})
-	})
+	dir, _, err := s.directory(ctx, tx, p.Scope, reach)
+	if err != nil {
+		return err
+	}
+	if dir.Record(key, "") != nil {
+		return app.ErrCashDenied
+	}
+	return nil
 }
 
 func (s Store) PrepareDraft(ctx context.Context, p app.Principal, id string, in app.Prepare) (bool, error) {
@@ -381,8 +267,8 @@ func (s Store) PrepareDraft(ctx context.Context, p app.Principal, id string, in 
 		return false, app.ErrInvalid
 	}
 	org := p.Scope.OrgID().String()
-	return s.change(ctx, p, id, draftAction, in, func(q *db.Queries, tx pgx.Tx) error {
-		r, err := original(ctx, q, org, in.SaleID)
+	return s.change(ctx, p, id, draftAction, in, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
+		r, err := original(ctx, q, dir, org, in.SaleID)
 		if err != nil {
 			return err
 		}
@@ -413,13 +299,19 @@ func (s Store) PrepareDraft(ctx context.Context, p app.Principal, id string, in 
 	})
 }
 
-func (s Store) Read(ctx context.Context, p app.Principal, position app.Position) (app.Overview, error) {
+func (s Store) Read(ctx context.Context, p app.Principal, establishment string, position app.Position) (app.Overview, error) {
 	out := app.Overview{Items: []app.Item{}, Entries: []app.Entry{}, Drafts: []app.Draft{}}
+	if !app.ValidEstablishment(establishment, false) {
+		return app.Overview{}, app.ErrInvalid
+	}
 	org := p.Scope.OrgID().String()
-	err := s.journal(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
+	err := s.journal(ctx, p, app.Policy(false), func(tx pgx.Tx, dir site.Directory) error {
 		q := db.New(tx)
+		place, err := dir.Select(establishment)
+		if err != nil {
+			return err
+		}
 		var state app.Status
-		var err error
 		if s.admitted == nil && s.Billing != nil {
 			state, err = s.Billing.OverviewTx(ctx, tx, p)
 		} else {
@@ -444,19 +336,19 @@ func (s Store) Read(ctx context.Context, p app.Principal, position app.Position)
 		var entries []db.FiscalRecentRow
 		var drafts []db.FiscalDraftsRow
 		if !position.ItemsDone {
-			items, err = q.FiscalItems(ctx, db.FiscalItemsParams{OrgID: org, AsOf: asOf, AfterSku: position.SKU})
+			items, err = q.FiscalItems(ctx, db.FiscalItemsParams{OrgID: org, EstablishmentID: place, AsOf: asOf, AfterSku: position.SKU})
 			if err != nil {
 				return err
 			}
 		}
 		if !position.EntriesDone {
-			entries, err = q.FiscalRecent(ctx, db.FiscalRecentParams{OrgID: org, AsOf: asOf, BeforeAt: pgtype.Timestamptz{Time: position.BeforeEntry, Valid: true}, BeforeID: position.EntryID})
+			entries, err = q.FiscalRecent(ctx, db.FiscalRecentParams{OrgID: org, EstablishmentID: place, AsOf: asOf, BeforeAt: pgtype.Timestamptz{Time: position.BeforeEntry, Valid: true}, BeforeID: position.EntryID})
 			if err != nil {
 				return err
 			}
 		}
 		if !position.DraftsDone {
-			drafts, err = q.FiscalDrafts(ctx, db.FiscalDraftsParams{OrgID: org, AsOf: asOf, BeforeAt: pgtype.Timestamptz{Time: position.BeforeDraft, Valid: true}, BeforeID: position.DraftID})
+			drafts, err = q.FiscalDrafts(ctx, db.FiscalDraftsParams{OrgID: org, EstablishmentID: place, AsOf: asOf, BeforeAt: pgtype.Timestamptz{Time: position.BeforeDraft, Valid: true}, BeforeID: position.DraftID})
 			if err != nil {
 				return err
 			}
@@ -480,7 +372,7 @@ func (s Store) Read(ctx context.Context, p app.Principal, position app.Position)
 			out.Items = append(out.Items, app.Item{Revision: r.SequenceNo, SKU: r.Sku, Unit: r.Unit, Quantity: r.QuantityAfter, Value: r.ValueAfter})
 		}
 		for _, r := range entries[:min(limit, len(entries))] {
-			entry := app.Entry{ID: r.OperationID, ExpenseCategory: r.ExpenseCategory, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, Opening: r.Opening, OccurredOn: r.OccurredOn, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID, Corrected: r.Corrected, DraftModel: r.DraftModel, CorrectsID: r.CorrectsID}
+			entry := app.Entry{ID: r.OperationID, ExpenseCategory: r.ExpenseCategory, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, Opening: r.Opening, OccurredOn: r.OccurredOn, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID, TransferID: r.TransferID, Corrected: r.Corrected, DraftModel: r.DraftModel, CorrectsID: r.CorrectsID}
 			if r.Adjusted {
 				entry.AcquiredQuantity, entry.AcquiredValue = &r.AcquiredQuantity, &r.AcquiredValue
 			}
@@ -530,10 +422,16 @@ func (s Store) Report(ctx context.Context, p app.Principal, in app.ReportQuery) 
 	if err != nil || t.Year() < 2000 || t.Year() > 2099 {
 		return app.Report{}, app.ErrInvalid
 	}
+	if !app.ValidEstablishment(in.EstablishmentID, true) {
+		return app.Report{}, app.ErrInvalid
+	}
 	var row db.FiscalReportRow
-	err = s.journal(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
-		var e error
-		row, e = db.New(tx).FiscalReport(ctx, db.FiscalReportParams{IncludeExpenses: in.IncludeExpenses, OrgID: p.Scope.OrgID().String(), MonthStart: pgtype.Date{Time: t, Valid: true}})
+	err = s.journal(ctx, p, app.Policy(false), func(tx pgx.Tx, dir site.Directory) error {
+		of, e := choose(dir, in.EstablishmentID)
+		if e != nil {
+			return e
+		}
+		row, e = db.New(tx).FiscalReport(ctx, db.FiscalReportParams{Every: of.every, EstablishmentID: of.key, IncludeExpenses: in.IncludeExpenses, OrgID: p.Scope.OrgID().String(), MonthStart: pgtype.Date{Time: t, Valid: true}})
 		return e
 	})
 	if err != nil {

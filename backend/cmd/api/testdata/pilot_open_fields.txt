@@ -82,6 +82,7 @@ declared_role
 delta_milli
 description
 destination
+destination_id
 device_offset_seconds
 dimension
 direct_limit_cents
@@ -114,6 +115,7 @@ entry_id
 entry_zone
 establishment
 establishment_id
+establishment_ids
 eval_day
 existing_id
 expected_acquired_quantity_milli

@@ -17,6 +17,8 @@ WITH movements AS (
   AND c.reporting_day>=sqlc.arg(month_start)::date
   AND c.reporting_day<(sqlc.arg(month_start)::date+INTERVAL '1 month')::date
   AND c.recorded_at<=sqlc.arg(as_of)::timestamptz
+  AND (sqlc.arg(every)::boolean OR EXISTS(SELECT 1 FROM org_fiscal_entries s WHERE s.org_id=c.org_id
+   AND s.operation_id=c.entry_id AND s.establishment_id=sqlc.arg(establishment_id)::text::uuid))
   AND (c.reporting_day,c.recorded_at,c.operation_id)<
       (sqlc.arg(before_day)::text::date,sqlc.arg(before_at)::timestamptz,sqlc.arg(before_id)::text::uuid)
   AND (sqlc.arg(method)::text='' OR c.method=sqlc.arg(method)::text)

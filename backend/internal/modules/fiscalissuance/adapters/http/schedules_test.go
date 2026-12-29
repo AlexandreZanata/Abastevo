@@ -52,12 +52,12 @@ func TestScheduleExactShape(t *testing.T) {
 	}
 }
 
-func (f *fiscalPages) Agenda(_ context.Context, _ app.Principal, period string, pos app.AgendaPosition) (app.Agenda, error) {
+func (f *fiscalPages) Agenda(_ context.Context, _ app.Principal, in app.AgendaQuery, pos app.AgendaPosition) (app.Agenda, error) {
 	f.calls++
 	if pos.Number != 0 && (pos.Number != 5 || pos.Today != "2028-02-29" || pos.Receivable != "12345") {
 		return app.Agenda{}, app.ErrInvalid
 	}
-	return app.Agenda{Period: period, More: pos.Number == 0, Next: app.AgendaPosition{Number: 5, Today: "2028-02-29", Receivable: "12345"}}, nil
+	return app.Agenda{Period: in.Period, More: pos.Number == 0, Next: app.AgendaPosition{Number: 5, Today: "2028-02-29", Receivable: "12345"}}, nil
 }
 
 func TestFiscalAgendaCursorBinding(t *testing.T) {
