@@ -88,7 +88,7 @@ Dates use YYYY-MM-DD. The maximum request size remains 8192 bytes.
 
 ## Storage and recovery
 
-[Migration 528](../../../backend/db/migrations/000528_fiscal_schedules.sql)
+[Migration 605](../../../backend/db/migrations/000605_fiscal_schedules.sql)
 stores one immutable version per accepted change. The three arrays in a
 single row hold due dates, amounts and cumulative amounts in matching
 order. A database constraint checks shape, nulls, strict chronology,
@@ -178,7 +178,7 @@ GOMAXPROCS=3 go test -p=2 -tags=integration -run '^$' -bench '^BenchmarkFiscalRe
 ## Local recovery sample
 
 On 2026-12-28 (MT) the [isolated restore procedure](clients.md#disposable-restore-exercise-on-2026-12-28-in-mt)
-was repeated through migration 528 with six independent client scopes.
+was repeated through migration 605 with six independent client scopes.
 PostgreSQL 18.6 / PostGIS 3.6.4 ran two template0 databases on one server.
 The source applied 395 migrations. The destination had zero pending after
 restore. A temporary non-owner role without superuser or RLS bypass used

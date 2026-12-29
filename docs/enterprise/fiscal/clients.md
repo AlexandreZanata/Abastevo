@@ -304,7 +304,7 @@ Stripe-hosted flows, signing certificates or government services.
 
 ### Upgrade and recovery of activity counters
 
-Apply [migration 534](../../../backend/db/migrations/000534_fiscal_activity.sql)
+Apply [migration 611](../../../backend/db/migrations/000611_fiscal_activity.sql)
 and the generated runtime grants with the machine routes drained. Deploy
 the API before the panel. Existing clients that send `{}` remain compatible.
 A previous API cannot serve the new opt-in payload. If rolling back, stop
@@ -392,7 +392,7 @@ subscription. Never reactivate restored credentials solely on this result.
 
 On PostgreSQL 18.6 with PostGIS 3.6.4, two databases created from template0
 on one isolated server shared a temporary non-owner runtime role without
-superuser privileges or RLS bypass. Apply the project migrator through 527
+superuser privileges or RLS bypass. Apply the project migrator through 604
 and the release grants. In the source, seed two synthetic organizations with
 purchases, sales, drafts, collections, statement matches, test billing facts,
 revoked clients and two paid terms each. Include two uncharged retries.

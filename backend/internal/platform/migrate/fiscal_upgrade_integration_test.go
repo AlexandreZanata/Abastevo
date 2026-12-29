@@ -26,8 +26,8 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	dsn := freshDB(t, testDSN(t))
-	const workspace = "000523_fiscal_workspace.sql"
-	const billing = "000524_fiscal_billing.sql"
+	const workspace = "000600_fiscal_workspace.sql"
+	const billing = "000601_fiscal_billing.sql"
 	chain := fstest.MapFS{}
 	files, err := fs.Glob(dbmigrations.Files, "*.sql")
 	if err != nil {
@@ -137,11 +137,11 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	run(entry+`1,'PURCHASE',0,0,2000,1000,0,0,0,0)`, org, buy, member)
 
 	upgrade(billing, "fiscal_checkouts", "fiscal_stripe_events")
-	upgrade("000525_fiscal_access_indexes.sql", "fiscal_session_events", "org_fiscal_item_sequence", "org_fiscal_entry_day", "org_fiscal_draft_day")
-	upgrade("000526_fiscal_cash.sql", "org_fiscal_cash", "org_fiscal_cash_reference", "org_fiscal_cash_followup", "org_fiscal_cash_day", "org_fiscal_cash_recent", "org_fiscal_cash_month")
-	upgrade("000527_fiscal_clients.sql", "org_fiscal_clients", "org_fiscal_client_revocations", "org_fiscal_usage", "org_fiscal_requests", "org_fiscal_attempts")
-	upgrade("000528_fiscal_schedules.sql", "org_fiscal_schedules", "org_fiscal_schedule_recent", "org_fiscal_schedule_version")
-	upgrade("000529_fiscal_replay_index.sql", "org_fiscal_replay_operation")
+	upgrade("000602_fiscal_access_indexes.sql", "fiscal_session_events", "org_fiscal_item_sequence", "org_fiscal_entry_day", "org_fiscal_draft_day")
+	upgrade("000603_fiscal_cash.sql", "org_fiscal_cash", "org_fiscal_cash_reference", "org_fiscal_cash_followup", "org_fiscal_cash_day", "org_fiscal_cash_recent", "org_fiscal_cash_month")
+	upgrade("000604_fiscal_clients.sql", "org_fiscal_clients", "org_fiscal_client_revocations", "org_fiscal_usage", "org_fiscal_requests", "org_fiscal_attempts")
+	upgrade("000605_fiscal_schedules.sql", "org_fiscal_schedules", "org_fiscal_schedule_recent", "org_fiscal_schedule_version")
+	upgrade("000606_fiscal_replay_index.sql", "org_fiscal_replay_operation")
 	assertTrue(`SELECT count(*)=5 FROM pg_class WHERE oid IN ('org_fiscal_attempts'::regclass,'org_fiscal_clients'::regclass,'org_fiscal_client_revocations'::regclass,
 		'org_fiscal_usage'::regclass,'org_fiscal_requests'::regclass) AND relrowsecurity AND relforcerowsecurity`)
 	assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='org_fiscal_cash'::regclass`)
@@ -155,11 +155,11 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	// acquire new links or block the global uniqueness constraints.
 	run(`INSERT INTO fiscal_checkouts(org_id,operation_id,actor_membership_id,plan,reference_digest,nonce)
         VALUES ($1,$2,$3,'STARTER',repeat('d',64),decode(repeat('1',64),'hex'))`, org, buy, member)
-	upgrade("000530_fiscal_link_reservations.sql", "fiscal_unique_link", "fiscal_unique_url", "fiscal_signed_link")
+	upgrade("000607_fiscal_link_reservations.sql", "fiscal_unique_link", "fiscal_unique_url", "fiscal_signed_link")
 	assertTrue(`SELECT link_digest='' AND link_url_digest='' AND reference_digest=repeat('d',64)
         FROM fiscal_checkouts WHERE org_id=$1 AND operation_id=$2`, org, buy)
 	run("DELETE FROM fiscal_checkouts WHERE org_id=$1 AND operation_id=$2", org, buy)
-	upgrade("000531_fiscal_products.sql", "org_fiscal_products")
+	upgrade("000608_fiscal_products.sql", "org_fiscal_products")
 	assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='org_fiscal_products'::regclass`)
 	assertTrue(`SELECT NOT EXISTS (SELECT FROM org_fiscal_products)
 		AND (SELECT count(*) FROM org_fiscal_entries WHERE org_id=$1 AND sku='FILTER' AND value_after=1000)=1`, org)
@@ -202,7 +202,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		wantState(err, "23514")
 	}
 	checkOldAction()
-	upgradeWithRecovery("000532_fiscal_stock_history.sql", checkOldAction)
+	upgradeWithRecovery("000609_fiscal_stock_history.sql", checkOldAction)
 	assertTrue("SELECT ("+legacyRows+")=$2", org, originalRows)
 	assertTrue(`SELECT convalidated FROM pg_constraint WHERE conrelid='org_fiscal_requests'::regclass
 		AND conname='org_fiscal_requests_action_check'`)
@@ -224,7 +224,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		assertTrue("SELECT ("+preDPS+")=$2", org, priorState)
 		assertTrue("SELECT ("+legacyRows+")=$2", org, originalRows)
 	}
-	upgradeWithRecovery("000533_fiscal_dps_recovery.sql", checkDPSUpgrade, dpsTables...)
+	upgradeWithRecovery("000610_fiscal_dps_recovery.sql", checkDPSUpgrade, dpsTables...)
 	checkDPSUpgrade()
 	for _, table := range dpsTables {
 		assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid=$1::text::regclass`, table)
@@ -233,7 +233,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 
 	// Keep the original paid count and receipts on a populated upgrade.
 	// Historical free attempts cannot be reconstructed after expiration.
-	upgradeWithRecovery("000534_fiscal_activity.sql", checkDPSUpgrade)
+	upgradeWithRecovery("000611_fiscal_activity.sql", checkDPSUpgrade)
 	assertTrue("SELECT ("+legacyRows+")=$2", org, originalRows)
 	assertTrue(`SELECT used=10 AND observed_from=0 AND replays=0 AND refusals=0
 		AND quota_exceeded=0 AND rate_limited=0 FROM org_fiscal_usage WHERE org_id=$1 AND term_start=1`, org)
@@ -257,14 +257,14 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 			AND NOT has_any_column_privilege($1::name,$2::text,'SELECT,INSERT,UPDATE,REFERENCES')`
 	assertTrue(ordinaryDML, role, "public.fiscal_acl_before")
 
-	// B-BR-FIS-039. Roll back the complete 535 DDL on a populated 534
+	// B-BR-FIS-039. Roll back the complete 612 DDL on a populated 611
 	// schema. Retain its paid term, activity counters and exact receipts.
 	nfeTables := []string{"org_fiscal_nfe_issuers", "org_fiscal_nfe_series", "org_fiscal_nfe_jobs", "org_fiscal_nfe_steps"}
 	run("UPDATE org_fiscal_usage SET observed_from=1, replays=2, refusals=3, quota_exceeded=1, rate_limited=1 WHERE term_start=1")
 	if err := conn.QueryRow(ctx, preDPS, org).Scan(&priorState); err != nil {
 		t.Fatal(err)
 	}
-	upgradeWithRecovery("000535_fiscal_nfe_recovery.sql", func() {
+	upgradeWithRecovery("000612_fiscal_nfe_recovery.sql", func() {
 		checkDPSUpgrade()
 		assertTrue(ordinaryDML, role, "public.fiscal_acl_before")
 	}, nfeTables...)
@@ -315,7 +315,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		}
 		scope(org)
 	}
-	upgradeWithRecovery("000536_fiscal_journal_permits.sql", func() { checkJournals(false) }, permitTable)
+	upgradeWithRecovery("000613_fiscal_journal_permits.sql", func() { checkJournals(false) }, permitTable)
 	checkJournals(true)
 	assertTrue(`SELECT relkind='r' AND relpersistence='u' AND relrowsecurity AND NOT relforcerowsecurity
 		AND relowner=current_user::regrole FROM pg_class WHERE oid='public.fiscal_journal_permits'::regclass`)
@@ -341,7 +341,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		wantState(err, "23514")
 	}
 	checkPreMovements()
-	upgradeWithRecovery("000537_fiscal_cash_movements.sql", checkPreMovements, "org_fiscal_cash_movements")
+	upgradeWithRecovery("000614_fiscal_cash_movements.sql", checkPreMovements, "org_fiscal_cash_movements")
 	assertTrue("SELECT ("+legacyRows+")=$2", org, originalRows)
 	assertTrue(`SELECT convalidated FROM pg_constraint WHERE conrelid='org_fiscal_requests'::regclass
 		AND conname='org_fiscal_requests_action_check'`)
@@ -358,7 +358,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		run("ROLLBACK")
 	}
 	checkPreLookup()
-	upgradeWithRecovery("000538_fiscal_stock_lookup.sql", checkPreLookup)
+	upgradeWithRecovery("000615_fiscal_stock_lookup.sql", checkPreLookup)
 	assertTrue("SELECT ("+legacyRows+")=$2", org, originalRows)
 	assertTrue(`SELECT convalidated FROM pg_constraint WHERE conrelid='org_fiscal_requests'::regclass
         AND conname='org_fiscal_requests_action_check'`)
@@ -377,7 +377,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		assertTrue("SELECT expense=925 FROM org_fiscal_entries WHERE org_id=$1 AND operation_id=$2", org, checkout)
 	}
 	checkPreCategory()
-	upgradeWithRecovery("000539_fiscal_expense_category.sql", checkPreCategory)
+	upgradeWithRecovery("000616_fiscal_expense_category.sql", checkPreCategory)
 	assertTrue("SELECT expense_category='' AND expense=925 FROM org_fiscal_entries WHERE org_id=$1 AND operation_id=$2", org, checkout)
 	assertTrue(`SELECT convalidated FROM pg_constraint WHERE conrelid='org_fiscal_entries'::regclass
       AND conname='org_fiscal_entries_expense_category'`)

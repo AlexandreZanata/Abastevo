@@ -1475,24 +1475,24 @@ sql:
       - db/migrations/000165_org_audit_events.sql
       - db/migrations/000169_organization_roots.sql
       - db/migrations/000170_membership_periods.sql
-      - db/migrations/000523_fiscal_workspace.sql
-      - db/migrations/000524_fiscal_billing.sql
-      - db/migrations/000525_fiscal_access_indexes.sql
-      - db/migrations/000526_fiscal_cash.sql
+      - db/migrations/000600_fiscal_workspace.sql
+      - db/migrations/000601_fiscal_billing.sql
+      - db/migrations/000602_fiscal_access_indexes.sql
+      - db/migrations/000603_fiscal_cash.sql
       - db/migrations/000171_role_assignments.sql
-      - db/migrations/000527_fiscal_clients.sql
-      - db/migrations/000528_fiscal_schedules.sql
-      - db/migrations/000529_fiscal_replay_index.sql
-      - db/migrations/000530_fiscal_link_reservations.sql
-      - db/migrations/000531_fiscal_products.sql
-      - db/migrations/000532_fiscal_stock_history.sql
-      - db/migrations/000533_fiscal_dps_recovery.sql
-      - db/migrations/000534_fiscal_activity.sql
-      - db/migrations/000535_fiscal_nfe_recovery.sql
-      - db/migrations/000536_fiscal_journal_permits.sql
-      - db/migrations/000537_fiscal_cash_movements.sql
-      - db/migrations/000538_fiscal_stock_lookup.sql
-      - db/migrations/000539_fiscal_expense_category.sql
+      - db/migrations/000604_fiscal_clients.sql
+      - db/migrations/000605_fiscal_schedules.sql
+      - db/migrations/000606_fiscal_replay_index.sql
+      - db/migrations/000607_fiscal_link_reservations.sql
+      - db/migrations/000608_fiscal_products.sql
+      - db/migrations/000609_fiscal_stock_history.sql
+      - db/migrations/000610_fiscal_dps_recovery.sql
+      - db/migrations/000611_fiscal_activity.sql
+      - db/migrations/000612_fiscal_nfe_recovery.sql
+      - db/migrations/000613_fiscal_journal_permits.sql
+      - db/migrations/000614_fiscal_cash_movements.sql
+      - db/migrations/000615_fiscal_stock_lookup.sql
+      - db/migrations/000616_fiscal_expense_category.sql
     gen:
       go:
         package: fiscal

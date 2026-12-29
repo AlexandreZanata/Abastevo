@@ -105,7 +105,7 @@ balance and posting statements. An exhausted purchase must reach none of
 those three statements. The test checks this property without prescribing
 a fixed count for unrelated account or authorization checks.
 
-| Outcome | Before, schema 533 | With observation, schema 534 |
+| Outcome | Before, schema 610 | With observation, schema 611 |
 | --- | ---: | ---: |
 | New purchase | 42 | 41 |
 | Overview | 36 | 34 |
@@ -155,7 +155,7 @@ server for the two revisions, with a fresh database for each case.
 GOMAXPROCS=3 go test -count=2 -v -tags=integration -run '^TestFiscal(MachineCost|MachineVolume|SignedBurst)$' ./internal/modules/organization/adapters
 ```
 
-On 2026-12-29 in MT the comparison used schema 539 at `996a58467` and
+On 2026-12-29 in MT the comparison used schema 616 at `996a58467` and
 the new query on the same host. Run order was control twice, candidate
 four times, control twice. The repeat control used a Go overlay restoring
 the earlier machine store, generated client queries and cost tracer.

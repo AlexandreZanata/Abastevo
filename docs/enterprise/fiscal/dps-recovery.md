@@ -91,7 +91,7 @@ acceptance from a schema match.
 
 ## Storage and recovery
 
-Apply [migration 533](../../../backend/db/migrations/000533_fiscal_dps_recovery.sql)
+Apply [migration 610](../../../backend/db/migrations/000610_fiscal_dps_recovery.sql)
 and [the local permit migration](restore-fence.md) before regenerating
 runtime grants. Keep the web role outside all three
 `org_fiscal_dps_` relations. In the lab a dedicated primary login has the baseline
@@ -110,7 +110,7 @@ across all workers and rotate **before** the
 Retain prior keys in an independent managed store throughout the required
 recovery period. Fail closed if a version is missing. Never log inputs,
 identifiers, XML, keys, raw errors or authority text. On rollback stop the
-worker and roll back the application only. Preserve migrations 533 and 536, grant
+worker and roll back the application only. Preserve migrations 610 and 613, grant
 exclusions, audit records, ciphertext and keys.
 
 Run the [PostGIS exercises](../../../backend/internal/modules/organization/adapters/fiscal_dps_integration_test.go)

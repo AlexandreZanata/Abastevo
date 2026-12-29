@@ -361,7 +361,7 @@ cannot replace verifying the actual restriction and current provider count.
 
 ### Migration, recovery and capacity
 
-[Migration 530](../../../backend/db/migrations/000530_fiscal_link_reservations.sql)
+[Migration 607](../../../backend/db/migrations/000607_fiscal_link_reservations.sql)
 adds separate unique indexes on the digests of the provider ID and its URL.
 The [reservation query](../../../backend/db/queries/fiscal/billing.sql)
 also refuses a link with an existing signed completion in the inbox.
@@ -413,7 +413,7 @@ Reusing a consumed URL with a different ID failed. A missing or switched
 reference held the original reservation for review without assigning
 access to the other company.
 
-A forced migration failure rolled back. Retry and replay through 530
+A forced migration failure rolled back. Retry and replay through 607
 passed with legacy data. The regenerated grant set changed only the
 schema version. A separate Chrome scenario intercepted external navigation
 and exercised signed activation and refund lockout. A dump restored on

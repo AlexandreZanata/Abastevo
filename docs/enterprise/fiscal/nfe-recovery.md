@@ -99,10 +99,10 @@ operator review. No automated recovery override is installed.
 
 ## Storage and restore drill
 
-[Migration 535](../../../backend/db/migrations/000535_fiscal_nfe_recovery.sql)
+[Migration 612](../../../backend/db/migrations/000612_fiscal_nfe_recovery.sql)
 adds four forced-RLS relations for issuers, series, jobs and steps. It
 revokes direct default grants on those four new tables before commit.
-Apply [migration 536 and the local permit rules](restore-fence.md)
+Apply [migration 613 and the local permit rules](restore-fence.md)
 before starting any private worker. Apply the [runtime role script](../../../infra/db/runtime-role.sql) and
 verify effective table, inherited and column privileges independently,
 including on the three older [DPS tables](dps-recovery.md). The migration

@@ -242,28 +242,28 @@ back to the customer into the UNDATED filter. See the
 
 ## Persistence, capacity and recovery
 
-- Migrations [523](../../../backend/db/migrations/000523_fiscal_workspace.sql),
-  [524](../../../backend/db/migrations/000524_fiscal_billing.sql),
-  [525](../../../backend/db/migrations/000525_fiscal_access_indexes.sql),
-  [526](../../../backend/db/migrations/000526_fiscal_cash.sql),
-  [527](../../../backend/db/migrations/000527_fiscal_clients.sql),
-  [528](../../../backend/db/migrations/000528_fiscal_schedules.sql),
-  [529](../../../backend/db/migrations/000529_fiscal_replay_index.sql),
-  [530](../../../backend/db/migrations/000530_fiscal_link_reservations.sql),
-  [531](../../../backend/db/migrations/000531_fiscal_products.sql),
-  [532](../../../backend/db/migrations/000532_fiscal_stock_history.sql),
-  [533](../../../backend/db/migrations/000533_fiscal_dps_recovery.sql),
-  [534](../../../backend/db/migrations/000534_fiscal_activity.sql),
-  [535](../../../backend/db/migrations/000535_fiscal_nfe_recovery.sql),
-  [536](../../../backend/db/migrations/000536_fiscal_journal_permits.sql),
-  [537](../../../backend/db/migrations/000537_fiscal_cash_movements.sql),
-  [538](../../../backend/db/migrations/000538_fiscal_stock_lookup.sql) and
-  [539](../../../backend/db/migrations/000539_fiscal_expense_category.sql)
+- Migrations [600](../../../backend/db/migrations/000600_fiscal_workspace.sql),
+  [601](../../../backend/db/migrations/000601_fiscal_billing.sql),
+  [602](../../../backend/db/migrations/000602_fiscal_access_indexes.sql),
+  [603](../../../backend/db/migrations/000603_fiscal_cash.sql),
+  [604](../../../backend/db/migrations/000604_fiscal_clients.sql),
+  [605](../../../backend/db/migrations/000605_fiscal_schedules.sql),
+  [606](../../../backend/db/migrations/000606_fiscal_replay_index.sql),
+  [607](../../../backend/db/migrations/000607_fiscal_link_reservations.sql),
+  [608](../../../backend/db/migrations/000608_fiscal_products.sql),
+  [609](../../../backend/db/migrations/000609_fiscal_stock_history.sql),
+  [610](../../../backend/db/migrations/000610_fiscal_dps_recovery.sql),
+  [611](../../../backend/db/migrations/000611_fiscal_activity.sql),
+  [612](../../../backend/db/migrations/000612_fiscal_nfe_recovery.sql),
+  [613](../../../backend/db/migrations/000613_fiscal_journal_permits.sql),
+  [614](../../../backend/db/migrations/000614_fiscal_cash_movements.sql),
+  [615](../../../backend/db/migrations/000615_fiscal_stock_lookup.sql) and
+  [616](../../../backend/db/migrations/000616_fiscal_expense_category.sql)
   require regenerated least-privilege grants. The three DPS and four NF-e tables are
   reserved for a dedicated operator. The web login has no grants on them
-  or on the [local permit table](restore-fence.md). Migration 537 adds an
-  ordered index. Both 537 and 538 extend the signed read constraint.
-  Migration 539 adds a checked column with an empty default and validates
+  or on the [local permit table](restore-fence.md). Migration 614 adds an
+  ordered index. Both 614 and 615 extend the signed read constraint.
+  Migration 616 adds a checked column with an empty default and validates
   existing entries. Rehearse the table lock on a restored copy first.
   Upgrade all API instances before enabling the new report in the web app.
   On rollback, withdraw the new controls first. Preserve the column, the

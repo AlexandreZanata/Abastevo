@@ -94,8 +94,8 @@ the overview when a refresh is needed.
 
 Review existing `ledger.read` clients with the owner before enabling
 the route. The scope includes historical quantities and amounts.
-Apply [migration 532](../../../backend/db/migrations/000532_fiscal_stock_history.sql)
-before deploying history readers and [migration 538](../../../backend/db/migrations/000538_fiscal_stock_lookup.sql)
+Apply [migration 609](../../../backend/db/migrations/000609_fiscal_stock_history.sql)
+before deploying history readers and [migration 615](../../../backend/db/migrations/000615_fiscal_stock_lookup.sql)
 before deploying exact lookup. Each replaces the validated request action check.
 Budget for a lock and validation scan on the request table and rehearse
 on a representative copy. Retain every request and regenerate the runtime

@@ -50,7 +50,7 @@ network traffic to an issuer.
 
 ### How the database closes issuance
 
-[Migration 536](../../../backend/db/migrations/000536_fiscal_journal_permits.sql)
+[Migration 613](../../../backend/db/migrations/000613_fiscal_journal_permits.sql)
 installs an empty `fiscal_journal_permits` relation. Its owner administers
 it. Only the direct login can read its own live permit, with matching role
 name, role OID, database name and database OID. A primary can work across

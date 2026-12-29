@@ -131,7 +131,7 @@ binary search without an external call or per-request table copy.
   still triggered a review warning. These fixtures do not implement
   NF-e or NFC-e transmission, signature, QR generation or a valid key.
 - Exercised rollback, retry, replay, least-privilege grants and forced
-  row security through migration 531. Two simultaneous revision-zero
+  row security through migration 608. Two simultaneous revision-zero
   declarations produced one acceptance and one conflict. Concurrent
   retries produced one further version and one further audit event.
   Separate real HTTP checks covered denial without entitlement, pilot
