@@ -178,6 +178,13 @@ class StagingManifests(unittest.TestCase):
         lines=[line.strip() for line in block.splitlines() if not line.strip().startswith("#")]
         self.assertEqual(lines,["allowPrivilegeEscalation: false","capabilities:","add:","- NET_BIND_SERVICE","drop:","- ALL","readOnlyRootFilesystem: true"])
 
+    def test_web_tier_drains_before_it_stops(self):
+        # New connections reach the old pod until the node drops its route. One
+        # refused connection sends the pages to the other server, which has none.
+        text=(ROOT/"web-deployment.yaml").read_text()
+        self.assertIn("        lifecycle:\n          preStop:\n            sleep:\n              seconds: 5\n",text)
+        self.assertIn("      terminationGracePeriodSeconds: 30\n",text)
+
     def test_rollout_keeps_serving_replica(self):
         spec=obj("api-deployment.yaml")["spec"]
         self.assertEqual(spec["strategy"]["rollingUpdate"],{"maxSurge":1,"maxUnavailable":0})

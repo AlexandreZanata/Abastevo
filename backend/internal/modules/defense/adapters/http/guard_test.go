@@ -202,7 +202,9 @@ func TestOneStationIsOneRecord(t *testing.T) {
 	if i := b.open(domain.Harvest); i != nil {
 		t.Fatalf("%+v", i)
 	}
-	for n := range 120 {
+	// The count of records is an estimate: twice the limit is far from its error.
+	const pages = 200
+	for n := range pages {
 		b.now = b.now.Add(3 * time.Second)
 		b.send("GET", fmt.Sprintf("/list?cursor=%d", n), "203.0.113.9")
 	}
@@ -211,7 +213,7 @@ func TestOneStationIsOneRecord(t *testing.T) {
 	}
 	// The handler decodes the name of the parameter, so the guard does too.
 	b = newBench(t, domain.Suggest)
-	for n := range 120 {
+	for n := range pages {
 		b.now = b.now.Add(3 * time.Second)
 		b.send("GET", fmt.Sprintf("/list?x=1&%%63ursor=%d", n), "203.0.113.9")
 	}
