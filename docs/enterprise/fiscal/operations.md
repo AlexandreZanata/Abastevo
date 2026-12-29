@@ -130,7 +130,7 @@ in seconds. It returns no company, document, customer or provider identifier.
 | Signal | One case is | What to do |
 | --- | --- | --- |
 | `nfe_review`, `dps_review` | A job whose three checks found no answer. It never moves alone. | Do not send again and do not use another number. Follow the [goods](nfe-recovery.md) or [service](dps-recovery.md) recovery with the same identity. |
-| `nfe_stuck`, `dps_stuck` | A job not finished whose last step is older than 15 minutes, or that has no step. The longest planned wait is 8 minutes. | The private operator workflow stopped. Its original operator repeats the original command for the same operation; the journal decides the next step. No product screen or schedule does this. |
+| `nfe_stuck`, `dps_stuck` | A job not finished whose last step is older than 15 minutes, or that has no step. The longest planned wait is 8 minutes. | The private operator workflow stopped. Its original operator repeats the original command for the same operation; the journal decides the next step. No product screen or schedule does this; the [operator process](#operator-process) does it in development only. |
 | `billing_unmatched` | A subscription paid more than one hour ago that belongs to no reservation. | Somebody paid and has no plan. Find the event in the test account, compare its link with the [pool](stripe-operations.md), and decide on a refund there. |
 | `billing_unsettled` | A completed checkout that after one hour still lacks the paid invoice, its payment or the subscription. | Send the missing events again from the provider's panel. Do not insert a row by hand. |
 | `billing_overdue` | A paid term that ended more than 6 hours ago without a renewal or a cancellation. | Look at the renewal invoice. A failed payment and a lost webhook look the same here. |
@@ -161,6 +161,150 @@ tell about it:
 
 Every table behind it forces row security. An owner that cannot bypass it would
 see no company, so the function refuses to answer instead of answering zero.
+
+## Operator process
+
+**B-BR-FIS-240 / BUC-FIS-240 — A separate command.** Only
+[`fiscal-operator`](../../../backend/cmd/fiscal-operator/main.go) moves a
+private journal by itself, and only for a synthetic company of a development
+database. It does nothing unless all three switches below have the exact value.
+Its database, its authority and its exchange must be literal loopback
+addresses; no setting names another host. It is not in the server image. The
+serving binaries do not contain the code that submits:
+`TestServingBinariesCannotSubmit` reads the build graph of `api`, `worker` and
+`ops`.
+
+**B-BR-FIS-241 / BUC-FIS-241 — Bounded polling.** One process serves one
+company. Every 5 seconds it reads at most 20 open attempts of each journal,
+after a cursor, so one attempt that keeps failing cannot hide the others. It
+takes one step per ready attempt, for at most 30 seconds, while it holds a
+lease of that attempt. The lease is a session lock of PostgreSQL and ends with
+the connection. The journal revision still decides between two processes. The
+log has counts and the name of the journal, never a company, person, document,
+number, setting or error text.
+
+**B-BR-FIS-242 / BUC-FIS-242 — Whose rights.** The process has no rights of
+its own. Each step proves again, under the lock of the company, that the person
+who reserved the document still has the account, the membership, the direct
+permission and, to sign or submit, the active company and its capabilities. A
+delegation is not enough. The process never reserves, abandons or reopens.
+
+**B-BR-FIS-243 / BUC-FIS-243 — Lookup only.** A document that was already sent
+has an answer somewhere. A suspended or archived company, and one without a
+valid test term, may finish that lookup and nothing else: no reservation,
+signature, submission, abandonment or reopening. The person still needs the
+membership and the permission, and the login still needs the permit. A closed
+company has no path here.
+
+### Activation
+
+Nothing in the product reserves a synthetic document today: only the
+integration tests call `Reserve`. Until a screen or a command does, the process
+finds an empty list in any other database.
+
+1. Create the synthetic credential in an empty directory. The issuer is the
+   invented identifier of the development company. The script calls OpenSSL and
+   nothing else; the certificate lasts 30 days and its revocation list 7.
+
+   ```sh
+   backend/cmd/fiscal-operator/synthetic-credential.sh "$KEY_DIR" ZZTEST00000101
+   ```
+
+   The two `*-vault.key` files open the sealed journal. A new directory cannot
+   read what the old one sealed.
+2. Create an ordinary login, then prepare it as the owner of the schema:
+
+   ```sh
+   createuser --login --pwprompt fiscal_operator
+   psql -X -v operator_login=fiscal_operator -v runtime_role=anpfuel_runtime \
+     -v permit_hours=8 -v synthetic=confirmed -f infra/db/fiscal-operator-synthetic.sql
+   ```
+
+   [The script](../../../infra/db/fiscal-operator-synthetic.sql) grants the
+   rights of the application, read and append on the journals, and a
+   [primary permit](restore-fence.md) for at most 24 hours. It refuses a
+   database with a recovery permit, because that is a restored copy.
+3. Build the command and start the synthetic authority. `-outcome` is `authorized`, `rejected`,
+   `late` (the reply is lost and the first lookup finds the document) or `lost`
+   (nobody ever answers).
+
+   ```sh
+   (cd backend && go build -o "$BIN_DIR/fiscal-operator" ./cmd/fiscal-operator)
+   "$BIN_DIR/fiscal-operator" authority -outcome authorized -listen 127.0.0.1:18080
+   ```
+
+4. Start the process in another terminal, with the settings of the table. Use
+   `run -once` to visit every open attempt one time.
+
+   ```sh
+   "$BIN_DIR/fiscal-operator" run
+   ```
+
+| Setting | Value |
+| --- | --- |
+| `ANPFUEL_ENV` | `development` |
+| `ANPFUEL_FISCAL_ENABLED` | `true` |
+| `FISCAL_OPERATOR_MODE` | `synthetic-loopback` |
+| `FISCAL_OPERATOR_DATABASE_URL` | The login of step 2, at `127.0.0.1` or `[::1]`. A name or a socket is refused. |
+| `FISCAL_OPERATOR_ORG_ID` | The one company of this process |
+| `FISCAL_OPERATOR_KEY_DIR` | The directory of step 1, readable by its owner only |
+| `FISCAL_OPERATOR_EXCHANGE` | The address that step 3 printed |
+| `FISCAL_OPERATOR_BILLING` | `test` requires a valid term of the signed test evidence; `disabled` is the open beta. There is no default, so a forgotten setting cannot ignore a term that ended. |
+
+The command answers 3 when a switch is off, 2 for wrong arguments and 1 when it
+refuses a setting or, with `-once`, when a step failed.
+
+### Stop and incident
+
+| Count | Meaning | What to do |
+| --- | --- | --- |
+| `waiting` | The next lookup is not due yet. | Nothing. |
+| `busy` | Another process has the lease or won the revision. | Nothing, unless it stays: look for a second process. |
+| `refused` | The person lost a right, the company is suspended or the term ended. | Expected for a document that was not sent. Restore the right. Otherwise the attempt stays open until a person [abandons](journal-outcomes.md) it. |
+| `failed` | No permit, no database, another key directory or a journal that does not add up. | Check the permit first, then the key directory. Do not edit the journal. |
+
+1. **Stop.** Send `SIGTERM` or `Ctrl+C` once. The step in progress ends first,
+   within 30 seconds, and the log says `fiscal process stopped`. A process that
+   was killed loses nothing: an attempt whose submission was committed is only
+   looked up afterwards, never sent again.
+2. **Take the rights away** when the process cannot be reached, as the owner of
+   the schema. The next step of every process then fails:
+
+   ```sql
+   DELETE FROM public.fiscal_journal_permits WHERE access_mode='PRIMARY';
+   ```
+
+3. **Read [the health](#health).** `nfe_stuck` and `dps_stuck` rise 15 minutes
+   after the last step of an open attempt. Each stuck attempt counts in one
+   signal only.
+4. **Start again** with a new permit, by step 2 of the activation, and the same
+   key directory.
+
+### Review
+
+Three lookups without an answer end in `REVIEW`. The process then leaves the
+attempt alone and `nfe_review` or `dps_review` rises. A person decides, by the
+[rules of the journal](journal-outcomes.md): read the reasons, then reopen for
+one more lookup, at most three times. Never send again and never use another
+number for the same sale. No command or screen reopens or abandons yet:
+`Reopen` and `Abandon` are operations of the journal that an approved tool must
+call.
+
+### Another journal
+
+The process knows a journal only by the interface
+[`ProcessJournal`](../../../backend/internal/modules/fiscalissuance/application/process.go):
+a name, a list of open attempts and one step.
+
+- **Model 65** in the tables of the NF-e needs its own worker, because the
+  worker of model 55 has another route and policy. Limit both lists by model,
+  and give the second one its own name.
+- **Events** need a list query like
+  [`FiscalDueNFe`](../../../backend/db/queries/fiscal/process.sql), a `Recover`
+  that cannot submit, and a permit family.
+- Each new journal enters the composition of
+  [the process](../../../backend/internal/modules/fiscalissuance/adapters/process/process.go)
+  and `fiscal_health()`.
 
 ## After a restore
 

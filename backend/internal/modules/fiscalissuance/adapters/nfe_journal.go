@@ -43,13 +43,15 @@ type NFeWorker struct {
 	// Lookup may return a correlated reply together with an error. The
 	// journal keeps it as private evidence, never as a match.
 	Lookup func(context.Context, string, string) ([]byte, [32]byte, error)
+	// lookupOnly is set by Recover alone.
+	lookupOnly bool
 }
 
 func (w NFeWorker) scoped(ctx context.Context, p app.Principal, work func(pgx.Tx) error) error {
 	if w.Store.admitted != nil || w.Vault == nil || w.Authorize == nil || !nfe.BatchPolicyPresent(w.Policy) || orgapi.InPilot(ctx) {
 		return app.ErrLegalDenied
 	}
-	return journalError(w.Store.transaction(ctx, p, app.Policy(true), work))
+	return journalError(w.Store.transaction(ctx, p, journalPolicy(w.lookupOnly), work))
 }
 
 func (w NFeWorker) current(ctx context.Context, tx pgx.Tx, p app.Principal, a NFeApproval, in app.GoodsPreviewInput) (nfeSource, error) {

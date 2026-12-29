@@ -97,9 +97,10 @@ and fences stale completions. No ledger or stock correction runs here.
 Authorize `WAIT`, `STOP`, `ESCALATE`, `LOOKUP` and `OBSERVE` independently,
 including when the sale has since closed. Company access is still required.
 If observation is denied or an update fails after I/O, resume at the last
-committed stage. A missing credential, expired approval before send,
-suspended company, time drift or unsupported authority outcome requires
-operator review. No automated recovery override is installed.
+committed stage. A missing credential, expired approval before send, time
+drift or unsupported authority outcome requires operator review. A suspended
+company can only finish a lookup, by [`Recover`](operations.md#operator-process).
+No other automated recovery override is installed.
 
 ## Storage and restore drill
 

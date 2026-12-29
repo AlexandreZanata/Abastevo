@@ -76,6 +76,8 @@ type DPSWorker struct {
 	LeafDER          []byte
 	ApproveSignature nfse.DPSApproval
 	Transport        DPSExchange
+	// lookupOnly is set by Recover alone.
+	lookupOnly bool
 }
 
 func (DPSWorker) String() string                 { return "[private DPS worker]" }
@@ -206,7 +208,7 @@ func (w DPSWorker) scoped(ctx context.Context, p app.Principal, work func(pgx.Tx
 	if w.Store.admitted != nil || w.Vault == nil || w.Authorize == nil || orgapi.InPilot(ctx) {
 		return app.ErrLegalDenied
 	}
-	return journalError(w.Store.transaction(ctx, p, app.Policy(true), work))
+	return journalError(w.Store.transaction(ctx, p, journalPolicy(w.lookupOnly), work))
 }
 
 // Both private journals hide database details and policy failure text.
@@ -217,7 +219,7 @@ func journalError(err error) error {
 		return nil
 	case errors.As(err, &pg) && pg.Code == "23505", errors.Is(err, audit.ErrReused), errors.Is(err, app.ErrConflict):
 		return app.ErrConflict
-	case errors.Is(err, app.ErrLegalDenied):
+	case errors.Is(err, app.ErrLegalDenied), errors.Is(err, app.ErrForbidden):
 		return app.ErrLegalDenied
 	case errors.Is(err, app.ErrInvalid):
 		return app.ErrInvalid
@@ -521,6 +523,9 @@ func (w DPSWorker) Advance(ctx context.Context, p app.Principal, op string) (DPS
 		action, err = dispatch.Next(dispatch.State(r.Stage), int(r.Checks), r.RecordedAt.Time, r.DbNow.Time)
 		if err != nil {
 			return app.ErrUnavailable
+		}
+		if w.lookupOnly && !dispatch.State(r.Stage).Sent() {
+			return app.ErrLegalDenied
 		}
 		if err = w.authorizeJob(ctx, tx, p, j, action); err != nil {
 			return err

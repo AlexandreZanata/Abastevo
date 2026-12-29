@@ -46,6 +46,15 @@ func Policy(write bool) access.Policy {
 	return p
 }
 
+// LookupPolicy finishes the lookup of a document that was already sent
+// (B-BR-FIS-243). It creates nothing, so a suspended or read-only company
+// keeps it. Every other write of the module needs Policy or CashPolicy.
+func LookupPolicy() access.Policy {
+	p := Policy(true)
+	p.Effect = access.ReduceAccess
+	return p
+}
+
 type Input struct {
 	Kind             ledger.Kind `json:"kind"`
 	SKU              string      `json:"sku,omitempty"`
@@ -236,6 +245,15 @@ type Operations interface {
 type Authority interface {
 	ClientAuthority
 	CheckFiscalTx(context.Context, pgx.Tx, Principal, access.Policy) error
+}
+
+// ProcessAuthority admits an operator process in place of a browser session
+// (B-BR-FIS-242). CheckFiscalTx must then prove every right of the named
+// account again. The serving application never installs one.
+type ProcessAuthority interface {
+	Authority
+	// AdmitsProcess refuses an actor that carries a session.
+	AdmitsProcess(org.CompanyActor) bool
 }
 type Audit interface {
 	RecordChangeTx(context.Context, pgx.Tx, kernel.OrgScope, audit.Event, func(context.Context, pgx.Tx) error) (bool, error)

@@ -72,6 +72,10 @@ The private journals add B-BR-FIS-120 to 127 and BUC-FIS-120 to 126 for
 abandoned, rejected, reopened and succeeded attempts. See
 [journal outcomes](../fiscal/journal-outcomes.md).
 
+B-BR-FIS-240 to 243 govern the synthetic [operator process](../fiscal/operations.md#operator-process):
+a separate command, bounded polling, the rights of the person who reserved and
+the lookup-only path of a suspended company.
+
 The rehearsal rules with dates or limits live beside their feature. Read
 [B-BR-FIS-100 and 101](../fiscal/goods-preview.md) for the goods scenario
 periods and the consumer on model 65, [B-BR-FIS-102 and 103](../fiscal/nfe-integration.md)

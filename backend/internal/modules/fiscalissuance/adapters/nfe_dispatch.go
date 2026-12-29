@@ -74,6 +74,9 @@ func (j nfeJob) deadline(action dispatch.Action) time.Time {
 }
 
 func (w NFeWorker) intent(ctx context.Context, tx pgx.Tx, p app.Principal, j *nfeJob, action dispatch.Action) error {
+	if w.lookupOnly && !dispatch.State(j.row.Stage).Sent() {
+		return app.ErrLegalDenied
+	}
 	if err := w.authorize(ctx, tx, p, *j, action); err != nil {
 		return err
 	}

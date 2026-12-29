@@ -74,3 +74,29 @@ func TestOpenStages(t *testing.T) {
 		}
 	}
 }
+
+// B-BR-FIS-243. Only a committed submission leaves something to look up, and
+// no stage reached after it leads back to signing or sending.
+func TestSentStages(t *testing.T) {
+	all := []State{Reserved, Signing, Signed, Sending, Checking, Uncertain, Matched, Rejected, Review, Abandoned, "UNKNOWN", ""}
+	for _, s := range all {
+		want := s == Sending || s == Checking || s == Uncertain || s == Matched || s == Rejected || s == Review
+		if s.Sent() != want {
+			t.Error("unexpected sent stage", s)
+		}
+		if !s.Sent() {
+			continue
+		}
+		for checks := range maxTotal + 1 {
+			for _, to := range []State{Reserved, Signing, Signed, Sending, Abandoned} {
+				if CanAppend(s, to, checks) {
+					t.Error("sent attempt can return to", to)
+				}
+			}
+			now := time.Unix(1_900_000_000, 0)
+			if a, err := Next(s, checks, now.Add(-time.Hour), now); err == nil && (a == Sign || a == Submit) {
+				t.Error("sent attempt selects", a)
+			}
+		}
+	}
+}

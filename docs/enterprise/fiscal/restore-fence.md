@@ -140,7 +140,9 @@ cannot establish that no send took place.
    recall an external request already in flight. Keep the source fenced.
    Neither a completed lookup nor a restored database permits resumption
    of numbering. Require separate operator and fiscal approval before any
-   future activation. There is no primary activation script.
+   future activation. There is no primary activation script for a restored
+   copy. The [synthetic one](operations.md#activation) refuses it while a
+   recovery permit exists, and is for a disposable database only.
 
 ### Reproduce with disposable data
 
