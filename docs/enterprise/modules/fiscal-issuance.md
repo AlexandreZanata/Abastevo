@@ -64,6 +64,7 @@ public lookup, autonomous AI submission or universal fallback is included.
 - **BR-FIS-010 — Privacy and delivery.** Give the legally required files to the entitled parties, audit each access, preserve originals through applicable holds and destroy expired copies under the approved schedule.
 - **BR-FIS-011 — Separation.** Issuance, inbound consultation, accounting, payment, physical stock, review, entitlement and community trust are independent facts. A fiscal event cannot silently duplicate or reverse an expense.
 - **BR-FIS-012 — Containment.** Keep issuing off for every unapproved combination. A pause must preserve authorized recovery, statutory deadlines and archive access under an independent mandate.
+- **B-BR-FIS-150 to 159. Tax calculation.** The [offline engine](../fiscal/tax-calculation.md) calculates only from supplied facts and dated, evidenced rates. It keeps displayed and collectible tax separate, traces each rounding and refuses every unsupported profile. It contains no rate and approves nothing.
 
 ## 5. Use cases
 
@@ -75,6 +76,10 @@ public lookup, autonomous AI submission or universal fallback is included.
 | **UC-FIS-04 — Recover** | Authorized operator reviews an uncertain attempt. Worker consults by receipt, key or DPS and imports a matching result once. | Mismatch or unresolved absence goes to controlled investigation with the deadline visible. |
 | **UC-FIS-05 — Correct** | Authorized operator selects the original, reason and permitted event or linked successor. Recheck deadline and register the outcome. | Reject a forbidden correction or late ordinary cancellation. Original remains available with its full history. |
 | **UC-FIS-06 — Deliver and reconcile** | Recipient or authorized accountant gets the permitted package. A reconciliation worker links the result to the supply and existing entries. | Foreign reads reveal nothing. Delivery failure retries delivery alone. Account closure preserves the legal archive and reviewed exit path. |
+
+**BUC-FIS-150 to 154** admit rates, calculate an operation, service or Simples
+payment and reconcile a document. See the [offline engine](../fiscal/tax-calculation.md#use-cases).
+No screen or API exposes them.
 
 ## 6. States and transitions
 
