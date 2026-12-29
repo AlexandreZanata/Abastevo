@@ -67,8 +67,8 @@ class TrackingSamplerTest {
             val r = observe(b, obs(lon = lon, bearing = bearing), economy = economy); b = r.first; return r.second
         }
         assertEquals(3_000L, TrackingSamplingPolicy.REQUEST_MILLIS)
-        assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED, moving(2_999, 42.0))
-        assertEquals(TrackingObservationOutcome.RECORDED, moving(1, 0.0), "3 s while moving")
+        assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED, moving(2_699, 38.0))
+        assertEquals(TrackingObservationOutcome.RECORDED, moving(301, 4.0), "3 s while moving")
         assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED, moving(2_000, 28.0, bearing = 330f), "a turn sooner than 3 s")
         assertEquals(TrackingObservationOutcome.RECORDED, moving(1_000, 14.0, bearing = 330f), "a turn after 3 s")
         assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED, moving(10_000, 140.0, bearing = 330f, economy = true), "economy waits 30 s")
@@ -96,6 +96,23 @@ class TrackingSamplerTest {
         assertEquals(2, c.pending.size)
     }
 
+    @Test fun `a platform fix a little early still counts, so every three-second report is kept`() {
+        var b = observe(empty(), obs()).first
+        var sent = elapsed
+        var lon = -56.1
+        for (step in listOf(2_990L, 3_010L, 2_700L, 3_300L, 2_995L)) {
+            advance(step); lon = east((lon + 56.1) * 108_000.0 + 42.0)
+            val fix = obs(lon = lon)
+            assertTrue(TrackingBatching.liveDue(fix, P, false, elapsed, sent), "live after $step")
+            sent = fix.elapsedMillis
+            b = observe(b, fix).also { assertEquals(TrackingObservationOutcome.RECORDED, it.second, "after $step") }.first
+        }
+        advance(29_699)
+        assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED, observe(b, obs(lon = east(900.0)), economy = true).second)
+        advance(1)
+        assertEquals(TrackingObservationOutcome.RECORDED, observe(b, obs(lon = east(900.0)), economy = true).second)
+    }
+
     @Test fun `movement without speed must exceed both accuracy radii before live collection`() {
         val b = observe(empty(), obs(speed = null, accuracy = 4f)).first
         advance(3_000)
@@ -115,9 +132,9 @@ class TrackingSamplerTest {
         assertFalse(TrackingBatching.liveDue(obs(), LocationPermission.APPROXIMATE, false, elapsed, null))
         assertFalse(TrackingBatching.liveDue(obs(), LocationPermission.NONE, false, elapsed, null))
         assertFalse(TrackingBatching.liveDue(obs(age = 15_001), P, false, elapsed, null))
-        advance(2_999)
+        advance(2_699)
         assertFalse(TrackingBatching.liveDue(obs(), P, false, elapsed, first))
-        advance(1)
+        advance(301)
         assertFalse(TrackingBatching.liveDue(obs(speed = 0f), P, false, elapsed, first))
         assertFalse(TrackingBatching.liveDue(obs(speed = null), P, false, elapsed, first))
         assertTrue(TrackingBatching.liveDue(obs(speed = 1.5f), P, false, elapsed, first))

@@ -54,8 +54,8 @@
     <string name="enterprise_tracking_pressure">Wenig Speicherplatz. Live-Versand eingeschränkt.</string>
     <string name="enterprise_tracking_overflow">%1$d Positionen wegen vollem Speicher verloren</string>
     <string name="enterprise_tracking_delivery">Empfangsbestätigungen</string>
-    <string name="enterprise_tracking_confirmed">Letztes bestätigtes Paket · Erfasst bis %1$s · Empfangen %2$s</string>
-    <string name="enterprise_tracking_unconfirmed">Noch kein Paket bestätigt</string>
-    <string name="enterprise_tracking_receipts">Bestätigt %1$d · Ausstehend %2$d · Nicht bestätigt %3$d</string>
+    <string name="enterprise_tracking_confirmed">Letztes angenommenes Paket · Erfasst bis %1$s · Empfangen %2$s</string>
+    <string name="enterprise_tracking_unconfirmed">Noch kein Paket angenommen</string>
+    <string name="enterprise_tracking_receipts">Angenommen %1$d · Ausstehend %2$d · Nicht angenommen %3$d</string>
     <string name="enterprise_tracking_send_queue">Freigegebene Firmendaten senden</string>
 </resources>

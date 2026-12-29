@@ -20,6 +20,8 @@ object TrackingSamplingPolicy {
     const val MOVING_CM_PER_SECOND = 150
     const val ROUTINE_MILLIS = REQUEST_MILLIS
     const val ECONOMY_MILLIS = 30_000L
+    /** The platform delivers a requested fix a little early or late; an early one must not wait for the next. */
+    const val INTERVAL_TOLERANCE_MILLIS = 300L
     const val MIN_DISPLACEMENT_METRES = 1.0
     const val HEARTBEAT_MILLIS = 120_000L
     const val MAX_ACCURACY_METRES = 50
@@ -195,7 +197,7 @@ object TrackingSampler {
         if (since >= TrackingSamplingPolicy.HEARTBEAT_MILLIS) return true
         if (precision == LocationPermission.APPROXIMATE) return false
         val interval = if (economy) TrackingSamplingPolicy.ECONOMY_MILLIS else TrackingSamplingPolicy.ROUTINE_MILLIS
-        return since >= interval && moving(last, fix)
+        return since >= interval - TrackingSamplingPolicy.INTERVAL_TOLERANCE_MILLIS && moving(last, fix)
     }
 
     /**
@@ -322,7 +324,8 @@ object TrackingBatching {
         if (lastSentElapsed == null) return true
         val speed = observation.speedMetresPerSecond
         val moving = motionConfirmed || speed != null && speed.isFinite() && speed * 100 >= TrackingSamplingPolicy.MOVING_CM_PER_SECOND
-        return moving && observation.elapsedMillis - lastSentElapsed >= TrackingSamplingPolicy.ROUTINE_MILLIS
+        return moving && observation.elapsedMillis - lastSentElapsed >=
+            TrackingSamplingPolicy.ROUTINE_MILLIS - TrackingSamplingPolicy.INTERVAL_TOLERANCE_MILLIS
     }
 
     /** The oldest pending fixes that one batch may carry: a continuous run that does not cross a closed gap's start. */
