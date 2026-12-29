@@ -9,6 +9,7 @@ import (
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/schedule"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -50,13 +51,13 @@ func (s Store) Terms(ctx context.Context, p app.Principal, entryID string) (app.
 	}
 	org := p.Scope.OrgID().String()
 	var out app.Terms
-	err := s.transaction(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
+	err := s.located(ctx, p, app.CashPolicy(false), func(tx pgx.Tx, dir site.Directory) error {
 		q := db.New(tx)
 		snap, e := cashSnapshot(ctx, q, org, app.CashPosition{})
 		if e != nil {
 			return e
 		}
-		source, e := cashSource(ctx, q, org, entryID, snap.AsOf)
+		source, e := cashSource(ctx, q, dir, org, entryID, snap.AsOf)
 		if e != nil {
 			return e
 		}
@@ -93,7 +94,7 @@ func (s Store) RecordSchedule(ctx context.Context, p app.Principal, id string, r
 		return false, app.ErrInvalid
 	}
 	org := p.Scope.OrgID().String()
-	return s.change(ctx, p, id, scheduleAction, []any{revision, in}, func(q *db.Queries, tx pgx.Tx) error {
+	return s.change(ctx, p, id, scheduleAction, []any{revision, in}, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
 		at, period, err := s.postingTime(ctx, q, tx, p)
 		if err != nil {
 			return err
@@ -101,7 +102,7 @@ func (s Store) RecordSchedule(ctx context.Context, p app.Principal, id string, r
 		if !period.Writable() {
 			return app.ErrPeriodLocked
 		}
-		source, err := cashSource(ctx, q, org, in.EntryID, at.Time)
+		source, err := cashSource(ctx, q, dir, org, in.EntryID, at.Time)
 		if err != nil {
 			return err
 		}
@@ -176,11 +177,19 @@ func forecast(row db.FiscalAgendaRow, today string) app.AgendaItem {
 	return item
 }
 
-func (s Store) Agenda(ctx context.Context, p app.Principal, period string, pos app.AgendaPosition) (app.Agenda, error) {
+func (s Store) Agenda(ctx context.Context, p app.Principal, in app.AgendaQuery, pos app.AgendaPosition) (app.Agenda, error) {
+	period := in.Period
+	if !app.ValidEstablishment(in.EstablishmentID, true) {
+		return app.Agenda{}, app.ErrInvalid
+	}
 	org := p.Scope.OrgID().String()
 	out := app.Agenda{Period: period, Items: []app.AgendaItem{}}
-	err := s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
+	err := s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx, dir site.Directory) error {
 		q := db.New(tx)
+		of, e := choose(dir, in.EstablishmentID)
+		if e != nil {
+			return e
+		}
 		first := pos.AsOf.IsZero()
 		if first {
 			snap, e := cashSnapshot(ctx, q, org, app.CashPosition{})
@@ -202,7 +211,7 @@ func (s Store) Agenda(ctx context.Context, p app.Principal, period string, pos a
 			return app.ErrInvalid
 		}
 		rows, e := q.FiscalAgenda(ctx, db.FiscalAgendaParams{
-			OrgID: org, AsOf: cashAt(pos.AsOf), Undated: period == "UNDATED", Continuation: !first,
+			OrgID: org, Every: of.every, EstablishmentID: of.key, AsOf: cashAt(pos.AsOf), Undated: period == "UNDATED", Continuation: !first,
 			StartDay: pgtype.Date{Time: start, Valid: true}, EndDay: pgtype.Date{Time: end, Valid: true}, AfterDay: pgtype.Date{Time: after, Valid: true},
 			AfterID: pos.ID, AfterNumber: pos.Number})
 		if e != nil {

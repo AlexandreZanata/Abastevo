@@ -21,12 +21,12 @@ type fiscalPages struct {
 	calls int
 }
 
-func (f *fiscalPages) CashRead(_ context.Context, _ app.Principal, month string, pos app.CashPosition) (app.CashOverview, error) {
+func (f *fiscalPages) CashRead(_ context.Context, _ app.Principal, in app.CashQuery, pos app.CashPosition) (app.CashOverview, error) {
 	f.calls++
 	if pos.Revision != 0 && pos.Revision != 42 {
 		return app.CashOverview{}, app.ErrInvalid
 	}
-	return app.CashOverview{Month: month, CashPage: app.CashPage{More: pos.Revision == 0, Next: app.CashPosition{Revision: 42}}}, nil
+	return app.CashOverview{Month: in.Month, CashPage: app.CashPage{More: pos.Revision == 0, Next: app.CashPosition{Revision: 42}}}, nil
 }
 
 func TestFiscalMachineCursorBindings(t *testing.T) {
@@ -67,6 +67,10 @@ func TestFiscalMachineCursorBindings(t *testing.T) {
 		func(r *app.SignedRequest) { r.Proof.Client = first },
 		func(r *app.SignedRequest) { r.Origin = "https://other.example.test" },
 		func(r *app.SignedRequest) { r.Body = bytes.Replace(r.Body, []byte("2027-01"), []byte("2027-02"), 1) },
+		// B-BR-FIS-202. A page of one establishment never continues another.
+		func(r *app.SignedRequest) {
+			r.Body = bytes.Replace(r.Body, []byte("{"), []byte(`{"establishment_id":"`+first+`",`), 1)
+		},
 		func(r *app.SignedRequest) {
 			r.Action = "overview/read"
 			r.Body = []byte(fmt.Sprintf(`{"cursor":%q}`, page.Cursor))

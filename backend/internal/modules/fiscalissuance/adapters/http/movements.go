@@ -40,7 +40,7 @@ func (in *movementsRequest) UnmarshalJSON(raw []byte) error {
 	if v.Direction != "" {
 		fields = append(fields, "direction")
 	}
-	if err := checkFields(raw, true, fields...); err != nil {
+	if err := checkFields(raw, true, placed(v.EstablishmentID, fields...)...); err != nil {
 		return err
 	}
 	*in = movementsRequest(v)

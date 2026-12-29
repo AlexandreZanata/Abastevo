@@ -13,11 +13,13 @@ type MovementFilter struct {
 	Status    string `json:"status,omitempty"`
 	Method    string `json:"method,omitempty"`
 	Direction string `json:"direction,omitempty"`
+
+	EstablishmentID string `json:"establishment_id,omitempty"`
 }
 
 func (f MovementFilter) Start() (time.Time, bool) {
 	month, err := time.Parse("2006-01", f.Month)
-	return month, err == nil && month.Year() >= 2000 && month.Year() <= 2099 &&
+	return month, err == nil && month.Year() >= 2000 && month.Year() <= 2099 && ValidEstablishment(f.EstablishmentID, true) &&
 		(f.Status == "" || f.Status == "PENDING") &&
 		(f.Direction == "" || f.Direction == "IN" || f.Direction == "OUT") &&
 		(f.Method == "" || cash.ValidMethod(f.Method))

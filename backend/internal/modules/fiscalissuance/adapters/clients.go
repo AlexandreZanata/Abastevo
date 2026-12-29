@@ -11,6 +11,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/client"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/settlement"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/jackc/pgx/v5"
@@ -64,7 +65,7 @@ func (s Store) Clients(ctx context.Context, p app.Principal) (app.ClientList, er
 		}
 		for _, row := range rows {
 			sum := sha256.Sum256(row.PublicKey)
-			out.Clients = append(out.Clients, app.ClientView{ID: row.ClientID, Fingerprint: hex.EncodeToString(sum[:]), Scopes: row.Scopes, CreatedAt: row.CreatedAt.Time.UTC(), ExpiresAt: row.ExpiresAt.Time.UTC()})
+			out.Clients = append(out.Clients, app.ClientView{ID: row.ClientID, Fingerprint: hex.EncodeToString(sum[:]), Scopes: row.Scopes, Establishments: row.EstablishmentIds, CreatedAt: row.CreatedAt.Time.UTC(), ExpiresAt: row.ExpiresAt.Time.UTC()})
 		}
 		return nil
 	})
@@ -76,7 +77,7 @@ func (s Store) Clients(ctx context.Context, p app.Principal) (app.ClientList, er
 
 func (s Store) Grant(ctx context.Context, p app.Principal, id string, g app.ClientGrant) (bool, error) {
 	key, ok := client.DecodeKey(g.PublicKey)
-	if !ok || !client.ValidGrant(g.Scopes, g.Days) {
+	if !ok || !client.ValidGrant(g.Scopes, g.Days) || !app.ValidEstablishments(g.Establishments) {
 		return false, app.ErrInvalid
 	}
 	return s.manageClient(ctx, p, "grant", id, id, g, func(tx pgx.Tx, q *db.Queries) error {
@@ -86,6 +87,13 @@ func (s Store) Grant(ctx context.Context, p app.Principal, id string, g app.Clie
 		}
 		if !allowance(state).Enabled {
 			return access.ErrEntitlementRequired
+		}
+		dir, _, err := s.directory(ctx, tx, p.Scope, site.Reach{All: true})
+		if err != nil {
+			return err
+		}
+		if err = dir.Grant(g.Establishments); err != nil {
+			return err
 		}
 		org := p.Scope.OrgID().String()
 		owner, err := q.FiscalOwnerMandate(ctx, db.FiscalOwnerMandateParams{OrgID: org, OwnerID: p.Member})
@@ -99,7 +107,7 @@ func (s Store) Grant(ctx context.Context, p app.Principal, id string, g app.Clie
 		if len(active) >= client.MaxClients {
 			return app.ErrConflict
 		}
-		return q.GrantFiscalClient(ctx, db.GrantFiscalClientParams{OrgID: org, ClientID: id, OwnerID: p.Member, AccountID: p.Actor.AccountID, AssignmentID: owner, PublicKey: key, Scopes: g.Scopes, Days: int32(g.Days)})
+		return q.GrantFiscalClient(ctx, db.GrantFiscalClientParams{OrgID: org, ClientID: id, OwnerID: p.Member, AccountID: p.Actor.AccountID, AssignmentID: owner, PublicKey: key, Scopes: g.Scopes, EstablishmentIds: g.Establishments, Days: int32(g.Days)})
 	})
 }
 func (s Store) Revoke(ctx context.Context, p app.Principal, id, target string) (bool, error) {

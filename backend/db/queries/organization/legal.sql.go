@@ -58,6 +58,38 @@ func (q *Queries) DeleteLegalDeclaration(ctx context.Context, arg DeleteLegalDec
 	return result.RowsAffected(), nil
 }
 
+const fiscalUnitEstablishments = `-- name: FiscalUnitEstablishments :many
+SELECT DISTINCT u.establishment_id::text AS id FROM org_units u
+WHERE u.org_id=CAST($1::text AS uuid) AND u.state='ACTIVE' AND u.establishment_id IS NOT NULL AND u.id::text=ANY($2::text[])
+ORDER BY 1
+`
+
+type FiscalUnitEstablishmentsParams struct {
+	OrgID string   `json:"org_id"`
+	Units []string `json:"units"`
+}
+
+// B-BR-FIS-207. The establishments that these active units name now.
+func (q *Queries) FiscalUnitEstablishments(ctx context.Context, arg FiscalUnitEstablishmentsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, fiscalUnitEstablishments, arg.OrgID, arg.Units)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getEstablishment = `-- name: GetEstablishment :one
 SELECT id::text AS id,legal_entity_id::text AS legal_entity_id,cnpj,declared_role,trade_name,municipality_code,revision
 FROM org_establishments WHERE org_id=CAST($1::text AS uuid) AND id=CAST($2::text AS uuid)
@@ -274,6 +306,49 @@ func (q *Queries) LegalTargetExists(ctx context.Context, arg LegalTargetExistsPa
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const listFiscalEstablishments = `-- name: ListFiscalEstablishments :many
+SELECT e.id::text AS id,l.identifier AS root,substr(e.cnpj,9)::text AS suffix,e.trade_name,e.declared_role,(l.state='DECLARED')::boolean AS declared
+FROM org_establishments e JOIN org_legal_entities l ON l.org_id=e.org_id AND l.id=e.legal_entity_id
+WHERE e.org_id=CAST($1::text AS uuid) AND l.kind='COMPANY' ORDER BY e.cnpj,e.created_at,e.id
+`
+
+type ListFiscalEstablishmentsRow struct {
+	ID           string `json:"id"`
+	Root         string `json:"root"`
+	Suffix       string `json:"suffix"`
+	TradeName    string `json:"trade_name"`
+	DeclaredRole string `json:"declared_role"`
+	Declared     bool   `json:"declared"`
+}
+
+// B-BR-FIS-200. Only what tells one place from another inside the company.
+func (q *Queries) ListFiscalEstablishments(ctx context.Context, orgID string) ([]ListFiscalEstablishmentsRow, error) {
+	rows, err := q.db.Query(ctx, listFiscalEstablishments, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFiscalEstablishmentsRow
+	for rows.Next() {
+		var i ListFiscalEstablishmentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Root,
+			&i.Suffix,
+			&i.TradeName,
+			&i.DeclaredRole,
+			&i.Declared,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLegalEntities = `-- name: ListLegalEntities :many

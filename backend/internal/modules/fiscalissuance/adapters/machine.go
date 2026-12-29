@@ -8,6 +8,7 @@ import (
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/client"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
@@ -22,6 +23,7 @@ type admission struct {
 	policy                      access.Policy
 	clientID, operation         string
 	scopes                      []string
+	reach                       site.Reach
 	status                      app.Status
 	called, replayed, exhausted bool
 	// free marks a status read: it spends no unit and changes nothing.
@@ -136,7 +138,7 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 		}
 		var p app.Principal
 		p.Scope, p.Member, p.Actor.AccountID = req.Scope, row.OwnerID, row.AccountID
-		a := &admission{tx: op, principal: p, policy: policy, clientID: key.ClientID, scopes: row.Scopes, status: state, exhausted: exhausted, free: free}
+		a := &admission{tx: op, principal: p, policy: policy, clientID: key.ClientID, scopes: row.Scopes, reach: site.Reach{Default: len(row.EstablishmentIds) == 0, IDs: row.EstablishmentIds}, status: state, exhausted: exhausted, free: free}
 		s.admitted = a
 		out.JSON, refused = run(ctx, operatingPort{s}, p)
 		a.tx = nil

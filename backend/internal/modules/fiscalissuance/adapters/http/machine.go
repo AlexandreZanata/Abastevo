@@ -12,6 +12,7 @@ import (
 
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/client"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
@@ -95,7 +96,7 @@ func machineError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, app.ErrUnauthorized):
 		status, code = 401, "UNAUTHORIZED"
-	case errors.Is(err, app.ErrForbidden):
+	case errors.Is(err, app.ErrForbidden), errors.Is(err, site.ErrWhole):
 		status, code = 403, "FORBIDDEN"
 	case errors.As(err, &quota):
 		status, code = 429, "QUOTA_EXCEEDED"
@@ -116,7 +117,8 @@ func machineError(w http.ResponseWriter, err error) {
 		case orgapi.NotFound:
 			status, code = 404, string(reported)
 		case orgapi.Conflict, orgapi.OperationReused, orgapi.PeriodLocked, orgapi.StockInsufficient, orgapi.StockChanged,
-			orgapi.OpeningUnavailable, orgapi.DraftReserved, orgapi.BankReferenceInUse:
+			orgapi.OpeningUnavailable, orgapi.DraftReserved, orgapi.BankReferenceInUse, orgapi.EstablishmentRequired,
+			orgapi.EstablishmentDefaultRequired, orgapi.EstablishmentClosed, orgapi.EstablishmentPairRefused:
 			status, code = 409, string(reported)
 		case orgapi.ValidationFailed, orgapi.StockProductMismatch:
 			status, code = 422, string(reported)
@@ -169,11 +171,14 @@ func invoke(ctx context.Context, ops app.Operations, p app.Principal, req app.Si
 	case "overview/read":
 		var in overview
 		var pos app.Position
-		c := cursor("")
-		if httpapi.DecodeJSON(raw, &in) != nil || checkFields(raw, true) != nil || c.open(in.Cursor, &pos) != nil {
+		if httpapi.DecodeJSON(raw, &in) != nil || checkFields(raw, true, placed(in.EstablishmentID)...) != nil {
 			return nil, orgapi.Malformed
 		}
-		v, err := ops.Read(ctx, p, pos)
+		c := cursor(placeFilter("", in.EstablishmentID))
+		if c.open(in.Cursor, &pos) != nil {
+			return nil, orgapi.Malformed
+		}
+		v, err := ops.Read(ctx, p, in.EstablishmentID, pos)
 		if err != nil {
 			return nil, err
 		}
@@ -253,11 +258,11 @@ func invoke(ctx context.Context, ops app.Operations, p app.Principal, req app.Si
 		if httpapi.DecodeJSON(raw, &in) != nil {
 			return nil, orgapi.Malformed
 		}
-		c := cursor(in.Period)
+		c := cursor(in.filter())
 		if c.open(in.Cursor, &pos) != nil {
 			return nil, orgapi.Malformed
 		}
-		v, err := ops.Agenda(ctx, p, in.Period, pos)
+		v, err := ops.Agenda(ctx, p, in.AgendaQuery, pos)
 		if err != nil {
 			return nil, err
 		}
@@ -292,11 +297,11 @@ func invoke(ctx context.Context, ops app.Operations, p app.Principal, req app.Si
 		if httpapi.DecodeJSON(raw, &in) != nil {
 			return nil, orgapi.Malformed
 		}
-		c := cursor(in.Month)
+		c := cursor(in.filter())
 		if c.open(in.Cursor, &pos) != nil {
 			return nil, orgapi.Malformed
 		}
-		v, err := ops.CashRead(ctx, p, in.Month, pos)
+		v, err := ops.CashRead(ctx, p, in.CashQuery, pos)
 		if err != nil {
 			return nil, err
 		}
@@ -332,7 +337,7 @@ func machinePostingFields(raw []byte) bool {
 	for key := range fields {
 		switch key {
 		case "schema_version", "operation_id", "kind", "sku", "unit", "quantity_milli", "amount_centavos", "original_id", "expected_revision", "expense_category",
-			"corrects_id", "quantity_delta_milli", "value_delta_centavos", "occurred_on", "expected_acquired_quantity_milli", "expected_acquired_value_centavos":
+			"corrects_id", "quantity_delta_milli", "value_delta_centavos", "occurred_on", "expected_acquired_quantity_milli", "expected_acquired_value_centavos", placeField, "destination_id":
 		default:
 			return false
 		}

@@ -7,6 +7,7 @@ import (
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/ledger"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -17,8 +18,12 @@ func (s Store) StockRead(ctx context.Context, p app.Principal, q app.StockLookup
 		return app.Item{}, app.ErrInvalid
 	}
 	var item app.Item
-	err := s.transaction(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
-		row, err := db.New(tx).FiscalBalance(ctx, db.FiscalBalanceParams{OrgID: p.Scope.OrgID().String(), Sku: q.SKU})
+	err := s.located(ctx, p, app.Policy(false), func(tx pgx.Tx, dir site.Directory) error {
+		place, err := dir.Select(q.EstablishmentID)
+		if err != nil {
+			return err
+		}
+		row, err := db.New(tx).FiscalBalance(ctx, db.FiscalBalanceParams{EstablishmentID: place, OrgID: p.Scope.OrgID().String(), Sku: q.SKU})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return app.ErrMissing
 		}
@@ -45,9 +50,13 @@ func (s Store) StockHistory(ctx context.Context, p app.Principal, q app.StockQue
 	if newest == 0 {
 		newest = q.Revision
 	}
-	err := s.journal(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
+	err := s.journal(ctx, p, app.Policy(false), func(tx pgx.Tx, dir site.Directory) error {
+		place, err := dir.Select(q.EstablishmentID)
+		if err != nil {
+			return err
+		}
 		rows, err := db.New(tx).FiscalStockWindow(ctx, db.FiscalStockWindowParams{
-			OrgID: p.Scope.OrgID().String(), Sku: q.SKU, Revision: q.Revision, Newest: newest, Oldest: max(1, newest-app.StockPageSize),
+			OrgID: p.Scope.OrgID().String(), EstablishmentID: place, Sku: q.SKU, Revision: q.Revision, Newest: newest, Oldest: max(1, newest-app.StockPageSize),
 		})
 		if err != nil {
 			return err

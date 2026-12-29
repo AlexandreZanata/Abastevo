@@ -63,6 +63,10 @@ type Input struct {
 	// clients omit both, and their receipts keep the same digest.
 	AcquiredQuantity *int64 `json:"expected_acquired_quantity_milli,omitempty"`
 	AcquiredValue    *int64 `json:"expected_acquired_value_centavos,omitempty"`
+	// Establishment is optional while the company has one (B-BR-FIS-202).
+	// Destination is the other side of a transfer.
+	EstablishmentID string `json:"establishment_id,omitempty"`
+	DestinationID   string `json:"destination_id,omitempty"`
 }
 
 // validDay accepts an omitted day or one real calendar day (B-BR-FIS-145).
@@ -108,9 +112,33 @@ func (i Input) validCorrection() bool {
 		i.SKU == "" && i.Unit == "" && i.Quantity == nil && i.Amount == nil && i.OriginalID == "" && i.ExpenseCategory == ""
 }
 
-func (i Input) Valid() bool {
-	if !validDay(i.OccurredOn) {
+// A transfer names both sides and the reviewed revision of the origin. The
+// unit is the one the origin already has (B-BR-FIS-205).
+func (i Input) validTransfer() bool {
+	return i.Kind == ledger.Transfer && i.EstablishmentID != "" && i.DestinationID != "" && i.DestinationID != i.EstablishmentID &&
+		code.MatchString(i.SKU) && i.Quantity != nil && *i.Quantity > 0 && *i.Quantity <= ledger.MaxQuantityMilli &&
+		i.ExpectedRevision != nil && *i.ExpectedRevision > 0 && *i.ExpectedRevision < 1<<53 &&
+		i.Unit == "" && i.Amount == nil && i.OriginalID == "" && i.ExpenseCategory == "" &&
+		i.CorrectsID == "" && i.QuantityDelta == nil && i.ValueDelta == nil && i.AcquiredQuantity == nil && i.AcquiredValue == nil
+}
+
+// Opens reports new business, which a withdrawn establishment refuses.
+func (i Input) Opens() bool {
+	switch i.Kind {
+	case ledger.Purchase, ledger.Sale, ledger.Service, ledger.Expense, ledger.Opening,
+		ledger.OpeningReceivable, ledger.OpeningPayable, ledger.OpeningCash:
+		return true
+	default:
 		return false
+	}
+}
+
+func (i Input) Valid() bool {
+	if !validDay(i.OccurredOn) || !ValidEstablishment(i.EstablishmentID, false) || !ValidEstablishment(i.DestinationID, false) {
+		return false
+	}
+	if i.Kind == ledger.Transfer || i.DestinationID != "" {
+		return i.validTransfer()
 	}
 	if i.Kind == ledger.Correction || i.CorrectsID != "" || i.QuantityDelta != nil || i.ValueDelta != nil || i.AcquiredQuantity != nil || i.AcquiredValue != nil {
 		return i.validCorrection()
@@ -176,6 +204,7 @@ type Entry struct {
 	At              time.Time   `json:"recorded_at"`
 	OccurredOn      string      `json:"occurred_on,omitempty"`
 	OriginalID      string      `json:"original_id"`
+	TransferID      string      `json:"transfer_id,omitempty"`
 	CorrectsID      string      `json:"corrects_id,omitempty"`
 	// Purchases only, once corrected: what the company really acquired.
 	AcquiredQuantity *int64 `json:"acquired_quantity_milli,omitempty"`
@@ -214,6 +243,7 @@ type Principal struct {
 	Member string
 }
 type Workspace interface {
+	EstablishmentWorkspace
 	StatementWorkspace
 	PreviewGoods(context.Context, Principal, GoodsPreviewRequest) (GoodsPreview, error)
 	ProductWorkspace
@@ -228,13 +258,14 @@ type Operations interface {
 	StockHistory(context.Context, Principal, StockQuery) (StockHistory, error)
 	ScheduleWorkspace
 	CashWorkspace
-	Read(context.Context, Principal, Position) (Overview, error)
+	Read(context.Context, Principal, string, Position) (Overview, error)
 	Report(context.Context, Principal, ReportQuery) (Report, error)
 	Post(context.Context, Principal, string, Input) (bool, error)
 	PrepareDraft(context.Context, Principal, string, Prepare) (bool, error)
 }
 type Authority interface {
 	ClientAuthority
+	SiteAuthority
 	CheckFiscalTx(context.Context, pgx.Tx, Principal, access.Policy) error
 }
 type Audit interface {
@@ -260,6 +291,7 @@ type Position struct {
 type ReportQuery struct {
 	Month           string `json:"month"`
 	IncludeExpenses bool   `json:"include_expenses,omitempty"`
+	EstablishmentID string `json:"establishment_id,omitempty"`
 }
 type Report struct {
 	ExpenseBreakdown []ExpenseRow `json:"expense_breakdown,omitzero"`

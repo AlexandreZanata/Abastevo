@@ -38,7 +38,11 @@ func (v *clientGrant) UnmarshalJSON(raw []byte) error {
 	if err := httpapi.DecodeJSON(raw, (*plain)(v)); err != nil {
 		return err
 	}
-	return checkFields(raw, false, "schema_version", "operation_id", "public_key", "scopes", "days")
+	fields := []string{"schema_version", "operation_id", "public_key", "scopes", "days"}
+	if len(v.Establishments) > 0 {
+		fields = append(fields, "establishment_ids")
+	}
+	return checkFields(raw, false, fields...)
 }
 
 type clientRevoke struct {

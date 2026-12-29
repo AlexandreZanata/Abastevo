@@ -2,23 +2,20 @@ package adapters
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"time"
 
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/cash"
-	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	"github.com/jackc/pgx/v5"
 )
 
 // Resolve up to twenty statement lines with two bounded queries, regardless
 // of the month in which the original obligations were recorded. Ordering is
-// reconstructed from the request, never the database response.
-func resolveStatement(ctx context.Context, q *db.Queries, org string, at time.Time, lines []app.StatementLine, digests []string) (app.StatementReview, []cash.Observation, error) {
+// reconstructed from the request, never the database response. A payment of an
+// establishment that admit refuses stays unresolved, like an unknown one.
+func resolveStatement(ctx context.Context, q *db.Queries, admit func(string) bool, org string, at time.Time, lines []app.StatementLine, digests []string) (app.StatementReview, []cash.Observation, error) {
 	empty := app.StatementReview{}
 	rows, err := q.FiscalStatementCandidates(ctx, db.FiscalStatementCandidatesParams{OrgID: org, AsOf: cashAt(at), Digests: digests})
 	if err != nil {
@@ -39,7 +36,7 @@ func resolveStatement(ctx context.Context, q *db.Queries, org string, at time.Ti
 	}
 	accounts := make(map[string]db.FiscalCashAccountsRow, len(entries))
 	if len(entries) > 0 {
-		sources, err := q.FiscalCashAccounts(ctx, db.FiscalCashAccountsParams{OrgID: org, EntryIds: entries, AsOf: cashAt(at), BeforeAt: cashAt(at.Add(time.Microsecond)), BeforeID: zeroUUID})
+		sources, err := q.FiscalCashAccounts(ctx, db.FiscalCashAccountsParams{OrgID: org, EntryIds: entries, EstablishmentID: site.Default, AsOf: cashAt(at), BeforeAt: cashAt(at.Add(time.Microsecond)), BeforeID: zeroUUID})
 		if err != nil {
 			return empty, nil, err
 		}
@@ -58,6 +55,9 @@ func resolveStatement(ctx context.Context, q *db.Queries, org string, at time.Ti
 		source, ok := accounts[r.EntryID]
 		if !ok || !r.RecordedAt.Valid {
 			return empty, nil, app.ErrUnavailable
+		}
+		if !admit(source.EstablishmentID) {
+			continue
 		}
 		item, err := cashItem(source)
 		if err != nil {
@@ -84,19 +84,23 @@ func statementDigests(org string, lines []app.StatementLine) []string {
 	return digests
 }
 
-func (s Store) CompareStatement(ctx context.Context, p app.Principal, lines []app.StatementLine) (app.StatementReview, error) {
-	if s.admitted != nil || !app.ValidStatement(lines, false) {
+func (s Store) CompareStatement(ctx context.Context, p app.Principal, establishment string, lines []app.StatementLine) (app.StatementReview, error) {
+	if s.admitted != nil || !app.ValidStatement(lines, false) || !app.ValidEstablishment(establishment, true) {
 		return app.StatementReview{}, app.ErrInvalid
 	}
 	org := p.Scope.OrgID().String()
 	var report app.StatementReview
-	err := s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
+	err := s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx, dir site.Directory) error {
 		q := db.New(tx)
+		of, err := choose(dir, establishment)
+		if err != nil {
+			return err
+		}
 		pos, err := cashSnapshot(ctx, q, org, app.CashPosition{})
 		if err != nil {
 			return err
 		}
-		report, _, err = resolveStatement(ctx, q, org, pos.AsOf, lines, statementDigests(org, lines))
+		report, _, err = resolveStatement(ctx, q, func(place string) bool { return of.every || place == of.key }, org, pos.AsOf, lines, statementDigests(org, lines))
 		return err
 	})
 	if err != nil {
@@ -117,7 +121,7 @@ func (s Store) ReconcileStatement(ctx context.Context, p app.Principal, id strin
 	for i, line := range lines {
 		binding[i] = []any{line.EntryID, line.OriginalID, line.Revision, line.Amount, line.Direction, digests[i]}
 	}
-	return s.change(ctx, p, id, reconcileAction, binding, func(q *db.Queries, tx pgx.Tx) error {
+	return s.change(ctx, p, id, reconcileAction, binding, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
 		at, period, err := s.postingTime(ctx, q, tx, p)
 		if err != nil {
 			return err
@@ -125,7 +129,7 @@ func (s Store) ReconcileStatement(ctx context.Context, p app.Principal, id strin
 		if !period.Writable() {
 			return app.ErrPeriodLocked
 		}
-		_, facts, err := resolveStatement(ctx, q, org, at.Time, lines, digests)
+		_, facts, err := resolveStatement(ctx, q, func(place string) bool { return dir.Record(place, "") == nil }, org, at.Time, lines, digests)
 		if err != nil {
 			return err
 		}
@@ -140,30 +144,16 @@ func (s Store) ReconcileStatement(ctx context.Context, p app.Principal, id strin
 			return err
 		}
 		for i, post := range plan {
-			// Child audit targets point back to the parent operation. Child IDs
-			// are internal, minted only on the first execution of the entire batch.
-			child, err := jobs.NewUUIDv4()
-			if err != nil {
-				return app.ErrUnavailable
-			}
-			raw, err := json.Marshal([]any{"fiscal.statement.match.v1", org, p.Member, id, i, binding[i], post.Revision})
-			if err != nil {
-				return app.ErrUnavailable
-			}
-			hash := sha256.Sum256(raw)
-			receipt := audit.Event{OperationID: child, Action: cashAction, ActorID: p.Actor.AccountID, TargetType: "fiscal.cash", TargetID: id, RequestHash: hex.EncodeToString(hash[:])}
-			replay, err := s.Audit.RecordChangeTx(ctx, tx, p.Scope, receipt, func(ctx context.Context, tx pgx.Tx) error {
-				return db.New(tx).FiscalCashRecord(ctx, db.FiscalCashRecordParams{
-					OrgID: org, EntryID: facts[i].EntryID, OperationID: child, Member: p.Member, SourceRevision: post.Revision,
-					Kind: post.Event.Kind, OriginalID: facts[i].OriginalID, AmountCentavos: post.Event.Amount, Direction: post.Event.Direction, Method: post.Event.Method,
-					RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone, ReferenceUse: 1,
+			err := s.child(ctx, tx, p, id, cashAction, "fiscal.cash", []any{"fiscal.statement.match.v1", org, p.Member, id, i, binding[i], post.Revision},
+				func(q *db.Queries, child string) error {
+					return q.FiscalCashRecord(ctx, db.FiscalCashRecordParams{
+						OrgID: org, EntryID: facts[i].EntryID, OperationID: child, Member: p.Member, SourceRevision: post.Revision,
+						Kind: post.Event.Kind, OriginalID: facts[i].OriginalID, AmountCentavos: post.Event.Amount, Direction: post.Event.Direction, Method: post.Event.Method,
+						RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone, ReferenceUse: 1,
+					})
 				})
-			})
 			if err != nil {
 				return err
-			}
-			if replay {
-				return app.ErrConflict
 			}
 		}
 		return nil

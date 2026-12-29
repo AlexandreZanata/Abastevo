@@ -24,6 +24,8 @@ ROUTES = {
     "cash/schedule": True,
     "cash/agenda": False,
     "entries/post": True,
+    "establishments/read": False,
+    "establishments/default": True,
     "products/read": False,
     "products/save": True,
     "drafts/create": True,

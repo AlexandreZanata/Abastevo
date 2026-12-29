@@ -54,7 +54,7 @@ func (v *cashSchedule) UnmarshalJSON(raw []byte) error {
 }
 
 type cashAgenda struct {
-	Period string `json:"period"`
+	app.AgendaQuery
 	Cursor string `json:"cursor,omitempty"`
 }
 
@@ -62,12 +62,14 @@ func (cashAgenda) Credentials() orgapi.Session { return orgapi.Session{} }
 func (v *cashAgenda) UnmarshalJSON(raw []byte) error {
 	type plain cashAgenda
 	var parsed plain
-	if len(raw) > client.MaxBody || decodeCashPage(raw, &parsed, "period") != nil {
+	if len(raw) > client.MaxBody || httpapi.DecodeJSON(raw, &parsed) != nil || checkFields(raw, true, placed(parsed.EstablishmentID, "period")...) != nil {
 		return orgapi.Malformed
 	}
 	*v = cashAgenda(parsed)
 	return nil
 }
+
+func (v cashAgenda) filter() string { return placeFilter(v.Period, v.EstablishmentID) }
 
 func registerSchedules(router chi.Router, service app.ScheduleWorkspace, gateway orgapi.Gateway, auth access.Authorization) error {
 	if err := register(router, "cash/terms", gateway, auth, app.CashPolicy(false), func(ctx context.Context, p app.Principal, in cashTerms) (any, error) {
@@ -86,13 +88,13 @@ func registerSchedules(router chi.Router, service app.ScheduleWorkspace, gateway
 	}
 	const path = "cash/agenda"
 	return register(router, path, gateway, auth, app.CashPolicy(false), func(ctx context.Context, p app.Principal, in cashAgenda) (any, error) {
-		c := cashCursor(gateway, p, path, in.Period)
+		c := cashCursor(gateway, p, path, in.filter())
 		var pos app.AgendaPosition
 		raw, err := gateway.OpenCursor(c.subject, c.route, c.filter, in.Cursor)
 		if err != nil || raw != "" && json.Unmarshal([]byte(raw), &pos) != nil {
 			return nil, orgapi.Malformed
 		}
-		v, err := service.Agenda(ctx, p, in.Period, pos)
+		v, err := service.Agenda(ctx, p, in.AgendaQuery, pos)
 		if err != nil {
 			return nil, err
 		}

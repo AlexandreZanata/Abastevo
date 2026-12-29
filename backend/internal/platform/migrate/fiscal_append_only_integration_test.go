@@ -31,6 +31,9 @@ var (
 		"org_fiscal_dps_jobs", "org_fiscal_dps_series", "org_fiscal_dps_steps",
 		"org_fiscal_nfe_issuers", "org_fiscal_nfe_jobs", "org_fiscal_nfe_series", "org_fiscal_nfe_steps",
 	}
+	fiscalLater = []string{ // the same, created by a migration after this protection
+		"org_fiscal_default_establishments", // B-BR-FIS-201
+	}
 	fiscalState = []string{
 		"fiscal_journal_permits", // administrator only, B-BR-FIS-042
 		"org_fiscal_attempts",    // expired reservations are pruned, B-BR-FIS-019
@@ -186,7 +189,7 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	known := slices.Sorted(slices.Values(slices.Concat(fiscalHistory, fiscalClosed, fiscalState)))
+	known := slices.Sorted(slices.Values(slices.Concat(fiscalHistory, fiscalClosed, fiscalLater, fiscalState)))
 	rows, err := conn.Query(ctx, `SELECT relname::text FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind IN ('r','p')
 		AND relname ~ '^(org_)?fiscal_' ORDER BY relname`)
 	if err != nil {
@@ -203,6 +206,11 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	for _, table := range fiscalHistory {
 		if got := answer(rights, role, table); got != "r,a" {
 			t.Errorf("a later release gave %s back to %s", got, table)
+		}
+	}
+	for _, table := range fiscalLater {
+		if got := answer(rights, role, table); got != "" && got != "r,a" {
+			t.Errorf("%s started with %s", table, got)
 		}
 	}
 

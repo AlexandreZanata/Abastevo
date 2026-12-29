@@ -42,11 +42,12 @@ WITH adjusted AS (
  CROSS JOIN LATERAL (SELECT a.corrects_id IS NOT NULL AND COALESCE(p.cumulative[cardinality(p.cumulative)]<>a.acquired_value
    OR (CASE WHEN e.kind IN ('SALE','SERVICE','OPENING_RECEIVABLE') THEN 1 ELSE -1 END)*COALESCE(c.amount,0)>a.acquired_value,false) AS superseded) v
  WHERE e.org_id=$1::text::uuid AND e.recorded_at<=$2::timestamptz
+ AND ($5::boolean OR e.establishment_id=$6::text::uuid)
  AND e.kind IN ('SALE','SERVICE','PURCHASE','EXPENSE','OPENING_RECEIVABLE','OPENING_PAYABLE')
  AND CASE WHEN $3::boolean THEN e.operation_id>$4::text::uuid
      AND (r.operation_id IS NOT NULL OR v.superseded OR COALESCE(cardinality(p.due_dates),0)=0)
-  ELSE r.operation_id IS NULL AND NOT v.superseded AND p.due_dates[1]<$5::date
-    AND p.due_dates[cardinality(p.due_dates)]>=greatest($6::date,$7::date)
+  ELSE r.operation_id IS NULL AND NOT v.superseded AND p.due_dates[1]<$7::date
+    AND p.due_dates[cardinality(p.due_dates)]>=greatest($8::date,$9::date)
   END
 ), remaining AS (
  SELECT operation_id,kind,sku,0::integer AS installment,DATE '0001-01-01' AS due,(face*polarity-net_paid)::bigint AS net
@@ -55,12 +56,12 @@ WITH adjusted AS (
  SELECT a.operation_id,a.kind,a.sku,u.n::integer AS installment,u.day::date AS due,
   (a.polarity*greatest(0,least(a.amounts[u.n],a.cumulative[u.n]-a.net_paid*a.polarity)))::bigint AS net
  FROM accounts a CROSS JOIN LATERAL unnest(a.due_dates) WITH ORDINALITY AS u(day,n)
- WHERE NOT $3::boolean AND u.day>=$6::date AND u.day<$5::date
- AND (u.day,a.operation_id,u.n)>($7::date,$4::text::uuid,$8::integer)
+ WHERE NOT $3::boolean AND u.day>=$8::date AND u.day<$7::date
+ AND (u.day,a.operation_id,u.n)>($9::date,$4::text::uuid,$10::integer)
 ), page_rows AS (
  SELECT operation_id,kind,sku,installment,due,net FROM remaining WHERE net<>0
  ORDER BY due,operation_id,installment
- LIMIT CASE WHEN $9::boolean THEN 51 END
+ LIMIT CASE WHEN $11::boolean THEN 51 END
 )
 SELECT operation_id::text AS entry_id,kind,sku,installment::integer,due::date,net::bigint,
  (sum(greatest(net,0)) OVER ())::text AS receivable,(sum(greatest(-net,0)) OVER ())::text AS payable
@@ -68,15 +69,17 @@ FROM page_rows ORDER BY due,operation_id,installment LIMIT 51
 `
 
 type FiscalAgendaParams struct {
-	OrgID        string             `json:"org_id"`
-	AsOf         pgtype.Timestamptz `json:"as_of"`
-	Undated      bool               `json:"undated"`
-	AfterID      string             `json:"after_id"`
-	EndDay       pgtype.Date        `json:"end_day"`
-	StartDay     pgtype.Date        `json:"start_day"`
-	AfterDay     pgtype.Date        `json:"after_day"`
-	AfterNumber  int32              `json:"after_number"`
-	Continuation bool               `json:"continuation"`
+	OrgID           string             `json:"org_id"`
+	AsOf            pgtype.Timestamptz `json:"as_of"`
+	Undated         bool               `json:"undated"`
+	AfterID         string             `json:"after_id"`
+	Every           bool               `json:"every"`
+	EstablishmentID string             `json:"establishment_id"`
+	EndDay          pgtype.Date        `json:"end_day"`
+	StartDay        pgtype.Date        `json:"start_day"`
+	AfterDay        pgtype.Date        `json:"after_day"`
+	AfterNumber     int32              `json:"after_number"`
+	Continuation    bool               `json:"continuation"`
 }
 
 type FiscalAgendaRow struct {
@@ -100,6 +103,8 @@ func (q *Queries) FiscalAgenda(ctx context.Context, arg FiscalAgendaParams) ([]F
 		arg.AsOf,
 		arg.Undated,
 		arg.AfterID,
+		arg.Every,
+		arg.EstablishmentID,
 		arg.EndDay,
 		arg.StartDay,
 		arg.AfterDay,

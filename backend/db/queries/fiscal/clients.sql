@@ -7,10 +7,10 @@ WHERE org_id=sqlc.arg(org_id)::text::uuid AND membership_id=sqlc.arg(owner_id)::
 ORDER BY valid_from DESC,id LIMIT 1;
 
 -- name: GrantFiscalClient :exec
-INSERT INTO org_fiscal_clients(org_id,client_id,owner_id,assignment_id,account_id,public_key,scopes,created_at,expires_at)
+INSERT INTO org_fiscal_clients(org_id,client_id,owner_id,assignment_id,account_id,public_key,scopes,establishment_ids,created_at,expires_at)
 VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(client_id)::text::uuid,sqlc.arg(owner_id)::text::uuid,
  sqlc.arg(assignment_id)::text::uuid,sqlc.arg(account_id)::text::uuid,sqlc.arg(public_key),sqlc.arg(scopes),
- statement_timestamp(),statement_timestamp()+sqlc.arg(days)::integer*interval '24 hours');
+ NULLIF(sqlc.arg(establishment_ids)::text[],'{}')::uuid[],statement_timestamp(),statement_timestamp()+sqlc.arg(days)::integer*interval '24 hours');
 
 -- name: RevokeFiscalClient :execrows
 INSERT INTO org_fiscal_client_revocations(org_id,client_id,operation_id)
@@ -19,7 +19,7 @@ WHERE org_id=sqlc.arg(org_id)::text::uuid AND client_id=sqlc.arg(client_id)::tex
 ON CONFLICT DO NOTHING;
 
 -- name: FiscalActiveClients :many
-SELECT c.client_id::text AS client_id,c.scopes,c.public_key,c.created_at,c.expires_at
+SELECT c.client_id::text AS client_id,c.scopes,coalesce(c.establishment_ids::text[],'{}')::text[] AS establishment_ids,c.public_key,c.created_at,c.expires_at
 FROM org_fiscal_clients c
 WHERE c.org_id=sqlc.arg(org_id)::text::uuid AND c.expires_at>statement_timestamp()
  AND NOT EXISTS(SELECT 1 FROM org_fiscal_client_revocations r WHERE (r.org_id,r.client_id)=(c.org_id,c.client_id))
@@ -27,7 +27,7 @@ ORDER BY c.created_at DESC,c.client_id LIMIT 21;
 
 -- name: FiscalClientProof :one
 SELECT c.account_id::text AS account_id,c.owner_id::text AS owner_id,c.assignment_id::text AS assignment_id,
- c.scopes,c.public_key,c.created_at,c.expires_at
+ c.scopes,coalesce(c.establishment_ids::text[],'{}')::text[] AS establishment_ids,c.public_key,c.created_at,c.expires_at
 FROM org_fiscal_clients c
 WHERE c.org_id=sqlc.arg(org_id)::text::uuid AND c.client_id=sqlc.arg(client_id)::text::uuid
  AND c.created_at<=statement_timestamp() AND c.expires_at>statement_timestamp()
@@ -124,6 +124,10 @@ DELETE FROM org_fiscal_attempts a USING (
 SELECT statement_timestamp()::timestamptz AS checked_at,coalesce(e.action,'')::text AS action,
  coalesce(e.recorded_at,statement_timestamp())::timestamptz AS recorded_at,
  EXISTS(SELECT 1 FROM org_fiscal_requests r WHERE r.org_id=e.org_id AND r.operation_id=e.operation_id
-  AND r.client_id=sqlc.arg(client_id)::text::uuid)::boolean AS same_client
+  AND r.client_id=sqlc.arg(client_id)::text::uuid)::boolean AS same_client,
+ coalesce((SELECT p.establishment_id::text FROM org_fiscal_entries p WHERE p.org_id=e.org_id AND p.operation_id=coalesce(
+   (SELECT c.entry_id FROM org_fiscal_cash c WHERE c.org_id=e.org_id AND c.operation_id=e.operation_id),
+   (SELECT s.entry_id FROM org_fiscal_schedules s WHERE s.org_id=e.org_id AND s.operation_id=e.operation_id),
+   (SELECT d.sale_id FROM org_fiscal_drafts d WHERE d.org_id=e.org_id AND d.operation_id=e.operation_id),e.operation_id)),'')::text AS establishment_id
 FROM (SELECT) asked LEFT JOIN org_audit_events e
  ON e.org_id=sqlc.arg(org_id)::text::uuid AND e.operation_id=sqlc.arg(operation_id)::text::uuid;

@@ -13,7 +13,8 @@ immediately and reconcile with the owner using existing journal evidence.
 Revocation is permanent. List and revoke remain available to the current
 owner after billing access ends. Use the existing transactional audit and
 never expose key bytes on read. Do not reuse keys between integrations.
-A change of ownership invalidates the old owner's mandate.
+A change of ownership invalidates the old owner's mandate. A grant can also
+[name the establishments](establishments.md#rules) it reaches (B-BR-FIS-208).
 
 **B-BR-FIS-018 / BUC-FIS-CALL.** Integration traffic requires a separate
 signed proof, current direct owner mandate, active organization and verified
@@ -152,7 +153,9 @@ headers `X-Fiscal-Limit`, `X-Fiscal-Used` and `X-Fiscal-Term-End`
 (Unix seconds). Failure is `{"code":"..."}` with HTTP 400 MALFORMED,
 401 UNAUTHORIZED, 403 FORBIDDEN, 404 NOT_FOUND, 409 CONFLICT,
 OPERATION_ID_REUSED, PERIOD_LOCKED, STOCK_INSUFFICIENT, STOCK_CHANGED,
-OPENING_UNAVAILABLE, DRAFT_RESERVED or BANK_REFERENCE_IN_USE,
+OPENING_UNAVAILABLE, DRAFT_RESERVED, BANK_REFERENCE_IN_USE,
+ESTABLISHMENT_REQUIRED, ESTABLISHMENT_DEFAULT_REQUIRED, ESTABLISHMENT_CLOSED
+or ESTABLISHMENT_PAIR_REFUSED,
 422 VALIDATION_FAILED or STOCK_PRODUCT_MISMATCH,
 429 RATE_LIMITED or QUOTA_EXCEEDED, or 503 UNAVAILABLE.
 See the [reason of each code](corrections.md#named-refusals). Treat an

@@ -3,9 +3,11 @@ package adapters
 import (
 	"context"
 	"errors"
+	"slices"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/organization"
 	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	members "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
@@ -122,6 +124,73 @@ func (g FiscalAuthority) CheckFiscalTx(ctx context.Context, tx pgx.Tx, p fiscal.
 		return activeCompany(ctx, tx, p.Scope)
 	}
 	return nil
+}
+
+// FiscalEstablishmentsTx lists the declared establishments of the company. The
+// caller already holds the organization root that every declaration changes.
+func (g FiscalAuthority) FiscalEstablishmentsTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) ([]fiscal.Declared, error) {
+	if err := database.ValidateOrgTx(ctx, tx, scope); err != nil {
+		return nil, err
+	}
+	rows, err := q.New(tx).ListFiscalEstablishments(ctx, scope.OrgID().String())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]fiscal.Declared, len(rows))
+	for i, r := range rows {
+		out[i] = fiscal.Declared{ID: r.ID, Root: r.Root, Suffix: r.Suffix, Name: r.TradeName, Role: r.DeclaredRole, Active: r.Declared}
+	}
+	return out, nil
+}
+
+// FiscalReachTx admits a member for the whole company or only for the
+// establishments that the active units of an own role name (B-BR-FIS-207).
+func (g FiscalAuthority) FiscalReachTx(ctx context.Context, tx pgx.Tx, p fiscal.Principal, policy access.Policy) (site.Reach, error) {
+	whole := g.CheckFiscalTx(ctx, tx, p, policy)
+	if whole == nil {
+		return site.Reach{All: true}, nil
+	}
+	if !errors.Is(whole, permissions.ErrPermissionDenied) {
+		return site.Reach{}, whole
+	}
+	policies := []access.Policy{policy}
+	switch policy {
+	case fiscal.Policy(false), fiscal.Policy(true):
+	case fiscal.CashPolicy(false), fiscal.CashPolicy(true):
+		policies = append(policies, fiscal.Policy(policy.Effect.Write()))
+	default:
+		return site.Reach{}, whole
+	}
+	var ids []string
+	limited := false
+	for _, required := range policies {
+		var reach permissions.Reach
+		guard := companyAuthority{Memberships: g.Memberships, Roles: directFiscalRoles{g.Roles}, Capabilities: g.Capabilities, Reach: &reach}
+		if err := guard.check(ctx, tx, p.Scope, p.Actor, p.Member, p.Scope.OrgID().String(), required); err != nil {
+			return site.Reach{}, err
+		}
+		if reach.All {
+			continue
+		}
+		found, err := q.New(tx).FiscalUnitEstablishments(ctx, q.FiscalUnitEstablishmentsParams{OrgID: p.Scope.OrgID().String(), Units: reach.Units})
+		if err != nil {
+			return site.Reach{}, err
+		}
+		if !limited {
+			ids, limited = found, true
+		} else {
+			ids = slices.DeleteFunc(ids, func(id string) bool { return !slices.Contains(found, id) })
+		}
+	}
+	if len(ids) == 0 {
+		return site.Reach{}, whole
+	}
+	if policy.Effect.Write() {
+		if err := activeCompany(ctx, tx, p.Scope); err != nil {
+			return site.Reach{}, err
+		}
+	}
+	return site.Reach{IDs: ids}, nil
 }
 
 // CheckMandateTx is the machine path. It never fabricates a browser session.

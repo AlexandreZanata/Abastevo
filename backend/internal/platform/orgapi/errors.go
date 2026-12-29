@@ -81,6 +81,11 @@ const (
 	BankReferenceInUse Code = "BANK_REFERENCE_IN_USE"
 	OpeningUnavailable Code = "OPENING_UNAVAILABLE"
 	DraftReserved      Code = "DRAFT_RESERVED"
+	// Fiscal establishments (B-BR-FIS-201, 202, 205 and 209).
+	EstablishmentRequired        Code = "ESTABLISHMENT_REQUIRED"
+	EstablishmentDefaultRequired Code = "ESTABLISHMENT_DEFAULT_REQUIRED"
+	EstablishmentClosed          Code = "ESTABLISHMENT_CLOSED"
+	EstablishmentPairRefused     Code = "ESTABLISHMENT_PAIR_REFUSED"
 )
 
 func (code Code) Error() string { return string(code) }
@@ -105,6 +110,7 @@ var statuses = map[Code]int{
 	HoldOpen: 409, InvoiceRequired: 409, ControlDisabled: 409, FindingClosed: 409,
 	StockInsufficient: 409, StockProductMismatch: 422,
 	StockChanged: 409, BankReferenceInUse: 409, OpeningUnavailable: 409, DraftReserved: 409,
+	EstablishmentRequired: 409, EstablishmentDefaultRequired: 409, EstablishmentClosed: 409, EstablishmentPairRefused: 409,
 }
 
 type organizationOpenOperations struct {

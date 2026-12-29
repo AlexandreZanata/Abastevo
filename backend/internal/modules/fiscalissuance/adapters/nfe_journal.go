@@ -74,6 +74,9 @@ func (w NFeWorker) current(ctx context.Context, tx pgx.Tx, p app.Principal, a NF
 	if err != nil {
 		return nfeSource{}, err
 	}
+	if err = w.Store.issuedBy(ctx, tx, p, in.DraftID, in.EstablishmentID); err != nil {
+		return nfeSource{}, err
+	}
 	product, at, err := goodsDraftTx(ctx, db.New(tx), p.Scope.OrgID().String(), in.DraftID)
 	if err != nil {
 		return nfeSource{}, err

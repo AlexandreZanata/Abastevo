@@ -10,20 +10,24 @@ const StockPageSize int64 = 50
 
 // StockLookup identifies one exact current position across inventory pages.
 type StockLookup struct {
-	SKU string `json:"sku"`
+	SKU             string `json:"sku"`
+	EstablishmentID string `json:"establishment_id,omitempty"`
 }
 
-func (q StockLookup) Valid() bool { return code.MatchString(q.SKU) }
+func (q StockLookup) Valid() bool {
+	return code.MatchString(q.SKU) && ValidEstablishment(q.EstablishmentID, false)
+}
 
 // StockQuery anchors every page to a revision from an overview or lookup.
 // From is server-only, opened from a cursor bound to both inputs.
 type StockQuery struct {
-	SKU            string
-	Revision, From int64
+	SKU             string
+	EstablishmentID string
+	Revision, From  int64
 }
 
 func (q StockQuery) Valid() bool {
-	return code.MatchString(q.SKU) && q.Revision > 0 && q.Revision < 1<<53 && q.From >= 0 && q.From < q.Revision &&
+	return code.MatchString(q.SKU) && ValidEstablishment(q.EstablishmentID, false) && q.Revision > 0 && q.Revision < 1<<53 && q.From >= 0 && q.From < q.Revision &&
 		(q.From == 0 || (q.Revision-q.From)%StockPageSize == 0)
 }
 

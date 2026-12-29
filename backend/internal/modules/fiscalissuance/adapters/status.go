@@ -6,6 +6,7 @@ import (
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/client"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/jackc/pgx/v5"
 )
@@ -29,7 +30,7 @@ func (s Store) OperationStatus(ctx context.Context, p app.Principal, id string) 
 		return app.OperationStatus{}, app.ErrInvalid
 	}
 	out := app.OperationStatus{ID: id, State: app.OperationAbsent}
-	err := s.transaction(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
+	err := s.located(ctx, p, app.Policy(false), func(tx pgx.Tx, dir site.Directory) error {
 		row, err := db.New(tx).FiscalOperationStatus(ctx, db.FiscalOperationStatusParams{
 			OrgID: p.Scope.OrgID().String(), OperationID: id, ClientID: s.admitted.clientID,
 		})
@@ -41,7 +42,7 @@ func (s Store) OperationStatus(ctx context.Context, p app.Principal, id string) 
 			return nil
 		}
 		action, signed := signedWrites[row.Action]
-		if !signed || !client.Covers(s.admitted.scopes, action) {
+		if !signed || !client.Covers(s.admitted.scopes, action) || dir.Record(row.EstablishmentID, "") != nil {
 			out.State = app.OperationElsewhere
 			return nil
 		}

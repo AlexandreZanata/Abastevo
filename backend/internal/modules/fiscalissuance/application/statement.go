@@ -67,6 +67,6 @@ type StatementReview struct {
 
 // StatementWorkspace is deliberately outside the signed client's Operations.
 type StatementWorkspace interface {
-	CompareStatement(context.Context, Principal, []StatementLine) (StatementReview, error)
+	CompareStatement(context.Context, Principal, string, []StatementLine) (StatementReview, error)
 	ReconcileStatement(context.Context, Principal, string, []StatementLine) (bool, error)
 }

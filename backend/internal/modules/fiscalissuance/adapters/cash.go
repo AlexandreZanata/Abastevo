@@ -4,12 +4,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"time"
 
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/cash"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
@@ -57,37 +57,50 @@ func cashItem(row db.FiscalCashAccountsRow) (app.CashItem, error) {
 		State: state.State, Revision: row.Revision, Unmatched: row.Unmatched}, nil
 }
 
-func (s Store) CashRead(ctx context.Context, p app.Principal, month string, pos app.CashPosition) (app.CashOverview, error) {
-	start, err := time.Parse("2006-01", month)
-	if err != nil || start.Year() < 2000 || start.Year() > 2099 {
+func (s Store) CashRead(ctx context.Context, p app.Principal, in app.CashQuery, pos app.CashPosition) (app.CashOverview, error) {
+	start, err := time.Parse("2006-01", in.Month)
+	if err != nil || !app.ValidEstablishment(in.EstablishmentID, true) || start.Year() < 2000 || start.Year() > 2099 {
 		return app.CashOverview{}, app.ErrInvalid
 	}
-	out := app.CashOverview{Month: month, Items: []app.CashItem{}}
+	out := app.CashOverview{Month: in.Month, Items: []app.CashItem{}}
 	org := p.Scope.OrgID().String()
-	err = s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
+	err = s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx, dir site.Directory) error {
 		q := db.New(tx)
+		of, e := choose(dir, in.EstablishmentID)
+		if e != nil {
+			return e
+		}
 		snapshot, e := cashSnapshot(ctx, q, org, pos)
 		if e != nil {
 			return e
 		}
 		at := cashAt(snapshot.AsOf)
 		day := pgtype.Date{Time: start, Valid: true}
-		rows, e := q.FiscalCashAccounts(ctx, db.FiscalCashAccountsParams{OrgID: org, AsOf: at, MonthStart: day, BeforeAt: cashAt(snapshot.Before), BeforeID: snapshot.ID, Continuation: !pos.AsOf.IsZero()})
+		rows, e := q.FiscalCashAccounts(ctx, db.FiscalCashAccountsParams{OrgID: org, Every: of.every, EstablishmentID: of.key, AsOf: at, MonthStart: day, BeforeAt: cashAt(snapshot.Before), BeforeID: snapshot.ID, Continuation: !pos.AsOf.IsZero()})
 		if e != nil {
 			return e
 		}
 		if pos.AsOf.IsZero() {
-			flow, e := q.FiscalCashFlows(ctx, db.FiscalCashFlowsParams{OrgID: org, AsOf: at, MonthStart: day})
+			flow, e := q.FiscalCashFlows(ctx, db.FiscalCashFlowsParams{OrgID: org, Every: of.every, EstablishmentID: of.key, AsOf: at, MonthStart: day})
 			if e != nil {
 				return e
 			}
 			snapshot.Totals = app.CashTotals{Inflow: flow.Inflow, Outflow: flow.Outflow, Net: flow.Net, Receivable: "0", Payable: "0"}
-			opened, e := q.FiscalCashBalance(ctx, db.FiscalCashBalanceParams{OrgID: org, AsOf: at, MonthStart: day})
-			if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+			opened, e := q.FiscalCashBalances(ctx, db.FiscalCashBalancesParams{OrgID: org, Every: of.every, EstablishmentID: of.key, AsOf: at, MonthStart: day})
+			if e != nil {
 				return e
 			}
-			if e == nil {
-				snapshot.Totals.Balance = &app.CashBalance{EntryID: opened.EntryID, Day: opened.OpeningDay, Opening: opened.Opening, Closing: opened.Closing}
+			if of.every {
+				out.Balances = &app.CashBalances{Items: []app.EstablishmentBalance{}, Total: "0"}
+			}
+			for _, row := range opened {
+				one := app.CashBalance{EntryID: row.EntryID, Day: row.OpeningDay, Opening: row.Opening, Closing: row.Closing}
+				if of.every {
+					out.Balances.Total = row.Total
+					out.Balances.Items = append(out.Balances.Items, app.EstablishmentBalance{EstablishmentID: dir.Identity(row.EstablishmentID), CashBalance: one})
+				} else {
+					snapshot.Totals.Balance = &one
+				}
 			}
 			if len(rows) > 0 {
 				snapshot.Totals.Receivable, snapshot.Totals.Payable, snapshot.Totals.Unmatched = rows[0].Receivable, rows[0].Payable, rows[0].AllUnmatched
@@ -116,13 +129,14 @@ func (s Store) CashRead(ctx context.Context, p app.Principal, month string, pos 
 
 // The same query resolves single entries for commit and history. A
 // correction can reduce an obligation to zero without removing the source.
-func cashSource(ctx context.Context, q *db.Queries, org, entryID string, asOf time.Time) (db.FiscalCashAccountsRow, error) {
-	rows, err := q.FiscalCashAccounts(ctx, db.FiscalCashAccountsParams{OrgID: org, EntryIds: []string{entryID},
+// An account of an establishment outside the reach of the caller is missing.
+func cashSource(ctx context.Context, q *db.Queries, dir site.Directory, org, entryID string, asOf time.Time) (db.FiscalCashAccountsRow, error) {
+	rows, err := q.FiscalCashAccounts(ctx, db.FiscalCashAccountsParams{OrgID: org, EntryIds: []string{entryID}, EstablishmentID: site.Default,
 		AsOf: cashAt(asOf), BeforeAt: cashAt(asOf.Add(time.Microsecond)), BeforeID: zeroUUID})
 	if err != nil {
 		return db.FiscalCashAccountsRow{}, err
 	}
-	if len(rows) != 1 {
+	if len(rows) != 1 || dir.Record(rows[0].EstablishmentID, "") != nil {
 		return db.FiscalCashAccountsRow{}, app.ErrMissing
 	}
 	return rows[0], nil
@@ -134,13 +148,13 @@ func (s Store) CashHistory(ctx context.Context, p app.Principal, entryID string,
 	}
 	out := app.CashHistory{Events: []app.CashEvent{}}
 	org := p.Scope.OrgID().String()
-	err := s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
+	err := s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx, dir site.Directory) error {
 		q := db.New(tx)
 		snapshot, e := cashSnapshot(ctx, q, org, pos)
 		if e != nil {
 			return e
 		}
-		source, e := cashSource(ctx, q, org, entryID, snapshot.AsOf)
+		source, e := cashSource(ctx, q, dir, org, entryID, snapshot.AsOf)
 		if e != nil {
 			return e
 		}
@@ -198,12 +212,12 @@ func (s Store) RecordCash(ctx context.Context, p app.Principal, id string, revis
 	if in.OccurredOn != "" {
 		binding = append(binding, in.OccurredOn)
 	}
-	return s.change(ctx, p, id, cashAction, binding, func(q *db.Queries, tx pgx.Tx) error {
+	return s.change(ctx, p, id, cashAction, binding, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
 		at, period, err := s.writableDay(ctx, q, tx, p, in.OccurredOn)
 		if err != nil {
 			return err
 		}
-		source, err := cashSource(ctx, q, org, in.EntryID, at.Time)
+		source, err := cashSource(ctx, q, dir, org, in.EntryID, at.Time)
 		if err != nil {
 			return err
 		}

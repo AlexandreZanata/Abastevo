@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/cash"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/ledger"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	guarded "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters/http"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
@@ -30,28 +32,40 @@ import (
 
 const prefix = "/v1/orgs/{org_id}/fiscal/"
 
-type records struct{ policy access.Policy }
+type records struct {
+	policy access.Policy
+	// partial also lets a unit role in. Its transaction then proves which
+	// establishments that role reaches (B-BR-FIS-207).
+	partial bool
+}
 
-func (records) Resolve(_ context.Context, scope kernel.OrgScope, _ access.Subject) (permissions.ResourceFacts, error) {
-	return permissions.ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String()}, nil
+// partial names the operations that answer for one establishment. Everything
+// else in this module belongs to the whole company.
+var partial = []string{"establishments/read", "overview/read", "report/read", "stock/read", "stock/history", "entries/post", "drafts/create", "drafts/review",
+	"cash/read", "cash/history", "cash/movements", "cash/record", "cash/compare", "cash/reconcile", "cash/terms", "cash/schedule", "cash/agenda"}
+
+func (r records) Resolve(_ context.Context, scope kernel.OrgScope, _ access.Subject) (permissions.ResourceFacts, error) {
+	return permissions.ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String(), Collection: r.partial}, nil
 }
 
 func (r records) Check(_ context.Context, scope kernel.OrgScope, subject access.Subject, policy access.Policy, facts permissions.ResourceFacts, rules []permissions.Rule) error {
-	if scope.Validate() != nil || scope != subject.Scope() || facts.Validate(scope) != nil || policy != r.policy || facts.OrgID != scope.OrgID() || facts.ID != scope.OrgID().String() || len(rules) == 0 {
+	if scope.Validate() != nil || scope != subject.Scope() || facts.Validate(scope) != nil || policy != r.policy || facts.OrgID != scope.OrgID() || facts.ID != scope.OrgID().String() || facts.Collection != r.partial || len(rules) == 0 {
 		return access.ErrUnavailable
 	}
 	return nil
 }
 
 type overview struct {
-	Cursor string `json:"cursor,omitempty"`
+	Cursor          string `json:"cursor,omitempty"`
+	EstablishmentID string `json:"establishment_id,omitempty"`
 }
 type report app.ReportQuery
 
 func (v *report) UnmarshalJSON(raw []byte) error {
 	var parsed app.ReportQuery
 	if httpapi.DecodeJSON(raw, &parsed) != nil ||
-		(checkFields(raw, false, "month") != nil && checkFields(raw, false, "month", "include_expenses") != nil) {
+		(checkFields(raw, false, placed(parsed.EstablishmentID, "month")...) != nil &&
+			checkFields(raw, false, placed(parsed.EstablishmentID, "month", "include_expenses")...) != nil) {
 		return orgapi.Malformed
 	}
 	*v = report(parsed)
@@ -67,7 +81,10 @@ func (v *overview) UnmarshalJSON(b []byte) error {
 	if !bytes.HasPrefix(bytes.TrimSpace(b), []byte("{")) {
 		return orgapi.Malformed
 	}
-	return httpapi.DecodeJSON(b, (*plain)(v))
+	if err := httpapi.DecodeJSON(b, (*plain)(v)); err != nil {
+		return err
+	}
+	return spelled(b, placeField)
 }
 
 type posting struct {
@@ -79,7 +96,7 @@ type posting struct {
 // field added after the first contract.
 func postingAlias(key string) bool {
 	for _, name := range []string{"expense_category", "corrects_id", "quantity_delta_milli", "value_delta_centavos", "occurred_on",
-		"expected_acquired_quantity_milli", "expected_acquired_value_centavos"} {
+		"expected_acquired_quantity_milli", "expected_acquired_value_centavos", placeField, "destination_id"} {
 		if key != name && strings.EqualFold(key, name) {
 			return true
 		}
@@ -108,6 +125,7 @@ func (v *posting) UnmarshalJSON(raw []byte) error {
 		if parsed.AcquiredQuantity != nil || parsed.AcquiredValue != nil {
 			required = append(required, "expected_acquired_quantity_milli", "expected_acquired_value_centavos")
 		}
+		required = placed(parsed.EstablishmentID, required...)
 		if checkFields(raw, false, required...) != nil {
 			return orgapi.Malformed
 		}
@@ -125,7 +143,7 @@ func (v *posting) UnmarshalJSON(raw []byte) error {
 			if parsed.Kind != ledger.Correction {
 				return orgapi.Malformed
 			}
-		case "sku", "unit", "original_id", "occurred_on":
+		case "sku", "unit", "original_id", "occurred_on", placeField, "destination_id":
 			if bytes.Equal(value, []byte(`""`)) {
 				return orgapi.Malformed
 			}
@@ -177,6 +195,9 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 	if err != nil {
 		return err
 	}
+	if err := registerEstablishments(router, service, gateway, auth); err != nil {
+		return err
+	}
 	if err := registerStock(router, service, gateway, auth); err != nil {
 		return err
 	}
@@ -198,7 +219,8 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 	if err := register(router, "overview/read", gateway, auth, app.Policy(false), func(ctx context.Context, p app.Principal, in overview) (any, error) {
 		principal := orgapi.Principal{Scope: p.Scope, MembershipID: p.Member, Actor: orgapi.Actor{AccountID: p.Actor.AccountID}}
 		const route = prefix + "overview/read"
-		raw, err := gateway.OpenCursor(principal, route, "fiscal.v1", in.Cursor)
+		filter := placeFilter("fiscal.v1", in.EstablishmentID)
+		raw, err := gateway.OpenCursor(principal, route, filter, in.Cursor)
 		if err != nil {
 			return nil, orgapi.Malformed
 		}
@@ -206,7 +228,7 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 		if raw != "" && json.Unmarshal([]byte(raw), &pos) != nil {
 			return nil, orgapi.Malformed
 		}
-		v, err := service.Read(ctx, p, pos)
+		v, err := service.Read(ctx, p, in.EstablishmentID, pos)
 		if err != nil || !v.More {
 			return v, err
 		}
@@ -214,7 +236,7 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 		if err != nil {
 			return nil, app.ErrUnavailable
 		}
-		v.Cursor, err = gateway.SealCursor(principal, route, "fiscal.v1", string(key))
+		v.Cursor, err = gateway.SealCursor(principal, route, filter, string(key))
 		return v, err
 	}); err != nil {
 		return err
@@ -267,7 +289,7 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 }
 
 func register[T orgapi.Request](router chi.Router, path string, gateway orgapi.Gateway, auth access.Authorization, policy access.Policy, run func(context.Context, app.Principal, T) (any, error)) error {
-	resource := records{policy}
+	resource := records{policy, slices.Contains(partial, path)}
 	auth.Records = resource
 	return guarded.Register(router, prefix+path, gateway, orgapi.Rule{Permission: string(policy.Permission), Write: policy.Effect.Write(), Fresh: policy.Fresh, RequireRevision: policy == app.CashPolicy(true) && path != reconcilePath, CompanyOnly: true, Success: http.StatusOK}, auth, policy, resource, func(ctx context.Context, p orgapi.Principal, _ access.Decision, v T) (any, error) {
 		actor, err := organization.CurrentCompanyActor(ctx)
@@ -317,9 +339,19 @@ func mapped(err error, permission string) error {
 		return orgapi.DraftReserved
 	case errors.Is(err, cash.ErrReference):
 		return orgapi.BankReferenceInUse
-	case errors.Is(err, app.ErrConflict), errors.Is(err, cash.ErrConflict):
+	case errors.Is(err, site.ErrRequired):
+		return orgapi.EstablishmentRequired
+	case errors.Is(err, site.ErrUndecided):
+		return orgapi.EstablishmentDefaultRequired
+	case errors.Is(err, site.ErrClosed):
+		return orgapi.EstablishmentClosed
+	case errors.Is(err, site.ErrPair):
+		return orgapi.EstablishmentPairRefused
+	case errors.Is(err, site.ErrWhole):
+		return orgapi.MissingPermission(permission)
+	case errors.Is(err, app.ErrConflict), errors.Is(err, cash.ErrConflict), errors.Is(err, site.ErrDecided):
 		return orgapi.Conflict
-	case errors.Is(err, app.ErrMissing), errors.Is(err, org.ErrNotFound), errors.Is(err, access.ErrNoMembership):
+	case errors.Is(err, app.ErrMissing), errors.Is(err, site.ErrUnknown), errors.Is(err, org.ErrNotFound), errors.Is(err, access.ErrNoMembership):
 		return orgapi.NotFound
 	case errors.Is(err, audit.ErrReused):
 		return orgapi.OperationReused

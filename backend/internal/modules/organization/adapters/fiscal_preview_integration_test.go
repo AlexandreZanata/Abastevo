@@ -52,7 +52,8 @@ func previewInput(t *testing.T, x splitFixture) map[string]any {
 func previewInputAt(t *testing.T, x splitFixture, entity, establishment string) map[string]any {
 	t.Helper()
 	sale, draft := onboardingID(t), onboardingID(t)
-	x.call(t, x.owner, fiscalPost, map[string]any{"schema_version": 1, "operation_id": sale, "kind": "SERVICE", "amount_centavos": 12345}, 200, "", "")
+	x.call(t, x.owner, fiscalPost, map[string]any{"schema_version": 1, "operation_id": sale, "kind": "SERVICE", "amount_centavos": 12345,
+		"establishment_id": establishment}, 200, "", "")
 	x.call(t, x.owner, "/fiscal/drafts/create", map[string]any{"schema_version": 1, "operation_id": draft, "sale_id": sale, "model": "NFSE"}, 200, "", "")
 	return map[string]any{
 		"draft_id": draft, "sale_id": sale, "legal_entity_id": entity, "establishment_id": establishment,
@@ -172,11 +173,12 @@ func TestFiscalPreviewPrivate(t *testing.T) {
 
 func TestFiscalPreviewCurrentSource(t *testing.T) {
 	x := expenseSplitFixture(t)
-	in := previewInput(t, x)
-	parent := "/legal-entities/" + in["legal_entity_id"].(string)
+	entity, home := previewCompany(t, x)
+	parent := "/legal-entities/" + entity
 	branch := x.call(t, x.owner, parent+"/establishments/create", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 1,
 		"cnpj": previewBranch, "declared_role": "BRANCH", "municipality_code": "5107925"}, 201, "", "")
-	in["establishment_id"] = branch["establishment_id"]
+	x.call(t, x.owner, "/fiscal/establishments/default", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "establishment_id": home}, 200, "", "")
+	in := previewInputAt(t, x, entity, branch["establishment_id"].(string))
 	checkPreview(t, x, in, previewBranch)
 	edit := func(rev int, city string) {
 		x.call(t, x.owner, parent+"/establishments/"+in["establishment_id"].(string)+"/change", map[string]any{"schema_version": 1, "operation_id": onboardingID(t),

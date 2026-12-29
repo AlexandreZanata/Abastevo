@@ -268,6 +268,9 @@ func (w DPSWorker) current(ctx context.Context, tx pgx.Tx, p app.Principal, a DP
 	if err != nil {
 		return dpsSource{}, dps.Snapshot{}, err
 	}
+	if err = w.Store.issuedBy(ctx, tx, p, in.DraftID, in.EstablishmentID); err != nil {
+		return dpsSource{}, dps.Snapshot{}, err
+	}
 	row, now, err := reviewServiceTx(ctx, tx, p, in.DraftReview)
 	if err != nil {
 		return dpsSource{}, dps.Snapshot{}, err

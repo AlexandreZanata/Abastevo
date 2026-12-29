@@ -91,6 +91,9 @@ Amounts are integer centavos 1..1000000000000 for events and face,
 safe integers. All timestamp fields are RFC3339 instants. Use empty
 cursor or omit it on first read. Every response below is a JSON object.
 
+With two or more [establishments](establishments.md#requests), `cash/read`,
+`cash/movements`, `cash/agenda` and `cash/compare` also need `establishment_id`.
+
 - `cash/read` accepts `{month,cursor?}` for a YYYY-MM month in 2000–2099.
   Response `{month,items,more,next_cursor,receivable_centavos,payable_centavos,
   inflow_centavos,outflow_centavos,net_centavos,unmatched}`. The five
