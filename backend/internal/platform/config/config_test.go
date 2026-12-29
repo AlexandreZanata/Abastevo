@@ -196,7 +196,7 @@ func TestLoadTrainingTermsDigest(t *testing.T) {
 	if err != nil || cfg.TrainingTermsDigest != defaultTrainingTermsDigest {
 		t.Errorf("explicit digest must apply, got %q, %v", cfg.TrainingTermsDigest, err)
 	}
-	for _, bad := range []string{"ab12", strings.Repeat("a", 64), "741dcce562dd29959c5fca09ad5ebd6f986fa6e94c80c2e556fe3f6f80beac48", "UPPERCASE", "not hex!", strings.Repeat("a", 129), "0x12"} {
+	for _, bad := range []string{"ab12", strings.Repeat("a", 64), "741dcce562dd29959c5fca09ad5ebd6f986fa6e94c80c2e556fe3f6f80beac48", "4a9763192620d267311f49fd43c9f4502144fa3bf78edc04b4112982e87bf8ce", "UPPERCASE", "not hex!", strings.Repeat("a", 129), "0x12"} {
 		if _, err := load(envFunc(map[string]string{keyTrainingTermsDigest: bad})); err == nil {
 			t.Errorf("digest %q accepted", bad)
 		} else if !strings.Contains(err.Error(), keyTrainingTermsDigest) {

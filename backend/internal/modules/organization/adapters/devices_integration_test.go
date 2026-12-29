@@ -148,7 +148,7 @@ func deviceVerifyActor(t *testing.T, fx deviceFixtureState, person devicePerson,
 func deviceAddSigner(t *testing.T, fx deviceFixtureState, person devicePerson) (deviceLiveSigner, app.DeviceActor) {
 	t.Helper()
 	signer := deviceRegisterSigner(t, fx.registrar)
-	if e := fx.accounts.Store.BindContributor(t.Context(), accountd.ContributorBinding{AccountID: person.auth.Account.ID, ContributorID: signer.contributor, KeyFingerprint: signer.fingerprint, BoundAt: time.Now().Unix()}, onboardingID(t)); e != nil {
+	if _, e := fx.accounts.Store.BindContributor(t.Context(), accountd.ContributorBinding{AccountID: person.auth.Account.ID, ContributorID: signer.contributor, KeyFingerprint: signer.fingerprint, BoundAt: time.Now().Unix()}, onboardingID(t)); e != nil {
 		t.Fatal(e)
 	}
 	return signer, deviceVerifyActor(t, fx, person, signer, time.Time{})

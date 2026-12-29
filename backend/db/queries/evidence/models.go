@@ -40,21 +40,22 @@ type EvidenceObject struct {
 }
 
 type EvidenceSession struct {
-	ID                  pgtype.UUID        `json:"id"`
-	ContributorRef      string             `json:"contributor_ref"`
-	ClientSessionID     string             `json:"client_session_id"`
-	Mime                string             `json:"mime"`
-	DeclaredBytes       int64              `json:"declared_bytes"`
-	ClaimedSha256       string             `json:"claimed_sha256"`
-	QuarantineKey       string             `json:"quarantine_key"`
-	Status              string             `json:"status"`
-	StatusReason        []string           `json:"status_reason"`
-	CreatedAt           pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt           pgtype.Timestamptz `json:"expires_at"`
-	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
-	PolicyVersion       string             `json:"policy_version"`
-	PhotoCaptureID      pgtype.UUID        `json:"photo_capture_id"`
-	QuarantineDeletedAt pgtype.Timestamptz `json:"quarantine_deleted_at"`
+	ID                           pgtype.UUID        `json:"id"`
+	ContributorRef               string             `json:"contributor_ref"`
+	ClientSessionID              string             `json:"client_session_id"`
+	Mime                         string             `json:"mime"`
+	DeclaredBytes                int64              `json:"declared_bytes"`
+	ClaimedSha256                string             `json:"claimed_sha256"`
+	QuarantineKey                string             `json:"quarantine_key"`
+	Status                       string             `json:"status"`
+	StatusReason                 []string           `json:"status_reason"`
+	CreatedAt                    pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt                    pgtype.Timestamptz `json:"expires_at"`
+	UpdatedAt                    pgtype.Timestamptz `json:"updated_at"`
+	PolicyVersion                string             `json:"policy_version"`
+	PhotoCaptureID               pgtype.UUID        `json:"photo_capture_id"`
+	QuarantineDeletedAt          pgtype.Timestamptz `json:"quarantine_deleted_at"`
+	OcrEvaluationConsentRevision pgtype.Int8        `json:"ocr_evaluation_consent_revision"`
 }
 
 type EvidenceSweepObservation struct {

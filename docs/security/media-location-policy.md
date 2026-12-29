@@ -69,6 +69,45 @@ L04: Exact fixes remain private, short-lived and unlogged; persist only distance
 
 BUC-L01 obtain/classify fix, L02 authorize location-dependent action, L03 present denial/degraded state and recovery. Implement before app contribution integration; performance checks ensure no busy polling or background tracking.
 
+## Private OCR evaluation
+
+B-BR-PC02 / BUC-PC02 and privacy policy 1.7. The separate
+[Portuguese decision](../../backend/internal/platform/legalterms/text/training-consent-pt-BR.txt)
+uses the existing signed owner flow. A camera grant, public terms, consent
+to contribute, a v1 decision and a v2 grant alone all leave the image out.
+The account must be active and bound to the signing contributor. The choice
+starts off and is independent of free participation.
+
+On Android each eligible capture starts unchecked. The signed upload
+reservation may carry `ocr_evaluation_consent_revision` identifying the
+current v2 grant. The recorded purpose is `OCR_EVALUATION`. Reaffirming
+the same identity binding across app restarts preserves the decision. A
+different binding instance requires a new decision even on the same key.
+The server records grant time after locking the owner and binding. A retry cannot add permission to a session. Replacing a
+photo requires a new selection. An offline withdrawal blocks new local
+selection immediately. Server confirmation is required to stop eligibility
+on the server. Re-granting cannot restore permission for earlier photos.
+
+The internal [eligibility query](../../backend/db/queries/privacy/ocr_evaluation.sql)
+checks one capture at a time. It requires a current version, digest, grant
+revision, account binding and signing key, a fresh camera proof issued after
+the grant, a matching verified final object and all original deadlines. Erasure
+and revocation fences take precedence. A positive result is a snapshot. It
+does not grant a persistent right to download or hold the object. This change
+enables no automatic reader, exporter, training job or derivative storage.
+The original 24-hour cap from first receipt applies even after a retry.
+The legacy training path rejects this grant.
+
+Before deploying, replace any explicitly pinned `ANPFUEL_TRAINING_TERMS_DIGEST`
+with the SHA-256 of the canonical v2 file, including its final newline.
+Roll out the accepting server before the new client. Before enabling any
+evaluation worker, require a fresh gate at use time with revocation and
+expiry enforced through the operation, owner-scoped access and aggregate
+results only. After restoring a backup, keep processing disabled until
+revocation and erasure fences are reconciled. Never use a restored grant
+as standalone authority. No production picture, transcript or identifier
+belongs in the repository, a public evaluation suite or third-party AI.
+
 ## Native iOS training preference and driving location
 
 The training preference page reads the current server terms and checks the reviewed Portuguese bytes against the server digest. A signed owner can record a grant or request revocation. The protected journal retains a confirmed revocation across restart and uses the same operation identifier on retry. The display distinguishes a pending revocation from the server receipt. A decision revision is a whole number up to 2^53-1, and a grant stops one short of it, so the owner can always withdraw; the server refuses anything else with 400. An account erasure withdraws the consent at any stored revision. Training sample creation and upload remain disabled under the server's collection boundary. The ordinary evidence grant and its capture and retention clocks apply independently. Local vehicle photos use protected device storage and follow the vehicle and owner removal rules in [vehicle registration](../product/vehicle-registration.md).

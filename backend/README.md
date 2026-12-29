@@ -242,7 +242,9 @@ unsafe combinations; staging and production require an explicit DSN.
   `ANPFUEL_EVIDENCE_MAX_PENDING_PHOTOS` (stored photos waiting for deletion;
   default 0 = intake closed, 1–2000 = 2000, at most 3840; same value on every
   replica; [intake limits](../docs/security/retention.md#photo-intake-limits)),
-  `ANPFUEL_TRAINING_TERMS_DIGEST`.
+  `ANPFUEL_TRAINING_TERMS_DIGEST` (optional release assertion for the exact
+  bundled consent disclosure; update explicit values with the API and worker
+  images when the terms change).
 - Admin API (`/v1/admin/*` mounts only with key hash and origin and, outside
   development, with the allowed networks):
   `ANPFUEL_ADMIN_KEY_SHA256`, `ANPFUEL_ADMIN_KEY_SHA256_NEXT` (rotation),

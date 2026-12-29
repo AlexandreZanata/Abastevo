@@ -9,19 +9,25 @@
 INSERT INTO evidence_sessions
     (id, contributor_ref, client_session_id, mime, declared_bytes,
      claimed_sha256, quarantine_key, status, created_at, expires_at,
-     policy_version, photo_capture_id)
+     policy_version, photo_capture_id, ocr_evaluation_consent_revision)
 VALUES (@id, @contributor_ref, @client_session_id, @mime, @declared_bytes,
     @claimed_sha256, @quarantine_key, @status, @created_at, @expires_at,
-    @policy_version, @photo_capture_id)
+    @policy_version, @photo_capture_id, sqlc.narg(ocr_evaluation_consent_revision))
 ON CONFLICT (contributor_ref, client_session_id) DO NOTHING
 RETURNING id;
 
 -- name: GetSessionByNaturalKey :one
 SELECT id, contributor_ref, client_session_id, mime, declared_bytes,
     claimed_sha256, quarantine_key, status, status_reason, created_at,
-    expires_at, updated_at, policy_version, photo_capture_id
+    expires_at, updated_at, policy_version, photo_capture_id, ocr_evaluation_consent_revision
 FROM evidence_sessions
 WHERE contributor_ref = @contributor_ref AND client_session_id = @client_session_id;
+
+-- A signed retry may withdraw the photo's selection. The original reservation
+-- controls enrollment, so a retry can never add or replace a selection.
+-- name: ClearSessionOCREvaluationConsent :exec
+UPDATE evidence_sessions SET ocr_evaluation_consent_revision = NULL
+WHERE id = @id AND ocr_evaluation_consent_revision IS NOT NULL;
 
 -- name: GetSession :one
 SELECT id, contributor_ref, client_session_id, mime, declared_bytes,

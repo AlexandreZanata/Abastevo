@@ -73,6 +73,7 @@ type ImageSelectionDTO struct {
 // whether owned training assets must now be purged (CS10 owns the
 // purge; repeated OFF converges without a duplicate signal).
 type ConsentResult struct {
+	Purpose                   string
 	State                     string
 	Revision                  uint64
 	TermsVersion              string
@@ -88,6 +89,7 @@ type ConsentResult struct {
 // the current pair back on grant; it identifies the reviewed text,
 // never owner material.
 type ConsentView struct {
+	Purpose      string
 	Granted      bool
 	State        string
 	TermsVersion string
@@ -133,20 +135,36 @@ func GrantConsent(ctx context.Context, p ConsentPorts, caller Caller, dto GrantD
 	}
 	if receipt.Replayed {
 		return ConsentResult{
-			State: next.State, Revision: next.Revision,
+			Purpose: next.Purpose, State: next.State, Revision: next.Revision,
 			TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt, Replayed: true,
+		}, nil
+	}
+	if next.Purpose == domain.OCREvaluationPurpose {
+		store, ok := p.Store.(interface {
+			PutEvaluationGrant(context.Context, domain.Consent) (domain.Consent, bool, error)
+		})
+		if !ok {
+			return ConsentResult{}, errors.New("privacy: OCR evaluation grant store unavailable")
+		}
+		saved, replayed, err := store.PutEvaluationGrant(ctx, next)
+		if err != nil {
+			return ConsentResult{}, err
+		}
+		return ConsentResult{
+			Purpose: saved.Purpose, State: saved.State, Revision: saved.Revision,
+			TermsVersion: saved.TermsVersion, DecidedAt: saved.DecidedAt, Replayed: replayed,
 		}, nil
 	}
 	if _, replayed, err := p.Store.Put(ctx, next); err != nil {
 		return ConsentResult{}, err
 	} else if replayed {
 		return ConsentResult{
-			State: next.State, Revision: next.Revision,
+			Purpose: next.Purpose, State: next.State, Revision: next.Revision,
 			TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt, Replayed: true,
 		}, nil
 	}
 	return ConsentResult{
-		State: next.State, Revision: next.Revision,
+		Purpose: next.Purpose, State: next.State, Revision: next.Revision,
 		TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt,
 	}, nil
 }
@@ -179,7 +197,7 @@ func RevokeConsent(ctx context.Context, p ConsentPorts, caller Caller, dto Revok
 	}
 	if receipt.Replayed {
 		return ConsentResult{
-			State: next.State, Revision: dto.Revision,
+			Purpose: next.Purpose, State: next.State, Revision: dto.Revision,
 			TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt, Replayed: true,
 		}, nil
 	}
@@ -187,12 +205,12 @@ func RevokeConsent(ctx context.Context, p ConsentPorts, caller Caller, dto Revok
 		return ConsentResult{}, err
 	} else if replayed {
 		return ConsentResult{
-			State: next.State, Revision: dto.Revision,
+			Purpose: next.Purpose, State: next.State, Revision: dto.Revision,
 			TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt, Replayed: true,
 		}, nil
 	}
 	return ConsentResult{
-		State: next.State, Revision: dto.Revision,
+		Purpose: next.Purpose, State: next.State, Revision: dto.Revision,
 		TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt,
 		DeleteOwnedTrainingAssets: true,
 	}, nil
@@ -215,10 +233,10 @@ func ReadConsent(ctx context.Context, p ConsentPorts, caller Caller) (ConsentVie
 		return ConsentView{}, err
 	}
 	out := ConsentView{
-		State: stored.State, TermsVersion: stored.TermsVersion, TermsDigest: stored.TermsDigest,
+		Purpose: stored.Purpose, State: stored.State, TermsVersion: stored.TermsVersion, TermsDigest: stored.TermsDigest,
 		Revision: min(stored.Revision, domain.MaxConsentRevision-1), DecidedAt: stored.DecidedAt,
 	}
-	if stored.State == domain.StateGranted &&
+	if stored.State == domain.StateGranted && !stored.BindingInvalidated &&
 		stored.TermsVersion == p.Terms.CurrentVersion() &&
 		stored.TermsDigest == p.Terms.CurrentDigest() {
 		out.Granted = true

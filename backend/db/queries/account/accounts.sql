@@ -207,15 +207,17 @@ WHERE contributor_id = @contributor_id;
 -- name: LockBindingAccount :one
 SELECT status FROM accounts WHERE id = @id FOR NO KEY UPDATE;
 
--- name: InsertBinding :exec
+-- name: InsertBinding :one
 INSERT INTO account_contributor_bindings
     (account_id, contributor_id, key_fingerprint, bound_at)
-VALUES (@account_id, @contributor_id, @key_fingerprint, @bound_at);
+VALUES (@account_id, @contributor_id, @key_fingerprint, @bound_at)
+RETURNING bound_at;
 
--- name: UpdateBinding :exec
+-- name: UpdateBinding :one
 UPDATE account_contributor_bindings
 SET key_fingerprint = @key_fingerprint, bound_at = @bound_at
-WHERE account_id = @account_id AND contributor_id = @contributor_id;
+WHERE account_id = @account_id AND contributor_id = @contributor_id
+RETURNING bound_at;
 
 -- name: DeleteBinding :exec
 DELETE FROM account_contributor_bindings

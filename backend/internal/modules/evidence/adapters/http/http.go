@@ -79,13 +79,14 @@ func writeAPIError(w http.ResponseWriter, r *http.Request, err error) {
 // reserveDTO is the strict wire parse: unknown fields rejected, sizes kept
 // in canonical integer form (no float, no exponent), like observations.
 type reserveDTO struct {
-	ClientSessionID string      `json:"client_submission_id"`
-	ContentType     string      `json:"content_type"`
-	SizeBytes       json.Number `json:"size_bytes"`
-	SHA256          string      `json:"sha256"`
-	PhotoCaptureID  string      `json:"photo_capture_id"`
-	StationID       string      `json:"station_id"`
-	CapturedAt      *time.Time  `json:"captured_at"`
+	ClientSessionID              string          `json:"client_submission_id"`
+	ContentType                  string          `json:"content_type"`
+	SizeBytes                    json.Number     `json:"size_bytes"`
+	SHA256                       string          `json:"sha256"`
+	PhotoCaptureID               string          `json:"photo_capture_id"`
+	StationID                    string          `json:"station_id"`
+	CapturedAt                   *time.Time      `json:"captured_at"`
+	OCREvaluationConsentRevision json.RawMessage `json:"ocr_evaluation_consent_revision"`
 }
 
 func parseReserveBody(raw []byte) (application.Intent, error) {
@@ -117,12 +118,23 @@ func parseReserveBody(raw []byte) (application.Intent, error) {
 		}
 		capturedAt = *in.CapturedAt
 	}
+	var evaluationRevision int64
+	if in.OCREvaluationConsentRevision != nil {
+		rawRevision := string(in.OCREvaluationConsentRevision)
+		revision, err := strconv.ParseInt(rawRevision, 10, 64)
+		if err != nil || revision < 1 || revision > domain.MaxOCREvaluationConsentRevision ||
+			strconv.FormatInt(revision, 10) != rawRevision {
+			return application.Intent{}, errors.New("ocr_evaluation_consent_revision must be a canonical positive integer")
+		}
+		evaluationRevision = revision
+	}
 	return application.Intent{
-		ClientSessionID: in.ClientSessionID,
-		MIME:            in.ContentType,
-		DeclaredBytes:   size,
-		ClaimedSHA256:   in.SHA256,
-		PhotoCaptureID:  in.PhotoCaptureID, StationID: in.StationID, CapturedAt: capturedAt,
+		OCREvaluationConsentRevision: evaluationRevision,
+		ClientSessionID:              in.ClientSessionID,
+		MIME:                         in.ContentType,
+		DeclaredBytes:                size,
+		ClaimedSHA256:                in.SHA256,
+		PhotoCaptureID:               in.PhotoCaptureID, StationID: in.StationID, CapturedAt: capturedAt,
 	}, nil
 }
 

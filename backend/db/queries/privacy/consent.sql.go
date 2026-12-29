@@ -14,7 +14,7 @@ import (
 const getTrainingConsent = `-- name: GetTrainingConsent :one
 
 SELECT contributor_id, contributor_ref, purpose, terms_version,
-    terms_digest, state, revision, granted_at, revoked_at, decided_at
+    terms_digest, state, revision, granted_at, revoked_at, decided_at, ocr_evaluation_binding_id
 FROM privacy_training_consents
 WHERE contributor_id = $1
 `
@@ -42,6 +42,7 @@ func (q *Queries) GetTrainingConsent(ctx context.Context, contributorID string) 
 		&i.GrantedAt,
 		&i.RevokedAt,
 		&i.DecidedAt,
+		&i.OcrEvaluationBindingID,
 	)
 	return i, err
 }
@@ -49,37 +50,39 @@ func (q *Queries) GetTrainingConsent(ctx context.Context, contributorID string) 
 const upsertTrainingConsent = `-- name: UpsertTrainingConsent :one
 INSERT INTO privacy_training_consents
     (contributor_id, contributor_ref, purpose, terms_version,
-     terms_digest, state, revision, granted_at, revoked_at, decided_at)
+     terms_digest, state, revision, granted_at, revoked_at, decided_at, ocr_evaluation_binding_id)
 VALUES ($1, $2, $3, $4,
     $5, $6, $7, $8, $9,
-    $10)
+    $10, $11)
 ON CONFLICT (contributor_id) DO UPDATE SET
     contributor_ref = EXCLUDED.contributor_ref, purpose = EXCLUDED.purpose,
     terms_version = EXCLUDED.terms_version, terms_digest = EXCLUDED.terms_digest,
     state = EXCLUDED.state, revision = EXCLUDED.revision,
     granted_at = EXCLUDED.granted_at, revoked_at = EXCLUDED.revoked_at,
-    decided_at = EXCLUDED.decided_at
+    decided_at = EXCLUDED.decided_at,
+    ocr_evaluation_binding_id = EXCLUDED.ocr_evaluation_binding_id
 WHERE EXCLUDED.revision > privacy_training_consents.revision
     OR (EXCLUDED.revision = privacy_training_consents.revision
-        AND EXCLUDED.revision >= $11::bigint
+        AND EXCLUDED.revision >= $12::bigint
         AND EXCLUDED.state = 'REVOKED'
         AND privacy_training_consents.state = 'GRANTED')
 RETURNING contributor_id, contributor_ref, purpose, terms_version,
-    terms_digest, state, revision, granted_at, revoked_at, decided_at
+    terms_digest, state, revision, granted_at, revoked_at, decided_at, ocr_evaluation_binding_id
 `
 
 type UpsertTrainingConsentParams struct {
-	ContributorID      string             `json:"contributor_id"`
-	ContributorRef     string             `json:"contributor_ref"`
-	Purpose            string             `json:"purpose"`
-	TermsVersion       string             `json:"terms_version"`
-	TermsDigest        string             `json:"terms_digest"`
-	State              string             `json:"state"`
-	Revision           int64              `json:"revision"`
-	GrantedAt          pgtype.Timestamptz `json:"granted_at"`
-	RevokedAt          pgtype.Timestamptz `json:"revoked_at"`
-	DecidedAt          pgtype.Timestamptz `json:"decided_at"`
-	LastClientRevision int64              `json:"last_client_revision"`
+	ContributorID          string             `json:"contributor_id"`
+	ContributorRef         string             `json:"contributor_ref"`
+	Purpose                string             `json:"purpose"`
+	TermsVersion           string             `json:"terms_version"`
+	TermsDigest            string             `json:"terms_digest"`
+	State                  string             `json:"state"`
+	Revision               int64              `json:"revision"`
+	GrantedAt              pgtype.Timestamptz `json:"granted_at"`
+	RevokedAt              pgtype.Timestamptz `json:"revoked_at"`
+	DecidedAt              pgtype.Timestamptz `json:"decided_at"`
+	OcrEvaluationBindingID pgtype.UUID        `json:"ocr_evaluation_binding_id"`
+	LastClientRevision     int64              `json:"last_client_revision"`
 }
 
 func (q *Queries) UpsertTrainingConsent(ctx context.Context, arg UpsertTrainingConsentParams) (PrivacyTrainingConsent, error) {
@@ -94,6 +97,7 @@ func (q *Queries) UpsertTrainingConsent(ctx context.Context, arg UpsertTrainingC
 		arg.GrantedAt,
 		arg.RevokedAt,
 		arg.DecidedAt,
+		arg.OcrEvaluationBindingID,
 		arg.LastClientRevision,
 	)
 	var i PrivacyTrainingConsent
@@ -108,6 +112,7 @@ func (q *Queries) UpsertTrainingConsent(ctx context.Context, arg UpsertTrainingC
 		&i.GrantedAt,
 		&i.RevokedAt,
 		&i.DecidedAt,
+		&i.OcrEvaluationBindingID,
 	)
 	return i, err
 }

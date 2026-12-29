@@ -253,9 +253,8 @@ type Config struct {
 	PublicCacheMegabytes        int
 	PublicReadsPerSecond        int
 	PriceRankingCacheTTLSeconds int
-	// TrainingTermsDigest is the published digest fresh training
-	// grants must present; served to owners on the status read, never
-	// logged as anything but configured/unset.
+	// TrainingTermsDigest identifies the bundled consent disclosure that
+	// fresh grants must present.
 	TrainingTermsDigest string
 	// Production delivery stays off until explicitly configured.
 	MailMode            string

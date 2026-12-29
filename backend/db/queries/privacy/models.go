@@ -36,16 +36,17 @@ type PrivacyRequest struct {
 }
 
 type PrivacyTrainingConsent struct {
-	ContributorID  string             `json:"contributor_id"`
-	ContributorRef string             `json:"contributor_ref"`
-	Purpose        string             `json:"purpose"`
-	TermsVersion   string             `json:"terms_version"`
-	TermsDigest    string             `json:"terms_digest"`
-	State          string             `json:"state"`
-	Revision       int64              `json:"revision"`
-	GrantedAt      pgtype.Timestamptz `json:"granted_at"`
-	RevokedAt      pgtype.Timestamptz `json:"revoked_at"`
-	DecidedAt      pgtype.Timestamptz `json:"decided_at"`
+	ContributorID          string             `json:"contributor_id"`
+	ContributorRef         string             `json:"contributor_ref"`
+	Purpose                string             `json:"purpose"`
+	TermsVersion           string             `json:"terms_version"`
+	TermsDigest            string             `json:"terms_digest"`
+	State                  string             `json:"state"`
+	Revision               int64              `json:"revision"`
+	GrantedAt              pgtype.Timestamptz `json:"granted_at"`
+	RevokedAt              pgtype.Timestamptz `json:"revoked_at"`
+	DecidedAt              pgtype.Timestamptz `json:"decided_at"`
+	OcrEvaluationBindingID pgtype.UUID        `json:"ocr_evaluation_binding_id"`
 }
 
 type PrivacyTrainingDerivative struct {
@@ -68,17 +69,4 @@ type PrivacyTrainingDerivative struct {
 	OutputAttempts   int32              `json:"output_attempts"`
 	OutputReadyAt    pgtype.Timestamptz `json:"output_ready_at"`
 	OutputPurgedAt   pgtype.Timestamptz `json:"output_purged_at"`
-}
-
-type PrivacyTrainingErasureCursor struct {
-	ContributorID string             `json:"contributor_id"`
-	LastImageID   string             `json:"last_image_id"`
-	LastRevision  int64              `json:"last_revision"`
-	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
-}
-
-type PrivacyTrainingRevocation struct {
-	ContributorID string             `json:"contributor_id"`
-	Revision      int64              `json:"revision"`
-	RevokedAt     pgtype.Timestamptz `json:"revoked_at"`
 }

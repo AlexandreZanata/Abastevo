@@ -37,7 +37,7 @@ func TestSEC04BDeleteCapturesIntentsOnRealSQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, c := range []string{"contrib-sec04b-1", "contrib-sec04b-2"} {
-		if err := svc.Store.BindContributor(ctx, domain.ContributorBinding{
+		if _, err := svc.Store.BindContributor(ctx, domain.ContributorBinding{
 			AccountID: auth.Account.ID, ContributorID: c,
 			KeyFingerprint: "fp:" + c, BoundAt: svc.Clock.NowUnix(),
 		}, testUUID(9100+i)); err != nil {

@@ -6,21 +6,16 @@ import (
 	"time"
 )
 
-// Training consent state machine (CS09A, B-BR-CS06): optional,
-// default-OFF, versioned server grant/revoke for the private training
-// derivative defined in the P37-PC05 consent amendment. Absent consent
-// denies selection; a grant covers only future per-image selections;
-// revocation stops selection atomically and a stale offline grant can
-// never undo it. Timestamps are server decisions, never client claims.
-//
-// Scope: pure domain only. Persistence (append-only receipt/inventory
-// rows), signed HTTP, promotion worker and physical deletion land in
-// later CS09/CS10 tasks; this file freezes the transition contract
-// they must all enforce.
+// Optional signed image consent (CS09A, B-BR-CS06). Selection requires a
+// current decision plus a future, explicit per-image choice. Revision checks
+// prevent delayed offline grants from undoing a withdrawal. The purpose is
+// derived from the versioned terms, never supplied by the caller.
 const (
-	// TrainingPurpose is the single frozen consent purpose. No other
-	// purpose string is accepted.
+	// TrainingPurpose identifies legacy decisions only.
 	TrainingPurpose = "TRAINING"
+	// OCREvaluationPurpose permits private evaluation during evidence retention.
+	OCREvaluationPurpose = "OCR_EVALUATION"
+	OCREvaluationTermsV2 = "training-terms-v2"
 	// TrainingTermsV1 is the current server terms revision pinned by
 	// the golden fixtures. Rotation requires a fresh explicit grant;
 	// old revisions refuse with ErrTermsOutdated.
@@ -69,6 +64,8 @@ type Consent struct {
 	GrantedAt      time.Time
 	RevokedAt      time.Time
 	DecidedAt      time.Time
+	// BindingInvalidated describes the live binding at the time this grant was read.
+	BindingInvalidated bool
 }
 
 // ConsentParams carries one grant decision. Revision is the
@@ -132,9 +129,13 @@ func GrantConsent(current *Consent, p ConsentParams, currentVersion, currentDige
 	if p.TermsVersion != currentVersion || p.TermsDigest != currentDigest {
 		return Consent{}, ConsentReceipt{}, ErrTermsOutdated
 	}
+	purpose := TrainingPurpose
+	if p.TermsVersion == OCREvaluationTermsV2 {
+		purpose = OCREvaluationPurpose
+	}
 	next := Consent{
 		ContributorID: strings.TrimSpace(p.ContributorID), ContributorRef: strings.TrimSpace(p.ContributorRef),
-		Purpose: TrainingPurpose, TermsVersion: p.TermsVersion, TermsDigest: p.TermsDigest,
+		Purpose: purpose, TermsVersion: p.TermsVersion, TermsDigest: p.TermsDigest,
 		State: StateGranted, Revision: p.Revision, GrantedAt: p.DecidedAt, DecidedAt: p.DecidedAt,
 	}
 	if current == nil {
@@ -150,6 +151,9 @@ func GrantConsent(current *Consent, p ConsentParams, currentVersion, currentDige
 		return Consent{}, ConsentReceipt{}, ErrStaleConsent
 	}
 	if p.Revision == current.Revision {
+		if current.BindingInvalidated {
+			return Consent{}, ConsentReceipt{}, ErrStaleConsent
+		}
 		if current.State == StateGranted &&
 			current.TermsVersion == p.TermsVersion && current.TermsDigest == p.TermsDigest {
 			return *current, ConsentReceipt{
@@ -250,7 +254,7 @@ func AuthorizesImage(consent *Consent, img ImageSelection, currentVersion, curre
 	if consent.State != StateGranted {
 		return false, nil
 	}
-	if consent.TermsVersion != currentVersion || consent.TermsDigest != currentDigest {
+	if consent.Purpose != TrainingPurpose || consent.TermsVersion != TrainingTermsV1 || consent.TermsVersion != currentVersion || consent.TermsDigest != currentDigest {
 		return false, nil
 	}
 	if !img.PerImageAllowed {

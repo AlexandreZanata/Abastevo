@@ -40,6 +40,7 @@ func TestAndroidConsentInteroperability(t *testing.T) {
 	authority := server.Listener.Addr().String()
 	router, pool := signedConsentFixtureFor(t, authority, publishedConsentTerms{})
 	owner := enrollSignedCaller(t, pool)
+	bindEvaluationAccount(t, pool, owner)
 	other := enrollSignedCaller(t, pool)
 	registrar := identityadapters.NewRegistrar(pool)
 	ports := privacyapp.ConsentPorts{Clock: time.Now, Store: privacyadapters.NewConsentStore(pool), Terms: publishedConsentTerms{}, Attribution: registrar.AttributionToken}
@@ -75,7 +76,7 @@ func TestAndroidConsentInteroperability(t *testing.T) {
 		enc := base64.RawURLEncoding.EncodeToString
 		return map[string]string{"key": base64.StdEncoding.EncodeToString(raw), "x": enc(pub[1:33]), "y": enc(pub[33:65]), "fingerprint": c.fp}
 	}
-	fixture := map[string]any{"origin": server.URL, "owner": key(owner), "other": key(other), "certificate": string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})), "digest": legal.Digest}
+	fixture := map[string]any{"origin": server.URL, "owner": key(owner), "other": key(other), "certificate": string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})), "digest": legal.Digest, "version": legal.Version}
 	raw, err := json.Marshal(fixture)
 	if err != nil {
 		t.Fatal(err)

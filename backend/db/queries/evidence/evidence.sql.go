@@ -209,6 +209,18 @@ func (q *Queries) ClaimVerifying(ctx context.Context, id pgtype.UUID) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const clearSessionOCREvaluationConsent = `-- name: ClearSessionOCREvaluationConsent :exec
+UPDATE evidence_sessions SET ocr_evaluation_consent_revision = NULL
+WHERE id = $1 AND ocr_evaluation_consent_revision IS NOT NULL
+`
+
+// A signed retry may withdraw the photo's selection. The original reservation
+// controls enrollment, so a retry can never add or replace a selection.
+func (q *Queries) ClearSessionOCREvaluationConsent(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, clearSessionOCREvaluationConsent, id)
+	return err
+}
+
 const confirmUnusedReservations = `-- name: ConfirmUnusedReservations :execrows
 UPDATE evidence_sessions AS s SET quarantine_deleted_at = now()
 WHERE s.id = ANY($1::uuid[]) AND s.status = 'EXPIRED' AND s.quarantine_deleted_at IS NULL
@@ -829,7 +841,7 @@ func (q *Queries) GetSession(ctx context.Context, id pgtype.UUID) (GetSessionRow
 const getSessionByNaturalKey = `-- name: GetSessionByNaturalKey :one
 SELECT id, contributor_ref, client_session_id, mime, declared_bytes,
     claimed_sha256, quarantine_key, status, status_reason, created_at,
-    expires_at, updated_at, policy_version, photo_capture_id
+    expires_at, updated_at, policy_version, photo_capture_id, ocr_evaluation_consent_revision
 FROM evidence_sessions
 WHERE contributor_ref = $1 AND client_session_id = $2
 `
@@ -840,20 +852,21 @@ type GetSessionByNaturalKeyParams struct {
 }
 
 type GetSessionByNaturalKeyRow struct {
-	ID              pgtype.UUID        `json:"id"`
-	ContributorRef  string             `json:"contributor_ref"`
-	ClientSessionID string             `json:"client_session_id"`
-	Mime            string             `json:"mime"`
-	DeclaredBytes   int64              `json:"declared_bytes"`
-	ClaimedSha256   string             `json:"claimed_sha256"`
-	QuarantineKey   string             `json:"quarantine_key"`
-	Status          string             `json:"status"`
-	StatusReason    []string           `json:"status_reason"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-	PolicyVersion   string             `json:"policy_version"`
-	PhotoCaptureID  pgtype.UUID        `json:"photo_capture_id"`
+	ID                           pgtype.UUID        `json:"id"`
+	ContributorRef               string             `json:"contributor_ref"`
+	ClientSessionID              string             `json:"client_session_id"`
+	Mime                         string             `json:"mime"`
+	DeclaredBytes                int64              `json:"declared_bytes"`
+	ClaimedSha256                string             `json:"claimed_sha256"`
+	QuarantineKey                string             `json:"quarantine_key"`
+	Status                       string             `json:"status"`
+	StatusReason                 []string           `json:"status_reason"`
+	CreatedAt                    pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt                    pgtype.Timestamptz `json:"expires_at"`
+	UpdatedAt                    pgtype.Timestamptz `json:"updated_at"`
+	PolicyVersion                string             `json:"policy_version"`
+	PhotoCaptureID               pgtype.UUID        `json:"photo_capture_id"`
+	OcrEvaluationConsentRevision pgtype.Int8        `json:"ocr_evaluation_consent_revision"`
 }
 
 func (q *Queries) GetSessionByNaturalKey(ctx context.Context, arg GetSessionByNaturalKeyParams) (GetSessionByNaturalKeyRow, error) {
@@ -874,12 +887,13 @@ func (q *Queries) GetSessionByNaturalKey(ctx context.Context, arg GetSessionByNa
 		&i.UpdatedAt,
 		&i.PolicyVersion,
 		&i.PhotoCaptureID,
+		&i.OcrEvaluationConsentRevision,
 	)
 	return i, err
 }
 
 const getUploadSessionForUpdate = `-- name: GetUploadSessionForUpdate :one
-SELECT id, contributor_ref, client_session_id, mime, declared_bytes, claimed_sha256, quarantine_key, status, status_reason, created_at, expires_at, updated_at, policy_version, photo_capture_id, quarantine_deleted_at FROM evidence_sessions WHERE id = $1 FOR UPDATE
+SELECT id, contributor_ref, client_session_id, mime, declared_bytes, claimed_sha256, quarantine_key, status, status_reason, created_at, expires_at, updated_at, policy_version, photo_capture_id, quarantine_deleted_at, ocr_evaluation_consent_revision FROM evidence_sessions WHERE id = $1 FOR UPDATE
 `
 
 // Ingress serializes with expiry/erasure, never with network I/O.
@@ -902,6 +916,7 @@ func (q *Queries) GetUploadSessionForUpdate(ctx context.Context, id pgtype.UUID)
 		&i.PolicyVersion,
 		&i.PhotoCaptureID,
 		&i.QuarantineDeletedAt,
+		&i.OcrEvaluationConsentRevision,
 	)
 	return i, err
 }
@@ -1015,27 +1030,28 @@ const insertSession = `-- name: InsertSession :one
 INSERT INTO evidence_sessions
     (id, contributor_ref, client_session_id, mime, declared_bytes,
      claimed_sha256, quarantine_key, status, created_at, expires_at,
-     policy_version, photo_capture_id)
+     policy_version, photo_capture_id, ocr_evaluation_consent_revision)
 VALUES ($1, $2, $3, $4, $5,
     $6, $7, $8, $9, $10,
-    $11, $12)
+    $11, $12, $13)
 ON CONFLICT (contributor_ref, client_session_id) DO NOTHING
 RETURNING id
 `
 
 type InsertSessionParams struct {
-	ID              pgtype.UUID        `json:"id"`
-	ContributorRef  string             `json:"contributor_ref"`
-	ClientSessionID string             `json:"client_session_id"`
-	Mime            string             `json:"mime"`
-	DeclaredBytes   int64              `json:"declared_bytes"`
-	ClaimedSha256   string             `json:"claimed_sha256"`
-	QuarantineKey   string             `json:"quarantine_key"`
-	Status          string             `json:"status"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
-	PolicyVersion   string             `json:"policy_version"`
-	PhotoCaptureID  pgtype.UUID        `json:"photo_capture_id"`
+	ID                           pgtype.UUID        `json:"id"`
+	ContributorRef               string             `json:"contributor_ref"`
+	ClientSessionID              string             `json:"client_session_id"`
+	Mime                         string             `json:"mime"`
+	DeclaredBytes                int64              `json:"declared_bytes"`
+	ClaimedSha256                string             `json:"claimed_sha256"`
+	QuarantineKey                string             `json:"quarantine_key"`
+	Status                       string             `json:"status"`
+	CreatedAt                    pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt                    pgtype.Timestamptz `json:"expires_at"`
+	PolicyVersion                string             `json:"policy_version"`
+	PhotoCaptureID               pgtype.UUID        `json:"photo_capture_id"`
+	OcrEvaluationConsentRevision pgtype.Int8        `json:"ocr_evaluation_consent_revision"`
 }
 
 // Owned by evidence. Sessions mutate only through guarded conditional
@@ -1058,6 +1074,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (p
 		arg.ExpiresAt,
 		arg.PolicyVersion,
 		arg.PhotoCaptureID,
+		arg.OcrEvaluationConsentRevision,
 	)
 	var id pgtype.UUID
 	err := row.Scan(&id)

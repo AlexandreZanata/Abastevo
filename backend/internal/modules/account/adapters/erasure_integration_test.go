@@ -30,7 +30,7 @@ func TestAccountErasureRecoversWithoutSessionOnSQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
-		if err := store.BindContributor(ctx, domain.ContributorBinding{AccountID: acc.Account.ID, ContributorID: fmt.Sprintf("contributor-%d", i), KeyFingerprint: fmt.Sprintf("fp-%d", i), BoundAt: clock.NowUnix()}, testUUID(800+i)); err != nil {
+		if _, err := store.BindContributor(ctx, domain.ContributorBinding{AccountID: acc.Account.ID, ContributorID: fmt.Sprintf("contributor-%d", i), KeyFingerprint: fmt.Sprintf("fp-%d", i), BoundAt: clock.NowUnix()}, testUUID(800+i)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -162,7 +162,7 @@ func deletedAccount(t *testing.T, svc *application.Service, clock *integClock, a
 	}
 	for i, audit := range audits {
 		name := fmt.Sprintf("%s-%d", alias, i)
-		if err := svc.Store.(*PGStore).BindContributor(ctx, domain.ContributorBinding{AccountID: acc.Account.ID, ContributorID: name, KeyFingerprint: "fp-" + name, BoundAt: clock.NowUnix()}, testUUID(audit)); err != nil {
+		if _, err := svc.Store.(*PGStore).BindContributor(ctx, domain.ContributorBinding{AccountID: acc.Account.ID, ContributorID: name, KeyFingerprint: "fp-" + name, BoundAt: clock.NowUnix()}, testUUID(audit)); err != nil {
 			t.Fatal(err)
 		}
 	}

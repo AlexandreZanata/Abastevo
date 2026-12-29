@@ -88,13 +88,14 @@ type Store interface {
 // Intent carries the client-declared upload intent: submission ID, media
 // description and hash claim. No contributor identity and no object key.
 type Intent struct {
-	ClientSessionID string
-	MIME            string
-	DeclaredBytes   int64
-	ClaimedSHA256   string
-	PhotoCaptureID  string
-	StationID       string
-	CapturedAt      time.Time
+	ClientSessionID              string
+	MIME                         string
+	DeclaredBytes                int64
+	ClaimedSHA256                string
+	PhotoCaptureID               string
+	StationID                    string
+	CapturedAt                   time.Time
+	OCREvaluationConsentRevision int64
 }
 
 // Result is the safe reservation acknowledgment: identifiers, bounds
@@ -165,8 +166,13 @@ func Reserve(ctx context.Context, p Ports, caller Caller, in Intent) (Result, er
 	if err != nil {
 		return Result{}, err
 	}
-	if photo && captureDeadline.Before(built.ExpiresAt) {
-		built.ExpiresAt = captureDeadline
+	if photo {
+		if captureDeadline.Before(built.ExpiresAt) {
+			built.ExpiresAt = captureDeadline
+		}
+		if in.OCREvaluationConsentRevision > 0 && in.OCREvaluationConsentRevision <= domain.MaxOCREvaluationConsentRevision {
+			built.OCREvaluationConsentRevision = in.OCREvaluationConsentRevision
+		}
 	}
 	// SEC03-A: quota, natural-key admission and byte reservation
 	// complete atomically in the store. Identical replays converge

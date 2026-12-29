@@ -116,7 +116,7 @@ func TestSEC04BWiredErasureCompositionOnRealSQL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := accStore.BindContributor(ctx, domain.ContributorBinding{
+	if _, err := accStore.BindContributor(ctx, domain.ContributorBinding{
 		AccountID: auth.Account.ID, ContributorID: "contrib-compose",
 		KeyFingerprint: "fp:contrib-compose", BoundAt: clock.NowUnix(),
 	}, testUUID(9201)); err != nil {

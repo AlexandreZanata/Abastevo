@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	dbprivacy "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/privacy"
@@ -54,7 +55,21 @@ func (s *ConsentStore) Get(ctx context.Context, contributorID string) (domain.Co
 		}
 		return domain.Consent{}, err
 	}
-	return rowToConsent(row), nil
+	consent := rowToConsent(row)
+	if consent.TermsVersion == domain.OCREvaluationTermsV2 && consent.State == domain.StateGranted {
+		if consent.Purpose != domain.OCREvaluationPurpose {
+			consent.BindingInvalidated = true
+			return consent, nil
+		}
+		current, err := dbprivacy.New(s.pool).OCREvaluationGrantBindingCurrent(ctx, dbprivacy.OCREvaluationGrantBindingCurrentParams{
+			ContributorID: consent.ContributorID, Revision: int64(consent.Revision),
+		})
+		if err != nil {
+			return domain.Consent{}, err
+		}
+		consent.BindingInvalidated = !current
+	}
+	return consent, nil
 }
 
 // Put moves one owner's consent through the revision-guarded upsert.
@@ -65,59 +80,98 @@ func (s *ConsentStore) Get(ctx context.Context, contributorID string) (domain.Co
 // undo a revocation. The recorded revocations hold grants back, never
 // an OFF.
 func (s *ConsentStore) Put(ctx context.Context, c domain.Consent) (bool, bool, error) {
+	_, stored, replayed, err := s.persist(ctx, c)
+	return stored, replayed, err
+}
+
+// PutEvaluationGrant returns the persisted decision, including the database
+// timestamp taken while the contributor and binding are locked.
+func (s *ConsentStore) PutEvaluationGrant(ctx context.Context, c domain.Consent) (domain.Consent, bool, error) {
+	saved, _, replayed, err := s.persist(ctx, c)
+	return saved, replayed, err
+}
+
+func (s *ConsentStore) persist(ctx context.Context, c domain.Consent) (domain.Consent, bool, bool, error) {
 	if c.Revision > math.MaxInt64 {
-		return false, false, domain.ErrInvalidRequest
+		return domain.Consent{}, false, false, domain.ErrInvalidRequest
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return false, false, err
+		return domain.Consent{}, false, false, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := dbprivacy.New(tx)
 	if err := q.LockTrainingOwner(ctx, c.ContributorID); err != nil {
-		return false, false, err
+		return domain.Consent{}, false, false, err
+	}
+	var bindingID pgtype.UUID
+	if c.State == domain.StateGranted && c.Purpose == domain.OCREvaluationPurpose {
+		var owner pgtype.UUID
+		if err := owner.Scan(c.ContributorID); err != nil || !owner.Valid {
+			return domain.Consent{}, false, false, privacyapp.ErrUnauthorized
+		}
+		bindingID, err = q.LockOCREvaluationOwner(ctx, dbprivacy.LockOCREvaluationOwnerParams{
+			ContributorID: owner, ContributorRef: pgtype.Text{String: c.ContributorRef, Valid: true},
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.Consent{}, false, false, privacyapp.ErrUnauthorized
+		}
+		if err != nil {
+			return domain.Consent{}, false, false, err
+		}
 	}
 	fence, fenceErr := q.GetTrainingRevocation(ctx, c.ContributorID)
 	if fenceErr != nil && !errors.Is(fenceErr, pgx.ErrNoRows) {
-		return false, false, fenceErr
+		return domain.Consent{}, false, false, fenceErr
 	}
 	if fenceErr == nil && c.State == domain.StateGranted && c.Revision <= uint64(fence.Revision) {
-		return false, false, domain.ErrStaleConsent
+		return domain.Consent{}, false, false, domain.ErrStaleConsent
+	}
+	if bindingID.Valid {
+		at, err := q.OCREvaluationDecisionAt(ctx)
+		if err != nil {
+			return domain.Consent{}, false, false, err
+		}
+		c.GrantedAt, c.DecidedAt = at.Time, at.Time
 	}
 	row, err := q.UpsertTrainingConsent(ctx, dbprivacy.UpsertTrainingConsentParams{
 		ContributorID: c.ContributorID, ContributorRef: c.ContributorRef,
 		Purpose: c.Purpose, TermsVersion: c.TermsVersion, TermsDigest: c.TermsDigest,
 		State: c.State, Revision: int64(c.Revision),
 		GrantedAt: pgTime(c.GrantedAt), RevokedAt: pgTime(c.RevokedAt),
-		DecidedAt: pgTime(c.DecidedAt), LastClientRevision: int64(domain.MaxConsentRevision),
+		OcrEvaluationBindingID: bindingID,
+		DecidedAt:              pgTime(c.DecidedAt), LastClientRevision: int64(domain.MaxConsentRevision),
 	})
 	stored, replayed := true, false
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
-			return false, false, err
+			return domain.Consent{}, false, false, err
 		}
 		current, loadErr := q.GetTrainingConsent(ctx, c.ContributorID)
 		if loadErr != nil {
-			return false, false, loadErr
+			return domain.Consent{}, false, false, loadErr
+		}
+		if c.Revision == uint64(current.Revision) && bindingID.Valid && current.OcrEvaluationBindingID != bindingID {
+			return domain.Consent{}, false, false, domain.ErrStaleConsent
 		}
 		stored, replayed, err = resolveConsentConflict(c, rowToConsent(current))
+		row = current
 		if err != nil {
-			return false, false, err
+			return domain.Consent{}, false, false, err
 		}
 	}
-	_ = row
 	if c.State == domain.StateRevoked {
 		if err := q.RecordTrainingRevocation(ctx, dbprivacy.RecordTrainingRevocationParams{ContributorID: c.ContributorID, Revision: int64(c.Revision), RevokedAt: pgTime(c.RevokedAt)}); err != nil {
-			return false, false, err
+			return domain.Consent{}, false, false, err
 		}
 		if _, err := q.TombstoneOwnerTrainingBatch(ctx, c.ContributorID); err != nil {
-			return false, false, err
+			return domain.Consent{}, false, false, err
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return false, false, err
+		return domain.Consent{}, false, false, err
 	}
-	return stored, replayed, nil
+	return rowToConsent(row), stored, replayed, nil
 }
 
 // resolveConsentConflict compares a guarded-out write against the

@@ -50,7 +50,7 @@ func signupBound(t *testing.T, svc *Service, address, code, contributor string) 
 	}
 	// Bind through the store port directly (key-proof ceremony is
 	// covered elsewhere); the linkage under test starts at deletion.
-	if err := svc.Store.BindContributor(ctx, domain.ContributorBinding{
+	if _, err := svc.Store.BindContributor(ctx, domain.ContributorBinding{
 		AccountID: auth.Account.ID, ContributorID: contributor,
 		KeyFingerprint: "fp:" + contributor, BoundAt: svc.Clock.NowUnix(),
 	}, "audit-"+contributor); err != nil {

@@ -39,6 +39,7 @@ type probe struct {
 type owner struct {
 	key               *ecdsa.PrivateKey
 	fingerprint, x, y string
+	contributorID     string
 }
 type challenge struct {
 	ID    string `json:"challenge_id"`
@@ -142,7 +143,7 @@ func newOwner() (*owner, error) {
 	enc := base64.RawURLEncoding.EncodeToString
 	x, y := enc(pub[1:33]), enc(pub[33:])
 	fp, err := profile.Thumbprint(x, y)
-	return &owner{k, fp, x, y}, err
+	return &owner{key: k, fingerprint: fp, x: x, y: y}, err
 }
 func sign(o *owner, lines []string) (string, error) {
 	d := sha512.Sum512([]byte(strings.Join(lines, "\n")))
@@ -190,10 +191,20 @@ func (p *probe) enroll(ctx context.Context) (*owner, error) {
 	}
 	b := payload(map[string]any{"public_jwk": map[string]string{"kty": "EC", "crv": "P-256", "x": o.x, "y": o.y}, "challenge_id": ch.ID, "proof": map[string]any{"lines": ls, "signature": sig}})
 	res, err := p.send(request(ctx, "POST", "/v1/contributors", b))
-	if err == nil {
-		err = require(res, 201)
+	if err != nil {
+		return nil, err
 	}
-	return o, err
+	if err := require(res, 201); err != nil {
+		return nil, err
+	}
+	var identity struct {
+		ContributorID string `json:"contributor_id"`
+	}
+	if err := json.Unmarshal(res.body, &identity); err != nil || identity.ContributorID == "" {
+		return nil, errors.New("missing synthetic contributor identity")
+	}
+	o.contributorID = identity.ContributorID
+	return o, nil
 }
 func (p *probe) signed(ctx context.Context, o *owner, method, path string, b []byte, forge bool) (result, error) {
 	ch, err := p.challenge(ctx, o, "SIGN")
@@ -297,6 +308,21 @@ func (p *probe) run(ctx context.Context) (runErr error) {
 		return fmt.Errorf("synthetic enrollment B: %w", err)
 	}
 	p.checks = append(p.checks, "two-synthetic-owners-enrolled")
+	account, err := p.createAccount(ctx, a)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := p.deleteAccount(cleanup, account); err != nil {
+			runErr = errors.Join(runErr, err)
+		}
+	}()
+	if err := p.bindAccount(ctx, account, a); err != nil {
+		return err
+	}
+	p.checks = append(p.checks, "synthetic-account-bound")
 	// If a later check fails after ON, revoke the synthetic decision. A
 	// failed recovery is retained in the report, never silently a pass.
 	needsOff := false

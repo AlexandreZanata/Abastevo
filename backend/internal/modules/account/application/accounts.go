@@ -59,7 +59,7 @@ type Store interface {
 	// ListErasureIntents replays durable intents after a crash
 	// between revocation and scope cleanup (SEC04-B/D).
 	ListErasureIntents(ctx context.Context, accountID string) ([]string, error)
-	BindContributor(ctx context.Context, binding domain.ContributorBinding, auditID string) error
+	BindContributor(ctx context.Context, binding domain.ContributorBinding, auditID string) (domain.ContributorBinding, error)
 	UnbindContributor(ctx context.Context, accountID, contributorID, auditID string, nowUnix int64) error
 	ListBindings(ctx context.Context, accountID string) ([]domain.ContributorBinding, error)
 	FindBindingOwner(ctx context.Context, contributorID string) (string, bool, error)

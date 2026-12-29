@@ -105,7 +105,6 @@ import (
 	privacyadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters"
 	privacyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/http"
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
-	privacydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
 	qualityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters"
 	qualityhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters/http"
 	qualitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/domain"
@@ -128,6 +127,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/health"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpserver"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	legal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/legalterms"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/loadshed"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/moderationsuite"
@@ -144,14 +144,12 @@ type unixClock struct{}
 
 func (unixClock) NowUnix() int64 { return time.Now().Unix() }
 
-// trainingTerms serves the current training-terms pair the consent
-// grants must present: the frozen version plus the configured digest
-// (provisional default until the verified terms text lands in CS11).
+// trainingTerms serves the published terms pair for the current optional OCR evaluation.
 type trainingTerms struct {
 	digest string
 }
 
-func (t trainingTerms) CurrentVersion() string { return privacydomain.TrainingTermsV1 }
+func (t trainingTerms) CurrentVersion() string { return legal.Version }
 func (t trainingTerms) CurrentDigest() string  { return t.digest }
 
 // newUUID mints v4 identifiers for server-owned facts.

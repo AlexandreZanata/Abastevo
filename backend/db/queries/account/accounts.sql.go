@@ -517,10 +517,11 @@ func (q *Queries) InsertAddress(ctx context.Context, arg InsertAddressParams) er
 	return err
 }
 
-const insertBinding = `-- name: InsertBinding :exec
+const insertBinding = `-- name: InsertBinding :one
 INSERT INTO account_contributor_bindings
     (account_id, contributor_id, key_fingerprint, bound_at)
 VALUES ($1, $2, $3, $4)
+RETURNING bound_at
 `
 
 type InsertBindingParams struct {
@@ -530,14 +531,16 @@ type InsertBindingParams struct {
 	BoundAt        pgtype.Timestamptz `json:"bound_at"`
 }
 
-func (q *Queries) InsertBinding(ctx context.Context, arg InsertBindingParams) error {
-	_, err := q.db.Exec(ctx, insertBinding,
+func (q *Queries) InsertBinding(ctx context.Context, arg InsertBindingParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, insertBinding,
 		arg.AccountID,
 		arg.ContributorID,
 		arg.KeyFingerprint,
 		arg.BoundAt,
 	)
-	return err
+	var bound_at pgtype.Timestamptz
+	err := row.Scan(&bound_at)
+	return bound_at, err
 }
 
 const insertBindingAudit = `-- name: InsertBindingAudit :exec
@@ -1431,10 +1434,11 @@ func (q *Queries) SpendLiveCodeAttempts(ctx context.Context, arg SpendLiveCodeAt
 	return err
 }
 
-const updateBinding = `-- name: UpdateBinding :exec
+const updateBinding = `-- name: UpdateBinding :one
 UPDATE account_contributor_bindings
 SET key_fingerprint = $1, bound_at = $2
 WHERE account_id = $3 AND contributor_id = $4
+RETURNING bound_at
 `
 
 type UpdateBindingParams struct {
@@ -1444,14 +1448,16 @@ type UpdateBindingParams struct {
 	ContributorID  string             `json:"contributor_id"`
 }
 
-func (q *Queries) UpdateBinding(ctx context.Context, arg UpdateBindingParams) error {
-	_, err := q.db.Exec(ctx, updateBinding,
+func (q *Queries) UpdateBinding(ctx context.Context, arg UpdateBindingParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, updateBinding,
 		arg.KeyFingerprint,
 		arg.BoundAt,
 		arg.AccountID,
 		arg.ContributorID,
 	)
-	return err
+	var bound_at pgtype.Timestamptz
+	err := row.Scan(&bound_at)
+	return bound_at, err
 }
 
 const updateProviderLink = `-- name: UpdateProviderLink :exec

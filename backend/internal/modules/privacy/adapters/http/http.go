@@ -183,16 +183,27 @@ func readConsentBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	return raw, true
 }
 
+func consentDecisionTime(at time.Time, purpose string) string {
+	if purpose == privacydomain.OCREvaluationPurpose {
+		return at.Format(time.RFC3339Nano)
+	}
+	return at.Format(time.RFC3339)
+}
+
 // consentReceiptBody renders the decision receipt: identifiers of the
 // decision only, never contributor, token, key or device material.
 func consentReceiptBody(res privacyapp.ConsentResult) map[string]any {
-	return map[string]any{
+	body := map[string]any{
 		"state":         res.State,
 		"revision":      res.Revision,
 		"terms_version": res.TermsVersion,
-		"decided_at":    res.DecidedAt.Format(time.RFC3339),
+		"decided_at":    consentDecisionTime(res.DecidedAt, res.Purpose),
 		"replayed":      res.Replayed,
 	}
+	if res.Purpose != "" {
+		body["purpose"] = res.Purpose
+	}
+	return body
 }
 
 func (h Handler) grant(w http.ResponseWriter, r *http.Request) {
@@ -256,6 +267,9 @@ func (h Handler) status(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := map[string]any{"granted": view.Granted}
+	if view.Purpose != "" {
+		out["purpose"] = view.Purpose
+	}
 	if view.State != "" {
 		out["state"] = view.State
 	}
@@ -269,7 +283,7 @@ func (h Handler) status(w http.ResponseWriter, r *http.Request) {
 		out["revision"] = view.Revision
 	}
 	if !view.DecidedAt.IsZero() {
-		out["decided_at"] = view.DecidedAt.Format(time.RFC3339)
+		out["decided_at"] = consentDecisionTime(view.DecidedAt, view.Purpose)
 	}
 	if view.NeedsReGrant {
 		out["needs_regrant"] = true

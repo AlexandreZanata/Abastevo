@@ -1,0 +1,17 @@
+{
+  "id": "upload-reserve-ocr-evaluation-valid",
+  "version": 1,
+  "schema": "UploadReserveRequest",
+  "valid": true,
+  "provenance": "Optional private OCR evaluation selection for one future camera capture; synthetic",
+  "value": {
+    "client_submission_id": "upl-selected-photo",
+    "content_type": "image/jpeg",
+    "size_bytes": 524288,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "photo_capture_id": "00000000-0000-4000-8000-000000000101",
+    "station_id": "00000000-0000-4000-8000-000000000102",
+    "captured_at": "2026-12-28T17:45:00Z",
+    "ocr_evaluation_consent_revision": 3
+  }
+}

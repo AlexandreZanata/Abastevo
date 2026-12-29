@@ -112,21 +112,26 @@ type Params struct {
 // transition functions below, which return updated copies: nothing edits a
 // session in place.
 type Session struct {
-	ID              string
-	ContributorRef  string
-	ClientSessionID string
-	PhotoCaptureID  string
-	MIME            string
-	DeclaredBytes   int64
-	MaxBytes        int64
-	ClaimedSHA256   string
-	QuarantineKey   string
-	Status          string
-	CreatedAt       time.Time
-	ExpiresAt       time.Time
-	UpdatedAt       time.Time
-	PolicyVersion   string
+	ID                           string
+	ContributorRef               string
+	ClientSessionID              string
+	PhotoCaptureID               string
+	OCREvaluationConsentRevision int64
+	MIME                         string
+	DeclaredBytes                int64
+	MaxBytes                     int64
+	ClaimedSHA256                string
+	QuarantineKey                string
+	Status                       string
+	CreatedAt                    time.Time
+	ExpiresAt                    time.Time
+	UpdatedAt                    time.Time
+	PolicyVersion                string
 }
+
+// MaxOCREvaluationConsentRevision is the last grant revision accepted by the
+// consent protocol. The last exactly representable JSON integer is reserved for withdrawal.
+const MaxOCREvaluationConsentRevision = 1<<53 - 2
 
 // Event is the domain event recorded at each transition.
 type Event struct {
