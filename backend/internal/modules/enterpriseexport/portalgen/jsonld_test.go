@@ -12,8 +12,8 @@ import (
 
 var (
 	jsonLDBlock     = regexp.MustCompile(`<script type="application/ld\+json">(.*?)</script>`)
-	visibleCrumbs   = regexp.MustCompile(`<nav class="wrap breadcrumbs"[^>]*>(.*?)</nav>`)
-	visibleCrumbTag = regexp.MustCompile(`<a href="([^"]+)">([^<]+)</a>|<span aria-current="page">([^<]+)</span>`)
+	visibleCrumbs   = regexp.MustCompile(`<nav class="site-crumb"[^>]*>(.*?)</nav>`)
+	visibleCrumbTag = regexp.MustCompile(`<a href="([^"]+)">([^<]+)</a>|<strong aria-current="page">([^<]+)</strong>`)
 )
 
 type ldGraph struct {

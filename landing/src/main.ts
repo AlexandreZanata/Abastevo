@@ -6,50 +6,33 @@
 // Search text without case or accents.
 const plain = (text: string): string => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
+// The pages are marked at build time; a section of the home, such as the app,
+// is current only while it is the one being read (B-BR-SEO-76).
 function setupNavigationHighlight(): void {
   if (typeof window === 'undefined' || !('IntersectionObserver' in window)) {
     return;
   }
 
-  const navLinks = document.querySelectorAll<HTMLAnchorElement>('.site-nav a[href^="#"]');
-  if (navLinks.length === 0) {
-    return;
-  }
-
-  const sectionIds = Array.from(navLinks)
-    .map((link) => link.getAttribute('href')?.replace('#', ''))
-    .filter((id): id is string => Boolean(id));
-
-  const sections = sectionIds
-    .map((id) => document.getElementById(id))
-    .filter((el): el is HTMLElement => el !== null);
-
-  if (sections.length === 0) {
+  const links = Array.from(document.querySelectorAll<HTMLAnchorElement>(':is(.topnav, .site-nav) a[href*="#"]'))
+    .filter((link) => link.origin === location.origin && link.pathname === location.pathname);
+  const sections = new Set(links
+    .map((link) => document.getElementById(link.hash.slice(1)))
+    .filter((el): el is HTMLElement => el !== null));
+  if (sections.size === 0) {
     return;
   }
 
   const observer = new IntersectionObserver(
     (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          const id = entry.target.id;
-          for (const link of navLinks) {
-            const isCurrent = link.getAttribute('href') === `#${id}`;
-            if (isCurrent) {
-              link.setAttribute('aria-current', 'location');
-              link.classList.add('active');
-            } else {
-              link.removeAttribute('aria-current');
-              link.classList.remove('active');
-            }
-          }
+      for (const { target, isIntersecting } of entries) {
+        for (const link of links) {
+          if (link.hash !== `#${target.id}`) continue;
+          if (isIntersecting) link.setAttribute('aria-current', 'location');
+          else link.removeAttribute('aria-current');
         }
       }
     },
-    {
-      rootMargin: '-20% 0px -70% 0px',
-      threshold: 0,
-    }
+    { rootMargin: '-20% 0px -70% 0px', threshold: 0 },
   );
 
   for (const section of sections) {
@@ -805,15 +788,6 @@ function setupLessonReader(): void {
   fromAddress()?.scrollIntoView({ behavior: 'instant' });
 }
 
-/** Underlines the header entry of the section being read. */
-function setupSectionMark(): void {
-  if (!document.querySelector?.('[data-guide-browser], .guide-article, [data-calc-page], [data-tutorial-hub], [data-lesson]')) return;
-  for (const link of document.querySelectorAll<HTMLAnchorElement>('.topnav a')) {
-    const path = link.pathname;
-    if (!link.hash && path !== '/' && location.pathname.startsWith(path)) link.setAttribute('aria-current', 'page');
-  }
-}
-
 function init(): void {
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
@@ -831,7 +805,6 @@ function init(): void {
       setupTutorialHub();
       setupLessonReader();
       setupCalculatorSwitch();
-      setupSectionMark();
     });
   } else {
     setupMobileNav();
@@ -848,7 +821,6 @@ function init(): void {
     setupTutorialHub();
     setupLessonReader();
     setupCalculatorSwitch();
-    setupSectionMark();
   }
 }
 

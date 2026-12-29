@@ -36,12 +36,12 @@ const localizedTemplates = `
   <header class="topbar">
     <div class="wrap topbar-inner">
       <a class="brand" href="{{.Home}}"><span class="brand-logo" aria-hidden="true"></span><span class="brand-wordmark">{{msg $locale "brand"}}</span></a>
-      <nav class="topnav" aria-label="{{msg $locale "navigation"}}">{{template "localizedLinks" .TopNav}}</nav>
+      <nav class="topnav" aria-label="{{msg $locale "navigation"}}">{{template "navLinks" .TopNav}}</nav>
       <div class="topbar-actions">
         <a class="topbar-link" href="https://github.com/AlexandreZanata/abastevo" aria-label="GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></svg></a>
         {{template "languagePicker" (languagePicker .Route)}}
         {{with .HeaderCTA}}<a class="pill-light hide-sm" href="{{.Href}}">{{.Label}}</a>{{end}}
-        <details class="nav-toggle" name="landing-header"><summary class="nav-button" aria-label="{{msg $locale "nav.menu"}}"><span aria-hidden="true"></span></summary><nav class="site-nav" aria-label="{{msg $locale "navigation"}}">{{template "localizedLinks" .TopNav}}</nav></details>
+        <details class="nav-toggle" name="landing-header"><summary class="nav-button" aria-label="{{msg $locale "nav.menu"}}"><span aria-hidden="true"></span></summary><nav class="site-nav" aria-label="{{msg $locale "navigation"}}">{{template "navLinks" .TopNav}}</nav></details>
       </div>
     </div>
   </header>
@@ -50,7 +50,7 @@ const localizedTemplates = `
       <a href="{{.Href}}"{{if eq .Href $.Route}} aria-current="page"{{else if and $.Forum $.Forum.Post}}{{if eq .Href $.Forum.Post.BackHref}} aria-current="page"{{end}}{{end}}>{{.Label}}</a>
     {{end}}</div>
   </nav>
-  <nav class="wrap breadcrumbs" aria-label="{{msg $locale "breadcrumb"}}">{{range $i, $c := .Breadcrumbs}}{{if $i}} · {{end}}{{if $c.Current}}<span aria-current="page">{{$c.Label}}</span>{{else}}<a href="{{$c.Href}}">{{$c.Label}}</a>{{end}}{{end}}</nav>
+  {{template "crumbTrail" (crumbTrail (msg $locale "breadcrumb") .Breadcrumbs)}}
   <main id="conteudo" class="wrap{{if and .Forum .Forum.Post}} post-page{{end}}">
     {{if .Hub}}{{template "localizedHub" .}}
     {{else if .Station}}{{template "localizedStation" .}}
@@ -87,7 +87,7 @@ const localizedTemplates = `
     <div class="wrap">
       <p class="footer-tagline">{{msg $locale "footer"}}</p>
       <div class="footer-cols">{{range .Footer}}
-        <nav aria-label="{{.Title}}"><h2>{{.Title}}</h2>{{template "localizedLinks" .Links}}</nav>
+        <nav aria-label="{{.Title}}"><h2>{{.Title}}</h2>{{template "navLinks" .Links}}</nav>
       {{end}}</div>
       <div class="footer-legal">
         <p>{{if or .Enforcement .EnforcementRecord}}{{template "localizedFinesSource" $locale}}. {{else}}{{msg $locale "description.source"}} {{end}}{{msg $locale "footer.license"}}</p>
@@ -99,8 +99,6 @@ const localizedTemplates = `
 </body>
 </html>
 {{end}}
-
-{{define "localizedLinks"}}{{range .}}<a href="{{.Href}}">{{.Label}}{{if .Note}} <small>({{.Note}})</small>{{end}}</a>{{end}}{{end}}
 
 {{define "localizedTable"}}<div class="table-wrap"{{if .ID}} id="{{.ID}}"{{end}}>
   {{if .Detail}}<p class="muted">{{.Detail}}</p>{{end}}

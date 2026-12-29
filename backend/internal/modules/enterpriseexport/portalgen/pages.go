@@ -49,6 +49,7 @@ func (g *generator) newBase(spec pageSpec) pageBase {
 		crumbs = append([]crumb{{Label: "Início", Href: g.landingPrefix + "/"}}, crumbs...)
 	}
 	base.Breadcrumbs = crumbs
+	base.TopNav = g.portugueseNavigation(spec.Route)
 	if g.siteURL != "" && spec.Route != "" {
 		base.Canonical = g.siteURL + spec.Route
 		base.OGImage = g.siteURL + ogImagePath

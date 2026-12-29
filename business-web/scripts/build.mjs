@@ -62,7 +62,7 @@ export function build({outDir=path.join(root,'dist'),googleClient=process.env.AN
    fs.writeFileSync(path.join(out,'google/index.html'),`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Entrar com Google · Abastevo Empresas</title><link rel="stylesheet" href="/empresas/assets/${write('signin.css',fs.readFileSync(path.join(root,'static/assets/signin.css')))}"><main><h1>Abastevo Empresas</h1><div id="google-identity" data-client="${googleClient}">Aguardando a solicitação do painel…</div><p>Ao finalizar, volte ao painel de Empresas.</p></main><script type="module" src="/empresas/assets/${script}"></script></html>`);
   }
   // Header, tokens, fonts and brand come from the home (B-BR-SEO-67).
-  write('site.css',siteStyles({fonts:mount+'/assets/fonts'}));write('business.css',fs.readFileSync(path.join(root,'static/assets/business.css')));
+  write('site.css',siteStyles({fonts:mount+'/assets/fonts',blocks:['header','crumb']}));write('business.css',fs.readFileSync(path.join(root,'static/assets/business.css')));
   // The frame of the signed-in portals (B-BR-PORTAL-01).
   for(const name of PORTAL_FILES)write(name,portalFile(name));
   fs.mkdirSync(path.join(out,'assets/fonts'),{recursive:true});

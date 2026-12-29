@@ -98,6 +98,7 @@ export function portalRouteLabel(route, locales = []) {
 }
 
 export const GITHUB_URL = 'https://github.com/AlexandreZanata/abastevo';
+export const DEVELOPERS_URL = 'https://developers.abastevo.com.br/developers/';
 
 // Short calculator names for compact navigation (footer); pages and in-body
 // lists use the full descriptive titles.

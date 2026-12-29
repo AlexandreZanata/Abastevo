@@ -36,11 +36,11 @@ test('every Markdown guide renders the shared article layout', () => {
     assert.match(html, /<body class="landing-home learning-page article-page">/);
 
     // Breadcrumbs: Início › Guias › Categoria › Artigo, mirrored in JSON-LD.
-    const crumbs = html.match(/<nav class="breadcrumb-nav"[\s\S]*?<\/nav>/)[0];
+    const crumbs = html.match(/<nav class="site-crumb"[\s\S]*?<\/nav>/)[0];
     assert.ok(crumbs.includes('<a href="/">Início</a>'));
     assert.ok(crumbs.includes('<a href="/guias/">Guias</a>'));
     assert.ok(crumbs.includes(`<a href="${category.route}">${category.name}</a>`));
-    assert.ok(decode(crumbs).includes(`<span aria-current="page">${guide.title}</span>`));
+    assert.ok(decode(crumbs).includes(`<strong aria-current="page">${guide.title}</strong>`));
     const breadcrumb = nodes(html).find((n) => n['@type'] === 'BreadcrumbList');
     assert.deepEqual(breadcrumb.itemListElement.map((i) => i.item), [`${ORIGIN}/`, `${ORIGIN}/guias/`, `${ORIGIN}${category.route}`, url]);
     assert.deepEqual(breadcrumb.itemListElement.map((i) => i.position), [1, 2, 3, 4]);

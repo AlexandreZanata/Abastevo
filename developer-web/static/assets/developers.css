@@ -49,8 +49,6 @@ main > section > :is(.grid, .table-stack, .table-scroll) { margin-top: 1.75rem; 
 .landing-home .hero .kicker { color: var(--ink); }
 .landing-home .hero .lp-title { font-size: clamp(2.25rem, 1.3rem + 3vw, 3.375rem); letter-spacing: -.055em; }
 .hero pre { font-size: .8125rem; }
-.landing-home .topnav a[aria-current] { position: relative; }
-.landing-home .topnav a[aria-current]::after { content: ""; position: absolute; inset: auto .5rem 0; height: 2px; background: currentColor; }
 .landing-home .lp-lead { max-width: 36rem; }
 .cta-row { display: flex; flex-wrap: wrap; gap: .75rem; }
 

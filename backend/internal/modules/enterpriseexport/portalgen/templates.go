@@ -63,12 +63,7 @@ const templates = `
     <div class="wrap topbar-inner">
       <a class="brand" href="{{if .HasLanding}}{{.Landing}}/{{else if .OfficialOnly}}/fiscalizacao/{{else}}/consultar/{{end}}" aria-label="abastevo — início"><span class="brand-logo" aria-hidden="true"></span><span class="brand-wordmark">abastevo</span></a>
       <nav class="topnav" aria-label="Navegação principal">
-        {{if .OfficialOnly}}<a href="/fiscalizacao/">Fiscalização</a>{{else}}<a href="/precos/">Preços</a>{{end}}
-        {{if .HasLanding}}<a href="{{.Landing}}/#aplicativo">Aplicativo</a>
-        <a href="{{.Landing}}/como-usar/">Como usar</a>
-        <a href="{{.Landing}}/guias/">Guias</a>
-        <a href="{{.Landing}}/ferramentas/">Ferramentas</a>
-        <a href="{{.Landing}}/revendas/">Revendas</a>{{else}}<a href="/metodologia/">Metodologia</a>{{end}}
+        {{template "navLinks" .TopNav}}
       </nav>
       <div class="topbar-actions">
         <a class="topbar-link" href="https://github.com/AlexandreZanata/abastevo" target="_blank" rel="noopener" aria-label="Ver no GitHub — Código com atribuição visível"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></svg><span class="hide-sm">GitHub</span></a>
@@ -78,15 +73,11 @@ const templates = `
           <summary class="nav-button" aria-label="Abrir menu de navegação"><span aria-hidden="true"></span></summary>
           <nav class="site-nav" aria-label="Menu">
             {{if .OfficialOnly}}<a href="/fiscalizacao/">Fiscalização</a>{{else}}<a href="/consultar/">Consultar preços</a>
-            <a href="/precos/">Preços</a>
+            {{template "navLinks" slice .TopNav 0 1}}
             <a href="/fiscalizacao/">Fiscalização</a>{{if .HasForum}}
             <a href="/forum/">Fórum</a>{{end}}{{end}}
             <a href="/metodologia/">Metodologia</a>
-            {{if .HasLanding}}<a href="{{.Landing}}/#aplicativo">Aplicativo</a>
-            <a href="{{.Landing}}/como-usar/">Como usar</a>
-            <a href="{{.Landing}}/guias/">Guias</a>
-            <a href="{{.Landing}}/ferramentas/">Ferramentas</a>
-            <a href="{{.Landing}}/revendas/">Revendas</a>{{end}}
+            {{if .HasLanding}}{{template "navLinks" slice .TopNav 1}}{{end}}
           </nav>
         </details>
       </div>
@@ -108,6 +99,8 @@ const templates = `
     </div>
   </nav>
 {{end}}
+
+{{define "navLinks"}}{{range .}}<a href="{{.Href}}"{{with .Current}} aria-current="{{.}}"{{end}}>{{.Label}}{{if .Note}} <small>({{.Note}})</small>{{end}}</a>{{end}}{{end}}
 
 {{define "alternates"}}{{range .}}<link rel="alternate" hreflang="{{.Code}}" href="{{.URL}}">
   {{if .OG}}<meta property="og:locale:alternate" content="{{.OG}}">{{end}}
@@ -165,7 +158,9 @@ const templates = `
   <ul class="link-list">{{range .Links}}<li><a href="{{.Href}}">{{.Label}}</a>{{if .Note}} <span class="muted">{{.Note}}</span>{{end}}</li>{{end}}</ul>
 </section>{{end}}{{end}}{{end}}
 
-{{define "crumbs"}}{{if gt (len .Breadcrumbs) 1}}<nav class="wrap breadcrumbs" aria-label="Trilha de navegação">{{range $i, $c := .Breadcrumbs}}{{if $i}} · {{end}}{{if $c.Current}}<span aria-current="page">{{$c.Label}}</span>{{else}}<a href="{{$c.Href}}">{{$c.Label}}</a>{{end}}{{end}}</nav>{{end}}{{end}}
+{{define "crumbs"}}{{if gt (len .Breadcrumbs) 1}}{{template "crumbTrail" (crumbTrail "Caminho da página" .Breadcrumbs)}}{{end}}{{end}}
+
+{{define "crumbTrail"}}<div class="wrap crumb-row"><nav class="site-crumb" aria-label="{{.Label}}">{{range $i, $c := .Items}}{{if $i}} / {{end}}{{if $c.Current}}<strong aria-current="page">{{$c.Label}}</strong>{{else}}<a href="{{$c.Href}}">{{$c.Label}}</a>{{end}}{{end}}</nav></div>{{end}}
 
 {{define "summary"}}{{if .}}<div class="table-wrap">
   <table>

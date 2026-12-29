@@ -1,0 +1,100 @@
+"""The header and the breadcrumb look the same on every kind of page (B-BR-SEO-76, 77).
+
+Run after npm run build. The rules are compared as the browser draws them, with
+the dealer page as the reference.
+"""
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright
+
+DIST = Path(__file__).resolve().parents[1] / 'dist'
+SITE = 'https://guide.invalid'
+REFERENCE = '/revendas/'
+CRUMBS = ['/pauta/', '/chamados/', '/ia/', '/guias/', '/guias/pesquisa-anp/', '/guias/gnv-compensa/', '/ferramentas/',
+          '/ferramentas/custo-de-viagem/', '/como-usar/', '/como-usar/buscar/', '/privacidade/', '/contribuidores/', '/pedagios/', '/consumo-de-carros/',
+          '/sobre/', '/en/guides/', '/es/ia/']
+ACTIVE = {'/como-usar/': 'Como usar', '/como-usar/buscar/': 'Como usar', '/guias/': 'Guias', '/guias/pesquisa-anp/': 'Guias',
+          '/ferramentas/custo-de-viagem/': 'Ferramentas', '/revendas/': 'Revendas', '/ia/': 'IA', '/en/ai/': 'AI', '/es/guias/': 'Guías'}
+LOOK = '''() => {
+  const nav = document.querySelector('.site-crumb'), link = nav.querySelector('a'), here = nav.querySelector('strong');
+  const pick = (node, names) => { const style = getComputedStyle(node); return names.map(name => style[name]); };
+  const text = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'color', 'textDecorationLine', 'textUnderlineOffset'];
+  const bar = document.querySelector('.topbar').getBoundingClientRect();
+  return { nav: pick(nav, ['display', 'columnGap', ...text]), link: pick(link, text), here: pick(here, text),
+           top: Math.round(nav.getBoundingClientRect().top - bar.bottom), visible: here.offsetHeight > 0 };
+}'''
+MARKED = '''() => [...document.querySelectorAll('.topnav a')].filter(link => {
+  const line = getComputedStyle(link, '::after');
+  return line.content === '""' && line.height === '2px' && line.backgroundColor === 'rgb(255, 255, 255)';
+}).map(link => link.textContent)'''
+
+
+def serve(route):
+    url = urlparse(route.request.url)
+    path = (DIST / url.path.lstrip('/')).resolve()
+    if path.is_dir():
+        path /= 'index.html'
+    if url.hostname != 'guide.invalid' or DIST not in path.parents or not path.is_file():
+        return route.abort()
+    route.fulfill(path=path)
+
+
+def main():
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page(reduced_motion='reduce')  # without the entrance movement of the pages
+        page.route('**/*', serve)
+        for width in (390, 1280):
+            page.set_viewport_size({'width': width, 'height': 900})
+            page.goto(SITE + REFERENCE)
+            page.evaluate('document.fonts.ready')
+            expected = page.evaluate(LOOK)
+            assert expected['visible']
+            for path in CRUMBS:
+                page.goto(SITE + path)
+                page.evaluate('document.fonts.ready')
+                assert page.evaluate(LOOK) == expected, (width, path, page.evaluate(LOOK), expected)
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, path)
+
+        for path, label in ACTIVE.items():
+            page.goto(SITE + path)
+            assert page.evaluate(MARKED) == [label], (path, page.evaluate(MARKED))
+
+        # The app is a section of the home: it lights up on the click and goes out at the top.
+        for home, label in (('/', 'Aplicativo'), ('/en/', 'App'), ('/es/', 'Aplicación')):
+            page.goto(SITE + home)
+            assert page.evaluate(MARKED) == [], home
+            page.locator('.topnav a[href$="#aplicativo"]').click()
+            page.wait_for_function(f'({MARKED})().join() === {label!r}')
+            page.evaluate('scrollTo({ top: 0, behavior: "instant" })')
+            page.wait_for_function(f'({MARKED})().length === 0')
+
+        # The whole header stays on one row in each language, with no overflow.
+        for home in ('/', '/en/', '/es/'):
+            for width in (1024, 1152, 1215, 1216, 1280, 1343, 1344, 1920):
+                page.set_viewport_size({'width': width, 'height': 900})
+                page.goto(SITE + home)
+                page.evaluate('document.fonts.ready')
+                fits = page.evaluate('''() => {
+                  const boxes = [...document.querySelectorAll('.topnav a')].map(link => link.getBoundingClientRect());
+                  const actions = document.querySelector('.topbar-actions').getBoundingClientRect();
+                  const middle = box => Math.round(box.top + box.height / 2);
+                  return { count: boxes.length, rows: new Set(boxes.map(middle)).size, end: boxes.at(-1).right <= actions.left,
+                           inside: actions.right <= innerWidth, bar: document.querySelector('.topbar').offsetHeight };
+                }''')
+                assert fits == {'count': 8, 'rows': 1, 'end': True, 'inside': True, 'bar': 64}, (home, width, fits)
+
+        # On a phone the same entries are in the menu and the current one is marked.
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.goto(SITE + '/ia/')
+        page.locator('.nav-toggle summary').click()
+        current = page.locator('.site-nav a[aria-current]')
+        assert current.all_inner_texts() == ['IA']
+        assert current.evaluate('link => getComputedStyle(link).borderBottomColor') == 'rgb(255, 255, 255)'
+        browser.close()
+    print('site chrome ok')
+
+
+if __name__ == '__main__':
+    main()

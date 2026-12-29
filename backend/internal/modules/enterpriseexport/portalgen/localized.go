@@ -260,7 +260,6 @@ type localizedPage struct {
 	Locale            portalLocale
 	Links             []languageLink
 	Nav               []moduleLink
-	TopNav            []moduleLink
 	HeaderCTA         *moduleLink
 	Footer            []linkModule
 	Home              string
@@ -364,6 +363,7 @@ func (p localizedPortal) write(source localizedSource) error {
 		Route: route, Family: original.Family, Language: p.Code, LastMod: original.LastMod, CSSURL: p.cssURL,
 		PublishedAt: p.publication(), InputHash: original.InputHash,
 		HasLanding: original.HasLanding, Landing: original.Landing, Hub: original.Hub,
+		TopNav: p.siteNavigation(p.Code, route),
 	}
 	if base.Hub != "" {
 		base.ScriptURL = original.ScriptURL

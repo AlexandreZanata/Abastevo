@@ -134,6 +134,8 @@ type pageBase struct {
 	CSSURL      string
 	ScriptURL   string
 	Breadcrumbs []crumb
+	// TopNav is the site header (B-BR-SEO-76).
+	TopNav []moduleLink
 	// Modules are contextual link lists rendered in the page body.
 	Modules []linkModule
 	Route   string
@@ -189,6 +191,12 @@ func (g *generator) playInvite(view routedPage) *playInvitation {
 		Action: locale.text("play.action"),
 		Href:   "https://play.google.com/store/apps/details?id=com.abastevo&referrer=" + url.QueryEscape(referrer),
 	}
+}
+
+// crumbTrail is the visible breadcrumb (B-BR-SEO-77) with its accessible name.
+type crumbTrail struct {
+	Label string
+	Items []crumb
 }
 
 type crumb struct {
@@ -457,6 +465,7 @@ type generator struct {
 	buildDate     string
 	dataDate      string
 	landingPrefix string
+	header        map[string][]headerEntry
 }
 
 // Generate reads one frozen export candidate and writes a complete private
@@ -523,6 +532,9 @@ func Generate(opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	if g.header, err = loadHeaderContract(); err != nil {
+		return Result{}, err
+	}
 	g.languageGroups = map[string][]languageLink{}
 	g.languageNavigation = map[string][]languageLink{}
 	g.tmpl, err = template.New("portal").Funcs(template.FuncMap{
@@ -532,6 +544,7 @@ func Generate(opts Options) (Result, error) {
 		"stationFrequency": func(r *gasolineFrequency) *gasolineFrequencyView { return r.view(g.locales[defaultPortalLocale]) },
 		"playInvite":       g.playInvite,
 		"tabTitle":         tabTitle,
+		"crumbTrail":       func(label string, items []crumb) crumbTrail { return crumbTrail{Label: label, Items: items} },
 		"group":            func(n int) string { return groupThousands(int64(n)) },
 		"surveyLabel": func() string {
 			if g.latest == nil {

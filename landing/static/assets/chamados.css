@@ -9,8 +9,9 @@
   background: #fff;
   font: 400 1.0625rem/1.45 var(--font-sans);
   overflow-wrap: anywhere;
-  padding: 1rem 0 3rem;
+  padding: 1.6rem 0 3rem;
 }
+@media (max-width: 31rem) { .ch { padding-top: .9rem; } }
 .landing-home .ch .shell { max-width: 72rem; }
 .ch [hidden] { display: none !important; }
 .v-conversa .ch-only-c, .v-protocolo .ch-only-b { display: none !important; }
@@ -28,9 +29,6 @@
 .ch :is(.ch-thumb, [id$=-files-error]) { scroll-margin-block: 6.5rem 1rem; }
 
 /* Top of the page */
-.ch .ch-crumb { display: flex; flex-wrap: wrap; gap: .7rem; margin-bottom: .75rem; font-size: 1rem; }
-/* A target of 44 px that takes the room of one line. */
-.ch .ch-crumb a { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; margin: -.65rem -.15rem; }
 .ch .ch-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; margin-bottom: 1rem; }
 .ch .lp-title { margin: 0; color: inherit; font: 800 2rem/1.1 var(--font-display); letter-spacing: -.04em; }
 .v-protocolo .ch-top .lp-title { font-size: clamp(2.25rem, 4.6vw, 3.5rem); letter-spacing: -.055em; }

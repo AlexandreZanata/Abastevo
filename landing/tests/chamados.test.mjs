@@ -30,7 +30,7 @@ test('the page is private to search engines and keeps the header of the home', (
   assert.doesNotMatch(read('sitemap.xml'), /chamados/);
   assert.doesNotMatch(read('llms.txt'), /chamados/);
   const header = (html) => html.match(/<header\b[\s\S]*?<\/header>/)[0];
-  assert.equal(header(page), header(read('revendas/index.html')));
+  assert.equal(header(page), header(read('revendas/index.html')).replaceAll(' aria-current="page"', ''));
   assert.match(page, /<footer\b/);
 });
 
