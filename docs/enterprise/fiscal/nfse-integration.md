@@ -65,7 +65,7 @@ The 45-character XML identifier includes the DPS prefix. The profile accepts
 alphanumeric CNPJ positions and own-software series 00001–49999 (Annex I,
 row 158). Application XML and envelopes have local limits of 1 MiB and
 2 MiB. The XML projection checks identifiers, routing fields and reference
-targets. It compares the original and returned `infDPS` bytes by SHA-256
+targets. It compares the entire original and returned signed `DPS` elements by SHA-256
 during submission and recovery. A serialization change requires review.
 The adapter rejects redirects, implicit proxies, layered content compression,
 duplicate JSON fields, unrecognized schemas and multi-member gzip.
@@ -105,7 +105,9 @@ NFSE_SWAGGER_JSON=/private/restricted-swagger.json go test -count=1 -v -run '^Te
 The archive check verifies the pinned hash before opening the eight required
 files. It runs local `xmllint` with network and catalogs disabled. On
 2026-12-28 both synthetic 1.02 fixtures passed and both 1.01 controls failed
-as expected. See the [service field probes](nfse-review.md#schema-evidence) and [cancellation checks](nfse-cancellation.md). Placeholder signatures have no cryptographic value. The isolated
+as expected. See the [service field probes](nfse-review.md#schema-evidence) and [cancellation checks](nfse-cancellation.md). The original placeholder signatures have no cryptographic value.
+[Signed local rehearsals](nfse-signing.md) independently verify a provider
+signature with synthetic keys. The isolated
 mTLS tests use ephemeral keys and a loopback server. The Swagger check
 compares the restricted host, base path, operations and key payload fields.
 It was unavailable during this check. Ordinary test runs skip each optional

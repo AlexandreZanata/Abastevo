@@ -104,7 +104,7 @@ The count of open drafts is a current view of records opened in the month.
 | What is due across all posting months? | [Terms and agenda](schedules.md), [allocation rules](../../../backend/internal/modules/fiscalissuance/domain/schedule/schedule.go), [time-bounded queries](../../../backend/db/queries/fiscal/schedules.sql) |
 | How do payments affect access? | [Sandbox operations](stripe-operations.md), [event intake](../../../backend/internal/modules/fiscalissuance/adapters/stripehook/doc.go), [settlement reducer](../../../backend/internal/modules/fiscalissuance/domain/settlement/doc.go), [estimates](economics.md) |
 | When may the product issue? | [Admission in Sorriso](sorriso-mt.md), [issuance workflow](implementation.md), [calendar](regulatory-calendar.md), [source directory](official-sources.md) |
-| What has been validated against official files? | [National restricted schema](nfse-integration.md), [55 and 65 verification](nfe-validation.md), [MT status and protocol](nfe-integration.md) |
+| What has been validated against official files? | [National restricted schema](nfse-integration.md), [offline signed DPS](nfse-signing.md), [55 and 65 verification](nfe-validation.md), [MT status and protocol](nfe-integration.md) |
 
 ## API exercise
 

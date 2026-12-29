@@ -31,7 +31,8 @@ type declaration struct {
 }
 
 // inspect checks the routing profile and binds each reply to the original
-// infDPS bytes. XSD and XMLDSig verification are separate mandatory checks.
+// signed DPS bytes, including the original proof.
+// XSD and XMLDSig verification are separate mandatory checks.
 func inspect(raw []byte, key string) (declaration, bool) {
 	if len(raw) == 0 || len(raw) > maxXML {
 		return declaration{}, false
@@ -74,7 +75,7 @@ func inspect(raw []byte, key string) (declaration, bool) {
 			}
 		case xml.EndElement:
 			p.active = ""
-			if strings.TrimPrefix(path, invoice) == info {
+			if strings.TrimPrefix(path, invoice) == "/DPS" {
 				p.content = sha256.Sum256(raw[p.startOffset:decoder.InputOffset()])
 			}
 			path = path[:strings.LastIndexByte(path, '/')]
@@ -137,12 +138,14 @@ func (p *projection) start(path string, t xml.StartElement, offset int64) bool {
 	attr := ""
 	p.active = ""
 	switch field {
-	case "/NFSe", "/DPS":
+	case "/NFSe":
+		attr = "versao"
+	case "/DPS":
+		p.startOffset = offset
 		attr = "versao"
 	case "": // infNFSe
 		attr = "Id"
 	case info:
-		p.startOffset = offset
 		attr = "Id"
 	case "/NFSe/Signature/SignedInfo/Reference", "/DPS/Signature/SignedInfo/Reference":
 		attr = "URI"
