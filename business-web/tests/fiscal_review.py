@@ -48,6 +48,57 @@ def check_xsd(archive, raw):
     print("PASS: exact browser DPS validated offline against pinned 1.02 XSD and wrong version rejected", flush=True)
 
 
+def variants(page, base, field, archive, screenshots):
+    print("Checking the service variants, refused combinations and their unsigned DPS", flush=True)
+    cpf = "52998224725"
+
+    def send(fields, expected, shown):
+        field("confirm").check()
+        with page.expect_response(base + "drafts/preview") as seen:
+            field("submit").click()
+        assert seen.value.status == 200
+        request, xml = seen.value.request.post_data_json, seen.value.json()["xml"]
+        assert request["profile"] == "DOMESTIC_SIMPLES_SERVICE_V1" and request["variant"] == fields
+        assert seen.value.json()["amount_centavos"] == 16500 and xml.count("<vServ>165.00</vServ>") == 1
+        for part in expected:
+            assert xml.count(part) == 1
+        if archive:
+            check_xsd(archive, xml.encode())
+        expect(field("result")).to_be_visible()
+        for part in shown:
+            expect(field("summary")).to_contain_text(part)
+
+    field("withheld-rate").fill("201")
+    field("discount").fill("16,50")
+    expect(field("profile")).to_contain_text("com o ISS retido pelo tomador")
+    send({"buyer_cpf": "", "iss_withheld_basis_points": 201, "unconditional_discount_centavos": 1650},
+         ("<vDescIncond>16.50</vDescIncond>", "<tpRetISSQN>2</tpRetISSQN><pAliq>2.01</pAliq>"),
+         ("Base do ISS R$\xa0148,50", "ISS retido pelo tomador a 2,01%"))
+    if screenshots:
+        capture(page, screenshots, "preview", "previa-retencao")
+    # Neither a person nor a company elsewhere withholds in this rehearsal.
+    for name, value in (("buyer-kind", "PERSON"), ("buyer-city", "3550308")):
+        field(name).select_option(value) if name == "buyer-kind" else field(name).fill(value)
+        expect(field("result")).to_be_hidden()
+        assert not field("withheld-rate").evaluate("el => el.validity.valid")
+    field("withheld-rate").fill("")
+    field("discount").fill("165,00")
+    assert not field("discount").evaluate("el => el.validity.valid")
+    field("discount").fill("")
+    expect(field("buyer-cnpj")).to_be_hidden()
+    expect(field("profile")).to_contain_text("tomador pessoa física")
+    field("buyer-cpf").fill(cpf)
+    send({"buyer_cpf": cpf, "iss_withheld_basis_points": 0, "unconditional_discount_centavos": 0},
+         ("<toma><CPF>" + cpf + "</CPF>", "<cMun>3550308</cMun>"), ("R$\xa0165,00",))
+    for width in (390, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    field("buyer-kind").select_option("COMPANY")
+    field("buyer-city").fill("5107925")
+    expect(field("buyer-cpf")).to_be_hidden()
+    expect(field("result")).to_be_hidden()
+
+
 def preview(page, base, headers, draft, sale, archive, screenshots):
     print("Checking legal provider, declared profile and unsigned DPS after partial collection", flush=True)
     legal = base.removesuffix("fiscal/") + "legal-entities/"
@@ -121,9 +172,11 @@ def preview(page, base, headers, draft, sale, archive, screenshots):
     closed(page, "#fiscal-preview")
     expect(field("result")).to_be_hidden()
     expect(field("xml")).to_have_text("")
+    variants(page, base, field, archive, screenshots)
     field("close").click()
     expect(field("form")).to_be_hidden()
-    expect(field("buyer-cnpj")).to_have_value("")
+    for name in ("buyer-cnpj", "buyer-cpf", "discount", "withheld-rate"):
+        expect(field(name)).to_have_value("")
     expect(field("date-help")).to_have_text("")
     assert page.evaluate("localStorage.length + sessionStorage.length") == 0
     return (entity, place), xml

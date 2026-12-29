@@ -12945,3 +12945,4 @@ AV-012900	add	landing	page	static/fiscal/index.html	landing/static/fiscal/index.
 AV-012901	add	landing	renderer	enableSimulation	landing/src/fiscal.ts
 AV-012902	add	landing	renderer	enableSimulation.update	landing/src/fiscal.ts
 AV-012903	add	landing	token	--fi-space	landing/static/assets/fiscal.css
+AV-012904	add	business-web	renderer	mountFiscalPreview.requirements	business-web/src/fiscalpreviewpanel.ts

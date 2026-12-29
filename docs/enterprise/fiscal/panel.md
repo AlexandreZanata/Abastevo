@@ -325,6 +325,9 @@ substitute for the documents in the
    The four RTC codes are required from the competence of 1 March 2027. For
    January and February 2027, show the [source conflict](nfse-preview.md)
    beside them (B-BR-FIS-104).
+   Send the [service variant](nfse-variants.md) only when the user chooses a
+   person or fills in another city, a discount or a withheld rate. Check the
+   returned XML against each of these choices.
 3. Check the blocked issuance flags, identifiers, revisions, service value
    and digest before displaying the unsigned XML as text. Invalidate the
    result on changes and clear private inputs on close or context loss.

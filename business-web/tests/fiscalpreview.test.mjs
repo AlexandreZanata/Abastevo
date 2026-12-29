@@ -8,7 +8,7 @@ process.on('exit', cleanup);
 const {Fiscal} = await load('fiscal');
 const {localDateCaption, validatePreviewText} = await load('fiscalpreviewpanel');
 const {ApiError} = await load('api');
-const {rtcConflict} = await load('fiscalpreview');
+const {cpf, rtcConflict} = await load('fiscalpreview');
 const base = '/v1/orgs/' + uuid(2) + '/';
 const access = 'fiscal.ledger.manage', manage = 'org.legal_entity.manage';
 const actor = {accountId:uuid(1), organization:{id:uuid(2), membershipId:uuid(3), name:'Teste', dataMode:'SYNTHETIC'}, permissions:[access,manage]};
@@ -140,6 +140,63 @@ test('invalid inputs never submit or infer fields, including registration, profi
   await next.c.preparePreview({...later,nbs:'123456789',operation:'010101',cst:'000',classification:'000001'});
   assert.equal(next.calls.at(-1).body.issued_at,'2027-03-01T12:30:45-04:00');
   assert.equal(next.c.state.preview.result.xml,xml2027);
+});
+
+// B-BR-FIS-264 to 268.
+const person='52998224725', blank={buyer_cpf:'',rate:'',discount:''};
+const wide = (changes, buyer={}) => ({...form,...(changes.buyer_cpf && {buyer_cnpj:''}),...buyer,variant:{...blank,...changes}});
+const home='<cMun>5107925</cMun>', issue=(city=home,tail='<tpRetISSQN>1</tpRetISSQN>',from=xml)=>
+  from.replace('</CNPJ></toma>','</CNPJ>'+city+'</toma>').replace('</infDPS>',tail+'</infDPS>');
+
+test('B-BR-FIS-264 sends a variant only as one complete object under its own profile',async()=>{
+  const cases=[
+    [wide({buyer_cpf:person}),{buyer_cpf:person,iss_withheld_basis_points:0,unconditional_discount_centavos:0},
+      issue().replace('<CNPJ>ZZTEST00000292</CNPJ>','<CPF>'+person+'</CPF>'),{discount:0,withheld:0}],
+    [wide({},{buyer_city:'3550308'}),{buyer_cpf:'',iss_withheld_basis_points:0,unconditional_discount_centavos:0},issue('<cMun>3550308</cMun>'),{discount:0,withheld:0}],
+    [wide({rate:'201'}),{buyer_cpf:'',iss_withheld_basis_points:201,unconditional_discount_centavos:0},
+      issue(home,'<tpRetISSQN>2</tpRetISSQN><pAliq>2.01</pAliq>'),{discount:0,withheld:201}],
+    [wide({discount:'3,45'}),{buyer_cpf:'',iss_withheld_basis_points:0,unconditional_discount_centavos:345},
+      issue(home,'<vDescCondIncond><vDescIncond>3.45</vDescIncond></vDescCondIncond><tpRetISSQN>1</tpRetISSQN>'),{discount:345,withheld:0}],
+  ];
+  for(const [i,[input,variant,raw,shown]] of cases.entries()) {
+    const {c,calls}=await prepared({[preview]:{...answer,xml:raw,sha256:digest(raw)}});
+    await c.preparePreview(input);
+    const {body}=calls.at(-1);
+    assert.equal(calls.at(-1).path,preview,'case '+i);
+    assert.equal(body.profile,'DOMESTIC_SIMPLES_SERVICE_V1');
+    assert.deepEqual(body.variant,variant);
+    assert.equal(Object.keys(body).length,32);
+    assert.equal('rate' in body||'discount' in body||'buyer_cpf' in body,false);
+    assert.deepEqual(c.state.preview.result,{xml:raw,sha256:digest(raw),day:'2027-02-28',...shown});
+    // A reply for another scenario is refused, including the ordinary one.
+    for(const [j,[,,other]] of [...cases.entries(),[9,[0,0,issue()]]]) {
+      if(i===j) continue;
+      const wrong=await prepared({[preview]:{...answer,xml:other,sha256:digest(other)}});
+      await wrong.c.preparePreview(input);
+      assert.equal(wrong.c.state.preview,null,i+' accepted '+j);
+      assert.doesNotMatch(wrong.c.state.message,/52998|ZZTEST/);
+    }
+    const ordinary=await prepared({[preview]:{...answer,xml:raw,sha256:digest(raw)}});
+    await ordinary.c.preparePreview(form);
+    assert.equal(ordinary.c.state.preview,null);
+  }
+});
+
+test('B-BR-FIS-265 to 268 refuse contradictory variants before any request',async()=>{
+  const {c,calls}=await prepared();
+  for(const input of [wide({}),wide({buyer_cpf:'52998224724'}),wide({buyer_cpf:'11111111111'}),wide({buyer_cpf:'529.982.247-25'}),
+    {...wide({buyer_cpf:person}),buyer_cnpj:form.buyer_cnpj},wide({discount:'1'},{buyer_cnpj:''}),wide({discount:'1'},{buyer_cnpj:company.identifier}),
+    wide({buyer_cpf:person,rate:'201'}),wide({rate:'201'},{buyer_city:'3550308'}),wide({rate:'501'}),wide({rate:'0'}),wide({rate:'2,01'}),
+    wide({discount:'123,45'}),wide({discount:'-1'}),wide({discount:'1.000,00'}),wide({discount:'0,001'}),wide({discount:'0'}),
+    wide({},{buyer_city:'355030'}),wide({},{buyer_city:'0000000'}),{...form,variant:null},{...form,variant:undefined},{...form,variant:{buyer_cpf:person}},
+    {...form,variant:{...blank,rate:201}},{...wide({discount:'1'}),profile:'x'},{...wide({discount:'1'}),variant:{...blank,discount:'1',iss:'1'}}]) {
+    await c.preparePreview(input);
+    assert.equal(calls.some(v=>v.path===preview),false,JSON.stringify(input.variant??null));
+  }
+  const labor=await prepared({},{...facts,service_code:'170501'});
+  await labor.c.preparePreview(wide({},{buyer_city:'3550308'}));
+  assert.equal(labor.calls.some(v=>v.path===preview),false);
+  assert.deepEqual([person,'52998224724','00000000000','5299822472',''].map(cpf),[true,false,false,false,false]);
 });
 
 test('mismatched identities, hashes and active documents fail closed with no replay or private echoes',async()=>{

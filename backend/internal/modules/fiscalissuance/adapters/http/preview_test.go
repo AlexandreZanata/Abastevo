@@ -50,4 +50,23 @@ func TestPreviewExactFields(t *testing.T) {
 	reject(strings.Replace(body, "Synthetic", strings.Repeat("A", client.MaxBody), 1))
 	reject(strings.Replace(body, `"number":7`, `"number":"7"`, 1))
 	reject(body + body)
+
+	// B-BR-FIS-264. The variant is one complete object or it is absent.
+	with := func(value string) string { return body[:len(body)-1] + `,"variant":` + value + `}` }
+	const variant = `{"buyer_cpf":"52998224725","iss_withheld_basis_points":0,"unconditional_discount_centavos":345}`
+	var wide draftPreview
+	if httpapi.DecodeJSON([]byte(with(variant)), &wide) != nil || wide.Variant == nil || wide.Variant.BuyerCPF != "52998224725" || wide.Variant.DiscountCentavos != 345 || in.Variant != nil {
+		t.Fatal("complete variant")
+	}
+	if raw, err := json.Marshal(wide.Variant); err != nil || strings.Contains(string(raw)+fmt.Sprintf("%#v %+v", wide, *wide.Variant), "52998") {
+		t.Fatal("unredacted variant")
+	}
+	for _, bad := range []string{`null`, `{}`, `[]`, `""`, `{"buyer_cpf":"52998224725"}`,
+		strings.Replace(variant, `"52998224725"`, "null", 1), strings.Replace(variant, `"52998224725"`, "52998224725", 1),
+		strings.Replace(variant, "buyer_cpf", "Buyer_CPF", 1), strings.Replace(variant, ":345", ":3.45", 1),
+		strings.Replace(variant, ":345", `:345,"iss_withheld_basis_points":200`, 1), strings.Replace(variant, ":345", `:345,"profile":"X"`, 1)} {
+		reject(with(bad))
+	}
+	reject(strings.Replace(with(variant), `"variant"`, `"Variant"`, 1))
+	reject(with(variant)[:len(with(variant))-1] + `,"variant":` + variant + `}`)
 }

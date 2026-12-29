@@ -24,8 +24,8 @@ const GOODS = new Set(('NFe infNFe ide cUF cNF natOp mod serie nNF dhEmi tpNF id
   'PIS PISOutr CST vBC pPIS vPIS COFINS COFINSOutr pCOFINS vCOFINS total ICMSTot vICMS vICMSDeson vFCP vBCST vST vFCPST vFCPSTRet ' +
   'vFrete vSeg vDesc vII vIPI vIPIDevol vOutro vNF transp modFrete pag detPag indPag tPag vPag infNFeSupl qrCode urlChave').split(' '));
 const SERVICE = new Set(('DPS infDPS tpAmb dhEmi verAplic serie nDPS dCompet tpEmit finNFSe cLocEmi prest CNPJ IM regTrib opSimpNac regApTribSN ' +
-  'regEspTrib toma xNome end endNac cMun CEP xLgr nro xBairro indDest serv locPrest cLocPrestacao cServ cTribNac cTribMun cNBS xDescServ ' +
-  'valores vServPrest vServ trib tribMun tribISSQN tpRetISSQN totTrib pTotTribSN IBSCBS indFinal cIndOp CST cClassTrib').split(' '));
+  'regEspTrib toma CPF xNome end endNac cMun CEP xLgr nro xBairro indDest serv locPrest cLocPrestacao cServ cTribNac cTribMun cNBS xDescServ ' +
+  'valores vServPrest vServ vDescCondIncond vDescIncond trib tribMun tribISSQN tpRetISSQN pAliq totTrib pTotTribSN IBSCBS indFinal cIndOp CST cClassTrib').split(' '));
 
 function read(xml: string) {
   const token = /<(\/?)([A-Za-z][A-Za-z0-9]*)((?: [A-Za-z]+="[^"<>]*")*)>|([^<>]+)/y;
@@ -230,13 +230,17 @@ function goods(node: Element, width: 80 | 58): Paper {
 function service(node: Element): Paper {
   const info = find(node,'infDPS');
   check(info && need(info,'tpAmb') === '2' && need(info,'cLocEmi') === SORRISO && need(info,'serv/locPrest/cLocPrestacao') === SORRISO &&
-    need(info,'toma/end/endNac/cMun') === SORRISO && need(info,'indDest') === '0');
+    need(info,'indDest') === '0');
   const get = (path: string) => optional(info,path);
   const {date,time} = instant(need(info,'dhEmi')), competence = instant(need(info,'dCompet') + 'T00:00:00-04:00').date;
   const city = 'Sorriso / MT', year = Number(need(info,'dCompet').slice(0,4));
   const nbs = get('serv/cServ/cNBS'), operation = get('IBSCBS/cIndOp');
   const description = need(info,'serv/cServ/xDescServ');
   check(line(description,2000));
+  // B-BR-FIS-264. The XML only has the code of another city, never its name.
+  const person = get('toma/CPF'), home = need(info,'toma/end/endNac/cMun'), discount = get('valores/vDescCondIncond/vDescIncond');
+  const kept = need(info,'valores/trib/tribMun/tpRetISSQN'), rate = get('valores/trib/tribMun/pAliq');
+  check(/^\d{7}$/.test(home) && !(person && get('toma/CNPJ')) && (kept === '2') === !!rate && !!discount === !!find(info,'valores/vDescCondIncond'));
   const row = (labels: string[]): [string,string,number][] => labels.map(label => [label,'',6]);
   // The limits, fixed sentences and dash come from technical note 008, 2.3 and 2.4.5.
   const parts: Part[] = [
@@ -251,8 +255,8 @@ function service(node: Element): Paper {
       ['Nome / nome empresarial','',12],['Município / sigla UF','',6],['Código IBGE / CEP','',6],
       ['Simples Nacional na data de competência',cut(meaning(need(info,'prest/regTrib/opSimpNac'),{'3':'Optante - Microempresa ou Empresa de Pequeno Porte (ME/EPP)'}),40),6],
       ['Regime de apuração tributária pelo SN',meaning(need(info,'prest/regTrib/regApTribSN'),{'1':'Regime de apuração dos tributos federais e municipal pelo SN'}),18]]),
-    cells('Tomador / adquirente',[['CNPJ / CPF / NIF',cnpj(need(info,'toma/CNPJ')),6],['Indicador municipal (inscrição)','',6],['Telefone','',6],
-      ['Nome / nome empresarial',cut(need(info,'toma/xNome'),80),12],['Município / sigla UF',city,6],['Código IBGE / CEP',SORRISO + ' / ' + postal(need(info,'toma/end/endNac/CEP')),6],
+    cells('Tomador / adquirente',[['CNPJ / CPF / NIF',person ? cpf(person) : cnpj(need(info,'toma/CNPJ')),6],['Indicador municipal (inscrição)','',6],['Telefone','',6],
+      ['Nome / nome empresarial',cut(need(info,'toma/xNome'),80),12],['Município / sigla UF',home === SORRISO ? city : '',6],['Código IBGE / CEP',home + ' / ' + postal(need(info,'toma/end/endNac/CEP')),6],
       ['Endereço',cut([need(info,'toma/end/xLgr'),need(info,'toma/end/nro'),need(info,'toma/end/xBairro')].join(', '),80),12],['E-mail','',12]]),
     text(['O DESTINATÁRIO É O PRÓPRIO TOMADOR/ADQUIRENTE DA OPERAÇÃO','INTERMEDIÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e']),
     cells('Serviço prestado',[['Código de tributação nacional / municipal',masked(need(info,'serv/cServ/cTribNac'),'##.##.##') + ' / ' + (get('serv/cServ/cTribMun') || ABSENT),6],
@@ -262,7 +266,7 @@ function service(node: Element): Paper {
       ['Município / sigla UF / país da incidência do ISSQN','',12],
       ['Regime especial de tributação do ISSQN',meaning(need(info,'prest/regTrib/regEspTrib'),{'0':'Nenhum'}),6],
       ...row(['Tipo de imunidade do ISSQN','Suspensão da exigibilidade do ISSQN','Número processo suspensão','BC ISSQN','Alíquota aplicada']),
-      ['Retenção do ISSQN',meaning(need(info,'valores/trib/tribMun/tpRetISSQN'),{'1':'Não Retido'}),6],['ISSQN apurado','',6]]),
+      ['Retenção do ISSQN',meaning(kept,{'1':'Não Retido','2':'Retido pelo Tomador'}),6],['ISSQN apurado','',6]]),
     cells('Tributação federal (exceto CBS)',[...row(['IRRF','Contribuição previdenciária - retida','Contribuições sociais - retidas']),
       // Note 6 prints this line only for competences up to 2026.
       ...(year <= 2026 ? [...row(['PIS - débito apuração própria','COFINS - débito apuração própria']),['Descrição contrib. sociais - retidas','',12] as [string,string,number]] : [])]),
@@ -272,8 +276,9 @@ function service(node: Element): Paper {
         'Alíq. efetiva municipal - IBS','Valor apurado municipal - IBS','Alíq. efetiva estadual - IBS','Valor apurado estadual - IBS',
         'Valor total apurado - IBS','Alíquota - CBS','Alíquota efetiva - CBS','Valor total apurado - CBS'])]),
     cells('Valor total da NFS-e',[['Valor da operação / serviço','R$ ' + decimal(need(info,'valores/vServPrest/vServ')),6],
-      ...row(['Desconto incondicionado','Desconto condicionado','Total das retenções (ISSQN / federais)','Valor líquido da NFS-e','Total do IBS/CBS','Valor líquido da NFS-e + IBS/CBS'])]),
-    text(['Totais Aproximados dos Tributos cfe. Lei nº 12.741/2012: Simples Nacional: ' + decimal(need(info,'valores/trib/totTrib/pTotTribSN')) + '%'],24,'Informações complementares'),
+      ['Desconto incondicionado',discount && 'R$ ' + decimal(discount),6],...row(['Desconto condicionado','Total das retenções (ISSQN / federais)','Valor líquido da NFS-e','Total do IBS/CBS','Valor líquido da NFS-e + IBS/CBS'])]),
+    text(['Totais Aproximados dos Tributos cfe. Lei nº 12.741/2012: Simples Nacional: ' + decimal(need(info,'valores/trib/totTrib/pTotTribSN')) + '%',
+      ...(rate ? ['Alíquota do ISSQN retido, declarada na DPS: ' + decimal(rate) + '%'] : [])],24,'Informações complementares'),
   ];
   return {kind:'danfse',title:'DANFSe · prévia da DPS',sheets:assemble([parts])};
 }

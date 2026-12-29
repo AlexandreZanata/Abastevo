@@ -130,13 +130,23 @@ class FiscalSpec(unittest.TestCase):
         state["enum"].remove("GRACE")
         before_grace = len(json.dumps(existing))
         self.assertLess(before_everyday - before_grace, 128)
+        # B-BR-FIS-264: the wider service preview.
+        service = schemas["EnterpriseFiscalPreviewRequest"]
+        fields = service["properties"]
+        del service["anyOf"], fields["variant"]
+        fields["profile"]["enum"].remove("DOMESTIC_SIMPLES_SERVICE_V1")
+        fields["buyer_cnpj"]["pattern"] = "^[A-Z0-9]{12}[0-9]{2}$"
+        del fields["buyer_city"]["pattern"]
+        fields["buyer_city"]["enum"] = ["5107925"]
+        before_variant = len(json.dumps(existing))
+        self.assertLess(before_grace - before_variant, 2 * 1024)
         # B-BR-FIS-100/101: the scenario periods and the consumer on model 65.
         goods = schemas["EnterpriseFiscalGoodsPreviewRequest"]
         del goods["anyOf"], goods["properties"]["consumer_document"]
         del goods["oneOf"][0]["not"], goods["properties"]["scenario"]["description"]
         del schemas["EnterpriseFiscalGoodsPreview"]["oneOf"][2]
         before_goods = len(json.dumps(existing))
-        self.assertLess(before_grace - before_goods, 2 * 1024)
+        self.assertLess(before_variant - before_goods, 2 * 1024)
         for suffix in ("ExpenseCategory", "ExpenseBreakdownRow"):
             del schemas["EnterpriseFiscal" + suffix]
         for suffix, field in (
@@ -538,11 +548,13 @@ class FiscalSpec(unittest.TestCase):
         for name in (schema_name + "Request", schema_name):
             schema = spec["components"]["schemas"][name]
             self.assertFalse(schema["additionalProperties"])
-            optional = (
-                {"include_qr_preview", "consumer_document"}
-                if name == "EnterpriseFiscalGoodsPreviewRequest"
-                else set()
-            )
+            optional = {
+                "EnterpriseFiscalGoodsPreviewRequest": {
+                    "include_qr_preview",
+                    "consumer_document",
+                },
+                "EnterpriseFiscalPreviewRequest": {"variant"},
+            }.get(name, set())
             self.assertCountEqual(
                 schema["required"], schema["properties"].keys() - optional
             )

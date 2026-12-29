@@ -244,7 +244,7 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 		return err
 	}
 	if err := register(router, "drafts/preview", gateway, auth, app.Policy(false), func(ctx context.Context, p app.Principal, in draftPreview) (any, error) {
-		return service.PreviewService(ctx, p, app.DPSPreviewInput(in))
+		return service.PreviewService(ctx, p, app.DPSPreviewRequest(in))
 	}); err != nil {
 		return err
 	}

@@ -12,6 +12,9 @@ only. A declared company does not prove registration or accreditation.
 
 ## Contract
 
+The table describes the ordinary profile. A buyer with CPF, a buyer in another
+city, withheld ISS and a discount use [one more profile](nfse-variants.md).
+
 `POST /v1/orgs/{org_id}/fiscal/drafts/preview` is a private company read
 with ordinary session, Origin and CSRF checks. Use exactly these JSON
 keys, all required, at most 8192 bytes. Use strings unless indicated.

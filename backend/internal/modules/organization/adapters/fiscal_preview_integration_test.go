@@ -170,6 +170,67 @@ func TestFiscalPreviewPrivate(t *testing.T) {
 	x.call(t, x.owner, fiscalPreview, in, 403, "FORBIDDEN", "org.legal_entity.manage")
 }
 
+// B-BR-FIS-264 to 268. A variant reads the same records under the same guards
+// and leaves no trace of the buyer.
+func TestFiscalPreviewVariant(t *testing.T) {
+	x := expenseSplitFixture(t)
+	in := previewInput(t, x)
+	person := syntheticLegalCPF(31)
+	wide := func(cnpj, city, cpf string, rate int, discount int64) map[string]any {
+		v := maps.Clone(in)
+		v["profile"], v["buyer_cnpj"], v["buyer_city"] = "DOMESTIC_SIMPLES_SERVICE_V1", cnpj, city
+		v["variant"] = map[string]any{"buyer_cpf": cpf, "iss_withheld_basis_points": rate, "unconditional_discount_centavos": discount}
+		return v
+	}
+	before := matrixPrivateState(t, x.deviceFixtureState)
+	schema := x.document.Components.Schemas["EnterpriseFiscalPreview"].Value
+	for name, tc := range map[string]struct {
+		body map[string]any
+		want []string
+	}{
+		"person":     {wide("", "5107925", person, 0, 0), []string{"<toma><CPF>" + person + "</CPF>", "<tpRetISSQN>1</tpRetISSQN></tribMun>"}},
+		"other city": {wide(previewBuyer, "3550308", "", 0, 0), []string{"<toma><CNPJ>" + previewBuyer + "</CNPJ>", "<cMun>3550308</cMun>", "<cLocPrestacao>5107925</cLocPrestacao>"}},
+		"withheld":   {wide(previewBuyer, "5107925", "", 201, 0), []string{"<tpRetISSQN>2</tpRetISSQN><pAliq>2.01</pAliq>"}},
+		"discount":   {wide(previewBuyer, "5107925", "", 0, 345), []string{"<vDescCondIncond><vDescIncond>3.45</vDescIncond></vDescCondIncond>"}},
+	} {
+		answer := x.call(t, x.owner, fiscalPreview, tc.body, 200, "", "")
+		raw, _ := answer["xml"].(string)
+		if schema.VisitJSON(answer) != nil || len(answer) != 15 || answer["amount_centavos"] != float64(12345) || answer["signed"] != false ||
+			answer["sha256"] != fmt.Sprintf("%x", sha256.Sum256([]byte(raw))) || !strings.Contains(raw, "<vServ>123.45</vServ>") {
+			t.Fatal("variant changed the ledger amount or the response shape: ", name)
+		}
+		for _, v := range tc.want {
+			if strings.Count(raw, v) != 1 {
+				t.Fatal("missing variant field: ", name)
+			}
+		}
+		x.call(t, x.finance, fiscalPreview, tc.body, 403, "FORBIDDEN", "org.legal_entity.manage")
+		foreign := maps.Clone(tc.body)
+		foreign["legal_entity_id"] = onboardingID(t)
+		x.call(t, x.owner, fiscalPreview, foreign, 404, "NOT_FOUND", "")
+	}
+	if matrixPrivateState(t, x.deviceFixtureState) != before {
+		t.Fatal("variant changed private business state")
+	}
+	ordinary := wide(previewBuyer, "5107925", "", 201, 0)
+	ordinary["profile"] = "DOMESTIC_B2B_SIMPLIFIED"
+	missing := wide(previewBuyer, "3550308", "", 0, 0)
+	delete(missing, "variant")
+	for name, body := range map[string]map[string]any{
+		"changes nothing": wide(previewBuyer, "5107925", "", 0, 0), "ordinary profile": ordinary, "no object": missing,
+		"unknown city": wide(previewBuyer, "3550309", "", 0, 0), "person withholds": wide("", "5107925", person, 201, 0),
+		"withheld away": wide(previewBuyer, "3550308", "", 201, 0), "whole amount": wide(previewBuyer, "5107925", "", 0, 12345),
+		"provider buys": wide(previewProvider, "5107925", "", 0, 1), "two buyers": wide(previewBuyer, "5107925", person, 0, 0),
+	} {
+		if answer := x.call(t, x.owner, fiscalPreview, body, 422, "VALIDATION_FAILED", ""); strings.Contains(fmt.Sprint(answer), person) {
+			t.Fatal("refusal repeats the buyer: ", name)
+		}
+	}
+	null := wide("", "5107925", person, 0, 0)
+	null["variant"] = nil
+	x.call(t, x.owner, fiscalPreview, null, 400, "MALFORMED", "")
+}
+
 func TestFiscalPreviewCurrentSource(t *testing.T) {
 	x := expenseSplitFixture(t)
 	in := previewInput(t, x)

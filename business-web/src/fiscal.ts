@@ -679,7 +679,7 @@ export class Fiscal extends CompanyPanel<State> {
     let body;
     try { body = previewRequest(input, reviewInput, draft.sale, review, preview.entity, place); }
     catch {
-      this.message('Confira a data local, os códigos, os dígitos do CNPJ e a confirmação do perfil. Use texto sem espaços nas pontas e limite o pedido a 8 KiB.');
+      this.message('Confira a data local, os códigos, os dígitos do CNPJ ou do CPF, o desconto, a retenção e a confirmação do perfil. Use texto sem espaços nas pontas e limite o pedido a 8 KiB.');
       return;
     }
     await this.previewRead('preview',async (base, signal) => {

@@ -65,8 +65,13 @@ const rtcRequiredFrom = "2027-03-01"
 // Valid checks local representation and profile consistency only. Registry
 // status, a valid tax election and classifications require separate evidence.
 func (s Snapshot) Valid() bool {
+	return s.Profile == DomesticB2BSimplified && s.service() && s.Buyer.City == sorriso && s.corporateBuyer()
+}
+
+// service checks everything but the profile name and who the buyer is.
+func (s Snapshot) service() bool {
 	// Group 99 requires tribISSQN=4 (restricted Annex I, E0532).
-	if s.Profile != DomesticB2BSimplified || !s.Facts.Valid() || s.Facts.Regime != "SIMPLES_ME_EPP" ||
+	if !s.Facts.Valid() || s.Facts.Regime != "SIMPLES_ME_EPP" ||
 		s.IssueCity != sorriso || s.Facts.ProviderCity != s.IssueCity || s.Facts.ServiceCity != s.IssueCity ||
 		strings.HasPrefix(s.Facts.ServiceCode, "99") {
 		return false
@@ -81,7 +86,7 @@ func (s Snapshot) Valid() bool {
 		s.SimplesBasisPoints == nil || *s.SimplesBasisPoints < 0 || *s.SimplesBasisPoints > 9999 {
 		return false
 	}
-	if !canonicalCNPJ(s.ProviderCNPJ) || s.ProviderCNPJ == s.Buyer.CNPJ || !s.Buyer.valid() ||
+	if !canonicalCNPJ(s.ProviderCNPJ) || !s.Buyer.address() ||
 		(s.ProviderIM != "" && !text(s.ProviderIM, 15, false)) ||
 		!text(s.Description, 2000, false) || (s.MunicipalCode != "" && !code(s.MunicipalCode, 3)) ||
 		(s.NBS != "" && !code(s.NBS, 9)) {
@@ -103,11 +108,19 @@ func (s Snapshot) ID() string {
 	if !s.Valid() {
 		return ""
 	}
+	return s.identifier()
+}
+
+func (s Snapshot) identifier() string {
 	return fmt.Sprintf("DPS%s2%s%05d%015d", s.IssueCity, s.ProviderCNPJ, s.Series, s.Number)
 }
 
-func (b Buyer) valid() bool {
-	return b.City == sorriso && code(b.PostalCode, 8) && canonicalCNPJ(b.CNPJ) &&
+func (s Snapshot) corporateBuyer() bool {
+	return canonicalCNPJ(s.Buyer.CNPJ) && s.Buyer.CNPJ != s.ProviderCNPJ
+}
+
+func (b Buyer) address() bool {
+	return code(b.City, 7) && code(b.PostalCode, 8) &&
 		text(b.Name, 300, false) && text(b.Street, 255, true) && text(b.Number, 60, true) && text(b.District, 60, true)
 }
 

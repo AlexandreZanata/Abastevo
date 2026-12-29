@@ -264,11 +264,11 @@ func TestFiscalPreviewContract(t *testing.T) {
 		"competence": {"2026-10-31", "2026-11-31", "2027-03-01", "2100-01-01"}, "regime": {"MEI"},
 		"issued_at": {"2026-11-15T12:00:00Z", "2026-11-15T12:00:00.000-04:00", "2026-11-15T24:00:00-04:00"},
 		"profile":   {""}, "provider_city": {"1234567"}, "service_city": {"1234567"},
-		"issue_city": {"1234567"}, "buyer_city": {"1234567"}, "service_code": {"990001", "000000"},
+		"issue_city": {"1234567"}, "buyer_city": {"1234567"}, "variant": {map[string]any{}, nil}, "service_code": {"990001", "000000"},
 		"series": {float64(0), float64(50000)}, "number": {float64(0), float64(1000000000000000)},
 		"simples_basis_points": {float64(-1), float64(10000), "0"},
 		"provider_im":          {strings.Repeat("1", 16)}, "municipal_code": {"000", "01"},
-		"description": {"", " a", "a ", "a\nb", strings.Repeat("x", 2001)}, "buyer_cnpj": {"zztest00000292", "00000000000000"},
+		"description": {"", " a", "a ", "a\nb", strings.Repeat("x", 2001)}, "buyer_cnpj": {"zztest00000292", "00000000000000", ""},
 		"buyer_postal_code": {"00000000", "7000000"}, "buyer_street": {"東京"}, "buyer_number": {""}, "buyer_district": {" "},
 		"nbs": {"000000000"}, "cst": {"000"}, "operation": {"012345"}, "classification": {"000001"},
 	})
@@ -300,6 +300,35 @@ func TestFiscalPreviewContract(t *testing.T) {
 			t.Error("incomplete RTC accepted", field)
 		}
 	}
+	// B-BR-FIS-264. The wider profile and its object only exist together.
+	var wide obj
+	if json.Unmarshal(raw, &wide) != nil {
+		t.Fatal("missing preview example")
+	}
+	maps.Copy(wide, obj{"profile": "DOMESTIC_SIMPLES_SERVICE_V1", "buyer_cnpj": "", "buyer_city": "3550308",
+		"variant": obj{"buyer_cpf": "52998224725", "iss_withheld_basis_points": float64(0), "unconditional_discount_centavos": float64(1)}})
+	if request.Schema.Value.VisitJSON(wide) != nil {
+		t.Fatal("valid variant refused")
+	}
+	for name, change := range map[string]obj{
+		"ordinary profile": {"profile": "DOMESTIC_B2B_SIMPLIFIED"}, "no profile": {"profile": ""}, "null": {"variant": nil},
+		"empty":    {"variant": obj{}},
+		"part":     {"variant": obj{"buyer_cpf": "52998224725"}},
+		"rate":     {"variant": obj{"buyer_cpf": "", "iss_withheld_basis_points": float64(501), "unconditional_discount_centavos": float64(0)}},
+		"negative": {"variant": obj{"buyer_cpf": "", "iss_withheld_basis_points": float64(0), "unconditional_discount_centavos": float64(-1)}},
+		"dotted":   {"variant": obj{"buyer_cpf": "529.982.247-25", "iss_withheld_basis_points": float64(0), "unconditional_discount_centavos": float64(0)}},
+		"extra":    {"variant": obj{"buyer_cpf": "", "iss_withheld_basis_points": float64(201), "unconditional_discount_centavos": float64(0), "iss_centavos": float64(1)}},
+	} {
+		bad := maps.Clone(wide)
+		maps.Copy(bad, change)
+		if request.Schema.Value.VisitJSON(bad) == nil {
+			t.Error("unexpected variant accepted", name)
+		}
+	}
+	delete(wide, "variant")
+	if request.Schema.Value.VisitJSON(wide) == nil {
+		t.Error("wider profile accepted without its object")
+	}
 	checkPreviewSchema(t, op.Responses.Value("200").Value.Content.Get("application/json"), nil, map[string][]any{
 		"issuance": {"AUTHORIZED"}, "environment": {float64(1), "2"}, "layout": {"1.01"},
 		"signed": {true}, "reserved": {true}, "xml": {"", "<other/>"}, "sha256": {strings.Repeat("A", 64), strings.Repeat("0", 63)},
@@ -318,7 +347,7 @@ func decodeFiscalPreview(t *testing.T, media *openapi3.MediaType, dst any) {
 	// entire payload. Only the response has an outbound wire format.
 	var redacted string
 	switch dst.(type) {
-	case *fiscal.DPSPreviewInput:
+	case *fiscal.DPSPreviewRequest:
 		redacted = `"[private DPS preview]"`
 	case *fiscal.GoodsPreviewRequest:
 		redacted = `"[private goods preview]"`
@@ -339,7 +368,7 @@ func decodeFiscalPreview(t *testing.T, media *openapi3.MediaType, dst any) {
 // unsigned serializer as the server. Never log an input or the document.
 func TestFiscalPreviewExampleMatchesSerializer(t *testing.T) {
 	op := fiscalPrivatePreview(t, "drafts/preview")
-	var in fiscal.DPSPreviewInput
+	var in fiscal.DPSPreviewRequest
 	var out fiscal.DPSPreview
 	decodeFiscalPreview(t, op.RequestBody.Value.Content.Get("application/json"), &in)
 	decodeFiscalPreview(t, op.Responses.Value("200").Value.Content.Get("application/json"), &out)

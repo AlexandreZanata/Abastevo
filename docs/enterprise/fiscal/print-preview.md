@@ -88,6 +88,9 @@ is also UNCONFIRMED.
   optional receipt stub of the DANFSe are omitted. Both sources allow it.
 - A DPS has no NFS-e key, number, status, calculated tax, provider name or
   net value. These fields show a dash.
+- For a buyer in another city the XML has only the IBGE code. The page shows it
+  with a dash for the city name. A [withheld rate](nfse-variants.md) appears in
+  the additional information as declared in the DPS, never as the applied rate.
 - The approximate tax total comes from `pTotTribSN`. Note 008 only words the
   federal, state and municipal values, so the wording for this single
   percentage is UNCONFIRMED.

@@ -140,6 +140,32 @@ test('DANFSe keeps a single page, the official test line and a dash for values o
   assert.equal(cut('a'.repeat(81),80),'a'.repeat(77)+'...');
 });
 
+test('B-BR-FIS-264 prints each service variant from its own fields only',()=>{
+  const plain=dps({rtc:false}), sheet=xml=>printout(xml).sheets[0], buyer='Tomador / adquirente', iss='Tributação municipal (ISSQN)', totals='Valor total da NFS-e';
+  const person=sheet(plain.replace('<CNPJ>ZZBUYER0000140</CNPJ>','<CPF>52998224725</CPF>'));
+  assert.equal(cell(person,buyer,'CNPJ / CPF / NIF'),'529.982.247-25');
+  const away=sheet(plain.replace('<cMun>5107925','<cMun>3550308'));
+  assert.equal(cell(away,buyer,'Município / sigla UF'),'-');
+  assert.equal(cell(away,buyer,'Código IBGE / CEP'),'3550308 / 78.890-000');
+  assert.equal(cell(away,'Serviço prestado','Local da prestação / sigla UF / país'),'Sorriso / MT');
+  const kept=sheet(plain.replace('<tpRetISSQN>1</tpRetISSQN>','<tpRetISSQN>2</tpRetISSQN><pAliq>2.01</pAliq>'));
+  assert.equal(cell(kept,iss,'Retenção do ISSQN'),'Retido pelo Tomador');
+  // Only the authority applies a rate and calculates the amounts.
+  for(const name of ['Alíquota aplicada','ISSQN apurado','BC ISSQN']) assert.equal(cell(kept,iss,name),'-');
+  assert.ok(flat(kept).includes('Alíquota do ISSQN retido, declarada na DPS: 2,01%'));
+  const less=sheet(plain.replace('</vServPrest>','</vServPrest><vDescCondIncond><vDescIncond>1000.05</vDescIncond></vDescCondIncond>'));
+  assert.equal(cell(less,totals,'Desconto incondicionado'),'R$ 1.000,05');
+  assert.equal(cell(less,totals,'Valor líquido da NFS-e'),'-');
+  assert.equal(cell(sheet(plain),totals,'Desconto incondicionado'),'-');
+  for(const [a,b] of [['<CNPJ>ZZBUYER0000140</CNPJ>','<CNPJ>ZZBUYER0000140</CNPJ><CPF>52998224725</CPF>'],['<CNPJ>ZZBUYER0000140</CNPJ>','<CPF>5299822472</CPF>'],
+    ['<cMun>5107925','<cMun>355030'],['</tpRetISSQN>','</tpRetISSQN><pAliq>2.01</pAliq>'],['<tpRetISSQN>1','<tpRetISSQN>3'],
+    ['</vServPrest>','</vServPrest><vDescCondIncond></vDescCondIncond>'],['</vServPrest>','</vServPrest><vDescCondIncond><vDescCond>1.00</vDescCond></vDescCondIncond>']]) {
+    const altered=plain.replace(a,b);
+    assert.notEqual(altered,plain);
+    assert.throws(()=>printout(altered),e=>!/52998|ZZBUYER/.test(e.message));
+  }
+});
+
 test('refuses real, signed, authorized, incomplete or unsupported documents',()=>{
   const cases=[];
   for(const model of ['55','65']) {

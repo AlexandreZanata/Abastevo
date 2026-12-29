@@ -78,6 +78,8 @@ periods and the consumer on model 65, [B-BR-FIS-102 and 103](../fiscal/nfe-integ
 for the accepted NF-e replies and clock tolerance, and [B-BR-FIS-104](../fiscal/nfse-preview.md)
 for the RTC group of the DPS. [B-BR-FIS-260 to 263](../fiscal/goods-document.md)
 hold the goods layouts with several items, discount, freight, cards and Pix.
+[B-BR-FIS-264 to 268](../fiscal/nfse-variants.md) hold the service previews with
+a CPF, a buyer in another city, withheld ISS or a discount.
 None of them enables issuance.
 
 ## 5. Use cases
