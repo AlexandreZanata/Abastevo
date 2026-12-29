@@ -47,6 +47,7 @@ center_lon_e7
 change
 choice_revision
 claim_state
+client_id
 closure_days
 cnpj
 code
@@ -73,6 +74,7 @@ current_odometer_m
 dataset
 date
 day
+days
 decision
 declared_role
 delta_milli
@@ -237,6 +239,7 @@ product
 products
 profile
 proposal_code
+public_key
 purpose
 quantity
 quantity_milli

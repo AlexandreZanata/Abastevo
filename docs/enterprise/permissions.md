@@ -548,3 +548,13 @@ permissions, including reads. This admits OWNER and FINANCE. An ADMIN with
 delegated FINANCE has no cash access. Only the owner may start a
 sandbox checkout under the existing `subs.plan.manage` permission. Neither
 permission enables fiscal transmission.
+
+[Integration clients](fiscal/clients.md) require three additional fresh
+owner operations using the existing `subs.plan.manage` permission. Listing
+uses Read, a grant uses ConfigurationWrite and revocation uses ReduceAccess.
+The grant belongs to one direct OWNER assignment. A replacement OWNER
+can revoke it but cannot renew it or inherit the signing identity. The
+external API enforces the original direct mandate, current operating
+permissions, exact per-client scope, active organization and paid test
+term per call. This does not add a permission to the organization matrix
+or expose organization session routes to integration clients.

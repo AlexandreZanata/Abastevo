@@ -310,6 +310,11 @@ func Register(router chi.Router, o Options) error {
 	}
 	authorization := access.Authorization{Source: roles, Capabilities: entitlements, Records: orgweb.SetupRecords{}, Now: time.Now}
 	workspace := fiscalpg.Store{Periods: reviewpg.PeriodGate{}, Pool: o.Pool, Audit: auditStore, Billing: o.FiscalBilling, BetaWrites: !o.PilotOnly, Authority: orgpg.FiscalAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
+	if o.FiscalBilling != nil {
+		if err := fiscalweb.RegisterMachine(router, workspace, gateway); err != nil {
+			return err
+		}
+	}
 	if err := fiscalweb.Register(router, workspace, cookies, gateway, authorization); err != nil {
 		return err
 	}

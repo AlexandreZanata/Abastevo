@@ -136,7 +136,7 @@ func (s *Service) access(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) 
 		if len(history) > 1024 {
 			return review, nil, nil
 		}
-		v := settlement.Resolve(now, r.CreatedAt.Time.Unix(), r.ReferenceDigest, r.Plan, s.offers[r.Plan].Amount, facts(history))
+		v, start, end := settlement.ResolveTerm(now, r.CreatedAt.Time.Unix(), r.ReferenceDigest, r.Plan, s.offers[r.Plan].Amount, facts(history))
 		switch v {
 		case "UNPAID":
 			if pending != nil {
@@ -151,7 +151,7 @@ func (s *Service) access(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) 
 			if out.State == "ACTIVE" {
 				return review, nil, nil
 			}
-			out = app.Status{State: v, Plan: r.Plan, Portal: s.portal, CanWrite: true}
+			out = app.Status{State: v, Plan: r.Plan, Portal: s.portal, CanWrite: true, TermStart: start, TermEnd: end}
 		default:
 			return review, nil, nil
 		}

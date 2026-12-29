@@ -18,6 +18,9 @@ ROUTES = {
     "entries/post": True,
     "drafts/create": True,
     "checkout/start": True,
+    "clients/list": False,
+    "clients/grant": True,
+    "clients/revoke": True,
 }
 LOCAL = re.compile(
     r"#/components/(headers|responses|parameters|schemas)/([A-Za-z0-9_.-]+)"
@@ -40,7 +43,7 @@ def project(source):
         op = item.get("post", {})
         auth = op.get("x-abastevo-organization", {})
         role = "fiscal.ledger.manage"
-        if name == "checkout/start":
+        if name == "checkout/start" or name.startswith("clients/"):
             role = "subs.plan.manage"
         elif name.startswith("cash/"):
             role = "fin.payment.record"
@@ -48,7 +51,7 @@ def project(source):
             set(item) != {"post"}
             or auth.get("permission") != role
             or auth.get("write") is not write
-            or auth.get("fresh") is not write
+            or auth.get("fresh") is not (write or name == "clients/list")
             or auth.get("company_only") is not True
             or auth.get("require_revision") is not (name == "cash/record")
             or auth.get("success") != 200
@@ -72,7 +75,22 @@ def project(source):
         or scheme.get("name") != "__Host-empresas-session"
     ):
         raise ValueError("review the company session")
-    components = {"securitySchemes": {"CompanySessionCookie": scheme}}
+    return {
+        "openapi": source["openapi"],
+        "info": {
+            "title": "Abastevo Fiscal",
+            "version": "1.0.0-beta",
+            "description": "Private Empresas session. Synthetic beta only. No issuance or live payments.",
+        },
+        "tags": [tag for tag in source["tags"] if tag["name"] == "enterprise-finance"],
+        "paths": paths,
+        "components": collect(source, paths, {"CompanySessionCookie": scheme}),
+    }
+
+
+def collect(source, paths, schemes):
+    """Only keep local components reachable from the selected operations."""
+    components = {"securitySchemes": schemes}
 
     def visit(node):
         if isinstance(node, list):
@@ -83,8 +101,11 @@ def project(source):
                 "servers",
                 "callbacks",
                 "externalValue",
+                "externalDocs",
+                "operationRef",
                 "$id",
                 "$dynamicRef",
+                "$schema",
             }:
                 raise ValueError("review external bindings")
             if "$ref" in node:
@@ -103,31 +124,36 @@ def project(source):
                 visit(value)
 
     visit(paths)
-    visit(scheme)
-    # Keep the same canonical examples visible to generators that render
-    # the schema catalog separately from each operation's media type.
+    visit(schemes)
+    # Only propagate examples down references actually present in each
+    # selected payload. Keep separate path examples on shared receipts.
+    schemas = components["schemas"]
+    sampled = set()
+
+    def include_example(binding, example):
+        if "$ref" in binding:
+            key = binding["$ref"].split("/")[-1]
+            if key not in sampled:
+                sampled.add(key)
+                schemas[key] = include_example(schemas[key], example)
+            return binding
+        result = {"example": example, **binding}
+        if isinstance(example, dict) and "properties" in binding:
+            properties = dict(binding["properties"])
+            for field, child in properties.items():
+                if field in example:
+                    properties[field] = include_example(child, example[field])
+            result["properties"] = properties
+        elif isinstance(example, list) and example and "items" in binding:
+            result["items"] = include_example(binding["items"], example[0])
+        return result
+
     for item in paths.values():
         operation = item["post"]
         for body in (operation["requestBody"], operation["responses"]["200"]):
             media = body["content"]["application/json"]
-            key = media["schema"]["$ref"].split("/")[-1]
-            schema = components["schemas"][key]
-            example = media["example"]
-            # Commands share a receipt schema but use distinct operation IDs.
-            # Preserve the individual example on every path.
-            if "example" not in schema:
-                components["schemas"][key] = {**schema, "example": example}
-    return {
-        "openapi": source["openapi"],
-        "info": {
-            "title": "Abastevo Fiscal",
-            "version": "1.0.0-beta",
-            "description": "Private Empresas session. Synthetic beta only. No issuance or live payments.",
-        },
-        "tags": [tag for tag in source["tags"] if tag["name"] == "enterprise-finance"],
-        "paths": paths,
-        "components": components,
-    }
+            include_example(media["schema"], media["example"])
+    return components
 
 
 if __name__ == "__main__":

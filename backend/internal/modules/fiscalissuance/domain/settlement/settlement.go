@@ -42,14 +42,22 @@ type evidence struct {
 // Resolve reads an immutable, complete set of observations for one reserved
 // checkout. It uses linear time and space in the bounded input size.
 func Resolve(now, issued int64, ref, plan string, amount int64, facts []Fact) string {
+	state, _, _ := ResolveTerm(now, issued, ref, plan, amount, facts)
+	return state
+}
+
+// ResolveTerm returns the same state as Resolve. Only Active carries the
+// current paid subscription's [start, end) in Unix seconds. All other
+// states return two zeros, even when a previous term was paid.
+func ResolveTerm(now, issued int64, ref, plan string, amount int64, facts []Fact) (string, int64, int64) {
 	if ref == "" || plan == "" || amount <= 0 || issued <= 0 || now < issued {
-		return Review
+		return Review, 0, 0
 	}
 	var bound Fact
 	for _, f := range facts {
 		if f.Type == checkoutType && f.ClientReference == ref {
 			if bound.Type != "" {
-				return Review
+				return Review, 0, 0
 			}
 			bound = f
 		}
@@ -58,22 +66,25 @@ func Resolve(now, issued int64, ref, plan string, amount int64, facts []Fact) st
 		// The reference window limits checkout completion. It says nothing
 		// about delivery time or whether the provider accepted payment.
 		if now-issued >= ReferenceLifetimeSeconds {
-			return Review
+			return Review, 0, 0
 		}
-		return Unpaid
+		return Unpaid, 0, 0
 	}
 	if bound.CreatedUnix < issued || bound.CreatedUnix-issued >= ReferenceLifetimeSeconds ||
 		bound.Plan != plan || bound.Amount != amount || bound.Status != "complete" ||
 		bound.Session == "" || bound.Subscription == "" || bound.Customer == "" || bound.Invoice == "" {
-		return Review
+		return Review, 0, 0
 	}
 	e := evidence{checkout: bound, now: now, issued: issued, seen: make(map[string]Fact),
 		invoices: make(map[string]Fact), links: make(map[string]string),
 		invoiceStatus: make(map[instant]string), paidAt: make(map[string]int64)}
 	if !e.accept(bound) || !e.readSubscription(facts) || !e.readPayments(facts) {
-		return Review
+		return Review, 0, 0
 	}
-	return e.state()
+	if state := e.state(); state != Active {
+		return state, 0, 0
+	}
+	return Active, e.subscription.StartUnix, e.subscription.EndUnix
 }
 
 func (e *evidence) accept(f Fact) bool {

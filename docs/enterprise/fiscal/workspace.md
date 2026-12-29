@@ -3,6 +3,7 @@
 **Construction contract.** [Ledger rules](ledger.md) govern this operational
 subledger. [Cash rules](cash.md) cover balances, external payments, refunds,
 corrections, statement matching and organization lifecycle reporting.
+[Integration clients](clients.md) use independent grants and metered proofs.
 [Issuance](../modules/fiscal-issuance.md) has its own release gates.
 
 - **B-BR-FIS-002 / BUC-FIS-LEDGER.** A current, organization-wide owner,
@@ -97,8 +98,12 @@ The count of open drafts is a current view of records opened in the month.
 Use the [isolated company setup](../../operations/enterprise-activation.md)
 and a synthetic active company. The beta uses the private Empresas API.
 It does not accept Commercial Data keys or disclose organization data through
-the developer site. A future machine client needs separate key custody,
-client-specific grants, audited consent, rate limits, revocation and metering.
+the developer site. For a server integration, follow the [signed API](clients.md)
+and [CLI setup](client-cli.md). That interface has seven operational routes
+on a separate prefix. It never receives the owner's cookie, a company
+session token or access to checkout. It requires the isolated Fiscal
+billing service. The web gateway has eleven routes including the three
+[owner controls](clients.md#private-owner-interface).
 
 Use `POST /v1/orgs/{org_id}/fiscal/` followed by the operation below. Use
 the same-origin company cookie and CSRF header. Never put credentials in
@@ -166,8 +171,9 @@ transfers funds or creates a legal invoice.
 
 - Migrations [523](../../../backend/db/migrations/000523_fiscal_workspace.sql),
   [524](../../../backend/db/migrations/000524_fiscal_billing.sql),
-  [525](../../../backend/db/migrations/000525_fiscal_access_indexes.sql) and
-  [526](../../../backend/db/migrations/000526_fiscal_cash.sql)
+  [525](../../../backend/db/migrations/000525_fiscal_access_indexes.sql),
+  [526](../../../backend/db/migrations/000526_fiscal_cash.sql) and
+  [527](../../../backend/db/migrations/000527_fiscal_clients.sql)
   require regenerated least-privilege grants. The new operating rows and
   checkouts use forced RLS. The provider inbox stores restricted test event
   facts and digests, separate from company rows. Digests remain sensitive.
@@ -211,7 +217,8 @@ transfers funds or creates a legal invoice.
    synthetic owner. The [billing test](../../../business-web/tests/fiscal_billing.py)
    intercepts the hosted checkout navigation, signs local events and exercises
    the real HTTP receiver. It checks unpaid return, invalid signatures,
-   duplicate delivery, activation and suspension after a refund. It does not
+   duplicate delivery, activation, an ephemeral client grant, scope refusal,
+   one metered call, revocation and suspension after a refund. It does not
    open Stripe, authorize payment, use an issuer or confirm sandbox delivery.
    The [cash test](../../../business-web/tests/fiscal_cash.py) records
    payments, handles a competing write, checks a match with a local
@@ -254,14 +261,21 @@ key or a duplicated key is always malformed, even if values agree.
 
 Generate a narrow OpenAPI 3.1 JSON document for offline tooling with Python
 and the existing PyYAML tooling. The [generator](../../../scripts/fiscal_contract/export.py)
-accepts the eight documented same-origin operations only. It follows local
+accepts the eleven documented same-origin operations only. It follows local
 references from the canonical contract. It refuses missing guards, changes to
 proof or permission requirements, unreviewed paths and external references.
 The output contains no active server, login key, issuer, client token or
 Stripe endpoint. Inspect it offline in a trusted tool. Do not publish the
 private API as a service for third-party keys.
 
+The [second generator](../../../scripts/fiscal_contract/machine.py) exports
+the seven server integration operations separately. Its authentication
+scheme, refusal format, usage headers and cursor scope are specific to this
+transport. The external overview excludes all billing fields. Run both
+projections after changing the canonical contract or operating vocabulary.
+
 ```sh
 python3 -B -m unittest discover -s scripts/fiscal_contract
 python3 -B scripts/fiscal_contract/export.py > /tmp/abastevo-fiscal-beta.json
+python3 -B scripts/fiscal_contract/machine.py > /tmp/abastevo-fiscal-api.json
 ```

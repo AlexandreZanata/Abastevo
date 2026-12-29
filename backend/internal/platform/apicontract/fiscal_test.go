@@ -3,11 +3,59 @@ package apicontract
 import (
 	"encoding/json"
 	"maps"
+	"net/http"
 	"strings"
 	"testing"
 
+	fiscalweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/http"
+	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	grants "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/client"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/go-chi/chi/v5"
 )
+
+// The signed machine API has its own document and authority. The company
+// gateway must never advertise an integration route or accept its proof.
+func TestFiscalMachineRouteInventory(t *testing.T) {
+	const base = "/v1/fiscal/organizations/{org_id}/"
+	expected := map[string]string{
+		"overview/read": "ledger.read", "report/read": "ledger.read",
+		"entries/post": "ledger.write", "drafts/create": "ledger.write",
+		"cash/read": "cash.read", "cash/history": "cash.read", "cash/record": "cash.write",
+	}
+	router := chi.NewRouter()
+	gateway := orgapi.Gateway{Enabled: true, Origin: "https://fiscal.example.invalid", CursorSecret: make([]byte, 32)}
+	if err := fiscalweb.RegisterMachine(router, struct{ fiscal.ClientWorkspace }{}, gateway); err != nil {
+		t.Fatal(err)
+	}
+	actual := map[string]string{}
+	err := chi.Walk(router, func(method, path string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+		action, ok := strings.CutPrefix(path, base)
+		if !ok || method != http.MethodPost {
+			t.Fatalf("unexpected machine route %s %s", method, path)
+		}
+		actual[action] = grants.RequiredScope(action)
+		return nil
+	})
+	if err != nil || !maps.Equal(actual, expected) || grants.MaxBody != 8192 {
+		t.Fatal("signed operations, scopes or request limit drift", actual, err)
+	}
+	doc := loadSpec(t)
+	count := 0
+	for path := range doc.Paths.Map() {
+		if strings.HasPrefix(path, base) {
+			t.Fatal("machine route in private contract", path)
+		}
+		if strings.HasPrefix(path, "/v1/orgs/{org_id}/fiscal/") {
+			count++
+		}
+	}
+	if count != 11 {
+		t.Fatalf("expected eleven private Fiscal operations, got %d", count)
+	}
+}
 
 func TestFiscalContractExamplesAndGuards(t *testing.T) {
 	doc := loadSpec(t)
@@ -23,6 +71,9 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 		{"entries/post", "EnterpriseFiscalPost", "EnterpriseFiscalReceipt", true},
 		{"drafts/create", "EnterpriseFiscalPrepare", "EnterpriseFiscalReceipt", true},
 		{"checkout/start", "EnterpriseFiscalCheckout", "EnterpriseFiscalLink", true},
+		{"clients/list", "EnterpriseFiscalClientListRequest", "EnterpriseFiscalClientList", false},
+		{"clients/grant", "EnterpriseFiscalClientGrant", "EnterpriseFiscalReceipt", true},
+		{"clients/revoke", "EnterpriseFiscalClientRevoke", "EnterpriseFiscalReceipt", true},
 	} {
 		t.Run(route.path, func(t *testing.T) {
 			item := doc.Paths.Value("/v1/orgs/{org_id}/fiscal/" + route.path)
@@ -38,13 +89,13 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 				Success      int   `json:"success"`
 			}
 			want := "fiscal.ledger.manage"
-			if route.path == "checkout/start" {
+			if route.path == "checkout/start" || strings.HasPrefix(route.path, "clients/") {
 				want = "subs.plan.manage"
 			} else if strings.HasPrefix(route.path, "cash/") {
 				want = "fin.payment.record"
 			}
 			raw, err := json.Marshal(op.Extensions["x-abastevo-organization"])
-			if err != nil || json.Unmarshal(raw, &guard) != nil || !guard.CompanyOnly || guard.Fresh != route.write || guard.Write != route.write || guard.Permission != want ||
+			if err != nil || json.Unmarshal(raw, &guard) != nil || !guard.CompanyOnly || guard.Fresh != (route.write || route.path == "clients/list") || guard.Write != route.write || guard.Permission != want ||
 				guard.Success != 200 || guard.Revision == nil || *guard.Revision != (route.path == "cash/record") || !op.RequestBody.Value.Required {
 				t.Fatal("unexpected organization guard", guard)
 			}
@@ -328,5 +379,102 @@ func TestFiscalCashContracts(t *testing.T) {
 		for _, v := range []any{"-0", "00", "+9", "0.1", float64(1)} {
 			check("Overview", false, change(overview, field, v))
 		}
+	}
+}
+
+// B-BR-FIS-017 and 019. Grants never accept private keys or implied
+// scopes. The owner can still inspect grant metadata after a term ends.
+func TestFiscalClientContracts(t *testing.T) {
+	doc := loadSpec(t)
+	for action, effect := range map[string]access.Effect{"list": access.Read, "grant": access.ConfigurationWrite, "revoke": access.ReduceAccess} {
+		want := access.Policy{Permission: "subs.plan.manage", Capability: "organizations", Effect: effect, Fresh: true}
+		if fiscal.ClientPolicy(action) != want {
+			t.Fatal("owner policy drift", action)
+		}
+	}
+	type obj = map[string]any
+	check := func(name string, valid bool, body obj) {
+		t.Helper()
+		schema := doc.Components.Schemas["EnterpriseFiscalClient"+name]
+		if schema == nil || schema.Value == nil {
+			t.Fatal("missing client schema", name)
+		}
+		if err := schema.Value.VisitJSON(body); (err == nil) != valid {
+			t.Fatalf("unexpected validity of %s, want %t", name, valid)
+		}
+	}
+	change := func(body obj, field string, value any) obj {
+		row := maps.Clone(body)
+		row[field] = value
+		return row
+	}
+	closed := func(name string, body obj) {
+		t.Helper()
+		check(name, true, body)
+		for key := range body {
+			v := maps.Clone(body)
+			delete(v, key)
+			check(name, false, v)
+			check(name, false, change(body, key, nil))
+		}
+		for _, key := range []string{"private_key", "org_id", "revision", "access_token"} {
+			check(name, false, change(body, key, "SYNTHETIC"))
+		}
+	}
+	const id = "7b0e2a54-0000-4000-8000-000000002321"
+	const key = "ed25519:l437lfKiydvZ07K5a4ua-4Pz01AQEwgzdt3k8O3QhhA"
+	scopes := []any{"ledger.read", "ledger.write", "cash.read", "cash.write"}
+	grant := obj{"schema_version": float64(1), "operation_id": id, "public_key": key, "days": float64(1), "scopes": scopes}
+	closed("Grant", grant)
+	closed("Revoke", obj{"schema_version": float64(1), "operation_id": "7b0e2a54-0000-4000-8000-000000002322", "client_id": id})
+	closed("ListRequest", obj{})
+	check("Grant", true, change(grant, "days", float64(90)))
+	for _, days := range []any{float64(0), float64(91), 1.5, "30"} {
+		check("Grant", false, change(grant, "days", days))
+	}
+	if _, ok := grants.DecodeKey(key); !ok {
+		t.Fatal("grant example failed server validation")
+	}
+	for _, invalid := range []string{
+		key[8:], key + "=", key[:len(key)-1], key[:len(key)-1] + "B",
+		strings.Replace(key, "-", "+", 1), strings.ToUpper(key),
+		"ed25519:" + strings.Repeat("A", 43), "ed25519:AQ" + strings.Repeat("A", 41),
+	} {
+		if _, ok := grants.DecodeKey(invalid); ok {
+			t.Fatal("server accepted an invalid public key")
+		}
+		check("Grant", false, change(grant, "public_key", invalid))
+	}
+	client := obj{"client_id": id, "fingerprint": strings.Repeat("a", 64), "scopes": scopes, "created_at": "2027-01-01T00:00:00Z", "expires_at": "2027-02-01T00:00:00Z"}
+	closed("", client)
+	check("", false, change(client, "public_key", key))
+	for _, invalid := range []any{[]any{}, []any{"ledger.read", "ledger.read"}, []any{"cash"}, []any{"*"}, []any{"cash.write", nil}, "ledger.read"} {
+		check("Grant", false, change(grant, "scopes", invalid))
+		check("", false, change(client, "scopes", invalid))
+	}
+	for _, invalid := range []string{strings.Repeat("a", 63), strings.Repeat("A", 64), strings.Repeat("g", 64)} {
+		check("", false, change(client, "fingerprint", invalid))
+	}
+	inactive := obj{"enabled": false, "plan": "", "limit": float64(0), "used": float64(0), "term_start": float64(0), "term_end": float64(0), "clients": []any{client}}
+	closed("List", inactive)
+	for _, key := range []string{"limit", "used", "term_start", "term_end"} {
+		check("List", false, change(inactive, key, float64(1)))
+	}
+	check("List", false, change(inactive, "plan", "STARTER"))
+	var many []any
+	for range grants.MaxClients + 1 {
+		many = append(many, client)
+	}
+	check("List", false, change(inactive, "clients", many))
+	for plan, limit := range map[string]float64{"STARTER": 25000, "BUSINESS": 150000, "SCALE": 1000000} {
+		if grants.Limit(plan) != int64(limit) {
+			t.Fatal("paid term allowance drift", plan)
+		}
+		active := obj{"enabled": true, "plan": plan, "limit": limit, "used": limit, "term_start": float64(1798761600), "term_end": float64(1801440000), "clients": []any{}}
+		check("List", true, active)
+		check("List", false, change(active, "used", limit+1))
+		check("List", false, change(active, "limit", limit+1))
+		check("List", false, change(active, "term_start", float64(0)))
+		check("List", false, change(active, "plan", ""))
 	}
 }

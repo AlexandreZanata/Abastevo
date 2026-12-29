@@ -55,7 +55,7 @@ func TestDefenseKnowsEveryRoute(t *testing.T) {
 		seen[pattern] = true
 		kind := defenseKind(method, parameter.ReplaceAllString(pattern, "c0000000-0000-4000-8000-000000000001"))
 		private := strings.HasPrefix(pattern, "/v1/orgs/") || strings.HasPrefix(pattern, "/v1/org-access/") || strings.HasPrefix(pattern, "/v1/admin/") || strings.HasPrefix(pattern, "/v1/data/") ||
-			strings.HasPrefix(pattern, "/v1/developer/") || !strings.HasPrefix(pattern, "/v1/")
+			strings.HasPrefix(pattern, "/v1/developer/") || strings.HasPrefix(pattern, "/v1/fiscal/organizations/") || !strings.HasPrefix(pattern, "/v1/")
 		want := defensehttp.Write
 		switch {
 		case strings.HasPrefix(pattern, "/health/") || method == http.MethodOptions:

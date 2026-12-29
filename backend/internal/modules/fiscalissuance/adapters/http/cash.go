@@ -50,7 +50,7 @@ func decodeCashPage(raw []byte, dst any, filter string) error {
 	if err := httpapi.DecodeJSON(raw, dst); err != nil {
 		return err
 	}
-	return checkCashFields(raw, true, filter)
+	return checkFields(raw, true, filter)
 }
 
 type cashRecord struct {
@@ -75,7 +75,7 @@ func (v *cashRecord) UnmarshalJSON(raw []byte) error {
 	default:
 		return orgapi.Malformed
 	}
-	if err := checkCashFields(raw, false, required...); err != nil {
+	if err := checkFields(raw, false, required...); err != nil {
 		return err
 	}
 	*v = cashRecord(parsed)
@@ -85,7 +85,7 @@ func (v *cashRecord) UnmarshalJSON(raw []byte) error {
 // Require the exact wire shape before omitted, null and empty strings can
 // collapse into the same command. Only the first page allows an empty cursor.
 // The gateway and application still validate the decoded scalar values.
-func checkCashFields(raw []byte, page bool, required ...string) error {
+func checkFields(raw []byte, page bool, required ...string) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		return err

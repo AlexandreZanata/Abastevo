@@ -1,0 +1,105 @@
+package http
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	capability "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
+)
+
+type fiscalPages struct {
+	app.Operations
+	calls int
+}
+
+func (f *fiscalPages) CashRead(_ context.Context, _ app.Principal, month string, pos app.CashPosition) (app.CashOverview, error) {
+	f.calls++
+	if pos.Revision != 0 && pos.Revision != 42 {
+		return app.CashOverview{}, app.ErrInvalid
+	}
+	return app.CashOverview{Month: month, CashPage: app.CashPage{More: pos.Revision == 0, Next: app.CashPosition{Revision: 42}}}, nil
+}
+
+func TestFiscalMachineCursorBindings(t *testing.T) {
+	const first = "71d5d342-d450-464f-890a-52cefeac8223"
+	const second = "71d5d342-d450-464f-890a-52cefeac8224"
+	scope := func(raw string) kernel.OrgScope {
+		id, err := kernel.ParseOrgID(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := kernel.NewOrgScope(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	pages := new(fiscalPages)
+	secret := bytes.Repeat([]byte{42}, 32)
+	req := app.SignedRequest{Action: "cash/read", Origin: "https://example.test", Scope: scope(first), Body: []byte(`{"month":"2027-01"}`)}
+	req.Proof.Client = second
+	read := func(r app.SignedRequest) (any, error) {
+		return invoke(t.Context(), pages, app.Principal{Scope: r.Scope}, r, secret)
+	}
+	out, err := read(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := out.(app.CashOverview)
+	if !page.More || page.Cursor == "" {
+		t.Fatal("missing machine cursor")
+	}
+	req.Body = []byte(fmt.Sprintf(`{"month":"2027-01","cursor":%q}`, page.Cursor))
+	if out, err = read(req); err != nil || out.(app.CashOverview).More || out.(app.CashOverview).Cursor != "" {
+		t.Fatal("cursor lost")
+	}
+	for _, edit := range []func(*app.SignedRequest){
+		func(r *app.SignedRequest) { r.Scope = scope(second) },
+		func(r *app.SignedRequest) { r.Proof.Client = first },
+		func(r *app.SignedRequest) { r.Origin = "https://other.example.test" },
+		func(r *app.SignedRequest) { r.Body = bytes.Replace(r.Body, []byte("2027-01"), []byte("2027-02"), 1) },
+		func(r *app.SignedRequest) {
+			r.Action = "overview/read"
+			r.Body = []byte(fmt.Sprintf(`{"cursor":%q}`, page.Cursor))
+		},
+		func(r *app.SignedRequest) {
+			r.Body = []byte(fmt.Sprintf(`{"month":"2027-01","cursor":%q}`, strings.Repeat("x", 2049)))
+		},
+	} {
+		modified := req
+		edit(&modified)
+		if _, err := read(modified); !errors.Is(err, orgapi.Malformed) {
+			t.Fatal("unbound cursor accepted")
+		}
+	}
+	if pages.calls != 2 {
+		t.Fatal("invalid cursor reached a read")
+	}
+}
+
+func TestFiscalMachineRefusals(t *testing.T) {
+	for _, test := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{app.ErrRate, 429, "RATE_LIMITED"}, {app.ErrQuota, 429, "QUOTA_EXCEEDED"},
+		{capability.ErrUnavailable, 503, "UNAVAILABLE"}, {capability.ErrEntitlementRequired, 403, "FORBIDDEN"},
+		{app.ErrMissing, 404, "NOT_FOUND"}, {app.ErrPeriodLocked, 409, "PERIOD_LOCKED"},
+		{errors.New("synthetic private detail"), 503, "UNAVAILABLE"},
+	} {
+		w := httptest.NewRecorder()
+		machineError(w, test.err)
+		if w.Code != test.status || strings.TrimSpace(w.Body.String()) != `{"code":"`+test.code+`"}` || (w.Header().Get("Retry-After") == "60") != (test.err == app.ErrRate) {
+			t.Fatalf("unbounded refusal for %s", test.code)
+		}
+	}
+}

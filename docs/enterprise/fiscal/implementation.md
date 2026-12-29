@@ -1,7 +1,8 @@
 # Agent guide for fiscal issuance
 
 **Sorriso beta implemented for internal records. Official issuance disabled.**
-Start with [workspace behavior](workspace.md), [Sorriso admission](sorriso-mt.md),
+Start with [workspace behavior](workspace.md), [signed integrations](clients.md),
+[Sorriso admission](sorriso-mt.md),
 [national NFS-e](nfse-integration.md), [state model validation](nfe-validation.md) and [MT reconciliation](nfe-integration.md). Read the [module rules and use cases](../modules/fiscal-issuance.md),
 [calendar](regulatory-calendar.md) and [official sources](official-sources.md)
 first. Start with the smallest unapproved decision. A documentation PR does

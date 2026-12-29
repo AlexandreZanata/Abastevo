@@ -1,5 +1,7 @@
 """The generated client view must retain the reviewed private boundary."""
 
+import base64
+import hashlib
 import json
 import unittest
 from copy import deepcopy
@@ -16,7 +18,8 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 8)
+        self.assertEqual(len(spec["paths"]), 11)
+        self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
         self.assertEqual(
@@ -31,6 +34,51 @@ class FiscalSpec(unittest.TestCase):
         self.assertIn("EnterprisePrivateError", spec["components"]["responses"])
         self.assertIn("EnterpriseFiscalReport", spec["components"]["schemas"])
         self.assertLess(len(json.dumps(spec)), 128 * 1024)
+
+    def test_client_management(self):
+        spec = project(self.source)
+        for action in ("list", "grant", "revoke"):
+            path = BASE + "clients/" + action
+            op = spec["paths"][path]["post"]
+            guard = op["x-abastevo-organization"]
+            self.assertEqual(
+                guard,
+                {
+                    "permission": "subs.plan.manage",
+                    "write": action != "list",
+                    "fresh": True,
+                    "company_only": True,
+                    "require_revision": False,
+                    "success": 200,
+                },
+            )
+            for field, invalid in (
+                ("permission", "fiscal.ledger.manage"),
+                ("write", action == "list"),
+                ("fresh", False),
+                ("company_only", False),
+                ("require_revision", True),
+            ):
+                source = {**self.source, "paths": dict(self.source["paths"])}
+                source["paths"][path] = deepcopy(self.source["paths"][path])
+                source["paths"][path]["post"]["x-abastevo-organization"][field] = (
+                    invalid
+                )
+                with self.assertRaises(ValueError):
+                    project(source)
+        schemas = spec["components"]["schemas"]
+        grant = schemas["EnterpriseFiscalClientGrant"]
+        self.assertTrue(grant["properties"]["public_key"]["writeOnly"])
+        public_key = grant["example"]["public_key"]
+        self.assertTrue(public_key.startswith("ed25519:"))
+        raw = base64.urlsafe_b64decode(public_key[8:] + "=")
+        self.assertEqual(len(raw), 32)
+        self.assertFalse(schemas["EnterpriseFiscalClientList"]["example"]["enabled"])
+        response = spec["paths"][BASE + "clients/list"]["post"]["responses"]["200"]
+        client = response["content"]["application/json"]["example"]["clients"][0]
+        self.assertEqual(client["fingerprint"], hashlib.sha256(raw).hexdigest())
+        self.assertEqual(client["client_id"], grant["example"]["operation_id"])
+        self.assertNotIn("public_key", schemas["EnterpriseFiscalClient"]["properties"])
 
     def test_cash_bindings_and_examples(self):
         spec = project(self.source)

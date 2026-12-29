@@ -111,8 +111,9 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	run(`INSERT INTO organizations(org_id,has_snapshot,display_name,time_zone,kind_tags,state,suspension_reason)
 		VALUES($1,true,'Synthetic','UTC','{OTHER}','PENDING_SETUP','')`, org)
 	run(`INSERT INTO org_employee_identities(org_id,id,state) VALUES($1,$2,'ACTIVE')`, org, member)
-	run(`INSERT INTO org_memberships(org_id,id,employee_id,access_model,state)
-		VALUES($1,$2,$2,'EXISTING_ACCOUNT','INVITED')`, org, member)
+	run(`INSERT INTO accounts(id,alias,status) VALUES ($1,'synthetic-fiscal-owner','active')`, member)
+	run(`INSERT INTO org_memberships(org_id,id,employee_id,access_model,state,account_id)
+		VALUES($1,$2,$2,'EXISTING_ACCOUNT','INVITED',$2)`, org, member)
 	for _, id := range []string{buy, sale, draft, checkout} {
 		run(`INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
 			VALUES($1,$2,$3,'fiscal.ledger','fiscal',$2,repeat('a',64))`, org, id, member)
@@ -129,6 +130,9 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	upgrade(billing, "fiscal_checkouts", "fiscal_stripe_events")
 	upgrade("000525_fiscal_access_indexes.sql", "fiscal_session_events", "org_fiscal_item_sequence", "org_fiscal_entry_day", "org_fiscal_draft_day")
 	upgrade("000526_fiscal_cash.sql", "org_fiscal_cash", "org_fiscal_cash_reference", "org_fiscal_cash_followup", "org_fiscal_cash_day", "org_fiscal_cash_recent", "org_fiscal_cash_month")
+	upgrade("000527_fiscal_clients.sql", "org_fiscal_clients", "org_fiscal_client_revocations", "org_fiscal_usage", "org_fiscal_requests", "org_fiscal_attempts")
+	assertTrue(`SELECT count(*)=5 FROM pg_class WHERE oid IN ('org_fiscal_attempts'::regclass,'org_fiscal_clients'::regclass,'org_fiscal_client_revocations'::regclass,
+		'org_fiscal_usage'::regclass,'org_fiscal_requests'::regclass) AND relrowsecurity AND relforcerowsecurity`)
 	assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='org_fiscal_cash'::regclass`)
 	assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='fiscal_checkouts'::regclass`)
 	assertTrue(`SELECT NOT EXISTS (SELECT FROM fiscal_checkouts)
@@ -156,7 +160,60 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
 		t.Fatalf("runtime grants: %v %v", ok, err)
 	}
+	run(`INSERT INTO org_role_assignments(org_id,id,membership_id,role,scope_type,scope_target,valid_from,assigned_by,reason)
+ VALUES ($1,$2,$2,'OWNER','ORG',$1,clock_timestamp(),$2,'synthetic')`, org, member)
 	run("SET ROLE " + quoted)
+	const insertClient = `INSERT INTO org_fiscal_clients(org_id,client_id,owner_id,assignment_id,account_id,public_key,scopes,created_at,expires_at)
+ VALUES ($1,$2,$3,$3,$3,decode(repeat('b',64),'hex'),$4,statement_timestamp(),statement_timestamp()+interval '90 days')`
+	const insertUsage = `INSERT INTO org_fiscal_usage(org_id,term_start,term_end,plan,used) VALUES ($1,10,20,'STARTER',$2)`
+	const reserve = `INSERT INTO org_fiscal_attempts(org_id,client_id,request_id) VALUES($1,$2,$3)`
+	const insertRequest = `INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,operation_id,charged) VALUES ($1,$2,$3,10,'entries/post',$3,true)`
+	const revokeClient = `INSERT INTO org_fiscal_client_revocations(org_id,client_id,operation_id) VALUES ($1,$2,$3)`
+	for _, wrong := range []string{"", other} {
+		scope(wrong)
+		_, err = conn.Exec(ctx, insertClient, org, buy, member, []string{"ledger.read"})
+		wantState(err, "42501")
+		_, err = conn.Exec(ctx, insertUsage, org, 1)
+		wantState(err, "42501")
+	}
+	scope(org)
+	_, err = conn.Exec(ctx, insertClient, org, buy, member, []string{"billing.manage"})
+	wantState(err, "23514")
+	run(insertClient, org, buy, member, []string{"ledger.write"})
+	_, err = conn.Exec(ctx, insertUsage, org, 25001)
+	wantState(err, "23514")
+	run(insertUsage, org, 0)
+	run("UPDATE org_fiscal_usage SET used=used+1")
+	for _, wrong := range []string{"", other} {
+		scope(wrong)
+		_, err = conn.Exec(ctx, reserve, org, buy, sale)
+		wantState(err, "42501")
+		_, err = conn.Exec(ctx, insertRequest, org, buy, sale)
+		wantState(err, "42501")
+		_, err = conn.Exec(ctx, revokeClient, org, buy, checkout)
+		wantState(err, "42501")
+	}
+	scope(org)
+	run("RESET ROLE")
+	run(`INSERT INTO org_fiscal_attempts(org_id,client_id,request_id,expires_at)
+ VALUES($1,$2,$3,statement_timestamp()-interval '5 seconds')`, org, buy, checkout)
+	run("SET ROLE " + quoted)
+	_, err = conn.Exec(ctx, "UPDATE org_fiscal_attempts SET expires_at=now()")
+	wantState(err, "42501")
+	if err := fiscal.New(conn).ExpireFiscalAttempts(ctx, org); err != nil {
+		t.Fatal(err)
+	}
+	assertTrue("SELECT NOT EXISTS(SELECT FROM org_fiscal_attempts)")
+	run(reserve, org, buy, sale)
+	run("UPDATE org_fiscal_attempts SET expires_at=now()")
+	run("DELETE FROM org_fiscal_attempts")
+	assertTrue("SELECT count(*)=1 FROM org_fiscal_attempts")
+	run(insertRequest, org, buy, sale)
+	_, err = conn.Exec(ctx, insertRequest, org, buy, sale)
+	wantState(err, "23505")
+	run(revokeClient, org, buy, checkout)
+	_, err = conn.Exec(ctx, revokeClient, org, buy, checkout)
+	wantState(err, "23505")
 	const insertSale = entry + `2,'SALE',2000,1000,1000,500,750,500,0,0)`
 	const insertDraft = `INSERT INTO org_fiscal_drafts(org_id,operation_id,actor_membership_id,sale_id,model,recorded_at,reporting_day,reporting_zone)
 		VALUES ($1,$2,$3,$4,'55','2026-02-01T03:31:00Z','2026-01-31','America/Cuiaba')`
@@ -233,6 +290,11 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	wantState(err, "23505")
 	scope(org)
 	for _, sql := range []string{
+		"TRUNCATE org_fiscal_attempts",
+		"UPDATE org_fiscal_clients SET scopes=ARRAY['cash.write']", "DELETE FROM org_fiscal_clients", "TRUNCATE org_fiscal_clients",
+		"UPDATE org_fiscal_client_revocations SET revoked_at=now()", "DELETE FROM org_fiscal_client_revocations", "TRUNCATE org_fiscal_client_revocations",
+		"UPDATE org_fiscal_requests SET charged=false", "DELETE FROM org_fiscal_requests", "TRUNCATE org_fiscal_requests",
+		"DELETE FROM org_fiscal_usage", "TRUNCATE org_fiscal_usage",
 		"UPDATE org_fiscal_cash SET amount_centavos=1", "DELETE FROM org_fiscal_cash", "TRUNCATE org_fiscal_cash",
 		"UPDATE org_fiscal_entries SET cost=0", "DELETE FROM org_fiscal_entries", "TRUNCATE org_fiscal_entries",
 		"UPDATE org_fiscal_drafts SET model='65'", "DELETE FROM org_fiscal_drafts", "TRUNCATE org_fiscal_drafts",
@@ -246,7 +308,9 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		AND (SELECT count(*) FROM fiscal_stripe_events WHERE NOT valid)=1
 		AND (SELECT count(*) FROM org_fiscal_entries)=2
 		AND (SELECT count(*) FROM org_fiscal_drafts WHERE sale_id=$1 AND model='55')=1`, sale)
-	const empty = `SELECT NOT EXISTS (SELECT FROM org_fiscal_cash) AND NOT EXISTS (SELECT FROM org_fiscal_entries)
+	const empty = `SELECT NOT EXISTS (SELECT FROM org_fiscal_attempts) AND NOT EXISTS (SELECT FROM org_fiscal_clients) AND NOT EXISTS (SELECT FROM org_fiscal_requests)
+ AND NOT EXISTS (SELECT FROM org_fiscal_client_revocations) AND NOT EXISTS (SELECT FROM org_fiscal_usage)
+ AND NOT EXISTS (SELECT FROM org_fiscal_cash) AND NOT EXISTS (SELECT FROM org_fiscal_entries)
 		AND NOT EXISTS (SELECT FROM org_fiscal_drafts) AND NOT EXISTS (SELECT FROM fiscal_checkouts)`
 	for _, wrong := range []string{"", other} {
 		scope(wrong)
@@ -256,6 +320,9 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	// FORCE also applies to a non-superuser owner. Change ownership only after
 	// checking the production privileges, on the disposable database.
 	run("RESET ROLE")
+	for _, name := range []string{"org_fiscal_attempts", "org_fiscal_clients", "org_fiscal_requests", "org_fiscal_client_revocations", "org_fiscal_usage"} {
+		run("ALTER TABLE " + pgx.Identifier{name}.Sanitize() + " OWNER TO " + quoted)
+	}
 	run("ALTER TABLE org_fiscal_cash OWNER TO " + quoted)
 	run("ALTER TABLE org_fiscal_entries OWNER TO " + quoted)
 	run("ALTER TABLE org_fiscal_drafts OWNER TO " + quoted)
@@ -264,6 +331,8 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	scope(other)
 	assertTrue(empty)
 	scope(org)
-	assertTrue(`SELECT (SELECT count(*) FROM org_fiscal_cash)=2 AND (SELECT count(*) FROM org_fiscal_entries)=2
+	assertTrue(`SELECT (SELECT count(*) FROM org_fiscal_attempts)=1 AND (SELECT count(*) FROM org_fiscal_clients)=1 AND (SELECT count(*) FROM org_fiscal_requests)=1
+ AND (SELECT count(*) FROM org_fiscal_client_revocations)=1 AND (SELECT used FROM org_fiscal_usage)=1
+ AND (SELECT count(*) FROM org_fiscal_cash)=2 AND (SELECT count(*) FROM org_fiscal_entries)=2
 		AND (SELECT count(*) FROM org_fiscal_drafts)=1 AND (SELECT count(*) FROM fiscal_checkouts)=1`)
 }

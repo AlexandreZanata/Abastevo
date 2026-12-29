@@ -40,12 +40,57 @@ func assertState(t *testing.T, at int64, want string, facts []Fact) {
 	if got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
+	state, from, until := ResolveTerm(at, issued, ref, plan, price, facts)
+	if state != want || state != Active && (from != 0 || until != 0) {
+		t.Fatalf("invalid term for %s: got %s [%d,%d)", want, state, from, until)
+	}
 	if !slices.Equal(original, facts) {
 		t.Fatal("changed caller's facts")
 	}
 	slices.Reverse(original)
 	if got := Resolve(at, issued, ref, plan, price, original); got != want {
 		t.Fatalf("reverse delivery got %q, want %q", got, want)
+	}
+}
+
+// API usage belongs to the verified Stripe subscription interval. Delivery
+// time, payment time and a fixed number of days are not billing boundaries.
+func TestResolveTermRequiresPaidHalfOpenSubscriptionInterval(t *testing.T) {
+	onTime := renewal()
+	for i := 4; i < len(onTime); i++ {
+		onTime[i].CreatedUnix = end
+	}
+	onTime[5].PaidUnix = end
+	nextEnd := end + 31*86400
+	conflict := onTime[4]
+	conflict.EventID, conflict.Status = "ambiguous-renewal", "past_due"
+	for _, tc := range []struct {
+		name        string
+		at          int64
+		facts       []Fact
+		state       string
+		from, until int64
+	}{
+		{"initial", now, initial(), Active, start, end},
+		{"last paid second", end - 1, initial(), Active, start, end},
+		{"expired without renewal", end, initial(), Review, 0, 0},
+		{"first renewal second", end, onTime, Active, end, nextEnd},
+		{"late renewal evidence", end + 100, renewal(), Active, end, nextEnd},
+		{"last renewal second", nextEnd - 1, onTime, Active, end, nextEnd},
+		{"expired renewal", nextEnd, onTime, Review, 0, 0},
+		{"incomplete renewal", end, onTime[:6], Review, 0, 0},
+		{"contradictory renewal", end, append(slices.Clone(onTime), conflict), Review, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reversed := slices.Clone(tc.facts)
+			slices.Reverse(reversed)
+			for _, facts := range [][]Fact{tc.facts, reversed} {
+				state, from, until := ResolveTerm(tc.at, issued, ref, plan, price, facts)
+				if state != tc.state || from != tc.from || until != tc.until || Resolve(tc.at, issued, ref, plan, price, facts) != state {
+					t.Fatalf("got %s [%d,%d), want %s [%d,%d)", state, from, until, tc.state, tc.from, tc.until)
+				}
+			}
+		})
 	}
 }
 

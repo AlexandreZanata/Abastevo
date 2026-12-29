@@ -3,7 +3,7 @@
 **Planning assumptions reviewed on 2026-12-28.** The Sorriso (MT) beta is
 test-only. Consider Starter at BRL 299.90
 per month only after [issuance approval](implementation.md), commercial
-review, metering and [Stripe validation](stripe-operations.md). At the
+review, document metering and [Stripe validation](stripe-operations.md). At the
 assumed full use, each Starter customer contributes BRL 129.50 toward
 overhead. The first 46 customers together still lose money. Actual bills,
 merchant terms, tax treatment and willingness to pay remain unverified.
@@ -11,9 +11,10 @@ merchant terms, tax treatment and willingness to pay remain unverified.
 ## What the customer would buy
 
 One organization, one issuing establishment (one CNPJ), one recurring BRL
-charge per paid month. The web module and its API would share a budget.
-These are sizing assumptions until the reviewed catalog and transactional
-meters enforce them. Business and Scale need separate load and price review.
+charge per paid month. The beta enforces [external API allowances](clients.md)
+per organization and verified test term. Browser operations use the private
+gateway budget. Issuer eligibility and fiscal document allowances remain
+proposals. All plans require measured load, reconciliation and price review.
 
 | Candidate | Gross BRL/month | Fiscal documents | External API calls |
 | --- | ---: | ---: | ---: |

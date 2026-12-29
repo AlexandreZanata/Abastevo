@@ -57,6 +57,7 @@ func runFiscalBilling(t *testing.T, cause string) {
 	}
 	cmd := map[string]any{"operation_id": onboardingID(t), "schema_version": 1, "plan": "STARTER"}
 	view("UNPAID")
+	x.call(t, x.owner, "/fiscal/clients/list", map[string]any{}, 200, "", "")
 	x.call(t, x.finance, checkout, cmd, 403, "FORBIDDEN", "subs.plan.manage")
 	activate := func() string {
 		return x.valid(t, "EnterpriseFiscalLink", x.call(t, x.owner, checkout, cmd, 200, "", ""))["url"].(string)
@@ -93,6 +94,16 @@ func runFiscalBilling(t *testing.T, cause string) {
 		// This event was created after 29 minutes, received after 31.
 		now -= 120
 	}
+	if cause == "renewal" {
+		// A late delivery into the final seconds of a 30-day fixture term.
+		// Keep the production database clock, reducer and signatures in use.
+		now -= 30*86400 - 15
+		beforeCheckout = "REVIEW" // The reservation window elapsed before signed checkout delivery.
+		tag, e := x.f.Admin.Exec(t.Context(), "UPDATE fiscal_checkouts SET created_at=to_timestamp($1::bigint) WHERE org_id=$2 AND operation_id=$3", now, x.scope.OrgID().String(), original["operation_id"])
+		if e != nil || tag.RowsAffected() != 1 {
+			t.Fatal("age first billing term", e)
+		}
+	}
 	end := now + 30*86400
 	meta := `{"app":"abastevo","abastevo_billing_scope":"fiscal"}`
 	deliverAttempt := func(id, kind, object string, pending, want int) {
@@ -119,13 +130,37 @@ func runFiscalBilling(t *testing.T, cause string) {
 	deliveries.Wait()
 	deliver("pay", "invoice_payment.paid", strings.ReplaceAll(payment, "pi_one", "pi_two"), 409)
 	deliver("pay", "invoice_payment.paid", strings.ReplaceAll(payment, "29990", "59990"), 409)
-	deliver("sub", "customer.subscription.created", fmt.Sprintf(`{"object":"subscription","id":"sub_one","customer":"cus_one","livemode":false,"currency":"brl","collection_method":"charge_automatically","status":"active","latest_invoice":"in_one","metadata":%s,"items":{"has_more":false,"data":[{"subscription":"sub_one","current_period_start":%d,"current_period_end":%d,"quantity":1,"price":{"id":"price_STARTER","unit_amount":29990,"currency":"brl","recurring":{"interval":"month","interval_count":1,"usage_type":"licensed"}}}]}}`, meta, now, end), 200)
+	subscription := func() string {
+		return fmt.Sprintf(`{"object":"subscription","id":"sub_one","customer":"cus_one","livemode":false,"currency":"brl","collection_method":"charge_automatically","status":"active","latest_invoice":"in_one","metadata":%s,"items":{"has_more":false,"data":[{"subscription":"sub_one","current_period_start":%d,"current_period_end":%d,"quantity":1,"price":{"id":"price_STARTER","unit_amount":29990,"currency":"brl","recurring":{"interval":"month","interval_count":1,"usage_type":"licensed"}}}]}}`, meta, now, end)
+	}
+	deliver("sub", "customer.subscription.created", subscription(), 200)
 	view(beforeCheckout)
 	checkoutBody := fmt.Sprintf(`{"object":"checkout.session","id":"cs_test_one","livemode":false,"status":"complete","mode":"subscription","payment_status":"paid","payment_method_types":["card"],"payment_link":"plink_STARTER","amount_total":29990,"currency":"brl","client_reference_id":%q,"subscription":"sub_one","invoice":"in_one","customer":"cus_one","metadata":%s}`, ref, meta)
 	deliver("checkout", "checkout.session.completed", checkoutBody, 200)
 	view("REVIEW")
-	deliver("invoice", "invoice.paid", fmt.Sprintf(`{"object":"invoice","id":"in_one","customer":"cus_one","livemode":false,"currency":"brl","amount_due":29990,"amount_paid":29990,"amount_remaining":0,"amount_paid_off_stripe":0,"status":"paid","status_transitions":{"paid_at":%d},"collection_method":"charge_automatically","billing_reason":"subscription_create","parent":{"type":"subscription_details","subscription_details":{"subscription":"sub_one","metadata":%s}},"lines":{"has_more":false,"data":[{"currency":"brl","quantity":1,"amount":29990,"pricing":{"type":"price_details","price_details":{"price":"price_STARTER"}},"parent":{"type":"subscription_item_details","subscription_item_details":{"subscription":"sub_one","proration":false}},"period":{"start":%d,"end":%d}}]}}`, now, meta, now, end), 200)
+	invoice := func() string {
+		return fmt.Sprintf(`{"object":"invoice","id":"in_one","customer":"cus_one","livemode":false,"currency":"brl","amount_due":29990,"amount_paid":29990,"amount_remaining":0,"amount_paid_off_stripe":0,"status":"paid","status_transitions":{"paid_at":%d},"collection_method":"charge_automatically","billing_reason":"subscription_create","parent":{"type":"subscription_details","subscription_details":{"subscription":"sub_one","metadata":%s}},"lines":{"has_more":false,"data":[{"currency":"brl","quantity":1,"amount":29990,"pricing":{"type":"price_details","price_details":{"price":"price_STARTER"}},"parent":{"type":"subscription_item_details","subscription_item_details":{"subscription":"sub_one","proration":false}},"period":{"start":%d,"end":%d}}]}}`, now, meta, now, end)
+	}
+	deliver("invoice", "invoice.paid", invoice(), 200)
 	view("ACTIVE")
+	if cause == "renewal" {
+		advance := func() {
+			// Wait for the actual half-open boundary on PostgreSQL, not an estimated delay.
+			if _, e := x.f.Admin.Exec(t.Context(), "SELECT pg_sleep(GREATEST(0,$1::bigint-extract(epoch FROM clock_timestamp())))", end); e != nil {
+				t.Fatal(e)
+			}
+			view("REVIEW")
+			now, end = end, end+30*86400
+			next := strings.NewReplacer("in_one", "in_two", "inpay_one", "inpay_two", "pi_one", "pi_two", "subscription_create", "subscription_cycle")
+			deliver("sub2", "customer.subscription.updated", next.Replace(subscription()), 200)
+			deliver("invoice2", "invoice.paid", next.Replace(invoice()), 200)
+			view("REVIEW")
+			deliver("pay2", "invoice_payment.paid", next.Replace(payment), 200)
+			view("ACTIVE")
+		}
+		x.testRenewal(t, advance)
+		return
+	}
 	sale := map[string]any{"operation_id": onboardingID(t), "schema_version": 1, "kind": "SERVICE", "amount_centavos": 2300}
 	x.call(t, x.owner, post, sale, 200, "", "")
 	d := map[string]any{"operation_id": onboardingID(t), "schema_version": 1, "sale_id": sale["operation_id"], "model": "55"}
@@ -134,6 +169,10 @@ func runFiscalBilling(t *testing.T, cause string) {
 	x.call(t, x.owner, "/fiscal/drafts/create", d, 200, "", "")
 	settle := map[string]any{"operation_id": onboardingID(t), "schema_version": 1, "kind": "SETTLE", "amount_centavos": 300, "entry_id": sale["operation_id"], "revision": 1, "reference": "SYNTHETIC-BILLING", "method": "CASH"}
 	x.call(t, x.finance, fiscalCashRecord, settle, 200, "", "")
+	var afterRefund func()
+	if cause == "machine" {
+		afterRefund = x.testMachine(t)
+	}
 	if cause == "duplicate_session" {
 		other := strings.NewReplacer(ref, "fiscal_"+strings.Repeat("b", 64), "sub_one", "sub_other", "in_one", "in_other", "cus_one", "cus_other").Replace(checkoutBody)
 		deliver("other", "checkout.session.completed", other, 200)
@@ -141,6 +180,9 @@ func runFiscalBilling(t *testing.T, cause string) {
 		deliver("refund", "charge.refunded", `{"object":"charge","id":"ch_one","livemode":false,"payment_intent":"pi_one","currency":"brl","amount":29990,"amount_refunded":500}`, 200)
 	}
 	view("REVIEW")
+	if afterRefund != nil {
+		afterRefund()
+	}
 	if x.call(t, x.finance, fiscalCashRecord, settle, 200, "", "")["replayed"] != true {
 		t.Fatal("lost pre-suspension cash receipt")
 	}

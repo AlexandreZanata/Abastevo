@@ -97,11 +97,13 @@ type Draft struct {
 	At time.Time `json:"recorded_at"`
 }
 type Status struct {
-	State    string `json:"state"`
-	Plan     string `json:"plan"`
-	Sales    bool   `json:"sales"`
-	Portal   string `json:"portal_url"`
-	CanWrite bool   `json:"can_write"`
+	TermStart int64  `json:"-"`
+	TermEnd   int64  `json:"-"`
+	State     string `json:"state"`
+	Plan      string `json:"plan"`
+	Sales     bool   `json:"sales"`
+	Portal    string `json:"portal_url"`
+	CanWrite  bool   `json:"can_write"`
 }
 type Overview struct {
 	Next    Position `json:"-"`
@@ -118,14 +120,19 @@ type Principal struct {
 	Member string
 }
 type Workspace interface {
+	ClientWorkspace
+	Operations
+	Checkout(context.Context, Principal, string, string) (string, error)
+}
+type Operations interface {
 	CashWorkspace
 	Read(context.Context, Principal, Position) (Overview, error)
 	Report(context.Context, Principal, string) (Report, error)
 	Post(context.Context, Principal, string, Input) (bool, error)
 	PrepareDraft(context.Context, Principal, string, Prepare) (bool, error)
-	Checkout(context.Context, Principal, string, string) (string, error)
 }
 type Authority interface {
+	ClientAuthority
 	CheckFiscalTx(context.Context, pgx.Tx, Principal, access.Policy) error
 }
 type Audit interface {

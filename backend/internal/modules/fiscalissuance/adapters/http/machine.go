@@ -1,0 +1,248 @@
+package http
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/client"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
+	"github.com/go-chi/chi/v5"
+)
+
+// RegisterMachine deliberately bypasses cookie authentication. Each route
+// requires a separate proof, even when the caller has a company session.
+func RegisterMachine(r chi.Router, service app.ClientWorkspace, g orgapi.Gateway) error {
+	if service == nil || !g.Enabled || !strings.HasPrefix(g.Origin, "https://") || len(g.CursorSecret) < 32 {
+		return app.ErrUnavailable
+	}
+	for _, action := range []string{"overview/read", "report/read", "entries/post", "drafts/create", "cash/read", "cash/history", "cash/record"} {
+		r.Post("/v1/fiscal/organizations/{org_id}/"+action, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "private, no-store")
+			w.Header().Set("Content-Type", "application/json")
+			req, err := parseMachine(r, g.Origin, action)
+			if err != nil {
+				machineError(w, err)
+				return
+			}
+			result, err := service.Execute(r.Context(), req, func(ctx context.Context, ops app.Operations, p app.Principal) ([]byte, error) {
+				value, e := invoke(ctx, ops, p, req, g.CursorSecret)
+				if e != nil {
+					return nil, e
+				}
+				return json.Marshal(value)
+			})
+			if err != nil {
+				machineError(w, err)
+				return
+			}
+			w.Header().Set("X-Fiscal-Limit", strconv.FormatInt(result.Usage.Limit, 10))
+			w.Header().Set("X-Fiscal-Used", strconv.FormatInt(result.Usage.Used, 10))
+			w.Header().Set("X-Fiscal-Term-End", strconv.FormatInt(result.Usage.TermEnd, 10))
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(result.JSON)
+		})
+	}
+	return nil
+}
+
+func parseMachine(r *http.Request, origin, action string) (app.SignedRequest, error) {
+	req := app.SignedRequest{Origin: origin, Action: action}
+	org, err := kernel.ParseOrgID(chi.URLParam(r, "org_id"))
+	if err != nil {
+		return req, orgapi.Malformed
+	}
+	req.Scope, err = kernel.NewOrgScope(org)
+	if err != nil || r.URL.Path != req.Path() || r.URL.RawPath != "" || r.URL.RawQuery != "" || r.URL.ForceQuery || r.URL.Fragment != "" || "https://"+r.Host != origin {
+		return req, orgapi.Malformed
+	}
+	for _, name := range []string{"Cookie", "Origin", "Content-Encoding", "X-HTTP-Method-Override"} {
+		if len(r.Header.Values(name)) != 0 {
+			return req, orgapi.Malformed
+		}
+	}
+	if len(r.Header.Values("Content-Type")) != 1 || r.Header.Get("Content-Type") != "application/json" {
+		return req, orgapi.Malformed
+	}
+	proof, ok := client.Parse(r.Header.Get("Authorization"))
+	if !ok || len(r.Header.Values("Authorization")) != 1 {
+		return req, app.ErrUnauthorized
+	}
+	req.Proof = proof
+	req.Body, err = httpapi.ReadBody(r, client.MaxBody)
+	if err != nil || !utf8.Valid(req.Body) || !json.Valid(req.Body) {
+		return req, orgapi.Malformed
+	}
+	return req, nil
+}
+
+func machineError(w http.ResponseWriter, err error) {
+	status, code := 503, "UNAVAILABLE"
+	switch {
+	case errors.Is(err, app.ErrUnauthorized):
+		status, code = 401, "UNAUTHORIZED"
+	case errors.Is(err, app.ErrForbidden):
+		status, code = 403, "FORBIDDEN"
+	case errors.Is(err, app.ErrQuota):
+		status, code = 429, "QUOTA_EXCEEDED"
+	case errors.Is(err, app.ErrRate):
+		status, code = 429, "RATE_LIMITED"
+		w.Header().Set("Retry-After", "60")
+	default:
+		e := mapped(err, "")
+		switch e {
+		case orgapi.Malformed:
+			status, code = 400, e.Error()
+		case orgapi.NotFound:
+			status, code = 404, e.Error()
+		case orgapi.Conflict, orgapi.OperationReused, orgapi.PeriodLocked:
+			status, code = 409, e.Error()
+		case orgapi.ValidationFailed:
+			status, code = 422, e.Error()
+		case orgapi.EntitlementRequired, orgapi.OrgArchived, orgapi.OrgSuspended, orgapi.OrgSetupIncomplete:
+			status, code = 403, "FORBIDDEN"
+		}
+	}
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"code": code})
+}
+
+type machineCursor struct {
+	secret []byte
+	hash   string
+}
+
+func (c machineCursor) open(token string, dst any) error {
+	if token == "" {
+		return nil
+	}
+	if len(token) > 2048 {
+		return orgapi.Malformed
+	}
+	raw, err := httpapi.Open(c.secret, token, c.hash, time.Now())
+	if err != nil || json.Unmarshal([]byte(raw), dst) != nil {
+		return orgapi.Malformed
+	}
+	return nil
+}
+func (c machineCursor) seal(more bool, next any) (string, error) {
+	if !more {
+		return "", nil
+	}
+	raw, err := json.Marshal(next)
+	if err != nil {
+		return "", app.ErrUnavailable
+	}
+	return httpapi.Seal(c.secret, c.hash, string(raw), time.Now()), nil
+}
+
+func invoke(ctx context.Context, ops app.Operations, p app.Principal, req app.SignedRequest, secret []byte) (any, error) {
+	raw := req.Body
+	cursor := func(filter string) machineCursor {
+		return machineCursor{secret, httpapi.FilterHash("fiscal.machine.v1", req.Origin, req.Path(), req.Proof.Client, filter)}
+	}
+	valid := func(cmd orgapi.Command) bool {
+		return cmd.SchemaVersion == 1 && audit.ValidID(cmd.OperationID) && cmd.Session == (orgapi.Session{})
+	}
+	switch req.Action {
+	case "overview/read":
+		var in overview
+		var pos app.Position
+		c := cursor("")
+		if httpapi.DecodeJSON(raw, &in) != nil || checkFields(raw, true) != nil || c.open(in.Cursor, &pos) != nil {
+			return nil, orgapi.Malformed
+		}
+		v, err := ops.Read(ctx, p, pos)
+		if err != nil {
+			return nil, err
+		}
+		token, err := c.seal(v.More, v.Next)
+		return map[string]any{"items": v.Items, "entries": v.Entries, "drafts": v.Drafts, "more": v.More, "next_cursor": token}, err
+	case "report/read":
+		var in report
+		if httpapi.DecodeJSON(raw, &in) != nil || checkFields(raw, false, "month") != nil {
+			return nil, orgapi.Malformed
+		}
+		return ops.Report(ctx, p, in.Month)
+	case "entries/post":
+		var in posting
+		if httpapi.DecodeJSON(raw, &in) != nil || !valid(in.Command) || in.Revision != nil || !machinePostingFields(raw) {
+			return nil, orgapi.Malformed
+		}
+		replay, err := ops.Post(ctx, p, in.OperationID, in.Input)
+		return receipt{in.OperationID, replay}, err
+	case "drafts/create":
+		var in draft
+		if httpapi.DecodeJSON(raw, &in) != nil || !valid(in.Command) || checkFields(raw, false, "schema_version", "operation_id", "sale_id", "model") != nil {
+			return nil, orgapi.Malformed
+		}
+		replay, err := ops.PrepareDraft(ctx, p, in.OperationID, in.Prepare)
+		return receipt{in.OperationID, replay}, err
+	case "cash/record":
+		var in cashRecord
+		if httpapi.DecodeJSON(raw, &in) != nil || !valid(in.Command) || in.Revision == nil {
+			return nil, orgapi.Malformed
+		}
+		replay, err := ops.RecordCash(ctx, p, in.OperationID, *in.Revision, in.CashInput)
+		return receipt{in.OperationID, replay}, err
+	case "cash/read":
+		var in cashOverview
+		var pos app.CashPosition
+		if httpapi.DecodeJSON(raw, &in) != nil {
+			return nil, orgapi.Malformed
+		}
+		c := cursor(in.Month)
+		if c.open(in.Cursor, &pos) != nil {
+			return nil, orgapi.Malformed
+		}
+		v, err := ops.CashRead(ctx, p, in.Month, pos)
+		if err != nil {
+			return nil, err
+		}
+		v.Cursor, err = c.seal(v.More, v.Next)
+		return v, err
+	case "cash/history":
+		var in cashHistory
+		var pos app.CashPosition
+		if httpapi.DecodeJSON(raw, &in) != nil {
+			return nil, orgapi.Malformed
+		}
+		c := cursor(in.EntryID)
+		if c.open(in.Cursor, &pos) != nil {
+			return nil, orgapi.Malformed
+		}
+		v, err := ops.CashHistory(ctx, p, in.EntryID, pos)
+		if err != nil {
+			return nil, err
+		}
+		v.Cursor, err = c.seal(v.More, v.Next)
+		return v, err
+	}
+	return nil, app.ErrForbidden
+}
+
+// posting also serves the web gateway. Do not let its session fields,
+// even empty ones, enter the signed command vocabulary.
+func machinePostingFields(raw []byte) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return false
+	}
+	for key := range fields {
+		switch key {
+		case "schema_version", "operation_id", "kind", "sku", "unit", "quantity_milli", "amount_centavos", "original_id", "expected_revision":
+		default:
+			return false
+		}
+	}
+	return true
+}

@@ -290,6 +290,11 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	}
 	router.Use(defense.middleware)
 	router.Use(clientAllowances(cfg.PublicReadsPerSecond, clientIP, refused("client"), nil)...)
+	// Keep the private machine budget active in isolated testing, including
+	// deployments with anonymous read budgets switched off.
+	if cfg.PublicReadsPerSecond <= 0 && cfg.Fiscal.Mode == "test" {
+		router.Use(fiscalAllowance(clientIP, refused("client"), nil))
+	}
 	router.Use(loadshed.New(readRooms, readRoomWait, readRoom, refused("busy")).Middleware)
 	// Innermost, so that it names the slow routes and not those that queued
 	// behind them.

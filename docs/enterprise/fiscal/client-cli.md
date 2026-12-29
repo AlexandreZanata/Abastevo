@@ -1,0 +1,132 @@
+# Fiscal API command-line client
+
+Use [fiscal-client](../../../backend/cmd/fiscal-client/) to sign one
+[beta integration request](clients.md#machine-api) at a time. The client
+requires a registered grant, an active organization, the original owner's
+current mandate and an eligible paid test term. It cannot grant permissions,
+take payment or issue a legal tax document. Use synthetic records in an
+approved test organization.
+
+## 1. Create a local key
+
+On a Unix system with the repository's Go toolchain, start at the repository
+root. Keep the private directory on encrypted storage outside Git. This
+example uses a new directory for every integration and key rotation.
+
+```sh
+cd backend
+umask 077
+client_dir=$(mktemp -d "$HOME/.abastevo-fiscal.XXXXXXXX") || exit 1
+go build -o "$client_dir/fiscal-client" ./cmd/fiscal-client || exit 1
+cli="$client_dir/fiscal-client"
+key="$client_dir/private.der"
+"$cli" keygen "$key" > "$client_dir/public.txt" || exit 1
+```
+
+Keep the directory path for later use. The new file is unencrypted
+PKCS#8 DER with mode `0600`. Creation is exclusive. The client refuses
+an existing destination and reads only regular private files with that
+mode, rejecting symlinks. Protect the parent directory against replacement
+or access by other users. Store no key bytes in arguments, environment
+variables, logs, prompts or source files.
+
+Only the public line `ed25519:` followed by unpadded base64url belongs in
+the [owner's grant](clients.md#private-owner-interface). Omit the line
+ending. Have the owner grant only the scopes needed for this integration
+for 1–90 days. The grant operation UUID becomes the client ID. Keep a
+separate key for every integration. Rotate by granting a new public key,
+verifying a permitted operation and revoking the old grant. Revoke exposed
+keys immediately.
+
+## 2. Send a request
+
+Set `FISCAL_ORIGIN` to the exact trusted service origin supplied by the
+deployment operator. Use HTTPS, a lowercase DNS name or canonical IP
+address, and the configured port if present. Omit the trailing slash.
+The client rejects paths, escapes, credentials, fragments and queries.
+Origin validation checks syntax and the TLS certificate. An operator must
+still select the intended service before sending private data. Never
+derive the destination from a request body or an untrusted integration.
+
+Set `ORG_ID` and `CLIENT_ID` to canonical lowercase UUIDs. The executable
+receives these identifiers as arguments, visible to local process monitors.
+Run under a dedicated account. Keep shell tracing off and direct stdout to
+a private consumer or a new private file. For a grant with `ledger.read`,
+run the following in the same shell.
+
+```sh
+printf '%s' '{"month":"2027-01"}' > "$client_dir/request.json"
+"$cli" call "$key" "$FISCAL_ORIGIN" "$ORG_ID" "$CLIENT_ID" report/read \
+  < "$client_dir/request.json" > "$client_dir/report.json"
+```
+
+The operation is the final argument. Send one UTF-8 JSON object on stdin
+with at most 8192 bytes including whitespace. Use the request shapes from
+the [workspace](workspace.md) and [cash ledger](cash.md). The server
+validates the business fields.
+
+| Operation | Required scope | Input |
+|---|---|---|
+| `overview/read` | `ledger.read` | `{}` or a cursor from this client. The result omits billing. |
+| `report/read` | `ledger.read` | `{"month":"2027-01"}` |
+| `entries/post` | `ledger.write` | One stock, sale, expense or correction command with its own operation ID. |
+| `drafts/create` | `ledger.write` | One draft command for an existing sale or service. No fiscal validity. |
+| `cash/read` | `cash.read` | Month and optional cursor from this client. |
+| `cash/history` | `cash.read` | Entry ID and optional cursor from this client. |
+| `cash/record` | `cash.write` | One settlement, refund, match or reversal with the observed revision. |
+
+The client signs the exact bytes, including any final newline. It creates
+a fresh UUIDv4 and Unix timestamp per attempt. Keep the host clock within
+60 seconds of the service. It uses system certificate trust, TLS 1.2 or
+later, a 20-second timeout, no ambient proxy, cookies, redirect following,
+compression or automatic business retries.
+
+## 3. Interpret the result
+
+- Exit zero means the client received HTTP 200, validated a JSON object
+  up to 4 MiB and checked the decimal usage headers for consistency. Only
+  the response body is written to stdout. The owner can see the shared
+  paid-term allowance via `clients/list`.
+- On failure the client exits nonzero and writes a bounded local message
+  or a [documented HTTP status and code](clients.md#machine-api) to
+  stderr. Treat any partial output as unusable. Quota is shared across
+  clients. `QUOTA_EXCEEDED` requires a new eligible term or account review.
+- A timeout, malformed response or output error can follow a committed
+  write. Check the current record. If retrying, run `call` again with the
+  **same file bytes and operation ID**. The new request proof prevents
+  transport replay. The original operation ID identifies the business
+  retry. On `OPERATION_ID_REUSED`, reconcile the original command before
+  doing anything else.
+
+## Operational limits
+
+When the Fiscal test service is enabled, each API process admits
+**10 Fiscal attempts per second with a burst of 100** per IPv4 address
+or IPv6 /64. One token returns every 100 ms. All seven POST operations
+share this budget across clients and organizations on that network.
+The separate Data API, browser sessions and Stripe webhook do not spend
+it. Disabling the anonymous read budget does not disable the private
+Fiscal budget. Verify trusted proxy ranges before a pilot.
+
+The process uses the direct peer unless it belongs to
+`ANPFUEL_TRUSTED_PROXIES`, in which case the trusted proxy's observed
+address is used. A failure to resolve an address stops the request with
+503. The bounded in-memory allowance is approximate and resets on restart.
+Even unsigned, invalid and repeated attempts spend network capacity before
+a database lookup. A refusal returns 429 `RATE_LIMITED` with
+`Retry-After` in seconds. This CLI prints only the error code and status.
+When using the CLI, back off for at least a minute before retrying that
+code, which also covers the [separate replay limit](clients.md#machine-api).
+Network refusals consume no paid units.
+
+Private transport logs use server-generated correlation and the route
+template. Do not use `X-Request-ID` as the signed request ID or business
+operation ID. The CLI generates the former and reads the latter from the
+unchanged command body.
+
+## Local verification
+
+From `backend/` run `go test -race -count=1 ./cmd/fiscal-client`. Tests
+generate ephemeral keys and use loopback HTTPS. They verify all seven
+signatures with both the standard library and the server's protocol
+implementation. No Stripe account, real key or remote API is required.

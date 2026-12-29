@@ -4,8 +4,9 @@
 
 ## Fiscal beta and proposed issuance boundary (CX-13)
 
-The [workspace contract](fiscal/workspace.md), [cash contract](fiscal/cash.md)
-and [sandbox controls](fiscal/stripe-operations.md) own B-BR-FIS-002 through 016
+The [workspace contract](fiscal/workspace.md), [cash contract](fiscal/cash.md),
+[sandbox controls](fiscal/stripe-operations.md) and
+[integration clients](fiscal/clients.md) own B-BR-FIS-002 through 019
 and the associated use cases. These rules authorize the management beta.
 [Ledger](fiscal/ledger.md), [panel](fiscal/panel.md) and [sandbox billing](fiscal/stripe-operations.md)
 remain distinct from legal issuance.

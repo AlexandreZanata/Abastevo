@@ -1,5 +1,5 @@
 -- GENERATED with infra/db/runtime-role.sql by backend/internal/platform/runtimegrants; do not edit by hand.
--- Schema version: 000526.
+-- Schema version: 000527.
 GRANT USAGE ON SCHEMA public TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_addresses TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_binding_audit TO :"runtime_role";
@@ -305,9 +305,14 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.org_finance_periods TO :"runtime_ro
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_finding_runs TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_finding_settings TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_findings TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.org_fiscal_attempts TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fiscal_cash TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fiscal_client_revocations TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fiscal_clients TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fiscal_drafts TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fiscal_entries TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fiscal_requests TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_fiscal_usage TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_fleet_components TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fuel_authorization_events TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_fuel_authorizations TO :"runtime_role";

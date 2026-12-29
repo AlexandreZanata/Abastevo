@@ -907,6 +907,9 @@
    "representative_route": "POST /v1/orgs/{org_id}/subscriptions/vehicles/select",
    "routes": [
     "POST /v1/orgs/{org_id}/fiscal/checkout/start",
+    "POST /v1/orgs/{org_id}/fiscal/clients/grant",
+    "POST /v1/orgs/{org_id}/fiscal/clients/list",
+    "POST /v1/orgs/{org_id}/fiscal/clients/revoke",
     "POST /v1/orgs/{org_id}/subscriptions/vehicles/select"
    ],
    "reason": ""

@@ -22221,6 +22221,202 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/clients/list:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalClientList
+      summary: List Fiscal integration clients and the shared term allowance
+      description: >-
+        The direct owner can inspect unexpired, unrevoked grants with fresh company proof even after billing ends.
+        The list exposes only fingerprints. A change of owner invalidates the previous mandate.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: subs.plan.manage
+        write: false
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Send an empty object with the current owner session.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalClientListRequest'
+            example: {}
+      responses:
+        '200':
+          description: List Fiscal integration clients and the shared term allowance.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalClientList'
+              example:
+                enabled: true
+                plan: STARTER
+                term_start: 1798761600
+                term_end: 1801440000
+                limit: 25000
+                used: 13
+                clients:
+                - client_id: 7b0e2a54-0000-4000-8000-000000002321
+                  fingerprint: 394783d9ce5fc4d17c7f1f1167101f06043ecac276b1cbaafecc5228f1adfffc
+                  scopes: [ledger.read, cash.read]
+                  created_at: '2027-01-01T00:00:00Z'
+                  expires_at: '2027-01-31T00:00:00Z'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/clients/grant:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalClientGrant
+      summary: Register a scoped Fiscal integration client
+      description: >-
+        The direct owner must provide fresh company proof and hold active Fiscal beta access. Generate a separate
+        Ed25519 key pair locally for each integration. Send only its public key. A company may hold 20 live grants.
+        Use the operation ID as the client ID. Retry with an identical body.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: subs.plan.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Grant only the required scopes for one to 90 days.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalClientGrant'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002321
+              public_key: 'ed25519:l437lfKiydvZ07K5a4ua-4Pz01AQEwgzdt3k8O3QhhA'
+              scopes: [ledger.read, cash.read]
+              days: 30
+      responses:
+        '200':
+          description: Register a scoped Fiscal integration client.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalReceipt'
+              example:
+                operation_id: 7b0e2a54-0000-4000-8000-000000002321
+                replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/clients/revoke:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalClientRevoke
+      summary: Permanently revoke a Fiscal integration client
+      description: >-
+        The direct owner can withdraw a grant with fresh company proof even after billing ends.
+        To rotate keys, first register and test a different key. Retry revocation with an identical body.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: subs.plan.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Identify the grant to revoke and use a distinct operation ID for the revocation.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalClientRevoke'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002322
+              client_id: 7b0e2a54-0000-4000-8000-000000002321
+      responses:
+        '200':
+          description: Permanently revoke a Fiscal integration client.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalReceipt'
+              example:
+                operation_id: 7b0e2a54-0000-4000-8000-000000002322
+                replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fiscal/checkout/start:
     post:
       tags:
@@ -68794,6 +68990,112 @@ components:
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         model: {type: string, enum: ['55', '65', NFSE]}
+    EnterpriseFiscalClientListRequest:
+      type: object
+      description: Read the current owner's grants and allowance without client filters.
+      additionalProperties: false
+      properties: {}
+    EnterpriseFiscalClientScopes:
+      type: array
+      description: Each scope is independent. Grant only what this integration needs.
+      uniqueItems: true
+      minItems: 1
+      maxItems: 4
+      items: {type: string, enum: [ledger.read, ledger.write, cash.read, cash.write]}
+    EnterpriseFiscalClient:
+      type: object
+      description: Unrevoked grant within its lifetime. The server rechecks the owner's mandate on each call.
+      additionalProperties: false
+      required: [client_id, fingerprint, scopes, created_at, expires_at]
+      properties:
+        client_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        fingerprint:
+          description: Lowercase hexadecimal SHA-256 digest of the 32 public key bytes.
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        scopes: {$ref: '#/components/schemas/EnterpriseFiscalClientScopes'}
+        created_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time}
+    EnterpriseFiscalClientList:
+      type: object
+      example: {enabled: false, plan: '', term_start: 0, term_end: 0, limit: 0, used: 0, clients: []}
+      description: >-
+        The current paid test term uses Unix seconds. Successful machine calls share the company allowance.
+        Failed calls and identical command replays cost no units. Disabled terms have an empty plan and zero counters.
+      additionalProperties: false
+      required: [enabled, plan, term_start, term_end, limit, used, clients]
+      properties:
+        enabled: {type: boolean}
+        plan: {type: string, enum: ['', STARTER, BUSINESS, SCALE]}
+        term_start: {type: integer, format: int64, minimum: 0}
+        term_end: {type: integer, format: int64, minimum: 0}
+        limit: {type: integer, enum: [0, 25000, 150000, 1000000]}
+        used: {type: integer, minimum: 0, maximum: 1000000}
+        clients:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/EnterpriseFiscalClient'}
+      oneOf:
+      - properties:
+          enabled: {type: boolean, enum: [false]}
+          plan: {type: string, enum: ['']}
+          term_start: {type: integer, enum: [0]}
+          term_end: {type: integer, enum: [0]}
+          limit: {type: integer, enum: [0]}
+          used: {type: integer, enum: [0]}
+      - properties:
+          enabled: {type: boolean, enum: [true]}
+          term_start: {type: integer, minimum: 1}
+          term_end: {type: integer, minimum: 1}
+        oneOf:
+        - properties:
+            plan: {type: string, enum: [STARTER]}
+            limit: {type: integer, enum: [25000]}
+            used: {type: integer, maximum: 25000}
+        - properties:
+            plan: {type: string, enum: [BUSINESS]}
+            limit: {type: integer, enum: [150000]}
+            used: {type: integer, maximum: 150000}
+        - properties:
+            plan: {type: string, enum: [SCALE]}
+            limit: {type: integer, enum: [1000000]}
+            used: {type: integer, maximum: 1000000}
+    EnterpriseFiscalClientGrant:
+      type: object
+      example:
+        schema_version: 1
+        operation_id: 7b0e2a54-0000-4000-8000-000000002321
+        public_key: 'ed25519:l437lfKiydvZ07K5a4ua-4Pz01AQEwgzdt3k8O3QhhA'
+        scopes: [ledger.read, cash.read]
+        days: 30
+      description: Register an independently generated public key. The client ID equals the grant operation ID.
+      additionalProperties: false
+      required: [schema_version, operation_id, public_key, scopes, days]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        public_key:
+          type: string
+          writeOnly: true
+          description: Canonical unpadded base64url encoding of the 32 public bytes with the ed25519 prefix.
+          pattern: '^ed25519:[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
+          not:
+            type: string
+            enum:
+            - 'ed25519:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+            - 'ed25519:AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+        scopes: {$ref: '#/components/schemas/EnterpriseFiscalClientScopes'}
+        days: {type: integer, minimum: 1, maximum: 90}
+    EnterpriseFiscalClientRevoke:
+      type: object
+      example: {schema_version: 1, operation_id: 7b0e2a54-0000-4000-8000-000000002322, client_id: 7b0e2a54-0000-4000-8000-000000002321}
+      description: Revoke the identified grant permanently. Use a new operation ID for the revocation.
+      additionalProperties: false
+      required: [schema_version, operation_id, client_id]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        client_id: {$ref: '#/components/schemas/EnterpriseUUID'}
     EnterpriseFiscalCheckout:
       description: Request a test checkout as the verified owner. Amount and currency come from the server.
       type: object

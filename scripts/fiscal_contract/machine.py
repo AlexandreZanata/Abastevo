@@ -1,0 +1,263 @@
+"""Export the standalone signed Fiscal beta OpenAPI document to stdout."""
+
+import json
+import sys
+from copy import deepcopy
+
+import export
+
+BASE = "/v1/fiscal/organizations/{org_id}/"
+OPERATIONS = {
+    # Required grant, request schema, response schema in the source contract.
+    "overview/read": ("ledger.read", "OverviewRequest", "Overview"),
+    "report/read": ("ledger.read", "ReportRequest", "Report"),
+    "entries/post": ("ledger.write", "Post", "Receipt"),
+    "drafts/create": ("ledger.write", "Prepare", "Receipt"),
+    "cash/read": ("cash.read", "CashOverviewRequest", "CashOverview"),
+    "cash/history": ("cash.read", "CashHistoryRequest", "CashHistory"),
+    "cash/record": ("cash.write", "CashRecord", "Receipt"),
+}
+# Refuse new transitive dependencies until their exposure has been reviewed.
+SHARED = {
+    "Amount",
+    "CashAmount",
+    "CashDirection",
+    "CashEvent",
+    "CashItem",
+    "CashMethod",
+    "CashRevision",
+    "CashTotal",
+    "Draft",
+    "Entry",
+    "Item",
+    "Month",
+}
+ERRORS = {
+    "400": ["MALFORMED"],
+    "401": ["UNAUTHORIZED"],
+    "403": ["FORBIDDEN"],
+    "404": ["NOT_FOUND"],
+    "409": ["CONFLICT", "OPERATION_ID_REUSED", "PERIOD_LOCKED"],
+    "422": ["VALIDATION_FAILED"],
+    "429": ["RATE_LIMITED", "QUOTA_EXCEEDED"],
+    "503": ["UNAVAILABLE"],
+}
+METERS = {
+    "Limit": "Company call allowance for this paid term.",
+    "Used": "Company calls consumed through this result.",
+    "Term-End": "End of the paid term in Unix seconds.",
+}
+
+PROOF = """Send exactly one Authorization header with the complete value
+`Fiscal-Ed25519 CLIENT_ID.UNIX_SECONDS.REQUEST_ID.SIGNATURE`. Generate a new
+proof for each request. Use the registered client ID and a fresh request ID,
+both canonical lowercase UUIDs. Use positive decimal Unix seconds without
+leading zeroes and stay within 60 seconds of the database clock.
+
+SIGNATURE is the unpadded base64url encoding of an Ed25519 signature over
+the following bytes. Separate lines with a single LF. The origin includes
+https:// with no trailing slash. Use the exact absolute path starting with
+/ without escapes or a query. Sign and send the identical JSON bytes with
+no appended newline.
+
+```text
+abastevo-fiscal-v1
+CLIENT_ID
+UNIX_SECONDS
+REQUEST_ID
+POST
+HTTPS_ORIGIN
+EXACT_PATH
+EXACT_JSON_BYTES
+```"""
+
+USAGE = """Server-to-server Fiscal beta for synthetic operations. Drafts have
+no legal effect. Use a current owner grant and active test subscription.
+Send HTTPS POST with exactly one Content-Type header set to application/json
+and at most 8192 UTF-8 body bytes. Disable redirects. Omit cookies, browser
+Origin, content encoding and X-HTTP-Method-Override.
+
+Each accepted page or command counts once against the company's shared term
+allowance. Failed calls and identical command replays consume no units.
+Keep cursors private to the same client and scope. After a failure, sign
+again with a new request ID. When retrying an uncertain write, preserve the
+operation ID and the complete original body. The server limits uncharged
+command replays to 120 per client in a rolling minute."""
+
+
+def meter_headers():
+    return {
+        "Fiscal" + name.replace("-", ""): {
+            "description": description,
+            "required": True,
+            "schema": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0 if name == "Used" else 1,
+            },
+        }
+        for name, description in METERS.items()
+    }
+
+
+def failures():
+    responses = {
+        "FiscalFailure" + status: {
+            "description": "Possible error codes are " + " or ".join(codes) + ".",
+            "headers": {
+                "Cache-Control": {"$ref": "#/components/headers/FiscalNoStore"}
+            },
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["code"],
+                        "properties": {
+                            "code": {
+                                "type": "string",
+                                "enum": codes,
+                                "example": codes[0],
+                            }
+                        },
+                    },
+                    "example": {"code": codes[0]},
+                },
+            },
+        }
+        for status, codes in ERRORS.items()
+    }
+    responses["FiscalFailure429"]["headers"]["Retry-After"] = {
+        "description": "Wait this many seconds after RATE_LIMITED. QUOTA_EXCEEDED lasts until a new paid term.",
+        "schema": {"type": "integer", "enum": [1, 60]},
+    }
+    return responses
+
+
+def overview(schema):
+    fields = {"items", "entries", "drafts", "billing", "more", "next_cursor"}
+    if (
+        set(schema["properties"]) != fields
+        or set(schema["required"]) != fields
+        or schema["additionalProperties"] is not False
+        or set(schema["example"]) != fields
+    ):
+        raise ValueError("review the machine overview")
+    result = deepcopy(schema)
+    del result["properties"]["billing"], result["example"]["billing"]
+    result["required"].remove("billing")
+    return result
+
+
+def operation(private, name, scope, request, response):
+    source = private["paths"][export.BASE + name]["post"]
+    body = source["requestBody"]
+    success = deepcopy(source["responses"]["200"])
+    for envelope, expected in ((body, request), (success, response)):
+        content = envelope["content"]
+        schema = {"$ref": "#/components/schemas/EnterpriseFiscal" + expected}
+        if (
+            set(content) != {"application/json"}
+            or content["application/json"]["schema"] != schema
+        ):
+            raise ValueError("review machine schema binding")
+    if success.get("headers") != {
+        "Cache-Control": {"$ref": "#/components/headers/EnterpriseNoStore"}
+    }:
+        raise ValueError("review machine response headers")
+    if name == "overview/read":
+        media = success["content"]["application/json"]
+        media["schema"] = {"$ref": "#/components/schemas/FiscalMachineOverview"}
+        del media["example"]["billing"]
+    success["headers"]["Cache-Control"] = {"$ref": "#/components/headers/FiscalNoStore"}
+    for meter in METERS:
+        success["headers"]["X-Fiscal-" + meter] = {
+            "$ref": "#/components/headers/Fiscal" + meter.replace("-", "")
+        }
+    # The private company permission is separate from the grant scope.
+    description = source["description"].removesuffix(
+        " The transaction also requires fiscal.ledger.manage for the same company."
+    )
+    return {
+        "tags": ["fiscal"],
+        "operationId": source["operationId"].replace(
+            "enterpriseFiscal", "fiscalMachine"
+        ),
+        "summary": source["summary"],
+        "description": f"Requires the {scope} scope. " + description,
+        "x-fiscal-scope": scope,
+        "security": [{"FiscalEd25519": []}],
+        "parameters": [{"$ref": "#/components/parameters/EnterpriseOrgID"}],
+        "requestBody": {**body, "x-max-bytes": 8192},
+        "responses": {
+            "200": success,
+            **{
+                status: {"$ref": "#/components/responses/FiscalFailure" + status}
+                for status in ERRORS
+            },
+        },
+    }
+
+
+def project(source):
+    private = export.project(source)
+    paths = {
+        BASE + name: {"post": operation(private, name, *contract)}
+        for name, contract in OPERATIONS.items()
+    }
+    components = private["components"]
+    schemas = components["schemas"]
+    catalog = {
+        "headers": {
+            "FiscalNoStore": {
+                "description": "Keep the response private and do not cache it.",
+                "required": True,
+                "schema": {"type": "string", "enum": ["private, no-store"]},
+            },
+            **meter_headers(),
+        },
+        "parameters": {"EnterpriseOrgID": components["parameters"]["EnterpriseOrgID"]},
+        "responses": failures(),
+        "schemas": {
+            "FiscalMachineOverview": overview(schemas["EnterpriseFiscalOverview"])
+        },
+    }
+    allowed = SHARED | {
+        key for _, req, res in OPERATIONS.values() for key in (req, res)
+    }
+    for suffix in allowed - {"Overview"}:
+        key = "EnterpriseFiscal" + suffix
+        catalog["schemas"][key] = schemas[key]
+    catalog["schemas"]["EnterpriseUUID"] = schemas["EnterpriseUUID"]
+    # An apiKey header scheme keeps the entire custom proof intact in clients.
+    auth = {
+        "FiscalEd25519": {
+            "type": "apiKey",
+            "in": "header",
+            "name": "Authorization",
+            "description": PROOF,
+        }
+    }
+    return {
+        "openapi": private["openapi"],
+        "info": {
+            "title": "Abastevo Fiscal integration API",
+            "version": private["info"]["version"],
+            "description": USAGE,
+        },
+        "tags": [
+            {
+                "name": "fiscal",
+                "description": "Signed ledger, draft and cash operations.",
+            }
+        ],
+        "paths": paths,
+        "components": export.collect({"components": catalog}, paths, auth),
+    }
+
+
+if __name__ == "__main__":
+    json.dump(
+        project(export.load()), sys.stdout, ensure_ascii=False, indent=2, sort_keys=True
+    )
+    print()

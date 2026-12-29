@@ -33,6 +33,8 @@ const (
 
 func Definitions() []audit.Definition {
 	return []audit.Definition{
+		{Action: "fiscal.client.granted", TargetType: "fiscal.client"},
+		{Action: "fiscal.client.revoked", TargetType: "fiscal.client"},
 		{Action: "fiscal.checkout.started", TargetType: "fiscal.checkout"},
 		{Action: entryAction, TargetType: "fiscal.entry"},
 		{Action: cashAction, TargetType: "fiscal.cash"},
@@ -41,6 +43,7 @@ func Definitions() []audit.Definition {
 }
 
 type Store struct {
+	admitted   *admission
 	Pool       *pgxpool.Pool
 	Authority  app.Authority
 	Audit      app.Audit
@@ -52,6 +55,9 @@ type Store struct {
 var _ app.Workspace = Store{}
 
 func (s Store) transaction(ctx context.Context, p app.Principal, policy access.Policy, work func(pgx.Tx) error) error {
+	if s.admitted != nil {
+		return s.admitted.once(p, policy, work)
+	}
 	if s.Authority == nil || s.Audit == nil || s.Pool == nil || p.Scope.Validate() != nil || p.Actor.Validate() != nil || !audit.ValidID(p.Member) {
 		return app.ErrUnavailable
 	}
@@ -64,6 +70,9 @@ func (s Store) transaction(ctx context.Context, p app.Principal, policy access.P
 }
 
 func (s Store) status(ctx context.Context, tx pgx.Tx, p app.Principal) (app.Status, error) {
+	if s.admitted != nil {
+		return s.admitted.status, nil
+	}
 	if s.Billing == nil {
 		return app.Status{State: "DISABLED", CanWrite: s.BetaWrites || orgapi.InPilot(ctx)}, nil
 	}
@@ -75,7 +84,12 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 		return false, app.ErrInvalid
 	}
 	org := p.Scope.OrgID().String()
-	raw, err := json.Marshal([]any{1, org, p.Member, action, value})
+	binding := []any{1, org, p.Member, action, value}
+	if s.admitted != nil {
+		binding = append(binding, "fiscal.client.v1", s.admitted.clientID)
+		s.admitted.operation = id
+	}
+	raw, err := json.Marshal(binding)
 	if err != nil {
 		return false, app.ErrUnavailable
 	}
@@ -106,6 +120,9 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "23505" && (pg.TableName == "org_fiscal_entries" || pg.TableName == "org_fiscal_drafts" || pg.TableName == "org_fiscal_cash") {
 		return false, app.ErrConflict
+	}
+	if s.admitted != nil {
+		s.admitted.replayed = replay
 	}
 	return replay, err
 }
