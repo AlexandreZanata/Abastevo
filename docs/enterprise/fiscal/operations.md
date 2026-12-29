@@ -211,6 +211,57 @@ under the [restore fence](restore-fence.md), whatever happens here.
 Used request proofs that the copy lacks do not reopen a door: a signed request
 is valid for one minute around its timestamp, and step 3 ended its key.
 
+## Restore drill
+
+**B-BR-FIS-197 / BUC-FIS-197.** Before anybody trusts a backup of Fiscal, a
+second server rebuilds from it without any help from the first.
+[The drill](../../../scripts/fiscal-restore-drill.py) does it with synthetic data:
+
+```sh
+python3 scripts/fiscal-restore-drill.py
+```
+
+It needs Docker with the image `postgis/postgis:18-3.6` already present, Go and
+GnuPG. It downloads nothing, uses the loopback only and removes everything at
+the end, also after a failure.
+
+1. A first PostGIS server fills the signed ledger, one goods journal and one
+   service journal through the product. It is dumped with the exclusions of
+   [backup.sh](../../../infra/scripts/backup.sh) while it runs, encrypted to a
+   public key, and works on: one more write and one revoked grant.
+2. The server and its disk are destroyed. The new one starts afterwards.
+3. The copy must match its checksums, hold no clear data, refuse to open
+   without the private half and refuse a damaged byte. The keys of the document
+   journals come from a separate encrypted file, never from the copy.
+4. Every row of every table equals the source, the transient tables and the
+   journal permits are empty, and each sealed document opens with the recovered
+   key and with no other. The new login reads the ledger and no journal.
+5. The stale copy accepts the revoked key and lacks the last write. This is the
+   reason for [the steps after a restore](#after-a-restore).
+6. Those steps run: every grant ends, a new key confirms the old write, repeats
+   the lost one under its original identifier, and [the health](#health) is clean.
+
+Measured on 2026-12-29 on a shared development computer, with a dump of 3.7 MB:
+
+| Measure | Seconds |
+| --- | --- |
+| Dump, with the server running | 0.64 |
+| From the loss of the server to a checked and reopened copy | 8.02 (6.30 in the run before) |
+| of these: open the encrypted files | 0.88 |
+| of these: start a new empty server | 3.81 |
+| of these: restore | 2.37 |
+| Lost window, from the snapshot to the last write | 0.74 |
+
+These times show that the steps work, not how long a real recovery takes. Both
+servers were containers on one computer, the copy crossed no network, the
+database was almost empty, and no person had to be called. The lost window is
+the choice of the drill. With one copy a day the real one is up to a day.
+The new key was recorded by the owner of the database, because the drill has no
+session of a company. Still open before hosted use: the same run on another
+physical host with the real size, keys held by the owner, and the reconciliation
+with the provider. The [lost submission](nfe-recovery.md#storage-and-restore-drill)
+has its own drill.
+
 ## Continuous checks
 
 **B-BR-FIS-194 / BUC-FIS-194.** A Fiscal check that stops running is a failure.
@@ -234,6 +285,6 @@ digests that were observed are in the
 [service](nfse-integration.md) contracts.
 
 The integration tests with PostGIS run in `backend.yml`. The restore drills
-need two database clusters and run by hand. The workflow is not one of the
+need two database clusters and run by hand ([restore drill](#restore-drill)). The workflow is not one of the
 required checks of the protected branch. Making it required is a decision of
 the owner of the repository.

@@ -46,6 +46,11 @@ func previewCompany(t *testing.T, x splitFixture) (string, string) {
 func previewInput(t *testing.T, x splitFixture) map[string]any {
 	t.Helper()
 	entity, establishment := previewCompany(t, x)
+	return previewInputAt(t, x, entity, establishment)
+}
+
+func previewInputAt(t *testing.T, x splitFixture, entity, establishment string) map[string]any {
+	t.Helper()
 	sale, draft := onboardingID(t), onboardingID(t)
 	x.call(t, x.owner, fiscalPost, map[string]any{"schema_version": 1, "operation_id": sale, "kind": "SERVICE", "amount_centavos": 12345}, 200, "", "")
 	x.call(t, x.owner, "/fiscal/drafts/create", map[string]any{"schema_version": 1, "operation_id": draft, "sale_id": sale, "model": "NFSE"}, 200, "", "")
