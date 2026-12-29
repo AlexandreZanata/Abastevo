@@ -8,6 +8,11 @@ them would change the signed bytes. Each image was inspected for visible
 product names, grades, amounts, conditions and unrelated services before
 scoring. The [manifest](manifest.json) describes the visible result.
 
+Terms: the images were generated with Google Nano Banana and keep their C2PA
+record. The repository terms apply only as far as the project holds rights in
+them. No image shows a logo or a station brand. One board shows the word PIX,
+and the project claims no rights over third-party marks.
+
 The set includes 35 fuel and price pairs on 11 boards and two controls
 with no fuel offers. Gasoline with additives uses the existing
 `GASOLINE_PREMIUM` wire value. A PIX or cash heading requires a condition

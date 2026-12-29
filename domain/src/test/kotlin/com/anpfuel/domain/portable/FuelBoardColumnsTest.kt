@@ -127,4 +127,116 @@ class FuelBoardColumnsTest {
         assertEquals(null, FuelBoardColumns.read(board))
         assertTrue(Row(FuelProduct.DIESEL_S10, 6975L) in FuelBoardOcr.associate(board).rows)
     }
+
+    private fun sign(vararg prices: Token) = listOf(
+        Token("GASOLINA", 100, 50, 340, 90), Token("ETANOL", 520, 50, 740, 90),
+        Token("DIESEL S10", 940, 50, 1180, 90), Token("DIESEL", 940, 50, 1090, 90), Token("S10", 1105, 50, 1180, 90),
+    ) + prices
+    private val signRows = setOf(
+        Row(FuelProduct.GASOLINE_REGULAR, 5890), Row(FuelProduct.ETHANOL, 3990), Row(FuelProduct.DIESEL_S10, 6090),
+    )
+
+    @Test fun oneLineOverRaisedLastDigitsKeepsThePricesOfItsElements() {
+        val elements = listOf(Triple(100, "5,89", "9"), Triple(520, "3,99", "7"), Triple(940, "6,09", "4")).flatMap { (x, amount, digit) ->
+            listOf(Token(amount, x, 110, x + 225, 210), Token(digit, x + 235, 112, x + 268, 165))
+        }
+        val line = Token("5,89 9 3,99 7 6,09 4", 100, 110, 1208, 210)
+        val rows = setOf(Row(FuelProduct.GASOLINE_REGULAR, 5899), Row(FuelProduct.ETHANOL, 3997), Row(FuelProduct.DIESEL_S10, 6094))
+        for (tokens in listOf(elements, elements + line, elements + line.copy(text = "5,89 3,99 6,09"))) {
+            assertEquals(rows, FuelBoardOcr.associate(sign() + tokens).rows.toSet())
+        }
+    }
+
+    @Test fun aDisplayWithoutItsSeparatorStillBelongsToTheBoard() {
+        val prices = arrayOf(Token("5,89", 100, 110, 340, 210), Token("3,99", 520, 110, 760, 210))
+        assertEquals(signRows, FuelBoardOcr.associate(sign(*prices) + Token("609", 940, 110, 1180, 210)).rows.toSet())
+        // The recognizer can also return one line around the three displays.
+        for (line in listOf("5,89 3,99 609", "5,89 399 6,09", "589 3,99 6,09")) {
+            val displays = line.split(' ').mapIndexed { index, text -> Token(text, 100 + index * 420, 110, 340 + index * 420, 210) }
+            val read = FuelBoardOcr.associate(sign() + displays + Token(line, 100, 110, 1180, 210))
+            assertEquals(signRows, read.rows.toSet(), line)
+        }
+        // A damaged piece inside that line is not a display. The two clear prices keep their names.
+        val pieces = listOf(Token("5,89 3. i9 6,09", 100, 110, 1180, 210), Token("3.", 520, 110, 610, 210), Token("i9", 650, 110, 760, 210))
+        val read = FuelBoardOcr.associate(sign(Token("5,89", 100, 110, 340, 210), Token("6,09", 940, 110, 1180, 210)) + pieces)
+        assertEquals(signRows - Row(FuelProduct.ETHANOL, 3990), read.rows.toSet())
+    }
+
+    @Test fun twoBoxesOfOneWordNeverRemoveEachOther() {
+        val prices = arrayOf(Token("5,89", 100, 110, 340, 210), Token("3,99", 520, 110, 760, 210), Token("6,09", 940, 110, 1180, 210))
+        val again = listOf(Token("ETANOL", 521, 51, 739, 91), Token("3,99", 521, 109, 759, 211), Token("6,09", 939, 110, 1181, 209))
+        assertEquals(signRows, FuelBoardOcr.associate(sign(*prices) + again).rows.toSet())
+    }
+
+    private val grid = listOf(
+        Token("GASOLINA", 100, 50, 340, 90), Token("ETANOL", 520, 50, 720, 90),
+        Token("5,89", 100, 110, 340, 210), Token("3,99", 520, 110, 760, 210),
+        Token("DIESEL S10", 100, 240, 340, 280), Token("DIESEL S500", 520, 240, 760, 280),
+        Token("6,19", 100, 300, 340, 400), Token("6,09", 520, 300, 760, 400),
+    )
+
+    @Test fun namesOfTheNextRowDoNotEraseTheClearlyCloserNames() {
+        val rows = setOf(Row(FuelProduct.GASOLINE_REGULAR, 5890), Row(FuelProduct.ETHANOL, 3990))
+        assertEquals(rows, FuelBoardOcr.associate(grid.dropLast(2)).rows.toSet())
+        // At the same distance nobody can tell. Every amount stays for manual choice.
+        val even = grid.take(4) + listOf(Token("DIESEL S10", 100, 230, 340, 270), Token("DIESEL S500", 520, 230, 760, 270))
+        val doubt = FuelBoardOcr.associate(even)
+        assertTrue(doubt.rows.isEmpty() && doubt.unresolved)
+        assertEquals(setOf(5890L, 3990L), doubt.orphans.toSet())
+    }
+
+    @Test fun namesReadOnlyUnderThePricesAskForAnotherReading() {
+        val partial = FuelBoardOcr.associate(grid.drop(2).dropLast(2))
+        assertTrue(FuelBoardOcr.needsAnotherView(listOf(partial, partial)))
+        assertFalse(FuelBoardOcr.needsAnotherView(listOf(partial, partial, partial)))
+        val full = FuelBoardOcr.associate(grid)
+        val rows = setOf(
+            Row(FuelProduct.GASOLINE_REGULAR, 5890), Row(FuelProduct.ETHANOL, 3990),
+            Row(FuelProduct.DIESEL_S10, 6190), Row(FuelProduct.DIESEL_S500, 6090),
+        )
+        assertEquals(rows, full.rows.toSet())
+        assertEquals(rows, FuelBoardOcr.reconcile(listOf(partial, full, full)).rows.toSet())
+    }
+
+    @Test fun aBrandAfterAGapOrOutsideTheColumnLeavesTheFuelOpen() {
+        val below = listOf(
+            Token("5,99", 100, 100, 340, 200), Token("GASOLINA", 100, 210, 340, 250), Token("V-POWER", 100, 310, 340, 350),
+            Token("3,99", 520, 100, 760, 200), Token("ETANOL", 520, 210, 740, 250),
+        )
+        val far = FuelBoardOcr.associate(below)
+        assertTrue(far.rows.none { it.amountMilli == 5990L })
+        assertTrue(5990L in far.orphans)
+        // The cells of a fused line are only estimated, so "ADITIVADA" can end up between two columns.
+        val wide = listOf(
+            Token("GASOLINA", 60, 100, 260, 140), Token("ADITIVADA", 275, 100, 500, 140), Token("ETANOL", 560, 100, 720, 140),
+            Token("6,193,99", 60, 160, 760, 250),
+        )
+        assertTrue(Row(FuelProduct.GASOLINE_REGULAR, 6190) !in FuelBoardOcr.associate(wide).rows)
+    }
+
+    @Test fun aStripInDoubtOffersItsAmountsForManualChoice() {
+        val strip = word("6,749 4,097 6,525", 300, 220, 580, 68)
+        assertEquals(setOf(6749L, 4097L, 6525L), FuelBoardOcr.associate(labels + strip + amounts).orphans.toSet())
+        val rival = Token("DIESEL S500", 700, 230, 860, 270)
+        val board = listOf(word("GASOLINA", 600, 100), word("ETANOL", 1000, 100), word("6,59", 600, 220, 160, 64), word("4,69", 1000, 220, 160, 64))
+        val vetoed = FuelBoardOcr.associate(board + rival)
+        assertTrue(vetoed.rows.isEmpty())
+        assertEquals(setOf(6590L, 4690L), vetoed.orphans.toSet())
+    }
+
+    @Test fun aTiltedOrWideStripLineDoesNotContradictItsOwnElements() {
+        val tilted = listOf(
+            Token("5,893,996,09", 100, 122, 1180, 222), Token("5,89", 100, 110, 340, 210),
+            Token("3,99", 520, 122, 760, 222), Token("6,09", 940, 134, 1180, 234),
+        )
+        assertEquals(signRows, FuelBoardOcr.associate(sign() + tilted).rows.toSet())
+        // One display lost its separator, and the line can only estimate where each price stands.
+        val wide = listOf(
+            Token("DIESEL S500", 300, 240, 600, 284), Token("GASOLINA", 1018, 240, 1246, 284),
+            Token("5,02 3,00", 343, 304, 1234, 411), Token("502", 343, 304, 547, 410), Token("3,00", 1033, 306, 1233, 412),
+            Token("GNV", 403, 556, 488, 600), Token("346", 345, 625, 546, 734),
+        )
+        val rows = setOf(Row(FuelProduct.DIESEL_S500, 5020), Row(FuelProduct.GASOLINE_REGULAR, 3000), Row(FuelProduct.CNG, 3460))
+        assertEquals(rows, FuelBoardOcr.associate(wide).rows.toSet())
+    }
 }
