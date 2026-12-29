@@ -22,6 +22,7 @@ an external account, a public OSM write or a provider contact.
 | SRC-COMAPS | CoMaps native source | `4587b8ad4d12c9f59982709fdaf03cc925948827`; LICENSE SHA-256 `09e8a9bc…f1130b`; NOTICE SHA-256 `307a6cfe…e6acc`; copyright inventory SHA-256 `5d0156f5…8121e`; T07 audit 215 components, 0 unresolved, 219-file notices/SBOM | `MAINTAINER_ADMITTED` for the [pinned engine](#comaps-engine-decision) | Retain notices, attribution, patches and public sources. Verify the actual release and data offer separately. Re-audit on engine SHA, ABI or patch changes |
 | SRC-GEN | CoMaps generator/styles/fonts/resources | Same source commit; `tools/python/maps_generator`, `data/countries.txt`, `data/styles`, `data/fonts` | `PENDING` | T07 notices/SBOM cover code and retained `data/copyright.html`; per-asset font/style/symbol review, exact input PBF/extract digest and reproducible regional build remain |
 | SRC-OSM | OSM/Geofabrik Brazil extract | EVC-01: owner-approved Brazil-261102 PBF, 2,102,091,708 bytes, SHA-256 `176a899d…d3366`; frozen national profile and measured/reproducible census | `ADMITTED_FOR_SOURCE` for this pinned private preparation; public generation pending | EVC-02/03 eligibility/conflation and EVC-05 rights/derived-database offer before publication; retain ODbL attribution. T07 regional MWM decision is not live national acceptance |
+| SRC-OSM-STREETS | National street archive for the company map | Derived from the Geofabrik Brazil extract of 2026-12-21; 1,642,668,394 bytes, SHA-256 `12fdb3bb…3734bb` | `MAINTAINER_ADMITTED` (2026-12-29) for public distribution of this archive | Terms, contents and offer in [National street archive decision](#national-street-archive-decision). A new edition needs its own record |
 | SRC-ANP | ANP station facts | `revendedoresapi.anp.gov.br` `/v1/combustivel` and `/v1/glp`; open-data CSVs downloaded 2026-10-27 (45,807 automotive + 57,127 GLP rows) | `MAINTAINER_ADMITTED` (2026-10-27) for per-station factual fields and API coordinates, verbatim and attributed | Basis and limits in "Maintainer decision on ANP station facts"; no republication of ANP files or their arrangement; optional Fala.BR confirmation does not block |
 | SRC-OCM | Open Charge Map subset | EE-04, renewed owner-approved EVC-01 dated fallback: commit `8e3bedca48ca94807d96b2f5e7ee02cffe63ae54` (2026-04-22), all 1,298 BR blobs / 2,089 groups; providers 1/40/57 verified | `ADMITTED_FOR_SOURCE` for that dated private subset; no live-status acceptance | New `national-source-pins-20261103-v1` binds correct provider-57 digest; historical artifacts unchanged. EVC-02/03 eligibility/conflation and EVC-05 per-provider attribution/rights required before public generation; `opendata` alone is insufficient |
 | SRC-COMM | Abastevo community data | Existing account/consent/moderation contracts | `ADMITTED_FOR_SOURCE` under existing rules | Public extract/relicense review; no private GPS/photos |
@@ -268,3 +269,30 @@ separately distributed regional databases. Preserve the [release checks](../../o
 for public availability, generator and resource rights, exact signed bundle
 and store declarations. Distribution of any new dataset still requires its
 own admission.
+
+## National street archive decision
+
+On 2026-12-29 the AlexandreZanata project owner authorized the public
+distribution of the street archive that the company map reads. It is a
+maintainer decision for these exact bytes, with the same limits as the ones
+above.
+
+| Item | Value |
+| --- | --- |
+| Archive | `streets-12fdb3bbbb594e03011569d35d1a1b5d8e56c393928f5932dadaec02a73734bb.abmap`, 1,642,668,394 bytes, SHA-256 equal to the name |
+| Address | `https://abastevo.com.br/dados/mapa-dist/empresas/streets-12fdb3bbbb594e03011569d35d1a1b5d8e56c393928f5932dadaec02a73734bb.abmap` |
+| Input | Geofabrik Brazil extract of 2026-12-21, `brazil-261221.osm.pbf`, SHA-256 `ed9f7a881c4b9a238657db776def91ff5490394ed5886b44a6efe64c6e30698d`. The archive root carries this digest |
+| Contents | Road geometry, class and name or reference. No contributor metadata, points of interest, community records or company data |
+| License | [ODbL 1.0](../../../maps/engine/upstream/licenses/ODbL-1.0.txt), © OpenStreetMap contributors |
+| Method | [National roads and overview](../../../business-web/README.md#national-roads-and-overview), with the generators in `business-web/scripts/` |
+
+**Offer.** The archive is the complete derived database. Anyone can download
+it from the address above without an account, by range or whole, and reuse it
+under the ODbL with the same attribution. The method and format are in this
+public repository. Geofabrik keeps dated extracts for a limited time and no
+longer lists this input, so the offer rests on the published archive. The map
+shows the attribution and the license beside the drawing.
+
+Keep each published archive available while any released panel names it.
+`business-web/tests/build.test.mjs` refuses a panel that names an archive
+missing from this page.

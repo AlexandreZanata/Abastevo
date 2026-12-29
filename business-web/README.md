@@ -135,8 +135,15 @@ cells at 0.2°, 2° and 20°. These levels preserve selected vertices of
 major roads and prioritize longer ways. The overview is cartographic
 context only. Precise trip data and fence geometry use their own scale.
 
-After source, distribution and ODbL offer review, publish the archive
-read-only as `/srv/map-dist/empresas/streets-<archive-sha256>.abmap`.
+Record the source, the distribution decision and the ODbL offer in the
+[source register](../docs/architecture/sources/register.md#national-street-archive-decision)
+first. Then publish the archive read-only as
+`/srv/map-dist/empresas/streets-<archive-sha256>.abmap`. On the servers this
+is the `map-dist/empresas` folder of the files root. Upload to the primary
+under a temporary name, compare the SHA-256, make it readable by everyone and
+rename it. The follower copies the folder from the primary once a day and
+deletes what the primary does not have, so never upload to the follower alone.
+Copy it there at once when a release depends on it.
 Use the digest of the finished bytes in `scripts/build.mjs`. The default
 web bundle contains the reference only, keeping the large database
 out of the signed landing bundle and Git. Retain the previous digest for

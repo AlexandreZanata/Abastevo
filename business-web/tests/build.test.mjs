@@ -12,7 +12,10 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
  try{
   const {outDir,assets}=build({outDir:path.join(tmp,'dist')});
   assert.equal(checkDist(outDir),144);
-  assert.match(fs.readFileSync(path.join(outDir,'index.html'),'utf8'),/<meta name="company-streets" content="brasil-[a-f0-9]{64}">/);
+  const named=fs.readFileSync(path.join(outDir,'index.html'),'utf8').match(/<meta name="company-streets" content="brasil-([a-f0-9]{64})">/)?.[1];
+  assert.ok(named);
+  // A panel never names an archive without a recorded source, license and offer.
+  assert.ok(fs.readFileSync(path.join(root,'../docs/architecture/sources/register.md'),'utf8').includes('streets-'+named+'.abmap'));
   for(const asset of ['rolehelp.js','maptools.js','geolayer.js','streets.js','streetpaint.js','mapdeck.js']) assert.ok(assets[asset],asset);
   assert.ok(assets['companygoogle.js']);
   assert.ok(assets['subscriptions.js']);
