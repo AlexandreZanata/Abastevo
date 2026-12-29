@@ -64,28 +64,29 @@ func goodsPlaceholder(key string) string {
 		`<KeyInfo><X509Data><X509Certificate>AA==</X509Certificate></X509Data></KeyInfo></Signature>`
 }
 
+func checkGoodsSchema(t *testing.T, schema, doc string, want int) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "xmllint", "--nonet", "--nocatalogs", "--noout", "--schema", schema, "-")
+	cmd.Stdin = strings.NewReader(doc)
+	err := cmd.Run()
+	if ctx.Err() != nil || cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != want || (err != nil && want == 0) {
+		t.Fatalf("expected xmllint exit %d for synthetic goods, got %v", want, err)
+	}
+}
+
 func TestOfficialRestrictedGoodsXSD(t *testing.T) {
 	schema := goodsSchema(t)
-	check := func(doc string, want int) {
-		t.Helper()
-		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "xmllint", "--nonet", "--nocatalogs", "--noout", "--schema", schema, "-")
-		cmd.Stdin = strings.NewReader(doc)
-		err := cmd.Run()
-		if ctx.Err() != nil || cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != want || (err != nil && want == 0) {
-			t.Fatalf("expected xmllint exit %d for synthetic goods, got %v", want, err)
-		}
-	}
 	for _, model := range []string{"55", "65"} {
 		s := syntheticGoods(model)
 		raw, err := PrepareGoods(s)
 		if err != nil {
 			t.Fatal(err)
 		}
-		check(string(raw), 3) // A preview must not pass as a complete document.
+		checkGoodsSchema(t, schema, string(raw), 3) // A preview must not pass as a complete document.
 		synthetic := strings.TrimSuffix(string(raw), "</NFe>") + goodsPlaceholder(s.AccessKey()) + "</NFe>"
-		check(synthetic, 0)
+		checkGoodsSchema(t, schema, synthetic, 0)
 		for _, pair := range [][2]string{
 			{"<tpAmb>2", "<tpAmb>3"},
 			{"<NCM>94033000", "<NCM>9403300"},
@@ -94,7 +95,7 @@ func TestOfficialRestrictedGoodsXSD(t *testing.T) {
 			{"<qCom>2.500", "<qCom>2.50000"},
 			{"<vPag>123.45", "<vPag>123.456"},
 		} {
-			check(strings.Replace(synthetic, pair[0], pair[1], 1), 3)
+			checkGoodsSchema(t, schema, strings.Replace(synthetic, pair[0], pair[1], 1), 3)
 		}
 	}
 }

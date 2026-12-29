@@ -88,3 +88,58 @@ Before testing an approved company follow [Sorriso admission](sorriso-mt.md)
 and the [route checklist](implementation.md#route-admission). Treat the
 [national NFS-e validation](nfse-integration.md#repeatable-checks) as an
 independent artifact, issuer and acceptance process.
+
+## Offline XML signature interoperability
+
+**B-BR-FIS-032 / BUC-FIS-GOODS-SIGNATURE.** After the unsigned controls,
+exercise a real test signature on the [two synthetic sales](goods-preview.md).
+Use only fresh, in-memory test keys and self-signed certificates. Keep the
+signer out of deployable binaries. No interactive input, external signing,
+credential import, QR, transmission, reservation, API response, production
+trust decision or automatic lookup. Verify only against a separately
+provided synthetic snapshot and pinned public leaf. Rebuild the exact
+typed envelope, enforce the issuer, model, municipality, environment and
+instant, and check the same-document reference and signature before
+comparing the key and reference digest with a simulated reply. Fail closed
+on stale, ambiguous, altered or unbound evidence. A matching simulated
+protocol proves only the local correlation logic.
+
+The [MOC signature profile](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/VisaoGeral.html)
+and [certificate and signature controls](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/RegrasDeValida%C3%A7%C3%A3o.html)
+describe an enveloped XML signature over infNFe, inclusive C14N 1.0,
+RSA-SHA1, SHA-1, a single unprefixed Signature and the end-entity X.509
+certificate. Use the legacy algorithms only for isolated compatibility
+testing. Keep SHA-256 for the independent document fingerprint. Do not
+change platform security policy. Require exact corporate identity in the
+local exercise, a stricter limit than the root identifier check. Confirm
+the effective authorizer profile, certificate trust, revocation, mandate,
+tax, supplementary QR and retention rules separately before any issuance.
+
+Run from the repository root with the reviewed ZIP from the preceding
+procedure, `xmllint` and Java 21 available locally. Both optional variables
+must be set. A skipped control is missing evidence.
+
+```sh
+export NFE_XSD_ZIP
+test -s "$NFE_XSD_ZIP" && cd backend &&
+  NFE_JAVA_VERIFY=1 go test -v -race -count=1 -run '^TestGoodsSignature' ./internal/modules/fiscalissuance/adapters/nfe
+```
+
+The [Go harness](../../../backend/internal/modules/fiscalissuance/adapters/nfe/goods_fixture_test.go)
+accepts no keys or XML as inputs to signing. Each positive case uses a
+new in-memory RSA 2048 key. The [Java check](../../../scripts/fiscal_schemas/VerifyGoods.java)
+receives only a synthetic public leaf and document on stdin. It independently
+canonicalizes the two subtrees using the JDK, without dereferencing URIs
+or running transforms selected by the input. The test compares the exact
+status and exit code and rejects unexpected output. Both models require
+rejection of a second leaf and eleven edits, including a changed total,
+external reference, duplicate target, supplemental group and modified proof.
+A one-cent edit still passes the XSD and fails the signature check.
+
+The [loopback exercise](../../../backend/internal/modules/fiscalissuance/adapters/nfe/goods_loopback_test.go)
+uses a separate synthetic mTLS identity and SOAP fixture. It compares the
+reconstructed original with the frozen SHA-256, checks the reference and
+requires the same value in the simulated protocol. A mismatched reply
+is unresolved. A different inquiry digest or changed archive must stop
+before any HTTP call. The DTOs, browser previews and issuer gates remain
+unchanged. No key, taxpayer file or signed XML belongs in a test report.

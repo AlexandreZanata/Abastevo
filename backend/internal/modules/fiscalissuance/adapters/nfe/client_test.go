@@ -90,6 +90,11 @@ func wsdl(model string, query bool) []byte {
 
 func testClient(t *testing.T, model string, p policy, handler http.HandlerFunc) *Client {
 	t.Helper()
+	return testClientFor(t, issuer, model, p, handler)
+}
+
+func testClientFor(t *testing.T, company, model string, p Policy, handler http.HandlerFunc) *Client {
+	t.Helper()
 	serverCert, roots := cert(t, x509.ExtKeyUsageServerAuth)
 	clientCert, clients := cert(t, x509.ExtKeyUsageClientAuth)
 	s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -102,7 +107,7 @@ func testClient(t *testing.T, model string, p policy, handler http.HandlerFunc) 
 	s.TLS = &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{serverCert}, ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: clients}
 	s.StartTLS()
 	t.Cleanup(s.Close)
-	cfg := Config{Scope: Scope{Issuer: issuer, Municipality: "5107925", Model: model}, Roots: roots, Certificate: clientCert, Policy: p, StatusWSDL: wsdl(model, false), QueryWSDL: wsdl(model, true)}
+	cfg := Config{Scope: Scope{Issuer: company, Municipality: "5107925", Model: model}, Roots: roots, Certificate: clientCert, Policy: p, StatusWSDL: wsdl(model, false), QueryWSDL: wsdl(model, true)}
 	c, err := NewRestricted(cfg)
 	if err != nil {
 		t.Fatal(err)
