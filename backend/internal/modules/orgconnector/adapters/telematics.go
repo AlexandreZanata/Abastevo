@@ -50,6 +50,8 @@ type Telematics struct {
 }
 
 type observation struct {
+	Speed    *int32          `json:"speed_cm_s,omitempty"`
+	Bearing  *int16          `json:"bearing_deg,omitempty"`
 	Lat      *int32          `json:"lat_e7,omitempty"`
 	Lon      *int32          `json:"lon_e7,omitempty"`
 	Accuracy *int32          `json:"accuracy_m,omitempty"`
@@ -58,11 +60,12 @@ type observation struct {
 }
 
 type evidenceBatch struct {
-	Version int           `json:"schema_version"`
-	ID      string        `json:"batch_id"`
-	Trip    string        `json:"trip_id"`
-	Asset   string        `json:"asset_id"`
-	Samples []observation `json:"observations"`
+	DeviceCode string        `json:"device_code,omitempty"`
+	Version    int           `json:"schema_version"`
+	ID         string        `json:"batch_id"`
+	Trip       string        `json:"trip_id"`
+	Asset      string        `json:"asset_id"`
+	Samples    []observation `json:"observations"`
 }
 
 type TelematicsReceipt struct {
@@ -87,6 +90,9 @@ func (s Telematics) Accept(ctx context.Context, scope kernel.OrgScope, connectio
 	}
 	if batch.Version == 2 && s.VehicleGPS == nil {
 		return TelematicsReceipt{}, domain.ErrDenied
+	}
+	if batch.Version == 1 && batch.DeviceCode != "" {
+		return TelematicsReceipt{}, domain.ErrInvalid
 	}
 	if batch.Version == 1 && s.Credentials == nil {
 		return TelematicsReceipt{}, app.ErrUnavailable
@@ -127,6 +133,13 @@ func (s Telematics) Accept(ctx context.Context, scope kernel.OrgScope, connectio
 		if err != nil || !at.Valid {
 			return app.ErrUnavailable
 		}
+		var trackerID string
+		if batch.Version == 2 {
+			trackerID, err = checkTracker(ctx, q, scope.OrgID().String(), connectionID, approved.Provider, batch)
+			if err != nil {
+				return err
+			}
+		}
 		session, evidence, err := s.tripEvidence(ctx, tx, scope, batch, at.Time)
 		if err != nil {
 			return err
@@ -136,7 +149,7 @@ func (s Telematics) Accept(ctx context.Context, scope kernel.OrgScope, connectio
 			return err
 		}
 		receipt, err = persistEvidence(ctx, q, scope.OrgID().String(), connectionID, approved.Provider,
-			batch, session, hex.EncodeToString(digest[:]), evidence, at)
+			batch, session, trackerID, hex.EncodeToString(digest[:]), evidence, at)
 		if err != nil || receipt.Replayed || batch.Version == 1 {
 			return err
 		}
@@ -150,6 +163,28 @@ func (s Telematics) Accept(ctx context.Context, scope kernel.OrgScope, connectio
 		return TelematicsReceipt{}, err
 	}
 	return receipt, nil
+}
+
+// The signed envelope identifies the equipment once the organization has
+// bound it. A legacy connection accepts only its existing device-less format.
+// WithActive holds the organization lock against simultaneous registration.
+func checkTracker(ctx context.Context, q *db.Queries, org, connectionID, provider string, batch evidenceBatch) (string, error) {
+	row, err := q.ReadVehicleTrackerIdentity(ctx, db.ReadVehicleTrackerIdentityParams{
+		OrgID: org, AssetID: batch.Asset,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		if batch.DeviceCode == "" {
+			return "", nil
+		}
+		return "", domain.ErrDenied
+	}
+	if err != nil {
+		return "", app.ErrUnavailable
+	}
+	if row.ConnectionID != connectionID || row.ProviderCode != provider || row.DeviceCode != batch.DeviceCode || row.State != "ACTIVE" {
+		return "", domain.ErrDenied
+	}
+	return row.ID, nil
 }
 
 func (s Telematics) tripEvidence(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, batch evidenceBatch, received time.Time) (string, TelematicsReceipt, error) {
@@ -224,7 +259,7 @@ func (batch evidenceBatch) positions(received time.Time) ([]tracking.StoredFix, 
 	var fixes []tracking.StoredFix
 	for _, sample := range batch.Samples {
 		if batch.Version == 1 {
-			if sample.Lat != nil || sample.Lon != nil || sample.Accuracy != nil {
+			if sample.Lat != nil || sample.Lon != nil || sample.Accuracy != nil || sample.Speed != nil || sample.Bearing != nil {
 				return nil, domain.ErrInvalid
 			}
 			continue
@@ -232,20 +267,20 @@ func (batch evidenceBatch) positions(received time.Time) ([]tracking.StoredFix, 
 		if sample.Quality != quality.QualityPrecise || sample.Lat == nil || sample.Lon == nil || sample.Accuracy == nil || *sample.Accuracy > quality.MaxPreciseAccuracyMetres {
 			return nil, domain.ErrInvalid
 		}
-		fix := quality.LiveFix{CollectedAt: sample.At, ReceivedAt: received, Lat: *sample.Lat, Lon: *sample.Lon, Accuracy: *sample.Accuracy, Source: "VEHICLE_GPS", OperationID: batch.ID}
+		fix := quality.LiveFix{CollectedAt: sample.At, ReceivedAt: received, Lat: *sample.Lat, Lon: *sample.Lon, Accuracy: *sample.Accuracy, Speed: sample.Speed, Bearing: sample.Bearing, Source: "VEHICLE_GPS", OperationID: batch.ID}
 		if fix.Validate() != nil {
 			return nil, domain.ErrInvalid
 		}
-		fixes = append(fixes, tracking.StoredFix{At: fix.CollectedAt, Lat: fix.Lat, Lon: fix.Lon, Accuracy: fix.Accuracy})
+		fixes = append(fixes, tracking.StoredFix{At: fix.CollectedAt, Lat: fix.Lat, Lon: fix.Lon, Accuracy: fix.Accuracy, Speed: fix.Speed, Bearing: fix.Bearing})
 	}
 	return fixes, nil
 }
 
-func persistEvidence(ctx context.Context, q *db.Queries, org, connection, provider string, batch evidenceBatch, session, digest string,
+func persistEvidence(ctx context.Context, q *db.Queries, org, connection, provider string, batch evidenceBatch, session, trackerID, digest string,
 	counts TelematicsReceipt, at pgtype.Timestamptz,
 ) (TelematicsReceipt, error) {
 	inserted, err := q.AddTelematicsEvidence(ctx, db.AddTelematicsEvidenceParams{OrgID: org, ConnectionID: connection,
-		BatchID: batch.ID, TripID: batch.Trip, SessionID: session, ProviderCode: provider, PayloadHash: digest,
+		BatchID: batch.ID, TripID: batch.Trip, SessionID: session, TrackerID: trackerID, ProviderCode: provider, PayloadHash: digest,
 		Precise: counts.Precise, Approximate: counts.Approximate, Insufficient: counts.Insufficient, ReceivedAt: at})
 	if err != nil {
 		return TelematicsReceipt{}, err

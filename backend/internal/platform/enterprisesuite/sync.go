@@ -11,6 +11,7 @@ import (
 	fuelpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/adapters"
 	fuelapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/application"
 	heldpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/heldcost/adapters"
+	identitypg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters"
 	identity "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	maintpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/adapters"
 	maintapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/application"
@@ -42,13 +43,33 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type intakeAdmission struct{ budget *orgquota.IntakeBudget }
+type intakeAdmission struct{ budget, tracking *orgquota.IntakeBudget }
 
-func (a intakeAdmission) AdmitBatch(ctx context.Context, s app.Source, n int) error {
-	if a.budget == nil {
+func trackingBatchKey() app.OperationKey {
+	return app.OperationKey{Type: trackingapp.BatchOperationType, Schema: 1}
+}
+
+func trackingBudgetDefinition() orgquota.TransportDefinition {
+	// 1200 moving fixes/hour, plus 25% for retained batches and retries.
+	device := identity.OperationQuota{Limit: 1500, Window: time.Hour}
+	fleet := identity.OperationQuota{Limit: 1500000, Window: time.Hour}
+	return orgquota.TransportDefinition{Class: "org.sync.gps", Organization: fleet, Account: device, Device: device,
+		Rationale: "Only homogeneous gps.track.batch v1 intake. Three seconds per moving report plus bounded offline recovery for up to 1000 simultaneous drivers."}
+}
+
+func (a intakeAdmission) forOperation(key app.OperationKey) *orgquota.IntakeBudget {
+	if key == trackingBatchKey() {
+		return a.tracking
+	}
+	return a.budget
+}
+
+func (a intakeAdmission) AdmitBatch(ctx context.Context, s app.Source, n int, key app.OperationKey) error {
+	budget := a.forOperation(key)
+	if budget == nil {
 		return app.ErrUnavailable
 	}
-	return a.budget.CheckBatch(ctx, orgapi.Principal{Actor: orgapi.Actor{AccountID: s.Actor.AccountID, ContributorID: s.Actor.ContributorID, DeviceKeyID: s.Actor.KeyID, Channel: "android"}, Scope: s.Scope, MembershipID: s.MembershipID}, n)
+	return budget.CheckBatch(ctx, orgapi.Principal{Actor: orgapi.Actor{AccountID: s.Actor.AccountID, ContributorID: s.Actor.ContributorID, DeviceKeyID: s.Actor.KeyID, Channel: "android"}, Scope: s.Scope, MembershipID: s.MembershipID}, n)
 }
 
 // IntakeEvents validates actual source-owned callbacks with the existing queue
@@ -207,6 +228,19 @@ func registerIntake(router chi.Router, o Options, devices *member.DeviceStore, m
 	if err != nil {
 		return err
 	}
+	trackingBudget, err := orgquota.NewIntakeBudget(o.Pool, o.CursorSecret, trackingBudgetDefinition())
+	if err != nil {
+		return err
+	}
+	// An explicit validation budget is authoritative, including GPS intake.
+	if o.IntakeBudget != nil {
+		trackingBudget = budget
+	}
+	registrar := identitypg.NewRegistrar(o.Pool)
+	issue := func(ctx context.Context, fingerprint, scope string) (string, error) {
+		ch, err := registrar.IssueScopedSignChallenge(ctx, fingerprint, scope)
+		return ch.Nonce, err
+	}
 	noAsync := make(map[app.OperationKey]map[string]app.FollowupMode, len(o.IntakeNoAsyncPlans)+1)
 	for key, results := range o.IntakeNoAsyncPlans {
 		copied := make(map[string]app.FollowupMode, len(results))
@@ -342,7 +376,7 @@ func registerIntake(router chi.Router, o Options, devices *member.DeviceStore, m
 	if err := syncweb.RegisterReference(router, syncweb.ReferenceOptions{Enabled: true, Origin: o.Origin, Secret: secret, Accounts: o.Accounts, Verifier: verifier, Devices: devices, Repository: reference, Trips: reference}); err != nil {
 		return err
 	}
-	return syncweb.Register(router, syncweb.Options{Pilot: orgpg.PilotLookup(o.Pool), Enabled: true, Origin: o.Origin, Accounts: o.Accounts, Verifier: verifier, Devices: devices, Late: devices, State: devices, Service: app.Service{Store: store, Admission: intakeAdmission{budget}, Registry: registry}, Limits: protocol.DefaultLimits()})
+	return syncweb.Register(router, syncweb.Options{Pilot: orgpg.PilotLookup(o.Pool), Enabled: true, Origin: o.Origin, Accounts: o.Accounts, Verifier: verifier, TrackingBatch: trackingBatchKey(), IssueTrackingChallenge: issue, Devices: devices, Late: devices, State: devices, Service: app.Service{Store: store, Admission: intakeAdmission{budget: budget, tracking: trackingBudget}, Registry: registry}, Limits: protocol.DefaultLimits()})
 }
 
 // referenceFeedKey separates the reference cursor key from other uses of the

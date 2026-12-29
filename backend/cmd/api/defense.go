@@ -181,6 +181,7 @@ var defenseRoutes = map[string]defensehttp.Kind{
 	"/v1/admin/team/accept":               defensehttp.Entry,
 
 	// Frequent posts that need no proof and change nothing of value.
+	"/v1/reports/verify":            defensehttp.Record,
 	"/v1/usage/web":                 defensehttp.Watched,
 	"/v1/identity/challenges":       defensehttp.Watched,
 	"/v1/accounts/sessions/refresh": defensehttp.Watched,

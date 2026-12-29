@@ -59,31 +59,32 @@ class TrackingSamplerTest {
         assertEquals("EnterpriseBufferedFix(redacted)", fix.toString())
     }
 
-    @Test fun `sampling-v1 records the first fix, then by time while moving, by distance while slow and a heartbeat when still`() {
+    @Test fun `sampling-v2 requests precise GPS and records eligible reports every three seconds without weakening economy and coarse modes`() {
         var b = observe(empty(), obs()).first
         var lon = -56.1
         fun moving(millis: Long, metres: Double, bearing: Float = 270f, economy: Boolean = false): TrackingObservationOutcome {
             advance(millis); lon = east((lon + 56.1) * 108_000.0 + metres)
             val r = observe(b, obs(lon = lon, bearing = bearing), economy = economy); b = r.first; return r.second
         }
-        assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED, moving(5_000, 70.0))
-        assertEquals(TrackingObservationOutcome.RECORDED, moving(5_000, 70.0), "10 s while moving")
-        assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED, moving(4_000, 50.0, bearing = 330f), "a turn sooner than 5 s")
-        assertEquals(TrackingObservationOutcome.RECORDED, moving(1_000, 14.0, bearing = 330f), "a 60° turn after 5 s")
+        assertEquals(3_000L, TrackingSamplingPolicy.REQUEST_MILLIS)
+        assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED, moving(2_999, 42.0))
+        assertEquals(TrackingObservationOutcome.RECORDED, moving(1, 0.0), "3 s while moving")
+        assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED, moving(2_000, 28.0, bearing = 330f), "a turn sooner than 3 s")
+        assertEquals(TrackingObservationOutcome.RECORDED, moving(1_000, 14.0, bearing = 330f), "a turn after 3 s")
         assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED, moving(10_000, 140.0, bearing = 330f, economy = true), "economy waits 30 s")
         assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED, moving(10_000, 140.0, bearing = 30f, economy = true), "no turn trigger in economy")
         assertEquals(TrackingObservationOutcome.RECORDED, moving(10_000, 140.0, bearing = 30f, economy = true))
-        // Slow (below 1.5 m/s): only 50 m from the last recorded fix, or the heartbeat.
-        advance(20_000); b = observe(b, obs(lon = east((lon + 56.1) * 108_000.0 + 20.0), speed = 1f)).also {
+        // Slow movement needs a displacement as well as a nonzero reported speed.
+        advance(3_000); b = observe(b, obs(lon = lon, speed = 0.2f)).also {
             assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED, it.second) }.first
-        advance(20_000); b = observe(b, obs(lon = east((lon + 56.1) * 108_000.0 + 55.0), speed = 1f)).also {
+        advance(3_000); b = observe(b, obs(lon = east((lon + 56.1) * 108_000.0 + 3.0), speed = 1f)).also {
             assertEquals(TrackingObservationOutcome.RECORDED, it.second) }.first
         val last = b.lastRecorded!!
         advance(119_000); b = observe(b, obs(lat = last.latE7 / 1e7, lon = last.lonE7 / 1e7, speed = 0f)).also {
             assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED, it.second) }.first
         advance(1_000); b = observe(b, obs(lat = last.latE7 / 1e7, lon = last.lonE7 / 1e7, speed = 0f)).also {
             assertEquals(TrackingObservationOutcome.RECORDED, it.second, "heartbeat") }.first
-        // The first fix plus the 10 s, turn, economy, slow-distance and heartbeat records.
+        // The first fix plus the 3 s, turn, economy, slow-distance and heartbeat records.
         assertEquals(6, b.pending.size); assertEquals(6L, b.recorded)
         // Approximate: the heartbeat only.
         var c = TrackingSampler.observe(empty(), obs(accuracy = 900f), LocationPermission.APPROXIMATE, false, start, elapsed, wall).first
@@ -95,6 +96,18 @@ class TrackingSamplerTest {
         assertEquals(2, c.pending.size)
     }
 
+    @Test fun `movement without speed must exceed both accuracy radii before live collection`() {
+        val b = observe(empty(), obs(speed = null, accuracy = 4f)).first
+        advance(3_000)
+        for (speed in listOf(0f, null)) {
+            assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED, observe(b, obs(lon = east(3.0), speed = speed, accuracy = 2f)).second)
+            assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED, observe(b, obs(lon = east(5.0), speed = speed, accuracy = 8f)).second)
+            assertEquals(TrackingObservationOutcome.RECORDED, observe(b, obs(lon = east(5.0), speed = speed, accuracy = 2f)).second)
+            assertEquals(TrackingObservationOutcome.ACCEPTED_NOT_RECORDED,
+                observe(b, obs(lon = east(5.0), speed = speed), precision = LocationPermission.APPROXIMATE).second)
+        }
+    }
+
     @Test fun `live batches require a fresh precise report and pace movement by monotonic time`() {
         val first = elapsed
         assertTrue(TrackingBatching.liveDue(obs(speed = 0f), P, false, elapsed, null))
@@ -102,12 +115,31 @@ class TrackingSamplerTest {
         assertFalse(TrackingBatching.liveDue(obs(), LocationPermission.APPROXIMATE, false, elapsed, null))
         assertFalse(TrackingBatching.liveDue(obs(), LocationPermission.NONE, false, elapsed, null))
         assertFalse(TrackingBatching.liveDue(obs(age = 15_001), P, false, elapsed, null))
-        advance(29_999)
+        advance(2_999)
         assertFalse(TrackingBatching.liveDue(obs(), P, false, elapsed, first))
         advance(1)
         assertFalse(TrackingBatching.liveDue(obs(speed = 0f), P, false, elapsed, first))
         assertFalse(TrackingBatching.liveDue(obs(speed = null), P, false, elapsed, first))
         assertTrue(TrackingBatching.liveDue(obs(speed = 1.5f), P, false, elapsed, first))
+        assertFalse(TrackingBatching.liveDue(obs(age = 500), P, false, elapsed, first), "worker latency cannot accelerate fixes")
+        assertTrue(TrackingBatching.liveDue(obs(), P, false, elapsed + 100, first), "worker latency cannot delay a due fix")
+    }
+
+    @Test fun `a newly authorized precise period does not inherit an earlier coarse heartbeat`() {
+        val approximate = observe(empty(), obs(accuracy = 100f), LocationPermission.APPROXIMATE).first
+        advance(3_000)
+        val precise = observe(approximate, obs())
+        assertEquals(TrackingObservationOutcome.RECORDED, precise.second)
+        assertFalse(precise.first.lastRecorded!!.coarse)
+    }
+
+    @Test fun `a new boot records its first fix without comparing the previous monotonic clock`() {
+        val recorded = observe(empty(), obs()).first
+        val sealed = recorded.copy(pending = emptyList())
+        val boot = sealed.onBoot("boot-8")
+        elapsed = 0
+        advance(5_000)
+        assertEquals(TrackingObservationOutcome.RECORDED, observe(boot, obs()).second)
     }
 
     @Test fun `gaps open after 180 seconds with their reason, close at the next accepted fix and invent nothing`() {

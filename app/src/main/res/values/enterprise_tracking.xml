@@ -7,7 +7,7 @@
     <string name="enterprise_tracking_policy_unknown">Tracking is unavailable: the company policy has not been read on this device. Connect to update it.</string>
     <string name="enterprise_tracking_policy_refresh">Update tracking policy</string>
     <string name="enterprise_tracking_policy_failed">The policy could not be read now. The last one read stays in use.</string>
-    <string name="enterprise_tracking_notice">While tracking is active, the app records the position of this phone only during this trip and until you stop it. Company notice version: %1$s.</string>
+    <string name="enterprise_tracking_notice">While tracking is active, the app records the position of this phone only during this trip and until you stop it. Company notice version: %1$s. In motion with precise location, the app tries to send positions every 3 seconds.</string>
     <string name="enterprise_tracking_start">Start tracking</string>
     <string name="enterprise_tracking_resume">Resume tracking</string>
     <string name="enterprise_tracking_resume_question">Resume tracking?</string>
@@ -41,4 +41,21 @@
     <string name="enterprise_tracking_gap_provider_disabled">Location is turned off since %1$s. Nothing is recorded for this interval.</string>
     <string name="enterprise_tracking_gap_mock_location">Simulated locations ignored since %1$s. Nothing is recorded for this interval.</string>
     <string name="enterprise_tracking_gaps_count">Intervals without signal in this trip: %1$d</string>
+    <string name="enterprise_tracking_signal">GPS signal</string>
+    <string name="enterprise_tracking_signal_waiting">No recorded position yet</string>
+    <string name="enterprise_tracking_recorded">Last record %1$s · Accuracy ±%2$d m</string>
+    <string name="enterprise_tracking_age">Recorded %1$d s ago</string>
+    <string name="enterprise_tracking_economy">Low battery · Moving positions every 30 s</string>
+    <string name="enterprise_tracking_dropped">Excluded since the last batch · Low accuracy %1$d · Old %2$d · Jumps %3$d · Simulated %4$d</string>
+    <string name="enterprise_tracking_signal_help">When safely parked, check location settings and move to an open area.</string>
+    <string name="enterprise_tracking_buffer">Offline capacity</string>
+    <string name="enterprise_tracking_capacity">%1$d of %2$d positions waiting for a batch</string>
+    <string name="enterprise_tracking_runway">About %1$d min left at one position every 3 s</string>
+    <string name="enterprise_tracking_pressure">Local storage is nearly full. Live sending is limited.</string>
+    <string name="enterprise_tracking_overflow">%1$d positions lost because the buffer was full</string>
+    <string name="enterprise_tracking_delivery">Delivery receipts</string>
+    <string name="enterprise_tracking_confirmed">Last accepted batch · Recorded through %1$s · Received %2$s</string>
+    <string name="enterprise_tracking_unconfirmed">No accepted batch yet</string>
+    <string name="enterprise_tracking_receipts">Accepted %1$d · Pending %2$d · Not accepted %3$d</string>
+    <string name="enterprise_tracking_send_queue">Send eligible company items</string>
 </resources>

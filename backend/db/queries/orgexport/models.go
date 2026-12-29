@@ -127,3 +127,11 @@ type Organization struct {
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
 }
+
+type ReportIssuance struct {
+	SerialHash  string             `json:"serial_hash"`
+	FileSha256  string             `json:"file_sha256"`
+	IssuedAt    pgtype.Timestamptz `json:"issued_at"`
+	TextSha256  []string           `json:"text_sha256"`
+	ImageSha256 []string           `json:"image_sha256"`
+}

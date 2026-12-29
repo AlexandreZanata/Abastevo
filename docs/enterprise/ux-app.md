@@ -210,6 +210,37 @@ flowchart LR
   T --> E[Add event, pause, route, finish]
 ```
 
+**Android driver review.** From Trips, open My journey. All projections use only the
+selected company's protected records on this phone. They do not fetch other drivers'
+records, make decisions or retain searches across contexts.
+
+- The agenda uses the existing assigned mission list, including its stale and
+  truncation notices. It groups assigned, accepted and in-progress missions by
+  current, upcoming and past windows at the displayed instant. Refresh online
+  to update the copy. Reply prompts follow the existing mission actions. Overlap
+  links compare the same assignee's half-open windows. Touching endpoints are
+  allowed. Only the company can change the plan.
+- Search matches a vehicle name, fleet number, plate or local start date and
+  combines this with an open/paused or finished filter. The action list shows
+  one reason per trip, in priority order: refused, needs review, finished
+  without a submission, delivery unconfirmed. Open the original detail to
+  inspect every record. Company approval is a separate decision.
+- Open a trip and select its summary. Compare start and finish, or the latest
+  unambiguous earlier finish on this phone with the same asset's next start.
+  Both comparisons require nondecreasing readings on the same meter, segment
+  and unit. A missing or incompatible pair has no estimated use.
+- The summary separates declared elapsed time from pauses and lists observed
+  stops with their arrival and departure gaps. Timing uses the existing clock
+  check with a two-second tolerance. A reboot, clock discrepancy beyond the
+  tolerance or inconsistent pause sequence suppresses the duration. Events
+  after finish are counted separately. The diary does not establish driving
+  or working time.
+- The closing review distinguishes an expressly absent reading, missing photo,
+  pending delivery and partial evidence. It leaves approval and monetary
+  totals to their owning flows. A missing meter photo opens the existing
+  capture flow only for an eligible reading in an enabled internal synthetic
+  demonstration. Capture remains unavailable in the pilot.
+
 ### 4.5 Vehicle selection
 
 Screens: [fleet](modules/fleet.md). Offline from the cached asset list.
@@ -240,6 +271,14 @@ flowchart LR
   C -- no --> N
   C -- yes --> B[Blocking: explain, choose another asset or report an incident]
 ```
+
+**Android inspection review.** The progress section of an unexpired open
+checklist links to the first unanswered item and lists failed items with
+critical ones first. Each link jumps to the original numbered question.
+Photo requests are counted only for failed items whose template requests one.
+Checklist photo capture is unavailable on Android. A required photo still
+blocks completion. The review does not edit answers, unlock the vehicle or
+override the company's decision.
 
 ### 4.7 Route and navigation
 

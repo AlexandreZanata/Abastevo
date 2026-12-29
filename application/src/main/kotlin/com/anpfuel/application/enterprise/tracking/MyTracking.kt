@@ -29,9 +29,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** What the running organization collector does now (B-BR-EMP-548); null in [TrackingRuntime.activity] when nothing listens. */
 class TrackingActivity(val partition: EnterprisePartition, val sessionId: String, val tripId: String, val organizationName: String?,
-    val since: Instant, val precision: LocationPermission, val gap: TrackingGapReason?) {
+    val since: Instant, val precision: LocationPermission, val gap: TrackingGapReason?, val health: StateFlow<TrackingHealth?>? = null) {
     override fun equals(other: Any?): Boolean = other is TrackingActivity && partition == other.partition && sessionId == other.sessionId &&
-        tripId == other.tripId && organizationName == other.organizationName && since == other.since && precision == other.precision && gap == other.gap
+        tripId == other.tripId && organizationName == other.organizationName && since == other.since && precision == other.precision && gap == other.gap && health === other.health
     override fun hashCode(): Int = 31 * sessionId.hashCode() + since.hashCode()
     override fun toString(): String = "EnterpriseTrackingActivity(redacted)"
 }

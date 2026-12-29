@@ -1,3 +1,4 @@
+import { billReview } from './financepanel.js';
 import { type CompanyTransport } from './api.js';
 import { dayField } from './companyday.js';
 import { cents } from './expensereviews.js';
@@ -38,6 +39,7 @@ export function mountPayables(doc: Document, browser: Window, api: CompanyTransp
   button(creating, 'save', 'Registrar conta');
 
   const rows = make(panel, 'ul', 'list', '', 'record-list');
+  const analyze = billReview(rows, id => { void c.open(id); });
   const next = button(panel, 'next', 'Mais contas', () => { void c.list(c.state.history, c.state.supplier, true); });
   const detail = area(panel); detail.id = 'payables-detail';
   const name = make(detail, 'h3', 'heading'); name.tabIndex = -1;
@@ -148,6 +150,7 @@ export function mountPayables(doc: Document, browser: Window, api: CompanyTransp
     pay.hidden = !current || !c.active || current.left === '0';
     back.hidden = !current || !c.active || !current.entries.some(e => e.open);
     stop.hidden = !c.cancellable;
+    analyze(state, c.today);
     update(state, c.retryable);
     if (changed && current) name.focus();
     else if (state.creating && !offered) supplier.focus();

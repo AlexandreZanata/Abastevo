@@ -79,6 +79,19 @@ func nonceHash(nonce string) string {
 // IssueChallenge mints a bound proof opportunity for one fingerprint and
 // purpose. The full nonce is returned once; only its hash is stored.
 func (r *Registrar) IssueChallenge(ctx context.Context, fingerprint, purpose string) (domain.Challenge, error) {
+	return r.issueChallenge(ctx, fingerprint, purpose, "")
+}
+
+// IssueScopedSignChallenge is for a successful authenticated operation only.
+// The scope is chosen by the server and never appears in the wire nonce.
+func (r *Registrar) IssueScopedSignChallenge(ctx context.Context, fingerprint, scope string) (domain.Challenge, error) {
+	if scope == "" {
+		return domain.Challenge{}, errors.New("adapters: missing proof scope")
+	}
+	return r.issueChallenge(ctx, fingerprint, domain.PurposeSign, scope)
+}
+
+func (r *Registrar) issueChallenge(ctx context.Context, fingerprint, purpose, scope string) (domain.Challenge, error) {
 	fp, err := domain.ParseFingerprint(fingerprint)
 	if err != nil {
 		return domain.Challenge{}, err
@@ -103,7 +116,7 @@ func (r *Registrar) IssueChallenge(ctx context.Context, fingerprint, purpose str
 	expires := r.now().Add(domain.ChallengeTTL)
 	if _, err := identity.New(r.pool).CreateChallenge(ctx, identity.CreateChallengeParams{
 		ID:          uid,
-		NonceHash:   nonceHash(nonce),
+		NonceHash:   nonceHash(domain.ScopedNonce(scope, nonce)),
 		Fingerprint: fp,
 		Purpose:     purpose,
 		ExpiresAt:   pgtype.Timestamptz{Time: expires, Valid: true},

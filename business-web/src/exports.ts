@@ -157,7 +157,9 @@ async function job(raw: unknown, org: string) {
   } else {
     check(['sha256','row_count','byte_count','media_type','ready_at','expires_at'].every(key => v[key] === null));
   }
-  return { id: v.export_id, kind: v.kind, state: v.state, requested: v.requested_at, attempts: v.attempts, max: v.max_attempts,
+  const serial = v.report_serial;
+  check(serial === undefined || hasFile && v.media_type === pdf && typeof serial === 'string' && /^[0-9a-f]{32}$/.test(serial));
+  return { id: v.export_id, serial: serial ?? '', kind: v.kind, state: v.state, requested: v.requested_at, attempts: v.attempts, max: v.max_attempts,
     failure: failure(v.kind, v.failure_code), params, file };
 }
 type Job = Awaited<ReturnType<typeof job>>;

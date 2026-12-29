@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	members "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
@@ -27,6 +28,13 @@ func (a ConnectorAuthority) CheckConnectionTx(ctx context.Context, tx pgx.Tx, sc
 	}
 	guard := companyAuthority{Memberships: a.Memberships, Roles: a.Roles, Capabilities: a.Capabilities}
 	if err := guard.check(ctx, tx, scope, actor, member, scope.OrgID().String(), policy); err != nil {
+		return err
+	}
+	if action == connector.ListTrackers || action == connector.SaveTracker {
+		err := guard.check(ctx, tx, scope, actor, member, scope.OrgID().String(), fleet.Policy(false))
+		if errors.Is(err, permissions.ErrPermissionDenied) {
+			return connector.ErrTrackerFleetDenied
+		}
 		return err
 	}
 	if action == connector.PreviewStatement || action == connector.ConfirmStatement {

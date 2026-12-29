@@ -22,6 +22,7 @@ var defenseWatched = map[string]string{
 
 // defensePosts names every public POST that is not a signed change.
 var defensePosts = map[string]defensehttp.Kind{
+	"/v1/reports/verify":                  defensehttp.Record,
 	"/v1/usage/web":                       defensehttp.Watched,
 	"/v1/identity/challenges":             defensehttp.Watched,
 	"/v1/accounts/sessions/refresh":       defensehttp.Watched,

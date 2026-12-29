@@ -595,7 +595,9 @@
     "POST /v1/orgs/{org_id}/integrations/connections/configure",
     "POST /v1/orgs/{org_id}/integrations/connections/list",
     "POST /v1/orgs/{org_id}/integrations/connections/{connection_id}/activate",
-    "POST /v1/orgs/{org_id}/integrations/connections/{connection_id}/disable"
+    "POST /v1/orgs/{org_id}/integrations/connections/{connection_id}/disable",
+    "POST /v1/orgs/{org_id}/integrations/trackers/list",
+    "POST /v1/orgs/{org_id}/integrations/trackers/save"
    ],
    "reason": ""
   },

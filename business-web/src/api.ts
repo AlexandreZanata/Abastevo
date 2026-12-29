@@ -266,6 +266,7 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/reports\/exports\/(?:request|list|[0-9a-f-]{36}\/read)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/reports\/schedules\/(?:list|save)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/memberships\/[0-9a-f-]{36}\/(?:notifications\/self\/(?:list|count|[0-9a-f-]{36}\/read)|notification-preferences\/self\/(?:read|update))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/integrations\/trackers\/(?:list|save)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/integrations\/connections\/(?:list|configure|[0-9a-f-]{36}\/(?:activate|disable|fuel-card\/(?:preview|confirm)))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fueling-imports\/(?:preview|confirm|list|[0-9a-f-]{36}\/(?:read|reverse))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/finance\/periods\/(?:list|(?!0000)\d{4}-(?:0[1-9]|1[0-2])\/(?:read|close|reopen))$/.test(path) &&

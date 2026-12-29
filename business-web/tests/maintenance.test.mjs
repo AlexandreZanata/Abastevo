@@ -150,3 +150,14 @@ test('fleet maintenance refreshes the exact vehicle and rejects a stale company,
   const {c,calls} = fixture(()=>vehicle,finance); await c.fromFleet(finance,asset,'oil');
   assert.equal(calls.length,0);
 });
+
+test('workshop calendar separates projected dates, keeps dates local and excludes inactive or closed occurrences',async()=>{
+ const {serviceCalendar}=await load('maintenance');
+ const v={active:true,name:'Troca',state:'UPCOMING',blocking:false};
+ const plans=[{...v,id:'A',due:'2027-01-02',projected:'2026-12-31'}, {...v,id:'B',due:'2027-01-02',blocking:true,state:'OVERDUE'},
+  {...v,id:'C',active:false},{...v,id:'D',state:'DONE'},{...v,id:'E',state:'SKIPPED'},{...v,id:'F',metres:3000},{...v,id:'G',projected:'2026-12-30'}];
+ const slots=month=>serviceCalendar(plans,month).map(s=>[s.day,s.kind,s.plan.id]);
+ assert.deepEqual(slots(''),[['2026-12-30','estimate','G'],['2026-12-31','estimate','A'],['2027-01-02','due','B'],['2027-01-02','due','A'],['','undated','F']]);
+ assert.deepEqual(slots('2027-01'),[['2027-01-02','due','B'],['2027-01-02','due','A']]);
+ assert.deepEqual(slots('undated'),[['','undated','F']]);
+});

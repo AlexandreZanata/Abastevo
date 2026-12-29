@@ -66,6 +66,57 @@ defines the visible refresh interval and map limits. The signed
 [vehicle adapter](../docs/enterprise/modules/imports-notifications-integrations.md#company-connection-registry)
 is separate from the phone recording flow.
 
+### Company guides and public PDF verification
+
+The panel and sign-in page link to `/empresas/ajuda/`. The guide shares the
+public site header, type, button sizes and keyboard focus indicators. It uses
+the [mobile tutorial](../docs/assets/app-tutorial/CAPTURE_CONTRACT.md) pattern
+for instructions, expected results, recovery and a highlighted control.
+A direct link uses the lesson key after `#`. The guide loads a fingerprinted
+catalog with no credentials. Searching and switching between the panel and
+Android are local operations. Only the open lesson loads its images.
+
+The full panel inventory is in `guide/lessons.json` and the Android inventory
+and source paths in `guide/mobile.json`. The build publishes only the fields
+needed for the lessons. The guest profile picture comes directly from the
+mobile tutorial. Keep protected company windows out of all image captures.
+The Android steps for those windows must remain text-only. Confirm the
+guest entry point and marker position when its source capture changes.
+
+Use the project's Playwright environment, the reviewed local national street
+pack described below and an empty, private temporary directory. The renderer
+test creates synthetic PDFs and proof vectors without a live account. Run
+from the repository root with `PACK` pointing to the local `.abmap`.
+
+```sh
+work=$(mktemp -d)
+npm --prefix business-web run build
+(cd backend && ABASTEVO_SYNTHETIC_REPORT_DIR="$work" go test -p=1 -count=1 \
+  -run '^TestReportProofMatchesEveryTextStreamAndEveryReferencePixel$' \
+  ./internal/modules/intelligence/adapters)
+python3 -B business-web/scripts/capture_guide.py --out "$work/shots" \
+  --reports "$work" --atlas "$PACK"
+```
+
+Chromium uses test responses on loopback. A red border surrounds a measured
+control just for the screenshot. Capture the interface at its native size.
+Check each image for legibility, the intended target, synthetic records and
+the absence of personal data, document contents, secrets or active invitations.
+Copy reviewed JPEGs and the corresponding entries in `index.json` to
+`guide/captures/`. The index binds each image to a SHA-256 digest and the
+control's center for keyboard and small-screen zoom. A partial run accepts
+area names from the script's help. Keep all unaffected index entries.
+Rebuild, run `npm --prefix business-web run check`, the Node suite and
+`python3 -B business-web/tests/guide.py`. Panel inventory changes require a
+matching lesson and an explicit review of the coverage test.
+
+The independent `/empresas/verificar/` page accepts a public QR reference or
+an original file. It never loads a company session, embeds a PDF, follows its
+links or uploads it. See [the receipt and page format](../docs/enterprise/modules/intelligence.md#pdf-issuance-and-verification).
+The download and audit acceptance test in `tests/browser.py` uses
+`EMP_EXPORT_BROWSER=1` with disposable PostGIS and MinIO fixtures. It checks
+the actual worker publication, public lookup and rejection of a modified file.
+
 ### Street maps for company operations
 
 The default build names one immutable national OpenStreetMap archive on

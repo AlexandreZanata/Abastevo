@@ -1,7 +1,7 @@
 import { type CompanyTransport } from './api.js';
 import { dateTime, money } from './format.js';
 import { controls } from './privatepanel.js';
-import { Maintenance, ACTIONS, DUE, KINDS, LINES, OCCURRENCES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
+import { Maintenance, serviceCalendar, ACTIONS, DUE, KINDS, LINES, OCCURRENCES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
 import { KIND, supplierLabel } from './suppliers.js';
 
 type State = Maintenance['state'];
@@ -73,6 +73,20 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
   button(create, 'create', 'Abrir ordem de serviço');
   const caption = make(panel, 'h3', 'caption');
   const hint = make(panel, 'p', '', '', 'field-help');
+  const calendar = make(panel, 'details', 'calendar');
+  make(calendar, 'summary', '', 'Calendário de manutenção');
+  make(calendar, 'p', '', 'As previsões usam as leituras disponíveis. Um plano pode aparecer na previsão e na data de vencimento. O servidor confirma a situação.', 'field-help');
+  const filters = area(calendar, 'field-grid');
+  const period = select(filters, 'period', 'Período da oficina', {}, false);
+  const priority = select(filters, 'priority', 'Prioridade', {
+    '': 'Todos os planos ativos', urgent: 'Vencidos ou vencendo', blocking: 'Com bloqueio após vencimento',
+  }, false);
+  const tally = make(calendar, 'p', 'tally', '', 'ops-result');
+  tally.setAttribute('role','status');
+  const days = area(calendar, 'workshop-days');
+  const nextDays = button(calendar, 'more-days', 'Mostrar mais datas', () => { calendarLimit += 12; schedule(false); });
+  let calendarLimit = 12;
+  period.onchange = priority.onchange = () => { calendarLimit = 12; schedule(false); };
   const records = make(panel, 'ul', 'list', '', 'record-list');
   const detail = make(panel, 'section', 'detail', '', 'employee-detail');
   function ask(text: string) {
@@ -82,6 +96,50 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     const v = c.state.vehicles.find(item => item.id === id);
     return v ? assetLabel(v) : 'Veículo fora da lista consultada';
   };
+  function schedule(refresh: boolean) {
+    const { tab, plans, focus, authority } = c.state;
+    days.replaceChildren(); tally.textContent = '';
+    calendar.hidden = !authority || tab !== 'plans' || !plans.length;
+    if (calendar.hidden) {
+      period.replaceChildren(); priority.value = ''; calendar.open = false;
+      return;
+    }
+    const slots = serviceCalendar(plans.filter(p => !focus || p.asset === focus.asset));
+    if (refresh) {
+      calendarLimit = 12;
+      const chosen = period.value;
+      const months = new Map(slots.map(({ day }) => [
+        day.slice(0, 7) || 'undated', day ? day.slice(5, 7) + '/' + day.slice(0, 4) : 'Sem data',
+      ]));
+      options(period, { '': 'Todas as datas', ...Object.fromEntries(months) });
+      period.value = months.has(chosen) ? chosen : '';
+    }
+    const rows = slots.filter(({ day, plan }) =>
+      (!period.value || period.value === (day.slice(0, 7) || 'undated')) &&
+      (!priority.value || (priority.value === 'blocking' ? plan.blocking : ['DUE', 'OVERDUE'].includes(plan.state))));
+    const selected = [...new Set(rows.map(s => s.plan))];
+    tally.textContent = selected.length ? selected.length + (selected.length === 1 ? ' plano · ' : ' planos · ') +
+      selected.filter(p => p.state === 'OVERDUE').length + ' em atraso · ' +
+      selected.filter(p => p.blocking).length + ' com regra de bloqueio · ' +
+      rows.filter(s => s.kind === 'undated').length + ' sem data' : 'Nenhum plano ativo neste filtro.';
+    let last = '', count = 0, list: HTMLUListElement | undefined;
+    for (const { day, plan, kind } of rows) {
+      if (!list || day !== last) {
+        if (++count > calendarLimit) break;
+        const group = make(days, 'section');
+        make(group, 'h4', '', day ? date(day) : 'Sem data · conferir leituras');
+        list = make(group, 'ul', '', '', 'ops-matches');
+        last = day;
+      }
+      const item = make(list, 'li'), info = area(item);
+      const label = { due: 'Vencimento', estimate: 'Previsão', undated: 'Sem data' }[kind];
+      make(info, 'strong', '', plan.name);
+      make(info, 'small', '', assetName(plan.asset));
+      make(info, 'small', '', [label, DUE[plan.state], plan.blocking ? 'Bloqueia após vencimento' : ''].filter(Boolean).join(' · '));
+      button(item, '', 'Abrir plano', () => editPlan(plan)).setAttribute('aria-label', 'Abrir plano · ' + plan.name + ' · ' + assetName(plan.asset));
+    }
+    nextDays.hidden = count <= calendarLimit;
+  }
   // Shops and parts come first; any other registered supplier can be chosen.
   const offered = () => {
     const names = c.state.suppliers.filter(v => !v.archived), first = names.filter(v => v.kinds.includes('WORKSHOP') || v.kinds.includes('PARTS'));
@@ -224,6 +282,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
   }
   let priorFocus: State['focus'];
   let priorOrders: State['orders'] = [], priorVehicles: State['vehicles'] = [], priorSuppliers: unknown = null;
+  let calendarVehicles: State['vehicles'] = [];
   function draw(state: State) {
     for (const { key, control } of menu) control.hidden = !c.has(TABS[key]);
     fleet.hidden = !c.has('fleet.asset.read'); more.hidden = !state.cursor;
@@ -243,6 +302,9 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     }
     add.hidden = !state.vehicles.length || !c.active || !(c.has(TABS.plans) || c.has(TABS.orders)); newItem();
     const focus = state.focus;
+    if (!state.authority || priorOrders !== state.orders || priorFocus !== focus || state.vehicles !== calendarVehicles) {
+      calendarVehicles = state.vehicles; schedule(true);
+    }
     if (!state.authority || priorOrders !== state.orders || priorFocus !== focus) {
       resetForms(); records.replaceChildren(); detail.replaceChildren(); detail.hidden = true;
       caption.hidden = !state.tab; caption.textContent = state.tab ? tabs[state.tab] : '';

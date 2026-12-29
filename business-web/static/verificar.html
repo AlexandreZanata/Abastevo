@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Verificar relatório · Abastevo Empresas</title>
+  <!-- FONT_HINTS -->
+  <link rel="icon" href="/empresas/assets/favicon-mono.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/empresas/assets/site.css">
+  <link rel="stylesheet" href="/empresas/assets/business.css">
+  <link rel="stylesheet" href="/empresas/assets/reference.css">
+  <script type="module" src="/empresas/assets/verify.js"></script>
+</head>
+<body class="company-reference">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  <div class="landing-home company-chrome"><!-- SITE_HEADER --></div>
+  <main id="conteudo">
+    <nav class="route-trail" aria-label="Caminho"><a href="/empresas/">Empresas</a> / <a href="/empresas/ajuda/">Como usar</a> / Verificar relatório</nav>
+    <h1>Verificar relatório</h1>
+    <p class="reference-intro">Confira se o PDF é o mesmo que o Abastevo emitiu. A consulta é pública e dispensa login.</p>
+    <div class="verification">
+      <form id="inspection" autocomplete="off">
+        <label for="document">PDF original</label>
+        <input id="document" type="file" accept="application/pdf,.pdf" aria-describedby="local-note">
+        <p class="field-help" id="local-note">Até 16 MB. O arquivo fica neste aparelho. O Abastevo recebe o número de série, a página e uma impressão digital do arquivo.</p>
+        <div class="audit-id">
+          <div><label for="serial">Número de série</label><input id="serial" maxlength="32" minlength="32" autocapitalize="off" spellcheck="false" aria-describedby="manual"></div>
+          <div><label for="page">Página</label><input id="page" type="number" min="1" max="32" step="1" value="1" required></div>
+        </div>
+        <p class="field-help" id="manual">O QR Code preenche os dois campos. Sem PDF você consulta apenas a emissão.</p>
+        <div class="state-actions">
+          <button type="submit" id="verify" class="button-primary" disabled>Verificar</button>
+          <button type="button" id="clear" class="button-quiet">Limpar</button>
+        </div>
+      </form>
+      <section id="proof-result" aria-labelledby="proof-state">
+        <p class="eyebrow">Autenticidade do documento</p>
+        <h2 id="proof-state" tabindex="-1" role="status">Aguardando consulta</h2>
+        <p id="proof-note">Use o arquivo recebido. Salvar novamente, imprimir ou digitalizar gera outra cópia e impede a comparação exata dos bytes.</p>
+        <dl id="proof-fields"></dl>
+        <details hidden id="proof-digests">
+          <summary>Conferir impressões digitais</summary>
+          <p>Referências SHA-256 da página emitida</p>
+          <strong>Texto</strong><code id="proof-text"></code>
+          <strong>Imagem de referência · RGB a 144 dpi</strong><code id="proof-image"></code>
+        </details>
+      </section>
+    </div>
+    <details hidden id="proof-preview">
+      <summary>Ver página conferida</summary>
+      <p>Imagem do arquivo verificado em 1.190 × 1.684 pixels. Esta prévia fica no seu aparelho.</p>
+      <canvas aria-label="Página do PDF verificado" role="img"></canvas>
+    </details>
+    <p class="field-help">Um QR Code pode ser copiado. Confira o endereço oficial abastevo.com.br e verifique o arquivo completo antes de confiar em uma cópia. A verificação atesta a emissão e a integridade do arquivo digital. A origem e a exatidão dos registros da empresa exigem conferência própria.</p>
+    <noscript>Ative o JavaScript para verificar o relatório neste aparelho.</noscript></main>
+</body>
+</html>

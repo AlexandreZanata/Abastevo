@@ -71,7 +71,7 @@ COPY --from=chat-portal --chown=65532:65532 /src/chat-web/dist /chat-portal
 # Restricted operator tool (EMP-REL-002, EDR-367): run only through
 # `kubectl exec … -c api -- /ops …` with the container's runtime DSN.
 COPY --from=builder --chown=65532:65532 /out/ops /ops
-COPY --chown=65532:65532 LICENSE THIRD_PARTY_NOTICES.md /usr/share/doc/abastevo/
+COPY --chown=65532:65532 LICENSE THIRD_PARTY_NOTICES.md backend/THIRD_PARTY_REPORTS.md /usr/share/doc/abastevo/
 COPY --chown=65532:65532 LICENSES/MIT-original.txt /usr/share/doc/abastevo/MIT-original.txt
 USER 65532:65532
 EXPOSE 8080
@@ -95,7 +95,7 @@ COPY --from=rust-builder --chown=65532:65532 /src/target/x86_64-unknown-linux-mu
 COPY --from=rust-builder --chown=65532:65532 /src/target/x86_64-unknown-linux-musl/release/prepare_enforcement /prepare_enforcement
 COPY --from=rust-builder --chown=65532:65532 /src/target/x86_64-unknown-linux-musl/release/prepare_charging /prepare_charging
 COPY --from=rust-builder --chown=65532:65532 /src/target/x86_64-unknown-linux-musl/release/prepare_vehicle /prepare_vehicle
-COPY --chown=65532:65532 LICENSE THIRD_PARTY_NOTICES.md /usr/share/doc/abastevo/
+COPY --chown=65532:65532 LICENSE THIRD_PARTY_NOTICES.md backend/THIRD_PARTY_REPORTS.md /usr/share/doc/abastevo/
 COPY --chown=65532:65532 LICENSES/MIT-original.txt /usr/share/doc/abastevo/MIT-original.txt
 USER 65532:65532
 ENTRYPOINT ["/worker"]

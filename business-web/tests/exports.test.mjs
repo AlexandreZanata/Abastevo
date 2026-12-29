@@ -219,3 +219,16 @@ test('the search says who acted, also when nobody of the company did and with an
   const {r,calls}=fixture(()=>events);
   await r.audit({limit:'25',actor_name:'Maria'}); assert.equal(calls.length,0);
 });
+
+test('only ready or expired PDF jobs may display a canonical issuance serial, with no invented proof for legacy jobs',async()=>{
+ const kind='rpt.trip_logbook.pdf', serial='a1'.repeat(16);
+ const pdf={...ready,kind,media_type:'application/pdf',parameters_digest:sha(JSON.stringify(['orgexport.parameters.v1',org,kind,'{}']))};
+ for (const item of [pdf,{...pdf,report_serial:serial}]) {
+  const {r}=fixture(()=>page(item));await r.list();
+  assert.equal(r.state.jobs[0].serial,item.report_serial??'');
+  r.clear();assert.equal(r.state.jobs.length,0);
+ }
+ for (const item of [{...pdf,report_serial:'../x'},{...ready,report_serial:serial},{...queued,report_serial:serial}]) {
+  const {r}=fixture(()=>page(item));await r.list();assert.equal(r.state.jobs.length,0);
+ }
+});

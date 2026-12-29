@@ -1,0 +1,1535 @@
+{
+  "access": {
+    "focus": [
+      812,
+      463
+    ],
+    "sha256": "5cd8ed2654932fe603fd3bf75beaa605e844f4412b21ecdc8708946b1c573d46"
+  },
+  "access-end": {
+    "focus": [
+      383,
+      706
+    ],
+    "sha256": "512e712566481e7102a01c43aa7780b496ab3092937d54eeca1112a1308a9974"
+  },
+  "activate": {
+    "focus": [
+      436,
+      498
+    ],
+    "sha256": "8dab67a3cc07024f1242b25d573f2fdeb5cd1fe159836ec5b8f1429141b57956"
+  },
+  "advance-age": {
+    "focus": [
+      852,
+      548
+    ],
+    "sha256": "83180d58da1b22fe99729fc1aefbb997ea9bffd50d2f5d155d6298f8e66c7d5a"
+  },
+  "advance-give": {
+    "focus": [
+      410,
+      463
+    ],
+    "sha256": "8d6da8235fd7686c0c32c590da8c700085825cc400d32c38b1d76f7d2d4d1aae"
+  },
+  "advance-return": {
+    "focus": [
+      397,
+      516
+    ],
+    "sha256": "612c3ffc28898e77df197af971fa41e4442d3f9fc74303b938c309a6de7e4f8d"
+  },
+  "advance-settle": {
+    "focus": [
+      385,
+      463
+    ],
+    "sha256": "2a74f6559739d95ad64e867d0f435a61a6abbcadea1d6492d743f71dd220fec6"
+  },
+  "advances": {
+    "focus": [
+      417,
+      272
+    ],
+    "sha256": "2862fdd4b8a182a3687f4a02c41f06718e067915af982c6eeca9aeae74a69dea"
+  },
+  "agreement-new": {
+    "focus": [
+      812,
+      463
+    ],
+    "sha256": "ed7e9bfdd70a2b6292ca4af0b640803be4334b27437fa10549298e3c003cee60"
+  },
+  "agreements": {
+    "focus": [
+      1229,
+      195
+    ],
+    "sha256": "5e95d03a24129ab61b769ea43b204c7e32f30896a07a57b2a8846e5838ccd01d"
+  },
+  "approval-levels": {
+    "focus": [
+      379,
+      567
+    ],
+    "sha256": "3f1e446de666b92a87c0739915c93e31c4baa5790228485e4ea233e9123d9426"
+  },
+  "approvallimits": {
+    "focus": [
+      1234,
+      215
+    ],
+    "sha256": "11e242936d00681c4c8a7e8f3372e5c8a8a8a37f2ea7348bea4d92b0aeed4d65"
+  },
+  "approvals": {
+    "focus": [
+      1221,
+      195
+    ],
+    "sha256": "789f63a14afe650ace30d8c982c431ddec4d181a0f1f4106660b84959fd8d9eb"
+  },
+  "approvals-priority": {
+    "focus": [
+      1256,
+      600
+    ],
+    "sha256": "ab85dca501a434d7093acc93f3e6d67fc5650bc2700c883bb9fefd9728ce9de7"
+  },
+  "archive": {
+    "focus": [
+      390,
+      461
+    ],
+    "sha256": "131e723e63e5d9e619d25bb86753d4a249bba8d8fe4f3304727b0d9e378e761b"
+  },
+  "audit": {
+    "focus": [
+      557,
+      330
+    ],
+    "sha256": "592a12f39340a9b199ef1275d48bf63ed002a034db9a63dd5ab91f00c9967bf0"
+  },
+  "audit-target": {
+    "focus": [
+      557,
+      615
+    ],
+    "sha256": "6ddbb2d3790418abeb87eae28a5cf167d265a2a347151d30036a60f88cdaaeed"
+  },
+  "authorize": {
+    "focus": [
+      557,
+      463
+    ],
+    "sha256": "3b9ee78710f1030ba179b9b05b85130d9b4399149ab2cd1b243207a1f4f6c5da"
+  },
+  "batch-undo": {
+    "focus": [
+      374,
+      726
+    ],
+    "sha256": "412912bf4911caac60d626785c782d79e7cafbab6197e4ae6cfc6136aeac595f"
+  },
+  "bill-payment": {
+    "focus": [
+      392,
+      487
+    ],
+    "sha256": "b3b4e0681e0dca3924e7745b7f1baee29497c69c6f1ba82d230a94bd0212ef54"
+  },
+  "bill-record": {
+    "focus": [
+      382,
+      463
+    ],
+    "sha256": "3a31474aabc2f27be612819953794b099b8cf396466a5cb3598d333ea6d57ed4"
+  },
+  "bill-reverse": {
+    "focus": [
+      389,
+      726
+    ],
+    "sha256": "e0bb2a8d0ccac9435450c5900844c3ee9b62c28fa5d3d1d18b1a4714a2f72bdd"
+  },
+  "budget-create": {
+    "focus": [
+      812,
+      326
+    ],
+    "sha256": "171d1510e3f8b21cd575898b95a3d9906eecbaafcdfc430ab35dc19d22593777"
+  },
+  "budget-pressure": {
+    "focus": [
+      852,
+      513
+    ],
+    "sha256": "be0a94583d414e1eef522c45599cb329500853b7afe5fdd2c911957de1fd9b2f"
+  },
+  "budget-scenario": {
+    "focus": [
+      852,
+      548
+    ],
+    "sha256": "dac43c5da57a6d1db9ffd84aa6b554847230d8d3ee0430a0e1b28193f4cbfc66"
+  },
+  "budgets": {
+    "focus": [
+      1238,
+      195
+    ],
+    "sha256": "bdfaf7c015621b4559909461040b0e83b9b200cda35c7ffd5d3edc3de04b0010"
+  },
+  "cash-plan": {
+    "focus": [
+      585,
+      548
+    ],
+    "sha256": "45bc3fb76e3013fead85dc5472b4e3d88316cee9a551d26cada6ed5cdfa75d39"
+  },
+  "categories": {
+    "focus": [
+      1224,
+      215
+    ],
+    "sha256": "1ce6c7edb5fe0b7d179132c1cd3b0be06eae2e4272c8249e58d7cc45a468c7f6"
+  },
+  "category-rename": {
+    "focus": [
+      372,
+      478
+    ],
+    "sha256": "d73ebc1e77e9aa92f3a9f9cf3a7697dbcea055ef11422b3eebe572558c38ff04"
+  },
+  "checklist-items": {
+    "focus": [
+      379,
+      463
+    ],
+    "sha256": "7c8652984bae65dc5a82c4c94c376fa14f6bb174d18e0db06cd03f6e2d742557"
+  },
+  "checklist-preview": {
+    "focus": [
+      404,
+      726
+    ],
+    "sha256": "37d60154767b97cb7636b3de4b2c1daf1275618135ff70fe78830a583b5cd5e1"
+  },
+  "checklist-update": {
+    "focus": [
+      559,
+      603
+    ],
+    "sha256": "6f89ed69e01aae99eccc6ef6c2cc896bb8748facddf135eff1a990df4e1af985"
+  },
+  "checks": {
+    "focus": [
+      1181,
+      195
+    ],
+    "sha256": "b671d4e6075b7d399e03ffcbd520695a798412587f9f88877558f4dcffe3ba40"
+  },
+  "checks-repeat": {
+    "focus": [
+      577,
+      478
+    ],
+    "sha256": "7936e24a1993c48ba025aee8f14d0349cfc8ab98e726b5665fae9357ab655227"
+  },
+  "checks-waiting": {
+    "focus": [
+      577,
+      478
+    ],
+    "sha256": "d8b9d1a80415b4d01ac3098116434a49c8cfc3b19c80c69d3320a143e6bb02b8"
+  },
+  "choose": {
+    "focus": [
+      728,
+      305
+    ],
+    "sha256": "41ee7a22f6181b4f1d188e441f187cfbe65c552200af2e664967b6a4bfa33c90"
+  },
+  "claim-review": {
+    "focus": [
+      852,
+      548
+    ],
+    "sha256": "da34f2eb3f9a7e2b4fd498ab832612d06009d8d7a8daf6e14f663ed4212013da"
+  },
+  "close-company": {
+    "focus": [
+      557,
+      463
+    ],
+    "sha256": "9abe07ebe21994967edf9569b93eeaacdf274971819cc6f3882ac9d778d74d0e"
+  },
+  "configure": {
+    "focus": [
+      812,
+      453
+    ],
+    "sha256": "324cbb48d6d4ffd6d2bc0bb6c60d130bd939ac0ad8fc50c78d18281af700c9be"
+  },
+  "connections": {
+    "focus": [
+      1229,
+      195
+    ],
+    "sha256": "3d5e6efb078c064629a2a885eab7bde6eb5eeae8afac6f583badfe97081e0ebd"
+  },
+  "consent": {
+    "focus": [
+      327,
+      647
+    ],
+    "sha256": "b88d64509bfbc5f07d68520346d74437ea38ea0c01c1b14e364b82e80d1be88f"
+  },
+  "consult-settings": {
+    "focus": [
+      557,
+      473
+    ],
+    "sha256": "25f348fb4f6155f2d101a2bc69b9893b33b3aac85236ee7418e8781bea657055"
+  },
+  "consumption": {
+    "focus": [
+      1230,
+      195
+    ],
+    "sha256": "71bdf9d09dbb786a986379a569a073ee3b595c4a04deeac671dc26f24aae75f1"
+  },
+  "cost-held": {
+    "focus": [
+      557,
+      636
+    ],
+    "sha256": "7556dd5ef9f465e5d6015822d1dc8bc44477bcf3f699fc7025019b697216d479"
+  },
+  "cost-split": {
+    "focus": [
+      657,
+      463
+    ],
+    "sha256": "a71216320e2599798b17c000466c2f37e2d7ec290c038db52b115d2a49ab4c61"
+  },
+  "coverage": {
+    "focus": [
+      1127,
+      518
+    ],
+    "sha256": "f5f9343f9ac4e7db95267a2aa197eca9a3516206f99c3981bd0cc2f2f5ef9447"
+  },
+  "data": {
+    "focus": [
+      1219,
+      195
+    ],
+    "sha256": "332fe6907b41ae69e014c3d985cc8a631f356cbdb1ecee49942c490b2ece0868"
+  },
+  "delegate": {
+    "focus": [
+      390,
+      319
+    ],
+    "sha256": "e26fbe773af6460f1d777b8c5f14567a0dc6ae753122a643043310b2ff2808ce"
+  },
+  "delegate-cover": {
+    "focus": [
+      557,
+      463
+    ],
+    "sha256": "02197cc1edd69998fc3c80c98d64e40daf2984544fc8c56d3fcdc85c97100540"
+  },
+  "delegate-history": {
+    "focus": [
+      589,
+      319
+    ],
+    "sha256": "94f9b8f8a5e1ab5316088cf5b42fb93fc744e1c9740778f3c11be194e9062fdd"
+  },
+  "delegations": {
+    "focus": [
+      1215,
+      195
+    ],
+    "sha256": "32f4101974499a2d2afbf1e3fcdd890808ddd10cb1a3e1c4623ddb720b437f60"
+  },
+  "detect": {
+    "focus": [
+      1193,
+      463
+    ],
+    "sha256": "7b121bca753061a78a3acd6e6b1e8eba2478407b5caaa8e0ecdd5aed3e7231e1"
+  },
+  "dispatch": {
+    "focus": [
+      1157,
+      573
+    ],
+    "sha256": "69e189be075ff53f16780158c94a3dc251d3770a3cd07dcd98462288dc7aaf1e"
+  },
+  "download": {
+    "focus": [
+      573,
+      699
+    ],
+    "sha256": "99875d7243e05a4c5ff3b4f41f97ad4ac2f3a1d14d36a4f2990121fbe43d703e"
+  },
+  "duplicate-bills": {
+    "focus": [
+      636,
+      548
+    ],
+    "sha256": "9428bda5886c700a3f5126a8de95cbdeadf2ac065bfa907ecfddf6da2c0df96e"
+  },
+  "employee-filter": {
+    "focus": [
+      557,
+      388
+    ],
+    "sha256": "f25bfe07fa3e017d89e81b4821edcf9f7c9880b8ae9d9f23b57d5a4c88250d37"
+  },
+  "employee-grant": {
+    "focus": [
+      812,
+      549
+    ],
+    "sha256": "5222b367724083f887675a272e96a4662b61efb8bee6a8691f9bf3cc8ff92df8"
+  },
+  "employee-match": {
+    "focus": [
+      428,
+      490
+    ],
+    "sha256": "53015a8919445ebbeedda8a7383c9faf4a72b86729204864bcd90a8fec3b83b1"
+  },
+  "employees": {
+    "focus": [
+      1232,
+      195
+    ],
+    "sha256": "01d9547aaf86954d8129ca771f8d5c98d6d3ca0b8c7d79e9176f334caf204f74"
+  },
+  "expense-category": {
+    "focus": [
+      385,
+      726
+    ],
+    "sha256": "88aae0afee3b6f1c58b9b730f7b8ba9ccad2620c50b7725a82ba69c4eb0e44c6"
+  },
+  "expense-return": {
+    "focus": [
+      402,
+      702
+    ],
+    "sha256": "fbd208d2b88fd9d37b797347d89a437b10701f33665b7c3617319fb0a44d8ff9"
+  },
+  "expense-state": {
+    "focus": [
+      565,
+      382
+    ],
+    "sha256": "1412a0cbf7b99f372a14e0b0cad5436be166b8f0ba2450819e3fd430d6d6d31e"
+  },
+  "expenses": {
+    "focus": [
+      407,
+      272
+    ],
+    "sha256": "95e2215de5649e8c374982b78ef1e28bd90c2035277b8b3fbafb8ee919941213"
+  },
+  "exports": {
+    "focus": [
+      487,
+      377
+    ],
+    "sha256": "1b8f9f96503af77f1a8c2a4860d4b8660ac9acdd0494b7458b64d56af6404b61"
+  },
+  "fence": {
+    "focus": [
+      1335,
+      573
+    ],
+    "sha256": "92b466d7d1603ef306bedb87bb357b490da81db00f34922a02c9277a400a5dca"
+  },
+  "fence-edit": {
+    "focus": [
+      550,
+      573
+    ],
+    "sha256": "7f8a05d358abfece1e9088870ef71c231952fe64855a32ac135d62147eae4d72"
+  },
+  "finding-dates": {
+    "focus": [
+      385,
+      726
+    ],
+    "sha256": "7c8af764a3a0001d9929f601ee36a1f2dd55684f9f3f4768780433c082b15b21"
+  },
+  "finding-settings": {
+    "focus": [
+      376,
+      514
+    ],
+    "sha256": "eb859cc0b4d3e9725f47abfb4f596c13f7cd838e282010cf4feeed38f46bd0fc"
+  },
+  "findinglimits": {
+    "focus": [
+      1236,
+      215
+    ],
+    "sha256": "e06f6a54e20ed25f562ab7c715d6e9b23cdc10687f653cbf14eb94ff95b760bb"
+  },
+  "finish-setup": {
+    "focus": [
+      402,
+      473
+    ],
+    "sha256": "172d9c85d67c04e0160d249edaeb336345c862919aa555c5dbe81b950e8f7265"
+  },
+  "first-unit": {
+    "focus": [
+      557,
+      473
+    ],
+    "sha256": "4ec4b1752462ac19adc7320ce82cb00810f3aad6c1669fcce5e2276ce9c76ee0"
+  },
+  "fleet": {
+    "focus": [
+      1243,
+      195
+    ],
+    "sha256": "ca3fb256021987de0be7b4d355074941dc880fe97a7c0f09b800bdecb4a02a7c"
+  },
+  "fleet-average": {
+    "focus": [
+      852,
+      548
+    ],
+    "sha256": "2824db09054a7bbc1c71faf1ce194ddc0a0df37834f4d6a0fb40e5aab587fa71"
+  },
+  "fleet-coverage": {
+    "focus": [
+      397,
+      478
+    ],
+    "sha256": "06f472a8c25d89f3686d58ad1ebc456d5468911d4f52d180ffcc120520946b40"
+  },
+  "fleet-find": {
+    "focus": [
+      522,
+      585
+    ],
+    "sha256": "7c1cd0499a616cd268e3892746340ac8d8b6c7260f4bafb6dcf4f8ec92419f9a"
+  },
+  "fleet-volumes": {
+    "focus": [
+      577,
+      478
+    ],
+    "sha256": "c332dcdab3b69e47f3c6b44311aa6b7215b65f95d791023dd05d72940e61b140"
+  },
+  "fuel-amend": {
+    "focus": [
+      384,
+      463
+    ],
+    "sha256": "4685b77f8d19091f150b2f31b0bd9e90e6c6e3e3ff3dd12b4987082d4d85a578"
+  },
+  "fuel-decision": {
+    "focus": [
+      376,
+      726
+    ],
+    "sha256": "25cf77d9cc2c37752d1f8949a1a1fde870acd0913f0390dca732d468bb00b723"
+  },
+  "fuel-gaps": {
+    "focus": [
+      852,
+      547
+    ],
+    "sha256": "411192b4969f38a456a6acb92234c02d196c3a7f1cc6e1bf7de10ab26b2cf854"
+  },
+  "fuel-supplier": {
+    "focus": [
+      377,
+      479
+    ],
+    "sha256": "2f76d2b883c2cf81e9e2278e09a687d7f614a96bb5b159fe42fee5038dc47813"
+  },
+  "fuel-void": {
+    "focus": [
+      403,
+      702
+    ],
+    "sha256": "d3468ed56ef9dd010d9fb760d41479f7976ef51634e3fec27f118c86cf6c83c5"
+  },
+  "fuels": {
+    "focus": [
+      971,
+      215
+    ],
+    "sha256": "101e5ac0d2e6ec8936c930ca497dd6c311875b5078ebc73d7a80ba426068cac6"
+  },
+  "gps": {
+    "focus": [
+      1241,
+      195
+    ],
+    "sha256": "46359ba8ea604b0236fee6ad7f51203775969309b7204c78d3789332cbdd47ed"
+  },
+  "gps-notice": {
+    "focus": [
+      371,
+      532
+    ],
+    "sha256": "41a3b7b63ddd6214fb7f91b8eb4b134cf6544039a5629e8f7ef197505c751bf0"
+  },
+  "handover-end": {
+    "focus": [
+      1067,
+      636
+    ],
+    "sha256": "0963f524577bbd6d4e96d0e366c552b9c186f761fba93e1601c53922907f39d7"
+  },
+  "handover-person": {
+    "focus": [
+      557,
+      463
+    ],
+    "sha256": "ec55de3bdefbe5a0c18be2fdab8f5a6ac45292237bf24183825cafe86e3acd7d"
+  },
+  "heldcosts": {
+    "focus": [
+      1229,
+      195
+    ],
+    "sha256": "2ee3cce913aa20c43288d6ec0fde957ec6ca241ebdeef5ff642bf4437ec34d9c"
+  },
+  "heldtrips": {
+    "focus": [
+      1229,
+      195
+    ],
+    "sha256": "081cf5e4ba8129a2d7669600adfd35560621df490a7db03901da4aa852c2e785"
+  },
+  "history": {
+    "focus": [
+      1234,
+      215
+    ],
+    "sha256": "b28ec0a0796f286eded59a725ff5988992686a311102eaddb23d69ab76badce5"
+  },
+  "history-file": {
+    "focus": [
+      557,
+      371
+    ],
+    "sha256": "cb27be77edaee90ce192c3e77ab340719a2c02a87fbadb66f97bac325f1b3cf0"
+  },
+  "history-model": {
+    "focus": [
+      566,
+      641
+    ],
+    "sha256": "d89a4efd19bb7e98ee3ebd71aa50bb70aad612ceccc32705a173cb16445d7f21"
+  },
+  "home": {
+    "focus": [
+      415,
+      392
+    ],
+    "sha256": "5706d3eefeb173a6615c8368275d2b8088be06674730812fbd443b045874d665"
+  },
+  "import-card": {
+    "focus": [
+      557,
+      660
+    ],
+    "sha256": "4c61df18d863a220a24836ece0da7ae26d05e5ea3b9fee72d832b4642d7143c8"
+  },
+  "import-confirm": {
+    "focus": [
+      380,
+      463
+    ],
+    "sha256": "edde1b8668d005a1a381f119d2759870bbde98b4449dff7e812f80d1130e2c8c"
+  },
+  "import-file": {
+    "focus": [
+      1067,
+      324
+    ],
+    "sha256": "40171958648e564bb2a61272f161bb53f85c5074018c21da1366e94f83b11869"
+  },
+  "import-model": {
+    "focus": [
+      566,
+      564
+    ],
+    "sha256": "f953b21baafb0204d5c083dddee6afb7c020bd5fe3bee2561d5be952ff6d87cb"
+  },
+  "import-preview": {
+    "focus": [
+      386,
+      564
+    ],
+    "sha256": "bbe7c15765436831ba18305e7b018bcb434ef75e9386ae26f1bfd4ff04a18c57"
+  },
+  "imports": {
+    "focus": [
+      557,
+      324
+    ],
+    "sha256": "b13c7af47d817d6b1ef03594c9d069f7d128397f088a95b4165f26921dbd348c"
+  },
+  "indicator": {
+    "focus": [
+      481,
+      416
+    ],
+    "sha256": "87ad4d0f5cae7566e09787db1a3d288a44a64fe1b37d4731d4777611601461b5"
+  },
+  "intel": {
+    "focus": [
+      1239,
+      195
+    ],
+    "sha256": "87d857867bb4fd3be7b3a41b9d324a76b60e7ed51a064cda8dc699ad85776edc"
+  },
+  "invite-accepted": {
+    "focus": [
+      385,
+      687
+    ],
+    "sha256": "98e0d2346413bacf12732c46190e1660cecac8244f2755bff2489ae9ff94ccb5"
+  },
+  "invite-issue": {
+    "focus": [
+      536,
+      632
+    ],
+    "sha256": "d17078298f3f65f759b4dd80c3681f4bf0fc92151591ebc497a419c00918c8c5"
+  },
+  "issue": {
+    "focus": [
+      397,
+      635
+    ],
+    "sha256": "c87e1459e6f65615684c0ff08e1072686b9850f34a1b40765a7d5754f7e9ff26"
+  },
+  "issue-action": {
+    "focus": [
+      557,
+      512
+    ],
+    "sha256": "53acf252d3349240b0ec5de37e985dfe5deec1326f7c5ce738452022181989ec"
+  },
+  "issue-release": {
+    "focus": [
+      812,
+      619
+    ],
+    "sha256": "47895fb46999935cd328e0e7c53eee62b6268b7c1d9af87e709d509b148241f9"
+  },
+  "jobs": {
+    "focus": [
+      628,
+      454
+    ],
+    "sha256": "40402a22cf4cef28a78c3cac0f4a3dab98399a78c4085b13e9861bfd875ec0b1"
+  },
+  "key-create": {
+    "focus": [
+      557,
+      659
+    ],
+    "sha256": "bc92df93adf90a4d1a248cc39f725b1c4b708409c0bfb94cf4a3a4772d8c3d9d"
+  },
+  "key-replace": {
+    "focus": [
+      367,
+      538
+    ],
+    "sha256": "18cfdce633ef098d205faeb086def1013a09fe3caab6aa1524f97b71a0153c7b"
+  },
+  "legal": {
+    "focus": [
+      1226,
+      195
+    ],
+    "sha256": "b5ae916bb9e955e226cd66619da9672a2d6041549732d4c03604e75784cd8936"
+  },
+  "legal-form": {
+    "focus": [
+      1067,
+      463
+    ],
+    "sha256": "cb7a20bf63c90b9f4955df82d47b1fd5f761d7da4d93c103133e5fffd73d41bd"
+  },
+  "legal-place": {
+    "focus": [
+      557,
+      544
+    ],
+    "sha256": "0c9deb364ee391c0416c1c5ab2493f6a1aa388e23ddb22994b92bcf339cc4c79"
+  },
+  "legal-private": {
+    "focus": [
+      404,
+      726
+    ],
+    "sha256": "502132fd2a8eb89359899c3748d28c5f8421cc4e5301e5a0f5b529d8f36ae187"
+  },
+  "login": {
+    "focus": [
+      1006,
+      332
+    ],
+    "sha256": "bb205db89b69ce55277626527de4c6a6de441d77cebe370efae7afad59bcd5fb"
+  },
+  "maintenance": {
+    "focus": [
+      394,
+      254
+    ],
+    "sha256": "06f07c677046110ee14df72e2ad44b142d048b9d5d390595a4b89c152a9bc2b8"
+  },
+  "match-card": {
+    "focus": [
+      425,
+      691
+    ],
+    "sha256": "34805fa6b267c400e7a8d32fd3e9f0979647ae9120e173ec3275d24815027468"
+  },
+  "meter-review": {
+    "focus": [
+      812,
+      463
+    ],
+    "sha256": "31fe688fd5c7bfe58ce10d7ad5066429a4cffbd87183d09a22ecb19214eb1428"
+  },
+  "mismatch": {
+    "focus": [
+      980,
+      424
+    ],
+    "sha256": "a65c2cb322760be5fb223100c2deeda135493f7e8aad6776608577e45804dfac"
+  },
+  "mission-again": {
+    "focus": [
+      403,
+      478
+    ],
+    "sha256": "8d5a283834cad89ff924d26582fa73dc35c3357b48724684fc7905dde183da9a"
+  },
+  "mission-assign": {
+    "focus": [
+      360,
+      463
+    ],
+    "sha256": "c193977a8bac2630db25ed759e837c1ff8df708ab2fc5d8965ab4da28da92ea2"
+  },
+  "mission-collisions": {
+    "focus": [
+      577,
+      478
+    ],
+    "sha256": "0d6304f5226294af31d3299c8c537564919c39763fec03b341505e9541587b63"
+  },
+  "mission-compare": {
+    "focus": [
+      394,
+      463
+    ],
+    "sha256": "5eb3551cf1683d564bc306fd57bc1226c3a0760c2554373482ecbd7fdf762eef"
+  },
+  "mission-departures": {
+    "focus": [
+      577,
+      478
+    ],
+    "sha256": "3d6c43feff1e81a12a1fa0727222afa5137d5e7944b5f67d87a56ffb51970e35"
+  },
+  "missions": {
+    "focus": [
+      1232,
+      195
+    ],
+    "sha256": "9e7668ca6740201a81418d9b137da5398086ba538314f50c31c2123937bbb659"
+  },
+  "notice-prefs": {
+    "focus": [
+      653,
+      297
+    ],
+    "sha256": "348d49c5782fb9c965b415b61bb7ea0934d9c8f1b9c697ee7260402c8742945a"
+  },
+  "notices": {
+    "focus": [
+      373,
+      297
+    ],
+    "sha256": "4383ec665321b9aec39da09958063a7cc3a86983ce0d9d961229403e462f0ae1"
+  },
+  "open-company": {
+    "focus": [
+      410,
+      473
+    ],
+    "sha256": "81d30e48596063a793f653b4c52c61168f6895ed78dc5dde35c984f41e4d494b"
+  },
+  "ops": {
+    "focus": [
+      792,
+      377
+    ],
+    "sha256": "9cebc574b58d0ab86aabc95652d24413710e1aadb7d21a9e60a949276a9228f0"
+  },
+  "orders": {
+    "focus": [
+      567,
+      254
+    ],
+    "sha256": "83c212d9b4b32c9f507092e2b6859650ce069bbe91000e7d147b21ae64c261cd"
+  },
+  "overrun-rule": {
+    "focus": [
+      371,
+      705
+    ],
+    "sha256": "430cf43ea0649f67150d26253609fa92f7c1c038a069027f4df45ba64b7f2c5f"
+  },
+  "ownership": {
+    "focus": [
+      1231,
+      195
+    ],
+    "sha256": "da8d87ec01494325c2ac94dc969390aa15713cc8e41c308ccc007661f1de9567"
+  },
+  "payables": {
+    "focus": [
+      928,
+      215
+    ],
+    "sha256": "44c9c1c3fd1823268d74192c8507612f8da7d726bb546eeb6a69149f968e0e6a"
+  },
+  "people": {
+    "focus": [
+      1226,
+      195
+    ],
+    "sha256": "f22b811144e7f73ff2260f5abed72cf241cd2a6312fc739011576928e2611aa3"
+  },
+  "people-renewals": {
+    "focus": [
+      392,
+      518
+    ],
+    "sha256": "b25065d43f54941348a201a2910577531a70ec3cdd004191f11078daec802654"
+  },
+  "period-list": {
+    "focus": [
+      891,
+      378
+    ],
+    "sha256": "ad0b1d28b53279bb92a24a179c78d38b36acdc6ef5c6d7981bbc2b4641f7dc21"
+  },
+  "period-reopen": {
+    "focus": [
+      383,
+      726
+    ],
+    "sha256": "0583a25b244aaa90bc6757ffdecfbcbc3ab6b1bd94e494f3ff07d61e82208cbf"
+  },
+  "periods": {
+    "focus": [
+      557,
+      332
+    ],
+    "sha256": "fda99804af054493eea42cc401b4916fb9e7fe9ce944c63239e9917637f7a9a2"
+  },
+  "person-edit": {
+    "focus": [
+      383,
+      463
+    ],
+    "sha256": "b289b26927f9fd85b4a3943f3a55374d637a94ecaab3b4e9399a1f5728e68f7a"
+  },
+  "person-licence": {
+    "focus": [
+      358,
+      463
+    ],
+    "sha256": "7c553fa9604b3b5ea0f15971eb723d3d6ebf14680492c6e4b89a084c9e58bc2f"
+  },
+  "person-match": {
+    "focus": [
+      557,
+      660
+    ],
+    "sha256": "1b596dbeb5927cd8c2e6473e965606b94944b6ec5650f6582106ed2c68956849"
+  },
+  "person-rehire": {
+    "focus": [
+      371,
+      726
+    ],
+    "sha256": "a5b1874d92787196f418c8f42915d329346bf75590f1c80ebeb81456c7a68f5f"
+  },
+  "plan-limits": {
+    "focus": [
+      812,
+      358
+    ],
+    "sha256": "6bc648a74cd5ca6942340b8bd6e6deb8ad06b0e9470f67fad41ebd70082adeaa"
+  },
+  "price-stop": {
+    "focus": [
+      402,
+      478
+    ],
+    "sha256": "66f8252ddc7a19de33971c84e78b81bae4f93d9d627b23d031dc155a43b3c223"
+  },
+  "pricewatches": {
+    "focus": [
+      1239,
+      215
+    ],
+    "sha256": "23ef08c096d52686f7110e6a7b692be0c16a7df26e5d3a9902cb7c84997a2aca"
+  },
+  "readings": {
+    "focus": [
+      835,
+      438
+    ],
+    "sha256": "9b92ffb837c17db213ee89e894c405cd3d633420ce756ebe09feddb5bb580089"
+  },
+  "receive-company": {
+    "focus": [
+      398,
+      726
+    ],
+    "sha256": "37c8d486f73d279d1272857902f6758c468a6da7ef07991dec77fbd1894f8cde"
+  },
+  "reference": {
+    "focus": [
+      680,
+      449
+    ],
+    "sha256": "aec318e73d046f4eec182a4c51cea43e5f89ebc91b64836a723e9ef50d687f12"
+  },
+  "refund-pay": {
+    "focus": [
+      401,
+      516
+    ],
+    "sha256": "518912a9b99a5a9d788915d2a615fd85e6319b70e0aa64591635468d3834b0a6"
+  },
+  "refund-reverse": {
+    "focus": [
+      389,
+      726
+    ],
+    "sha256": "c4e12027cf23f2620ea70b7811d32c83a7db4073aa491ddf73c86c62a7d5e37e"
+  },
+  "registered": {
+    "focus": [
+      380,
+      405
+    ],
+    "sha256": "a4ea3c6bc67e3a113a95aaac4878b90203853b2af52238b072e396b3e2aac580"
+  },
+  "reimbursements": {
+    "focus": [
+      863,
+      215
+    ],
+    "sha256": "628ce0342b634b8bc3a2efb0386044a869058e6678728d22dc2bb82960131c78"
+  },
+  "replace": {
+    "focus": [
+      480,
+      498
+    ],
+    "sha256": "19308c35d0199d622847722c4a15f762d631bdaee3668a7ba767023b89c45bd4"
+  },
+  "replay": {
+    "focus": [
+      1032,
+      573
+    ],
+    "sha256": "ad28f3a4400104265eddc7ef79c8e721b509cc788fdcc1e00181aa1c37a96b12"
+  },
+  "role-departure": {
+    "focus": [
+      327,
+      463
+    ],
+    "sha256": "7dbf1cbbd9f6f0f2c886cda29a1f1b2b5334b0abe5ef4ae821e2bba78403e7a0"
+  },
+  "role-devices": {
+    "focus": [
+      867,
+      463
+    ],
+    "sha256": "c118fe26b85f7955555923680a7187f413f03598a1345fcae7e84b17d907e51c"
+  },
+  "role-grant": {
+    "focus": [
+      1067,
+      463
+    ],
+    "sha256": "8ed18869ce31f1c70ca77057c83e5092888429dce4bc49a1ac3ac4fb87579629"
+  },
+  "role-history": {
+    "focus": [
+      414,
+      329
+    ],
+    "sha256": "e5fb3752624097d49258fe09fbbaf70b23bb9ebadf8694933105b573071826b9"
+  },
+  "roles": {
+    "focus": [
+      952,
+      217
+    ],
+    "sha256": "5b841fabd472ad8f9352c169d3b73803933f4f6eff7ac7cd659b4e3b2f7b2cfb"
+  },
+  "roles-ending": {
+    "focus": [
+      577,
+      478
+    ],
+    "sha256": "889b5d8c77e3e09e82f0ef656f50931a83d0ee5066e096c49f4500b312fbbb7e"
+  },
+  "roles-impact": {
+    "focus": [
+      852,
+      478
+    ],
+    "sha256": "3f1106e90a77b9c045c49fac1b96f9dd457d8e0beeceeb2447847d08a45fc6c2"
+  },
+  "route": {
+    "focus": [
+      1149,
+      573
+    ],
+    "sha256": "f880c0dab5c47fb7d213a12465764432de49d79dad2c463f46c2736b71aa8a91"
+  },
+  "running": {
+    "focus": [
+      1234,
+      195
+    ],
+    "sha256": "7513beab3aa8c67f59bce02e1fd92a84fff4a35af122305423dba4398f9c97b8"
+  },
+  "schedule": {
+    "focus": [
+      389,
+      896
+    ],
+    "sha256": "24177bea1712873a20ae22682bdc7dd8966fef55bf2226c2002b2117e306fe4c"
+  },
+  "service-calendar": {
+    "focus": [
+      1067,
+      463
+    ],
+    "sha256": "30fa3ad6e7d38372da74ace8623d65c1b23719644d8df1d8d1d688b4e6ecca96"
+  },
+  "service-oil": {
+    "focus": [
+      374,
+      463
+    ],
+    "sha256": "32e55a2d003000b4c49fb0cf4f8db5545f45cd4427a7a495391907bf37c1bd85"
+  },
+  "service-open": {
+    "focus": [
+      406,
+      463
+    ],
+    "sha256": "73c62163725964737e31e8435fa2c6cc1611fe5bef859f96c6262e15440b0e6b"
+  },
+  "service-parts": {
+    "focus": [
+      379,
+      490
+    ],
+    "sha256": "10d09d2739679a840c1ac74f688413389ee1c85983b195857f753a0cda421dfc"
+  },
+  "service-review": {
+    "focus": [
+      812,
+      585
+    ],
+    "sha256": "2f0645c0af5570216b125dc5d849eec9ad30a47d13a93a6bffa09a2f9a80e9dc"
+  },
+  "settings": {
+    "focus": [
+      132,
+      718
+    ],
+    "sha256": "177b9148344637856e19429a7b5ab5f19cc0e5603d0cae55c803524c282635be"
+  },
+  "setup": {
+    "focus": [
+      557,
+      463
+    ],
+    "sha256": "99a88fe5bbe26e50fb4d1b732a604a0aa4d91d3eca15b9df09045d16b4adcba4"
+  },
+  "signal": {
+    "focus": [
+      460,
+      548
+    ],
+    "sha256": "6bfe510fdfcc2b7f7942788b078f13510f30d22f4cb5991b0240b46079d96c3e"
+  },
+  "speed": {
+    "focus": [
+      1157,
+      573
+    ],
+    "sha256": "5cd0746d14f91809a6822ede9e04cdcd1b1a431b083df6418c45c744688d2129"
+  },
+  "stops": {
+    "focus": [
+      1157,
+      573
+    ],
+    "sha256": "ffe846ea3c29a641dad64405c1074cbf4b84b451868d8efa05daee480464244d"
+  },
+  "street-package": {
+    "focus": [
+      690,
+      572
+    ],
+    "sha256": "ecbd1f569256e2978c994ce8b664d9dd98eddb04a313ff518ad46d0c5f4d3fbe"
+  },
+  "street-reference": {
+    "focus": [
+      690,
+      573
+    ],
+    "sha256": "ec9d471f7d7c4a086e0bb6bfcbc913642e7202604cdaf4b401d8faeefa70886a"
+  },
+  "streets": {
+    "focus": [
+      533,
+      377
+    ],
+    "sha256": "9abb03f0976046e6b42dc093966dbaace358a9e0ba00599e51b62478428c717b"
+  },
+  "structure": {
+    "focus": [
+      1226,
+      195
+    ],
+    "sha256": "87d3156a3b2a45f745a2c707e1cd3de11373983ca3c75704f0b0ace012c04f2a"
+  },
+  "structure-add": {
+    "focus": [
+      385,
+      726
+    ],
+    "sha256": "77f48dc43eb41f283fd2eba5ed018a1fc4af69cff274e18e4851fb7d9cc99318"
+  },
+  "structure-archive": {
+    "focus": [
+      390,
+      463
+    ],
+    "sha256": "8085568f6bde23dc200a305824626fd9595fa731c34f7281aee620c0442edef8"
+  },
+  "structure-create": {
+    "focus": [
+      383,
+      658
+    ],
+    "sha256": "38051dd926a1c7482cbc9a2195ae49e6999e53bdb6e42b5c0b368602c0f13ae0"
+  },
+  "structure-kind": {
+    "focus": [
+      557,
+      314
+    ],
+    "sha256": "467312a966ba1779ee755564f1aae6ef56db6624e14d5685bd6aa5ca4277a9fc"
+  },
+  "subscription": {
+    "focus": [
+      1243,
+      195
+    ],
+    "sha256": "55a9a5f7db878d7ed0c67f54f74b94e6ccff36f6dfa93b0ee104b59694d7c83e"
+  },
+  "supplier-create": {
+    "focus": [
+      327,
+      463
+    ],
+    "sha256": "f3b4caea66fbbd1d9bccb6cb409580266f735b450062d38aaf7bcc31009aa790"
+  },
+  "supplier-link": {
+    "focus": [
+      381,
+      620
+    ],
+    "sha256": "7de482704193f2ae7e0f33719323d5faa8e3aeda5a01e66af89bc136dabbbe2f"
+  },
+  "supplier-new": {
+    "focus": [
+      494,
+      491
+    ],
+    "sha256": "fc034f631fa3796ce518388ce474ac17dbf85719c008c008602be55459bd3103"
+  },
+  "suppliers": {
+    "focus": [
+      1215,
+      195
+    ],
+    "sha256": "50c43d3aa3c06a1355233d4bfa4d01f8d1269bf1bced4259cbc7ce15c96d065f"
+  },
+  "support": {
+    "focus": [
+      1232,
+      195
+    ],
+    "sha256": "2e0b64152d337b01f4acdf6b6d5aac6114726a76a6be8c76d9810af6df1aab18"
+  },
+  "suspend": {
+    "focus": [
+      397,
+      463
+    ],
+    "sha256": "482e72e46c393bf4a856d9ca17e11785c2afeedd65b0506377298c6061a67cfd"
+  },
+  "switch": {
+    "focus": [
+      132,
+      133
+    ],
+    "sha256": "f56f556d0ffd19710e5df71930bd88f4d991264f4f6f8ee2f1b6bf9de244df57"
+  },
+  "tank-compare": {
+    "focus": [
+      327,
+      529
+    ],
+    "sha256": "592f2c3c4a7924c63162d3c5364da0bf77e88b5e31d4e0fb66173f7c5323679c"
+  },
+  "tank-create": {
+    "focus": [
+      377,
+      620
+    ],
+    "sha256": "5313f7af0efb37e29c2514a16deff3b66e2b29e3656839eab52ff023e9b66d9c"
+  },
+  "tank-receive": {
+    "focus": [
+      413,
+      591
+    ],
+    "sha256": "4a29cd7c802629eac80fa979606a5209384d501d9c95979e9d2b740c37968f13"
+  },
+  "template-assign": {
+    "focus": [
+      446,
+      413
+    ],
+    "sha256": "ec2d3f2bb208cad80895f4a53f1cd028813e180e3fa179064ccb2408e4bf7a4a"
+  },
+  "template-new": {
+    "focus": [
+      548,
+      290
+    ],
+    "sha256": "e398bb4846fed19eae973bbb4b94062cb2134951dc6e8a3532d11a1dad2db071"
+  },
+  "templates": {
+    "focus": [
+      393,
+      290
+    ],
+    "sha256": "9b0daa76aacb8839d461561d8389976e14f566a1e1a054e9c6a08750c5ac785f"
+  },
+  "tracker": {
+    "focus": [
+      595,
+      548
+    ],
+    "sha256": "2c278c4515704f0bee8109125f92150bbe2669b488ab138778a3b124c258d650"
+  },
+  "tracker-approve": {
+    "focus": [
+      351,
+      498
+    ],
+    "sha256": "ebe7f58a72093214b56765aa6ba27c48ce209763a006918bbfcb971076591e43"
+  },
+  "transfer": {
+    "focus": [
+      557,
+      540
+    ],
+    "sha256": "a693d2f6e84b9c891d8cb30c357a33b1e634fbd916d5ff842b86300282b95f0c"
+  },
+  "trip-amend": {
+    "focus": [
+      424,
+      702
+    ],
+    "sha256": "44999c8daed7fd951ce9ef9df0cc47dca449fad34c076731f01f6458205a9487"
+  },
+  "trip-costs": {
+    "focus": [
+      399,
+      540
+    ],
+    "sha256": "5baf832ce17541b56296cdbfa0e24613f5882a476875c07be392545aae306899"
+  },
+  "trip-decision": {
+    "focus": [
+      557,
+      429
+    ],
+    "sha256": "34f582c7f524e6460020a40fee2dd7558f3ffbba021379690239a3805bd0a78b"
+  },
+  "trip-held": {
+    "focus": [
+      557,
+      636
+    ],
+    "sha256": "3894501fdb5f0bb665f82b393a8ad2089edd00e22ee12829b930b3e6f341685e"
+  },
+  "triplist": {
+    "focus": [
+      557,
+      324
+    ],
+    "sha256": "fda4f15f607a2fdc943008efbac5478c5f297f68f51ef4dbd71687748e4c2210"
+  },
+  "triplist-breaks": {
+    "focus": [
+      852,
+      478
+    ],
+    "sha256": "b81cbf3db10910fbf3b9f42f0803dc52e6b19db1fc1f5dc6f93aad9a843ce57b"
+  },
+  "triplist-turnaround": {
+    "focus": [
+      577,
+      478
+    ],
+    "sha256": "25f50b8b8032fea27b3c3c951b1d7127b9f6b12e22428cc38558bae0957e3dc0"
+  },
+  "trips": {
+    "focus": [
+      1197,
+      195
+    ],
+    "sha256": "2d924071dc0d745a8d12209241b36d3c04ed20d583dde33cd99f97bbf07b47b2"
+  },
+  "usage-details": {
+    "focus": [
+      812,
+      415
+    ],
+    "sha256": "42df75c989658d3a73734c22bf1b807159c0c7fe43e03c47958501eec0facebf"
+  },
+  "vehicle-book": {
+    "focus": [
+      386,
+      463
+    ],
+    "sha256": "ab0815f7e1c9be53fd21cf44d5a612a888e25c11d960db1abcc36d0bea7b8840"
+  },
+  "vehicle-driver": {
+    "focus": [
+      1067,
+      463
+    ],
+    "sha256": "e0490239c8d850afaf29ab8491650d85cffda23566e635b649cc9c55a5224f3c"
+  },
+  "vehicle-hitch": {
+    "focus": [
+      399,
+      463
+    ],
+    "sha256": "3bd0ced3b862e678b91f448ddf99ffc58cbc7da7a6c554296096b78ec2fccf62"
+  },
+  "vehicle-hold": {
+    "focus": [
+      374,
+      685
+    ],
+    "sha256": "ec7aba20fdd4250baaa8e811d488c63884421fb72064e4c3b681404b6cc23bc3"
+  },
+  "vehicle-lifecycle": {
+    "focus": [
+      557,
+      463
+    ],
+    "sha256": "90fcca2edd55aa0965dddcaa21cd54f5f386493d5f8a2bf359c3813df3281678"
+  },
+  "vehicle-move": {
+    "focus": [
+      557,
+      463
+    ],
+    "sha256": "6665b1d2474b9576e1dc77cefca9b2aa3d7c33b981a396214fbd477ef1c3a811"
+  },
+  "vehicle-onboard": {
+    "focus": [
+      812,
+      470
+    ],
+    "sha256": "8a890cbc531182d879832001fa6f39d3bb59987d73fcb7b9442c3d4ebf2da322"
+  },
+  "vehicles": {
+    "focus": [
+      1232,
+      195
+    ],
+    "sha256": "80d6ad98c72f14b656d81ab4c74e0009e2f30ebf7d5a1de89a19aae1a91fde8e"
+  },
+  "verified": {
+    "focus": [
+      980,
+      424
+    ],
+    "sha256": "034fc46135670f2e3a27d0d5be067919259892b890ad60970414df37d5330990"
+  },
+  "verify-link": {
+    "focus": [
+      743,
+      699
+    ],
+    "sha256": "e1222d35720278193cd4170f4ebcdc4eee46dc56ed713aa728960479fd970041"
+  },
+  "visits": {
+    "focus": [
+      421,
+      573
+    ],
+    "sha256": "fc438a16070bda60179c1c827a8d15ec95d3fbbd4bb466f3fec4a598949309b3"
+  },
+  "work-review": {
+    "focus": [
+      743,
+      254
+    ],
+    "sha256": "f0481d5e42b2a5b5e7bbb3afdbd1a68a93ad4a8806d2568c78904f757cfc4497"
+  },
+  "yard": {
+    "focus": [
+      587,
+      573
+    ],
+    "sha256": "d14a4a83a26b2178340007e87170d222400c5d5caa34c92c501043da52480a82"
+  }
+}

@@ -79,6 +79,7 @@ func registerExports(router chi.Router, o Options, cookies companyweb.Handler, g
 		return err
 	}
 	store := &exportpg.Store{Pool: o.Pool, Authority: authority, Audit: audit, Owners: orgpg.ExportNotices{Inbox: notices}}
+	exportweb.RegisterVerification(router, store)
 	if o.BillingEnabled && o.ExportStorage != nil && o.AccountingKeys != nil {
 		connectorweb.RegisterAccounting(router, connectorpg.AccountingDownloads{Access: connector,
 			Keys: o.AccountingKeys, Files: store, FilesContent: objects})

@@ -594,10 +594,12 @@ func (x trackingState) race(t *testing.T, d syncFixtureState, first, second prot
 	run(1, second)
 	// Proof of contention: the second intake waits on a lock held by the
 	// first one's open transaction (the organization's operational-write
-	// lock or the trip row) before the first continues.
+	// lock or the trip row) before the first continues. The deployment grants
+	// fixture uses a distinct login, leaving RuntimeRole unused.
+	runtimeUser := x.f.Runtime.Config().ConnConfig.User
 	waited := false
 	for deadline := time.Now().Add(8 * time.Second); !waited && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		if err := x.f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND pg_blocking_pids(pid)<>'{}')`, x.f.RuntimeRole).Scan(&waited); err != nil {
+		if err := x.f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND usename=$1 AND wait_event_type='Lock' AND pg_blocking_pids(pid)<>'{}')`, runtimeUser).Scan(&waited); err != nil {
 			t.Fatal(err)
 		}
 	}

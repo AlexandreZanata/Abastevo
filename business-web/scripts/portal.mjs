@@ -29,6 +29,7 @@ export function companyShell(mount) {
         fold('company', 'Empresa', 'building'),
         fold('other', 'Outras seções', 'list'),
         { label: 'Sua conta', links: [
+          link('company-help', `${mount}/ajuda/`, 'Como usar Empresas', 'help', { find: 'tutorial ajuda guia funções' }),
           link('overview-link', `${mount}/`, 'Minhas empresas', 'building', { find: 'trocar empresa' }),
           link('create-company-link', `${mount}/criar/`, 'Cadastrar ou retomar empresa', 'plus', { find: 'nova empresa piloto' }),
           link('company-settings-link', `${mount}/`, 'Configurações da empresa', 'gear', { hidden: true, find: 'fuso prazos convites responsáveis substitutos histórico' }),
