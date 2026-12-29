@@ -79,7 +79,16 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .wrap { width: 100%; max-width: var(--max); margin-inline: auto; padding-inline: clamp(1rem, 4vw, 4rem); }
 
 /* Header: same black top bar as the landing home, plus a portal sub-navigation. */
+/* The first view on a slow network may draw without Manrope. The bar then uses a common system font with the
+   same width, so the links stay on one row (B-BR-SEO-76). The landing styles.css has the same rule. */
+@font-face {
+  font-family: 'Topbar reserve';
+  font-weight: 600 800;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'), local('Arimo Bold');
+  size-adjust: 96%;
+}
 .topbar { position: sticky; top: 0; z-index: 50; background: #000000; color: #ffffff; }
+.topbar { --font-display: 'Manrope', 'Topbar reserve', system-ui, sans-serif; }
 .topbar-inner { display: flex; align-items: center; gap: 2rem; min-height: 64px; }
 .brand { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; flex: none; color: #ffffff; text-decoration: none; }
 .brand-logo { width: 28px; height: 28px; background: url(/assets/brand/abastevo-logo.svg) center / contain no-repeat; }

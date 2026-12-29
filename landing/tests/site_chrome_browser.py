@@ -47,6 +47,14 @@ LINES = '''() => [...document.querySelectorAll('.rv-line')].filter(line => line.
   return { middle: Math.abs(a.top + a.height / 2 - b.top - b.height / 2), size: [getComputedStyle(first).fontSize, getComputedStyle(last).fontSize] };
 })'''
 
+ONE_ROW = '''() => {
+  const boxes = [...document.querySelectorAll('.topnav a')].map(link => link.getBoundingClientRect());
+  const actions = document.querySelector('.topbar-actions').getBoundingClientRect();
+  const middle = box => Math.round(box.top + box.height / 2);
+  return { count: boxes.length, rows: new Set(boxes.map(middle)).size, end: boxes.at(-1).right <= actions.left,
+           inside: actions.right <= innerWidth, bar: document.querySelector('.topbar').offsetHeight };
+}'''
+
 
 def serve(route):
     url = urlparse(route.request.url)
@@ -101,20 +109,19 @@ def main():
             page.evaluate('scrollTo({ top: 0, behavior: "instant" })')
             page.wait_for_function(f'({MARKED})().length === 0')
 
-        # The whole header stays on one row in each language, with no overflow.
-        for home in ('/', '/en/', '/es/'):
-            for width in (1024, 1152, 1215, 1216, 1280, 1343, 1344, 1920):
-                page.set_viewport_size({'width': width, 'height': 900})
-                page.goto(SITE + home)
-                page.evaluate('document.fonts.ready')
-                fits = page.evaluate('''() => {
-                  const boxes = [...document.querySelectorAll('.topnav a')].map(link => link.getBoundingClientRect());
-                  const actions = document.querySelector('.topbar-actions').getBoundingClientRect();
-                  const middle = box => Math.round(box.top + box.height / 2);
-                  return { count: boxes.length, rows: new Set(boxes.map(middle)).size, end: boxes.at(-1).right <= actions.left,
-                           inside: actions.right <= innerWidth, bar: document.querySelector('.topbar').offsetHeight };
-                }''')
-                assert fits == {'count': 8, 'rows': 1, 'end': True, 'inside': True, 'bar': 64}, (home, width, fits)
+        # The whole header stays on one row in each language, with no overflow: with the font of the site, and on a
+        # first view where it did not arrive in time (font-display: optional keeps the reserve font).
+        late = browser.new_page(reduced_motion='reduce')
+        late.route('**/*', lambda route: route.abort() if route.request.resource_type == 'font' else serve(route))
+        for view, font in ((page, 'any font'), (late, 'reserve font')):
+            for home in ('/', '/en/', '/es/'):
+                for width in (1024, 1152, 1215, 1216, 1280, 1343, 1344, 1920):
+                    view.set_viewport_size({'width': width, 'height': 900})
+                    view.goto(SITE + home)
+                    view.evaluate('document.fonts.ready')
+                    fits = view.evaluate(ONE_ROW)
+                    assert fits == {'count': 8, 'rows': 1, 'end': True, 'inside': True, 'bar': 64}, (font, home, width, fits)
+        late.close()
 
         # On a phone the same entries are in the menu and the current one is marked.
         page.set_viewport_size({'width': 390, 'height': 844})

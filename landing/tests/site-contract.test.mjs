@@ -57,6 +57,11 @@ test('the price portal draws the breadcrumb and the current mark with the same r
   const mark = (css) => rulesFor(css, 'nav a[aria-current]').filter((rule) => !rule.includes('portal-nav')).map((rule) => rule.replaceAll('.landing-home ', '').replace('.nav-toggle ', ''));
   assert.ok(mark(site).length >= 3, 'current entry rules');
   assert.deepEqual(mark(portal), mark(site));
+  // Both bars keep the same reserve font for a first view without Manrope.
+  const reserve = (css) => css.split('@font-face').filter((block) => block.includes("font-family: 'Topbar reserve'")).map((block) => block.slice(0, block.indexOf('}')));
+  assert.equal(reserve(site).length, 1, 'reserve font of the top bar');
+  assert.deepEqual(reserve(portal), reserve(site));
+  for (const css of [site, portal]) assert.match(css, /\.topbar \{ --(?:font-)?display: 'Manrope', 'Topbar reserve',/);
   // No page keeps a private copy of the breadcrumb.
   for (const file of ['revendas.css', 'pauta.css', 'chamados.css', 'roads.css']) {
     const css = fs.readFileSync(path.join(root, 'static/assets', file), 'utf8');

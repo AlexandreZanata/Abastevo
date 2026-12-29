@@ -1073,7 +1073,16 @@ a.store-pill {
 
 /* chrome:header */
 /* Top bar */
+/* The first view on a slow network may draw without Manrope. The bar then uses a common system font with the
+   same width, so the links stay on one row (B-BR-SEO-76). portal.css repeats this rule. */
+@font-face {
+  font-family: 'Topbar reserve';
+  font-weight: 600 800;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'), local('Arimo Bold');
+  size-adjust: 96%;
+}
 .landing-home .topbar { position: sticky; top: 0; z-index: 50; background: #000000; color: #ffffff; }
+.landing-home .topbar { --display: 'Manrope', 'Topbar reserve', system-ui, sans-serif; }
 .landing-home .topbar-inner { display: flex; align-items: center; gap: 2rem; min-height: 64px; }
 .landing-home .brand { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; flex: none; text-decoration: none; }
 .landing-home .brand img:first-child { width: 28px; height: 28px; }
