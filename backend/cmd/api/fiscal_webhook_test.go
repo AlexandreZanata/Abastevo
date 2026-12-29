@@ -1,13 +1,19 @@
 package main
 
 import (
+	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 
 	identityhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters/http"
 )
@@ -80,8 +86,8 @@ func TestFiscalWebhookBoundsConcurrentDeliveries(t *testing.T) {
 		<-hold
 	}), identityhttp.Resolver{}.ClientIP, nil, nil)
 	var group sync.WaitGroup
-	for range fiscalHookSlots {
-		group.Go(func() { hook(h, "192.0.2.1:4000", nil) })
+	for i := range fiscalHookSlots {
+		group.Go(func() { hook(h, fmt.Sprintf("192.0.2.%d:4000", i+1), nil) })
 	}
 	for range fiscalHookSlots {
 		<-entered
@@ -95,5 +101,145 @@ func TestFiscalWebhookBoundsConcurrentDeliveries(t *testing.T) {
 	group.Wait()
 	if hook(h, "192.0.2.9:4000", nil).Code != 200 || peak.Load() != fiscalHookSlots {
 		t.Error("places were not released", peak.Load())
+	}
+}
+
+// Two addresses send false posts at their full allowance and never finish a
+// body. The deliveries of the provider still find a place at once.
+func TestFiscalWebhookKeepsPlacesFromSlowAddresses(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const provider = "192.0.2.9:4000"
+		h := fiscalWebhookGuard(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			if r.RemoteAddr != provider {
+				time.Sleep(2 * time.Second) // the receiver gives up on the body
+			}
+		}), identityhttp.Resolver{}.ClientIP, nil, nil)
+		var group sync.WaitGroup
+		for _, address := range []string{"192.0.2.1:4000", "192.0.2.2:4000"} {
+			for i := range fiscalHookBurst + 90 {
+				group.Go(func() {
+					time.Sleep(time.Duration(max(0, i-fiscalHookBurst)) * fiscalHookEvery)
+					hook(h, address, nil)
+				})
+			}
+		}
+		for range 10 {
+			time.Sleep(2900 * time.Millisecond)
+			start := time.Now()
+			if w := hook(h, provider, nil); w.Code != 200 || time.Since(start) != 0 {
+				t.Errorf("a real delivery got %d after %s", w.Code, time.Since(start))
+			}
+		}
+		group.Wait()
+	})
+}
+
+func TestFiscalWebhookQueuesTheBurstOfOneAddress(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		work := 100 * time.Millisecond
+		var refused atomic.Int32
+		h := fiscalWebhookGuard(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { time.Sleep(work) }),
+			identityhttp.Resolver{}.ClientIP, func(string) { refused.Add(1) }, nil)
+		send := func(count int) (served int) {
+			var ok atomic.Int32
+			var group sync.WaitGroup
+			for range count {
+				group.Go(func() {
+					body := &unread{}
+					w := hook(h, "192.0.2.1:4000", body)
+					if w.Code == 200 {
+						ok.Add(1)
+					} else if w.Code != 429 || w.Header().Get("Retry-After") != "2" || w.Header().Get("Cache-Control") != "no-store" || body.touched.Load() {
+						t.Error("unsafe refusal", w.Code, w.Header())
+					}
+				})
+			}
+			group.Wait()
+			return int(ok.Load())
+		}
+		// One payment sends several events together, often from one address.
+		if served := send(12); served != 12 || refused.Load() != 0 {
+			t.Error("an ordinary burst was refused", served)
+		}
+		work = time.Minute
+		if served := send(5); served != fiscalHookShare || refused.Load() != 5-fiscalHookShare {
+			t.Error("wrong share of one address", served, refused.Load())
+		}
+	})
+}
+
+func TestFiscalWebhookSharesForgetIdleAddresses(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := addressShares{open: map[string]*addressShare{}}
+		var leaves []func()
+		for range fiscalHookShare {
+			leave, ok := s.enter(t.Context(), "a")
+			if !ok {
+				t.Fatal("a free place was refused")
+			}
+			leaves = append(leaves, leave)
+		}
+		gone, cancel := context.WithCancel(t.Context())
+		cancel()
+		if _, ok := s.enter(gone, "a"); ok {
+			t.Error("a sender that left got a place")
+		}
+		if _, ok := s.enter(t.Context(), "a"); ok || s.open["a"].users != fiscalHookShare {
+			t.Error("a refused delivery is still counted")
+		}
+		for _, leave := range leaves {
+			leave()
+		}
+		if len(s.open) != 0 {
+			t.Error("an idle address stays in memory")
+		}
+	})
+}
+
+// fiscalTestBilling configures an invented sandbox. No provider is called.
+func fiscalTestBilling() map[string]string {
+	const prefix = "ANPFUEL_FISCAL_"
+	settings := map[string]string{prefix + "MODE": "test", prefix + "WEBHOOK_SECRET": "whsec_" + strings.Repeat("s", 32),
+		prefix + "PORTAL_URL": "https://billing.stripe.com/p/login/test_portal"}
+	for _, plan := range []string{"STARTER", "BUSINESS", "SCALE"} {
+		settings[prefix+plan+"_PRICE_ID"] = "price_" + plan
+		settings[prefix+plan+"_LINK_ID"] = "plink_" + plan
+		settings[prefix+plan+"_LINK_URL"] = "https://buy.stripe.com/test_" + plan
+	}
+	return settings
+}
+
+// B-BR-FIS-190: test billing alone mounts the webhook, with the workspace open
+// or closed. The empty request to the panel route is the check that the
+// runbook uses to tell a closed server from an open one.
+func TestFiscalSurfacesFollowTheSwitchAndTestBilling(t *testing.T) {
+	const company = "10000000-0000-4000-8000-000000000001"
+	for _, tc := range []struct {
+		open                   string
+		billing                bool
+		webhook, panel, signed int
+	}{
+		{"false", false, 404, 404, 404},
+		{"true", false, 404, 400, 404},
+		{"false", true, 400, 404, 404},
+		{"true", true, 400, 400, 400},
+	} {
+		t.Run(fmt.Sprintf("open=%s billing=%t", tc.open, tc.billing), func(t *testing.T) {
+			settings := map[string]string{}
+			if tc.billing {
+				settings = fiscalTestBilling()
+			}
+			settings["ANPFUEL_FISCAL_ENABLED"] = tc.open
+			composedAPI(t, settings, func(router chi.Router) {
+				for path, want := range map[string]int{"/v1/fiscal/webhook": tc.webhook, "/v1/orgs/" + company + "/fiscal/overview/read": tc.panel,
+					"/v1/fiscal/organizations/" + company + "/overview/read": tc.signed} {
+					w := httptest.NewRecorder()
+					router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "https://company.example.invalid"+path, nil))
+					if w.Code != want {
+						t.Errorf("%s answered %d, want %d: %s", path, w.Code, want, w.Body)
+					}
+				}
+			})
+		})
 	}
 }

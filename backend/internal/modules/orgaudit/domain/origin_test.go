@@ -17,6 +17,7 @@ func TestOriginTellsPeopleFromUnattendedAndPlatformWork(t *testing.T) {
 		PlatformOrigin: {
 			{"billing.trial.started", ""}, {"capability.enabled", "operator.request"}, {"capability.disabled", "operator.request"},
 			{"data.watch.replayed", "cause_fixed"}, {"org.lifecycle.closure_replayed", "cause_fixed"},
+			{"fiscal.checkout.resolved", "link.unused"}, {"fiscal.client.revoked", RestoreRevokedReason},
 			{"subs.adjustment.posted", "credit"}, {"subs.billing.charge.bound", ""}, {"subs.billing.suspended", ""}, {"subs.station.admitted", ""},
 			{"support.import.requested", ""}, {"support.import.view", ""},
 		},
@@ -26,6 +27,7 @@ func TestOriginTellsPeopleFromUnattendedAndPlatformWork(t *testing.T) {
 			{"data.watch.create", ""}, {"data.watch.disable", ""}, {"document.upload.created", ""}, {"document.upload.received", ""},
 			{"find.finding.decided", ""}, {"fleet.reservation.requested", ""}, {"fleet.reservation.cancelled", ""},
 			{"rpt.export.requested", ""}, {"rpt.schedule.saved", ""}, {"org.lifecycle.closure_requested", ""},
+			{"fiscal.checkout.started", ""}, {"fiscal.client.revoked", ""},
 			{"subs.plan.vehicles_selected", ""}, {"support.import.approved", ""}, {"support.import.ended", ""}, {"unknown.action", ""},
 		},
 	} {

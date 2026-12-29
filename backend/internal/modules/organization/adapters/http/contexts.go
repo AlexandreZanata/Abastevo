@@ -12,6 +12,7 @@ import (
 	"mime"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -127,7 +128,7 @@ func (e accountContextEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request
 			}
 			response = map[string]any{"account_id": session.AccountID, "organization": contextMetadata(v.Organization), "employee_id": v.EmployeeID, "time_zone": v.TimeZone, "permissions": v.Permissions, "scoped_permissions": v.ScopedPermissions, "invitation_grants": v.InvitationGrants, "invitation_validity_days": v.InvitationValidityDays}
 			if slices.Contains(v.Permissions, "auth.role.assign") {
-				response["role_guide"] = roleGuide()
+				response["role_guide"] = roleGuide(slices.Contains(e.features, "fiscal"))
 			}
 			// Absent when nothing optional is mounted, as before.
 			if len(e.features) > 0 {
@@ -155,7 +156,8 @@ func RegisterAccountContexts(router chi.Router, enabled bool, source app.Account
 }
 
 // roleGuide describes the source catalog. Never treat it as effective authority.
-func roleGuide() map[permissions.Role]map[string][]permissions.Permission {
+// Without Fiscal it leaves out the activities that have no screen (B-BR-FIS-190).
+func roleGuide(fiscal bool) map[permissions.Role]map[string][]permissions.Permission {
 	catalog := permissions.SystemCatalog()
 	out := map[permissions.Role]map[string][]permissions.Permission{}
 	for _, key := range []permissions.Role{permissions.Owner, permissions.Admin, permissions.FleetManager, permissions.Supervisor, permissions.Finance, permissions.Approver, permissions.Driver, permissions.OperationsStaff, permissions.Auditor, permissions.DataManager} {
@@ -165,6 +167,9 @@ func roleGuide() map[permissions.Role]map[string][]permissions.Permission {
 		}
 		groups := map[string][]permissions.Permission{"assigned": {}, "own": {}}
 		for _, r := range rules {
+			if !fiscal && strings.HasPrefix(string(r.Permission()), "fiscal.") {
+				continue
+			}
 			switch r.Coverage() {
 			case permissions.AssignedScope:
 				groups["assigned"] = append(groups["assigned"], r.Permission())

@@ -29,8 +29,8 @@ BEGIN
   SELECT c.org_id,c.client_id,gen_random_uuid() AS operation_id FROM public.org_fiscal_clients c
   WHERE c.expires_at>clock_timestamp() AND NOT EXISTS (SELECT FROM public.org_fiscal_client_revocations r
    WHERE (r.org_id,r.client_id)=(c.org_id,c.client_id));
- INSERT INTO public.org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
-  SELECT org_id,operation_id,operator_id,'fiscal.client.revoked','fiscal.client',client_id,
+ INSERT INTO public.org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,reason_code,request_hash)
+  SELECT org_id,operation_id,operator_id,'fiscal.client.revoked','fiscal.client',client_id,'restore.revoked',
    encode(sha256(convert_to('fiscal.restore.revoke.v1|'||org_id||'|'||client_id,'UTF8')),'hex') FROM pg_temp.fiscal_revoking;
  INSERT INTO public.org_fiscal_client_revocations(org_id,client_id,operation_id)
   SELECT org_id,client_id,operation_id FROM pg_temp.fiscal_revoking;

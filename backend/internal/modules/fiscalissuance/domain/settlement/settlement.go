@@ -137,6 +137,12 @@ func terminal(f Fact) bool {
 	return f.Status == "canceled" || f.Status == "incomplete_expired"
 }
 
+// activates orders two snapshots of one second. A subscription leaves
+// incomplete with its first payment and never returns to it.
+func activates(before, after Fact) bool {
+	return before.Status == "incomplete" && after.Status == "active"
+}
+
 func (e *evidence) readSubscription(facts []Fact) bool {
 	b := e.checkout
 	snapshots := make(map[int64]Fact)
@@ -167,13 +173,18 @@ func (e *evidence) readSubscription(facts []Fact) bool {
 			if f.Type == "customer.subscription.deleted" && !terminal(f) {
 				return false
 			}
-			if old, ok := snapshots[f.CreatedUnix]; ok &&
-				(!sameTerm(f, old) || f.Status != old.Status || f.Cancelling != old.Cancelling) {
+			old, ok := snapshots[f.CreatedUnix]
+			if ok && (!sameTerm(f, old) || f.Cancelling != old.Cancelling ||
+				f.Status != old.Status && !activates(old, f) && !activates(f, old)) {
 				return false
+			}
+			if ok && activates(f, old) {
+				continue
 			}
 			snapshots[f.CreatedUnix] = f
 			terminated = terminated || terminal(f)
-			if f.CreatedUnix > e.subscription.CreatedUnix {
+			if f.CreatedUnix > e.subscription.CreatedUnix ||
+				f.CreatedUnix == e.subscription.CreatedUnix && activates(e.subscription, f) {
 				e.subscription = f
 			}
 		case paidType, failedType:

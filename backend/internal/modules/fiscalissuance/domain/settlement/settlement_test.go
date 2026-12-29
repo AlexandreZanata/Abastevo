@@ -221,6 +221,60 @@ func TestSnapshotOrderAndExpiry(t *testing.T) {
 	assertState(t, now, "ENDED", append(all, change))
 }
 
+// The provider can stamp the first status and the paid one in the same second.
+// Only this step has a known order: a subscription never returns to incomplete.
+func TestFirstPaymentInTheSecondOfTheSubscription(t *testing.T) {
+	first := initial()[1]
+	first.EventID, first.Status = "s0", "incomplete"
+	with := func(edit func(*Fact)) []Fact {
+		f := first
+		edit(&f)
+		return append(initial(), f)
+	}
+	paid := with(func(*Fact) {})
+	assertState(t, now, Active, paid)
+	assertState(t, now, Active, with(func(f *Fact) { f.CreatedUnix-- }))
+	// The newer snapshot still decides when the seconds differ.
+	assertState(t, now, Review, with(func(f *Fact) { f.CreatedUnix++ }))
+	for i, name := range []string{"checkout", "subscription", "invoice", "payment"} {
+		want := Review
+		if name == "checkout" {
+			want = Unpaid
+		}
+		t.Run("without the "+name, func(t *testing.T) { assertState(t, now, want, slices.Delete(slices.Clone(paid), i, i+1)) })
+	}
+	for name, edit := range map[string]func(*Fact){
+		"another term":           func(f *Fact) { f.EndUnix++ },
+		"another invoice":        func(f *Fact) { f.Invoice = "other" },
+		"a planned cancellation": func(f *Fact) { f.Cancelling = true },
+		"expired":                func(f *Fact) { f.Status = "incomplete_expired" },
+		"late":                   func(f *Fact) { f.Status = "past_due" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			assertState(t, now, Review, with(edit))
+			f := first
+			f.EventID = "s3"
+			edit(&f)
+			assertState(t, now, Review, append(slices.Clone(paid), f))
+		})
+	}
+	canceled := initial()[1]
+	canceled.Type, canceled.EventID, canceled.Status, canceled.CreatedUnix = "customer.subscription.deleted", "end", "canceled", now
+	assertState(t, now, Ended, append(slices.Clone(paid), canceled))
+	// An end in the second of the first status is not that step.
+	for _, status := range []string{"canceled", "incomplete_expired"} {
+		ended := slices.Clone(paid)
+		ended[1].Status = status
+		assertState(t, now, Review, ended)
+	}
+}
+
+func TestSameSecondFirstPaymentDeliveryPermutations(t *testing.T) {
+	first := initial()[1]
+	first.EventID, first.Status = "s0", "incomplete"
+	assertEveryOrder(t, now, append(initial(), first))
+}
+
 func TestRenewalNeedsNewSettlementAndInitialProof(t *testing.T) {
 	all := renewal()
 	assertState(t, end+100, "ACTIVE", all)
@@ -322,12 +376,16 @@ func TestIncompatibleTimelinesAndForeignEvidence(t *testing.T) {
 }
 
 func TestRenewalDeliveryPermutations(t *testing.T) {
-	all := renewal()
+	assertEveryOrder(t, end+100, renewal())
+}
+
+func assertEveryOrder(t *testing.T, at int64, all []Fact) {
+	t.Helper()
 	var permutations func(int)
 	permutations = func(first int) {
 		if first == len(all) {
-			if Resolve(end+100, issued, ref, plan, price, all) != Active {
-				t.Fatal("delivery ordering affected a valid renewal")
+			if Resolve(at, issued, ref, plan, price, all) != Active {
+				t.Fatal("delivery ordering affected a valid term")
 			}
 			return
 		}

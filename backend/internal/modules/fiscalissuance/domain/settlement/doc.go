@@ -15,13 +15,15 @@
 // of delivery order. The initial invoice and the current period's invoice
 // must each have an exact payment-intent link. All amounts are BRL centavos.
 // Event creation time orders snapshots. Conflicting observations in one
-// second require review. A successful payment can supersede a strictly
-// earlier failure of the same invoice. A scheduled cancellation retains the
-// paid period. After that period, require review until a signed terminal
-// state or settled renewal arrives. Only confirmed termination reopens
-// checkout. Any unresolved or lost dispute of a linked payment requires
-// review, and so does a refund, except a full one after termination
-// (B-BR-FIS-113). An unlinked adjustment has no authority.
+// second require review, except the first payment: active replaces
+// incomplete for the same term and invoice, and still needs the paid
+// invoice. A successful payment can supersede a strictly earlier failure
+// of the same invoice. A scheduled cancellation retains the paid period.
+// After that period, require review until a signed terminal state or
+// settled renewal arrives. Only confirmed termination reopens checkout.
+// Any unresolved or lost dispute of a linked payment requires review, and
+// so does a refund, except a full one after termination (B-BR-FIS-113). An
+// unlinked adjustment has no authority.
 //
 // B-BR-FIS-112 / BUC-FIS-112. For a short time after a fully paid term ends,
 // Grace keeps that term while its renewal evidence is absent or incomplete.

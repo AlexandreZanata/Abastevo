@@ -107,7 +107,9 @@ export class CurrentMemberships implements MembershipSource {
         !Number.isInteger(raw.invitation_validity_days) || Number(raw.invitation_validity_days) < 0 || Number(raw.invitation_validity_days) > 365) throw new ApiError('denied');
     // Restrict pilot UI even if a role normally grants wider rights.
     // The company API rechecks every private read and command independently.
-    const usable = (key: string) => selected.dataMode !== 'PILOT' || !/^(gps|route|doc)\./.test(key);
+    // A server without Fiscal announces none: its activities have no screen (B-BR-FIS-190).
+    const fiscal = ((raw.features ?? []) as string[]).includes('fiscal');
+    const usable = (key: string) => (selected.dataMode !== 'PILOT' || !/^(gps|route|doc)\./.test(key)) && (fiscal || !key.startsWith('fiscal.'));
     const permissions = (raw.permissions as string[]).filter(usable), scoped = ((raw.scoped_permissions ?? []) as string[]).filter(usable);
     const roleGuide: RoleGuide = {};
     if (permissions.includes('auth.role.assign') && raw.role_guide !== undefined) {

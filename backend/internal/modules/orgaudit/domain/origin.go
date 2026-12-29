@@ -16,6 +16,10 @@ const (
 // disabled: both record data.watch.disable.
 const WatchRetiredReason = "watch.retired"
 
+// RestoreRevokedReason tells an integration grant the platform ended after a
+// restore (B-BR-FIS-196) from one a person of the company revoked.
+const RestoreRevokedReason = "restore.revoked"
+
 // origins lists the actions no member of the company writes. An action that a
 // member's own command also writes needs a reason that tells them apart.
 var origins = map[string]Origin{
@@ -36,6 +40,7 @@ var origins = map[string]Origin{
 	"capability.disabled":            PlatformOrigin,
 	"capability.enabled":             PlatformOrigin,
 	"data.watch.replayed":            PlatformOrigin,
+	"fiscal.checkout.resolved":       PlatformOrigin,
 	"org.lifecycle.closure_replayed": PlatformOrigin,
 	"subs.adjustment.posted":         PlatformOrigin,
 	"subs.billing.charge.bound":      PlatformOrigin,
@@ -52,6 +57,9 @@ func OriginOf(action, reason string) Origin {
 	}
 	if action == "data.watch.disable" && reason == WatchRetiredReason {
 		return AutomaticOrigin
+	}
+	if action == "fiscal.client.revoked" && reason == RestoreRevokedReason {
+		return PlatformOrigin
 	}
 	return PersonOrigin
 }

@@ -109,8 +109,20 @@ func TestAccountContextsThroughActualCompanyHTTP(t *testing.T) {
 	}
 	selected := map[string]any{"organization_id": org, "membership_id": member}
 	view := call("/v1/org-access/contexts/read", selected, 200, nil)
-	if _, ok := view["features"]; ok {
-		t.Fatal("closed Fiscal announced to the panel")
+	// The guide names a Fiscal activity only where the server mounts Fiscal.
+	fiscalRoles := func(view map[string]any) (roles []string) {
+		for role, rules := range view["role_guide"].(map[string]any) {
+			for _, keys := range rules.(map[string]any) {
+				if slices.ContainsFunc(keys.([]any), func(key any) bool { return strings.HasPrefix(key.(string), "fiscal.") }) {
+					roles = append(roles, role)
+				}
+			}
+		}
+		slices.Sort(roles)
+		return roles
+	}
+	if _, ok := view["features"]; ok || len(fiscalRoles(view)) != 0 {
+		t.Fatal("closed Fiscal announced to the panel", fiscalRoles(view))
 	}
 	// B-BR-FIS-190: the same session behind an open switch learns of Fiscal.
 	closed := router
@@ -118,8 +130,8 @@ func TestAccountContextsThroughActualCompanyHTTP(t *testing.T) {
 	if e := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Fiscal: true, Origin: origin, CursorSecret: bytes.Repeat([]byte{9}, 32), Pool: fx.f.Runtime, Accounts: accounts}); e != nil {
 		t.Fatal(e)
 	}
-	if open := call("/v1/org-access/contexts/read", selected, 200, nil); fmt.Sprint(open["features"]) != "[fiscal]" {
-		t.Fatal("open Fiscal is not announced", open["features"])
+	if open := call("/v1/org-access/contexts/read", selected, 200, nil); fmt.Sprint(open["features"]) != "[fiscal]" || !slices.Equal(fiscalRoles(open), []string{"ADMIN", "FINANCE", "OWNER"}) {
+		t.Fatal("open Fiscal is not announced", open["features"], fiscalRoles(open))
 	}
 	router = closed
 	if view["account_id"] != auth.Account.ID || view["organization"].(map[string]any)["membership_id"] != member || len(view["invitation_grants"].([]any)) == 0 || view["invitation_validity_days"] != float64(7) {

@@ -262,6 +262,9 @@ def drill(work, report):
             done = subprocess.run(["docker", "exec", "-i", target.name, *psql, "-v", "fiscal_closed=confirmed", "-f", "-"], input=script, capture_output=True)
             if done.returncode or f"fiscal clients revoked: {want}".encode() not in done.stderr:
                 raise Failed(f"the revocation did not end {want} grants")
+        told = target.execute([*psql, "-Atc", "SELECT count(*) FROM org_audit_events WHERE action='fiscal.client.revoked' AND reason_code='restore.revoked'"], step="read the reason")
+        if told.strip() != b"2":
+            raise Failed("the ended grants do not say that the platform ended them")
         test("TestFiscalOffHostReopened", integration, env)
         report["recovery_seconds"] = clock() - lost
     finally:
