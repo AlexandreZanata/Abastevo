@@ -312,7 +312,7 @@ def closed_server(browser, origin):
     api.features = []
     context, page = session(browser, origin, api, errors, section="expensereviews", timezone_id="America/Cuiaba", locale="pt-BR")
     expect(page.locator("#fiscal-panel")).to_be_hidden()
-    assert not page.locator("#portal-nav a:visible, nav a:visible").filter(has_text=re.compile("^Fiscal$")).count()
+    assert not page.locator("#portal-nav a:visible, nav a:visible").filter(has_text=re.compile("^Fiscal")).count()
     query = page.locator("#portal-query")
     query.fill("nota fiscal")
     expect(page.locator("#portal-results li").filter(has_text=re.compile("^Fiscal"))).to_have_count(0)

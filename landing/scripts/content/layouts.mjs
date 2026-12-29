@@ -927,7 +927,7 @@ export function renderFooterColumns(site, locale) {
           ${link('/revendas/', 'footerRevendas')}
           ${link('/ia/', 'footerAI')}
           <a href="/empresas/">${esc(chrome('footerEmpresas'))}</a>
-          ${site.registry.has('/fiscal/') ? localizedNavigationLink(site, locale, '/fiscal/', 'Abastevo Fiscal') : ''}
+          ${site.registry.has('/fiscal/') ? localizedNavigationLink(site, locale, '/fiscal/', 'Abastevo Fiscal (beta)') : ''}
           <a href="${DEVELOPERS_URL}">${esc(chrome('footerApi'))}</a>
           ${tools}
         </nav>

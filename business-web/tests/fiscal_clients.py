@@ -91,7 +91,7 @@ def exercise(browser, origin, screenshots):
         expect(results).to_have_count(0)
     for query in ("nota fiscal", "notas fiscais", "nf-e", "nfe", "nfc-e", "nfce", "nfs-e", "nfse", "compras"):
         search.fill(query)
-        expect(results.first.locator("strong")).to_have_text("Fiscal")
+        expect(results.first.locator("strong")).to_have_text("Fiscal (beta)")
     search.press("Escape")
     page.locator("#fiscal-load").click()
     expect(page.locator("#fiscal-create")).to_be_visible()
@@ -198,7 +198,7 @@ def exercise(browser, origin, screenshots):
     expect(field("other-refusals")).to_have_text("1")
     api.enabled = False
     field("load").click()
-    expect(field("limit")).to_contain_text("Sem assinatura ativa")
+    expect(field("limit")).to_contain_text("ainda não está aberta às empresas")
     expect(field("usage")).to_be_hidden()
     expect(field("activity")).to_be_empty()
     expect(field("create")).to_be_hidden()

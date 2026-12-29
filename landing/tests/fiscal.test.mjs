@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { build } from '../scripts/build.mjs';
+import { crumbErrors, headerErrors, loadHeaderContract } from '../scripts/site-contract.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-fiscal-landing-'));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -14,6 +15,8 @@ const read = file => fs.readFileSync(path.join(dir, file), 'utf8');
 
 test('the public page hands off to Empresas without taking money or emitting documents', () => {
   const page = read('fiscal/index.html');
+  assert.deepEqual(crumbErrors(page), []);
+  assert.deepEqual(headerErrors(page, '/fiscal/', loadHeaderContract()['pt-BR']), []);
   for (const copy of ['Sorriso', 'SEM VALOR FISCAL', 'sem cobrança', 'href="/empresas/"',
     'Conferir o caixa', 'pagamentos parciais', 'não movimenta dinheiro', 'conferência manual',
     'Starter', '299,90', 'Business', '599,90', 'Scale', '1.599,90']) {
@@ -35,7 +38,7 @@ test('plans state the enforced signed-call allowance and mark document volume as
   assert.equal(cards.length, 3);
   for (const [i, [plan, calls, text]] of [['STARTER', '25000', '25 mil'], ['BUSINESS', '150000', '150 mil'], ['SCALE', '1000000', '1 milhão de']].entries()) {
     assert.ok(new RegExp('case "' + plan + '":\\s*return ' + calls + '\\b').test(policy), plan + ' allowance');
-    assert.ok(cards[i].includes('<p>' + text + ' chamadas assinadas da API</p>'));
+    assert.ok(cards[i].includes('<p>Previsto: ' + text + ' chamadas assinadas da API</p>'));
     assert.match(cards[i], /<p>Previsto: [\d.]+ documentos<\/p>/);
   }
   assert.equal((plans.match(/\d documentos/g) || []).length, 3);

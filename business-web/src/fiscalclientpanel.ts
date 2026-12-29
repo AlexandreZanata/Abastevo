@@ -185,7 +185,7 @@ export function mountFiscalClients(ui: ReturnType<typeof controls>, browser: Win
     }
     limit.hidden = !create.hidden;
     rotation.hidden = !page.enabled;
-    limit.textContent = !page.enabled ? 'Sem assinatura ativa para a API. Você ainda pode consultar e revogar acessos.'
+    limit.textContent = !page.enabled ? 'Sem assinatura ativa para a API, que ainda não está aberta às empresas neste beta. Você ainda pode consultar e revogar acessos.'
       : create.hidden ? 'Limite de 20 clientes atingido. Aguarde um vencimento ou revogue um acesso sem uso antes de cadastrar outra chave.' : '';
     clientsTitle.textContent = 'Clientes sem revogação · ' + page.clients.length + ' de ' + CLIENT_LIMIT;
     if (!page.clients.length) make(rows, 'li', '', 'Nenhum cliente dentro do prazo de validade.');

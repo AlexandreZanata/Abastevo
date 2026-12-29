@@ -36,7 +36,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   open: (target: 'payables' | 'expenses') => void) {
   const ui = controls(doc, 'fiscal');
   const { make, form, area, button, input, select, options, panel, title, heading, retry, update } = ui;
-  title.textContent = 'Fiscal';
+  title.textContent = 'Fiscal (beta)';
   const refresh = button(heading, 'load', 'Consultar dados', () => { void c.load(); });
   make(panel, 'p', 'beta', 'Beta em Sorriso (MT) · Use dados fictícios. A emissão de notas e a cobrança real estão desativadas.', 'field-help');
   const monthly = make(panel, 'details', 'monthly');
@@ -102,7 +102,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   amount.placeholder = 'Ex. 49,90';
   const occurred = input(grid, 'occurred', 'Data em que aconteceu (opcional)', 'date', false);
   dayField(occurred, () => companyDay(c.state.authority?.timeZone), () => ({ first: '2000-01-01', early: 'Esta data é antiga demais. Confira o ano.' }));
-  const occurredHelp = make(occurred.parentElement!, 'p', 'occurred-help', 'Em branco, vale a data de hoje. A data define o mês do relatório. O estoque segue a ordem dos registros.', 'field-help');
+  const occurredHelp = make(occurred.parentElement!, 'p', 'occurred-help', 'Em branco, vale a data de hoje. A data define o mês do relatório. O estoque segue a ordem dos registros: se o fato é anterior à última contagem, informe a data.', 'field-help');
   occurred.setAttribute('aria-describedby', occurredHelp.id);
   const hint = make(create, 'p', 'help', '', 'field-help');
   category.setAttribute('aria-describedby',hint.id);
