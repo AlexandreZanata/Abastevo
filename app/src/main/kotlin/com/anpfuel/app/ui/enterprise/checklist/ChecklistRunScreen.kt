@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +63,8 @@ import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistOutcome
 import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistPresentation
 import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistRunView
 import com.anpfuel.domain.enterprise.maintenance.checklist.PolicyMode
+import com.anpfuel.domain.enterprise.maintenance.checklist.inspectAnswers
+import kotlinx.coroutines.launch
 import com.anpfuel.domain.enterprise.sync.EnterpriseSyncStatus
 import java.time.Instant
 import java.time.ZoneId
@@ -122,8 +125,10 @@ internal fun ChecklistRunPanel(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val list = rememberStepListState(state.open?.run?.runId, state.completed, state.saveFailed, state.refusal, state.sendFailed)
+    val scope = rememberCoroutineScope()
     LazyColumn(modifier.testTag("enterprise-checklist-panel").padding(16.dp),
-        state = rememberStepListState(state.open?.run?.runId, state.completed, state.saveFailed, state.refusal, state.sendFailed), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        state = list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(key = "header") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val moment = state.checklistContext ?: ChecklistContext.DEPARTURE
@@ -152,12 +157,15 @@ internal fun ChecklistRunPanel(
                     Notice(stringResource(R.string.enterprise_checklists_loading))
                 }
             }
-            else -> runContent(state, connected, actions)
+            else -> runContent(state, connected, actions) { position ->
+                // Header, template and progress precede the one-based item positions.
+                scope.launch { list.scrollToItem(2 + position) }
+            }
         }
     }
 }
 
-private fun LazyListScope.runContent(state: ChecklistViewState, connected: Boolean, actions: ChecklistActions) {
+private fun LazyListScope.runContent(state: ChecklistViewState, connected: Boolean, actions: ChecklistActions, onInspect: (Int) -> Unit) {
     val applicable = state.applicable
     val open = state.open
     item(key = "template") {
@@ -179,7 +187,7 @@ private fun LazyListScope.runContent(state: ChecklistViewState, connected: Boole
         }
     }
     if (open != null) {
-        openRun(open, state.busy || state.context?.offersFinish != true, actions, state.context?.offersNewWork == true)
+        openRun(open, state.busy || state.context?.offersFinish != true, actions, state.context?.offersNewWork == true, onInspect)
     } else {
         state.latest?.let { latest -> item(key = "outcome-" + latest.run.runId) { Outcome(latest, connected, state.busy, actions.onSend) } }
         if (state.context?.offersNewWork == true && applicable?.required == true) item(key = "start") {
@@ -190,12 +198,45 @@ private fun LazyListScope.runContent(state: ChecklistViewState, connected: Boole
     }
 }
 
-private fun LazyListScope.openRun(view: ChecklistRunView, busy: Boolean, actions: ChecklistActions, offersNewWork: Boolean) {
+@Composable
+private fun InspectionGuide(view: ChecklistRunView, onInspect: (Int) -> Unit) {
+    val run = view.run
+    val items = run.template.items
+    val guide = remember(run) { inspectAnswers(items, run.answers) }
+    if (guide.unanswered.isEmpty() && guide.issues.isEmpty()) return
+    val target = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+    var expanded by remember(run.runId) { mutableStateOf(false) }
+    ChecklistCard(Modifier.testTag("enterprise-inspection-guide")) {
+        Text(stringResource(R.string.enterprise_journey_inspection, guide.unanswered.size, guide.issues.size, guide.photos.size))
+        guide.unanswered.firstOrNull()?.let { position ->
+            Button(onClick = { onInspect(position) }, modifier = target.testTag("enterprise-inspection-unanswered")) {
+                Text(stringResource(R.string.enterprise_journey_first_missing, position))
+            }
+        }
+        if (guide.issues.isNotEmpty()) {
+            OutlinedButton(onClick = { expanded = !expanded }, modifier = target.testTag("enterprise-inspection-issues")) {
+                Text(stringResource(if (expanded) R.string.enterprise_journey_hide else R.string.enterprise_journey_inspect))
+            }
+            if (expanded) for (position in guide.issues) {
+                val item = items[position - 1]
+                val description = stringResource(R.string.enterprise_checklists_item, position, item.label)
+                val critical = if (item.critical) stringResource(R.string.enterprise_checklists_critical) else null
+                val photo = if (position in guide.photos) stringResource(R.string.enterprise_journey_photo) else null
+                OutlinedButton(onClick = { onInspect(position) }, modifier = target.testTag("enterprise-inspection-item-$position")) {
+                    Text(listOfNotNull(description, critical, photo).joinToString(" · "))
+                }
+            }
+        }
+    }
+}
+
+private fun LazyListScope.openRun(view: ChecklistRunView, busy: Boolean, actions: ChecklistActions, offersNewWork: Boolean, onInspect: (Int) -> Unit) {
     val run = view.run
     item(key = "progress-" + run.runId) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.enterprise_checklists_progress, run.answered, run.answers.size), style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.testTag("enterprise-checklist-progress").semantics { liveRegion = LiveRegionMode.Polite })
+            if (!view.expired) InspectionGuide(view, onInspect)
             if (view.expired) ChecklistCard(Modifier.testTag("enterprise-checklist-expired")) {
                 Notice(stringResource(R.string.enterprise_checklists_expired))
                 if (offersNewWork) Button(onClick = actions.onStart, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-checklist-start-again")) {

@@ -12517,3 +12517,8 @@ AV-012443	move	business-web	renderer	mapControls.button	business-web/src/mappoin
 AV-012444	move	business-web	renderer	mapControls.field	business-web/src/mappoints.ts
 AV-012445	move	business-web	renderer	mapControls.make	business-web/src/mappoints.ts
 AV-012446	move	business-web	renderer	mapControls.make.el	business-web/src/mappoints.ts
+AV-012471	add	android	compose	InspectionGuide	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/checklist/ChecklistRunScreen.kt
+AV-012472	add	android	compose	AgendaRow	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt
+AV-012473	add	android	compose	Heading	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt
+AV-012474	add	android	compose	interval	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt
+AV-012475	add	android	compose	usageText	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt

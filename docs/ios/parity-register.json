@@ -1275,9 +1275,9 @@
       ],
       "acceptance": "Missão, rota, pausa, ocorrência, retorno e encerramento.",
       "reviewed": {
-        "change": "a528b78cd936",
+        "change": "75955549253e",
         "as": "pending",
-        "why": "Filter departure choices to the selected vehicle from My vehicles."
+        "why": "Add the driver agenda, overlapping mission links, filtered trip history, action queue and selected trip summary with evidence shortcuts and data quality notices."
       }
     },
     "company-tracking": {
@@ -1309,9 +1309,9 @@
       ],
       "acceptance": "Saída, retorno e foto obrigatória com recibo.",
       "reviewed": {
-        "change": "19a6b7c003ea",
+        "change": "f04c8d22084b",
         "as": "pending",
-        "why": "Select the vehicle from the asset shortcut among the eligible checklist options."
+        "why": "Show answered and outstanding checklist counts, nonconformities and direct navigation to required or failed items."
       }
     },
     "company-fuelings": {
@@ -2347,7 +2347,12 @@
         "EnterpriseMission",
         "EnterpriseTripLifecycle",
         "EnterpriseRoutePlan"
-      ]
+      ],
+      "reviewed": {
+        "change": "9d84b6760498",
+        "as": "pending",
+        "why": "Match driver-only mission windows, conflicts, search and triage, comparable meter intervals, continuity, pause evidence, stop timing and closing evidence in Android Journey."
+      }
     },
     "rules-company-tracking": {
       "android": [
@@ -2369,7 +2374,7 @@
         "EnterpriseTrackingSession"
       ],
       "reviewed": {
-        "change": "b9a0c1e03e49",
+        "change": "a069cfc69b7d",
         "as": "pending",
         "why": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Request and send eligible precise moving fixes every three seconds, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance."
       }
@@ -2433,7 +2438,12 @@
         "EnterpriseChecklistRun",
         "EnterpriseFieldRecord",
         "EnterpriseReturnChecklist"
-      ]
+      ],
+      "reviewed": {
+        "change": "4623cd41f753",
+        "as": "pending",
+        "why": "Project valid responses, first missing answer and failed checklist item positions in template order."
+      }
     },
     "rules-company-sync": {
       "android": [
@@ -3631,6 +3641,68 @@
       "since": "3437e591d"
     },
     {
+      "unit": "company-trips",
+      "state": "pending",
+      "what": "Add the driver agenda, overlapping mission links, filtered trip history, action queue and selected trip summary with evidence shortcuts and data quality notices.",
+      "risk": "medium",
+      "since": "a82d87ac4",
+      "texts": [
+        "enterprise_journey_absent",
+        "enterprise_journey_after",
+        "enterprise_journey_agenda",
+        "enterprise_journey_all",
+        "enterprise_journey_answer",
+        "enterprise_journey_arrival",
+        "enterprise_journey_as_of",
+        "enterprise_journey_attachments",
+        "enterprise_journey_breakdown",
+        "enterprise_journey_clear",
+        "enterprise_journey_close",
+        "enterprise_journey_counts",
+        "enterprise_journey_date",
+        "enterprise_journey_decrease",
+        "enterprise_journey_departure",
+        "enterprise_journey_difference",
+        "enterprise_journey_duration",
+        "enterprise_journey_earlier",
+        "enterprise_journey_elapsed",
+        "enterprise_journey_finished",
+        "enterprise_journey_gap",
+        "enterprise_journey_history",
+        "enterprise_journey_intervals",
+        "enterprise_journey_local",
+        "enterprise_journey_matches",
+        "enterprise_journey_mismatch",
+        "enterprise_journey_next",
+        "enterprise_journey_next_slot",
+        "enterprise_journey_no_arrival",
+        "enterprise_journey_no_departure",
+        "enterprise_journey_no_earlier",
+        "enterprise_journey_no_finish",
+        "enterprise_journey_no_slots",
+        "enterprise_journey_no_start",
+        "enterprise_journey_no_stops",
+        "enterprise_journey_now",
+        "enterprise_journey_open",
+        "enterprise_journey_overlap",
+        "enterprise_journey_partial",
+        "enterprise_journey_past",
+        "enterprise_journey_previous",
+        "enterprise_journey_proof_counts",
+        "enterprise_journey_refused",
+        "enterprise_journey_reset",
+        "enterprise_journey_review",
+        "enterprise_journey_search",
+        "enterprise_journey_send",
+        "enterprise_journey_stay",
+        "enterprise_journey_stop",
+        "enterprise_journey_stops",
+        "enterprise_journey_summary",
+        "enterprise_journey_tasks",
+        "enterprise_journey_title"
+      ]
+    },
+    {
       "unit": "company-tracking",
       "state": "pending",
       "risk": "high",
@@ -3653,6 +3725,20 @@
       "what": "Select the vehicle from the asset shortcut among the eligible checklist options.",
       "risk": "medium",
       "since": "3437e591d"
+    },
+    {
+      "unit": "company-checklists",
+      "state": "pending",
+      "what": "Show answered and outstanding checklist counts, nonconformities and direct navigation to required or failed items.",
+      "risk": "medium",
+      "since": "a82d87ac4",
+      "texts": [
+        "enterprise_journey_first_missing",
+        "enterprise_journey_hide",
+        "enterprise_journey_inspect",
+        "enterprise_journey_inspection",
+        "enterprise_journey_photo"
+      ]
     },
     {
       "unit": "company-checklists",
@@ -3870,11 +3956,25 @@
       "since": "79cd10795"
     },
     {
+      "unit": "rules-company-trips",
+      "state": "pending",
+      "what": "Match driver-only mission windows, conflicts, search and triage, comparable meter intervals, continuity, pause evidence, stop timing and closing evidence in Android Journey.",
+      "risk": "medium",
+      "since": "a82d87ac4"
+    },
+    {
       "unit": "rules-company-tracking",
       "state": "pending",
       "what": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Request and send eligible precise moving fixes every three seconds, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance.",
       "risk": "high",
       "since": "8d59836c1"
+    },
+    {
+      "unit": "rules-company-records",
+      "state": "pending",
+      "what": "Project valid responses, first missing answer and failed checklist item positions in template order.",
+      "risk": "medium",
+      "since": "a82d87ac4"
     },
     {
       "unit": "rules-company-sync",
