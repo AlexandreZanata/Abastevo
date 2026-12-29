@@ -301,7 +301,7 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 			return err
 		}
 		if in.ExpectedRevision != nil && last.SequenceNo != *in.ExpectedRevision {
-			return app.ErrConflict
+			return ledger.ErrStale
 		}
 		if last.SequenceNo > 0 && (last.Unit != in.Unit || in.Kind == ledger.Opening) {
 			// B-BR-FIS-135 and 141. Only a fully undone item can start again.

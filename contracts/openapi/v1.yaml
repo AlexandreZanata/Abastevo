@@ -58996,7 +58996,7 @@ components:
               properties:
                 code:
                   type: string
-                  enum: [MALFORMED, UNAUTHENTICATED, NOT_FOUND, FORBIDDEN, MEMBERSHIP_SUSPENDED, MEMBERSHIP_ENDED, ORG_SUSPENDED, ORG_ARCHIVED, ORG_HAS_OPEN_OPERATIONS, ORG_SETUP_INCOMPLETE, FRESH_AUTH_REQUIRED, ENTITLEMENT_REQUIRED, LIMIT_REACHED, CONFLICT, OPERATION_ID_REUSED, VALIDATION_FAILED, SELF_APPROVAL, PERIOD_LOCKED, BUDGET_EXCEEDED, LAST_OWNER, MERGE_CONFLICT, DEVICE_REVOKED, OPEN_RESPONSIBILITIES, LAST_UNIT, STRUCTURE_IN_USE, ASSET_IDENTIFIER_TAKEN, SUPPLIER_DOCUMENT_TAKEN, ASSET_HAS_OPEN_OPERATIONS, ASSIGNMENT_OVERLAP, RESERVATION_CONFLICT, METER_ALREADY_IN_SERVICE, DUPLICATE_REVIEW_REQUIRED, OWNER_REQUIRES_PERSONAL_ACCOUNT, TRANSFER_PENDING, EMPLOYEE_HAS_ACCESS, TOKEN_INVALID, ALREADY_MEMBER, MANAGED_ACCOUNT_RESTRICTED, RATE_LIMITED, UNAVAILABLE, EXPORT_QUEUE_FULL, EXPORT_NOT_READY, EXPORT_EXPIRED, EXPORT_FORMAT_UNAVAILABLE, READING_ALREADY_SUPERSEDED, AMENDMENT_REQUIRED, ROUTE_POINT_LIMIT, GEOFENCE_INVALID_GEOMETRY]
+                  enum: [MALFORMED, UNAUTHENTICATED, NOT_FOUND, FORBIDDEN, MEMBERSHIP_SUSPENDED, MEMBERSHIP_ENDED, ORG_SUSPENDED, ORG_ARCHIVED, ORG_HAS_OPEN_OPERATIONS, ORG_SETUP_INCOMPLETE, FRESH_AUTH_REQUIRED, ENTITLEMENT_REQUIRED, LIMIT_REACHED, CONFLICT, OPERATION_ID_REUSED, VALIDATION_FAILED, SELF_APPROVAL, PERIOD_LOCKED, BUDGET_EXCEEDED, LAST_OWNER, MERGE_CONFLICT, DEVICE_REVOKED, OPEN_RESPONSIBILITIES, LAST_UNIT, STRUCTURE_IN_USE, ASSET_IDENTIFIER_TAKEN, SUPPLIER_DOCUMENT_TAKEN, ASSET_HAS_OPEN_OPERATIONS, ASSIGNMENT_OVERLAP, RESERVATION_CONFLICT, METER_ALREADY_IN_SERVICE, DUPLICATE_REVIEW_REQUIRED, OWNER_REQUIRES_PERSONAL_ACCOUNT, TRANSFER_PENDING, EMPLOYEE_HAS_ACCESS, TOKEN_INVALID, ALREADY_MEMBER, MANAGED_ACCOUNT_RESTRICTED, RATE_LIMITED, UNAVAILABLE, EXPORT_QUEUE_FULL, EXPORT_NOT_READY, EXPORT_EXPIRED, EXPORT_FORMAT_UNAVAILABLE, READING_ALREADY_SUPERSEDED, AMENDMENT_REQUIRED, ROUTE_POINT_LIMIT, GEOFENCE_INVALID_GEOMETRY, STOCK_INSUFFICIENT, STOCK_CHANGED, OPENING_UNAVAILABLE, DRAFT_RESERVED, BANK_REFERENCE_IN_USE, STOCK_PRODUCT_MISMATCH]
     DriverCommandRequest:
       type: object
       additionalProperties: false
@@ -70198,8 +70198,7 @@ components:
         description: >-
           Correct a purchase after later movements. Send both signed differences, with zero for the one
           that does not change, and the observed item revision. The purchase stays in the journal.
-          Stock absorbs the share of units still held, the rest is a separate adjustment, and the payable
-          follows the corrected value.
+          Units still held absorb their share, the rest is a separate adjustment.
         properties:
           kind: {type: string, enum: [CORRECTION]}
           expected_revision: {type: integer, minimum: 1}
@@ -70938,7 +70937,7 @@ components:
           format: int64
           minimum: 0
           maximum: 1000000000
-          description: Present on a PURCHASE that was ever corrected, with acquired_value_centavos. Both are zero for a purchase that never happened.
+          description: Present on a PURCHASE that was ever corrected, with acquired_value_centavos. Both are zero for an undone purchase.
         acquired_value_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
         opening_centavos:
           type: integer
@@ -70949,7 +70948,7 @@ components:
         occurred_on:
           allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
           description: >-
-            Declared day, absent when omitted.
+            Declared day, if any.
         corrected:
           type: boolean
           enum: [true]
@@ -71091,7 +71090,7 @@ components:
           description: >-
             Total of a bank transaction divided among accounts, never below amount_centavos. Omit it when this
             payment is the whole transaction. Active parts of one reference share the total, method and direction
-            and never add up to more. A MATCH of a part takes this total in amount_centavos.
+            and never exceed it. A MATCH of a part takes this total in amount_centavos.
       allOf:
       - anyOf:
         - not: {type: object, required: [transaction_centavos]}
@@ -71144,7 +71143,7 @@ components:
         occurred_on:
           allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
           description: >-
-            Declared day, absent when omitted.
+            Declared day, if any.
       allOf:
       - oneOf:
         - properties:
@@ -71216,7 +71215,7 @@ components:
         occurred_on:
           allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
           description: >-
-            Declared day, absent when omitted.
+            Declared day, if any.
         transaction_centavos:
           allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}]
           description: Total of the bank transaction, present only on a payment that is a smaller part of it.

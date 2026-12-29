@@ -76,6 +76,11 @@ const (
 	ExportTooLarge       Code = "EXPORT_TOO_LARGE"
 	StockInsufficient    Code = "STOCK_INSUFFICIENT"
 	StockProductMismatch Code = "STOCK_PRODUCT_MISMATCH"
+	// Fiscal refusals the operator can solve (B-BR-FIS-148).
+	StockChanged       Code = "STOCK_CHANGED"
+	BankReferenceInUse Code = "BANK_REFERENCE_IN_USE"
+	OpeningUnavailable Code = "OPENING_UNAVAILABLE"
+	DraftReserved      Code = "DRAFT_RESERVED"
 )
 
 func (code Code) Error() string { return string(code) }
@@ -99,6 +104,7 @@ var statuses = map[Code]int{
 	MeterRequired: 422, QuoteRequired: 409, QuoteExpired: 409, OverrunNotApproved: 409,
 	HoldOpen: 409, InvoiceRequired: 409, ControlDisabled: 409, FindingClosed: 409,
 	StockInsufficient: 409, StockProductMismatch: 422,
+	StockChanged: 409, BankReferenceInUse: 409, OpeningUnavailable: 409, DraftReserved: 409,
 }
 
 type organizationOpenOperations struct{ trips, agreements int64 }

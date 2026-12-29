@@ -28,10 +28,10 @@ func TestFiscalReferenceAfterReversal(t *testing.T) {
 	}
 	first := x.fiscalCash(t, 200, "", pay(wrong, 1))
 	x.fiscalCash(t, 200, "", fiscalBody{"kind": "MATCH", "entry_id": wrong, "revision": 2, "original_id": first, "amount_centavos": 1000, "direction": "OUT", "reference": "SYNTHETIC-1371"})
-	x.fiscalCash(t, 409, "CONFLICT", pay(right, 1))
+	x.fiscalCash(t, 409, "BANK_REFERENCE_IN_USE", pay(right, 1))
 	x.fiscalCash(t, 200, "", fiscalBody{"kind": "REVERSE", "entry_id": wrong, "revision": 3, "original_id": first})
 	second := x.fiscalCash(t, 200, "", pay(right, 1))
-	x.fiscalCash(t, 409, "CONFLICT", pay(wrong, 4))
+	x.fiscalCash(t, 409, "BANK_REFERENCE_IN_USE", pay(wrong, 4))
 	compare := func() string {
 		return x.call(t, x.finance, "/fiscal/cash/compare", fiscalBody{"lines": []any{
 			fiscalBody{"reference": "SYNTHETIC-1371", "direction": "OUT", "amount_centavos": 1000}}}, 200, "", "")["items"].([]any)[0].(fiscalBody)["status"].(string)
@@ -64,9 +64,9 @@ func TestFiscalDividedTransaction(t *testing.T) {
 	}
 	first["transaction_centavos"] = 9999
 	x.call(t, x.finance, fiscalCashRecord, first, 409, "OPERATION_ID_REUSED", "")
-	x.fiscalCash(t, 409, "CONFLICT", part(freight, 1, 3000, 9000, "TRANSFER"))
-	x.fiscalCash(t, 409, "CONFLICT", part(freight, 1, 3000, 10000, "PIX"))
-	x.fiscalCash(t, 409, "CONFLICT", part(sale, 1, 1000, 10000, "TRANSFER"))
+	x.fiscalCash(t, 409, "BANK_REFERENCE_IN_USE", part(freight, 1, 3000, 9000, "TRANSFER"))
+	x.fiscalCash(t, 409, "BANK_REFERENCE_IN_USE", part(freight, 1, 3000, 10000, "PIX"))
+	x.fiscalCash(t, 409, "BANK_REFERENCE_IN_USE", part(sale, 1, 1000, 10000, "TRANSFER"))
 	x.fiscalCash(t, 422, "VALIDATION_FAILED", part(freight, 1, 3000, 2999, "TRANSFER"))
 	x.fiscalCash(t, 400, "MALFORMED", fiscalBody{"kind": "REVERSE", "entry_id": purchase, "revision": 2, "original_id": first["operation_id"], "transaction_centavos": 10000})
 	null := part(freight, 1, 3000, 1, "TRANSFER")
@@ -74,15 +74,15 @@ func TestFiscalDividedTransaction(t *testing.T) {
 	x.fiscalCash(t, 400, "MALFORMED", null)
 	whole := part(freight, 1, 3000, 1, "TRANSFER")
 	delete(whole, "transaction_centavos")
-	x.fiscalCash(t, 409, "CONFLICT", whole)
+	x.fiscalCash(t, 409, "BANK_REFERENCE_IN_USE", whole)
 	second := x.fiscalCash(t, 200, "", part(freight, 1, 3000, 10000, "TRANSFER"))
-	x.fiscalCash(t, 409, "CONFLICT", part(other, 1, 1001, 10000, "TRANSFER"))
+	x.fiscalCash(t, 409, "BANK_REFERENCE_IN_USE", part(other, 1, 1001, 10000, "TRANSFER"))
 	x.fiscalCash(t, 200, "", part(other, 1, 1000, 10000, "TRANSFER"))
-	x.fiscalCash(t, 409, "CONFLICT", part(other, 2, 1, 10000, "TRANSFER"))
+	x.fiscalCash(t, 409, "BANK_REFERENCE_IN_USE", part(other, 2, 1, 10000, "TRANSFER"))
 
 	// A reversal frees exactly its part.
 	x.fiscalCash(t, 200, "", fiscalBody{"kind": "REVERSE", "entry_id": freight, "revision": 2, "original_id": second})
-	x.fiscalCash(t, 409, "CONFLICT", part(other, 2, 3001, 10000, "TRANSFER"))
+	x.fiscalCash(t, 409, "BANK_REFERENCE_IN_USE", part(other, 2, 3001, 10000, "TRANSFER"))
 	last := x.fiscalCash(t, 200, "", part(other, 2, 3000, 10000, "TRANSFER"))
 	history := x.valid(t, "EnterpriseFiscalCashHistory", x.call(t, x.finance, fiscalCashHistory, fiscalBody{"entry_id": other}, 200, "", ""))["events"].([]any)
 	wantFields(t, history[0].(fiscalBody), fiscalBody{"operation_id": last, "amount_centavos": 3000.0, "transaction_centavos": 10000.0})

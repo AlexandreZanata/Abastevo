@@ -248,3 +248,21 @@ test('a refused day keeps the reason of the server', async () => {
   await f.post({kind: 'EXPENSE', amount: '10', occurred: '2026-12-22'}, uuid(90));
   assert.match(f.state.message, /ainda não chegou esse dia/);
 });
+
+test('each specific refusal has its own explanation', async () => {
+  const seen = new Set();
+  for (const [code, kind, text] of [['STOCK_INSUFFICIENT', 'conflict', /insuficiente/], ['STOCK_CHANGED', 'conflict', /outro lançamento/],
+    ['STOCK_PRODUCT_MISMATCH', 'invalid', /outra unidade/], ['OPENING_UNAVAILABLE', 'conflict', /saldo inicial/],
+    ['DRAFT_RESERVED', 'conflict', /em uso por um documento/], ['BANK_REFERENCE_IN_USE', 'conflict', /referência/], ['CONFLICT', 'conflict', /revisão/]]) {
+    const c = new Fiscal({ privatePost: async path => {
+      if (path.endsWith('overview/read')) return view;
+      throw new ApiError(kind, code);
+    } }, () => {}, () => {}, () => {});
+    c.select(who);
+    await c.load();
+    await c.post({kind: 'EXPENSE', amount: '10'}, uuid(91));
+    assert.match(c.state.message, text);
+    seen.add(c.state.message);
+  }
+  assert.equal(seen.size, 7);
+});

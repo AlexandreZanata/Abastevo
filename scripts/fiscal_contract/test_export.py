@@ -12,6 +12,16 @@ from copy import deepcopy
 from export import BASE, ROUTES, load, project
 
 
+REFUSALS = {
+    "STOCK_INSUFFICIENT",
+    "STOCK_CHANGED",
+    "STOCK_PRODUCT_MISMATCH",
+    "OPENING_UNAVAILABLE",
+    "DRAFT_RESERVED",
+    "BANK_REFERENCE_IN_USE",
+}
+
+
 def without_everyday(spec):
     """Drop the everyday corrections, B-BR-FIS-130 to 149, from a copy."""
     result = deepcopy(spec)
@@ -52,6 +62,9 @@ def without_everyday(spec):
                     if not fields & set(branch.get("required", ()))
                 ]
     del schemas["EnterpriseFiscalCashBalance"]
+    error = schemas["EnterpriseError"]["allOf"][1]["properties"]["error"]
+    codes = error["properties"]["code"]
+    codes["enum"] = [code for code in codes["enum"] if code not in REFUSALS]
     for schema in schemas.values():
         without_openings(schema)
     return result

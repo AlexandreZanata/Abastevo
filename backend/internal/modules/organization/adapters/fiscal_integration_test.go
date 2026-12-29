@@ -35,7 +35,7 @@ func TestFiscalCompanyHTTP(t *testing.T) {
 	}
 	buy := entry("PURCHASE", 2000)
 	x.call(t, x.as(t, "DRIVER", "ORG"), read, map[string]any{}, 403, "FORBIDDEN", "fiscal.ledger.manage")
-	x.call(t, x.owner, post, entry("SALE", 1000), 409, "CONFLICT", "")
+	x.call(t, x.owner, post, entry("SALE", 1000), 409, "STOCK_INSUFFICIENT", "")
 	receipt := x.call(t, x.owner, post, buy, 200, "", "")
 	if receipt["replayed"] != false {
 		t.Fatal(receipt)
@@ -349,7 +349,7 @@ func TestFiscalStaleCount(t *testing.T) {
 	buy := stock("PURCHASE", 50000)
 	buy["amount_centavos"] = 5000
 	x.call(t, x.finance, post, buy, 200, "", "")
-	x.call(t, x.owner, post, count, 409, "CONFLICT", "")
+	x.call(t, x.owner, post, count, 409, "STOCK_CHANGED", "")
 	read(150000, 2)
 	if x.call(t, x.owner, post, initial, 200, "", "")["replayed"] != true {
 		t.Fatal("lost original receipt")

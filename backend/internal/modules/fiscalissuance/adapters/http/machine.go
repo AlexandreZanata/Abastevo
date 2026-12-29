@@ -98,16 +98,18 @@ func machineError(w http.ResponseWriter, err error) {
 		status, code = 429, "RATE_LIMITED"
 		w.Header().Set("Retry-After", "60")
 	default:
-		e := mapped(err, "")
-		switch e {
+		// B-BR-FIS-148. Portal states stay private behind one FORBIDDEN.
+		reported, _ := orgapi.Registered(mapped(err, ""))
+		switch reported {
 		case orgapi.Malformed:
-			status, code = 400, e.Error()
+			status, code = 400, string(reported)
 		case orgapi.NotFound:
-			status, code = 404, e.Error()
-		case orgapi.Conflict, orgapi.OperationReused, orgapi.PeriodLocked:
-			status, code = 409, e.Error()
-		case orgapi.ValidationFailed:
-			status, code = 422, e.Error()
+			status, code = 404, string(reported)
+		case orgapi.Conflict, orgapi.OperationReused, orgapi.PeriodLocked, orgapi.StockInsufficient, orgapi.StockChanged,
+			orgapi.OpeningUnavailable, orgapi.DraftReserved, orgapi.BankReferenceInUse:
+			status, code = 409, string(reported)
+		case orgapi.ValidationFailed, orgapi.StockProductMismatch:
+			status, code = 422, string(reported)
 		case orgapi.EntitlementRequired, orgapi.OrgArchived, orgapi.OrgSuspended, orgapi.OrgSetupIncomplete:
 			status, code = 403, "FORBIDDEN"
 		}

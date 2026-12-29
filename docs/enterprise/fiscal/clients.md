@@ -151,9 +151,12 @@ at most 8192 bytes. Return HTTP 200 on success with decimal response
 headers `X-Fiscal-Limit`, `X-Fiscal-Used` and `X-Fiscal-Term-End`
 (Unix seconds). Failure is `{"code":"..."}` with HTTP 400 MALFORMED,
 401 UNAUTHORIZED, 403 FORBIDDEN, 404 NOT_FOUND, 409 CONFLICT,
-OPERATION_ID_REUSED or PERIOD_LOCKED, 422 VALIDATION_FAILED,
+OPERATION_ID_REUSED, PERIOD_LOCKED, STOCK_INSUFFICIENT, STOCK_CHANGED,
+OPENING_UNAVAILABLE, DRAFT_RESERVED or BANK_REFERENCE_IN_USE,
+422 VALIDATION_FAILED or STOCK_PRODUCT_MISMATCH,
 429 RATE_LIMITED or QUOTA_EXCEEDED, or 503 UNAVAILABLE.
-Use a fresh signature after a failed request. Never retry a write with
+See the [reason of each code](corrections.md#named-refusals). Treat an
+unknown code by its HTTP status. Use a fresh signature after a failed request. Never retry a write with
 a different operation ID or a different body after uncertain delivery.
 
 The proof format is specific to Abastevo, using the [Go Ed25519

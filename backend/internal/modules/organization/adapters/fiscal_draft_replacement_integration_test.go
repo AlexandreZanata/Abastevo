@@ -91,7 +91,7 @@ func TestFiscalDraftReplacementAfterReservation(t *testing.T) {
 	goodsDeclaration(t, x, 0, "94033000", "Mesa & suporte")
 	w, _, p, _ := nfeWorkers(t, x)
 	nfeReserve(t, w, p, nfeApproval(t, x, m, 42))
-	x.call(t, x.owner, fiscalDraftCreate, fiscalCommand(t, fiscalBody{"sale_id": m["sale_id"], "model": "65", "replaces_id": m["draft_id"]}), 409, "CONFLICT", "")
+	x.call(t, x.owner, fiscalDraftCreate, fiscalCommand(t, fiscalBody{"sale_id": m["sale_id"], "model": "65", "replaces_id": m["draft_id"]}), 409, "DRAFT_RESERVED", "")
 	x.call(t, x.owner, goodsPath, m, 200, "", "")
 	var rows int
 	if err := x.f.Admin.QueryRow(t.Context(), "SELECT count(*) FROM org_fiscal_drafts WHERE org_id=$1", x.scope.OrgID().String()).Scan(&rows); err != nil || rows != 1 {

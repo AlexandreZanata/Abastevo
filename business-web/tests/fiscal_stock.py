@@ -176,7 +176,7 @@ def exercise(page, origin, dsn, shots):
     control("quantity").fill("0")
     with page.expect_response(base + "entries/post") as refused:
         control("post").click()
-    assert refused.value.status == 409 and refused.value.json()["error"]["code"] == "CONFLICT"
+    assert refused.value.status == 409 and refused.value.json()["error"]["code"] == "STOCK_CHANGED"
     assert refused.value.request.post_data_json["expected_revision"] == 2
     expect(control("status")).to_contain_text("Atualize")
     expect(control("retry")).to_be_hidden()

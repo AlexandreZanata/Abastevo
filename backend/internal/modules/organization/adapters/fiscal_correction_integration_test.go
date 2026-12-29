@@ -68,7 +68,7 @@ func TestFiscalPurchaseCorrection(t *testing.T) {
 
 	fix := fiscalCommand(t, fiscalBody{"kind": "CORRECTION", "corrects_id": buy, "quantity_delta_milli": 0, "value_delta_centavos": -9000, "expected_revision": 1})
 	x.call(t, x.as(t, "DRIVER", "ORG"), fiscalPost, fix, 403, "FORBIDDEN", "fiscal.ledger.manage")
-	x.call(t, x.owner, fiscalPost, fix, 409, "CONFLICT", "") // The sale moved the item.
+	x.call(t, x.owner, fiscalPost, fix, 409, "STOCK_CHANGED", "") // The sale moved the item.
 	fix["expected_revision"] = 2
 	x.call(t, x.owner, fiscalPost, fix, 200, "", "")
 	if x.call(t, x.owner, fiscalPost, fix, 200, "", "")["replayed"] != true {
@@ -97,9 +97,9 @@ func TestFiscalPurchaseCorrection(t *testing.T) {
 		x.call(t, x.owner, fiscalPost, c, status, code, "")
 		return c
 	}
-	reverse(buy, 409, "CONFLICT")
+	reverse(buy, 409, "STOCK_CHANGED")
 	second := x.fiscalEntry(t, fiscalBody{"kind": "CORRECTION", "corrects_id": buy, "quantity_delta_milli": -10000, "value_delta_centavos": 0, "expected_revision": 3})
-	reverse(fix["operation_id"].(string), 409, "CONFLICT")
+	reverse(fix["operation_id"].(string), 409, "STOCK_CHANGED")
 	undo := reverse(second, 200, "")["operation_id"].(string)
 	reverse(fix["operation_id"].(string), 200, "")
 	wantFields(t, x.fiscalStock(t, sku), fiscalBody{"quantity_milli": 60000.0, "value_centavos": 6000.0, "revision": 6.0})
@@ -118,7 +118,7 @@ func TestFiscalPurchaseCorrectionRefusals(t *testing.T) {
 	fix := func(id any, q, v, revision int) fiscalBody {
 		return fiscalCommand(t, fiscalBody{"kind": "CORRECTION", "corrects_id": id, "quantity_delta_milli": q, "value_delta_centavos": v, "expected_revision": revision})
 	}
-	x.call(t, x.owner, fiscalPost, fix(buy, -1001, 0, 2), 409, "CONFLICT", "")
+	x.call(t, x.owner, fiscalPost, fix(buy, -1001, 0, 2), 409, "STOCK_INSUFFICIENT", "")
 	x.call(t, x.owner, fiscalPost, fix(sale, 0, 1, 2), 422, "VALIDATION_FAILED", "")
 	x.call(t, x.owner, fiscalPost, fix(onboardingID(t), 0, 1, 2), 404, "NOT_FOUND", "")
 	x.call(t, x.owner, fiscalPost, fix(buy, 0, 0, 2), 422, "VALIDATION_FAILED", "")
@@ -232,7 +232,7 @@ func TestFiscalUnitChange(t *testing.T) {
 	}
 	refused := func(fields fiscalBody) {
 		t.Helper()
-		x.call(t, x.owner, fiscalPost, fiscalCommand(t, fields), 409, "CONFLICT", "")
+		x.call(t, x.owner, fiscalPost, fiscalCommand(t, fields), 422, "STOCK_PRODUCT_MISMATCH", "")
 	}
 	first := x.fiscalEntry(t, buy("UN"))
 	refused(buy("KG"))

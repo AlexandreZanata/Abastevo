@@ -166,11 +166,29 @@ posting form and in the payment form. Bound it by today in the time zone of the 
 not of the device. Show the declared day on the entry, the account and the payment. Undo
 commands in the panel use today.
 
+## Named refusals
+
+**B-BR-FIS-148 / BUC-FIS-148 — Name what refused the record.** The panel and the signed
+API return the same code. A command refused with one of them records nothing.
+
+| Code | Status | Reason |
+|---|---|---|
+| `STOCK_INSUFFICIENT` | 409 | The item has less than the command takes out |
+| `STOCK_CHANGED` | 409 | The item has a movement later than the reviewed revision, or later than the record to undo |
+| `STOCK_PRODUCT_MISMATCH` | 422 | The item is held in another [unit](#item-unit) |
+| `OPENING_UNAVAILABLE` | 409 | The item, or the cash of the company, already has active records |
+| `DRAFT_RESERVED` | 409 | A numbered job uses the draft |
+| `BANK_REFERENCE_IN_USE` | 409 | The active uses of the bank reference leave no room for this one, or differ in total, method or direction |
+
+Every other conflict stays `CONFLICT`, such as a changed account revision, a second
+reversal of one record or a second draft of one sale. The panel explains each code in
+its own words.
+
 ## Checks
 
 ```sh
 (cd backend && go test ./internal/modules/fiscalissuance/domain/... ./internal/modules/fiscalissuance/application ./internal/modules/fiscalissuance/adapters/http)
-(cd backend && go test -race -tags=integration -run '^TestFiscal(PurchaseCorrection|CorrectedPurchase|DraftReplacement|UnitChange|ReferenceAfterReversal|DividedTransaction|Opening|Occurrence)' ./internal/modules/organization/adapters)
+(cd backend && go test -race -tags=integration -run '^TestFiscal(PurchaseCorrection|CorrectedPurchase|DraftReplacement|UnitChange|ReferenceAfterReversal|DividedTransaction|Opening|Occurrence|EverydayClients)' ./internal/modules/organization/adapters)
 (cd backend && go test -race -tags=integration -run '^TestFiscalEverydayUpgrade' ./internal/platform/migrate)
 (cd business-web && npm run build && EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_correction.py --chrome)
 ```

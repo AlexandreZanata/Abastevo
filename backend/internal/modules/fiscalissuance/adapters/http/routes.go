@@ -288,7 +288,20 @@ func mapped(err error, permission string) error {
 		return orgapi.PeriodLocked
 	case errors.Is(err, app.ErrInvalid), errors.Is(err, ledger.ErrInvalid), errors.Is(err, cash.ErrInvalid):
 		return orgapi.ValidationFailed
-	case errors.Is(err, app.ErrConflict), errors.Is(err, ledger.ErrInsufficientStock), errors.Is(err, ledger.ErrStale), errors.Is(err, cash.ErrConflict):
+	// These come first because most of them are also conflicts (B-BR-FIS-148).
+	case errors.Is(err, ledger.ErrInsufficientStock):
+		return orgapi.StockInsufficient
+	case errors.Is(err, ledger.ErrStale):
+		return orgapi.StockChanged
+	case errors.Is(err, app.ErrUnit):
+		return orgapi.StockProductMismatch
+	case errors.Is(err, app.ErrOpening):
+		return orgapi.OpeningUnavailable
+	case errors.Is(err, app.ErrDraftReserved):
+		return orgapi.DraftReserved
+	case errors.Is(err, cash.ErrReference):
+		return orgapi.BankReferenceInUse
+	case errors.Is(err, app.ErrConflict), errors.Is(err, cash.ErrConflict):
 		return orgapi.Conflict
 	case errors.Is(err, app.ErrMissing), errors.Is(err, org.ErrNotFound), errors.Is(err, access.ErrNoMembership):
 		return orgapi.NotFound

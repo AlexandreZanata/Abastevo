@@ -214,7 +214,7 @@ substitute for the documents in the
    Changing the SKU or action clears this consent. The server must reject
    a claimed initial count for an existing SKU, including one on another
    page.
-3. On HTTP 409 `CONFLICT`, discard the stale overview. Request updated
+3. On HTTP 409 `STOCK_CHANGED`, discard the stale overview. Request updated
    data and confirm a new count against the current revision. Never
    refresh the revision on an old command. For a lost response retry only
    the same payload including operation ID and expected revision.

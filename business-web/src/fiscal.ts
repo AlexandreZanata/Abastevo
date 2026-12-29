@@ -275,6 +275,14 @@ interface State {
   productSelection: ProductSelection | null; product: Product | null;
   goods: Preview | null; productEdited: boolean;
 }
+const REFUSALS: Record<string, string> = {
+  STOCK_INSUFFICIENT: 'Estoque insuficiente. Atualize e confira a quantidade disponível.',
+  STOCK_PRODUCT_MISMATCH: 'Este produto está em outra unidade. Ela só muda com o saldo zerado e todos os lançamentos estornados.',
+  STOCK_CHANGED: 'Este produto teve outro lançamento. Atualize os dados e confira a ordem dos registros.',
+  OPENING_UNAVAILABLE: 'O saldo inicial vem antes dos outros lançamentos. Atualize os dados e confira o que já foi registrado.',
+  DRAFT_RESERVED: 'Este rascunho já está em uso por um documento e não pode ser trocado.',
+  BANK_REFERENCE_IN_USE: 'Esta referência já está em outro movimento. Confira a referência, o meio e o total da transação.',
+};
 export class Fiscal extends CompanyPanel<State> {
   private lookupGeneration = 0;
   private batchGeneration = 0;
@@ -351,8 +359,7 @@ export class Fiscal extends CompanyPanel<State> {
     if (error instanceof CashForbidden) return 'Acesso ao caixa recusado. ' + CASH_AUTHORITY + ' Consulte os dados do Fiscal novamente ou reabra a empresa se seu cargo mudou.';
     if (error.fields.includes('occurred_on')) return error.reasons.occurred_on === 'TOO_EARLY'
       ? 'A data não pode ser anterior ao registro de origem.' : 'Na empresa ainda não chegou esse dia. Confira a data deste aparelho.';
-    if (error.code === 'STOCK_INSUFFICIENT') return 'Estoque insuficiente. Atualize e confira a quantidade disponível.';
-    if (error.code === 'STOCK_PRODUCT_MISMATCH') return 'Confira a unidade já registrada para este produto.';
+    if (REFUSALS[error.code]) return REFUSALS[error.code];
     if (error.kind === 'conflict' && error.code === 'CONFLICT') {
       return 'Atualize os dados e confira o saldo, a revisão e os registros anteriores antes de confirmar novamente.';
     }

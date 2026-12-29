@@ -152,7 +152,7 @@ func (x splitFixture) testStockLookup(t *testing.T) {
 	if winner.status != 200 || loser.status != 409 {
 		t.Fatal("concurrent counts failed to fence a stale stock revision")
 	}
-	writer.check(t, writer.sign(t, "entries/post", count(2000), 0), 409, "CONFLICT", 0)
+	writer.check(t, writer.sign(t, "entries/post", count(2000), 0), 409, "STOCK_CHANGED", 0)
 	current := lookup(4, winner.quantity, winner.quantity*2/5, 4)
 	x.clients(t, 4, true)
 
