@@ -67,5 +67,8 @@ func (x splitFixture) testEverydayClients(t *testing.T) {
 	refuse(cash, part(buy, 2, 301), 409, "BANK_REFERENCE_IN_USE")
 	refuse(cash, part(buy, 1, 300), 409, "CONFLICT")
 	send(cash, fiscalCommand(t, part(buy, 2, 300)))
+	feed := c.check(t, c.sign(t, "cash/movements", fiscalBody{"month": day[:7]}, 0), 200, "", used+1)
+	used++
+	wantFields(t, feed["items"].([]any)[0].(fiscalBody)["event"].(fiscalBody), fiscalBody{"occurred_on": day})
 	x.clients(t, used, true)
 }

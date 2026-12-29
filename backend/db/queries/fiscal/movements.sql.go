@@ -14,7 +14,7 @@ import (
 const fiscalCashMovements = `-- name: FiscalCashMovements :many
 WITH movements AS (
  SELECT c.org_id,c.operation_id,c.entry_id,c.kind,c.original_id,c.amount_centavos,
-  c.direction,c.method,c.recorded_at,c.reporting_day,COALESCE(c.statement_centavos,0) AS statement_centavos,
+  c.direction,c.method,c.recorded_at,c.reporting_day,c.occurred_on,COALESCE(c.statement_centavos,0) AS statement_centavos,
   (m.original_id IS NOT NULL AND r.original_id IS NULL)::boolean AS matched,
   (r.original_id IS NOT NULL)::boolean AS reversed,
   (c.original_id IS NULL AND m.original_id IS NULL AND r.original_id IS NULL)::boolean AS pending
@@ -36,7 +36,7 @@ WITH movements AS (
  ORDER BY c.reporting_day DESC,c.recorded_at DESC,c.operation_id DESC
  LIMIT CASE WHEN $10::boolean THEN 51 END
 ), page AS (
- SELECT org_id, operation_id, entry_id, kind, original_id, amount_centavos, direction, method, recorded_at, reporting_day, statement_centavos, matched, reversed, pending,
+ SELECT org_id, operation_id, entry_id, kind, original_id, amount_centavos, direction, method, recorded_at, reporting_day, occurred_on, statement_centavos, matched, reversed, pending,
   COALESCE(sum(amount_centavos) FILTER(WHERE direction='IN') OVER (),0) AS incoming,
   COALESCE(sum(amount_centavos) FILTER(WHERE direction='OUT') OVER (),0) AS outgoing,
   (count(*) FILTER(WHERE pending) OVER ())::bigint AS unmatched
@@ -47,7 +47,7 @@ SELECT p.entry_id::text AS entry_id,e.kind AS entry_kind,e.sku,
  to_char(e.reporting_day,'YYYY-MM-DD')::text AS origin_day,
  to_char(p.reporting_day,'YYYY-MM-DD')::text AS movement_day,
  p.operation_id::text AS operation_id,p.kind,COALESCE(p.original_id::text,'')::text AS original_id,
- p.amount_centavos,p.direction,p.method,p.recorded_at,p.matched,p.reversed,p.statement_centavos::bigint AS statement_centavos,
+ p.amount_centavos,p.direction,p.method,p.recorded_at,COALESCE(to_char(p.occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,p.matched,p.reversed,p.statement_centavos::bigint AS statement_centavos,
  p.incoming::text AS inflow,p.outgoing::text AS outflow,(p.incoming-p.outgoing)::text AS net,p.unmatched
 FROM page p JOIN org_fiscal_entries e ON e.org_id=p.org_id AND e.operation_id=p.entry_id
 ORDER BY p.reporting_day DESC,p.recorded_at DESC,p.operation_id DESC
@@ -79,6 +79,7 @@ type FiscalCashMovementsRow struct {
 	Direction         string             `json:"direction"`
 	Method            string             `json:"method"`
 	RecordedAt        pgtype.Timestamptz `json:"recorded_at"`
+	OccurredOn        string             `json:"occurred_on"`
 	Matched           bool               `json:"matched"`
 	Reversed          bool               `json:"reversed"`
 	StatementCentavos int64              `json:"statement_centavos"`
@@ -124,6 +125,7 @@ func (q *Queries) FiscalCashMovements(ctx context.Context, arg FiscalCashMovemen
 			&i.Direction,
 			&i.Method,
 			&i.RecordedAt,
+			&i.OccurredOn,
 			&i.Matched,
 			&i.Reversed,
 			&i.StatementCentavos,

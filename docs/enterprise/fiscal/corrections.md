@@ -179,7 +179,8 @@ their cost matters, or correct the purchase.
 **B-BR-FIS-147 / BUC-FIS-147 — The day in the panel.** Offer the optional day in the
 posting form and in the payment form. Bound it by today in the time zone of the company,
 not of the device. Show the declared day on the entry, the account and the payment. Undo
-commands in the panel use today.
+commands in the panel use today. Every read of a payment, including `cash/movements`,
+returns `occurred_on` when the payment declared one.
 
 ## Named refusals
 

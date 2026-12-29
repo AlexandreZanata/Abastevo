@@ -232,6 +232,12 @@ def exercise(page, origin, dsn, shots):
     paid = settle("70,00", "", "SYNTHETIC-5002")
     assert paid["occurred_on"] == past and "transaction_centavos" not in paid
     expect(field("cash-events").locator("li")).to_contain_text("/".join(reversed(past.split("-"))))
+    field("cash-view").select_option("MOVEMENTS")
+    field("cash-month").fill(past[:7])
+    with page.expect_response(base + "cash/movements") as listed:
+        field("cash-load").click()
+    assert listed.value.json()["items"][0]["event"]["occurred_on"] == past
+    expect(field("movements-items").locator("li")).to_contain_text("Baixa em " + "/".join(reversed(past.split("-"))))
 
     print("Changing the model of a draft", flush=True)
     drafts = field("drafts")

@@ -63,6 +63,8 @@ func TestFiscalOccurrenceDay(t *testing.T) {
 	wantFields(t, flow(month), fiscalBody{"inflow_centavos": "0", "outflow_centavos": "0", "payable_centavos": "100"})
 	feed := x.valid(t, "EnterpriseFiscalCashMovements", x.call(t, x.finance, "/fiscal/cash/movements", fiscalBody{"month": old}, 200, "", ""))
 	wantFields(t, feed["items"].([]any)[0].(fiscalBody), fiscalBody{"reporting_day": on(20), "origin_day": on(10)})
+	wantFields(t, feed["items"].([]any)[0].(fiscalBody)["event"].(fiscalBody), fiscalBody{"occurred_on": on(20), "kind": "SETTLE"})
+	wantFields(t, feed["items"].([]any)[1].(fiscalBody)["event"].(fiscalBody), fiscalBody{"occurred_on": on(12), "kind": "REVERSE"})
 	events := x.valid(t, "EnterpriseFiscalCashHistory", x.call(t, x.finance, fiscalCashHistory, fiscalBody{"entry_id": expense}, 200, "", ""))["events"].([]any)
 	wantFields(t, events[0].(fiscalBody), fiscalBody{"occurred_on": on(20)})
 
