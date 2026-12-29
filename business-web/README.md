@@ -363,6 +363,7 @@ python3 -B business-web/tests/fiscal.py --chrome      # synthetic API and respon
 python3 -B business-web/tests/fiscal_agenda.py --chrome  # synthetic calendar, editor and responsive checks
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_schedule.py --chrome  # local plans, allocation and revision conflicts
 python3 -B business-web/tests/fiscal_archive.py --chrome  # stored documents, holds and the closed switch
+python3 -B business-web/tests/fiscal_accountant.py --chrome  # figures for the accountant, balances and the closed switch
 python3 -B business-web/tests/fiscal_clients.py --chrome  # synthetic owner, API quotas and rotation
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_api.py --chrome  # same local requirements as browser.py
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_stock.py --chrome  # stock valuation and stable pages

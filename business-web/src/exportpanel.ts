@@ -14,6 +14,10 @@ const help: Record<Format, string> = {
   'rpt.period_summary.pdf': 'O período filtra os custos. As ordens de serviço e os achados abertos refletem a empresa. Preencha as duas datas ou deixe ambas em branco.',
   'rpt.trip_logbook.pdf': 'PDF com até 200 viagens recentes, concluídas e aprovadas.',
   'rpt.fueling_statement.pdf': 'PDF com até 200 registros recentes de abastecimento.',
+  'fiscal.entries.csv': 'Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por lançamento, de 1 a 12 meses, em centavos. O saldo inicial do caixa fica de fora.',
+  'fiscal.income_statement.csv': 'Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por mês, de 1 a 12 meses, em centavos. Valores gerenciais, antes de qualquer imposto.',
+  'fiscal.open_balance.csv': 'Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por parcela ou conta em aberto no momento do pedido, com a idade do vencimento.',
+  'fiscal.cash.csv': 'Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por baixa, devolução ou estorno registrado, de 1 a 12 meses, em centavos.',
   'fiscal.archive_month.zip': 'Documentos de teste, sem valor fiscal. Arquivo ZIP com os XML guardados no mês e o manifesto com o SHA-256 de cada um. Se o mês exceder o limite, solicite um dia de cada vez.',
   'org.full_export.zip': 'Inclui tanques, ordens de serviço, achados e todos os eventos de auditoria até o pedido. Os proprietários da empresa recebem um aviso a cada pedido.',
   'data.market_comparison.json': 'Informe duas séries e suas revisões disponíveis no seu plano. O arquivo usa o formato JSON.',
@@ -142,6 +146,10 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
   const auditList = make(audit.section, 'ul', 'audit-list', '', 'record-list');
   auditList.setAttribute('aria-label', 'Eventos encontrados');
 
+  const month = (id: string, label: string) => {
+    const field = input(fields, id, label, 'month', true);
+    field.min = '2000-01'; field.max = '2099-12'; field.placeholder = 'AAAA-MM';
+  };
   function choose() {
     const kind = kinds.value;
     fields.replaceChildren(); request.hidden = !known(FORMATS, kind);
@@ -169,9 +177,13 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
         if (summary) dropdown(fields, 'exports-include_pending', 'Custos do período', { '': 'Somente aprovados', yes: 'Mostrar pendências em separado' });
         break;
       }
+      case 'fiscal.entries.csv':
+      case 'fiscal.income_statement.csv':
+      case 'fiscal.cash.csv':
+        month('exports-from', 'Primeiro mês'); month('exports-to', 'Último mês');
+        break;
       case 'fiscal.archive_month.zip': {
-        const month = input(fields, 'exports-month', 'Mês do recibo', 'month', true);
-        month.min = '2000-01'; month.max = '2099-12'; month.placeholder = 'AAAA-MM';
+        month('exports-month', 'Mês do recibo');
         input(fields, 'exports-day', 'Somente um dia do mês (opcional)', 'date');
         break;
       }
@@ -233,6 +245,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
         pair(data, 'Situação', JOBS[job.state]); pair(data, 'Solicitado em', moment(job.requested));
         const params = JSON.parse(job.params);
         if (day(params.period_start) && day(params.period_end)) pair(data, 'Período', date(params.period_start) + ' a ' + date(params.period_end));
+        if (typeof params.from === 'string' && typeof params.to === 'string') pair(data, 'Período', date(params.from) + ' a ' + date(params.to));
         if (day(params.day) || typeof params.month === 'string') pair(data, 'Período', date(params.day ?? params.month));
         if (params.include_pending === true) pair(data, 'Custos', 'Inclui pendências em separado');
         pair(data, 'Tentativas', job.attempts + ' de ' + job.max);

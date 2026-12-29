@@ -493,6 +493,10 @@ Run `node --test tests/fiscalarchive.test.mjs` and
 `python3 -B tests/fiscal_archive.py --chrome` for the stored documents, on a
 synthetic loopback API.
 
+Run `node --test tests/fiscalaccountant.test.mjs` and
+`python3 -B tests/fiscal_accountant.py --chrome` for the
+[figures of the accountant](accountant.md), also on a synthetic loopback API.
+
 Run `node --test tests/fiscalschedule.test.mjs` for anchored proposals,
 agenda snapshots, allocation checks, permission loss and retry behavior.
 Use `python3 -B tests/fiscal_agenda.py --chrome` for synthetic responsive

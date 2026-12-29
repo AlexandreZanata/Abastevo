@@ -12950,3 +12950,12 @@ AV-012905	add	business-web	renderer	FiscalArchive.select	business-web/src/fiscal
 AV-012906	add	business-web	renderer	parseArchive	business-web/src/fiscalarchive.ts
 AV-012907	add	business-web	renderer	mountFiscalArchive	business-web/src/fiscalarchivepanel.ts
 AV-012908	add	business-web	renderer	mountFiscalArchive.show	business-web/src/fiscalarchivepanel.ts
+AV-012909	add	business-web	dom-class	FiscalAccountant	business-web/src/fiscalaccountant.ts
+AV-012910	add	business-web	renderer	mountExportPanel.month	business-web/src/exportpanel.ts
+AV-012911	add	business-web	renderer	FiscalAccountant.select	business-web/src/fiscalaccountant.ts
+AV-012912	add	business-web	renderer	mountFiscalAccountant	business-web/src/fiscalaccountantpanel.ts
+AV-012913	add	business-web	renderer	mountFiscalAccountant.fields	business-web/src/fiscalaccountantpanel.ts
+AV-012914	add	business-web	renderer	mountFiscalAccountant.month	business-web/src/fiscalaccountantpanel.ts
+AV-012915	add	business-web	renderer	mountFiscalAccountant.showBalances	business-web/src/fiscalaccountantpanel.ts
+AV-012916	add	business-web	renderer	mountFiscalAccountant.showIncome	business-web/src/fiscalaccountantpanel.ts
+AV-012917	add	business-web	renderer	mountFiscalAccountant.showSide	business-web/src/fiscalaccountantpanel.ts

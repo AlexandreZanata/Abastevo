@@ -82,7 +82,7 @@ test('swapped grants, returned links, expired capabilities, foreign files and a 
   }
 });
 test('formats require their own explicit read hints, strict filters and explicit accounting periods',async()=>{
-  assert.equal(Object.keys(FORMATS).length,11);
+  assert.equal(Object.keys(FORMATS).length,15);
   const {r,calls}=fixture();
   assert.deepEqual(parameters(kind,{kind:'VEHICLE',state:'ACTIVE'}),{kind:'VEHICLE',state:'ACTIVE'});
   assert.deepEqual(parameters('fin.accounting_cash.csv',{period_start:'2026-12-01',period_end:'2026-12-31'}),

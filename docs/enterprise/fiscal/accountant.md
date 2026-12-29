@@ -83,6 +83,17 @@ As every cash route, the ageing asks for `fin.payment.record` and
 The reads share the limits of the other journal reads (B-BR-FIS-192). With Fiscal
 closed, neither the routes nor the kinds exist.
 
+## Company panel
+
+`Resultado e saldos` is a section of its own. It appears only when the server
+announces Fiscal and the reader holds `fiscal.ledger.read` for the whole company.
+It asks the server for nothing until a person asks for a period or for the
+balances. The browser proves every identity again and shows nothing that fails.
+Without `fin.payment.record` there is no balance to ask for. The context of the
+company also names a delegated right, so the server may still refuse one, and the
+message says who can read cash. The files are among the formats of
+`Minhas exportações`, each offered with the rights of its row above.
+
 ## Evidence
 
 The [integration test](../../../backend/internal/modules/organization/adapters/fiscal_accountant_integration_test.go)

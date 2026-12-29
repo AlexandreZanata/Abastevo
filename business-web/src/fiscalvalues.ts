@@ -8,6 +8,12 @@ export function integer(v: unknown, limit = 1_000_000_000_000) {
   return v;
 }
 export const monthPattern = /^20[0-9]{2}-(?:0[1-9]|1[0-2])$/;
+// How many whole months a period has, both ends included. Zero is no valid period.
+export function monthSpan(from: string, to: string): number {
+  if (!monthPattern.test(from) || !monthPattern.test(to)) return 0;
+  const months = (v: string) => Number(v.slice(0, 4)) * 12 + Number(v.slice(5)), span = months(to) - months(from) + 1;
+  return span >= 1 && span <= 12 ? span : 0;
+}
 
 export function tally(v: unknown): number {
   check(typeof v === 'number' && Number.isSafeInteger(v) && v >= 0);
