@@ -6,6 +6,7 @@ import json
 import os
 import re
 import stat
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -69,6 +70,44 @@ def check_private(path, mode):
     )
 
 
+def preflight(account_id):
+    """Require the designated active test-only grant before contacting the merchant."""
+    require(
+        re.fullmatch(r"acct_[A-Za-z0-9]+", account_id)
+        and not any(
+            os.environ.get(name)
+            for name in ("STRIPE_API_KEY", "STRIPE_ACCOUNT", "STRIPE_API_BASE")
+        ),
+        "Expected an explicit sandbox ID and no Stripe environment overrides",
+    )
+    try:
+        identity = cli("whoami", "--format", "json")
+        grants = identity["authorized_accounts"]
+        modes = [g["modes"] for g in grants if g["id"] == account_id]
+        if (
+            identity["authorized"] is not True
+            or identity["mode"] != "test"
+            or identity["account_id"] != account_id
+            or modes != [["test"]]
+        ):
+            raise ValueError
+        account = cli("get", "/v1/account", "--stripe-version", VERSION)
+        if account["id"] != account_id or account["country"] != "BR":
+            raise ValueError
+    except (
+        AttributeError,
+        KeyError,
+        OSError,
+        subprocess.SubprocessError,
+        SystemExit,
+        TypeError,
+        ValueError,
+    ):
+        raise SystemExit(
+            "Authorize and select the dedicated Brazilian Fiscal sandbox in Stripe CLI"
+        ) from None
+
+
 def provision(root, mode, account_id, webhook, verify_only=False):
     require(mode == "test", "Fiscal beta only supports Stripe test mode")
     root = root.resolve()
@@ -95,10 +134,7 @@ def provision(root, mode, account_id, webhook, verify_only=False):
 
 def configure(path, directory, account_id, webhook, verify_only):
     flags = ["--stripe-version", VERSION]
-    account = cli("get", "/v1/account", *flags)
-    require(
-        account["id"] == account_id and account["country"] == "BR", "Wrong merchant"
-    )
+    preflight(account_id)
     state = {"account": account_id}
     if path.exists() or path.is_symlink():
         check_private(path, 0o600)
@@ -111,6 +147,7 @@ def configure(path, directory, account_id, webhook, verify_only):
         saved = state.get(key)
         if saved is None:
             require(not verify_only, "Missing Fiscal state for " + key)
+            preflight(account_id)
             item = cli(
                 "post",
                 resource,
@@ -289,8 +326,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["test"])
     parser.add_argument("--account", required=True)
-    parser.add_argument("--state-dir", type=Path, required=True)
+    parser.add_argument("--state-dir", type=Path)
+    parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--webhook", action="store_true")
     parser.add_argument("--verify-only", action="store_true")
     args = parser.parse_args()
-    provision(args.state_dir, args.mode, args.account, args.webhook, args.verify_only)
+    if args.preflight:
+        if args.state_dir or args.webhook or args.verify_only:
+            parser.error("Use --preflight without provisioning options")
+        preflight(args.account)
+        print("Verified active Fiscal test sandbox and Brazilian merchant")
+    elif not args.state_dir:
+        parser.error("Provisioning and verification require --state-dir")
+    else:
+        provision(
+            args.state_dir, args.mode, args.account, args.webhook, args.verify_only
+        )

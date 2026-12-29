@@ -30,6 +30,25 @@ Check the account and sandbox label independently before any write.
    Retain a dedicated state directory per sandbox. Repeat the identity
    check before listener startup, provisioning, verification and recovery.
 
+### B-BR-FIS-016 / BUC-FIS-SANDBOX
+
+Before provisioning, use the read-only check below. It does not create
+files, select a different account, call the resource creation APIs or
+display session details. Only the selected, authorized, test-only account
+with the expected ID and country BR can pass. See the [Stripe CLI
+reference](https://docs.stripe.com/cli) for login and sandbox selection.
+
+```sh
+python3 -B infra/stripe/fiscal.py test --account "$ACCOUNT" --preflight
+```
+
+Repeat the identity and merchant checks immediately before each creation.
+Refuse a live selection, an ambiguous grant, a credential override or a
+different merchant. Keep the terminal and the CLI profile dedicated while
+running. Identity checks and CLI resource commands are separate processes.
+They cannot prevent another operator from switching the profile between
+checks. On change stop, reselect and verify saved state before resuming.
+
 ## Scope of the provisioner
 
 [The script](../../../infra/stripe/fiscal.py) uses the existing

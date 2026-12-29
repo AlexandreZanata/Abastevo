@@ -19,10 +19,19 @@ class StripeDouble:
 
     def __init__(self):
         self.account = {"id": "acct_Example", "country": "BR", "charges_enabled": True}
+        self.identity = {
+            "authorized": True,
+            "account_id": "acct_Example",
+            "mode": "test",
+            "authorized_accounts": [{"id": "acct_Example", "modes": ["test"]}],
+        }
         self.resources = {}
         self.posts = []
 
     def __call__(self, method, endpoint, *args):
+        if method == "whoami":
+            assert (endpoint, *args) == ("--format", "json")
+            return self.identity
         if method == "get":
             if endpoint == "/v1/account":
                 return self.account
@@ -87,6 +96,12 @@ class Provisioning(unittest.TestCase):
         self.provider = StripeDouble()
         self.output = io.StringIO()
         self.enterContext(redirect_stdout(self.output))
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                {"STRIPE_API_KEY": "", "STRIPE_ACCOUNT": "", "STRIPE_API_BASE": ""},
+            )
+        )
         self.enterContext(patch.object(fiscal, "cli", side_effect=self.provider))
 
     def run_plan(self, mode="test", webhook=True, verify_only=False):
@@ -130,6 +145,55 @@ class Provisioning(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.run_plan()
         self.assertEqual(self.provider.posts, [])
+
+    def test_preflight_has_no_writes_and_requires_a_unique_test_only_grant(self):
+        fiscal.preflight("acct_Example")
+        self.assertFalse(self.state.exists())
+        base = self.provider.identity
+        grants = base["authorized_accounts"]
+        for override in (
+            {"mode": "live"},
+            {"account_id": "acct_Other"},
+            {"authorized": False},
+            {"authorized": 1},
+            {"authorized_accounts": []},
+            {"authorized_accounts": None},
+            {"authorized_accounts": grants + grants},
+            {
+                "authorized_accounts": [
+                    {"id": "acct_Example", "modes": ["test", "live"]}
+                ]
+            },
+        ):
+            self.provider.identity = base | override
+            with self.assertRaises(SystemExit):
+                self.run_plan()
+        self.provider.identity = base
+        with (
+            patch.dict(os.environ, {"STRIPE_API_KEY": "synthetic-override"}),
+            self.assertRaises(SystemExit),
+        ):
+            self.run_plan()
+        self.assertFalse(self.state.exists())
+        self.assertEqual(self.provider.posts, [])
+
+    def test_selection_change_after_first_post_stops_next_write(self):
+        def switching(method, *args):
+            reply = self.provider(method, *args)
+            if method == "post":
+                self.provider.identity["mode"] = "live"
+            return reply
+
+        with (
+            patch.object(fiscal, "cli", side_effect=switching),
+            self.assertRaises(SystemExit),
+        ):
+            self.run_plan()
+        self.assertEqual(len(self.provider.posts), 1)
+        self.assertIn("product", json.loads(self.state.read_text()))
+        self.provider.identity["mode"] = "test"
+        self.run_plan()
+        self.assertEqual(len(self.provider.posts), 9)
 
     def test_refuses_unsafe_or_unrelated_state(self):
         self.root.chmod(0o755)
