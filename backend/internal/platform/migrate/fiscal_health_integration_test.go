@@ -70,7 +70,7 @@ func TestFiscalHealthCountsOnlyWhatWaits(t *testing.T) {
 	}
 	run("GRANT USAGE ON SCHEMA public TO " + monitor)
 	run("GRANT EXECUTE ON FUNCTION public.fiscal_health() TO " + monitor)
-	for _, table := range append(append([]string{}, fiscalHistory...), fiscalJournals...) {
+	for _, table := range append(append([]string{}, fiscalHistory...), fiscalClosed...) {
 		if as(monitor, "SELECT count(*) FROM public."+table) == nil {
 			t.Errorf("the monitoring login reads %s", table)
 		}

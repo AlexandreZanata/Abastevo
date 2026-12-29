@@ -12,7 +12,7 @@ DECLARE
  history constant regclass[]:=ARRAY[
   'public.org_fiscal_entries','public.org_fiscal_drafts','public.org_fiscal_cash','public.org_fiscal_schedules',
   'public.org_fiscal_products','public.org_fiscal_clients','public.org_fiscal_client_revocations','public.org_fiscal_requests',
-  'public.fiscal_checkouts','public.fiscal_stripe_events',
+  'public.fiscal_checkouts','public.fiscal_checkout_resolutions','public.fiscal_stripe_events',
   'public.org_fiscal_dps_series','public.org_fiscal_dps_jobs','public.org_fiscal_dps_steps',
   'public.org_fiscal_nfe_issuers','public.org_fiscal_nfe_series','public.org_fiscal_nfe_jobs','public.org_fiscal_nfe_steps'
  ]::regclass[];

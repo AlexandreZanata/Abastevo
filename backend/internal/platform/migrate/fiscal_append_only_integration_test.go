@@ -26,7 +26,8 @@ var (
 		"fiscal_checkouts", "fiscal_stripe_events", "org_fiscal_cash", "org_fiscal_client_revocations", "org_fiscal_clients",
 		"org_fiscal_drafts", "org_fiscal_entries", "org_fiscal_products", "org_fiscal_requests", "org_fiscal_schedules",
 	}
-	fiscalJournals = []string{
+	fiscalClosed = []string{ // their own migration already removed inherited grants
+		"fiscal_checkout_resolutions",
 		"org_fiscal_dps_jobs", "org_fiscal_dps_series", "org_fiscal_dps_steps",
 		"org_fiscal_nfe_issuers", "org_fiscal_nfe_jobs", "org_fiscal_nfe_series", "org_fiscal_nfe_steps",
 	}
@@ -138,14 +139,14 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 			t.Errorf("%s keeps %s", table, got)
 		}
 	}
-	for _, table := range fiscalJournals {
+	for _, table := range fiscalClosed {
 		if got := answer(rights, role, table); got == "" || got == "r,a" {
 			continue
 		} else {
 			t.Errorf("%s keeps %s", table, got)
 		}
 	}
-	for _, table := range slices.Concat(fiscalHistory, fiscalJournals) {
+	for _, table := range slices.Concat(fiscalHistory, fiscalClosed) {
 		if got := answer(`SELECT relrowsecurity::text||relforcerowsecurity||(SELECT string_agg(DISTINCT polcmd::text,'' ORDER BY polcmd::text)
 			FROM pg_policy WHERE polrelid=c.oid) FROM pg_class c WHERE oid=$1::text::regclass`, table); got != "truetruear" {
 			t.Errorf("%s is not limited to reading and appending: %s", table, got)
@@ -185,7 +186,7 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	known := slices.Sorted(slices.Values(slices.Concat(fiscalHistory, fiscalJournals, fiscalState)))
+	known := slices.Sorted(slices.Values(slices.Concat(fiscalHistory, fiscalClosed, fiscalState)))
 	rows, err := conn.Query(ctx, `SELECT relname::text FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind IN ('r','p')
 		AND relname ~ '^(org_)?fiscal_' ORDER BY relname`)
 	if err != nil {
