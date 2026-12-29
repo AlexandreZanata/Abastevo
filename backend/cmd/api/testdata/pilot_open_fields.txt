@@ -64,6 +64,7 @@ confirmation
 content_sha256
 context
 contract_reference
+corrects_id
 cost_centre_id
 count
 counterpart_org_id
@@ -192,6 +193,7 @@ note
 notice_in_force_at
 notice_version
 occurred_at
+occurred_on
 on_enter
 on_exit
 opening_reading_id
@@ -249,6 +251,7 @@ proposal_code
 public_key
 purpose
 quantity
+quantity_delta_milli
 quantity_milli
 quote_valid_until
 radius_m
@@ -266,6 +269,7 @@ reference_code
 reference_source
 registration_number
 replace_primary
+replaces_id
 report_kind
 request_id
 responsible_context
@@ -329,6 +333,7 @@ time_zone
 title
 tolerance_percent
 trade_name
+transaction_centavos
 transfer_id
 unit
 unit_id
@@ -339,6 +344,7 @@ valid_to
 valid_until
 validity_seconds
 value
+value_delta_centavos
 values
 vehicle
 vertices
