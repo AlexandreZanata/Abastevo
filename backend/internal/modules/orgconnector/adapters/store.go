@@ -30,6 +30,7 @@ func AuditDefinitions() []audit.Definition {
 		{Action: actions[app.Configure], TargetType: connectionTarget},
 		{Action: actions[app.Activate], TargetType: connectionTarget},
 		{Action: actions[app.Disable], TargetType: connectionTarget},
+		{Action: trackerSaved, TargetType: trackerTarget},
 		{Action: confirmStatementAuditAction, TargetType: statementAuditTarget},
 	}
 }

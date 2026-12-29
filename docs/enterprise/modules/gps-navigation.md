@@ -48,7 +48,7 @@ The owner accepted that opening an external maps app could be an explicitly limi
 
 ### 2.4 Phone and vehicle positions
 
-Tracking here uses the driver's phone during a trip the driver started. It says where that phone was; it knows nothing about ignition, the vehicle's own odometer, fuel level or a phone left behind, and it depends on the phone's battery, permissions and operating-system behaviour. The live view distinguishes the phone (`PHONE`) from a separately approved vehicle observation (`VEHICLE_GPS`). Vehicle observations can advance the live position and geofences only during the driver's current precise recording. A paused trip, inactive driver, pilot workspace or missing provider approval prevents hardware intake. Stopping the recording closes that path too. There is no remote start.
+Tracking here uses the driver's phone during a trip the driver started. It says where that phone was; it knows nothing about ignition, the vehicle's own odometer, fuel level or a phone left behind, and it depends on the phone's battery, permissions and operating-system behaviour. The live view distinguishes the phone (`PHONE`) from a separately approved vehicle observation (`VEHICLE_GPS`). For a vehicle with a [bound tracker](imports-notifications-integrations.md#company-tracker-registry), the signed version 2 batch must identify its current equipment. The map can use speed and bearing when the sender supplies them. Vehicle observations can advance the live position and geofences only during the driver's current precise recording. A paused trip, inactive driver, pilot workspace or missing provider approval prevents hardware intake. Stopping the recording closes that path too. There is no remote start.
 
 Only the latest applicable fix advances the marker. The vehicle adapter does not write phone segments, mileage or a second history. Replay, gaps and distance continue to describe the recorded device track. A position by itself proves neither a person's location nor hours worked. The [connector rules](imports-notifications-integrations.md#company-connection-registry) define the approval boundary.
 
@@ -136,7 +136,7 @@ The four distances of a trip (planned, engine estimate, GPS, odometer) are four 
 - **BR-GPS-037 — Geofences are evaluated on the server.** Entry, exit and dwell are computed from received precise fixes; the platform geofencing interface is not used; an event carries the fix instant and the detection instant, and an event detected more than 30 minutes after its fix is recorded without raising a live alert.
 - **BR-GPS-038 — Alerts state facts.** A location alert says what was observed, where the rule applies and when; it never states misconduct, and its thresholds and recipients are configured by the organization.
 - **BR-GPS-039 — No location in logs.** Coordinates never appear in logs, metrics, traces, audit events, notification texts or error messages (BR-PRIV-008).
-- **BR-GPS-040 — Phone tracking is labelled.** Every track and position carries its source (`PHONE` today); the interface says that the position is the driver's phone, not the vehicle.
+- **BR-GPS-040 — Label each location source.** The live display distinguishes the driver's phone (`PHONE`) from the approved equipment (`VEHICLE_GPS`). Replay only draws the phone track. A change of source never creates a phone sample.
 
 ### 4.2 Routes and navigation — `BR-ROUTE`
 
@@ -314,7 +314,7 @@ Platform behaviour is quoted from 18-references §1; every source there was read
 - **Produced (ROUTE):** `route.plan.created`, `route.plan.revised`, `route.computation.recorded`, `route.navigation.started`, `route.navigation.rerouted`, `route.navigation.arrived`, `route.navigation.ended` (the navigation events exist from phase 2).
 - **Consumed:** `trip.trip.started`, `trip.trip.paused`, `trip.trip.resumed`, `trip.trip.completed`, `trip.trip.cancelled` (session lifecycle on the server), end-of-membership and device-revocation events of [identity](identity.md), and meter-reading changes of [fleet](fleet.md) (to re-evaluate divergence).
 - **Notifications:** to the driver — tracking interrupted, tracking suspended by the long stationary guard, new plan revision; to supervisors — the configured location alerts, through the notification core of [imports-notifications-integrations](imports-notifications-integrations.md), in-app first (EDR-032). An alert text names the trip, the rule and the times; it carries no coordinates.
-- **Integrations:** map engine (existing port), panel map (new dependency, decision EMP-GOV-007), server routing adapter slot (empty by default), telematics ingestion port (later). Every one has a fallback: list views without a map, routes computed on the device, phone tracking.
+- **Integrations:** map engine (existing port), panel map (new dependency, decision EMP-GOV-007), server routing adapter slot (empty by default), [signed telematics intake](imports-notifications-integrations.md#local-delivery-of-vehicle-gps-batches) through an approved local provider bridge. List views without a map, routes computed on the device and phone tracking remain available as fallbacks.
 
 ## 10. Data, formulas and examples
 

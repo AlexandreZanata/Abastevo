@@ -10,7 +10,7 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000522. Relations: 562 granted, 7 without access.
+-- Schema version: 000523. Relations: 563 granted, 7 without access.
 -- Sequences: 9. Explicit functions: 14.
 
 BEGIN;
@@ -29,8 +29,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000522' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000522 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000523' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000523 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -521,6 +521,7 @@ GRANT SELECT, INSERT ON TABLE public.org_trip_transitions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_trips TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_unit_commands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_units TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_vehicle_trackers TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_voluntary_price_publications TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_webhook_deliveries TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_webhook_endpoints TO :"runtime_role";

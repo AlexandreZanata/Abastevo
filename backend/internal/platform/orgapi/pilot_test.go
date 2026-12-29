@@ -23,3 +23,20 @@ func TestPilotSensitiveInputsAreDeniedBeforeDispatch(t *testing.T) {
 		t.Fatal("mode projection corrupted user data")
 	}
 }
+
+func TestPilotDeniesEquipmentIdentifiersAndTrackerReceipts(t *testing.T) {
+	if PilotBodyOK([]byte(`{"device_code":"T-001"}`)) || PilotBodyOK([]byte(`{"metadata":{"DEVICE_CODE":"T-001"}}`)) {
+		t.Fatal("pilot accepted external device identity")
+	}
+	if !PilotBodyOK([]byte(`{"provider":"synthetic-provider","expected_seconds":3,"tracker_id":"internal","replace_connection_revision":1}`)) {
+		t.Fatal("non-identifying internal control fields blocked")
+	}
+	for _, route := range []string{"list", "save"} {
+		if !excludedFromPilot("integ.connection.manage", "/v1/orgs/test/integrations/trackers/"+route) {
+			t.Fatal("pilot can access tracker registry", route)
+		}
+	}
+	if excludedFromPilot("integ.connection.manage", "/v1/orgs/test/integrations/connections/list") {
+		t.Fatal("registry restriction disabled unrelated connections")
+	}
+}

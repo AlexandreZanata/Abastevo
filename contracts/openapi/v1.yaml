@@ -19236,6 +19236,118 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EnterpriseDataKeyCommandResult'
+  /v1/orgs/{org_id}/integrations/trackers/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseTrackerList
+      summary: List vehicle trackers and their last accepted reception
+      description: Unavailable in pilot workspaces. Requires organization-wide fleet.asset.read and integ.connection.manage. Returns no credentials, locations, approval IDs or driver data.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: integ.connection.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseTrackerListRequest'
+      responses:
+        '200':
+          description: Organization vehicle tracker metadata.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseTrackerPage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/integrations/trackers/save:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseTrackerSave
+      summary: Register or configure a vehicle tracker
+      description: Unavailable in pilot workspaces. Requires organization-wide fleet.asset.read and integ.connection.manage. Registration alone never grants tracking authority. Saving again can bind a current approved connection.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: integ.connection.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseTrackerSaveRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002001
+              asset_id: 7b0e2a54-0000-4000-8000-000000000e01
+              provider: synthetic-provider
+              device_code: V2-001
+              label: Reviewed example receiver
+              expected_seconds: 3
+      responses:
+        '200':
+          description: Organization vehicle tracker metadata.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseTrackerResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/integrations/connections/list:
     post:
       tags:
@@ -68973,6 +69085,81 @@ components:
         preview_token:
           type: string
           description: Short-lived proof present only on a successful preview.
+    EnterpriseTrackerListRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        asset_id: {type: string, format: uuid}
+        limit: {type: integer, minimum: 1, maximum: 100}
+        cursor: {type: string, maxLength: 2048}
+    EnterpriseTrackerSaveRequest:
+      type: object
+      additionalProperties: false
+      description: Omit tracker_id and revision together for creation. Supply both on edit. The vehicle must be active. A bound device can only be replaced on its disabled connection. Replacement creates a new row and keeps the original receipt history.
+      required: [schema_version, operation_id, asset_id, label, provider, device_code, expected_seconds]
+      oneOf:
+      - required: [tracker_id, revision]
+      - not:
+          anyOf:
+          - required: [tracker_id]
+          - required: [revision]
+          - required: [replace_connection_revision]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {type: string, format: uuid}
+        tracker_id: {type: string, format: uuid}
+        revision: {type: integer, format: int64, minimum: 1}
+        replace_connection_revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Supply only to replace the device. Requires the disabled connection's current revision, the same provider and vehicle, and a new equipment code.
+        asset_id: {type: string, format: uuid}
+        label: {type: string, minLength: 1, maxLength: 100, description: Display name of up to 100 UTF-8 bytes.}
+        provider: {type: string, maxLength: 64, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'}
+        device_code: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$', description: Non-secret equipment code supplied by the provider.}
+        expected_seconds: {type: integer, minimum: 3, maximum: 3600, description: Expected communications interval for monitoring. Does not program the device.}
+    EnterpriseTracker:
+      type: object
+      additionalProperties: false
+      required: [id, revision, asset_id, asset_label, label, provider, device_code, expected_seconds, changed_at, last_received_at, connection]
+      properties:
+        id: {type: string, format: uuid}
+        revision: {type: integer, format: int64, minimum: 1}
+        asset_id: {type: string, format: uuid}
+        asset_label: {type: string}
+        label: {type: string}
+        provider: {type: string}
+        device_code: {type: string}
+        expected_seconds: {type: integer, minimum: 3, maximum: 3600}
+        changed_at: {type: string, format: date-time}
+        last_received_at:
+          type: [string, 'null']
+          format: date-time
+          description: Most recent accepted signed position batch for this binding. No location or trip is returned.
+        connection:
+          oneOf:
+          - $ref: '#/components/schemas/EnterpriseConnector'
+          - type: 'null'
+    EnterpriseTrackerPage:
+      type: object
+      additionalProperties: false
+      required: [trackers, next_cursor]
+      properties:
+        trackers:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseTracker'
+        next_cursor: {type: string, maxLength: 2048}
+    EnterpriseTrackerResult:
+      type: object
+      additionalProperties: false
+      required: [tracker, replayed]
+      properties:
+        tracker:
+          $ref: '#/components/schemas/EnterpriseTracker'
+        replayed: {type: boolean}
     EnterpriseConnectorConfigure:
       type: object
       additionalProperties: false

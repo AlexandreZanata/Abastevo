@@ -161,6 +161,7 @@ sql:
       - db/migrations/000310_organization_expense_reviews.sql
       - db/migrations/000311_organization_budget_lines.sql
       - db/migrations/000315_organization_fueling_author.sql
+      - db/migrations/000523_company_vehicle_trackers.sql
     gen:
       go:
         package: orgconnector

@@ -113,6 +113,7 @@ existing_id
 expected_consumption
 expected_end
 expected_revision
+expected_seconds
 expected_tenure_id
 expected_transfer_id
 expense_id
@@ -233,6 +234,7 @@ product
 products
 profile
 proposal_code
+provider
 purpose
 quantity
 quantity_milli
@@ -250,6 +252,7 @@ recurrence_key
 reference_code
 reference_source
 registration_number
+replace_connection_revision
 replace_primary
 report_kind
 request_id
@@ -310,6 +313,7 @@ time_lead_days
 time_zone
 title
 tolerance_percent
+tracker_id
 trade_name
 transfer_id
 unit
