@@ -114,6 +114,8 @@ disposal from reviewed rules, and verifies or signs with operator anchors. Its
 profile is `UNSUPPORTED`, with no route, journal or credential.
 
 Model contingency as a separate mode with a pending transmission obligation.
+[B-BR-FIS-270 to 273](../fiscal/nfce-contingency.md) hold the read rules and the
+open points for model 65. No code implements them.
 Track delivery, retention, payment, event processing and reconciliation separately.
 Keep historical denied-use records where applicable. Never collapse these
 into rejection or make their numbers available.
