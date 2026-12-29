@@ -438,7 +438,14 @@ class FiscalSpec(unittest.TestCase):
         for name in (schema_name + "Request", schema_name):
             schema = spec["components"]["schemas"][name]
             self.assertFalse(schema["additionalProperties"])
-            self.assertCountEqual(schema["required"], schema["properties"].keys())
+            optional = (
+                {"include_qr_preview"}
+                if name == "EnterpriseFiscalGoodsPreviewRequest"
+                else set()
+            )
+            self.assertCountEqual(
+                schema["required"], schema["properties"].keys() - optional
+            )
         request = op["requestBody"]["content"]["application/json"]["example"]
         result = response["content"]["application/json"]["example"]
         for change in (
@@ -506,6 +513,37 @@ class FiscalSpec(unittest.TestCase):
             self.assertEqual(root[0].findtext(f"{ns}ide/{ns}{field}"), expected)
         self.assertIsNone(root.find(".//{*}Signature"))
         self.assertIsNone(root.find(".//{*}infNFeSupl"))
+
+    def test_goods_qr_preview_is_optional_only_on_the_private_request(self):
+        schemas = project(self.source)["components"]["schemas"]
+        field = "include_qr_preview"
+        name = "EnterpriseFiscalGoodsPreview"
+        request = schemas[name + "Request"]
+        self.assertEqual(set(request["properties"]) - set(request["required"]), {field})
+        self.assertNotIn(field, request["example"])
+        flag = request["properties"][field]
+        self.assertEqual(flag["type"], "boolean")
+        self.assertIs(flag["default"], False)
+        invoice, consumer = (case["properties"] for case in request["oneOf"])
+        self.assertEqual(invoice["model"]["enum"], ["55"])
+        self.assertEqual(invoice[field], {"type": "boolean", "enum": [False]})
+        self.assertEqual(consumer["model"]["enum"], ["65"])
+        self.assertNotIn(field, consumer)
+        self.assertNotIn(field, schemas[name]["properties"])
+        # Probe only the exported envelope patterns. Go checks both serializers.
+        shape = schemas[name]["properties"]["xml"]
+        key = "512612ZZTEST00000101650010000000071482615370"
+        xml = (
+            '<NFe xmlns="http://www.portalfiscal.inf.br/nfe">'
+            f'<infNFe versao="4.00" Id="NFe{key}"><ide><mod>65</mod>'
+            "<tpAmb>2</tpAmb></ide></infNFe><infNFeSupl>"
+            f"<qrCode>https://example.invalid/qr?p={key}|3|2</qrCode>"
+            "<urlChave>https://example.invalid/consulta</urlChave></infNFeSupl></NFe>"
+        )
+        self.assertRegex(xml, shape["pattern"])
+        self.assertNotRegex(xml, shape["not"]["pattern"])
+        for part in ("example.invalid/qr", "example.invalid/consulta", "|3|2"):
+            self.assertNotRegex(xml.replace(part, "other"), shape["pattern"])
 
     def test_private_dps_preview(self):
         request, result = self.check_private_preview(

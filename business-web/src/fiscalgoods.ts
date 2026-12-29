@@ -51,6 +51,7 @@ export function goodsRequest(input: GoodsInput, product: Product, entity: Entity
     check(buyerFields.every(key => v[key] === ''));
   }
   const body = {...v, draft_id:product.draft.id, sale_id:product.draft.sale, sku:product.sku, model:product.draft.model,
+    ...(product.draft.model === '65' ? {include_qr_preview:true} : {}),
     product_revision:product.revision, legal_entity_id:entity.id, entity_revision:entity.revision,
     establishment_id:place.id, establishment_revision:place.revision, series:Number(v.series), number:Number(v.number),
     issued_at:v.issued_at + (v.issued_at.length === 16 ? ':00' : '') + '-04:00'};
@@ -85,18 +86,20 @@ function localAddress(xml: string, street: string, number: string, district: str
   matches(xml,{xLgr:street,nro:number,xBairro:district,CEP:postal,cMun:SORRISO,UF:'MT'});
 }
 
+const invoiceEnd = /<\/infNFe><\/NFe>$/;
+const consumerEnd = /<\/infNFe><infNFeSupl><qrCode>https:\/\/example\.invalid\/qr\?p=([0-9A-Z]{44})\|3\|2<\/qrCode><urlChave>https:\/\/example\.invalid\/consulta<\/urlChave><\/infNFeSupl><\/NFe>$/;
+
 export async function parseGoods(raw: unknown, body: Request, product: Product, entity: Entity, place: Place) {
   const r = record(raw);
   const {xml,sha256} = r;
-  check(eligible(product) && body.scenario === SCENARIO && Object.keys(r).length === 19 && identifiers.every(key => r[key] === body[key]) &&
+  check(eligible(product) && body.scenario === SCENARIO && body.model === product.draft.model &&
+    (body.model === '65' ? body.include_qr_preview === true : !Object.hasOwn(body,'include_qr_preview')) &&
+    Object.keys(r).length === 19 && identifiers.every(key => r[key] === body[key]) &&
     r.unit === product.unit && r.quantity_milli === product.draft.quantity && r.amount_centavos === product.draft.amount &&
     r.layout === '4.00' && r.environment === 2 && r.issuance === 'BLOCKED' && r.signed === false && r.reserved === false &&
     typeof xml === 'string' && typeof sha256 === 'string' && /^[0-9a-f]{64}$/.test(sha256));
   const envelope = /^<NFe xmlns="http:\/\/www\.portalfiscal\.inf\.br\/nfe"><infNFe (?:versao="4\.00" Id="NFe([0-9A-Z]{44})"|Id="NFe([0-9A-Z]{44})" versao="4\.00")>/.exec(xml);
-  const end = '</infNFe></NFe>';
-  check(envelope && xml.endsWith(end) && !/\p{Cs}/u.test(xml));
-  const data = xml.slice(envelope[0].length,-end.length);
-  check(!/<[!?]|<[^>]*:|<\/?(?:NFe|infNFe|Signature|infNFeSupl|qrCode|urlChave|script|IBSCBS|CEST)\b/i.test(data));
+  check(envelope && !/\p{Cs}/u.test(xml));
   const key = envelope[1] || envelope[2];
   const prefix = '5126' + body.issued_at.slice(5,7) + place.cnpj + body.model + String(body.series).padStart(3,'0') +
     String(body.number).padStart(9,'0') + '1' + body.numeric_code;
@@ -106,6 +109,12 @@ export async function parseGoods(raw: unknown, body: Request, product: Product, 
   for (let i = 0; i < prefix.length; i++) sum += (prefix.charCodeAt(prefix.length - 1 - i) - 48) * (2 + i % 8);
   const digit = 11 - sum % 11;
   check(key.slice(0,-1) === prefix && key.slice(-1) === String(digit >= 10 ? 0 : digit));
+  // B-BR-FIS-048. Match the whole fixed ending as text, independently of the
+  // digest, and compare its key with the verified one. It is never a link.
+  const end = (body.model === '65' ? consumerEnd : invoiceEnd).exec(xml);
+  check(end && end[1] === (body.model === '65' ? key : undefined));
+  const data = xml.slice(envelope[0].length,end.index);
+  check(!/<[!?]|<[^>]*:|<\/?(?:NFe|infNFe|Signature|infNFeSupl|qrCode|urlChave|script|IBSCBS|CEST)\b/i.test(data));
   matches(data,{cUF:'51',cMunFG:SORRISO,tpAmb:'2',mod:body.model,tpImp:body.model === '55' ? '1' : '4',tpEmis:'1',
     cNF:body.numeric_code,cDV:key.slice(-1),serie:String(body.series),nNF:String(body.number),dhEmi:body.issued_at});
   matches(single(data,'ide'),{tpNF:'1',idDest:'1',finNFe:'1',indFinal:'1',indPres:'1',indIntermed:'0'});

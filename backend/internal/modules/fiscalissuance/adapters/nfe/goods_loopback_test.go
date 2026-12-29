@@ -112,6 +112,25 @@ func TestGoodsSignatureSchema(t *testing.T) {
 			if _, err := checkSample(s, der, []byte(edited), s.IssuedAt); err != ErrInvalid {
 				t.Fatal("changed amount passed")
 			}
+			if model == "65" {
+				// An optional group and URL or character-reference edits
+				// can pass the XSD without changing the signed reference.
+				supplementEdits(t, doc, func(name string, changed []byte) {
+					t.Run(name, func(t *testing.T) {
+						switch name {
+						case "qr-omitted", "qr-host", "qr-lookup", "qr-encoded", "qr-key", "qr-environment":
+							checkGoodsSchema(t, schema, string(changed), 0)
+						case "qr-duplicate", "qr-order", "qr-version", "qr-extra":
+							checkGoodsSchema(t, schema, string(changed), 3)
+						default:
+							t.Fatal("unclassified XSD supplement control")
+						}
+						if _, err := checkSample(s, der, changed, s.IssuedAt); err != ErrInvalid {
+							t.Fatal("unbound supplemental information")
+						}
+					})
+				})
+			}
 		})
 	}
 }

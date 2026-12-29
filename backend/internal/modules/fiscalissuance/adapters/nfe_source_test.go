@@ -56,6 +56,35 @@ func TestNFePrivateSource(t *testing.T) {
 	}
 }
 
+// The sealed v1 record, its audit hash and the issuer key survive in the
+// journal. Pin every byte so that a later preview option cannot rewrite an
+// existing reservation or make its recovery fail.
+func TestNFePrivateSourceFrozenV1(t *testing.T) {
+	s := nfeSource{CNPJ: "ZZTEST00000101", Name: "Teste & Cia", XML: []byte("<NFe/>"),
+		Approval: NFeApproval{OperationID: "op", ReviewerID: "rev", PreviewHash: "ph", LeafHash: "lh", FirstNumber: 7, FirstLot: 41, Lot: 42, Expires: 1800000000},
+		Input: app.GoodsPreviewInput{DraftID: "d", SaleID: "s", EntityID: "e", EntityRevision: 1, EstablishmentID: "p", EstablishmentRevision: 2, ProductRevision: 3,
+			SKU: "MESA-01", Model: "55", Scenario: "SIMPLES_RESALE_CASH_2026", IssuedAt: "2026-12-22T11:00:00-04:00", Series: 1, Number: 8, NumericCode: "48261537",
+			IssuerIE: "000000001", IssuerPostalCode: "78890000", IssuerStreet: "Rua <A>", IssuerNumber: "1", IssuerDistrict: "Centro",
+			BuyerCNPJ: "ZZBUYER0000140", BuyerPostalCode: "78890001", BuyerStreet: "Rua B", BuyerNumber: "2", BuyerDistrict: "Sul"},
+		Product: app.Product{SKU: "MESA-01", Unit: "UN", Revision: 3, Status: "DECLARED", Issuance: "BLOCKED",
+			Profile:      &product.Profile{Description: "Mesa", NCM: "94033000", Origin: "0", GTIN: "SEM GTIN"},
+			NCMReference: &product.NCMReference{Edition: "2026", Listed: true},
+			Draft:        &app.GoodsDraft{DraftID: "d", SaleID: "s", Model: "55", Quantity: 1250, Amount: 2561}}}
+	raw, err := s.privateBytes()
+	if err != nil || string(raw) != frozenNFeSourceV1 {
+		t.Fatal("sealed v1 record changed")
+	}
+	if s.binding("org", "member", "actor") != "74147dc7244a5954315f65064a106b9c1d7fdb0b291bef914735ba169476972e" || s.issuer() != "07951a1a1ae1ade185fd3adc04fe61d1e739f39d2a5ac77cc6903ae87f654834" {
+		t.Fatal("audit binding or issuer key changed")
+	}
+	var recovered nfeSource
+	if json.Unmarshal([]byte(frozenNFeSourceV1), &recovered) != nil || !reflect.DeepEqual(s, recovered) {
+		t.Fatal("existing v1 record is no longer recoverable")
+	}
+}
+
+const frozenNFeSourceV1 = `{"Approval":{"OperationID":"op","ReviewerID":"rev","PreviewHash":"ph","LeafHash":"lh","FirstNumber":7,"FirstLot":41,"Lot":42,"Expires":1800000000},"Input":{"draft_id":"d","sale_id":"s","legal_entity_id":"e","entity_revision":1,"establishment_id":"p","establishment_revision":2,"product_revision":3,"sku":"MESA-01","model":"55","scenario":"SIMPLES_RESALE_CASH_2026","issued_at":"2026-12-22T11:00:00-04:00","series":1,"number":8,"numeric_code":"48261537","issuer_ie":"000000001","issuer_postal_code":"78890000","issuer_street":"Rua \u003cA\u003e","issuer_number":"1","issuer_district":"Centro","buyer_cnpj":"ZZBUYER0000140","buyer_postal_code":"78890001","buyer_street":"Rua B","buyer_number":"2","buyer_district":"Sul"},"Product":{"sku":"MESA-01","unit":"UN","revision":3,"status":"DECLARED","issuance":"BLOCKED","profile":{"description":"Mesa","ncm":"94033000","origin":"0","gtin":"SEM GTIN","cest":""},"ncm_reference":{"edition":"2026","listed":true},"draft":{"draft_id":"d","sale_id":"s","model":"55","quantity_milli":1250,"amount_centavos":2561}},"CNPJ":"ZZTEST00000101","Name":"Teste \u0026 Cia","XML":"PE5GZS8+"}`
+
 func TestNFeApprovalGuard(t *testing.T) {
 	const actor = "a0000000-0000-4000-8000-000000000001"
 	at := time.Unix(1800000000, 0)

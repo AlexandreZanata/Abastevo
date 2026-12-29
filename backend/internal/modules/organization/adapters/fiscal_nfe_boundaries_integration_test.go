@@ -5,7 +5,9 @@ package adapters_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"maps"
 	"testing"
 
 	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters"
@@ -13,6 +15,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/dispatch"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/goods"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -24,6 +27,22 @@ func TestFiscalNFeBoundaries(t *testing.T) {
 	w, other, p, _ := nfeWorkers(t, x)
 	ctx := t.Context()
 	c := nfeApproval(t, x, m, 42)
+	// The QR option has no field in the sealed record, and neither the wire
+	// nor the serializer can offer it for the approved model 55 sale.
+	flagged := maps.Clone(m)
+	flagged["include_qr_preview"] = true
+	x.call(t, x.owner, goodsPath, flagged, 422, "VALIDATION_FAILED", "")
+	raw, err := json.Marshal(flagged)
+	var sealed app.GoodsPreviewInput
+	if err != nil || httpapi.DecodeJSON(raw, &sealed) == nil {
+		t.Fatal("frozen model 55 declarations accepted the QR option")
+	}
+	consumer := c.in
+	consumer.Model = "65"
+	if replay, err := w.Reserve(ctx, p, c.a, consumer); replay || !errors.Is(err, app.ErrInvalid) {
+		t.Fatal("model 55 worker accepted model 65 declarations")
+	}
+	nfeJournalCounts(t, x, [5]int{})
 	nfeReserve(t, w, p, c)
 	id := c.a.OperationID
 	blocked := other

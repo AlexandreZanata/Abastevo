@@ -40,6 +40,17 @@ func TestOfficialRestrictedGoodsXSD(t *testing.T) {
 		checkGoodsSchema(t, schema, string(raw), 3) // A preview must not pass as a complete document.
 		synthetic := strings.TrimSuffix(string(raw), "</NFe>") + goodsPlaceholder(s.AccessKey()) + "</NFe>"
 		checkGoodsSchema(t, schema, synthetic, 0)
+		if model == "65" {
+			// Both the legacy preview and the opt-in QR rehearsal stay
+			// unsigned. Only the local scaffold adds a Signature element.
+			withQR, err := PrepareGoodsWithQR(s)
+			if err != nil || !strings.Contains(string(withQR), "</infNFe><infNFeSupl>") {
+				t.Fatal("missing online preview supplement")
+			}
+			checkGoodsSchema(t, schema, string(withQR), 3)
+			supplemented := strings.TrimSuffix(string(withQR), "</NFe>") + goodsPlaceholder(s.AccessKey()) + "</NFe>"
+			checkGoodsSchema(t, schema, supplemented, 0)
+		}
 		for _, pair := range [][2]string{
 			{"<tpAmb>2", "<tpAmb>3"},
 			{"<NCM>94033000", "<NCM>9403300"},

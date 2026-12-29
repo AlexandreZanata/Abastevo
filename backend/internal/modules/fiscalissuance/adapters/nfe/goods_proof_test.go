@@ -49,6 +49,11 @@ func TestGoodsSignature(t *testing.T) {
 func edits(t *testing.T, model string, doc []byte, check func(string, []byte)) {
 	t.Helper()
 	id := "NFe" + syntheticGoods(model).AccessKey()
+	if model == "65" {
+		supplementEdits(t, doc, check)
+	} else if !bytes.Contains(doc, []byte("</infNFe><Signature ")) || bytes.Contains(doc, []byte("<infNFeSupl")) {
+		t.Fatal("model 55 must not contain a supplement")
+	}
 	for _, p := range [][3]string{
 		{"payload", "<vNF>123.45", "<vNF>123.46"},
 		{"environment", "<tpAmb>2", "<tpAmb>1"},
@@ -78,5 +83,37 @@ func edits(t *testing.T, model string, doc []byte, check func(string, []byte)) {
 			changed[i] = 'A'
 		}
 		check(tag, changed)
+	}
+}
+
+// B-BR-FIS-048. Keep the signed subtree and the complete XMLDSig bytes
+// untouched in every control. Both verifiers must detect sibling edits.
+func supplementEdits(t *testing.T, doc []byte, check func(string, []byte)) {
+	t.Helper()
+	const key = "512612ZZTEST00000101650010000000071482615370"
+	const qr = "<qrCode>https://example.invalid/qr?p=" + key + "|3|2</qrCode>"
+	const lookup = "<urlChave>https://example.invalid/consulta</urlChave>"
+	const group = "<infNFeSupl>" + qr + lookup + "</infNFeSupl>"
+	prefix, suffix, ok := strings.Cut(string(doc), group)
+	if !ok || !strings.HasSuffix(prefix, "</infNFe>") || !strings.HasPrefix(suffix, "<Signature ") ||
+		bytes.Count(doc, []byte("<infNFeSupl")) != 1 {
+		t.Fatal("missing or misplaced exact NFC-e supplement")
+	}
+	for _, edit := range [][2]string{
+		{"qr-omitted", ""},
+		{"qr-duplicate", group + group},
+		{"qr-order", "<infNFeSupl>" + lookup + qr + "</infNFeSupl>"},
+		{"qr-host", strings.Replace(group, "example.invalid/qr", "altered.invalid/qr", 1)},
+		{"qr-key", strings.Replace(group, key, key[:43]+"1", 1)},
+		{"qr-environment", strings.Replace(group, "|3|2", "|3|1", 1)},
+		{"qr-version", strings.Replace(group, "|3|2", "|9|2", 1)},
+		{"qr-extra", strings.Replace(group, "|3|2", "|3|2|0", 1)},
+		{"qr-lookup", strings.Replace(group, "/consulta", "/alterada", 1)},
+		{"qr-encoded", strings.Replace(group, "|3|2", "|3|&#50;", 1)},
+	} {
+		if edit[1] == group {
+			t.Fatal("ineffective NFC-e supplement mutation")
+		}
+		check(edit[0], []byte(prefix+edit[1]+suffix))
 	}
 }

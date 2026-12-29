@@ -25,6 +25,9 @@ func (privateGoodsInput) MarshalJSON() ([]byte, error) {
 	return []byte(`"[private goods preview]"`), nil
 }
 
+// GoodsPreviewInput holds the declarations of one sale. The model 55 journal
+// seals these exact fields as its v1 record, so a presentation option never
+// belongs here. See GoodsPreviewRequest.
 type GoodsPreviewInput struct {
 	privateGoodsInput
 	DraftID               string `json:"draft_id"`
@@ -51,6 +54,14 @@ type GoodsPreviewInput struct {
 	BuyerStreet           string `json:"buyer_street"`
 	BuyerNumber           string `json:"buyer_number"`
 	BuyerDistrict         string `json:"buyer_district"`
+}
+
+// GoodsPreviewRequest is the private HTTP rehearsal of those declarations.
+// The QR option (B-BR-FIS-048) selects a model 65 serializer only and has no
+// path to the numbering worker, its sealed record or its recovery.
+type GoodsPreviewRequest struct {
+	GoodsPreviewInput
+	IncludeQRPreview bool `json:"include_qr_preview"`
 }
 
 type GoodsPreview struct {
@@ -80,6 +91,10 @@ func (i GoodsPreviewInput) ValidReferences() bool {
 	return audit.ValidID(i.DraftID) && audit.ValidID(i.SaleID) && audit.ValidID(i.EntityID) && audit.ValidID(i.EstablishmentID) &&
 		i.EntityRevision >= 1 && i.EntityRevision <= product.MaxRevision && i.EstablishmentRevision >= 1 && i.EstablishmentRevision <= product.MaxRevision &&
 		i.ProductRevision >= 1 && i.ProductRevision <= product.MaxRevision && code.MatchString(i.SKU) && (i.Model == "55" || i.Model == "65")
+}
+
+func (r GoodsPreviewRequest) ValidReferences() bool {
+	return r.GoodsPreviewInput.ValidReferences() && (!r.IncludeQRPreview || r.Model == "65")
 }
 
 // Snapshot joins the authoritative stock, sale and establishment to

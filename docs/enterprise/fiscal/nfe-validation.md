@@ -95,7 +95,7 @@ independent artifact, issuer and acceptance process.
 exercise a real test signature on the [two synthetic sales](goods-preview.md).
 Use only fresh, in-memory test keys and self-signed certificates. Keep the
 signer out of deployable binaries. No interactive input, external signing,
-credential import, QR, transmission, reservation, API response, production
+credential import, live QR, transmission, reservation, API response, production
 trust decision or automatic lookup. Verify only against a separately
 provided synthetic snapshot and pinned public leaf. Rebuild the exact
 typed envelope, enforce the issuer, model, municipality, environment and
@@ -135,6 +135,13 @@ status and exit code and rejects unexpected output. Both models require
 rejection of a second leaf and eleven edits, including a changed total,
 external reference, duplicate target, supplemental group and modified proof.
 A one-cent edit still passes the XSD and fails the signature check.
+The [model 65 supplement](goods-preview.md#nfc-e-online-qr-rehearsal)
+adds ten independent edits outside the signed target. Both verifiers
+reject them even without a change to the original signature. The pinned
+schema accepts omission, a changed QR host or lookup path, a different well-shaped key,
+environment 1 and an equivalent entity spelling. It rejects duplicate or
+reordered content, the unsupported version and an extra parameter.
+Never treat the presence of an XML signature as authentication of a QR URL.
 
 The [loopback exercise](../../../backend/internal/modules/fiscalissuance/adapters/nfe/goods_loopback_test.go)
 uses a separate synthetic mTLS identity and SOAP fixture. It compares the

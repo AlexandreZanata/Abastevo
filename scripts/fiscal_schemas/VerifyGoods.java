@@ -178,7 +178,24 @@ class VerifyGoods {
         return items[2];
     }
 
-    static void verify(Document doc, X509Certificate leaf, String pin, boolean processed, boolean soap) throws Exception {
+    // B-BR-FIS-048. The reference does not cover this sibling. Pin both the
+    // parsed values and the exact fixture bytes, including entity spelling.
+    static void checkSupplement(Element group, String id, byte[] raw, int offset) {
+        inspect(group, NFE);
+        var fields = children(group, "qrCode", "urlChave");
+        String qr = "https://example.invalid/qr?p=" + id.substring(3) + "|3|2";
+        String lookup = "https://example.invalid/consulta";
+        require(qr.equals(text(fields[0])) && lookup.equals(text(fields[1])));
+        String boundary = "</infNFe><infNFeSupl><qrCode>" + qr + "</qrCode><urlChave>" + lookup
+                + "</urlChave></infNFeSupl><Signature ";
+        // ISO-8859-1 preserves bytes one-to-one for this ASCII comparison.
+        var xml = new String(raw, offset, raw.length - offset, StandardCharsets.ISO_8859_1);
+        int start = xml.indexOf("</infNFe>");
+        require(start >= 0 && xml.startsWith(boundary, start) && start == xml.lastIndexOf("</infNFe>"));
+    }
+
+    static void verify(Document doc, X509Certificate leaf, String pin, boolean processed, boolean soap,
+            byte[] raw, int offset) throws Exception {
         var root = doc.getDocumentElement();
         require(doc.getChildNodes().getLength() == 1);
         var invoice = soap ? checkEnvelope(root) : root;
@@ -191,14 +208,19 @@ class VerifyGoods {
         }
         require("NFe".equals(invoice.getTagName()) && NFE.equals(invoice.getNamespaceURI()));
         require(NFE.equals(invoice.getAttribute("xmlns")) && invoice.getAttributes().getLength() == 1);
-        var parts = children(invoice, "infNFe", "Signature");
+        boolean withQR = invoice.getChildNodes().getLength() == 3;
+        var parts = withQR ? children(invoice, "infNFe", "infNFeSupl", "Signature")
+                : children(invoice, "infNFe", "Signature");
+        var signature = parts[parts.length - 1];
         inspect(parts[0], NFE);
-        inspect(parts[1], DS);
+        inspect(signature, DS);
         for (var tag : List.of("NFe", "infNFe", "Signature", "SignedInfo", "Reference", "KeyInfo", "X509Certificate"))
             require(doc.getElementsByTagNameNS("*", tag).getLength() == 1);
         String id = checkGoods(parts[0]);
-        if (processed || soap) require("55".equals(field(parts[0], "mod")));
-        var sig = children(parts[1], "SignedInfo", "SignatureValue", "KeyInfo");
+        require(withQR == "65".equals(field(parts[0], "mod")));
+        if (processed || soap) require(!withQR);
+        if (withQR) checkSupplement(parts[1], id, raw, offset);
+        var sig = children(signature, "SignedInfo", "SignatureValue", "KeyInfo");
         var signed = children(sig[0], "CanonicalizationMethod", "SignatureMethod", "Reference");
         algorithm(signed[0], CanonicalizationMethod.INCLUSIVE);
         algorithm(signed[1], SignatureMethod.RSA_SHA1);
@@ -212,7 +234,7 @@ class VerifyGoods {
 
         // Only this synthetic MOC compatibility check uses legacy algorithms.
         // Evaluate no submitted transform or URI. Keep JDK security policy intact.
-        var ctx = new DOMValidateContext(leaf.getPublicKey(), parts[1]);
+        var ctx = new DOMValidateContext(leaf.getPublicKey(), signature);
         ctx.setProperty("org.jcp.xml.dsig.secureValidation", Boolean.TRUE);
         ctx.setURIDereferencer((uri, context) -> { throw new URIReferenceException(); });
         var digest = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest(canonical(parts[0], ctx)));
@@ -256,7 +278,8 @@ class VerifyGoods {
                 require(Arrays.equals(san, leaf.getExtensionValue("2.5.29.17")));
                 leaf.checkValidity(Date.from(java.time.OffsetDateTime.parse(ISSUED).toInstant()));
                 leaf.verify(leaf.getPublicKey());
-                verify(builder.parse(new ByteArrayInputStream(raw, lf + 1, raw.length - lf - 1)), leaf, pin, processed, soap);
+                verify(builder.parse(new ByteArrayInputStream(raw, lf + 1, raw.length - lf - 1)),
+                        leaf, pin, processed, soap, raw, lf + 1);
                 System.out.println("PASS");
             } catch (IllegalArgumentException | CertificateException | SAXException | IOException | InvalidKeyException | SignatureException invalid) {
                 System.out.println("INVALID");

@@ -28,6 +28,10 @@ const pis='<PIS><PISOutr><CST>49</CST><vBC>0.00</vBC><pPIS>0.00</pPIS><vPIS>0.00
 const cofins='<COFINS><COFINSOutr><CST>49</CST><vBC>0.00</vBC><pCOFINS>0.00</pCOFINS><vCOFINS>0.00</vCOFINS></COFINSOutr></COFINS>';
 const locality='<cMun>5107925</cMun><xMun>SORRISO</xMun><UF>MT</UF>';
 const country='<cPais>1058</cPais><xPais>BRASIL</xPais>';
+function qrFixture(key) {
+  return '<infNFeSupl><qrCode>https://example.invalid/qr?p='+key+'|3|2</qrCode>'+
+    '<urlChave>https://example.invalid/consulta</urlChave></infNFeSupl>';
+}
 function fixtureXML(model) {
   const dv=model==='55'?'3':'6';
   const key='512611'+place.cnpj+model+'012000000051148261537'+dv;
@@ -46,7 +50,8 @@ function fixtureXML(model) {
     '<vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>25.00</vProd>'+
     '<vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>0.00</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol>'+
     '<vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro><vNF>25.00</vNF></ICMSTot></total>'+
-    '<transp><modFrete>9</modFrete></transp><pag><detPag><indPag>0</indPag><tPag>01</tPag><vPag>25.00</vPag></detPag></pag></infNFe></NFe>';
+    '<transp><modFrete>9</modFrete></transp><pag><detPag><indPag>0</indPag><tPag>01</tPag><vPag>25.00</vPag></detPag></pag></infNFe>'+
+    (model==='65'?qrFixture(key):'')+'</NFe>';
 }
 function refs(model) {
   return {draft_id:draft,sale_id:sale,legal_entity_id:company.id,entity_revision:4,establishment_id:place.id,establishment_revision:3,
@@ -116,7 +121,7 @@ test('goods filters incompatible legal names without removing DPS providers or l
   assert.deepEqual(c.state.goods.entities.items.map(v=>v.name),valid);
 });
 
-test('both models send exactly 24 keys, verify 19 returned values and never write or require an entitlement',async()=>{
+test('B-BR-FIS-048 adds the QR rehearsal flag only to the 24 model 65 fields, with 19 response fields and no entitlement',async()=>{
   for(const model of ['55','65']){
     const {c,calls}=await ready({model});
     assert.equal(c.writable,false);
@@ -125,9 +130,11 @@ test('both models send exactly 24 keys, verify 19 returned values and never writ
     await c.prepareGoods(values);
     const {confirmed,...fields}=values;
     assert.equal(calls.at(-1).path,path);
-    assert.equal(Object.keys(calls.at(-1).body).length,24);
-    assert.deepEqual(calls.at(-1).body,{...refs(model),...fields,issued_at:'2026-11-02T08:00:00-04:00',series:12,number:51});
-    assert.equal(c.state.goods?.result?.xml,fixtureXML(model));
+    assert.equal(Object.keys(calls.at(-1).body).length,model==='65'?25:24);
+    assert.deepEqual(calls.at(-1).body,{...refs(model),...fields,issued_at:'2026-11-02T08:00:00-04:00',series:12,number:51,
+      ...(model==='65'?{include_qr_preview:true}:{})});
+    assert.equal(Object.keys(result(model)).length,19);
+    assert.ok(c.state.goods?.result?.xml===fixtureXML(model));
     assert.equal(c.state.goods.result.sha256,result(model).sha256);
     assert.equal(c.state.preview,null);
     c.editPreview('goods');
@@ -136,6 +143,64 @@ test('both models send exactly 24 keys, verify 19 returned values and never writ
     assert.equal(c.state.goods,null);
     assert.equal(c.state.product.revision,2);
   }
+});
+
+test('QR mode and URLs cannot be supplied by the form and no fallback follows an incompatible response',async()=>{
+  for(const model of ['55','65']){
+    const {c,calls}=await ready({model});
+    for(const extra of [{include_qr_preview:true},{include_qr_preview:false},{include_qr_preview:null},
+      {qrCode:'PRIVATE'},{urlChave:'PRIVATE'},{qr_host:'PRIVATE'}]){
+      await c.prepareGoods({...(model==='55'?form:anonymous),...extra});
+    }
+    assert.equal(calls.filter(row=>row.path===path).length,0);
+  }
+  const {c,calls}=await ready({model:'65',routes:{[path]:()=>{throw new ApiError('invalid');}}});
+  await c.prepareGoods(anonymous);
+  await c.retry();
+  assert.equal(calls.filter(row=>row.path===path).length,1);
+  assert.equal(calls.at(-1).body.include_qr_preview,true);
+  assert.equal(c.state.goods,null);
+  assert.equal(c.retryable,false);
+});
+
+test('model 65 requires the single inert sibling, independently of an otherwise correct digest',async()=>{
+  const model='65', xml=fixtureXML(model), key=/Id="NFe([0-9A-Z]{44})"/.exec(xml)[1];
+  const group=qrFixture(key), omitted=xml.replace(group,'');
+  const qr=/<qrCode>[^<]+<\/qrCode>/.exec(group)[0], lookup=/<urlChave>[^<]+<\/urlChave>/.exec(group)[0];
+  const cases=[omitted,xml.replace(group,group+group),omitted.replace('</infNFe>',group+'</infNFe>'),
+    xml.replace(group,group.replace(qr+lookup,lookup+qr)),xml.replace(qr,''),xml.replace(lookup,''),
+    xml.replace(qr,qr+qr),xml.replace(lookup,lookup+lookup),xml.replace(qr,'<a>PRIVATE</a>'),
+    xml.replace('example.invalid/qr','example.invalid.private/qr'),xml.replace('example.invalid/consulta','private.invalid/consulta'),
+    xml.replace('https://example.invalid/qr','http://example.invalid/qr'),xml.replace('/qr?p=', '/qr?x='),
+    xml.replace(group,qrFixture(key.slice(0,-1)+'7')),xml.replace('|3|2','|2|2'),xml.replace('|3|2','|3|1'),
+    xml.replace('|3|2','%7C3%7C2'),xml.replace('|3|2','|3|2|PRIVATE'),xml.replace('<infNFeSupl>','<infNFeSupl id="1">'),
+    xml.replace('<qrCode>','<qrCode><![CDATA[').replace('</qrCode>',']]></qrCode>'),
+    xml.replace('</infNFe>',qr+'</infNFe>'),xml.replace('</infNFe>',lookup+'</infNFe>'),
+    xml+'\n',xml.replace(group,' '+group),xml.replace(group,group.replace('</infNFeSupl>',' </infNFeSupl>')),
+    xml.replace('https://example.invalid/qr','HTTPS://example.invalid/qr'),xml.replace('example.invalid/qr','example.invalid:443/qr'),
+    xml.replace('example.invalid/qr','user@example.invalid/qr'),xml.replace('example.invalid/qr','exampleXinvalid/qr'),
+    xml.replace('/consulta</urlChave>','/consulta#a</urlChave>'),xml.replace(group,qrFixture('')),xml.replace(group,qrFixture(key+'0')),
+    xml.replace('</NFe>','<Signature/></NFe>'),xml.replaceAll(key,key.slice(0,-1)+'7').replace('<cDV>6','<cDV>7')];
+  for(const [i,altered] of cases.entries()){
+    assert.ok(altered!==xml,'distinct mutation '+i);
+    const {c,calls}=await ready({model,routes:{[path]:result(model,altered)}});
+    await c.prepareGoods(anonymous);
+    assert.ok(c.state.goods===null,'reject changed supplemental data '+i);
+    assert.equal(calls.filter(row=>row.path===path).length,1);
+    assert.equal(c.retryable,false);
+    assert.doesNotMatch(c.state.message,/PRIVATE|ZZTEST|qrCode|https?:|<NFe|FILTRO/i);
+  }
+  const {c}=await ready({model,routes:{[path]:{...result(model),sha256:digest(omitted)}}});
+  await c.prepareGoods(anonymous);
+  assert.ok(c.state.goods===null,'digest must cover the entire XML');
+});
+
+test('model 55 never accepts a supplementary NFC-e element even if the key and digest agree',async()=>{
+  const xml=fixtureXML('55'), key=/Id="NFe([0-9A-Z]{44})"/.exec(xml)[1];
+  const {c}=await ready({routes:{[path]:result('55',xml.replace('</NFe>',qrFixture(key)+'</NFe>'))}});
+  await c.prepareGoods(form);
+  assert.ok(c.state.goods===null);
+  assert.equal(c.retryable,false);
 });
 
 test('no implicit profile or buyer, extra keys, altered numbers, invalid address or local clock',async()=>{
@@ -241,17 +306,19 @@ test('stale drafts, conflicts and session loss discard the form without retainin
 });
 
 test('late answers never revive closed, edited or replaced data',async()=>{
-  for(const action of [c=>c.editPreview('goods'),c=>c.closePreview('goods'),c=>c.closeProduct(),c=>c.editProduct(),c=>c.clear(),
-    c=>c.select({...actor,organization:{...actor.organization,id:uuid(42)}})]){
-    const pending=deferred();
-    const {c,calls}=await ready({routes:{[path]:()=>pending.promise}});
-    const request=c.prepareGoods(form);
-    await c.prepareGoods(form);
-    action(c);
-    pending.resolve(result('55'));
-    await request;
-    assert.equal(calls.filter(row=>row.path===path).length,1);
-    assert.ok(!c.state.goods?.result);
+  for(const model of ['55','65']){
+    for(const action of [c=>c.editPreview('goods'),c=>c.closePreview('goods'),c=>c.closeProduct(),c=>c.editProduct(),c=>c.clear(),
+      c=>c.select({...actor,organization:{...actor.organization,id:uuid(42)}})]){
+      const pending=deferred(), values=model==='55'?form:anonymous;
+      const {c,calls}=await ready({model,routes:{[path]:()=>pending.promise}});
+      const request=c.prepareGoods(values);
+      await c.prepareGoods(values);
+      action(c);
+      pending.resolve(result(model));
+      await request;
+      assert.equal(calls.filter(row=>row.path===path).length,1);
+      assert.ok(!c.state.goods?.result);
+    }
   }
 });
 

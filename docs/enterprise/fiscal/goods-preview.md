@@ -7,7 +7,7 @@ Reuse the private company read and establishment authority of the
 synthetic organization, a declared legal company and its establishment in
 Sorriso (5107925). The registered company name must fit the XML
 profile of 2–60 printable Latin-1 characters without surrounding
-whitespace. The general legal registry allows a wider range. No pilot, machine grant, transmission, credentials, QR,
+whitespace. The general legal registry allows a wider range. No pilot, machine grant, transmission, credentials, active QR,
 document import, storage, number reservation, real tax assessment, actual
 cash movement, entitlement or accounting effect. No sensitive logging,
 URL data, browser storage, automatic submission or downloadable invoice.
@@ -38,9 +38,9 @@ Always check the [jurisdiction](sorriso-mt.md) and
 
 ## Private API
 
-POST `/v1/orgs/{org_id}/fiscal/drafts/goods-preview`. Exactly the following
-24 keys in a single JSON object up to 8,192 bytes. No null, aliases,
-duplicates or additional fields. All fields are strings except the five
+POST `/v1/orgs/{org_id}/fiscal/drafts/goods-preview`. Require the following
+24 keys and allow only the optional `include_qr_preview` boolean in a single JSON object up to 8,192 bytes. No null, aliases,
+duplicates or additional fields. All required fields are strings except the five
 positive integers below. Preserve leading zeros.
 
 - `draft_id`, `sale_id`, `legal_entity_id`, `establishment_id` are canonical
@@ -76,9 +76,44 @@ Echo validated `draft_id`, `sale_id`, `legal_entity_id`, `establishment_id`,
 `model`. Supply positive integer `quantity_milli` and `amount_centavos` from
 the original sale plus `unit`. Supply `layout:"4.00"`, `environment:2`,
 `issuance:"BLOCKED"`, `signed:false`, `reserved:false`, `xml` (unsigned
-NFe root and infNFe only) and `sha256` (lowercase hex of the exact UTF-8 XML).
-No Signature or infNFeSupl. The full signed-document XSD cannot validate
+NFe root, infNFe and the optional supplement below) and `sha256` (lowercase hex of the exact UTF-8 XML).
+No Signature. The full signed-document XSD cannot validate
 this unsigned envelope as issued. Validate its mandatory content separately.
+
+## NFC-e online QR rehearsal
+
+**B-BR-FIS-048 / BUC-FIS-QR-PREVIEW.** The private company panel requests
+`include_qr_preview:true` for model 65 only. Omission or false keeps the
+previous XML and digest for either model. True with model 55 returns 422.
+Reject null, strings, aliases, duplicates and supplied URLs. Keep the same
+access checks and response fields. Deploy the API first. Never retry an
+incompatible response by dropping the check.
+
+In this mode, immediately after `</infNFe>` and before `</NFe>` require
+exactly one `infNFeSupl` with these children in order. Both values are
+absolute HTTPS URLs with the literal host `example.invalid`, lowercase
+scheme and no port, credentials or fragment.
+
+- `qrCode` has the literal path and query prefix `/qr?p=` followed by
+  the same 44 characters used after `NFe` in the access key ID, then
+  `|3|2`. Only normal issue, v3, environment 2. No CSC or hash parameters.
+- `urlChave` has only the literal path `/consulta`.
+
+These non-resolving test values are never state endpoints. Check the
+whole XML digest and independently compare the exact supplement, including
+the key. Do not render links, a scannable symbol or a DANFE. In the
+isolated signing tests, XMLDSig references only `infNFe`. Pin the entire
+supplement before Signature separately because XSD and that reference
+alone cannot establish the intended host, key, presence or environment.
+The private HTTP response stays unsigned.
+
+The option belongs to the HTTP rehearsal alone. The
+[model 55 journal](nfe-recovery.md) seals the 24 sale declarations as its v1
+record and has no field for a presentation choice. Add a later preview option
+to the request type, never to the sealed declarations. A test pins the record
+bytes, the audit binding and the issuer key, so that an existing reservation
+stays recoverable. The panel matches the ending with one anchored expression
+and compares the captured key. It holds no address that could become a link.
 
 ## User experience
 
@@ -106,7 +141,14 @@ models and the private review path. It is not a tax recommendation.
 | [MOC validation rules](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/RegrasDeValida%C3%A7%C3%A3o.html), B03-10, B09, E04, E05, I04, I11, Q01, S01 and YA | Simulated normal issue with series 1–889. Reject repeated digits, cyclic ascending codes and cNF equal to nNF for both models. This conservatively extends B03-10 to 65. Use the homologation recipient label on 55, the homologation item label on 65. Test the original gross amount as one immediate payment. | Do not transmit historical simulations. Real issue timing, authorization windows, recipient, cash evidence, tax profile and payment rules must pass current jurisdiction checks. |
 | [MOC overview](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/VisaoGeral.html), 2.2.6.2 and 2.2.8, [joint alphanumeric CNPJ note](https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?AspxAutoDetectCookieSupport=1&conteudo=5ZkvIZt10mQ%3D) | Use the establishment CNPJ, local issue month, model, series, simulated number, issue type 1 and cNF, then calculate the modulo-11 digit. | No sequence or valid instrument is established. Obtain an approved series policy, exclusive reservation and evidence of coverage for alphanumeric taxpayers. |
 | [Ajuste SINIEF 19/16](https://www.confaz.fazenda.gov.br/legislacao/ajustes/2016/AJ_019_16), clause four and [Sorriso admission](sorriso-mt.md) | Stop anonymous 65 rehearsal at exactly 1,000,000 centavos. The user declares direct sale, no delivery, no request for identification and no credit. | Check stricter state limits, connected payments, identification, credit, printed representation, QR revision and applicable CSC rules. An identified buyer needs a separate scenario. |
-| [DANFE NFC-e and QR manual](https://www.nfe.fazenda.gov.br/PORTAL/exibirArquivo.aspx?AspxAutoDetectCookieSupport=1&conteudo=Dw3K4SSf2zg%3D), section 4.4 | The unsigned 65 preview deliberately omits the supplemental group. | Confirm the current authorized MT host, version and test device. Separate online and offline procedures, sign as required and verify actual consultation. |
+| [DANFE NFC-e and QR manual](https://www.nfe.fazenda.gov.br/PORTAL/exibirArquivo.aspx?AspxAutoDetectCookieSupport=1&conteudo=Dw3K4SSf2zg%3D), v6.1 §4.4.1, MOC ZX01–03 | The panel rehearses online v3 using two inert addresses. | Confirm both current MT hosts by environment, version and test device. Separate online and offline procedures, sign as required and verify actual consultation. |
+
+The [MT consultation guide](https://www5.sefaz.mt.gov.br/web/sefaz/servicos?c=16773297&e=74924341&s=74925807)
+does not establish the two literal homologation addresses for this scenario.
+Recheck the [DANFE procedure](https://www5.sefaz.mt.gov.br/web/sefaz/servicos?c=16773297&e=74924341&s=74925849)
+and [state enrollment](https://www5.sefaz.mt.gov.br/web/sefaz/servicos?c=16773297&e=74924341&s=74925558)
+separately. A CSC step in enrollment does not add CSC parameters to the
+online v3 payload. The protocol service is a separate interface.
 
 The direct-sale indicator is 0 by scenario. Do not infer universal
 applicability from one edition of a validation rule. An absent CEST does

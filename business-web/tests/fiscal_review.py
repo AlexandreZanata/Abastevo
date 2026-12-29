@@ -242,8 +242,22 @@ def exercise(page, origin, dsn, screenshots, archive, goods_archive):
     def shot(current):
         capture(current, screenshots, "product", "produto")
 
-    def goods_shot(current):
-        capture(current, screenshots, "goods", "mercadoria")
+    def goods_shot(current, notice=False):
+        if not notice:
+            capture(current, screenshots, "goods", "mercadoria")
+            return
+        # Only the notice and synthetic totals, never the digest, XML or key.
+        for width in (390, 1440):
+            current.set_viewport_size({"width": width, "height": 900})
+            result = current.locator("#fiscal-goods-result")
+            result.locator("h5").scroll_into_view_if_needed()
+            start = result.locator("h5").bounding_box()
+            end = current.locator("#fiscal-goods-qr").bounding_box()
+            bottom = end["y"] + end["height"]
+            assert 0 < start["y"] < bottom < current.locator("#fiscal-goods-sha").bounding_box()["y"]
+            current.screenshot(path=screenshots / f"empresas-fiscal-qr-{width}.png", clip={
+                "x": start["x"] - 6, "y": start["y"], "width": start["width"] + 12,
+                "height": bottom - start["y"]})
 
     exercise_products(page, base, headers, command, product, goods, first_goods, draft,
                       goods_archive, shot if screenshots else None)

@@ -11,12 +11,12 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 )
 
-type goodsPreview app.GoodsPreviewInput
+type goodsPreview app.GoodsPreviewRequest
 
 func (goodsPreview) Credentials() orgapi.Session { return orgapi.Session{} }
 func (goodsPreview) MaxRequestBytes() int64      { return client.MaxBody }
 func (v *goodsPreview) UnmarshalJSON(raw []byte) error {
-	var input app.GoodsPreviewInput
+	var input app.GoodsPreviewRequest
 	if len(raw) > client.MaxBody || !utf8.Valid(raw) || httpapi.DecodeJSON(raw, &input) != nil {
 		return orgapi.Malformed
 	}
@@ -29,7 +29,16 @@ func (v *goodsPreview) UnmarshalJSON(raw []byte) error {
 		"buyer_postal_code", "buyer_street", "buyer_number", "buyer_district",
 	}
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(raw, &obj) != nil || len(obj) != len(keys) {
+	if json.Unmarshal(raw, &obj) != nil {
+		return orgapi.Malformed
+	}
+	if flag, ok := obj["include_qr_preview"]; ok {
+		if bytes.Equal(flag, []byte("null")) {
+			return orgapi.Malformed
+		}
+		delete(obj, "include_qr_preview")
+	}
+	if len(obj) != len(keys) {
 		return orgapi.Malformed
 	}
 	for _, k := range keys {

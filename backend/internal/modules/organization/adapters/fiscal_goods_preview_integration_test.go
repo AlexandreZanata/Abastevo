@@ -75,8 +75,19 @@ func verifyGoodsResponse(t *testing.T, x splitFixture, in, out productBody) {
 	}
 	raw := out["xml"].(string)
 	sum := sha256.Sum256([]byte(raw))
-	if out["sha256"] != hex.EncodeToString(sum[:]) || strings.Contains(raw, "Signature") || strings.Contains(raw, "infNFeSupl") {
+	if out["sha256"] != hex.EncodeToString(sum[:]) || strings.Contains(raw, "Signature") {
 		t.Fatal("unexpected signing or integrity result")
+	}
+	if in["include_qr_preview"] == true {
+		_, rest, ok := strings.Cut(raw, ` Id="NFe`)
+		key, _, found := strings.Cut(rest, `"`)
+		tail := "</infNFe><infNFeSupl><qrCode>https://example.invalid/qr?p=" + key +
+			"|3|2</qrCode><urlChave>https://example.invalid/consulta</urlChave></infNFeSupl></NFe>"
+		if in["model"] != "65" || !ok || !found || len(key) != 44 || strings.Count(raw, "<infNFeSupl>") != 1 || !strings.HasSuffix(raw, tail) {
+			t.Fatal("unbound model 65 supplement")
+		}
+	} else if strings.Contains(raw, "infNFeSupl") || strings.Contains(raw, "qrCode") || strings.Contains(raw, "urlChave") {
+		t.Fatal("unexpected supplement")
 	}
 	for _, part := range []string{"<mod>" + in["model"].(string) + "</mod>", "<tpAmb>2</tpAmb>", "<xNome>Synthetic preview company</xNome>", "<CNPJ>" + previewProvider + "</CNPJ>", "<qCom>1.250</qCom>", "<vUnCom>20.4880000000</vUnCom>", "<NCM>94033000</NCM>", "<vNF>25.61</vNF>", "<vPag>25.61</vPag>"} {
 		if strings.Count(raw, part) != 1 {
@@ -124,6 +135,7 @@ func TestFiscalGoodsPreviewAuthority(t *testing.T) {
 	x.call(t, x.finance, goodsPath, in, 403, "FORBIDDEN", "org.legal_entity.manage")
 	x.call(t, x.as(t, "DRIVER", "ORG"), goodsPath, in, 403, "FORBIDDEN", "fiscal.ledger.manage")
 	change := func(key string, value any) productBody { bad := maps.Clone(in); bad[key] = value; return bad }
+	x.call(t, x.owner, goodsPath, change("include_qr_preview", true), 422, "VALIDATION_FAILED", "")
 	for _, key := range []string{"legal_entity_id", "establishment_id", "draft_id", "sale_id"} {
 		x.call(t, x.owner, goodsPath, change(key, onboardingID(t)), 404, "NOT_FOUND", "")
 	}
@@ -171,9 +183,47 @@ func TestFiscalGoodsPreviewCorrection(t *testing.T) {
 	x.call(t, x.owner, goodsPath, in, 404, "NOT_FOUND", "")
 }
 
-func TestFiscalGoodsPreviewConcurrentDeclaration(t *testing.T) {
+func TestFiscalGoodsPreviewInertQR(t *testing.T) {
 	x := expenseSplitFixture(t)
-	in := goodsRequest(t, x, "55")
+	in := goodsRequest(t, x, "65")
+	goodsDeclaration(t, x, 0, "94033000", "Mesa & suporte")
+	before := matrixPrivateState(t, x.deviceFixtureState)
+	plain := x.call(t, x.owner, goodsPath, in, 200, "", "")
+	verifyGoodsResponse(t, x, in, plain)
+	in["include_qr_preview"] = false
+	if !reflect.DeepEqual(plain, x.call(t, x.owner, goodsPath, in, 200, "", "")) {
+		t.Fatal("false changed the base preview")
+	}
+	in["include_qr_preview"] = true
+	out := x.call(t, x.owner, goodsPath, in, 200, "", "")
+	verifyGoodsResponse(t, x, in, out)
+	if plain["sha256"] == out["sha256"] || !strings.HasPrefix(out["xml"].(string), strings.TrimSuffix(plain["xml"].(string), "</NFe>")) ||
+		!reflect.DeepEqual(out, x.call(t, x.owner, goodsPath, in, 200, "", "")) || before != matrixPrivateState(t, x.deviceFixtureState) {
+		t.Fatal("inconsistent QR preview or business state changed")
+	}
+	x.call(t, x.finance, goodsPath, in, 403, "FORBIDDEN", "org.legal_entity.manage")
+	matrixCall(t, x.deviceFixtureState, x.router, x.owner, x.base+goodsPath, in, 401, "UNAUTHENTICATED", "", func(r *http.Request) { r.Header.Del("X-CSRF") })
+	for key, value := range (productBody{"include_qr_preview": nil, "urlChave": "example", "qrCode": "example", "csc": "example"}) {
+		bad := maps.Clone(in)
+		bad[key] = value
+		x.call(t, x.owner, goodsPath, bad, 400, "MALFORMED", "")
+	}
+	in["sale_id"] = onboardingID(t)
+	x.call(t, x.owner, goodsPath, in, 404, "NOT_FOUND", "")
+}
+
+func TestFiscalGoodsPreviewConcurrentDeclaration(t *testing.T) {
+	for _, model := range []string{"55", "65"} {
+		t.Run(model, func(t *testing.T) { concurrentGoodsPreview(t, model) })
+	}
+}
+
+func concurrentGoodsPreview(t *testing.T, model string) {
+	x := expenseSplitFixture(t)
+	in := goodsRequest(t, x, model)
+	if model == "65" {
+		in["include_qr_preview"] = true
+	}
 	goodsDeclaration(t, x, 0, "94033000", "Mesa & suporte")
 	body, err := json.Marshal(in)
 	if err != nil {

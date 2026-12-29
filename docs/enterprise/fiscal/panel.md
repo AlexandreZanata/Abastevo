@@ -326,8 +326,10 @@ substitute for the documents in the
    checking the payment and tax assumptions.
 3. Request the private preview. Verify all source IDs, body hash and
    quantity, monetary and environment fields before rendering. Keep the
-   document as inert text. Clear private values on closure or loss of
-   authority. Terminate the preview on any conflict or revoked source.
+   document as inert text. Require the [inert QR supplement](goods-preview.md#nfc-e-online-qr-rehearsal)
+   for model 65 and show the simulation notice only after checking both
+   addresses and the entire key. Model 55 stays unchanged. Clear the notice
+   and private values on closure or loss of authority. Terminate the preview on any conflict or revoked source.
 4. To exercise both models locally, build the company web app and run
    `node --test tests/fiscalgoods.test.mjs` from `business-web`. Then use
    `EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_review.py --chrome --xsd-zip "$NFSE_XSD_ZIP" --nfe-zip "$NFE_XSD_ZIP"`

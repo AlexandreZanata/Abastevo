@@ -14,7 +14,7 @@ import (
 
 // PreviewGoods checks legal and ledger authority within the same locked
 // transaction as the product revision read. No external I/O or persistence.
-func (s Store) PreviewGoods(ctx context.Context, p app.Principal, in app.GoodsPreviewInput) (app.GoodsPreview, error) {
+func (s Store) PreviewGoods(ctx context.Context, p app.Principal, in app.GoodsPreviewRequest) (app.GoodsPreview, error) {
 	reader, ok := s.Authority.(app.ProviderReader)
 	if s.admitted != nil || !ok {
 		return app.GoodsPreview{}, app.ErrUnavailable
@@ -39,7 +39,11 @@ func (s Store) PreviewGoods(ctx context.Context, p app.Principal, in app.GoodsPr
 		if err != nil {
 			return err
 		}
-		raw, err := nfe.PrepareGoods(snapshot)
+		prepare := nfe.PrepareGoods
+		if in.IncludeQRPreview {
+			prepare = nfe.PrepareGoodsWithQR
+		}
+		raw, err := prepare(snapshot)
 		if err != nil {
 			return app.ErrUnavailable
 		}

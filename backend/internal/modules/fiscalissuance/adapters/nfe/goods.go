@@ -14,6 +14,19 @@ import (
 // No protocol, signature, QR code, reservation or transmission is involved.
 // The caller checks authority, source revisions, date and NCM membership.
 func PrepareGoods(s goods.Snapshot) ([]byte, error) {
+	return prepareGoods(s, false)
+}
+
+// PrepareGoodsWithQR adds the inert online v3 example to a restricted
+// model 65 preview (B-BR-FIS-048). Neither address is configurable.
+func PrepareGoodsWithQR(s goods.Snapshot) ([]byte, error) {
+	if s.Model != "65" {
+		return nil, ErrInvalid
+	}
+	return prepareGoods(s, true)
+}
+
+func prepareGoods(s goods.Snapshot, includeQR bool) ([]byte, error) {
 	if !s.Valid() {
 		return nil, ErrInvalid
 	}
@@ -41,7 +54,16 @@ func PrepareGoods(s goods.Snapshot) ([]byte, error) {
 	}
 	b.item(s, amount)
 	b.totals(amount)
-	b.WriteString("</infNFe></NFe>")
+	b.WriteString("</infNFe>")
+	if includeQR {
+		// A sibling of the XMLDSig target. Bind both inert URLs to this
+		// serializer and reuse only the validated key in the query.
+		b.WriteString("<infNFeSupl>")
+		b.field("qrCode", "https://example.invalid/qr?p="+key+"|3|2")
+		b.field("urlChave", "https://example.invalid/consulta")
+		b.WriteString("</infNFeSupl>")
+	}
+	b.WriteString("</NFe>")
 	return b.Bytes(), nil
 }
 

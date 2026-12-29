@@ -93,6 +93,34 @@ func TestPrepareGoods(t *testing.T) {
 	}
 }
 
+func TestPrepareGoodsWithQR(t *testing.T) {
+	s := syntheticGoods("65")
+	for _, number := range []int{7, 8, 999999999} {
+		s.Number = number
+		plain, err := PrepareGoods(s)
+		if err != nil {
+			t.Fatal("base preview")
+		}
+		key := s.AccessKey()
+		if !bytes.Contains(plain, []byte(` Id="NFe`+key+`"`)) {
+			t.Fatal("wrong access key")
+		}
+		want := strings.TrimSuffix(string(plain), "</NFe>") +
+			"<infNFeSupl><qrCode>https://example.invalid/qr?p=" + key +
+			"|3|2</qrCode><urlChave>https://example.invalid/consulta</urlChave></infNFeSupl></NFe>"
+		raw, err := PrepareGoodsWithQR(s)
+		if err != nil || string(raw) != want {
+			t.Fatal("unexpected restricted online supplement")
+		}
+	}
+	s.NumericCode = "4826153&"
+	for _, invalid := range []goods.Snapshot{syntheticGoods("55"), syntheticGoods("57"), s} {
+		if raw, err := PrepareGoodsWithQR(invalid); err != ErrInvalid || raw != nil {
+			t.Fatal("supplement issued for an invalid snapshot or model")
+		}
+	}
+}
+
 func TestPrepareGoodsPrecisionAndGTIN(t *testing.T) {
 	s := syntheticGoods("55")
 	s.QuantityMilli, s.AmountCentavos, s.Profile.GTIN = 3000, 100, "00203043"

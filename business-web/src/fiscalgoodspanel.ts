@@ -111,7 +111,9 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
   const outcome = make(result,'h5','goods-outcome','XML 4.00 · SEM VALOR FISCAL');
   outcome.tabIndex = -1;
   const summary = make(result,'p','goods-summary');
-  make(result,'p','','Ambiente de teste · Emissão bloqueada. Sem assinatura, QR Code, reserva ou envio ao fisco. A comparação do SHA-256 verifica somente a integridade dos dados recebidos.','field-help');
+  make(result,'p','','Ambiente de teste · Emissão bloqueada. Sem assinatura, reserva ou envio ao fisco. A comparação do SHA-256 verifica somente a integridade dos dados recebidos.','field-help');
+  const qr = make(result,'p','goods-qr');
+  outcome.setAttribute('aria-describedby',summary.id + ' ' + qr.id);
   make(result,'p','','SHA-256 conferido');
   const sha = make(result,'code','goods-sha');
   const xml = make(result,'pre','goods-xml');
@@ -142,6 +144,8 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
       ' · ' + product.sku + ' · Revisão ' + product.revision + ' · Venda ' + draft.sale.slice(-8) : '';
     error.textContent = place && !value && !state.busy ? state.message : '';
     result.hidden = !value;
+    qr.hidden = !value || draft?.model !== '65';
+    qr.textContent = qr.hidden ? '' : 'QR Code v3 simulado. Os endereços de teste são fictícios e não permitem consulta à SEFAZ.';
     if (value !== previousResult) {
       previousResult = value;
       xml.textContent = value?.xml ?? '';

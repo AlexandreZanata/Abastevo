@@ -189,7 +189,7 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 		return err
 	}
 	if err := register(router, "drafts/goods-preview", gateway, auth, app.Policy(false), func(ctx context.Context, p app.Principal, in goodsPreview) (any, error) {
-		return service.PreviewGoods(ctx, p, app.GoodsPreviewInput(in))
+		return service.PreviewGoods(ctx, p, app.GoodsPreviewRequest(in))
 	}); err != nil {
 		return err
 	}

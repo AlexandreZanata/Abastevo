@@ -19,13 +19,19 @@ def check_envelope(archive, text, model):
     finally:
         sys.path.pop(0)
     raw = text.encode()
-    assert text.endswith("</infNFe></NFe>") and "Signature" not in text and "infNFeSupl" not in text
+    assert "Signature" not in text
     root = ET.fromstring(raw)
-    assert root.tag == synthetic.NFE + "NFe" and len(root) == 1
+    assert root.tag == synthetic.NFE + "NFe" and len(root) == (2 if model == "65" else 1)
     identifier = root[0].attrib["Id"]
     stem = "512612ZZTEST00000101" + model + "001000000007148261537"
     check = 11 - sum((ord(char) - 48) * (i % 8 + 2) for i, char in enumerate(reversed(stem))) % 11
     assert identifier == "NFe" + stem + str(check if check < 10 else 0)
+    if model == "65":
+        supplement = ("<infNFeSupl><qrCode>https://example.invalid/qr?p=" + identifier[3:] +
+                      "|3|2</qrCode><urlChave>https://example.invalid/consulta</urlChave></infNFeSupl>")
+        assert text.endswith("</infNFe>" + supplement + "</NFe>") and text.count("<infNFeSupl>") == 1
+    else:
+        assert text.endswith("</infNFe></NFe>") and "infNFeSupl" not in text
     if archive is None:
         return
     fixture = synthetic.fixture(model)
@@ -103,7 +109,11 @@ def exercise_goods(page, base, command, provider, archive, capture):
         response = submit()
         assert response.status == 200
         sent = response.request.post_data_json
-        assert len(sent) == 24 and sent["issued_at"] == "2026-12-22T11:00:00-04:00"
+        if model == "65":
+            assert len(sent) == 25 and sent["include_qr_preview"] is True
+        else:
+            assert len(sent) == 24 and "include_qr_preview" not in sent
+        assert sent["issued_at"] == "2026-12-22T11:00:00-04:00"
         assert sent["buyer_cnpj"] == ("ZZBUYER0000140" if model == "55" else "")
         assert not {"quantity_milli", "amount_centavos", "issuer_cnpj", "unit", "xml"}.intersection(sent)
         answer = response.json()
@@ -125,6 +135,16 @@ def exercise_goods(page, base, command, provider, archive, capture):
         expect(field("result")).to_be_visible()
         assert field("xml").locator("*").count() == 0 and field("xml").text_content() == xml
         expect(field("sha")).to_contain_text(answer["sha256"])
+        assert field("result").locator("a,img,svg,canvas,iframe,object").count() == 0
+        if model == "65":
+            expect(field("qr")).to_be_visible()
+            expect(field("qr")).to_contain_text("QR Code v3 simulado")
+            expect(field("qr")).to_contain_text("não permitem consulta à SEFAZ")
+            if capture:
+                capture(page, notice=True)
+        else:
+            expect(field("qr")).to_be_hidden()
+            expect(field("qr")).to_have_text("")
         for width in (390, 1440):
             page.set_viewport_size({"width": width, "height": 900})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -137,6 +157,8 @@ def exercise_goods(page, base, command, provider, archive, capture):
         expect(field("confirm")).not_to_be_checked()
         expect(field("xml")).to_have_text("")
         expect(field("result")).to_be_hidden()
+        expect(field("qr")).to_have_text("")
+        expect(field("sha")).to_have_text("")
         if model == "65":
             command("products/save", sku=code, profile=dict(profile, description="Nova proposta"), expected_revision=1)
             field("confirm").check()

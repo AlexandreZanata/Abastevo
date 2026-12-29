@@ -308,7 +308,7 @@ func decodeFiscalPreview(t *testing.T, media *openapi3.MediaType, dst any) {
 	switch dst.(type) {
 	case *fiscal.DPSPreviewInput:
 		redacted = `"[private DPS preview]"`
-	case *fiscal.GoodsPreviewInput:
+	case *fiscal.GoodsPreviewRequest:
 		redacted = `"[private goods preview]"`
 	}
 	if redacted != "" {

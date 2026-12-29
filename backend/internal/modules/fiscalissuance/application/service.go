@@ -129,7 +129,7 @@ type Principal struct {
 }
 type Workspace interface {
 	StatementWorkspace
-	PreviewGoods(context.Context, Principal, GoodsPreviewInput) (GoodsPreview, error)
+	PreviewGoods(context.Context, Principal, GoodsPreviewRequest) (GoodsPreview, error)
 	ProductWorkspace
 	DraftReviewer
 	ClientWorkspace
