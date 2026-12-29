@@ -15,8 +15,9 @@ organization target cannot enforce separation from the source actor
 (B-BR-EMP-725).
 Require fresh company proof, pilot or development admission or verified
 beta access for writes, idempotent command receipts, organization isolation
-and an open reporting period. Derive the reporting date at recording time
-under the organization lock. Never backdate cash. A later correction
+and an open reporting period. Derive the reporting date under the organization
+lock from the recording time or from the declared
+[day of the fact](corrections.md#day-of-the-fact). Never backdate the record. A later correction
 changes the current position of its origin without rewriting prior flows.
 Authorized reads remain available after settlement admission ends.
 
@@ -97,7 +98,7 @@ cursor or omit it on first read. Every response below is a JSON object.
   Receivable and payable include the current outstanding amount of entries
   originally recorded in this month, flipping direction for overpayments.
   Unmatched is the nonnegative integer count of active unmatched payments
-  and refunds on those entries. Inflow and outflow use the actual recording
+  and refunds on those entries. Inflow and outflow use the reporting
   month of every cash event irrespective of origin month. A reversal adds
   to the opposite flow. Net is inflow less outflow. Return up to 50 items
   for this origin month. Keep a stable snapshot across pages. Add `balance`

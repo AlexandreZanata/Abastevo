@@ -214,6 +214,12 @@ account with the same reference, method and total. See the
 [rules](corrections.md#openings). `OPENING_CASH` returns `NOT_FOUND` to a client.
 `cash/read` includes `balance` when the company has an opening cash.
 
+### Day of the fact
+
+**B-BR-FIS-145 / BUC-FIS-145.** `entries/post` and `cash/record` accept an optional
+`occurred_on`. See the [rules](corrections.md#day-of-the-fact). A refused day returns
+`VALIDATION_FAILED`. Reads include it only on a record that declared one.
+
 ### Monthly operating expenses
 
 **B-BR-FIS-045 / BUC-FIS-EXPENSES.** Send an optional management

@@ -139,11 +139,38 @@ and payable openings with the other operations, and the opening cash inside the 
 section. Say in each form that the result does not change. Import from a spreadsheet
 is not available.
 
+## Day of the fact
+
+**B-BR-FIS-145 / BUC-FIS-145 — Declare when it happened.** Every posting and every
+`SETTLE`, `REFUND` and `REVERSE` accepts an optional `occurred_on`, a calendar day of
+the company. `recorded_at` stays the server instant of the record and never changes.
+The day goes from 1 January 2000, or from the day of the record it depends on, to today
+in the company. That record is the original of a return or reversal, the purchase of a
+correction, the account of a payment and the payment of a cash reversal. A later day
+returns `422` with `AFTER_TODAY`, an earlier one with `TOO_EARLY`. Without the field
+the day is the local day of the record, as before. A `MATCH`, a draft and a payment
+plan have no declared day.
+
+**B-BR-FIS-146 / BUC-FIS-146 — Follow the day of the fact.** The reporting day is the
+declared day. The [period gate](workspace.md) therefore checks that month, and a
+closed month refuses a late record even when the current month is open. The monthly
+report, the cash position, the movement feed and the opening balance use the same day.
+
+Stock keeps the order of the records. A purchase recorded today with an earlier day does
+not change the average cost of a sale already recorded, and the
+[stock card](stock-card.md) shows both the order and the day. Record facts in order when
+their cost matters, or correct the purchase.
+
+**B-BR-FIS-147 / BUC-FIS-147 — The day in the panel.** Offer the optional day in the
+posting form and in the payment form. Bound it by today in the time zone of the company,
+not of the device. Show the declared day on the entry, the account and the payment. Undo
+commands in the panel use today.
+
 ## Checks
 
 ```sh
 (cd backend && go test ./internal/modules/fiscalissuance/domain/... ./internal/modules/fiscalissuance/application ./internal/modules/fiscalissuance/adapters/http)
-(cd backend && go test -race -tags=integration -run '^TestFiscal(PurchaseCorrection|CorrectedPurchase|DraftReplacement|UnitChange|ReferenceAfterReversal|DividedTransaction|Opening)' ./internal/modules/organization/adapters)
+(cd backend && go test -race -tags=integration -run '^TestFiscal(PurchaseCorrection|CorrectedPurchase|DraftReplacement|UnitChange|ReferenceAfterReversal|DividedTransaction|Opening|Occurrence)' ./internal/modules/organization/adapters)
 (cd backend && go test -race -tags=integration -run '^TestFiscalEverydayUpgrade' ./internal/platform/migrate)
 (cd business-web && npm run build && EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_correction.py --chrome)
 ```

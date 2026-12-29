@@ -7,7 +7,7 @@ import { type CashHistory, type CashInput, type CashPage, type Comparison, type 
   cashCommand, parseCash, parseComparison, parseHistory, selectedLines } from './fiscalcash.js';
 import { type Agenda, type Proposal, type Terms, parseAgenda, parseTerms, scheduleCommand, validPeriod, verifyAgenda } from './fiscalschedule.js';
 import { CLIENT_LIMIT, type Client, type ClientList, type ClientReview, type GrantInput, grantInput, parseClients, publicFingerprint } from './fiscalclients.js';
-import { integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
+import { occurredInput, occurrence, integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
 import { type ReviewInput, parseReview, reviewRequest } from './fiscalreview.js';
 import { type Preview, type PreviewInput, companies, establishments, parsePreview, previewRequest } from './fiscalpreview.js';
 import { type Product, type ProductInput, type ProductSelection, parseProduct, productProfile, productSelection, verifySavedProduct } from './fiscalproducts.js';
@@ -78,7 +78,7 @@ function entry(raw: unknown) {
   else if (r.kind === 'RETURN') check(direct ? shapes.SERVICE : sale);
   else check(shapes[r.kind]);
   return { id: r.operation_id, kind: r.kind, original: r.original_id, at: r.recorded_at,
-    corrected: r.corrected === true, draftModel, expenseCategory, corrects, acquired,
+    corrected: r.corrected === true, occurred: occurrence(r), draftModel, expenseCategory, corrects, acquired,
     sku: r.sku as string, unit: r.unit as string, quantity, value, revenue, cost, expense, adjustment, opening };
 }
 export type FiscalEntry = ReturnType<typeof entry>;
@@ -184,7 +184,7 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
 type Overview = ReturnType<typeof parseOverview>;
 type StockLookup = {sku:string; item:StockItem | null};
 export interface FiscalInput {
-  kind: string; sku?: string; unit?: string; quantity?: string; amount?: string; initial?: boolean; expenseCategory?: string;
+  kind: string; sku?: string; unit?: string; quantity?: string; amount?: string; initial?: boolean; expenseCategory?: string; occurred?: string;
 }
 
 // The exact result supplements one overview page without changing its totals or cursor.
@@ -199,11 +199,12 @@ export function entryInput(input: FiscalInput, view: Overview, lookup: StockLook
   const {kind, sku, unit, expenseCategory} = input;
   if (!known(ACTIONS, kind) || input.initial && kind !== 'COUNT') throw new ApiError('invalid');
   if (expenseCategory !== undefined && (kind !== 'EXPENSE' || !known(EXPENSE_CATEGORIES,expenseCategory))) throw new ApiError('invalid');
+  const when = occurredInput(input.occurred);
   const amount = input.amount?.trim() ? scaledStock(input.amount, 2) : undefined;
   if (amount === 0) throw new ApiError('invalid');
   if (directKind(kind)) {
     if (!amount || sku || unit || input.quantity) throw new ApiError('invalid');
-    return {kind, amount_centavos: amount, ...(expenseCategory ? {expense_category:expenseCategory} : {})};
+    return {kind, amount_centavos: amount, ...(expenseCategory ? {expense_category:expenseCategory} : {}), ...when};
   }
   if (!validCode(sku) || !known(UNITS, unit)) throw new ApiError('invalid');
   const quantity = scaledStock(input.quantity ?? '', 3);
@@ -215,7 +216,7 @@ export function entryInput(input: FiscalInput, view: Overview, lookup: StockLook
     if ((quantity > (current?.quantity ?? 0)) !== !!amount) throw new ApiError('invalid');
   } else if ((kind === 'WITHDRAWAL') === !!amount) throw new ApiError('invalid');
   return {kind, sku, unit, quantity_milli: quantity, ...(amount ? {amount_centavos: amount} : {}),
-    ...(kind === 'COUNT' ? {expected_revision: current?.revision ?? 0} : {})};
+    ...(kind === 'COUNT' ? {expected_revision: current?.revision ?? 0} : {}), ...when};
 }
 
 export type ExpenseAmounts = {charges:bigint; reversed:bigint; net:bigint};
@@ -348,6 +349,8 @@ export class Fiscal extends CompanyPanel<State> {
     }
     if (error instanceof ClientConflict) return 'Atualize a lista de clientes e confira o limite de acessos e a chave pública antes de continuar.';
     if (error instanceof CashForbidden) return 'Acesso ao caixa recusado. ' + CASH_AUTHORITY + ' Consulte os dados do Fiscal novamente ou reabra a empresa se seu cargo mudou.';
+    if (error.fields.includes('occurred_on')) return error.reasons.occurred_on === 'TOO_EARLY'
+      ? 'A data não pode ser anterior ao registro de origem.' : 'Na empresa ainda não chegou esse dia. Confira a data deste aparelho.';
     if (error.code === 'STOCK_INSUFFICIENT') return 'Estoque insuficiente. Atualize e confira a quantidade disponível.';
     if (error.code === 'STOCK_PRODUCT_MISMATCH') return 'Confira a unidade já registrada para este produto.';
     if (error.kind === 'conflict' && error.code === 'CONFLICT') {

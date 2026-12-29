@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -182,6 +183,27 @@ func TestFiscalEverydayUpgrade(t *testing.T) {
 	refuse("23514", opening+`'','',2,'REVERSAL','`+id(23)+`',0,0,0,5)`, org, id(24), member)
 	run(opening+`'','',2,'REVERSAL','`+id(23)+`',0,0,0,-5)`, org, id(24), member)
 	run(opening+`'ITEM','UN',1,'OPENING',NULL,5,5,0,0)`, org, id(25), member)
+
+	upgrade("000634_fiscal_occurrence_day.sql", column("org_fiscal_cash", "occurred_on"))
+	const dated = `INSERT INTO org_fiscal_entries(org_id,operation_id,actor_membership_id,sku,unit,sequence_no,kind,original_id,
+		quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at,reporting_zone,reporting_day,occurred_on)
+		VALUES ($1,$2,$3,'','',$4,'EXPENSE',NULL,0,0,0,0,0,0,5,0,'2026-02-01T03:30:00Z','America/Cuiaba',$5::text::date,$6::text::date)`
+	refuse("23514", dated, org, id(26), member, 3, "2026-02-01", nil)
+	refuse("23514", dated, org, id(26), member, 3, "2026-02-01", "2026-02-01") // Still 31 January in the company.
+	refuse("23514", dated, org, id(26), member, 3, "2026-01-31", "2026-01-30")
+	refuse("23514", dated, org, id(26), member, 3, "1999-12-31", "1999-12-31")
+	run(dated, org, id(26), member, 3, "2025-12-31", "2025-12-31")
+	run(dated, org, id(27), member, 4, "2026-01-31", nil) // Previous release.
+	const move = `INSERT INTO org_fiscal_cash(org_id,operation_id,entry_id,actor_membership_id,source_revision,kind,original_id,method,direction,amount_centavos,
+		reference_digest,recorded_at,reporting_zone,reporting_day,occurred_on)
+		VALUES ($1,$2,$3,$4,$5,$6,$7::text::uuid,'PIX','OUT',5,$8,'2026-02-01T03:30:00Z','America/Cuiaba',$9::text::date,$10::text::date)`
+	digest := strings.Repeat("c", 64)
+	refuse("23514", move, org, id(28), id(26), member, 1, "SETTLE", nil, digest, "2026-02-01", nil)
+	refuse("23514", move, org, id(28), id(26), member, 1, "SETTLE", nil, digest, "2026-02-01", "2026-02-01")
+	refuse("23514", move, org, id(28), id(26), member, 1, "SETTLE", nil, "", "2026-01-31", nil) // Migration 603 checks remain.
+	run(move, org, id(28), id(26), member, 1, "SETTLE", nil, digest, "2026-01-02", "2026-01-02")
+	refuse("23514", move, org, id(29), id(26), member, 2, "MATCH", id(28), "", "2026-01-02", "2026-01-02")
+	run(move, org, id(29), id(26), member, 2, "MATCH", id(28), "", "2026-01-31", nil)
 
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal("later migrations", err)

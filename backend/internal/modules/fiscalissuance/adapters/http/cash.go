@@ -78,6 +78,9 @@ func (v *cashRecord) UnmarshalJSON(raw []byte) error {
 	default:
 		return orgapi.Malformed
 	}
+	if parsed.OccurredOn != "" {
+		required = append(required, "occurred_on")
+	}
 	if err := checkFields(raw, false, required...); err != nil {
 		return err
 	}

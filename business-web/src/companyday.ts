@@ -15,10 +15,10 @@ export function knownZone(zone: unknown): zone is string {
   if (typeof zone !== 'string' || !zone || zone.length > 128) return false;
   try { new Intl.DateTimeFormat('en', { timeZone: zone }); return true; } catch { return false; }
 }
-const shown = (day: string): string => day.split('-').reverse().join('/');
+export const dayText = (day: string): string => day.split('-').reverse().join('/');
 export function dayProblem(value: string, first: string, today: string, early: string): string {
   if (!value) return 'Informe a data, com dia, mês e ano.';
-  if (value > today) return 'Na empresa ainda é dia ' + shown(today) + '. Escolha essa data ou uma anterior.';
+  if (value > today) return 'Na empresa ainda é dia ' + dayText(today) + '. Escolha essa data ou uma anterior.';
   return value < first ? early : '';
 }
 
@@ -63,7 +63,7 @@ export function dayField(field: HTMLInputElement, today: () => string, limits: (
     refuse(reason: Refusal) {
       if (reason === told) return;
       told = reason;
-      showProblem(field, reason === 'AFTER_TODAY' ? 'Na empresa ainda não é dia ' + shown(field.value) + '. Escolha uma data anterior e confira a data e a hora deste aparelho.' : reason && limits().early);
+      showProblem(field, reason === 'AFTER_TODAY' ? 'Na empresa ainda não é dia ' + dayText(field.value) + '. Escolha uma data anterior e confira a data e a hora deste aparelho.' : reason && limits().early);
       if (reason) reveal(field);
     },
   };

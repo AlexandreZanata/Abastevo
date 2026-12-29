@@ -261,8 +261,9 @@ back to the customer into the UNDATED filter. See the
   [616](../../../backend/db/migrations/000616_fiscal_expense_category.sql),
   [630](../../../backend/db/migrations/000630_fiscal_purchase_correction.sql),
   [631](../../../backend/db/migrations/000631_fiscal_draft_replacement.sql),
-  [632](../../../backend/db/migrations/000632_fiscal_bank_transactions.sql) and
-  [633](../../../backend/db/migrations/000633_fiscal_openings.sql)
+  [632](../../../backend/db/migrations/000632_fiscal_bank_transactions.sql),
+  [633](../../../backend/db/migrations/000633_fiscal_openings.sql) and
+  [634](../../../backend/db/migrations/000634_fiscal_occurrence_day.sql)
   require regenerated least-privilege grants. The three DPS and four NF-e tables are
   reserved for a dedicated operator. The web login has no grants on them
   or on the [local permit table](restore-fence.md). Migration 614 adds an

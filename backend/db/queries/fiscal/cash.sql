@@ -1,10 +1,10 @@
 -- name: FiscalCashRecord :exec
 INSERT INTO org_fiscal_cash(org_id,operation_id,entry_id,actor_membership_id,source_revision,kind,original_id,method,direction,
- amount_centavos,reference_digest,recorded_at,reporting_day,reporting_zone,statement_centavos,allocated_centavos,reference_use)
+ amount_centavos,reference_digest,recorded_at,reporting_day,reporting_zone,statement_centavos,allocated_centavos,reference_use,occurred_on)
 VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(operation_id)::text::uuid,sqlc.arg(entry_id)::text::uuid,sqlc.arg(member)::text::uuid,
  sqlc.arg(source_revision),sqlc.arg(kind),NULLIF(sqlc.arg(original_id)::text,'')::uuid,sqlc.arg(method),sqlc.arg(direction),
  sqlc.arg(amount_centavos),sqlc.arg(reference_digest),sqlc.arg(recorded_at),sqlc.arg(reporting_day)::text::date,sqlc.arg(reporting_zone),
- NULLIF(sqlc.arg(statement_centavos)::bigint,0),NULLIF(sqlc.arg(allocated_centavos)::bigint,0),sqlc.arg(reference_use)::bigint);
+ NULLIF(sqlc.arg(statement_centavos)::bigint,0),NULLIF(sqlc.arg(allocated_centavos)::bigint,0),sqlc.arg(reference_use)::bigint,NULLIF(sqlc.arg(occurred_on)::text,'')::date);
 
 -- name: FiscalCashTransfer :one
 -- Active payments that share one bank reference. A reversed one frees its part.
@@ -24,7 +24,7 @@ FROM (SELECT c.reference_use,c.amount_centavos,c.direction,c.method,COALESCE(c.s
 -- totals and limit sources before joining. Positive and negative net flow
 -- follow the original obligation's direction even on a refund reversal.
 WITH sources AS (
- SELECT e.org_id,e.operation_id,e.kind,e.sku,e.recorded_at,
+ SELECT e.org_id,e.operation_id,e.kind,e.sku,e.recorded_at,e.reporting_day,e.occurred_on,
   CASE WHEN e.kind='PURCHASE' THEN e.value_after-e.value_before WHEN e.kind='EXPENSE' THEN e.expense
    WHEN e.kind IN ('OPENING_RECEIVABLE','OPENING_PAYABLE') THEN e.opening ELSE e.revenue END::bigint AS face,
   EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.recorded_at<=sqlc.arg(as_of)::timestamptz) AS corrected,
@@ -40,7 +40,7 @@ WITH sources AS (
  ORDER BY e.recorded_at DESC,e.operation_id DESC
  LIMIT CASE WHEN sqlc.arg(continuation)::boolean THEN 51 END
 ), amounts AS (
- SELECT s.operation_id,s.kind,s.sku,s.recorded_at,s.face,s.corrected,s.adjustments,s.current_face,
+ SELECT s.operation_id,s.kind,s.sku,s.recorded_at,s.reporting_day,s.occurred_on,s.face,s.corrected,s.adjustments,s.current_face,
   (1+s.corrected::integer+s.adjustments+count(c.operation_id))::bigint AS revision,
   count(c.operation_id) FILTER(WHERE c.original_id IS NULL AND NOT EXISTS(
     SELECT 1 FROM org_fiscal_cash f WHERE f.org_id=c.org_id AND f.original_id=c.operation_id AND f.recorded_at<=sqlc.arg(as_of)::timestamptz
@@ -48,7 +48,7 @@ WITH sources AS (
   COALESCE(sum(CASE WHEN c.kind='MATCH' THEN 0
     WHEN (s.kind IN ('SALE','SERVICE','OPENING_RECEIVABLE'))=(c.direction='IN') THEN c.amount_centavos ELSE -c.amount_centavos END),0)::bigint AS paid
  FROM sources s LEFT JOIN org_fiscal_cash c ON c.org_id=s.org_id AND c.entry_id=s.operation_id AND c.recorded_at<=sqlc.arg(as_of)::timestamptz
- GROUP BY s.operation_id,s.kind,s.sku,s.recorded_at,s.face,s.corrected,s.adjustments,s.current_face
+ GROUP BY s.operation_id,s.kind,s.sku,s.recorded_at,s.reporting_day,s.occurred_on,s.face,s.corrected,s.adjustments,s.current_face
 ), balances AS (
  SELECT *, (CASE WHEN corrected THEN 0 WHEN adjustments>0 THEN current_face ELSE face END-paid) *
    (CASE WHEN kind IN ('SALE','SERVICE','OPENING_RECEIVABLE') THEN 1 ELSE -1 END) AS net
@@ -59,7 +59,8 @@ WITH sources AS (
   (sum(unmatched) OVER ())::bigint AS all_unmatched
  FROM balances
 )
-SELECT operation_id::text AS entry_id,kind,sku,recorded_at,face,corrected,adjustments,current_face,revision,unmatched,paid,receivable,payable,all_unmatched
+SELECT operation_id::text AS entry_id,kind,sku,recorded_at,to_char(reporting_day,'YYYY-MM-DD')::text AS source_day,
+ COALESCE(to_char(occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,face,corrected,adjustments,current_face,revision,unmatched,paid,receivable,payable,all_unmatched
 FROM totals
 ORDER BY recorded_at DESC,operation_id DESC LIMIT 51;
 
@@ -95,6 +96,7 @@ ORDER BY o.sequence_no DESC LIMIT 1;
 -- An exact event lookup and a paginated history share source and scope.
 SELECT e.operation_id::text AS operation_id,e.kind,COALESCE(e.original_id::text,'')::text AS original_id,
  e.source_revision,e.amount_centavos,e.direction,e.method,e.reference_digest,e.recorded_at,
+ to_char(e.reporting_day,'YYYY-MM-DD')::text AS movement_day,COALESCE(to_char(e.occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,
  COALESCE(e.statement_centavos,CASE WHEN e.reference_digest<>'' THEN e.amount_centavos ELSE 0 END)::bigint AS statement_centavos,
  (m.operation_id IS NOT NULL AND r.operation_id IS NULL)::boolean AS matched,(r.operation_id IS NOT NULL)::boolean AS reversed
 FROM org_fiscal_cash e

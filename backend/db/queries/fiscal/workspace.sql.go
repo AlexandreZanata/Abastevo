@@ -206,7 +206,7 @@ func (q *Queries) FiscalItems(ctx context.Context, arg FiscalItemsParams) ([]Fis
 }
 
 const fiscalOriginal = `-- name: FiscalOriginal :one
-SELECT e.sku,e.unit,e.kind,e.quantity_before,e.value_before,e.quantity_after,e.value_after,
+SELECT e.sku,e.unit,e.kind,to_char(e.reporting_day,'YYYY-MM-DD')::text AS reporting_day,e.quantity_before,e.value_before,e.quantity_after,e.value_after,
  e.revenue,e.cost,e.expense,e.adjustment,e.opening,COALESCE(e.corrects_id::text,'')::text AS corrects_id,
  COALESCE(e.acquired_quantity,0)::bigint AS acquired_quantity,COALESCE(e.acquired_value,0)::bigint AS acquired_value,
  COALESCE((SELECT a.acquired_quantity FROM org_fiscal_entries a WHERE a.org_id=e.org_id
@@ -228,6 +228,7 @@ type FiscalOriginalRow struct {
 	Sku               string `json:"sku"`
 	Unit              string `json:"unit"`
 	Kind              string `json:"kind"`
+	ReportingDay      string `json:"reporting_day"`
 	QuantityBefore    int64  `json:"quantity_before"`
 	ValueBefore       int64  `json:"value_before"`
 	QuantityAfter     int64  `json:"quantity_after"`
@@ -254,6 +255,7 @@ func (q *Queries) FiscalOriginal(ctx context.Context, arg FiscalOriginalParams) 
 		&i.Sku,
 		&i.Unit,
 		&i.Kind,
+		&i.ReportingDay,
 		&i.QuantityBefore,
 		&i.ValueBefore,
 		&i.QuantityAfter,
@@ -277,14 +279,14 @@ func (q *Queries) FiscalOriginal(ctx context.Context, arg FiscalOriginalParams) 
 const fiscalPost = `-- name: FiscalPost :exec
 INSERT INTO org_fiscal_entries(org_id,operation_id,actor_membership_id,sku,unit,sequence_no,kind,original_id,
  quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at,reporting_day,reporting_zone,expense_category,
- corrects_id,acquired_quantity,acquired_value,opening)
+ corrects_id,acquired_quantity,acquired_value,opening,occurred_on)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,
  $4,$5,$6,$7,NULLIF($8::text,'')::uuid,
  $9,$10,$11,$12,
  $13,$14,$15,$16,$17,$18::text::date,$19,$20,
  NULLIF($21::text,'')::uuid,
  CASE WHEN $21::text<>'' THEN $22::bigint END,
- CASE WHEN $21::text<>'' THEN $23::bigint END,$24::bigint)
+ CASE WHEN $21::text<>'' THEN $23::bigint END,$24::bigint,NULLIF($25::text,'')::date)
 `
 
 type FiscalPostParams struct {
@@ -312,6 +314,7 @@ type FiscalPostParams struct {
 	AcquiredQuantity int64              `json:"acquired_quantity"`
 	AcquiredValue    int64              `json:"acquired_value"`
 	Opening          int64              `json:"opening"`
+	OccurredOn       string             `json:"occurred_on"`
 }
 
 func (q *Queries) FiscalPost(ctx context.Context, arg FiscalPostParams) error {
@@ -340,13 +343,14 @@ func (q *Queries) FiscalPost(ctx context.Context, arg FiscalPostParams) error {
 		arg.AcquiredQuantity,
 		arg.AcquiredValue,
 		arg.Opening,
+		arg.OccurredOn,
 	)
 	return err
 }
 
 const fiscalRecent = `-- name: FiscalRecent :many
 SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,e.expense_category,COALESCE(e.original_id::text,'')::text AS original_id,
- e.quantity_before,e.value_before,e.quantity_after,e.value_after,e.revenue,e.cost,e.expense,e.adjustment,e.opening,e.recorded_at,
+ e.quantity_before,e.value_before,e.quantity_after,e.value_after,e.revenue,e.cost,e.expense,e.adjustment,e.opening,e.recorded_at,COALESCE(to_char(e.occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,
  EXISTS(SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=e.org_id AND c.original_id=e.operation_id
    AND c.recorded_at<=$1::timestamptz) AS corrected,
  COALESCE(e.corrects_id::text,'')::text AS corrects_id,
@@ -389,6 +393,7 @@ type FiscalRecentRow struct {
 	Adjustment       int64              `json:"adjustment"`
 	Opening          int64              `json:"opening"`
 	RecordedAt       pgtype.Timestamptz `json:"recorded_at"`
+	OccurredOn       string             `json:"occurred_on"`
 	Corrected        bool               `json:"corrected"`
 	CorrectsID       string             `json:"corrects_id"`
 	Adjusted         bool               `json:"adjusted"`
@@ -431,6 +436,7 @@ func (q *Queries) FiscalRecent(ctx context.Context, arg FiscalRecentParams) ([]F
 			&i.Adjustment,
 			&i.Opening,
 			&i.RecordedAt,
+			&i.OccurredOn,
 			&i.Corrected,
 			&i.CorrectsID,
 			&i.Adjusted,

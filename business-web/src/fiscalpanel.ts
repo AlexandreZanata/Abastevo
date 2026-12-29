@@ -1,6 +1,7 @@
 import { type CompanyTransport } from './api.js';
 import { ACTIONS, EXPENSE_BUCKETS, EXPENSE_CATEGORIES, type ExpenseAmounts, Fiscal, type FiscalEntry,
   KINDS, directKind, MODELS, PLANS, STATES, UNITS, allowedModels, otherModel, unitOpen } from './fiscal.js';
+import { companyDay, dayField, dayText } from './companyday.js';
 import { count, dateTime, exactMoney, money, quantity } from './format.js';
 import { mountFiscalCash } from './fiscalcashpanel.js';
 import { mountFiscalClients } from './fiscalclientpanel.js';
@@ -25,6 +26,7 @@ function describe(e: FiscalEntry): string {
   if (e.cost) fields.push('Custo da venda ' + money(e.cost));
   if (e.expense) fields.push('Despesa ' + money(e.expense));
   if (e.adjustment) fields.push('Variação ' + money(e.adjustment));
+  if (e.occurred) fields.push('Aconteceu em ' + dayText(e.occurred));
   if (e.opening) fields.push('Saldo anterior ao uso ' + money(e.opening));
   return fields.filter(Boolean).join(' · ');
 }
@@ -97,6 +99,10 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   volume.inputMode = amount.inputMode = 'decimal';
   volume.placeholder = 'Ex. 1,250';
   amount.placeholder = 'Ex. 49,90';
+  const occurred = input(grid, 'occurred', 'Data em que aconteceu (opcional)', 'date', false);
+  dayField(occurred, () => companyDay(c.state.authority?.timeZone), () => ({ first: '2000-01-01', early: 'Esta data é antiga demais. Confira o ano.' }));
+  const occurredHelp = make(occurred.parentElement!, 'p', 'occurred-help', 'Em branco, vale a data de hoje. A data define o mês do relatório. O estoque segue a ordem dos registros.', 'field-help');
+  occurred.setAttribute('aria-describedby', occurredHelp.id);
   const hint = make(create, 'p', 'help', '', 'field-help');
   category.setAttribute('aria-describedby',hint.id);
   button(create, 'post', 'Registrar lançamento');
@@ -326,11 +332,11 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     if (!view || !c.writable || !known(ACTIONS, kind.value)) return;
     const fields = { kind: kind.value, ...(sku.disabled ? {} : { sku: sku.value, unit: unit.value, quantity: volume.value }),
       ...(!category.disabled && category.value ? {expenseCategory:category.value} : {}),
-      ...(amount.disabled ? {} : { amount: amount.value }), ...(initial.checked && !initial.disabled ? {initial: true} : {}) };
+      ...(amount.disabled ? {} : { amount: amount.value }), occurred: occurred.value, ...(initial.checked && !initial.disabled ? {initial: true} : {}) };
     void c.post(fields, operation(), parsed => {
       const facts = [ACTIONS[parsed.kind], parsed.kind === 'EXPENSE' && EXPENSE_BUCKETS[parsed.expense_category ?? 'UNCLASSIFIED'],
         fields.sku, 'quantity_milli' in parsed && quantity(parsed.quantity_milli, parsed.unit),
-        parsed.amount_centavos && money(parsed.amount_centavos)].filter(Boolean).join(' · ');
+        parsed.amount_centavos && money(parsed.amount_centavos), parsed.occurred_on && 'aconteceu em ' + dayText(parsed.occurred_on)].filter(Boolean).join(' · ');
       const basis = parsed.kind !== 'COUNT' ? '' : 'expected_revision' in parsed && parsed.expected_revision === 0
         ? 'Contagem inicial · revisão 0\n' : available.textContent + '\n';
       return browser.confirm(company() + '\n' + basis + facts + '\nConfirmar este lançamento?');

@@ -174,10 +174,11 @@ func DelegationValidation(field, reason string) error {
 }
 
 // EntryDayValidation exposes only the frozen refusals of the day of a payment,
-// an advance or a return (B-BR-EMP-846), never the day itself.
+// an advance, a return (B-BR-EMP-846) or a Fiscal record (B-BR-FIS-145), never
+// the day itself.
 func EntryDayValidation(field, reason string) error {
 	switch field {
-	case "given_on", "returned_on", "paid_on":
+	case "given_on", "returned_on", "paid_on", "occurred_on":
 		if reason == "AFTER_TODAY" || reason == "TOO_EARLY" {
 			return fieldFailure{field, reason}
 		}

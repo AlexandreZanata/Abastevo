@@ -13,7 +13,7 @@ import (
 
 const fiscalCashAccounts = `-- name: FiscalCashAccounts :many
 WITH sources AS (
- SELECT e.org_id,e.operation_id,e.kind,e.sku,e.recorded_at,
+ SELECT e.org_id,e.operation_id,e.kind,e.sku,e.recorded_at,e.reporting_day,e.occurred_on,
   CASE WHEN e.kind='PURCHASE' THEN e.value_after-e.value_before WHEN e.kind='EXPENSE' THEN e.expense
    WHEN e.kind IN ('OPENING_RECEIVABLE','OPENING_PAYABLE') THEN e.opening ELSE e.revenue END::bigint AS face,
   EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.recorded_at<=$1::timestamptz) AS corrected,
@@ -29,7 +29,7 @@ WITH sources AS (
  ORDER BY e.recorded_at DESC,e.operation_id DESC
  LIMIT CASE WHEN $7::boolean THEN 51 END
 ), amounts AS (
- SELECT s.operation_id,s.kind,s.sku,s.recorded_at,s.face,s.corrected,s.adjustments,s.current_face,
+ SELECT s.operation_id,s.kind,s.sku,s.recorded_at,s.reporting_day,s.occurred_on,s.face,s.corrected,s.adjustments,s.current_face,
   (1+s.corrected::integer+s.adjustments+count(c.operation_id))::bigint AS revision,
   count(c.operation_id) FILTER(WHERE c.original_id IS NULL AND NOT EXISTS(
     SELECT 1 FROM org_fiscal_cash f WHERE f.org_id=c.org_id AND f.original_id=c.operation_id AND f.recorded_at<=$1::timestamptz
@@ -37,18 +37,19 @@ WITH sources AS (
   COALESCE(sum(CASE WHEN c.kind='MATCH' THEN 0
     WHEN (s.kind IN ('SALE','SERVICE','OPENING_RECEIVABLE'))=(c.direction='IN') THEN c.amount_centavos ELSE -c.amount_centavos END),0)::bigint AS paid
  FROM sources s LEFT JOIN org_fiscal_cash c ON c.org_id=s.org_id AND c.entry_id=s.operation_id AND c.recorded_at<=$1::timestamptz
- GROUP BY s.operation_id,s.kind,s.sku,s.recorded_at,s.face,s.corrected,s.adjustments,s.current_face
+ GROUP BY s.operation_id,s.kind,s.sku,s.recorded_at,s.reporting_day,s.occurred_on,s.face,s.corrected,s.adjustments,s.current_face
 ), balances AS (
- SELECT operation_id, kind, sku, recorded_at, face, corrected, adjustments, current_face, revision, unmatched, paid, (CASE WHEN corrected THEN 0 WHEN adjustments>0 THEN current_face ELSE face END-paid) *
+ SELECT operation_id, kind, sku, recorded_at, reporting_day, occurred_on, face, corrected, adjustments, current_face, revision, unmatched, paid, (CASE WHEN corrected THEN 0 WHEN adjustments>0 THEN current_face ELSE face END-paid) *
    (CASE WHEN kind IN ('SALE','SERVICE','OPENING_RECEIVABLE') THEN 1 ELSE -1 END) AS net
  FROM amounts
 ), totals AS (
- SELECT operation_id, kind, sku, recorded_at, face, corrected, adjustments, current_face, revision, unmatched, paid, net, (sum(greatest(net,0)) OVER ())::text AS receivable,
+ SELECT operation_id, kind, sku, recorded_at, reporting_day, occurred_on, face, corrected, adjustments, current_face, revision, unmatched, paid, net, (sum(greatest(net,0)) OVER ())::text AS receivable,
   (sum(greatest(-net,0)) OVER ())::text AS payable,
   (sum(unmatched) OVER ())::bigint AS all_unmatched
  FROM balances
 )
-SELECT operation_id::text AS entry_id,kind,sku,recorded_at,face,corrected,adjustments,current_face,revision,unmatched,paid,receivable,payable,all_unmatched
+SELECT operation_id::text AS entry_id,kind,sku,recorded_at,to_char(reporting_day,'YYYY-MM-DD')::text AS source_day,
+ COALESCE(to_char(occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,face,corrected,adjustments,current_face,revision,unmatched,paid,receivable,payable,all_unmatched
 FROM totals
 ORDER BY recorded_at DESC,operation_id DESC LIMIT 51
 `
@@ -68,6 +69,8 @@ type FiscalCashAccountsRow struct {
 	Kind         string             `json:"kind"`
 	Sku          string             `json:"sku"`
 	RecordedAt   pgtype.Timestamptz `json:"recorded_at"`
+	SourceDay    string             `json:"source_day"`
+	OccurredOn   string             `json:"occurred_on"`
 	Face         int64              `json:"face"`
 	Corrected    bool               `json:"corrected"`
 	Adjustments  int64              `json:"adjustments"`
@@ -106,6 +109,8 @@ func (q *Queries) FiscalCashAccounts(ctx context.Context, arg FiscalCashAccounts
 			&i.Kind,
 			&i.Sku,
 			&i.RecordedAt,
+			&i.SourceDay,
+			&i.OccurredOn,
 			&i.Face,
 			&i.Corrected,
 			&i.Adjustments,
@@ -169,6 +174,7 @@ func (q *Queries) FiscalCashBalance(ctx context.Context, arg FiscalCashBalancePa
 const fiscalCashEvents = `-- name: FiscalCashEvents :many
 SELECT e.operation_id::text AS operation_id,e.kind,COALESCE(e.original_id::text,'')::text AS original_id,
  e.source_revision,e.amount_centavos,e.direction,e.method,e.reference_digest,e.recorded_at,
+ to_char(e.reporting_day,'YYYY-MM-DD')::text AS movement_day,COALESCE(to_char(e.occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,
  COALESCE(e.statement_centavos,CASE WHEN e.reference_digest<>'' THEN e.amount_centavos ELSE 0 END)::bigint AS statement_centavos,
  (m.operation_id IS NOT NULL AND r.operation_id IS NULL)::boolean AS matched,(r.operation_id IS NOT NULL)::boolean AS reversed
 FROM org_fiscal_cash e
@@ -198,6 +204,8 @@ type FiscalCashEventsRow struct {
 	Method            string             `json:"method"`
 	ReferenceDigest   string             `json:"reference_digest"`
 	RecordedAt        pgtype.Timestamptz `json:"recorded_at"`
+	MovementDay       string             `json:"movement_day"`
+	OccurredOn        string             `json:"occurred_on"`
 	StatementCentavos int64              `json:"statement_centavos"`
 	Matched           bool               `json:"matched"`
 	Reversed          bool               `json:"reversed"`
@@ -229,6 +237,8 @@ func (q *Queries) FiscalCashEvents(ctx context.Context, arg FiscalCashEventsPara
 			&i.Method,
 			&i.ReferenceDigest,
 			&i.RecordedAt,
+			&i.MovementDay,
+			&i.OccurredOn,
 			&i.StatementCentavos,
 			&i.Matched,
 			&i.Reversed,
@@ -288,11 +298,11 @@ func (q *Queries) FiscalCashOpened(ctx context.Context, orgID string) (bool, err
 
 const fiscalCashRecord = `-- name: FiscalCashRecord :exec
 INSERT INTO org_fiscal_cash(org_id,operation_id,entry_id,actor_membership_id,source_revision,kind,original_id,method,direction,
- amount_centavos,reference_digest,recorded_at,reporting_day,reporting_zone,statement_centavos,allocated_centavos,reference_use)
+ amount_centavos,reference_digest,recorded_at,reporting_day,reporting_zone,statement_centavos,allocated_centavos,reference_use,occurred_on)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,$4::text::uuid,
  $5,$6,NULLIF($7::text,'')::uuid,$8,$9,
  $10,$11,$12,$13::text::date,$14,
- NULLIF($15::bigint,0),NULLIF($16::bigint,0),$17::bigint)
+ NULLIF($15::bigint,0),NULLIF($16::bigint,0),$17::bigint,NULLIF($18::text,'')::date)
 `
 
 type FiscalCashRecordParams struct {
@@ -313,6 +323,7 @@ type FiscalCashRecordParams struct {
 	StatementCentavos int64              `json:"statement_centavos"`
 	AllocatedCentavos int64              `json:"allocated_centavos"`
 	ReferenceUse      int64              `json:"reference_use"`
+	OccurredOn        string             `json:"occurred_on"`
 }
 
 func (q *Queries) FiscalCashRecord(ctx context.Context, arg FiscalCashRecordParams) error {
@@ -334,6 +345,7 @@ func (q *Queries) FiscalCashRecord(ctx context.Context, arg FiscalCashRecordPara
 		arg.StatementCentavos,
 		arg.AllocatedCentavos,
 		arg.ReferenceUse,
+		arg.OccurredOn,
 	)
 	return err
 }

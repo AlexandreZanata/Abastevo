@@ -77,7 +77,7 @@ type posting struct {
 // Go matches JSON names without regard to case. Refuse aliases of every
 // field added after the first contract.
 func postingAlias(key string) bool {
-	for _, name := range []string{"expense_category", "corrects_id", "quantity_delta_milli", "value_delta_centavos"} {
+	for _, name := range []string{"expense_category", "corrects_id", "quantity_delta_milli", "value_delta_centavos", "occurred_on"} {
 		if key != name && strings.EqualFold(key, name) {
 			return true
 		}
@@ -98,9 +98,14 @@ func (v *posting) UnmarshalJSON(raw []byte) error {
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		return err
 	}
-	if parsed.Kind == ledger.Correction && checkFields(raw, false, "schema_version", "operation_id", "kind",
-		"corrects_id", "quantity_delta_milli", "value_delta_centavos", "expected_revision") != nil {
-		return orgapi.Malformed
+	if parsed.Kind == ledger.Correction {
+		required := []string{"schema_version", "operation_id", "kind", "corrects_id", "quantity_delta_milli", "value_delta_centavos", "expected_revision"}
+		if parsed.OccurredOn != "" {
+			required = append(required, "occurred_on")
+		}
+		if checkFields(raw, false, required...) != nil {
+			return orgapi.Malformed
+		}
 	}
 	for key, value := range fields {
 		if bytes.Equal(value, []byte("null")) || postingAlias(key) {
@@ -115,7 +120,7 @@ func (v *posting) UnmarshalJSON(raw []byte) error {
 			if parsed.Kind != ledger.Correction {
 				return orgapi.Malformed
 			}
-		case "sku", "unit", "original_id":
+		case "sku", "unit", "original_id", "occurred_on":
 			if bytes.Equal(value, []byte(`""`)) {
 				return orgapi.Malformed
 			}
@@ -275,6 +280,10 @@ func mapped(err error, permission string) error {
 		return nil
 	case errors.Is(err, orgapi.Malformed):
 		return orgapi.Malformed
+	case errors.Is(err, app.ErrAfterToday):
+		return orgapi.EntryDayValidation("occurred_on", "AFTER_TODAY")
+	case errors.Is(err, app.ErrTooEarly):
+		return orgapi.EntryDayValidation("occurred_on", "TOO_EARLY")
 	case errors.Is(err, app.ErrPeriodLocked):
 		return orgapi.PeriodLocked
 	case errors.Is(err, app.ErrInvalid), errors.Is(err, ledger.ErrInvalid), errors.Is(err, cash.ErrInvalid):

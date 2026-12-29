@@ -25,6 +25,9 @@ var (
 	ErrMissing      = errors.New("fiscal: record not found")
 	// ErrUnit is a conflict: the item has a live movement or a balance in another unit.
 	ErrUnit = fmt.Errorf("fiscal: item uses another unit: %w", ErrConflict)
+	// ErrAfterToday and ErrTooEarly refuse the day of a fact.
+	ErrAfterToday = errors.New("fiscal: day after today in the company")
+	ErrTooEarly   = errors.New("fiscal: day before its source record")
 	// ErrCashDenied names the finance permission on a ledger command.
 	ErrCashDenied = errors.New("fiscal: cash authority required")
 	// ErrOpening is a conflict: an opening comes before every live movement of
@@ -55,6 +58,28 @@ type Input struct {
 	CorrectsID       string      `json:"corrects_id,omitempty"`
 	QuantityDelta    *int64      `json:"quantity_delta_milli,omitempty"`
 	ValueDelta       *int64      `json:"value_delta_centavos,omitempty"`
+	OccurredOn       string      `json:"occurred_on,omitempty"`
+}
+
+// validDay accepts an omitted day or one real calendar day (B-BR-FIS-145).
+func validDay(day string) bool {
+	if day == "" {
+		return true
+	}
+	parsed, err := time.Parse(time.DateOnly, day)
+	return err == nil && parsed.Format(time.DateOnly) == day
+}
+
+// CheckOccurrence bounds a declared day by the record it depends on and by
+// today in the company. All three are written as YYYY-MM-DD.
+func CheckOccurrence(occurred, floor, today string) error {
+	if occurred > today {
+		return ErrAfterToday
+	}
+	if occurred < max(floor, "2000-01-01") {
+		return ErrTooEarly
+	}
+	return nil
 }
 
 // A correction names its purchase and both signed differences, even when one
@@ -66,6 +91,9 @@ func (i Input) validCorrection() bool {
 }
 
 func (i Input) Valid() bool {
+	if !validDay(i.OccurredOn) {
+		return false
+	}
 	if i.Kind == ledger.Correction || i.CorrectsID != "" || i.QuantityDelta != nil || i.ValueDelta != nil {
 		return i.validCorrection()
 	}
@@ -128,6 +156,7 @@ type Entry struct {
 	Adjustment      int64       `json:"adjustment_centavos"`
 	Opening         int64       `json:"opening_centavos,omitempty"`
 	At              time.Time   `json:"recorded_at"`
+	OccurredOn      string      `json:"occurred_on,omitempty"`
 	OriginalID      string      `json:"original_id"`
 	CorrectsID      string      `json:"corrects_id,omitempty"`
 	// Purchases only, once corrected: what the company really acquired.

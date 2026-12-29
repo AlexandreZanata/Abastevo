@@ -2,7 +2,7 @@
 import argparse
 import os
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -123,7 +123,9 @@ def exercise(page, origin, dsn, shots):
         field("cash").locator("summary").first.click()
     field("cash-month").fill(datetime.now(ZoneInfo(ZONE)).strftime("%Y-%m"))
 
-    def account(entry):
+    def account(entry, period=None):
+        if period:
+            field("cash-month").fill(period)
         with page.expect_response(base + "cash/read") as listed:
             field("cash-load").click()
         assert listed.value.status == 200
@@ -134,14 +136,14 @@ def exercise(page, origin, dsn, shots):
         assert opened.value.status == 200
         expect(field("panel")).to_have_attribute("aria-busy", "false")
 
-    def settle(amount, whole, status=200):
+    def settle(amount, whole, reference="SYNTHETIC-5001"):
         field("cash-amount").fill(amount)
         field("cash-method").select_option("TRANSFER")
-        field("cash-reference").fill("SYNTHETIC-5001")
+        field("cash-reference").fill(reference)
         field("cash-whole").fill(whole)
         with page.expect_response(base + "cash/record") as sent:
             field("cash-post").click()
-        assert sent.value.status == status
+        assert sent.value.status == 200
         expect(field("panel")).to_have_attribute("aria-busy", "false")
         return sent.value.request.post_data_json
 
@@ -202,6 +204,33 @@ def exercise(page, origin, dsn, shots):
     fits(field("cash-balance"))
     if shots:
         capture(page, shots, "cash-balance", "saldo-caixa")
+
+    print("Recording last month in its own month", flush=True)
+    month = datetime.now(ZoneInfo(ZONE)).replace(day=1)
+    past = (month - timedelta(days=1)).strftime("%Y-%m-%d")
+    dated = start("EXPENSE", amount="70", occurred=past)
+    assert dated["occurred_on"] == past
+    expect(field("entries").locator("li").first).to_contain_text("Aconteceu em " + "/".join(reversed(past.split("-"))))
+    monthly = field("monthly")
+    if not monthly.evaluate("host => host.open"):
+        monthly.locator("summary").first.click()
+    field("month").fill(past[:7])
+    with page.expect_response(base + "report/read") as listed:
+        field("report-load").click()
+    assert listed.value.json()["expense_centavos"] == "7000" and listed.value.json()["entries"] == 1
+    field("kind").select_option("EXPENSE")
+    field("amount").fill("1")
+    field("occurred").fill((month + timedelta(days=62)).strftime("%Y-%m-%d"))
+    field("post").click()
+    expect(field("occurred")).to_have_attribute("aria-invalid", "true")
+    if shots:
+        capture(page, shots, "create", "data-ocorrencia")
+    field("occurred").fill("")
+    account(dated["operation_id"], past[:7])
+    field("cash-occurred").fill(past)
+    paid = settle("70,00", "", "SYNTHETIC-5002")
+    assert paid["occurred_on"] == past and "transaction_centavos" not in paid
+    expect(field("cash-events").locator("li")).to_contain_text("/".join(reversed(past.split("-"))))
 
     print("Changing the model of a draft", flush=True)
     drafts = field("drafts")

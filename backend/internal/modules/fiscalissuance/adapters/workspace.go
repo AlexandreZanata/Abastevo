@@ -154,6 +154,38 @@ func original(ctx context.Context, q *db.Queries, org, id string) (db.FiscalOrig
 	return row, err
 }
 
+// writableDay applies the period gate to the declared day of the fact, or to
+// today without one. The zone always comes from the organization.
+func (s Store) writableDay(ctx context.Context, q *db.Queries, tx pgx.Tx, p app.Principal, occurred string) (pgtype.Timestamptz, review.PeriodFact, error) {
+	at, period, err := s.postingTime(ctx, q, tx, p)
+	if err != nil {
+		return at, period, err
+	}
+	if occurred != "" {
+		if err := app.CheckOccurrence(occurred, "", period.Day); err != nil {
+			return at, period, err
+		}
+		zone, source := period.Zone, period.ZoneSource
+		period, err = s.Periods.StateForDayTx(ctx, tx, p.Scope, occurred)
+		if err != nil || period.Validate() != nil || period.Day != occurred {
+			return at, review.PeriodFact{}, app.ErrUnavailable
+		}
+		period.Zone, period.ZoneSource = zone, source
+	}
+	if !period.Writable() {
+		return at, period, app.ErrPeriodLocked
+	}
+	return at, period, nil
+}
+
+// afterSource refuses a declared day before the record it depends on.
+func afterSource(occurred, source string) error {
+	if occurred == "" {
+		return nil
+	}
+	return app.CheckOccurrence(occurred, source, occurred)
+}
+
 func originalPosting(r db.FiscalOriginalRow) ledger.Posting {
 	return withAcquired(ledger.Posting{Kind: ledger.Kind(r.Kind), Before: ledger.Balance{QuantityMilli: r.QuantityBefore, ValueCentavos: r.ValueBefore},
 		After: ledger.Balance{QuantityMilli: r.QuantityAfter, ValueCentavos: r.ValueAfter}, QuantityDeltaMilli: r.QuantityAfter - r.QuantityBefore,
@@ -208,12 +240,9 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 	}
 	org := p.Scope.OrgID().String()
 	return s.change(ctx, p, id, entryAction, in, func(q *db.Queries, tx pgx.Tx) error {
-		at, period, err := s.postingTime(ctx, q, tx, p)
+		at, period, err := s.writableDay(ctx, q, tx, p, in.OccurredOn)
 		if err != nil {
 			return err
-		}
-		if !period.Writable() {
-			return app.ErrPeriodLocked
 		}
 		if in.Kind == ledger.OpeningCash {
 			if err := s.openingCash(ctx, tx, p); err != nil {
@@ -242,6 +271,9 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 					return err
 				}
 			}
+			if err := afterSource(in.OccurredOn, r.ReportingDay); err != nil {
+				return err
+			}
 			in.SKU, in.Unit, in.CorrectsID = r.Sku, r.Unit, r.CorrectsID
 			source := originalPosting(r)
 			cmd.Original = &source
@@ -256,6 +288,9 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 			}
 			if ledger.Kind(r.Kind) != ledger.Purchase {
 				return app.ErrInvalid
+			}
+			if err := afterSource(in.OccurredOn, r.ReportingDay); err != nil {
+				return err
 			}
 			in.SKU, in.Unit = r.Sku, r.Unit
 			cmd.QuantityMilli, cmd.AmountCentavos = *in.QuantityDelta, *in.ValueDelta
@@ -292,7 +327,7 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 		return q.FiscalPost(ctx, db.FiscalPostParams{OrgID: org, RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone,
 			OperationID: id, Member: p.Member, Sku: in.SKU, Unit: in.Unit, SequenceNo: last.SequenceNo + 1,
 			CorrectsID: in.CorrectsID, AcquiredQuantity: post.AcquiredAfter.QuantityMilli, AcquiredValue: post.AcquiredAfter.ValueCentavos,
-			ExpenseCategory: in.ExpenseCategory, Kind: string(in.Kind), OriginalID: in.OriginalID, QuantityBefore: post.Before.QuantityMilli, ValueBefore: post.Before.ValueCentavos, QuantityAfter: post.After.QuantityMilli, ValueAfter: post.After.ValueCentavos, Revenue: post.RevenueCentavos, Cost: post.CostCentavos, Expense: post.ExpenseCentavos, Adjustment: post.AdjustmentCentavos, Opening: post.OpeningCentavos})
+			ExpenseCategory: in.ExpenseCategory, Kind: string(in.Kind), OriginalID: in.OriginalID, QuantityBefore: post.Before.QuantityMilli, ValueBefore: post.Before.ValueCentavos, QuantityAfter: post.After.QuantityMilli, ValueAfter: post.After.ValueCentavos, Revenue: post.RevenueCentavos, Cost: post.CostCentavos, Expense: post.ExpenseCentavos, Adjustment: post.AdjustmentCentavos, Opening: post.OpeningCentavos, OccurredOn: in.OccurredOn})
 	})
 }
 
@@ -400,7 +435,7 @@ func (s Store) Read(ctx context.Context, p app.Principal, position app.Position)
 			out.Items = append(out.Items, app.Item{Revision: r.SequenceNo, SKU: r.Sku, Unit: r.Unit, Quantity: r.QuantityAfter, Value: r.ValueAfter})
 		}
 		for _, r := range entries[:min(limit, len(entries))] {
-			entry := app.Entry{ID: r.OperationID, ExpenseCategory: r.ExpenseCategory, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, Opening: r.Opening, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID, Corrected: r.Corrected, DraftModel: r.DraftModel, CorrectsID: r.CorrectsID}
+			entry := app.Entry{ID: r.OperationID, ExpenseCategory: r.ExpenseCategory, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, Opening: r.Opening, OccurredOn: r.OccurredOn, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID, Corrected: r.Corrected, DraftModel: r.DraftModel, CorrectsID: r.CorrectsID}
 			if r.Adjusted {
 				entry.AcquiredQuantity, entry.AcquiredValue = &r.AcquiredQuantity, &r.AcquiredValue
 			}

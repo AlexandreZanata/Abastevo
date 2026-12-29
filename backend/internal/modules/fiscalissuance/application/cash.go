@@ -30,6 +30,7 @@ type CashInput struct {
 	Amount     *int64 `json:"amount_centavos,omitempty"`
 	// Transaction is the full bank amount when this event is only a part of it.
 	Transaction *int64 `json:"transaction_centavos,omitempty"`
+	OccurredOn  string `json:"occurred_on,omitempty"`
 }
 
 func (CashInput) String() string     { return "[private fiscal cash entry]" }
@@ -38,7 +39,7 @@ func (c CashInput) GoString() string { return c.String() }
 var cashReference = regexp.MustCompile(`^[A-Z0-9][A-Z0-9_-]{5,63}$`)
 
 func (c CashInput) Valid() bool {
-	if !audit.ValidID(c.EntryID) {
+	if !audit.ValidID(c.EntryID) || !validDay(c.OccurredOn) || c.Kind == "MATCH" && c.OccurredOn != "" {
 		return false
 	}
 	if c.Transaction != nil && (c.Kind != "SETTLE" && c.Kind != "REFUND" || c.Amount == nil || *c.Transaction < *c.Amount || *c.Transaction > 1000000000000) {
@@ -72,6 +73,8 @@ type CashItem struct {
 	State     string    `json:"state"`
 	Revision  int64     `json:"revision"`
 	Unmatched int64     `json:"unmatched"`
+	// OccurredOn is the declared day of the source, when it has one.
+	OccurredOn string `json:"occurred_on,omitempty"`
 }
 
 type CashEvent struct {
@@ -85,7 +88,8 @@ type CashEvent struct {
 	Matched    bool      `json:"matched"`
 	Reversed   bool      `json:"reversed"`
 	// Transaction is set only on a part of a larger bank transaction.
-	Transaction int64 `json:"transaction_centavos,omitempty"`
+	Transaction int64  `json:"transaction_centavos,omitempty"`
+	OccurredOn  string `json:"occurred_on,omitempty"`
 }
 
 // CashTotals is carried in the authenticated position so page two and

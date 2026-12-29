@@ -57,6 +57,9 @@ substitute for the documents in the
 - **B-BR-FIS-144 / BUC-FIS-144** Offer [openings](corrections.md#openings) with the
   other operations and the opening cash with the monthly cash position. Show the
   closing balance only when the server sends one.
+- **B-BR-FIS-147 / BUC-FIS-147** Offer an optional
+  [day of the fact](corrections.md#day-of-the-fact) in the posting and payment forms and
+  show it on the records that have one.
 - **B-BR-FIS-WEB-004** Billing actions additionally require company-wide
   `subs.plan.manage`. Offer a new checkout only when the server enables
   sales in `UNPAID` or `ENDED`. For a [pending reservation](stripe-operations.md#resume-a-pending-checkout)

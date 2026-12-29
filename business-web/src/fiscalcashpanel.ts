@@ -3,11 +3,12 @@ import { mountFiscalBatch } from './fiscalbatchpanel.js';
 import { canReverse, type CashEvent, type CashHistory, type CashInput, type CashPage, DIRECTIONS, EVENTS, METHODS,
   type MovementPage, MOVEMENT_STATES, type Position, POSITIONS, statementCandidates, statementLimit } from './fiscalcash.js';
 import { mountFiscalAgenda, mountFiscalTerms } from './fiscalschedulepanel.js';
+import { companyDay, dayField, dayText } from './companyday.js';
 import { count, dateTime, exactMoney, money } from './format.js';
 import type { controls } from './privatepanel.js';
 
 function source(i: Position) {
-  return [KINDS[i.kind], i.sku, dateTime(i.at), i.id.slice(-8)].filter(Boolean).join(' · ');
+  return [KINDS[i.kind], i.sku, i.occurred ? dayText(i.occurred) : dateTime(i.at), i.id.slice(-8)].filter(Boolean).join(' · ');
 }
 
 function balance(i: Position) {
@@ -18,7 +19,7 @@ function balance(i: Position) {
 }
 
 function transaction(e: CashEvent) {
-  return [EVENTS[e.kind], DIRECTIONS[e.direction], money(e.amount) + (e.whole > e.amount ? ' de uma transação de ' + money(e.whole) : ''), METHODS[e.method], dateTime(e.at), e.id.slice(-8)].join(' · ');
+  return [EVENTS[e.kind], DIRECTIONS[e.direction], money(e.amount) + (e.whole > e.amount ? ' de uma transação de ' + money(e.whole) : ''), METHODS[e.method], e.occurred ? dayText(e.occurred) : dateTime(e.at), e.id.slice(-8)].join(' · ');
 }
 
 // Use the parent panel's existing authority, abort signal, busy state and
@@ -110,7 +111,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
       'Saldo inicial de caixa · ' + money(centavos), action, 'Nenhum dinheiro será movimentado.'].join('\n'));
     if (held) {
       fields(make(host, 'dl', 'cash-balance', '', 'record-fields'), {
-        'Saldo no fim do período':exactMoney(held.closing), 'Saldo inicial':money(held.opening), 'Data do saldo inicial':held.day.split('-').reverse().join('/'),
+        'Saldo no fim do período':exactMoney(held.closing), 'Saldo inicial':money(held.opening), 'Data do saldo inicial':dayText(held.day),
       });
       make(host, 'p', '', 'Soma ao saldo inicial os movimentos posteriores, até o fim do mês consultado. Não é o saldo do banco.', 'field-help');
       if (c.state.view?.write) button(host, 'cash-opening-undo', 'Estornar saldo inicial', () => {
@@ -185,9 +186,12 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   const ref = reference(grid, 'cash-reference');
   const whole = input(grid, 'cash-whole', 'Valor total da transação (opcional)', 'text', false);
   whole.inputMode = 'decimal';
+  const occurred = input(grid, 'cash-occurred', 'Data do movimento (opcional)', 'date', false);
+  dayField(occurred, () => companyDay(c.state.authority?.timeZone), () => ({ first: '2000-01-01', early: 'Esta data é antiga demais. Confira o ano.' }));
   const wholeHelp = make(payment, 'p', 'cash-whole-help', 'Preencha o total somente se uma única transação do banco pagou mais de uma conta. ' +
-    'Registre a parte de cada conta com a mesma referência, o mesmo meio e o mesmo total. A soma das partes não passa do total.', 'field-help');
+    'Registre a parte de cada conta com a mesma referência, o mesmo meio e o mesmo total. A soma das partes não passa do total. Sem data, vale o dia de hoje.', 'field-help');
   whole.setAttribute('aria-describedby', wholeHelp.id);
+  occurred.setAttribute('aria-describedby', wholeHelp.id);
   const submit = button(payment, 'cash-post', 'Confirmar baixa');
 
   const historyTitle = make(movements, 'h4', 'cash-history-title');
@@ -286,13 +290,13 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
         : 'Confirmar que o movimento já ocorreu fora do Abastevo?';
       const summary = 'method' in command ?
         [EVENTS[input.kind], DIRECTIONS[item.direction], money(command.amount_centavos),
-          command.transaction_centavos && 'Parte de uma transação de ' + money(command.transaction_centavos), METHODS[command.method]].filter(Boolean).join(' · ')
+          command.occurred_on && 'em ' + dayText(command.occurred_on), command.transaction_centavos && 'Parte de uma transação de ' + money(command.transaction_centavos), METHODS[command.method]].filter(Boolean).join(' · ')
         : event && transaction(event);
       if (!summary) return false;
       const accepted = browser.confirm([c.state.authority?.organization.name, source(item),
         balance(item) + ' · revisão ' + item.revision, summary, action, 'Nenhum dinheiro será movimentado.'].join('\n'));
       if (accepted) {
-        ref.value = whole.value = '';
+        ref.value = whole.value = occurred.value = '';
         stopCheck();
       }
       return accepted;
@@ -303,7 +307,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
     e.preventDefault();
     const item = c.state.history?.item;
     if (!item?.balance || payment.hidden) return;
-    record({kind:item.state === 'OVERPAID' ? 'REFUND' : 'SETTLE', amount:amount.value, method:method.value, reference:ref.value, whole:whole.value});
+    record({kind:item.state === 'OVERPAID' ? 'REFUND' : 'SETTLE', amount:amount.value, method:method.value, reference:ref.value, whole:whole.value, occurred:occurred.value});
   };
   check.onsubmit = e => {
     e.preventDefault();
@@ -416,9 +420,9 @@ function mountFiscalMovements(ui: ReturnType<typeof controls>, host: HTMLElement
   const next = button(actions,'movements-next','Próxima página',() => turn(1));
   button(actions,'movements-top','Voltar ao início',() => heading.focus());
   const calendar = (value:string) => value.split('-').reverse().join('/');
-  let shown:MovementPage | null = null;
+  let dayText:MovementPage | null = null;
   function turn(step:-1|0|1) {
-    if (shown && c.state.movements === shown && !section.hidden) void c.cashMovements(shown.filters,step);
+    if (dayText && c.state.movements === dayText && !section.hidden) void c.cashMovements(dayText.filters,step);
   }
   function draw(data:MovementPage) {
     const {filters,items} = data;
@@ -468,8 +472,8 @@ function mountFiscalMovements(ui: ReturnType<typeof controls>, host: HTMLElement
   function render(state:Fiscal['state']) {
     const data = state.movements;
     section.hidden = !data || !!state.history;
-    if (shown === data) return;
-    shown = data;
+    if (dayText === data) return;
+    dayText = data;
     list.replaceChildren();
     summary.replaceChildren();
     heading.textContent = basis.textContent = page.textContent = '';

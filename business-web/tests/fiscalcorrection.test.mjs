@@ -220,3 +220,31 @@ test('the cash balance needs an opening and finance access', async () => {
   for (const bad of [null, {}, {...balance, opening_day: '2027-01-01'}, {...balance, opening_centavos: 0}, {...balance, closing_centavos: 1}, {...balance, extra: 1}])
     assert.throws(() => parseCash({...month, balance: bad}, '2026-12'));
 });
+
+test('a declared day is optional, strict and shown beside the record', () => {
+  const old = {...buy, occurred_on: '2026-11-30'}, full = {...item, quantity_milli: 100000, value_centavos: 10000, revision: 1};
+  const open = entry => parseOverview({...view, items: [full], entries: [entry]});
+  const v = open(old);
+  assert.equal(v.entries[0].occurred, '2026-11-30');
+  assert.equal(open(buy).entries[0].occurred, undefined);
+  for (const bad of [null, '', '2026-02-30', '1999-12-31', 20261130]) assert.throws(() => open({...buy, occurred_on: bad}));
+  const rent = {kind: 'EXPENSE', amount: '10'};
+  assert.deepEqual(entryInput({...rent, occurred: '2026-11-30'}, v), {kind: 'EXPENSE', amount_centavos: 1000, occurred_on: '2026-11-30'});
+  assert.equal(entryInput({kind: 'SALE', sku: 'FIX-1', unit: 'UN', quantity: '1', amount: '1', occurred: '2026-11-30'}, v).occurred_on, '2026-11-30');
+  assert.equal('occurred_on' in entryInput({...rent, occurred: ''}, v), false);
+  assert.throws(() => entryInput({...rent, occurred: '30/11/2026'}, v));
+  const h = parseHistory({item: {...account, due_centavos: 15000, balance_centavos: 5000, direction: 'OUT', state: 'PARTIAL', occurred_on: '2026-11-30'}, events: [], more: false, next_cursor: ''}, buy.operation_id);
+  assert.equal(h.item.occurred, '2026-11-30');
+  assert.equal(cashCommand({kind: 'SETTLE', amount: '1', method: 'PIX', reference: 'TESTE-0001', occurred: '2026-12-01'}, h).occurred_on, '2026-12-01');
+});
+
+test('a refused day keeps the reason of the server', async () => {
+  const f = new Fiscal({ privatePost: async path => {
+    if (path.endsWith('overview/read')) return { ...view, entries: [sale, buy], items: [{ ...item, value_centavos: 6000, revision: 2 }] };
+    throw new ApiError('invalid', 'VALIDATION_FAILED', ['occurred_on'], null, {reasons: {occurred_on: 'AFTER_TODAY'}});
+  } }, () => {}, () => {}, () => {});
+  f.select(who);
+  await f.load();
+  await f.post({kind: 'EXPENSE', amount: '10', occurred: '2026-12-22'}, uuid(90));
+  assert.match(f.state.message, /ainda não chegou esse dia/);
+});

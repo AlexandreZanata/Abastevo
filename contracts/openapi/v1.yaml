@@ -70112,6 +70112,11 @@ components:
         expected_revision: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
         original_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         expense_category: {$ref: '#/components/schemas/EnterpriseFiscalExpenseCategory'}
+        occurred_on:
+          allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
+          description: >-
+            Company-local day of the fact, from the source record day to today. It selects the reporting month and the
+            period that must be open. Omit it for today. Another day returns 422 with AFTER_TODAY or TOO_EARLY.
         corrects_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         quantity_delta_milli: {type: integer, format: int64, minimum: -1000000000, maximum: 1000000000}
         value_delta_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
@@ -70941,6 +70946,10 @@ components:
           minimum: -1000000000000
           maximum: 1000000000000
           description: Present only on an opening receivable or payable and, negative, on its reversal. Never part of the result.
+        occurred_on:
+          allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
+          description: >-
+            Declared day, absent when omitted.
         corrected:
           type: boolean
           enum: [true]
@@ -71073,6 +71082,10 @@ components:
           pattern: '^[A-Z0-9][A-Z0-9_-]{5,63}$'
         original_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         direction: {$ref: '#/components/schemas/EnterpriseFiscalCashDirection'}
+        occurred_on:
+          allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
+          description: >-
+            Day of the payment, refund or reversal, with the limits of entries/post. A MATCH has none.
         transaction_centavos:
           allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}]
           description: >-
@@ -71083,6 +71096,9 @@ components:
       - anyOf:
         - not: {type: object, required: [transaction_centavos]}
         - properties: {kind: {type: string, enum: [SETTLE, REFUND]}}
+      - anyOf:
+        - not: {type: object, required: [occurred_on]}
+        - properties: {kind: {type: string, enum: [SETTLE, REFUND, REVERSE]}}
       oneOf:
       - required: [amount_centavos, method, reference]
         properties:
@@ -71125,6 +71141,10 @@ components:
         state: {type: string, enum: [OPEN, PARTIAL, SETTLED, OVERPAID, CANCELLED]}
         revision: {$ref: '#/components/schemas/EnterpriseFiscalCashRevision'}
         unmatched: {type: integer, format: int64, minimum: 0}
+        occurred_on:
+          allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
+          description: >-
+            Declared day, absent when omitted.
       allOf:
       - oneOf:
         - properties:
@@ -71193,6 +71213,10 @@ components:
         recorded_at: {type: string, format: date-time}
         matched: {type: boolean}
         reversed: {type: boolean}
+        occurred_on:
+          allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
+          description: >-
+            Declared day, absent when omitted.
         transaction_centavos:
           allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}]
           description: Total of the bank transaction, present only on a payment that is a smaller part of it.

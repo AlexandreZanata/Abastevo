@@ -12,7 +12,7 @@ SELECT EXISTS(SELECT 1 FROM org_fiscal_entries e
 
 -- name: FiscalOriginal :one
 -- The purchase state comes from its latest correction or the undo of one.
-SELECT e.sku,e.unit,e.kind,e.quantity_before,e.value_before,e.quantity_after,e.value_after,
+SELECT e.sku,e.unit,e.kind,to_char(e.reporting_day,'YYYY-MM-DD')::text AS reporting_day,e.quantity_before,e.value_before,e.quantity_after,e.value_after,
  e.revenue,e.cost,e.expense,e.adjustment,e.opening,COALESCE(e.corrects_id::text,'')::text AS corrects_id,
  COALESCE(e.acquired_quantity,0)::bigint AS acquired_quantity,COALESCE(e.acquired_value,0)::bigint AS acquired_value,
  COALESCE((SELECT a.acquired_quantity FROM org_fiscal_entries a WHERE a.org_id=e.org_id
@@ -27,14 +27,14 @@ FROM org_fiscal_entries e WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.oper
 -- name: FiscalPost :exec
 INSERT INTO org_fiscal_entries(org_id,operation_id,actor_membership_id,sku,unit,sequence_no,kind,original_id,
  quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at,reporting_day,reporting_zone,expense_category,
- corrects_id,acquired_quantity,acquired_value,opening)
+ corrects_id,acquired_quantity,acquired_value,opening,occurred_on)
 VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(operation_id)::text::uuid,sqlc.arg(member)::text::uuid,
  sqlc.arg(sku),sqlc.arg(unit),sqlc.arg(sequence_no),sqlc.arg(kind),NULLIF(sqlc.arg(original_id)::text,'')::uuid,
  sqlc.arg(quantity_before),sqlc.arg(value_before),sqlc.arg(quantity_after),sqlc.arg(value_after),
  sqlc.arg(revenue),sqlc.arg(cost),sqlc.arg(expense),sqlc.arg(adjustment),sqlc.arg(recorded_at),sqlc.arg(reporting_day)::text::date,sqlc.arg(reporting_zone),sqlc.arg(expense_category),
  NULLIF(sqlc.arg(corrects_id)::text,'')::uuid,
  CASE WHEN sqlc.arg(corrects_id)::text<>'' THEN sqlc.arg(acquired_quantity)::bigint END,
- CASE WHEN sqlc.arg(corrects_id)::text<>'' THEN sqlc.arg(acquired_value)::bigint END,sqlc.arg(opening)::bigint);
+ CASE WHEN sqlc.arg(corrects_id)::text<>'' THEN sqlc.arg(acquired_value)::bigint END,sqlc.arg(opening)::bigint,NULLIF(sqlc.arg(occurred_on)::text,'')::date);
 
 -- name: FiscalDraft :exec
 INSERT INTO org_fiscal_drafts(org_id,operation_id,actor_membership_id,sale_id,model,recorded_at,reporting_day,reporting_zone,replaces_id)
@@ -71,7 +71,7 @@ ORDER BY sku,sequence_no DESC LIMIT 101;
 -- A linked fact can appear on a different page from its source. Bind
 -- eligibility to the same watermark as the independent draft list.
 SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,e.expense_category,COALESCE(e.original_id::text,'')::text AS original_id,
- e.quantity_before,e.value_before,e.quantity_after,e.value_after,e.revenue,e.cost,e.expense,e.adjustment,e.opening,e.recorded_at,
+ e.quantity_before,e.value_before,e.quantity_after,e.value_after,e.revenue,e.cost,e.expense,e.adjustment,e.opening,e.recorded_at,COALESCE(to_char(e.occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,
  EXISTS(SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=e.org_id AND c.original_id=e.operation_id
    AND c.recorded_at<=sqlc.arg(as_of)::timestamptz) AS corrected,
  COALESCE(e.corrects_id::text,'')::text AS corrects_id,

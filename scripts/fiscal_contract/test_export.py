@@ -17,20 +17,33 @@ def without_everyday(spec):
     result = deepcopy(spec)
     schemas = result["components"]["schemas"]
     added = {
-        "Post": {"corrects_id", "quantity_delta_milli", "value_delta_centavos"},
-        "Entry": {"corrects_id", "acquired_quantity_milli", "acquired_value_centavos", "opening_centavos"},
+        "Post": {
+            "corrects_id",
+            "quantity_delta_milli",
+            "value_delta_centavos",
+            "occurred_on",
+        },
+        "Entry": {
+            "corrects_id",
+            "acquired_quantity_milli",
+            "acquired_value_centavos",
+            "opening_centavos",
+            "occurred_on",
+        },
         "StockMovement": {"corrects_id", "unit"},
         "CashOverview": {"balance"},
         "Prepare": {"replaces_id"},
-        "CashRecord": {"transaction_centavos"},
-        "CashEvent": {"transaction_centavos"},
+        "CashRecord": {"transaction_centavos", "occurred_on"},
+        "CashEvent": {"transaction_centavos", "occurred_on"},
+        "CashItem": {"occurred_on"},
     }
     for suffix, fields in added.items():
         schema = schemas["EnterpriseFiscal" + suffix]
         for field in fields & schema["properties"].keys():
             del schema["properties"][field]
         # These rules only relate the fields removed above.
-        schema.pop("allOf", None)
+        if suffix != "CashItem":
+            schema.pop("allOf", None)
         for rule in ("oneOf", "anyOf"):
             if rule in schema:
                 schema[rule] = [
