@@ -240,6 +240,10 @@ authorized hosted sandbox before acceptance.
   delivery. Completion at or after the deadline requires review. A
   scheduled cancellation alone cannot reopen checkout after the paid
   period. Wait for a signed terminal state or a confirmed renewal.
+- Bound each network address to 60 deliveries, refilled at three per second,
+  and the endpoint to eight at a time after a wait of up to two seconds
+  (B-BR-FIS-116). Both checks run before the body is read. Answer 429 or 503
+  with `Retry-After`. The body itself must arrive within two seconds.
 - Verify the signature over the exact received bytes before comparing
   retries. For the same event ID, object key order, insignificant JSON
   whitespace and the top-level `pending_webhooks` count do not change
@@ -312,6 +316,10 @@ session lifetime is the provider's documented default as known on
 2026-12-29. It is **UNCONFIRMED** here because no provider page was opened
 in this work. Confirm it in the sandbox before any commercial use.
 
+The registered sandbox endpoint must send this event. `fiscal.py --webhook`
+now expects eleven events, so an endpoint created with ten fails its check
+and needs an operator to add `checkout.session.expired` in the Dashboard.
+
 An expired session never affects a completed one. A session that is both
 expired and completed is contradictory and stays in `REVIEW`. The closed
 reservation keeps its provider link, so each new attempt still consumes
@@ -328,11 +336,11 @@ login. `show` lists only the operation ID, plan, age and state.
 ```sh
 ops enterprise fiscal-checkout show --org "$ORG" --operator "$OPERATOR"
 ops enterprise fiscal-checkout resolve --org "$ORG" --checkout "$CHECKOUT" \
-  --reason LINK_UNUSED --operation-id "$NEW_UUID" --operator "$OPERATOR"
+  --reason link.unused --operation-id "$NEW_UUID" --operator "$OPERATOR"
 ```
 
-`LINK_UNUSED` means the provider shows no session for the link.
-`SESSION_EXPIRED` means it shows only expired sessions whose event was not
+`link.unused` means the provider shows no session for the link.
+`session.expired` means it shows only expired sessions whose event was not
 delivered. Reuse the operation ID only to retry the same command. The
 resolution is append-only and has no undo. It cannot be used when a
 completion, a refund or any other payment evidence exists: those cases
