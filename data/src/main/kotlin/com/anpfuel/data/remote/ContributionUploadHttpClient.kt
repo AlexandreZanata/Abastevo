@@ -1,5 +1,7 @@
 package com.anpfuel.data.remote
 
+import com.anpfuel.application.port.TrainingConsentLocalStore
+import com.anpfuel.application.port.permitsPhotoEvaluation
 import com.anpfuel.application.portable.PhotoCache
 import com.anpfuel.data.local.dao.PhotoUploadSessionDao
 import com.anpfuel.data.local.entity.PhotoUploadSessionEntity
@@ -35,6 +37,7 @@ class ContributionUploadHttpClient(
     private val sessions: PhotoUploadSessionDao,
     client: OkHttpClient,
     origin: String = proof.origin,
+    private val trainingConsent: TrainingConsentLocalStore? = null,
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) : ContributionSubmissionGateway {
     init {
@@ -46,7 +49,9 @@ class ContributionUploadHttpClient(
         .authenticator(okhttp3.Authenticator.NONE).proxyAuthenticator(okhttp3.Authenticator.NONE).build()
 
     private data class Intent(val doc: JSONObject, val scope: ContributionScope, val product: FuelProduct,
-        val captureId: String?, val expiresAt: Long?, val photoId: String?, val capturedAt: Long) {
+        val captureId: String?, val expiresAt: Long?, val photoId: String?, val capturedAt: Long,
+        val evaluationRevision: Long?,
+    ) {
         fun wire(evidenceId: String?): JSONObject = JSONObject()
             .put("client_submission_id", doc.getString("client_submission_id"))
             .put("station_id", doc.getString("station_id")).put("fuel_product", WireFuelMapper.toWire(product))
@@ -72,6 +77,11 @@ class ContributionUploadHttpClient(
             require((photo == null) == (context == null))
             val captureId = context?.getString("capture_id")?.also { requireUuid(it) }
             val deadline = context?.let { integer(it, "expires_at_millis") }
+            val evaluationRevision = when (val value = context?.opt("ocr_evaluation_consent_revision")) {
+                is Int -> value.toLong()
+                is Long -> value
+                else -> null
+            }?.takeIf { it > 0 && scope.ownerScope.startsWith("account:") }
             require(doc.getString("client_submission_id") == commandId && commandId.length in 1..128)
             require(doc.getString("currency") == "BRL" && doc.getString("unit") in setOf(unit(product), "BRL/${unit(product)}"))
             require(doc.getString("condition_kind") in setOf("STANDARD", "CASH", "DEBIT", "CREDIT", "APP", "LOYALTY", "OTHER"))
@@ -79,7 +89,7 @@ class ContributionUploadHttpClient(
             ContributionDraft.create(commandId, doc.getString("station_id"), product, amount, "BRL", unit(product),
                 doc.getString("condition_kind"), capturedAt, photo,
                 if (doc.isNull("supersedes_observation_id")) null else doc.getString("supersedes_observation_id"))
-            Intent(doc, scope, product, captureId, deadline, photo, capturedAt)
+            Intent(doc, scope, product, captureId, deadline, photo, capturedAt, evaluationRevision)
         } catch (_: Exception) { throw DomainException("contribution.invalid-or-unscoped") }
         checkScope(value)
         return value
@@ -160,6 +170,9 @@ class ContributionUploadHttpClient(
         val doc = JSONObject().put("client_submission_id", "photo:$capture").put("content_type", "image/jpeg")
             .put("size_bytes", bytes.size).put("sha256", hash).put("photo_capture_id", capture)
             .put("station_id", intent.doc.getString("station_id")).put("captured_at", Instant.ofEpochMilli(intent.capturedAt).toString())
+        intent.evaluationRevision?.takeIf { revision ->
+            trainingConsent?.permitsPhotoEvaluation(intent.scope, revision) == true
+        }?.let { doc.put("ocr_evaluation_consent_revision", it) }
         val reserve = proof.post("/v1/uploads", "photo:$capture", doc, intent.scope.ownerScope)
         val sessionId = reserve.getString("upload_id").also(::requireUuid)
         val deadline = Instant.parse(reserve.getString("session_expires_at")).toEpochMilli()

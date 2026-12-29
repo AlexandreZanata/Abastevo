@@ -108,7 +108,13 @@ revocation and erasure fences are reconciled. Never use a restored grant
 as standalone authority. No production picture, transcript or identifier
 belongs in the repository, a public evaluation suite or third-party AI.
 
-## Native iOS training preference and driving location
+## Native iOS legacy preference and driving location
+
+The iPhone app does not send the per-photo selection. Its preference
+alone cannot make a photo eligible. The published legal text and digest
+follow v2. Updating the screens, purpose handling and submission flow is
+pending in the [parity register](../ios/parity-register.json).
+
 
 The training preference page reads the current server terms and checks the reviewed Portuguese bytes against the server digest. A signed owner can record a grant or request revocation. The protected journal retains a confirmed revocation across restart and uses the same operation identifier on retry. The display distinguishes a pending revocation from the server receipt. A decision revision is a whole number up to 2^53-1, and a grant stops one short of it, so the owner can always withdraw; the server refuses anything else with 400. An account erasure withdraws the consent at any stored revision. Training sample creation and upload remain disabled under the server's collection boundary. The ordinary evidence grant and its capture and retention clocks apply independently. Local vehicle photos use protected device storage and follow the vehicle and owner removal rules in [vehicle registration](../product/vehicle-registration.md).
 

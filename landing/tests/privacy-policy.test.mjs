@@ -18,7 +18,7 @@ test('privacy remains public static HTML with controller identity, actual rights
  assert.match(body,/9631-4240/);
  assert.match(body,/href="https:\/\/wa\.me\/556696314240(?:\?[^"<>]*)?"/);
  assert.match(body,/href="tel:\+556696314240"/);
- assert.match(body,/data-policy-version="2026-12-26-v1.6"/);
+ assert.match(body,/data-policy-version="2026-12-28-v1.7"/);
  assert.match(body,/id="privacidade-pauta"/);
  assert.match(body,/cookie de indicação/);
  assert.match(body,/id="anuncios-recompensados"/);
@@ -188,5 +188,19 @@ test('help reports are described with what the code keeps, for how long and who 
  ]) {
   const page = main(read(route));
   for (const fact of facts) assert.ok(page.includes(fact), `${route}: ${fact}`);
+ }
+});
+
+test('private OCR evaluation needs a new decision and an opt-in for every new capture', () => {
+ const requirements = {
+  privacidade: ['avaliação privada do OCR', 'desativada por padrão', 'cada foto nova', 'fotos anteriores', '24 horas', 'sem criar outra cópia', 'revogar', 'confirmação do servidor', 'IA de terceiros'],
+  'en/privacy': ['private OCR evaluation', 'off by default', 'each new photo', 'earlier photos', '24 hours', 'no additional copy', 'withdraw', 'server confirmation', 'third-party AI'],
+  'es/privacidad': ['evaluación privada del OCR', 'desactivada por defecto', 'cada foto nueva', 'fotos anteriores', '24 horas', 'sin crear otra copia', 'revocar', 'confirmación del servidor', 'IA de terceros'],
+ };
+ for (const [route, phrases] of Object.entries(requirements)) {
+  const body = main(read(route)).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').toLowerCase();
+  for (const text of ['1.7', 'training-terms-v2', ...phrases]) {
+   assert.ok(body.includes(text.toLowerCase()), route + ' ' + text);
+  }
  }
 });

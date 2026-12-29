@@ -22,7 +22,7 @@
     <string name="terms_revoke_body">アプリは規約画面に戻り、再度同意するまで使用できません。アカウントとサーバー上のデータは削除されません。削除にはアカウント削除を使用してください。</string>
     <string name="terms_revoke_confirm">取り消す</string>
     <string name="terms_revoke_failed">記録を削除できませんでした。もう一度お試しください。</string>
-    <string name="privacy_accept_record">同意して設定を記録</string>
+    <string name="privacy_accept_record">許可を記録</string>
     <string name="privacy_recorded_details">規約 %1$s · サーバーが %2$s に記録</string>
-    <string name="privacy_modal_hint">下のチェックを入れて同意をタップすると記録されます。同意せずに閉じると何も記録されません。</string>
+    <string name="privacy_modal_hint">許可するには、チェックを入れて「許可を記録」をタップしてください。許可せずに文書を閉じることもできます。</string>
 </resources>

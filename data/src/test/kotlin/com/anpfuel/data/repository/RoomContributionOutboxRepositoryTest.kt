@@ -246,6 +246,24 @@ class RoomContributionOutboxRepositoryTest {
         assertEquals(setOf("row-1", "row-2"), dao.rows.keys)
     }
 
+    @Test
+    fun frozenReplayNeverUpgradesAnUnselectedPhotoAndKeepsTheOriginalContribution() = runTest {
+        val dao = FakeDao()
+        val repo = RoomContributionOutboxRepository(dao)
+        val photo = """{"photo_capture":{"capture_id":"test","expires_at_millis":1000},"amount_milli_brl":5200}"""
+        val selected = photo.replace(
+            "\"expires_at_millis\":1000",
+            "\"expires_at_millis\":1000,\"ocr_evaluation_consent_revision\":10",
+        )
+        val unselectedFirst = PendingContribution(draft("photo-one"), photo)
+        val selectedFirst = PendingContribution(draft("photo-two"), selected)
+        val receipts = repo.enqueueReview(listOf(unselectedFirst, selectedFirst))
+        val replay = repo.enqueueReview(listOf(unselectedFirst.copy(payloadJson = selected), selectedFirst.copy(payloadJson = photo)))
+        assertEquals(receipts, replay)
+        assertEquals(photo, dao.rows.getValue("photo-one").payload)
+        assertEquals(selected, dao.rows.getValue("photo-two").payload)
+    }
+
     // SEC04-D: owner purge deletes exactly the scoped rows and keeps
     // unscoped/unparseable rows (fail-closed) plus other owners.
     @Test

@@ -22,7 +22,7 @@
     <string name="terms_revoke_body">应用将返回条款页面,只有重新接受后才能使用。您的账户和服务器上的数据不会被删除;如需删除,请使用账户删除。</string>
     <string name="terms_revoke_confirm">撤销</string>
     <string name="terms_revoke_failed">无法删除记录。请重试。</string>
-    <string name="privacy_accept_record">接受并记录偏好</string>
+    <string name="privacy_accept_record">记录授权</string>
     <string name="privacy_recorded_details">条款 %1$s · 服务器于 %2$s 记录了决定</string>
-    <string name="privacy_modal_hint">勾选下方复选框并点按接受即可记录。不接受而关闭不会记录任何内容。</string>
+    <string name="privacy_modal_hint">如要授权，请勾选复选框并点按“记录授权”。您也可以关闭文档而不授权。</string>
 </resources>

@@ -31,10 +31,13 @@ class TrainingConsentUseCaseTest {
         var revision = 0L
         var failure: TrainingConsentException? = null
         var grantPause: CompletableDeferred<Unit>? = null
+        var statusPause: CompletableDeferred<Unit>? = null
+        var response: TrainingConsentStatus? = null
         var conflicts = 0
         override suspend fun consentStatus(scope: ContributionScope): TrainingConsentStatus {
             reads++
-            return TrainingConsentStatus(false, null, null, null, revision, false)
+            statusPause?.await()
+            return response ?: TrainingConsentStatus(false, null, null, null, revision, false)
         }
         override suspend fun grantConsent(scope: ContributionScope, termsVersion: String, termsDigest: String, revision: Long, commandId: String): TrainingConsentReceipt {
             grants += Sent(scope, revision, commandId)
@@ -71,6 +74,57 @@ class TrainingConsentUseCaseTest {
         assertEquals(TrainingConsentOutcome.Guest, use.revoke(null))
         assertEquals(0, f.gateway.reads); assertTrue(f.local.values.isEmpty())
     }
+    @Test fun `offline withdrawal supersedes an in-flight owner status`() = runTest {
+        val fixture = Fixture()
+        val useCase = fixture.useCase()
+        val pause = CompletableDeferred<Unit>()
+        fixture.gateway.statusPause = pause
+        fixture.gateway.response = TrainingConsentStatus(
+            true, "GRANTED", "training-terms-v2", "digest", 1, false, "2026-12-28T20:00:00Z",
+        )
+        var outcome: TrainingConsentOutcome? = null
+        val request = launch { outcome = useCase.status(fixture.caller) }
+        testScheduler.runCurrent()
+        assertEquals(1, fixture.gateway.reads)
+        fixture.connected.value = false
+        assertEquals(TrainingConsentOutcome.RevocationPending, useCase.revoke(fixture.caller))
+        pause.complete(Unit)
+        request.join()
+        assertEquals(TrainingConsentOutcome.RevocationPending, outcome)
+    }
+
+    @Test
+    fun bindingChangeDisablesThePreviousRevisionBeforeAnotherPhotoCanBeQueued() = runTest {
+        val fixture = Fixture()
+        val useCase = fixture.useCase()
+        fixture.local.values[owner] = TrainingConsentLocalState(revisionFloor = 12, granted = true)
+        assertTrue(useCase.canQueuePhotoEvaluation(owner, 12))
+        fixture.gateway.response = TrainingConsentStatus(
+            false, "GRANTED", "training-terms-v2", "digest", 12, true, purpose = TrainingConsentPurpose.OCR_EVALUATION,
+        )
+        val result = useCase.status(fixture.caller) as TrainingConsentOutcome.Status
+        assertTrue(result.status.needsRegrant)
+        assertEquals(12L, fixture.local.load(owner).revisionFloor)
+        assertFalse(fixture.local.load(owner).granted)
+        assertFalse(useCase.canQueuePhotoEvaluation(owner, 12))
+    }
+
+    @Test
+    fun queuedEvaluationChecksCurrentAccountConnectivityAndDurableWithdrawal() = runTest {
+        val fixture = Fixture()
+        val useCase = fixture.useCase()
+        assertTrue(useCase.canQueuePhotoEvaluation(owner, 1))
+        fixture.scope = owner.copy(ownerScope = "account:account-2:key")
+        assertFalse(useCase.canQueuePhotoEvaluation(owner, 1))
+        fixture.scope = owner
+        fixture.connected.value = false
+        assertFalse(useCase.canQueuePhotoEvaluation(owner, 1))
+        assertEquals(TrainingConsentOutcome.RevocationPending, useCase.revoke(fixture.caller))
+        fixture.connected.value = true
+        assertFalse(useCase.canQueuePhotoEvaluation(owner, 1))
+        assertEquals(0, fixture.gateway.reads)
+    }
+
     @Test fun `grant records server seeded revision and enables toggle`() = runTest {
         val f=Fixture();f.gateway.revision=100
         assertTrue(f.useCase().grant(f.caller,"v1","hash") is TrainingConsentOutcome.Granted)

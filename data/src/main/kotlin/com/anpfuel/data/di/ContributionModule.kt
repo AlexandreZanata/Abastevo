@@ -2,6 +2,7 @@ package com.anpfuel.data.di
 
 import com.anpfuel.application.portable.PhotoCache
 import com.anpfuel.application.port.ContributionScopeProvider
+import com.anpfuel.application.port.TrainingConsentLocalStore
 import com.anpfuel.domain.model.ContributionScope
 import com.anpfuel.data.remote.PhotoProofTransport
 import com.anpfuel.data.remote.ApiEnvironment
@@ -40,11 +41,13 @@ object ContributionModule {
         photoCache: PhotoCache,
         proof: PhotoProofTransport,
         sessions: PhotoUploadSessionDao,
+        trainingConsent: TrainingConsentLocalStore,
     ): ContributionUploadHttpClient = ContributionUploadHttpClient(
         client = OkHttpClientFactory.create(maxRetries = 0),
         proof = proof,
         sessions = sessions,
         photoCache = photoCache,
         origin = environment.origin,
+        trainingConsent = trainingConsent,
     )
 }

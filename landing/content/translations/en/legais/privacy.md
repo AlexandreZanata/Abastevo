@@ -3,15 +3,15 @@ title: "Abastevo Privacy Policy"
 description: "Learn what Abastevo processes on the site and in the app, how permissions and retention work, and how to request access, correction or deletion in private."
 slug: privacy
 datePublished: 2026-11-22
-dateModified: 2026-12-26
+dateModified: 2026-12-28
 translationOf: /privacidade/
-sourceRevision: 2026-12-26
+sourceRevision: 2026-12-28
 translationStatus: reviewed
 reviewedBy: AI review (Claude)
-reviewedAt: 2026-12-26
+reviewedAt: 2026-12-28
 ---
 
-**Version 1.6 · Updated December 26, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
+**Version 1.7 · Updated December 28, 2026 · Android app:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
 
 This policy explains what data the site and app use, what stays on your device, when information is sent to the service, and how to exercise your rights.
 
@@ -81,6 +81,12 @@ Temporary capture copies on the device have their own validity. A powered-off de
 **Repeated photo.** To recognize the same photo sent again, we keep a numeric digest of the image for up to 90 days. The record of the submission also keeps a code calculated from the file (hash), for 12 months from the first time it was sent, even after the account is deleted. Neither can show the photo.
 
 **Google ML Kit.** Android text recognition runs on your device. According to Google's documentation, the SDK does not send the image or recognized text to Google for this processing. It may still connect to Google to download or update models and send technical data, such as device, system and app characteristics, installation or device identifiers, usage events, errors, configuration and performance. This differs from the photo you choose to attach to an Abastevo contribution. See the [ML Kit terms and privacy information](https://developers.google.com/ml-kit/terms) and [Google Privacy Policy](https://policies.google.com/privacy?hl=pt-BR).
+
+**Private OCR evaluation.** This option is off by default on Android. To help check whether the app reads fuels and prices correctly, read and accept the separate terms (`training-terms-v2`) in settings and select each new photo when submitting it. Only photos taken through the app’s camera flow after consent on an active account qualify. Earlier photos, previous permissions and acceptance of this policy do not count. Declining or withdrawing leaves your account, price lookups and contributions available.
+
+Abastevo records the choice, terms version and digest, time and consent revision linked to the owner. The signed submission links the selected photo to that revision. When available, evaluation uses the verified image with metadata removed, with restricted access within Abastevo. We keep no additional copy for evaluation. The original 24 hours remain unchanged. This permission excludes publication, sale, advertising, training and transfers to third-party AI services.
+
+You can withdraw in settings. Selection stops on this device immediately. If offline, withdrawal remains pending until server confirmation, which prevents further evaluations under that permission. Account deletion also blocks selection. New consent applies only to future photos. Ordinary evidence retention stays the same.
 
 **Abastevo model-training collection remains disabled.** Recording an optional preference and the terms version does not enable collection or select your photos. A new purpose requires an explanation of the data, processors and retention periods, plus fresh specific consent where required. We do not send contributions to a third-party AI for a new purpose based on a general authorization in this policy.
 

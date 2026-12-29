@@ -203,4 +203,22 @@ class GetOwnedContributionsUseCaseTest {
         assertEquals("mine", useCase.page(offset = first.nextOffset!!).items.single().commandId)
     }
 
+    @Test
+    fun findsTheRestoredBatchByExactIdsAndDropsItIfTheOwnerChanges() = runTest {
+        val scope = ContributionScope("account:synthetic:key", "https://example.invalid")
+        val foreign = scope.copy(origin = "https://another.invalid")
+        val outbox = FakeOutbox(listOf(
+            owned("older", OwnedContributionPhase.IN_FLIGHT).copy(scope = scope),
+            owned("same-account-other-origin", OwnedContributionPhase.QUEUED).copy(scope = foreign),
+        ) + List(101) { owned("later-$it", OwnedContributionPhase.QUEUED).copy(scope = scope) })
+        val requested = listOf("unsubmitted", "older", "same-account-other-origin")
+        val current = GetOwnedContributionsUseCase(outbox) { scope }
+        assertEquals(listOf("older"), current.byCommands(requested, scope).map { it.commandId })
+        var calls = 0
+        val switched = GetOwnedContributionsUseCase(outbox) { if (calls++ == 0) scope else foreign }
+        assertThrows(DomainException::class.java) {
+            kotlinx.coroutines.runBlocking { switched.byCommands(requested, scope) }
+        }
+    }
+
 }

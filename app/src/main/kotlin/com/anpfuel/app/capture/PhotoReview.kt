@@ -545,6 +545,7 @@ internal fun ReviewSubmitBar(
     submit: CaptureOcrViewModel.SubmitState?,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    retryReviewRecovery: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(modifier.fillMaxWidth(), color = colors.background) {
@@ -569,10 +570,15 @@ internal fun ReviewSubmitBar(
                 }
                 Button(
                     onClick = onSubmit,
-                    enabled = photoAttached && filled > 0 && editable && (!conditional || defaultPriceConfirmed),
+                    enabled = retryReviewRecovery ||
+                        (photoAttached && filled > 0 && editable && (!conditional || defaultPriceConfirmed)),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("send-prices"),
                 ) {
-                    Text(if (filled == 1) stringResource(R.string.capture_single_price) else stringResource(R.string.capture_send_prices, filled))
+                    Text(when {
+                        retryReviewRecovery -> stringResource(R.string.action_retry)
+                        filled == 1 -> stringResource(R.string.capture_single_price)
+                        else -> stringResource(R.string.capture_send_prices, filled)
+                    })
                 }
             }
         }

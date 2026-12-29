@@ -26,10 +26,16 @@ import com.anpfuel.application.usecase.contribution.EnqueueContributionOutcome
 import com.anpfuel.application.usecase.contribution.EnqueueContributionUseCase
 import com.anpfuel.application.usecase.contribution.EnqueueReviewOutcome
 import com.anpfuel.application.usecase.contribution.GetOwnedContributionsUseCase
+import com.anpfuel.application.usecase.contribution.OwnedContributionStatus
+import com.anpfuel.domain.model.ContributionScope
 import com.anpfuel.domain.model.PhotoContributionContext
 import com.anpfuel.application.usecase.directory.GetNearbyServerStationsUseCase
 import com.anpfuel.application.usecase.directory.NearbyServerStationsOutcome
 import com.anpfuel.application.usecase.location.FollowDeviceCityUseCase
+import com.anpfuel.application.usecase.privacy.TrainingConsentCaller
+import com.anpfuel.application.usecase.privacy.TrainingConsentOutcome
+import com.anpfuel.application.usecase.privacy.TrainingConsentUseCase
+import com.anpfuel.data.local.preferences.TrainingTermsSource
 import com.anpfuel.data.mapper.WireFuelMapper
 import com.anpfuel.data.remote.PhotoCaptureHttpClient
 import com.anpfuel.domain.contribution.ContributionTarget
@@ -120,7 +126,66 @@ class CaptureOcrViewModel @Inject constructor(
     private val ownedContributions: GetOwnedContributionsUseCase,
     private val followDeviceCity: FollowDeviceCityUseCase? = null,
     private val cityFollowGate: DeviceCityFollowGate? = null,
+    private val trainingConsent: TrainingConsentUseCase? = null,
+    private val trainingTerms: TrainingTermsSource? = null,
 ) : ViewModel() {
+
+    internal data class PhotoEvaluation(
+        val photoId: String,
+        val captureId: String,
+        val revision: Long,
+        val selected: Boolean = false,
+    )
+
+    private var evaluationGeneration = 0L
+    private val _photoEvaluation = MutableStateFlow<PhotoEvaluation?>(null)
+    internal val photoEvaluation = _photoEvaluation.asStateFlow()
+
+    internal suspend fun loadPhotoEvaluation() {
+        clearPhotoEvaluation()
+        if (submitting || restoredReview != null || submittedIds.isNotEmpty()) return
+        val request = evaluationGeneration
+        val consent = trainingConsent ?: return
+        val terms = trainingTerms ?: return
+        val permission = receipt ?: return
+        val photo = _photoId.value ?: return
+        val ticket = generation
+        val capturedAt = originalCapturedAtMillis
+        val owner = permission.ownerScope
+        val accountId = owner.removePrefix("account:").substringBeforeLast(':', "")
+        if (!owner.startsWith("account:") || accountId.isBlank() || permission.developmentPreview ||
+            captureClock() >= permission.expiresAtMillis || !captureGate.isCurrent(permission)) return
+        val scope = runCatching { ContributionScope(owner, permission.origin) }.getOrNull() ?: return
+        val revision = withContext(Dispatchers.IO) {
+            val document = runCatching { terms.read() }.getOrNull() ?: return@withContext null
+            val status = (consent.status(TrainingConsentCaller(accountId, scope)) as? TrainingConsentOutcome.Status)
+                ?.takeUnless { it.pendingRevocation }?.status
+            status?.photoEvaluationRevision(document, permission.issuedAtMillis, capturedAt)
+        } ?: return
+        // A late reply cannot authorize a replaced photo, another owner, or a submitted review.
+        if (!submitting && request == evaluationGeneration && ticket == generation && receipt === permission && _photoId.value == photo &&
+            originalCapturedAtMillis == capturedAt && captureClock() < permission.expiresAtMillis &&
+            captureGate.isCurrent(permission)) {
+            _photoEvaluation.value = PhotoEvaluation(photo, permission.captureId, revision)
+        }
+    }
+
+    internal fun setPhotoEvaluation(selected: Boolean) {
+        val choice = _photoEvaluation.value ?: return
+        val permission = receipt ?: return
+        if (submitting || submittedIds.isNotEmpty() || _processing.value || pendingReceipt != null || choice.photoId != _photoId.value ||
+            choice.captureId != permission.captureId) return
+        if (!captureGate.isCurrent(permission)) {
+            clearPhotoEvaluation()
+            return
+        }
+        _photoEvaluation.value = choice.copy(selected = selected)
+    }
+
+    private fun clearPhotoEvaluation() {
+        evaluationGeneration++
+        _photoEvaluation.value = null
+    }
 
     private val _stationCity = MutableStateFlow<com.anpfuel.domain.community.FeedCity?>(null)
     val stationCity = _stationCity.asStateFlow()
@@ -688,7 +753,7 @@ class CaptureOcrViewModel @Inject constructor(
 
     /** No camera callback is delivered on a refused receipt or changed owner/target; GPS is optional. */
     fun authorizeCamera(onAuthorized: () -> Unit) {
-        if (submitting || _processing.value || pendingUri() != null || cameraPhase.value != CameraPhase.IDLE ||
+        if (submitting || _restoringReview.value || _processing.value || pendingUri() != null || cameraPhase.value != CameraPhase.IDLE ||
             _submit.value is SubmitState.Queued || _submit.value is SubmitState.Partial || _submit.value is SubmitState.Sent) return
         if (_gateBusy.value || !flagProvider.isEnabled() || _targetInvalid.value) return
         val station = _target.value?.stationId ?: _pickedStationId.value
@@ -731,6 +796,8 @@ class CaptureOcrViewModel @Inject constructor(
     }
 
     fun acceptCameraPhoto(bytes: ByteArray, mime: String, uri: String, writtenAt: Long? = null): Boolean {
+        if (_restoringReview.value || _submit.value is SubmitState.Queued ||
+            _submit.value is SubmitState.Sent || _submit.value is SubmitState.Partial) return false
         val permission = pendingReceipt ?: return false
         // Keep the previous review intact if Android revoked camera access during a retake.
         if (!flagProvider.isEnabled() || !permissionHandler.hasCameraPermission()) {
@@ -752,6 +819,8 @@ class CaptureOcrViewModel @Inject constructor(
         savedState.remove<Int>("queuedCount")
         submittedIds = emptyList()
         savedState.remove<ArrayList<String>>("submittedIds")
+        restoredReview = null
+        _restoringReview.value = false
         receipt = permission
         savedState["receipt"] = savedState.get<ArrayList<String>>("pendingReceipt")
         pendingReceipt = null
@@ -787,12 +856,13 @@ class CaptureOcrViewModel @Inject constructor(
 
     /** A new station requires a new receipt and a new photo. Never retarget a draft. */
     fun discardReviewForStationChange(): Boolean {
-        if (_reviewUri.value == null || submitting || _processing.value || _gateBusy.value ||
+        if (_reviewUri.value == null || submitting || _restoringReview.value || _processing.value || _gateBusy.value ||
             _submit.value is SubmitState.Queued || _submit.value is SubmitState.Sent ||
             _submit.value is SubmitState.Partial || pendingReceipt != null) return false
         generation++
         receipt = null
         savedState.remove<ArrayList<String>>("receipt")
+        clearPhotoEvaluation()
         val old = _photoId.value
         _photoId.value = null
         savedState.remove<String>("photoId")
@@ -981,7 +1051,7 @@ class CaptureOcrViewModel @Inject constructor(
     }
 
     private fun processPhoto(mime: String, original: Boolean = true, load: suspend () -> ByteArray?) {
-        if (_gateBusy.value || pendingReceipt != null || pendingUri() != null) return
+        if (_restoringReview.value || _gateBusy.value || pendingReceipt != null || pendingUri() != null) return
         if (submitting || _submit.value is SubmitState.Queued || _submit.value is SubmitState.Sent ||
             _submit.value is SubmitState.Partial) return
         recognition?.cancel()
@@ -991,6 +1061,7 @@ class CaptureOcrViewModel @Inject constructor(
         clearAutomaticPrices()
         // A new crop or shot must never be queued with a previous attachment, even if
         // the device recreates the draft or decoding throws before a replacement exists.
+        clearPhotoEvaluation()
         val previousPhoto = _photoId.value
         _photoId.value = null
         savedState.remove<String>("photoId")
@@ -1066,7 +1137,12 @@ class CaptureOcrViewModel @Inject constructor(
         if (previewPhoto || receipt?.developmentPreview == true) {
             _submit.value = SubmitState.Failed("photo.development-disabled"); return
         }
-        if (submitting || _gateBusy.value || pendingReceipt != null || pendingUri() != null ||
+        if (submitting) return
+        if (restoredReview != null) {
+            recoverSavedReview()
+            return
+        }
+        if (_gateBusy.value || pendingReceipt != null || pendingUri() != null ||
             _submit.value is SubmitState.Queued || _submit.value is SubmitState.Sent ||
             _submit.value is SubmitState.Partial || _processing.value ||
             (_conditional.value && !_defaultPriceConfirmed.value)) return
@@ -1097,33 +1173,37 @@ class CaptureOcrViewModel @Inject constructor(
             _submit.value = SubmitState.Failed("photo.review-unavailable")
             return
         }
-        val context = PhotoContributionContext(permission.captureId, permission.expiresAtMillis, permission.ownerScope, permission.origin)
-        val requests = selected.map { (confirmed, target, product) ->
-            EnqueueContributionUseCase.Request(
-                clientSubmissionId = "${permission.captureId}:${WireFuelMapper.toWire(product)}",
-                stationId = target.stationId, fuelProduct = confirmed.product,
-                amountMilliBrl = confirmed.candidate.priceMilli, conditionKind = confirmed.conditionKind,
-                capturedAtMillis = originalCapturedAtMillis, photoId = photo, photoContext = context,
-                unit = when (product) { FuelProduct.CNG -> "M3"; FuelProduct.LPG_P13 -> "KG_13"; else -> "L" },
-            )
-        }
+        val capturedAt = originalCapturedAtMillis
+        val evaluationRevision = _photoEvaluation.value?.takeIf {
+            it.captureId == permission.captureId && it.photoId == photo && it.selected
+        }?.revision
         submitting = true
         _submit.value = SubmitState.Submitting
         viewModelScope.launch {
             try {
-                _submit.value = when (val result = enqueue.invokeReview(requests)) {
-                    EnqueueReviewOutcome.Disabled -> SubmitState.Disabled
+                val scope = ContributionScope(permission.ownerScope, permission.origin)
+                val currentRevision = evaluationRevision?.takeIf { revision ->
+                    withContext(Dispatchers.IO) { trainingConsent?.canQueuePhotoEvaluation(scope, revision) == true }
+                }
+                val context = PhotoContributionContext(
+                    permission.captureId, permission.expiresAtMillis, permission.ownerScope, permission.origin, currentRevision,
+                )
+                val requests = selected.map { (confirmed, target, product) ->
+                    EnqueueContributionUseCase.Request(
+                        clientSubmissionId = reviewCommandId(permission.captureId, product),
+                        stationId = target.stationId, fuelProduct = confirmed.product,
+                        amountMilliBrl = confirmed.candidate.priceMilli, conditionKind = confirmed.conditionKind,
+                        capturedAtMillis = capturedAt, photoId = photo, photoContext = context,
+                        unit = when (product) { FuelProduct.CNG -> "M3"; FuelProduct.LPG_P13 -> "KG_13"; else -> "L" },
+                    )
+                }
+                when (val result = enqueue.invokeReview(requests)) {
+                    EnqueueReviewOutcome.Disabled -> _submit.value = SubmitState.Disabled
                     is EnqueueReviewOutcome.Queued -> {
-                        queuedPhotoIds += photo
-                        savedState["queuedPhotoIds"] = ArrayList(queuedPhotoIds)
-                        savedState["queuedCount"] = result.commands.size
-                        submittedIds = result.commands.map { it.commandId }
-                        savedState["submittedIds"] = ArrayList(submittedIds)
-                        SubmitState.Queued(result.historical, result.commands.size)
+                        rememberConfirmedReview(photo, result.commands.map { it.commandId }, result.historical)
+                        watchSubmitted(submittedIds)
                     }
                 }
-                // Only after the state says "queued": on the main thread the watcher runs at once and would give up.
-                if (_submit.value is SubmitState.Queued) watchSubmitted(submittedIds)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { _submit.value = SubmitState.Failed("photo.review-unavailable") }
             finally { submitting = false }
@@ -1179,10 +1259,71 @@ class CaptureOcrViewModel @Inject constructor(
         savedState.get<ArrayList<String>>("submittedIds")?.toList() ?: emptyList()
         private set
     private var statusPoller: kotlinx.coroutines.Job? = null
+    private var restoredReview = receipt?.takeIf { _reviewUri.value != null && _photoId.value != null }
+    private val _restoringReview = MutableStateFlow(false)
+    internal val restoringReview = _restoringReview.asStateFlow()
 
     init {
         if (_submit.value is SubmitState.Queued && submittedIds.isNotEmpty() && _reviewUri.value != null) {
+            restoredReview = null
             watchSubmitted(submittedIds)
+        } else {
+            recoverSavedReview()
+        }
+    }
+
+    private fun reviewCommandId(captureId: String, product: FuelProduct): String =
+        "$captureId:${WireFuelMapper.toWire(product)}"
+
+    private fun rememberConfirmedReview(photo: String, ids: List<String>, historical: Boolean = false) {
+        clearPhotoEvaluation()
+        queuedPhotoIds += photo
+        savedState["queuedPhotoIds"] = ArrayList(queuedPhotoIds)
+        submittedIds = ids
+        savedState["submittedIds"] = ArrayList(ids)
+        savedState["queuedCount"] = ids.size
+        _submit.value = SubmitState.Queued(historical, ids.size)
+    }
+
+    /** Room may have committed while the last SavedState snapshot still held an editable draft. */
+    private fun recoverSavedReview() {
+        val original = restoredReview ?: return
+        val photo = _photoId.value ?: return
+        if (receipt !== original || _reviewUri.value == null) {
+            restoredReview = null
+            _restoringReview.value = false
+            return
+        }
+        submitting = true
+        _restoringReview.value = true
+        _submit.value = null
+        viewModelScope.launch {
+            try {
+                val scope = ContributionScope(original.ownerScope, original.origin)
+                val ids = FuelProduct.entries.map { reviewCommandId(original.captureId, it) }
+                val recovered = ownedContributions.byCommands(ids, scope)
+                if (receipt !== original || _photoId.value != photo || _reviewUri.value == null) {
+                    restoredReview = null
+                    return@launch
+                }
+                if (!captureGate.isCurrent(original)) {
+                    _submit.value = SubmitState.Failed("photo.review-unavailable")
+                    return@launch
+                }
+                restoredReview = null
+                if (recovered.isNotEmpty()) {
+                    val confirmedIds = recovered.map { it.commandId }
+                    rememberConfirmedReview(photo, confirmedIds)
+                    if (!showSubmittedStatus(confirmedIds, recovered)) watchSubmitted(confirmedIds)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _submit.value = SubmitState.Failed("photo.review-unavailable")
+            } finally {
+                submitting = false
+                _restoringReview.value = restoredReview != null
+            }
         }
     }
 
@@ -1194,18 +1335,26 @@ class CaptureOcrViewModel @Inject constructor(
         if (ids.isEmpty()) return
         statusPoller?.cancel()
         val uri = _reviewUri.value
+        val scope = receipt?.let { runCatching { ContributionScope(it.ownerScope, it.origin) }.getOrNull() }
         statusPoller = viewModelScope.launch {
             repeat(300) {
                 if (_submit.value !is SubmitState.Queued || _reviewUri.value != uri) return@launch
-                if (refreshSubmitted(ids)) return@launch
+                val statuses = try {
+                    ownedContributions.byCommands(ids, scope)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                if (_submit.value !is SubmitState.Queued || _reviewUri.value != uri) return@launch
+                if (showSubmittedStatus(ids, statuses)) return@launch
                 kotlinx.coroutines.delay(2_000)
             }
         }
     }
 
     /** Returns true once a terminal feedback state was published. */
-    private suspend fun refreshSubmitted(ids: List<String>): Boolean {
-        val statuses = runCatching { ownedContributions.invoke() }.getOrNull() ?: return false
+    private fun showSubmittedStatus(ids: List<String>, statuses: List<OwnedContributionStatus>): Boolean {
         val mine = statuses.filter { it.commandId in ids }
         if (mine.size < ids.size) return false
         val received = mine.count { it.state == com.anpfuel.domain.contribution.ContributionState.Accepted ||
@@ -1227,7 +1376,15 @@ class CaptureOcrViewModel @Inject constructor(
     }
 
     fun bindTarget(stationId: String?, fuelProductWire: String?) {
-        if ((_target.value?.stationId ?: pendingReceipt?.stationId ?: receipt?.stationId) != stationId) { generation++; pendingReceipt = null; receipt = null; _gateBusy.value = false }
+        if ((_target.value?.stationId ?: pendingReceipt?.stationId ?: receipt?.stationId) != stationId) {
+            generation++
+            pendingReceipt = null
+            receipt = null
+            _gateBusy.value = false
+            restoredReview = null
+            _restoringReview.value = false
+            clearPhotoEvaluation()
+        }
         if (stationId == null) {
             _target.value = null
             _targetInvalid.value = false

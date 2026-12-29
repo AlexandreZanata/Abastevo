@@ -1302,38 +1302,35 @@ public struct TrainingConsentRecord: Codable, Equatable, Sendable {
 
 /// RVA08 owner-scoped training consent contract matching `training-consent-pt-BR.txt` byte-for-byte.
 public enum TrainingTermsContract {
-    public static let version = "training-terms-v1"
-    public static let digestSha256 = "4a9763192620d267311f49fd43c9f4502144fa3bf78edc04b4112982e87bf8ce"
+    public static let version = "training-terms-v2"
+    public static let digestSha256 = "4ecc34fb9228f6c186c15e7f0e97d43b4042c4b223912071db1198af4fa5996d"
 
     public static let fullTextPtBr = """
-ABASTEVO — CONSENTIMENTO OPCIONAL PARA MELHORAR O RECONHECIMENTO DE PREÇOS
-Versão: training-terms-v1 | Idioma: português do Brasil | 12 de outubro de 2026
+ABASTEVO — CONSENTIMENTO OPCIONAL PARA AVALIAÇÃO PRIVADA DO OCR
+Versão: training-terms-v2 | Idioma: português do Brasil
 
 1. Responsável
-O Abastevo é operado por ZAFLAS INOVA SIMPLES (I.S.), CNPJ 67.852.667/0001-93, com endereço na Rua Florenca, 922, Mont Serrat, Sorriso/MT, CEP 78891-109. Solicitações de privacidade podem ser encaminhadas por correspondência a esse endereço, aos cuidados de “Privacidade — Abastevo”. Ao solicitar atendimento, informe somente os dados necessários para localizar sua conta; nunca envie senha, chave privada ou códigos de acesso.
+O Abastevo é operado por ZAFLAS INOVA SIMPLES (I.S.), CNPJ 67.852.667/0001-93, com endereço na Rua Florenca, 922, Mont Serrat, Sorriso/MT, CEP 78891-109. Você pode escrever para esse endereço aos cuidados de “Privacidade — Abastevo”. Informe somente os dados necessários para localizar sua conta. Guarde sua senha, chave privada e códigos de acesso.
 
-2. Sua escolha é livre
-Esta autorização é opcional e começa desativada. Não é necessária para criar uma conta gratuita, consultar preços ou participar da comunidade. Abrir ou percorrer este documento não significa consentir. Para registrar uma autorização, é preciso marcar a caixa específica e confirmar o envio, com a conta identificada. Você pode recusar ou revogar sem prejuízo dessas funcionalidades.
+2. Sua escolha
+Esta autorização começa desativada. Criar uma conta gratuita, consultar preços e contribuir com a comunidade continuam disponíveis se você recusar ou revogar. Ler o documento não registra consentimento. Para autorizar, confirme sua escolha nas configurações e selecione separadamente cada foto no envio. A seleção de uma foto começa desmarcada.
 
-3. Finalidade específica e situação atual
-A finalidade proposta é melhorar o reconhecimento automático de preços e nomes de combustíveis em fotografias de placas de postos, por meio de avaliação e treinamento de modelos de reconhecimento. A coleta de imagens para treinamento está DESATIVADA nesta versão. Registrar uma preferência não ativa a coleta nem autoriza reutilizar automaticamente fotografias anteriores. A ativação dependerá da validação do tratamento das imagens e da publicação de uma nova versão destes termos, que exigirá nova autorização explícita. Não se declara aqui que essa validação ou a exclusão de todas as cópias operacionais em até 24 horas já foi comprovada em produção.
+3. Finalidade e limites
+Quando disponível, a avaliação privada confere se o reconhecimento automático de texto (OCR) acerta os nomes dos combustíveis e preços na placa do posto. A avaliação ocorre no ambiente privado do Abastevo, com acesso restrito. O sistema só pode selecionar a versão verificada da foto, com metadados removidos, dentro do prazo original de retenção da contribuição. A autorização não cria uma cópia que fique guardada para a avaliação nem estende o prazo da foto. Ela não autoriza treinar modelos, criar ou publicar conjuntos de imagens, enviar fotos a serviços externos, vender imagens ou usá-las para publicidade.
 
-4. Limites do uso proposto
-A autorização para treinamento é separada do processamento necessário para receber e verificar uma contribuição de preço. O uso para treinamento deverá se limitar a uma cópia privada, minimizada e sem identificação direta do colaborador, com remoção de metadados de localização e revisão de conteúdo identificável. Cada imagem dependerá também de uma seleção específica; o consentimento geral, sozinho, não seleciona uma fotografia. Nesta versão, essa seleção e a coleta permanecem bloqueadas. Imagens não serão publicadas como conjunto de treinamento, vendidas ou utilizadas para publicidade por esta autorização. Qualquer finalidade adicional exige informação e fundamento próprios.
+4. Quais fotos podem ser selecionadas
+Somente fotos novas, feitas pelo fluxo de câmera do app após a autorização desta versão, podem ser selecionadas. Cada foto precisa da sua escolha no envio com a mesma autorização vigente. Fotos anteriores, contribuições já enviadas e autorizações de versões antigas ficam fora da avaliação. Se o prazo da foto acabar antes da avaliação, ela deixa de poder ser usada. Evite fotografar pessoas, documentos e outros dados desnecessários.
 
 5. Registro da decisão
-Ao confirmar uma decisão, o serviço registra seu vínculo de proprietário, a finalidade, a versão e o resumo criptográfico deste texto, o resultado, uma revisão de ordenação e a data do servidor. Esses registros permitem verificar a decisão e impedir que uma autorização antiga substitua uma revogação mais recente. A preferência e uma solicitação pendente são armazenadas no dispositivo separadamente por conta, chave e servidor. A conta de outra pessoa não pode herdar nem enviar sua decisão.
+O serviço registra o vínculo de proprietário, a finalidade, a versão e o resumo criptográfico deste texto, a escolha, a data do servidor e a revisão que identifica a autorização. Quando você seleciona uma foto, o envio assinado indica qual revisão você autorizou. Esses controles permitem verificar a decisão e impedir que uma autorização antiga substitua uma revogação mais recente.
 
 6. Revogação e exclusão
-Você pode desativar a preferência nas configurações, sem aceitar estes termos novamente. A desativação é gravada localmente antes de tentar a comunicação com o serviço. Sem conexão, o app informa que a solicitação está pendente; o recebimento pelo servidor será confirmado somente após resposta válida. Quando recebida, a revogação bloqueia novas seleções e inicia a exclusão dos materiais de treinamento vinculados. O recibo de solicitação não comprova a conclusão da exclusão física. A revogação não desfaz operações anteriores que tenham fundamento válido nem, sozinha, apaga os preços publicados na comunidade. Para excluir a conta ou solicitar outros direitos, use os controles correspondentes ou o canal de privacidade indicado na seção 1.
+Você pode revogar nas configurações sem aceitar outro documento. O app desativa a seleção neste dispositivo antes de comunicar o serviço. Sem conexão, a solicitação fica pendente até o servidor confirmar o recebimento. A revogação confirmada pelo servidor impede novas avaliações com aquela autorização. A exclusão da conta também impede a seleção das fotos vinculadas. Uma nova autorização vale apenas para fotos futuras. Essas escolhas são independentes da publicação de preços e da retenção normal da contribuição.
 
-7. Direitos e transparência
-Você pode solicitar confirmação do tratamento, acesso, correção, informações sobre compartilhamento e critérios de conservação, revogação e eliminação quando aplicável, observadas as obrigações legais e a verificação proporcional de identidade. O atendimento não depende de consentir com treinamento. Nenhum prazo de conservação de imagens de treinamento começa nesta versão, pois sua coleta está desativada. Antes de eventual ativação, serão informados os operadores, condições de conservação, medidas de minimização e eventuais transferências internacionais pertinentes, com nova decisão explícita.
+7. Direitos e alterações
+Use os controles da conta ou o canal da seção 1 para exercer seus direitos, incluindo acesso, correção, informação sobre o tratamento, revogação e eliminação quando aplicável. O atendimento independe da autorização. Uma mudança na finalidade ou nos termos exige uma nova decisão explícita. Na ausência de autorização vigente e verificável, o sistema não pode selecionar a foto para avaliação.
 
-8. Segurança e alterações
-Os controles buscam restringir acesso e evitar reutilização indevida, sem promessa de risco zero. Não fotografe pessoas, documentos ou outros dados pessoais desnecessários. Uma alteração na finalidade ou no texto invalida a autorização anterior para a nova versão. Falha de conexão, documento divergente ou ausência de decisão válida mantém o uso para treinamento bloqueado.
-
-Declaração opcional: “Li este documento e autorizo, de forma livre e específica, o registro da minha preferência para a finalidade descrita, ciente de que a coleta está desativada e de que sua futura ativação exigirá novos termos e nova autorização.”
+Declaração opcional: “Li este documento e autorizo a avaliação privada do OCR pelo Abastevo, dentro do prazo original de retenção, somente para as fotos futuras que eu escolher no envio.”
 """
 
     /// The exact served bytes: the backend file ends with a newline, which a

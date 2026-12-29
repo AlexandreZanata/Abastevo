@@ -8,3 +8,7 @@ interface TrainingConsentLocalStore {
     fun load(scope: ContributionScope): TrainingConsentLocalState
     fun update(scope: ContributionScope, change: (TrainingConsentLocalState) -> TrainingConsentLocalState): TrainingConsentLocalState
 }
+
+/** A failure to read consent suppresses the optional evaluation without affecting photo submission. */
+fun TrainingConsentLocalStore.permitsPhotoEvaluation(scope: ContributionScope, revision: Long): Boolean =
+    runCatching { load(scope).permitsPhotoEvaluation(revision) }.getOrDefault(false)

@@ -29,14 +29,15 @@ import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.components.LocalBottomSafePadding
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
-import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
+import com.anpfuel.domain.repository.TrainingConsentPurpose
 import com.anpfuel.domain.repository.TrainingConsentReview
 
 @Composable
 fun TrainingConsentSettings(onSignIn:()->Unit,host:TrainingConsentHostViewModel=hiltViewModel(),vm:TrainingConsentViewModel=hiltViewModel()) {
     val state by host.state.collectAsStateWithLifecycle()
     val consent by vm.state.collectAsStateWithLifecycle()
+    val preparedCaller by vm.preparedCaller.collectAsStateWithLifecycle()
     val lifecycle=LocalLifecycleOwner.current
     DisposableEffect(lifecycle,host) {
         val observer=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_RESUME) host.refresh() }
@@ -45,7 +46,15 @@ fun TrainingConsentSettings(onSignIn:()->Unit,host:TrainingConsentHostViewModel=
     }
     val caller=state.caller
     LaunchedEffect(state) { vm.prepare(caller?.accountId.orEmpty(),caller?.scope) }
-    TrainingConsentContent(state,consent,vm::setEnabled,vm::retry,onSignIn)
+    TrainingConsentContent(
+        state,
+        if (preparedCaller == caller) consent else TrainingConsentUiState.Loading,
+        onDecision = { enabled, version, digest ->
+            if (vm.preparedCaller.value == caller) vm.setEnabled(enabled, version, digest)
+        },
+        onRetry = vm::retry,
+        onSignIn = onSignIn,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,6 +76,11 @@ internal fun TrainingConsentContent(
     // The modal box starts unticked every time the complete document is opened.
     var modalChecked by remember(reader) { mutableStateOf(false) }
     val busy=consent is TrainingConsentUiState.Updating || consent is TrainingConsentUiState.Loading
+    val content = consent as? TrainingConsentUiState.Content
+    val currentGrant = document != null && content?.granted == true && !content.needsRegrant &&
+        content.purpose == TrainingConsentPurpose.OCR_EVALUATION &&
+        content.termsVersion == document.version && content.termsDigest == document.digest
+    val canGrant = caller != null && !currentGrant
     val containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
     Card(
         Modifier.fillMaxWidth(),
@@ -75,7 +89,7 @@ internal fun TrainingConsentContent(
     ) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.privacy_training_heading),style=MaterialTheme.typography.titleMedium,modifier=Modifier.semantics {heading()})
-            Text(stringResource(R.string.privacy_training_unavailable))
+            Text(stringResource(R.string.privacy_ocr_evaluation_body))
             Text(stringResource(R.string.privacy_training_optional))
             if(document!=null) {
                 Text(stringResource(R.string.privacy_terms_language))
@@ -83,23 +97,24 @@ internal fun TrainingConsentContent(
                 Text(document.version,style=MaterialTheme.typography.bodySmall)
             } else if(state.loaded) Text(stringResource(R.string.privacy_terms_unavailable))
             if(!state.loaded) CircularProgressIndicator()
-            else if(caller==null) TextButton(onClick=onSignIn) {Text(stringResource(R.string.privacy_sign_in))}
+            else if(caller==null) OutlinedButton(onClick=onSignIn, modifier=Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.privacy_sign_in))
+            }
             else {
-                val content=consent as? TrainingConsentUiState.Content
                 Text(stringResource(when {
                     consent is TrainingConsentUiState.Pending || content?.pendingRevocation==true -> R.string.privacy_revocation_pending
                     consent is TrainingConsentUiState.Offline -> R.string.privacy_offline
                     consent is TrainingConsentUiState.Rejected -> R.string.privacy_request_failed
-                    content?.granted==true -> R.string.privacy_preference_received
+                    currentGrant -> R.string.privacy_preference_received
                     else -> R.string.privacy_preference_off
                 }))
-                if(content?.granted==true) {
+                if(currentGrant && content!=null) {
                     val version=content.termsVersion
                     val decided=content.decidedAt?.let(::consentDecisionText)
                     if(version!=null && decided!=null) Text(stringResource(R.string.privacy_recorded_details,version,decided),style=MaterialTheme.typography.bodySmall)
                 }
-                if(content?.needsRegrant==true) Text(stringResource(R.string.training_consent_regrant))
-                if(document!=null && content?.granted!=true) {
+                if(content?.needsRegrant==true || (content?.granted==true && !currentGrant)) Text(stringResource(R.string.training_consent_regrant))
+                if(document!=null && canGrant) {
                     Row(
                         // A tap is never a no-op: before the complete document was displayed it opens the modal.
                         Modifier.fillMaxWidth().toggleable(value=review.checked,enabled=!busy,role=Role.Checkbox,onValueChange={ if(review.read) review=review.check(it) else reader=true }),
@@ -118,7 +133,10 @@ internal fun TrainingConsentContent(
                     Text(stringResource(R.string.privacy_revoke_delete))
                 }
                 Text(stringResource(R.string.privacy_deletion_receipt_note),style=MaterialTheme.typography.bodySmall)
-                TextButton(onClick=onRetry,enabled=!busy) {Text(stringResource(R.string.action_retry))}
+                if (consent is TrainingConsentUiState.Offline || consent is TrainingConsentUiState.Pending ||
+                    consent is TrainingConsentUiState.Rejected) {
+                    OutlinedButton(onClick=onRetry,modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.action_retry))}
+                }
             }
         }
     }
@@ -164,7 +182,6 @@ internal fun TrainingConsentContent(
                                     .verticalScroll(rememberScrollState()),
                             ) {
                                 // B-BR-CS06: the complete document and the unticked box share this modal.
-                                val canGrant = caller != null && (consent as? TrainingConsentUiState.Content)?.granted != true
                                 if (canGrant) {
                                     Text(
                                         stringResource(R.string.privacy_modal_hint),
@@ -198,7 +215,7 @@ internal fun TrainingConsentContent(
                                         Text(stringResource(R.string.privacy_accept_record))
                                     }
                                 }
-                                TextButton(
+                                OutlinedButton(
                                     onClick = { review = review.finishReading(); reader = false },
                                     modifier = Modifier
                                         .fillMaxWidth()

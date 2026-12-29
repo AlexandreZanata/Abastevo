@@ -29,6 +29,10 @@ data class TrainingConsentLocalState(
         require(pending == null || !granted)
     }
 
+    fun permitsPhotoEvaluation(revision: Long): Boolean =
+        revision > 0 && pending == null &&
+            (revision > revisionFloor || (revision == revisionFloor && granted))
+
     fun revoke(id: String): TrainingConsentLocalState = copy(
         granted = false,
         pending = pending?.takeUnless { it.grant } ?: TrainingConsentCommand(id, false, null),

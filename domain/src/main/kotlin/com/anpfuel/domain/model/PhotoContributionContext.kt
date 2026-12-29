@@ -17,10 +17,15 @@ data class PhotoContributionContext(
     val expiresAtMillis: Long,
     val ownerScope: String,
     val origin: String,
+    val ocrEvaluationConsentRevision: Long? = null,
 ) {
     init {
         if (!ContributionDraft.isUuid(captureId) || expiresAtMillis <= 0) {
             throw DomainException("photo capture context is invalid")
+        }
+        if (ocrEvaluationConsentRevision != null &&
+            (ocrEvaluationConsentRevision <= 0 || !ownerScope.startsWith("account:"))) {
+            throw DomainException("photo evaluation requires an account consent revision")
         }
         ContributionScope(ownerScope, origin)
     }

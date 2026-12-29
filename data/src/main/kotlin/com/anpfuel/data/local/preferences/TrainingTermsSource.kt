@@ -16,14 +16,15 @@ class TrainingTermsSource @Inject constructor(@ApplicationContext private val co
         decode(bytes)
     }
     companion object {
+        const val EVALUATION_VERSION = "training-terms-v2"
         const val FILE="training-consent-pt-BR.txt"
         internal fun decode(bytes:ByteArray):TrainingTermsDocument {
             require(bytes.size in 1..65536)
             val text=bytes.toString(Charsets.UTF_8)
             require(text.toByteArray(Charsets.UTF_8).contentEquals(bytes))
-            require(text.contains("Versão: training-terms-v1 |"))
+            require(text.lineSequence().elementAtOrNull(1)?.startsWith("Versão: $EVALUATION_VERSION |") == true)
             val digest=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            return TrainingTermsDocument("training-terms-v1",digest,text)
+            return TrainingTermsDocument(EVALUATION_VERSION, digest, text)
         }
     }
 }

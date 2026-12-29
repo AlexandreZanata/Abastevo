@@ -305,7 +305,7 @@
     ]
   },
   "privacy": {
-    "version": "1.6",
+    "version": "1.7",
     "website": "https://abastevo.com.br/privacidade/",
     "blocks": [
       {
@@ -325,7 +325,7 @@
       },
       {
         "kind": "p",
-        "text": "Versão 1.6 · Atualizada em 26 de dezembro de 2026 · Aplicativo Android: com.abastevo (Play Store) / com.anpfuel.app (GitHub).",
+        "text": "Versão 1.7 · Atualizada em 28 de dezembro de 2026 · Aplicativo Android: com.abastevo (Play Store) / com.anpfuel.app (GitHub).",
         "links": []
       },
       {
@@ -662,6 +662,21 @@
             "url": "https://policies.google.com/privacy?hl=pt-BR"
           }
         ]
+      },
+      {
+        "kind": "p",
+        "text": "Avaliação privada do OCR. No Android, essa opção fica desativada por padrão. Para ajudar a conferir se o app acerta o combustível e o preço, leia e aceite o termo específico (training-terms-v2) nas configurações e marque cada foto nova no envio. Só entram fotos feitas pelo fluxo de câmera do app após a autorização de uma conta ativa. Fotos anteriores, permissões antigas e a aceitação desta política não valem para essa escolha. Recusar ou revogar não afeta a conta, a consulta de preços nem as contribuições.",
+        "links": []
+      },
+      {
+        "kind": "p",
+        "text": "O Abastevo registra a decisão, a versão e o resumo criptográfico do termo, o horário e a revisão da autorização vinculada ao titular. O envio assinado vincula a foto à revisão escolhida. A avaliação, quando disponível, usa a imagem verificada sem metadados, com acesso restrito no Abastevo, sem criar outra cópia para guardar nem estender as 24 horas originais. Não autoriza publicação, venda, publicidade, treinamento ou envio a serviços de IA de terceiros.",
+        "links": []
+      },
+      {
+        "kind": "p",
+        "text": "Você pode revogar nas configurações. O app interrompe a seleção neste aparelho imediatamente. Sem conexão, a revogação fica pendente até a confirmação do servidor, que impede novas avaliações com essa autorização. A exclusão da conta também bloqueia a seleção. Uma nova autorização só vale para fotos futuras. O prazo normal da comprovação continua o mesmo.",
+        "links": []
       },
       {
         "kind": "p",

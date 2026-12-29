@@ -22,7 +22,7 @@
     <string name="terms_revoke_body">Die App kehrt zum Bedingungen-Bildschirm zurück und kann erst nach erneuter Zustimmung genutzt werden. Ihr Konto und Ihre Serverdaten werden nicht gelöscht; nutzen Sie dafür die Kontolöschung.</string>
     <string name="terms_revoke_confirm">Widerrufen</string>
     <string name="terms_revoke_failed">Der Eintrag konnte nicht entfernt werden. Bitte erneut versuchen.</string>
-    <string name="privacy_accept_record">Akzeptieren und Präferenz speichern</string>
+    <string name="privacy_accept_record">Einwilligung speichern</string>
     <string name="privacy_recorded_details">Bedingungen %1$s · Entscheidung vom Server gespeichert am %2$s</string>
-    <string name="privacy_modal_hint">Kästchen unten markieren und auf Akzeptieren tippen, um zu speichern. Schließen ohne Akzeptieren speichert nichts.</string>
+    <string name="privacy_modal_hint">Markieren Sie das Kästchen und tippen Sie auf „Einwilligung speichern“, um einzuwilligen. Sie können das Dokument auch ohne Einwilligung schließen.</string>
 </resources>
