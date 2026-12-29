@@ -13,7 +13,7 @@ import { type Preview, type PreviewInput, companies, establishments, parsePrevie
 import { type Product, type ProductInput, type ProductSelection, parseProduct, productProfile, productSelection, verifySavedProduct } from './fiscalproducts.js';
 import { type GoodsInput, eligible, goodsRequest, parseGoods, validIssuer } from './fiscalgoods.js';
 import { type StockItem, type StockPage, StockTrace } from './fiscalstock.js';
-import { type CorrectionInput, adjusted, correctable, correctionFacts, correctionInput, sameStock } from './fiscalcorrection.js';
+import { type CorrectionInput, adjusted, correctable, correctionFacts, correctionInput, sameStock, stockQuantity } from './fiscalcorrection.js';
 import { scaledStock } from './stock.js';
 
 const ACCESS = 'fiscal.ledger.manage';
@@ -207,7 +207,7 @@ export function entryInput(input: FiscalInput, view: Overview, lookup: StockLook
     return {kind, amount_centavos: amount, ...(expenseCategory ? {expense_category:expenseCategory} : {}), ...when};
   }
   if (!validCode(sku) || !known(UNITS, unit)) throw new ApiError('invalid');
-  const quantity = scaledStock(input.quantity ?? '', 3);
+  const quantity = stockQuantity(input.quantity ?? '');
   const current = currentItem(view, sku, lookup);
   if (current && (current.unit !== unit || kind === 'OPENING') && !unitOpen(current, kind) || quantity === 0 && kind !== 'COUNT') throw new ApiError('invalid');
   if (kind === 'COUNT') {
@@ -278,12 +278,23 @@ interface State {
 const REFUSALS: Record<string, string> = {
   STOCK_INSUFFICIENT: 'Estoque insuficiente. Atualize e confira a quantidade disponível.',
   STOCK_PRODUCT_MISMATCH: 'Este produto está em outra unidade. Ela só muda com o saldo zerado e todos os lançamentos estornados.',
-  STOCK_CHANGED: 'Este produto teve outro lançamento. Atualize os dados e confira a ordem dos registros.',
+  STOCK_CHANGED: 'Este produto teve outro lançamento ou uma contagem depois. Atualize os dados e confira a ordem dos registros.',
   OPENING_UNAVAILABLE: 'O saldo inicial vem antes dos outros lançamentos. Atualize os dados e confira o que já foi registrado.',
   DRAFT_RESERVED: 'Este rascunho já está em uso por um documento e não pode ser trocado.',
   BANK_REFERENCE_IN_USE: 'Esta referência já está em outro movimento. Confira a referência, o meio e o total da transação.',
 };
+// B-BR-FIS-145. Each kind of record has its own first possible day.
+function earlyDay(kind: unknown) {
+  if (kind === 'COUNT') return 'A data da contagem não pode ser anterior ao último lançamento do produto.';
+  if (kind !== 'PURCHASE' && kind !== 'SALE' && kind !== 'WITHDRAWAL') return 'A data não pode ser anterior ao registro de origem.';
+  return 'Este produto tem uma contagem ou um saldo inicial com data posterior, que já inclui o que aconteceu antes. ' +
+    'Se for contagem, estorne, lance o fato e conte de novo. ' +
+    'Se for saldo inicial, estorne e registre outro com a data e a quantidade de antes do fato. ' +
+    'Se não puder estornar, lance com a data desse registro ou uma posterior e conte o produto de novo.';
+}
 export class Fiscal extends CompanyPanel<State> {
+  // The kind of the last record sent, to explain its refusal.
+  private sent: unknown = '';
   private lookupGeneration = 0;
   private batchGeneration = 0;
   private moving: AbortController | null = null;
@@ -358,14 +369,16 @@ export class Fiscal extends CompanyPanel<State> {
     if (error instanceof ClientConflict) return 'Atualize a lista de clientes e confira o limite de acessos e a chave pública antes de continuar.';
     if (error instanceof CashForbidden) return 'Acesso ao caixa recusado. ' + CASH_AUTHORITY + ' Consulte os dados do Fiscal novamente ou reabra a empresa se seu cargo mudou.';
     if (error.fields.includes('occurred_on')) return error.reasons.occurred_on === 'TOO_EARLY'
-      ? 'A data não pode ser anterior ao registro de origem nem, em uma contagem, ao último lançamento do produto.' : 'Na empresa ainda não chegou esse dia. Confira a data deste aparelho.';
+      ? earlyDay(this.sent) : 'Na empresa ainda não chegou esse dia. Confira a data deste aparelho.';
+    if (error.code === 'STOCK_CHANGED' && this.sent === 'CORRECTION') return REFUSALS.STOCK_CHANGED +
+      ' Se o produto foi contado depois da compra, corrija só o valor ou estorne a contagem primeiro.';
     if (REFUSALS[error.code]) return REFUSALS[error.code];
     if (error.kind === 'conflict' && error.code === 'CONFLICT') {
       return 'Atualize os dados e confira o saldo, a revisão e os registros anteriores antes de confirmar novamente.';
     }
     return super.refused(error);
   }
-  private async write(path: 'entries/post' | 'drafts/create', payload: object, operation: string) {
+  private async write(path: 'entries/post' | 'drafts/create', payload: Record<string, unknown>, operation: string) {
     if (!this.writable || !isUuid(operation)) return;
     // A lost reply can still change the expense totals or the open draft count.
     this.state.report = null;
@@ -375,6 +388,7 @@ export class Fiscal extends CompanyPanel<State> {
     }
     const body = {schema_version: 1, operation_id: operation, ...payload};
     await this.run(async (base, signal, received) => {
+      this.sent = payload.kind;
       const result = await this.api.privatePost(base + 'fiscal/' + path, body, signal);
       check(result.operation_id === operation && typeof result.replayed === 'boolean');
       received();
@@ -420,7 +434,7 @@ export class Fiscal extends CompanyPanel<State> {
     try { fields = correctionInput(source, item, input); }
     catch (error) {
       this.message(error instanceof ApiError && error.code ? this.refused(error)
-        : 'Confira a quantidade e o valor corretos da compra. Use zero nos dois campos somente se ela não aconteceu.');
+        : 'Confira a quantidade e o valor corretos da compra. Use vírgula para os decimais e omita os pontos de milhar. Use zero nos dois campos somente se ela não aconteceu.');
       return;
     }
     if (confirm(fields)) await this.write('entries/post', fields, operation);
@@ -904,6 +918,7 @@ export class Fiscal extends CompanyPanel<State> {
     const {cash,agenda,movements,history} = this.state;
     if (!history || !cash && !agenda && !movements) return;
     await this.run(async (base, signal, received) => {
+      this.sent = body.kind;
       const result = await this.cashRequest(base, action, body, signal);
       check(result.operation_id === body.operation_id && typeof result.replayed === 'boolean');
       received();

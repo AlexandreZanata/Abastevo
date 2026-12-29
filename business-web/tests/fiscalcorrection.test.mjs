@@ -57,7 +57,7 @@ test('correction input sends exact signed differences', () => {
   const fields = (quantity, amount) => correctionInput(source, stock, {id: source.id, quantity, amount});
   assert.deepEqual(fields('100,000', '12,34'), {kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: 0, value_delta_centavos: 234, expected_revision: 3, ...reviewed});
   assert.deepEqual(fields('80', '10'), {kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: -20000, value_delta_centavos: 0, expected_revision: 3, ...reviewed});
-  for (const [q, a] of [['100', '10,00'], ['0', '1'], ['1', '0'], ['-1', '1'], ['', ''], ['1.000,5', '1'], ['100', '1,234']]) {
+  for (const [q, a] of [['100', '10,00'], ['0', '1'], ['1', '0'], ['-1', '1'], ['', ''], ['1.000,5', '1'], ['100', '1,234'], ['1.500', '10'], ['80.000', '10']]) {
     assert.throws(() => fields(q, a), error => error.kind === 'invalid', q + ' ' + a);
   }
   assert.throws(() => fields('39,999', '10'), error => error.code === 'STOCK_INSUFFICIENT');
@@ -82,6 +82,8 @@ test('a correction is sent once after an explicit confirmation', async () => {
   await c.amend({...input, id: sale.operation_id}, uuid(30), () => true);
   await c.amend({...input, amount: '10,00'}, uuid(30), () => true);
   assert.match(c.state.message, /Confira a quantidade/);
+  await c.amend({...input, quantity: '1.500'}, uuid(30), () => true);
+  assert.match(c.state.message, /omita os pontos de milhar/);
   await c.amend({...input, quantity: '1'}, uuid(30), () => true);
   assert.match(c.state.message, /Estoque insuficiente/);
   assert.equal(calls.length, 1);
@@ -108,7 +110,7 @@ test('a correction carries the purchase state it was reviewed against', async ()
   await c.amend({id: buy.operation_id, quantity: '100', amount: '80,00'}, uuid(31), () => true);
   assert.deepEqual(post, {schema_version: 1, operation_id: uuid(31), kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: 0,
     value_delta_centavos: -2000, expected_revision: 2, expected_acquired_quantity_milli: 100000, expected_acquired_value_centavos: 10000});
-  assert.match(c.state.message, /outro lançamento/);
+  assert.match(c.state.message, /outro lançamento.*contagem.*corrija só o valor/);
 });
 
 // B-BR-FIS-135. Undone rows in an earlier unit are only history.
@@ -302,6 +304,17 @@ test('a refused day keeps the reason of the server', async () => {
   await f.load();
   await f.post({kind: 'COUNT', sku: 'FIX-1', unit: 'UN', quantity: '1', occurred: '2026-12-01'}, uuid(92));
   assert.match(f.state.message, /contagem.*último lançamento do produto/);
+  // B-BR-FIS-145. A later count already holds an earlier purchase, sale or use.
+  for (const kind of ['PURCHASE', 'SALE', 'WITHDRAWAL']) {
+    await f.load();
+    await f.post({kind, sku: 'FIX-1', unit: 'UN', quantity: '1', occurred: '2026-12-01', ...(kind !== 'WITHDRAWAL' && {amount: '1'})}, uuid(93));
+    assert.match(f.state.message, /já inclui.*contagem, estorne, lance o fato e conte de novo/);
+    // Nothing comes before an opening, so a count in its place would be a gain.
+    assert.match(f.state.message, /saldo inicial, estorne e registre outro com a data e a quantidade de antes do fato/);
+  }
+  await f.load();
+  await f.post({kind: 'EXPENSE', amount: '10', occurred: '2026-12-01'}, uuid(94));
+  assert.equal(f.state.message, 'A data não pode ser anterior ao registro de origem.');
 });
 
 test('each specific refusal has its own explanation', async () => {

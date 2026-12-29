@@ -170,7 +170,9 @@ substitute for the documents in the
    drafts. Missing detail on a partial page does not establish absence.
 2. Record a purchase, merchandise or service sale, withdrawal, measured
    count or direct expense. A service has only a positive monetary amount.
-   Use thousandths for quantities and centavos for money. A zero count
+   Use thousandths for quantities and centavos for money. Read a comma or a
+   point as the decimal mark, but refuse a quantity such as `1.500`: the panel
+   itself writes one thousand five hundred that way. A zero count
    must be explicit. A count surplus needs the value of the difference.
    Select the existing posting when correcting an entry.
    On a direct expense only, choose an optional management category.
@@ -241,8 +243,8 @@ substitute for the documents in the
    profile](cash.md#synthetic-statement-import). Select the matching line.
    Only amount and direction are compared locally. Verify the reference
    before confirming. A selection alone makes no network request. Matching moves no cash and does not certify bank settlement.
-   Reverse only an incorrectly recorded transaction. Its original reference
-   remains reserved and any previous match ceases to apply.
+   Reverse only an incorrectly recorded transaction. Its reference becomes
+   free and any previous match stays with the reversed payment.
 4. A confirmed write refreshes both the month and the selected history.
    On a revision conflict request a new overview and recheck the item. On
    uncertain delivery repeat only the saved request before acknowledgement.
@@ -504,8 +506,8 @@ optional `--screenshots` directory for desktop and mobile views.
 
 For the combined owner and machine proof, run `EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_billing.py --chrome`
 with the same disposable database and no inherited service configuration.
-This test reuses the Python `cryptography` package used in the map fixtures.
-Its in-memory Ed25519 signer is separate from the browser. Check the
+This test signs with the `openssl` program that `browser.py` already needs.
+Its in-memory Ed25519 key is separate from the browser. Check the
 fingerprint against the grant consent, refuse an out-of-scope call for free,
 charge one ledger read and refuse a new signature after revocation. The
 Chrome session and signed requests use loopback HTTPS and synthetic billing

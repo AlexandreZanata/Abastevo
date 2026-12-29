@@ -95,11 +95,13 @@ revision zero. A new movement of any kind advances the revision, even when
 a later correction restores the same balance. A stale count returns a
 conflict under the organization lock. Refresh, measure and confirm again.
 An exact replay of a committed operation still returns its receipt.
+A fact from before the count is [already inside it](corrections.md#day-of-the-fact).
 
 **B-BR-FIS-010 / BUC-FIS-DATE.** Freeze the local calendar date and zone
 of every posting and draft from the period gate at creation. A later
 company time zone change cannot move the entry to another month or
 reopen closed books. Corrections use the date of their own posting.
+A posting that declares the [day of the fact](corrections.md#day-of-the-fact) uses that day.
 The count of open drafts is a current view of records opened in the month.
 
 ## Agent navigation
@@ -225,7 +227,8 @@ transfers funds or creates a legal invoice.
 
 For multiple payments or refunds, see [reviewed statement batches](cash.md#reviewed-statement-batches).
 Use `cash/compare` before `cash/reconcile`. Do not reconcile an event that
-was already matched individually. A digest stays reserved after reversal.
+was already matched individually. A reversal frees the reference, and the old
+match stays with the reversed payment.
 
 ### Scheduling the outstanding amount
 

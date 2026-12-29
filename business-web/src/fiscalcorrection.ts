@@ -8,6 +8,13 @@ import { scaledStock } from './stock.js';
 
 export type Acquired = {quantity:number; value:number};
 
+// The panel shows 1.500 for one thousand five hundred. Read back as a decimal,
+// the same text would record a thousandth of it.
+export function stockQuantity(text: string): number {
+  if (/^[1-9][0-9]{0,2}\.[0-9]{3}$/.test(text.trim())) throw new ApiError('invalid');
+  return scaledStock(text, 3);
+}
+
 // B-BR-FIS-130. The link to the purchase and its current state are optional
 // facts of the journal row. Any other combination is a broken answer.
 export function correctionFacts(r: Record<string, unknown>) {
@@ -39,7 +46,7 @@ export function sameStock(view: NonNullable<Fiscal['state']['view']>, sku: strin
 export interface CorrectionInput { id: string; quantity: string; amount: string }
 export function correctionInput(source: FiscalEntry, item: StockItem, input: CorrectionInput) {
   const now = acquiredNow(source);
-  const quantity = scaledStock(input.quantity, 3), value = scaledStock(input.amount, 2);
+  const quantity = stockQuantity(input.quantity), value = scaledStock(input.amount, 2);
   const fields = {kind:'CORRECTION' as const, corrects_id:source.id, quantity_delta_milli:quantity - now.quantity,
     value_delta_centavos:value - now.value, expected_revision:item.revision,
     expected_acquired_quantity_milli:now.quantity, expected_acquired_value_centavos:now.value};

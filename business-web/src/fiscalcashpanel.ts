@@ -324,8 +324,8 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
     });
     const refund = i.state === 'OVERPAID';
     notice.textContent = !write ? 'Somente consulta. Consulte a situação da assinatura do Fiscal.'
-      : refund ? 'A venda ou despesa foi corrigida. Anote apenas uma devolução já realizada até o valor excedente.'
-      : 'Aceita baixa parcial ou integral. O lançamento entra no período atual da empresa.';
+      : refund ? 'O lançamento foi corrigido. Anote apenas uma devolução já realizada até o valor excedente.'
+      : 'Aceita baixa parcial ou integral. A data informada define o mês do movimento. Sem data, vale o dia de hoje.';
     notice.hidden = write && !i.balance;
     payment.hidden = !write || !i.balance;
     privacy.hidden = !write;

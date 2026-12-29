@@ -187,6 +187,28 @@ func afterSource(occurred, source string) error {
 	return app.CheckOccurrence(occurred, source, occurred)
 }
 
+// afterCount refuses a fact that an active count or opening of the item already
+// holds. Posted after it, the same units would enter the stock twice
+// (B-BR-FIS-145). The source is the position of the record whose units a
+// reversal or a correction changes, or zero.
+func afterCount(ctx context.Context, q *db.Queries, org string, in app.Input, source int64) error {
+	dated := in.OccurredOn != "" && (in.Kind == ledger.Purchase || in.Kind == ledger.Sale || in.Kind == ledger.Withdrawal || in.Kind == ledger.Return)
+	if !dated && source == 0 {
+		return nil
+	}
+	counted, err := q.FiscalCounted(ctx, db.FiscalCountedParams{OrgID: org, Sku: in.SKU})
+	if err != nil {
+		return err
+	}
+	if dated {
+		return afterSource(in.OccurredOn, counted.Latest)
+	}
+	if counted.SequenceNo > source {
+		return ledger.ErrStale
+	}
+	return nil
+}
+
 func originalPosting(r db.FiscalOriginalRow) ledger.Posting {
 	return withAcquired(ledger.Posting{Kind: ledger.Kind(r.Kind), Before: ledger.Balance{QuantityMilli: r.QuantityBefore, ValueCentavos: r.ValueBefore},
 		After: ledger.Balance{QuantityMilli: r.QuantityAfter, ValueCentavos: r.ValueAfter}, QuantityDeltaMilli: r.QuantityAfter - r.QuantityBefore,
@@ -255,7 +277,7 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 				return app.ErrOpening
 			}
 		}
-		cmd := ledger.Command{Kind: in.Kind}
+		cmd, source := ledger.Command{Kind: in.Kind}, int64(0)
 		if in.Quantity != nil {
 			cmd.QuantityMilli = *in.Quantity
 		}
@@ -276,8 +298,11 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 				return err
 			}
 			in.SKU, in.Unit, in.CorrectsID = r.Sku, r.Unit, r.CorrectsID
-			source := originalPosting(r)
-			cmd.Original = &source
+			post := originalPosting(r)
+			cmd.Original = &post
+			if in.Kind == ledger.Reversal && post.QuantityDeltaMilli != 0 {
+				source = r.SequenceNo
+			}
 			if r.CorrectsID != "" || r.ActiveCorrections > 0 {
 				cmd.Acquired = &ledger.Balance{QuantityMilli: r.CurrentQuantity, ValueCentavos: r.CurrentValue}
 			}
@@ -298,6 +323,9 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 			}
 			in.SKU, in.Unit = r.Sku, r.Unit
 			cmd.QuantityMilli, cmd.AmountCentavos = *in.QuantityDelta, *in.ValueDelta
+			if cmd.QuantityMilli != 0 {
+				source = r.SequenceNo
+			}
 			cmd.Acquired = &ledger.Balance{QuantityMilli: r.CurrentQuantity, ValueCentavos: r.CurrentValue}
 		}
 		last, err := q.FiscalBalance(ctx, db.FiscalBalanceParams{OrgID: org, Sku: in.SKU})
@@ -306,6 +334,9 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 		}
 		if in.ExpectedRevision != nil && last.SequenceNo != *in.ExpectedRevision {
 			return ledger.ErrStale
+		}
+		if err := afterCount(ctx, q, org, in, source); err != nil {
+			return err
 		}
 		if in.Kind == ledger.Count && in.OccurredOn != "" {
 			// The quantity is absolute. Before a later movement it would undo it.

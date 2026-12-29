@@ -88,8 +88,10 @@ test('ledger accepts exact quantities, money and explicit counts with the surplu
   assert.deepEqual(entryInput({ ...purchase, kind:'COUNT', quantity:'0', amount:'' }, v), {kind:'COUNT', sku, unit:'L', quantity_milli:0, expected_revision:7});
   assert.deepEqual(entryInput({ ...purchase, kind:'COUNT', quantity:'2' }, v), {kind:'COUNT', sku, unit:'L', quantity_milli:2000, amount_centavos:9001, expected_revision:7});
   assert.deepEqual(entryInput({ ...purchase, kind:'WITHDRAWAL', amount:'' }, v), {kind:'WITHDRAWAL', sku, unit:'L', quantity_milli:1234});
+  for (const [text, milli] of [['1,500',1500],['1.5',1500],['0.500',500],['1500',1500000],['1500.250',1500250]])
+    assert.equal(entryInput({ ...purchase, quantity:text }, v).quantity_milli, milli);
   assert.deepEqual(entryInput({ kind:'EXPENSE', amount:'0,01' }, v), {kind:'EXPENSE', amount_centavos:1});
-  for (const patch of [{kind:'ISSUE'}, {sku:'../code'}, {unit:'M3'}, {unit:'KG'}, {quantity:'1,0001'}, {quantity:'0'}, {amount:'3.141'},
+  for (const patch of [{kind:'ISSUE'}, {sku:'../code'}, {unit:'M3'}, {unit:'KG'}, {quantity:'1,0001'}, {quantity:'1.500'}, {quantity:'12.000'}, {quantity:'999.999'}, {quantity:'0'}, {amount:'3.141'},
     {amount:'1e3'}, {amount:'10000000000.01'}, {kind:'COUNT', quantity:'', amount:''}, {kind:'COUNT', quantity:'2', amount:''},
     {kind:'COUNT', quantity:'1'}, {kind:'WITHDRAWAL'}]) {
     assert.throws(() => entryInput({...purchase, ...patch}, v), {kind:'invalid'});

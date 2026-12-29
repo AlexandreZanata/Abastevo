@@ -55,6 +55,15 @@ func (x splitFixture) testEverydayClients(t *testing.T) {
 	wantFields(t, x.fiscalAccount(t, buy), fiscalBody{"due_centavos": 400.0})
 	refuse(posting, fiscalBody{"kind": "SALE", "sku": sku, "unit": "UN", "quantity_milli": 9000, "amount_centavos": 1}, 409, "STOCK_INSUFFICIENT")
 	refuse(posting, fiscalBody{"kind": "PURCHASE", "sku": sku, "unit": "KG", "quantity_milli": 1, "amount_centavos": 1}, 422, "STOCK_PRODUCT_MISMATCH")
+	// B-BR-FIS-145. Neither the opening nor the count takes an earlier fact again.
+	before, between := today.AddDate(0, -3, 0).Format("2006-01-02"), today.AddDate(0, -1, 0).Format("2006-01-02")
+	late := fiscalBody{"kind": "SALE", "sku": sku, "unit": "UN", "quantity_milli": 1, "amount_centavos": 1, "occurred_on": before}
+	refuse(posting, late, 422, "VALIDATION_FAILED")
+	post(fiscalBody{"kind": "COUNT", "sku": sku, "unit": "UN", "quantity_milli": 1500, "expected_revision": 4})
+	late["occurred_on"] = between
+	refuse(posting, late, 422, "VALIDATION_FAILED")
+	refuse(posting, fiscalBody{"kind": "CORRECTION", "corrects_id": buy, "quantity_delta_milli": -1, "value_delta_centavos": 0, "expected_revision": 5}, 409, "STOCK_CHANGED")
+	wantFields(t, x.fiscalStock(t, sku), fiscalBody{"quantity_milli": 1500.0, "revision": 5.0})
 	refuse(posting, fiscalBody{"kind": "EXPENSE", "amount_centavos": 1, "occurred_on": today.AddDate(0, 0, 2).Format("2006-01-02")}, 422, "VALIDATION_FAILED")
 
 	draft := send("drafts/create", fiscalCommand(t, fiscalBody{"sale_id": sale, "model": "55"}))

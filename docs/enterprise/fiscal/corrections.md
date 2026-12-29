@@ -16,7 +16,8 @@ two signed differences, one of quantity and one of value, and the stock revision
 the operator reviewed. Send both, with zero for the one that does not change.
 Refuse both at zero. The corrected purchase must keep a positive quantity and a
 positive value, or have zero in both, which means it never happened. A purchase
-at zero accepts no further correction.
+at zero accepts no further correction. After a later count, correct only the value
+or [undo the count first](#day-of-the-fact).
 
 With the purchase going from quantity `q0` and value `v0` to `q1` and `v1`, and
 the item going from `Q` to `Q' = Q + q1 - q0`:
@@ -174,6 +175,34 @@ records of the item, without the undone ones and their reversals. A count made a
 of the month can be typed the next morning while nothing else moved. Otherwise count again
 and record it with a day from the latest movement on.
 
+A `COUNT` or an `OPENING` already contains every earlier fact of the item. Posted after it,
+such a fact would move the same units and cost twice. Only active ones matter. An undone
+count or opening contains nothing.
+
+- A `PURCHASE`, `SALE`, `WITHDRAWAL` or `RETURN` with a declared day before the latest day
+  among those records returns `TOO_EARLY`. On that same day the order of the records
+  decides: the new one happened after the count.
+- A `CORRECTION` that changes the quantity of a purchase recorded before an active count
+  returns `STOCK_CHANGED`. So does a `REVERSAL` that moves the units of a record made
+  before one, even when the count found no difference. The declared day changes neither.
+  A correction of the value alone is accepted.
+- When a count and an earlier fact arrive together, the organization lock lets one in. The
+  count that comes second has an outdated revision, and the fact that comes second is early.
+
+To record a forgotten fact, undo the count, record the fact and count again. When a later
+movement prevents the undo, record the fact with the day of the count or a later one and
+count again: the second difference offsets the first. In the same case a purchase typed
+with the wrong quantity takes a correction of its value, because the count already made the
+quantity right. That does not serve a purchase that never happened, which needs zero in
+both: undo the later movements and the count first, from the latest back.
+
+Nothing comes before an `OPENING`. Undo it, record it again with the day and the balance
+from before the fact, and then record the fact. A count in its place would post the goods
+as a gain.
+
+Without `occurred_on` a fact belongs to today, so it comes after every count. The server
+cannot know that it is older.
+
 **B-BR-FIS-146 / BUC-FIS-146 — Follow the day of the fact.** The reporting day is the
 declared day. The [period gate](workspace.md) therefore checks that month, and a
 closed month refuses a late record even when the current month is open. The monthly
@@ -188,7 +217,8 @@ their cost matters, or correct the purchase.
 posting form and in the payment form. Bound it by today in the time zone of the company,
 not of the device. Show the declared day on the entry, the account and the payment. Undo
 commands in the panel use today. Every read of a payment, including `cash/movements`,
-returns `occurred_on` when the payment declared one.
+returns `occurred_on` when the payment declared one. When a count or an opening refuses
+the day, say that it already contains the fact and how to [record it](#day-of-the-fact).
 
 ## Named refusals
 
@@ -198,7 +228,7 @@ API return the same code. A command refused with one of them records nothing.
 | Code | Status | Reason |
 |---|---|---|
 | `STOCK_INSUFFICIENT` | 409 | The item has less than the command takes out |
-| `STOCK_CHANGED` | 409 | The item has a movement later than the reviewed revision, or later than the record to undo, or the purchase left the reviewed state |
+| `STOCK_CHANGED` | 409 | The item has a movement later than the reviewed revision, or later than the record to undo, or a [count](#day-of-the-fact) later than the purchase to correct, or the purchase left the reviewed state |
 | `STOCK_PRODUCT_MISMATCH` | 422 | The item is held in another [unit](#item-unit) |
 | `OPENING_UNAVAILABLE` | 409 | The item, or the cash of the company, already has active records |
 | `DRAFT_RESERVED` | 409 | A numbered job uses the draft |

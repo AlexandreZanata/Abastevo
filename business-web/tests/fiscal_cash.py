@@ -513,6 +513,7 @@ def exercise(page, origin, dsn, shots=None, drop_ack=False):
     totals, history = cash(service)
     assert history["item"]["state"] == "OVERPAID" and totals["payable_centavos"] == "12000"
     expect(field("cash-post")).to_have_text("Confirmar devolução")
+    expect(field("cash-notice")).to_contain_text("O lançamento foi corrigido")
     fill("120,00", refund)
     totals, history = record(field("cash-post"), "REFUND", 7)
     assert history["item"]["state"] == "CANCELLED" and totals["payable_centavos"] == "0"

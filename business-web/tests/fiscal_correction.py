@@ -135,6 +135,25 @@ def exercise(page, origin, dsn, shots):
     assert sent.value.status == 422 and sent.value.request.post_data_json["kind"] == "COUNT"
     expect(field("status")).to_contain_text("último lançamento do produto")
 
+    print("Finding a forgotten sale after the count", flush=True)
+    counted = post("COUNT", sku=oil, unit="L", quantity_milli=19000, expected_revision=3)
+    refresh()
+    field("kind").select_option("SALE")
+    field("sku").fill(oil)
+    field("quantity").fill("1.500")
+    field("amount").fill("40")
+    field("post").click()
+    expect(field("status")).to_contain_text("omita os pontos de milhar")
+    field("quantity").fill("1")
+    field("occurred").fill((today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m-%d"))
+    with page.expect_response(base + "entries/post") as sent:
+        field("post").click()
+    assert sent.value.status == 422 and sent.value.request.post_data_json["quantity_milli"] == 1000
+    expect(field("status")).to_contain_text("já inclui o que aconteceu antes")
+    fits(field("status"))
+    post("REVERSAL", original_id=counted)
+    post("SALE", sku=oil, unit="L", quantity_milli=1000, amount_centavos=4000)
+
     print("Dividing one bank transaction between two accounts", flush=True)
     freight = post("EXPENSE", amount_centavos=3000)
     parts = post("EXPENSE", amount_centavos=5000)
@@ -168,6 +187,7 @@ def exercise(page, origin, dsn, shots):
         return sent.value.request.post_data_json
 
     account(freight)
+    expect(field("cash-notice")).to_contain_text("A data informada define o mês")
     fits(field("cash-payment"))
     if shots:
         capture(page, shots, "cash-payment", "transacao-dividida")

@@ -16,9 +16,17 @@ SELECT COALESCE(to_char(max(e.reporting_day),'YYYY-MM-DD'),'')::text AS latest F
 WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.sku=sqlc.arg(sku) AND e.kind<>'REVERSAL'
  AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.kind='REVERSAL');
 
+-- name: FiscalCounted :one
+-- B-BR-FIS-145. An active count or opening already holds every earlier fact
+-- of the item. An undone one no longer does.
+SELECT COALESCE(to_char(max(e.reporting_day),'YYYY-MM-DD'),'')::text AS latest,COALESCE(max(e.sequence_no),0)::bigint AS sequence_no
+FROM org_fiscal_entries e
+WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.sku=sqlc.arg(sku) AND e.kind IN ('COUNT','OPENING')
+ AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.kind='REVERSAL');
+
 -- name: FiscalOriginal :one
 -- The purchase state comes from its latest correction or the undo of one.
-SELECT e.sku,e.unit,e.kind,to_char(e.reporting_day,'YYYY-MM-DD')::text AS reporting_day,e.quantity_before,e.value_before,e.quantity_after,e.value_after,
+SELECT e.sku,e.unit,e.sequence_no,e.kind,to_char(e.reporting_day,'YYYY-MM-DD')::text AS reporting_day,e.quantity_before,e.value_before,e.quantity_after,e.value_after,
  e.revenue,e.cost,e.expense,e.adjustment,e.opening,COALESCE(e.corrects_id::text,'')::text AS corrects_id,
  COALESCE(e.acquired_quantity,0)::bigint AS acquired_quantity,COALESCE(e.acquired_value,0)::bigint AS acquired_value,
  COALESCE((SELECT a.acquired_quantity FROM org_fiscal_entries a WHERE a.org_id=e.org_id

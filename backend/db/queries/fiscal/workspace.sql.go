@@ -42,6 +42,32 @@ func (q *Queries) FiscalBalance(ctx context.Context, arg FiscalBalanceParams) (F
 	return i, err
 }
 
+const fiscalCounted = `-- name: FiscalCounted :one
+SELECT COALESCE(to_char(max(e.reporting_day),'YYYY-MM-DD'),'')::text AS latest,COALESCE(max(e.sequence_no),0)::bigint AS sequence_no
+FROM org_fiscal_entries e
+WHERE e.org_id=$1::text::uuid AND e.sku=$2 AND e.kind IN ('COUNT','OPENING')
+ AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.kind='REVERSAL')
+`
+
+type FiscalCountedParams struct {
+	OrgID string `json:"org_id"`
+	Sku   string `json:"sku"`
+}
+
+type FiscalCountedRow struct {
+	Latest     string `json:"latest"`
+	SequenceNo int64  `json:"sequence_no"`
+}
+
+// B-BR-FIS-145. An active count or opening already holds every earlier fact
+// of the item. An undone one no longer does.
+func (q *Queries) FiscalCounted(ctx context.Context, arg FiscalCountedParams) (FiscalCountedRow, error) {
+	row := q.db.QueryRow(ctx, fiscalCounted, arg.OrgID, arg.Sku)
+	var i FiscalCountedRow
+	err := row.Scan(&i.Latest, &i.SequenceNo)
+	return i, err
+}
+
 const fiscalDraft = `-- name: FiscalDraft :exec
 INSERT INTO org_fiscal_drafts(org_id,operation_id,actor_membership_id,sale_id,model,recorded_at,reporting_day,reporting_zone,replaces_id)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,
@@ -225,7 +251,7 @@ func (q *Queries) FiscalLatestDay(ctx context.Context, arg FiscalLatestDayParams
 }
 
 const fiscalOriginal = `-- name: FiscalOriginal :one
-SELECT e.sku,e.unit,e.kind,to_char(e.reporting_day,'YYYY-MM-DD')::text AS reporting_day,e.quantity_before,e.value_before,e.quantity_after,e.value_after,
+SELECT e.sku,e.unit,e.sequence_no,e.kind,to_char(e.reporting_day,'YYYY-MM-DD')::text AS reporting_day,e.quantity_before,e.value_before,e.quantity_after,e.value_after,
  e.revenue,e.cost,e.expense,e.adjustment,e.opening,COALESCE(e.corrects_id::text,'')::text AS corrects_id,
  COALESCE(e.acquired_quantity,0)::bigint AS acquired_quantity,COALESCE(e.acquired_value,0)::bigint AS acquired_value,
  COALESCE((SELECT a.acquired_quantity FROM org_fiscal_entries a WHERE a.org_id=e.org_id
@@ -246,6 +272,7 @@ type FiscalOriginalParams struct {
 type FiscalOriginalRow struct {
 	Sku               string `json:"sku"`
 	Unit              string `json:"unit"`
+	SequenceNo        int64  `json:"sequence_no"`
 	Kind              string `json:"kind"`
 	ReportingDay      string `json:"reporting_day"`
 	QuantityBefore    int64  `json:"quantity_before"`
@@ -273,6 +300,7 @@ func (q *Queries) FiscalOriginal(ctx context.Context, arg FiscalOriginalParams) 
 	err := row.Scan(
 		&i.Sku,
 		&i.Unit,
+		&i.SequenceNo,
 		&i.Kind,
 		&i.ReportingDay,
 		&i.QuantityBefore,

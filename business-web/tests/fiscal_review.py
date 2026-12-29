@@ -14,8 +14,9 @@ from browser import EXPORT_STORAGE, disposable_database, run
 from fiscal_api import setup
 from fiscal_cash import checks
 from fiscal_goods import exercise_goods
-from fiscal_print import A4, closed, many_pages, representation
+from fiscal_print import A4, closed, many_pages, open_by_keyboard, representation
 from fiscal_product import exercise_products
+from panels import open_section
 from playwright.sync_api import expect
 
 
@@ -48,7 +49,7 @@ def check_xsd(archive, raw):
     print("PASS: exact browser DPS validated offline against pinned 1.02 XSD and wrong version rejected", flush=True)
 
 
-def preview(page, base, headers, draft, sale, archive, screenshots):
+def preview(page, base, headers, draft, sale, again, archive, screenshots):
     print("Checking legal provider, declared profile and unsigned DPS after partial collection", flush=True)
     legal = base.removesuffix("fiscal/") + "legal-entities/"
     created = page.context.request.post(legal + "create", headers=headers, max_redirects=0, data={
@@ -121,6 +122,23 @@ def preview(page, base, headers, draft, sale, archive, screenshots):
     closed(page, "#fiscal-preview")
     expect(field("result")).to_be_hidden()
     expect(field("xml")).to_have_text("")
+    # Another section must print its own page, so leaving closes the representation (B-BR-FIS-184).
+    field("confirm").check()
+    field("submit").click()
+    expect(field("result")).to_be_visible()
+    open_by_keyboard(page, "#fiscal-preview")
+    expect(page.locator("#fiscal-print-root")).to_have_count(1)
+    open_section(page, "suppliers")
+    closed(page, "#fiscal-preview")
+    open_section(page, "fiscal")
+    expect(page.locator("#fiscal-review")).to_be_hidden()
+    expect(field("xml")).to_have_text("")
+    again()
+    field("open").click()
+    field("entity").select_option(entity)
+    field("place").select_option(place)
+    field("issued-at").fill("2026-11-02T08:00")
+    field("buyer-cnpj").fill("ZZBUYER0000140")
     field("close").click()
     expect(field("form")).to_be_hidden()
     expect(field("buyer-cnpj")).to_have_value("")
@@ -213,7 +231,12 @@ def exercise(page, origin, dsn, screenshots, archive, goods_archive):
         capture(page, screenshots)
     provider = None
     if first == "NATIONAL_REVIEW":
-        provider, service = preview(page, base, headers, draft, sale, archive, screenshots)
+        def again():
+            choose(sale)
+            fill()
+            assert review(draft) == result
+
+        provider, service = preview(page, base, headers, draft, sale, again, archive, screenshots)
     elif archive:
         raise AssertionError("A post-cutover clock is required to exercise the restricted XSD")
 
