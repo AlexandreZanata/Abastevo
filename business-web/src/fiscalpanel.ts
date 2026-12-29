@@ -6,6 +6,7 @@ import { count, dateTime, exactMoney, money, quantity } from './format.js';
 import { mountFiscalCash } from './fiscalcashpanel.js';
 import { mountFiscalClients } from './fiscalclientpanel.js';
 import { LIMITS } from './fiscalclients.js';
+import { mountFiscalParties } from './fiscalpartypanel.js';
 import { mountFiscalReview } from './fiscalreviewpanel.js';
 import { mountFiscalStock } from './fiscalstockpanel.js';
 import { correctable, adjusted } from './fiscalcorrection.js';
@@ -144,6 +145,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   const review = mountFiscalReview(ui, documents, c);
   const card = mountFiscalStock(ui, c, stock, review.discard);
   const product = mountFiscalProduct(ui, c, stock, documents, () => browser.crypto.randomUUID(), review.discard);
+  const parties = mountFiscalParties(ui, content, browser, api, lost, c);
   const history = make(content, 'details', 'history');
   const historyTitle = make(history, 'summary');
   const correction = mountFiscalCorrection(ui, c, history, browser);
@@ -403,6 +405,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       make(li, 'p', '', dateTime(d.at) + ' · Venda ' + d.sale);
       review.offer(li, d);
       product.offer(li,d);
+      parties.offer(li,d);
       const model = v.write && otherModel(d.model);
       if (model) button(li, '', 'Trocar para ' + MODELS[model], () => {
         if (browser.confirm(company() + '\n' + dateTime(d.at) + ' · Venda ' + d.sale + '\nTrocar o rascunho de ' + MODELS[d.model] + ' para ' + MODELS[model] +
@@ -509,6 +512,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     card.render(s);
     correction.render(s);
     product.render(s);
+    parties.render(s);
     model.disabled = c.locked || !sale.value;
     adjust();
   }

@@ -12,6 +12,7 @@ import { type ReviewInput, parseReview, reviewRequest } from './fiscalreview.js'
 import { type Preview, type PreviewInput, companies, establishments, parsePreview, previewRequest } from './fiscalpreview.js';
 import { type Product, type ProductInput, type ProductSelection, parseProduct, productProfile, productSelection, verifySavedProduct } from './fiscalproducts.js';
 import { type GoodsInput, eligible, goodsRequest, parseGoods, validIssuer } from './fiscalgoods.js';
+import { BuyerRefused, buyerRefusal, draftParty } from './fiscalparties.js';
 import { type StockItem, type StockPage, StockTrace } from './fiscalstock.js';
 import { type CorrectionInput, adjusted, correctable, correctionFacts, correctionInput, sameStock } from './fiscalcorrection.js';
 import { scaledStock } from './stock.js';
@@ -336,9 +337,10 @@ export class Fiscal extends CompanyPanel<State> {
     });
   }
   protected override kept(error: ApiError): Partial<State> {
-    return {cashBlocked: this.state.cashBlocked || error instanceof CashForbidden};
+    return error instanceof BuyerRefused ? this.state : {cashBlocked: this.state.cashBlocked || error instanceof CashForbidden};
   }
   protected override refused(error: ApiError): string {
+    if (error instanceof BuyerRefused) return error.explanation;
     if (error instanceof GoodsFailure) {
       const reason = error.code === 'NOT_FOUND' ? 'Rascunho, empresa ou estabelecimento indisponível.' : super.refused(error);
       return 'Prévia da mercadoria indisponível. ' + reason + ' Refaça a conferência.';
@@ -637,9 +639,15 @@ export class Fiscal extends CompanyPanel<State> {
         return {[kind]:preview, message:preview.result ? 'Prévia sem assinatura. SEM VALOR FISCAL.' : ''};
       } catch (error) {
         const Failure = kind === 'goods' ? GoodsFailure : PreviewFailure;
-        throw error instanceof ApiError ? new Failure(error.kind, error.code) : new Failure('unavailable');
+        throw buyerRefusal(error) ?? (error instanceof ApiError ? new Failure(error.kind, error.code) : new Failure('unavailable'));
       }
     });
+  }
+  // B-BR-FIS-239. Reads the frozen revision only when the user asks for it.
+  async previewBuyer(kind: PreviewKind) {
+    const preview = this.state[kind], draft = kind === 'goods' ? this.state.product?.draft?.id : this.state.review?.draft;
+    if (!preview?.place || !draft) return;
+    await this.previewRead(kind,async (base, signal) => ({...preview, result:null, buyer:await draftParty(this.api,base,signal,draft)}));
   }
   async previewEntities(append = false, kind: PreviewKind = 'preview') {
     const previous = this.state[kind];

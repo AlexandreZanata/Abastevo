@@ -696,6 +696,20 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
   #fiscal-agenda-items > li, #fiscal-terms-lines > li { grid-template-columns:minmax(0,1fr); gap:.45rem; }
   #fiscal-cash input[type=date], #fiscal-cash input[type=month] { min-width:0; max-width:100%; }
 }
+#fiscal-parties > summary { font-weight:700; cursor:pointer; padding-block:.85rem; }
+#fiscal-parties :is(h3,h4) { scroll-margin-top:6rem; overflow-wrap:anywhere; }
+#parties-status:empty, #parties-draft p:empty { display:none; }
+#parties-draft { margin-block:1rem; padding:1rem; background:var(--subtle); }
+#parties-draft h4 { margin:0 0 .25rem; }
+#parties-draft-facts { font-weight:700; overflow-wrap:anywhere; }
+#parties-rows li { overflow-wrap:anywhere; }
+#parties-rows li > span { display:block; margin-block:.25rem .5rem; }
+#parties-search { align-items:end; }
+#parties-form { border-top:1px solid var(--portal-line); margin-top:1.25rem; padding-block:1rem; }
+#parties-form .field-grid { align-items:start; gap:1rem; margin-block:1rem; }
+#parties-form .field-grid button { margin-top:.75rem; }
+@media (max-width:600px) { #fiscal-parties button { width:100%; margin-inline:0; } }
+@media print { #fiscal-parties { display:none; } }
 #fiscal-clients { margin-bottom:1.5rem; }
 #fiscal-clients > summary { font-weight:700; cursor:pointer; padding-block:.85rem; }
 #fiscal-clients-status:empty { display:none; }

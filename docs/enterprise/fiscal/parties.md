@@ -43,6 +43,15 @@ beta is closed to real issuance.
   revision and deletes the personal values of all its revisions in the same
   transaction. It is permanent. The company can erase without an active
   subscription. What stays is listed under [erasure](#erasure).
+- **B-BR-FIS-239 / BUC-FIS-239 — Panel.** The section **Clientes e
+  fornecedores** reads nothing until the member searches or opens a draft.
+  Closing it, leaving the Fiscal screen, changing company or losing access
+  drops the list, the open record and the typed values. A command without an
+  answer is the one exception: it stays until its own retry ends or the company
+  changes. A company pilot does not see the fields that the server refuses. The
+  section shows the frozen revision of a draft, never the current one, and a
+  preview form copies it only when the member asks. A refused buyer keeps the
+  typed form.
 
 ## Fields
 
@@ -91,9 +100,9 @@ or erased party answers like a missing one.
 
 | Draft | Compared with the frozen revision |
 | --- | --- |
-| Model 55 | CNPJ, postal code, street, number, district, city of Sorriso and indicator `9`, which is what this rehearsal writes |
+| Model 55 | CNPJ, postal code, street, number, district, city of Sorriso, indicator `9` and no complement, which is what this rehearsal writes |
 | Model 65 | The optional consumer document, both empty or both equal |
-| NFS-e | CNPJ, name, city, postal code, street, number and district |
+| NFS-e | CNPJ, name, city, postal code, street, number, district and no complement |
 
 A draft without a choice keeps the behaviour it had before. The comparison
 covers these panel previews. The private numbering journals of the

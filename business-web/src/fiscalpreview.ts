@@ -1,5 +1,6 @@
 import type { CompanyTransport } from './api.js';
 import { parseEntity, parsePlace, type Place } from './legal.js';
+import type { DraftParty } from './fiscalparties.js';
 import type { ReviewInput, parseReview } from './fiscalreview.js';
 import { record } from './model.js';
 import { check, day } from './reviewqueue.js';
@@ -12,6 +13,8 @@ export interface Preview {
   entities: Page<Company>; entity: Company | null;
   places: Page<Place> | null; place: Place | null;
   result: {xml: string; sha256: string; day: string} | null;
+  // The buyer that the draft froze, after the user asks for it (B-BR-FIS-239).
+  buyer?: DraftParty;
 }
 
 // Check continuity before filtering, even on a page with no eligible choices.

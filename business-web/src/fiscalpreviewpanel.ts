@@ -1,5 +1,6 @@
 import type { Fiscal } from './fiscal.js';
 import { RTC_REQUIRED, SORRISO, rtcConflict, validLocalTime } from './fiscalpreview.js';
+import { mountBuyerFill } from './fiscalpartypanel.js';
 import { mountFiscalPrint } from './fiscalprintpanel.js';
 import { money } from './format.js';
 import type { controls } from './privatepanel.js';
@@ -130,6 +131,17 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
   const example = make(issuance, 'p', 'preview-points-help', 'Informe de 0 a 9999. Por exemplo, 607 representa 6,07%. O sistema não calcula a alíquota.', 'field-help');
   points.setAttribute('aria-describedby',example.id);
 
+  const fillBuyer = mountBuyerFill(ui,form,c,'preview',party => {
+    cnpj.value = party.document;
+    name.value = party.name;
+    postal.value = party.postal_code;
+    street.value = party.street;
+    house.value = party.street_number;
+    district.value = party.district;
+    confirm.checked = false;
+    requirements();
+    return cnpj;
+  });
   const buyer = group('Tomador fictício', 'A empresa que contrata o serviço também é a destinatária. Use um CNPJ de teste diferente do prestador, sem pontuação, com letras maiúsculas e dígitos verificadores válidos.');
   const cnpj = text(buyer, 'buyer-cnpj', 'CNPJ de teste', 14);
   cnpj.pattern = '[0-9A-Z]{12}[0-9]{2}';
@@ -212,6 +224,7 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
       requirements();
       previousPlace = selected;
     }
+    fillBuyer(state);
     issued.min = state.reviewInput ? state.reviewInput.competence + 'T00:00:00' : '';
     issued.max = state.review ? state.review.day + 'T23:59:59' : '';
     error.textContent = selected && !value && !state.busy ? state.message : '';

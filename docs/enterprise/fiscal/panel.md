@@ -162,6 +162,10 @@ substitute for the documents in the
   A checked XML can be arranged as [marked pages for print](print-preview.md)
   under B-BR-FIS-180 to 185. It discards them with the XML.
 
+- **B-BR-FIS-239** Keep the [registry of customers and suppliers](parties.md)
+  in its own section with its own request lifetime. The rule there says what it
+  shows, copies and discards.
+
 ## BUC-FIS-WEB-01 — Consult and post
 
 1. Open Fiscal from Finance or find it with **nota fiscal**, **NFe**,
