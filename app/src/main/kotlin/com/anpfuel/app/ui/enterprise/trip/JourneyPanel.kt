@@ -82,7 +82,7 @@ internal fun LazyListScope.journeyBrowser(
     when (selection.tab) {
         JourneyTab.AGENDA -> {
             val copy = state.missions.takeUnless { state.missionsUnavailable }
-            val slots = Journey.agenda(copy?.missions.orEmpty(), selection.asOf)
+            val slots = Journey.agenda(copy?.missions.orEmpty(), selection.asOf, offersNewWork = state.context?.offersNewWork == true)
             item(key = "journey-agenda-status") {
                 TripCard {
                     Heading(stringResource(R.string.enterprise_journey_agenda))

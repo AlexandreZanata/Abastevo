@@ -54,8 +54,8 @@
     <string name="enterprise_tracking_pressure">ストレージ不足のためリアルタイム送信を制限しています。</string>
     <string name="enterprise_tracking_overflow">容量不足で %1$d 件の位置を記録できませんでした</string>
     <string name="enterprise_tracking_delivery">受信確認</string>
-    <string name="enterprise_tracking_confirmed">最後に承認されたバッチ · %1$s までの記録 · 受信 %2$s</string>
-    <string name="enterprise_tracking_unconfirmed">承認済みバッチはまだありません</string>
-    <string name="enterprise_tracking_receipts">承認 %1$d · 保留 %2$d · 未承認 %3$d</string>
+    <string name="enterprise_tracking_confirmed">最後に受理されたバッチ · %1$s までの記録 · 受信 %2$s</string>
+    <string name="enterprise_tracking_unconfirmed">受理済みバッチはまだありません</string>
+    <string name="enterprise_tracking_receipts">受理 %1$d · 保留 %2$d · 未受理 %3$d</string>
     <string name="enterprise_tracking_send_queue">送信可能な会社の保留データを送信</string>
 </resources>
