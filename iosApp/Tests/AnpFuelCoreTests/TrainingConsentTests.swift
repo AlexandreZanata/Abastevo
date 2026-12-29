@@ -148,6 +148,30 @@ final class TrainingConsentTests: XCTestCase {
         try restored.purge()
     }
 
+    func testTheCurrentTextReplacesAnUnansweredGrantOfAnOlderOne() throws {
+        var fresh = TrainingConsentJournalState()
+        try fresh.requestGrant(id: UUID(), serverRevision: 5)
+        let current = String(decoding: try JSONEncoder().encode(fresh), as: UTF8.self)
+        let older = current
+            .replacingOccurrences(of: TrainingTermsContract.version, with: "training-terms-v1")
+            .replacingOccurrences(of: TrainingTermsContract.digestSha256, with: String(repeating: "a", count: 64))
+        for server in [Int64(5), 6] {
+            var local = try JSONDecoder().decode(TrainingConsentJournalState.self, from: Data(older.utf8))
+            let old = try XCTUnwrap(local.pending)
+            local.failed(old, now: 100, retryAfterSeconds: 90)
+            XCTAssertThrowsError(try local.requestGrant(id: UUID(), serverRevision: 4))
+            try local.requestGrant(id: UUID(), serverRevision: server)
+            XCTAssertEqual(local.pending?.termsVersion, TrainingTermsContract.version)
+            XCTAssertNotEqual(local.pending?.id, old.id)
+            XCTAssertEqual(local.pending?.revision, 7)
+            XCTAssertEqual(local.retryAt, 0)
+            XCTAssertEqual(local.attempts, 0)
+        }
+        let kept = fresh
+        try fresh.requestGrant(id: UUID(), serverRevision: 5)
+        XCTAssertEqual(fresh, kept)
+    }
+
     func testLogoutPurgeKeepsOnlyUndeliveredRevocations() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: home) }

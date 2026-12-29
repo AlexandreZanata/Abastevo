@@ -77,7 +77,10 @@ class TrainingConsentUseCase(
                 if (state.pending != null || !state.granted) TrainingConsentOutcome.RevocationPending
                 else TrainingConsentOutcome.Granted(receipt)
             } catch (error: TrainingConsentException) {
-                local.update(scope) { it.failed(command, nowMillis(), error.retryAfterSeconds) }
+                local.update(scope) {
+                    if (error.kind == TrainingConsentRejectKind.TERMS_OUTDATED) it.discardRefused(command)
+                    else it.failed(command, nowMillis(), error.retryAfterSeconds)
+                }
                 throw error
             }
         }
@@ -111,8 +114,16 @@ class TrainingConsentUseCase(
                 } else current
             }
         }
+        val sent = journal.pending
+        if (sent?.grant == true && status.granted && status.revision == sent.revision &&
+            status.termsVersion == sent.termsVersion && status.termsDigest == sent.termsDigest) {
+            // The server stored this ON and only its reply was lost.
+            journal = local.update(scope) {
+                it.acknowledge(sent, TrainingConsentReceipt("GRANTED", status.revision, sent.termsVersion, true))
+            }
+        }
         if (journal.pending?.grant == false) return TrainingConsentOutcome.RevocationPending
-        if (status.revision < journal.revisionFloor) {
+        if (status.revision < journal.confirmedFloor) {
             return TrainingConsentOutcome.Rejected(TrainingConsentRejectKind.STALE_REVISION, "privacy status is stale")
         }
         return TrainingConsentOutcome.Status(status, false)

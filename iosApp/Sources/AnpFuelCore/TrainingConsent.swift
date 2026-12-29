@@ -270,18 +270,18 @@ public struct TrainingConsentJournalState: Codable, Equatable, Sendable {
     }
 
     public mutating func requestGrant(id: UUID, serverRevision: Int64) throws {
-        switch pending?.decision {
-        case .granted:
-            guard pending?.termsVersion == TrainingTermsContract.version,
-                  pending?.termsDigest == TrainingTermsContract.digestSha256 else {
-                throw TrainingConsentError.conflict
-            }
+        if pending?.decision == .revoked { throw TrainingConsentError.conflict }
+        if let pending, pending.termsVersion == TrainingTermsContract.version,
+           pending.termsDigest == TrainingTermsContract.digestSha256 {
             return
-        case .revoked: throw TrainingConsentError.conflict
-        case nil: break
         }
-        guard serverRevision >= revisionFloor else { throw TrainingConsentError.staleRevision }
+        // An unanswered ON for another text gives way to the text the person has just confirmed.
+        // The server may not know its revision, so an older answer is no rollback.
+        let confirmedFloor = pending == nil ? revisionFloor : revisionFloor - 1
+        guard serverRevision >= confirmedFloor else { throw TrainingConsentError.staleRevision }
         revisionFloor = try nextRevision(after: serverRevision)
+        attempts = 0
+        retryAt = 0
         pending = TrainingConsentCommand(
             id: id, decision: .granted, revision: revisionFloor, termsVersion: TrainingTermsContract.version,
             termsDigest: TrainingTermsContract.digestSha256

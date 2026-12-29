@@ -17,8 +17,29 @@ class TrainingConsentDecisionTest {
     @Test fun `pending grants never rebase or override OFF`() {
         val pending=TrainingConsentLocalState().grant("on","v1","digest",10)
         assertEquals(pending,pending.grant("new","v1","digest",100))
-        assertThrows(TrainingConsentException::class.java) { pending.grant("new","v2","digest",100) }
-        assertThrows(TrainingConsentException::class.java) { pending.revoke("off").grant("new","v1","digest",100) }
+        for (version in listOf("v1","v2")) {
+            assertThrows(TrainingConsentException::class.java) { pending.revoke("off").grant("new",version,"digest",100) }
+        }
+    }
+    @Test fun `a confirmed newer text replaces an unanswered grant at a higher revision`() {
+        val old=TrainingConsentLocalState().grant("on","v1","digest",10)
+        val waiting=old.failed(old.pending!!,1000,null)
+        for ((version,digest) in listOf("v2" to "digest","v1" to "other")) {
+            for (server in listOf(10L,11L)) {
+                val next=waiting.grant("new",version,digest,server)
+                assertEquals(TrainingConsentCommand("new",true,12,version,digest),next.pending)
+                assertEquals(listOf(12L,0L,0L),listOf(next.revisionFloor,next.retryAtMillis,next.attempts.toLong()))
+                assertFalse(next.granted)
+                assertEquals(next,next.acknowledge(old.pending!!,TrainingConsentReceipt("GRANTED",11,"v1",false)))
+            }
+        }
+    }
+    @Test fun `a refused grant leaves no pending decision and never touches a withdrawal`() {
+        val state=TrainingConsentLocalState(5).grant("on","v1","digest",7)
+        assertEquals(TrainingConsentLocalState(7),state.discardRefused(state.pending!!))
+        val off=state.revoke("off")
+        assertEquals(off,off.discardRefused(state.pending!!))
+        assertEquals(off,off.discardRefused(off.pending!!))
     }
     @Test fun `only exact receipts acknowledge and malformed states refuse`() {
         val pending=TrainingConsentLocalState().grant("on","v1","digest",0)

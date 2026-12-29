@@ -29,6 +29,9 @@ data class TrainingConsentLocalState(
         require(pending == null || !granted)
     }
 
+    /** The revision of an unanswered ON is not known to the server yet; an older answer is no rollback. */
+    val confirmedFloor: Long get() = if (pending?.grant == true) revisionFloor - 1 else revisionFloor
+
     fun permitsPhotoEvaluation(revision: Long): Boolean =
         revision > 0 && pending == null &&
             (revision > revisionFloor || (revision == revisionFloor && granted))
@@ -41,15 +44,21 @@ data class TrainingConsentLocalState(
     )
 
     fun grant(id: String, version: String, digest: String, serverRevision: Long): TrainingConsentLocalState {
-        if (pending != null) {
-            if (pending.grant && pending.termsVersion == version && pending.termsDigest == digest) return this
+        if (pending?.grant == false) {
             throw TrainingConsentException(TrainingConsentRejectKind.CONFLICT, "resolve the pending privacy decision first")
         }
-        if (serverRevision < revisionFloor) throw TrainingConsentException(TrainingConsentRejectKind.STALE_REVISION,"privacy history requires reconciliation")
+        if (pending != null && pending.termsVersion == version && pending.termsDigest == digest) return this
+        // An unanswered ON for another text gives way to the text the person has just confirmed.
+        if (serverRevision < confirmedFloor) throw TrainingConsentException(TrainingConsentRejectKind.STALE_REVISION,"privacy history requires reconciliation")
         val revision = nextRevision(serverRevision)
         return copy(revisionFloor = revision, granted = false,
-            pending = TrainingConsentCommand(id, true, revision, version, digest))
+            pending = TrainingConsentCommand(id, true, revision, version, digest), retryAtMillis = 0, attempts = 0)
     }
+
+    /** The server refused this ON and recorded nothing, so its revision is free again. */
+    fun discardRefused(command: TrainingConsentCommand): TrainingConsentLocalState =
+        if (pending != command || !command.grant) this
+        else TrainingConsentLocalState(revisionFloor = confirmedFloor)
 
     /** Ambiguous delivery keeps the assigned revision. Rebinding is only for a confirmed 409 on OFF. */
     fun bindRevocation(id: String, serverRevision: Long, confirmedStale: Boolean = false): TrainingConsentLocalState {

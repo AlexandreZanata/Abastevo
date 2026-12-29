@@ -227,4 +227,35 @@ class TrainingConsentUseCaseTest {
         f.now+=60000;f.gateway.failure=null;f.useCase().syncPending(f.caller)
         assertEquals(1,f.gateway.grants.size);assertFalse(f.local.load(owner).granted)
     }
+    @Test fun `terms refused by the server leave the next text free to be confirmed`() = runTest {
+        val f=Fixture();val use=f.useCase()
+        f.gateway.failure=TrainingConsentException(TrainingConsentRejectKind.TERMS_OUTDATED,"outdated")
+        assertEquals(TrainingConsentRejectKind.TERMS_OUTDATED,(use.grant(f.caller,"v1","hash") as TrainingConsentOutcome.Rejected).kind)
+        assertNull(f.local.load(owner).pending)
+        assertTrue(use.status(f.caller) is TrainingConsentOutcome.Status)
+        f.gateway.failure=null
+        assertTrue(use.grant(f.caller,"v2","hash-2") is TrainingConsentOutcome.Granted)
+    }
+    @Test fun `a grant of the older text kept by a previous version does not block the current one`() = runTest {
+        val f=Fixture();val use=f.useCase()
+        f.local.values[owner]=TrainingConsentLocalState().grant("old","v1","hash",0)
+        assertTrue(use.status(f.caller) is TrainingConsentOutcome.Status)
+        assertTrue(use.grant(f.caller,"v2","hash-2") is TrainingConsentOutcome.Granted)
+        assertEquals(2L,f.gateway.grants.single().revision)
+        assertTrue(use.canQueuePhotoEvaluation(owner,2))
+    }
+    @Test fun `the status confirms a grant whose reply was lost`() = runTest {
+        val f=Fixture();val use=f.useCase()
+        f.gateway.failure=TrainingConsentException(TrainingConsentRejectKind.TRANSPORT,"lost reply")
+        use.grant(f.caller,"v2","hash")
+        fun stored(revision: Long,digest: String)=TrainingConsentStatus(true,"GRANTED","v2",digest,revision,false,"2026-12-28T20:00:00Z")
+        for (other in listOf(stored(2,"hash"),stored(1,"other"))) {
+            f.gateway.response=other;use.syncPending(f.caller)
+            assertNotNull(f.local.load(owner).pending)
+        }
+        f.gateway.response=stored(1,"hash")
+        assertTrue((use.syncPending(f.caller) as TrainingConsentOutcome.Status).status.granted)
+        assertEquals(TrainingConsentLocalState(1,true),f.local.load(owner))
+        assertTrue(use.canQueuePhotoEvaluation(owner,1))
+    }
 }
