@@ -11,6 +11,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/tracking/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func hasLiveSchemaTx(ctx context.Context, q syncapp.DBTX) (bool, error) {
@@ -247,6 +248,64 @@ func evaluateSessionGeofencesTx(ctx context.Context, q syncapp.DBTX, org, tripID
 	return nil
 }
 
+// stopTrailSegments is how many segments the first read of a stop takes. Each
+// further read takes four times more.
+const stopTrailSegments = 16
+
+// stopTrailTx reads the fixes of a session newest first until the trail is
+// complete. Every batch runs this under the company lock, so a moving vehicle
+// must not read its whole trip again. The anchor names the alert, so the read
+// ends where the vehicle was away and never at a fixed age.
+func stopTrailTx(ctx context.Context, q syncapp.DBTX, org, sessionID string, now time.Time) ([]domain.TrackFix, error) {
+	trail := domain.NewStopTrail(now)
+	before := pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true}
+	for segments := stopTrailSegments; ; segments *= 4 {
+		// A late segment can cover the same period as others, so one read takes
+		// a period and not a number of segments. The start is its own statement
+		// because the planner must know its value to choose the span index.
+		var start *time.Time
+		if err := q.QueryRow(ctx, `SELECT min(n.first_at) FROM(
+ SELECT first_at FROM org_tracking_segments WHERE org_id=$1 AND session_id=$2 AND first_at<$3 ORDER BY first_at DESC LIMIT $4) n`,
+			org, sessionID, before, segments).Scan(&start); err != nil {
+			return nil, storeError(err)
+		}
+		if start == nil {
+			return trail.Fixes(), nil
+		}
+		complete, err := addPeriodTx(ctx, q, org, sessionID, *start, before, trail)
+		if err != nil || complete {
+			return trail.Fixes(), err
+		}
+		before = pgtype.Timestamptz{Time: *start, Valid: true}
+	}
+}
+
+func addPeriodTx(ctx context.Context, q syncapp.DBTX, org, sessionID string, start time.Time, before pgtype.Timestamptz, trail *domain.StopTrail) (bool, error) {
+	rows, err := q.Query(ctx, `SELECT u.collected_at,u.lat_e7,u.lon_e7,u.accuracy_m,u.coarse
+ FROM org_tracking_segments seg
+ CROSS JOIN LATERAL unnest(seg.collected_at,seg.lat_e7,seg.lon_e7,seg.accuracy_m,seg.coarse) AS u(collected_at,lat_e7,lon_e7,accuracy_m,coarse)
+ WHERE seg.org_id=$1 AND seg.session_id=$2 AND seg.first_at<$4 AND seg.last_at>=$3 AND u.collected_at>=$3 AND u.collected_at<$4
+ ORDER BY u.collected_at DESC`, org, sessionID, start, before)
+	if err != nil {
+		return false, storeError(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var fx domain.TrackFix
+		if err := rows.Scan(&fx.At, &fx.Lat, &fx.Lon, &fx.Accuracy, &fx.Coarse); err != nil {
+			return false, storeError(err)
+		}
+		fx.At = fx.At.UTC()
+		if trail.Add(fx) {
+			return true, nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return false, storeError(err)
+	}
+	return false, nil
+}
+
 func evaluateSessionLongStopTx(ctx context.Context, q syncapp.DBTX, org, tripID, sessionID, unitID string) error {
 	var threshold int64 = domain.DefaultLongStopSeconds
 	var dbNow time.Time
@@ -255,29 +314,10 @@ func evaluateSessionLongStopTx(ctx context.Context, q syncapp.DBTX, org, tripID,
 	if err != nil {
 		return storeError(err)
 	}
-	rows, err := q.Query(ctx, `SELECT u.collected_at,u.lat_e7,u.lon_e7,u.accuracy_m,u.coarse
- FROM org_tracking_segments seg
- CROSS JOIN LATERAL unnest(seg.collected_at,seg.lat_e7,seg.lon_e7,seg.accuracy_m,seg.coarse) AS u(collected_at,lat_e7,lon_e7,accuracy_m,coarse)
- WHERE seg.org_id=$1 AND seg.session_id=$2
- ORDER BY u.collected_at ASC`, org, sessionID)
+	fixes, err := stopTrailTx(ctx, q, org, sessionID, dbNow)
 	if err != nil {
-		return storeError(err)
+		return err
 	}
-	var fixes []domain.TrackFix
-	for rows.Next() {
-		var fx domain.TrackFix
-		if err := rows.Scan(&fx.At, &fx.Lat, &fx.Lon, &fx.Accuracy, &fx.Coarse); err != nil {
-			rows.Close()
-			return storeError(err)
-		}
-		fx.At = fx.At.UTC()
-		fixes = append(fixes, fx)
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return storeError(err)
-	}
-	rows.Close()
 	alert, err := domain.EvaluateLongStop(tripID, sessionID, unitID, fixes, dbNow.UTC(), threshold)
 	if err != nil {
 		return app.ErrUnavailable

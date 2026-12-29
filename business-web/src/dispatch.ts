@@ -1,7 +1,7 @@
 import { above, dispatch, episodes, occupancy, progress, type Point } from './fieldops.js';
 import { mapControls, readPair, setPair, type Pick } from './mappoints.js';
 import { type LiveItem, type OperationsController } from './operations.js';
-import { distance, duration, moment, speed } from './format.js';
+import { counted, distance, duration, moment, speed } from './format.js';
 import { may } from './model.js';
 
 interface Actions {
@@ -69,9 +69,12 @@ export function dispatchDesk(doc:Document, before:HTMLElement, controller:Operat
     zone.hidden=!yards;radius.parentElement!.hidden=plan.hidden=!visits;
     plan.disabled=!s.selectedTripId || s.phase==='loading';
     const focused=doc.activeElement instanceof HTMLElement && list.contains(doc.activeElement) ? doc.activeElement.dataset.match : null;
-    list.replaceChildren();more.hidden=true;help.textContent=note.textContent='';
-    if (section.hidden || !section.open) return;
-    const count=(text:string)=>{note.textContent=text+(s.partial && (near || yards || fast)?' · Somente páginas carregadas.':'');};
+    // The background poll also comes here. Writing the same result again would announce it again.
+    const announce=(text:string)=>{if (note.textContent!==text) note.textContent=text;};
+    list.replaceChildren();more.hidden=true;help.textContent='';
+    if (section.hidden || !section.open) {announce('');return;}
+    const count=(text:string)=>announce(text+(s.partial && (near || yards || fast)?' · Somente páginas carregadas.':''));
+    const part=s.replay?.omittedCount?' · Viagem longa: parte das posições ficou fora desta análise.':'';
     let matches=0;
     function entry(title:string,info:string,go?:()=>void,key='') {
       if (matches++>=limit) {more.hidden=false;return;}
@@ -97,8 +100,10 @@ export function dispatchDesk(doc:Document, before:HTMLElement, controller:Operat
       for(const r of ranked) vehicle(r.item,distance(r.metres));
     } else if (yards) {
       const zones=s.geofences.filter(g=>g.enabled), previous=area.value;
-      area.replaceChildren();for(const g of zones) make(area,'option',g.name).value=g.id;
-      if(zones.some(g=>g.id===previous)) area.value=previous;
+      if (zones.length!==area.length || zones.some((g,i)=>area.options[i].value!==g.id || area.options[i].textContent!==g.name)) {
+        area.replaceChildren();for(const g of zones) make(area,'option',g.name).value=g.id;
+        if(zones.some(g=>g.id===previous)) area.value=previous;
+      }
       const fence=zones.find(g=>g.id===area.value);
       const result=fence && occupancy(fence,s.liveItems);
       help.textContent='Posições atuais na unidade da cerca. Sinal incerto ou precisão que alcança a borda fica sem confirmação. Os eventos oficiais continuam no servidor.';
@@ -115,7 +120,7 @@ export function dispatchDesk(doc:Document, before:HTMLElement, controller:Operat
       const evidence=progress(itinerary.waypoints,s.replay,radius.valueAsNumber);
       const status={near:'Passagem na sequência',earlier:'Ponto anterior ou já usado',unknown:'Sem dados precisos',
         absent:'Sem registro no raio',uncertain:'Precisão inconclusiva'};
-      count('Revisão '+itinerary.revision+' · '+evidence.filter(v=>v.status==='near').length+' de '+evidence.length+' pontos na sequência');
+      count('Revisão '+itinerary.revision+' · '+evidence.filter(v=>v.status==='near').length+' de '+counted(evidence.length,'ponto','pontos')+' na sequência'+part);
       for(const [i,v] of evidence.entries()) {
         const sample=s.replay.points[v.index];
         entry((i+1)+'. '+itinerary.waypoints[i].label,status[v.status]+(sample?' · '+moment(sample.collectedAt):''),
@@ -138,7 +143,8 @@ export function dispatchDesk(doc:Document, before:HTMLElement, controller:Operat
       if (!track.points.some(p=>!p.coarse && p.accuracyM<=50 && p.speedCmS!==null)) {count(msg+'Sem velocidades precisas no trajeto.');return;}
       const analysis=episodes(track,minutes.valueAsNumber*60,fast?threshold.valueAsNumber:null);
       const entries=fast?analysis.fast:analysis.stops;
-      count(msg+entries.length+(fast?' episódios no trajeto':' paradas · '+duration(entries.reduce((sum,e)=>sum+e.seconds,0))+' observados'));
+      count(msg+(fast?counted(entries.length,'episódio','episódios')+' no trajeto':
+        counted(entries.length,'parada','paradas')+' · '+duration(entries.reduce((sum,e)=>sum+e.seconds,0))+' observados')+part);
       for (const e of entries) {
         const start=moment(track.points[e.start].collectedAt);
         entry(fast?'Pico de '+speed(e.peak):'Parada de '+duration(e.seconds),

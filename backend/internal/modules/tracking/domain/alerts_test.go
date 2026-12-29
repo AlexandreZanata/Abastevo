@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"math/rand/v2"
 	"testing"
 	"time"
 )
@@ -45,5 +46,57 @@ func TestEvaluateLongStop(t *testing.T) {
 	aOld, err := EvaluateLongStop("t", "s", "u", fixes, t0.Add(6*time.Hour), DefaultLongStopSeconds)
 	if err != nil || aOld != nil {
 		t.Fatalf("old stop raised as current: %+v %v", aOld, err)
+	}
+}
+
+// BR-GPS-016/038: reading newest first and leaving the rest unread gives the
+// alert of the whole session, with the same anchor.
+func TestStopTrailDecidesLikeTheWholeSession(t *testing.T) {
+	now := time.Date(2026, 11, 18, 20, 0, 0, 0, time.UTC)
+	raised, unread := 0, 0
+	for seed := range uint64(1500) {
+		r := rand.New(rand.NewPCG(seed, 16))
+		n, step := r.IntN(400), time.Duration(1+r.IntN(240))*time.Second
+		fixes := make([]TrackFix, n)
+		at := now.Add(-time.Duration(r.IntN(2100)) * time.Second)
+		if seed%7 == 0 {
+			at = now.Add(-LongStopCurrentWindow - time.Duration(r.IntN(3)-1)*time.Nanosecond)
+		}
+		place := pointOffsetNorthMetres(-235505200, -466333080, 0)
+		for i := n - 1; i >= 0; i-- {
+			switch {
+			case r.IntN(90) == 0: // drives on
+				place = pointOffsetNorthMetres(place.Lat, place.Lon, 150+float64(r.IntN(900)))
+			case r.IntN(4) == 0: // moves about the yard
+				place = pointOffsetNorthMetres(place.Lat, place.Lon, float64(r.IntN(121)-60))
+			}
+			fixes[i] = TrackFix{At: at, Lat: place.Lat, Lon: place.Lon, Accuracy: int32(r.IntN(54)), Coarse: r.IntN(20) == 0}
+			at = at.Add(-step)
+			if r.IntN(80) == 0 {
+				at = at.Add(-time.Duration(r.IntN(120)) * time.Minute)
+			}
+		}
+		threshold := MinLongStopSeconds + int64(r.IntN(9))*1800
+		want, err := EvaluateLongStop("t", "s", "u", fixes, now, threshold)
+		if err != nil {
+			t.Fatal(err)
+		}
+		trail := NewStopTrail(now)
+		for i := n - 1; i >= 0; i-- {
+			if trail.Add(fixes[i]) {
+				unread += i
+				break
+			}
+		}
+		got, err := EvaluateLongStop("t", "s", "u", trail.Fixes(), now, threshold)
+		if err != nil || (got == nil) != (want == nil) || got != nil && *got != *want {
+			t.Fatalf("seed %d: trail %+v, whole session %+v, %v", seed, got, want, err)
+		}
+		if want != nil {
+			raised++
+		}
+	}
+	if raised < 150 || raised > 1350 || unread == 0 {
+		t.Fatal("the generated sessions do not cover both answers", raised, unread)
 	}
 }

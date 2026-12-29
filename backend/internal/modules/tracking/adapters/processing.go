@@ -55,11 +55,18 @@ func ParseProcess(raw []byte) (kernel.OrgScope, string, error) {
 	return scope, p.SessionID, nil
 }
 
+// watermark reports whether the session ended and, only then, its input. Every
+// batch of a running session asks under the company lock, so it must not count
+// the whole trip.
 func watermark(ctx context.Context, q syncapp.DBTX, org, session string) (app.Watermark, bool, error) {
 	var w app.Watermark
 	var ended bool
-	err := q.QueryRow(ctx, `SELECT(SELECT count(*) FROM org_tracking_segments WHERE org_id=$1 AND session_id=$2),(SELECT count(*) FROM org_tracking_transitions WHERE org_id=$1 AND session_id=$2),
- EXISTS(SELECT 1 FROM org_tracking_transitions WHERE org_id=$1 AND session_id=$2 AND state='ENDED')`, org, session).Scan(&w.Segments, &w.Transitions, &ended)
+	err := q.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM org_tracking_transitions WHERE org_id=$1 AND session_id=$2 AND state='ENDED')`, org, session).Scan(&ended)
+	if err != nil || !ended {
+		return w, ended, err
+	}
+	err = q.QueryRow(ctx, `SELECT(SELECT count(*) FROM org_tracking_segments WHERE org_id=$1 AND session_id=$2),(SELECT count(*) FROM org_tracking_transitions WHERE org_id=$1 AND session_id=$2)`,
+		org, session).Scan(&w.Segments, &w.Transitions)
 	return w, ended, err
 }
 
