@@ -207,6 +207,31 @@ the sandbox. Preserve the endpoint, portal, records and existing evidence
 during reconciliation. Recheck the purpose and ownership of each resource
 before any provider action. Never test by charging a customer.
 
+## Incomplete renewal evidence
+
+**B-BR-FIS-BILL-003 / BUC-FIS-BILL-03.** Stripe [does not guarantee
+event order](https://docs.stripe.com/webhooks#event-ordering). Treat a
+nonempty [subscription invoice reference](https://docs.stripe.com/api/subscriptions/object)
+as an outstanding reconciliation obligation for that term. An otherwise
+settled third month cannot restore API access while a second-month invoice
+named by the subscription is absent. Require its exact interval, paid
+invoice, payment-intent link and clearance of any linked adjustment.
+Return REVIEW and no active term. A denied request must not post a sale
+or charge its quota. Replay the full evidence on delivery of late events.
+A partial refund or open dispute still prevents activation. A resolved
+winning dispute and unrelated merchant activity must not cause a permanent
+block. Preserve the terminal-state path and do not manufacture fixed
+thirty-day terms or infer a missing invoice from the calendar.
+
+For automatic access in this beta, the supported single-item monthly
+plan has no trial, proration or pause. Compare the actual start and end
+seconds from signed invoice lines. Require one uninterrupted chain from
+the initial invoice to the current one, even when a whole intermediate
+snapshot is missing. Gaps, overlaps, a changed billing anchor or a resumed
+contract outside that profile may need manual review. This is an Abastevo
+eligibility rule. It makes no claim that the provider has failed to collect
+a payment. Preserve amounts and history while reconciling.
+
 ## Single-completion link reservations
 
 **B-BR-FIS-026 / BUC-FIS-LINK.** In a dedicated, empty development

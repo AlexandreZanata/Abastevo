@@ -24,6 +24,10 @@ func TestFiscalStripeCompanyActivation(t *testing.T) {
 	}
 }
 
+func TestFiscalMachineIntermediateRenewal(t *testing.T) {
+	runFiscalBilling(t, "intermediate")
+}
+
 func TestFiscalStripeLinkBinding(t *testing.T) {
 	for _, cause := range []string{"extra_link", "wrong_reference", "missing_reference"} {
 		t.Run(cause, func(t *testing.T) { runFiscalBilling(t, cause) })
@@ -149,7 +153,7 @@ func runFiscalBilling(t *testing.T, cause string) {
 		// This event was created after 29 minutes, received after 31.
 		now -= 120
 	}
-	if cause == "renewal" {
+	if cause == "renewal" || cause == "intermediate" {
 		// A late delivery into the final seconds of a 30-day fixture term.
 		// Keep the production database clock, reducer and signatures in use.
 		now -= 30*86400 - 15
@@ -249,6 +253,62 @@ func runFiscalBilling(t *testing.T, cause string) {
 	}
 	if cause == "refund" {
 		checkBilling("ACTIVE")
+	}
+	if cause == "intermediate" {
+		// Let the client exist during the initial paid term. Compress the
+		// middle term into one second without changing the database clock.
+		c := x.integration(t, "ledger.write")
+		if _, err := x.f.Admin.Exec(t.Context(), "SELECT pg_sleep(GREATEST(0,$1::bigint-extract(epoch FROM clock_timestamp())))", end+1); err != nil {
+			t.Fatal(err)
+		}
+		now, end = end, end+1
+		second := strings.NewReplacer("in_one", "in_two", "inpay_one", "inpay_two", "pi_one", "pi_two", "subscription_create", "subscription_cycle")
+		middle, sub2, invoice2 := now, second.Replace(subscription()), second.Replace(invoice())
+		now, end = end, end+28*86400
+		third := strings.NewReplacer("in_one", "in_three", "inpay_one", "inpay_three", "pi_one", "pi_three", "subscription_create", "subscription_cycle")
+		deliver("sub3", "customer.subscription.updated", third.Replace(subscription()), 200)
+		deliver("invoice3", "invoice.paid", third.Replace(invoice()), 200)
+		deliver("pay3", "invoice_payment.paid", third.Replace(payment), 200)
+		sale := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "kind": "SERVICE", "amount_centavos": 400}
+		blocked := func() {
+			t.Helper()
+			view("REVIEW")
+			x.clients(t, 0, false)
+			x.call(t, x.owner, post, sale, 403, "ENTITLEMENT_REQUIRED", "")
+			c.check(t, c.sign(t, "entries/post", sale, 0), 403, "FORBIDDEN", 0)
+			var effects int
+			err := x.f.Admin.QueryRow(t.Context(), `SELECT
+                (SELECT count(*) FROM org_fiscal_entries WHERE org_id=$1) +
+                (SELECT count(*) FROM org_fiscal_requests WHERE org_id=$1) +
+                (SELECT count(*) FROM org_fiscal_usage WHERE org_id=$1)`, c.org).Scan(&effects)
+			if err != nil || effects != 0 {
+				t.Fatal("a blocked renewal affected the journal, requests or quota", err)
+			}
+		}
+		blocked()
+		now = middle
+		deliver("sub2", "customer.subscription.updated", sub2, 200)
+		deliver("pay2", "invoice_payment.paid", second.Replace(payment), 200)
+		blocked()
+		// A late paid invoice restores only the current term. A later
+		// partial refund on the middle term must put it back under review.
+		deliver("invoice2", "invoice.paid", invoice2, 200)
+		view("ACTIVE")
+		x.clients(t, 0, true)
+		c.check(t, c.sign(t, "entries/post", sale, 0), 200, "", 1)
+		deliver("refund2", "charge.refunded", `{"object":"charge","id":"ch_two","livemode":false,"payment_intent":"pi_two","currency":"brl","amount":29990,"amount_refunded":1}`, 200)
+		view("REVIEW")
+		sale["operation_id"] = onboardingID(t)
+		c.check(t, c.sign(t, "entries/post", sale, 0), 403, "FORBIDDEN", 0)
+		var entries, requests, used int
+		err := x.f.Admin.QueryRow(t.Context(), `SELECT
+            (SELECT count(*) FROM org_fiscal_entries WHERE org_id=$1),
+            (SELECT count(*) FROM org_fiscal_requests WHERE org_id=$1),
+            (SELECT sum(used) FROM org_fiscal_usage WHERE org_id=$1)`, c.org).Scan(&entries, &requests, &used)
+		if err != nil || entries != 1 || requests != 1 || used != 1 {
+			t.Fatal("late refund changed settled journal or quota", err)
+		}
+		return
 	}
 	if cause == "renewal" {
 		advance := func() {

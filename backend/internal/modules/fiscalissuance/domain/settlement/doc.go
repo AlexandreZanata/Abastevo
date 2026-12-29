@@ -28,4 +28,15 @@
 // needs its own invoice and intent. An active subscription must name the
 // current invoice and match its exact interval. Equivalent snapshots taken
 // in the same second may have different event types and IDs.
+//
+// B-BR-FIS-BILL-003 / BUC-FIS-BILL-03. A renewal cannot skip an invoice
+// explicitly named by an earlier snapshot on this subscription. Before
+// granting Active, require evidence of that exact term, its settled
+// payment and resolved adjustments. Missing intermediate evidence leaves
+// Review with zero usage rights. Re-evaluate when delayed facts arrive.
+// Do not infer that foreign payments belong to this subscription or
+// invent invoice IDs from elapsed time. Preserve terminal handling.
+// The supported uninterrupted monthly plan must have one continuous
+// chain of explicit paid periods from checkout to now. Gaps, overlaps
+// or a changed billing anchor require review, never automatic credit.
 package settlement

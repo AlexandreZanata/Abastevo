@@ -161,14 +161,34 @@ func (e *evidence) readSubscription(facts []Fact) bool {
 		return false
 	}
 	for _, s := range snapshots {
-		if i, ok := e.invoices[s.Invoice]; ok && !sameTerm(s, i) {
+		i, ok := e.invoices[s.Invoice]
+		if ok && !sameTerm(s, i) {
+			return false
+		}
+		// A snapshot is not a substitute for its invoice. Otherwise joins
+		// can skip that invoice's payment and any adverse adjustments.
+		if !terminated && s.Invoice != "" && !ok {
 			return false
 		}
 		if s.StartUnix > e.subscription.StartUnix {
 			return false
 		}
 	}
-	return true
+	if terminated {
+		return true
+	}
+	// One unique invoice per start and strictly increasing boundaries
+	// make a single linear walk sufficient. Require every observed invoice
+	// to belong to this chain, even if its snapshot was never delivered.
+	next := e.invoices[b.Invoice].StartUnix
+	for range e.invoices {
+		invoice, ok := e.invoices[periods[next]]
+		if !ok || invoice.StartUnix != next {
+			return false
+		}
+		next = invoice.EndUnix
+	}
+	return next == e.subscription.EndUnix
 }
 
 func (e *evidence) readInvoice(f Fact) bool {
