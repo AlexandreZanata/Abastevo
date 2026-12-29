@@ -4,7 +4,7 @@ import { compile, uuid } from './support.mjs';
 
 const { load, cleanup } = compile();
 process.on('exit', cleanup);
-const { Fiscal, otherModel, parseOverview } = await load('fiscal');
+const { Fiscal, entryInput, otherModel, parseOverview } = await load('fiscal');
 const { correctionInput, correctable } = await load('fiscalcorrection');
 const { parseHistory, position } = await load('fiscalcash');
 const { parseTerms } = await load('fiscalschedule');
@@ -141,4 +141,32 @@ test('stock card walks back through a correction', async () => {
   const missing = structuredClone(page);
   delete missing.movements[0].corrects_id;
   await assert.rejects(read(missing), error => error instanceof ApiError || error instanceof Error);
+});
+
+test('an item starts again in another unit only from zero', async () => {
+  const wrong = {...buy, corrected: true}, undone = {...buy, operation_id: uuid(60), kind: 'REVERSAL', original_id: buy.operation_id,
+    recorded_at: '2026-12-21T15:00:00Z', quantity_delta_milli: -100000, value_delta_centavos: -10000};
+  const again = {...buy, operation_id: uuid(61), unit: 'KG', recorded_at: '2026-12-22T15:00:00Z'};
+  const kg = {sku: 'FIX-1', unit: 'KG', quantity_milli: 100000, value_centavos: 10000, revision: 3};
+  const v = parseOverview({...view, items: [kg], entries: [again, undone, wrong]});
+  assert.equal(v.items[0].unit, 'KG');
+  assert.throws(() => parseOverview({...view, items: [kg], entries: [again, buy]}));
+  const empty = parseOverview({...view, items: [{...kg, unit: 'UN', quantity_milli: 0, value_centavos: 0, revision: 2}], entries: [undone, wrong]});
+  const input = {kind: 'PURCHASE', sku: 'FIX-1', unit: 'KG', quantity: '100', amount: '100,00'};
+  assert.equal(entryInput(input, empty).unit, 'KG');
+  assert.throws(() => entryInput({...input, unit: 'UN'}, v));
+  const row = (e, revision, q, value, unit) => {
+    const {sku, unit: _u, corrected: _c, ...rest} = e;
+    return {...rest, revision, reporting_day: e.recorded_at.slice(0, 10), quantity_after_milli: q, value_after_centavos: value, ...(unit && {unit})};
+  };
+  const page = {sku: 'FIX-1', unit: 'KG', revision: 3, opening_quantity_milli: 0, opening_value_centavos: 0, closing_quantity_milli: 100000,
+    closing_value_centavos: 10000, movements: [row(again, 3, 100000, 10000), row(undone, 2, 0, 0, 'UN'), row(buy, 1, 100000, 10000, 'UN')], more: false, next_cursor: ''};
+  const decode = raw => parseOverview({...view, items: [], entries: [raw]}).entries[0];
+  const read = body => new StockTrace(v, v.items[0]).read({privatePost: async () => body}, base, new AbortController().signal, 0, decode);
+  assert.deepEqual((await read(page)).movements.map(m => m.unit), ['KG', 'UN', 'UN']);
+  for (const units of [['UN', 'UN', 'UN'], ['', '', 'UN'], ['', 'KG', 'UN'], ['', 'UN', '']]) {
+    const bad = structuredClone(page);
+    units.forEach((unit, i) => { delete bad.movements[i].unit; if (unit) bad.movements[i].unit = unit; });
+    await assert.rejects(read(bad), JSON.stringify(units));
+  }
 });

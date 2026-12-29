@@ -4,6 +4,12 @@ SELECT unit,sequence_no,quantity_after,value_after FROM org_fiscal_entries
 WHERE org_id=sqlc.arg(org_id)::text::uuid AND sku=sqlc.arg(sku)
 ORDER BY sequence_no DESC LIMIT 1;
 
+-- name: FiscalUnitInUse :one
+-- A return is a real event in the old unit, so only full reversals free it.
+SELECT EXISTS(SELECT 1 FROM org_fiscal_entries e
+ WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.sku=sqlc.arg(sku) AND e.kind<>'REVERSAL'
+ AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.kind='REVERSAL')) AS in_use;
+
 -- name: FiscalOriginal :one
 -- The purchase state comes from its latest correction or the undo of one.
 SELECT e.sku,e.unit,e.kind,e.quantity_before,e.value_before,e.quantity_after,e.value_after,

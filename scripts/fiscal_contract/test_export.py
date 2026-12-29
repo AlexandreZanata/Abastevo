@@ -19,7 +19,7 @@ def without_everyday(spec):
     added = {
         "Post": {"corrects_id", "quantity_delta_milli", "value_delta_centavos"},
         "Entry": {"corrects_id", "acquired_quantity_milli", "acquired_value_centavos"},
-        "StockMovement": {"corrects_id"},
+        "StockMovement": {"corrects_id", "unit"},
         "Prepare": {"replaces_id"},
     }
     for suffix, fields in added.items():
@@ -301,7 +301,7 @@ class FiscalSpec(unittest.TestCase):
             self.assertFalse(shape["additionalProperties"])
             optional = {
                 "StockHistoryRequest": {"cursor"},
-                "StockMovement": {"corrects_id"},
+                "StockMovement": {"corrects_id", "unit"},
             }.get(suffix, set())
             self.assertCountEqual(
                 shape["required"], shape["properties"].keys() - optional

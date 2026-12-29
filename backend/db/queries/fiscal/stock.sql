@@ -8,6 +8,7 @@ WITH movements AS MATERIALIZED (
  ORDER BY r.sequence_no DESC LIMIT 51
 )
 SELECT e.sequence_no,e.operation_id::text AS operation_id,e.unit,e.kind,
+ COALESCE((SELECT c.unit FROM org_fiscal_entries c WHERE c.org_id=e.org_id AND c.sku=e.sku AND c.sequence_no=sqlc.arg(revision)::bigint),'')::text AS card_unit,
  COALESCE(e.original_id::text,'')::text AS original_id,
  e.quantity_before,e.value_before,e.quantity_after,e.value_after,
  e.revenue,e.cost,e.expense,e.adjustment,e.recorded_at,

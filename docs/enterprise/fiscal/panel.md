@@ -46,6 +46,10 @@ substitute for the documents in the
   merchandise draft. Confirm the sale and both models, and say that the old draft
   stays in the history without fiscal value. The [server](corrections.md#draft-model)
   decides whether a numbered job already uses it.
+- **B-BR-FIS-136 / BUC-FIS-136** Let the operator pick a unit in a purchase of an
+  item with a zero balance and explain the [condition](corrections.md#item-unit) beside the
+  field. Lock the unit again in a count or while the item has a balance. Show each movement of
+  the stock card in the unit it was recorded in.
 - **B-BR-FIS-WEB-004** Billing actions additionally require company-wide
   `subs.plan.manage`. Offer a new checkout only when the server enables
   sales in `UNPAID` or `ENDED`. For a [pending reservation](stripe-operations.md#resume-a-pending-checkout)

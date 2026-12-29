@@ -133,7 +133,8 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
   // At most 100 values of 10^12 centavos each, below Number.MAX_SAFE_INTEGER.
   const totals = { stock: items.reduce((sum, i) => sum + i.value, 0), revenue: 0, service: 0, cost: 0, expense: 0, adjustment: 0 };
   for (const e of entries) {
-    check(!units.has(e.sku) || units.get(e.sku) === e.unit);
+    // Movements in an earlier unit are only history: undone, or the undoing.
+    check(!units.has(e.sku) || units.get(e.sku) === e.unit || e.corrected || e.kind === 'REVERSAL');
     if (e.original) {
       check(!corrected.has(e.original) && !prepared.has(e.original));
       const source = originals.get(e.original);
@@ -184,6 +185,9 @@ function currentItem(view: Overview, sku: string, lookup: StockLookup | null) {
   return view.items.find(i => i.sku === sku) ?? (lookup?.sku === sku ? lookup.item ?? undefined : undefined);
 }
 
+// The server also requires every movement in the old unit to be reversed.
+export function unitOpen(item: StockItem, kind: string) { return kind === 'PURCHASE' && !item.quantity && !item.value; }
+
 export function entryInput(input: FiscalInput, view: Overview, lookup: StockLookup | null = null) {
   const {kind, sku, unit, expenseCategory} = input;
   if (!known(ACTIONS, kind) || input.initial && kind !== 'COUNT') throw new ApiError('invalid');
@@ -197,7 +201,7 @@ export function entryInput(input: FiscalInput, view: Overview, lookup: StockLook
   if (!validCode(sku) || !known(UNITS, unit)) throw new ApiError('invalid');
   const quantity = scaledStock(input.quantity ?? '', 3);
   const current = currentItem(view, sku, lookup);
-  if (current && current.unit !== unit || quantity === 0 && kind !== 'COUNT') throw new ApiError('invalid');
+  if (current && current.unit !== unit && !unitOpen(current, kind) || quantity === 0 && kind !== 'COUNT') throw new ApiError('invalid');
   if (kind === 'COUNT') {
     // Absence on a page never establishes a zero balance.
     if (current ? input.initial : input.initial !== true) throw new ApiError('invalid');

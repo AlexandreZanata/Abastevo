@@ -47,7 +47,7 @@ func (s Store) StockHistory(ctx context.Context, p app.Principal, q app.StockQue
 	}
 	err := s.transaction(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
 		rows, err := db.New(tx).FiscalStockWindow(ctx, db.FiscalStockWindowParams{
-			OrgID: p.Scope.OrgID().String(), Sku: q.SKU, Newest: newest, Oldest: max(1, newest-app.StockPageSize),
+			OrgID: p.Scope.OrgID().String(), Sku: q.SKU, Revision: q.Revision, Newest: newest, Oldest: max(1, newest-app.StockPageSize),
 		})
 		if err != nil {
 			return err
@@ -68,25 +68,31 @@ func stockWindow(q app.StockQuery, newest int64, rows []db.FiscalStockWindowRow)
 	if newest <= 0 || int64(len(rows)) != min(newest, app.StockPageSize+1) {
 		return app.StockHistory{}, app.ErrUnavailable
 	}
-	head := rows[0]
-	if head.Unit != "KG" && head.Unit != "L" && head.Unit != "UN" && head.Unit != "M" {
+	head, card := rows[0], rows[0].CardUnit
+	if !stockUnit(card) || newest == q.Revision && head.Unit != card {
 		return app.StockHistory{}, app.ErrUnavailable
 	}
 	n := min(newest, app.StockPageSize)
-	out := app.StockHistory{SKU: q.SKU, Unit: head.Unit, Revision: q.Revision, ClosingQuantity: head.QuantityAfter,
+	out := app.StockHistory{SKU: q.SKU, Unit: card, Revision: q.Revision, ClosingQuantity: head.QuantityAfter,
 		ClosingValue: head.ValueAfter, Movements: make([]app.StockMovement, 0, n), More: newest > n, Next: newest - n}
 	for i, r := range rows {
 		p := stockPosting(r)
-		if r.SequenceNo != newest-int64(i) || r.Unit != head.Unit || !r.RecordedAt.Valid || !p.ValidStockMovement(correctionSource(r)) ||
+		if r.SequenceNo != newest-int64(i) || !stockUnit(r.Unit) || !r.RecordedAt.Valid || !p.ValidStockMovement(correctionSource(r)) ||
 			(r.OriginalID != "") != (r.SourceKind != "") || r.SequenceNo == 1 && p.Before != (ledger.Balance{}) ||
-			i > 0 && (rows[i-1].QuantityBefore != r.QuantityAfter || rows[i-1].ValueBefore != r.ValueAfter) {
+			i > 0 && (rows[i-1].QuantityBefore != r.QuantityAfter || rows[i-1].ValueBefore != r.ValueAfter ||
+				rows[i-1].Unit != r.Unit && !unitChange(rows[i-1])) {
 			return app.StockHistory{}, app.ErrUnavailable
 		}
 		if int64(i) == n {
 			break
 		} // The extra row anchors the next page.
 		out.OpeningQuantity, out.OpeningValue = r.QuantityBefore, r.ValueBefore
+		unit := ""
+		if r.Unit != card {
+			unit = r.Unit
+		}
 		out.Movements = append(out.Movements, app.StockMovement{
+			Unit:     unit,
 			Revision: r.SequenceNo, ID: r.OperationID, OriginalID: r.OriginalID, CorrectsID: r.CorrectsID, Kind: p.Kind,
 			At: r.RecordedAt.Time.UTC(), Day: r.ReportingDay, QuantityAfter: r.QuantityAfter, ValueAfter: r.ValueAfter,
 			QuantityDelta: p.QuantityDeltaMilli, ValueDelta: p.ValueDeltaCentavos,
@@ -94,6 +100,13 @@ func stockWindow(q app.StockQuery, newest int64, rows []db.FiscalStockWindowRow)
 		})
 	}
 	return out, nil
+}
+
+func stockUnit(unit string) bool { return unit == "KG" || unit == "L" || unit == "UN" || unit == "M" }
+
+// The first movement in a new unit is an original one on an empty item.
+func unitChange(r db.FiscalStockWindowRow) bool {
+	return r.QuantityBefore == 0 && r.ValueBefore == 0 && r.OriginalID == "" && r.CorrectsID == ""
 }
 
 func stockPosting(r db.FiscalStockWindowRow) ledger.Posting {

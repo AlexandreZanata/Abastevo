@@ -23,6 +23,8 @@ var (
 	ErrConflict     = errors.New("fiscal: conflicting operation")
 	ErrUnavailable  = errors.New("fiscal: unavailable")
 	ErrMissing      = errors.New("fiscal: record not found")
+	// ErrUnit is a conflict: the item has a live movement or a balance in another unit.
+	ErrUnit = fmt.Errorf("fiscal: item uses another unit: %w", ErrConflict)
 	// ErrDraftReserved is a conflict: a numbered job already uses the draft.
 	ErrDraftReserved = fmt.Errorf("fiscal: draft already reserved: %w", ErrConflict)
 	code             = regexp.MustCompile("^[A-Z0-9][A-Z0-9_.-]{0,39}$")

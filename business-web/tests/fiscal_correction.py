@@ -79,6 +79,40 @@ def exercise(page, origin, dsn, shots):
     expect(field("entries").locator("li").first).to_contain_text("36,00")
     fits(field("entries"))
 
+    print("Recording again in another unit", flush=True)
+    oil = "OLEO-15W40"
+    wrong = post("PURCHASE", sku=oil, unit="UN", quantity_milli=20000, amount_centavos=60000)
+    refresh()
+    field("kind").select_option("PURCHASE")
+    field("sku").fill(oil)
+    expect(field("unit")).to_have_value("UN")
+    expect(field("unit")).to_be_disabled()
+    expect(field("unit-help")).to_be_hidden()
+    post("REVERSAL", original_id=wrong)
+    refresh()
+    field("sku").fill("")
+    field("sku").fill(oil)
+    expect(field("unit")).to_be_enabled()
+    expect(field("unit-help")).to_be_visible()
+    fits(field("create"))
+    field("unit").select_option("L")
+    field("quantity").fill("20")
+    field("amount").fill("600,00")
+    with page.expect_response(base + "entries/post") as sent:
+        field("post").click()
+    assert sent.value.status == 200 and sent.value.request.post_data_json["unit"] == "L"
+    expect(field("panel")).to_have_attribute("aria-busy", "false")
+    inventory = field("inventory")
+    if not inventory.evaluate("host => host.open"):
+        inventory.locator("summary").first.click()
+    with page.expect_response(base + "stock/history") as card:
+        page.locator(f'#fiscal-items button[data-stock-sku="{oil}"]').click()
+    assert card.value.status == 200
+    rows = field("stock-card").locator("li")
+    expect(rows).to_have_count(3)
+    expect(rows.first).to_contain_text("20 L")
+    expect(rows.last).to_contain_text("20 un")
+
     print("Changing the model of a draft", flush=True)
     drafts = field("drafts")
     drafts_section = page.locator("details", has=drafts)

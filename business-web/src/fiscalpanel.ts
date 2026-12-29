@@ -1,6 +1,6 @@
 import { type CompanyTransport } from './api.js';
 import { ACTIONS, EXPENSE_BUCKETS, EXPENSE_CATEGORIES, type ExpenseAmounts, Fiscal, type FiscalEntry,
-  KINDS, MODELS, PLANS, STATES, UNITS, allowedModels, otherModel } from './fiscal.js';
+  KINDS, MODELS, PLANS, STATES, UNITS, allowedModels, otherModel, unitOpen } from './fiscal.js';
 import { count, dateTime, exactMoney, money, quantity } from './format.js';
 import { mountFiscalCash } from './fiscalcashpanel.js';
 import { mountFiscalClients } from './fiscalclientpanel.js';
@@ -88,6 +88,8 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   initialLabel.append(' Confirmo que este código é novo e quero registrar a contagem inicial.');
   initial.setAttribute('aria-describedby', available.id);
   const unit = select(grid, 'unit', 'Unidade do produto', UNITS);
+  const unitHelp = make(unit.parentElement!, 'p', 'unit-help', 'O saldo está zerado. A unidade só pode mudar se todos os lançamentos deste produto foram estornados.', 'field-help');
+  unit.setAttribute('aria-describedby', unitHelp.id);
   const volume = input(grid, 'quantity', 'Quantidade');
   volume.setAttribute('aria-describedby', available.id);
   const amount = input(grid, 'amount', 'Valor total (R$)');
@@ -156,6 +158,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   retry.onclick = () => { void c.retry(); };
   let previous: Fiscal['state']['view'] = null;
   let offered: StockItem | undefined;
+  let measured: StockItem | undefined;
   let shown: Fiscal['state']['lookup'] = null;
   new MutationObserver(() => {
     if (!panel.hasAttribute('data-off')) return;
@@ -279,7 +282,9 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     }
     const current = c.stockCurrent(sku.value);
     const missing = counting && !!sku.value && !current;
-    if (current) unit.value = current.unit;
+    const free = !!current && unitOpen(current, kind.value);
+    if (current && (current !== measured || !free)) unit.value = current.unit;
+    measured = current;
     const showCard = counting ? current : undefined;
     if (offered !== showCard) {
       offered = showCard;
@@ -297,7 +302,8 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     available.textContent = current ? 'Saldo consultado · ' + balance(current)
       : !missing ? '' : c.state.lookup?.sku === sku.value ? 'Produto não encontrado nesta empresa. Confira o SKU antes da contagem inicial.'
       : 'Produto ausente nesta página. Antes de confirmar um cadastro novo, localize o produto com “Buscar saldo”.';
-    unit.disabled = c.locked || direct || !!current;
+    unit.disabled = c.locked || direct || !!current && !free;
+    unitHelp.hidden = !free;
     amount.parentElement!.hidden = consumption;
     amount.disabled = c.locked || consumption;
     amount.required = !counting && !consumption;

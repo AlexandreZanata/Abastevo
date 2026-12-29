@@ -222,3 +222,37 @@ func TestFiscalCorrectedPurchaseSchedule(t *testing.T) {
 	wantFields(t, agenda("UNDATED"), fiscalBody{"payable_centavos": "0"})
 	x.call(t, x.finance, schedule, plan(4, 2, 1000), 409, "CONFLICT", "")
 }
+
+// BUC-FIS-135. A purchase typed in the wrong unit is undone and typed again.
+func TestFiscalUnitChange(t *testing.T) {
+	x := expenseSplitFixture(t)
+	const sku = "UNIT-1"
+	buy := func(unit string) fiscalBody {
+		return fiscalBody{"kind": "PURCHASE", "sku": sku, "unit": unit, "quantity_milli": 2000, "amount_centavos": 800}
+	}
+	refused := func(fields fiscalBody) {
+		t.Helper()
+		x.call(t, x.owner, fiscalPost, fiscalCommand(t, fields), 409, "CONFLICT", "")
+	}
+	first := x.fiscalEntry(t, buy("UN"))
+	refused(buy("KG"))
+	x.fiscalEntry(t, fiscalBody{"kind": "REVERSAL", "original_id": first})
+	x.fiscalEntry(t, buy("KG"))
+	refused(buy("UN"))
+	wantFields(t, x.fiscalStock(t, sku), fiscalBody{"unit": "KG", "quantity_milli": 2000.0, "value_centavos": 800.0, "revision": 3.0})
+	card := x.valid(t, "EnterpriseFiscalStockHistory", x.call(t, x.owner, "/fiscal/stock/history", fiscalBody{"sku": sku, "revision": 3}, 200, "", ""))
+	wantFields(t, card, fiscalBody{"unit": "KG"})
+	rows := card["movements"].([]any)
+	wantFields(t, rows[0].(fiscalBody), fiscalBody{"unit": nil, "kind": "PURCHASE"})
+	wantFields(t, rows[1].(fiscalBody), fiscalBody{"unit": "UN", "kind": "REVERSAL"})
+	wantFields(t, rows[2].(fiscalBody), fiscalBody{"unit": "UN", "operation_id": first})
+	x.valid(t, "EnterpriseFiscalOverview", x.call(t, x.owner, "/fiscal/overview/read", fiscalBody{}, 200, "", ""))
+
+	// Zero in stock is not enough. A sale, a return or a use really happened.
+	sale := x.fiscalEntry(t, fiscalBody{"kind": "SALE", "sku": sku, "unit": "KG", "quantity_milli": 2000, "amount_centavos": 900})
+	refused(buy("UN"))
+	x.fiscalEntry(t, fiscalBody{"kind": "RETURN", "original_id": sale})
+	x.fiscalEntry(t, fiscalBody{"kind": "WITHDRAWAL", "sku": sku, "unit": "KG", "quantity_milli": 2000})
+	refused(buy("UN"))
+	refused(fiscalBody{"kind": "COUNT", "sku": sku, "unit": "UN", "quantity_milli": 1000, "amount_centavos": 100, "expected_revision": 6})
+}

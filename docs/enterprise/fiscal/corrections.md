@@ -63,11 +63,26 @@ Once a numbered job uses the draft, its model is fixed, whatever the state of th
 job. The job audits the draft as its target, and the reservation and the
 replacement hold the same organization lock. Any such event blocks the change.
 
+## Item unit
+
+**B-BR-FIS-135 / BUC-FIS-135 — Change the unit of an item.** An item keeps one
+unit while anything recorded in it still counts. Accept another unit in a new
+purchase or count only when the balance is zero in quantity and value and every
+earlier movement of the item has its own `REVERSAL`. A sale, a return, a use or a
+count that was not reversed keeps the unit for good, even with nothing in stock.
+The usual path is to reverse the purchase typed in the wrong unit and record it
+again. Nothing is converted.
+
+The stock card keeps the undone movements. Its `unit` is the unit at the reviewed
+revision, and a movement in an earlier unit carries its own `unit`. The unit can
+only differ between two movements when the newer one is an original movement that
+starts from zero.
+
 ## Checks
 
 ```sh
 (cd backend && go test ./internal/modules/fiscalissuance/domain/... ./internal/modules/fiscalissuance/application ./internal/modules/fiscalissuance/adapters/http)
-(cd backend && go test -race -tags=integration -run '^TestFiscal(PurchaseCorrection|CorrectedPurchase|DraftReplacement)' ./internal/modules/organization/adapters)
+(cd backend && go test -race -tags=integration -run '^TestFiscal(PurchaseCorrection|CorrectedPurchase|DraftReplacement|UnitChange)' ./internal/modules/organization/adapters)
 (cd backend && go test -race -tags=integration -run '^TestFiscalEverydayUpgrade' ./internal/platform/migrate)
 (cd business-web && npm run build && EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_correction.py --chrome)
 ```

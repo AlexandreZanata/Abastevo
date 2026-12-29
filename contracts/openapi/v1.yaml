@@ -70820,6 +70820,10 @@ components:
         revision: {type: integer, minimum: 1, maximum: 9007199254740991, example: 1}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         original_id: {type: string, example: ''}
+        unit:
+          type: string
+          enum: [UN, KG, L, M]
+          description: Present only on an undone movement recorded in an earlier unit of the item.
         corrects_id:
           allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
           description: Purchase changed by this correction or by the reversal of one.

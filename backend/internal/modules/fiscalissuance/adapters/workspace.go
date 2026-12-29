@@ -240,7 +240,17 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 			return app.ErrConflict
 		}
 		if last.SequenceNo > 0 && last.Unit != in.Unit {
-			return app.ErrConflict
+			// B-BR-FIS-135. Only an item that was fully undone can start again.
+			if last.QuantityAfter != 0 || last.ValueAfter != 0 {
+				return app.ErrUnit
+			}
+			used, err := q.FiscalUnitInUse(ctx, db.FiscalUnitInUseParams{OrgID: org, Sku: in.SKU})
+			if err != nil {
+				return err
+			}
+			if used {
+				return app.ErrUnit
+			}
 		}
 		post, err := ledger.Apply(ledger.Balance{QuantityMilli: last.QuantityAfter, ValueCentavos: last.ValueAfter}, cmd)
 		if err != nil {

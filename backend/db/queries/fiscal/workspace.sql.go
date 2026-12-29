@@ -548,6 +548,25 @@ func (q *Queries) FiscalReviewService(ctx context.Context, arg FiscalReviewServi
 	return i, err
 }
 
+const fiscalUnitInUse = `-- name: FiscalUnitInUse :one
+SELECT EXISTS(SELECT 1 FROM org_fiscal_entries e
+ WHERE e.org_id=$1::text::uuid AND e.sku=$2 AND e.kind<>'REVERSAL'
+ AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.kind='REVERSAL')) AS in_use
+`
+
+type FiscalUnitInUseParams struct {
+	OrgID string `json:"org_id"`
+	Sku   string `json:"sku"`
+}
+
+// A return is a real event in the old unit, so only full reversals free it.
+func (q *Queries) FiscalUnitInUse(ctx context.Context, arg FiscalUnitInUseParams) (bool, error) {
+	row := q.db.QueryRow(ctx, fiscalUnitInUse, arg.OrgID, arg.Sku)
+	var in_use bool
+	err := row.Scan(&in_use)
+	return in_use, err
+}
+
 const fiscalWatermark = `-- name: FiscalWatermark :one
 SELECT clock_timestamp()::timestamptz AS at_time, greatest('epoch'::timestamptz,
  (SELECT max(recorded_at) FROM org_fiscal_entries WHERE org_id=$1::text::uuid),
