@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { compile, uuid, deferred } from './support.mjs';
 
 const {load,cleanup}=compile();
 process.on('exit',cleanup);
 const { Fiscal }=await load('fiscal');
 const { ApiError }=await load('api');
-const { parseClients, publicFingerprint, grantInput, SCOPE_LABELS }=await load('fiscalclients');
+const { DOCUMENTS, LIMITS, parseClients, publicFingerprint, grantInput, SCOPE_LABELS }=await load('fiscalclients');
 const owner='subs.plan.manage', fiscal='fiscal.ledger.manage';
 const actor=(...permissions)=>({accountId:uuid(1),organization:{id:uuid(2),name:'Empresa',membershipId:uuid(9)},permissions});
 const path='/v1/orgs/'+uuid(2)+'/fiscal/clients/';
@@ -241,4 +242,24 @@ test('six independent scopes never widen legacy cash permissions or imply a read
     assert.throws(()=>grantInput({...grant,scopes}),{kind:'invalid'});
     assert.throws(()=>parseClients({...list,clients:[{...client,scopes}]},true),{kind:'unavailable'});
   }
+});
+
+// B-BR-FIS-245. The server, the panel, the price model and the public page
+// name the same allowances.
+test('every place names the same plan allowances',()=>{
+  const read=path=>readFileSync(new URL('../../'+path,import.meta.url),'utf8');
+  const code=read('backend/internal/modules/fiscalissuance/domain/client/client.go');
+  const enforced=name=>{
+    const body=code.match(new RegExp('^func '+name+'\\(plan string\\) int64 \\{\\n([^]*?)\\n\\}','m'))[1];
+    return Object.fromEntries([...body.matchAll(/case "([A-Z]+)":\s+return (\d+)/g)].map(([,plan,limit])=>[plan,Number(limit)]));
+  };
+  assert.deepEqual(enforced('Limit'),LIMITS);
+  assert.deepEqual(enforced('DocumentLimit'),DOCUMENTS);
+  const model=[...read('scripts/fiscal_pricing/model.py').matchAll(/Plan\("(\w+)", \d+, (\d+), (\d+),/g)];
+  assert.deepEqual(Object.fromEntries(model.map(([,plan,documents,calls])=>[plan.toUpperCase(),[Number(documents),Number(calls)]])),
+    Object.fromEntries(Object.keys(LIMITS).map(plan=>[plan,[DOCUMENTS[plan],LIMITS[plan]]])));
+  const offers=[...read('landing/static/fiscal/index.html').matchAll(/<h3>(Starter|Business|Scale)<\/h3>[^]*?<\/article>/g)];
+  assert.equal(offers.length,3);
+  for(const [card,plan] of offers)
+    assert.match(card,new RegExp('\\b'+DOCUMENTS[plan.toUpperCase()].toLocaleString('pt-BR')+' documentos\\b'));
 });

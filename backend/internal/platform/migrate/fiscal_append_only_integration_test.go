@@ -31,7 +31,10 @@ var (
 		"org_fiscal_dps_jobs", "org_fiscal_dps_series", "org_fiscal_dps_steps",
 		"org_fiscal_nfe_issuers", "org_fiscal_nfe_jobs", "org_fiscal_nfe_series", "org_fiscal_nfe_steps",
 	}
-	fiscalState = []string{
+	// Created after 000640, closed to inherited grants by their own migration.
+	// The serving login only reads them (B-BR-FIS-244 and 246).
+	fiscalReadOnly = []string{"org_fiscal_document_states", "org_fiscal_documents"}
+	fiscalState    = []string{
 		"fiscal_journal_permits", // administrator only, B-BR-FIS-042
 		"org_fiscal_attempts",    // expired reservations are pruned, B-BR-FIS-019
 		"org_fiscal_usage",       // counters of one term, B-BR-FIS-037
@@ -183,10 +186,24 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal(err)
 	}
+	for _, table := range fiscalReadOnly {
+		if got := answer(rights, role, table); got != "" {
+			t.Errorf("%s inherited %s", table, got)
+		}
+	}
 	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	known := slices.Sorted(slices.Values(slices.Concat(fiscalHistory, fiscalClosed, fiscalState)))
+	for _, table := range fiscalReadOnly {
+		if got := answer(rights, role, table); got != "r" {
+			t.Errorf("%s gives %q to the serving login", table, got)
+		}
+		if got := answer(`SELECT relrowsecurity::text||relforcerowsecurity||(SELECT string_agg(DISTINCT polcmd::text,'' ORDER BY polcmd::text)
+			FROM pg_policy WHERE polrelid=c.oid) FROM pg_class c WHERE oid=$1::text::regclass`, table); got != "truetruear" {
+			t.Errorf("%s is not limited to reading and appending: %s", table, got)
+		}
+	}
+	known := slices.Sorted(slices.Values(slices.Concat(fiscalHistory, fiscalClosed, fiscalReadOnly, fiscalState)))
 	rows, err := conn.Query(ctx, `SELECT relname::text FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind IN ('r','p')
 		AND relname ~ '^(org_)?fiscal_' ORDER BY relname`)
 	if err != nil {

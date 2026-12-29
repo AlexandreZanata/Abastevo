@@ -99,3 +99,27 @@ func TestStatusGrant(t *testing.T) {
 		}
 	}
 }
+
+// B-BR-FIS-245.
+func TestDocumentAllowance(t *testing.T) {
+	for plan, want := range map[string]int64{"STARTER": 100, "BUSINESS": 1000, "SCALE": 5000, "FREE": 0, "": 0} {
+		if DocumentLimit(plan) != want {
+			t.Error("unexpected document allowance", plan)
+		}
+	}
+	const max = 1<<63 - 1
+	for _, c := range []struct {
+		plan               string
+		confirmed, pending int64
+		fits               bool
+	}{
+		{"STARTER", 0, 0, true}, {"STARTER", 99, 0, true}, {"STARTER", 0, 99, true}, {"STARTER", 60, 39, true},
+		{"STARTER", 100, 0, false}, {"STARTER", 0, 100, false}, {"STARTER", 60, 40, false}, {"STARTER", 101, 0, false},
+		{"BUSINESS", 60, 40, true}, {"", 0, 0, false}, {"FREE", 0, 0, false},
+		{"SCALE", -1, 0, false}, {"SCALE", 0, -1, false}, {"SCALE", max, max, false}, {"SCALE", 1, max, false},
+	} {
+		if DocumentFits(c.plan, c.confirmed, c.pending) != c.fits {
+			t.Error("unexpected answer", c)
+		}
+	}
+}

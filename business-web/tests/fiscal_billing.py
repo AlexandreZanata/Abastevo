@@ -292,10 +292,10 @@ def inspect_resume(page, screenshots):
         assert panel.evaluate("p => p.scrollWidth <= p.clientWidth")
         expect(panel.get_by_role("button", name="Retomar pagamento de teste")).to_be_visible()
         assert not panel.locator("a, input, textarea").count()
-        # The enforced allowance and the planned volume never read as one phrase.
+        # The two allowances never read as one phrase.
         calls = panel.get_by_text("25.000 chamadas assinadas da API por mês", exact=True).bounding_box()
-        planned = panel.get_by_text("Volume previsto de 100 documentos, ainda não medido", exact=True).bounding_box()
-        assert planned["y"] >= calls["y"] + calls["height"] and planned["x"] == calls["x"]
+        documents = panel.get_by_text("Até 100 documentos de teste por mês, sem valor fiscal", exact=True).bounding_box()
+        assert documents["y"] >= calls["y"] + calls["height"] and documents["x"] == calls["x"]
         if screenshots:
             screenshots.mkdir(parents=True, exist_ok=True)
             panel.screenshot(path=screenshots / f"empresas-fiscal-pagamento-{width}.png", animations="disabled")
@@ -381,7 +381,7 @@ def exercise(page, origin, dsn, webhook, config, attempts, screenshots):
         field("checkout-resume").click()
     assert "Starter" in confirmation.value.message and "299,90" in confirmation.value.message
     assert "25.000 chamadas assinadas da API por mês" in confirmation.value.message
-    assert "Volume previsto de 100 documentos, ainda não medido" in confirmation.value.message
+    assert "Até 100 documentos de teste por mês, sem valor fiscal" in confirmation.value.message
     assert resumed.value.status == 200 and resumed.value.headers.get("cache-control") == "no-store"
     assert resumed.value.request.post_data_json == payload and resumed.value.json()["url"] == attempts[0]
     assert attempts == [attempts[0], attempts[0]]

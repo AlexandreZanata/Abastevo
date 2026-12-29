@@ -1503,6 +1503,7 @@ sql:
       - db/migrations/000640_fiscal_append_only.sql
       - db/migrations/000641_fiscal_operation_status.sql
       - db/migrations/000642_fiscal_health.sql
+      - db/migrations/000680_fiscal_documents.sql
     gen:
       go:
         package: fiscal

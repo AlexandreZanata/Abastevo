@@ -221,6 +221,8 @@ func journalError(err error) error {
 		return app.ErrConflict
 	case errors.Is(err, app.ErrLegalDenied), errors.Is(err, app.ErrForbidden):
 		return app.ErrLegalDenied
+	case errors.Is(err, app.ErrQuota):
+		return app.ErrQuota
 	case errors.Is(err, app.ErrInvalid):
 		return app.ErrInvalid
 	case errors.Is(err, app.ErrMissing):
@@ -309,6 +311,9 @@ func (w DPSWorker) Reserve(ctx context.Context, p app.Principal, a DPSApproval, 
 		org := p.Scope.OrgID().String()
 		event := audit.Event{OperationID: a.OperationID, ActorID: p.Actor.AccountID, Action: dpsReserveAction, TargetType: dpsTarget, TargetID: in.DraftID, RequestHash: src.binding(org, p.Member, p.Actor.AccountID)}
 		replay, err = w.Store.Audit.RecordChangeTx(ctx, tx, p.Scope, event, func(ctx context.Context, tx pgx.Tx) error {
+			if err := w.Store.reserveDocument(ctx, tx, p, a.OperationID); err != nil {
+				return err
+			}
 			q := db.New(tx)
 			claim := db.ClaimFiscalDPSSeriesParams{OrgID: org, SpaceKey: dpsSpace(snap), EstablishmentID: in.EstablishmentID, Series: int32(snap.Series), FirstNo: a.FirstNumber}
 			if err := q.ClaimFiscalDPSSeries(ctx, claim); err != nil {

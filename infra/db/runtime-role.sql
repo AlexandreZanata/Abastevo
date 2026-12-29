@@ -10,7 +10,7 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000642. Relations: 575 granted, 15 without access.
+-- Schema version: 000680. Relations: 577 granted, 15 without access.
 -- Sequences: 9. Explicit functions: 14.
 
 BEGIN;
@@ -29,8 +29,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000642' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000642 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000680' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000680 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -64,6 +64,8 @@ GRANT USAGE ON SCHEMA public TO :"runtime_role";
 --   fiscal_journal_permits no access: only the administrator may provision restricted journal access (B-BR-FIS-042).
 --   org_billing_charge_approvals no access: only the restricted billing operator reads independent charge approvals (EMP-SUBS-004).
 --   org_document_fiscal_consultations no access: serving login cannot read or record external fiscal results (EMP-INTEG-004).
+--   org_fiscal_document_states at most SELECT: only the trigger of a journal step writes the redacted state (B-BR-FIS-246).
+--   org_fiscal_documents at most SELECT: only a journal reservation of the restricted operator takes a document of the term (B-BR-FIS-244).
 --   org_fiscal_dps_jobs no access: only the restricted DPS operator may access the protected journal (B-BR-FIS-035).
 --   org_fiscal_dps_series no access: only the restricted DPS operator may access the protected journal (B-BR-FIS-035).
 --   org_fiscal_dps_steps no access: only the restricted DPS operator may access the protected journal (B-BR-FIS-035).
@@ -390,6 +392,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.org_fiscal_attempts TO :"ru
 GRANT SELECT, INSERT ON TABLE public.org_fiscal_cash TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fiscal_client_revocations TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fiscal_clients TO :"runtime_role";
+GRANT SELECT ON TABLE public.org_fiscal_document_states TO :"runtime_role";
+GRANT SELECT ON TABLE public.org_fiscal_documents TO :"runtime_role";
 -- no access: public.org_fiscal_dps_jobs
 -- no access: public.org_fiscal_dps_series
 -- no access: public.org_fiscal_dps_steps

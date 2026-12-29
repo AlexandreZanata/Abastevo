@@ -17,6 +17,7 @@ import (
 // B-BR-FIS-240. The script of the runbook prepares an ordinary login with a
 // permit that ends, and refuses a restored copy.
 func TestFiscalOperatorRoleScript(t *testing.T) {
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
 	f := orgtest.New(t)
 	ctx := t.Context()
 	raw, err := os.ReadFile("../../../../../infra/db/fiscal-operator-synthetic.sql")
@@ -67,6 +68,8 @@ func TestFiscalOperatorRoleScript(t *testing.T) {
 	var ordinary bool
 	if err := operator.QueryRow(ctx, `SELECT (SELECT count(*)=2 AND bool_and(access_mode='PRIMARY' AND expires_at<clock_timestamp()+interval '8 hours')
 	 FROM fiscal_journal_permits) AND NOT has_table_privilege('fiscal_journal_permits','INSERT,UPDATE,DELETE,TRUNCATE')
+	 AND has_table_privilege('org_fiscal_documents','INSERT') AND NOT has_table_privilege('org_fiscal_documents','UPDATE,DELETE,TRUNCATE')
+	 AND has_table_privilege('org_fiscal_document_states','SELECT') AND NOT has_table_privilege('org_fiscal_document_states','INSERT,UPDATE,DELETE,TRUNCATE')
 	 AND bool_and(row_security_active(c.oid) AND has_table_privilege(c.oid,'SELECT') AND has_table_privilege(c.oid,'INSERT')
 	  AND NOT has_table_privilege(c.oid,'UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
 	 FROM pg_class c WHERE c.relkind='r' AND (c.relname LIKE 'org\_fiscal\_nfe\_%' OR c.relname LIKE 'org\_fiscal\_dps\_%')`).Scan(&ordinary); err != nil || !ordinary {

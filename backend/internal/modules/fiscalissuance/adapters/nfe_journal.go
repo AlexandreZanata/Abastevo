@@ -115,6 +115,9 @@ func (w NFeWorker) Reserve(ctx context.Context, p app.Principal, a NFeApproval, 
 		org := p.Scope.OrgID().String()
 		event := audit.Event{OperationID: a.OperationID, ActorID: p.Actor.AccountID, Action: nfeReserveAction, TargetType: nfeTarget, TargetID: in.DraftID, RequestHash: src.binding(org, p.Member, p.Actor.AccountID)}
 		replay, err = w.Store.Audit.RecordChangeTx(ctx, tx, p.Scope, event, func(ctx context.Context, tx pgx.Tx) error {
+			if err := w.Store.reserveDocument(ctx, tx, p, a.OperationID); err != nil {
+				return err
+			}
 			return w.claim(ctx, db.New(tx), org, p.Member, src)
 		})
 		if err == nil && replay {

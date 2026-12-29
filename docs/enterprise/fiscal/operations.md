@@ -60,6 +60,7 @@ and the grants of a release only add. Migration 640 therefore:
 | --- | --- |
 | `org_fiscal_entries`, `org_fiscal_drafts`, `org_fiscal_cash`, `org_fiscal_schedules`, `org_fiscal_products`, `org_fiscal_clients`, `org_fiscal_client_revocations`, `org_fiscal_requests`, `fiscal_checkouts`, `fiscal_checkout_resolutions`, `fiscal_stripe_events` | Read and append |
 | `org_fiscal_dps_*`, `org_fiscal_nfe_*` | Nothing. The [restricted operator](restore-fence.md) reads and appends. |
+| `org_fiscal_documents`, `org_fiscal_document_states` | Read only. A reservation of the restricted operator appends the first. The trigger of each journal step writes the second, in the same transaction. |
 | `org_fiscal_usage` | Read, append and update. It holds counters, not history. |
 | `org_fiscal_attempts` | Read, append, lock and prune expired reservations. |
 | `fiscal_journal_permits` | Nothing. Administrator only. |
@@ -254,6 +255,32 @@ finds an empty list in any other database.
 The command answers 3 when a switch is off, 2 for wrong arguments and 1 when it
 refuses a setting or, with `-once`, when a step failed.
 
+### Documents of the term
+
+With `FISCAL_OPERATOR_BILLING=test` the term also limits the documents
+([B-BR-FIS-244 and 245](../modules/fiscal-issuance.md#13-subscription-recovery-renewal-and-quota-rules)).
+Only a reservation takes a place, so the process never does. The count follows
+the redacted state that [migration 680](../../../backend/db/migrations/000680_fiscal_documents.sql)
+copies from each journal step. It has no backfill: an attempt recorded before
+it appears at its next step, and no journal outside a test has one. Nobody edits
+the count. If it looks wrong, compare it with the journal as the owner of the
+schema; zero rows is the right answer:
+
+```sql
+WITH journal AS (
+ SELECT DISTINCT ON (org_id,operation_id) org_id,operation_id,stage FROM (
+  SELECT org_id,operation_id,revision,stage FROM org_fiscal_nfe_steps
+  UNION ALL SELECT org_id,operation_id,revision,stage FROM org_fiscal_dps_steps) s
+ ORDER BY org_id,operation_id,revision DESC
+), copy AS (
+ SELECT DISTINCT ON (org_id,operation_id) org_id,operation_id,state FROM org_fiscal_document_states
+ ORDER BY org_id,operation_id,revision DESC
+)
+SELECT operation_id,stage,state FROM journal FULL JOIN copy USING(org_id,operation_id)
+WHERE state IS DISTINCT FROM CASE WHEN stage IN ('RESERVED','SIGNING','SIGNED') THEN 'PREPARING'
+ WHEN stage IN ('SENDING','CHECKING','UNCERTAIN') THEN 'SENT' ELSE stage END;
+```
+
 ### Stop and incident
 
 | Count | Meaning | What to do |
@@ -302,6 +329,9 @@ a name, a list of open attempts and one step.
 - **Events** need a list query like
   [`FiscalDueNFe`](../../../backend/db/queries/fiscal/process.sql), a `Recover`
   that cannot submit, and a permit family.
+- A new step table needs the trigger `org_fiscal_document_state`, with its kind.
+  The tables of the NF-e already have it, for both models. Its `Reserve` calls
+  `reserveDocument`, like the two journals of today.
 - Each new journal enters the composition of
   [the process](../../../backend/internal/modules/fiscalissuance/adapters/process/process.go)
   and `fiscal_health()`.

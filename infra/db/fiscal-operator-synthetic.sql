@@ -42,12 +42,13 @@ BEGIN
   RAISE EXCEPTION 'a restored copy never receives a primary permit';
  END IF;
  -- Membership checks, audit and drafts use the ordinary rights of the
- -- application. The journals are the only addition.
+ -- application. The journals and their document count are the only addition.
  EXECUTE format('GRANT %I TO %I',runtime_role,login_name);
  FOREACH relation IN ARRAY ARRAY['org_fiscal_nfe_issuers','org_fiscal_nfe_series','org_fiscal_nfe_jobs','org_fiscal_nfe_steps',
    'org_fiscal_dps_series','org_fiscal_dps_jobs','org_fiscal_dps_steps'] LOOP
   EXECUTE format('GRANT SELECT, INSERT ON public.%I TO %I',relation,login_name);
  END LOOP;
+ EXECUTE format('GRANT INSERT ON public.org_fiscal_documents TO %I',login_name);
  EXECUTE format('GRANT SELECT ON public.fiscal_journal_permits TO %I',login_name);
  INSERT INTO public.fiscal_journal_permits(login_name,login_oid,database_name,database_oid,family,access_mode,expires_at)
   SELECT login_name,login_oid,d.datname,d.oid,f,'PRIMARY',clock_timestamp()+make_interval(hours=>hours)

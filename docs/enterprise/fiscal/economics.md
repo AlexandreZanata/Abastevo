@@ -13,8 +13,9 @@ merchant terms, tax treatment and willingness to pay remain unverified.
 One organization, one issuing establishment (one CNPJ), one recurring BRL
 charge per paid month. The beta enforces [external API allowances](clients.md)
 per organization and verified test term. Browser operations use the private
-gateway budget. Issuer eligibility and fiscal document allowances remain
-proposals. All plans require measured load, reconciliation and price review.
+gateway budget. The same test term limits the documents of the synthetic journal
+([B-BR-FIS-244 and 245](../modules/fiscal-issuance.md#13-subscription-recovery-renewal-and-quota-rules)).
+Issuer eligibility and the price of a real document remain proposals. All plans require measured load, reconciliation and price review.
 
 | Candidate | Gross BRL/month | Fiscal documents | External API calls |
 | --- | ---: | ---: | ---: |

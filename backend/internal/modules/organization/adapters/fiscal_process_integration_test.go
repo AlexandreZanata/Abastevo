@@ -45,7 +45,12 @@ type processCase struct {
 	log          bytes.Buffer
 }
 
-type processJob struct{ nfe, key, dps, declaration string }
+type processJob struct {
+	nfe, key, dps, declaration string
+	goods                      nfeCommand
+	approval                   fiscal.DPSApproval
+	input                      app.DPSPreviewInput
+}
 
 func newProcessCase(t *testing.T) *processCase {
 	t.Helper()
@@ -91,6 +96,17 @@ func newProcessCase(t *testing.T) *processCase {
 // reserve is the decision of a person. It takes the next number of each.
 func (c *processCase) reserve(t *testing.T) processJob {
 	t.Helper()
+	doc := c.review(t)
+	nfeReserve(t, c.goods, c.p, doc)
+	a, in := c.services.reserve(t, 51+c.n)
+	c.n++
+	return processJob{nfe: doc.a.OperationID, key: doc.key, dps: a.OperationID, goods: doc, approval: a, input: in,
+		declaration: fmt.Sprintf("DPS51079252%s%05d%015d", previewProvider, in.Series, in.Number)}
+}
+
+// review approves the next NF-e without a reservation.
+func (c *processCase) review(t *testing.T) nfeCommand {
+	t.Helper()
 	m := goodsAt(t, c.x, "55", c.entity, c.site)
 	if c.n == 0 { // a product exists from its first movement
 		goodsDeclaration(t, c.x, 0, "94033000", "Mesa & suporte")
@@ -98,11 +114,7 @@ func (c *processCase) reserve(t *testing.T) processJob {
 	m["number"] = 7 + c.n
 	doc := nfeUnsignedApproval(t, c.x, m, int64(42+c.n))
 	doc.a.LeafHash = fmt.Sprintf("%x", sha256.Sum256(c.credential.Leaf()))
-	nfeReserve(t, c.goods, c.p, doc)
-	a, in := c.services.reserve(t, 51+c.n)
-	c.n++
-	return processJob{nfe: doc.a.OperationID, key: doc.key, dps: a.OperationID,
-		declaration: fmt.Sprintf("DPS51079252%s%05d%015d", previewProvider, in.Series, in.Number)}
+	return doc
 }
 
 func (c *processCase) process(t *testing.T, outcome rehearsal.Outcome, billed bool) (*app.Process, *rehearsal.Authority) {
