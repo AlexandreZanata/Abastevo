@@ -7,6 +7,7 @@ import { type Agenda, type Proposal, type Terms, parseAgenda, parseTerms, schedu
 import { CLIENT_LIMIT, type Client, type ClientList, type ClientReview, type GrantInput, grantInput, parseClients, publicFingerprint } from './fiscalclients.js';
 import { integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
 import { type ReviewInput, parseReview, reviewRequest } from './fiscalreview.js';
+import { type Preview, type PreviewInput, companies, establishments, parsePreview, previewRequest } from './fiscalpreview.js';
 import { scaledStock } from './stock.js';
 
 const ACCESS = 'fiscal.ledger.manage';
@@ -178,18 +179,22 @@ export const CASH_AUTHORITY = 'Somente o titular ou quem tem o cargo Financeiro 
 class CashForbidden extends ApiError {}
 class ClientConflict extends ApiError {}
 class ReviewFailure extends ApiError {}
+class PreviewFailure extends ApiError {}
 
 interface State {
   view: Overview | null; cursors: string[]; report: ReturnType<typeof parseReport> | null;
   cash: CashPage | null; history: CashHistory | null; cashBlocked: boolean;
   agenda: Agenda | null; terms: Terms | null; clients: ClientList | null;
   review: ReturnType<typeof parseReview> | null;
+  reviewInput: ReviewInput | null; preview: Preview | null;
 }
 export class Fiscal extends CompanyPanel<State> {
   private reviewGeneration = 0;
+  private previewGeneration = 0;
   constructor(api: CompanyTransport, render: (state: Fiscal['state']) => void, lost: (message: string) => void,
     private readonly navigate: (link: string) => void) {
-    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, history: null, agenda: null, terms: null, cashBlocked: false, clients: null, review: null}));
+    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, history: null, agenda: null, terms: null, cashBlocked: false, clients: null,
+      review: null, reviewInput: null, preview: null}));
   }
   override select(authority?: Authority) {
     super.select(authority?.permissions?.includes(ACCESS) && (authority.organization.state ?? 'ACTIVE') === 'ACTIVE' ? authority : undefined);
@@ -201,7 +206,7 @@ export class Fiscal extends CompanyPanel<State> {
     const cursor = cursors.at(-1);
     const raw = await this.api.privatePost(base + 'fiscal/overview/read', cursor ? { cursor } : {}, signal);
     const view = parseOverview(raw, this.owner, cursors);
-    return { view, cursors, cash: null, history: null, agenda: null, terms: null, review: null };
+    return { view, cursors, cash: null, history: null, agenda: null, terms: null, review: null, reviewInput: null, preview: null };
   }
   async load() {
     await this.run(async (base, signal) => ({ ...await this.read(base, signal), report: null, message: 'Dados atualizados.' }));
@@ -233,6 +238,7 @@ export class Fiscal extends CompanyPanel<State> {
     return {cashBlocked: this.state.cashBlocked || error instanceof CashForbidden};
   }
   protected override refused(error: ApiError): string {
+    if (error instanceof PreviewFailure) return 'Prévia da DPS indisponível. ' + super.refused(error) + ' Refaça a conferência.';
     if (error instanceof ReviewFailure) {
       const reason = error.code === 'NOT_FOUND' ? 'Rascunho indisponível. Consulte os dados novamente para ver os rascunhos em aberto.'
         : super.refused(error);
@@ -268,8 +274,11 @@ export class Fiscal extends CompanyPanel<State> {
     if (!confirm || confirm(fields)) await this.write('entries/post', fields, operation);
   }
   async correct(kind: 'RETURN' | 'REVERSAL', id: string, operation: string) {
+    if (!this.writable || !isUuid(operation)) return;
     const original = this.state.view?.open.find(e => e.id === id);
     if (!original || (kind !== 'REVERSAL' && (kind !== 'RETURN' || original.kind !== 'SALE' && original.kind !== 'SERVICE'))) return;
+    // The server may void this draft even if the acknowledgement is lost.
+    if (this.state.view?.drafts.some(d => d.sale === id && d.id === this.state.review?.draft)) this.discardReview();
     await this.write('entries/post', {kind, original_id:id}, operation);
   }
   async draft(sale: string, model: string, operation: string) {
@@ -279,6 +288,8 @@ export class Fiscal extends CompanyPanel<State> {
   }
   discardReview() {
     this.reviewGeneration++;
+    this.previewGeneration++;
+    this.state.preview = this.state.reviewInput = null;
     if (this.state.review) {
       this.state.review = null;
       this.message('');
@@ -300,10 +311,86 @@ export class Fiscal extends CompanyPanel<State> {
         const result = await this.api.privatePost(base + 'fiscal/drafts/review', body, signal);
         if (signal.aborted || generation !== this.reviewGeneration) return {message:''};
         const review = parseReview(result, body, draft.sale, visible?.revenue);
-        return {review, message:'Conferência concluída. Emissão bloqueada. SEM VALOR FISCAL.'};
+        return {review, reviewInput:body, message:'Conferência concluída. Emissão bloqueada. SEM VALOR FISCAL.'};
       } catch (error) {
         throw error instanceof ApiError ? new ReviewFailure(error.kind, error.code) : new ReviewFailure('unavailable');
       }
+    });
+  }
+  get previewAccess(): boolean {
+    const {authority, view, reviewInput, review} = this.state;
+    return this.active && this.whole(ACCESS) && this.whole('org.legal_entity.manage') && authority?.organization.dataMode === 'SYNTHETIC' &&
+      review?.findings[0] === 'NATIONAL_REVIEW' && reviewInput?.draft_id === review.draft && !reviewInput.service_code.startsWith('99') &&
+      !!view?.drafts.some(d => d.id === review.draft && d.model === 'NFSE');
+  }
+  closePreview() {
+    this.previewGeneration++;
+    this.state.preview = null;
+    this.message('');
+  }
+  editPreview() {
+    this.previewGeneration++;
+    if (this.state.preview && (this.state.preview.result || this.state.message)) {
+      this.state.preview.result = null;
+      this.message('');
+    }
+  }
+  private async previewRead(read: (base: string, signal: AbortSignal) => Promise<Preview>) {
+    if (!this.previewAccess || this.locked) return;
+    const generation = ++this.previewGeneration;
+    await this.run(async (base, signal) => {
+      try {
+        const preview = await read(base, signal);
+        if (signal.aborted || generation !== this.previewGeneration) return {message:''};
+        if (!this.previewAccess) return {preview:null, message:''};
+        return {preview, message:preview.result ? 'Prévia sem assinatura. SEM VALOR FISCAL.' : ''};
+      } catch (error) {
+        throw error instanceof ApiError ? new PreviewFailure(error.kind, error.code) : new PreviewFailure('unavailable');
+      }
+    });
+  }
+  async previewEntities(append = false) {
+    const previous = this.state.preview;
+    if (append && !previous?.entities.next) return;
+    await this.previewRead(async (base, signal) => {
+      const entities = await companies(this.api, base, signal, append && previous ? previous.entities : null);
+      return {entities, entity:null, places:null, place:null, result:null};
+    });
+  }
+  async previewPlaces(id: string, append = false) {
+    const previous = this.state.preview;
+    if (!previous || this.locked || !this.previewAccess) return;
+    const entity = previous.entities.items.find(item => item.id === id);
+    if (append && (!previous.places?.next || id !== previous.entity?.id)) return;
+    this.state.preview = {...previous, entity:entity ?? null, places:null, place:null, result:null};
+    if (!entity) { this.message(''); return; }
+    await this.previewRead(async (base, signal) => {
+      const places = await establishments(this.api, base, signal, entity, append ? previous.places : null);
+      return {entities:previous.entities, entity, places, place:null, result:null};
+    });
+  }
+  previewPlace(id: string) {
+    const preview = this.state.preview;
+    if (!preview || this.locked || !this.previewAccess) return;
+    preview.place = preview.places?.items.find(item => item.id === id) ?? null;
+    preview.result = null;
+    this.message('');
+  }
+  async preparePreview(input: PreviewInput) {
+    const {preview, review, reviewInput, view} = this.state;
+    const draft = view?.drafts.find(d => d.id === review?.draft);
+    if (this.locked || !this.previewAccess || !preview?.entity || !preview.place || !review || !reviewInput || !draft) return;
+    const place = preview.place;
+    preview.result = null;
+    let body;
+    try { body = previewRequest(input, reviewInput, draft.sale, review, preview.entity, place); }
+    catch {
+      this.message('Confira a data local, os códigos, os dígitos do CNPJ e a confirmação do perfil. Use texto sem espaços nas pontas e limite o pedido a 8 KiB.');
+      return;
+    }
+    await this.previewRead(async (base, signal) => {
+      const raw = await this.api.privatePost(base + 'fiscal/drafts/preview', body, signal);
+      return {...preview, result:await parsePreview(raw, body, place, review)};
     });
   }
   get cashAccess() { return !this.state.cashBlocked && this.active && this.whole(ACCESS) && this.whole('fin.payment.record') && !!this.state.view; }

@@ -10,10 +10,12 @@ import (
 	"time"
 
 	fiscalweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/http"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfse"
 	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	grants "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/client"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/schedule"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
@@ -56,8 +58,8 @@ func TestFiscalMachineRouteInventory(t *testing.T) {
 			count++
 		}
 	}
-	if count != 15 {
-		t.Fatalf("expected fifteen private Fiscal operations, got %d", count)
+	if count != 16 {
+		t.Fatalf("expected sixteen private Fiscal operations, got %d", count)
 	}
 }
 
@@ -77,6 +79,7 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 		{"cash/agenda", "EnterpriseFiscalCashAgendaRequest", "EnterpriseFiscalCashAgenda", false},
 		{"entries/post", "EnterpriseFiscalPost", "EnterpriseFiscalReceipt", true},
 		{"drafts/review", "EnterpriseFiscalReviewRequest", "EnterpriseFiscalReview", false},
+		{"drafts/preview", "EnterpriseFiscalPreviewRequest", "EnterpriseFiscalPreview", false},
 		{"drafts/create", "EnterpriseFiscalPrepare", "EnterpriseFiscalReceipt", true},
 		{"checkout/start", "EnterpriseFiscalCheckout", "EnterpriseFiscalLink", true},
 		{"clients/list", "EnterpriseFiscalClientListRequest", "EnterpriseFiscalClientList", false},
@@ -128,6 +131,137 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestFiscalPreviewContract(t *testing.T) {
+	doc := loadSpec(t)
+	item := doc.Paths.Value("/v1/orgs/{org_id}/fiscal/drafts/preview")
+	if item == nil || item.Post == nil || grants.RequiredScope("drafts/preview") != "" {
+		t.Fatal("missing private preview, or exposed to machine clients")
+	}
+	op := item.Post
+	extra, err := json.Marshal(op.Extensions["x-abastevo-additional-permissions"])
+	if err != nil || string(extra) != `["org.legal_entity.manage"]` || op.Responses.Value("403") == nil {
+		t.Fatal("missing secondary organization permission")
+	}
+	type obj = map[string]any
+	check := func(media *openapi3.MediaType, allowed, rejected map[string][]any) {
+		t.Helper()
+		var sample obj
+		raw, err := json.Marshal(media.Example)
+		if err != nil || json.Unmarshal(raw, &sample) != nil || media.Schema.Value.VisitJSON(sample) != nil {
+			t.Fatal("invalid preview example")
+		}
+		validate := func(field string, input obj, valid bool) {
+			t.Helper()
+			if (media.Schema.Value.VisitJSON(input) == nil) != valid {
+				t.Errorf("preview property %s expected valid=%v", field, valid)
+			}
+		}
+		for field := range sample {
+			bad := maps.Clone(sample)
+			delete(bad, field)
+			validate(field, bad, false)
+			bad[field] = nil
+			validate(field, bad, false)
+		}
+		for valid, fields := range map[bool]map[string][]any{true: allowed, false: rejected} {
+			for field, choices := range fields {
+				for _, v := range choices {
+					changed := maps.Clone(sample)
+					changed[field] = v
+					validate(field, changed, valid)
+				}
+			}
+		}
+	}
+	request := op.RequestBody.Value.Content.Get("application/json")
+	check(request, map[string][]any{
+		"simples_basis_points": {float64(0), float64(9999)}, "series": {float64(49999)},
+		"number": {float64(999999999999999)}, "nbs": {"123456789"}, "buyer_street": {"Rua São José"},
+	}, map[string][]any{
+		"amount_centavos": {float64(1)}, "provider_cnpj": {"ZZTEST00000101"}, "xml": {"<DPS/>"},
+		"entity_revision": {float64(0)}, "establishment_revision": {float64(-1)},
+		"competence": {"2026-10-31", "2026-11-31", "2027-01-01", "2100-01-01"}, "regime": {"MEI"},
+		"issued_at": {"2026-11-15T12:00:00Z", "2026-11-15T12:00:00.000-04:00", "2026-11-15T24:00:00-04:00"},
+		"profile":   {""}, "provider_city": {"1234567"}, "service_city": {"1234567"},
+		"issue_city": {"1234567"}, "buyer_city": {"1234567"}, "service_code": {"990001", "000000"},
+		"series": {float64(0), float64(50000)}, "number": {float64(0), float64(1000000000000000)},
+		"simples_basis_points": {float64(-1), float64(10000), "0"},
+		"provider_im":          {strings.Repeat("1", 16)}, "municipal_code": {"000", "01"},
+		"description": {"", " a", "a ", "a\nb", strings.Repeat("x", 2001)}, "buyer_cnpj": {"zztest00000292", "00000000000000"},
+		"buyer_postal_code": {"00000000", "7000000"}, "buyer_street": {"東京"}, "buyer_number": {""}, "buyer_district": {" "},
+		"nbs": {"000000000"}, "cst": {"000"}, "operation": {"012345"}, "classification": {"000001"},
+	})
+	var rtc obj
+	raw, err := json.Marshal(request.Example)
+	if err != nil || json.Unmarshal(raw, &rtc) != nil {
+		t.Fatal("missing preview example")
+	}
+	maps.Copy(rtc, obj{"competence": "2028-02-29", "issued_at": "2028-02-29T09:00:00-04:00", "operation": "012345", "nbs": "123456789", "classification": "000001", "cst": "000"})
+	if request.Schema.Value.VisitJSON(rtc) != nil {
+		t.Fatal("valid rehearsal with RTC refused")
+	}
+	for _, field := range []string{"operation", "nbs", "classification", "cst"} {
+		bad := maps.Clone(rtc)
+		bad[field] = ""
+		if request.Schema.Value.VisitJSON(bad) == nil {
+			t.Error("incomplete RTC accepted", field)
+		}
+	}
+	check(op.Responses.Value("200").Value.Content.Get("application/json"), nil, map[string][]any{
+		"issuance": {"AUTHORIZED"}, "environment": {float64(1), "2"}, "layout": {"1.01"},
+		"signed": {true}, "reserved": {true}, "xml": {"", "<other/>"}, "sha256": {strings.Repeat("A", 64), strings.Repeat("0", 63)},
+		"amount_centavos": {float64(0)}, "protocol": {"fixture"},
+	})
+}
+
+// B-BR-FIS-027. Rebuild the example with the same transient snapshot and
+// unsigned serializer as the server. Never log an input or the document.
+func TestFiscalPreviewExampleMatchesSerializer(t *testing.T) {
+	doc := loadSpec(t)
+	item := doc.Paths.Value("/v1/orgs/{org_id}/fiscal/drafts/preview")
+	if item == nil || item.Post == nil {
+		t.Fatal("missing private preview")
+	}
+	decode := func(media *openapi3.MediaType, dst any) {
+		t.Helper()
+		raw, err := json.Marshal(media.Example)
+		if err != nil || httpapi.DecodeJSON(raw, dst) != nil {
+			t.Fatal("preview example incompatible with server DTO")
+		}
+		rendered, err := json.Marshal(dst)
+		// Inputs are read-only. Their JSON diagnostic must redact the
+		// entire payload. Only the response has an outbound wire format.
+		if _, request := dst.(*fiscal.DPSPreviewInput); request {
+			if err != nil || string(rendered) != `"[private DPS preview]"` {
+				t.Fatal("unredacted preview DTO")
+			}
+			rendered = raw
+		}
+		var body map[string]any
+		if err != nil || json.Unmarshal(rendered, &body) != nil || media.Schema.Value.VisitJSON(body) != nil {
+			t.Fatal("preview DTO drift")
+		}
+	}
+	var in fiscal.DPSPreviewInput
+	var out fiscal.DPSPreview
+	decode(item.Post.RequestBody.Value.Content.Get("application/json"), &in)
+	decode(item.Post.Responses.Value("200").Value.Content.Get("application/json"), &out)
+	provider := fiscal.Provider{
+		EntityID: out.EntityID, EntityRevision: out.EntityRevision,
+		EstablishmentID: out.EstablishmentID, EstablishmentRevision: out.EstablishmentRevision,
+		CNPJ: "ZZTEST00000101", City: "5107925",
+	}
+	row := fiscal.ServiceReview{DraftID: out.DraftID, SaleID: out.SaleID, Amount: out.Amount, Day: out.Day, Issuance: out.Issuance}
+	snapshot, err := in.Snapshot(provider, row, time.Date(2026, 12, 28, 16, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal("synthetic service and declaration disagree")
+	}
+	xml, err := nfse.PrepareDPS(snapshot)
+	if err != nil || string(xml) != out.XML {
+		t.Fatal("preview example differs from unsigned server output")
 	}
 }
 

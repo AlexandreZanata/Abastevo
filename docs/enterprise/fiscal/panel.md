@@ -6,8 +6,9 @@ synthetic data only. Production sales and legal issuance stay closed.
 The private [Fiscal panel](../../../business-web/src/fiscalpanel.ts) uses
 the [merchandise ledger](ledger.md). It opens in the Finance menu after
 a company has been selected. It offers management entries, draft requests
-and transient service reviews. A draft has no fiscal value, no number and no
-authorization. It cannot substitute for the documents in the
+and transient service reviews with an optional unsigned DPS preview.
+A draft has no fiscal value, no number and no authorization. It cannot
+substitute for the documents in the
 [issuance workflow](../modules/fiscal-issuance.md).
 
 ## Rules
@@ -108,6 +109,10 @@ authorization. It cannot substitute for the documents in the
   Keep the review transient. No taxpayer, recipient, receipt, tax amount
   or credentials belong in this request. The only issuance status is
   blocked. Every outcome remains **SEM VALOR FISCAL**.
+- **B-BR-FIS-WEB-014** Offer a [private DPS preview](nfse-preview.md)
+  only for eligible synthetic companies and authorized members. Require
+  the user to declare the profile. No signed API, production issuance,
+  certificate uploads, file ingestion, remote validation or payments.
 
 ## BUC-FIS-WEB-01 — Consult and post
 
@@ -249,6 +254,19 @@ authorization. It cannot substitute for the documents in the
    both inputs and results. Ignore late responses. A missing or corrected
    draft requires refreshing the overview. Never retry a review as a write.
 
+## BUC-FIS-WEB-08 — Prepare an unsigned DPS for rehearsal
+
+1. Complete BUC-FIS-WEB-07. A user who can read the ledger and administer
+   legal declarations can select a declared company and an establishment
+   in Sorriso. The draft review remains available without legal access.
+2. Check the simulated time in Cuiabá, the service, buyer and Simples
+   declaration. Never suggest sequence availability or infer the tax
+   profile. Only enter fabricated values. Confirm the scope explicitly.
+3. Check the blocked issuance flags, identifiers, revisions, service value
+   and digest before displaying the unsigned XML as text. Invalidate the
+   result on changes and clear private inputs on close or context loss.
+   Require fresh selection after a stale source. Never offer transmission.
+
 ## Private transport
 
 The shared [company API](../../../business-web/src/api.ts) handles session
@@ -262,6 +280,9 @@ are used by this panel.
 | `fiscal/entries/post` | Operation ID, schema version 1 and [kind-specific fields](ledger.md) |
 | `fiscal/drafts/create` | Operation ID, schema version 1, sale ID and requested model |
 | `fiscal/drafts/review` | Draft ID, competence, regime, provider city, service city and national service code only |
+| `legal-entities/list` | DECLARED filter, page limit and optional cursor |
+| `legal-entities/{id}/establishments/list` | Page limit and optional cursor |
+| `fiscal/drafts/preview` | Exact [preview fields](nfse-preview.md#contract), including source revisions |
 | `fiscal/cash/read` | Origin month and optional opaque cursor |
 | `fiscal/cash/history` | Selected entry ID and optional opaque cursor |
 | `fiscal/cash/terms` | Selected entry ID |
@@ -285,11 +306,14 @@ with the disposable loopback PostGIS settings from `tests/browser.py`.
 A second write between the read and the count must cause a conflict and
 preserve the updated balance until a newly reviewed count succeeds.
 
-Run `node --test tests/fiscalreview.test.mjs` to verify the strict NFS-e
+Run `node --test tests/fiscalreview.test.mjs tests/fiscalpreview.test.mjs` to verify the strict NFS-e
 review contract. With the same local database settings, run
 `EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_review.py --chrome`.
 Verify gross revenue after partial collection, input and draft changes,
-blocked issuance and a concurrent correction. Optionally add
+blocked issuance, an unsigned DPS and a concurrent correction. Supply
+`--xsd-zip "$NFSE_XSD_ZIP"` to check the exact browser payload and a
+wrong-version control using the [restricted package](nfse-integration.md).
+Use a post-cutover test clock for this check. Optionally add
 `--screenshots DIRECTORY` to capture the synthetic review at mobile and
 desktop widths.
 

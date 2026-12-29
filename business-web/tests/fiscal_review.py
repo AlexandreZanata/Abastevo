@@ -1,10 +1,14 @@
 """BUC-FIS-NFSE-REVIEW using a synthetic company on local HTTPS, Go and disposable PostGIS."""
 import argparse
+import hashlib
 import os
 import secrets
+import subprocess
+import tempfile
 import uuid
 from datetime import date
 from pathlib import Path
+from zipfile import ZipFile
 
 from browser import EXPORT_STORAGE, disposable_database, run
 from fiscal_api import setup
@@ -12,9 +16,9 @@ from fiscal_cash import checks
 from playwright.sync_api import expect
 
 
-def capture(page, directory):
+def capture(page, directory, panel_id="review", file_label="conferencia"):
     directory.mkdir(parents=True, exist_ok=True)
-    panel = page.locator("#fiscal-review")
+    panel = page.locator("#fiscal-" + panel_id)
     for width in (390, 1440):
         page.set_viewport_size({"width": width, "height": 900})
         top = round(page.locator(".portal-bar").bounding_box()["height"]) + 24
@@ -22,11 +26,102 @@ def capture(page, directory):
         panel.evaluate("(el, top) => scrollBy(0, el.getBoundingClientRect().top - top)", top)
         box = panel.bounding_box()
         assert box["x"] >= 10 and box["y"] >= top - 2 and box["x"] + box["width"] <= width - 10
-        page.screenshot(path=directory / f"empresas-fiscal-conferencia-{width}.png", clip={
+        page.screenshot(path=directory / f"empresas-fiscal-{file_label}-{width}.png", clip={
             "x": box["x"] - 10, "y": box["y"] - 10, "width": box["width"] + 20, "height": box["height"] + 20})
 
 
-def exercise(page, origin, dsn, screenshots):
+def check_xsd(archive, raw):
+    # Only expand the reviewed dependency closure. Never include document
+    # bytes or a validator diagnostic in a browser report.
+    assert archive.stat().st_size < 4 << 20
+    assert hashlib.sha256(archive.read_bytes()).hexdigest() == "1674752917cda3f7d7ba318c4550e2dd9a1c5af93009680f24f42616db4529e3"
+    with tempfile.TemporaryDirectory() as folder, ZipFile(archive) as z:
+        for name in ("DPS_v1.02.xsd", "tiposComplexos_v1.02.xsd", "tiposSimples_v1.02.xsd", "xmldsig-core-schema.xsd"):
+            (Path(folder) / name).write_bytes(z.read("1.02/" + name))
+        command = ["xmllint", "--nonet", "--nocatalogs", "--noout", "--schema", str(Path(folder) / "DPS_v1.02.xsd"), "-"]
+        for payload, expected in ((raw, 0), (raw.replace(b'versao="1.02"', b'versao="1.01"', 1), 3)):
+            assert subprocess.run(command, input=payload, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                  timeout=10, check=False).returncode == expected
+    print("PASS: exact browser DPS validated offline against pinned 1.02 XSD and wrong version rejected", flush=True)
+
+
+def preview(page, base, headers, draft, sale, archive, screenshots):
+    print("Checking legal provider, declared profile and unsigned DPS after partial collection", flush=True)
+    legal = base.removesuffix("fiscal/") + "legal-entities/"
+    created = page.context.request.post(legal + "create", headers=headers, max_redirects=0, data={
+        "schema_version": 1, "operation_id": str(uuid.uuid4()), "kind": "COMPANY",
+        "legal_name": "Oficina sintética", "identifier": "ZZTEST00000101",
+        "establishment": {"declared_role": "HEAD_OFFICE", "trade_name": "Unidade de teste", "municipality_code": "5107925"}})
+    assert created.status == 201
+    entity, place = (created.json()[key] for key in ("legal_entity_id", "establishment_id"))
+
+    def field(name):
+        return page.locator("#fiscal-preview-" + name)
+
+    field("open").click()
+    field("entity").select_option(entity)
+    field("place").select_option(place)
+    expect(field("confirm")).not_to_be_checked()
+    for key, limit in (("provider-im", 15), ("buyer-name", 300), ("description", 2000)):
+        text = "x" * (limit - 1) + "\U0001f310"
+        entry = field(key)
+        entry.fill(text)
+        assert entry.input_value() == text and entry.evaluate("el => el.validity.valid")
+        entry.fill(text + "x")
+        assert entry.input_value() == text + "x" and not entry.evaluate("el => el.validity.valid")
+        entry.fill("")
+    for name, value in {
+            "issued-at": "2026-11-02T08:00", "series": "1", "number": "7", "simples-basis-points": "607",
+            "description": "Manutenção <teste> & revisão", "buyer-name": "Compradora sintética",
+            "buyer-cnpj": "ZZBUYER0000140", "buyer-postal-code": "78890000", "buyer-street": "Rua Sintética",
+            "buyer-number": "2", "buyer-district": "Bairro de teste", "nbs": "120012000", "operation": "050101",
+            "cst": "000", "classification": "000001"}.items():
+        if name == "buyer-name" and screenshots:
+            # Only the synthetic provider, service and simulated sequence.
+            # Do not capture a recipient, certificate or document content.
+            capture(page, screenshots, "preview", "previa")
+        field(name).fill(value)
+    expect(field("date-help")).to_contain_text("2 de novembro de 2026")
+    expect(field("date-help")).to_contain_text("08:00")
+    field("confirm").check()
+    with page.expect_response(base + "drafts/preview") as seen:
+        field("submit").click()
+    response = seen.value
+    assert response.status == 200 and response.headers["cache-control"] == "no-store"
+    request = response.request.post_data_json
+    assert response.request.method == "POST" and request["issued_at"] == "2026-11-02T08:00:00-04:00"
+    assert request["draft_id"] == draft and request["sale_id"] == sale and request["service_code"] == "140101"
+    assert "amount_centavos" not in request and "provider_cnpj" not in request
+    result = response.json()
+    xml = result["xml"]
+    assert result["legal_entity_id"] == entity and result["establishment_id"] == place and result["amount_centavos"] == 16500
+    assert result["issuance"] == "BLOCKED" and result["signed"] is False and result["reserved"] is False
+    assert result["environment"] == 2 and result["layout"] == "1.02"
+    assert hashlib.sha256(xml.encode()).hexdigest() == result["sha256"]
+    for expected in ("<tpAmb>2</tpAmb>", "<prest><CNPJ>ZZTEST00000101</CNPJ>", "<toma><CNPJ>ZZBUYER0000140</CNPJ>",
+                     "<vServ>165.00</vServ>", "<pTotTribSN>6.07</pTotTribSN>", "<cIndOp>050101</cIndOp>",
+                     "Manutenção &lt;teste&gt; &amp; revisão"):
+        assert xml.count(expected) == 1
+    assert "Signature" not in xml
+    if archive:
+        check_xsd(archive, xml.encode())
+    expect(field("result")).to_be_visible()
+    assert field("xml").text_content() == xml and field("xml").locator("*").count() == 0
+    assert result["sha256"] in field("sha").text_content()
+    for width in (390, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    field("description").fill("Outra descrição")
+    expect(field("result")).to_be_hidden()
+    expect(field("xml")).to_have_text("")
+    field("close").click()
+    expect(field("form")).to_be_hidden()
+    expect(field("buyer-cnpj")).to_have_value("")
+    expect(field("date-help")).to_have_text("")
+    assert page.evaluate("localStorage.length + sessionStorage.length") == 0
+
+
+def exercise(page, origin, dsn, screenshots, archive):
     base, headers = setup(page, origin, dsn)
     endpoint = base + "drafts/review"
 
@@ -55,7 +150,7 @@ def exercise(page, origin, dsn, screenshots):
         field("regime").select_option("SIMPLES_ME_EPP")
         field("provider").fill("5107925")
         field("service").fill("5107925")
-        field("code").fill("010101")
+        field("code").fill("140101")
 
     def review(draft_id, status=200):
         with page.expect_response(endpoint) as seen:
@@ -63,8 +158,9 @@ def exercise(page, origin, dsn, screenshots):
         response = seen.value
         assert response.request.method == "POST" and response.status == status
         assert response.headers.get("cache-control") == "no-store"
-        assert response.request.post_data_json == dict(draft_id=draft_id, competence="2026-11-01", regime="SIMPLES_ME_EPP",
-                                                       provider_city="5107925", service_city="5107925", service_code="010101")
+        assert response.request.post_data_json == {
+            "draft_id": draft_id, "competence": "2026-11-01", "regime": "SIMPLES_ME_EPP",
+            "provider_city": "5107925", "service_city": "5107925", "service_code": "140101"}
         expect(page.locator("#fiscal-panel")).to_have_attribute("aria-busy", "false")
         return response.json()
 
@@ -74,7 +170,7 @@ def exercise(page, origin, dsn, screenshots):
             reference="TEST-" + secrets.token_hex(8).upper())
     other = command("entries/post", kind="SERVICE", amount_centavos=2300)
     another = command("drafts/create", sale_id=other, model="NFSE")
-    product = dict(sku="FILTRO-01", unit="UN", quantity_milli=1000)
+    product = {"sku": "FILTRO-01", "unit": "UN", "quantity_milli": 1000}
     command("entries/post", kind="PURCHASE", amount_centavos=1000, **product)
     goods = command("entries/post", kind="SALE", amount_centavos=2500, **product)
     command("drafts/create", sale_id=goods, model="55")
@@ -93,12 +189,13 @@ def exercise(page, origin, dsn, screenshots):
     field("code").fill("000000")
     field("submit").click()
     assert not field("code").evaluate("el => el.validity.valid")
-    field("code").fill("010101")
+    field("code").fill("140101")
     result = review(draft)
     day = date.fromisoformat(result["review_day"])
     first = "NATIONAL_REVIEW" if day >= date(2026, 11, 1) else "FUTURE_COMPETENCE"
-    assert result == dict(draft_id=draft, sale_id=sale, amount_centavos=16500, review_day=day.isoformat(), issuance="BLOCKED",
-                          findings=[first, "VERIFY_CLASSIFICATION", "VERIFY_TAX_RULES", "VERIFY_CREDENTIALS"])
+    assert result == {
+        "draft_id": draft, "sale_id": sale, "amount_centavos": 16500, "review_day": day.isoformat(),
+        "issuance": "BLOCKED", "findings": [first, "VERIFY_CLASSIFICATION", "VERIFY_TAX_RULES", "VERIFY_CREDENTIALS"]}
     expect(field("outcome")).to_be_visible()
     expect(field("outcome")).to_have_text("Emissão bloqueada · SEM VALOR FISCAL")
     expect(field("summary")).to_contain_text("R$ 165,00")
@@ -106,6 +203,10 @@ def exercise(page, origin, dsn, screenshots):
     expect(field("findings").locator("li")).to_have_count(4)
     if screenshots:
         capture(page, screenshots)
+    if first == "NATIONAL_REVIEW":
+        preview(page, base, headers, draft, sale, archive, screenshots)
+    elif archive:
+        raise AssertionError("A post-cutover clock is required to exercise the restricted XSD")
 
     print("Checking edits, switching drafts and an independent concurrent correction", flush=True)
     field("service").fill("5103403")
@@ -139,6 +240,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chrome", action="store_true")
     parser.add_argument("--screenshots", type=Path)
+    parser.add_argument("--xsd-zip", type=Path, help="Validate the unsigned preview with the pinned official restricted ZIP")
     args = parser.parse_args()
     if not __debug__ or EXPORT_STORAGE or any(
             key.startswith(("ANPFUEL_", "STRIPE_", "FISCAL_")) and key != "ANPFUEL_TEST_DATABASE_URL"
@@ -147,14 +249,14 @@ def main():
     os.environ.update(GOPROXY="off", GOFLAGS="-p=2", GOMAXPROCS="2")
     with disposable_database() as dsn:
         run(dsn, lambda host, db: checks(host, db, "chrome" if args.chrome else None,
-                                       lambda page, origin, target: exercise(page, origin, target, args.screenshots)))
+                                       lambda page, origin, target: exercise(page, origin, target, args.screenshots, args.xsd_zip)))
     print("PASS: private service draft review, explicit fields, gross revenue, reset and concurrent correction")
 
 
 if __name__ == "__main__":
     try:
         main()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - prevent browser or database diagnostics leaking inputs
         trace, lines = exc.__traceback__, []
         while trace:
             if trace.tb_frame.f_code.co_filename == __file__:

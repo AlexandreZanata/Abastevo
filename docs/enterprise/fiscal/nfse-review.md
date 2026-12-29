@@ -97,3 +97,9 @@ Test both sides of the cutoff, leap days, future dates, unknown and
 noncandidate regimes, distinct places, altered IDs, injected fields,
 correction, foreign organization and denial after loss of authority.
 Confirm HTTPS browser and API behavior on synthetic fixtures only.
+
+## Separate rehearsal
+
+The optional [unsigned preview](nfse-preview.md) requires additional
+legal access and its own explicit request. It repeats the source check
+under lock and never trusts a review response supplied by a client.

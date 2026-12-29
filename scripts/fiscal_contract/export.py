@@ -21,6 +21,7 @@ ROUTES = {
     "entries/post": True,
     "drafts/create": True,
     "drafts/review": False,
+    "drafts/preview": False,
     "checkout/start": True,
     "clients/list": False,
     "clients/grant": True,
@@ -52,6 +53,11 @@ def project(source):
             role = "subs.plan.manage"
         elif name.startswith("cash/"):
             role = "fin.payment.record"
+        if name == "drafts/preview" and (
+            op.get("x-abastevo-additional-permissions") != ["org.legal_entity.manage"]
+            or op.get("requestBody", {}).get("x-max-bytes") != 8192
+        ):
+            raise ValueError("review the private DPS preview boundary")
         if (
             set(item) != {"post"}
             or auth.get("permission") != role

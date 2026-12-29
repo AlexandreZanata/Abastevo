@@ -211,8 +211,14 @@ func (handler endpoint[T]) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, Malformed)
 		return
 	}
-	raw, err := httpapi.ReadBody(r, handler.gateway.bodyLimit())
 	var input T
+	limit := handler.gateway.bodyLimit()
+	// A request type may only lower the registered cap. Count the raw
+	// stream before JSON decoding can discard surrounding whitespace.
+	if bounded, ok := any(input).(interface{ MaxRequestBytes() int64 }); ok {
+		limit = min(limit, bounded.MaxRequestBytes())
+	}
+	raw, err := httpapi.ReadBody(r, limit)
 	validFields, credentialsPresent := canonicalFields(raw)
 	if err != nil || httpapi.DecodeJSON(raw, &input) != nil || !validFields {
 		WriteError(w, r, Malformed)

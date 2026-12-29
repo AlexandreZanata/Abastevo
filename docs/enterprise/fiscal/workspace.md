@@ -115,7 +115,7 @@ the developer site. For a server integration, follow the [signed API](clients.md
 and [CLI setup](client-cli.md). That interface has ten operational routes
 on a separate prefix. It never receives the owner's cookie, a company
 session token or access to checkout. It requires the isolated Fiscal
-billing service. The web gateway has fifteen routes including the three
+billing service. The web gateway has sixteen routes including the three
 [owner controls](clients.md#private-owner-interface).
 
 Use `POST /v1/orgs/{org_id}/fiscal/` followed by the operation below. Use
@@ -142,6 +142,10 @@ an ambiguous retry. An unknown write result does not justify a second sale.
 5. For a separate synthetic service, use the saved NFS-e draft ID with
    [`drafts/review`](nfse-review.md). Use the explicit service competence
    and check the original gross amount. Every outcome blocks issuance.
+6. For a synthetic company, a member with both `fiscal.ledger.manage`
+   and `org.legal_entity.manage` can use [`drafts/preview`](nfse-preview.md)
+   to inspect the unsigned DPS for a qualifying service. Keep the preview
+   transient and display SEM VALOR FISCAL. Never send it to an authority.
 
 ```json
 [
@@ -307,7 +311,7 @@ key or a duplicated key is always malformed, even if values agree.
 
 Generate a narrow OpenAPI 3.1 JSON document for offline tooling with Python
 and the existing PyYAML tooling. The [generator](../../../scripts/fiscal_contract/export.py)
-accepts the fifteen documented same-origin operations only. It follows local
+accepts the sixteen documented same-origin operations only. It follows local
 references from the canonical contract. It refuses missing guards, changes to
 proof or permission requirements, unreviewed paths and external references.
 The output contains no active server, login key, issuer, client token or

@@ -166,6 +166,11 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 	}); err != nil {
 		return err
 	}
+	if err := register(router, "drafts/preview", gateway, auth, app.Policy(false), func(ctx context.Context, p app.Principal, in draftPreview) (any, error) {
+		return service.PreviewService(ctx, p, app.DPSPreviewInput(in))
+	}); err != nil {
+		return err
+	}
 	if err := register(router, "drafts/create", gateway, auth, app.Policy(true), func(ctx context.Context, p app.Principal, in draft) (any, error) {
 		if in.Revision != nil {
 			return nil, app.ErrInvalid
@@ -213,6 +218,8 @@ func mapped(err error, permission string) error {
 		return orgapi.NotFound
 	case errors.Is(err, audit.ErrReused):
 		return orgapi.OperationReused
+	case errors.Is(err, app.ErrLegalDenied):
+		return orgapi.MissingPermission("org.legal_entity.manage")
 	case errors.Is(err, permissions.ErrPermissionDenied):
 		return orgapi.MissingPermission(permission)
 	case errors.Is(err, access.ErrUnauthenticated), errors.Is(err, org.ErrUnauthenticated):

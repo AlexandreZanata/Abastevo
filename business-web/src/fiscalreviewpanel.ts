@@ -1,5 +1,6 @@
 import type { Fiscal } from './fiscal.js';
 import { FINDINGS, REGIMES } from './fiscalreview.js';
+import { mountFiscalPreview } from './fiscalpreviewpanel.js';
 import { dateTime, money } from './format.js';
 import type { controls } from './privatepanel.js';
 
@@ -51,6 +52,7 @@ export function mountFiscalReview(ui: ReturnType<typeof controls>, documents: HT
   make(result, 'h4', '', 'Pontos para verificar com o responsável fiscal');
   const findings = make(result, 'ol', 'review-findings');
   make(result, 'p', '', 'Esta análise se limita ao beta. Ela não autoriza a emissão nem define se o serviço pode ser faturado por outro meio.', 'field-help');
+  const renderPreview = mountFiscalPreview(ui, result, c);
 
   let selected = '', trigger: HTMLButtonElement | null = null;
   let previous: Fiscal['state']['review'] = null;
@@ -74,6 +76,10 @@ export function mountFiscalReview(ui: ReturnType<typeof controls>, documents: HT
     if (restoreFocus) source?.focus();
   }
   documents.addEventListener('toggle', () => { if (!documents.open && selected) close(false); });
+  // Section navigation hides the panel without closing its details element.
+  new MutationObserver(() => {
+    if (selected && ui.panel.hasAttribute('data-off')) close(false);
+  }).observe(ui.panel, {attributes:true, attributeFilter:['data-off']});
   fields.oninput = fields.onchange = () => c.discardReview();
   fields.onsubmit = event => {
     event.preventDefault();
@@ -99,6 +105,7 @@ export function mountFiscalReview(ui: ReturnType<typeof controls>, documents: HT
     start.setAttribute('aria-label', 'Conferir NFS-e da venda ' + draft.sale.slice(-8));
   }
   function render(state: Fiscal['state']) {
+    renderPreview(state);
     if (!state.authority || page !== state.view) {
       const refused = selected && state.authority && !state.view;
       reset();

@@ -411,7 +411,7 @@ func (q *Queries) FiscalReport(ctx context.Context, arg FiscalReportParams) (Fis
 }
 
 const fiscalReviewService = `-- name: FiscalReviewService :one
-SELECT d.sale_id::text AS sale_id, e.revenue,
+SELECT d.sale_id::text AS sale_id, e.revenue, statement_timestamp()::timestamptz AS review_at,
  to_char(statement_timestamp() AT TIME ZONE 'America/Cuiaba', 'YYYY-MM-DD')::text AS review_day
 FROM org_fiscal_drafts d
 JOIN org_fiscal_entries e ON e.org_id=d.org_id AND e.operation_id=d.sale_id
@@ -426,9 +426,10 @@ type FiscalReviewServiceParams struct {
 }
 
 type FiscalReviewServiceRow struct {
-	SaleID    string `json:"sale_id"`
-	Revenue   int64  `json:"revenue"`
-	ReviewDay string `json:"review_day"`
+	SaleID    string             `json:"sale_id"`
+	Revenue   int64              `json:"revenue"`
+	ReviewAt  pgtype.Timestamptz `json:"review_at"`
+	ReviewDay string             `json:"review_day"`
 }
 
 // This read checks the current source under the organization lock. A
@@ -436,7 +437,12 @@ type FiscalReviewServiceRow struct {
 func (q *Queries) FiscalReviewService(ctx context.Context, arg FiscalReviewServiceParams) (FiscalReviewServiceRow, error) {
 	row := q.db.QueryRow(ctx, fiscalReviewService, arg.OrgID, arg.DraftID)
 	var i FiscalReviewServiceRow
-	err := row.Scan(&i.SaleID, &i.Revenue, &i.ReviewDay)
+	err := row.Scan(
+		&i.SaleID,
+		&i.Revenue,
+		&i.ReviewAt,
+		&i.ReviewDay,
+	)
 	return i, err
 }
 

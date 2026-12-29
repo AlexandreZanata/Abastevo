@@ -82,7 +82,7 @@ FROM bounds b CROSS JOIN totals t;
 -- name: FiscalReviewService :one
 -- This read checks the current source under the organization lock. A
 -- correction after the overview watermark already invalidates the draft.
-SELECT d.sale_id::text AS sale_id, e.revenue,
+SELECT d.sale_id::text AS sale_id, e.revenue, statement_timestamp()::timestamptz AS review_at,
  to_char(statement_timestamp() AT TIME ZONE 'America/Cuiaba', 'YYYY-MM-DD')::text AS review_day
 FROM org_fiscal_drafts d
 JOIN org_fiscal_entries e ON e.org_id=d.org_id AND e.operation_id=d.sale_id

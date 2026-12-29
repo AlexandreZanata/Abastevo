@@ -12595,3 +12595,25 @@ AV-012550	add	business-web	renderer	mountFiscalReview.code	business-web/src/fisc
 AV-012551	add	business-web	renderer	mountFiscalReview.offer	business-web/src/fiscalreviewpanel.ts
 AV-012552	add	business-web	renderer	mountFiscalReview.render	business-web/src/fiscalreviewpanel.ts
 AV-012553	add	business-web	renderer	mountFiscalReview.reset	business-web/src/fiscalreviewpanel.ts
+AV-012554	add	business-web	renderer	Fiscal.preparePreview	business-web/src/fiscal.ts
+AV-012555	add	business-web	renderer	parsePreview	business-web/src/fiscalpreview.ts
+AV-012556	add	business-web	renderer	previewRequest	business-web/src/fiscalpreview.ts
+AV-012557	add	business-web	renderer	mountFiscalPreview	business-web/src/fiscalpreviewpanel.ts
+AV-012558	add	business-web	renderer	mountFiscalPreview.city	business-web/src/fiscalpreviewpanel.ts
+AV-012559	add	business-web	renderer	mountFiscalPreview.group	business-web/src/fiscalpreviewpanel.ts
+AV-012560	add	business-web	renderer	mountFiscalPreview.render	business-web/src/fiscalpreviewpanel.ts
+AV-012561	add	business-web	renderer	mountFiscalPreview.text	business-web/src/fiscalpreviewpanel.ts
+AV-012562	add	business-web	css	#fiscal-preview	business-web/static/assets/business.css
+AV-012563	add	business-web	css	#fiscal-preview .field-grid	business-web/static/assets/business.css
+AV-012564	add	business-web	css	#fiscal-preview .field-grid button	business-web/static/assets/business.css
+AV-012565	add	business-web	css	#fiscal-preview .preview-wide	business-web/static/assets/business.css
+AV-012566	add	business-web	css	#fiscal-preview button	business-web/static/assets/business.css
+AV-012567	add	business-web	css	#fiscal-preview h5	business-web/static/assets/business.css
+AV-012568	add	business-web	css	#fiscal-preview input[readonly]	business-web/static/assets/business.css
+AV-012569	add	business-web	css	#fiscal-preview legend	business-web/static/assets/business.css
+AV-012570	add	business-web	css	#fiscal-preview-confirm	business-web/static/assets/business.css
+AV-012571	add	business-web	css	#fiscal-preview-outcome	business-web/static/assets/business.css
+AV-012572	add	business-web	css	#fiscal-preview-profile	business-web/static/assets/business.css
+AV-012573	add	business-web	css	#fiscal-preview-result	business-web/static/assets/business.css
+AV-012574	add	business-web	css	#fiscal-preview-sha	business-web/static/assets/business.css
+AV-012575	add	business-web	css	#fiscal-preview-xml	business-web/static/assets/business.css

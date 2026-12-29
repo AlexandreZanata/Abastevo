@@ -205,6 +205,36 @@ func TestGatewaySheetLimitIsOptIn(t *testing.T) {
 	}
 }
 
+type boundedRead struct{ readDTO }
+
+func (boundedRead) MaxRequestBytes() int64 { return 256 }
+
+func TestGatewayRawRequestLimit(t *testing.T) {
+	g, state := gatewayFixture(t)
+	router := chi.NewRouter()
+	if err := orgapi.Register(router, route, g, orgapi.Rule{Permission: "org.settings.read"}, func(context.Context, orgapi.Principal, boundedRead) (any, error) {
+		state.work++
+		return struct{}{}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"family_id":"` + familyID + `","access_token":"synthetic-access","value":"ok"}`
+	body += strings.Repeat(" ", 256-len(body))
+	for _, padding := range []string{"", " ", "\n"} {
+		r := call(router, "/v1/orgs/"+orgA+"/example/read", padding+body, nil)
+		if padding == "" {
+			if r.Code != 200 {
+				t.Fatal("exact boundary", r.Code)
+			}
+		} else {
+			checkError(t, r, orgapi.Malformed, 400)
+		}
+	}
+	if state.auth != 1 || state.work != 1 {
+		t.Fatal("oversized request reached authentication")
+	}
+}
+
 func TestAuthenticationChannelsCannotDowngrade(t *testing.T) {
 	gateway, state := gatewayFixture(t)
 	router := chi.NewRouter()

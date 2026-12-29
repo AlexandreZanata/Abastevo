@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 import unittest
+import xml.etree.ElementTree as ET
 from copy import deepcopy
 
 from export import BASE, ROUTES, load, project
@@ -20,7 +21,7 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 15)
+        self.assertEqual(len(spec["paths"]), 16)
         self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
@@ -49,6 +50,54 @@ class FiscalSpec(unittest.TestCase):
         for shape in (model, schemas["EnterpriseFiscalReviewRequest"]):
             self.assertFalse(shape["additionalProperties"])
             self.assertEqual(set(shape["required"]), set(shape["properties"]))
+
+    def test_private_dps_preview(self):
+        path = BASE + "drafts/preview"
+        spec = project(self.source)
+        op = spec["paths"][path]["post"]
+        auth = op["x-abastevo-organization"]
+        self.assertEqual(auth["permission"], "fiscal.ledger.manage")
+        self.assertTrue(auth["company_only"])
+        self.assertFalse(auth["write"] or auth["fresh"] or auth["require_revision"])
+        secondary = "x-abastevo-additional-permissions"
+        self.assertEqual(op[secondary], ["org.legal_entity.manage"])
+        self.assertEqual(op["requestBody"]["x-max-bytes"], 8192)
+        response = op["responses"]["200"]
+        self.assertEqual(
+            response["headers"]["Cache-Control"]["$ref"],
+            "#/components/headers/EnterpriseNoStore",
+        )
+        for name in ("EnterpriseFiscalPreviewRequest", "EnterpriseFiscalPreview"):
+            schema = spec["components"]["schemas"][name]
+            self.assertFalse(schema["additionalProperties"])
+            self.assertCountEqual(schema["required"], schema["properties"].keys())
+        request = op["requestBody"]["content"]["application/json"]["example"]
+        result = response["content"]["application/json"]["example"]
+        self.assertFalse({"provider_cnpj", "xml", "amount_centavos"} & request.keys())
+        self.assertEqual(result["issuance"], "BLOCKED")
+        self.assertIs(result["signed"], False)
+        self.assertIs(result["reserved"], False)
+        self.assertEqual(result["environment"], 2)
+        xml = result["xml"].encode("utf-8")
+        self.assertEqual(hashlib.sha256(xml).hexdigest(), result["sha256"])
+        root = ET.fromstring(xml)
+        ns = "{http://www.sped.fazenda.gov.br/nfse}"
+        self.assertEqual((root.tag, root.get("versao")), (ns + "DPS", "1.02"))
+        self.assertEqual([e.tag for e in root], [ns + "infDPS"])
+        self.assertEqual(root[0].findtext(ns + "tpAmb"), "2")
+        self.assertEqual(root[0].findtext(ns + "dCompet"), request["competence"])
+        self.assertEqual(root[0].findtext(ns + "dhEmi"), request["issued_at"])
+        self.assertIsNone(root.find(".//{*}Signature"))
+
+        for change in (
+            {secondary: []},
+            {secondary: ["fiscal.ledger.manage"]},
+            {"requestBody": {**op["requestBody"], "x-max-bytes": 8193}},
+        ):
+            source = {**self.source, "paths": dict(self.source["paths"])}
+            source["paths"][path] = {"post": {**op, **change}}
+            with self.assertRaises(ValueError):
+                project(source)
 
     def test_client_management(self):
         spec = project(self.source)

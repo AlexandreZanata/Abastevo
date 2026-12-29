@@ -1,0 +1,108 @@
+package application
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/dps"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/review"
+)
+
+func previewFixture() (DPSPreviewInput, Provider, ServiceReview, time.Time) {
+	bp := 607
+	p := Provider{EntityID: "7b0e2a54-0000-4000-8000-000000002201", EstablishmentID: "7b0e2a54-0000-4000-8000-000000002202", CNPJ: "ZZTEST00000101", City: "5107925", EntityRevision: 1, EstablishmentRevision: 2}
+	row := ServiceReview{DraftID: "7b0e2a54-0000-4000-8000-000000002203", SaleID: "7b0e2a54-0000-4000-8000-000000002204", Amount: 16500, Day: "2026-11-01", Issuance: "BLOCKED"}
+	in := DPSPreviewInput{
+		DraftReview: DraftReview{DraftID: row.DraftID, Facts: review.Facts{Competence: row.Day, Regime: "SIMPLES_ME_EPP", ProviderCity: p.City, ServiceCity: p.City, ServiceCode: "140101"}},
+		SaleID:      row.SaleID, EntityID: p.EntityID, EstablishmentID: p.EstablishmentID, EntityRevision: p.EntityRevision, EstablishmentRevision: p.EstablishmentRevision,
+		Profile: dps.DomesticB2BSimplified, IssueCity: p.City, IssuedAt: "2026-11-01T22:00:00-04:00", Series: 1, Number: 7, Description: "Fictício <X>", SimplesBasisPoints: &bp,
+		BuyerCNPJ: "ZZBUYER0000140", BuyerName: "Empresa sintética", BuyerCity: p.City, BuyerPostalCode: "78000001", BuyerStreet: "Rua sintética", BuyerNumber: "S/N", BuyerDistrict: "Teste",
+	}
+	return in, p, row, time.Date(2026, 11, 2, 2, 0, 0, 0, time.UTC)
+}
+
+func TestPreviewBinding(t *testing.T) {
+	in, p, row, at := previewFixture()
+	s, err := in.Snapshot(p, row, at)
+	if err != nil || !s.Valid() || s.GrossCentavos != 16500 || s.ProviderCNPJ != p.CNPJ || !s.IssuedAt.Equal(at) || s.RTC != nil {
+		t.Fatal("binding")
+	}
+	for _, tc := range []struct {
+		name   string
+		mutate func(*DPSPreviewInput)
+		want   error
+	}{
+		{"foreign provider", func(i *DPSPreviewInput) { i.EntityID = i.SaleID }, ErrMissing},
+		{"wrong place", func(i *DPSPreviewInput) { i.EstablishmentID = i.SaleID }, ErrMissing},
+		{"wrong sale", func(i *DPSPreviewInput) { i.SaleID = i.DraftID }, ErrMissing},
+		{"wrong draft", func(i *DPSPreviewInput) { i.DraftID = i.SaleID }, ErrMissing},
+		{"entity conflict", func(i *DPSPreviewInput) { i.EntityRevision++ }, ErrConflict},
+		{"place conflict", func(i *DPSPreviewInput) { i.EstablishmentRevision++ }, ErrConflict},
+		{"missing revision", func(i *DPSPreviewInput) { i.EstablishmentRevision = 0 }, ErrInvalid},
+		{"invalid id", func(i *DPSPreviewInput) { i.EntityID = "x" }, ErrInvalid},
+		{"same-day future", func(i *DPSPreviewInput) { i.IssuedAt = "2026-11-01T22:00:01-04:00" }, ErrInvalid},
+		{"wrong zone", func(i *DPSPreviewInput) { i.IssuedAt = "2026-11-01T21:00:00-03:00" }, ErrInvalid},
+		{"subseconds", func(i *DPSPreviewInput) { i.IssuedAt = "2026-11-01T21:00:00.000-04:00" }, ErrInvalid},
+		{"missing tax", func(i *DPSPreviewInput) { i.SimplesBasisPoints = nil }, ErrInvalid},
+		{"partial rtc", func(i *DPSPreviewInput) { i.CST = "000" }, ErrInvalid},
+		{"other regime", func(i *DPSPreviewInput) { i.Regime = "MEI" }, ErrInvalid},
+		{"invalid place", func(i *DPSPreviewInput) { i.ProviderCity = "5103403" }, ErrInvalid},
+		{"private control", func(i *DPSPreviewInput) { i.BuyerStreet = "x\nTest" }, ErrInvalid},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			v := in
+			tc.mutate(&v)
+			if bad, e := v.Snapshot(p, row, at); !errors.Is(e, tc.want) || bad.Valid() {
+				t.Fatal("bad binding", e)
+			}
+		})
+	}
+	p.City = "5103403"
+	if _, err := in.Snapshot(p, row, at); !errors.Is(err, ErrInvalid) {
+		t.Fatal("foreign city")
+	}
+}
+
+func TestPreviewTransition(t *testing.T) {
+	in, p, row, at := previewFixture()
+	in.Competence, row.Day = "2027-01-01", "2027-01-01"
+	in.IssuedAt = "2027-01-01T22:00:00-04:00"
+	at = at.AddDate(0, 2, 0)
+	if _, e := in.Snapshot(p, row, at); !errors.Is(e, ErrInvalid) {
+		t.Fatal("missing RTC")
+	}
+	in.Operation, in.CST, in.Classification, in.NBS = "050101", "000", "000001", "120012000"
+	bp := 0
+	in.SimplesBasisPoints = &bp
+	s, e := in.Snapshot(p, row, at)
+	if e != nil || !s.Valid() || s.RTC == nil || s.RTC.Classification != "000001" || *s.SimplesBasisPoints != 0 {
+		t.Fatal("complete RTC and explicit zero")
+	}
+}
+
+func TestPreviewPrivateDiagnostics(t *testing.T) {
+	in, p, _, _ := previewFixture()
+	for _, v := range []any{p, &p, in, &in, DPSPreview{XML: "<private/>", SHA256: "private-digest"}} {
+		if slog.AnyValue(v).Resolve().Kind() != slog.KindString {
+			t.Fatal("missing diagnostic guard")
+		}
+		out := fmt.Sprintf("%v %+v %#v %d %s", v, v, v, v, slog.AnyValue(v).Resolve())
+		if _, isResponse := v.(DPSPreview); !isResponse {
+			raw, err := json.Marshal(v)
+			if err != nil {
+				t.Fatal("unusable diagnostic")
+			}
+			out += string(raw)
+		}
+		for _, secret := range []string{"ZZ", in.EntityID, in.Description, in.BuyerStreet, "<private", "private-digest"} {
+			if strings.Contains(out, secret) {
+				t.Fatal("unredacted preview")
+			}
+		}
+	}
+}

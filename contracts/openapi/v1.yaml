@@ -22495,6 +22495,114 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/drafts/preview:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalPreview
+      summary: Prepare an unsigned DPS preview from an open synthetic NFS-e draft
+      description: >-
+        Synthetic companies only. Recheck fiscal.ledger.manage and org.legal_entity.manage at
+        company scope in one transaction. Pilot access or a missing permission returns 403.
+        Use the establishment CNPJ and the full original SERVICE amount. Unrelated or closed
+        records return 404 and stale revisions return 409. No signature, reservation, payment
+        or transmission. Never cache or log either payload. No integration client access.
+      x-abastevo-additional-permissions: [org.legal_entity.manage]
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        description: Use invented data only. Never send credentials, XML, a provider CNPJ or an amount.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalPreviewRequest'
+            example:
+              draft_id: '7b0e2a54-0000-4000-8000-000000002301'
+              sale_id: '7b0e2a54-0000-4000-8000-000000002300'
+              legal_entity_id: '7b0e2a54-0000-4000-8000-000000002304'
+              entity_revision: 1
+              establishment_id: '7b0e2a54-0000-4000-8000-000000002305'
+              establishment_revision: 1
+              competence: '2026-11-01'
+              regime: SIMPLES_ME_EPP
+              provider_city: '5107925'
+              service_city: '5107925'
+              issue_city: '5107925'
+              service_code: '140101'
+              profile: DOMESTIC_B2B_SIMPLIFIED
+              issued_at: '2026-12-01T10:00:00-04:00'
+              series: 12
+              number: 51
+              provider_im: ''
+              municipal_code: ''
+              description: Simulação
+              simples_basis_points: 607
+              buyer_cnpj: 'ZZTEST00000292'
+              buyer_name: 'Synthetic & Buyer'
+              buyer_city: '5107925'
+              buyer_postal_code: '78890000'
+              buyer_street: Synthetic Street
+              buyer_number: '1'
+              buyer_district: Test
+              nbs: ''
+              operation: ''
+              cst: ''
+              classification: ''
+      responses:
+        '200':
+          description: Display the exact UTF-8 XML as inert text marked SEM VALOR FISCAL.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalPreview'
+              example:
+                draft_id: '7b0e2a54-0000-4000-8000-000000002301'
+                sale_id: '7b0e2a54-0000-4000-8000-000000002300'
+                legal_entity_id: '7b0e2a54-0000-4000-8000-000000002304'
+                entity_revision: 1
+                establishment_id: '7b0e2a54-0000-4000-8000-000000002305'
+                establishment_revision: 1
+                amount_centavos: 12345
+                review_day: '2026-12-28'
+                issuance: BLOCKED
+                signed: false
+                reserved: false
+                layout: '1.02'
+                environment: 2
+                xml: '<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02"><infDPS Id="DPS51079252ZZTEST0000010100012000000000000051"><tpAmb>2</tpAmb><dhEmi>2026-12-01T10:00:00-04:00</dhEmi><verAplic>AbastevoBeta1</verAplic><serie>12</serie><nDPS>51</nDPS><dCompet>2026-11-01</dCompet><tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>5107925</cLocEmi><prest><CNPJ>ZZTEST00000101</CNPJ><regTrib><opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN><regEspTrib>0</regEspTrib></regTrib></prest><toma><CNPJ>ZZTEST00000292</CNPJ><xNome>Synthetic &amp; Buyer</xNome><end><endNac><cMun>5107925</cMun><CEP>78890000</CEP></endNac><xLgr>Synthetic Street</xLgr><nro>1</nro><xBairro>Test</xBairro></end></toma><indDest>0</indDest><serv><locPrest><cLocPrestacao>5107925</cLocPrestacao></locPrest><cServ><cTribNac>140101</cTribNac><xDescServ>Simulação</xDescServ></cServ></serv><valores><vServPrest><vServ>123.45</vServ></vServPrest><trib><tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun><totTrib><pTotTribSN>6.07</pTotTribSN></totTrib></trib></valores></infDPS></DPS>'
+                sha256: 'df2799a0e480f192f8c3d8ebfb1939ae35048e80df5c9a2b02c05aea2be3380c'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fiscal/drafts/create:
     post:
       tags:
@@ -69344,6 +69452,130 @@ components:
           items:
             type: string
             enum: [OUTSIDE_SORRISO, OTHER_SERVICE_CITY, FUTURE_COMPETENCE, REGIME_UNKNOWN, MEI_REVIEW, OTHER_REGIME, HISTORICAL_ROUTE, NATIONAL_REVIEW, VERIFY_CLASSIFICATION, VERIFY_TAX_RULES, VERIFY_CREDENTIALS]
+    EnterpriseFiscalPreviewRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        After NATIONAL_REVIEW, explicitly confirm the domestic corporate buyer is the recipient,
+        ordinary taxable service under Simples including ISS, no special regime or withholding.
+        Reference the current declared company and its establishment by ID and revision.
+        Use printable single-line text without outer spaces. Use empty strings for absent optional
+        fields. The server checks chronology, CNPJ validity and distinction, and the CST prefix.
+        These rehearsal constraints do not attest to tax treatment or code validity.
+      required:
+      - draft_id
+      - sale_id
+      - legal_entity_id
+      - entity_revision
+      - establishment_id
+      - establishment_revision
+      - competence
+      - regime
+      - provider_city
+      - service_city
+      - issue_city
+      - service_code
+      - profile
+      - issued_at
+      - series
+      - number
+      - provider_im
+      - municipal_code
+      - description
+      - simples_basis_points
+      - buyer_cnpj
+      - buyer_name
+      - buyer_city
+      - buyer_postal_code
+      - buyer_street
+      - buyer_number
+      - buyer_district
+      - nbs
+      - operation
+      - cst
+      - classification
+      properties:
+        draft_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        legal_entity_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        entity_revision: {type: integer, format: int64, minimum: 1}
+        establishment_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        establishment_revision: {type: integer, format: int64, minimum: 1}
+        competence:
+          type: string
+          format: date
+          description: From 2026-11-01 through 2099-12-31. The rehearsal requires the full RTC group from 2027.
+          pattern: '^20([0-9]{2}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))|([02468][048]|[13579][26])-02-29)$'
+          not: {pattern: '^20([01][0-9]|2[0-5]|26-(0[1-9]|10))-'}
+        regime: {type: string, enum: [SIMPLES_ME_EPP]}
+        provider_city: {type: string, enum: ['5107925']}
+        service_city: {type: string, enum: ['5107925']}
+        issue_city: {type: string, enum: ['5107925']}
+        service_code: {type: string, pattern: '^([0-8][0-9]|9[0-8])[0-9]{4}$', not: {enum: ['000000']}}
+        profile: {type: string, enum: [DOMESTIC_B2B_SIMPLIFIED]}
+        issued_at:
+          type: string
+          format: date-time
+          description: Simulated instant on or after competence and no later than the database clock.
+          pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]-04:00$'
+        series: {type: integer, minimum: 1, maximum: 49999}
+        number: {type: integer, minimum: 1, maximum: 999999999999999}
+        provider_im: {type: string, maxLength: 15, pattern: '^([^\x00-\x20\x7F-\x9F]([^\x00-\x1F\x7F-\x9F]*[^\x00-\x20\x7F-\x9F])?)?$'}
+        municipal_code: {type: string, pattern: '^([0-9]{3})?$', not: {enum: ['000']}}
+        description: {type: string, minLength: 1, maxLength: 2000, pattern: '^[^\x00-\x20\x7F-\x9F]([^\x00-\x1F\x7F-\x9F]*[^\x00-\x20\x7F-\x9F])?$'}
+        simples_basis_points: {type: integer, minimum: 0, maximum: 9999}
+        buyer_cnpj: {type: string, pattern: '^[A-Z0-9]{12}[0-9]{2}$', not: {enum: ['00000000000000']}}
+        buyer_name: {type: string, minLength: 1, maxLength: 300, pattern: '^[^\x00-\x20\x7F-\x9F]([^\x00-\x1F\x7F-\x9F]*[^\x00-\x20\x7F-\x9F])?$'}
+        buyer_city: {type: string, enum: ['5107925']}
+        buyer_postal_code: {type: string, pattern: '^[0-9]{8}$', not: {enum: ['00000000']}}
+        buyer_street: {type: string, minLength: 1, maxLength: 255, pattern: '^[\x21-\x7E\xA1-\xAC\xAE-\xFF]([\x20-\x7E\xA1-\xAC\xAE-\xFF]*[\x21-\x7E\xA1-\xAC\xAE-\xFF])?$'}
+        buyer_number: {type: string, minLength: 1, maxLength: 60, pattern: '^[\x21-\x7E\xA1-\xAC\xAE-\xFF]([\x20-\x7E\xA1-\xAC\xAE-\xFF]*[\x21-\x7E\xA1-\xAC\xAE-\xFF])?$'}
+        buyer_district: {type: string, minLength: 1, maxLength: 60, pattern: '^[\x21-\x7E\xA1-\xAC\xAE-\xFF]([\x20-\x7E\xA1-\xAC\xAE-\xFF]*[\x21-\x7E\xA1-\xAC\xAE-\xFF])?$'}
+        nbs: {type: string, pattern: '^([0-9]{9})?$', not: {enum: ['000000000']}}
+        operation: {type: string, pattern: '^([0-9]{6})?$', not: {enum: ['000000']}}
+        cst: {type: string, pattern: '^([0-9]{3})?$'}
+        classification: {type: string, pattern: '^([0-9]{6})?$', not: {enum: ['000000']}}
+      oneOf:
+      - properties:
+          competence: {type: string, pattern: '^2026-'}
+          operation: {type: string, enum: ['']}
+          cst: {type: string, enum: ['']}
+          classification: {type: string, enum: ['']}
+      - properties:
+          nbs: {type: string, minLength: 9}
+          operation: {type: string, minLength: 6}
+          cst: {type: string, minLength: 3}
+          classification: {type: string, minLength: 6}
+    EnterpriseFiscalPreview:
+      type: object
+      additionalProperties: false
+      description: >-
+        Unsigned, unreserved DPS for synthetic data only. SEM VALOR FISCAL.
+        Discard on source edits, closing the preview or losing authority.
+      required: [draft_id, sale_id, legal_entity_id, entity_revision, establishment_id, establishment_revision,
+        amount_centavos, review_day, issuance, signed, reserved, layout, environment, xml, sha256]
+      properties:
+        draft_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        legal_entity_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        entity_revision: {type: integer, format: int64, minimum: 1}
+        establishment_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        establishment_revision: {type: integer, format: int64, minimum: 1}
+        amount_centavos: {type: integer, minimum: 1, maximum: 1000000000000}
+        review_day: {type: string, format: date, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: Local day in America/Cuiaba.}
+        issuance: {type: string, enum: [BLOCKED]}
+        signed: {type: boolean, enum: [false]}
+        reserved: {type: boolean, enum: [false]}
+        layout: {type: string, enum: ['1.02']}
+        environment: {type: integer, enum: [2]}
+        xml:
+          type: string
+          pattern: '^<DPS xmlns="http://www[.]sped[.]fazenda[.]gov[.]br/nfse" versao="1[.]02"><infDPS Id="DPS51079252[A-Z0-9]{12}[0-9]{22}"><tpAmb>2</tpAmb>[^\r\n]*</infDPS></DPS>$'
+          not: {pattern: '<Signature'}
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: Digest of exact UTF-8 XML bytes for transport consistency only. No signature or authorization.
     EnterpriseFiscalPrepare:
       description: Link a requested model to an existing sale for review. Creates no authorization or fiscal number.
       type: object

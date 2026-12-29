@@ -10,6 +10,7 @@ import (
 	members "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
+	org "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	d "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/domain"
 	billing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgbilling/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
@@ -19,6 +20,70 @@ import (
 // FiscalAuthority checks organization-wide roles again under the same locks
 // that protect role revocations, membership changes and company suspension.
 type FiscalAuthority SubscriptionAuthority
+
+var _ fiscal.ProviderReader = FiscalAuthority{}
+
+// FiscalProviderTx supplements the ledger read with the legal permission.
+// Legal edits and fiscal corrections both take the same root exclusively.
+func (g FiscalAuthority) FiscalProviderTx(ctx context.Context, tx pgx.Tx, p fiscal.Principal, establishmentID string) (fiscal.Provider, error) {
+	if g.Memberships == nil || g.Roles == nil || g.Capabilities == nil || legalCall(p.Scope, p.Actor, p.Member) != nil {
+		return fiscal.Provider{}, fiscal.ErrUnavailable
+	}
+	if err := database.ValidateOrgTx(ctx, tx, p.Scope); err != nil {
+		return fiscal.Provider{}, err
+	}
+	orgID := p.Scope.OrgID().String()
+	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities}
+	if err := guard.check(ctx, tx, p.Scope, p.Actor, p.Member, orgID, org.LegalPolicy(false, false)); err != nil {
+		if errors.Is(err, permissions.ErrPermissionDenied) {
+			return fiscal.Provider{}, fiscal.ErrLegalDenied
+		}
+		return fiscal.Provider{}, err
+	}
+	root, err := q.New(tx).ShareLegalOrganization(ctx, q.ShareLegalOrganizationParams{
+		OrgID: orgID, TermsVersion: d.SyntheticTermsVersion, TermsDigest: d.SyntheticTermsDigest,
+	})
+	if err != nil {
+		return fiscal.Provider{}, fiscal.ErrUnavailable
+	}
+	if root.Pilot || !root.HasSnapshot || !root.AcceptedSetup || !root.State.Valid || d.State(root.State.String) != d.Active {
+		return fiscal.Provider{}, fiscal.ErrLegalDenied
+	}
+	if legalIdentity(p.Scope, establishmentID) != nil {
+		return fiscal.Provider{}, fiscal.ErrMissing
+	}
+	establishment, err := loadEstablishment(ctx, tx, p.Scope, establishmentID)
+	if err != nil {
+		return fiscal.Provider{}, fiscalProviderError(err)
+	}
+	site, err := establishment.Snapshot(p.Scope)
+	if err != nil {
+		return fiscal.Provider{}, fiscal.ErrUnavailable
+	}
+	// Follow the stored parent, never a caller-selected legal entity.
+	entity, err := loadLegal(ctx, tx, p.Scope, site.EntityID)
+	if err != nil {
+		return fiscal.Provider{}, fiscalProviderError(err)
+	}
+	parent, err := entity.Snapshot(p.Scope)
+	if err != nil {
+		return fiscal.Provider{}, fiscal.ErrUnavailable
+	}
+	if parent.Kind != d.Company || parent.State != d.LegalDeclared || parent.ID != site.EntityID || parent.Identifier != site.CNPJ[:8] {
+		return fiscal.Provider{}, fiscal.ErrMissing
+	}
+	return fiscal.Provider{
+		EntityID: parent.ID, EntityRevision: parent.Revision, EstablishmentID: site.ID,
+		EstablishmentRevision: site.Revision, CNPJ: site.CNPJ, City: site.MunicipalityCode,
+	}, nil
+}
+
+func fiscalProviderError(err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fiscal.ErrMissing
+	}
+	return fiscal.ErrUnavailable
+}
 
 // Both cash permissions require direct grants (B-BR-FIS-011). Filter after
 // the normal locked lookup so revocations and scope checks still apply.
