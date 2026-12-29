@@ -138,9 +138,13 @@ the seven failure boundaries below.
 | Refund puts the subscription in review | Stop external access. Preserve ledger history and let an owner revoke credentials. |
 
 The [browser test](../../../business-web/tests/fiscal_billing.py) exercises
-owner registration, scope refusal, one metered request and revocation over
-local HTTPS. Both tests use synthetic signed webhook events. They do not
-qualify Stripe-hosted flows, signing certificates or government services.
+owner consent, registration, revocation and four further grants over local
+HTTPS. Legacy cash grants cannot read or modify a plan. A schedule writer
+can assign the leap day of 2028 but cannot read balances. A separate reader
+confirms the date and total and cannot write. Verify six metered calls for
+the whole term, with no increases on refusals. Refund review suspends
+access. Both tests use synthetic signed webhook events. They do not qualify
+Stripe-hosted flows, signing certificates or government services.
 
 ### Read-only reconciliation
 

@@ -29,6 +29,14 @@ from panels import open_section
 API_VERSION = "2026-09-30.endive"
 PREFIX = "ANPFUEL_FISCAL_"
 AMOUNT = 29990
+SCOPE_LABELS = {
+    "ledger.read": "Consultar lançamentos, estoque e relatórios",
+    "ledger.write": "Registrar lançamentos e criar rascunhos",
+    "cash.read": "Consultar contas e histórico de caixa",
+    "cash.write": "Registrar baixas, devoluções, estornos e conferências",
+    "schedule.read": "Consultar agenda, parcelas e saldos das contas",
+    "schedule.write": "Criar, substituir e remover planos de vencimento",
+}
 
 
 def token(prefix):
@@ -95,12 +103,56 @@ def deliver(client, secret, event, expected=200):
     assert result.status == expected and result.headers.get("cache-control") == "no-store"
 
 
+def schedule_scopes(grant, refresh, entry_id):
+    """BUC-FIS-TERMS / BUC-FIS-AGENDA. The prior ledger read consumed one call."""
+    reference = {"entry_id": entry_id}
+    undated = {"period": "UNDATED"}
+
+    def plan():
+        return dict(reference, schema_version=1, operation_id=str(uuid.uuid4()), revision=1, schedule_revision=0,
+                    installments=[dict(due_date="2028-02-29", amount_centavos=2300)])
+
+    def forbidden(machine, action, payload):
+        result = machine("cash/" + action, payload)
+        assert result.status == 403 and result.json()["code"] == "FORBIDDEN"
+
+    def allowed(machine, action, payload, used):
+        result = machine("cash/" + action, payload)
+        assert result.status == 200 and result.headers["x-fiscal-used"] == str(used)
+        return result.json()
+
+    print("Checking that cash permissions grant no schedule access", flush=True)
+    cash, _ = grant(["cash.read", "cash.write"], 1)
+    forbidden(cash, "terms", reference)
+    forbidden(cash, "agenda", undated)
+    forbidden(cash, "schedule", plan())
+
+    print("Checking schedule read access without cash or schedule write permission", flush=True)
+    reader, _ = grant(["schedule.read"], 1)
+    original = allowed(reader, "terms", reference, 2)
+    assert original["installments"] == [] and original["schedule_revision"] == 0 and original["item"]["revision"] == 1
+    assert allowed(reader, "agenda", undated, 3)["receivable_centavos"] == "2300"
+    forbidden(reader, "schedule", plan())
+    forbidden(reader, "read", {"month": "2026-12"})
+
+    print("Checking schedule write access without permission to read balances", flush=True)
+    writer, _ = grant(["schedule.write"], 3)
+    forbidden(writer, "terms", reference)
+    forbidden(writer, "agenda", undated)
+    command = plan()
+    assert allowed(writer, "schedule", command, 4) == {"operation_id": command["operation_id"], "replayed": False}
+    updated = allowed(reader, "terms", reference, 5)
+    assert updated["schedule_revision"] == 1 and updated["installments"][0]["due_date"] == "2028-02-29"
+    assert allowed(reader, "agenda", {"period": "2028-02"}, 6)["receivable_centavos"] == "2300"
+
+    print("Checking all six explicit scopes and no charge for rejected requests", flush=True)
+    grant(list(SCOPE_LABELS), 6)
+    assert len(refresh(6)["clients"]) == 4
+
+
 def machine_access(page, origin, base, client, saved):
     """BUC-FIS-GRANT, BUC-FIS-CALL and BUC-FIS-METER on the same active test term."""
     org = str(uuid.UUID(base.split("/")[-3]))
-    private = Ed25519PrivateKey.generate()
-    public = private.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
-    fingerprint = hashlib.sha256(public).hexdigest()
 
     def encode(raw):
         return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
@@ -123,9 +175,10 @@ def machine_access(page, origin, base, client, saved):
             field("load").click()
         return read(listed, used)
 
-    def machine(action, body):
+    def signed(client_id, private, action, payload):
         # The private signing key exists only in this independent test process.
         # This API request context has no owner cookies, CSRF or browser Origin.
+        body = json.dumps(payload, separators=(",", ":")).encode()
         path = f"/v1/fiscal/organizations/{org}/{action}"
         stamp, request_id = str(int(time.time())), str(uuid.uuid4())
         preamble = "\n".join(["abastevo-fiscal-v1", client_id, stamp, request_id, "POST", origin, path, ""])
@@ -137,32 +190,48 @@ def machine_access(page, origin, base, client, saved):
         assert result.headers.get("cache-control") == "private, no-store"
         return result
 
+    def grant(scopes, used):
+        private = Ed25519PrivateKey.generate()
+        public = private.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+        fingerprint = hashlib.sha256(public).hexdigest()
+        field("key").fill("ed25519:" + encode(public))
+        field("days").fill("30")
+        expect(field("scopes").locator("input:checked")).to_have_count(0)
+        for scope in scopes:
+            field("scope-" + scope.replace(".", "-")).check()
+        with page.expect_response(base + "clients/list") as listed:
+            with page.expect_response(base + "clients/grant") as granted:
+                with page.expect_event("dialog") as consent:
+                    field("grant").click()
+                assert fingerprint in consent.value.message
+                for name, label in SCOPE_LABELS.items():
+                    assert (label in consent.value.message) == (name in scopes)
+            assert granted.value.status == 200 and not granted.value.json()["replayed"]
+        client_id = str(uuid.UUID(granted.value.json()["operation_id"]))
+        data = read(listed, used)
+        row = next(row for row in data["clients"] if row["client_id"] == client_id)
+        assert sorted(row["scopes"]) == sorted(scopes)
+        assert row["fingerprint"] == fingerprint and "public_key" not in row
+        expect(field("key")).to_have_value("")
+
+        def machine(action, payload):
+            return signed(client_id, private, action, payload)
+
+        return machine, data
+
     print("Checking a public-key grant and the shared term allowance", flush=True)
     page.locator("#fiscal-clients > summary").click()
     assert not refresh(0)["clients"]
-    field("key").fill("ed25519:" + encode(public))
-    field("days").fill("30")
-    field("scope-ledger-read").check()
-    with page.expect_response(base + "clients/list") as listed:
-        with page.expect_response(base + "clients/grant") as granted:
-            with page.expect_event("dialog") as consent:
-                field("grant").click()
-            assert fingerprint in consent.value.message
-        assert granted.value.status == 200 and not granted.value.json()["replayed"]
-    client_id = str(uuid.UUID(granted.value.json()["operation_id"]))
-    data = read(listed, 0)
+    machine, data = grant(["ledger.read"], 0)
     assert len(data["clients"]) == 1
-    row = data["clients"][0]
-    assert row["client_id"] == client_id and row["scopes"] == ["ledger.read"]
-    assert row["fingerprint"] == fingerprint and "public_key" not in row
+    client_id, fingerprint = data["clients"][0]["client_id"], data["clients"][0]["fingerprint"]
     expect(field("id-1")).to_have_value(client_id)
-    expect(field("key")).to_have_value("")
 
     # Scope refusals are free. A successful page costs one shared call.
-    denied = machine("cash/read", b'{"month":"2026-12"}')
+    denied = machine("cash/read", {"month": "2026-12"})
     assert denied.status == 403 and denied.json()["code"] == "FORBIDDEN"
     refresh(0)
-    response = machine("overview/read", b"{}")
+    response = machine("overview/read", {})
     assert response.status == 200 and response.headers["x-fiscal-used"] == "1"
     assert response.headers["x-fiscal-limit"] == "25000"
     assert response.headers["x-fiscal-term-end"] == str(data["term_end"])
@@ -178,9 +247,10 @@ def machine_access(page, origin, base, client, saved):
         assert revoked.value.status == 200 and not revoked.value.json()["replayed"]
     assert not read(listed, 1)["clients"]
     expect(field("id-1")).to_have_count(0)
-    refused = machine("overview/read", b"{}")
+    refused = machine("overview/read", {})
     assert refused.status == 401 and refused.json()["code"] == "UNAUTHORIZED"
     assert not refresh(1)["clients"]
+    schedule_scopes(grant, refresh, saved[0]["operation_id"])
 
 
 def exercise(page, origin, dsn, webhook, config, attempts):
@@ -317,7 +387,7 @@ def main():
     config = catalog()
     with disposable_database() as dsn:
         run(dsn, lambda host, db: checks(host, db, "chrome" if args.chrome else None, config), settings=config)
-    print("PASS: local checkout, unpaid return, signed activation, service, API grant, allowance, revocation and refund lock")
+    print("PASS: local checkout, unpaid return, signed activation, service, API grants, schedule scopes, allowance, revocation and refund lock")
 
 
 if __name__ == "__main__":
