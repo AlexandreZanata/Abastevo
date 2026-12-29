@@ -31,6 +31,8 @@ object FuelBoardOcr {
         val nonOfferDocument: Boolean = false,
         /** An explicit third zero and a missing digit are equal in money, but not in OCR evidence. */
         val explicitThousandths: Set<Long> = emptySet(),
+        /** A partial strip filled gaps but no original row survived. A skew retry is still useful. */
+        val onlyPartialColumns: Boolean = false,
     ) {
         val competingProducts: Set<FuelProduct> get() = competingAmounts.keys
     }
@@ -168,7 +170,11 @@ object FuelBoardOcr {
      * may complete an amount once, never add a second vote or change its fuel.
      * A different full price remains a competing reading for reconciliation.
      */
-    fun completeFractions(views: List<Result>, detailed: Result): List<Result> {
+    fun completeFractions(
+        views: List<Result>,
+        detailed: Result,
+        raisedPrefixes: Set<Long> = emptySet(),
+    ): List<Result> {
         require(views.size in 1 until MAX_VIEWS)
         if (detailed.nonOfferDocument || views.any { it.nonOfferDocument }) return views
         val first = views.first()
@@ -182,14 +188,37 @@ object FuelBoardOcr {
             val longer = detailed.rows.singleOrNull { it.product == row.product } ?: continue
             if (longer.amountMilli in (amount + 1)..(amount + 9)) completed[row] = longer
         }
-        if (completed.isEmpty()) return views
-        return views.mapIndexed { index, view ->
+        // A later crop can read the caption of a previously unnamed amount. The elevated
+        // final digit still needs an independent read. Never turn its absence into a zero.
+        val gaps = first.orphans.filter { amount ->
+            amount in raisedPrefixes && amount % 10 == 0L && plausible(amount) &&
+                views.none { amount in it.explicitThousandths } && first.rows.none { it.amountMilli == amount }
+        }.toSet()
+        if (completed.isEmpty() && gaps.isEmpty()) return views
+        for (amount in gaps) {
+            val row = views.flatMap { it.rows }.filter { it.amountMilli == amount }.distinct().singleOrNull() ?: continue
+            if (row.product in detailed.conflictingProducts || views.any { row.product in it.conflictingProducts }) continue
+            val value = detailed.orphans.singleOrNull { it in (amount + 1)..(amount + 9) && plausible(it) } ?: continue
+            if (value !in first.orphans && detailed.rows.none { it.amountMilli == value }) {
+                completed[row] = row.copy(amountMilli = value)
+            }
+        }
+        val emitted = mutableSetOf<Row>()
+        return views.map { view ->
             view.copy(
-                rows = if (index == 0) view.rows.map { completed[it] ?: it } else view.rows.filterNot {
-                    it in completed && it.amountMilli !in view.explicitThousandths
+                rows = view.rows.mapNotNull { row ->
+                    when {
+                        row.amountMilli in view.explicitThousandths -> row
+                        row in completed -> if (emitted.add(row)) completed[row] else null
+                        row.amountMilli in gaps -> null
+                        else -> row
+                    }
                 },
+                orphans = view.orphans.filterNot { it in gaps && it !in view.explicitThousandths },
+                unresolved = view.unresolved || view.rows.any { it.amountMilli in gaps && it !in completed },
                 explicitCommonPrice = view.explicitCommonPrice?.takeUnless { price ->
-                    price !in view.explicitThousandths && completed.keys.any { it.product == FuelProduct.DIESEL_S500 && it.amountMilli == price }
+                    price in gaps || price !in view.explicitThousandths &&
+                        completed.keys.any { it.product == FuelProduct.DIESEL_S500 && it.amountMilli == price }
                 },
             )
         }
@@ -325,9 +354,21 @@ object FuelBoardOcr {
             val text = repairLabelWords(token.text.replace(spacedDecimal, "$1").replace(perLitre, "")
                 .replace(gluedSpec, "$1 $2"))
                 .replace(superscript) { SUPERSCRIPTS.indexOf(it.value.single()).toString() }
-            if (token.text == text) token else token.copy(text = text)
+            // A fuzzy brand is useful vocabulary, but cannot identify a fuel on its own.
+            // Keep the price for review unless a full logo or explicit gasoline label was read.
+            if (text == token.text) return@map token
+            if (podiumRow.matches(normalize(text)) &&
+                !podiumRow.matches(normalize(FuelBoardLabels.restore(token.text))) &&
+                !gasolineIcon(token, valid)
+            ) return@map token
+            token.copy(text = text)
         }.distinct()
         return qualifyGasolineCaption(words)
+    }
+
+    private fun gasolineIcon(logo: Token, words: List<Token>) = words.any { icon ->
+        normalize(icon.text.trim()) == "G" && icon.height >= logo.height * 0.45 &&
+            abs(icon.cy - logo.cy) < logo.height * 0.5 && logo.left - icon.right in 0..logo.height * 2
     }
 
     private val additiveLogo = Regex("DT ?C[LI]EAN")
@@ -851,7 +892,8 @@ object FuelBoardOcr {
         }
         val rows = result.rows + added
         val orphans = (result.orphans + strip.manual).distinct().filter { amount -> rows.none { it.amountMilli == amount } }
-        return result.copy(rows = rows, unresolved = true, orphans = orphans.take(MAX_ORPHANS))
+        return result.copy(rows = rows, unresolved = true, orphans = orphans.take(MAX_ORPHANS),
+            onlyPartialColumns = result.rows.isEmpty() && added.isNotEmpty())
     }
 
     /** A tiny 510 can be S10. Withhold the bare diesel classification without inventing a grade. */
@@ -1010,6 +1052,7 @@ object FuelBoardOcr {
         }
     }
     /** The brand alone or beside the board's G icon; "D PODIUM" and "DIESEL PODIUM" are not gasoline. */
+    private val incompleteBrand = Regex("""\bPODI(?!UM\b)[A-Z0-9]*\b""")
     private val podiumRow = Regex("(?:G )?(?:PETROBRAS )?PODIUM(?: [0-9]{1,2}[.,][0-9]{2,3})?")
     private val dieselPodium = Regex("\\bDIESEL\\b|^D PODIUM")
     private val COMBINING_MARKS = '\u0300'..'\u036F'
@@ -1093,7 +1136,9 @@ object FuelBoardOcr {
         if (core.length == 7 && core.startsWith('G') && core[1] in "AEOC" && core.all { it in 'A'..'Z' } &&
             "SOIN" in core && levenshtein(core, "GASOLINA") <= 3
         ) return "GASOLINA"
-        if (core.startsWith("PODI")) return "PODIUM"
+        if (core.startsWith("PODI")) {
+            return "PODIUM".takeIf { core.startsWith("PODIU") && core.length in 6..8 }
+        }
         val letters = core.map { if (it.isLetter()) it else DIGIT_LETTERS[it] ?: 'I' }.joinToString("")
         val best = BOARD_WORDS.map { it to lookAlikeDistance(letters, it) / it.length }.minByOrNull { it.second } ?: return null
         return best.first.takeIf { best.second <= MAX_WORD_DISTANCE }
@@ -1181,7 +1226,7 @@ object FuelBoardOcr {
     }
 
     private fun productOf(text: String): FuelProduct? = when {
-        mixedFamilies(text) || invalidSpecification(text) -> null
+        mixedFamilies(text) || invalidSpecification(text) || incompleteBrand.containsMatchIn(text) -> null
         text.contains("DIESEL") || dieselMarker.containsMatchIn(text) -> when {
             commonSpec.containsMatchIn(text) -> FuelProduct.DIESEL_S500
             lowSulfurSpec.containsMatchIn(text) -> FuelProduct.DIESEL_S10

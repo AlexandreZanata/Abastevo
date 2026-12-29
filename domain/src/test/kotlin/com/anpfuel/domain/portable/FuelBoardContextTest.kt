@@ -87,4 +87,43 @@ class FuelBoardContextTest {
         assertEquals(null, FuelBoardPanel.readDots(labels.dropLast(1) + labels.last().copy(text = "DIESEL"), amounts))
         assertEquals(null, FuelBoardPanel.readDots(labels, amounts.dropLast(1) + amounts.last().copy(text = "TOTAL")))
     }
+
+    @Test fun aLaterCaptionMustNotTurnAnUnconfirmedElevatedDigitIntoZero() {
+        val original = FuelBoardOcr.Result(emptyList(), false, unresolved = true, orphans = listOf(4520L))
+        val later = original.copy(rows = listOf(Row(FuelProduct.ETHANOL, 4520)), orphans = emptyList())
+        val views = listOf(original, later, later)
+        val exact = original.copy(orphans = listOf(4527L))
+        val resolved = FuelBoardOcr.completeFractions(views, exact, setOf(4520))
+        assertEquals(listOf(Row(FuelProduct.ETHANOL, 4527)), resolved.flatMap { it.rows })
+        assertTrue(resolved.none { 4520L in it.orphans })
+        val pending = FuelBoardOcr.completeFractions(views, original, setOf(4520))
+        assertTrue(pending.all { it.rows.isEmpty() && it.unresolved })
+        val fullZero = later.copy(explicitThousandths = setOf(4520L))
+        val protected = FuelBoardOcr.completeFractions(listOf(original, fullZero), exact, setOf(4520))
+        assertEquals(listOf(fullZero.rows.single()), protected.flatMap { it.rows })
+    }
+
+    @Test fun aPriceInTwoCompetingColumnsIsNeverReassignedByTheDetailStrip() {
+        val original = FuelBoardOcr.Result(emptyList(), false, unresolved = true, orphans = listOf(5830L))
+        val later = original.copy(rows = listOf(Row(FuelProduct.ETHANOL, 5830)), orphans = emptyList())
+        val rival = later.copy(rows = listOf(Row(FuelProduct.DIESEL_S500, 5830)))
+        val partial = FuelBoardOcr.completeFractions(listOf(original, later, rival),
+            original.copy(orphans = listOf(5833L)), setOf(5830))
+        assertTrue(partial.none { it.rows.isNotEmpty() })
+    }
+
+    @Test fun approximateOrTruncatedBrandAloneNeverConfersAHighOctaneGrade() {
+        val price = Token("7,85", 220, 80, 380, 120)
+        fun board(caption: String) = FuelBoardOcr.associate(listOf(Token(caption, 10, 80, 186, 120), price))
+        for (word in listOf("PODI", "pódio", "podia", "podiam", "podiuri", "podiutiñ", "podiamos", "G PODI", "GASOLINA PODI", "GASOLINA PÓDIO")) {
+            val offer = board(word)
+            assertTrue(offer.rows.isEmpty(), word)
+            assertEquals(listOf(7850L), offer.orphans, word)
+        }
+        val wrongRow = listOf(Token("G", 0, 0, 26, 32), Token("PODIURI", 36, 80, 180, 120), price)
+        assertTrue(FuelBoardOcr.associate(wrongRow).rows.isEmpty())
+        for (label in listOf("PODIUM", "G PODIUM", "PÓDIUM", "GASOLINA PREMIUM")) {
+            assertEquals(listOf(Row(FuelProduct.GASOLINE_PREMIUM_GRADE, 7850)), board(label).rows, label)
+        }
+    }
 }

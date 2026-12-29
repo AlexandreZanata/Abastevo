@@ -21,6 +21,7 @@ import com.anpfuel.domain.portable.FuelBoardFraming
 import com.anpfuel.domain.portable.FuelBoardOcr
 import com.anpfuel.domain.portable.FuelBoardPanel
 import com.anpfuel.domain.portable.FuelBoardRaisedDigits
+import com.anpfuel.domain.portable.PortablePriceOcr
 import com.google.android.gms.common.moduleinstall.InstallStatusListener
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
@@ -205,7 +206,7 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                         // Keep all rows in view and shrink oversized glyphs on this last attempt.
                         add(compactOverview(upright, whole))
                     } else if (kotlin.math.abs(frame.angleDegrees) >= FuelBoardFraming.MIN_SKEW_DEGREES &&
-                        views.drop(1).all { it.rows.isEmpty() }
+                        views.drop(1).all { it.rows.isEmpty() || it.onlyPartialColumns }
                     ) {
                         // The straightened copy did not resolve any line. Stretch the middle tones.
                         add(contrastBoard(upright, FuelBoardDetail.contrastFrame(frame)))
@@ -213,10 +214,13 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                         add(boardBitmap(detail, upright, frame, enhance = false, digitHeight = target))
                     }
                 }
-                val verified = if (raised.isNotEmpty() && views.size < FuelBoardOcr.MAX_VIEWS) {
-                    readRaisedPrices(recognizer, raised, first)
-                } else null
-                val finalViews = if (verified == null) views else FuelBoardOcr.completeFractions(views, verified)
+                val finalViews = if (raised.isNotEmpty() && views.size < FuelBoardOcr.MAX_VIEWS) {
+                    val verified = readRaisedPrices(recognizer, raised, first) ?: views.first()
+                    val prefixes = raised.mapNotNull { tile ->
+                        PortablePriceOcr.parseCandidates(tile.source.text.trim().take(4)).singleOrNull()?.priceMilli
+                    }.toSet()
+                    FuelBoardOcr.completeFractions(views, verified, prefixes)
+                } else views
                 Analysis(finalViews, tokens, frame, width, height)
             } finally { upright.recycle() }
         } finally { recognizer.close() }

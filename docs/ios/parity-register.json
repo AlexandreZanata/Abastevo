@@ -1706,7 +1706,7 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "d191ae6da064",
+        "change": "a0e9ef62028b",
         "as": "pending",
         "why": "Port and verify column matching, non-offer rejection, payment warnings and corroborated reading of raised decimals with iPhone camera pixels."
       }

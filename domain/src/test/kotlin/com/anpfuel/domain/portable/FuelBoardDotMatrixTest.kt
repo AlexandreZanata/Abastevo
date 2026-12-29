@@ -34,6 +34,18 @@ class FuelBoardDotMatrixTest {
         assertNull(tiles[1].read("3,669"))
     }
 
+    @Test fun aClosedInteriorVetoesAnOpenDigitWithoutCorrectingTheReading() {
+        val board = Board()
+        board.display("DIESEL S500", "6,76", 55)
+        board.display("ETANOL", "4,30", 137)
+        val tiles = board.tiles()
+        assertEquals(2, tiles.size)
+        assertEquals("6,76", tiles[0].read("6,76")?.text)
+        assertEquals("4,30", tiles[1].read("4,30")?.text)
+        for (openDigit in "12357") assertNull(tiles[0].read("6,7" + openDigit), openDigit.toString())
+        assertNull(tiles[1].read("4,35"))
+    }
+
     @Test fun theGridCannotSupplyASeparatorOrReplaceAPhysicalMark() {
         for (badMark in listOf(Decoration.NONE, Decoration.STAR, Decoration.HIGH, Decoration.TWO)) {
             val board = Board()
@@ -160,8 +172,10 @@ class FuelBoardDotMatrixTest {
             '0' to listOf(".#.", "#.#", "#.#", "#.#", ".#."),
             '2' to listOf("##.", "..#", ".#.", "#..", "###"),
             '3' to listOf("##.", "..#", ".#.", "..#", "##."),
+            '4' to listOf(".##", "#.#", "###", "..#", "..#"),
             '5' to listOf("###", "#..", "##.", "..#", "##."),
             '6' to listOf(".##", "#..", "###", "#.#", ".#."),
+            '7' to listOf("###", "..#", ".#.", "#..", "#.."),
             '8' to listOf("###", "#.#", ".#.", "#.#", "###"),
             '9' to listOf(".#.", "#.#", ".##", "..#", "##."),
         )

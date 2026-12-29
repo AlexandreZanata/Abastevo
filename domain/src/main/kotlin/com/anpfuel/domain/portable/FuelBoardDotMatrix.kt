@@ -30,15 +30,25 @@ object FuelBoardDotMatrix {
         val height: Int,
         val pixels: IntArray,
         private val separator: Char,
-        private val twoHoles: Set<Int>,
-        private val digits: Int,
+        private val enclosedHoles: List<Int>,
     ) {
-        /** Preserve the detected decimal mark and the number of distinct glyphs. */
+        /** Preserve the detected decimal mark and veto readings that contradict the lit glyphs. */
         fun read(recognized: String): Token? {
             val text = recognized.trim()
-            if (text.length != digits + 1 || !exactPrice.matches(text)) return null
+            if (text.length != enclosedHoles.size + 1 || !exactPrice.matches(text)) return null
             val numeric = text.filter(Char::isDigit)
-            if (numeric.length != digits || twoHoles.any { numeric[it] != '8' }) return null
+            if (numeric.length != enclosedHoles.size) return null
+            for ((index, count) in enclosedHoles.withIndex()) {
+                val digit = numeric[index]
+                val compatible = when (count) {
+                    // Some fonts leave a loop open. Only an observed enclosure constrains OCR.
+                    0 -> true
+                    1 -> digit in "04689"
+                    2 -> digit == '8'
+                    else -> false
+                }
+                if (!compatible) return null
+            }
             return region.copy(text = numeric[0] + separator.toString() + numeric.drop(1))
         }
     }
@@ -337,8 +347,7 @@ object FuelBoardDotMatrix {
             }
             val region = Token("", extent.l, extent.t, extent.r, extent.b, anchor.angle)
             val separator = if (mark.box.height > mark.box.width * 1.12) ',' else '.'
-            val twoHoles = grids.indices.filter { holes(grids[it]) == 2 }.toSet()
-            return Tile(anchor, region, TILE_WIDTH, TILE_HEIGHT, target, separator, twoHoles, grids.size)
+            return Tile(anchor, region, TILE_WIDTH, TILE_HEIGHT, target, separator, grids.map(::holes))
         }
 
         companion object {
@@ -387,7 +396,7 @@ object FuelBoardDotMatrix {
         }
     }
 
-    /** White islands surrounded by active matrix cells give independent evidence for a double loop. */
+    /** Count enclosed spaces between the lit cells before rendering or recognizing the glyph. */
     private fun holes(grid: Grid): Int {
         val width = grid.columns.size + 2
         val height = grid.rows.size + 2

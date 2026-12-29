@@ -72,7 +72,11 @@ error or a stale review URI cannot provide a new price or attachment.
 
 Misspelled fuel words ("Gcsoling", "podiuri") are restored before any geometry
 is read, against a closed vocabulary of board words. The accepted distance is
-calibrated on real readings so that ordinary words stay as they are. "Aditivado"
+calibrated on real readings so that ordinary words stay as they are. A
+partial brand prefix such as "PODI" or the ordinary word "podia" must
+never assign a high-octane grade. A fuzzy logo needs a nearby gasoline
+icon on the same line or an explicit gasoline caption. A complete brand
+remains recognizable on its own. "Aditivado"
 agrees with etanol and diesel, so on its own it never becomes gasoline.
 
 B-BR-PC02-LABEL / BUC-PC02-LABEL. Preserve the price when a board font
