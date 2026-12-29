@@ -360,6 +360,10 @@ func runFiscalBilling(t *testing.T, cause string) {
 		x.testFiscalActivity(t)
 		return
 	}
+	if cause == "read_slots" {
+		x.testReadSlots(t)
+		return
+	}
 	if cause == "read_quota" {
 		x.testReadQuota(t)
 		return

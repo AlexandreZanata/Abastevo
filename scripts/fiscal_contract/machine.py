@@ -153,8 +153,8 @@ def failures():
         for status, codes in ERRORS.items()
     }
     responses["FiscalFailure429"]["headers"]["Retry-After"] = {
-        "description": "Wait this many seconds after RATE_LIMITED. QUOTA_EXCEEDED lasts until a new paid term.",
-        "schema": {"type": "integer", "enum": [1, 60]},
+        "description": "Wait this many seconds after RATE_LIMITED. One comes from the network budget, two from the limit of simultaneous journal reads and 60 from the replay limit. QUOTA_EXCEEDED lasts until a new paid term.",
+        "schema": {"type": "integer", "enum": [1, 2, 60]},
     }
     return responses
 

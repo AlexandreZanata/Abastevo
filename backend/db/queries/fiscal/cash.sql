@@ -100,3 +100,7 @@ WHERE e.org_id=sqlc.arg(org_id)::text::uuid
    SELECT 1 FROM org_fiscal_cash f WHERE f.org_id=e.org_id
     AND f.original_id=e.operation_id AND f.recorded_at<=sqlc.arg(as_of)::timestamptz
  );
+
+-- name: LimitFiscalRead :exec
+-- Local to the current transaction or savepoint (B-BR-FIS-192).
+SELECT set_config('statement_timeout',sqlc.arg(timeout)::text,true);

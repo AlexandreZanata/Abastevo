@@ -134,6 +134,11 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 		s.admitted = a
 		out.JSON, refused = run(ctx, operatingPort{s}, p)
 		a.tx = nil
+		if errors.Is(refused, app.ErrBusy) {
+			// Nothing ran. Release the proof with everything else, so
+			// that the same signed request may be sent again.
+			return refused
+		}
 		if refused == nil {
 			if !a.called || write != audit.ValidID(a.operation) || len(out.JSON) == 0 {
 				return app.ErrUnavailable

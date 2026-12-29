@@ -76,3 +76,36 @@ schema owner can delete, in a reviewed migration or an operator transaction with
 a recorded reason, after the legal retention of the record was confirmed. The
 retention period of Fiscal records is an open decision for the owner and an
 accountant. Do not grant `DELETE` to the serving login to implement it.
+
+## Bounded journal reads
+
+**B-BR-FIS-192 / BUC-FIS-192.** A read that walks the journal of a company has
+a limited number of places and a limited time. One company, or Fiscal as a
+whole, cannot take the database connections that every other product shares.
+
+| Limit | Value | Reason |
+| --- | --- | --- |
+| Journal reads at once, one company | 2 | A person and an integration can read together. |
+| Journal reads at once, one API process | 6 of 18 request connections | Public reads and other companies keep the rest. |
+| Wait of a company session | 2 s, before opening a connection | A short queue costs less than a refusal. |
+| Wait of a signed request | 500 ms, at most 4 waiting | Its proof is only verified inside the transaction, so it waits with a connection. |
+| Time of one statement | 4 s instead of 15 s | A slow statement gives the place back. |
+
+Limited reads: `overview/read`, `report/read`, `stock/history`, `cash/read`,
+`cash/movements`, `cash/history`, `cash/agenda` and `cash/compare`, by the panel
+or signed. Writes, `stock/read`, `cash/terms`, drafts and the operation status
+take no place. A write of the same company still waits for its reads in
+progress, because both lock the company record.
+
+A refused read answers `429 RATE_LIMITED` with `Retry-After: 2`. For a signed
+request nothing ran: no charge, no counted refusal, and the same signed request
+may be sent again while its timestamp is current. A statement over its time
+answers `503 UNAVAILABLE`, spends the proof and counts one refusal, without a
+charge.
+
+The limits are per API process, so two servers allow twice as many. They are
+constants in [the store](../../../backend/internal/modules/fiscalissuance/adapters/reads.go).
+Change them only with a new measurement. `TestFiscalReadSaturation` keeps two
+reads stuck and checks the third, an exact lookup and the recovery.
+No sustained load test through the proxy was run yet, so 2, 6 and 4 s are
+starting values and not measured capacity.

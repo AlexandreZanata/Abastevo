@@ -367,7 +367,7 @@ class FiscalMachineSpec(unittest.TestCase):
                 self.assertEqual("Retry-After" in err["headers"], status == "429")
                 if status == "429":
                     self.assertEqual(
-                        err["headers"]["Retry-After"]["schema"]["enum"], [1, 60]
+                        err["headers"]["Retry-After"]["schema"]["enum"], [1, 2, 60]
                     )
                 schema = err["content"]["application/json"]["schema"]
                 self.assertEqual(schema["required"], ["code"])

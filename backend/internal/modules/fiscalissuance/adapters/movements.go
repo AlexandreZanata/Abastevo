@@ -19,7 +19,7 @@ func (s Store) CashMovements(ctx context.Context, p app.Principal, filter app.Mo
 	}
 	out := app.CashMovements{Month: filter.Month, Items: []app.CashMovement{}}
 	org := p.Scope.OrgID().String()
-	err := s.transaction(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
+	err := s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
 		q := db.New(tx)
 		snapshot, err := cashSnapshot(ctx, q, org, pos)
 		if err != nil {

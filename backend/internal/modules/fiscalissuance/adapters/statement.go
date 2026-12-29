@@ -86,7 +86,7 @@ func (s Store) CompareStatement(ctx context.Context, p app.Principal, lines []ap
 	}
 	org := p.Scope.OrgID().String()
 	var report app.StatementReview
-	err := s.transaction(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
+	err := s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
 		q := db.New(tx)
 		pos, err := cashSnapshot(ctx, q, org, app.CashPosition{})
 		if err != nil {

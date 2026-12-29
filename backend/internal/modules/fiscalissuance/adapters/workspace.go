@@ -56,6 +56,7 @@ type Store struct {
 	Billing    app.Billing
 	BetaWrites bool
 	Periods    review.PeriodGate
+	Reads      *ReadSlots
 }
 
 var _ app.Workspace = Store{}
@@ -246,7 +247,7 @@ func (s Store) PrepareDraft(ctx context.Context, p app.Principal, id string, in 
 func (s Store) Read(ctx context.Context, p app.Principal, position app.Position) (app.Overview, error) {
 	out := app.Overview{Items: []app.Item{}, Entries: []app.Entry{}, Drafts: []app.Draft{}}
 	org := p.Scope.OrgID().String()
-	err := s.transaction(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
+	err := s.journal(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
 		q := db.New(tx)
 		var state app.Status
 		var err error
@@ -357,7 +358,7 @@ func (s Store) Report(ctx context.Context, p app.Principal, in app.ReportQuery) 
 		return app.Report{}, app.ErrInvalid
 	}
 	var row db.FiscalReportRow
-	err = s.transaction(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
+	err = s.journal(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
 		var e error
 		row, e = db.New(tx).FiscalReport(ctx, db.FiscalReportParams{IncludeExpenses: in.IncludeExpenses, OrgID: p.Scope.OrgID().String(), MonthStart: pgtype.Date{Time: t, Valid: true}})
 		return e

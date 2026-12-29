@@ -354,3 +354,13 @@ func (q *Queries) FiscalStatementCandidates(ctx context.Context, arg FiscalState
 	}
 	return items, nil
 }
+
+const limitFiscalRead = `-- name: LimitFiscalRead :exec
+SELECT set_config('statement_timeout',$1::text,true)
+`
+
+// Local to the current transaction or savepoint (B-BR-FIS-192).
+func (q *Queries) LimitFiscalRead(ctx context.Context, timeout string) error {
+	_, err := q.db.Exec(ctx, limitFiscalRead, timeout)
+	return err
+}

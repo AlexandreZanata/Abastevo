@@ -162,7 +162,7 @@ func forecast(row db.FiscalAgendaRow, today string) app.AgendaItem {
 func (s Store) Agenda(ctx context.Context, p app.Principal, period string, pos app.AgendaPosition) (app.Agenda, error) {
 	org := p.Scope.OrgID().String()
 	out := app.Agenda{Period: period, Items: []app.AgendaItem{}}
-	err := s.transaction(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
+	err := s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
 		q := db.New(tx)
 		first := pos.AsOf.IsZero()
 		if first {

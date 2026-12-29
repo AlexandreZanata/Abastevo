@@ -97,6 +97,9 @@ func machineError(w http.ResponseWriter, err error) {
 	case errors.Is(err, app.ErrRate):
 		status, code = 429, "RATE_LIMITED"
 		w.Header().Set("Retry-After", "60")
+	case errors.Is(err, app.ErrBusy):
+		status, code = 429, "RATE_LIMITED"
+		w.Header().Set("Retry-After", strconv.Itoa(int(busyRetry/time.Second)))
 	default:
 		e := mapped(err, "")
 		switch e {

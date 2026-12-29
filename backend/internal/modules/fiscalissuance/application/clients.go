@@ -15,6 +15,7 @@ var (
 	ErrForbidden    = errors.New("fiscal: unauthorized scope")
 	ErrRate         = errors.New("fiscal: retry budget exhausted")
 	ErrQuota        = errors.New("fiscal: term exhausted")
+	ErrBusy         = errors.New("fiscal: too many journal reads at once")
 )
 
 func ClientPolicy(action string) access.Policy {

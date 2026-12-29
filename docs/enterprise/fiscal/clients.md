@@ -174,6 +174,10 @@ reservation and increments the verified aggregate. It creates no receipt,
 charge or business change. The
 [transport budget](client-cli.md#operational-limits) also applies.
 
+`429 RATE_LIMITED` with `Retry-After: 2` has another cause: too many
+[journal reads at once](operations.md#bounded-journal-reads). Nothing ran
+and nothing was charged. Read the header, not a fixed delay.
+
 Once the service accepts the identity, current mandate, scope, paid term
 and timestamp, it reserves the request ID before evaluating the operation.
 The reservation covers the entire remaining signature window, including

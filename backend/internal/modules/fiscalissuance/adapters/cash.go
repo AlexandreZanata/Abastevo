@@ -62,7 +62,7 @@ func (s Store) CashRead(ctx context.Context, p app.Principal, month string, pos 
 	}
 	out := app.CashOverview{Month: month, Items: []app.CashItem{}}
 	org := p.Scope.OrgID().String()
-	err = s.transaction(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
+	err = s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
 		q := db.New(tx)
 		snapshot, e := cashSnapshot(ctx, q, org, pos)
 		if e != nil {
@@ -125,7 +125,7 @@ func (s Store) CashHistory(ctx context.Context, p app.Principal, entryID string,
 	}
 	out := app.CashHistory{Events: []app.CashEvent{}}
 	org := p.Scope.OrgID().String()
-	err := s.transaction(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
+	err := s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
 		q := db.New(tx)
 		snapshot, e := cashSnapshot(ctx, q, org, pos)
 		if e != nil {

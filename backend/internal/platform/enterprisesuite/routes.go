@@ -313,7 +313,7 @@ func Register(router chi.Router, o Options) error {
 	}
 	authorization := access.Authorization{Source: roles, Capabilities: entitlements, Records: orgweb.SetupRecords{}, Now: time.Now}
 	// The company lifecycle reads the same store with the routes closed.
-	workspace := fiscalpg.Store{Periods: reviewpg.PeriodGate{}, Pool: o.Pool, Audit: auditStore, Billing: o.FiscalBilling, BetaWrites: !o.PilotOnly, Authority: orgpg.FiscalAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
+	workspace := fiscalpg.Store{Reads: fiscalpg.NewReadSlots(), Periods: reviewpg.PeriodGate{}, Pool: o.Pool, Audit: auditStore, Billing: o.FiscalBilling, BetaWrites: !o.PilotOnly, Authority: orgpg.FiscalAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
 	var features []string
 	if o.Fiscal {
 		features = append(features, "fiscal")
