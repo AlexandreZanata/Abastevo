@@ -39,8 +39,8 @@ func (p privatePreviewInput) MarshalJSON() ([]byte, error) {
 
 type Provider struct {
 	privatePreviewInput
-	EntityID, EstablishmentID, CNPJ, City string
-	EntityRevision, EstablishmentRevision int64
+	EntityID, EstablishmentID, CNPJ, City, Name string
+	EntityRevision, EstablishmentRevision       int64
 }
 
 // DPSPreviewInput carries transient declarations only. The provider CNPJ,

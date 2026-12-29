@@ -192,6 +192,9 @@ func TestFiscalPreviewPilotDatabaseFlag(t *testing.T) {
 	x := expenseSplitFixture(t)
 	in := previewInput(t, x)
 	checkPreview(t, x, in, previewProvider)
+	merchandise := goodsAt(t, x, "55", in["legal_entity_id"].(string), in["establishment_id"].(string))
+	goodsDeclaration(t, x, 0, "94033000", "Mesa & suporte")
+	verifyGoodsResponse(t, x, merchandise, x.call(t, x.owner, goodsPath, merchandise, 200, "", ""))
 	// Only the disposable fixture owner supplies pilot consent.
 	ctx := t.Context()
 	tx, err := x.f.Admin.Begin(ctx)
@@ -207,6 +210,7 @@ func TestFiscalPreviewPilotDatabaseFlag(t *testing.T) {
 		t.Fatal("pilot fixture")
 	}
 	x.call(t, x.owner, fiscalPreview, in, 403, "FORBIDDEN", "org.legal_entity.manage")
+	x.call(t, x.owner, goodsPath, merchandise, 403, "FORBIDDEN", "org.legal_entity.manage")
 	// Even if the caller lacks the gateway's pilot marker, check the
 	// organization's declaration inside the provider transaction.
 	g, p := previewAuthority(x)

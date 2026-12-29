@@ -122,6 +122,7 @@ type Principal struct {
 	Member string
 }
 type Workspace interface {
+	PreviewGoods(context.Context, Principal, GoodsPreviewInput) (GoodsPreview, error)
 	ProductWorkspace
 	DraftReviewer
 	ClientWorkspace

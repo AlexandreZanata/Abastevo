@@ -355,6 +355,7 @@
    "representative_route": "POST /v1/orgs/{org_id}/fiscal/overview/read",
    "routes": [
     "POST /v1/orgs/{org_id}/fiscal/drafts/create",
+    "POST /v1/orgs/{org_id}/fiscal/drafts/goods-preview",
     "POST /v1/orgs/{org_id}/fiscal/drafts/preview",
     "POST /v1/orgs/{org_id}/fiscal/drafts/review",
     "POST /v1/orgs/{org_id}/fiscal/entries/post",

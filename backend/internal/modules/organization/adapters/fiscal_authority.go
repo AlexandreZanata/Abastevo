@@ -74,7 +74,7 @@ func (g FiscalAuthority) FiscalProviderTx(ctx context.Context, tx pgx.Tx, p fisc
 	}
 	return fiscal.Provider{
 		EntityID: parent.ID, EntityRevision: parent.Revision, EstablishmentID: site.ID,
-		EstablishmentRevision: site.Revision, CNPJ: site.CNPJ, City: site.MunicipalityCode,
+		EstablishmentRevision: site.Revision, CNPJ: site.CNPJ, City: site.MunicipalityCode, Name: parent.LegalName,
 	}, nil
 }
 

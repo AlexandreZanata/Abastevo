@@ -14,7 +14,8 @@ VALUES (sqlc.arg(org_id)::text::uuid,sqlc.arg(operation_id)::text::uuid,
 -- name: FiscalGoodsDraft :one
 -- Return an original sale only while the matching goods draft is open.
 SELECT e.sku,e.unit,d.model,d.sale_id::text AS sale_id,
- (e.quantity_before-e.quantity_after)::bigint AS quantity_milli,e.revenue
+ (e.quantity_before-e.quantity_after)::bigint AS quantity_milli,e.revenue,
+ statement_timestamp()::timestamptz AS review_at
 FROM org_fiscal_drafts d
 JOIN org_fiscal_entries e ON e.org_id=d.org_id AND e.operation_id=d.sale_id
 WHERE d.org_id=sqlc.arg(org_id)::text::uuid AND d.operation_id=sqlc.arg(draft_id)::text::uuid

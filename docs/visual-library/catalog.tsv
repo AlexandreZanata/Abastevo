@@ -12641,3 +12641,27 @@ AV-012596	add	business-web	renderer	mountFiscalProduct.offer	business-web/src/fi
 AV-012597	add	business-web	renderer	mountFiscalProduct.render	business-web/src/fiscalproductpanel.ts
 AV-012598	add	business-web	renderer	mountFiscalProduct.row	business-web/src/fiscalproductpanel.ts
 AV-012599	add	business-web	renderer	productProfile	business-web/src/fiscalproducts.ts
+AV-012600	add	business-web	css	#fiscal-goods	business-web/static/assets/business.css
+AV-012601	add	business-web	css	#fiscal-goods .field-grid	business-web/static/assets/business.css
+AV-012602	add	business-web	css	#fiscal-goods .field-grid button	business-web/static/assets/business.css
+AV-012603	add	business-web	css	#fiscal-goods h5	business-web/static/assets/business.css
+AV-012604	add	business-web	css	#fiscal-goods legend	business-web/static/assets/business.css
+AV-012605	add	business-web	css	#fiscal-goods-confirm	business-web/static/assets/business.css
+AV-012606	add	business-web	css	#fiscal-goods-outcome	business-web/static/assets/business.css
+AV-012607	add	business-web	css	#fiscal-goods-profile	business-web/static/assets/business.css
+AV-012608	add	business-web	css	#fiscal-goods-result	business-web/static/assets/business.css
+AV-012609	add	business-web	css	#fiscal-goods-sha	business-web/static/assets/business.css
+AV-012610	add	business-web	css	#fiscal-goods-source	business-web/static/assets/business.css
+AV-012611	add	business-web	css	#fiscal-goods-xml	business-web/static/assets/business.css
+AV-012612	add	business-web	renderer	Fiscal.prepareGoods	business-web/src/fiscal.ts
+AV-012613	add	business-web	renderer	goodsRequest	business-web/src/fiscalgoods.ts
+AV-012614	add	business-web	renderer	parseGoods	business-web/src/fiscalgoods.ts
+AV-012615	add	business-web	renderer	parseGoods.end	business-web/src/fiscalgoods.ts
+AV-012616	add	business-web	renderer	mountFiscalGoods	business-web/src/fiscalgoodspanel.ts
+AV-012617	add	business-web	renderer	mountFiscalGoods.address	business-web/src/fiscalgoodspanel.ts
+AV-012618	add	business-web	renderer	mountFiscalGoods.digits	business-web/src/fiscalgoodspanel.ts
+AV-012619	add	business-web	renderer	mountFiscalGoods.group	business-web/src/fiscalgoodspanel.ts
+AV-012620	add	business-web	renderer	mountFiscalGoods.render	business-web/src/fiscalgoodspanel.ts
+AV-012621	add	business-web	renderer	mountFiscalGoods.validate	business-web/src/fiscalgoodspanel.ts
+AV-012622	add	business-web	renderer	mountProvider	business-web/src/fiscalpreviewpanel.ts
+AV-012623	add	business-web	renderer	mountProvider.render	business-web/src/fiscalpreviewpanel.ts

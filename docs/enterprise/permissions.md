@@ -555,12 +555,13 @@ may read the current declaration by stock SKU or open 55/65 draft.
 Saving requires fresh authentication and write entitlement. These
 two operations grant no integration client access or issuance rights.
 
-The [private DPS preview](fiscal/nfse-preview.md) is a company read for
-synthetic data. It checks both `fiscal.ledger.manage` and
+The [DPS preview](fiscal/nfse-preview.md) and the [NF-e and NFC-e
+preview](fiscal/goods-preview.md) are private company reads for synthetic
+data. Each checks both `fiscal.ledger.manage` and
 `org.legal_entity.manage` at organization scope in the same transaction.
 OWNER and ADMIN hold both. FINANCE alone cannot preview an establishment.
-Missing authority or pilot access returns 403. The preview has no machine
-grant, signature, number reservation or transmission.
+Missing authority or pilot access returns 403. Neither preview has a
+machine grant, signature, number reservation or transmission.
 
 [Integration clients](fiscal/clients.md) require three additional fresh
 owner operations using the existing `subs.plan.manage` permission. Listing

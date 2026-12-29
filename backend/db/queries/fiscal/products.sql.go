@@ -7,11 +7,14 @@ package fiscal
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const fiscalGoodsDraft = `-- name: FiscalGoodsDraft :one
 SELECT e.sku,e.unit,d.model,d.sale_id::text AS sale_id,
- (e.quantity_before-e.quantity_after)::bigint AS quantity_milli,e.revenue
+ (e.quantity_before-e.quantity_after)::bigint AS quantity_milli,e.revenue,
+ statement_timestamp()::timestamptz AS review_at
 FROM org_fiscal_drafts d
 JOIN org_fiscal_entries e ON e.org_id=d.org_id AND e.operation_id=d.sale_id
 WHERE d.org_id=$1::text::uuid AND d.operation_id=$2::text::uuid
@@ -25,12 +28,13 @@ type FiscalGoodsDraftParams struct {
 }
 
 type FiscalGoodsDraftRow struct {
-	Sku           string `json:"sku"`
-	Unit          string `json:"unit"`
-	Model         string `json:"model"`
-	SaleID        string `json:"sale_id"`
-	QuantityMilli int64  `json:"quantity_milli"`
-	Revenue       int64  `json:"revenue"`
+	Sku           string             `json:"sku"`
+	Unit          string             `json:"unit"`
+	Model         string             `json:"model"`
+	SaleID        string             `json:"sale_id"`
+	QuantityMilli int64              `json:"quantity_milli"`
+	Revenue       int64              `json:"revenue"`
+	ReviewAt      pgtype.Timestamptz `json:"review_at"`
 }
 
 // Return an original sale only while the matching goods draft is open.
@@ -44,6 +48,7 @@ func (q *Queries) FiscalGoodsDraft(ctx context.Context, arg FiscalGoodsDraftPara
 		&i.SaleID,
 		&i.QuantityMilli,
 		&i.Revenue,
+		&i.ReviewAt,
 	)
 	return i, err
 }

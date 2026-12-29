@@ -119,6 +119,10 @@ substitute for the documents in the
   declaration separately from sale facts and proposed edits. Keep NCM
   membership tied to the listed source edition and saved code. Require
   a fresh user confirmation and version for every new declaration.
+- **B-BR-FIS-WEB-016** A [merchandise XML preview](goods-preview.md)
+  shares the legal establishment selector with DPS. Authorization, input
+  lifetime, digest and source checks remain independent for each model.
+  The user must opt in to the simulated tax and payment assumptions.
 
 ## BUC-FIS-WEB-01 — Consult and post
 
@@ -288,6 +292,27 @@ substitute for the documents in the
    separately. Never resend the acknowledged declaration. A later change
    to the profile does not amend a historical sale or authorize issuance.
 
+## BUC-FIS-WEB-10 — Rehearse the goods XML
+
+1. From BUC-FIS-WEB-09 select an eligible saved declaration on a 55/65
+   draft. Use a synthetic company with ledger and legal profile access.
+   Review the original sale, draft model, product revision and current
+   establishment. Missing or unsaved classifications cannot start a preview.
+2. Select the simulation explicitly. Review the scenario and required
+   local address, recipient and simulated numbering. For an anonymous
+   65 buyer, do not collect any recipient fields. Confirm only after
+   checking the payment and tax assumptions.
+3. Request the private preview. Verify all source IDs, body hash and
+   quantity, monetary and environment fields before rendering. Keep the
+   document as inert text. Clear private values on closure or loss of
+   authority. Terminate the preview on any conflict or revoked source.
+4. To exercise both models locally, build the company web app and run
+   `node --test tests/fiscalgoods.test.mjs` from `business-web`. Then use
+   `EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_review.py --chrome --xsd-zip "$NFSE_XSD_ZIP" --nfe-zip "$NFE_XSD_ZIP"`
+   with the disposable browser settings and reviewed archives. The script
+   covers fractional pricing, company selection, partial collection and a
+   simultaneous change to the merchandise declaration.
+
 ## Private transport
 
 The shared [company API](../../../business-web/src/api.ts) handles session
@@ -304,6 +329,7 @@ are used by this panel.
 | `legal-entities/list` | DECLARED filter, page limit and optional cursor |
 | `legal-entities/{id}/establishments/list` | Page limit and optional cursor |
 | `fiscal/drafts/preview` | Exact [preview fields](nfse-preview.md#contract), including source revisions |
+| `fiscal/drafts/goods-preview` | Exact [goods fields](goods-preview.md#private-api) and source revisions |
 | `fiscal/products/read` | Exactly one stock code or goods draft ID |
 | `fiscal/products/save` | Version 1, operation ID, stock code, observed profile revision and five declared fields |
 | `fiscal/cash/read` | Origin month and optional opaque cursor |

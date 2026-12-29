@@ -21,7 +21,7 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 18)
+        self.assertEqual(len(spec["paths"]), 19)
         self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
@@ -36,7 +36,9 @@ class FiscalSpec(unittest.TestCase):
         self.assertNotIn("servers", spec["paths"][BASE + "overview/read"]["post"])
         self.assertIn("EnterprisePrivateError", spec["components"]["responses"])
         self.assertIn("EnterpriseFiscalReport", spec["components"]["schemas"])
-        self.assertLess(len(json.dumps(spec)), 128 * 1024)
+        # The unsigned NF-e adds a closed schema and a full XML example
+        # propagated to both the response schema and its XML property.
+        self.assertLess(len(json.dumps(spec)), 144 * 1024)
 
     def test_private_draft_review(self):
         spec = project(self.source)
@@ -133,8 +135,8 @@ class FiscalSpec(unittest.TestCase):
             if suffix not in ("ProductRead", "Product"):
                 self.assertCountEqual(shape["required"], shape["properties"].keys())
 
-    def test_private_dps_preview(self):
-        path = BASE + "drafts/preview"
+    def check_private_preview(self, action, schema_name):
+        path = BASE + "drafts/" + action
         spec = project(self.source)
         op = spec["paths"][path]["post"]
         auth = op["x-abastevo-organization"]
@@ -149,12 +151,82 @@ class FiscalSpec(unittest.TestCase):
             response["headers"]["Cache-Control"]["$ref"],
             "#/components/headers/EnterpriseNoStore",
         )
-        for name in ("EnterpriseFiscalPreviewRequest", "EnterpriseFiscalPreview"):
+        for name in (schema_name + "Request", schema_name):
             schema = spec["components"]["schemas"][name]
             self.assertFalse(schema["additionalProperties"])
             self.assertCountEqual(schema["required"], schema["properties"].keys())
         request = op["requestBody"]["content"]["application/json"]["example"]
         result = response["content"]["application/json"]["example"]
+        for change in (
+            {secondary: []},
+            {"responses": {"200": response}},
+            {"responses": {**op["responses"], "200": {**response, "headers": {}}}},
+            {secondary: ["fiscal.ledger.manage"]},
+            {"requestBody": {**op["requestBody"], "x-max-bytes": 8193}},
+        ):
+            source = {**self.source, "paths": dict(self.source["paths"])}
+            source["paths"][path] = {"post": {**op, **change}}
+            with self.assertRaises(ValueError):
+                project(source)
+        source = {**self.source, "components": dict(self.source["components"])}
+        source["components"]["headers"] = {
+            **self.source["components"]["headers"],
+            "EnterpriseNoStore": {"schema": {"type": "string", "enum": ["public"]}},
+        }
+        with self.assertRaises(ValueError):
+            project(source)
+        return request, result
+
+    def test_private_goods_preview(self):
+        request, result = self.check_private_preview(
+            "goods-preview", "EnterpriseFiscalGoodsPreview"
+        )
+        self.assertEqual((len(request), len(result)), (24, 19))
+        self.assertEqual(
+            set(request) & set(result),
+            {
+                "draft_id",
+                "sale_id",
+                "legal_entity_id",
+                "entity_revision",
+                "establishment_id",
+                "establishment_revision",
+                "sku",
+                "product_revision",
+                "model",
+            },
+        )
+        for field in request.keys() & result.keys():
+            self.assertEqual(request[field], result[field])
+        self.assertEqual(request["scenario"], "SIMPLES_RESALE_CASH_2026")
+        self.assertEqual(result["issuance"], "BLOCKED")
+        self.assertIs(result["signed"], False)
+        self.assertIs(result["reserved"], False)
+        self.assertEqual(result["environment"], 2)
+        xml = result["xml"].encode("utf-8")
+        self.assertEqual(hashlib.sha256(xml).hexdigest(), result["sha256"])
+        root = ET.fromstring(xml)
+        ns = "{http://www.portalfiscal.inf.br/nfe}"
+        self.assertEqual(root.tag, ns + "NFe")
+        self.assertEqual([e.tag for e in root], [ns + "infNFe"])
+        self.assertEqual(root[0].get("versao"), result["layout"])
+        self.assertEqual(result["layout"], "4.00")
+        for field, expected in {
+            "tpAmb": "2",
+            "mod": request["model"],
+            "dhEmi": request["issued_at"],
+            "serie": str(request["series"]),
+            "nNF": str(request["number"]),
+            "cNF": request["numeric_code"],
+        }.items():
+            self.assertEqual(root[0].findtext(f"{ns}ide/{ns}{field}"), expected)
+        self.assertIsNone(root.find(".//{*}Signature"))
+        self.assertIsNone(root.find(".//{*}infNFeSupl"))
+
+    def test_private_dps_preview(self):
+        request, result = self.check_private_preview(
+            "preview", "EnterpriseFiscalPreview"
+        )
         self.assertFalse({"provider_cnpj", "xml", "amount_centavos"} & request.keys())
         self.assertEqual(result["issuance"], "BLOCKED")
         self.assertIs(result["signed"], False)
@@ -170,16 +242,6 @@ class FiscalSpec(unittest.TestCase):
         self.assertEqual(root[0].findtext(ns + "dCompet"), request["competence"])
         self.assertEqual(root[0].findtext(ns + "dhEmi"), request["issued_at"])
         self.assertIsNone(root.find(".//{*}Signature"))
-
-        for change in (
-            {secondary: []},
-            {secondary: ["fiscal.ledger.manage"]},
-            {"requestBody": {**op["requestBody"], "x-max-bytes": 8193}},
-        ):
-            source = {**self.source, "paths": dict(self.source["paths"])}
-            source["paths"][path] = {"post": {**op, **change}}
-            with self.assertRaises(ValueError):
-                project(source)
 
     def test_client_management(self):
         spec = project(self.source)

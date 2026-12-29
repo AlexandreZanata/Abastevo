@@ -9,6 +9,7 @@ import { integer, monthPattern, signedCents, tally, validCode } from './fiscalva
 import { type ReviewInput, parseReview, reviewRequest } from './fiscalreview.js';
 import { type Preview, type PreviewInput, companies, establishments, parsePreview, previewRequest } from './fiscalpreview.js';
 import { type Product, type ProductInput, type ProductSelection, parseProduct, productProfile, productSelection, verifySavedProduct } from './fiscalproducts.js';
+import { type GoodsInput, eligible, goodsRequest, parseGoods, validIssuer } from './fiscalgoods.js';
 import { scaledStock } from './stock.js';
 
 const ACCESS = 'fiscal.ledger.manage';
@@ -183,11 +184,13 @@ class CashForbidden extends ApiError {}
 class ClientConflict extends ApiError {}
 class ReviewFailure extends ApiError {}
 class PreviewFailure extends ApiError {}
+class GoodsFailure extends ApiError {}
 class ProductConflict extends ApiError {}
 class ProductMissing extends ApiError {
   constructor(readonly afterSave: 'draft' | 'sku' | null = null) { super('denied','NOT_FOUND'); }
 }
 
+type PreviewKind = 'preview' | 'goods';
 interface State {
   view: Overview | null; cursors: string[]; report: ReturnType<typeof parseReport> | null;
   cash: CashPage | null; history: CashHistory | null; cashBlocked: boolean;
@@ -195,14 +198,15 @@ interface State {
   review: ReturnType<typeof parseReview> | null;
   reviewInput: ReviewInput | null; preview: Preview | null;
   productSelection: ProductSelection | null; product: Product | null;
+  goods: Preview | null; productEdited: boolean;
 }
 export class Fiscal extends CompanyPanel<State> {
   private reviewGeneration = 0;
-  private previewGeneration = 0;
+  private readonly previewGeneration = {preview:0,goods:0};
   constructor(api: CompanyTransport, render: (state: Fiscal['state']) => void, lost: (message: string) => void,
     private readonly navigate: (link: string) => void) {
     super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, history: null, agenda: null, terms: null, cashBlocked: false, clients: null,
-      review: null, reviewInput: null, preview: null, productSelection: null, product: null}));
+      review: null, reviewInput: null, preview: null, productSelection: null, product: null, productEdited:false, goods:null}));
   }
   override select(authority?: Authority) {
     super.select(authority?.permissions?.includes(ACCESS) && (authority.organization.state ?? 'ACTIVE') === 'ACTIVE' ? authority : undefined);
@@ -215,7 +219,7 @@ export class Fiscal extends CompanyPanel<State> {
     const raw = await this.api.privatePost(base + 'fiscal/overview/read', cursor ? { cursor } : {}, signal);
     const view = parseOverview(raw, this.owner, cursors);
     return { view, cursors, cash: null, history: null, agenda: null, terms: null, review: null, reviewInput: null, preview: null,
-      productSelection: null, product: null };
+      productSelection: null, product: null, productEdited:false, goods:null };
   }
   async load() {
     await this.run(async (base, signal) => ({ ...await this.read(base, signal), report: null, message: 'Dados atualizados.' }));
@@ -247,6 +251,10 @@ export class Fiscal extends CompanyPanel<State> {
     return {cashBlocked: this.state.cashBlocked || error instanceof CashForbidden};
   }
   protected override refused(error: ApiError): string {
+    if (error instanceof GoodsFailure) {
+      const reason = error.code === 'NOT_FOUND' ? 'Rascunho, empresa ou estabelecimento indisponível.' : super.refused(error);
+      return 'Prévia da mercadoria indisponível. ' + reason + ' Refaça a conferência.';
+    }
     if (error instanceof ProductMissing) {
       if (error.afterSave === 'draft') return 'Declaração registrada. Rascunho indisponível. Atualize e consulte o SKU em estoque.';
       if (error.afterSave === 'sku') return 'Declaração registrada. Produto indisponível. Atualize os dados do estoque.';
@@ -303,6 +311,9 @@ export class Fiscal extends CompanyPanel<State> {
     await this.write('drafts/create', {sale_id:sale, model}, operation);
   }
   closeProduct() {
+    this.previewGeneration.goods++;
+    this.state.goods = null;
+    this.state.productEdited = false;
     this.state.productSelection = this.state.product = null;
     this.message(this.retryable ? this.state.message : '');
   }
@@ -321,6 +332,9 @@ export class Fiscal extends CompanyPanel<State> {
     if (!view || this.locked || !this.active || !this.whole(ACCESS)) return;
     const selection = productSelection(input, view);
     if (!selection) return;
+    this.previewGeneration.goods++;
+    this.state.goods = null;
+    this.state.productEdited = false;
     this.state.productSelection = selection;
     this.state.product = null;
     await this.run(async (base, signal) => {
@@ -336,6 +350,7 @@ export class Fiscal extends CompanyPanel<State> {
     try { profile = productProfile(input); }
     catch { this.message('Confira a descrição, os códigos, a origem e a confirmação dos dados do produto.'); return; }
     const body = {schema_version:1, operation_id:operation, sku:product.sku, expected_revision:product.revision, profile};
+    this.editProduct();
     await this.run(async (base, signal, received) => {
       try {
         const receipt = await this.api.privatePost(base + 'fiscal/products/save', body, signal);
@@ -347,7 +362,7 @@ export class Fiscal extends CompanyPanel<State> {
         if (signal.aborted || this.state.productSelection !== selection) return {message};
         const current = parseProduct(raw, selection, view);
         verifySavedProduct(current, product, profile);
-        return {product:current, message:current.revision === product.revision + 1 ? message
+        return {product:current, productEdited:false, goods:null, message:current.revision === product.revision + 1 ? message
           : 'Declaração registrada. Já existe uma revisão posterior. Confira o perfil atual.'};
       } catch (error) {
         if (error instanceof ApiError && error.kind === 'conflict') throw new ProductConflict(error.kind);
@@ -355,9 +370,14 @@ export class Fiscal extends CompanyPanel<State> {
       }
     }, true);
   }
+  editProduct() {
+    if (!this.state.product || this.state.productEdited) return;
+    this.state.productEdited = true;
+    this.closePreview('goods');
+  }
   discardReview() {
     this.reviewGeneration++;
-    this.previewGeneration++;
+    this.previewGeneration.preview++;
     this.state.preview = this.state.reviewInput = null;
     if (this.state.review) {
       this.state.review = null;
@@ -386,61 +406,75 @@ export class Fiscal extends CompanyPanel<State> {
       }
     });
   }
+  private get previewAuthority() {
+    return this.active && this.whole(ACCESS) && this.whole('org.legal_entity.manage') && this.state.authority?.organization.dataMode === 'SYNTHETIC';
+  }
+  get goodsAccess(): boolean {
+    const {product,productSelection,productEdited,view} = this.state;
+    return this.previewAuthority && !productEdited && eligible(product) && !!productSelection && 'draft_id' in productSelection &&
+      productSelection.draft_id === product.draft.id && !!view?.drafts.some(d =>
+        d.id === product.draft.id && d.sale === product.draft.sale && d.model === product.draft.model);
+  }
   get previewAccess(): boolean {
-    const {authority, view, reviewInput, review} = this.state;
-    return this.active && this.whole(ACCESS) && this.whole('org.legal_entity.manage') && authority?.organization.dataMode === 'SYNTHETIC' &&
+    const {view, reviewInput, review} = this.state;
+    return this.previewAuthority &&
       review?.findings[0] === 'NATIONAL_REVIEW' && reviewInput?.draft_id === review.draft && !reviewInput.service_code.startsWith('99') &&
       !!view?.drafts.some(d => d.id === review.draft && d.model === 'NFSE');
   }
-  closePreview() {
-    this.previewGeneration++;
-    this.state.preview = null;
-    this.message('');
+  closePreview(kind: PreviewKind = 'preview') {
+    this.previewGeneration[kind]++;
+    this.state[kind] = null;
+    this.message(this.retryable ? this.state.message : '');
   }
-  editPreview() {
-    this.previewGeneration++;
-    if (this.state.preview && (this.state.preview.result || this.state.message)) {
-      this.state.preview.result = null;
+  editPreview(kind: PreviewKind = 'preview') {
+    this.previewGeneration[kind]++;
+    const preview = this.state[kind];
+    if (preview && (preview.result || this.state.message)) {
+      preview.result = null;
       this.message('');
     }
   }
-  private async previewRead(read: (base: string, signal: AbortSignal) => Promise<Preview>) {
-    if (!this.previewAccess || this.locked) return;
-    const generation = ++this.previewGeneration;
+  private allowedPreview(kind: PreviewKind) { return kind === 'goods' ? this.goodsAccess : this.previewAccess; }
+  private async previewRead(kind: PreviewKind, read: (base: string, signal: AbortSignal) => Promise<Preview>) {
+    if (!this.allowedPreview(kind) || this.locked) return;
+    const generation = ++this.previewGeneration[kind];
     await this.run(async (base, signal) => {
       try {
         const preview = await read(base, signal);
-        if (signal.aborted || generation !== this.previewGeneration) return {message:''};
-        if (!this.previewAccess) return {preview:null, message:''};
-        return {preview, message:preview.result ? 'Prévia sem assinatura. SEM VALOR FISCAL.' : ''};
+        if (signal.aborted || generation !== this.previewGeneration[kind]) return {message:''};
+        if (!this.allowedPreview(kind)) return {[kind]:null, message:''};
+        return {[kind]:preview, message:preview.result ? 'Prévia sem assinatura. SEM VALOR FISCAL.' : ''};
       } catch (error) {
-        throw error instanceof ApiError ? new PreviewFailure(error.kind, error.code) : new PreviewFailure('unavailable');
+        const Failure = kind === 'goods' ? GoodsFailure : PreviewFailure;
+        throw error instanceof ApiError ? new Failure(error.kind, error.code) : new Failure('unavailable');
       }
     });
   }
-  async previewEntities(append = false) {
-    const previous = this.state.preview;
+  async previewEntities(append = false, kind: PreviewKind = 'preview') {
+    const previous = this.state[kind];
     if (append && !previous?.entities.next) return;
-    await this.previewRead(async (base, signal) => {
+    if (previous && !this.locked) previous.result = null;
+    await this.previewRead(kind,async (base, signal) => {
       const entities = await companies(this.api, base, signal, append && previous ? previous.entities : null);
+      if (kind === 'goods') entities.items = entities.items.filter(validIssuer);
       return {entities, entity:null, places:null, place:null, result:null};
     });
   }
-  async previewPlaces(id: string, append = false) {
-    const previous = this.state.preview;
-    if (!previous || this.locked || !this.previewAccess) return;
+  async previewPlaces(id: string, append = false, kind: PreviewKind = 'preview') {
+    const previous = this.state[kind];
+    if (!previous || this.locked || !this.allowedPreview(kind)) return;
     const entity = previous.entities.items.find(item => item.id === id);
     if (append && (!previous.places?.next || id !== previous.entity?.id)) return;
-    this.state.preview = {...previous, entity:entity ?? null, places:null, place:null, result:null};
+    this.state[kind] = {...previous, entity:entity ?? null, places:null, place:null, result:null};
     if (!entity) { this.message(''); return; }
-    await this.previewRead(async (base, signal) => {
+    await this.previewRead(kind,async (base, signal) => {
       const places = await establishments(this.api, base, signal, entity, append ? previous.places : null);
       return {entities:previous.entities, entity, places, place:null, result:null};
     });
   }
-  previewPlace(id: string) {
-    const preview = this.state.preview;
-    if (!preview || this.locked || !this.previewAccess) return;
+  previewPlace(id: string, kind: PreviewKind = 'preview') {
+    const preview = this.state[kind];
+    if (!preview || this.locked || !this.allowedPreview(kind)) return;
     preview.place = preview.places?.items.find(item => item.id === id) ?? null;
     preview.result = null;
     this.message('');
@@ -457,9 +491,25 @@ export class Fiscal extends CompanyPanel<State> {
       this.message('Confira a data local, os códigos, os dígitos do CNPJ e a confirmação do perfil. Use texto sem espaços nas pontas e limite o pedido a 8 KiB.');
       return;
     }
-    await this.previewRead(async (base, signal) => {
+    await this.previewRead('preview',async (base, signal) => {
       const raw = await this.api.privatePost(base + 'fiscal/drafts/preview', body, signal);
       return {...preview, result:await parsePreview(raw, body, place, review)};
+    });
+  }
+  async prepareGoods(input: GoodsInput) {
+    const {goods,product} = this.state;
+    if (this.locked || !this.goodsAccess || !goods?.entity || !goods.place || !product) return;
+    const {entity,place} = goods;
+    goods.result = null;
+    let body;
+    try { body = goodsRequest(input,product,entity,place); }
+    catch {
+      this.message('Confira o cenário, o horário de Sorriso, a numeração, a inscrição e os endereços fictícios.');
+      return;
+    }
+    await this.previewRead('goods',async (base,signal) => {
+      const raw = await this.api.privatePost(base + 'fiscal/drafts/goods-preview',body,signal);
+      return {...goods,result:await parseGoods(raw,body,product,entity,place)};
     });
   }
   get cashAccess() { return !this.state.cashBlocked && this.active && this.whole(ACCESS) && this.whole('fin.payment.record') && !!this.state.view; }

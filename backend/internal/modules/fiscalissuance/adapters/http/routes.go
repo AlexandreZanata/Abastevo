@@ -169,6 +169,11 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 	}); err != nil {
 		return err
 	}
+	if err := register(router, "drafts/goods-preview", gateway, auth, app.Policy(false), func(ctx context.Context, p app.Principal, in goodsPreview) (any, error) {
+		return service.PreviewGoods(ctx, p, app.GoodsPreviewInput(in))
+	}); err != nil {
+		return err
+	}
 	if err := register(router, "drafts/preview", gateway, auth, app.Policy(false), func(ctx context.Context, p app.Principal, in draftPreview) (any, error) {
 		return service.PreviewService(ctx, p, app.DPSPreviewInput(in))
 	}); err != nil {

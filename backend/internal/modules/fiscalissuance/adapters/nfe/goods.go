@@ -1,0 +1,126 @@
+package nfe
+
+import (
+	"bytes"
+	"encoding/xml"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/goods"
+)
+
+// PrepareGoods renders sensitive, unsigned 4.00 review bytes (B-BR-FIS-031).
+// No protocol, signature, QR code, reservation or transmission is involved.
+// The caller checks authority, source revisions, date and NCM membership.
+func PrepareGoods(s goods.Snapshot) ([]byte, error) {
+	if !s.Valid() {
+		return nil, ErrInvalid
+	}
+	key := s.AccessKey()
+	if !keyPattern.MatchString(key) || !digitMatches(key) {
+		return nil, ErrInvalid
+	}
+	amount := fmt.Sprintf("%d.%02d", s.AmountCentavos/100, s.AmountCentavos%100)
+	var b goodsXML
+	b.Grow(2700)
+	b.WriteString(`<NFe xmlns="` + nfeNS + `"><infNFe versao="4.00" Id="NFe` + key + `">`)
+	b.identification(s, key[43:])
+	b.WriteString("<emit>")
+	b.field("CNPJ", s.IssuerCNPJ)
+	b.field("xNome", s.IssuerName)
+	b.address("enderEmit", s.IssuerAddress)
+	b.field("IE", s.IssuerIE)
+	b.WriteString("<CRT>1</CRT></emit>")
+	if s.Model == "55" {
+		b.WriteString("<dest>")
+		b.field("CNPJ", s.BuyerCNPJ)
+		b.field("xNome", "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL")
+		b.address("enderDest", s.BuyerAddress)
+		b.WriteString("<indIEDest>9</indIEDest></dest>")
+	}
+	b.item(s, amount)
+	b.totals(amount)
+	b.WriteString("</infNFe></NFe>")
+	return b.Bytes(), nil
+}
+
+type goodsXML struct{ bytes.Buffer }
+
+// Tags are fixed by this adapter. Untrusted strings only enter text nodes.
+func (b *goodsXML) field(tag, value string) {
+	b.WriteString("<" + tag + ">")
+	_ = xml.EscapeText(&b.Buffer, []byte(value)) // bytes.Buffer writes cannot fail.
+	b.WriteString("</" + tag + ">")
+}
+
+func (b *goodsXML) identification(s goods.Snapshot, digit string) {
+	printType := "1"
+	if s.Model == "65" {
+		printType = "4"
+	}
+	b.WriteString("<ide><cUF>51</cUF>")
+	b.field("cNF", s.NumericCode)
+	b.field("natOp", "VENDA DE MERCADORIA")
+	b.field("mod", s.Model)
+	b.field("serie", strconv.Itoa(s.Series))
+	b.field("nNF", strconv.Itoa(s.Number))
+	b.field("dhEmi", s.IssuedAt.Format(time.RFC3339))
+	b.WriteString("<tpNF>1</tpNF><idDest>1</idDest><cMunFG>5107925</cMunFG>")
+	b.field("tpImp", printType)
+	b.field("tpEmis", "1")
+	b.field("cDV", digit)
+	b.WriteString("<tpAmb>2</tpAmb><finNFe>1</finNFe><indFinal>1</indFinal><indPres>1</indPres>" +
+		"<indIntermed>0</indIntermed><procEmi>0</procEmi><verProc>AbastevoBeta1</verProc></ide>")
+}
+
+func (b *goodsXML) address(tag string, a goods.Address) {
+	b.WriteString("<" + tag + ">")
+	b.field("xLgr", a.Street)
+	b.field("nro", a.Number)
+	b.field("xBairro", a.District)
+	b.WriteString("<cMun>5107925</cMun><xMun>SORRISO</xMun><UF>MT</UF>")
+	b.field("CEP", a.PostalCode)
+	b.WriteString("<cPais>1058</cPais><xPais>BRASIL</xPais></" + tag + ">")
+}
+
+func (b *goodsXML) item(s goods.Snapshot, amount string) {
+	description := s.Profile.Description
+	if s.Model == "65" {
+		description = "NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL"
+	}
+	quantity := fmt.Sprintf("%d.%03d", s.QuantityMilli/1000, s.QuantityMilli%1000)
+	price := s.UnitPrice()
+	b.WriteString(`<det nItem="1"><prod>`)
+	b.field("cProd", s.SKU)
+	b.field("cEAN", s.Profile.GTIN)
+	b.field("xProd", description)
+	b.field("NCM", s.Profile.NCM)
+	b.field("CFOP", "5102")
+	b.field("uCom", s.Unit)
+	b.field("qCom", quantity)
+	b.field("vUnCom", price)
+	b.field("vProd", amount)
+	b.field("cEANTrib", s.Profile.GTIN)
+	b.field("uTrib", s.Unit)
+	b.field("qTrib", quantity)
+	b.field("vUnTrib", price)
+	b.WriteString("<indTot>1</indTot></prod><imposto>" +
+		"<ICMS><ICMSSN102><orig>0</orig><CSOSN>102</CSOSN></ICMSSN102></ICMS>" +
+		"<PIS><PISOutr><CST>49</CST><vBC>0.00</vBC><pPIS>0.00</pPIS><vPIS>0.00</vPIS></PISOutr></PIS>" +
+		"<COFINS><COFINSOutr><CST>49</CST><vBC>0.00</vBC><pCOFINS>0.00</pCOFINS><vCOFINS>0.00</vCOFINS></COFINSOutr></COFINS>" +
+		"</imposto></det>")
+}
+
+func (b *goodsXML) totals(amount string) {
+	b.WriteString("<total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson>" +
+		"<vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet>")
+	b.field("vProd", amount)
+	b.WriteString("<vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>0.00</vDesc><vII>0.00</vII>" +
+		"<vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro>")
+	b.field("vNF", amount)
+	b.WriteString("</ICMSTot></total><transp><modFrete>9</modFrete></transp>" +
+		"<pag><detPag><indPag>0</indPag><tPag>01</tPag>")
+	b.field("vPag", amount)
+	b.WriteString("</detPag></pag>")
+}

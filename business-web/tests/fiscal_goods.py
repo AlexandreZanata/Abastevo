@@ -1,0 +1,152 @@
+"""Private synthetic goods rehearsals through the live loopback API and Chrome."""
+import hashlib
+import secrets
+import sys
+import tempfile
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+from playwright.sync_api import expect
+
+
+def check_envelope(archive, text, model):
+    # Never load uploaded or real documents. Keep the exact bytes returned
+    # to this synthetic local browser and isolate the fixture in the test.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/fiscal_schemas"))
+    try:
+        import synthetic
+        import verify
+    finally:
+        sys.path.pop(0)
+    raw = text.encode()
+    assert text.endswith("</infNFe></NFe>") and "Signature" not in text and "infNFeSupl" not in text
+    root = ET.fromstring(raw)
+    assert root.tag == synthetic.NFE + "NFe" and len(root) == 1
+    identifier = root[0].attrib["Id"]
+    stem = "512612ZZTEST00000101" + model + "001000000007148261537"
+    check = 11 - sum((ord(char) - 48) * (i % 8 + 2) for i, char in enumerate(reversed(stem))) % 11
+    assert identifier == "NFe" + stem + str(check if check < 10 else 0)
+    if archive is None:
+        return
+    fixture = synthetic.fixture(model)
+    placeholder = fixture[fixture.index(b"<Signature "):fixture.index(b"</Signature>") + len(b"</Signature>")]
+    placeholder = placeholder.replace(("NFe" + synthetic.identity(model)[1]).encode(), identifier.encode())
+    assert identifier.encode() in placeholder
+    wrapped = raw.removesuffix(b"</NFe>") + placeholder + b"</NFe>"
+    with tempfile.TemporaryDirectory() as scratch:
+        schema = verify.extract(verify.local(archive), Path(scratch))
+        verify.expect(schema, raw, valid=False)
+        verify.expect(schema, wrapped, valid=True)
+        for good, bad in ((b"<tpAmb>2", b"<tpAmb>3"), (b"<NCM>94033000", b"<NCM>9403300"),
+                          (b"</qCom>", b"01</qCom>"), (b"</vUnCom>", b"1</vUnCom>")):
+            assert wrapped.count(good) == 1
+            verify.expect(schema, wrapped.replace(good, bad), valid=False)
+    print(f"PASS: {model} unsigned envelope rejected, intact content with test placeholder accepted, four controls rejected", flush=True)
+
+
+def exercise_goods(page, base, command, provider, archive, capture):
+    endpoint = base + "drafts/goods-preview"
+    entity, place = provider
+    profile = {"description": "Mesa <teste> & apoio", "ncm": "94033000", "origin": "0", "cest": "", "gtin": "SEM GTIN"}
+    code = "MESA-01"
+    command("entries/post", kind="PURCHASE", amount_centavos=1100, sku=code, unit="M", quantity_milli=4250)
+    command("products/save", sku=code, expected_revision=0, profile=profile)
+
+    def field(key):
+        return page.locator("#fiscal-goods-" + key)
+
+    def submit():
+        with page.expect_response(endpoint) as response:
+            field("submit").click()
+        answer = response.value
+        assert answer.request.method == "POST" and answer.headers.get("cache-control") == "no-store"
+        return answer
+
+    for model, quantity, amount, line, price, total in (
+            ("55", 1250, 2561, "1.250", "20.4880000000", "25.61"),
+            ("65", 3000, 1000, "3.000", "3.3333333333", "10.00")):
+        print(f"Checking merchandise preview {model} with a synthetic Sorriso establishment", flush=True)
+        sale = command("entries/post", kind="SALE", amount_centavos=amount, quantity_milli=quantity, sku=code, unit="M")
+        draft = command("drafts/create", sale_id=sale, model=model)
+        command("cash/record", kind="SETTLE", entry_id=sale, revision=1, amount_centavos=100,
+                method="CASH", reference="TEST-" + secrets.token_hex(8).upper())
+        page.locator("#fiscal-load").click()
+        expect(page.locator("#fiscal-panel")).to_have_attribute("aria-busy", "false")
+        section = page.locator("#fiscal-documents")
+        if not section.evaluate("el => el.open"):
+            section.locator("summary").first.click()
+        page.locator(f'#fiscal-drafts button[data-draft-id="{draft}"]').click()
+        field("open").click()
+        field("entity").select_option(entity)
+        field("place").select_option(place)
+        expect(field("scenario")).to_have_value("")
+        expect(field("confirm")).not_to_be_checked()
+        field("scenario").select_option("SIMPLES_RESALE_CASH_2026")
+        field("numeric-code").fill("12345678")
+        assert not field("numeric-code").evaluate("el => el.validity.valid")
+        for name, value in {"issued-at": "2026-12-22T11:00", "series": "1", "number": "7", "numeric-code": "48261537",
+                            "issuer-ie": "000000001", "issuer-postal-code": "78890000", "issuer-street": "Rua <teste> & apoio",
+                            "issuer-number": "1", "issuer-district": "Centro"}.items():
+            field(name).fill(value)
+        expect(field("date-help")).to_contain_text("22 de dezembro de 2026")
+        if model == "55":
+            expect(field("buyer")).to_be_visible()
+            for name, value in {"cnpj": "ZZBUYER0000140", "postal-code": "78890000", "street": "Rua do comprador",
+                                "number": "2", "district": "Centro"}.items():
+                field("buyer-" + name).fill(value)
+        else:
+            expect(field("buyer")).to_be_hidden()
+            expect(field("buyer-cnpj")).to_have_value("")
+            if capture:
+                capture(page)
+        field("confirm").check()
+        response = submit()
+        assert response.status == 200
+        sent = response.request.post_data_json
+        assert len(sent) == 24 and sent["issued_at"] == "2026-12-22T11:00:00-04:00"
+        assert sent["buyer_cnpj"] == ("ZZBUYER0000140" if model == "55" else "")
+        assert not {"quantity_milli", "amount_centavos", "issuer_cnpj", "unit", "xml"}.intersection(sent)
+        answer = response.json()
+        assert len(answer) == 19 and answer["environment"] == 2 and answer["layout"] == "4.00"
+        assert answer["issuance"] == "BLOCKED" and answer["reserved"] is False and answer["signed"] is False
+        for name, value in {"sku": code, "model": model, "sale_id": sale, "draft_id": draft, "product_revision": 1,
+                            "legal_entity_id": entity, "entity_revision": 1, "establishment_id": place,
+                            "establishment_revision": 1}.items():
+            assert sent[name] == answer[name] == value
+        assert answer["unit"] == "M" and answer["amount_centavos"] == amount and answer["quantity_milli"] == quantity
+        xml = answer["xml"]
+        assert hashlib.sha256(xml.encode()).hexdigest() == answer["sha256"]
+        check_envelope(archive, xml, model)
+        for part in ("<tpAmb>2</tpAmb>", "<CNPJ>ZZTEST00000101</CNPJ>", "<xNome>Oficina sintética</xNome>",
+                     "<xLgr>Rua &lt;teste&gt; &amp; apoio</xLgr>", f"<qCom>{line}</qCom>", f"<vUnCom>{price}</vUnCom>",
+                     f"<vNF>{total}</vNF>", f"<vPag>{total}</vPag>", "<CSOSN>102</CSOSN>", "<NCM>94033000</NCM>"):
+            assert xml.count(part) == 1
+        assert ("<dest>" in xml) == (model == "55")
+        expect(field("result")).to_be_visible()
+        assert field("xml").locator("*").count() == 0 and field("xml").text_content() == xml
+        expect(field("sha")).to_contain_text(answer["sha256"])
+        for width in (390, 1440):
+            page.set_viewport_size({"width": width, "height": 900})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.emulate_media(media="print")
+        expect(field("xml")).to_be_hidden()
+        expect(field("issuer-street")).to_be_hidden()
+        page.emulate_media(media="screen")
+        expect(field("xml")).to_be_visible()
+        field("issuer-number").fill("2")
+        expect(field("confirm")).not_to_be_checked()
+        expect(field("xml")).to_have_text("")
+        expect(field("result")).to_be_hidden()
+        if model == "65":
+            command("products/save", sku=code, profile=dict(profile, description="Nova proposta"), expected_revision=1)
+            field("confirm").check()
+            stale = submit()
+            assert stale.status == 409 and stale.json()["error"]["code"] == "CONFLICT"
+            expect(page.locator("#fiscal-retry")).to_be_hidden()
+        else:
+            field("close").click()
+        expect(field("form")).to_be_hidden()
+        expect(field("issuer-street")).to_have_value("")
+        expect(field("buyer-cnpj")).to_have_value("")
+        assert page.evaluate("localStorage.length + sessionStorage.length") == 0
+    print("PASS: committed sale, current declaration, fractional prices, no issuance or stale XML", flush=True)

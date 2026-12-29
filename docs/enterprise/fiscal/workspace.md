@@ -116,7 +116,7 @@ the developer site. For a server integration, follow the [signed API](clients.md
 and [CLI setup](client-cli.md). That interface has ten operational routes
 on a separate prefix. It never receives the owner's cookie, a company
 session token or access to checkout. It requires the isolated Fiscal
-billing service. The web gateway has eighteen routes including the three
+billing service. The web gateway has nineteen routes including the three
 [owner controls](clients.md#private-owner-interface).
 
 Use `POST /v1/orgs/{org_id}/fiscal/` followed by the operation below. Use
@@ -147,6 +147,11 @@ an ambiguous retry. An unknown write result does not justify a second sale.
    and `org.legal_entity.manage` can use [`drafts/preview`](nfse-preview.md)
    to inspect the unsigned DPS for a qualifying service. Keep the preview
    transient and display SEM VALOR FISCAL. Never send it to an authority.
+7. With the same two permissions, use [`drafts/goods-preview`](goods-preview.md)
+   on an eligible synthetic merchandise draft in Sorriso. Read the saved
+   product, company and establishment revisions first. Confirm the narrow
+   2026 scenario explicitly. Discard the unsigned XML on any source change.
+   A 409 requires a fresh review. No number is reserved.
 
 ```json
 [
@@ -322,7 +327,7 @@ key or a duplicated key is always malformed, even if values agree.
 
 Generate a narrow OpenAPI 3.1 JSON document for offline tooling with Python
 and the existing PyYAML tooling. The [generator](../../../scripts/fiscal_contract/export.py)
-accepts the eighteen documented same-origin operations only. It follows local
+accepts the nineteen documented same-origin operations only. It follows local
 references from the canonical contract. It refuses missing guards, changes to
 proof or permission requirements, unreviewed paths and external references.
 The output contains no active server, login key, issuer, client token or

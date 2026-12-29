@@ -1,4 +1,5 @@
 import type { Fiscal } from './fiscal.js';
+import { mountFiscalGoods } from './fiscalgoodspanel.js';
 import { type Product, type Profile, type ProductSelection, NO_GTIN, validDescription, validGTIN } from './fiscalproducts.js';
 import { money, quantity } from './format.js';
 import type { controls } from './privatepanel.js';
@@ -44,6 +45,7 @@ export function mountFiscalProduct(ui: ReturnType<typeof controls>, c: Fiscal, s
   status.setAttribute('role','status');
   const summary = make(panel,'dl','product-summary','','record-fields');
   const guidance = make(panel,'p','','Classificação pendente de conferência. Emissão bloqueada. Confira com o responsável fiscal a origem, a classificação, o estabelecimento e os dados da operação.','field-help');
+  const renderGoods = mountFiscalGoods(ui,panel,c);
   const fields = ui.form(panel,'product-form');
   fields.spellcheck = false;
   const editTitle = make(fields,'h4');
@@ -107,7 +109,10 @@ export function mountFiscalProduct(ui: ReturnType<typeof controls>, c: Fiscal, s
     updateFields();
   }
   fields.oninput = fields.onchange = event => {
-    if (event.target !== confirmed) confirmed.checked = false;
+    if (event.target !== confirmed) {
+      confirmed.checked = false;
+      c.editProduct();
+    }
     edits();
   };
   fields.onsubmit = event => {
@@ -164,6 +169,7 @@ export function mountFiscalProduct(ui: ReturnType<typeof controls>, c: Fiscal, s
     }
   }
   function render(state: Fiscal['state']) {
+    renderGoods(state);
     const {product,productSelection,view} = state;
     if (!state.authority || !view || !productSelection) {
       if (trigger && state.authority && !view) { ui.status.tabIndex = -1; ui.status.focus(); }

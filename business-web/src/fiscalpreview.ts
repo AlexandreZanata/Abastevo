@@ -51,7 +51,7 @@ const fields = ['issued_at','issue_city','series','number','provider_im','munici
   'nbs','operation','cst','classification'] as const;
 export type PreviewInput = Record<typeof fields[number], string> & {confirmed: boolean};
 
-function cnpj(value: string) {
+export function cnpj(value: string) {
   if (!/^[0-9A-Z]{12}[0-9]{2}$/.test(value) || value === '00000000000000') return false;
   // Alphanumeric CNPJ uses each ASCII code minus 48, including letters.
   for (const end of [12,13]) {
@@ -62,9 +62,9 @@ function cnpj(value: string) {
   }
   return true;
 }
-const line = (v: string, limit: number, address = false) => v && v === v.trim() && [...v].length <= limit &&
+export const line = (v: string, limit: number, address = false) => v && v === v.trim() && [...v].length <= limit &&
   !/[\p{C}\p{Default_Ignorable_Code_Point}\u2800\ufffd]|[^\S ]/u.test(v) && (!address || !/[^\x20-\xff]/.test(v));
-const code = (v: string, width: number) => v.length === width && /^[0-9]+$/.test(v) && Number(v) > 0;
+export const code = (v: string, width: number) => v.length === width && /^[0-9]+$/.test(v) && Number(v) > 0;
 export const validLocalTime = (v: string) => /^20\d\d-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(v) && day(v.slice(0,10));
 
 export function previewRequest(input: PreviewInput, source: ReviewInput, sale: string, review: Review, entity: Company, place: Place) {
@@ -110,7 +110,11 @@ export async function parsePreview(raw: unknown, body: ReturnType<typeof preview
     xml.includes('<toma><CNPJ>' + body.buyer_cnpj + '</CNPJ>') && xml.includes('<prest><CNPJ>' + place.cnpj + '</CNPJ>') &&
     xml.includes('<cTribNac>' + body.service_code + '</cTribNac>') &&
     xml.includes('<vServ>' + cents.slice(0,-2) + '.' + cents.slice(-2) + '</vServ>'));
+  await verifyPreviewDigest(xml,sha256);
+  return {xml, sha256, day:review_day};
+}
+
+export async function verifyPreviewDigest(xml: string, sha256: string) {
   const digest = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(xml)));
   check([...digest].map(byte => byte.toString(16).padStart(2,'0')).join('') === sha256);
-  return {xml, sha256, day:review_day};
 }

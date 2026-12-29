@@ -21,28 +21,64 @@ export function validatePreviewText(field: HTMLInputElement, limit: number) {
   field.setCustomValidity(length > limit ? 'Use no máximo ' + limit + ' caracteres.' : '');
 }
 
+type Preview = NonNullable<Fiscal['state']['preview']>;
+
+export function mountProvider(ui: ReturnType<typeof controls>, section: HTMLElement, c: Fiscal, kind: 'preview' | 'goods') {
+  const {make, area, button, select, options} = ui;
+  const open = button(section,kind + '-open',kind === 'goods' ? 'Preparar prévia do XML' : 'Preparar prévia da DPS',
+    () => { void c.previewEntities(false,kind); });
+  const body = make(section,'div',kind + '-body');
+  open.setAttribute('aria-controls', body.id);
+  const heading = make(body,'h5',kind + '-provider',kind === 'goods' ? 'Escolha o emitente' : 'Escolha o prestador');
+  heading.tabIndex = -1;
+  make(body, 'p', '', 'Somente pessoas jurídicas declaradas e estabelecimentos de Sorriso aparecem aqui. O cadastro não comprova habilitação.', 'field-help');
+  const grid = area(body, 'field-grid');
+  const entity = select(grid,kind + '-entity','Pessoa jurídica',{});
+  const nextEntity = button(entity.parentElement!,kind + '-more-entities','Carregar mais empresas',() => { void c.previewEntities(true,kind); });
+  const place = select(grid,kind + '-place','Estabelecimento',{});
+  const nextPlace = button(place.parentElement!,kind + '-more-places','Carregar mais estabelecimentos',() => { void c.previewPlaces(entity.value,true,kind); });
+  entity.onchange = () => { void c.previewPlaces(entity.value,false,kind); };
+  place.onchange = () => c.previewPlace(place.value,kind);
+  entity.autocomplete = place.autocomplete = 'off';
+  const info = make(body,'p',kind + '-info','','field-help');
+  info.setAttribute('role','status');
+  let previousEntities: Preview['entities'] | null = null, previousPlaces: Preview['places'] = null;
+  function choices(field: HTMLSelectElement, items: {id: string; name: string}[], placeholder: string) {
+    options(field, {'':placeholder, ...Object.fromEntries(items.map(row => [row.id, (row.name || 'Cadastro') + ' · ' + row.id.slice(-8)]))});
+  }
+  function render(state: Fiscal['state']) {
+    section.hidden = kind === 'goods' ? !c.goodsAccess : !c.previewAccess;
+    const preview = section.hidden ? null : state[kind];
+    const entities = preview?.entities ?? null, places = preview?.places ?? null;
+    const opening = !previousEntities && !!entities;
+    open.hidden = !!preview;
+    open.setAttribute('aria-expanded', String(!!preview));
+    body.hidden = !preview;
+    if (entities !== previousEntities) choices(entity, entities?.items ?? [], 'Selecione a empresa');
+    if (places !== previousPlaces) choices(place, places?.items ?? [], 'Selecione o estabelecimento');
+    previousEntities = entities;
+    previousPlaces = places;
+    entity.value = preview?.entity?.id ?? '';
+    place.value = preview?.place?.id ?? '';
+    place.parentElement!.hidden = !places;
+    nextPlace.hidden = !places?.next;
+    nextEntity.hidden = !entities?.next;
+    info.textContent = !preview ? '' : state.busy ? 'Consultando…'
+      : !entities?.items.length ? 'Nenhuma empresa elegível nas páginas carregadas.'
+      : places && !places.items.length ? 'Nenhum estabelecimento elegível nas páginas carregadas.' : '';
+    if (opening) heading.focus();
+    return preview;
+  }
+  return {open,body,render};
+}
+
 export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLElement, c: Fiscal) {
-  const {make, area, button, select, input, options} = ui;
+  const {make, area, button, input} = ui;
   const section = make(host, 'section', 'preview');
   const title = make(section, 'h4', 'preview-title', 'Prévia da declaração de prestação de serviços (DPS)');
   section.setAttribute('aria-labelledby', title.id);
   make(section, 'p', '', 'Simule o XML de um serviço em Sorriso (MT) com dados fictícios. O valor vem da venda original, mesmo quando parte dela já foi recebida.');
-  const open = button(section, 'preview-open', 'Preparar prévia da DPS', () => { void c.previewEntities(); });
-  const body = make(section, 'div', 'preview-body');
-  open.setAttribute('aria-controls', body.id);
-  const heading = make(body, 'h5', 'preview-provider', 'Escolha o prestador');
-  heading.tabIndex = -1;
-  make(body, 'p', '', 'Somente pessoas jurídicas declaradas e estabelecimentos de Sorriso aparecem aqui. O cadastro não comprova habilitação.', 'field-help');
-  const grid = area(body, 'field-grid');
-  const entity = select(grid, 'preview-entity', 'Pessoa jurídica', {});
-  const nextEntity = button(entity.parentElement!, 'preview-more-entities', 'Carregar mais empresas', () => { void c.previewEntities(true); });
-  const place = select(grid, 'preview-place', 'Estabelecimento', {});
-  const nextPlace = button(place.parentElement!, 'preview-more-places', 'Carregar mais estabelecimentos', () => { void c.previewPlaces(entity.value,true); });
-  entity.onchange = () => { void c.previewPlaces(entity.value); };
-  place.onchange = () => c.previewPlace(place.value);
-  entity.autocomplete = place.autocomplete = 'off';
-  const info = make(body, 'p', 'preview-info', '', 'field-help');
-  info.setAttribute('role','status');
+  const {open,body,render:provider} = mountProvider(ui,section,c,'preview');
 
   const form = ui.form(body, 'preview-form');
   form.spellcheck = false;
@@ -159,34 +195,11 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
     open.focus();
   });
 
-  type Preview = NonNullable<Fiscal['state']['preview']>;
-  let previousEntities: Preview['entities'] | null = null, previousPlaces: Preview['places'] = null;
   let previousPlace: Preview['place'] = null, previousResult: Preview['result'] = null;
-  function choices(field: HTMLSelectElement, items: {id: string; name: string}[], placeholder: string) {
-    options(field, {'':placeholder, ...Object.fromEntries(items.map(row => [row.id, (row.name || 'Cadastro') + ' · ' + row.id.slice(-8)]))});
-  }
   return function render(state: Fiscal['state']) {
-    section.hidden = !c.previewAccess;
-    const preview = section.hidden ? null : state.preview;
-    const entities = preview?.entities ?? null, places = preview?.places ?? null;
+    const preview = provider(state);
     const selected = preview?.place ?? null, value = preview?.result ?? null;
-    const opening = !previousEntities && !!entities;
-    open.hidden = !!preview;
-    open.setAttribute('aria-expanded', String(!!preview));
-    body.hidden = !preview;
     close.disabled = false;
-    if (entities !== previousEntities) choices(entity, entities?.items ?? [], 'Selecione a empresa');
-    if (places !== previousPlaces) choices(place, places?.items ?? [], 'Selecione o estabelecimento');
-    previousEntities = entities;
-    previousPlaces = places;
-    entity.value = preview?.entity?.id ?? '';
-    place.value = selected?.id ?? '';
-    place.parentElement!.hidden = !places;
-    nextPlace.hidden = !places?.next;
-    nextEntity.hidden = !entities?.next;
-    info.textContent = !preview ? '' : state.busy ? 'Consultando…'
-      : !entities?.items.length ? 'Nenhuma empresa elegível nas páginas carregadas.'
-      : places && !places.items.length ? 'Nenhum estabelecimento elegível nas páginas carregadas.' : '';
     form.hidden = !selected;
     if (previousPlace !== selected || !preview) {
       form.reset();
@@ -205,6 +218,5 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
       summary.textContent = value && state.review ? money(state.review.amount) + ' · Conferência em ' + value.day.split('-').reverse().join('/') + ' (MT)' : '';
       if (value) outcome.focus();
     }
-    if (opening) heading.focus();
   };
 }

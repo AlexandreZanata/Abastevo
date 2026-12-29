@@ -24,6 +24,7 @@ ROUTES = {
     "drafts/create": True,
     "drafts/review": False,
     "drafts/preview": False,
+    "drafts/goods-preview": False,
     "checkout/start": True,
     "clients/list": False,
     "clients/grant": True,
@@ -59,11 +60,22 @@ def project(source):
             op.get("requestBody", {}).get("x-max-bytes") != 8192
         ):
             raise ValueError("review the private product body limit")
-        if name == "drafts/preview" and (
-            op.get("x-abastevo-additional-permissions") != ["org.legal_entity.manage"]
-            or op.get("requestBody", {}).get("x-max-bytes") != 8192
-        ):
-            raise ValueError("review the private DPS preview boundary")
+        if name in ("drafts/preview", "drafts/goods-preview"):
+            responses = op.get("responses", {})
+            headers = responses.get("200", {}).get("headers", {})
+            no_store = (
+                source["components"].get("headers", {}).get("EnterpriseNoStore", {})
+            )
+            if (
+                op.get("x-abastevo-additional-permissions")
+                != ["org.legal_entity.manage"]
+                or op.get("requestBody", {}).get("x-max-bytes") != 8192
+                or "403" not in responses
+                or headers.get("Cache-Control")
+                != {"$ref": "#/components/headers/EnterpriseNoStore"}
+                or no_store.get("schema") != {"type": "string", "enum": ["no-store"]}
+            ):
+                raise ValueError("review the private preview boundary")
         if (
             set(item) != {"post"}
             or auth.get("permission") != role

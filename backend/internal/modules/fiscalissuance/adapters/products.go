@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"errors"
+	"time"
 
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/ncm"
@@ -61,31 +62,38 @@ func (s Store) ReadProduct(ctx context.Context, p app.Principal, in app.ProductL
 			out, err = productTx(ctx, q, org, in.SKU)
 			return err
 		}
-		row, err := q.FiscalGoodsDraft(ctx, db.FiscalGoodsDraftParams{OrgID: org, DraftID: in.DraftID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return app.ErrMissing
-		}
-		if err != nil {
-			return err
-		}
-		if !audit.ValidID(row.SaleID) || row.QuantityMilli < 1 || row.QuantityMilli > ledger.MaxQuantityMilli ||
-			row.Revenue < 1 || row.Revenue > ledger.MaxValueCentavos {
-			return app.ErrUnavailable
-		}
-		out, err = productTx(ctx, q, org, row.Sku)
-		if err != nil {
-			return err
-		}
-		if out.Unit != row.Unit {
-			return app.ErrUnavailable
-		}
-		out.Draft = &app.GoodsDraft{DraftID: in.DraftID, SaleID: row.SaleID, Model: row.Model, Quantity: row.QuantityMilli, Amount: row.Revenue}
-		return nil
+		var err error
+		out, _, err = goodsDraftTx(ctx, q, org, in.DraftID)
+		return err
 	})
 	if err != nil {
 		return app.Product{}, err
 	}
 	return out, nil
+}
+
+// Both presentation and XML rehearsal must resolve the same uncorrected sale.
+func goodsDraftTx(ctx context.Context, q *db.Queries, org, draftID string) (app.Product, time.Time, error) {
+	row, err := q.FiscalGoodsDraft(ctx, db.FiscalGoodsDraftParams{OrgID: org, DraftID: draftID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.Product{}, time.Time{}, app.ErrMissing
+	}
+	if err != nil {
+		return app.Product{}, time.Time{}, err
+	}
+	if !row.ReviewAt.Valid || !audit.ValidID(row.SaleID) || row.QuantityMilli < 1 || row.QuantityMilli > ledger.MaxQuantityMilli ||
+		row.Revenue < 1 || row.Revenue > ledger.MaxValueCentavos {
+		return app.Product{}, time.Time{}, app.ErrUnavailable
+	}
+	out, err := productTx(ctx, q, org, row.Sku)
+	if err != nil {
+		return app.Product{}, time.Time{}, err
+	}
+	if out.Unit != row.Unit {
+		return app.Product{}, time.Time{}, app.ErrUnavailable
+	}
+	out.Draft = &app.GoodsDraft{DraftID: draftID, SaleID: row.SaleID, Model: row.Model, Quantity: row.QuantityMilli, Amount: row.Revenue}
+	return out, row.ReviewAt.Time, nil
 }
 
 func (s Store) SaveProduct(ctx context.Context, p app.Principal, id string, in app.ProductInput) (bool, error) {

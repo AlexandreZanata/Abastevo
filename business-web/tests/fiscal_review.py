@@ -13,6 +13,7 @@ from zipfile import ZipFile
 from browser import EXPORT_STORAGE, disposable_database, run
 from fiscal_api import setup
 from fiscal_cash import checks
+from fiscal_goods import exercise_goods
 from fiscal_product import exercise_products
 from playwright.sync_api import expect
 
@@ -120,6 +121,7 @@ def preview(page, base, headers, draft, sale, archive, screenshots):
     expect(field("buyer-cnpj")).to_have_value("")
     expect(field("date-help")).to_have_text("")
     assert page.evaluate("localStorage.length + sessionStorage.length") == 0
+    return entity, place
 
 
 def exercise(page, origin, dsn, screenshots, archive, goods_archive):
@@ -204,8 +206,9 @@ def exercise(page, origin, dsn, screenshots, archive, goods_archive):
     expect(field("findings").locator("li")).to_have_count(4)
     if screenshots:
         capture(page, screenshots)
+    provider = None
     if first == "NATIONAL_REVIEW":
-        preview(page, base, headers, draft, sale, archive, screenshots)
+        provider = preview(page, base, headers, draft, sale, archive, screenshots)
     elif archive:
         raise AssertionError("A post-cutover clock is required to exercise the restricted XSD")
 
@@ -239,8 +242,15 @@ def exercise(page, origin, dsn, screenshots, archive, goods_archive):
     def shot(current):
         capture(current, screenshots, "product", "produto")
 
+    def goods_shot(current):
+        capture(current, screenshots, "goods", "mercadoria")
+
     exercise_products(page, base, headers, command, product, goods, first_goods, draft,
                       goods_archive, shot if screenshots else None)
+    if provider:
+        exercise_goods(page, base, command, provider, goods_archive, goods_shot if screenshots else None)
+    elif goods_archive:
+        raise AssertionError("The restricted preview test requires a post-cutover test clock")
 
 
 def main():
@@ -268,7 +278,7 @@ if __name__ == "__main__":
         trace, lines = exc.__traceback__, []
         while trace:
             name = Path(trace.tb_frame.f_code.co_filename).name
-            if name in ("fiscal_review.py", "fiscal_product.py"):
+            if name in ("fiscal_review.py", "fiscal_product.py", "fiscal_goods.py"):
                 lines.append(f"{name}#{trace.tb_lineno}")
             trace = trace.tb_next
         raise SystemExit(f"Draft review failed ({type(exc).__name__}, local lines {', '.join(lines)})") from None

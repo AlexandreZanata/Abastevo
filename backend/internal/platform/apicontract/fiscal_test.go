@@ -58,8 +58,8 @@ func TestFiscalMachineRouteInventory(t *testing.T) {
 			count++
 		}
 	}
-	if count != 18 {
-		t.Fatalf("expected eighteen private Fiscal operations, got %d", count)
+	if count != 19 {
+		t.Fatalf("expected nineteen private Fiscal operations, got %d", count)
 	}
 }
 
@@ -82,6 +82,7 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 		{"products/save", "EnterpriseFiscalProductSave", "EnterpriseFiscalReceipt", true},
 		{"drafts/review", "EnterpriseFiscalReviewRequest", "EnterpriseFiscalReview", false},
 		{"drafts/preview", "EnterpriseFiscalPreviewRequest", "EnterpriseFiscalPreview", false},
+		{"drafts/goods-preview", "EnterpriseFiscalGoodsPreviewRequest", "EnterpriseFiscalGoodsPreview", false},
 		{"drafts/create", "EnterpriseFiscalPrepare", "EnterpriseFiscalReceipt", true},
 		{"checkout/start", "EnterpriseFiscalCheckout", "EnterpriseFiscalLink", true},
 		{"clients/list", "EnterpriseFiscalClientListRequest", "EnterpriseFiscalClientList", false},
@@ -136,10 +137,11 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 	}
 }
 
-func TestFiscalPreviewContract(t *testing.T) {
+func fiscalPrivatePreview(t *testing.T, action string) *openapi3.Operation {
+	t.Helper()
 	doc := loadSpec(t)
-	item := doc.Paths.Value("/v1/orgs/{org_id}/fiscal/drafts/preview")
-	if item == nil || item.Post == nil || grants.RequiredScope("drafts/preview") != "" {
+	item := doc.Paths.Value("/v1/orgs/{org_id}/fiscal/" + action)
+	if item == nil || item.Post == nil || grants.RequiredScope(action) != "" {
 		t.Fatal("missing private preview, or exposed to machine clients")
 	}
 	op := item.Post
@@ -147,39 +149,47 @@ func TestFiscalPreviewContract(t *testing.T) {
 	if err != nil || string(extra) != `["org.legal_entity.manage"]` || op.Responses.Value("403") == nil {
 		t.Fatal("missing secondary organization permission")
 	}
+	return op
+}
+
+func checkPreviewSchema(t *testing.T, media *openapi3.MediaType, allowed, rejected map[string][]any) map[string]any {
 	type obj = map[string]any
-	check := func(media *openapi3.MediaType, allowed, rejected map[string][]any) {
+	t.Helper()
+	var sample obj
+	raw, err := json.Marshal(media.Example)
+	if err != nil || json.Unmarshal(raw, &sample) != nil || media.Schema.Value.VisitJSON(sample) != nil {
+		t.Fatal("invalid preview example")
+	}
+	validate := func(field string, input obj, valid bool) {
 		t.Helper()
-		var sample obj
-		raw, err := json.Marshal(media.Example)
-		if err != nil || json.Unmarshal(raw, &sample) != nil || media.Schema.Value.VisitJSON(sample) != nil {
-			t.Fatal("invalid preview example")
+		if (media.Schema.Value.VisitJSON(input) == nil) != valid {
+			t.Errorf("preview property %s expected valid=%v", field, valid)
 		}
-		validate := func(field string, input obj, valid bool) {
-			t.Helper()
-			if (media.Schema.Value.VisitJSON(input) == nil) != valid {
-				t.Errorf("preview property %s expected valid=%v", field, valid)
-			}
-		}
-		for field := range sample {
-			bad := maps.Clone(sample)
-			delete(bad, field)
-			validate(field, bad, false)
-			bad[field] = nil
-			validate(field, bad, false)
-		}
-		for valid, fields := range map[bool]map[string][]any{true: allowed, false: rejected} {
-			for field, choices := range fields {
-				for _, v := range choices {
-					changed := maps.Clone(sample)
-					changed[field] = v
-					validate(field, changed, valid)
-				}
+	}
+	for field := range sample {
+		bad := maps.Clone(sample)
+		delete(bad, field)
+		validate(field, bad, false)
+		bad[field] = nil
+		validate(field, bad, false)
+	}
+	for valid, fields := range map[bool]map[string][]any{true: allowed, false: rejected} {
+		for field, choices := range fields {
+			for _, v := range choices {
+				changed := maps.Clone(sample)
+				changed[field] = v
+				validate(field, changed, valid)
 			}
 		}
 	}
+	return sample
+}
+
+func TestFiscalPreviewContract(t *testing.T) {
+	op := fiscalPrivatePreview(t, "drafts/preview")
+	type obj = map[string]any
 	request := op.RequestBody.Value.Content.Get("application/json")
-	check(request, map[string][]any{
+	checkPreviewSchema(t, request, map[string][]any{
 		"simples_basis_points": {float64(0), float64(9999)}, "series": {float64(49999)},
 		"number": {float64(999999999999999)}, "nbs": {"123456789"}, "buyer_street": {"Rua São José"},
 	}, map[string][]any{
@@ -212,45 +222,49 @@ func TestFiscalPreviewContract(t *testing.T) {
 			t.Error("incomplete RTC accepted", field)
 		}
 	}
-	check(op.Responses.Value("200").Value.Content.Get("application/json"), nil, map[string][]any{
+	checkPreviewSchema(t, op.Responses.Value("200").Value.Content.Get("application/json"), nil, map[string][]any{
 		"issuance": {"AUTHORIZED"}, "environment": {float64(1), "2"}, "layout": {"1.01"},
 		"signed": {true}, "reserved": {true}, "xml": {"", "<other/>"}, "sha256": {strings.Repeat("A", 64), strings.Repeat("0", 63)},
 		"amount_centavos": {float64(0)}, "protocol": {"fixture"},
 	})
 }
 
+func decodeFiscalPreview(t *testing.T, media *openapi3.MediaType, dst any) {
+	t.Helper()
+	raw, err := json.Marshal(media.Example)
+	if err != nil || httpapi.DecodeJSON(raw, dst) != nil {
+		t.Fatal("preview example incompatible with server DTO")
+	}
+	rendered, err := json.Marshal(dst)
+	// Inputs are read-only. Their JSON diagnostic must redact the
+	// entire payload. Only the response has an outbound wire format.
+	var redacted string
+	switch dst.(type) {
+	case *fiscal.DPSPreviewInput:
+		redacted = `"[private DPS preview]"`
+	case *fiscal.GoodsPreviewInput:
+		redacted = `"[private goods preview]"`
+	}
+	if redacted != "" {
+		if err != nil || string(rendered) != redacted {
+			t.Fatal("unredacted preview DTO")
+		}
+		rendered = raw
+	}
+	var body map[string]any
+	if err != nil || json.Unmarshal(rendered, &body) != nil || media.Schema.Value.VisitJSON(body) != nil {
+		t.Fatal("preview DTO drift")
+	}
+}
+
 // B-BR-FIS-027. Rebuild the example with the same transient snapshot and
 // unsigned serializer as the server. Never log an input or the document.
 func TestFiscalPreviewExampleMatchesSerializer(t *testing.T) {
-	doc := loadSpec(t)
-	item := doc.Paths.Value("/v1/orgs/{org_id}/fiscal/drafts/preview")
-	if item == nil || item.Post == nil {
-		t.Fatal("missing private preview")
-	}
-	decode := func(media *openapi3.MediaType, dst any) {
-		t.Helper()
-		raw, err := json.Marshal(media.Example)
-		if err != nil || httpapi.DecodeJSON(raw, dst) != nil {
-			t.Fatal("preview example incompatible with server DTO")
-		}
-		rendered, err := json.Marshal(dst)
-		// Inputs are read-only. Their JSON diagnostic must redact the
-		// entire payload. Only the response has an outbound wire format.
-		if _, request := dst.(*fiscal.DPSPreviewInput); request {
-			if err != nil || string(rendered) != `"[private DPS preview]"` {
-				t.Fatal("unredacted preview DTO")
-			}
-			rendered = raw
-		}
-		var body map[string]any
-		if err != nil || json.Unmarshal(rendered, &body) != nil || media.Schema.Value.VisitJSON(body) != nil {
-			t.Fatal("preview DTO drift")
-		}
-	}
+	op := fiscalPrivatePreview(t, "drafts/preview")
 	var in fiscal.DPSPreviewInput
 	var out fiscal.DPSPreview
-	decode(item.Post.RequestBody.Value.Content.Get("application/json"), &in)
-	decode(item.Post.Responses.Value("200").Value.Content.Get("application/json"), &out)
+	decodeFiscalPreview(t, op.RequestBody.Value.Content.Get("application/json"), &in)
+	decodeFiscalPreview(t, op.Responses.Value("200").Value.Content.Get("application/json"), &out)
 	provider := fiscal.Provider{
 		EntityID: out.EntityID, EntityRevision: out.EntityRevision,
 		EstablishmentID: out.EstablishmentID, EstablishmentRevision: out.EstablishmentRevision,

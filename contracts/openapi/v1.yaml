@@ -22752,6 +22752,111 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/drafts/goods-preview:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalGoodsPreview
+      summary: Rehearse unsigned NF-e or NFC-e XML for an open synthetic merchandise draft
+      description: >-
+        Synthetic companies in Sorriso only. Require both company-wide permissions in the
+        same transaction. Missing authority or pilot access returns 403. Read the establishment,
+        profile and original sale under lock. Unrelated or closed records return 404, stale
+        revisions 409 and unsupported scenarios 422. No machine access, number reservation,
+        signature, payment or transmission. Never log or retain the request or response.
+      x-abastevo-additional-permissions: [org.legal_entity.manage]
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        description: Use invented data only. Never send credentials, issuer identity, prices, tax codes or XML.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalGoodsPreviewRequest'
+            example:
+              draft_id: '7b0e2a54-0000-4000-8000-000000005211'
+              sale_id: '7b0e2a54-0000-4000-8000-000000005210'
+              legal_entity_id: '7b0e2a54-0000-4000-8000-000000002304'
+              entity_revision: 1
+              establishment_id: '7b0e2a54-0000-4000-8000-000000002305'
+              establishment_revision: 1
+              product_revision: 1
+              sku: MESA-01
+              model: '55'
+              scenario: SIMPLES_RESALE_CASH_2026
+              issued_at: '2026-12-22T11:00:00-04:00'
+              series: 1
+              number: 7
+              numeric_code: '48261537'
+              issuer_ie: '000000001'
+              issuer_postal_code: '78890000'
+              issuer_street: 'Rua <A>'
+              issuer_number: '01'
+              issuer_district: Teste
+              buyer_cnpj: ZZBUYER0000140
+              buyer_postal_code: '78890001'
+              buyer_street: Rua B
+              buyer_number: '02'
+              buyer_district: Teste B
+      responses:
+        '200':
+          description: Render unsigned NF-e or NFC-e XML as text only. Mark it SEM VALOR FISCAL.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalGoodsPreview'
+              example:
+                draft_id: '7b0e2a54-0000-4000-8000-000000005211'
+                sale_id: '7b0e2a54-0000-4000-8000-000000005210'
+                legal_entity_id: '7b0e2a54-0000-4000-8000-000000002304'
+                entity_revision: 1
+                establishment_id: '7b0e2a54-0000-4000-8000-000000002305'
+                establishment_revision: 1
+                product_revision: 1
+                sku: MESA-01
+                model: '55'
+                quantity_milli: 2500
+                amount_centavos: 12345
+                unit: UN
+                issuance: BLOCKED
+                signed: false
+                reserved: false
+                layout: '4.00'
+                environment: 2
+                xml: &fiscalGoodsXML '<NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe versao="4.00" Id="NFe512612ZZTEST00000101550010000000071482615377"><ide><cUF>51</cUF><cNF>48261537</cNF><natOp>VENDA DE MERCADORIA</natOp><mod>55</mod><serie>1</serie><nNF>7</nNF><dhEmi>2026-12-22T11:00:00-04:00</dhEmi><tpNF>1</tpNF><idDest>1</idDest><cMunFG>5107925</cMunFG><tpImp>1</tpImp><tpEmis>1</tpEmis><cDV>7</cDV><tpAmb>2</tpAmb><finNFe>1</finNFe><indFinal>1</indFinal><indPres>1</indPres><indIntermed>0</indIntermed><procEmi>0</procEmi><verProc>AbastevoBeta1</verProc></ide><emit><CNPJ>ZZTEST00000101</CNPJ><xNome>Teste &amp; Cia</xNome><enderEmit><xLgr>Rua &lt;A&gt;</xLgr><nro>01</nro><xBairro>Teste</xBairro><cMun>5107925</cMun><xMun>SORRISO</xMun><UF>MT</UF><CEP>78890000</CEP><cPais>1058</cPais><xPais>BRASIL</xPais></enderEmit><IE>000000001</IE><CRT>1</CRT></emit><dest><CNPJ>ZZBUYER0000140</CNPJ><xNome>NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL</xNome><enderDest><xLgr>Rua B</xLgr><nro>02</nro><xBairro>Teste B</xBairro><cMun>5107925</cMun><xMun>SORRISO</xMun><UF>MT</UF><CEP>78890001</CEP><cPais>1058</cPais><xPais>BRASIL</xPais></enderDest><indIEDest>9</indIEDest></dest><det nItem="1"><prod><cProd>MESA-01</cProd><cEAN>SEM GTIN</cEAN><xProd>Mesa &lt;A&gt; &amp; sintética</xProd><NCM>94033000</NCM><CFOP>5102</CFOP><uCom>UN</uCom><qCom>2.500</qCom><vUnCom>49.3800000000</vUnCom><vProd>123.45</vProd><cEANTrib>SEM GTIN</cEANTrib><uTrib>UN</uTrib><qTrib>2.500</qTrib><vUnTrib>49.3800000000</vUnTrib><indTot>1</indTot></prod><imposto><ICMS><ICMSSN102><orig>0</orig><CSOSN>102</CSOSN></ICMSSN102></ICMS><PIS><PISOutr><CST>49</CST><vBC>0.00</vBC><pPIS>0.00</pPIS><vPIS>0.00</vPIS></PISOutr></PIS><COFINS><COFINSOutr><CST>49</CST><vBC>0.00</vBC><pCOFINS>0.00</pCOFINS><vCOFINS>0.00</vCOFINS></COFINSOutr></COFINS></imposto></det><total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>123.45</vProd><vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>0.00</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro><vNF>123.45</vNF></ICMSTot></total><transp><modFrete>9</modFrete></transp><pag><detPag><indPag>0</indPag><tPag>01</tPag><vPag>123.45</vPag></detPag></pag></infNFe></NFe>'
+                sha256: &fiscalGoodsDigest '3e68f1d70cc78ebf811b14dc1ba218e7c7c1a63eb886bc4dd40811d2940bb6a1'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fiscal/drafts/create:
     post:
       tags:
@@ -69821,6 +69926,131 @@ components:
           type: string
           pattern: '^[0-9a-f]{64}$'
           description: Digest of exact UTF-8 XML bytes for transport consistency only. No signature or authorization.
+    EnterpriseFiscalGoodsAddressLine:
+      example: Rua B
+      description: Street or district in Sorriso with no outer spaces.
+      type: string
+      minLength: 2
+      maxLength: 60
+      pattern: '^[\x21-\x7E\xA1-\xAC\xAE-\xFF][\x20-\x7E\xA1-\xAC\xAE-\xFF]*[\x21-\x7E\xA1-\xAC\xAE-\xFF]$'
+    EnterpriseFiscalGoodsAddressNumber:
+      example: '01'
+      description: Building number as printable text with no outer spaces.
+      type: string
+      minLength: 1
+      maxLength: 60
+      pattern: '^[\x21-\x7E\xA1-\xAC\xAE-\xFF]([\x20-\x7E\xA1-\xAC\xAE-\xFF]*[\x21-\x7E\xA1-\xAC\xAE-\xFF])?$'
+    EnterpriseFiscalGoodsPreviewRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Explicit rehearsal of a local cash resale in Sorriso, MT. Use a declared national
+        product with listed NCM outside chapter 27, origin 0 and empty CEST. The server
+        verifies buyer CNPJ check digits and distinction from the issuer for 55. Supply
+        empty buyer fields for anonymous 65 only, below 1,000,000 centavos.
+        No tax assessment or inferred entitlement.
+      required: [draft_id, sale_id, legal_entity_id, entity_revision, establishment_id,
+        establishment_revision, product_revision, sku, model, scenario, issued_at, series,
+        number, numeric_code, issuer_ie, issuer_postal_code, issuer_street, issuer_number,
+        issuer_district, buyer_cnpj, buyer_postal_code, buyer_street, buyer_number, buyer_district]
+      properties:
+        draft_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        legal_entity_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        entity_revision: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991, example: 1}
+        establishment_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        establishment_revision: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991, example: 1}
+        product_revision: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991, example: 1}
+        sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$', example: MESA-01}
+        model: {type: string, enum: ['55', '65'], example: '55'}
+        scenario: {type: string, enum: [SIMPLES_RESALE_CASH_2026], example: SIMPLES_RESALE_CASH_2026}
+        issued_at:
+          example: '2026-12-22T11:00:00-04:00'
+          type: string
+          format: date-time
+          description: Simulated 2026 local time, no later than the server clock.
+          pattern: '^2026-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]-04:00$'
+        series: {type: integer, minimum: 1, maximum: 889, example: 1}
+        number: {type: integer, minimum: 1, maximum: 999999999, example: 7}
+        numeric_code:
+          example: '48261537'
+          type: string
+          description: Simulated eight-digit cNF. Both models exclude B03-10 patterns and numerical equality with number.
+          pattern: '^[0-9]{8}$'
+          not:
+            enum: ['00000000', '11111111', '22222222', '33333333', '44444444', '55555555', '66666666',
+              '77777777', '88888888', '99999999', '01234567', '12345678', '23456789', '34567890', '45678901',
+              '56789012', '67890123', '78901234', '89012345', '90123456']
+        issuer_ie: {type: string, pattern: '^[0-9]{9}$', not: {enum: ['000000000']}, example: '000000001'}
+        issuer_postal_code: {type: string, pattern: '^[0-9]{8}$', not: {enum: ['00000000']}, example: '78890000'}
+        issuer_street: {$ref: '#/components/schemas/EnterpriseFiscalGoodsAddressLine'}
+        issuer_number: {$ref: '#/components/schemas/EnterpriseFiscalGoodsAddressNumber'}
+        issuer_district: {$ref: '#/components/schemas/EnterpriseFiscalGoodsAddressLine'}
+        buyer_cnpj: {type: string, example: ZZBUYER0000140}
+        buyer_postal_code: {type: string, example: '78890001'}
+        buyer_street: {type: string, example: Rua B}
+        buyer_number: {type: string, example: '02'}
+        buyer_district: {type: string, example: Teste B}
+      oneOf:
+      - properties:
+          model: {type: string, enum: ['55']}
+          buyer_cnpj: {type: string, pattern: '^[A-Z0-9]{12}[0-9]{2}$', not: {enum: ['00000000000000']}}
+          buyer_postal_code: {type: string, pattern: '^[0-9]{8}$', not: {enum: ['00000000']}}
+          buyer_street: {$ref: '#/components/schemas/EnterpriseFiscalGoodsAddressLine'}
+          buyer_number: {$ref: '#/components/schemas/EnterpriseFiscalGoodsAddressNumber'}
+          buyer_district: {$ref: '#/components/schemas/EnterpriseFiscalGoodsAddressLine'}
+      - properties:
+          model: {type: string, enum: ['65']}
+          buyer_cnpj: {type: string, enum: ['']}
+          buyer_postal_code: {type: string, enum: ['']}
+          buyer_street: {type: string, enum: ['']}
+          buyer_number: {type: string, enum: ['']}
+          buyer_district: {type: string, enum: ['']}
+    EnterpriseFiscalGoodsPreview:
+      type: object
+      additionalProperties: false
+      description: >-
+        Unsigned, unreserved NF-e or NFC-e for synthetic data only. SEM VALOR FISCAL.
+        Discard on edits, context changes or loss of authority.
+      required: [draft_id, sale_id, legal_entity_id, entity_revision, establishment_id,
+        establishment_revision, product_revision, sku, model, quantity_milli, amount_centavos,
+        unit, issuance, signed, reserved, layout, environment, xml, sha256]
+      properties:
+        draft_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        legal_entity_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        entity_revision: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991, example: 1}
+        establishment_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        establishment_revision: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991, example: 1}
+        product_revision: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991, example: 1}
+        sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$', example: MESA-01}
+        model: {type: string, enum: ['55', '65'], example: '55'}
+        quantity_milli: {type: integer, format: int64, minimum: 1, maximum: 1000000000, example: 2500}
+        amount_centavos: {type: integer, format: int64, minimum: 1, maximum: 1000000000000, example: 12345}
+        unit: {type: string, enum: [UN, KG, L, M], example: UN}
+        issuance: {type: string, enum: [BLOCKED], example: BLOCKED}
+        signed: {type: boolean, enum: [false], example: false}
+        reserved: {type: boolean, enum: [false], example: false}
+        layout: {type: string, enum: ['4.00'], example: '4.00'}
+        environment: {type: integer, enum: [2], example: 2}
+        xml:
+          example: *fiscalGoodsXML
+          type: string
+          pattern: '^<NFe xmlns="http://www[.]portalfiscal[.]inf[.]br/nfe"><infNFe versao="4[.]00" Id="NFe5126(0[1-9]|1[0-2])[A-Z0-9]{12}[0-9]{2}(55|65)[0-9]{12}1[0-9]{9}"><ide>[^\r\n]*<tpAmb>2</tpAmb>[^\r\n]*</infNFe></NFe>$'
+          not: {type: string, pattern: '<([A-Za-z0-9_.-]+:)?(Signature|infNFeSupl)'}
+        sha256:
+          example: *fiscalGoodsDigest
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: Digest of the exact UTF-8 XML. No signature or authorization.
+      oneOf:
+      - properties:
+          model: {type: string, enum: ['55']}
+          xml: {type: string, pattern: 'Id="NFe[A-Z0-9]{20}55[0-9]{22}"><ide>[^\r\n]*<mod>55</mod>'}
+      - properties:
+          model: {type: string, enum: ['65']}
+          xml: {type: string, pattern: 'Id="NFe[A-Z0-9]{20}65[0-9]{22}"><ide>[^\r\n]*<mod>65</mod>'}
+          amount_centavos: {type: integer, maximum: 999999}
     EnterpriseFiscalPrepare:
       description: Link a requested model to an existing sale for review. Creates no authorization or fiscal number.
       type: object

@@ -12,6 +12,7 @@ DOCUMENTS = (
     "regulatory-calendar",
     "sorriso-mt",
     "products",
+    "goods-preview",
     "ncm",
     "nfe-validation",
     "nfe-integration",
