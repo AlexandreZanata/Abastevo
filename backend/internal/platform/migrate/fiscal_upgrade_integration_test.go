@@ -394,6 +394,8 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	}
 	run("DELETE FROM org_fiscal_entries WHERE org_id=$1 AND operation_id=$2", org, checkout)
 
+	checkCheckoutResolution(t, ctx, conn, org, other, member, quoted, upgradeWithRecovery)
+
 	// Runtime grants always name the current head, including later migrations.
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal(err)
@@ -766,7 +768,7 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
  AND NOT EXISTS (SELECT FROM org_fiscal_products)
  AND NOT EXISTS (SELECT FROM org_fiscal_client_revocations) AND NOT EXISTS (SELECT FROM org_fiscal_usage)
  AND NOT EXISTS (SELECT FROM org_fiscal_schedules) AND NOT EXISTS (SELECT FROM org_fiscal_cash) AND NOT EXISTS (SELECT FROM org_fiscal_entries)
-		AND NOT EXISTS (SELECT FROM org_fiscal_drafts) AND NOT EXISTS (SELECT FROM fiscal_checkouts)`
+		AND NOT EXISTS (SELECT FROM org_fiscal_drafts) AND NOT EXISTS (SELECT FROM fiscal_checkouts) AND NOT EXISTS (SELECT FROM fiscal_checkout_resolutions)`
 	for _, wrong := range []string{"", other} {
 		scope(wrong)
 		assertTrue(empty)
@@ -787,6 +789,7 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 		run("ALTER TABLE " + pgx.Identifier{name}.Sanitize() + " OWNER TO " + quoted)
 	}
 	run("ALTER TABLE fiscal_checkouts OWNER TO " + quoted)
+	run("ALTER TABLE fiscal_checkout_resolutions OWNER TO " + quoted)
 	run("SET ROLE " + quoted)
 	scope(other)
 	assertTrue(empty)

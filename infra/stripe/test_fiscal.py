@@ -140,7 +140,7 @@ class Provisioning(unittest.TestCase):
         ]
         self.assertEqual(endpoint["url"], "https://abastevo.com.br/v1/fiscal/webhook")
         self.assertEqual(endpoint["api_version"], "2026-09-30.endive")
-        self.assertEqual(len(endpoint["enabled_events"]), 10)
+        self.assertEqual(len(endpoint["enabled_events"]), 11)
         for private in ("acct_", "whsec_", "plink_", "stripe.com"):
             self.assertNotIn(private, self.output.getvalue())
 

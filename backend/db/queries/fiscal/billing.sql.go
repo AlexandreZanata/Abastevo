@@ -119,7 +119,9 @@ func (q *Queries) AddStripeFact(ctx context.Context, arg AddStripeFactParams) (i
 
 const checkoutAttempts = `-- name: CheckoutAttempts :many
 SELECT c.operation_id::text AS operation_id,c.actor_membership_id::text AS member,c.plan,c.reference_digest,
- c.nonce,c.created_at,c.link_digest,c.link_url_digest FROM fiscal_checkouts c WHERE c.org_id=$1::text::uuid
+ c.nonce,c.created_at,c.link_digest,c.link_url_digest,r.resolved_at FROM fiscal_checkouts c
+ LEFT JOIN fiscal_checkout_resolutions r ON r.org_id=c.org_id AND r.checkout_id=c.operation_id
+ WHERE c.org_id=$1::text::uuid
 ORDER BY c.created_at DESC LIMIT 33
 `
 
@@ -132,6 +134,7 @@ type CheckoutAttemptsRow struct {
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	LinkDigest      string             `json:"link_digest"`
 	LinkUrlDigest   string             `json:"link_url_digest"`
+	ResolvedAt      pgtype.Timestamptz `json:"resolved_at"`
 }
 
 // Include unresolved attempts even after expiry. A delayed completion can
@@ -154,6 +157,7 @@ func (q *Queries) CheckoutAttempts(ctx context.Context, orgID string) ([]Checkou
 			&i.CreatedAt,
 			&i.LinkDigest,
 			&i.LinkUrlDigest,
+			&i.ResolvedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -174,6 +178,34 @@ func (q *Queries) FiscalClock(ctx context.Context) (int64, error) {
 	var epoch int64
 	err := row.Scan(&epoch)
 	return epoch, err
+}
+
+const resolveCheckout = `-- name: ResolveCheckout :execrows
+INSERT INTO fiscal_checkout_resolutions(org_id,checkout_id,operation_id,reason)
+VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,$4::text)
+ON CONFLICT DO NOTHING
+`
+
+type ResolveCheckoutParams struct {
+	OrgID       string `json:"org_id"`
+	CheckoutID  string `json:"checkout_id"`
+	OperationID string `json:"operation_id"`
+	Reason      string `json:"reason"`
+}
+
+// The caller has read the signed history. A completion that commits later
+// still takes precedence, so this insert needs no lock on the inbox.
+func (q *Queries) ResolveCheckout(ctx context.Context, arg ResolveCheckoutParams) (int64, error) {
+	result, err := q.db.Exec(ctx, resolveCheckout,
+		arg.OrgID,
+		arg.CheckoutID,
+		arg.OperationID,
+		arg.Reason,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const stripeEvidence = `-- name: StripeEvidence :one

@@ -18,6 +18,10 @@
 // the browser-controlled reference. Keep even a link-only invalid checkout
 // for scoped quarantine. Never use the reference to select a different owner.
 //
+// An expired checkout session supplies the same references without a
+// Customer, Subscription or Invoice (B-BR-FIS-110). It can only close an
+// unpaid reservation. An invalid one keeps its link and has no effect.
+//
 // Subscription changes supply Customer, Subscription, latest
 // Invoice when present, Plan, Amount, period, native Status and Cancelling.
 // Invoice facts supply Customer, Subscription, Invoice, Plan, Amount, Initial,

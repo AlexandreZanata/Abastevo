@@ -20,15 +20,16 @@ import (
 )
 
 const (
-	secret       = "whsec_fiscal_fixture_only_for_tests"
-	meta         = `{"app":"abastevo","abastevo_billing_scope":"fiscal"}`
-	token        = "fiscal_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	checkout     = `{"object":"checkout.session","id":"cs_test_one","livemode":false,"status":"complete","mode":"subscription","payment_status":"paid","payment_method_types":["card"],"payment_link":"plink_a","amount_total":29990,"currency":"brl","client_reference_id":"` + token + `","subscription":"sub_one","invoice":"in_one","customer":"cus_one","metadata":` + meta + `,"customer_details":{"name":"private-marker"}}`
-	subscription = `{"object":"subscription","id":"sub_one","customer":"cus_one","livemode":false,"currency":"brl","collection_method":"charge_automatically","status":"active","latest_invoice":"in_one","metadata":` + meta + `,"items":{"has_more":false,"data":[{"subscription":"sub_one","current_period_start":1800000000,"current_period_end":1802592000,"quantity":1,"price":{"id":"price_a","unit_amount":29990,"currency":"brl","recurring":{"interval":"month","interval_count":1,"usage_type":"licensed"}}}]}}`
-	invoice      = `{"object":"invoice","id":"in_one","customer":"cus_one","livemode":false,"currency":"brl","amount_due":29990,"amount_paid":29990,"amount_remaining":0,"amount_paid_off_stripe":0,"status":"paid","status_transitions":{"paid_at":1800000020},"collection_method":"charge_automatically","billing_reason":"subscription_create","parent":{"type":"subscription_details","subscription_details":{"subscription":"sub_one","metadata":` + meta + `}},"lines":{"has_more":false,"data":[{"currency":"brl","quantity":1,"amount":29990,"pricing":{"type":"price_details","price_details":{"price":"price_a"}},"parent":{"type":"subscription_item_details","subscription_item_details":{"subscription":"sub_one","proration":false}},"period":{"start":1800000000,"end":1802592000}}]}}`
-	payment      = `{"object":"invoice_payment","id":"inpay_one","livemode":false,"invoice":"in_one","payment":{"type":"payment_intent","payment_intent":"pi_one"},"currency":"brl","amount_paid":29990,"amount_requested":29990,"is_default":true,"status":"paid"}`
-	refund       = `{"object":"charge","id":"ch_one","livemode":false,"payment_intent":"pi_one","currency":"brl","amount":29990,"amount_refunded":500}`
-	dispute      = `{"object":"dispute","id":"dp_one","livemode":false,"charge":"ch_one","payment_intent":"pi_one","currency":"brl","amount":1200,"status":"needs_response"}`
+	secret          = "whsec_fiscal_fixture_only_for_tests"
+	meta            = `{"app":"abastevo","abastevo_billing_scope":"fiscal"}`
+	token           = "fiscal_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	checkout        = `{"object":"checkout.session","id":"cs_test_one","livemode":false,"status":"complete","mode":"subscription","payment_status":"paid","payment_method_types":["card"],"payment_link":"plink_a","amount_total":29990,"currency":"brl","client_reference_id":"` + token + `","subscription":"sub_one","invoice":"in_one","customer":"cus_one","metadata":` + meta + `,"customer_details":{"name":"private-marker"}}`
+	subscription    = `{"object":"subscription","id":"sub_one","customer":"cus_one","livemode":false,"currency":"brl","collection_method":"charge_automatically","status":"active","latest_invoice":"in_one","metadata":` + meta + `,"items":{"has_more":false,"data":[{"subscription":"sub_one","current_period_start":1800000000,"current_period_end":1802592000,"quantity":1,"price":{"id":"price_a","unit_amount":29990,"currency":"brl","recurring":{"interval":"month","interval_count":1,"usage_type":"licensed"}}}]}}`
+	expiredCheckout = `{"object":"checkout.session","id":"cs_test_two","livemode":false,"status":"expired","mode":"subscription","payment_status":"unpaid","payment_method_types":["card"],"payment_link":"plink_a","amount_total":29990,"currency":"brl","client_reference_id":"` + token + `","subscription":null,"invoice":null,"customer":null,"after_expiration":null,"metadata":` + meta + `,"customer_details":{"name":"private-marker"}}`
+	invoice         = `{"object":"invoice","id":"in_one","customer":"cus_one","livemode":false,"currency":"brl","amount_due":29990,"amount_paid":29990,"amount_remaining":0,"amount_paid_off_stripe":0,"status":"paid","status_transitions":{"paid_at":1800000020},"collection_method":"charge_automatically","billing_reason":"subscription_create","parent":{"type":"subscription_details","subscription_details":{"subscription":"sub_one","metadata":` + meta + `}},"lines":{"has_more":false,"data":[{"currency":"brl","quantity":1,"amount":29990,"pricing":{"type":"price_details","price_details":{"price":"price_a"}},"parent":{"type":"subscription_item_details","subscription_item_details":{"subscription":"sub_one","proration":false}},"period":{"start":1800000000,"end":1802592000}}]}}`
+	payment         = `{"object":"invoice_payment","id":"inpay_one","livemode":false,"invoice":"in_one","payment":{"type":"payment_intent","payment_intent":"pi_one"},"currency":"brl","amount_paid":29990,"amount_requested":29990,"is_default":true,"status":"paid"}`
+	refund          = `{"object":"charge","id":"ch_one","livemode":false,"payment_intent":"pi_one","currency":"brl","amount":29990,"amount_refunded":500}`
+	dispute         = `{"object":"dispute","id":"dp_one","livemode":false,"charge":"ch_one","payment_intent":"pi_one","currency":"brl","amount":1200,"status":"needs_response"}`
 )
 
 func example(sink func(context.Context, Observation) error) Handler {
@@ -59,10 +60,11 @@ func deliver(t *testing.T, h Handler, r *http.Request, want int) {
 	}
 }
 
-func TestTenSandboxEvents(t *testing.T) {
+func TestElevenSandboxEvents(t *testing.T) {
 	failed := strings.NewReplacer(`"status":"paid"`, `"status":"open"`, `"amount_paid":29990`, `"amount_paid":0`, `"amount_remaining":0`, `"amount_remaining":29990`, `"paid_at":1800000020`, `"paid_at":null`).Replace(invoice)
 	for _, tc := range []struct{ kind, body string }{
 		{"checkout.session.completed", checkout},
+		{"checkout.session.expired", expiredCheckout},
 		{"customer.subscription.created", subscription},
 		{"customer.subscription.updated", strings.Replace(subscription, `"active"`, `"past_due","cancel_at_period_end":true`, 1)},
 		{"customer.subscription.deleted", strings.Replace(subscription, "active", "canceled", 1)},
@@ -86,6 +88,13 @@ func TestTenSandboxEvents(t *testing.T) {
 			digest := sha256.Sum256(stable)
 			if got.EventID != "evt_one" || got.Type != tc.kind || got.CreatedUnix <= 0 || !got.Valid || !bytes.Equal(digest[:], got.PayloadHash) {
 				t.Fatal("invalid normalized observation")
+			}
+			if tc.kind == "checkout.session.expired" {
+				if got.ClientReference != token || got.Session != "cs_test_two" || got.PaymentLink != "plink_a" || got.Plan != "STARTER" ||
+					got.Amount != 29990 || got.Status != "expired" || got.Customer+got.Subscription+got.Invoice+got.PaymentIntent != "" {
+					t.Error("wrong expiry")
+				}
+				return
 			}
 			if !strings.HasPrefix(tc.kind, "charge.") && (got.Invoice != "in_one" || got.Plan != "STARTER" || got.Amount != 29990) {
 				t.Error("missing invoice or plan")

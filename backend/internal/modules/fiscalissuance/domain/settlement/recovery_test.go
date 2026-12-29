@@ -226,6 +226,9 @@ func TestRenewsUntilASignedCancellation(t *testing.T) {
 	conflict.EventID, conflict.Cancelling = "c", false
 	invalid := withdrawn
 	invalid.Valid = false
+	other, unbound := initial()[0], initial()[0]
+	other.EventID, other.Subscription = "c2", "sub2"
+	unbound.EventID, unbound.Subscription = "c3", ""
 	for _, tc := range []struct {
 		name, state string
 		facts       []Fact
@@ -242,12 +245,13 @@ func TestRenewsUntilASignedCancellation(t *testing.T) {
 		{"withdrawn", Active, append(initial(), cancelling, withdrawn), true},
 		{"same second conflict", Review, append(initial(), cancelling, conflict), true},
 		{"later invalid snapshot", Review, append(initial(), cancelling, invalid), true},
-		{"two checkouts", Review, append(append(initial(), cancelling), initial()[0]), true},
+		{"another checkout still charging", Review, append(append(initial(), cancelling), other), true},
+		{"checkout without subscription", Review, append(append(initial(), cancelling), unbound), true},
 		{"unknown state", "OTHER", nil, true},
 	} {
 		facts := slices.Clone(tc.facts)
 		for range 2 {
-			if got := Renews(tc.state, ref, facts); got != tc.want {
+			if got := Renews(tc.state, facts); got != tc.want {
 				t.Errorf("%s: got %v", tc.name, got)
 			}
 			slices.Reverse(facts)

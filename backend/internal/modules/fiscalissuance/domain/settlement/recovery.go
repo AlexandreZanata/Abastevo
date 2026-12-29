@@ -120,22 +120,24 @@ func (e *evidence) renews(f, next Fact, intent *string) bool {
 // Renews says whether the provider may still charge for this reservation.
 // Only a closed attempt or a signed cancellation in the latest snapshot says
 // no. Missing, invalid or contradictory evidence says yes.
-func Renews(state, ref string, facts []Fact) bool {
+func Renews(state string, facts []Fact) bool {
 	if state == Ended || state == Abandoned {
 		return false
 	}
-	subscription := ""
+	bound := false
 	for _, f := range facts {
-		if f.Type == checkoutType && f.ClientReference == ref {
-			if subscription != "" || f.Subscription == "" {
-				return true
-			}
-			subscription = f.Subscription
+		if f.Type != checkoutType {
+			continue
 		}
+		if f.Subscription == "" || charging(f.Subscription, facts) {
+			return true
+		}
+		bound = true
 	}
-	if subscription == "" {
-		return true
-	}
+	return !bound
+}
+
+func charging(subscription string, facts []Fact) bool {
 	var latest int64
 	cancelled := false
 	for _, f := range facts {

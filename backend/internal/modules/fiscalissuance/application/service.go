@@ -104,8 +104,11 @@ type Draft struct {
 	At time.Time `json:"recorded_at"`
 }
 type Status struct {
-	TermStart         int64  `json:"-"`
-	TermEnd           int64  `json:"-"`
+	TermStart int64 `json:"-"`
+	TermEnd   int64 `json:"-"`
+	// AccessEnd is the exact second when paid access stops. It is after
+	// TermEnd only during the renewal grace.
+	AccessEnd         int64  `json:"-"`
 	State             string `json:"state"`
 	Plan              string `json:"plan"`
 	Sales             bool   `json:"sales"`

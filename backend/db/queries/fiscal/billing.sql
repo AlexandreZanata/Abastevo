@@ -11,7 +11,9 @@ ON CONFLICT DO NOTHING;
 -- Include unresolved attempts even after expiry. A delayed completion can
 -- settle a valid reservation and must never race a replacement checkout.
 SELECT c.operation_id::text AS operation_id,c.actor_membership_id::text AS member,c.plan,c.reference_digest,
- c.nonce,c.created_at,c.link_digest,c.link_url_digest FROM fiscal_checkouts c WHERE c.org_id=sqlc.arg(org_id)::text::uuid
+ c.nonce,c.created_at,c.link_digest,c.link_url_digest,r.resolved_at FROM fiscal_checkouts c
+ LEFT JOIN fiscal_checkout_resolutions r ON r.org_id=c.org_id AND r.checkout_id=c.operation_id
+ WHERE c.org_id=sqlc.arg(org_id)::text::uuid
 ORDER BY c.created_at DESC LIMIT 33;
 
 -- name: AddStripeFact :execrows
@@ -51,3 +53,10 @@ WITH bindings AS (
 )
 SELECT * FROM bindings UNION SELECT * FROM sessions UNION SELECT * FROM contracts
 UNION SELECT * FROM invoices UNION SELECT * FROM intents LIMIT 1025;
+
+-- name: ResolveCheckout :execrows
+-- The caller has read the signed history. A completion that commits later
+-- still takes precedence, so this insert needs no lock on the inbox.
+INSERT INTO fiscal_checkout_resolutions(org_id,checkout_id,operation_id,reason)
+VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(checkout_id)::text::uuid,sqlc.arg(operation_id)::text::uuid,sqlc.arg(reason)::text)
+ON CONFLICT DO NOTHING;

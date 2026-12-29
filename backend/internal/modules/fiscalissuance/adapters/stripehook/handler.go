@@ -18,7 +18,10 @@ import (
 	"github.com/stripe/stripe-go/v87/webhook"
 )
 
-const tolerance = 5 * time.Minute
+const (
+	tolerance    = 5 * time.Minute
+	bodyDeadline = 2 * time.Second
+)
 
 var (
 	// ErrConflict asks Stripe to retry a disputed or quarantined delivery.
@@ -121,7 +124,13 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
+	// The signature needs the whole body, so an unproven sender can only be
+	// bounded in time. Clear the deadline afterwards: it must not cancel the
+	// transaction of a delivery that arrived complete.
+	control := http.NewResponseController(w)
+	_ = control.SetReadDeadline(now.Add(bodyDeadline))
 	body, err := httpapi.ReadBody(r, 1<<20)
+	_ = control.SetReadDeadline(time.Time{})
 	if errors.Is(err, httpapi.ErrBodyTooLarge) {
 		w.WriteHeader(http.StatusRequestEntityTooLarge)
 		return

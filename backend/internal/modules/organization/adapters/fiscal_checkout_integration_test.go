@@ -91,7 +91,7 @@ func runFiscalBilling(t *testing.T, cause string) {
 		t.Helper()
 		m := x.valid(t, "EnterpriseFiscalOverview", x.call(t, x.owner, "/fiscal/overview/read", map[string]any{}, 200, "", ""))
 		b := m["billing"].(map[string]any)
-		if b["state"] != want || b["can_write"] != (want == "ACTIVE") {
+		if b["state"] != want || b["can_write"] != (want == "ACTIVE" || want == "GRACE") {
 			t.Fatalf("expected %s billing access", want)
 		}
 	}
@@ -316,12 +316,15 @@ func runFiscalBilling(t *testing.T, cause string) {
 			if _, e := x.f.Admin.Exec(t.Context(), "SELECT pg_sleep(GREATEST(0,$1::bigint-extract(epoch FROM clock_timestamp())))", end); e != nil {
 				t.Fatal(e)
 			}
-			view("REVIEW")
+			// B-BR-FIS-112. The paid term continues while its renewal is
+			// incomplete. Only complete evidence starts the next meter.
+			view("GRACE")
 			now, end = end, end+30*86400
 			next := strings.NewReplacer("in_one", "in_two", "inpay_one", "inpay_two", "pi_one", "pi_two", "subscription_create", "subscription_cycle")
 			deliver("sub2", "customer.subscription.updated", next.Replace(subscription()), 200)
 			deliver("invoice2", "invoice.paid", next.Replace(invoice()), 200)
-			view("REVIEW")
+			view("GRACE")
+			x.clients(t, 1, true)
 			deliver("pay2", "invoice_payment.paid", next.Replace(payment), 200)
 			view("ACTIVE")
 		}
