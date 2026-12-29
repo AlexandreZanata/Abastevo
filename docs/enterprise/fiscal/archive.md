@@ -71,6 +71,18 @@ someone authorizes one, the archive of a real installation stays empty.
 in the [contract](../../../contracts/openapi/v1.yaml). The signed client API has
 none of them. The package uses the export routes.
 
+## Company panel
+
+`Notas guardadas` is a section of its own, so that it stays open to who may read
+documents after the plan ended. It appears only when the server announces Fiscal
+and the reader holds `fiscal.document.read` for the whole company, and it asks
+the server for nothing until a month is chosen. The browser refuses a list whose
+state disagrees with the hold or with the term, and saves an XML only when its
+bytes match the digest of the list. A hold asks for the reason and a
+confirmation, names the revision on the screen, repeats an uncertain command
+with the same operation and reads the month again. The package is one of the
+formats under `Minhas exportações`, offered with both document rights.
+
 ## Storage
 
 The file is in the private bucket of the export files, as

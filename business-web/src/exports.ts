@@ -2,6 +2,7 @@ import { ApiError, type CompanyTransport, type ExportTransport } from './api.js'
 import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
 import { check, day, instant, known, positive } from './reviewqueue.js';
 import { PRODUCTS } from './format.js';
+import { monthPattern } from './fiscalvalues.js';
 import { KINDS, STATES } from './fleet.js';
 
 const zip = 'application/zip', pdf = 'application/pdf';
@@ -15,11 +16,12 @@ export const FORMATS = {
   'rpt.trip_logbook.pdf': ['Diário de viagens', 'trip.trip.read', pdf, 'viagens.pdf'],
   'rpt.fueling_statement.pdf': ['Extrato de abastecimentos', 'fuel.fueling.read', pdf, 'abastecimentos.pdf'],
   'data.market_comparison.json': ['Comparação de mercado', 'data.usage.read', 'application/json', 'mercado.json'],
+  'fiscal.archive_month.zip': ['Notas guardadas do mês (teste)', 'fiscal.document.read', zip, 'notas-guardadas.zip'],
   'org.full_export.zip': ['Pacote da empresa', 'audit.event.read', zip, 'empresa.zip'],
 } as const;
 export type Format = keyof typeof FORMATS;
 // B-BR-EMP-867: the complete export takes the administration of the company too.
-const SECOND: Partial<Record<Format, string>> = { 'org.full_export.zip': 'org.settings.manage' };
+const SECOND: Partial<Record<Format, string>> = { 'org.full_export.zip': 'org.settings.manage', 'fiscal.archive_month.zip': 'fiscal.document.export' };
 export const JOBS = { QUEUED: 'Na fila', RUNNING: 'Em preparação', READY: 'Disponível', FAILED: 'Falhou', EXPIRED: 'Expirou' };
 export const FAILURES = {
   EXPORT_TOO_LARGE: 'O arquivo excedeu o limite. Reduza o período ou use filtros.',
@@ -81,6 +83,10 @@ export function parameters(kind: Format, fields: Fields): Json {
       if (summary) return fields.include_pending ? { ...period, include_pending: true } : period;
       return { ...period, basis: kind === 'fin.accounting_cash.csv' ? 'CASH' : 'COMPETENCE', layout_version: 1 };
     }
+    case 'fiscal.archive_month.zip':
+      exact(fields, ['month','day']);
+      valid(monthPattern.test(fields.month) && (!fields.day || day(fields.day) && fields.day.startsWith(fields.month + '-')));
+      break;
     case 'data.market_comparison.json': {
       exact(fields, ['baseline','baseline_revision','reference','reference_revision','fuel']);
       const baseline = dataset(fields.baseline, fields.baseline_revision);

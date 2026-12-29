@@ -489,6 +489,10 @@ Run `node --test tests/fiscalcash.test.mjs` for cash rules and
 `python3 -B tests/fiscal_cash.py --chrome` for the local API flow with
 disposable PostGIS and the same prerequisites.
 
+Run `node --test tests/fiscalarchive.test.mjs` and
+`python3 -B tests/fiscal_archive.py --chrome` for the stored documents, on a
+synthetic loopback API.
+
 Run `node --test tests/fiscalschedule.test.mjs` for anchored proposals,
 agenda snapshots, allocation checks, permission loss and retry behavior.
 Use `python3 -B tests/fiscal_agenda.py --chrome` for synthetic responsive

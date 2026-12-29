@@ -14,6 +14,7 @@ const help: Record<Format, string> = {
   'rpt.period_summary.pdf': 'O período filtra os custos. As ordens de serviço e os achados abertos refletem a empresa. Preencha as duas datas ou deixe ambas em branco.',
   'rpt.trip_logbook.pdf': 'PDF com até 200 viagens recentes, concluídas e aprovadas.',
   'rpt.fueling_statement.pdf': 'PDF com até 200 registros recentes de abastecimento.',
+  'fiscal.archive_month.zip': 'Documentos de teste, sem valor fiscal. Arquivo ZIP com os XML guardados no mês e o manifesto com o SHA-256 de cada um. Se o mês exceder o limite, solicite um dia de cada vez.',
   'org.full_export.zip': 'Inclui tanques, ordens de serviço, achados e todos os eventos de auditoria até o pedido. Os proprietários da empresa recebem um aviso a cada pedido.',
   'data.market_comparison.json': 'Informe duas séries e suas revisões disponíveis no seu plano. O arquivo usa o formato JSON.',
 };
@@ -26,6 +27,11 @@ const auditLabel = (action: string): string => {
     case 'data.watch.replayed': return 'Acompanhamento de mercado retomado pela operação';
     case 'export.access.issued': return 'Acesso à exportação autorizado';
     case 'export.content.accessed': return 'Arquivo de exportação entregue';
+    case 'fiscal.archive.listed': return 'Notas guardadas consultadas';
+    case 'fiscal.archive.opened': return 'XML guardado consultado';
+    case 'fiscal.archive.hold_placed': return 'Nota guardada retida';
+    case 'fiscal.archive.hold_released': return 'Retenção de nota liberada';
+    case 'fiscal.archive.stored': return 'Nota guardada pela operação';
     case 'document.access.issued': return 'Acesso ao documento autorizado';
     case 'document.content.accessed': return 'Conteúdo de documento entregue';
     case 'location.live.accessed': return 'Localização ao vivo consultada';
@@ -163,6 +169,12 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
         if (summary) dropdown(fields, 'exports-include_pending', 'Custos do período', { '': 'Somente aprovados', yes: 'Mostrar pendências em separado' });
         break;
       }
+      case 'fiscal.archive_month.zip': {
+        const month = input(fields, 'exports-month', 'Mês do recibo', 'month', true);
+        month.min = '2000-01'; month.max = '2099-12'; month.placeholder = 'AAAA-MM';
+        input(fields, 'exports-day', 'Somente um dia do mês (opcional)', 'date');
+        break;
+      }
       case 'data.market_comparison.json':
         input(fields, 'exports-baseline', 'Código da série inicial', 'text', true);
         input(fields, 'exports-baseline_revision', 'Revisão inicial', 'number', true);
@@ -221,6 +233,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
         pair(data, 'Situação', JOBS[job.state]); pair(data, 'Solicitado em', moment(job.requested));
         const params = JSON.parse(job.params);
         if (day(params.period_start) && day(params.period_end)) pair(data, 'Período', date(params.period_start) + ' a ' + date(params.period_end));
+        if (day(params.day) || typeof params.month === 'string') pair(data, 'Período', date(params.day ?? params.month));
         if (params.include_pending === true) pair(data, 'Custos', 'Inclui pendências em separado');
         pair(data, 'Tentativas', job.attempts + ' de ' + job.max);
         if (job.file) {
