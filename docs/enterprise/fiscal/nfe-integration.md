@@ -47,7 +47,7 @@ without redirects, environment proxies or automatic resubmission.
 | Method | Message under `nfeDadosMsg` | Required result under `nfeResultMsg` |
 |---|---|---|
 | `Status` | [NFeStatusServico4](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/NFeStatusServico.html), `nfeStatusServicoNF`, `consStatServ`, `STATUS` | `retConsStatServ` with matching restricted MT identity and 107. Codes 108 and 109 mean unavailable. |
-| `Reconcile` | [NFeConsultaProtocolo4](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/NFeConsultaProtocolo.html), `nfeConsultaNF`, `consSitNFe`, `CONSULTAR` | `retConsSitNFe` with 100 and one matching `protNFe/infProt` carrying 100. Retain evidence privately after independent validation. |
+| `Reconcile` | [NFeConsultaProtocolo4](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/NFeConsultaProtocolo.html), `nfeConsultaNF`, `consSitNFe`, `CONSULTAR` | `retConsSitNFe` with one matching `protNFe/infProt` carrying an [authorized code](#authorized-codes-and-alerts). Retain evidence privately after independent validation. |
 
 The access key must have 44 positions, state 51, valid month, expected
 issuer and model, normal issue type and a consistent check digit. This key
@@ -70,8 +70,8 @@ Review the effective package composition before approving any contracts.
 The strict parser limits responses to 1 MiB and rejects SOAP faults,
 duplicate fields, namespace mismatches, wrong versions and alternate
 wrappers. A 217 without a protocol gives `ErrNotFound`. Timeouts, events,
-cancellation, other statuses including 150, contradictory replies or a
-failed validation leave the result uncertain. Never automatically reissue
+cancellation, every status outside the [authorized set](#authorized-codes-and-alerts),
+contradictory replies or a failed validation leave the result uncertain. Never automatically reissue
 from either outcome. Never log raw XML, key, digest, certificate details or
 authority messages.
 
@@ -81,7 +81,8 @@ authority messages.
 inquiry, require the same ordered `infProt` success profile in the
 model 55 and 65 readers and the model 55 archive. Check `tpAmb`,
 `verAplic`, `chNFe`, `dhRecbto`, `nProt`, `digVal`, `cStat` and
-`xMotivo` in sequence. Enforce the outer success order already required
+`xMotivo` in sequence, then only the bounded
+[alert group](#authorized-codes-and-alerts). Enforce the outer success order already required
 by the archive, including the queried key immediately before `protNFe`
 for inquiries. Reject misplaced, missing or additional protocol
 fields before returning evidence. A mismatch gives `ErrUncertain`
@@ -91,7 +92,7 @@ from that result. Preserve status handling and a 217 without a protocol.
 This local profile is intentionally narrow. In the
 [reviewed 010i package](nfe-validation.md#official-snapshot),
 `TProtNFe` uses a sequence and allows omission of some fields for other
-outcomes. An additional message group is outside our success profile.
+outcomes. Its message group is part of our success profile since B-BR-FIS-102.
 Passing these checks still requires the independent response validator.
 The [MOC inquiry table](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/NFeConsultaProtocolo.html)
 describes the enclosing reply. The tests below make no claim that a
@@ -106,6 +107,39 @@ both refusals through the local mutual TLS client. See the
 [offline schema tests](nfe-validation.md#official-snapshot). No key,
 private XML, real WSDL, transmission or authorization is produced by
 these fixtures for use outside the test process.
+
+## Authorized codes and alerts
+
+**B-BR-FIS-102 / BUC-FIS-102.** Three `infProt/cStat` codes authorize the
+document. Every other code, known or new, stays uncertain.
+
+| Code | Meaning | Source |
+|---|---|---|
+| 100 | Authorized | [MOC rules](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/RegrasDeValida%C3%A7%C3%A3o.html), B09-20 |
+| 150 | Authorized, received outside the term (B09-20) or late contingency (B09-40) | Same MOC table |
+| 120 | Authorized with alerts. A late document with alerts also returns 120 | NT 2026.002 §2. The [Paraná history](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/HistoricoDeImpla.html) confirms test on 2026-09-01 and production on 2026-10-05. The text of §2 was read in a **third-party copy of v1.00**. The official file (v1.11) could not be opened, so its wording is UNCONFIRMED |
+
+After the eight fixed fields accept zero to five ordered pairs `cMsg` (1–4
+digits) and `xMsg` (1–255 characters). `TProtNFe` of the pinned
+[PL_010i v1.02](nfe-validation.md#official-snapshot) sets these bounds. A
+lone, reversed, sixth or malformed item leaves the reply uncertain. The same
+profile applies to the send and to the lookup.
+
+On the send the outer code is 104. On the lookup the outer code is 100 or
+equals the inner code. The public tables do not state which one MT sends for
+120 and 150, so both are read and every other pair stays uncertain.
+
+Keep the exact code and messages. The version 1 receipt already holds the
+whole SOAP reply and `nfeProc`, so its layout does not change and evidence
+stored earlier opens as before. `Protocol` exposes the code and the alerts to
+private code only. An alert is a fact for review. It never changes a sale, a
+stock movement or a price. A denied or cancelled document never enters this set.
+
+**B-BR-FIS-103 / BUC-FIS-103.** The issue time may be at most **five minutes**
+later than the receipt time. MOC rule B09-10 (models 55 and 65, rejection 703)
+gives this figure for the difference between the two clocks. Accept exactly
+five minutes and refuse one second more, on send and lookup. No tolerance
+applies between the receipt and the processing of the same authority.
 
 ## Restricted acceptance gates
 
@@ -181,10 +215,10 @@ above. Confirm the effective WSDL and rollout separately.
 | Evidence | Decision in this beta |
 |---|---|
 | Frozen sale, 55, signed NFe and independent approval | Prepare one `enviNFe`, positive lot ID of up to 15 digits, `indSinc=1`. No allocation or deduplication occurs here. |
-| `retEnviNFe` after `nfeAutorizacaoLote` | Require outer 104 and exactly one `protNFe` with 100. The lot outcome alone establishes no individual authorization. |
-| `retConsSitNFe` after a separate `nfeConsultaNF` | Require 100 at both levels and identical outer and inner keys. A 217 without a protocol means unresolved. |
-| Either successful shape | Verify environment 2, UF 51, receipt no earlier than issue, processing no earlier than receipt, exact key, digest, number, optional matching Id, order and policy. Archive only after verification. |
-| 103, 150, 204, 217, async receipt, additional messages, events, authority signature, contradictory or unsupported facts | Stop for reconciliation. Do not infer rejection, cancellation or eligibility to resubmit. Preserve original evidence under the approved retention policy. |
+| `retEnviNFe` after `nfeAutorizacaoLote` | Require outer 104 and exactly one `protNFe` with 100, 120 or 150. The lot outcome alone establishes no individual authorization. |
+| `retConsSitNFe` after a separate `nfeConsultaNF` | Require an inner 100, 120 or 150, an outer 100 or the same code, and identical outer and inner keys. A 217 without a protocol means unresolved. |
+| Either successful shape | Verify environment 2, UF 51, receipt at most five minutes before issue, processing no earlier than receipt, exact key, digest, number, optional matching Id, order and policy. Archive only after verification. |
+| 103, 101, 110, 204, 217, any other code, async receipt, messages outside the bounded group, events, authority signature, contradictory or unsupported facts | Stop for reconciliation. Do not infer rejection, cancellation or eligibility to resubmit. Preserve original evidence under the approved retention policy. |
 
 Restrict the adapter to the compact signed serializer used by the synthetic
 test, up to 16 KiB per signed original and 1 MiB per SOAP response. These

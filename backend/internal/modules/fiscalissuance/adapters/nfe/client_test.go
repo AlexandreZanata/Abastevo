@@ -174,7 +174,7 @@ func TestBadEvidence(t *testing.T) {
 		{"<cStat>100", "<cStat>101"}, {dg, base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, 20))},
 		{key55, key65}, {"<nProt>", "<nProt>1</nProt><nProt>"}, {"<cStat>100", "<cStat xmlns=\"urn:other\">100"},
 		{"<tpAmb>2", "<tpAmb>2</tpAmb><tpAmb>2"}, {"<protNFe", "<procEventoNFe/><protNFe"},
-		{"</infProt>", "<cStat>100</cStat></infProt>"}, {"<s:Body>", "<s:Body><Fault/>"},
+		{"</infProt>", "<cMsg>1</cMsg></infProt>"}, {"</infProt>", "<cStat>100</cStat></infProt>"}, {"<s:Body>", "<s:Body><Fault/>"},
 		{"<s:Envelope", "<!DOCTYPE x><s:Envelope"}, {"</s:Envelope>", "</s:Envelope><extra/>"},
 		{"</nProt>", "</nProt><nProt>ignored</nProt>"}, {"<digVal>", "<digVal>bad"},
 		{"<s:Body>", "<s:Body>" + strings.Repeat(" ", 1<<20)},

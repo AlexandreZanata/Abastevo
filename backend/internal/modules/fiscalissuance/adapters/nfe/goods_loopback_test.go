@@ -65,7 +65,7 @@ func TestGoodsSignatureReconciliation(t *testing.T) {
 			const environment = "<tpAmb>2</tpAmb>"
 			replies := []string{valid, reordered, mismatched,
 				strings.Replace(valid, environment+application, application+environment, 1),
-				strings.Replace(valid, "</infProt>", "<cMsg>1</cMsg><xMsg>Teste</xMsg></infProt>", 1)}
+				strings.Replace(valid, "</infProt>", "<cMsg>1</cMsg></infProt>", 1)}
 			c := testClientFor(t, s.IssuerCNPJ, model, original, func(w http.ResponseWriter, r *http.Request) {
 				body, err := io.ReadAll(r.Body)
 				if err != nil || !bytes.Contains(body, []byte("<xServ>CONSULTAR</xServ><chNFe>"+key+"</chNFe>")) || bytes.Contains(body, []byte("Signature")) {

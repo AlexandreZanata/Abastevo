@@ -8,11 +8,16 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/goods"
 )
 
 const authorizationNS = nfeNS + "/wsdl/NFeAutorizacao4"
+
+// clockTolerance is the figure of MOC rule B09-10 (rejection 703): an issue
+// time up to five minutes after the reception is still accepted there.
+const clockTolerance = 5 * time.Minute
 
 // BatchPolicy is the independent trust boundary for B-BR-FIS-038.
 // VerifyOriginal must check the grant, lot reservation, source revision,
@@ -155,17 +160,17 @@ func (b *Batch55) archive(ctx context.Context, soap []byte, lookup bool, certifi
 	}
 	s.CertificateDigest = certificate
 	raw := bytes.Clone(soap)
-	root, ns, status := "retEnviNFe", authorizationNS, "104"
+	root, ns := "retEnviNFe", authorizationNS
 	if lookup {
-		root, ns, status = "retConsSitNFe", nfeNS+"/wsdl/NFeConsultaProtocolo4", "100"
+		root, ns = "retConsSitNFe", nfeNS+"/wsdl/NFeConsultaProtocolo4"
 	}
 	v, ok := decode(raw, ns, root)
 	if !ok || !v.validHeader() || lookup && v.top["chNFe"] != s.AccessKey ||
 		!portableProtocol(v.fragment) {
 		return Archive55{}, ErrUncertain
 	}
-	p, err := v.match(raw, s, status)
-	if err != nil || p.ReceivedAt.Before(b.sale.IssuedAt) {
+	p, err := v.match(raw, s)
+	if err != nil || p.ReceivedAt.Before(b.sale.IssuedAt.Add(-clockTolerance)) {
 		return Archive55{}, ErrUncertain
 	}
 	var out bytes.Buffer

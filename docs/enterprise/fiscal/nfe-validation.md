@@ -170,7 +170,7 @@ evidence independently.
 | Replace only `digVal` with another digest of the right size | 0 | Uncertain, empty evidence |
 
 Two additional client controls exchange the first two outer fields or
-add a message group beyond the local success profile. Both must remain
+add a message code without its text. Both must remain
 uncertain. The local container cannot attest to the outer SOAP fields.
 Neither model gains a submission route from these checks. Until reviewed
 MT exports exist, report `TestRestrictedMTContracts` and

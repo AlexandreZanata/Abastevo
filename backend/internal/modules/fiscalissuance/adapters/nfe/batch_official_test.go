@@ -48,6 +48,15 @@ func TestGoodsSignatureBatchSchema(t *testing.T) {
 			edit("<digVal>"+digest+"</digVal>", "<digVal>"+dg+"</digVal>", 0)
 			edit(number, "", 0)
 			edit("<cStat>100</cStat>", "<cStat>204</cStat>", 0)
+			// B-BR-FIS-102. The layout allows at most five ordered alert pairs.
+			const alert = "<cMsg>1</cMsg><xMsg>Teste</xMsg>"
+			for _, code := range []string{"120", "150"} {
+				edit("<cStat>100</cStat><xMotivo>Teste</xMotivo>", "<cStat>"+code+"</cStat><xMotivo>Teste</xMotivo>"+alert, 0)
+			}
+			edit("</infProt>", strings.Repeat(alert, 5)+"</infProt>", 0)
+			edit("</infProt>", strings.Repeat(alert, 6)+"</infProt>", 3)
+			edit("</infProt>", "<cMsg>1</cMsg></infProt>", 3)
+			edit("</infProt>", "<xMsg>Teste</xMsg><cMsg>1</cMsg></infProt>", 3)
 			if sample.root == "retEnviNFe" {
 				edit("<cStat>104</cStat>", "<cStat>103</cStat>", 0)
 			}
