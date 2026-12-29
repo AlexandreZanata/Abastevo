@@ -60,10 +60,10 @@ func TestFiscalMachineRouteInventory(t *testing.T) {
 			count++
 		}
 	}
-	if count != 27 {
-		t.Fatalf("expected twenty-seven private Fiscal operations, got %d", count)
+	if count != 29 {
+		t.Fatalf("expected twenty-nine private Fiscal operations, got %d", count)
 	}
-	for _, path := range []string{"cash/compare", "cash/reconcile", "archive/list", "archive/open", "archive/hold"} {
+	for _, path := range []string{"cash/compare", "cash/reconcile", "archive/list", "archive/open", "archive/hold", "accountant/income", "accountant/ageing"} {
 		if grants.RequiredScope(path) != "" {
 			t.Fatal("private operation mapped to a machine scope", path)
 		}
@@ -157,6 +157,8 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 		{"archive/list", "EnterpriseFiscalArchiveListRequest", "EnterpriseFiscalArchiveList", false},
 		{"archive/open", "EnterpriseFiscalArchiveOpenRequest", "EnterpriseFiscalArchiveFile", false},
 		{"archive/hold", "EnterpriseFiscalArchiveHold", "EnterpriseFiscalReceipt", true},
+		{"accountant/income", "EnterpriseFiscalIncomeRequest", "EnterpriseFiscalIncomeStatement", false},
+		{"accountant/ageing", "EnterpriseFiscalAgeingRequest", "EnterpriseFiscalAgeing", false},
 	} {
 		t.Run(route.path, func(t *testing.T) {
 			item := doc.Paths.Value("/v1/orgs/{org_id}/fiscal/" + route.path)
@@ -174,8 +176,10 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 			want := "fiscal.ledger.manage"
 			if route.path == "checkout/start" || strings.HasPrefix(route.path, "clients/") {
 				want = "subs.plan.manage"
-			} else if strings.HasPrefix(route.path, "cash/") {
+			} else if strings.HasPrefix(route.path, "cash/") || route.path == "accountant/ageing" {
 				want = "fin.payment.record"
+			} else if route.path == "accountant/income" {
+				want = "fiscal.ledger.read"
 			} else if strings.HasPrefix(route.path, "archive/") {
 				want = "fiscal.document.read"
 				if route.write {
@@ -189,6 +193,8 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 			}
 			if extra, err := json.Marshal(op.Extensions["x-abastevo-additional-permissions"]); route.path == "drafts/create" && (err != nil || string(extra) != `["fiscal.document.prepare"]`) {
 				t.Fatal("the contract hides the permission to prepare")
+			} else if route.path == "accountant/ageing" && string(extra) != `["fiscal.ledger.manage"]` {
+				t.Fatal("the contract hides the permission of the journal")
 			}
 			for name, media := range map[string]*openapi3.MediaType{
 				route.request:  op.RequestBody.Value.Content.Get("application/json"),

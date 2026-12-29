@@ -104,7 +104,7 @@ func (g FiscalAuthority) CheckFiscalTx(ctx context.Context, tx pgx.Tx, p fiscal.
 	cash := policy == fiscal.CashPolicy(false) || policy == fiscal.CashPolicy(true)
 	owner := policy == fiscal.ClientPolicy("list") || policy == fiscal.ClientPolicy("grant") || policy == fiscal.ClientPolicy("revoke")
 	document := policy == fiscal.DocumentPolicy(fiscal.ReadDocument) || policy == fiscal.DocumentPolicy(fiscal.PrepareDocument) || policy == fiscal.DocumentPolicy(fiscal.HoldDocument)
-	if !cash && !owner && !document && policy != fiscal.Policy(false) && policy != fiscal.Policy(true) && policy != billing.SelectVehiclesPolicy() {
+	if !cash && !owner && !document && policy != fiscal.Policy(false) && policy != fiscal.Policy(true) && policy != fiscal.LedgerReadPolicy() && policy != billing.SelectVehiclesPolicy() {
 		return fiscal.ErrUnavailable
 	}
 	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities}

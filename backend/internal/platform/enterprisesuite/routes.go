@@ -339,6 +339,9 @@ func Register(router chi.Router, o Options) error {
 		if err := fiscalweb.RegisterArchive(router, stored, cookies, gateway, authorization); err != nil {
 			return err
 		}
+		if err := fiscalweb.RegisterAccountant(router, workspace, cookies, gateway, authorization); err != nil {
+			return err
+		}
 	}
 	billingOverview := billpg.OverviewStore{Pool: o.Pool, Capabilities: capabilities, BillingEnabled: o.BillingEnabled,
 		Authority: orgpg.SubscriptionAuthority{Memberships: memberStore, Roles: roles}}

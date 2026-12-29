@@ -37,6 +37,8 @@ ROUTES = {
     "archive/list": False,
     "archive/open": False,
     "archive/hold": True,
+    "accountant/income": False,
+    "accountant/ageing": False,
 }
 SECONDARY = {
     "drafts/preview": "org.legal_entity.manage",
@@ -44,6 +46,7 @@ SECONDARY = {
     "cash/movements": "fiscal.ledger.manage",
     "cash/compare": "fiscal.ledger.manage",
     "cash/reconcile": "fiscal.ledger.manage",
+    "accountant/ageing": "fiscal.ledger.manage",
 }
 LOCAL = re.compile(
     r"#/components/(headers|responses|parameters|schemas)/([A-Za-z0-9_.-]+)"
@@ -69,8 +72,10 @@ def project(source):
         role = "fiscal.ledger.manage"
         if name == "checkout/start" or name.startswith("clients/"):
             role = "subs.plan.manage"
-        elif name.startswith("cash/"):
+        elif name.startswith("cash/") or name == "accountant/ageing":
             role = "fin.payment.record"
+        elif name == "accountant/income":
+            role = "fiscal.ledger.read"
         elif name.startswith("archive/"):
             # B-BR-FIS-250: a hold belongs to who approves a document.
             role = "fiscal.document.approve" if write else "fiscal.document.read"
@@ -93,7 +98,7 @@ def project(source):
             SECONDARY[name]
         ]:
             raise ValueError("review the secondary permission")
-        if stock or name in SECONDARY or name.startswith("archive/"):
+        if stock or name in SECONDARY or name.startswith(("archive/", "accountant/")):
             responses = op.get("responses", {})
             headers = responses.get("200", {}).get("headers", {})
             no_store = (

@@ -34,6 +34,7 @@ func TestFiscalCashRequiresOwnFinanceAuthority(t *testing.T) {
 		{fiscalCashRecord, command},
 		{fiscalTerms, history},
 		{fiscalAgenda, body{"period": "UNDATED"}},
+		{accountantAgeing, body{}},
 		{fiscalSchedule, body{"schema_version": 1, "operation_id": onboardingID(t), "entry_id": entry, "revision": 1, "schedule_revision": 0, "installments": []body{{"due_date": "2029-10-12", "amount_centavos": 100}}}},
 	} {
 		t.Run(tc.path, func(t *testing.T) {

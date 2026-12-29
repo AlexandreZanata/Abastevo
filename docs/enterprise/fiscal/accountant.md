@@ -1,0 +1,101 @@
+# Figures for the accountant
+
+What a company can read and take to its accountant from the
+[internal journal](workspace.md): a management result of up to twelve months, the
+open balance by age, and four lists. They are figures that people recorded, before
+any tax. They are not a tax calculation, a bookkeeping statement or a fiscal
+document, and no accountant has reviewed the model.
+
+## Rules
+
+- **B-BR-FIS-256 — Cash needs the finance right.** A figure of the journal needs
+  `fiscal.ledger.read` (OWNER, ADMIN and FINANCE). A figure that shows what was
+  paid or is still open needs `fin.payment.record` too, granted directly and never
+  by delegation (OWNER and FINANCE), as in [Fiscal cash](cash.md). The files ask
+  for the same rights at the request, at the build and at each delivery, together
+  with `rpt.export.run`. `AUDITOR` has none of them, and the complete company
+  export is another file with [its own rights](../permissions.md).
+- **B-BR-FIS-257 — Result of a period.** One to twelve whole months, both ends
+  included, each with a row even without an entry, and a total. Months follow the
+  day when the fact was recorded, as in the monthly report. For each month:
+  - gross revenue is what sales and services recorded, also those undone later;
+  - returned is the revenue of the returns of that month, and reversed is the
+    revenue of the reversals of that month, so an old month never changes;
+  - revenue = gross revenue - returned - reversed;
+  - gross profit = revenue - cost, where cost is the average cost of the goods
+    that left, less the cost of the goods that came back;
+  - result = gross profit - expense + adjustment, where expense includes goods
+    withdrawn for own use, and adjustment is the difference of counts and of
+    corrected purchases.
+
+  The server proves these identities on every month and on the total. Figures that
+  fail are refused, never shown. Opening balances are in no result.
+- **B-BR-FIS-258 — Open balance by age.** Every open part of sales, services,
+  purchases, expenses and opening balances, whatever its month, split into money
+  to receive and money to pay. The due dates and the order in which a payment
+  covers them are those of the [agenda](schedules.md). The buckets are not due
+  (today included), 1 to 30, 31 to 60, 61 to 90 and more than 90 whole days, in
+  the calendar of the company. An account without a valid due date, a corrected
+  account whose plan no longer adds up and money to give back after a return are
+  undated and claim no age. The buckets must add up to the balance of the
+  accounts, which is computed without any due date. Otherwise the answer is
+  refused.
+- **B-BR-FIS-259 — One cutoff.** Each answer names its `as_of`. On the screen it is
+  the last recorded fact. In a file it is the instant of the request, and the age
+  is counted to the day of the company at that instant. A later fact changes
+  neither, because the journal only grows. The journal, the screen and the file
+  give the same centavos for one cutoff.
+
+## Files
+
+They are kinds of the existing [export job](../modules/intelligence.md): a ZIP
+with one CSV and a manifest that names the columns, the cutoff and what is left
+out. Amounts are integer centavos.
+
+| Kind | One row for | Parameters | Rights besides `rpt.export.run` |
+| --- | --- | --- | --- |
+| `fiscal.entries.csv` | Entry of the journal | `from`, `to` | `fiscal.ledger.read` |
+| `fiscal.income_statement.csv` | Month | `from`, `to` | `fiscal.ledger.read` |
+| `fiscal.open_balance.csv` | Open part of an account | none | `fiscal.ledger.read`, `fin.payment.record` |
+| `fiscal.cash.csv` | Payment, refund or reversal | `from`, `to` | `fiscal.ledger.read`, `fin.payment.record` |
+
+The entries leave out the opening cash balance, which needs the finance right and
+changes no result. No file names the person who recorded a fact, a bank reference,
+a customer or a supplier: the journal has no counterparty. The limits are those of
+the job, 500,000 rows and 16 MiB. A period over them fails and can be asked in
+shorter parts. The open balance has no period to shorten, so a company over the
+limit has the screen and no file.
+
+## Use cases
+
+| Case | Path | Refusals |
+| --- | --- | --- |
+| **BUC-FIS-257** | A reader chooses the first and the last month and compares the months | More than twelve months, inverted or unknown months |
+| **BUC-FIS-258** | Finance reads what is open by age, and opens the agenda for one account | An administrator without the finance right |
+| **BUC-FIS-259** | Finance asks for a file, downloads it and gives it to the accountant | A right that ended before the build or the delivery: no file |
+
+## Routes
+
+`POST /v1/orgs/{org_id}/fiscal/accountant/income` and `accountant/ageing`, in the
+[contract](../../../contracts/openapi/v1.yaml). The signed client API has neither.
+As every cash route, the ageing asks for `fin.payment.record` and
+`fiscal.ledger.manage`, which the same roles hold as `fiscal.ledger.read`.
+The reads share the limits of the other journal reads (B-BR-FIS-192). With Fiscal
+closed, neither the routes nor the kinds exist.
+
+## Evidence
+
+The [integration test](../../../backend/internal/modules/organization/adapters/fiscal_accountant_integration_test.go)
+posts four months with a correction, a return, a reversal, partial payments and
+plans. It compares the screen with the monthly report, the agenda, the accounts
+and each file, repeats the reads during postings, and checks roles, another
+company and the closed switch. The arithmetic is in the
+[domain package](../../../backend/internal/modules/fiscalissuance/domain/accountant/accountant.go).
+
+## Open decisions
+
+| Question | Who decides | What changes |
+| --- | --- | --- |
+| Whether the lines suit the accountant of a real company | An accountant | Names, order and grouping of the lines |
+| Month by the day of the fact instead of the day of the record | The owner, with an accountant | The monthly report and this one, together |
+| Figures by establishment | The owner | The queries: today they add up the whole company |

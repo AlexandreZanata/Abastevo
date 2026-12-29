@@ -50,6 +50,7 @@ var matrixRepresentatives = []matrixRoute{
 	{"fiscal.document.approve", "/fiscal/archive/hold", true, false},
 	{"fiscal.document.read", "/fiscal/archive/list", false, false},
 	{"fiscal.ledger.manage", "/fiscal/overview/read", false, false},
+	{"fiscal.ledger.read", "/fiscal/accountant/income", false, false},
 	{"org.settings.read", "/settings/read", false, false},
 	{"org.structure.manage", "/units/list", false, false},
 	{"fleet.asset.manage", "/fleet/assets/create", true, true},
@@ -511,6 +512,8 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 					return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "document_id": onboardingID(t), "action": "PLACE", "reason": "TAX_AUDIT", "expected_hold_revision": 0}
 				case "fiscal.document.read":
 					return map[string]any{"month": "2026-01"}
+				case "fiscal.ledger.read":
+					return map[string]any{"from": "2026-01", "to": "2026-12"}
 				case "org.settings.manage":
 					var revision int64
 					var values []byte
@@ -801,7 +804,7 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 			}
 		})
 	}
-	if exercised != 680 || allowed != 258 || denied != 422 {
+	if exercised != 690 || allowed != 261 || denied != 429 {
 		t.Fatal("runtime matrix coverage drift", exercised, allowed, denied)
 	}
 	t.Logf("actual CompanyOnly HTTP: %d runtime cells (%d allowed/%d denied), 10 ordinary roles; station-only roles excluded; 20 permissions not yet routed; one actual signed Meter producer; Fleet S cells cover only assigned assets, never the organization list; document S cells cover only own documents; trip.trip.start S cells cover only the own mission list; incident, fueling, expense and maintenance request S cells cover only the own record or list; a UNIT-scoped grant opens only the lists filtered by its reach, no other organization-level representative nor another unit's asset", exercised, allowed, denied)

@@ -54,6 +54,7 @@ func exportParts(o Options, requesters lists.Requesters, fiscalOpen bool) (expor
 			return exportapp.Registry{}, nil, err
 		}
 		all = append(all, fiscalexports.ArchiveMonth{Pool: o.Pool, Requesters: requesters, Files: files})
+		all = append(all, fiscalexports.Accountant(o.Pool, requesters)...)
 	}
 
 	formats, err := exportapp.NewRegistry(append(all, o.ExportFormats...)...)

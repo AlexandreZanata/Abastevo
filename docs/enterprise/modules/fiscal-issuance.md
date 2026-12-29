@@ -78,6 +78,11 @@ register, retention setting, legal hold, monthly package and audited access
 after the plan ends. They implement the synthetic part of BR-FIS-010 and approve
 no term.
 
+**B-BR-FIS-256 to 259 and BUC-FIS-257 to 259** cover the
+[figures for the accountant](../fiscal/accountant.md): the management result of up
+to twelve months, the open balance by age and four lists of the export job, all
+at one cutoff.
+
 The rehearsal rules with dates or limits live beside their feature. Read
 [B-BR-FIS-100 and 101](../fiscal/goods-preview.md) for the goods scenario
 periods and the consumer on model 65, [B-BR-FIS-102 and 103](../fiscal/nfe-integration.md)

@@ -70,7 +70,9 @@ func observedInvoice(xml []byte) []byte {
 	return slices.Concat([]byte{2}, binary.BigEndian.AppendUint32(nil, uint32(len(head))), head, xml)
 }
 
-func newArchiveFixture(t *testing.T) *archiveFixture {
+// newExportFixture is the company with its export job, a loopback bucket and no
+// document.
+func newExportFixture(t *testing.T) *archiveFixture {
 	t.Helper()
 	x := &archiveFixture{splitFixture: expenseSplitFixture(t), xml: map[string]string{}}
 	exportGrant(t, x.deviceFixtureState)
@@ -84,7 +86,12 @@ func newArchiveFixture(t *testing.T) *archiveFixture {
 	x.options = enterprisesuite.Options{Enabled: true, Fiscal: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{49}, 32), Pool: x.f.RuntimePool(t, 6), Accounts: x.accounts,
 		ExportStorage: &exportpg.StorageConfig{Endpoint: x.bucket.URL, Bucket: storagetest.Name, Region: storagetest.Region, Credentials: credentials, AllowLoopback: true}}
 	x.mount(t, x.options)
+	return x
+}
 
+func newArchiveFixture(t *testing.T) *archiveFixture {
+	t.Helper()
+	x := newExportFixture(t)
 	m := goodsRequest(t, x.splitFixture, "55")
 	goodsDeclaration(t, x.splitFixture, 0, "94033000", "Mesa & suporte")
 	x.nfe, _, x.p, _ = nfeWorkers(t, x.splitFixture)
@@ -411,16 +418,35 @@ func (x *archiveFixture) race(t *testing.T, people []matrixPerson, bodies []map[
 	return codes
 }
 
+const exportsPath = "/reports/exports"
+
+func exportOf(t *testing.T, kind string, parameters map[string]any) map[string]any {
+	t.Helper()
+	return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "kind": kind, "parameters": parameters}
+}
+
+func (x *archiveFixture) request(t *testing.T, p matrixPerson, kind string, parameters map[string]any) string {
+	t.Helper()
+	return x.call(t, p, exportsPath+"/request", exportOf(t, kind, parameters), 202, "", "")["export"].(map[string]any)["export_id"].(string)
+}
+
 // archivePackage asks for the month, runs the worker and downloads the file.
 func (x *archiveFixture) archivePackage(t *testing.T, p matrixPerson, parameters map[string]any) (id, state string, raw []byte) {
 	t.Helper()
-	const base = "/reports/exports"
-	created := x.call(t, p, base+"/request", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "kind": exports.ArchiveMonthKind, "parameters": parameters}, 202, "", "")
-	id = created["export"].(map[string]any)["export_id"].(string)
+	id = x.request(t, p, exports.ArchiveMonthKind, parameters)
+	state, raw = x.deliver(t, p, id)
+	return id, state, raw
+}
+
+// deliver builds the oldest waiting file and downloads this one. The state is
+// the failure when there is no file.
+func (x *archiveFixture) deliver(t *testing.T, p matrixPerson, id string) (string, []byte) {
+	t.Helper()
+	const base = exportsPath
 	x.build(t)
 	state, failure := exportState(t, x.deviceFixtureState, id)
 	if state != "READY" {
-		return id, failure, nil
+		return failure, nil
 	}
 	granted := x.call(t, p, base+"/"+id+"/access", map[string]any{}, 200, "", "")
 	content := x.call(t, p, base+"/"+id+"/content", map[string]any{"capability": granted["capability"]}, 200, "", "")
@@ -428,7 +454,7 @@ func (x *archiveFixture) archivePackage(t *testing.T, p matrixPerson, parameters
 	if err != nil {
 		t.Fatal(err)
 	}
-	return id, state, raw
+	return state, raw
 }
 
 func (x *archiveFixture) build(t *testing.T) {
