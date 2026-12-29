@@ -6,6 +6,8 @@ import tempfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+from fiscal_print import A4, ROLL58, ROLL80, closed, open_by_keyboard, representation
+from panels import open_section
 from playwright.sync_api import expect
 
 
@@ -53,12 +55,12 @@ def check_envelope(archive, text, model):
     print(f"PASS: {model} unsigned envelope rejected, intact content with test placeholder accepted, four controls rejected", flush=True)
 
 
-def exercise_goods(page, base, command, provider, archive, capture):
+def exercise_goods(page, base, command, provider, archive, capture, screenshots=None):
     endpoint = base + "drafts/goods-preview"
     entity, place = provider
     profile = {"description": "Mesa <teste> & apoio", "ncm": "94033000", "origin": "0", "cest": "", "gtin": "SEM GTIN"}
     code = "MESA-01"
-    command("entries/post", kind="PURCHASE", amount_centavos=1100, sku=code, unit="M", quantity_milli=5250)
+    command("entries/post", kind="PURCHASE", amount_centavos=1100, sku=code, unit="M", quantity_milli=6250)
     command("products/save", sku=code, expected_revision=0, profile=profile)
 
     def field(key):
@@ -71,10 +73,12 @@ def exercise_goods(page, base, command, provider, archive, capture):
         assert answer.request.method == "POST" and answer.headers.get("cache-control") == "no-store"
         return answer
 
-    for model, quantity, amount, line, price, total, consumer in (
-            ("55", 1250, 2561, "1.250", "20.4880000000", "25.61", ""),
-            ("65", 1000, 100000, "1.000", "1000.0000000000", "1000.00", TEST_CPF),
-            ("65", 3000, 1000, "3.000", "3.3333333333", "10.00", "")):
+    documents = {}
+    for model, quantity, amount, line, price, total, consumer, leave in (
+            ("55", 1250, 2561, "1.250", "20.4880000000", "25.61", "", False),
+            ("55", 1000, 2000, "1.000", "20.0000000000", "20.00", "", True),
+            ("65", 1000, 100000, "1.000", "1000.0000000000", "1000.00", TEST_CPF, False),
+            ("65", 3000, 1000, "3.000", "3.3333333333", "10.00", "", False)):
         print(f"Checking merchandise preview {model} with a synthetic Sorriso establishment", flush=True)
         sale = command("entries/post", kind="SALE", amount_centavos=amount, quantity_milli=quantity, sku=code, unit="M")
         draft = command("drafts/create", sale_id=sale, model=model)
@@ -177,7 +181,26 @@ def exercise_goods(page, base, command, provider, archive, capture):
         expect(field("issuer-street")).to_be_hidden()
         page.emulate_media(media="screen")
         expect(field("xml")).to_be_visible()
+        if leave:
+            # Leaving the section must discard an open representation too (B-BR-FIS-184).
+            open_by_keyboard(page, "#fiscal-goods")
+            expect(page.locator("#fiscal-print-root")).to_have_count(1)
+            open_section(page, "suppliers")
+            closed(page, "#fiscal-goods")
+            open_section(page, "fiscal")
+            expect(field("form")).to_be_hidden()
+            expect(field("xml")).to_have_text("")
+            continue
+        documents[model] = xml
+        amount_text = f"{amount / 100:,.2f}".replace(",", " ").replace(".", ",").replace(" ", ".")
+        printed = {"55": {None: (A4, "danfe", ("DANFE", "Mesa <teste> & apoio", "ZZ.BUY.ER0/0001-40", "25,61", "Folha 1/1",
+                                               "Código de barras omitido na prévia", "Não autorizada. Sem protocolo."))},
+                   "65": {width: (size, "nfce" + width, ("DANFE NFC-e", "ZZ.TES.T00/0001-01", amount_text, "QR Code omitido na prévia",
+                                                         "CONSUMIDOR CPF: 529.982.247-25" if consumer else "CONSUMIDOR NÃO IDENTIFICADO", "EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO"))
+                          for width, size in (("80", ROLL80), ("58", ROLL58))}}[model]
+        representation(page, "#fiscal-goods", printed, (answer["sha256"], entity, place, sale, draft), screenshots)
         field("issuer-number").fill("2")
+        closed(page, "#fiscal-goods")
         expect(field("confirm")).not_to_be_checked()
         expect(field("xml")).to_have_text("")
         expect(field("result")).to_be_hidden()
@@ -197,3 +220,4 @@ def exercise_goods(page, base, command, provider, archive, capture):
         expect(field("consumer-document")).to_have_value("")
         assert page.evaluate("localStorage.length + sessionStorage.length") == 0
     print("PASS: committed sale, current declaration, fractional prices, no issuance or stale XML", flush=True)
+    return documents

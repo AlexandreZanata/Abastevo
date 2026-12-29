@@ -74,6 +74,7 @@ Return 200 with exactly `draft_id`, `sale_id`, `legal_entity_id`,
 Display it as inert text with SEM VALOR FISCAL. A digest checks transport
 consistency only. XSD verification in the test suite is separate from
 runtime preparation, signature validation and government acceptance.
+The panel can arrange the checked XML as a [marked DANFSe rehearsal](print-preview.md).
 
 
 ## Local checks on 2026-12-29 in MT

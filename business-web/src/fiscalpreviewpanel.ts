@@ -1,5 +1,6 @@
 import type { Fiscal } from './fiscal.js';
 import { RTC_REQUIRED, SORRISO, rtcConflict, validLocalTime } from './fiscalpreview.js';
+import { mountFiscalPrint } from './fiscalprintpanel.js';
 import { money } from './format.js';
 import type { controls } from './privatepanel.js';
 
@@ -187,6 +188,7 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
   outcome.tabIndex = -1;
   const summary = make(result, 'p', 'preview-summary');
   make(result, 'p', '', 'Ambiente de teste · Sem assinatura, reserva de número ou envio ao fisco. A comparação do SHA-256 confere apenas os bytes recebidos.', 'field-help');
+  const print = mountFiscalPrint(ui,result,'preview');
   make(result, 'p', '', 'SHA-256 conferido');
   const sha = make(result, 'code', 'preview-sha');
   const xml = make(result, 'pre', 'preview-xml');
@@ -216,6 +218,7 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
     result.hidden = !value;
     if (value !== previousResult) {
       previousResult = value;
+      print(value?.xml ?? null);
       xml.textContent = value?.xml ?? '';
       sha.textContent = value?.sha256 ?? '';
       summary.textContent = value && state.review ? money(state.review.amount) + ' · Conferência em ' + value.day.split('-').reverse().join('/') + ' (MT)' : '';

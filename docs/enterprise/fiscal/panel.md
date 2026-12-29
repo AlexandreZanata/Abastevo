@@ -133,6 +133,8 @@ substitute for the documents in the
   shares the legal establishment selector with DPS. Authorization, input
   lifetime, digest and source checks remain independent for each model.
   The user must opt in to the simulated tax and payment assumptions.
+  A checked XML can be arranged as [marked pages for print](print-preview.md)
+  under B-BR-FIS-180 to 185. It discards them with the XML.
 
 ## BUC-FIS-WEB-01 — Consult and post
 
@@ -340,7 +342,8 @@ substitute for the documents in the
    `EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_review.py --chrome --xsd-zip "$NFSE_XSD_ZIP" --nfe-zip "$NFE_XSD_ZIP"`
    with the disposable browser settings and reviewed archives. The script
    covers fractional pricing, company selection, partial collection and a
-   simultaneous change to the merchandise declaration.
+   simultaneous change to the merchandise declaration. It also opens and
+   prints each [representation](print-preview.md), which needs Poppler.
 
 ## BUC-FIS-WEB-11 — Reconcile an inventory balance
 

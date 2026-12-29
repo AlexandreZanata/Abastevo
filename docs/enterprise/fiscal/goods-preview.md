@@ -159,8 +159,9 @@ scheme and no port, credentials or fragment.
 
 These non-resolving test values are never state endpoints. Check the
 whole XML digest and independently compare the exact supplement, including
-the key. Do not render links, a scannable symbol or a DANFE. In the
-isolated signing tests, XMLDSig references only `infNFe`. Pin the entire
+the key. Do not render links or a scannable symbol. The only paper layout
+is the [marked rehearsal](print-preview.md), which never shows these
+addresses. In the isolated signing tests, XMLDSig references only `infNFe`. Pin the entire
 supplement before Signature separately because XSD and that reference
 alone cannot establish the intended host, key, presence or environment.
 The private HTTP response stays unsigned.

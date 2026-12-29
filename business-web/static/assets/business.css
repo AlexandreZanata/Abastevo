@@ -713,3 +713,118 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 #fiscal-clients-scopes { border:1px solid var(--portal-line); min-inline-size:0; margin:0 0 1.25rem; padding:1rem; }
 #fiscal-clients-scopes legend { font-weight:700; }
 #fiscal-clients-list input { font-variant-numeric:tabular-nums; }
+
+/* Printable rehearsal of the synthetic fiscal previews (B-BR-FIS-180 to 185).
+   On screen the pages reflow. Paper sizes and official type sizes are for print. */
+#fiscal-goods-print, #fiscal-preview-print { margin-block:1.25rem; }
+#fiscal-goods-print-body > div:has(select), #fiscal-preview-print-body > div:has(select) { max-width:16rem; }
+#fiscal-print-root { display:none; }
+.fiscal-sheets { container-type:inline-size; display:grid; gap:1.5rem; margin-top:1.25rem; }
+.fiscal-sheet {
+  position:relative; isolation:isolate; overflow:hidden; display:flex; flex-direction:column; width:100%; min-width:0;
+  padding:1rem; border:1px solid #000; background:#fff; color:#000; font-size:.9375rem; line-height:1.35; overflow-wrap:anywhere;
+}
+.fiscal-sheet :is(p,dl,dd,h6) { margin:0; }
+.fiscal-sheet h6, .fiscal-sheet dt { font-size:.8125rem; font-weight:700; line-height:1.3; }
+.fiscal-sheet dd { font-variant-numeric:tabular-nums; }
+.sheet-mark { padding:.35rem; background:#000; color:#fff; font-weight:800; text-align:center; print-color-adjust:exact; }
+.sheet-a4::before, .sheet-danfse::before {
+  content:'SEM VALOR FISCAL' / ''; position:absolute; z-index:-1; inset:0; display:grid; place-items:center; rotate:-35deg;
+  color:#dedede; font:800 min(9cqi,6rem)/1 var(--font-display); white-space:nowrap; print-color-adjust:exact;
+}
+.sheet-roll80 { max-width:24rem; margin-inline:auto; }
+.sheet-roll58 { max-width:18rem; margin-inline:auto; }
+.sheet-parts { display:grid; grid-template-columns:repeat(24,minmax(0,1fr)); flex:1; align-content:start; }
+.sheet-part { grid-column:span var(--size); min-width:0; padding:.5rem; border:solid #000; border-width:0 0 1px; }
+.sheet-cells dl { display:grid; grid-template-columns:repeat(24,minmax(0,1fr)); gap:.5rem; }
+.sheet-cells dl > div { grid-column:span var(--size); min-width:0; }
+.sheet-pairs dl > div { display:flex; justify-content:space-between; gap:1ch; padding-block:.15rem; }
+.sheet-pairs dt { font-weight:500; }
+.sheet-pairs dd { flex:none; text-align:end; }
+.sheet-omitted { display:grid; place-items:center; border:2px dashed #000; padding:.5rem; font-size:.8125rem; font-weight:700; text-align:center; }
+.sheet-bar { min-height:3.5rem; }
+.sheet-square { width:8rem; height:8rem; margin-inline:auto !important; }
+.sheet-scroll { overflow-x:auto; }
+.fiscal-sheet table { width:100%; min-width:62rem; border-collapse:collapse; table-layout:fixed; }
+.fiscal-sheet :is(th,td) { padding:.35rem .15rem; border:1px solid #000; text-align:start; vertical-align:top; font-size:.875rem; }
+.fiscal-sheet th { font-size:.75rem; overflow-wrap:normal; }
+.fiscal-sheet td:nth-child(n+7) { text-align:end; }
+:is(.sheet-roll80,.sheet-roll58) .sheet-part { text-align:center; }
+:is(.sheet-roll80,.sheet-roll58) .sheet-pairs { text-align:start; }
+.sheet-code { text-align:center; }
+/* The first column of each DANFSe block holds its title (note 008, Annex I). */
+.sheet-danfse .sheet-cells { display:grid; grid-template-columns:repeat(var(--size),minmax(0,1fr)); gap:.5rem; }
+.sheet-danfse .sheet-cells h6 { grid-column:span 6; text-transform:uppercase; }
+.sheet-danfse .sheet-cells dl { display:contents; }
+.sheet-danfse .sheet-text:nth-child(2) { text-align:center; font-weight:700; }
+.sheet-danfse .sheet-text:nth-child(2) p:last-child { color:#c00; }
+@container (max-width:46rem) {
+  .sheet-part { grid-column:1 / -1; }
+  .sheet-cells dl, .sheet-danfse .sheet-cells { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .sheet-danfse .sheet-cells h6 { grid-column:1 / -1; }
+  .sheet-cells dl > div { grid-column:auto; }
+  .sheet-cells dl > .sheet-wide { grid-column:1 / -1; }
+}
+@page fiscal-a4 { size:210mm 297mm; margin:0; }
+@page fiscal-roll80 { size:80mm 297mm; margin:0; }
+@page fiscal-roll58 { size:58mm 297mm; margin:0; }
+@media print {
+  /* Everything outside the open representation stays out of the paper. */
+  body:has(> #fiscal-print-root) > :not(#fiscal-print-root) { display:none !important; }
+  body:has(> #fiscal-print-root) { display:block; min-height:0; background:#fff; }
+  #fiscal-print-root { display:block; }
+  #fiscal-print-root .fiscal-sheet { box-sizing:border-box; border:0; margin:0; max-width:none; height:296.5mm; }
+  #fiscal-print-root .fiscal-sheet + .fiscal-sheet { break-before:page; }
+  #fiscal-print-root .sheet-part, #fiscal-print-root .sheet-mark { break-inside:avoid; }
+  #fiscal-print-root .sheet-mark { padding:.8mm; font:700 9pt/1.2 Arial,sans-serif; }
+  #fiscal-print-root :is(.sheet-a4,.sheet-danfse)::before { font:700 60pt/1 Arial,sans-serif; }
+  #fiscal-print-root .sheet-scroll { overflow:visible; }
+
+  /* MOC 7.0 Annex II: 5 mm margins, labels from 5 or 6 pt, content at 17 characters per inch. */
+  #fiscal-print-root .sheet-a4 { page:fiscal-a4; width:210mm; padding:5mm; font:7.06pt/3mm 'Courier New','Liberation Mono',monospace; }
+  #fiscal-print-root .sheet-a4 .sheet-part { padding:0; border:0; }
+  #fiscal-print-root .sheet-a4 h6 { padding:.6mm .5mm .2mm; font:700 6pt/1.2 'Times New Roman',serif; text-transform:uppercase; }
+  #fiscal-print-root .sheet-a4 dl { gap:0; border:solid #000; border-width:.5pt 0 0 .5pt; }
+  #fiscal-print-root .sheet-a4 dl > div { min-height:8.5mm; padding:.5mm .5mm 0; border:solid #000; border-width:0 .5pt .5pt 0; }
+  #fiscal-print-root .sheet-a4 dt { font:400 6pt/2.2mm 'Times New Roman',serif; text-transform:uppercase; }
+  #fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(-n+3) { min-height:32mm; border:.5pt solid #000; padding:.5mm; }
+  #fiscal-print-root .sheet-a4 .sheet-parts > :first-child p { font-weight:700; font-size:8pt; line-height:3.6mm; }
+  #fiscal-print-root .sheet-a4 .sheet-parts > :first-child p:nth-child(2) { font-size:12pt; line-height:4.8mm; margin-bottom:1mm; }
+  #fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2) { text-align:center; }
+  #fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2) h6 { font-size:12pt; }
+  #fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2) p { font:700 10pt/4.2mm 'Times New Roman',serif; }
+  #fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2) p:nth-child(2) { font:400 8pt/3mm 'Times New Roman',serif; text-transform:uppercase; }
+  #fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(3) p { font-weight:700; }
+  #fiscal-print-root .sheet-a4 .sheet-text:nth-last-child(-n+2) { min-height:26mm; padding:.5mm; border:.5pt solid #000; }
+  #fiscal-print-root .sheet-bar { min-height:14mm; margin:1mm; border:.5pt dashed #000; font:700 8pt/1.2 Arial,sans-serif; }
+  #fiscal-print-root .fiscal-sheet table { min-width:0; }
+  #fiscal-print-root .fiscal-sheet :is(th,td) { padding:.5mm; border:.5pt solid #000; font:7.06pt/3mm 'Courier New','Liberation Mono',monospace; }
+  #fiscal-print-root .fiscal-sheet th { font:400 5pt/2mm 'Times New Roman',serif; text-transform:uppercase; }
+
+  /* DANFE NFC-e manual 5.0: 2 mm side margins, a 25 mm code area. */
+  #fiscal-print-root .sheet-roll80 { page:fiscal-roll80; width:80mm; }
+  #fiscal-print-root .sheet-roll58 { page:fiscal-roll58; width:58mm; }
+  #fiscal-print-root :is(.sheet-roll80,.sheet-roll58) { padding:2mm; font:7.5pt/3.2mm 'Courier New','Liberation Mono',monospace; }
+  #fiscal-print-root :is(.sheet-roll80,.sheet-roll58) .sheet-part { padding:1mm 0; border-width:0 0 .5pt; }
+  #fiscal-print-root :is(.sheet-roll80,.sheet-roll58) :is(h6,dt) { font:inherit; }
+  #fiscal-print-root :is(.sheet-roll80,.sheet-roll58) h6 { font-weight:700; }
+  #fiscal-print-root .sheet-pairs dl > div { padding:.5mm 0; }
+  #fiscal-print-root :is(.sheet-roll80,.sheet-roll58) .sheet-square { width:25mm; height:25mm; padding:1mm; border:.5pt dashed #000; font:700 8pt/1.2 Arial,sans-serif; }
+
+  /* Technical note 008 v1.02: 2 mm margins, 1 pt frame, Arial labels, 7 pt content. */
+  #fiscal-print-root .sheet-danfse { page:fiscal-a4; width:210mm; padding:0; font:7pt/2.8mm 'Microsoft Sans Serif',Arial,sans-serif; }
+  #fiscal-print-root .sheet-danfse .sheet-parts { margin:0 2mm; border:1pt solid #000; border-block:0; }
+  #fiscal-print-root .sheet-danfse .sheet-mark { margin:2mm 2mm 0; }
+  #fiscal-print-root .sheet-danfse .sheet-mark:last-child { margin:0 2mm 2mm; }
+  #fiscal-print-root .sheet-danfse .sheet-part { padding:.4mm 1mm; border-width:0 0 .5pt; }
+  #fiscal-print-root .sheet-danfse h6 { font:700 7pt/3mm Arial,sans-serif; text-transform:uppercase; }
+  #fiscal-print-root .sheet-danfse .sheet-cells { gap:0; }
+  #fiscal-print-root .sheet-danfse dl > div { min-height:5.8mm; }
+  #fiscal-print-root .sheet-danfse dt { font:700 6pt/2.5mm Arial,sans-serif; }
+  #fiscal-print-root .sheet-danfse .sheet-text:nth-child(-n+3) { background:#f2f2f2; print-color-adjust:exact; }
+  #fiscal-print-root .sheet-danfse .sheet-text:nth-child(2) :is(h6,p) { font:700 9pt/3.8mm Arial,sans-serif; text-transform:none; }
+  #fiscal-print-root .sheet-danfse .sheet-text:nth-child(2) p:last-child { color:#f00; print-color-adjust:exact; }
+  #fiscal-print-root .sheet-danfse .sheet-square { width:15.2mm; height:15.2mm; padding:.5mm; border:.5pt dashed #000; font:700 6pt/1.2 Arial,sans-serif; }
+  #fiscal-print-root .sheet-danfse .sheet-code { font-size:6pt; }
+  #fiscal-print-root .sheet-danfse .sheet-code p { margin-top:.5mm; }
+}

@@ -140,6 +140,7 @@ review before adding any XML signature, schema or rendering dependency.
    pending archival must trigger immediate recovery, never a second issue.
 7. **Deliver.** Supply the legal files on time, render the appropriate
    DANFE, DANFE NFC-e or DANFSe from the matching version and retain proof.
+   The [marked rehearsal](print-preview.md) is not that delivery.
    Enforce recipient checks and short-lived audited capabilities. Recheck
    authority at download. Reconcile events across accounting, inventory
    and agreements via deduplicated references. Use linked compensating
