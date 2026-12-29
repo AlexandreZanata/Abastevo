@@ -75,6 +75,11 @@ abandoned, rejected, reopened and succeeded attempts. See
 B-BR-FIS-210 to 214 and BUC-FIS-210 number synthetic consumer invoices in the
 same private journal. See the [NFC-e 65 journal](../fiscal/nfce-journal.md).
 
+B-BR-FIS-215 to 222 and BUC-FIS-215 to 217 keep a second private journal for the
+events of those documents: cancellation, correction letter and substitution.
+Its dispatcher refuses while the official event schemas are absent. See the
+[event journal](../fiscal/event-journal.md).
+
 The rehearsal rules with dates or limits live beside their feature. Read
 [B-BR-FIS-100 and 101](../fiscal/goods-preview.md) for the goods scenario
 periods and the consumer on model 65, [B-BR-FIS-102 and 103](../fiscal/nfe-integration.md)
@@ -110,7 +115,8 @@ No screen or API exposes them.
 **B-BR-FIS-160 to 167 and 170 to 174.** The [offline event and trust
 library](../fiscal/nfe-events.md) decides 110110, 110111, 110112 and number
 disposal from reviewed rules, and verifies or signs with operator anchors. Its
-profile is `UNSUPPORTED`, with no route, journal or credential.
+profile is `UNSUPPORTED`, with no route or credential. The private [event
+journal](../fiscal/event-journal.md) therefore stays closed outside its tests.
 
 Model contingency as a separate mode with a pending transmission obligation.
 Track delivery, retention, payment, event processing and reconciliation separately.

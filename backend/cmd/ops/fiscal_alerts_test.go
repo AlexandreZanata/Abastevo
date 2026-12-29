@@ -25,8 +25,8 @@ func TestFiscalRuleNamesOnlyOpenCases(t *testing.T) {
 		broken bool
 	}{
 		"healthy":           {found: healthy},
-		"abandoned is info": {found: with(func(s []fiscalSignal) { s[8].Cases = 4 })},
-		"open":              {found: with(func(s []fiscalSignal) { s[0].Cases, s[5].Cases = 1, 3 }), firing: true, detail: "nfe_review=1,billing_unsettled=3"},
+		"abandoned is info": {found: with(func(s []fiscalSignal) { s[10].Cases = 4 })},
+		"open":              {found: with(func(s []fiscalSignal) { s[0].Cases, s[7].Cases = 1, 3 }), firing: true, detail: "nfe_review=1,billing_unsettled=3"},
 		"lost signal":       {found: healthy[1:], broken: true},
 		"no answer":         {broken: true},
 		"other signal":      {found: with(func(s []fiscalSignal) { s[2].Signal = "new" }), broken: true},

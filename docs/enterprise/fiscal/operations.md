@@ -59,7 +59,7 @@ and the grants of a release only add. Migration 640 therefore:
 | Relations | Allowed to the serving login |
 | --- | --- |
 | `org_fiscal_entries`, `org_fiscal_drafts`, `org_fiscal_cash`, `org_fiscal_schedules`, `org_fiscal_products`, `org_fiscal_clients`, `org_fiscal_client_revocations`, `org_fiscal_requests`, `fiscal_checkouts`, `fiscal_checkout_resolutions`, `fiscal_stripe_events` | Read and append |
-| `org_fiscal_dps_*`, `org_fiscal_nfe_*` | Nothing. The [restricted operator](restore-fence.md) reads and appends. |
+| `org_fiscal_dps_*`, `org_fiscal_nfe_*`, `org_fiscal_event_*` | Nothing. The [restricted operator](restore-fence.md) reads and appends. |
 | `org_fiscal_usage` | Read, append and update. It holds counters, not history. |
 | `org_fiscal_attempts` | Read, append, lock and prune expired reservations. |
 | `fiscal_journal_permits` | Nothing. Administrator only. |
@@ -123,14 +123,15 @@ starting values and not measured capacity.
 
 **B-BR-FIS-195 / BUC-FIS-195.** One read tells whether a Fiscal journal or test
 billing waits for a person. `public.fiscal_health()`, from
-[migration 642](../../../backend/db/migrations/000642_fiscal_health.sql),
-answers nine rows with a signal, how many cases and the age of the oldest one
+[migration 662](../../../backend/db/migrations/000662_fiscal_event_health.sql),
+answers eleven rows with a signal, how many cases and the age of the oldest one
 in seconds. It returns no company, document, customer or provider identifier.
 
 | Signal | One case is | What to do |
 | --- | --- | --- |
 | `nfe_review`, `dps_review` | A job whose three checks found no answer. It never moves alone. | Do not send again and do not use another number. Follow the [goods](nfe-recovery.md) or [service](dps-recovery.md) recovery with the same identity. |
-| `nfe_stuck`, `dps_stuck` | A job not finished whose last step is older than 15 minutes, or that has no step. The longest planned wait is 8 minutes. | The private operator workflow stopped. Its original operator repeats the original command for the same operation; the journal decides the next step. No product screen or schedule does this. |
+| `event_review` | A cancellation, letter or substitution whose three lookups found no registration, or a late or unlinked one. | Do not send it again. Consult the invoice in the state portal with a fiscal reviewer, then follow the [event journal](event-journal.md#use-cases). |
+| `nfe_stuck`, `dps_stuck`, `event_stuck` | A job not finished whose last step is older than 15 minutes, or that has no step. The longest planned wait is 8 minutes. | The private operator workflow stopped. Its original operator repeats the original command for the same operation; the journal decides the next step. No product screen or schedule does this. |
 | `billing_unmatched` | A subscription paid more than one hour ago that belongs to no reservation. | Somebody paid and has no plan. Find the event in the test account, compare its link with the [pool](stripe-operations.md), and decide on a refund there. |
 | `billing_unsettled` | A completed checkout that after one hour still lacks the paid invoice, its payment or the subscription. | Send the missing events again from the provider's panel. Do not insert a row by hand. |
 | `billing_overdue` | A paid term that ended more than 6 hours ago without a renewal or a cancellation. | Look at the renewal invoice. A failed payment and a lost webhook look the same here. |
@@ -153,11 +154,12 @@ Nobody else may call it, including the serving login. To let the
 tell about it:
 
 1. apply [the monitoring role](../../../infra/db/monitoring-role.sql) again after
-   migration 642. It grants this one function and no Fiscal table;
+   migration 642. Migration 662 keeps that grant. It grants this one function and no Fiscal table;
 2. set `ANPFUEL_FISCAL_ALERTS_ENABLED=true` in the evaluator, not in the API;
 3. run it once and expect `monitoring ok` or `fiscal_attention` with the open
    signals. `eval_failed` with `rule=fiscal_attention` means that a grant is
-   missing or the owner of the function lacks `BYPASSRLS`.
+   missing, the owner of the function lacks `BYPASSRLS`, or the evaluator is of a
+   release whose signals differ from the migration.
 
 Every table behind it forces row security. An owner that cannot bypass it would
 see no company, so the function refuses to answer instead of answering zero.

@@ -160,7 +160,11 @@ func (s nfeSource) issuer() string {
 	if s.Input.Model == "65" {
 		model = "65"
 	}
-	return nfeHash([]byte("NFE:2:51:" + model + ":" + s.CNPJ))
+	return nfeIssuer(model, s.CNPJ)
+}
+
+func nfeIssuer(model, cnpj string) string {
+	return nfeHash([]byte("NFE:2:51:" + model + ":" + cnpj))
 }
 
 // prepareNFe renders the unsigned document of one numbered model. Model 65

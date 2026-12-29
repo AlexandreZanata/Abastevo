@@ -122,8 +122,6 @@ func nfeTestSign(ctx context.Context, s goods.Snapshot, unsigned []byte) ([]byte
 // The closed serializer fixes the C14N 1.0 attribute order and namespace
 // at each apex. Only this isolated XMLDSig compatibility test uses SHA-1.
 func nfeTestProof(unsigned []byte, key string) ([]byte, string) {
-	const ds = "http://www.w3.org/2000/09/xmldsig#"
-	const canon = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315"
 	if len(unsigned) == 0 || len(unsigned) > 16<<10 || !bytes.Equal(nfeTestPreview(key), unsigned) {
 		return nil, ""
 	}
@@ -135,13 +133,20 @@ func nfeTestProof(unsigned []byte, key string) ([]byte, string) {
 		return nil, ""
 	}
 	target := `<infNFe xmlns="` + nfeTestNS + `" Id="` + id + `" versao="4.00">` + strings.NewReplacer("&#34;", "\"", "&#39;", "'").Replace(rest) + "</infNFe>"
+	private, der := nfeTestIdentity()
+	return nfeTestEnvelope(private, []byte(der), body, "</NFe>", id, target)
+}
+
+// nfeTestEnvelope signs one canonical target and places the signature last.
+func nfeTestEnvelope(private *rsa.PrivateKey, der []byte, body, closing, id, target string) ([]byte, string) {
+	const ds = "http://www.w3.org/2000/09/xmldsig#"
+	const canon = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315"
 	digest := sha1.Sum([]byte(target))
 	ref := base64.StdEncoding.EncodeToString(digest[:])
 	info := `<CanonicalizationMethod Algorithm="` + canon + `"></CanonicalizationMethod><SignatureMethod Algorithm="` + ds + `rsa-sha1"></SignatureMethod>` +
 		`<Reference URI="#` + id + `"><Transforms><Transform Algorithm="` + ds + `enveloped-signature"></Transform><Transform Algorithm="` + canon + `"></Transform></Transforms>` +
 		`<DigestMethod Algorithm="` + ds + `sha1"></DigestMethod><DigestValue>` + ref + "</DigestValue></Reference></SignedInfo>"
 	sum := sha1.Sum([]byte(`<SignedInfo xmlns="` + ds + `">` + info))
-	private, der := nfeTestIdentity()
 	if private == nil {
 		return nil, ""
 	}
@@ -150,6 +155,6 @@ func nfeTestProof(unsigned []byte, key string) ([]byte, string) {
 		return nil, ""
 	}
 	before := body + `<Signature xmlns="` + ds + `"><SignedInfo>` + info + "<SignatureValue>"
-	after := "</SignatureValue><KeyInfo><X509Data><X509Certificate>" + base64.StdEncoding.EncodeToString([]byte(der)) + "</X509Certificate></X509Data></KeyInfo></Signature></NFe>"
+	after := "</SignatureValue><KeyInfo><X509Data><X509Certificate>" + base64.StdEncoding.EncodeToString(der) + "</X509Certificate></X509Data></KeyInfo></Signature>" + closing
 	return []byte(before + base64.StdEncoding.EncodeToString(sig) + after), ref
 }

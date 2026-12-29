@@ -24,6 +24,7 @@ var fiscalSignals = []struct {
 	call bool
 }{
 	{"nfe_review", true}, {"nfe_stuck", true}, {"dps_review", true}, {"dps_stuck", true},
+	{"event_review", true}, {"event_stuck", true},
 	{"billing_unmatched", true}, {"billing_unsettled", true}, {"billing_overdue", true}, {"billing_rejected", true},
 	{"billing_abandoned", false},
 }

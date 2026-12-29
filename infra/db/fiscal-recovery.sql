@@ -36,7 +36,7 @@ BEGIN
  SELECT * INTO STRICT i FROM pg_temp.fiscal_recovery_input;
  IF current_user<>session_user OR i.target_database<>current_database()::text
     OR i.operator_login !~ '^[a-z_][a-z0-9_]{0,46}$' OR i.operator_login=current_user::text
-    OR i.family NOT IN ('NFE','DPS') OR i.last_stage NOT IN ('SENDING','CHECKING','UNCERTAIN')
+    OR i.family NOT IN ('NFE','DPS','EVENT') OR i.last_stage NOT IN ('SENDING','CHECKING','UNCERTAIN')
     OR i.last_revision<4 OR i.lookup_count NOT BETWEEN 0 AND 2
     OR i.request_hash !~ '^[0-9a-f]{64}$' OR i.signed_sha256 !~ '^[0-9a-f]{64}$'
     OR row_security_active('public.fiscal_journal_permits') THEN
@@ -62,11 +62,14 @@ BEGIN
  step_table:='org_fiscal_'||lower(i.family)||'_steps';
  FOREACH relation IN ARRAY ARRAY['fiscal_journal_permits',
   'org_fiscal_nfe_issuers','org_fiscal_nfe_series','org_fiscal_nfe_jobs','org_fiscal_nfe_steps',
-  'org_fiscal_dps_series','org_fiscal_dps_jobs','org_fiscal_dps_steps']
+  'org_fiscal_dps_series','org_fiscal_dps_jobs','org_fiscal_dps_steps',
+  'org_fiscal_event_jobs','org_fiscal_event_steps','org_fiscal_event_returns']
  LOOP
   target_table:=format('public.%I',relation)::regclass;
   is_steps:=relation=step_table;
-  can_read:=relation='fiscal_journal_permits' OR starts_with(relation,'org_fiscal_'||lower(i.family)||'_');
+  -- The link to a ledger return is no part of a recovery.
+  can_read:=relation='fiscal_journal_permits' OR (relation<>'org_fiscal_event_returns'
+   AND starts_with(relation,'org_fiscal_'||lower(i.family)||'_'));
   IF has_table_privilege(login_id,target_table,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
      OR has_any_column_privilege(login_id,target_table,'UPDATE,REFERENCES')
      OR has_table_privilege(login_id,target_table,'SELECT')<>can_read

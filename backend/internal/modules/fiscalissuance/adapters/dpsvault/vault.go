@@ -1,5 +1,5 @@
-// Package dpsvault protects the exact bytes of restricted Sorriso DPS, NF-e 55
-// and NFC-e 65 artifacts. Callers supply an authorized operation and its organization.
+// Package dpsvault protects the exact bytes of restricted Sorriso DPS, NF-e 55,
+// NFC-e 65 and event artifacts. Callers supply an authorized operation and its organization.
 package dpsvault
 
 import (
@@ -22,6 +22,7 @@ const (
 	dpsScope    = "abastevo/fiscal/sorriso-mt/dps/env2/v1"
 	goodsScope  = "abastevo/fiscal/sorriso-mt/nfe55/env2/v1"
 	retailScope = "abastevo/fiscal/sorriso-mt/nfce65/env2/v1"
+	eventScope  = "abastevo/fiscal/sorriso-mt/nfe-event/env2/v1"
 )
 
 // ErrInvalid deliberately discloses no key version, input or failure detail.
@@ -73,7 +74,7 @@ func New(active uint32, keys map[uint32][]byte) (*Vault, error) {
 func associatedData(scope, org, operation, kind string, header []byte) []byte {
 	shared := kind == "UNSIGNED" || kind == "SIGNED" || kind == "OBSERVED"
 	dps := scope == dpsScope && (shared || kind == "NFSE" || kind == "REJECTION")
-	goods := (scope == goodsScope || scope == retailScope) && (shared || kind == "MATCHED" || kind == "REJECTED")
+	goods := (scope == goodsScope || scope == retailScope || scope == eventScope) && (shared || kind == "MATCHED" || kind == "REJECTED")
 	if (!dps && !goods) || !audit.ValidID(org) || !audit.ValidID(operation) {
 		return nil
 	}

@@ -198,6 +198,7 @@ type nfeJob struct {
 	source   nfeSource
 	snapshot goods.Snapshot
 	signed   []byte
+	receipt  []byte // The opened evidence of a MATCHED step.
 	batch    *nfe.Batch55
 }
 
@@ -280,6 +281,9 @@ func (w NFeWorker) read(ctx context.Context, tx pgx.Tx, p app.Principal, op stri
 	raw, err := w.Vault.ForModel(r.Model).Open(org, op, kind, r.EvidenceBox)
 	if err != nil || !validNFeEvidence(ctx, j, stage, raw) {
 		return nfeJob{}, app.ErrUnavailable
+	}
+	if stage == dispatch.Matched {
+		j.receipt = raw
 	}
 	return j, nil
 }
