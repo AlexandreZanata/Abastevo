@@ -37,6 +37,13 @@ Previous generic icons from [Material Design Icons (Pictogrammers)](https://pict
 
 The iOS app uses the same fuel artwork, flags and 3D illustrations (pump, crown and contributors group, resized for 2x and 3x screens; `iosApp/Assets.xcassets/Artwork`), the Manrope and Source Sans 3 files in `app/src/main/res/font` with their OFL texts, and SVG outlines of [Material Icons](https://github.com/google/material-design-icons) by Google (Apache 2.0) in `iosApp/Assets.xcassets/Icons`.
 
+## Game lettering (proposal)
+
+The [road classics](games/road-classics-v1/README.md) art library uses TeX Gyre
+Bonum Bold and Bold Italic by the GUST e-foundry, under the
+[GUST Font License](games/road-classics-v1/kit/fonts/GUST-FONT-LICENSE.txt).
+The app does not ship this font.
+
 ## ANP data source
 
 Fuel price data originates from the Brazilian National Agency of Petroleum, Natural Gas and Biofuels (ANP). ANP datasets are public government information; see [docs/architecture/data-sources.md](../architecture/data-sources.md) for URLs and update cadence.

@@ -1,0 +1,69 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><link rel="stylesheet" href="../kit/kit.css">
+<script>
+// The position on the screen. check.mjs reads this block, replays the game from the first move and proves it.
+// Row 1 is the far side (phone). r/R = player man/king (red caps), c/C = phone man/king (cream caps).
+/*DATA*/const GAME={
+ board:['.R...c.c',
+        'c.....c.',
+        '...c...c',
+        '........',
+        '.....r.c',
+        'r...r.r.',
+        '.....r.r',
+        'r...C...'],
+ turn:'r',
+ // cream (light) pieces open, as the Brazilian rules say
+ moves:'f6-g5 e3-f4 g5xe3 f2xd4 b6-c5 d4xb6 a7xc5 d2-e3 c7-b6 g1-f2 e7-f6 e3-f4 b8-a7 c3-b4 d8-e7 c1-d2 b6-a5 b2-c3 f6-g5 f2-e3 g5-h4 e1-f2 c5-d4 c3xc7 a5xe1 c7-b8 e7-d6',
+ capture:{from:'b8',path:['c7'],taken:['d6'],to:'e5'},
+ left:{you:8,phone:8},won:4,level:'Médio'};/*END*/
+</script>
+<style>
+/* 412 x 2.625 = 1081.5: the last pixel column was half black. Chrome rounds the page to whole px, so a width of 412.2 to 412.49
+   changes nothing; 412.5 fills it. Only the table grows, the black bars stay as in the other games. shot.py then prints
+   OVERFLOW 413, which is this half pixel. */
+body{overflow:visible}.table{width:412.5px}
+/* a number that starts with 1 lines up with its label */
+.score b{font-variant-numeric:proportional-nums}
+.table{background:radial-gradient(120% 85% at 32% 0,#ffc83d 0,#f4b223 42%,#e0940f 100%)}
+.score .pc{position:relative;padding-left:54px}
+.score .pc img{position:absolute;left:5px;top:9px;width:46px;height:46px}
+.score .pc small{font:600 13px Manrope;color:var(--chromeMuted);letter-spacing:0;margin-left:5px}
+.score .on{box-shadow:inset 0 0 0 2px var(--accent)}
+.name{position:absolute;left:0;right:0;top:20px;display:flex;flex-direction:column;align-items:center}
+.name p{font:700 20px/24px "Source Sans 3";color:#2A1204;margin-top:1px}
+.board{position:absolute;left:22px;top:146px;width:368px;height:368px}
+.board>*{position:absolute}
+.sq{width:46px;height:46px;background:url(squares.png);background-size:184px 184px}
+.drop{left:-14px;top:-14px;width:396px;height:396px;box-shadow:4px 7px 14px #0007}          /* shadow of the moulding on the table */
+.inner{left:0;top:0;width:368px;height:368px;box-shadow:inset 4px 6px 7px #000a}               /* and on the squares */
+.frame{left:-28px;top:-28px;width:424px;height:424px}
+.cap{width:47px;height:47px}
+.marks{left:-14px;top:-14px;width:396px;height:396px;overflow:visible}
+.won{position:absolute;left:84px;right:84px;top:548px;text-align:center;font:600 16px/20px "Source Sans 3";color:#2A1204}
+.won div{display:flex;justify-content:center;gap:1px;margin-top:2px}.won img{width:38px;height:38px}
+</style><body><script src="../kit/kit.js"></script><script>
+const CELL=46,SPRITE={r:'red',R:'redK',c:'cream',C:'creamK'};
+const xy=n=>['abcdefgh'.indexOf(n[0]),8-n[1]],mid=n=>xy(n).map(v=>v*CELL+CELL/2+14);
+const board=()=>{let s='',caps='';
+ GAME.board.forEach((row,r)=>[...row].forEach((p,c)=>{
+  // 16 painted squares in the atlas; the pick is fixed, so the board looks the same every time
+  const d=(r+c)%2,ar=(r*3+c*5+(r>>2)+(c>>2)*2)%4,ac0=(r*7+c*3+(c>>1)+(r>>1))%4,ac=(ac0&2)|((ar+d)&1);
+  s+=`<div class="sq" style="left:${c*CELL}px;top:${r*CELL}px;background-position:${-ac*CELL}px ${-ar*CELL}px"></div>`;
+  if(p!=='.')caps+=`<img class="cap" src="${SPRITE[p]}.png" style="left:${c*CELL-.5}px;top:${r*CELL-.5}px">`}));
+ const g='#4ADE80',k='#04150d',C=GAME.capture,[fx,fy]=mid(C.from),[lx,ly]=mid(C.to);
+ const ring=(x,y,r,w)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${k}" stroke-width="${w+1.8}" opacity=".75"/><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${g}" stroke-width="${w}"/>`;
+ const dot=(x,y,r)=>`<circle cx="${x}" cy="${y+1.2}" r="${r+1.2}" fill="${k}" opacity=".7"/><circle cx="${x}" cy="${y}" r="${r}" fill="${g}"/>`;
+ // The line runs under the caps, from the king to the stop. Squares that the king only flies over get no mark of their own.
+ const line=`M${fx+12} ${fy+12}L${lx-12} ${ly-12}`,way=`<path d="${line}" stroke="${k}" stroke-width="5.4" opacity=".6"/><path d="${line}" stroke="${g}" stroke-width="3"/>`;
+ // sign of the piece that leaves the board: broken ring and an X, so it never looks like the ring of the own piece
+ const out=(x,y)=>`<circle cx="${x}" cy="${y}" r="21" fill="none" stroke="${k}" stroke-width="4" opacity=".75"/><circle cx="${x}" cy="${y}" r="21" fill="none" stroke="#FFF3D6" stroke-width="2.2" stroke-dasharray="6.6 4.4"/>`+
+  `<g transform="translate(${x+13.6} ${y-13.6})"><circle r="8.5" fill="#14110F" stroke="#FFF3D6" stroke-width="1.6"/><path d="M-3.4 -3.4L3.4 3.4M3.4 -3.4L-3.4 3.4" stroke="#FFF3D6" stroke-width="2.4" stroke-linecap="round"/></g>`;
+ const m=dot(lx,ly,9)+ring(lx,ly,17,2.4)+ring(fx,fy,21,2.2)+C.taken.map(n=>out(...mid(n))).join('');
+ return `<div class="drop"></div>`+s+`<div class="inner"></div><svg class="marks" viewBox="0 0 396 396">${way}</svg><img class="frame" src="frame.png">`+caps+`<svg class="marks" viewBox="0 0 396 396">${m}</svg>`};
+const cell=(img,l,v,on)=>`<div class="pc${on?' on':''}"><img src="${img}.png"><span>${l}</span><b>${v}<small>peças</small></b></div>`;
+const title=t=>`<svg class="lt" width="400" height="56" viewBox="0 0 400 56" style="font:italic 700 33px Letreiro;letter-spacing:-.4px" text-anchor="middle"><g stroke-linejoin="round"><text x="200" y="42" fill="#5d0d05" stroke="#5d0d05" stroke-width="4.6">${t}</text><text x="200" y="40" fill="#FFF3D6" stroke="#FFF3D6" stroke-width="3.6">${t}</text><text x="200" y="40" fill="#B3261A">${t}</text></g></svg>`;
+document.body.innerHTML=statusBar()+topBar('Damas')+`<div class="score">${cell('red','Você',GAME.left.you,GAME.turn==='r')+cell('cream','Celular',GAME.left.phone,GAME.turn==='c')}<div><span>Nível</span><b>${GAME.level}</b></div></div>`+
+`<div class="table"><div class="name">${title('Damas de tampinha')}<p>Sua vez. Você precisa capturar.</p></div><div class="board">${board()}</div>
+<div class="won">Você já ganhou ${GAME.won} tampinhas<div>${'<img src="cream.png">'.repeat(GAME.won)}</div></div></div>`+
+acts([['undo','Desfazer'],['bulb','Dica'],['refresh','Novo jogo']])+pill();
+</script></body></html>

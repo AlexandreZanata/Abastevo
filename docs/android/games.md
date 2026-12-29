@@ -9,8 +9,8 @@ Branch: `games`; isolated worktree `.worktrees/games`; source dev `571f904`.
 User explicitly requests this branch instead of maintained dev construction.
 Main `a349d7c` is an ancestor of source dev. Other worktrees and uncommitted
 community/security work remain owned by their original agents and untouched.
-Original GME-00 art/specification is copied byte-for-byte from `2270da3`;
-its detached source checkout is preserved. No backend, iOS or dependencies.
+The original GME-00 art and its scripts were removed from the repository; Git
+history keeps them. No backend, iOS or dependencies.
 
 ## Selected phases and microtasks
 
@@ -81,7 +81,9 @@ Accessibility controls support tap, lane buttons, jump/slide and keyboard.
 
 Choose Android Canvas 2D/2.5D with existing Compose shell. Real-time 3D is not
 required for this body/MVP; libGDX comparison is therefore not selected. No new
-engine, dependency or license. GME-00 masters remain documentation assets.
+engine, dependency or license. The GME-00 masters
+were removed; the proposed art is in
+[road-classics-v1](../assets/games/road-classics-v1/README.md).
 Target added APK ≤2 MiB and existing total ≤15 MiB, measured during final
 build. 60fps / 32 MiB / battery and thermal targets are not measured guarantees.
 Hardware, TalkBack, airplane-mode installation and thermal acceptance remain

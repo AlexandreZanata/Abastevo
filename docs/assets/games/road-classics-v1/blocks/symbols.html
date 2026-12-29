@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><style>*{margin:0}html,body{width:1536px;height:1536px;background:transparent}body{display:grid;grid-template-columns:repeat(3,512px)}svg{width:512px;height:512px;display:block}</style><body><script>
+// One painted symbol per kind of piece: flat brush colour with a dark edge to the lower right.
+const P=(d,x='')=>`<path d="${d}" ${x}/>`, ring=(n,f)=>Array.from({length:n},(_,i)=>f(i*360/n)).join('');
+const heart='M50 86C18 62 10 46 10 33A20 20 0 0 1 50 26A20 20 0 0 1 90 33C90 46 82 62 50 86Z';
+const S={
+ sun:{c:'#B4231A',e:'#5d1a08',d:`<circle cx="50" cy="50" r="24"/>`+ring(8,a=>`<path transform="rotate(${a} 50 50)" d="M39 29Q46 17 50 3Q54 17 61 29Z"/>`),x:'<circle cx="50" cy="50" r="17" fill="#FFE9A8"/>'},
+ drop:{c:'#FFF6DC',e:'#0b3a5e',d:P('M50 8C58 27 80 44 80 63A30 29 0 0 1 20 63C20 44 42 27 50 8Z')},
+ leaf:{c:'#F7EBCF',e:'#04331f',d:P('M86 12C46 10 14 28 15 62Q15 72 20 79L11 89L18 94L27 85C62 92 92 62 86 12Z'),x:`<path d="M27 80Q44 50 71 30" stroke="#0E6B45" stroke-width="7" fill="none" stroke-linecap="round"/>`},
+ star:{c:'#FFE9A8',e:'#5d0d05',d:P('M50 7L62.5 36.5L94 39.5L70 60.5L77.5 92L50 75L22.5 92L30 60.5L6 39.5L37.5 36.5Z','stroke-linejoin="round"')},
+ diamond:{c:'#F4B223',e:'#061f36',d:P('M50 6L86 50L50 94L14 50Z','stroke-linejoin="round"')},
+ heart:{c:'#C7301E',e:'#6b4a14',d:P(heart)},
+ flower:{c:'#FFE3D2',e:'#3d0712',d:ring(5,a=>`<ellipse transform="rotate(${a} 50 50)" cx="50" cy="26" rx="16.5" ry="20"/>`),x:'<circle cx="50" cy="50" r="12.5" fill="#F4B223"/>'},
+ moon:{c:'#FFF6DC',e:'#6b2606',d:P('M66 8A43 43 0 1 0 92 70A36 36 0 0 1 66 8Z')},
+ wheel:{c:'#14312C',e:'#0b211d',d:'<circle cx="50" cy="50" r="42"/>',x:'<circle cx="50" cy="50" r="25" fill="#F7EBCF"/><circle cx="50" cy="50" r="9" fill="#14312C"/>'+ring(5,a=>`<rect transform="rotate(${a} 50 50)" x="46.6" y="28" width="6.8" height="22" fill="#14312C"/>`)}
+};
+document.body.innerHTML=Object.values(S).map(s=>`<svg viewBox="-9 -9 118 118"><g transform="translate(3.2 4.6)" fill="${s.e}" stroke="${s.e}" stroke-width="7">${s.d}</g><g fill="${s.c}" stroke="${s.c}" stroke-width="1.5">${s.d}</g>${s.x||''}</svg>`).join('');
+</script>

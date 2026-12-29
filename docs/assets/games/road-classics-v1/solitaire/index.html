@@ -1,0 +1,66 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><link rel="stylesheet" href="../kit/kit.css"><link rel="stylesheet" href="deck.css">
+<script id="data">
+// Rank + suit: s = espadas, h = copas, d = ouros, c = paus. Columns: closed cards first, then the open run. Last stock card is the next one.
+// deal + log are the real game that leads here (tokens in rules.mjs). Rule for the points: +10 card to a foundation, +5 waste to column, +5 closed card turned over.
+const GAME = {
+  "cols": [
+    {"closed":[],"open":["Kc","Qd","Js"]},
+    {"closed":[],"open":["Ks"]},
+    {"closed":["10d"],"open":["Qh"]},
+    {"closed":["9s","Qs"],"open":["8c","7d","6s","5h","4c","3h"]},
+    {"closed":["10h","Ah"],"open":["Jd","10c","9d","8s","7h"]},
+    {"closed":["8h","Jc"],"open":["2h"]},
+    {"closed":["4h","6c","5d","10s"],"open":["7s","6d","5c"]}],
+  "stock": ["8d","Qc","6h","5s","9c","4s","9h","7c","3c","Kd"],
+  "waste": ["Kh","Jh"],
+  "found": {"s":3,"h":0,"d":4,"c":2},
+  "hint": {"card": "Qh", "from": 3, "to": 2},
+  "points": 180, "moves": 57, "time": "4:46",
+  "deal": "2s 3h 10d 9s 10h 8h 4h 6d Qh Qs Ah Jc 6c 10c 8c Jd 2h 5d 7h 4c Ad 10s 5c Kc 7s Ac 6s 7d 8d Qc 8s 2c 4d 6h As 3d 5s 9c 4s 9h 7c 3c Kd 2d 9d Ks Jh Kh 3s 5h Qd Js",
+  "log": "5>2x1 6F d d w6 w6 d d d d d d w3 d d d d d d d d d d wF 1F w5 6>1x3 6F d d w2 d wF d w3 4>3x1 7>4x1 7>4x1 2>7x3 d d r d w4 5>4x2 d wF 3>5x4 d d d d wF 4F 7F 2>4x1 w2"
+};
+</script>
+<style>
+/* 412 dp x 2.625 = 1081.5 px, so the last pixel column stayed almost black. Chrome rounds boxes to whole units (412.2 changes nothing): the table
+   is 413 wide and everything on it still measures from 412. Fixed, so nothing scrolls. */
+body{position:fixed;left:0;top:0;width:413px}.status,.top,.score,.acts,.pill{width:412px}
+/* digits with their own width: a number that starts with 1 stands under its label */
+.score b{font-variant-numeric:proportional-nums}
+.table{background:radial-gradient(120% 80% at 30% 0,#1a7a55 0,#0E5B3E 48%,#083a28 100%)}
+.name{position:absolute;left:0;width:412px;top:48px;display:flex;flex-direction:column;align-items:center}
+.name h2{font:italic 700 42px/44px Letreiro;color:var(--creme);letter-spacing:-.5px;text-shadow:0 2px 0 #03261a,0 4px 8px #0006;}
+.name p{font:600 17.5px/22px "Source Sans 3";color:#FFF1CC;margin-top:1px}
+.tray{position:absolute;left:8px;top:157px;width:396px;height:404px;border-radius:20px;background:url(cloth.png) 0 0/128px,radial-gradient(90% 70% at 40% 20%,#0f5039,#08362a 65%,#05271a);box-shadow:0 14px 26px #0008,inset 0 6px 14px #000b}
+/* rail-full.png: the nine parts of rail.png joined at 2.625 px per unit by rail.py, as the app would do on its canvas */
+.rail{position:absolute;left:-8px;top:-8px;width:412px;pointer-events:none}
+.card{width:52px;height:81.9px}
+.slot{position:absolute;width:91px;height:91px}
+.edge{position:absolute;width:52px;height:81.9px;border-radius:9.5%/6%;background:#EBDDB9;box-shadow:0 0 0 .6px #8a7443}
+.lab{position:absolute;font:700 14px/18px Manrope;color:#FBEFD0;text-align:center;white-space:nowrap}
+.count{position:absolute;width:37px;height:37px;border:2.5px solid #F4B223;border-radius:50%;display:grid;place-items:center;font:800 17px Manrope;letter-spacing:-.5px;color:#14110F;background:linear-gradient(160deg,#FFFBF0,#EAD9AE) padding-box,#F4B223;box-shadow:0 0 0 1.1px #5d0d05,0 2px 5px #0008}
+/* the ring sits on the edge of the card and grows only 1.2 dp outwards (plus a dark line), so two marked neighbours keep a dark gap between them */
+.hint::after{content:"";position:absolute;inset:-1.2px;border:2.4px solid #4ADE80;border-radius:6.1px;box-shadow:0 0 0 .5px #04331c}
+.glow{position:absolute;width:52px;height:81.9px;border-radius:9px;box-shadow:0 0 12px 4px #4ade80}
+.go{position:absolute;overflow:visible;filter:drop-shadow(0 0 5px #4ade8099)}
+</style><body><script src="../kit/kit.js"></script><script src="deck.js"></script><script>
+// STEP: what the longest column of this position allows. The app opens shorter columns further, up to 48 dp, so that they are easier to touch.
+const CW = 52, CH = 81.9, GAP = 4, X0 = 4, TOP = 12, COLY = 126, STEP = 34, SHUT = 10, x = k => X0 + k * (CW + GAP);
+const at = (l, t) => `left:${l}px;top:${t}px`, RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+const open = (c, l, t, hint) => `<div class="card${hint ? ' hint' : ''}" data-c="${c}" style="${at(l, t)}">${Deck.face(c)}</div>`, shut = (c, l, t) => `<div class="card" data-x="${c}" style="${at(l, t)}">${Deck.back()}</div>`;
+// thickness of a pile: the edges of the cards below
+const pile = (n, l, t) => Array.from({length: n}, (_, i) => `<div class="edge" style="${at(l + (n - i) * .4, t + (n - i) * .75)}"></div>`).join('');
+let s = '', glow = '', arrow = '';
+const st = GAME.stock.length;
+s += pile(Math.min(5, st >> 1), x(0), TOP) + shut(GAME.stock.at(-1), x(0), TOP) + `<div class="count" style="${at(x(0) + 7.5, TOP + 22.5)}">${st}</div>`;
+s += pile(Math.min(4, GAME.waste.length - 1), x(1), TOP) + open(GAME.waste.at(-1), x(1), TOP);
+['s', 'h', 'd', 'c'].forEach((u, i) => { const n = GAME.found[u], l = x(3 + i); s += n ? pile(Math.min(3, n - 1), l, TOP) + open(RANK[n] + u, l, TOP) : `<img class="slot" src="slot-${u}.png" style="${at(l - 19.5, TOP - 4.5)}">`; });
+s += `<div class="lab" style="${at(x(0) - 4, TOP + 87)};width:60px">Monte</div><div class="lab" style="${at(x(1) - 6, TOP + 87)};width:64px">Viradas</div><div class="lab" style="${at(x(3), TOP + 87)};width:220px">Pilhas: do ás ao rei</div>`;
+GAME.cols.forEach((k, i) => { let y = COLY; k.closed.forEach(c => { s += shut(c, x(i), y); y += SHUT; }); k.open.forEach((c, j) => { const last = j === k.open.length - 1, h = c === GAME.hint.card || (last && i === GAME.hint.to - 1); s += open(c, x(i), y, h); if (h) { glow += `<div class="glow" style="${at(x(i), y)}"></div>`; GAME.hint[c === GAME.hint.card ? 'a' : 'b'] = [x(i) + CW / 2, y + CH]; } y += STEP; }); });
+{ const [ax, ay] = GAME.hint.a, [bx, by] = GAME.hint.b, d = `M${ax} ${ay + 9}C${ax} ${ay + 40} ${bx} ${ay + 40} ${bx} ${by + 20}`, head = `M${bx - 9} ${by + 21}L${bx} ${by + 9}L${bx + 9} ${by + 21}`;
+  arrow = `<svg class="go" width="1" height="1" style="left:0;top:0"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}${head}" stroke="#04331c" stroke-width="9"/><path d="${d}${head}" stroke="#4ADE80" stroke-width="5"/></g></svg>`; }
+document.body.innerHTML = Deck.defs + statusBar() + topBar('Paciência') + score([['Pontos', GAME.points], ['Tempo', GAME.time], ['Jogadas', GAME.moves]]) +
+  `<div class="table"><div class="name"><h2>Do ás ao rei</h2><p>Leve a dama de copas ao rei de espadas</p></div><div class="tray">${glow}<img class="rail" src="rail-full.png">${s}${arrow}</div></div>` +
+  acts([['undo', 'Desfazer'], ['bulb', 'Dica'], ['refresh', 'Novo jogo']]) + pill();
+// what is really on the screen, for check.mjs
+console.log('SCREEN ' + JSON.stringify({open: [...document.querySelectorAll('[data-c]')].map(e => e.dataset.c), shut: document.querySelectorAll('[data-x]').length, hint: [...document.querySelectorAll('.hint')].map(e => e.dataset.c), score: [...document.querySelectorAll('.score b')].map(e => e.textContent), count: document.querySelector('.count').textContent, tray: document.querySelector('.tray').clientHeight, low: Math.max(...[...document.querySelectorAll('.tray .card')].map(e => e.offsetTop + e.offsetHeight)), step: STEP}));
+</script></body></html>

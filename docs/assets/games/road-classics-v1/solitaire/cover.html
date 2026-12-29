@@ -1,0 +1,6 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><link rel="stylesheet" href="../kit/kit.css"><link rel="stylesheet" href="deck.css">
+<!-- flat faces of the cover cards, without shadow or round corner: textures for cover.py -->
+<style>html,body{width:auto;height:auto;background:none}body{display:flex;flex-direction:row;width:720px;height:378px}.card.big{position:relative;width:240px;height:378px;border-radius:0;box-shadow:none}</style>
+<body><script src="deck.js"></script><script>
+document.body.innerHTML = Deck.defs + ['Jc', 'Qh', 'Ks'].map(c => `<div class="card big">${Deck.face(c)}</div>`).join('');
+</script></body></html>

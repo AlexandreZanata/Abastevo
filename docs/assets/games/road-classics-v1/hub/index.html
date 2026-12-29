@@ -1,0 +1,41 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><link rel="stylesheet" href="../kit/kit.css">
+<style>
+html{background:#000}body{position:fixed;width:413px}.status,.top,.nav,.pill{width:412px}
+.page{flex:1;background:var(--bg);padding:14px 14px 0;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.hero{height:148px;flex:none;border-radius:20px;background:#000;color:#fff;position:relative;overflow:hidden;padding:15px 16px}
+.hero small{font:600 14px Manrope;color:var(--chromeMuted)}
+.hero h2{font:italic 700 31px/36px Letreiro;color:var(--creme)}
+.hero .go{position:absolute;left:16px;bottom:15px;height:50px;padding:0 20px 0 14px;border-radius:14px;background:var(--bg);color:#000;display:flex;align-items:center;gap:6px;font:700 17px Manrope}
+.go svg{width:24px;height:24px}
+.hero .art{position:absolute;right:0;top:0;width:176px;height:148px}
+.h{display:flex;align-items:baseline;justify-content:space-between;flex:none;padding:0 2px}
+.h h3{font:700 21px Manrope;letter-spacing:-.4px}
+.h p{font:400 16px "Source Sans 3";color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;grid-auto-rows:167px}
+.card{border-radius:18px;background:#fff;box-shadow:0 0 0 1.5px var(--line);overflow:hidden;display:flex;flex-direction:column}
+.card .a{flex:1;position:relative;overflow:hidden}
+.card .a svg{position:absolute}
+.card h4{position:absolute;left:12px;bottom:5px;font:italic 700 25px/30px Letreiro;color:var(--creme);text-shadow:0 2px 0 #0007,0 0 10px #0009;letter-spacing:-.3px;z-index:3}
+.card .f{height:44px;flex:none;display:flex;align-items:center;gap:6px;padding:0 10px 0 12px;font:600 14.5px Manrope;color:#000}
+.card .f svg{width:19px;height:19px;flex:none}
+.card .f i{margin-left:auto;width:30px;height:30px;border-radius:50%;background:#000;display:grid;place-items:center}
+.card .f i svg{fill:#fff;width:20px;height:20px}
+.wide{grid-column:1/3;height:138px}
+.dark{color:#7A1A0E!important;text-shadow:0 1px 0 #ffe7a6!important}
+.p{position:absolute;filter:drop-shadow(0 5px 6px #0006)}
+.t{position:absolute;display:grid;place-items:center}.t img{position:absolute;width:100%;height:100%}
+.t b{position:relative;top:-6%;font-family:Letreiro;color:#FFF4DA;text-shadow:0 2px 2px #0006;letter-spacing:-1px}
+.nav{height:78px;flex:none;background:#000;display:flex;justify-content:space-around;align-items:center;padding:0 6px}
+.nav div{width:92px;height:62px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 13.5px Manrope;color:var(--chromeMuted)}
+.nav svg{width:25px;height:25px;fill:currentColor}
+.nav .on{background:var(--bg);color:#000;font-weight:700}
+</style><body><script src="../kit/kit.js"></script><script src="art.js"></script><script>
+const card=(k,title,foot,extra='')=>`<div class="card ${extra}"><div class="a" style="background:${ART[k].bg}">${ART[k].html}<h4 class="${ART[k].dark?'dark':''}">${title}</h4></div><div class="f">${foot}<i>${icon('play')}</i></div></div>`;
+const rec=t=>icon('trophy')+t;
+document.body.innerHTML=statusBar()+topBar('Jogos',['tune'])+
+`<div class="page"><div class="hero"><small>Continue de onde parou</small><h2>2048</h2><div class="go">${icon('play')}Continuar</div><div class="art">${ART.hero}</div></div>
+<div class="h"><h3>Clássicos da estrada</h3><p>Sem internet e sem conta</p></div>
+<div class="grid">${card('g2048','2048','Recorde 27.560')}${card('blocks','Carga Certa','118 fileiras')}${card('solitaire','Paciência','Melhor 4:12')}${card('checkers','Damas','9 vitórias')}
+${card('dominoes','Dominó','6 vitórias','wide')}</div></div>
+<div class="nav"><div>${icon('explore')}Explorar</div><div>${icon('group')}Comunidade</div><div>${icon('map')}Mapa</div><div class="on">${icon('person')}Perfil</div></div>`+pill();
+</script></body></html>

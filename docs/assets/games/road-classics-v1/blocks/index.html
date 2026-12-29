@@ -1,0 +1,108 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><link rel="stylesheet" href="../kit/kit.css">
+<script>
+/*DATA*/
+const POSITION = {
+  // Pieces already placed, in order: kind, quarter turns clockwise, left column. The grid below is what this game leaves.
+  log: "T4 0 0, S4 1 2, Z4 1 0, I3 0 4, L3 3 7, J4 0 4, L4 3 6, I4 1 8, O4 0 6, I4 1 5, L3 1 3, I3 0 6, L4 2 2, O4 0 3, T4 1 0, S4 1 0, J4 1 2, Z4 1 5, Z4 1 4, T4 2 0, S4 1 5, L4 1 7, J4 2 1, L3 2 3, I4 1 8, I3 1 0, O4 0 1, L4 3 6, J4 2 6, I4 1 0, L3 0 1, T4 2 3, S4 1 1, O4 0 0, Z4 1 3, I3 1 5, L3 1 6, T4 2 2, S4 1 7, O4 0 2, I3 1 6, J4 2 6, Z4 1 4, L4 0 6, I4 0 1, L3 1 0, I4 1 5, Z4 0 1, T4 3 3, O4 0 6, L4 2 0, J4 2 6, I3 1 3, S4 0 0, L3 1 0, I3 0 4, S4 1 1, L4 3 2, J4 1 0, O4 0 4, Z4 0 6, I4 1 8, T4 3 1, S4 1 5, I4 1 7, T4 1 0, O4 0 1, L3 2 5, J4 2 6, Z4 0 6, I3 1 4",
+  // i=I3 l=L3 I=I4 O=O4 L=L4 J=J4 T=T4 S=S4 Z=Z4, row 0 on top
+  grid: [
+    '.........',
+    '.........',
+    '.........',
+    '.........',
+    '.........',
+    '.........',
+    '.........',
+    '.........',
+    '.OO......',
+    'TOO...ZZ.',
+    'TTT....ZZ',
+    'TTT...JJJ',
+    'JJT.illIJ',
+    'SS.iiiiZZ'
+  ],
+  falling: {"kind":"L4","rot":2,"col":3,"row":4}, landingRow: 11, next: 'O4',
+  score: 2750, rows: 26
+};
+/*END*/
+</script>
+<style>
+:root{--c:35px}
+/* 412 x 2.625 = 1081.5, so the last pixel column stayed almost black. Chrome rounds boxes to whole CSS pixels before it
+   scales them, so 412.2px is still 412: the table needs 413. The black bars keep 412. Fixed, so that nothing scrolls. */
+body{position:fixed;left:0;top:0;width:413px}
+.status,.top,.score,.acts,.pill{width:412px}
+.score b{font-variant-numeric:proportional-nums}
+.top{gap:8px}
+.pause{height:48px;border-radius:24px;background:var(--control);display:flex;align-items:center;gap:6px;padding:0 16px 0 12px;font:700 15px Manrope;flex:none}
+.pause svg{width:24px;height:24px;fill:#fff}
+.score div{padding-right:8px}
+.score .next{flex:1.32;position:relative}
+.score .next img{position:absolute}
+.table{background:radial-gradient(120% 80% at 30% 0,#2a6ba2 0,#17456F 48%,#0c2b49 100%)}
+.table>*{position:absolute}
+.spr{position:absolute;display:block}
+.body{left:21.5px;top:73px;width:368px;height:509px;border-radius:4px;background:#0a1a2a;box-shadow:5px 10px 20px 2px #000a,2px 4px 5px #0008}
+.wheels,.wheels *{position:absolute}
+.wheels .spr{filter:drop-shadow(2px 4px 4px #0008)}
+.wheels i{top:76px;height:506px;-webkit-mask:linear-gradient(#0000,#000 24px,#000 480px,#0000)}
+.under{border-radius:8px;background:#081726;box-shadow:4px 8px 14px #0009}
+.well{left:48px;top:72px;width:315px;height:490px;overflow:hidden;background:#1c110a}
+.well .in{position:absolute;inset:0;box-shadow:inset 9px 11px 16px -2px #000c,inset -4px 0 10px #0007,inset 0 -3px 8px #0007}
+.sh{position:absolute;width:34px;height:34px;border-radius:4px;background:#000}
+.cell{position:absolute;width:35px;height:35px}
+.tailtxt{left:0;width:411px;top:10px;display:flex;justify-content:center;align-items:center}
+.tailtxt h2{font:italic 700 32px/44px Letreiro;color:var(--creme);letter-spacing:-.4px;margin-right:3px;text-shadow:0 2px 0 #061f36,0 3px 6px #0008}
+.sign{left:205.5px;transform:translateX(-50%);top:594px;height:30px;padding:0 14px 0 10px;border-radius:9px;background:linear-gradient(#fff6df,#ecd9ab);box-shadow:0 0 0 2px #14110f,0 0 0 4px #F4B223,0 4px 6px 4px #0006;display:flex;align-items:center;gap:7px;font:800 17px Manrope;color:#14110F;white-space:nowrap}
+.sign svg{width:22px;height:22px}
+.acts{padding:8px 14px 6px}
+.acts div{height:72px;font-size:16px;gap:2px}
+.acts svg{width:34px;height:34px}
+</style><body><script src="../kit/kit.js"></script><script src="rules.js"></script><script>
+const {shape,at,ROWS,COLS}=Rules, C=35, KEY={i:'I3',l:'L3',I:'I4',O:'O4',L:'L4',J:'J4',T:'T4',S:'S4',Z:'Z4'};
+const px=n=>+n.toFixed(3)+'px';
+const spr=(n,x,y,w,h,st='')=>`<img class="spr" src="sprites/${n}.png" style="left:${px(x)};top:${px(y)};width:${px(w)};height:${px(h)};${st}">`;
+const crate=(k,r,c)=>`<img class="cell" src="sprites/crate_${k}.png" style="left:${c*C}px;top:${r*C}px">`;
+const shade=(cells,dx,dy,blur,o)=>`<div style="position:absolute;inset:0;filter:blur(${blur}px);opacity:${o};transform:translate(${dx}px,${dy}px)">${cells.map(([r,c])=>`<div class="sh" style="left:${c*C}px;top:${r*C}px"></div>`).join('')}</div>`;
+// outline around a group of cells, corners rounded, drawn just inside the cells
+function outline(cells,inset=2,rad=6){
+ const S=new Set(cells.map(String)),has=(r,c)=>S.has(r+','+c),E=new Map();
+ for(const [r,c] of cells){if(!has(r-1,c))E.set(c+','+r,[c+1,r]);if(!has(r,c+1))E.set((c+1)+','+r,[c+1,r+1]);if(!has(r+1,c))E.set((c+1)+','+(r+1),[c,r+1]);if(!has(r,c-1))E.set(c+','+(r+1),[c,r])}
+ const st=[...E.keys()][0],P=[];let k=st;do{P.push(k.split(',').map(Number));k=E.get(k).join(',')}while(k!==st);
+ const V=P.filter((p,i)=>{const a=P[(i+P.length-1)%P.length],b=P[(i+1)%P.length];return (p[0]-a[0])*(b[1]-p[1])!==(p[1]-a[1])*(b[0]-p[0])});
+ const Q=V.map((p,i)=>{const a=V[(i+V.length-1)%V.length],b=V[(i+1)%V.length],d1=[Math.sign(p[0]-a[0]),Math.sign(p[1]-a[1])],d2=[Math.sign(b[0]-p[0]),Math.sign(b[1]-p[1])];
+  // inward normal of a clockwise walk is (-dy, dx)
+  const x=p[0]*C+(-d1[1]-d2[1])*inset,y=p[1]*C+(d1[0]+d2[0])*inset;return {x,y,d1,d2}});
+ return Q.map((q,i)=>`${i?'L':'M'}${q.x-q.d1[0]*rad} ${q.y-q.d1[1]*rad}Q${q.x} ${q.y} ${q.x+q.d2[0]*rad} ${q.y+q.d2[1]*rad}`).join('')+'Z';
+}
+// ---- pieces
+const settled=[];POSITION.grid.forEach((row,r)=>[...row].forEach((ch,c)=>{if(ch!=='.')settled.push([r,c,KEY[ch]])}));
+const f=POSITION.falling,fall=at(f.kind,f.rot,f.row,f.col),land=at(f.kind,f.rot,POSITION.landingRow,f.col);
+// lanes from the falling piece down to its landing place
+const lanes=[...new Set(fall.map(p=>p[1]))].map(c=>{const a=Math.max(...fall.filter(p=>p[1]===c).map(p=>p[0]))+1,b=Math.min(...land.filter(p=>p[1]===c).map(p=>p[0]));return `<div style="position:absolute;left:${c*C}px;top:${a*C}px;width:${C}px;height:${(b-a)*C}px;background:linear-gradient(#ffa63a00,#ffa63a36)"></div>`}).join('');
+const d=outline(land);
+const well=[0,1,2].map(i=>spr('floor',i*105,0,105,490)).join('')+'<div class="in"></div>'+lanes+
+ shade(settled,3,5,4,.75)+settled.map(([r,c,k])=>crate(k,r,c)).join('')+
+ `<svg class="spr" style="left:0;top:0" width="315" height="490"><path d="${d}" fill="#FFA63A" fill-opacity=".32" stroke="#1a0e06" stroke-width="6" stroke-opacity=".75"/><path d="${d}" fill="none" stroke="#FFF1C9" stroke-width="3"/></svg>`+
+ shade(fall,9,15,7,.7)+shade(fall,2,3,2,.5)+fall.map(([r,c])=>crate(f.kind,r,c)).join('');
+const sw=.78*C,X0=48,X1=363,mid=205.5;
+const sides=[0,1,2,3].map(i=>spr('side_l',X0-sw+.5,72+i*122.5,sw,122.5)+spr('side_r',X1-.5,72+i*122.5,sw,122.5)).join('')+[0,1,2,3].map(i=>[X0-sw/2+.5,X1+sw/2-.5].map(x=>spr('strap',x-.42*C,(i?72+i*122.5:75.5)-.15*C,.84*C,.3*C)).join('')).join('');
+const wheels=[116,196].map(y=>spr('tyre',9,y,21.7,77)+spr('tyre',mid*2-9-21.7,y,21.7,77)).join('')+spr('tank',7,352,24.5,112)+spr('tank',mid*2-7-24.5,352,24.5,112)+
+ // the boards stand higher than wheels and tanks: a narrow contact shadow next to them, a little wider away from the light
+ `<i style="left:17.2px;width:4px;background:linear-gradient(270deg,#0006,#0000)"></i><i style="left:${mid*2-21.2}px;width:6px;background:linear-gradient(90deg,#0008,#0000)"></i>`;
+const nx=shape(POSITION.next,0),n=23,nw=(Math.max(...nx.map(p=>p[1]))+1)*n,nh=(Math.max(...nx.map(p=>p[0]))+1)*n;
+const nextPic=nx.map(([r,c])=>`<img src="sprites/crate_${POSITION.next}.png" style="right:${16+(nw-n)-c*n}px;top:${31.5-nh/2+r*n}px;width:${n}px">`).join('');
+const turn='<svg viewBox="0 0 24 24"><path d="M7.4 18.6A7.3 7.3 0 1 1 18.9 15.2" fill="none" stroke="#fff" stroke-width="2.1"/><path d="M22.4 13.6 17.4 19 14.9 12.3Z"/></svg>';
+const speed='<svg viewBox="0 0 24 24"><path d="M3.5 17.5A9.5 9.5 0 1 1 20.5 17.5" fill="none" stroke="#14110F" stroke-width="2.6" stroke-linecap="round"/><path d="M12 15.5 6.6 10.6" stroke="#C7301E" stroke-width="2.8" stroke-linecap="round"/><circle cx="12" cy="15.5" r="2.5" fill="#14110F"/></svg>';
+document.body.innerHTML=statusBar()+
+`<div class="top"><div class="ib">${icon('back')}</div><h1>Carga Certa</h1><div class="pause">${icon('pause')}Pausar</div><div class="ib c">${icon('help')}</div></div>`+
+`<div class="score"><div><span>Pontos</span><b>${POSITION.score.toLocaleString('pt-BR')}</b></div><div><span>Fileiras</span><b>${POSITION.rows}</b></div><div class="next"><span>Próxima</span>${nextPic}</div></div>`+
+`<div class="table"><div class="body"></div><div class="wheels">${wheels}</div>
+ <div class="under" style="left:23px;top:7px;width:365px;height:52px"></div><div style="left:25px;top:56px;width:361px;height:20px;background:linear-gradient(#071320,#1c110a)"></div>${spr('tail',mid-5.28*C,4,10.56*C,1.84*C)}
+ <div class="under" style="left:44px;top:590px;width:323px;height:38px;border-radius:14px"></div>
+ ${sides}<div class="well">${well}</div>${spr('head',mid-5.28*C-1,561,10.56*C+2,.66*C)}
+ ${spr('cab',mid-5.7*C,583,11.4*C,1.5*C)}
+ <div class="tailtxt"><h2>Feche a fileira</h2></div>
+ <div class="sign">${speed}Ritmo calmo</div></div>`+
+`<div class="acts"><div>${icon('back')}Esquerda</div><div>${turn}Girar</div><div>${icon('back','transform:scaleX(-1)')}Direita</div><div>${icon('drop')}Descer</div></div>`+pill();
+</script></body></html>

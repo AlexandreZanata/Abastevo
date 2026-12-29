@@ -1,0 +1,24 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><link rel="stylesheet" href="../kit/kit.css">
+<style>
+html{background:#000}body{position:fixed;width:413px}.status,.top,.score,.acts,.pill{width:412px}.score b{font-variant-numeric:proportional-nums}
+.table{background:radial-gradient(120% 80% at 30% 0,#d2422f 0,#b52a1b 45%,#8d1c10 100%)}
+.name{position:absolute;left:0;right:0;top:51px;display:flex;flex-direction:column;align-items:center}
+.name h2{font:italic 700 46px/50px Letreiro;color:var(--creme);letter-spacing:-.5px;text-shadow:0 2px 0 #5d0d05,0 4px 8px #0005}
+.name p{font:600 17px "Source Sans 3";color:#FFE9C9;margin-top:2px}
+.tray{position:absolute;left:14px;top:169px;width:384px;height:384px;border-radius:26px;background:linear-gradient(160deg,#2c2621,#1b1714);box-shadow:0 0 0 3px #F4B223,0 0 0 5px #6d1308,0 14px 26px #0007,inset 0 3px 10px #000}
+.hole{position:absolute;border-radius:14px;background:#0f0d0b;box-shadow:inset 0 3px 7px #000,0 1px 0 #ffffff14}
+.t{position:absolute;display:grid;place-items:center}
+.t img{position:absolute;inset:0;width:100%;height:100%}
+.t b{position:relative;font-family:Letreiro;font-weight:700;letter-spacing:-1px;top:-3px}
+.t.new::after{content:"";position:absolute;inset:3px;border-radius:17px;box-shadow:0 0 0 3px var(--accent)}
+</style><body><script src="../kit/kit.js"></script><script>
+// 0 = empty. Score of a real game: every tile v made by joining earns v*(log2 v - 1), less 4 for each 4 that was dealt.
+const G=[[2,0,4,2],[4,16,8,32],[8,64,256,128],[16,128,512,1024]];
+const ink={2:'#7A2417',4:'#7A2417',8:'#3A1406',16:'#3A1406',32:'#240B03'},size=v=>v<100?46:v<1000?35:28;
+const board=()=>{let s='';const p=10,c=(384-2*p)/4,m=1.0;for(let r=0;r<4;r++)for(let k=0;k<4;k++){const x=p+k*c,y=p+r*c,v=G[r][k];
+ s+=`<div class="hole" style="left:${x+5}px;top:${y+5}px;width:${c-10}px;height:${c-10}px"></div>`;
+ if(v){const w=(c-6)*1.16,o=(w-c)/2;s+=`<div class="t" style="left:${x-o}px;top:${y-o}px;width:${w}px;height:${w}px"><img src="t${v}.png"><b style="left:${String(v)[0]==='1'?-2.5:-.5}px;font-size:${size(v)}px;color:${ink[v]||'#FFF4DA'};text-shadow:${ink[v]?'0 1px 0 #fff8':'0 2px 2px #0006'}">${v}</b></div>`}}return s};
+document.body.innerHTML=statusBar()+topBar('2048')+score([['Pontos','16.836'],['Recorde','27.560'],['Jogadas','1.003']])+
+`<div class="table"><div class="name"><h2>Junte os iguais</h2><p>Faltam poucas somas para chegar ao 2048</p></div><div class="tray">${board()}</div></div>`+
+acts([['undo','Desfazer'],['bulb','Dica'],['refresh','Novo jogo']])+pill();
+</script></body></html>
