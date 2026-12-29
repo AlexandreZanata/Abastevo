@@ -60,7 +60,7 @@ func runFiscalBilling(t *testing.T, cause string) {
 	pool := x.f.RuntimePool(t, 8)
 	misdirected := cause == "wrong_reference" || cause == "missing_reference"
 	extra := misdirected || cause == "extra_link"
-	cfg := fiscalCheckoutConfig(extra)
+	cfg := fiscalCheckoutConfig(extra || cause == "burst")
 	x.router, _ = checkoutRouter(t, x, pool, cfg)
 	linkPath, linkID := "/test_STARTER", "plink_STARTER"
 	var otherRef string
@@ -217,6 +217,36 @@ func runFiscalBilling(t *testing.T, cause string) {
 		return
 	}
 	view("ACTIVE")
+	if cause == "burst" {
+		// B-BR-FIS-028. Two paid organizations share only the catalog and
+		// serving pool. Neither has a journal entry or metered call yet.
+		other := secondCheckoutCompany(t, x)
+		other.finance = other.as(t, "FINANCE", "ORG")
+		order := map[string]any{"operation_id": onboardingID(t), "schema_version": 1, "plan": "STARTER"}
+		reserved := pendingCheckout(t, other, order, "/test_STARTER_EXTRA")
+		_, secondRef, ok := strings.Cut(reserved, "?client_reference_id=")
+		if !ok || secondRef == ref {
+			t.Fatal("second checkout lacks an independent reference")
+		}
+		// Generate both the event time and the paid term after reservation.
+		now = time.Now().Unix()
+		end = now + 30*86400
+		second := strings.NewReplacer(
+			"cs_test_one", "cs_test_burst", "cus_one", "cus_burst", "sub_one", "sub_burst",
+			"in_one", "in_burst", "inpay_one", "inpay_burst", "pi_one", "pi_burst",
+		)
+		deliver("burst_checkout", "checkout.session.completed", second.Replace(fiscalCompletedSession(cfg.ExtraLinks["STARTER"][0].PaymentLinkID, secondRef)), 200)
+		deliver("burst_sub", "customer.subscription.created", second.Replace(subscription()), 200)
+		deliver("burst_invoice", "invoice.paid", second.Replace(invoice()), 200)
+		deliver("burst_pay", "invoice_payment.paid", second.Replace(payment), 200)
+		status := other.call(t, other.owner, "/fiscal/overview/read", map[string]any{}, 200, "", "")["billing"].(map[string]any)
+		if status["state"] != "ACTIVE" || status["can_write"] != true {
+			t.Fatal("second checkout did not activate independently")
+		}
+		view("ACTIVE")
+		runFiscalBurst(t, x, other, pool)
+		return
+	}
 	if cause == "refund" {
 		checkBilling("ACTIVE")
 	}

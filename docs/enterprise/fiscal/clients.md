@@ -138,6 +138,9 @@ may not reserve anything. Always generate a new request ID for a retry.
 
 ## Acceptance and recovery
 
+For a two-company TLS exercise with real PostGIS accounting, see the
+[concurrent signed workload](signed-load.md). It uses test billing only.
+
 Use the [workspace checks](workspace.md#reproduce-the-beta-checks) with
 a disposable database only. The [HTTP test](../../../backend/internal/modules/organization/adapters/fiscal_machine_integration_test.go)
 uses an independent signer. It exercises all ten operations and checks
