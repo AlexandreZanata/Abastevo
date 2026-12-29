@@ -12247,3 +12247,17 @@ AV-012202	add	landing	renderer	addChatNotice	landing/scripts/build.mjs
 AV-012203	add	landing	renderer	addChatNotice.end	landing/scripts/build.mjs
 AV-012204	add	landing	renderer	addChatNotice.paragraphs	landing/scripts/build.mjs
 AV-012205	add	android	compose	AssistantConnectionsCard	app/src/main/kotlin/com/anpfuel/app/ui/account/AssistantConnectionsCard.kt
+AV-012206	add	developer-web	css	#docs-index nav	developer-web/static/assets/developers.css
+AV-012207	add	developer-web	css	#pg-command	developer-web/static/assets/developers.css
+AV-012208	add	developer-web	css	#pg-controls	developer-web/static/assets/developers.css
+AV-012209	add	developer-web	css	#pg-copy-wrap	developer-web/static/assets/developers.css
+AV-012210	add	developer-web	css	#pg-request	developer-web/static/assets/developers.css
+AV-012211	add	developer-web	css	#pg-result	developer-web/static/assets/developers.css
+AV-012212	add	developer-web	css	#quickstart pre code	developer-web/static/assets/developers.css
+AV-012213	add	developer-web	css	.hero .card-dark h2	developer-web/static/assets/developers.css
+AV-012214	add	developer-web	css	.hero .cta-row + p	developer-web/static/assets/developers.css
+AV-012215	add	developer-web	css	.hero pre code	developer-web/static/assets/developers.css
+AV-012216	add	developer-web	renderer	firstCall	developer-web/scripts/first-call.mjs
+AV-012217	add	developer-web	renderer	execute	developer-web/static/assets/playground.js
+AV-012218	add	developer-web	renderer	get	developer-web/static/assets/playground.js
+AV-012219	add	developer-web	renderer	preview	developer-web/static/assets/playground.js

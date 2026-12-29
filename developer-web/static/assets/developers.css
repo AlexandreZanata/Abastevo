@@ -49,6 +49,7 @@ main > section > :is(.grid, .table-stack, .table-scroll) { margin-top: 1.75rem; 
 .landing-home .hero .kicker { color: var(--ink); }
 .landing-home .hero .lp-title { font-size: clamp(2.25rem, 1.3rem + 3vw, 3.375rem); letter-spacing: -.055em; }
 .hero pre { font-size: .8125rem; }
+.hero .cta-row + p, .hero .card-dark h2 { margin-top: 1.25rem; }
 .landing-home .topnav a[aria-current] { position: relative; }
 .landing-home .topnav a[aria-current]::after { content: ""; position: absolute; inset: auto .5rem 0; height: 2px; background: currentColor; }
 .landing-home .lp-lead { max-width: 36rem; }
@@ -108,7 +109,11 @@ main :is(.price, .lp-title) { overflow-wrap: anywhere; }
 pre, code { font-family: var(--mono); }
 code { padding: .125rem .375rem; border-radius: 6px; background: #0000000f; font-size: .875em; overflow-wrap: anywhere; }
 pre { margin-block: 1rem; padding: 1.25rem; border-radius: 16px; background: #000; color: #f3f3f3; font-size: .875rem; line-height: 1.55; overflow-x: auto; }
-#pg-output { white-space: pre-wrap; }
+#pg-controls { grid-template-columns: minmax(0, 1fr); align-content: start; margin-top: 0; }
+#pg-command { margin-top: 0; }
+#pg-result { max-height: min(60vh, 28rem); }
+#pg-output, #pg-request, #quickstart pre code, .hero pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+#pg-copy-wrap { display: contents; }
 pre code { padding: 0; background: none; color: inherit; font-size: inherit; overflow-wrap: normal; }
 main pre:has(> code:only-child) { tab-size: 2; }
 
@@ -136,6 +141,7 @@ thead th { border-bottom-color: var(--ink); }
 /* Documentation */
 .docs-layout { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); gap: clamp(2rem, 5vw, 4.5rem); padding-block: clamp(2rem, 5vw, 3.5rem); }
 .sidebar { position: sticky; top: 5.5rem; align-self: start; max-height: calc(100vh - 7rem); overflow-y: auto; }
+#docs-index nav { padding: 0 1.25rem 1.25rem; }
 .sidebar h4 { margin: 1.5rem 0 .35rem; font-size: 1rem; }
 .sidebar h4:first-child { margin-top: 0; }
 .sidebar ul:not([class]) { padding: 0; list-style: none; }

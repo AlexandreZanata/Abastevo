@@ -474,6 +474,13 @@
 
   const chosenScopes = () => [...document.querySelectorAll('input[name="scope"]:checked')].map((box) => box.value);
 
+  byId('key-quickstart').addEventListener('click', () => {
+    const station = byId('key-scopes').querySelector('input[value="stations.read"]');
+    for (const box of byId('key-scopes').querySelectorAll('input[name="scope"]')) box.checked = box === station;
+    fieldError('key-scopes', '');
+    (byId('key-label').value ? station : byId('key-label')).focus();
+  });
+
   onSubmit('form-issue-key', {
     rules: {
       'key-label': () => forms.labelError(byId('key-label').value),

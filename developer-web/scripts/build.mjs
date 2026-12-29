@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { collection, requestExample } from './collection.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import vm from 'node:vm';
@@ -10,6 +11,7 @@ import {
 } from './road-costs.mjs';
 import { PORTAL_FILES, portalBar, portalFile, portalNav } from '../../landing/scripts/portal/shell.mjs';
 import { BRAND_FILES, brandFile, fontHints, PORTAL_URL, SITE_ORIGIN, siteFonts, siteHeader, siteStyles } from '../../landing/scripts/site-chrome.mjs';
+import { firstCall } from './first-call.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -155,6 +157,8 @@ const jsonText = execFileSync(
   { encoding: 'utf8' },
 );
 write('openapi.json', jsonText);
+const spec = JSON.parse(jsonText);
+write('abastevo.postman_collection.json', JSON.stringify(collection(spec), null, 2) + '\n');
 
 // SCR-DEV-03. Package the public fields the explorer displays in the same
 // versioned asset as the renderer. SDK downloads keep the entire contract.
@@ -172,7 +176,7 @@ function referenceData(spec) {
       if (!item[method]) continue;
       const { tags, operationId, summary, description, security, parameters, responses } = item[method];
       paths[route][method] = {
-        tags, operationId, summary, description, security,
+        tags, operationId, summary, description, security, exampleUrl: requestExample(spec, route, item[method]),
         parameters: parameters?.map(resolve).map(({ name, in: location, required, description }) =>
           ({ name, in: location, required, description })),
         responses: Object.fromEntries(Object.entries(responses).map(([code, entry]) =>
@@ -184,7 +188,7 @@ function referenceData(spec) {
 }
 
 const renderer = fs.readFileSync(path.join(ROOT, 'static', 'assets', 'reference.js'), 'utf8');
-const payload = JSON.stringify(referenceData(JSON.parse(jsonText)));
+const payload = JSON.stringify(referenceData(spec));
 writeAsset('reference.js', `(${renderer})(JSON.parse(${JSON.stringify(payload)}));\n`);
 
 write(
@@ -198,6 +202,7 @@ write(
 - Interactive Reference: https://developers.abastevo.com.br/developers/reference/
 - OpenAPI 3.1 (YAML): https://developers.abastevo.com.br/developers/openapi.yaml
 - OpenAPI 3.1 (JSON): https://developers.abastevo.com.br/developers/openapi.json
+- Postman 2.1: https://developers.abastevo.com.br/developers/abastevo.postman_collection.json
 - Sandbox Playground: https://developers.abastevo.com.br/developers/playground/
 - Changelog: https://developers.abastevo.com.br/developers/changelog/
 - Terms: https://developers.abastevo.com.br/developers/terms/
@@ -231,34 +236,20 @@ write(
     <section class="hero">
       <div>
         <p class="kicker">Abastevo Developers</p>
-        <h1 class="lp-title">Abastevo API<br />dados de combustíveis prontos para produção</h1>
-        <p class="lp-lead">Integre cadastro nacional de postos, preços oficiais semanais da ANP, busca por proximidade, histórico organizado e benchmarks regionais com uma chave simples e contrato OpenAPI 3.1.</p>
+        <h1 class="lp-title">Dados de postos e preços da ANP para o seu sistema</h1>
+        <p class="lp-lead">Com a Abastevo API, seu servidor consulta postos, compara preços semanais e calcula custos de viagem e frete. Experimente com dados de teste antes de criar uma conta.</p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="/developers/console/">Começar grátis (1.000/mês)</a>
-          <a class="btn" href="/developers/playground/">Testar no Playground</a>
-          <a class="btn" href="/developers/reference/">Explorar OpenAPI 3.1</a>
+          <a class="btn btn-primary" href="/developers/playground/">Testar sem chave</a>
+          <a class="btn" href="/developers/docs/#quickstart">Integrar no servidor</a>
         </div>
+        <p class="field-help">O <a href="#planos">plano Desenvolvedor</a> inclui 1.000 chamadas gratuitas por mês. <a href="/developers/reference/">Ver rotas e OpenAPI</a></p>
       </div>
       <div class="card card-dark">
-        <span class="pill pill-get">GET</span> <code>/v1/data/stations/{id}/prices</code>
-        <pre><code>{
-  "station_id": "00000000-0000-4000-8000-000000000101",
-  "attribution": "Fonte: ANP",
-  "items": [
-    {
-      "fuel_product": "GASOLINE_REGULAR",
-      "unit": "L",
-      "official": {
-        "source": "ANP",
-        "amount_milli_brl": 5899,
-        "currency": "BRL",
-        "survey_week_start": "2026-12-06",
-        "survey_week_end": "2026-12-12"
-      }
-    }
-  ]
-}</code></pre>
-        <p class="muted">Valores inteiros exatos em milli-BRL · Cache com <code>ETag</code>/<code>304</code> grátis.</p>
+        <span class="pill pill-get">GET</span> <code>/v1/data/sandbox/stations</code>
+        <h2>Teste no terminal</h2>
+        <p class="muted">Consulte postos fictícios sem login e sem consumir a cota mensal.</p>
+        <pre tabindex="0"><code>curl -q -sS --max-time 10 'https://api.abastevo.com.br/v1/data/sandbox/stations'</code></pre>
+        <p class="muted">Procure <code>sandbox: true</code> e a lista <code>items</code> no JSON. Com o <code>station_id</code> de um item, consulte os preços de teste no Playground.</p>
       </div>
     </section>
 
@@ -369,65 +360,58 @@ write(
   'docs/index.html',
   layout({
     title: 'Documentação',
-    description: 'Documentação técnica organizada segundo o framework Diátaxis: Tutoriais, Guias Práticos, Referência e Explicações.',
+    description: 'Integre a Abastevo API no servidor com cURL ou Node.js. Consulte escopos, paginação, cache e orientações por código de erro.',
     active: 'docs',
+    scripts: ['examples.js'],
     body: `
     <div class="docs-layout">
       <aside class="sidebar" aria-label="Índice da documentação">
-        <h4>Tutorials</h4>
-        <ul><li><a href="#quickstart">Primeira chamada em 5 min</a></li></ul>
-        <h4>How-to Guides</h4>
-        <ul>
-          <li><a href="#paginacao">Paginação por cursor</a></li>
-          <li><a href="#etag">Cache com ETag / 304 grátis</a></li>
-          <li><a href="#rotacao">Rotação de chave sem downtime</a></li>
-          <li><a href="#delta">Sync incremental no ERP</a></li>
-          <li><a href="#atribuicao">Atribuição obrigatória</a></li>
-          ${docsLinks(DOCS_HOW_TO)}
-        </ul>
-        <h4>Reference</h4>
-        <ul>
-          <li><a href="#erros">Códigos de erro</a></li>
-          <li><a href="#headers">Headers RateLimit e HTTP</a></li>
-          <li><a href="#escopos">Escopos de chave</a></li>
-          ${docsLinks(DOCS_REFERENCE)}
-          <li><a href="/developers/reference/">OpenAPI 3.1 interativo →</a></li>
-        </ul>
-        <h4>Explanation</h4>
-        <ul>
-          <li><a href="#metodologia">Metodologia e corte ≥ 5 postos</a></li>
-          <li><a href="#privacidade">Privacidade em /nearby</a></li>
-          ${docsLinks(DOCS_EXPLANATION)}
-          <li><a href="#versionamento">Versionamento e depreciação</a></li>
-        </ul>
+        <details class="faq-item" id="docs-index">
+          <summary class="faq-summary">Índice</summary>
+          <nav aria-label="Seções da documentação">
+            <h4>Tutorial</h4>
+            <ul><li><a href="#quickstart">Primeira consulta de postos</a></li></ul>
+            <h4>Guias práticos</h4>
+            <ul>
+              <li><a href="#paginacao">Paginação por cursor</a></li>
+              <li><a href="#etag">Cache com ETag / 304 grátis</a></li>
+              <li><a href="#rotacao">Rotação de chave sem downtime</a></li>
+              <li><a href="#delta">Sync incremental no ERP</a></li>
+              <li><a href="#atribuicao">Atribuição obrigatória</a></li>
+              ${docsLinks(DOCS_HOW_TO)}
+            </ul>
+            <h4>Referência</h4>
+            <ul>
+              <li><a href="#erros">Códigos de erro</a></li>
+              <li><a href="#headers">Headers RateLimit e HTTP</a></li>
+              <li><a href="#escopos">Escopos de chave</a></li>
+              ${docsLinks(DOCS_REFERENCE)}
+              <li><a href="/developers/reference/">OpenAPI 3.1 interativo →</a></li>
+            </ul>
+            <h4>Explicações</h4>
+            <ul>
+              <li><a href="#metodologia">Metodologia e corte ≥ 5 postos</a></li>
+              <li><a href="#privacidade">Privacidade em /nearby</a></li>
+              ${docsLinks(DOCS_EXPLANATION)}
+              <li><a href="#versionamento">Versionamento e depreciação</a></li>
+            </ul>
+          </nav>
+        </details>
       </aside>
       <article>
         <h1>Documentação Abastevo API</h1>
-        <p class="muted">Estruturada segundo a convenção <strong>Diátaxis</strong> (Tutorials, How-to Guides, Reference e Explanation).</p>
+        <p class="muted">Da primeira chamada no servidor à sincronização do cadastro. Para ver todos os parâmetros, abra a <a href="/developers/reference/">referência de rotas</a>.</p>
 
-        <section id="quickstart">
-          <h2>Tutorial: primeira chamada em 5 minutos</h2>
-          <ol>
-            <li>Abra o <a href="/developers/console/">Console</a>, crie ou acesse sua conta Abastevo e crie seu workspace gratuito (<code>developer</code>).</li>
-            <li>Emita uma chave com os escopos padrão e salve em <code>ABASTEVO_API_KEY</code> (exibida apenas uma vez).</li>
-            <li>Execute a consulta abaixo:</li>
-          </ol>
-          <pre><code>export ABASTEVO_API_KEY="abv_data_SEU_ID.SEU_SEGREDO"
-curl -sS "https://api.abastevo.com.br/v1/data/stations?state=SP&amp;limit=5" \\
-  -H "Authorization: Bearer $ABASTEVO_API_KEY"</code></pre>
-        </section>
+        ${firstCall(escapeText)}
 
         <section id="paginacao">
-          <h2>How-to: paginação por cursor</h2>
-          <p>Todas as listagens aceitam <code>limit</code> (1..100, padrão 20) e retornam <code>next_cursor</code>. Quando <code>next_cursor</code> vier vazio (<code>""</code>), não há mais páginas. Reutilizar um cursor com filtros diferentes retorna <code>400 api.invalid_parameter</code>.</p>
+          <h2>Paginação por cursor</h2>
+          <p>Em <code>/v1/data/stations</code>, use <code>limit</code> de 1 a 100 (padrão 20). Envie <code>next_cursor</code> como <code>cursor</code> na próxima consulta, com os mesmos filtros e limite. Pare quando vier <code>""</code>. Se trocar os filtros ou se o cursor expirar após 15 minutos, recomece sem cursor.</p>
         </section>
 
         <section id="etag">
-          <h2>How-to: economizar cota com ETag / 304</h2>
-          <p>Salve o header <code>ETag</code> de cada resposta <code>200 OK</code> e envie-o em <code>If-None-Match</code> na consulta seguinte. Se a revisão ANP não mudou, você recebe <code>304 Not Modified</code> com <strong>consumo zero da sua cota mensal</strong>.</p>
-          <pre><code>curl -i "https://api.abastevo.com.br/v1/data/benchmarks/states/SP" \\
-  -H "Authorization: Bearer $ABASTEVO_API_KEY" \\
-  -H 'If-None-Match: W/"hash-da-ultima-resposta"'</code></pre>
+          <h2>Economize cota com ETag</h2>
+          <p>Guarde a resposta <code>200</code> e o <code>ETag</code> de cada consulta de postos. Para atualizar a mesma URL, envie esse valor inteiro em <code>If-None-Match</code>. Com <code>304 Not Modified</code>, reutilize a cópia salva sem tentar ler JSON no corpo. O <code>304</code> não consome a cota mensal e continua sujeito ao limite por minuto.</p>
         </section>
 
         <section id="rotacao">
@@ -450,19 +434,20 @@ curl -sS "https://api.abastevo.com.br/v1/data/stations?state=SP&amp;limit=5" \\
         ${howToSections()}
 
         <section id="erros">
-          <h2>Reference: códigos de erro</h2>
+          <h2>Como resolver erros da API</h2>
+          <p>Veja o status HTTP e <code>error.code</code> no JSON quando disponível. Se precisar de suporte, informe o horário, o código e o <code>X-Request-ID</code>. Remova chaves, cabeçalhos de autorização e parâmetros privados.</p>
           <table>
-            <thead><tr><th>HTTP</th><th>Código</th><th>Significado</th></tr></thead>
+            <thead><tr><th>HTTP</th><th>Código</th><th>Próximo passo</th></tr></thead>
             <tbody>
-              <tr><td>400</td><td><code>api.invalid_parameter</code></td><td>Parâmetro, UUID, data ou cursor inválido.</td></tr>
-              <tr><td>401</td><td><code>api.unauthorized</code></td><td>Chave ausente, malformada, expirada ou revogada.</td></tr>
-              <tr><td>403</td><td><code>api.scope_denied</code></td><td>Chave não possui o escopo necessário.</td></tr>
-              <tr><td>403</td><td><code>api.ip_not_allowed</code></td><td>IP de origem fora da allowlist configurada.</td></tr>
-              <tr><td>404</td><td><code>api.not_found</code></td><td>Posto, cidade, rota ou recurso inexistente.</td></tr>
-              <tr><td>429</td><td><code>api.rate_limited</code></td><td>Limite por minuto excedido. Respeite <code>Retry-After</code>.</td></tr>
-              <tr><td>429</td><td><code>api.quota_exceeded</code></td><td>Cota mensal atingida (hard cap). Respeite <code>Retry-After</code> ou faça upgrade.</td></tr>
-              <tr><td>503</td><td><code>api.source_withdrawn</code></td><td>Revisão de fonte retirada temporariamente.</td></tr>
-              <tr><td>503</td><td><code>api.unavailable</code></td><td>Base temporariamente fora do ar. Tente de novo depois.</td></tr>
+              <tr><td>400</td><td><code>api.invalid_parameter</code></td><td>Confira parâmetros e formatos na <a href="/developers/reference/">referência</a>. Com cursor vencido ou filtros alterados, recomece a paginação.</td></tr>
+              <tr><td>401</td><td><code>api.unauthorized</code></td><td>Confira no servidor se a chave de API está ativa e se há um único cabeçalho <code>Authorization</code> com o prefixo <code>Bearer</code>.</td></tr>
+              <tr><td>403</td><td><code>api.scope_denied</code></td><td>Confira o <a href="#escopos">escopo da rota</a>. Para ampliar permissões, emita uma nova chave. A rotação não amplia o acesso.</td></tr>
+              <tr><td>403</td><td><code>api.ip_not_allowed</code></td><td>Compare o IP de saída do servidor com a lista permitida na chave.</td></tr>
+              <tr><td>404</td><td><code>api.not_found</code></td><td>Confira o identificador no ambiente consultado. Para dados reais use o <code>station_id</code> retornado pela busca autenticada de postos.</td></tr>
+              <tr><td>429</td><td><code>api.rate_limited</code></td><td>Reduza a frequência e aguarde os segundos indicados em <code>Retry-After</code> antes de repetir.</td></tr>
+              <tr><td>429</td><td><code>api.quota_exceeded</code></td><td>O saldo do ciclo é insuficiente para esta operação. Pause as consultas cobradas e confira Consumo no Console. Respeite <code>Retry-After</code>.</td></tr>
+              <tr><td>503</td><td><code>api.source_withdrawn</code></td><td>Interrompa o uso da revisão retirada, inclusive de cópias em cache. Aguarde uma revisão disponível.</td></tr>
+              <tr><td>503</td><td><code>api.unavailable</code></td><td>Serviço indisponível. Limite as tentativas e aumente o intervalo entre elas.</td></tr>
             </tbody>
           </table>
         </section>
@@ -529,8 +514,9 @@ write(
     body: `
     <section>
       <h1>Referência OpenAPI 3.1</h1>
-      <p class="muted">Gerada diretamente de <code>contracts/openapi/commercial-v1.yaml</code> (zero CDN externa). Baixe para Postman, Insomnia ou geração de SDK:</p>
+      <p class="muted">Veja parâmetros e respostas por rota. Use os exemplos com chave apenas no servidor. Troque UUIDs e CNPJs fictícios pelos identificadores de <code>/v1/data/stations</code> nas consultas de postos fora do sandbox. <a href="/developers/docs/#quickstart">Veja a primeira chamada</a>.</p>
       <div class="toolbar">
+        <a class="btn btn-sm" href="/developers/abastevo.postman_collection.json" download>Coleção Postman</a>
         <a class="btn btn-sm" href="/developers/openapi.yaml" download>Baixar openapi.yaml</a>
         <a class="btn btn-sm" href="/developers/openapi.json" download>Baixar openapi.json</a>
         <a class="btn btn-sm" href="/developers/llms.txt">llms.txt</a>
@@ -559,30 +545,51 @@ write(
     title: 'Playground Sandbox',
     description: 'Teste os formatos de resposta da Abastevo API instantaneamente usando dados sintéticos de sandbox.',
     active: 'playground',
-    scripts: ['playground.js'],
+    scripts: ['playground.js', 'examples.js'],
     body: `
     <section>
-      <h1>Playground (Sandbox sintético)</h1>
-      <p class="muted">Experimente os contratos reais sem chave de API. As respostas vêm de <code>/v1/data/sandbox/*</code> e são claramente marcadas como <code>sandbox: true</code>.</p>
-      <div class="card form-grid">
-        <div>
-          <label for="pg-endpoint">Endpoint</label>
-          <select id="pg-endpoint">
-            <option value="stations">GET /v1/data/sandbox/stations</option>
-            <option value="prices">GET /v1/data/sandbox/stations/{id}/prices</option>
-            <option value="benchmark">GET /v1/data/sandbox/benchmarks/states/{uf}</option>
-          </select>
+      <h1>Playground da API</h1>
+      <p class="muted">Teste sem conta e sem chave. O sandbox usa dados fictícios e limita as chamadas por IP, sem consumir cota mensal.</p>
+      <div class="grid grid-2">
+        <div class="card form-grid" id="pg-controls">
+          <div>
+            <label for="pg-endpoint">O que você quer consultar?</label>
+            <select id="pg-endpoint" aria-describedby="pg-hint">
+              <option value="stations">Lista de postos</option>
+              <option value="prices">Preços de um posto</option>
+              <option value="benchmark">Comparativo por estado</option>
+            </select>
+            <p class="field-help" id="pg-hint">Use um station_id da lista para consultar preços de teste.</p>
+          </div>
+          <div id="pg-param-wrap" hidden>
+            <label id="pg-param-label" for="pg-param">Parâmetro</label>
+            <input id="pg-param" type="text" autocomplete="off" spellcheck="false" aria-describedby="pg-error" />
+            <p class="field-error" id="pg-error" role="alert"></p>
+          </div>
+          <div>
+            <pre id="pg-command" tabindex="0" aria-label="Comando cURL"><code id="pg-request">curl -q -sS --max-time 10 'https://api.abastevo.com.br/v1/data/sandbox/stations'</code></pre>
+            <div class="cta-row">
+              <button id="pg-run" type="button" class="btn btn-primary" disabled>Executar chamada</button>
+              <span id="pg-copy-wrap"><button type="button" class="btn" data-copy="pg-request" hidden>Copiar cURL</button></span>
+            </div>
+            <noscript>Ative o JavaScript ou execute o comando acima em um terminal.</noscript>
+          </div>
         </div>
-        <div id="pg-param-wrap" hidden>
-          <label id="pg-param-label" for="pg-param">Parâmetro</label>
-          <input id="pg-param" type="text" />
-        </div>
-        <div>
-          <button id="pg-run" type="button" class="btn btn-primary">Executar chamada</button>
+        <div class="card">
+          <h2>Resposta JSON</h2>
+          <p id="pg-meta" role="status" class="muted">Execute a chamada para ver a resposta do sandbox.</p>
+          <pre id="pg-result" tabindex="0" aria-label="Resposta do sandbox" hidden><code id="pg-output"></code></pre>
+          <div class="notice">
+            <h3>No seu servidor</h3>
+            <p id="pg-scope">Para buscar postos, use uma chave com stations.read.</p>
+            <p>Substitua identificadores de teste pelos da busca autenticada.</p>
+          </div>
+          <div class="cta-row">
+            <a class="btn btn-sm" href="/developers/docs/#quickstart">Integrar no servidor</a>
+            <a class="btn btn-sm" href="/developers/docs/#erros">Resolver erros</a>
+          </div>
         </div>
       </div>
-      <p id="pg-meta" class="muted"></p>
-      <pre><code id="pg-output">Clique em "Executar chamada" para ver a resposta JSON.</code></pre>
     </section>`,
   }),
 );
@@ -842,19 +849,24 @@ write(
 
         <section id="chaves" class="console-page" hidden>
           <h2 tabindex="-1" aria-level="1">Chaves de API</h2>
-          <p class="muted">Cada sistema usa a sua chave. Revogar uma chave vale na hora.</p>
+          <p class="muted">Use uma chave por sistema e selecione apenas os <a href="/developers/docs/#escopos" target="_blank" rel="noopener noreferrer">escopos necessários (nova aba)</a>. A revogação pode levar até 30 segundos para valer em outras instâncias.</p>
           <h3>Chaves do workspace</h3>
           <div class="table-scroll" tabindex="0"><table>
             <thead><tr><th>Label</th><th>Estado</th><th>Escopos</th><th>Expira em</th><th>Ações</th></tr></thead>
             <tbody id="keys-tbody"></tbody>
           </table></div>
           <h3>Emitir nova API Key</h3>
+          <p>Vai fazer a <a href="/developers/docs/#quickstart" target="_blank" rel="noopener noreferrer">primeira consulta de postos (nova aba)</a>? Selecione somente a permissão de busca antes de emitir.</p>
+          <div class="toolbar">
+            <button type="button" id="key-quickstart" class="btn btn-sm" aria-controls="key-scopes">Usar só stations.read</button>
+          </div>
           <div id="issued-key-box" class="notice notice-warn" hidden>
-            <strong>Copie agora (esta chave nunca mais será exibida):</strong>
+            <strong>Guarde a chave de API agora. Ela aparece uma única vez.</strong>
             <div class="toolbar">
               <input id="issued-key-secret" type="text" readonly />
               <button id="btn-copy-secret" type="button" class="btn btn-sm">Copiar</button>
             </div>
+            <p>Use o gerenciador de segredos do servidor. <a href="/developers/docs/#quickstart" target="_blank" rel="noopener noreferrer">Ver exemplos em cURL e Node.js (nova aba)</a>.</p>
           </div>
           <form id="form-issue-key" class="form-grid" novalidate>
             <div>

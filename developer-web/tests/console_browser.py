@@ -192,6 +192,13 @@ def run(browser):
     navigation(page, api)
 
     go(page, 'Chaves de API')
+    # UC-API-01. Choosing the tutorial scope does not issue a key, submit
+    # the form or prevent adding a second permission later.
+    page.locator('#key-quickstart').click(timeout=3000)
+    expect(page.locator('#key-scopes input:checked')).to_have_count(1)
+    expect(page.locator('input[value="stations.read"]')).to_be_checked()
+    assert '/v1/developer/keys/issue' not in api.calls
+    page.locator('input[value="prices.read"]').check()
     page.locator('#key-label').fill('erp-prod')
     for scope in ('history.read', 'regional.read', 'roads.read', 'usage.read'):
         page.locator(f'input[name="scope"][value="{scope}"]').uncheck()

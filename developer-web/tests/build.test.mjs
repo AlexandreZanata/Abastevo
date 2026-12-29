@@ -2,7 +2,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ROAD_ENDPOINTS } from '../scripts/road-costs.mjs';
@@ -147,4 +147,123 @@ test('the interactive reference renders every operation without fetching the ful
   assert.equal(status.textContent, `${index} endpoint(s) exibido(s) · OpenAPI ${spec.openapi} · Versão ${spec.info.version}`);
   assert.match(read('reference/index.html'), /href="\/developers\/openapi\.json" download/);
   assert.equal(read('openapi.yaml'), fs.readFileSync(path.join(ROOT, '..', 'contracts/openapi/commercial-v1.yaml'), 'utf8'));
+});
+
+const readPage = (rel) => fs.readFileSync(path.join(DIST, rel), 'utf8');
+const example = (id) => {
+  const text = readPage('docs/index.html').split(`<code id="${id}">`)[1]?.split('</code>')[0];
+  assert.ok(text, `missing first-call example: ${id}`);
+  return text.replaceAll('&gt;', '>').replaceAll('&lt;', '<').replaceAll('&amp;', '&');
+};
+
+test('UC-API-01 takes a visitor from the anonymous sandbox to a station-only key', () => {
+  for (const page of ['index.html', 'playground/index.html', 'console/index.html']) {
+    assert.ok(readPage(page).includes('href="/developers/docs/#quickstart"'), page);
+  }
+  for (const page of ['docs/index.html', 'reference/index.html']) {
+    assert.ok(readPage(page).includes('href="/developers/abastevo.postman_collection.json" download>Coleção Postman</a>'), page);
+  }
+  const intro = readPage('docs/index.html').split('id="quickstart"')[1].split('</section>')[0];
+  for (const marker of ['stations.read', 'ABASTEVO_API_KEY', '/developers/playground/', '/developers/console/#chaves',
+    'station_id', 'next_cursor', 'Abastevo-Call-Cost', 'Fonte: ANP', '#erros']) {
+    assert.ok(intro.includes(marker), marker);
+  }
+  assert.doesNotMatch(intro, /abv_data_|<input|export ABASTEVO_API_KEY/);
+  const pg = readPage('playground/index.html');
+  assert.ok(pg.includes('id="pg-meta" role="status"'));
+  assert.doesNotMatch(pg, /ABASTEVO_API_KEY|type="password"/);
+});
+
+// Run the exact public examples. Both transports are replaced locally and
+// neither example can read the environment of the person running the tests.
+const stationURL = 'https://api.abastevo.com.br/v1/data/stations?state=SP&limit=5';
+test('the Bash example passes a header to cURL on stdin and stops without a key', () => {
+  const cmd = example('first-curl');
+  const run = (env) => spawnSync('/bin/bash', ['-c', `
+    curl() { printf '%s\\n' "$@"; while read -r line; do printf 'stdin=%s\\n' "$line"; done; }
+    ${cmd}
+  `], { env: { PATH: '', ...env }, encoding: 'utf8' });
+  const missing = run({});
+  assert.notEqual(missing.status, 0);
+  assert.equal(missing.stdout, '');
+  const sent = run({ ABASTEVO_API_KEY: 'offline' });
+  assert.equal(sent.status, 0);
+  const args = sent.stdout.trimEnd().split('\n');
+  assert.equal(args.pop(), 'stdin=Authorization: Bearer offline');
+  assert.ok(args.includes(stationURL) && args.includes('@-'));
+  assert.ok(args.every(arg => !arg.includes('offline')));
+});
+
+test('the Node.js example requests stations once, handles refusal and logs only a count', async () => {
+  const script = new vm.Script(`(async () => { ${example('first-node')} })()`);
+  const calls = [], outputs = [];
+  const run = (env, status) => script.runInNewContext({
+    process: { env }, AbortSignal,
+    fetch: async (url, options) => {
+      calls.push({ url, ...options });
+      return new Response(JSON.stringify({ items: [{}, {}], error: { message: 'private' } }), { status });
+    },
+    console: { log: (...values) => outputs.push(values) },
+  });
+  await assert.rejects(run({}, 200), /ABASTEVO_API_KEY/);
+  assert.equal(calls.length, 0);
+  await assert.rejects(run({ ABASTEVO_API_KEY: 'offline' }, 403), /^Error: HTTP 403$/);
+  assert.equal(outputs.length, 0);
+  await run({ ABASTEVO_API_KEY: 'offline' }, 200);
+  assert.deepEqual(outputs, [[2]]);
+  assert.equal(calls.length, 2);
+  for (const call of calls) {
+    assert.equal(call.url, stationURL);
+    assert.equal(call.headers.Authorization, 'Bearer offline');
+    assert.equal(call.redirect, 'error');
+    assert.ok(call.signal instanceof AbortSignal);
+  }
+});
+
+test('Postman and all five reference languages cover the same 23 requests without embedded keys', () => {
+  const read = file => fs.readFileSync(path.join(DIST, file), 'utf8');
+  const spec = JSON.parse(read('openapi.json'));
+  const download = 'abastevo.postman_collection.json';
+  const collection = JSON.parse(read(download));
+  assert.equal(collection.item[0].name, 'Sandbox');
+  assert.equal(collection.item[0].item.length, 3);
+  assert.ok(read('llms.txt').includes('/developers/' + download));
+  assert.doesNotMatch(read(download), /"event"|"script"|"variable"|abv_data_/);
+  const requests = new Map(collection.item.flatMap(group => group.item.map(entry => [entry.name, entry])));
+  assert.equal(requests.size, 23);
+  const operations = Object.entries(spec.paths);
+  assert.equal(operations.length, requests.size);
+  for (const lang of ['curl', 'ts', 'py', 'go', 'cs']) {
+    const node = tag => ({
+      tag, children: [], value: '', appendChild(el) { this.children.push(el); },
+      setAttribute() {}, addEventListener() {},
+    });
+    const list = node('div');
+    const document = { createElement: node, getElementById: id =>
+      id === 'ref-list' ? list : id === 'ref-lang' ? { ...node('select'), value: lang } : node('div') };
+    vm.runInNewContext(read('assets/reference.js'), { document });
+    for (const [i, [path, { get: op }]] of operations.entries()) {
+      const { request, protocolProfileBehavior } = requests.get(op.operationId);
+      assert.equal(protocolProfileBehavior.followRedirects, false);
+      assert.equal(request.method, 'GET');
+      const url = new URL(request.url);
+      assert.equal(url.origin, 'https://api.abastevo.com.br');
+      const fields = { ...op['x-abastevo-example'] };
+      assert.equal(url.pathname, path.replace(/\{(\w+)\}/g, (_, key) => {
+        const value = fields[key];
+        delete fields[key];
+        return encodeURIComponent(value);
+      }));
+      assert.deepEqual([...url.searchParams].sort(), Object.entries(fields).map(([k,v]) => [k, String(v)]).sort());
+      const code = list.children[i].children.find(n => n.tag === 'pre').children[0].textContent;
+      assert.ok(code.includes(request.url), lang + ' ' + path);
+      const sandbox = path.startsWith('/v1/data/sandbox/');
+      assert.equal(request.auth.type, sandbox ? 'noauth' : 'bearer');
+      assert.equal(code.includes('ABASTEVO_API_KEY'), !sandbox);
+      if (sandbox) assert.doesNotMatch(JSON.stringify(request) + code, /Bearer|Authorization|ABASTEVO_API_KEY/);
+      else assert.equal(request.auth.bearer[0].value, '{{ABASTEVO_API_KEY}}');
+      if (lang === 'ts') new vm.Script('(async () => {' + code + '})()');
+      if (lang === 'curl' && !sandbox) assert.match(code, /\| curl -q .*--header @-/);
+    }
+  }
 });

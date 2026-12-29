@@ -78,12 +78,17 @@ tags:
   description: Frozen synthetic fixtures requiring no API key for quick testing.
 security:
 - bearerApiKey: []
+# x-abastevo-example is one complete first request per operation. Resolve
+# path and query fields by parameter name. The caller supplies credentials
+# separately and replaces synthetic station IDs and CNPJs with results from
+# /v1/data/stations outside the sandbox. Cursors come from the previous page.
 paths:
   /v1/data/datasets:
     get:
       tags:
       - Metadata
       operationId: listCommercialDatasets
+      x-abastevo-example: {}
       summary: List admitted commercial datasets
       description: Returns available datasets, current rights review status and source attribution rules. Requires `stations.read`,
         `prices.read`, `history.read` or `regional.read`.
@@ -134,6 +139,7 @@ paths:
       tags:
       - Metadata
       operationId: listSurveyRevisions
+      x-abastevo-example: {limit: 10}
       summary: List published official ANP survey revisions
       description: Returns current published weekly ANP revisions with exact survey windows, publication timestamps, source
         URLs and SHA-256 checksums.
@@ -191,23 +197,27 @@ paths:
       tags:
       - Stations
       operationId: searchCommercialStations
+      x-abastevo-example: {state: "SP", municipality_code: "3550308", q: "Posto", limit: 10}
       summary: Search stations
       description: Filtered station search paginated with an opaque cursor bound to the active filter set. A suspended or
         revoked station is not in the list, and its own routes keep answering. Requires `stations.read`.
       parameters:
       - name: state
+        example: "SP"
         in: query
         description: Two-letter Brazilian state code (UF), e.g. `SP`.
         schema:
           type: string
           pattern: ^[A-Z]{2}$
       - name: municipality_code
+        example: "3550308"
         in: query
         description: IBGE municipality code (7 digits).
         schema:
           type: string
           pattern: ^[0-9]{7}$
       - name: q
+        example: "Posto"
         in: query
         description: Case-insensitive name search (2 to 100 characters).
         schema:
@@ -276,6 +286,7 @@ paths:
       tags:
       - Stations
       operationId: findNearbyCommercialStations
+      x-abastevo-example: {lat: -23.56, lon: -46.65, radius_m: 3000, limit: 10}
       summary: Find stations near a coordinate
       description: 'PostGIS distance search around `(lat, lon)` within `radius_m` (100 to 15,000 m).
 
@@ -286,6 +297,7 @@ paths:
         '
       parameters:
       - name: lat
+        example: -23.56
         in: query
         required: true
         schema:
@@ -294,6 +306,7 @@ paths:
           maximum: 90
         description: Search center latitude in decimal degrees (WGS 84, -90 to 90).
       - name: lon
+        example: -46.65
         in: query
         required: true
         schema:
@@ -302,6 +315,7 @@ paths:
           maximum: 180
         description: Search center longitude in decimal degrees (WGS 84, -180 to 180).
       - name: radius_m
+        example: 3000
         in: query
         schema:
           type: integer
@@ -367,6 +381,7 @@ paths:
       tags:
       - Stations
       operationId: listStationChanges
+      x-abastevo-example: {state: "SP", limit: 10}
       summary: Incremental station catalog changes
       description: 'Delta sync feed ordered by `(created_at, station_id)` for ERPs, fleets and
 
@@ -388,6 +403,7 @@ paths:
           type: string
           format: date-time
       - name: state
+        example: "SP"
         in: query
         description: Optional two-letter Brazilian state code (UF).
         schema:
@@ -457,10 +473,12 @@ paths:
       tags:
       - Stations
       operationId: getCommercialStationByCNPJ
+      x-abastevo-example: {cnpj: "00000000000191"}
       summary: Look up a station by CNPJ
       description: Accepts a 14-digit normalized CNPJ (punctuation optional). Requires `stations.read`.
       parameters:
       - name: cnpj
+        example: "00000000000191"
         in: path
         required: true
         schema:
@@ -528,6 +546,7 @@ paths:
       tags:
       - Stations
       operationId: getCommercialStation
+      x-abastevo-example: {station_id: "00000000-0000-4000-8000-000000000101"}
       summary: Get station details
       description: Returns canonical station metadata, active CNPJ and coordinate provenance. Requires `stations.read`.
       parameters:
@@ -593,6 +612,7 @@ paths:
       tags:
       - Prices
       operationId: getCommercialStationPrices
+      x-abastevo-example: {station_id: "00000000-0000-4000-8000-000000000101", fuel_product: "GASOLINE_REGULAR"}
       summary: Get latest official ANP prices for a station
       description: Returns the official ANP prices of the newest survey week that has the station, among the last 12 survey weeks,
         in exact integer milli-BRL. A fuel that ANP did not collect in that week is absent, also when the fuel is asked for. Without
@@ -662,6 +682,7 @@ paths:
       tags:
       - Prices
       operationId: getCommercialStationPriceHistory
+      x-abastevo-example: {station_id: "00000000-0000-4000-8000-000000000101", fuel_product: "GASOLINE_REGULAR", limit: 10}
       summary: Get organized historical official prices for a station
       description: 'Revision-aware official price series ordered newest first. Readable depth
 
@@ -755,6 +776,7 @@ paths:
       tags:
       - Benchmarks
       operationId: getStateBenchmark
+      x-abastevo-example: {uf: "SP", fuel_product: "GASOLINE_REGULAR"}
       summary: State fuel price benchmark
       description: 'Abastevo-derived summary over the latest (or requested) published ANP
 
@@ -831,6 +853,7 @@ paths:
       tags:
       - Benchmarks
       operationId: getMunicipalityBenchmark
+      x-abastevo-example: {ibge_code: "3550308", fuel_product: "GASOLINE_REGULAR"}
       summary: Municipality fuel price benchmark
       description: 'Abastevo-derived summary over the latest (or requested) published ANP
 
@@ -843,6 +866,7 @@ paths:
         '
       parameters:
       - name: ibge_code
+        example: "3550308"
         in: path
         required: true
         schema:
@@ -913,17 +937,20 @@ paths:
       tags:
       - Benchmarks
       operationId: getCommercialPriceRanking
+      x-abastevo-example: {fuel_product: "GASOLINE_REGULAR", state: "SP", limit: 10}
       summary: Lowest official prices ranking by geography and fuel
       description: Ranks stations or municipalities in the latest published ANP survey revision, without the suspended and
         revoked stations. Requires `prices.read` or `regional.read`.
       parameters:
       - name: fuel_product
+        example: "GASOLINE_REGULAR"
         in: query
         required: true
         schema:
           $ref: '#/components/schemas/FuelProduct'
         description: Fuel product to rank across stations in the selected geography.
       - name: state
+        example: "SP"
         in: query
         schema:
           type: string
@@ -990,16 +1017,19 @@ paths:
       tags:
       - Road costs
       operationId: listCommercialTolls
+      x-abastevo-example: {state: "PR", road: "BR-277", limit: 10}
       summary: List tolls with prices by vehicle base
       description: >-
         Toll plazas and free-flow gantries with position, operator, price for car, motorcycle and commercial axle, and the
         source and status of each price. Unknown prices are `null`, never zero. Requires `roads.read`. Costs 1 call.
       parameters:
       - name: state
+        example: "PR"
         in: query
         schema: {type: string, pattern: '^[A-Z]{2}$'}
         description: Two-letter state code (UF).
       - name: road
+        example: "BR-277"
         in: query
         schema: {type: string, pattern: '^[A-Z]{2,4}-[0-9]{3,4}$'}
         description: Road code, for example `BR-116`.
@@ -1080,11 +1110,13 @@ paths:
       tags:
       - Road costs
       operationId: getCommercialToll
+      x-abastevo-example: {toll_id: "osm-1797706004"}
       summary: One toll by identifier
       description: >-
         Requires `roads.read`. Costs 1 call.
       parameters:
       - name: toll_id
+        example: "osm-1797706004"
         in: path
         required: true
         schema: {type: string, pattern: '^[a-z0-9-]{1,80}$'}
@@ -1156,6 +1188,13 @@ paths:
       tags:
       - Road costs
       operationId: calculateCommercialTripCost
+      x-abastevo-example:
+        from: "4106902"
+        to: "3550308"
+        vehicle: "CAR"
+        round_trip: false
+        km_l_tenths: 120
+        price_milli: 6090
       summary: Toll and energy cost of a trip
       description: >-
         Fastest road between two municipality seats, every toll on it for the vehicle class, and the energy cost when
@@ -1163,16 +1202,19 @@ paths:
         Costs 5 calls.
       parameters:
       - name: from
+        example: "4106902"
         in: query
         required: true
         schema: {type: string, pattern: '^[0-9]{7}$'}
         description: Seven-digit IBGE code of the origin municipality.
       - name: to
+        example: "3550308"
         in: query
         required: true
         schema: {type: string, pattern: '^[0-9]{7}$'}
         description: Seven-digit IBGE code of the destination municipality.
       - name: vehicle
+        example: "CAR"
         in: query
         required: true
         schema: {type: string, enum: [MOTORCYCLE, CAR, CAR_TRAILER_3_AXLES, CAR_TRAILER_4_AXLES, COMMERCIAL_2, COMMERCIAL_3, COMMERCIAL_4, COMMERCIAL_5, COMMERCIAL_6, COMMERCIAL_7, COMMERCIAL_8, COMMERCIAL_9]}
@@ -1182,6 +1224,7 @@ paths:
         schema: {type: boolean, default: false}
         description: Prefer roads without tolls whenever one exists.
       - name: round_trip
+        example: false
         in: query
         schema: {type: boolean, default: false}
         description: Add the way back.
@@ -1190,10 +1233,12 @@ paths:
         schema: {type: boolean, default: false}
         description: Use weekend prices where they are published.
       - name: km_l_tenths
+        example: 120
         in: query
         schema: {type: integer, minimum: 1, maximum: 1000}
         description: Consumption in tenths of km/l (`120` is 12.0 km/l). Requires `price_milli`.
       - name: price_milli
+        example: 6090
         in: query
         schema: {type: integer, minimum: 1, maximum: 100000}
         description: Fuel price in milli-BRL per litre. Requires `km_l_tenths`.
@@ -1261,6 +1306,7 @@ paths:
       tags:
       - Road costs
       operationId: calculateCommercialFreight
+      x-abastevo-example: {distance_km: 408, axles: 5, cargo: "GENERAL"}
       summary: Minimum freight floor with tolls
       description: >-
         ANTT minimum freight floor for a route or a typed distance, with tolls added on top and shown apart, and the diesel
@@ -1279,6 +1325,7 @@ paths:
         schema: {type: boolean, default: false}
         description: Prefer roads without tolls.
       - name: distance_km
+        example: 408
         in: query
         schema: {type: integer, minimum: 1, maximum: 12000}
         description: Typed distance, when there is no route.
@@ -1287,11 +1334,13 @@ paths:
         schema: {type: integer, minimum: 0, maximum: 10000000}
         description: Known toll in centavos for a typed distance.
       - name: axles
+        example: 5
         in: query
         required: true
         schema: {type: integer, minimum: 2, maximum: 9}
         description: Loaded axles of the vehicle.
       - name: cargo
+        example: "GENERAL"
         in: query
         required: true
         schema:
@@ -1381,6 +1430,7 @@ paths:
       tags:
       - Road costs
       operationId: getCommercialFreightFloor
+      x-abastevo-example: {}
       summary: Freight floor coefficients in force
       description: >-
         The four coefficient tables of the ANTT act in force. Requires `roads.read`. Costs 1 call.
@@ -1440,12 +1490,14 @@ paths:
       tags:
       - Road costs
       operationId: listCommercialVehicleConsumption
+      x-abastevo-example: {brand: "Fiat", limit: 10}
       summary: Official fuel economy by vehicle version
       description: >-
         Inmetro PBE Veicular values. Consumption is in tenths of km/l and energy in hundredths of MJ/km. Requires
         `roads.read`. Costs 1 call.
       parameters:
       - name: brand
+        example: "Fiat"
         in: query
         schema: {type: string, maxLength: 100}
         description: Exact brand, ignoring case and accents.
@@ -1520,6 +1572,7 @@ paths:
       tags:
       - Road costs
       operationId: listCommercialEnergyTariffs
+      x-abastevo-example: {}
       summary: Residential energy tariffs by distributor
       description: >-
         ANEEL B1 residential tariff (TUSD plus TE) before taxes, with the flag surcharge of the month. Requires `roads.read`.
@@ -1571,6 +1624,7 @@ paths:
       tags:
       - Account
       operationId: getCommercialUsage
+      x-abastevo-example: {}
       summary: Inspect current plan quota and usage
       description: Returns current workspace plan, monthly quota usage, rate limits and recent daily breakdown. Never consumes
         monthly quota. Requires `usage.read`.
@@ -1619,6 +1673,7 @@ paths:
       tags:
       - Sandbox
       operationId: listSandboxStations
+      x-abastevo-example: {}
       summary: List synthetic demo stations (no API key required)
       description: 'Frozen synthetic dataset for the developer playground. Clearly marked `sandbox: true` and strictly IP
         rate-limited.'
@@ -1663,6 +1718,7 @@ paths:
       tags:
       - Sandbox
       operationId: getSandboxStationPrices
+      x-abastevo-example: {station_id: "00000000-0000-4000-8000-000000000101"}
       summary: Get synthetic demo prices (no API key required)
       security: []
       parameters:
@@ -1708,6 +1764,7 @@ paths:
       tags:
       - Sandbox
       operationId: getSandboxStateBenchmark
+      x-abastevo-example: {uf: "SP"}
       summary: Get synthetic state benchmark (no API key required)
       security: []
       parameters:
@@ -1758,6 +1815,7 @@ components:
       description: Scoped Abastevo Data API key sent only in the `Authorization` header.
   parameters:
     StationID:
+      example: "00000000-0000-4000-8000-000000000101"
       name: station_id
       in: path
       required: true
@@ -1766,6 +1824,7 @@ components:
         type: string
         format: uuid
     Limit:
+      example: 10
       name: limit
       in: query
       description: Maximum items per page (1 to 100, default 20).
@@ -1789,6 +1848,7 @@ components:
       schema:
         type: string
     FuelProductQuery:
+      example: "GASOLINE_REGULAR"
       name: fuel_product
       in: query
       description: Optional fuel product filter (e.g. `GASOLINE_REGULAR`).
@@ -1802,6 +1862,7 @@ components:
         type: string
         format: uuid
     StatePathUF:
+      example: "SP"
       name: uf
       in: path
       required: true
