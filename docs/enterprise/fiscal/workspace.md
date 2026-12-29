@@ -107,6 +107,7 @@ The count of open drafts is a current view of records opened in the month.
 | Where is authority checked at commit? | [Fiscal authority](../../../backend/internal/modules/organization/adapters/fiscal_authority.go), [transaction adapter](../../../backend/internal/modules/fiscalissuance/adapters/workspace.go), [period gate](../../../backend/internal/modules/review/adapters/periods.go) |
 | How can an operator resume a restricted Sorriso DPS? | [Reservation and recovery](dps-recovery.md), [operator tests](../../../backend/internal/modules/organization/adapters/fiscal_dps_integration_test.go) |
 | How does a model 55 attempt survive a lost reply? | [Numbering and recovery](nfe-recovery.md), [restore test](../../../backend/internal/modules/organization/adapters/fiscal_nfe_restore_integration_test.go) |
+| How does an operator close, reopen or correct a stuck attempt? | [Journal outcomes](journal-outcomes.md), [outcome tests](../../../backend/internal/modules/organization/adapters/fiscal_journal_outcomes_integration_test.go) |
 | How can finance review a whole statement? | [Batch contract](cash.md#reviewed-statement-batches), [transaction rules](../../../backend/internal/modules/fiscalissuance/domain/cash/statement.go), [failure and concurrency tests](../../../backend/internal/modules/organization/adapters/fiscal_statement_integration_test.go) |
 | How did a SKU reach its current value? | [Stock card](stock-card.md), [movement checks](../../../backend/internal/modules/fiscalissuance/domain/ledger/card.go), [indexed page](../../../backend/db/queries/fiscal/stock.sql) |
 | What has the company collected or paid? | [Cash rules](cash.md), [payment decisions](../../../backend/internal/modules/fiscalissuance/domain/cash/cash.go), [account and event queries](../../../backend/db/queries/fiscal/cash.sql) |
@@ -257,8 +258,9 @@ back to the customer into the UNDATED filter. See the
   [612](../../../backend/db/migrations/000612_fiscal_nfe_recovery.sql),
   [613](../../../backend/db/migrations/000613_fiscal_journal_permits.sql),
   [614](../../../backend/db/migrations/000614_fiscal_cash_movements.sql),
-  [615](../../../backend/db/migrations/000615_fiscal_stock_lookup.sql) and
-  [616](../../../backend/db/migrations/000616_fiscal_expense_category.sql)
+  [615](../../../backend/db/migrations/000615_fiscal_stock_lookup.sql),
+  [616](../../../backend/db/migrations/000616_fiscal_expense_category.sql) and
+  [625](../../../backend/db/migrations/000625_fiscal_journal_outcomes.sql)
   require regenerated least-privilege grants. The three DPS and four NF-e tables are
   reserved for a dedicated operator. The web login has no grants on them
   or on the [local permit table](restore-fence.md). Migration 614 adds an

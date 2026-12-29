@@ -65,6 +65,10 @@ public lookup, autonomous AI submission or universal fallback is included.
 - **BR-FIS-011 — Separation.** Issuance, inbound consultation, accounting, payment, physical stock, review, entitlement and community trust are independent facts. A fiscal event cannot silently duplicate or reverse an expense.
 - **BR-FIS-012 — Containment.** Keep issuing off for every unapproved combination. A pause must preserve authorized recovery, statutory deadlines and archive access under an independent mandate.
 
+The private journals add B-BR-FIS-120 to 127 and BUC-FIS-120 to 126 for
+abandoned, rejected, reopened and succeeded attempts. See
+[journal outcomes](../fiscal/journal-outcomes.md).
+
 ## 5. Use cases
 
 | Case | Preconditions and main path | Alternative and observable result |

@@ -85,14 +85,17 @@ acceptance from a schema match.
   [Evidence binding](../../../backend/internal/modules/fiscalissuance/adapters/nfse/evidence_binding.go)
   checks the link to the exact declaration. Signature, chain, schema and
   authority validation remain the exchange's responsibility. Preserve only
-  verified invoice bytes or allowed rejection codes and processing time.
+  verified invoice bytes, codes in the official shape and processing time.
   Quarantine REVIEW for authorized investigation. Never issue a second
-  operation to work around a lost reply.
+  operation to work around a lost reply. [Journal outcomes](journal-outcomes.md)
+  has the only ways out: abandon an unsent attempt, look up a reviewed one
+  again, or correct a proven rejection with one linked successor.
 
 ## Storage and recovery
 
 Apply [migration 610](../../../backend/db/migrations/000610_fiscal_dps_recovery.sql)
-and [the local permit migration](restore-fence.md) before regenerating
+[the local permit migration](restore-fence.md) and
+[migration 625](journal-outcomes.md#storage) before regenerating
 runtime grants. Keep the web role outside all three
 `org_fiscal_dps_` relations. In the lab a dedicated primary login has the baseline
 grants plus SELECT and INSERT on series, jobs and steps. Use forced RLS,
