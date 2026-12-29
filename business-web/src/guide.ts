@@ -109,12 +109,20 @@ function showLesson(row:Lesson) {
   document.title=row.title+' · Abastevo Empresas';
   title.focus({preventScroll:true});
 }
+// The page has the breadcrumb of the site. An open lesson adds one level.
+const crumb=document.querySelector('.site-crumb')!, here=crumb.querySelector('strong')!;
+const levels=[...crumb.childNodes].slice(0,-1), guide=document.createElement('a');
+guide.href='#inicio';guide.textContent='Como usar';
+// The skip link also writes to the address. It names no lesson.
+const skipped = () => location.hash==='#conteudo';
 function route() {
   if(viewer.open)viewer.close();
-  const key=location.hash.slice(1);
+  const key=skipped()?'':location.hash.slice(1);
   const row=catalog.find(item=>item.key===key);
   index.hidden=!!row;article.hidden=!row;
   article.replaceChildren();
+  here.textContent=row?.title ?? 'Como usar';
+  crumb.replaceChildren(...levels,...(row?[guide,' / ']:[]),here);
   if(row) showLesson(row);
   else {
     list(!key||key==='inicio'?'':'Tutorial não encontrado. Escolha uma tarefa abaixo.');
@@ -151,5 +159,5 @@ byId('guide-clear').onclick=()=>{query.value=platform.value='';list();query.focu
 byId('picture-close').onclick=()=>viewer.close();
 viewer.onclose=()=>frame.replaceChildren();
 query.oninput=platform.onchange=()=>list();
-window.addEventListener('hashchange',()=>{if(catalog.length)route();});
+window.addEventListener('hashchange',()=>{if(catalog.length&&!skipped())route();});
 void load();

@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import BrowserType, expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
@@ -56,6 +56,17 @@ class Studio(Company):
         elif path.endswith("/kpis/overview"):
             data["overview"] = dict(dimension="ORG", include_pending=False, values=[])
         return route.fulfill(headers={"Cache-Control": "no-store"}, json=data)
+
+
+def speak_portuguese():
+    """Date and file fields follow the language of the browser, not of the page.
+
+    The areas start their own browsers, so this sets it for all of them. It
+    needs the full Chromium: the headless shell writes these fields in English.
+    """
+    os.environ.update(LANG="pt_BR.UTF-8", LANGUAGE="pt_BR:pt", LC_ALL="pt_BR.UTF-8")
+    launch = BrowserType.launch
+    BrowserType.launch = lambda self, **options: launch(self, **{"channel": "chromium", "args": ["--lang=pt-BR"], **options})
 
 
 def photograph(page, name, selector, folder):
@@ -194,7 +205,7 @@ def main():
     parser.add_argument("--reports", type=Path)
     parser.add_argument("areas", nargs="*", help="panels, onboarding, company, operations, dispatch, finance, accounts, maps, trackers, reports")
     args = parser.parse_args()
-    os.environ.update(LANG="pt_BR.UTF-8", LANGUAGE="pt_BR:pt", LC_ALL="pt_BR.UTF-8")
+    speak_portuguese()
     args.out.mkdir(parents=True, exist_ok=True)
     manifest = {}
     def capture(page, name, selector):

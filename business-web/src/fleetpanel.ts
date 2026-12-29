@@ -3,7 +3,7 @@ import {EmployeeAccessApi, type Employee, type Page} from './employees.js';
 import {reviewBox} from './dispatchreview.js';
 import {driverWindow, tankPlan, FleetApi, FleetCommands, STATES, KINDS, PERIODS, ROLES, thousandths, nextStep, meterOf,
   type Asset, type Assignment, type Unit, type Action, type Meter} from './fleet.js';
-import {AVAILABILITY, PRODUCTS, dateTime, instant, product, quantity} from './format.js';
+import {AVAILABILITY, PRODUCTS, counted, dateTime, instant, product, quantity} from './format.js';
 import {mountHeldReadings} from './heldpanel.js';
 import {mountMeterPanel} from './meterpanel.js';
 import {baseValue} from './meters.js';
@@ -167,8 +167,8 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     capacity.clear();
     if (!capacity.box.open || capacity.box.hidden) return;
     const plan = tankPlan(assets, fuel.value);
-    capacity.status.textContent = (plan.items.length ? amounts(plan.totals) + ' · ' + plan.items.length + ' cadastros compatíveis.' :
-      'Nenhum tanque compatível nas páginas consultadas.') + (plan.unknown ? ' Sem tanque informado em ' + plan.unknown + ' cadastros.' : '') +
+    capacity.status.textContent = (plan.items.length ? amounts(plan.totals) + ' · ' + counted(plan.items.length,'cadastro compatível','cadastros compatíveis') + '.' :
+      'Nenhum tanque compatível nas páginas consultadas.') + (plan.unknown ? ' Sem tanque informado em ' + counted(plan.unknown,'cadastro','cadastros') + '.' : '') +
       (cursor ? ' Há mais páginas.' : '');
     for (const {asset,volumes} of plan.items) {
       const row = capacity.row(assetName(asset), amounts(volumes));
@@ -232,7 +232,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
         ' · Sem confirmação em ' + results.filter(v=>!v.window).length;
       for (const {asset,window} of results) {
         const row = coverage.row(assetName(asset), !window ? 'Consulta incompleta. Confira o cadastro.' :
-          !window.gaps.length ? 'Todo o período com vínculo · ' + window.coveredBy + ' vínculos' :
+          !window.gaps.length ? 'Todo o período com vínculo · ' + counted(window.coveredBy,'vínculo','vínculos') :
           'Sem vínculo de ' + window.gaps.map(g=>dateTime(g.start)+' até '+dateTime(g.end)).join(' · '));
         coverage.action(row,'Ver condutores',() => void open(asset.id),assetName(asset));
       }

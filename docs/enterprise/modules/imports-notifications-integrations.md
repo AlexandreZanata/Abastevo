@@ -123,7 +123,10 @@ in the transaction that creates or updates the tracker and its binding.
 Register one tracker per active vehicle with the provider's non-secret,
 case-sensitive equipment code. A provider and equipment code pair can only
 appear once within a company. The expected interval, from 3 to 3,600 seconds,
-is the monitoring threshold. It does not send commands to the hardware.
+is the monitoring threshold. It does not send commands to the hardware. The
+panel calls a signal late after two intervals plus ten seconds. It asks for a
+clock check only when the reception is more than 30 seconds ahead of the
+computer.
 Credential files and signing secrets remain outside the company panel.
 
 Without a ready review, the tracker remains pending with no connection.

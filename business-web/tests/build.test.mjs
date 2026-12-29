@@ -7,6 +7,7 @@ import path from 'node:path';
 import {build,root} from '../scripts/build.mjs';
 import {checkDist,caddyfile} from '../scripts/check.mjs';
 import {companyShell} from '../scripts/portal.mjs';
+import {crumbErrors} from '../../landing/scripts/site-contract.mjs';
 const images = Object.keys(JSON.parse(fs.readFileSync(path.join(root,'guide/captures/index.json'),'utf8'))).length;
 const files = 161 + images;
 test('build is deterministic, self-contained under /empresas, content-hashed and rejects artifact drift',()=>{
@@ -59,6 +60,16 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
   assert.equal(checkDist(outDir),files);
   assert.throws(()=>build({outDir:root}),/Unsafe output/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});
+test('the public pages use the breadcrumb of the site',()=>{
+ for(const [name,here]of [['ajuda.html','Como usar'],['verificar.html','Verificar relatório']]){
+  const page=fs.readFileSync(path.join(root,'static',name),'utf8');
+  const crumb=/<nav class="site-crumb" aria-label="Caminho da página">([\s\S]*?)<\/nav>/.exec(page)?.[1]??'';
+  assert.deepEqual(crumbErrors(page),[],name);
+  assert.match(crumb,/^\s*<a href="\/">Início<\/a> \/ <a href="\/empresas\/">Abastevo Empresas<\/a> \/ /,name);
+  assert.equal(/<strong aria-current="page"[^>]*>([^<]+)<\/strong>$/.exec(crumb)?.[1],here,name);
+  assert.doesNotMatch(page+fs.readFileSync(path.join(root,'static/assets/reference.css'),'utf8'),/route-trail/,name);
+ }
 });
 test('the first module names every other one, so none waits for the file that imports it',()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-graph-'));

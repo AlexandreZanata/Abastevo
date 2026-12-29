@@ -1,7 +1,7 @@
 import { mapTools } from './maptools.js';
 import { type Authority } from './model.js';
 import { OperationsController, type OperationsSource, type ReplayData, type OperationsState } from './operations.js';
-import { dateTime, degreesToE7, distance, duration, moment, speed } from './format.js';
+import { count, dateTime, degreesToE7, distance, duration, moment, speed } from './format.js';
 
 const ALERTS: Record<string, string> = { STALE_TRACKER: 'Posição sem atualização', LONG_STOP: 'Parada prolongada', GEOFENCE: 'Cerca geográfica' };
 const DIARY: Record<string, string> = { TRIP_STARTED: 'Viagem iniciada', TRIP_PAUSE: 'Viagem pausada', TRIP_RESUME: 'Viagem retomada', TRIP_CANCEL: 'Viagem cancelada',
@@ -16,6 +16,10 @@ export function trackSummary(replay: ReplayData): string {
   const travelled = 'Distância pelas posições: ' + (replay.distanceM === null ? 'não calculada' : distance(replay.distanceM));
   if (replay.rawExpired && replay.simplifiedLines.length) return 'Pontos brutos expirados; exibindo geometria simplificada e resumo. ' + travelled + '.';
   if (!replay.points.length && !replay.simplifiedLines.length) return 'Nenhuma posição disponível para esta viagem; exibindo somente o diário.';
+  if (replay.omittedCount) {
+    return `Viagem longa: ${count(replay.points.length)} de ${count(replay.points.length + replay.omittedCount)} posições exibidas. ` +
+      `Um pico curto de velocidade ou uma passagem rápida pode não aparecer. ${travelled}.`;
+  }
   return `${replay.points.length} ponto(s) carregado(s) · ${travelled}`;
 }
 const FENCE_EVENTS: Record<string, string> = { ENTER: 'entrada', EXIT: 'saída', DWELL: 'permanência' };
@@ -36,6 +40,9 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
   const controller = new OperationsController(source, render, sessionLost);
   const tools = mapTools(doc, browser, controller);
   const txt = (tag: 'li' | 'p' | 'button', value: string): HTMLElement => { const n = doc.createElement(tag); n.textContent = value; return n; };
+
+  // The status is read aloud when it is written, so the same text is not written again by a poll.
+  function say(text: string) { if (el('ops-status').textContent !== text) el('ops-status').textContent = text; }
 
   function stopPolling(): void { browser.clearInterval(pollTimer); pollTimer = 0; }
   function visible() { return !doc.hidden && el('ops-panel').getClientRects().length > 0; }
@@ -65,7 +72,7 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
       return;
     }
     root.setAttribute('aria-busy', String(state.phase === 'loading'));
-    el('ops-status').textContent = state.message;
+    say(state.message);
     el('ops-toggle-view').textContent = state.viewMode === 'MAP' ? 'Ver como lista' : 'Ver no mapa';
     el<HTMLButtonElement>('ops-load').disabled = state.phase === 'loading';
 
@@ -150,9 +157,10 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
   el('ops-load').addEventListener('click', () => { void controller.refresh(false); });
   el('ops-toggle-view').addEventListener('click', () => { controller.toggleViewMode(); });
   el('ops-replay-cursor').addEventListener('input', () => { controller.setReplayCursor(Number(el<HTMLInputElement>('ops-replay-cursor').value) || 0); });
+  // The same fence sent again keeps its id: a lost answer never creates it twice.
+  let sent: { owner: Authority; content: string; id: string } | null = null;
   el('ops-geofence-form').addEventListener('submit', ev => {
     ev.preventDefault();
-    const id = browser.crypto.randomUUID();
     const lat = degreesToE7(el<HTMLInputElement>('ops-fence-lat').value), lon = degreesToE7(el<HTMLInputElement>('ops-fence-lon').value);
     const poly=el<HTMLSelectElement>('ops-fence-kind').value==='POLYGON', points=tools.polygon();
     if (poly && !points) return;
@@ -161,13 +169,19 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
     if (!events || !owner || controller.state.phase === 'loading') return;
     const editing = tools.editing();
     if (editing && !controller.state.geofences.some(g => g.id === editing.id && g.revision === editing.revision)) {
-      el('ops-status').textContent = 'A cerca mudou. Abra a versão atual antes de editar.'; return;
+      say(controller.state.confirmed ? 'A cerca mudou. Abra a versão atual antes de editar.' :
+        'Não foi possível conferir a cerca agora. O que você digitou foi mantido. Tente salvar de novo em instantes.');
+      return;
     }
     const name=el<HTMLInputElement>('ops-fence-name').value.trim();
-    const save=poly ? controller.savePolygon(id,name,points!,...events,editing) :
-      controller.saveCircle(id,name,lat,lon,Number(el<HTMLInputElement>('ops-fence-radius').value),...events,editing);
+    const radius=Number(el<HTMLInputElement>('ops-fence-radius').value);
+    const content=JSON.stringify([editing?.id,editing?.revision,name,poly ? points : [lat,lon,radius],events]);
+    if (sent?.owner !== owner || sent.content !== content) sent = { owner, content, id: browser.crypto.randomUUID() };
+    const save=poly ? controller.savePolygon(sent.id,name,points!,...events,editing) :
+      controller.saveCircle(sent.id,name,lat,lon,radius,...events,editing);
     void save.then(() => {
-      if (controller.state.authority === owner && controller.state.phase === 'ready') tools.reset();
+      if (controller.state.authority !== owner || controller.state.phase !== 'ready') return;
+      sent = null; tools.reset();
     });
   });
   return {

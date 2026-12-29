@@ -2,7 +2,8 @@ import { type CompanyTransport } from './api.js';
 import { DECLARED, type Entity, HOLDER, Legal, PLACE, type Place } from './legal.js';
 import { controls } from './privatepanel.js';
 
-const document14 = (v: string) => v.length === 14 ? v.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5') : v;
+// A masked CPF has 14 characters too and stays as the server sent it.
+export const document14 = (v: string) => v.replace(/^([0-9A-Z]{2})([0-9A-Z]{3})([0-9A-Z]{3})([0-9A-Z]{4})([0-9]{2})$/, '$1.$2.$3/$4-$5');
 
 export function mountLegal(doc: Document, browser: Window, api: CompanyTransport, lost: (message: string) => void) {
   const { make, form, area, button, input, select, panel, title, heading, retry, update } = controls(doc, 'legal');

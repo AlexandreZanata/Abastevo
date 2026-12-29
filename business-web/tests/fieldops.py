@@ -27,6 +27,9 @@ class Dispatch(Board):
         self.route_only = False
         self.fail_read = False
         self.mission_saves = 0
+        self.fixes = None
+        self.busy = 0
+        self.lose_answer = False
         self.fences[0].update(center_lat_e7=-235620000, center_lon_e7=-466547000, radius_m=200, name="Pátio Bela Vista")
 
     def route(self, route):
@@ -38,6 +41,9 @@ class Dispatch(Board):
         if path.endswith("/tracking/live/list"):
             if self.refuse:
                 return route.fulfill(status=403, json={"error":{"code":"FORBIDDEN"}})
+            if self.busy:
+                self.busy -= 1
+                return route.fulfill(status=503, json={"error":{"code":"INTERNAL"}})
             assert not self.route_only
             places = [(-235620000,-466547000),(-235662000,-466591000),(-235639000,-466572000),(-235625000,-466550000)]
             items = [dict(trip_id=uid(100+i), asset_id=uid(200+i), session_id=uid(300+i), revision=i+1,
@@ -46,8 +52,14 @@ class Dispatch(Board):
                           source="PHONE" if i%2==0 else "VEHICLE_GPS", lat_e7=lat, lon_e7=lon,
                           speed_cm_s=[0,2500,2700,0][i], freshness="STALE" if i==2 else "CURRENT",
                           collected_at=self.at,last_communication_at=self.at,received_at=self.at)
-                     for i,(lat,lon) in enumerate(places) if i+1>route.request.post_data_json["since_revision"]]
-            return reply(dict(items=items,max_revision=4,alerts=[]))
+                     for i,(lat,lon) in enumerate(places)]
+            if self.fixes is not None:
+                # Frota 01 drives inside the yard and sends a new position for every read.
+                self.fixes += 1
+                items[0].update(revision=4+self.fixes, lat_e7=-235620000+self.fixes*100,
+                                collected_at=f"2026-11-20T13:10:{3+self.fixes:02}Z")
+            items = [row for row in items if row["revision"]>route.request.post_data_json["since_revision"]]
+            return reply(dict(items=items,max_revision=4+(self.fixes or 0),alerts=[]))
         if path.endswith("/track/replay"):
             points=[dict(lat_e7=-235620000-min(i,2)*9000,lon_e7=-466547000-min(i,2)*8000,accuracy_m=8,
                          speed_cm_s=3000 if i==1 else 0,coarse=False,received_at=self.at,
@@ -58,7 +70,11 @@ class Dispatch(Board):
             body=route.request.post_data_json
             assert body["kind"]=="POLYGON" and len(body["vertices"])==3 and "radius_m" not in body
             if path.endswith("/create"):
-                self.fences.append(dict(body,revision=1,id=uid(601),recipients=[uid(712)]))
+                if self.fences[-1].get("operation_id") != body["operation_id"]:
+                    self.fences.append(dict(body,revision=1,id=uid(601),recipients=[uid(712)]))
+                if self.lose_answer:
+                    self.lose_answer = False
+                    return route.abort()
             else:
                 assert body["revision"]==1 and body["recipients"]==[uid(712)]
                 self.fences[-1].update(body)
@@ -137,6 +153,20 @@ def verify(screenshots=None, intercept=None, capture=None):
         expect(q("#ops-desk .ops-result")).to_contain_text("2 dentro · 1 fora · 1 sem confirmação")
         if capture:
             capture(page, "yard", "#ops-analysis")
+        else:
+            # A new position moves the list. It announces nothing and leaves the open selector alone.
+            page.evaluate("""()=>{
+              window.rewrites = [];
+              for (const [name,node] of [['status','.ops-result'],['selector','#ops-area'],['list','.ops-matches']])
+                new MutationObserver(()=>rewrites.push(name))
+                  .observe(document.querySelector('#ops-desk '+node),{childList:true,subtree:true,characterData:true});
+            }""")
+            api.fixes = 0
+            for n in range(1,4):
+                page.clock.run_for(3100)
+                expect(q("#ops-desk .ops-matches")).to_contain_text(f"10:10:{3+n:02}")
+            assert set(page.evaluate("rewrites"))=={"list"}, page.evaluate("rewrites")
+            api.fixes = None
         q("#ops-analysis").select_option("speed")
         q("#ops-speed-reference").fill("80")
         expect(q("#ops-desk .ops-result")).to_contain_text("1 acima")
@@ -229,10 +259,54 @@ def verify(screenshots=None, intercept=None, capture=None):
         expect(q("#ops-route-owner")).to_have_value(uid(100))
         expect(q("#ops-route-revision")).to_have_value("")
         expect(q("#ops-route-origin")).to_have_value("")
+        # The answer to a new fence is lost: what was typed stays and a second press creates no second one.
+        q("#ops-geofences details summary").click()
+        q("#ops-fence-kind").select_option("POLYGON")
+        q("#ops-fence-name").fill("Pátio repetido")
+        for i,value in enumerate(["-23.561","-46.655","-23.562","-46.652","-23.565","-46.654"]):
+            if i % 2 == 0:
+                q("#ops-vertex-add").click()
+            q("#ops-geofence-form .ops-sequence input").nth(i).fill(value)
+        api.lose_answer, fences = True, len(api.fences)
+        q("#ops-geofence-form button[type=submit]").click()
+        expect(q("#ops-status")).to_contain_text("Não foi possível")
+        expect(q("#ops-fence-name")).to_have_value("Pátio repetido")
+        q("#ops-geofence-form button[type=submit]").click()
+        expect(q("#ops-geofence-list")).to_contain_text("Pátio repetido")
+        expect(q("#ops-fence-name")).to_have_value("")
+        assert len(api.fences) == fences + 1
+        # One read without an answer takes the positions away and keeps what the manager typed.
+        q("#ops-geofences details summary").click()
+        q("#ops-fence-kind").select_option("POLYGON")
+        q("#ops-vertex-add").click()
+        q("#ops-stop-add").click()
+        rows = q("#ops-geofence-form .ops-sequence li, #ops-route-form .ops-sequence li")
+        typed = [(q("#ops-fence-name"),"Pátio novo"), (q("#ops-geofence-form .ops-sequence input").first,"-23.561"),
+                 (q("#ops-route-origin"),"Base"), (q("#ops-route-dest"),"Entrega"),
+                 (q("#ops-route-form .ops-sequence input").first,"Coleta"), (q("#ops-search"),"Frota")]
+        for field,value in typed:
+            field.fill(value)
+        def kept():
+            for field,value in typed:
+                expect(field).to_have_value(value)
+        expect(q(".ops-fleet li")).to_have_count(4)
+        api.busy = 1
+        page.clock.run_for(3100)
+        expect(q("#ops-status")).to_contain_text("Não foi possível")
+        expect(q(".ops-fleet li")).to_have_count(0)
+        expect(q("#ops-geofence-list")).not_to_contain_text("Pátio")
+        kept()
+        page.clock.run_for(3100)
+        expect(q(".ops-fleet li")).to_have_count(4)
+        kept()
+        # A refusal clears everything.
         api.refuse=True
         q("#ops-load").click()
         expect(q("#ops-desk")).to_be_hidden()
         expect(q("#ops-route-owner")).to_have_value("")
+        for field in ("#ops-fence-name","#ops-route-origin","#ops-route-dest","#ops-search"):
+            expect(q(field)).to_have_value("")
+        expect(rows).to_have_count(0)
         expect(q("#ops-geofence-list")).not_to_contain_text("Pátio")
         assert page.evaluate("localStorage.length+sessionStorage.length")==0
         # A planner may use the map without reading fleet positions.

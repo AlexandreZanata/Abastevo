@@ -1,7 +1,7 @@
 import { type Authority, may, partial } from './model.js';
 import { reviewBox, intervalLabel } from './dispatchreview.js';
 import { missionChip } from './overview.js';
-import { AVAILABILITY, dateTime } from './format.js';
+import { AVAILABILITY, counted, dateTime } from './format.js';
 import { type BoardState, type Mission, type MissionSource, type MissionState, type LoadKind, MissionBoardController, MAX_COMPARED, missionCollisions, sharedDepartures, repeatDraft, visibleMissions, bookedWindow, missionStateLabel } from './missions.js';
 
 // EMP-TRIP-022 DOM for the mission board (SCR-TRIP-03) and the vehicle agenda
@@ -62,7 +62,7 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
     const more = state.cursor ? ' Há mais missões disponíveis.' : '';
     if (collisions.show(enabled) && collisions.box.open) {
       const conflicts = missionCollisions(state.missions).filter(item => !resource.value || resource.value === item.reason);
-      collisions.status.textContent = conflicts.length + ' conflitos de horário nas páginas consultadas.' + more;
+      collisions.status.textContent = counted(conflicts.length, 'conflito', 'conflitos') + ' de horário nas páginas consultadas.' + more;
       for (const {first, second, reason, duration} of conflicts) {
         const title = reason === 'person' ? 'Mesma pessoa' : assetLabel(second.assetId);
         const row = collisions.row(title + ' · ' + intervalLabel(duration) + ' em comum',
@@ -73,14 +73,14 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
     }
     if (departures.show(enabled) && departures.box.open) {
       const groups = sharedDepartures(state.missions, Number(margin.value));
-      departures.status.textContent = groups.length + ' grupos para conferir.' + more;
+      departures.status.textContent = counted(groups.length, 'grupo', 'grupos') + ' para conferir.' + more;
       for (const {items, passengers} of groups) {
         const plan = items[0].plan!;
-        const load = passengers ? passengers + ' passageiros previstos' : plan.load === 'CARGO' ? 'Com carga' : 'Sem carga informada';
+        const load = passengers ? counted(passengers, 'passageiro previsto', 'passageiros previstos') : plan.load === 'CARGO' ? 'Com carga' : 'Sem carga informada';
         const row = departures.row(plan.destinationText || 'Mesma unidade de destino', items.length + ' saídas · ' + load);
         for (const m of items) {
           departures.child(row, 'p', when(m.startsAt) + ' · ' + assetLabel(m.assetId) +
-            (m.plan?.load === 'PASSENGERS' ? ' · ' + m.plan.passengers + ' passageiros' : ''));
+            (m.plan?.load === 'PASSENGERS' ? ' · ' + counted(m.plan.passengers, 'passageiro', 'passageiros') : ''));
           departures.action(row, 'Conferir ' + m.title, () => inspect(m.id), when(m.startsAt));
         }
       }

@@ -36,6 +36,17 @@ test('every panel has steps, outcomes, recovery and a real annotated capture, wi
   assert.doesNotMatch(JSON.stringify(catalog),/\.kt\b|\/home\/|data:|https?:|[?]key=/);
 });
 
+test('lessons about location say at the start that the free pilot does not have it',()=>{
+  const lessons = JSON.parse(fs.readFileSync(path.join(root,'guide/lessons.json'),'utf8'));
+  const step = (key,at) => lessons.find(l=>l.key===key).steps[at].recovery;
+  // The panel closes these functions to a PILOT company.
+  for (const [key,at] of [['ops',0],['route',0],['gps',0],['trackers',0],['connections',2],['people',3]]) {
+    assert.match(step(key,at),/indisponível no piloto\./,key);
+  }
+  // The server does not let a pilot read or change the rule, so no lesson may ask it to keep one.
+  assert.doesNotMatch(JSON.stringify(lessons.find(l=>l.key==='gps').steps),/durante o piloto/);
+});
+
 test('every Android company Compose source has a reviewed lesson reference',()=>{
   const dir = 'app/src/main/kotlin/com/anpfuel/app/ui/enterprise';
   const lessons = JSON.parse(fs.readFileSync(path.join(root, 'guide/mobile.json'), 'utf8'));
