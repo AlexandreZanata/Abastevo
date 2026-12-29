@@ -18,7 +18,6 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/roles"
 	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/dpsvault"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfe"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfe/testdata/verifygoods"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/dispatch"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/goods"
@@ -33,7 +32,13 @@ import (
 // B-BR-FIS-039, B-BR-FIS-041 and B-BR-FIS-042. Explicit opt-in with two isolated local PostGIS
 // containers. The destination must be disposable and empty. Use a new
 // operator, session and connection pool, retaining only the synthetic key.
-func TestFiscalNFeJournalRestore(t *testing.T) {
+func TestFiscalNFeJournalRestore(t *testing.T) { fiscalNFeJournalRestore(t, "55") }
+
+// The same scenario must hold for a consumer invoice (B-BR-FIS-210).
+func TestFiscalNFCeJournalRestore(t *testing.T) { fiscalNFeJournalRestore(t, "65") }
+
+func fiscalNFeJournalRestore(t *testing.T, model string) {
+	t.Helper()
 	if os.Getenv("NFE_XSD_ZIP") == "" || os.Getenv("NFE_JAVA_VERIFY") != "1" {
 		t.Fatal("explicit NFE_XSD_ZIP and NFE_JAVA_VERIFY=1 required")
 	}
@@ -64,7 +69,7 @@ func TestFiscalNFeJournalRestore(t *testing.T) {
 	t.Cleanup(admin.Close)
 	nfeClone := checkNFeRestoreTarget(t, ctx, x.f.Admin, admin, sourceID, targetID)
 
-	in := goodsRequest(t, x, "55")
+	in := goodsRequest(t, x, model)
 	goodsDeclaration(t, x, 0, "94033000", "Mesa & suporte")
 	w, observer, p, key := nfeWorkers(t, x)
 	c := nfeUnsignedApproval(t, x, in, 42)
@@ -82,7 +87,7 @@ func TestFiscalNFeJournalRestore(t *testing.T) {
 		if e != nil {
 			t.Fatal("synthetic signing failed")
 		}
-		ref, e := nfe.VerifyCompact55(s, signed, leaf)
+		ref, e := nfeTestVerify(s, signed, leaf)
 		if e != nil {
 			t.Fatal("invalid synthetic signature")
 		}
@@ -197,14 +202,14 @@ func TestFiscalNFeJournalRestore(t *testing.T) {
 	}
 	journalRevoke(t, admin, login, "NFE")
 	nfeRestoreClosed(t, ctx, restored, p)
-	signed, err := vault.Open(org, id, "SIGNED", signedBox)
+	signed, err := vault.ForModel(model).Open(org, id, "SIGNED", signedBox)
 	if err != nil || !bytes.Equal(signed, c.signed) {
 		t.Fatal("original changed during recovery")
 	}
-	if d, e := nfe.VerifyCompact55(sale, signed, leaf); e != nil || d != c.ref {
+	if d, e := nfeTestVerify(sale, signed, leaf); e != nil || d != c.ref {
 		t.Fatal("restored signature mismatch")
 	}
-	receipt, err := vault.Open(org, id, "MATCHED", matchedBox)
+	receipt, err := vault.ForModel(model).Open(org, id, "MATCHED", matchedBox)
 	soap := nfeTestSOAP(c.key, c.ref, true)
 	const header = 1 + 32 + 4
 	if err != nil || len(receipt) <= header+len(soap) || receipt[0] != 1 || !bytes.Equal(receipt[1:33], pin[:]) ||

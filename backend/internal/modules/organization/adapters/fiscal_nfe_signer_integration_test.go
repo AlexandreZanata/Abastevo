@@ -58,7 +58,7 @@ func nfeTestLeafDER() []byte {
 // Rebuild only goodsAt's two synthetic date/code combinations. An arbitrary
 // document, even with the right access key, cannot become a signing target.
 func nfeTestPreview(key string) []byte {
-	if len(key) != 44 || key[6:20] != previewProvider && key[6:20] != previewBranch {
+	if len(key) != 44 || key[20:22] != "55" && key[20:22] != "65" || key[6:20] != previewProvider && key[6:20] != previewBranch {
 		return nil
 	}
 	series, err := strconv.Atoi(key[22:25])
@@ -71,13 +71,16 @@ func nfeTestPreview(key string) []byte {
 	}
 	zone := time.FixedZone("MT", -4*3600)
 	s := goods.Snapshot{
-		Scenario: goods.Scenario, Model: "55", Series: series, Number: number, NumericCode: key[35:43],
+		Scenario: goods.Scenario, Model: key[20:22], Series: series, Number: number, NumericCode: key[35:43],
 		IssuerName: "Synthetic preview company", IssuerCNPJ: key[6:20], IssuerIE: "000000001",
 		IssuerAddress: goods.Address{PostalCode: "78890000", Street: "Rua sintética", Number: "1", District: "Centro"},
 		BuyerCNPJ:     previewBuyer,
 		BuyerAddress:  goods.Address{PostalCode: "78890000", Street: "Rua do comprador", Number: "2", District: "Centro"},
 		SKU:           "MESA-01", Unit: "M", QuantityMilli: 1250, AmountCentavos: 2561,
 		Profile: product.Profile{Description: "Mesa & suporte", NCM: "94033000", Origin: "0", GTIN: "SEM GTIN"},
+	}
+	if s.Model == "65" { // The consumer is the document alone.
+		s.BuyerAddress = goods.Address{}
 	}
 	switch s.NumericCode {
 	case "48261537":
@@ -90,15 +93,22 @@ func nfeTestPreview(key string) []byte {
 	if key != s.AccessKey() {
 		return nil
 	}
-	preview, err := nfe.PrepareGoods(s)
+	preview, err := nfeTestPrepare(s)
 	if err != nil {
 		return nil
 	}
 	return preview
 }
 
+func nfeTestPrepare(s goods.Snapshot) ([]byte, error) {
+	if s.Model == "65" {
+		return nfe.PrepareGoodsWithQR(s)
+	}
+	return nfe.PrepareGoods(s)
+}
+
 func nfeTestSign(ctx context.Context, s goods.Snapshot, unsigned []byte) ([]byte, error) {
-	preview, err := nfe.PrepareGoods(s)
+	preview, err := nfeTestPrepare(s)
 	if err != nil || ctx.Err() != nil || !bytes.Equal(unsigned, preview) {
 		return nil, nfe.ErrInvalid
 	}
@@ -120,10 +130,11 @@ func nfeTestProof(unsigned []byte, key string) ([]byte, string) {
 	id := "NFe" + key
 	body, ok := strings.CutSuffix(string(unsigned), "</NFe>")
 	rest, match := strings.CutPrefix(body, `<NFe xmlns="`+nfeTestNS+`"><infNFe versao="4.00" Id="`+id+`">`)
-	if !ok || !match {
+	rest, _, closed := strings.Cut(rest, "</infNFe>") // The supplement of 65 is not signed.
+	if !ok || !match || !closed {
 		return nil, ""
 	}
-	target := `<infNFe xmlns="` + nfeTestNS + `" Id="` + id + `" versao="4.00">` + strings.NewReplacer("&#34;", "\"", "&#39;", "'").Replace(rest)
+	target := `<infNFe xmlns="` + nfeTestNS + `" Id="` + id + `" versao="4.00">` + strings.NewReplacer("&#34;", "\"", "&#39;", "'").Replace(rest) + "</infNFe>"
 	digest := sha1.Sum([]byte(target))
 	ref := base64.StdEncoding.EncodeToString(digest[:])
 	info := `<CanonicalizationMethod Algorithm="` + canon + `"></CanonicalizationMethod><SignatureMethod Algorithm="` + ds + `rsa-sha1"></SignatureMethod>` +

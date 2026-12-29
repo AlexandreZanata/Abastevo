@@ -237,3 +237,38 @@ func TestConcurrentGoodsVaultAndRedaction(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// B-BR-FIS-211. The key ring is shared, the authenticated context is not.
+// The default context stays the published one of model 55.
+func TestGoodsVaultSeparatesModels(t *testing.T) {
+	v := goodsVault(t, 1, map[uint32][]byte{1: key(9)})
+	raw := []byte("synthetic artifact")
+	for _, model := range []string{"", "57", "NFSE", "65\x00"} {
+		if v.ForModel(model) != nil {
+			t.Fatal("unknown model received a vault")
+		}
+	}
+	if (*dpsvault.GoodsVault)(nil).ForModel("65") != nil {
+		t.Fatal("missing ring received a context")
+	}
+	for _, kind := range []string{"UNSIGNED", "SIGNED", "MATCHED", "REJECTED", "OBSERVED"} {
+		invoice, err := v.Seal(org, op, kind, raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		retail, err := v.ForModel("65").Seal(org, op, kind, raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out, err := v.ForModel("55").Open(org, op, kind, invoice); err != nil || !bytes.Equal(out, raw) {
+			t.Fatal("published 55 context changed", err)
+		}
+		if out, err := v.ForModel("65").Open(org, op, kind, retail); err != nil || !bytes.Equal(out, raw) {
+			t.Fatal("65 context", err)
+		}
+		out, err := v.ForModel("65").Open(org, op, kind, invoice)
+		rejected(t, out, err)
+		out, err = v.Open(org, op, kind, retail)
+		rejected(t, out, err)
+	}
+}

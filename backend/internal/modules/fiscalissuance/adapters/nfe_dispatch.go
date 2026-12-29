@@ -24,7 +24,7 @@ func (w NFeWorker) authorize(ctx context.Context, tx pgx.Tx, p app.Principal, j 
 	if p.Actor.AccountID != j.row.ActorID || p.Member != j.row.MemberID {
 		return app.ErrLegalDenied
 	}
-	src, err := w.current(ctx, tx, p, a, in)
+	src, err := w.current(ctx, tx, p, a, in, j.source.Consumer)
 	if err != nil {
 		return err
 	}
@@ -182,7 +182,7 @@ func (w NFeWorker) finish(ctx context.Context, tx pgx.Tx, p app.Principal, j *nf
 		if stage == dispatch.Signed {
 			kind = "SIGNED"
 		}
-		box, err = w.Vault.Seal(org, op, kind, raw)
+		box, err = w.Vault.ForModel(j.row.Model).Seal(org, op, kind, raw)
 		if err != nil {
 			return app.ErrUnavailable
 		}

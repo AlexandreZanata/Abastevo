@@ -72,6 +72,9 @@ The private journals add B-BR-FIS-120 to 127 and BUC-FIS-120 to 126 for
 abandoned, rejected, reopened and succeeded attempts. See
 [journal outcomes](../fiscal/journal-outcomes.md).
 
+B-BR-FIS-210 to 214 and BUC-FIS-210 number synthetic consumer invoices in the
+same private journal. See the [NFC-e 65 journal](../fiscal/nfce-journal.md).
+
 The rehearsal rules with dates or limits live beside their feature. Read
 [B-BR-FIS-100 and 101](../fiscal/goods-preview.md) for the goods scenario
 periods and the consumer on model 65, [B-BR-FIS-102 and 103](../fiscal/nfe-integration.md)

@@ -17,9 +17,10 @@ import (
 const openLimit = 100
 
 // JournalAttempt is one attempt without a terminal stage (B-BR-FIS-126).
-// Lot is zero for a DPS.
+// Lot is zero and Model is empty for a DPS.
 type JournalAttempt struct {
 	OperationID, DraftID string
+	Model                string
 	Attempt, Series      int
 	Number, Lot          int64
 	Stage                dispatch.State
@@ -31,6 +32,7 @@ type JournalAttempt struct {
 // UnusedNumbers holds at most the first 500. The gap is Reserved - Used.
 type JournalSeries struct {
 	EstablishmentID                           string
+	Model                                     string // Empty for a DPS.
 	Series                                    int
 	First, Last, Reserved, Used, Open, Unused int64
 	UnusedNumbers                             []int64
@@ -94,7 +96,7 @@ func (w NFeWorker) Open(ctx context.Context, p app.Principal) (out []JournalAtte
 		}
 		more = len(rows) > openLimit
 		for _, r := range rows[:min(len(rows), openLimit)] {
-			out = append(out, JournalAttempt{OperationID: r.OperationID, DraftID: r.DraftID, Attempt: int(r.Attempt), Series: int(r.Series),
+			out = append(out, JournalAttempt{OperationID: r.OperationID, DraftID: r.DraftID, Model: r.Model, Attempt: int(r.Attempt), Series: int(r.Series),
 				Number: r.NfeNo, Lot: r.LotNo, Stage: dispatch.State(r.Stage), Revision: int(r.Revision), Checks: int(r.Checks), Since: r.RecordedAt.Time})
 		}
 		return nil
@@ -139,6 +141,7 @@ func (w NFeWorker) Numbers(ctx context.Context, p app.Principal) (out []JournalS
 			if e != nil {
 				return e
 			}
+			s.Model = r.Model
 			out = append(out, s)
 		}
 		return err
@@ -209,7 +212,7 @@ func (w NFeWorker) Replies(ctx context.Context, p app.Principal, op string) (out
 		}
 		for _, r := range rows {
 			stage, lookup := dispatch.State(r.Stage), r.Checks > 0
-			raw, err := w.Vault.Open(org, op, nfeEvidenceKind(stage), r.EvidenceBox)
+			raw, err := w.Vault.ForModel(j.row.Model).Open(org, op, nfeEvidenceKind(stage), r.EvidenceBox)
 			// Judge the reply on the route of its own step, not the latest one.
 			j.row.Checks = r.Checks
 			if err != nil || !validNFeEvidence(ctx, j, stage, raw) {

@@ -80,9 +80,9 @@ func (q *Queries) BeginFiscalNFe(ctx context.Context, arg BeginFiscalNFeParams) 
 }
 
 const claimFiscalNFeIssuer = `-- name: ClaimFiscalNFeIssuer :exec
-INSERT INTO org_fiscal_nfe_issuers (org_id,issuer_key,establishment_id,first_lot)
+INSERT INTO org_fiscal_nfe_issuers (org_id,issuer_key,establishment_id,first_lot,model)
 VALUES ($1::text::uuid,$2,
- $3::text::uuid,$4)
+ $3::text::uuid,$4,$5)
 ON CONFLICT DO NOTHING
 `
 
@@ -91,6 +91,7 @@ type ClaimFiscalNFeIssuerParams struct {
 	IssuerKey       string `json:"issuer_key"`
 	EstablishmentID string `json:"establishment_id"`
 	FirstLot        int64  `json:"first_lot"`
+	Model           string `json:"model"`
 }
 
 func (q *Queries) ClaimFiscalNFeIssuer(ctx context.Context, arg ClaimFiscalNFeIssuerParams) error {
@@ -99,6 +100,7 @@ func (q *Queries) ClaimFiscalNFeIssuer(ctx context.Context, arg ClaimFiscalNFeIs
 		arg.IssuerKey,
 		arg.EstablishmentID,
 		arg.FirstLot,
+		arg.Model,
 	)
 	return err
 }
@@ -168,7 +170,7 @@ func (q *Queries) CommandFiscalNFeStep(ctx context.Context, arg CommandFiscalNFe
 }
 
 const fiscalNumbersNFe = `-- name: FiscalNumbersNFe :many
-SELECT i.establishment_id::text AS establishment_id,n.series,n.first_no,
+SELECT i.establishment_id::text AS establishment_id,i.model,n.series,n.first_no,
  COALESCE(max(j.nfe_no),n.first_no-1)::bigint AS last_no,count(j.operation_id)::bigint AS reserved,
  count(*) FILTER (WHERE e.stage='MATCHED')::bigint AS used,
  count(*) FILTER (WHERE e.stage IN ('REJECTED','ABANDONED'))::bigint AS unused,
@@ -179,11 +181,12 @@ LEFT JOIN org_fiscal_nfe_jobs j USING(org_id,issuer_key,series)
 LEFT JOIN LATERAL (SELECT s.stage FROM org_fiscal_nfe_steps s
  WHERE s.org_id=j.org_id AND s.operation_id=j.operation_id ORDER BY s.revision DESC LIMIT 1) e ON true
 WHERE n.org_id=$1::text::uuid
-GROUP BY 1,2,3,n.issuer_key ORDER BY 1,2,n.issuer_key
+GROUP BY 1,2,3,4,n.issuer_key ORDER BY 1,2,3,n.issuer_key
 `
 
 type FiscalNumbersNFeRow struct {
 	EstablishmentID string  `json:"establishment_id"`
+	Model           string  `json:"model"`
 	Series          int32   `json:"series"`
 	FirstNo         int64   `json:"first_no"`
 	LastNo          int64   `json:"last_no"`
@@ -206,6 +209,7 @@ func (q *Queries) FiscalNumbersNFe(ctx context.Context, orgID string) ([]FiscalN
 		var i FiscalNumbersNFeRow
 		if err := rows.Scan(
 			&i.EstablishmentID,
+			&i.Model,
 			&i.Series,
 			&i.FirstNo,
 			&i.LastNo,
@@ -226,8 +230,9 @@ func (q *Queries) FiscalNumbersNFe(ctx context.Context, orgID string) ([]FiscalN
 
 const fiscalOpenNFe = `-- name: FiscalOpenNFe :many
 SELECT j.operation_id::text AS operation_id,j.draft_id::text AS draft_id,j.attempt,
- j.series,j.nfe_no,j.lot_no,e.stage,e.revision,e.checks,e.recorded_at
+ i.model,j.series,j.nfe_no,j.lot_no,e.stage,e.revision,e.checks,e.recorded_at
 FROM org_fiscal_nfe_jobs j
+JOIN org_fiscal_nfe_issuers i USING(org_id,issuer_key)
 JOIN org_fiscal_nfe_series n USING(org_id,issuer_key,series)
 JOIN LATERAL (SELECT s.stage,s.revision,s.checks,s.recorded_at FROM org_fiscal_nfe_steps s
  WHERE s.org_id=j.org_id AND s.operation_id=j.operation_id ORDER BY s.revision DESC LIMIT 1) e ON true
@@ -244,6 +249,7 @@ type FiscalOpenNFeRow struct {
 	OperationID string             `json:"operation_id"`
 	DraftID     string             `json:"draft_id"`
 	Attempt     int32              `json:"attempt"`
+	Model       string             `json:"model"`
 	Series      int32              `json:"series"`
 	NfeNo       int64              `json:"nfe_no"`
 	LotNo       int64              `json:"lot_no"`
@@ -267,6 +273,7 @@ func (q *Queries) FiscalOpenNFe(ctx context.Context, arg FiscalOpenNFeParams) ([
 			&i.OperationID,
 			&i.DraftID,
 			&i.Attempt,
+			&i.Model,
 			&i.Series,
 			&i.NfeNo,
 			&i.LotNo,
@@ -378,7 +385,7 @@ func (q *Queries) NextFiscalNFeNumbers(ctx context.Context, arg NextFiscalNFeNum
 }
 
 const readFiscalNFe = `-- name: ReadFiscalNFe :one
-SELECT j.source_box,j.draft_id::text AS draft_id,j.issuer_key,j.series,j.nfe_no,j.lot_no,
+SELECT j.source_box,j.draft_id::text AS draft_id,j.issuer_key,i.model,j.series,j.nfe_no,j.lot_no,
  n.first_no,i.first_lot,i.establishment_id::text AS establishment_id,
  j.actor_membership_id::text AS member_id,COALESCE(j.prior_operation_id::text,'')::text AS prior_operation_id,a.actor_id::text AS actor_id,a.request_hash,
  e.revision,e.stage,e.checks,e.recorded_at,e.evidence_box,
@@ -402,6 +409,7 @@ type ReadFiscalNFeRow struct {
 	SourceBox        []byte             `json:"source_box"`
 	DraftID          string             `json:"draft_id"`
 	IssuerKey        string             `json:"issuer_key"`
+	Model            string             `json:"model"`
 	Series           int32              `json:"series"`
 	NfeNo            int64              `json:"nfe_no"`
 	LotNo            int64              `json:"lot_no"`
@@ -428,6 +436,7 @@ func (q *Queries) ReadFiscalNFe(ctx context.Context, arg ReadFiscalNFeParams) (R
 		&i.SourceBox,
 		&i.DraftID,
 		&i.IssuerKey,
+		&i.Model,
 		&i.Series,
 		&i.NfeNo,
 		&i.LotNo,

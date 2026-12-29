@@ -629,9 +629,15 @@ func signedDPS(t *testing.T, c *dpsCase, id string) []byte {
 }
 
 // B-BR-FIS-121, 123 and 125 to 127 on the NF-e journal.
-func TestFiscalJournalNFeOutcomes(t *testing.T) {
+func TestFiscalJournalNFeOutcomes(t *testing.T) { fiscalJournalNFeOutcomes(t, "55") }
+
+// The same scenario must hold for a consumer invoice (B-BR-FIS-210).
+func TestFiscalNFCeOutcomes(t *testing.T) { fiscalJournalNFeOutcomes(t, "65") }
+
+func fiscalJournalNFeOutcomes(t *testing.T, model string) {
+	t.Helper()
 	x := expenseSplitFixture(t)
-	m := goodsRequest(t, x, "55")
+	m := goodsRequest(t, x, model)
 	goodsDeclaration(t, x, 0, "94033000", "Mesa & suporte")
 	w, other, p, _ := nfeWorkers(t, x)
 	ctx, org := t.Context(), p.Scope.OrgID().String()
@@ -653,7 +659,7 @@ func TestFiscalJournalNFeOutcomes(t *testing.T) {
 	if err := x.f.Admin.QueryRow(ctx, `SELECT evidence_box FROM org_fiscal_nfe_steps WHERE operation_id=$1 AND stage='REJECTED'`, id).Scan(&box); err != nil {
 		t.Fatal("missing refusal evidence")
 	}
-	if raw, err := w.Vault.Open(org, id, "REJECTED", box); err != nil || !bytes.Equal(raw, append(append([]byte{2}, make([]byte, 32)...), reply...)) {
+	if raw, err := w.Vault.ForModel(model).Open(org, id, "REJECTED", box); err != nil || !bytes.Equal(raw, append(append([]byte{2}, make([]byte, 32)...), reply...)) {
 		t.Fatal("original refusal lost", err)
 	}
 	list, err := w.Replies(ctx, p, id)
@@ -678,7 +684,7 @@ func TestFiscalJournalNFeOutcomes(t *testing.T) {
 	right.a.OperationID = onboardingID(t)
 	reused := nfeApproval(t, x, m, 43)
 	reused.a.Supersedes = id
-	if _, err := w.Reserve(ctx, p, reused.a, reused.in); !errors.Is(err, app.ErrConflict) {
+	if _, err := reused.reserve(ctx, w, p); !errors.Is(err, app.ErrConflict) {
 		t.Fatal("rejected number reused", err)
 	}
 	nfeRace(t, p, w, other, left, right, false)
@@ -690,7 +696,7 @@ func TestFiscalJournalNFeOutcomes(t *testing.T) {
 	if open[0].OperationID == right.a.OperationID {
 		winner = right
 	}
-	if replay, err := w.Reserve(ctx, p, winner.a, winner.in); err != nil || !replay {
+	if replay, err := winner.reserve(ctx, w, p); err != nil || !replay {
 		t.Fatal("successor replay", err)
 	}
 	id = winner.a.OperationID
@@ -764,7 +770,7 @@ func TestFiscalJournalNFeOutcomes(t *testing.T) {
 		t.Fatal("codes after recovery", list, err)
 	}
 
-	in := goodsAt(t, x, "55", c.in.EntityID, c.in.EstablishmentID)
+	in := goodsAt(t, x, model, c.in.EntityID, c.in.EstablishmentID)
 	in["number"] = 9
 	third := nfeApproval(t, x, in, 44)
 	nfeReserve(t, w, p, third)

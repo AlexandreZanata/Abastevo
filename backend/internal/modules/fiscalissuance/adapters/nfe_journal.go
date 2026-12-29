@@ -52,7 +52,7 @@ func (w NFeWorker) scoped(ctx context.Context, p app.Principal, work func(pgx.Tx
 	return journalError(w.Store.transaction(ctx, p, app.Policy(true), work))
 }
 
-func (w NFeWorker) current(ctx context.Context, tx pgx.Tx, p app.Principal, a NFeApproval, in app.GoodsPreviewInput) (nfeSource, error) {
+func (w NFeWorker) current(ctx context.Context, tx pgx.Tx, p app.Principal, a NFeApproval, in app.GoodsPreviewInput, consumer string) (nfeSource, error) {
 	// Check the local grant even on replay, before consuming any quota
 	// or number. Restrictive INSERT policies repeat it at the durable intent.
 	permitted, err := db.New(tx).FiscalPrimaryPermit(ctx, "NFE")
@@ -78,27 +78,48 @@ func (w NFeWorker) current(ctx context.Context, tx pgx.Tx, p app.Principal, a NF
 	if err != nil {
 		return nfeSource{}, err
 	}
-	snapshot, err := in.Snapshot(provider, product, at)
+	snapshot, err := joinNFe(in, consumer, provider, product, at)
 	if err != nil {
 		return nfeSource{}, err
 	}
-	raw, err := nfe.PrepareGoods(snapshot)
-	if err != nil || snapshot.Model != "55" || !nfe.CompatibleLeaf55(w.LeafDER, snapshot.IssuedAt) ||
+	raw, err := prepareNFe(snapshot)
+	if err != nil || snapshot.Model != in.Model || !nfe.CompatibleLeaf55(w.LeafDER, snapshot.IssuedAt) ||
 		!a.valid(p.Actor.AccountID, in.Number, at) || nfeHash(raw) != a.PreviewHash {
 		return nfeSource{}, app.ErrLegalDenied
 	}
-	return nfeSource{Approval: a, Input: in, Product: product, CNPJ: provider.CNPJ, Name: provider.Name, XML: raw}, nil
+	src := nfeSource{Approval: a, Input: in, Product: product, CNPJ: provider.CNPJ, Name: provider.Name, XML: raw}
+	if in.Model == "65" {
+		src.Version, src.Consumer = retailRecord, consumer
+	}
+	return src, nil
 }
 
 // Reserve serializes the two counters with the organization root lock.
 // The issuer claim and unique indexes also fence cross-organization races.
 func (w NFeWorker) Reserve(ctx context.Context, p app.Principal, a NFeApproval, in app.GoodsPreviewInput) (bool, error) {
-	if !audit.ValidID(a.OperationID) || !in.ValidReferences() || in.Model != "55" {
+	if in.Model != "55" {
+		return false, app.ErrInvalid
+	}
+	return w.reserve(ctx, p, a, in, "")
+}
+
+// ReserveConsumer numbers one synthetic NFC-e with its supplement
+// (B-BR-FIS-210 to 212). The approved preview hash covers the consumer
+// document, which the Authorize port does not receive.
+func (w NFeWorker) ReserveConsumer(ctx context.Context, p app.Principal, a NFeApproval, in app.GoodsPreviewRequest) (bool, error) {
+	if in.Model != "65" || !in.IncludeQRPreview {
+		return false, app.ErrInvalid
+	}
+	return w.reserve(ctx, p, a, in.GoodsPreviewInput, in.ConsumerDocument)
+}
+
+func (w NFeWorker) reserve(ctx context.Context, p app.Principal, a NFeApproval, in app.GoodsPreviewInput, consumer string) (bool, error) {
+	if !audit.ValidID(a.OperationID) || !in.ValidReferences() {
 		return false, app.ErrInvalid
 	}
 	var replay bool
 	err := w.scoped(ctx, p, func(tx pgx.Tx) error {
-		src, err := w.current(ctx, tx, p, a, in)
+		src, err := w.current(ctx, tx, p, a, in, consumer)
 		if err != nil {
 			return err
 		}
@@ -125,7 +146,7 @@ func (w NFeWorker) Reserve(ctx context.Context, p app.Principal, a NFeApproval, 
 
 func (w NFeWorker) claim(ctx context.Context, q *db.Queries, org, member string, s nfeSource) error {
 	a, in, key := s.Approval, s.Input, s.issuer()
-	issuer := db.ClaimFiscalNFeIssuerParams{OrgID: org, IssuerKey: key, EstablishmentID: in.EstablishmentID, FirstLot: a.FirstLot}
+	issuer := db.ClaimFiscalNFeIssuerParams{OrgID: org, IssuerKey: key, EstablishmentID: in.EstablishmentID, FirstLot: a.FirstLot, Model: in.Model}
 	if err := q.ClaimFiscalNFeIssuer(ctx, issuer); err != nil {
 		return err
 	}
@@ -145,7 +166,7 @@ func (w NFeWorker) claim(ctx context.Context, q *db.Queries, org, member string,
 	if err != nil {
 		return app.ErrUnavailable
 	}
-	box, err := w.Vault.Seal(org, a.OperationID, "UNSIGNED", raw)
+	box, err := w.Vault.ForModel(in.Model).Seal(org, a.OperationID, "UNSIGNED", raw)
 	if err != nil {
 		return app.ErrUnavailable
 	}
@@ -206,14 +227,14 @@ func (w NFeWorker) load(ctx context.Context, tx pgx.Tx, p app.Principal, op stri
 	if err != nil || !r.RecordedAt.Valid || !r.DbNow.Valid {
 		return nfeJob{}, app.ErrUnavailable
 	}
-	raw, err := w.Vault.Open(org, op, "UNSIGNED", r.SourceBox)
+	raw, err := w.Vault.ForModel(r.Model).Open(org, op, "UNSIGNED", r.SourceBox)
 	var src nfeSource
 	if err != nil || json.Unmarshal(raw, &src) != nil {
 		return nfeJob{}, app.ErrUnavailable
 	}
 	encoded, err := src.privateBytes()
 	a, in := src.Approval, src.Input
-	if err != nil || !bytes.Equal(raw, encoded) || a.OperationID != op || in.DraftID != r.DraftID || a.Supersedes != r.PriorOperationID || in.EstablishmentID != r.EstablishmentID ||
+	if err != nil || !bytes.Equal(raw, encoded) || !src.versioned() || in.Model != r.Model || a.OperationID != op || in.DraftID != r.DraftID || a.Supersedes != r.PriorOperationID || in.EstablishmentID != r.EstablishmentID ||
 		src.issuer() != r.IssuerKey || in.Series != int(r.Series) || int64(in.Number) != r.NfeNo || a.Lot != r.LotNo ||
 		a.FirstNumber != r.FirstNo || a.FirstLot != r.FirstLot || src.binding(org, r.MemberID, r.ActorID) != r.RequestHash {
 		return nfeJob{}, app.ErrUnavailable
@@ -243,7 +264,7 @@ func (w NFeWorker) read(ctx context.Context, tx pgx.Tx, p app.Principal, op stri
 	default:
 		return nfeJob{}, app.ErrUnavailable
 	}
-	j.signed, err = w.Vault.Open(org, op, "SIGNED", r.SignedBox)
+	j.signed, err = w.Vault.ForModel(r.Model).Open(org, op, "SIGNED", r.SignedBox)
 	if err != nil {
 		return nfeJob{}, app.ErrUnavailable
 	}
@@ -256,7 +277,7 @@ func (w NFeWorker) read(ctx context.Context, tx pgx.Tx, p app.Principal, op stri
 	if kind == "" || stage == dispatch.Uncertain && len(r.EvidenceBox) == 0 {
 		return j, nil
 	}
-	raw, err := w.Vault.Open(org, op, kind, r.EvidenceBox)
+	raw, err := w.Vault.ForModel(r.Model).Open(org, op, kind, r.EvidenceBox)
 	if err != nil || !validNFeEvidence(ctx, j, stage, raw) {
 		return nfeJob{}, app.ErrUnavailable
 	}
