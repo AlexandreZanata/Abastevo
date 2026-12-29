@@ -126,16 +126,11 @@ BRL 2.50, 15.00 and 100.00 for the respective full plan allowances. This
 is a provisional all-in processing reserve. Do not add a second signing fee.
 It has yet to be validated against serving and retaining real traffic.
 
-As a narrow reference, the Go 1.27.5 standard library benchmarks on a
-shared Linux amd64 development host used a 13-byte synthetic message.
-Median elapsed times over three single-core runs were 86.56 µs to sign
-on the client and 114.34 µs to verify, with verification ranging from
-65.63 to 257.76 µs. At the median, one verification per included call
-would take about 2.86, 17.15 and 114.34 seconds per customer per term.
-These figures exclude real message sizes, HTTPS, database work and
-contention. They cannot establish VPS throughput or a cost per call.
-To repeat the small benchmark from `backend/` run
+As a narrow reference, time the signature alone on the client and server
+hardware from `backend/` with
 `go test -run '^$' -bench '^Benchmark(Signing|Verification)$' -benchtime=300ms -count=3 -cpu=1 crypto/ed25519`.
+It excludes real message sizes, HTTPS, database work and contention. It
+cannot establish VPS throughput or a cost per call.
 
 The [admission path](../../../backend/internal/modules/fiscalissuance/adapters/machine.go)
 checks credentials, current authority and payment evidence before a business
@@ -150,10 +145,9 @@ authenticated read stops after proof reservation and a counter lookup,
 before ledger queries. The atomic charge still arbitrates concurrent
 requests. A new well-formed write in an exhausted term stops after the
 audit identity check, before the journal work. Refusals still cost CPU,
-database time and short-lived storage. In the [local write-volume comparison](signed-load.md#logging-volume-under-repeated-calls),
-tracking each outcome increased statement WAL for recoveries and exhausted
-reads, even as the mixed workload used fewer database calls. Measure each
-outcome separately when replacing the provisional reserve.
+database time and short-lived storage. Recoveries and refused reads also
+write their counters. Measure [each outcome](signed-load.md#logging-volume-under-repeated-calls)
+separately when replacing the provisional reserve.
 
 **Stress case.** One Starter account uses 25,000 included calls and one
 misconfigured integration repeats a valid command with fresh proofs

@@ -102,18 +102,16 @@ NFSE_XSD_ZIP="${NFSE_XSD_ZIP:?set the pinned local archive}" \
   go test -race -count=1 -v -run '^TestOfficialRestricted(Cancellation)?XSD$' "$pkg"
 ```
 
-On 2026-12-28 in MT, Go 1.27.5 and local `xmllint` with libxml2 2.9.14
-validated the [synthetic request and event](../../../backend/internal/modules/fiscalissuance/adapters/nfse/cancellation_test.go)
+The schemas must accept the [synthetic request and event](../../../backend/internal/modules/fiscalissuance/adapters/nfse/cancellation_test.go)
 and both reason length boundaries. Eight invalid request controls and
-seven invalid event controls returned exactly status 3. The
+seven invalid event controls must return exactly status 3. The
 [shared validator](../../../backend/internal/modules/fiscalissuance/adapters/nfse/official_test.go)
 checks the archive digest before opening eight selected schemas, disables
-network and catalogs, and limits each invocation to ten seconds. Separate
-failure probes confirmed that an altered archive, missing executable and
-unexpected negative-control exits 0, 4 or 5 fail the run.
+network and catalogs, and limits each invocation to ten seconds. An altered
+archive, a missing executable or any other exit status fails the run.
 
-All 14 mismatched pairs passed the schema checks for their changed XML.
-The independent binding check rejected every pair. It verifies the
+All 14 mismatched pairs must pass the schema checks for their changed XML.
+The independent binding check must reject every pair. It verifies the
 restricted fixture, IDs and signature references and compares the echoed
 request version and inner XML with the original. This comparison is
 specific to the fixed serialization. The test uses inert signature

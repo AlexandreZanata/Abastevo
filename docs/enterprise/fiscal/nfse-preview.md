@@ -76,23 +76,22 @@ consistency only. XSD verification in the test suite is separate from
 runtime preparation, signature validation and government acceptance.
 The panel can arrange the checked XML as a [marked DANFSe rehearsal](print-preview.md).
 
-
-## Local checks on 2026-12-29 in MT
+## Checks
 
 The [browser test](../../../business-web/tests/fiscal_review.py) uses a
 disposable PostGIS database, local HTTPS, Chrome and a synthetic owner.
 Reproduce it using the [panel instructions](panel.md#private-transport).
-The restricted archive pinned in [the validator](../../../backend/internal/modules/fiscalissuance/adapters/nfse/official_test.go)
-was supplied to the browser test. The exact unsigned response for a BRL
-165.00 service after a BRL 55.00 collection passed the 1.02 schema. Changing
-the version to 1.01 failed. In this schema the signature on TCDPS has
-`minOccurs=0`. This result cannot establish signature compliance or an
-authorization to issue. No government endpoint received a request.
+Supply the restricted archive pinned in [the validator](../../../backend/internal/modules/fiscalissuance/adapters/nfse/official_test.go).
+The exact unsigned response for a BRL 165.00 service after a BRL 55.00
+collection must pass the 1.02 schema, and the same document with version
+1.01 must fail. In this schema the signature on TCDPS has `minOccurs=0`.
+A pass cannot establish signature compliance or an authorization to issue.
+No government endpoint receives a request.
 
 [Private HTTP tests](../../../backend/internal/modules/organization/adapters/fiscal_preview_integration_test.go)
-checked both authorizations, organization isolation, updated and revoked
+check both authorizations, organization isolation, updated and revoked
 registrations, pilot refusal, the gross amount and a competing root lock.
-The gateway accepted an 8192-byte body and rejected 8193 bytes, counting
+The gateway must accept an 8192-byte body and reject 8193 bytes, counting
 whitespace without using Content-Length. The [contract test](../../../backend/internal/platform/apicontract/fiscal_test.go)
 rebuilds the response example from the supplied snapshot. The [panel tests](../../../business-web/tests/fiscalpreview.test.mjs)
 cover dropped replies during returns and reversals. The company clears

@@ -76,14 +76,12 @@ each eight ASCII bytes followed by a single LF, including the last line.
 The 94,644 bytes have SHA-256
 `e1636314fd02808cdfaee8944183bd6c507ba4965a547bb48b956bc3b1eab45a`.
 
-## Observed controls
+## Expected controls
 
-On 2026-12-29 in Mato Grosso, the public MDIC URL returned HTTP 200 over
-verified HTTPS without redirects. Python 3.12.2 reproduced both digests.
-The lookups for `01012100` (A12) and `84212300` (A11896) matched. The
-synthetic lookup `01234567` returned `found=false` with exit 1. Punctuated
-input `8421.23.00` returned exit 2 and no result. The extracted list began
-with `01012100` and ended with `97069000`. No invoice was submitted.
+The lookups for `01012100` (A12) and `84212300` (A11896) match. The
+synthetic lookup `01234567` returns `found=false` with exit 1. Punctuated
+input `8421.23.00` returns exit 2 and no result. The extracted list begins
+with `01012100` and ends with `97069000`.
 
 Before updating a pin, obtain the new public release from MDIC, compare
 added and removed codes, review effective dates and descriptions against

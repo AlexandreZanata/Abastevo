@@ -51,12 +51,12 @@ from `backend/`. This exercise binds a synthetic competence, location, national
 code, Simples profile and centavos to a test-only DPS. Issuer identity, signature
 and other placeholder content cannot be used for transmission.
 
-On 2026-12-28 the [offline test](../../../backend/internal/modules/fiscalissuance/adapters/nfse/review_test.go)
-checked 19 synthetic structures with the pinned 1.02 package. Twelve failed
-schema validation as expected. Seven passed, including three that the
+The [offline test](../../../backend/internal/modules/fiscalissuance/adapters/nfse/review_test.go)
+checks 19 synthetic structures with the pinned 1.02 package. Twelve must
+fail schema validation. Seven must pass, including three that the
 [domain](../../../backend/internal/modules/fiscalissuance/domain/review/review.go)
-rejects. Both all-zero codes passed the shape check. The month class
-`[1,3-9]` in TSData also admitted `2026-0,-29` with the local XML validator.
+rejects. Both all-zero codes pass the shape check. The month class
+`[1,3-9]` in TSData also admits `2026-0,-29` in the XML validator.
 Keep the independent calendar and code checks. Never modify the official
 XSD or interpret structural success as government acceptance.
 

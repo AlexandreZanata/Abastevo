@@ -54,33 +54,15 @@ setup and provisioning are outside the per-call stopwatch. The control
 starts with a cold connection. Later calls can reuse idle connections.
 Each wave uses an eight-connection shared database pool and six requests.
 The in-process router omits the [front-door budget](client-cli.md#operational-limits).
-Do not use these numbers to raise any limit.
-
-## Observation on 2026-12-29 in MT
-
-The race-instrumented run passed separately. Five uninstrumented runs
-processed 420 calls. Per run, 12 sales produced 12 original receipts, 24
-uncharged replays and 12 limited responses. Both portal counters agreed
-with the database. The other company remained empty in every read.
-The 84 calls took 588–772 ms together, including the sequential control.
-No acquisition encountered an empty pool. This does not measure row lock
-wait time. Retain the timings as local observations on a shared computer.
-
-| Result | Calls per run | Median of run p50 (ms) | Median of run p95 (ms) | Worst single call (ms) |
-|---|---:|---:|---:|---:|
-| B, sequential reads | 12 | 5.596 | 15.141 | 22.409 |
-| B, concurrent reads | 12 | 10.795 | 36.780 | 45.822 |
-| A, concurrent reads | 12 | 28.361 | 67.085 | 127.562 |
-| A, original sale | 12 | 11.811 | 25.607 | 38.697 |
-| A, receipt replay | 24 | 26.290 | 47.275 | 80.640 |
-| A, refused replay | 12 | 41.888 | 85.047 | 95.567 |
+Do not use its numbers to raise any limit.
 
 Percentiles use nearest rank within each run. With 12 calls the p95 is
-the maximum. A refusal follows competing successful writes and can spend
-time in their queue. These values do not isolate refusal CPU or database
-cost. Keep uncharged attempts in capacity planning. Before setting an SLA,
-measure sustained arrivals through the deployed proxy, mixed data sizes,
-lock waits, retry storms, pool pressure, cost and reconciliation across
+the maximum. The pool counters do not measure row lock wait time. A
+refusal follows competing successful writes and can spend time in their
+queue, so these values do not isolate refusal CPU or database cost. Keep
+uncharged attempts in capacity planning. Before setting an SLA, measure
+sustained arrivals through the deployed proxy, mixed data sizes, lock
+waits, retry storms, pool pressure, cost and reconciliation across
 replicas. Observe privacy and the [commercial assumptions](economics.md).
 
 ## Database work per signed request
@@ -105,22 +87,10 @@ balance and posting statements. An exhausted purchase must reach none of
 those three statements. The test checks this property without prescribing
 a fixed count for unrelated account or authorization checks.
 
-| Outcome | Before, schema 610 | With observation, schema 611 |
-| --- | ---: | ---: |
-| New purchase | 42 | 41 |
-| Overview | 36 | 34 |
-| First or second recovery | 37 | 35 |
-| Third recovery, limited | 34 | 34 |
-| Overview at full quota | 28 | 27 |
-| Purchase at full quota | 42 | 32 |
-
-On 2026-12-29 in MT, the pre-change fixture failed the exhausted purchase
-assertion. Three local runs without the race detector on PostgreSQL 18.6 and
-PostGIS 3.6.4 returned the second column of measurements consistently.
-The new path combines durable replay detection, temporary reservation and
-a snapshot of the term allowance. It still rechecks the final charge under
-the meter lock. Refused attempts now update the same aggregate once.
-These counts cannot establish latency, CPU, WAL volume or a BRL saving.
+One path combines durable replay detection, temporary reservation and a
+snapshot of the term allowance. It still rechecks the final charge under
+the meter lock. A refused attempt updates the same aggregate once. Query
+counts cannot establish latency, CPU, WAL volume or a BRL saving.
 
 An injected constraint failure blocks both an otherwise valid purchase
 and the record of a refusal. Check no entry, audit event, meter, proof
@@ -136,8 +106,8 @@ is rejected before admission. The final readout must show twelve refusals.
 ### Confirm the mandate after acquiring locks
 
 **B-BR-FIS-047 / BUC-FIS-CONFIRM-MANDATE.** Preserve the
-[signed admission rules](clients.md) while removing two database calls.
-The first read still supplies the key and scopes. After the existing
+[signed admission rules](clients.md) with a single confirmation. The
+first read supplies the key and scopes. After the existing
 authority checks and locks, `ConfirmFiscalMandate` validates the same
 grant and active assignment and returns the database instant. Billing
 keeps its own term lookup. The [interruption test](../../../backend/internal/modules/organization/adapters/fiscal_mandate_integration_test.go)
@@ -147,37 +117,16 @@ replacement of the original owner assignment. Expect 401, 401 and 403
 respectively, with no billing query, proof reservation, journal entry,
 receipt, audit posting or counter change.
 
-Run the race-enabled signed tests above and compare query starts without
-instrumentation from the race detector. Use the same disposable database
-server for the two revisions, with a fresh database for each case.
+Run the race-enabled signed tests above. To compare the query starts of
+two revisions, repeat the workload without the race detector on the same
+disposable server, with a fresh database for each case.
 
 ```sh
 GOMAXPROCS=3 go test -count=2 -v -tags=integration -run '^TestFiscal(MachineCost|MachineVolume|SignedBurst)$' ./internal/modules/organization/adapters
 ```
 
-On 2026-12-29 in MT the comparison used schema 616 at `996a58467` and
-the new query on the same host. Run order was control twice, candidate
-four times, control twice. The repeat control used a Go overlay restoring
-the earlier machine store, generated client queries and cost tracer.
-Per-request counts agreed in every repetition.
-
-| Outcome | Control | Single confirmation |
-|---|---:|---:|
-| New purchase | 41 | 39 |
-| Overview | 34 | 32 |
-| First or second recovery | 35 | 33 |
-| Replay rate limit | 34 | 32 |
-| Invalid month | 29 | 27 |
-| Full quota read | 27 | 25 |
-| Full quota purchase | 32 | 30 |
-
-One 240-attempt mix below used 7,530 query starts instead of 8,010.
-The same 60 charges, 60 free recoveries, 120 refusals and 30 ledger
-entries remained. For the separate 84-request TLS burst, the median of
-four per-run p95 readings for the busy company's overview was 79.71 ms
-in the control and 76.72 ms in the candidate. Each group has only
-twelve samples per run. These local observations cannot price an attempt,
-establish a sustained capacity or predict customer latency.
+The three workloads together show the count of each outcome. They cannot
+price an attempt, establish a sustained capacity or predict customer latency.
 
 ### Logging volume under repeated calls
 
@@ -208,40 +157,20 @@ evicted statistics. Keep cluster-wide volume separate from this estimate.
 
 On an isolated server preloaded with `pg_stat_statements`, use
 `pg_stat_statements.track=top` and enough statistics slots for the
-migration chain. In this exercise the default 5,000 slots evicted entries.
-The test rejected the run. A new test instance with 50,000 slots retained
-all six runs. No setting change on a shared host is required.
+migration chain. The test refuses a run that evicted entries. The default
+of 5,000 slots can be too small. Start the server with more, such as
+50,000. No setting change on a shared host is required.
 
 ```sh
 GOMAXPROCS=3 ANPFUEL_TEST_FISCAL_WAL=1 go test -tags=integration -count=3 -v -run '^TestFiscalMachineVolume$' ./internal/modules/organization/adapters
 ```
 
-On 2026-12-29 in MT, both implementations used the expanded schema in
-fresh databases. A local Go overlay selected the earlier query bindings
-and the client, machine and workspace stores from `0413ab240` for the
-control, retaining receipt and ledger checks. Only the new implementation
-can assert activity. Order was old, new, new, old, old, new. The
-[maintained workload](../../../backend/internal/modules/organization/adapters/fiscal_volume_integration_test.go)
-reports each batch and validates all four outcome totals. Use only
-measurements with no statistics eviction. Compare median statement WAL
-bytes for each group across three runs of each version.
-
-| 30 signed requests | Earlier reader and writer | With verified activity |
-| --- | ---: | ---: |
-| New purchases | 91,301 | 91,301 |
-| Overview reads | 34,410 | 34,410 |
-| First recoveries | 45,831 | 48,143 |
-| Second recoveries | 37,500 | 39,630 |
-| Replay limit | 17,844 | 22,260 |
-| Invalid month | 20,826 | 24,576 |
-| Exhausted reads with 8 KiB payload | 16,770 | 20,946 |
-| Exhausted purchases | 71,623 | 35,812 |
-
-Over 240 calls the median of the run totals went from 336,105 to 317,078
-statement WAL bytes. The pgx query starts fell from 8,580 to 8,010.
-The earlier stop on purchases explains most of the difference. A workload
-with mostly refused reads or free retries can cost more because the new
-aggregate is written for those outcomes. Cluster deltas also included
-unrelated writes and varied sharply. The in-process exercise omits the
-edge, TLS, real payments, production data sizes, sustained pressure and
-storage invoices. Do not convert the difference to BRL or an SLA.
+The [maintained workload](../../../backend/internal/modules/organization/adapters/fiscal_volume_integration_test.go)
+reports each batch and validates all four outcome totals. To compare two
+revisions, use fresh databases, alternate their order and take the median
+statement WAL bytes of each group across the runs. Refused reads and free
+retries write the aggregate too, so weigh each group by the expected mix
+of calls. Cluster deltas include unrelated writes and vary sharply. The
+in-process exercise omits the edge, TLS, real payments, production data
+sizes, sustained pressure and storage invoices. Do not convert a
+difference to BRL or an SLA.

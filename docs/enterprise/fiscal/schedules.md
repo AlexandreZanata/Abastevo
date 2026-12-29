@@ -4,7 +4,8 @@
 
 **B-BR-FIS-020 / BUC-FIS-TERMS.** A direct finance member or owner with
 both [cash permissions](cash.md) may record the payment terms agreed for
-a SALE, SERVICE, EXPENSE or PURCHASE in the operating journal. Use the
+a SALE, SERVICE, EXPENSE, PURCHASE or [opening account](corrections.md#openings)
+in the operating journal. Use the
 existing cash authorization, fresh proof for writes, period gate at the
 time of recording, audit and paid or pilot admission. Signed integrations
 use `schedule.read` and `schedule.write` with the same [meter](clients.md).
@@ -33,15 +34,17 @@ validation. No scheduled amount accrues interest or changes by time alone.
 due date order from the first installment. A partial amount reduces the
 earliest open line. A reversed payment reopens the last covered line first.
 A new plan reallocates current net payments in the same order. A statement
-match changes no balances. When the journal source is corrected, all
-scheduled lines are CANCELLED with zero paid allocation and zero balance.
+match changes no balances. When the journal source is returned or reversed,
+all scheduled lines are CANCELLED with zero paid allocation and zero balance.
 Show any remaining refund as a single undated balance in the direction
-given by the corrected cash account. Do not count a payment obligation
-twice in company closure. Mark unpaid or partly covered lines OVERDUE if
-before the current organization-local day, TODAY if equal and UPCOMING
-otherwise. A fully covered line is PAID. Preserve original face amounts
-and due dates for PAID and CANCELLED lines. Derive the local day from the
-database clock and current organization time zone.
+given by the corrected cash account. A [purchase correction](corrections.md#purchases)
+cancels no line. While the plan does not add up to the new amount due, it
+does not apply, the whole balance is undated and the plan revision stays.
+Do not count a payment obligation twice in company closure. Mark unpaid or
+partly covered lines OVERDUE if before the current organization-local day,
+TODAY if equal and UPCOMING otherwise. A fully covered line is PAID. Preserve
+original face amounts and due dates for PAID and CANCELLED lines. Derive the
+local day from the database clock and current organization time zone.
 
 **B-BR-FIS-022 / BUC-FIS-AGENDA.** Show outstanding installments by due
 month across all source months. OVERDUE selects balances before the local
@@ -66,7 +69,8 @@ Dates use YYYY-MM-DD. The maximum request size remains 8192 bytes.
   [cash item](cash.md#company-http-contract). Each installment is
   `{number,due_date,amount_centavos,paid_centavos,balance_centavos,state}`
   with number 1..60 and state PAID, CANCELLED, OVERDUE, TODAY or UPCOMING.
-  Return [] when absent or cleared. A clear preserves the new revision.
+  Return [] when the plan is absent, cleared or no longer adds up to the amount
+  due. A clear preserves the new revision.
 - `cash/schedule` (schedule.write) takes
   `{schema_version:1,operation_id,entry_id,revision,schedule_revision,installments}`.
   Each input installment is exactly `{due_date,amount_centavos}`. Empty []
@@ -96,7 +100,7 @@ positive amounts, every cumulative step and the final amount before commit.
 An empty triple is a clear. Runtime privileges allow only SELECT and INSERT.
 Forced organization policies, scoped foreign keys and a unique pair of
 source and plan revision per company prevent cross-company references and
-duplicate versions. Validate the original face and the cash revision under
+duplicate versions. Validate the amount due and the cash revision under
 the root lock. The storage constraint alone cannot infer the journal face.
 
 The approval and the cash record have separate revision counters. The
@@ -120,15 +124,24 @@ can overlap. For an independent reconciliation, sum all distinct due months
 once plus UNDATED at one cutoff. Compare both directions with the source
 accounts across all posting months. Never add the forecast to the ledger.
 
-After a restore, keep writes closed until audit receipts, original faces,
+After a restore, keep writes closed until audit receipts, plan totals,
 cash balances and version chains agree. Inside an authorized transaction
-for one organization, the following diagnostic should return no rows.
-It reports counts only and never repairs history.
+for one organization, the following diagnostic should return no rows. It
+compares each plan with the amount that its account owed when the plan was
+recorded, also after a purchase correction. It reports counts only and
+never repairs history.
 
 ```sql
 WITH versions AS (
-  SELECT s.entry_id, s.schedule_revision, s.face_centavos, e.kind,
-         e.expense, e.value_after - e.value_before AS purchase, e.revenue,
+  SELECT s.schedule_revision, s.face_centavos, e.kind,
+         COALESCE((SELECT c.acquired_value FROM org_fiscal_entries c
+                   WHERE c.org_id=e.org_id AND c.corrects_id=e.operation_id
+                     AND c.recorded_at<=s.recorded_at
+                   ORDER BY c.sequence_no DESC LIMIT 1),
+           CASE WHEN e.kind='PURCHASE' THEN e.value_after-e.value_before
+                WHEN e.kind='EXPENSE' THEN e.expense
+                WHEN e.kind IN ('SALE','SERVICE') THEN e.revenue
+                ELSE e.opening END) AS owed,
          row_number() OVER (PARTITION BY s.org_id, s.entry_id ORDER BY s.recorded_at) AS seq,
          a.action, a.target_type, a.target_id, s.operation_id
   FROM org_fiscal_schedules s
@@ -140,9 +153,7 @@ SELECT kind, count(*) AS inconsistent
 FROM versions
 WHERE seq<>schedule_revision OR action<>'fiscal.schedule.recorded'
    OR target_type<>'fiscal.schedule' OR target_id IS DISTINCT FROM operation_id
-   OR face_centavos IS DISTINCT FROM CASE
-     WHEN kind='PURCHASE' THEN purchase WHEN kind='EXPENSE' THEN expense
-     WHEN kind IN ('SALE','SERVICE') THEN revenue END
+   OR face_centavos IS DISTINCT FROM owed
 GROUP BY kind;
 ```
 
@@ -153,23 +164,17 @@ the signed API.
 
 ## Local load sample
 
-A PostgreSQL 18 / PostGIS 3.6 disposable run under the non-owner runtime
-role on 2026-12-28 (MT) used 20,000 purchases with partial payments, 2,000
-services, 15,000 schedule versions including 2,000 clears and 11,000 open
-rows per filter. The [benchmark](../../../backend/internal/platform/migrate/fiscal_capacity_integration_test.go)
-checks totals, ordering, a later payment to each group and the frozen
-cursor. Each timed query returns up to 51 rows including the lookahead.
+The [benchmark](../../../backend/internal/platform/migrate/fiscal_capacity_integration_test.go)
+seeds 20,000 purchases with partial payments, 2,000 services, 15,000
+schedule versions including 2,000 clears and 11,000 open rows per filter.
+It reads the due month, overdue and undated filters under the non-owner
+runtime role at the first page and at page 111. It checks totals, ordering,
+a later payment to each group and the frozen cursor. Each timed query
+returns up to 51 rows including the lookahead.
 
-| Filter | First page mean | Page 111 mean |
-| --- | ---: | ---: |
-| Due month | 180.9 ms | 185.1 ms |
-| Overdue | 203.7 ms | 136.9 ms |
-| Undated | 139.1 ms | 100.7 ms |
-
-These are ten iterations per case on a shared development host using
-loopback and memory-backed storage. They do not establish production
-latency or throughput. Reproduce with the [disposable setup](workspace.md#disposable-load-sample)
-and the following command from the backend directory.
+Times from a shared development host over loopback do not establish
+production latency or throughput. Prepare the [disposable setup](workspace.md#disposable-load-sample)
+and run the following command from the backend directory.
 
 ```sh
 GOMAXPROCS=3 go test -p=2 -tags=integration -run '^$' -bench '^BenchmarkFiscalReads$/^agenda-' -benchtime=10x -benchmem ./internal/platform/migrate
@@ -177,30 +182,22 @@ GOMAXPROCS=3 go test -p=2 -tags=integration -run '^$' -bench '^BenchmarkFiscalRe
 
 ## Local recovery sample
 
-On 2026-12-28 (MT) the [isolated restore procedure](clients.md#disposable-restore-exercise-on-2026-12-28-in-mt)
-was repeated through migration 605 with six independent client scopes.
-PostgreSQL 18.6 / PostGIS 3.6.4 ran two template0 databases on one server.
-The source applied 395 migrations. The destination had zero pending after
-restore. A temporary non-owner role without superuser or RLS bypass used
-the generated runtime grants in each database.
+Repeat the [same-server restore exercise](clients.md#same-server-restore-exercise)
+with schedules. Give each of the two synthetic organizations schedule
+versions that include a clear, a replacement, an undated account, a partial
+payment, a statement match and an overdue balance. Call the signed
+operations of cash and schedules with one client per scope, and repeat two
+commands. After the restore both databases must agree on
 
-- A 3,578,944-byte custom dump took 1.69 s and restore took 4.87 s.
-  Normalized digests and counts matched for 495 rows in 18 tables,
-  including 395 migration ledger rows. The catalog checks covered 27
-  foreign keys, 63 checks and 43 indexes in 11 Fiscal tables. Ten had
-  forced organization policies. The provider inbox is separate.
-- Two synthetic organizations held six schedule versions, including two
-  clears. Each database passed 48 agenda queries and 74 negative probes.
-  Repeated checks included earlier cutoffs, replacements, undated accounts,
-  partial payment, statement matching and overdue balances. The diagnostic
-  above found zero discrepancies with three visible versions per company.
-  An intentionally incorrect audit target in a separate transaction
-  produced one discrepancy and rolling back restored zero.
-- Net receipts were BRL 3.50. Remaining receivables were BRL 11.50 and
-  payables BRL 20.00. Twenty-eight charged calls across all ten operations
-  reconciled to four term counters. Two command retries were uncharged.
-  Eight schedule receipts were linked. Both active and revoked client
-  grants retained the original permissions.
+- the agenda answers of each filter, also with an earlier cutoff,
+- the net receipts and the remaining receivables and payables,
+- the charged receipts per term, without the repeated commands,
+- the permissions of active and revoked client grants.
+
+The diagnostic above must return no rows for each company. Prove that it
+can fail. On the copy, as the database administrator, raise the
+`schedule_revision` of the latest version of one account in a transaction
+that is rolled back. Expect exactly one discrepancy, of that kind.
 
 This checks a local logical restore only. Global role recovery, remote
 storage, credential rotation, point-in-time recovery and a second host

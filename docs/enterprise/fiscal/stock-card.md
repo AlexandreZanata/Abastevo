@@ -123,14 +123,12 @@ connection supplied privately in `ANPFUEL_TEST_DATABASE_URL`, follow the
 
 The [fixture](../../../backend/internal/platform/migrate/fiscal_capacity_integration_test.go)
 includes 10,000 purchases of one SKU and 10,000 reversals in reverse order.
-In a loopback run of 100 reads per position the mean time per page was
-0.325 ms for recent reversals, 0.246 ms in the middle and 0.251 ms for
-the oldest page. This measures the generated query and Go row retrieval
-under the runtime role, excluding HTTP, authentication and metering.
-Remeasure under the intended concurrency before setting a service target.
+It reads recent reversals, the middle and the oldest page 100 times each.
+The time covers the generated query and Go row retrieval under the runtime
+role, excluding HTTP, authentication and metering. Remeasure under the
+intended concurrency before setting a service target.
 
-The Chrome scenario used a return after a cost change and a second SKU
-updated between pages. A same-server custom dump and restore reproduced
-all 118 rows across 13 fiscal and audit tables, including 58 postings.
-This checks data recovery in an isolated instance. Cluster failover,
+The Chrome scenario uses a return after a cost change and a second SKU
+updated between pages. The [restore drill](operations.md#restore-drill)
+compares every row of the journal after a recovery. Cluster failover,
 off-site restoration and recovery time remain separate release checks.

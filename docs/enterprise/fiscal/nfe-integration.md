@@ -179,8 +179,9 @@ MT_NFE_WSDL_DIR=/private/mt-wsdl go test -count=1 -v -run '^TestRestrictedMTCont
 ```
 
 The local tests use ephemeral TLS keys and synthetic WSDL and SOAP data.
-The optional state export check was unavailable. No submission, active MT
-issuer, live credential, private key file or production order was used.
+They need no active MT issuer, live credential, private key file or
+production order, and submit nothing. Without the export, the bindings of
+the state service stay unproven.
 
 ## Synchronous model 55 evidence
 

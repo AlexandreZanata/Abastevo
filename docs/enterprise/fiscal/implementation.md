@@ -11,8 +11,7 @@ or call an issuer.
 
 ## Repository audit
 
-Baseline `244b2f1a9` on the joined main and dev history. The labels describe
-source evidence. None is a production readiness assertion.
+The labels describe source evidence. None is a production readiness assertion.
 
 | Finding | Source and test or contract | Implication |
 |---|---|---|

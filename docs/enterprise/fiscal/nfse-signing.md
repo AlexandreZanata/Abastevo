@@ -170,25 +170,20 @@ XML supplied by a caller. `VerifyDPS` rebuilds the expected bytes from a
 trusted snapshot and public leaf. Only the signature value is variable.
 A differently serialized but equivalent document will require review.
 
-### Local evidence on 2026-12-29 MT
+### What the rehearsal proves
 
-- The pinned 1.02 schemas accepted five signed declarations and five
-  envelopes with placeholder authority signatures. All five malformed
-  decimal controls failed XSD validation. The 2027–2030 projections
+- The pinned 1.02 schemas must accept one signed declaration and one
+  envelope with a placeholder authority signature for each year from 2026
+  through 2030, and refuse a malformed decimal in each. The later years
   exercise the **current** schema, with no guarantee of future validity.
-- The independent verifier accepted both signature branches. It rejected
-  an altered value, reference, duplicate target, external reference,
-  DOCTYPE, modified signature and substituted leaf. The five CLI samples
-  also passed independent verification. In a separate executable check,
-  the XSD accepted all fifteen combinations of years 2026–2030 and amounts
-  of 1, 16,500 and 1,000,000,000,000 centavos. Negative signs failed in
-  all fifteen cases. All fifteen public test certificates differed.
-- The loopback mTLS test simulated an accepted request with no reply.
-  A replacement signature over identical data was initially accepted by
-  the old correlation check. The updated adapter requires the entire
-  signed DPS. A subsequent lookup recovered the original proof with one
-  signature attempt, one POST and two pairs of GETs. The authority
-  signature remains a placeholder in that test.
+- The independent verifier must accept a declaration with and without the
+  IBS/CBS group. It must refuse an altered value, reference, duplicate
+  target, external reference, DOCTYPE, modified signature and substituted leaf.
+- The loopback mTLS test simulates an accepted request with no reply. A
+  replacement signature over identical data must stay uncertain, because
+  the adapter compares the entire signed DPS. The next lookup recovers the
+  original proof with one signature attempt, one POST and two pairs of
+  GETs. The authority signature remains a placeholder in that test.
 - Rehearsals do not create a reservation, use a taxpayer certificate,
   contact Sefin, grant production access, calculate tax, or persist an
   invoice. Keep the [private draft review](nfse-review.md) separate.

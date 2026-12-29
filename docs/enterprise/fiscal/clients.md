@@ -257,7 +257,9 @@ account with the same reference, method and total. See the
 **B-BR-FIS-145 / BUC-FIS-145.** `entries/post` and `cash/record` accept an optional
 `occurred_on`. See the [rules](corrections.md#day-of-the-fact). A refused day returns
 `VALIDATION_FAILED`. Reads include it only on a record that declared one. A `COUNT`
-accepts no day before the latest movement of the item.
+accepts no day before the latest movement of the item. A purchase, sale, withdrawal
+or return accepts no day before an active count or opening. A quantity correction,
+or a reversal, of a record made before a count returns `STOCK_CHANGED`.
 
 ### Monthly operating expenses
 
@@ -405,9 +407,9 @@ recovery count with uncharged receipts for that same term in a scoped
 read-only transaction. Skip this equality check for a partial term and
 reconcile it against the actual cutover instead. Refused requests have
 no permanent receipt. Verify those counters against the backup manifest.
-Record no raw identities or payloads in operational metrics. See the
-[local measurements](signed-load.md#database-work-per-signed-request) and
-the [offline margin check](economics.md#offline-check-for-one-organization-and-term).
+Record no raw identities or payloads in operational metrics. See how to
+count the [database work](signed-load.md#database-work-per-signed-request)
+and the [offline margin check](economics.md#offline-check-for-one-organization-and-term).
 
 ### Read-only reconciliation
 
@@ -436,17 +438,17 @@ Rotate uncertain credentials and verify each replacement explicitly.
 
 ### Cross-instance activity restore
 
-Use two disposable loopback PostgreSQL 18.6 and PostGIS 3.6.4 instances
-with separate system identifiers. The target must be empty except for
-extensions. The following exercise on 2026-12-29 in MT used a local test
-overlay after the [two-company TLS workload](signed-load.md). The regular
-test does not start containers or restore any database.
+Use two disposable loopback PostgreSQL and PostGIS instances of the release
+version with separate system identifiers. The target must be empty except
+for extensions. Start from the state that the [two-company TLS
+workload](signed-load.md) leaves. That test does not start containers or
+restore any database.
 
 1. Retain the synthetic credentials in memory. In A, additionally submit
    an invalid month with a current signed proof. Expect a validation error.
    Retain the exact request in memory to test proof rejection on the copy.
-2. Archive the disposable database in custom format using the five data
-   exclusions in the [backup script](../../../infra/scripts/backup.sh).
+2. Archive the disposable database in custom format using the data
+   exclusions of the [backup script](../../../infra/scripts/backup.sh).
    Exclude owners and grants. Restore atomically with
    `pg_restore --no-owner --no-acl --exit-on-error --single-transaction`.
    Create a fresh unprivileged login and apply the release runtime grants.
@@ -458,38 +460,36 @@ test does not start containers or restore any database.
    Expect HTTP 409. A new signed overview read must raise A from 24 to 25
    only on the copy. Check B on the copy and A on the source remain at 24.
 
-The in-memory dump was 3,463,270 bytes. Dump and restore took 506 ms and
-1,583 ms. Both terms, 48 charged requests, 24 recoveries, 13 refusals and
-85 temporary reservations matched. The duplicate failed and the new read
-advanced only the restored A meter. This measured one same-host trial
-without remote storage, host failure, point-in-time recovery or a live
-subscription. Never reactivate restored credentials solely on this result.
+The duplicate must fail and the new read must advance only the restored
+A meter. A trial on one host does not cover remote storage, host failure,
+point-in-time recovery or a live subscription. Never reactivate restored
+credentials solely on this result.
 
-### Disposable restore exercise on 2026-12-28 in MT
+### Same-server restore exercise
 
-On PostgreSQL 18.6 with PostGIS 3.6.4, two databases created from template0
-on one isolated server shared a temporary non-owner runtime role without
-superuser privileges or RLS bypass. Apply the project migrator through 604
-and the release grants. In the source, seed two synthetic organizations with
-purchases, sales, drafts, collections, statement matches, test billing facts,
-revoked clients and two paid terms each. Include two uncharged retries.
-Use the five table-data exclusions in the [backup script](../../../infra/scripts/backup.sh),
-a custom-format dump at compression level 1 and
-`pg_restore --no-owner --exit-on-error` in the empty destination. Check
-the migration ledger again, then test each organization separately as well
-as foreign and missing scopes using the unprivileged role.
+Create two databases from template0 on one isolated server, with a
+temporary non-owner runtime role without superuser privileges or RLS
+bypass. Apply all migrations and the release grants to the source. Seed
+two synthetic organizations with purchases, sales, drafts, collections,
+statement matches, test billing facts, revoked clients and two paid terms
+each. Include two uncharged retries. Dump with the data exclusions of the
+[backup script](../../../infra/scripts/backup.sh) in custom format. Restore
+into the empty destination with `pg_restore --no-owner --exit-on-error` and
+apply the same grants. Check the migration ledger again, then test each
+organization separately as well as foreign and missing scopes using the
+unprivileged role. Source and destination must agree on
 
-- The in-memory dump was 3,567,644 bytes. Dump and restore took 2.72 and
-  3.46 seconds. Row counts and normalized digests matched across 17 tables.
-- Six charged receipts reconciled across four term counters. Both retries
-  were excluded. Sixteen audit receipts, 25 foreign keys and 42 indexes
-  were checked. Nine tables enforced RLS. The same visibility and
-  refusal probes passed against source and destination.
-- Combined revenue and collections were each BRL 16.60. Cost was BRL 10,
-  leaving BRL 6.60 in operating result and two units worth BRL 10.
-  Statement matching did not duplicate a collection.
+- the row counts and normalized digests of every Fiscal and audit table
+  outside the exclusions,
+- the charged receipts of each term and its counter, without the retries,
+- the audit receipts, foreign keys, indexes, forced row security and the
+  refusal of a foreign or missing scope,
+- revenue, collections, cost, operating result and inventory. A statement
+  match never duplicates a collection.
 
-This exercise did not restore global roles, credentials, object storage,
-encrypted remote backups or production volumes. Test a separate recovery
-host, point-in-time restore, post-cutoff revocations and measured recovery
-objectives before release. Preserve the journal and original provider facts.
+This exercise does not restore global roles, credentials, object storage,
+encrypted remote backups or production volumes. The maintained
+[restore drill](operations.md#restore-drill) adds a second server and an
+encrypted copy. Test a separate recovery host, point-in-time restore,
+post-cutoff revocations and measured recovery objectives before release.
+Preserve the journal and original provider facts.

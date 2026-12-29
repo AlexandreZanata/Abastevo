@@ -162,8 +162,8 @@ intact and change only the service value in memory for each negative test.
 | 123.46 | 0 | 3 | Structurally valid but signed value changed |
 | 123.456 | 3 | 3 | Invalid precision and changed signature input |
 
-These results came from a separate local test overlay. The repository
-integration command exercises the journal itself. The synthetic response
+Run these controls by hand. The repository integration command exercises
+the journal itself and does not include them. The synthetic response
 does not certify a government signature. Before distributed use, monitor
 clock skew between workers and PostgreSQL, enforce a bounded operation
 budget and prove recovery under clock drift and inter-host failures.

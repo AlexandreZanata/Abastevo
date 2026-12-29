@@ -21,21 +21,30 @@ Closed means:
 
 - The panel routes under `/v1/orgs/{org_id}/fiscal/` and the signed routes
   under `/v1/fiscal/organizations/` do not exist and answer 404.
-- The company context omits `features`. The panel then hides Fiscal, leaves it
-  out of the search and requests nothing from it. `features` is a display
-  hint: every route still checks role, capability and proof.
-- The webhook exists only when isolated test billing is configured. It keeps
-  recording delayed signed events, because closing a screen must not lose the
-  record of a payment.
+- The company context omits `features` and leaves Fiscal out of the role guide.
+  The panel then hides Fiscal, leaves it out of the search and requests nothing
+  from it. `features` is a display hint: every route still checks role,
+  capability and proof.
+- The webhook exists only when isolated test billing is configured, with the
+  switch open or closed. It keeps recording delayed signed events, because
+  closing a screen must not lose the record of a payment.
 - Company closure still checks an open Fiscal subscription.
 
 The public page is a build choice, not a server one. `npm run build` leaves out
 `/fiscal/`, its files, its links and its sitemap entry. Add `-- --fiscal`, or
 set `ABASTEVO_FISCAL=1`, to publish them. The release workflow passes neither.
 
-Close it: set `false` for the API on both servers, restart, then confirm that
-`POST /v1/fiscal/organizations/{org_id}/overview/read` answers 404 and that the
-context answer has no `features`. Data stays as it is and needs no migration.
+Close it: set `false` for the API on both servers and restart. Then send each
+server an empty `POST /v1/orgs/{org_id}/fiscal/overview/read` without signing
+in. Any well-formed UUID serves as `org_id`. A closed server answers 404
+`NOT_FOUND`, an open one 400 `MALFORMED`. Do not check a signed route instead:
+those also need test billing, which only development accepts, so elsewhere they
+answer 404 in both states. Data stays as it is and needs no migration.
+
+Before a real company uses Fiscal, the owner and an accountant decide how long
+its records are kept
+([retention schedule](../privacy-security.md#101-retention-schedule-defaults-every-period-needs-legal-validation)).
+Until then use fictitious data only.
 
 ## Append-only history
 
@@ -49,18 +58,21 @@ The [runtime role](../../../infra/db/runtime-role.sql) gives the serving login
 `SELECT, INSERT, UPDATE, DELETE` on each table that a later migration creates,
 and the grants of a release only add. Migration 640 therefore:
 
-1. revokes `UPDATE`, `DELETE` and `TRUNCATE`, on tables and columns, from every
-   login and from `PUBLIC`, and fails if any remains;
+1. takes from every login and from `PUBLIC`, on tables and columns, what the
+   table below does not allow: `UPDATE`, `DELETE` and `TRUNCATE` on the history,
+   every right on the seven journal tables, `DELETE` and `TRUNCATE` on
+   `org_fiscal_usage`. It fails if any of them remains;
 2. replaces the single policy for all commands by one for `SELECT` and one for
-   `INSERT`, so that a mistaken grant later still changes zero rows;
+   `INSERT`, so that a mistaken `UPDATE` or `DELETE` grant later still changes
+   zero rows of the history. Policies do not stop `TRUNCATE`: never grant it;
 3. forces row security on `fiscal_stripe_events`. That provider inbox names no
    company, so the policies limit the command and not the rows.
 
 | Relations | Allowed to the serving login |
 | --- | --- |
 | `org_fiscal_entries`, `org_fiscal_drafts`, `org_fiscal_cash`, `org_fiscal_schedules`, `org_fiscal_products`, `org_fiscal_clients`, `org_fiscal_client_revocations`, `org_fiscal_requests`, `fiscal_checkouts`, `fiscal_checkout_resolutions`, `fiscal_stripe_events` | Read and append |
-| `org_fiscal_dps_*`, `org_fiscal_nfe_*` | Nothing. The [restricted operator](restore-fence.md) reads and appends. |
-| `org_fiscal_usage` | Read, append and update. It holds counters, not history. |
+| `org_fiscal_dps_*`, `org_fiscal_nfe_*` | Nothing. The [restricted operator](restore-fence.md) reads and appends, with grants that the administrator gives after the migrations. |
+| `org_fiscal_usage` | Read, append and update. It holds counters, not history. No query removes a term. |
 | `org_fiscal_attempts` | Read, append, lock and prune expired reservations. |
 | `fiscal_journal_permits` | Nothing. Administrator only. |
 
@@ -71,7 +83,11 @@ the owner and must say so in its own rule.
 
 **Erasure exception.** No product flow erases these tables today, neither
 [account erasure](../../security/retention.md) nor company closure. They hold
-membership identifiers, digests, amounts and public keys, not names. Only the
+membership identifiers, digests, amounts, public keys and
+[product descriptions](products.md), which must not contain personal data.
+`org_fiscal_clients` also keeps the identifier of the account that granted the
+key, after that account is erased too. The journals hold encrypted documents,
+which can name people; they stay empty while issuance is closed. Only the
 schema owner can delete, in a reviewed migration or an operator transaction with
 a recorded reason, after the legal retention of the record was confirmed. The
 retention period of Fiscal records is an open decision for the owner and an
@@ -244,23 +260,14 @@ the end, also after a failure.
 6. Those steps run: every grant ends, a new key confirms the old write, repeats
    the lost one under its original identifier, and [the health](#health) is clean.
 
-Measured on 2026-12-29 on a shared development computer, with a dump of 3.7 MB:
+The drill prints the seconds of each step and the lost window. These times show
+that the steps work, not how long a real recovery takes. Both servers are
+containers on one computer, the copy crosses no network, the database is almost
+empty, and no person has to be called. The lost window is the choice of the
+drill. With one copy a day the real one is up to a day. The new key is recorded
+by the owner of the database, because the drill has no session of a company.
 
-| Measure | Seconds |
-| --- | --- |
-| Dump, with the server running | 0.64 |
-| From the loss of the server to a checked and reopened copy | 8.02 (6.30 in the run before) |
-| of these: open the encrypted files | 0.88 |
-| of these: start a new empty server | 3.81 |
-| of these: restore | 2.37 |
-| Lost window, from the snapshot to the last write | 0.74 |
-
-These times show that the steps work, not how long a real recovery takes. Both
-servers were containers on one computer, the copy crossed no network, the
-database was almost empty, and no person had to be called. The lost window is
-the choice of the drill. With one copy a day the real one is up to a day.
-The new key was recorded by the owner of the database, because the drill has no
-session of a company. Still open before hosted use: the same run on another
+Still open before hosted use: the same run on another
 physical host with the real size, keys held by the owner, and the reconciliation
 with the provider. The [lost submission](nfe-recovery.md#storage-and-restore-drill)
 has its own drill.
@@ -276,7 +283,7 @@ It also compiles the code behind the `integration` and `fiscalrestore` tags.
 
 | Where | Command | Leaves out |
 | --- | --- | --- |
-| Pull request, [fiscal.yml](../../../.github/workflows/fiscal.yml) | `python3 scripts/fiscal-checks.py` | The 8 schema tests and the workbook comparison, which need official packages, and the 3 service contract tests |
+| Pull request, [fiscal.yml](../../../.github/workflows/fiscal.yml) | `python3 scripts/fiscal-checks.py` | The 9 schema tests and the workbook comparison, which need official packages, and the 3 service contract tests |
 | Reviewed machine, before a release | `python3 scripts/fiscal-checks.py --packages` with `NFE_XSD_ZIP`, `NFSE_XSD_ZIP` and `NFSE_ANNEX_DIR` | The 3 service contract tests, which need `MT_NFE_WSDL_DIR` and `NFSE_SWAGGER_JSON` |
 
 The independent signature verification in Java runs in both. The official
@@ -287,7 +294,8 @@ digests that were observed are in the
 [goods](nfe-validation.md#official-snapshot) and
 [service](nfse-integration.md) contracts.
 
-The integration tests with PostGIS run in `backend.yml`. The restore drills
+The integration tests with PostGIS run in `backend.yml`, and the browser tests
+with the real API in the `fiscal` leg of `panels.yml`. The restore drills
 need two database clusters and run by hand ([restore drill](#restore-drill)). The workflow is not one of the
 required checks of the protected branch. Making it required is a decision of
 the owner of the repository.

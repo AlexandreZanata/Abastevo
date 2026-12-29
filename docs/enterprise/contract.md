@@ -6,8 +6,11 @@
 
 The [workspace contract](fiscal/workspace.md), [cash contract](fiscal/cash.md), [corrections](fiscal/corrections.md),
 [payment terms](fiscal/schedules.md), [sandbox controls](fiscal/stripe-operations.md) and
-[integration clients](fiscal/clients.md) own B-BR-FIS-002 through 022
-and the associated use cases. These rules authorize the management beta.
+[integration clients](fiscal/clients.md) own the core rules and use cases
+of the management beta. Each other B-BR-FIS rule is stated in the
+[guide of its subject](fiscal/) or in the [issuance module](modules/fiscal-issuance.md).
+Search the whole repository for a number before giving it to a new rule.
+These rules authorize the management beta.
 [Ledger](fiscal/ledger.md), [panel](fiscal/panel.md) and [sandbox billing](fiscal/stripe-operations.md)
 remain distinct from legal issuance.
 

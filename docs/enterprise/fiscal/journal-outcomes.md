@@ -166,4 +166,4 @@ go test -race -count=1 -tags=integration -run '^TestFiscalJournalOutcomesUpgrade
 
 They cover abandon against send, two concurrent successors, two concurrent
 reopenings, a crash after the reopened intent, direct SQL, recovery permits
-and old evidence. No authority was called.
+and old evidence. They call no authority.

@@ -188,6 +188,6 @@ unchanged command body.
 ## Local verification
 
 From `backend/` run `go test -race -count=1 ./cmd/fiscal-client`. Tests
-generate ephemeral keys and use loopback HTTPS. They verify all ten
-signatures with both the standard library and the server's protocol
+generate ephemeral keys and use loopback HTTPS. They verify every
+signature with both the standard library and the server's protocol
 implementation. No Stripe account, real key or remote API is required.

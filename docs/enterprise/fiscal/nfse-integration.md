@@ -103,14 +103,13 @@ NFSE_SWAGGER_JSON=/private/restricted-swagger.json go test -count=1 -v -run '^Te
 ```
 
 The archive check verifies the pinned hash before opening the eight required
-files. It runs local `xmllint` with network and catalogs disabled. On
-2026-12-28 both synthetic 1.02 fixtures passed and both 1.01 controls failed
-as expected. See the [service field probes](nfse-review.md#schema-evidence) and [cancellation checks](nfse-cancellation.md). The original placeholder signatures have no cryptographic value.
+files. It runs local `xmllint` with network and catalogs disabled. Both
+synthetic 1.02 fixtures must pass and both 1.01 controls must fail. See the [service field probes](nfse-review.md#schema-evidence) and [cancellation checks](nfse-cancellation.md). The original placeholder signatures have no cryptographic value.
 [Signed local rehearsals](nfse-signing.md) independently verify a provider
 signature with synthetic keys. The isolated
 mTLS tests use ephemeral keys and a loopback server. The Swagger check
 compares the restricted host, base path, operations and key payload fields.
-It was unavailable during this check. Ordinary test runs skip each optional
+Ordinary test runs skip each optional
 artifact test when its variable is absent.
 
 ## Offline technical rule index
@@ -157,7 +156,7 @@ Preserve the surrounding cells when reading a merged area.
 | RN_RECEP_PED.REG.EVENTO | F | 13 | 13 | None |
 | RN EVENTO_PED.REG.EVENTO | H | 63 | 61 | K through N |
 
-The 2026-12-28 (MT) extraction observed 584 cells and 554 distinct codes.
+The pinned files hold 584 cells and 554 distinct codes.
 The literal values `V`, `X`, `-` and a missing marker are separate
 observations. Inspect the relevant worksheet header. Do not assign a
 default to silence. In the DPS rules K through M are hidden. N concerns

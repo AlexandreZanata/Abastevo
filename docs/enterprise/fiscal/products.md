@@ -112,33 +112,22 @@ or descriptions with this application. Verify the digest before lookup.
 Check every position and absent codes in the adapter tests. Lookup uses
 binary search without an external call or per-request table copy.
 
-## Local checks on 2026-12-29 in Mato Grosso
+## Checks
 
-- Re-extracted the official workbook and compared all 94,644 bytes with
-  the embedded reference. Lookups included `01012100` and `84212300`,
-  with `01234567` as an absent control. The in-process lookup benchmark
-  measured 46.20 ns/op and zero allocations for a single repeated code
-  on one local machine. No API throughput or service level follows.
-- Ran the [Chrome exercise](panel.md#buc-fis-web-09--review-goods-in-inventory-or-a-draft)
-  over local HTTPS with Go and a disposable PostGIS instance. The original
-  2,500-centavo sale remained unchanged after receiving 500. A stale
-  editor got 409. A different save with a subsequent missing draft kept
-  its successful receipt. Read back revision 3 from the inventory.
-- Used the browser response in one synthetic fixture per goods model.
-  Both passed the pinned schema. Invalid NCM length, origin enumeration,
-  GTIN length and description length each failed XSD validation for both
-  models. The unlisted eight-digit code passed the XML shape check and
-  still triggered a review warning. These fixtures do not implement
-  NF-e or NFC-e transmission, signature, QR generation or a valid key.
-- Exercised rollback, retry, replay, least-privilege grants and forced
-  row security through migration 608. Two simultaneous revision-zero
-  declarations produced one acceptance and one conflict. Concurrent
-  retries produced one further version and one further audit event.
-  Separate real HTTP checks covered denial without entitlement, pilot
-  admission, missing proof, cross-company references and stale sessions.
-- Restored a local custom-format database dump to a different empty
-  database on the same disposable server without ownership or ACLs.
-  Compared ordered row digests across 13 operating and audit tables
-  (39 rows), three linked declarations, two product indexes, forced RLS
-  and the GTIN function. Use a separately provisioned runtime role and
-  another host for release recovery testing.
+- The [HTTP tests](../../../backend/internal/modules/organization/adapters/fiscal_products_integration_test.go)
+  cover the first and later revisions, exact replays, a reused operation ID,
+  a stale revision, both goods models, a listed and an absent NCM, a missing
+  proof or permission, another company and an old session. Two simultaneous
+  first declarations must give one acceptance and one conflict. Concurrent
+  retries of one operation must add one revision and one audit event.
+- The [Chrome exercise](panel.md#buc-fis-web-09--review-goods-in-inventory-or-a-draft)
+  puts the declaration saved in the browser into one synthetic fixture per
+  goods model. Both must pass the pinned schema. An invalid NCM length,
+  origin, GTIN length or description length must fail it. An unlisted
+  eight-digit code can pass the XML shape check and still needs a review.
+- These fixtures do not implement NF-e or NFC-e transmission, signature, QR
+  generation or a valid key.
+- The [restore drill](operations.md#restore-drill) records no declaration.
+  Before relying on a backup, restore linked declarations to another empty
+  database and compare their rows, audit events, forced row security and the
+  GTIN function.

@@ -61,12 +61,10 @@ case. A negative case must exit with schema validity code 3. A parser error
 or missing import fails the check. The temporary directory is removed when
 the run ends. Keep external schemas and private documents out of Git.
 
-## Observed results on 2026-12-28 in Sorriso time
+## What the check proves
 
-Python 3.12.2 and `xmllint` reporting libxml 2.9.14 produced identical
-results with download and archive modes. Seven isolated unit tests also
-passed. The [synthetic inputs](../../../scripts/fiscal_schemas/synthetic.py)
-are generated in memory.
+The [synthetic inputs](../../../scripts/fiscal_schemas/synthetic.py) are
+generated in memory. Download and archive modes must give the same result.
 
 | Model | Accepted by official XSD | Rejected by official XSD |
 |---|---|---|
@@ -81,9 +79,9 @@ beta jurisdiction.
 **No authorization evidence.** Issuer and recipient fields, classifications,
 amounts, address, access key digit and XMLDSig bytes are deliberately
 synthetic. The QR host ends in `.invalid`. The signature algorithm strings
-are schema literals. No signing or certificate verification occurred. These
+are schema literals. The check signs nothing and verifies no certificate. These
 examples provide no tax calculation, eligibility, recipient, QR usability,
-protocol or signed-document guarantees. No request reached SEFAZ-MT.
+protocol or signed-document guarantees. It sends no request to SEFAZ-MT.
 Before testing an approved company follow [Sorriso admission](sorriso-mt.md)
 and the [route checklist](implementation.md#route-admission). Treat the
 [national NFS-e validation](nfse-integration.md#repeatable-checks) as an
