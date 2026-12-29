@@ -13,7 +13,7 @@ import { type Preview, type PreviewInput, companies, establishments, parsePrevie
 import { type Product, type ProductInput, type ProductSelection, parseProduct, productProfile, productSelection, verifySavedProduct } from './fiscalproducts.js';
 import { type GoodsInput, eligible, goodsRequest, parseGoods, validIssuer } from './fiscalgoods.js';
 import { type StockItem, type StockPage, StockTrace } from './fiscalstock.js';
-import { type CorrectionInput, adjusted, correctable, correctionFacts, correctionInput } from './fiscalcorrection.js';
+import { type CorrectionInput, adjusted, correctable, correctionFacts, correctionInput, sameStock } from './fiscalcorrection.js';
 import { scaledStock } from './stock.js';
 
 const ACCESS = 'fiscal.ledger.manage';
@@ -464,10 +464,7 @@ export class Fiscal extends CompanyPanel<State> {
       }
       if (signal.aborted || generation !== this.lookupGeneration || this.state.view !== view) return {message:''};
       if (!this.active || !this.whole(ACCESS)) throw new ApiError('denied');
-      // A new observation must never silently rebase a count already in progress.
-      if ((current && (!found || current.revision !== found.revision || current.unit !== found.unit ||
-        current.value !== found.value || current.quantity !== found.quantity)) ||
-        view.entries.some(e => e.sku === sku && e.unit !== found?.unit)) throw new ApiError('conflict','CONFLICT');
+      if (!sameStock(view, sku, current, found)) throw new ApiError('conflict','CONFLICT');
       return {lookup:{sku,item:current ?? found},message:''};
     });
   }

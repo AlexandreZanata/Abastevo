@@ -1,5 +1,5 @@
 import { ApiError } from './api.js';
-import type { FiscalEntry } from './fiscal.js';
+import type { Fiscal, FiscalEntry } from './fiscal.js';
 import type { StockItem } from './fiscalstock.js';
 import { integer } from './fiscalvalues.js';
 import { isUuid } from './model.js';
@@ -27,6 +27,14 @@ export const acquiredNow = (e: FiscalEntry): Acquired => e.acquired ?? {quantity
 // The original can be reversed again once every correction was undone.
 export const adjusted = (e: FiscalEntry) => !!e.acquired && (e.acquired.quantity !== e.quantity || e.acquired.value !== e.value);
 export const correctable = (e: FiscalEntry) => e.kind === 'PURCHASE' && !e.corrected && acquiredNow(e).quantity > 0;
+
+// A new observation must never silently rebase a count already in progress.
+// Undone rows can keep an earlier unit (B-BR-FIS-135).
+export function sameStock(view: NonNullable<Fiscal['state']['view']>, sku: string, current: StockItem | undefined, found: StockItem | null) {
+  if (current && (!found || current.revision !== found.revision || current.unit !== found.unit ||
+    current.value !== found.value || current.quantity !== found.quantity)) return false;
+  return !view.entries.some(e => e.sku === sku && (!found || e.unit !== found.unit && !e.corrected && e.kind !== 'REVERSAL'));
+}
 
 export interface CorrectionInput { id: string; quantity: string; amount: string }
 export function correctionInput(source: FiscalEntry, item: StockItem, input: CorrectionInput) {

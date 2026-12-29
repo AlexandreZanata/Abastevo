@@ -84,7 +84,8 @@ again. Nothing is converted.
 The stock card keeps the undone movements. Its `unit` is the unit at the reviewed
 revision, and a movement in an earlier unit carries its own `unit`. The unit can
 only differ between two movements when the newer one is an original movement that
-starts from zero.
+starts from zero. In the panel, undone movements in an earlier unit never block a balance
+lookup or a purchase correction.
 
 ## Bank transactions
 

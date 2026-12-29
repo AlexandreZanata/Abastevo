@@ -64,11 +64,11 @@ test('correction input sends exact signed differences', () => {
   assert.throws(() => fields('0', '0'), error => error.code === 'STOCK_INSUFFICIENT');
 });
 
-function fixture(answer) {
+function fixture(answer, overview = view) {
   const calls = [];
   const c = new Fiscal({ async privatePost(path, body) {
     calls.push({path, body});
-    return path.endsWith('/overview/read') ? view : answer(path, body);
+    return path.endsWith('/overview/read') ? overview : answer(path, body);
   } }, () => {}, () => {}, () => {});
   c.select(who);
   return {c, calls};
@@ -109,6 +109,37 @@ test('a correction carries the purchase state it was reviewed against', async ()
   assert.deepEqual(post, {schema_version: 1, operation_id: uuid(31), kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: 0,
     value_delta_centavos: -2000, expected_revision: 2, expected_acquired_quantity_milli: 100000, expected_acquired_value_centavos: 10000});
   assert.match(c.state.message, /outro lançamento/);
+});
+
+// B-BR-FIS-135. Undone rows in an earlier unit are only history.
+test('a balance lookup ignores undone movements in an earlier unit', async () => {
+  const wrong = {...buy, unit: 'KG', corrected: true}, undone = {...wrong, corrected: undefined, operation_id: uuid(62), kind: 'REVERSAL',
+    original_id: buy.operation_id, recorded_at: '2026-12-21T15:00:00Z', quantity_delta_milli: -100000, value_delta_centavos: -10000};
+  const again = {...buy, operation_id: uuid(63), recorded_at: '2026-12-22T15:00:00Z'};
+  const un = {...item, quantity_milli: 100000, value_centavos: 10000, revision: 3};
+  const find = async (items, entries, found) => {
+    const {c, calls} = fixture((path, body) => {
+      if (!path.endsWith('/stock/read')) return {operation_id: body.operation_id, replayed: false};
+      if (!found) throw new ApiError('denied', 'NOT_FOUND');
+      return found;
+    }, {...view, items, entries});
+    await c.load();
+    await c.stockFind('FIX-1');
+    return {c, calls};
+  };
+  for (const items of [[], [un]]) for (const entries of [[again, undone, wrong], [undone], [wrong]]) {
+    const {c, calls} = await find(items, entries, un);
+    assert.equal(c.state.lookup?.item.unit, 'UN');
+    if (entries.length < 3) continue;
+    await c.amend({id: again.operation_id, quantity: '100', amount: '80,00'}, uuid(32), () => true);
+    assert.equal(calls.find(call => call.path.endsWith('entries/post')).body.value_delta_centavos, -2000);
+  }
+  // A live row in another unit, or any row of an unknown item, is still a conflict.
+  for (const [entries, found] of [[[buy], {...un, unit: 'KG'}], [[undone], null], [[wrong], null], [[again], null]]) {
+    const {c} = await find([], entries, found);
+    assert.equal(c.state.lookup, null);
+    assert.match(c.state.message, /Atualize os dados e confira o saldo/);
+  }
 });
 
 test('a draft changes model by naming the one it replaces', async () => {
