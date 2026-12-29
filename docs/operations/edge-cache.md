@@ -21,7 +21,8 @@ page names:
 
 - `/assets/<name>.<hash>.<ext>`: current landing, then the files the deploy
   agent retained for 30 days, then the portal's retained generations.
-- `/dados/busca/<release>/…` and `/dados/<release>/…`: current portal release,
+- `/dados/busca/<release>/…`, `/dados/<release>/…` and `/dados/v2-<release>/…`
+  (downloads with the gasoline history): current portal release,
   then the previous one, which the publisher keeps as rollback target. Two portal
   releases later the files answer 404. Official records (`fiscalizacao.json`
   and `parts/` beside it) never come from an earlier release, because a source
@@ -259,7 +260,8 @@ exists on the host. Avoid "Purge Everything": every visit then reaches the VPS.
 The web tier also answers the search files and downloads of the release before
 the current one. A withdrawal deletes them on the host. A corrected release does
 not: for a removal request, first delete the folder `dados/` of the previous
-release under the portal root (`previous` in `state.json`), then purge.
+release under the portal root (`previous` in `state.json`), then purge the
+prefix `abastevo.com.br/dados/`, which covers both download addresses.
 
 ## Signature through proxy
 
