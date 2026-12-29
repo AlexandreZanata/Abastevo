@@ -7,6 +7,9 @@ Do not collect or deliver a private key via Abastevo. The client ID is
 the UUID of the grant operation. Grant each permission explicitly. A grant
 expires within 90 days and there may be at most 20 live grants per company.
 To rotate, register a different key, test it, then revoke the old grant.
+A receipt is bound to its original client ID. Recover uncertain results
+under that grant before planned rotation. On suspected compromise revoke
+immediately and reconcile with the owner using existing journal evidence.
 Revocation is permanent. List and revoke remain available to the current
 owner after billing access ends. Use the existing transactional audit and
 never expose key bytes on read. Do not reuse keys between integrations.
@@ -40,6 +43,21 @@ reach the normal idempotency check even at full quota. An identical retry
 with a fresh proof recovers its receipt subject to both rolling limits
 below. A different command under the same operation ID remains a conflict.
 
+**B-BR-FIS-037 / BUC-FIS-ACTIVITY.** A direct owner with fresh proof
+can distinguish calls charged against the current term from accepted
+recoveries and refused attempts. Count one outcome per newly reserved
+signed request committed in the verified company and paid term, across all
+clients. Count a refusal only after the business savepoint has been rolled
+back or before opening it on an exhausted read. A duplicate proof, failed
+admission, browser interaction or aborted outer transaction adds nothing.
+The counters contain no credentials, request contents or client breakdown.
+A counter failure must roll back the entire transaction.
+
+When quota is full, preserve input and operation identity checks. A new
+well-formed write stops inside the audit callback before journal access.
+An identical recovery still reaches the replay budget and a changed command
+still conflicts. This never disables manual access or changes plan prices.
+
 ## Private owner interface
 
 All paths use POST relative to `/v1/orgs/{org_id}/fiscal/` and the normal
@@ -52,6 +70,15 @@ require fresh proof. Use canonical UUIDs and exactly the documented fields.
   plan is empty and all four numeric fields are zero. Term boundaries
   are integer Unix seconds. The array contains unexpired, unrevoked grants
   with `{client_id,fingerprint,scopes,created_at,expires_at}`.
+  Send `{"include_activity":true}` to add an `activity` object. Omitting
+  the flag or sending false preserves the original seven fields. Reject
+  unknown fields and null. Activity contains five nonnegative integers.
+  `since` is the Unix second of the earliest admission counted by the new
+  instrumentation in this term. `replays` counts free recoveries.
+  `refusals` includes the two disjoint subsets `quota_exceeded` and
+  `rate_limited`. The latter covers the verified replay budget only.
+  All five values are zero when disabled or before observation starts.
+  Never infer zero historical failures from a missing observation.
   Fingerprint is lowercase SHA-256 hex of the 32 public bytes. Timestamps
   here are RFC3339. A changed mandate may make a listed grant unusable.
 - `clients/grant` accepts `{schema_version:1,operation_id,public_key,scopes,days}`.
@@ -124,8 +151,9 @@ usage and records its receipt against the new term.
 
 When either limit is reached, wait at least 60 seconds after
 `429 RATE_LIMITED` (`Retry-After: 60`), then sign the original command
-with a new request ID. The refusal retains only the short-lived proof
-reservation. It creates no receipt, charge or business change. The
+with a new request ID. The refusal retains a short-lived proof
+reservation and increments the verified aggregate. It creates no receipt,
+charge or business change. The
 [transport budget](client-cli.md#operational-limits) also applies.
 
 Once the service accepts the identity, current mandate, scope, paid term
@@ -164,9 +192,40 @@ owner consent, registration, revocation and four further grants over local
 HTTPS. Legacy cash grants cannot read or modify a plan. A schedule writer
 can assign the leap day of 2028 but cannot read balances. A separate reader
 confirms the date and total and cannot write. Verify six metered calls for
-the whole term, with no increases on refusals. Refund review suspends
+the whole term. Two free recoveries and a third, rate-limited retry add
+zero paid units. Refund review clears activity from the panel and suspends
 access. Both tests use synthetic signed webhook events. They do not qualify
 Stripe-hosted flows, signing certificates or government services.
+
+### Upgrade and recovery of activity counters
+
+Apply [migration 534](../../../backend/db/migrations/000534_fiscal_activity.sql)
+and the generated runtime grants with the machine routes drained. Deploy
+the API before the panel. Existing clients that send `{}` remain compatible.
+A previous API cannot serve the new opt-in payload. If rolling back, stop
+machine traffic first and keep the expanded table and its grants. Any
+interval served by an older writer makes the free counters incomplete.
+Preserve that interval in the incident record and compare only known
+cohorts. Never synthesize historical refusals from expired attempts.
+
+The [meter statement](../../../backend/db/queries/fiscal/clients.sql) stores
+one aggregate row per company and term under the existing forced row
+security. The first refused attempt can create a zero-use row. The
+observation start takes the earliest committed admission time, even for
+concurrent reads finishing out of order. Successful commands and charges
+remain atomic. A refusal and its temporary proof commit together after
+rolling back any tentative business work. An infrastructure error during
+metering or receipt insertion aborts the outer transaction. Generate a
+fresh proof for any retry, retaining the original command and client.
+
+For a term served entirely under the new version, compare the free
+recovery count with uncharged receipts for that same term in a scoped
+read-only transaction. Skip this equality check for a partial term and
+reconcile it against the actual cutover instead. Refused requests have
+no permanent receipt. Verify those counters against the backup manifest.
+Record no raw identities or payloads in operational metrics. See the
+[local measurements](signed-load.md#database-work-per-signed-request) and
+the [offline margin check](economics.md#offline-check-for-one-organization-and-term).
 
 ### Read-only reconciliation
 
@@ -192,6 +251,37 @@ mandate or send any invoice as a recovery shortcut. A stale backup can
 resurrect revoked clients. Keep machine traffic off until the authorization
 timeline from the backup cutoff to the incident has been reconciled.
 Rotate uncertain credentials and verify each replacement explicitly.
+
+### Cross-instance activity restore
+
+Use two disposable loopback PostgreSQL 18.6 and PostGIS 3.6.4 instances
+with separate system identifiers. The target must be empty except for
+extensions. The following exercise on 2026-12-29 in MT used a local test
+overlay after the [two-company TLS workload](signed-load.md). The regular
+test does not start containers or restore any database.
+
+1. Retain the synthetic credentials in memory. In A, additionally submit
+   an invalid month with a current signed proof. Expect a validation error.
+   Retain the exact request in memory to test proof rejection on the copy.
+2. Archive the disposable database in custom format using the five data
+   exclusions in the [backup script](../../../infra/scripts/backup.sh).
+   Exclude owners and grants. Restore atomically with
+   `pg_restore --no-owner --no-acl --exit-on-error --single-transaction`.
+   Create a fresh unprivileged login and apply the release runtime grants.
+3. Compare normalized usage, receipt, attempt and client rows in separate
+   organization transactions. Verify row security on the four tables and
+   no visible meters, reservations or receipts without scope. Finish within
+   the proof window. The original servers must remain quiescent.
+4. Repeat the rejected request byte for byte on the restored router.
+   Expect HTTP 409. A new signed overview read must raise A from 24 to 25
+   only on the copy. Check B on the copy and A on the source remain at 24.
+
+The in-memory dump was 3,463,270 bytes. Dump and restore took 506 ms and
+1,583 ms. Both terms, 48 charged requests, 24 recoveries, 13 refusals and
+85 temporary reservations matched. The duplicate failed and the new read
+advanced only the restored A meter. This measured one same-host trial
+without remote storage, host failure, point-in-time recovery or a live
+subscription. Never reactivate restored credentials solely on this result.
 
 ### Disposable restore exercise on 2026-12-28 in MT
 

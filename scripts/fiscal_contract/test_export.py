@@ -55,6 +55,15 @@ class FiscalSpec(unittest.TestCase):
         self.assertLess(size, 144 * 1024)
         self.assertLess(len(json.dumps(spec)) - size, 16 * 1024)
 
+    def test_xml_examples_stay_complete_without_a_third_copy(self):
+        schemas = project(self.source)["components"]["schemas"]
+        for name in ("EnterpriseFiscalPreview", "EnterpriseFiscalGoodsPreview"):
+            example = schemas[name]["example"]
+            self.assertEqual(
+                hashlib.sha256(example["xml"].encode()).hexdigest(), example["sha256"]
+            )
+            self.assertNotIn("example", schemas[name]["properties"]["xml"])
+
     def test_stock_history(self):
         path = BASE + "stock/history"
         spec = project(self.source)
@@ -378,6 +387,33 @@ class FiscalSpec(unittest.TestCase):
         self.assertEqual(client["fingerprint"], hashlib.sha256(raw).hexdigest())
         self.assertEqual(client["client_id"], grant["example"]["operation_id"])
         self.assertNotIn("public_key", schemas["EnterpriseFiscalClient"]["properties"])
+
+    def test_owner_activity_is_opt_in(self):
+        spec = project(self.source)
+        schemas = spec["components"]["schemas"]
+        request = schemas["EnterpriseFiscalClientListRequest"]
+        self.assertEqual(
+            request["properties"],
+            {"include_activity": {"type": "boolean", "example": True}},
+        )
+        self.assertFalse(request.get("required"))
+        response = schemas["EnterpriseFiscalClientList"]
+        self.assertNotIn("activity", response["required"])
+        fields = {"since", "replays", "refusals", "quota_exceeded", "rate_limited"}
+        counts = response["properties"]["activity"]
+        self.assertFalse(counts["additionalProperties"])
+        self.assertEqual(set(counts["required"]), fields)
+        self.assertEqual(set(counts["properties"]), fields)
+        op = spec["paths"][BASE + "clients/list"]["post"]
+        self.assertEqual(
+            op["requestBody"]["content"]["application/json"]["example"],
+            {"include_activity": True},
+        )
+        sample = op["responses"]["200"]["content"]["application/json"]["example"]
+        self.assertEqual(set(sample["activity"]), fields)
+        self.assertTrue(
+            sample["term_start"] <= sample["activity"]["since"] < sample["term_end"]
+        )
 
     def test_schedule_grants_are_explicit_and_independent(self):
         schemas = project(self.source)["components"]["schemas"]

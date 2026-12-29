@@ -19,6 +19,8 @@ DIGEST = hashlib.sha256(PUBLIC).hexdigest()
 FIRST = uid(701)
 OLD = hashlib.sha256(b"synthetic integration").hexdigest()
 PATH = BASE + "fiscal/clients/"
+UNOBSERVED = {"since": 0, "replays": 0, "refusals": 0, "quota_exceeded": 0, "rate_limited": 0}
+ACTIVITY = {"since": 1797811210, "replays": 1234, "refusals": 8, "quota_exceeded": 0, "rate_limited": 3}
 
 
 class Clients(Ledger):
@@ -26,6 +28,7 @@ class Clients(Ledger):
         super().__init__()
         self.permissions = ["fiscal.ledger.manage"] + (["subs.plan.manage"] if owner else [])
         self.enabled, self.used = True, 20000
+        self.activity = ACTIVITY
         self.clients = [{"client_id": FIRST, "fingerprint": OLD, "scopes": ["ledger.read", "cash.read"],
                          "created_at": "2026-12-20T12:30:00Z", "expires_at": "2027-01-31T12:30:00Z"}]
         self.actions = []
@@ -38,12 +41,12 @@ class Clients(Ledger):
         action = path[len(PATH):]
         self.actions.append(action)
         if action == "list":
-            assert body == {}
+            assert body == {"include_activity": True}
             if self.enabled:
                 return 200, {"enabled": True, "plan": "STARTER", "term_start": 1797811200, "term_end": 1800489600,
-                             "limit": 25000, "used": self.used, "clients": self.clients}
+                             "limit": 25000, "used": self.used, "clients": self.clients, "activity": self.activity}
             return 200, {"enabled": False, "plan": "", "term_start": 0, "term_end": 0,
-                         "limit": 0, "used": 0, "clients": self.clients}
+                         "limit": 0, "used": 0, "clients": self.clients, "activity": UNOBSERVED}
         op = body["operation_id"]
         command = {"schema_version": 1, "operation_id": op}
         if action == "grant":
@@ -83,7 +86,7 @@ def exercise(browser, origin, screenshots):
     search = page.locator("#portal-query")
     results = page.locator("#portal-results li").filter(has_text="Fiscal")
     for query in ("cadastrar cliente", "chave pública", "consultar caixa", "gerenciar assinatura de teste",
-                  "clientes da api", "contas a receber", "agenda por vencimento", "registrar baixas"):
+                  "clientes da api", "atividade da api", "contas a receber", "agenda por vencimento", "registrar baixas"):
         search.fill(query)
         expect(results).to_have_count(0)
     for query in ("nota fiscal", "notas fiscais", "nf-e", "nfe", "nfc-e", "nfce", "nfs-e", "nfse", "compras"):
@@ -116,6 +119,13 @@ def exercise(browser, origin, screenshots):
     expect(field("usage")).to_have_attribute("value", "20000")
     expect(field("alert")).to_contain_text("Restam 5.000 chamadas")
     expect(field("count")).to_contain_text("80%")
+    expect(field("since")).to_contain_text("20/12/2026")
+    expect(field("since")).to_contain_text("20:00:10")
+    expect(field("replays")).to_have_text("1.234")
+    expect(field("refusals")).to_have_text("8")
+    expect(field("rate-limited")).to_have_text("3")
+    expect(field("quota-exceeded")).to_have_text("0")
+    expect(field("other-refusals")).to_have_text("5")
     expect(field("id-1")).to_have_value(FIRST)
     expect(field("list")).to_contain_text(OLD)
     expect(field("scopes").locator("input")).to_have_count(6)
@@ -173,13 +183,24 @@ def exercise(browser, origin, screenshots):
     assert ENCODED not in page.content() and ENCODED not in page.url
     assert not page.evaluate("v => [localStorage,sessionStorage].some(store=>JSON.stringify(store).includes(v))", ENCODED)
 
-    api.used = 25000
+    # A migration may leave a paid term partially consumed before any observation.
+    api.activity = UNOBSERVED
+    field("load").click()
+    expect(field("since")).to_contain_text("Ainda não há dados")
+    expect(field("usage")).to_have_attribute("value", "20000")
+    expect(field("replays")).to_have_count(0)
+    expect(field("refusals")).to_have_count(0)
+
+    api.used, api.activity = 25000, dict(ACTIVITY, quota_exceeded=4)
     field("load").click()
     expect(field("alert")).to_contain_text("Limite atingido")
+    expect(field("quota-exceeded")).to_have_text("4")
+    expect(field("other-refusals")).to_have_text("1")
     api.enabled = False
     field("load").click()
     expect(field("limit")).to_contain_text("Sem assinatura ativa")
     expect(field("usage")).to_be_hidden()
+    expect(field("activity")).to_be_empty()
     expect(field("create")).to_be_hidden()
     expect(rows.first.get_by_text("Trocar chave")).to_have_count(0)
     with page.expect_event("dialog") as consent:
@@ -190,10 +211,11 @@ def exercise(browser, origin, screenshots):
     expect(field("status")).to_contain_text("Revogação confirmada")
     assert api.actions[-2:] == ["revoke", "list"]
 
-    api.enabled, api.used = True, 19999
+    api.enabled, api.used, api.activity = True, 19999, ACTIVITY
     field("load").click()
     expect(field("usage")).to_be_visible()
     expect(field("alert")).to_be_hidden()
+    expect(field("replays")).to_have_text("1.234")
     field("key").fill(ENCODED)
     field("days").fill("5")
     field("scope-cash-read").check()
@@ -205,6 +227,7 @@ def exercise(browser, origin, screenshots):
     expect(field("scope-cash-read")).not_to_be_checked()
     expect(rows).to_have_count(0)
     expect(field("usage")).to_have_attribute("value", "0")
+    expect(field("activity")).to_be_empty()
     expect(field("status")).to_have_text("")
     assert not errors and not api.sent
     context.close()
@@ -225,7 +248,7 @@ def main():
             browser.close()
     finally:
         server.shutdown()
-    print("PASS: owner-only Fiscal clients, consent, quota alerts, manual rotation, replay, expired billing and company change")
+    print("PASS: owner-only Fiscal clients, activity, consent, quota alerts, manual rotation, replay, expired billing and company change")
 
 
 if __name__ == "__main__":

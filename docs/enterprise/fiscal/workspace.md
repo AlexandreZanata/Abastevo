@@ -241,8 +241,9 @@ back to the customer into the UNDATED filter. See the
   [529](../../../backend/db/migrations/000529_fiscal_replay_index.sql),
   [530](../../../backend/db/migrations/000530_fiscal_link_reservations.sql),
   [531](../../../backend/db/migrations/000531_fiscal_products.sql),
-  [532](../../../backend/db/migrations/000532_fiscal_stock_history.sql) and
-  [533](../../../backend/db/migrations/000533_fiscal_dps_recovery.sql)
+  [532](../../../backend/db/migrations/000532_fiscal_stock_history.sql),
+  [533](../../../backend/db/migrations/000533_fiscal_dps_recovery.sql) and
+  [534](../../../backend/db/migrations/000534_fiscal_activity.sql)
   require regenerated least-privilege grants. The three DPS tables are
   reserved for a dedicated operator. The web login has no grants on them.
   The new operating rows and checkouts use forced RLS. The provider inbox stores restricted test event

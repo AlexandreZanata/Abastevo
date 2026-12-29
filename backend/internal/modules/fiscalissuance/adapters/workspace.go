@@ -116,6 +116,11 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 	err = s.transaction(ctx, p, policy, func(tx pgx.Tx) error {
 		var e error
 		replay, e = s.Audit.RecordChangeTx(ctx, tx, p.Scope, event, func(ctx context.Context, tx pgx.Tx) error {
+			// Only a new operation reaches this callback. An exact
+			// recovery or a conflicting identity was resolved by audit.
+			if s.admitted != nil && s.admitted.exhausted {
+				return app.ErrQuota
+			}
 			state, err := s.status(ctx, tx, p)
 			if err != nil {
 				return err

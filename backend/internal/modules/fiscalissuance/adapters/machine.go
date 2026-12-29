@@ -18,12 +18,12 @@ import (
 // Each admission belongs only to the copy of Store passed to one
 // invocation. Keep ordinary workspace methods on the caller's transaction.
 type admission struct {
-	tx                  pgx.Tx
-	principal           app.Principal
-	policy              access.Policy
-	clientID, operation string
-	status              app.Status
-	called, replayed    bool
+	tx                          pgx.Tx
+	principal                   app.Principal
+	policy                      access.Policy
+	clientID, operation         string
+	status                      app.Status
+	called, replayed, exhausted bool
 }
 
 func (a *admission) once(p app.Principal, policy access.Policy, work func(pgx.Tx) error) error {
@@ -100,35 +100,29 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 		if !usage.Enabled || now < usage.TermStart || now >= usage.TermEnd {
 			return app.ErrForbidden
 		}
-		seen, err := q.FiscalRequestSeen(ctx, db.FiscalRequestSeenParams{OrgID: org, ClientID: key.ClientID, RequestID: req.Proof.Request})
-		if err != nil {
-			return err
-		}
-		if seen {
-			return app.ErrConflict
-		}
 		if err = q.ExpireFiscalAttempts(ctx, org); err != nil {
 			return err
 		}
-		n, err := q.ReserveFiscalAttempt(ctx, db.ReserveFiscalAttemptParams{OrgID: org, ClientID: key.ClientID, RequestID: req.Proof.Request})
-		if err != nil {
-			return err
-		}
-		if n != 1 {
+		reserved, err := q.ReserveFiscalAttempt(ctx, db.ReserveFiscalAttemptParams{
+			OrgID: org, ClientID: key.ClientID, RequestID: req.Proof.Request,
+			TermStart: usage.TermStart, TermEnd: usage.TermEnd, Plan: usage.Plan,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
 			return app.ErrConflict
 		}
-		// A full term cannot serve a new read. Keep its proof reservation,
-		// skip ledger work and leave the final atomic charge to decide races.
-		// Writes must still reach the audit lookup to recover lost receipts.
-		if !write {
-			current, err := termUsage(ctx, q, org, usage)
-			if err != nil {
-				return err
-			}
-			if current.Used == current.Limit {
-				refused = app.ErrQuota
-				return nil
-			}
+		if err != nil || !reserved.Matched || reserved.Used < 0 || reserved.Used > usage.Limit {
+			return app.ErrUnavailable
+		}
+		meter := db.RecordFiscalOutcomeParams{
+			OrgID: org, TermStart: usage.TermStart, TermEnd: usage.TermEnd, Plan: usage.Plan,
+			Allowance: usage.Limit, ObservedFrom: now,
+		}
+		// A write still needs the audit lookup for receipt recovery. Reads
+		// can stop here without opening a savepoint or reading the ledger.
+		exhausted := reserved.Used == usage.Limit
+		if exhausted && !write {
+			refused = app.ErrQuota
+			return countRefusal(ctx, q, meter, refused)
 		}
 		// Retain the proof reservation on a business refusal. All operating
 		// effects, metering and the durable receipt use a single savepoint.
@@ -138,7 +132,7 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 		}
 		var p app.Principal
 		p.Scope, p.Member, p.Actor.AccountID = req.Scope, row.OwnerID, row.AccountID
-		a := &admission{tx: op, principal: p, policy: policy, clientID: key.ClientID, status: state}
+		a := &admission{tx: op, principal: p, policy: policy, clientID: key.ClientID, status: state, exhausted: exhausted}
 		s.admitted = a
 		out.JSON, refused = run(ctx, operatingPort{s}, p)
 		a.tx = nil
@@ -146,10 +140,19 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 			if !a.called || write != audit.ValidID(a.operation) || len(out.JSON) == 0 {
 				return app.ErrUnavailable
 			}
-			out.Usage, refused = a.consume(ctx, db.New(op), req, usage)
+			out.Usage = usage
+			out.Usage.Used, refused = a.consume(ctx, db.New(op), req, meter)
+			if refused != nil && !errors.Is(refused, app.ErrRate) && !errors.Is(refused, app.ErrQuota) {
+				// A failed meter or receipt is an outer failure. Never
+				// turn it into an apparently committed business refusal.
+				return refused
+			}
 		}
 		if refused != nil {
-			return op.Rollback(ctx)
+			if err := op.Rollback(ctx); err != nil {
+				return err
+			}
+			return countRefusal(ctx, q, meter, refused)
 		}
 		return op.Commit(ctx)
 	})
@@ -162,39 +165,52 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 	return out, nil
 }
 
-func (a *admission) consume(ctx context.Context, q *db.Queries, req app.SignedRequest, u app.Usage) (app.Usage, error) {
-	org := req.Scope.OrgID().String()
-	var err error
+func countRefusal(ctx context.Context, q *db.Queries, meter db.RecordFiscalOutcomeParams, reason error) error {
+	switch {
+	case errors.Is(reason, app.ErrRate):
+		meter.Outcome = "rate"
+	case errors.Is(reason, app.ErrQuota):
+		meter.Outcome = "quota"
+	default:
+		meter.Outcome = "refused"
+	}
+	_, err := q.RecordFiscalOutcome(ctx, meter)
+	if err != nil {
+		return app.ErrUnavailable
+	}
+	return nil
+}
+
+func (a *admission) consume(ctx context.Context, q *db.Queries, req app.SignedRequest, meter db.RecordFiscalOutcomeParams) (int64, error) {
+	meter.Outcome = "charged"
 	if a.replayed {
-		limited, e := q.FiscalReplayLimited(ctx, db.FiscalReplayLimitedParams{OrgID: org, ClientID: a.clientID, OperationID: a.operation})
-		if e != nil {
-			return app.Usage{}, e
+		limited, err := q.FiscalReplayLimited(ctx, db.FiscalReplayLimitedParams{OrgID: meter.OrgID, ClientID: a.clientID, OperationID: a.operation})
+		if err != nil {
+			return 0, err
 		}
 		if limited {
-			return app.Usage{}, app.ErrRate
+			return 0, app.ErrRate
 		}
-		err = q.EnsureFiscalReplayTerm(ctx, db.EnsureFiscalReplayTermParams{OrgID: org, TermStart: u.TermStart, TermEnd: u.TermEnd, Plan: u.Plan})
-		if err == nil {
-			u, err = termUsage(ctx, q, org, u)
-		}
-	} else {
-		u.Used, err = q.ChargeFiscalCall(ctx, db.ChargeFiscalCallParams{OrgID: org, TermStart: u.TermStart, TermEnd: u.TermEnd, Plan: u.Plan, Allowance: u.Limit})
-		if errors.Is(err, pgx.ErrNoRows) {
-			if v, e := termUsage(ctx, q, org, u); e == nil && v.Used == v.Limit {
-				return app.Usage{}, app.ErrQuota
-			}
-			return app.Usage{}, app.ErrUnavailable
-		}
+		meter.Outcome = "replay"
+	}
+	used, err := q.RecordFiscalOutcome(ctx, meter)
+	if errors.Is(err, pgx.ErrNoRows) && !a.replayed {
+		// A competing read took the last unit. The refusal upsert
+		// rechecks plan and term and fails closed on any mismatch.
+		return 0, app.ErrQuota
 	}
 	if err != nil {
-		return app.Usage{}, err
+		return 0, app.ErrUnavailable
 	}
-	n, err := q.RecordFiscalRequest(ctx, db.RecordFiscalRequestParams{OrgID: org, ClientID: a.clientID, RequestID: req.Proof.Request, TermStart: u.TermStart, Action: req.Action, OperationID: a.operation, Charged: !a.replayed})
+	n, err := q.RecordFiscalRequest(ctx, db.RecordFiscalRequestParams{
+		OrgID: meter.OrgID, ClientID: a.clientID, RequestID: req.Proof.Request, TermStart: meter.TermStart,
+		Action: req.Action, OperationID: a.operation, Charged: !a.replayed,
+	})
 	if err != nil {
-		return app.Usage{}, err
+		return 0, err
 	}
 	if n != 1 {
-		return app.Usage{}, app.ErrConflict
+		return 0, app.ErrConflict
 	}
-	return u, nil
+	return used, nil
 }

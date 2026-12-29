@@ -99,10 +99,41 @@ func (c fiscalIntegration) check(t *testing.T, r *http.Request, want int, code s
 func (x splitFixture) clients(t *testing.T, used int, enabled bool) []any {
 	t.Helper()
 	v := x.valid(t, "EnterpriseFiscalClientList", x.call(t, x.owner, "/fiscal/clients/list", map[string]any{}, 200, "", ""))
-	if v["used"] != float64(used) || v["enabled"] != enabled {
+	if _, exposed := v["activity"]; exposed || len(v) != 7 || v["used"] != float64(used) || v["enabled"] != enabled {
 		t.Fatal("portal usage mismatch", v["used"], used)
 	}
 	return v["clients"].([]any)
+}
+
+// B-BR-FIS-037. Compare committed outcomes through the owner interface.
+// Other refusals exclude both quota and replay limits. No client IDs,
+// request details or private payment fields belong in this aggregate.
+type fiscalActivityCounts struct {
+	used, replays, other, quota, limited int
+}
+
+func (x splitFixture) checkFiscalActivity(t *testing.T, want fiscalActivityCounts) int64 {
+	t.Helper()
+	v := x.valid(t, "EnterpriseFiscalClientList", x.call(t, x.owner, "/fiscal/clients/list", map[string]any{"include_activity": true}, 200, "", ""))
+	a, ok := v["activity"].(map[string]any)
+	refused := want.other + want.quota + want.limited
+	if len(v) != 8 || !ok || len(a) != 5 || v["used"] != float64(want.used) ||
+		a["replays"] != float64(want.replays) || a["refusals"] != float64(refused) ||
+		a["quota_exceeded"] != float64(want.quota) || a["rate_limited"] != float64(want.limited) {
+		t.Fatal("unexpected owner activity, expected counts", want)
+	}
+	since, ok := a["since"].(float64)
+	if !ok || since != float64(int64(since)) {
+		t.Fatal("invalid observation start")
+	}
+	if want.used+want.replays+refused == 0 {
+		if since != 0 {
+			t.Fatal("observation started without an admitted call")
+		}
+	} else if v["enabled"] != true || since < v["term_start"].(float64) || since >= v["term_end"].(float64) {
+		t.Fatal("observation outside the current term")
+	}
+	return int64(since)
 }
 
 func (x splitFixture) revoke(t *testing.T, c fiscalIntegration) {
@@ -124,6 +155,16 @@ func (x splitFixture) testMachine(t *testing.T) func() {
 	if len(x.clients(t, 0, true)) != 2 {
 		t.Fatal("client count")
 	}
+	const list = "/fiscal/clients/list"
+	x.call(t, x.finance, list, body{"include_activity": true}, 403, "FORBIDDEN", "subs.plan.manage")
+	for _, invalid := range []body{{"include_activity": nil}, {"include_activity": "true"}, {"other": true}} {
+		x.call(t, x.owner, list, invalid, 400, "MALFORMED", "")
+	}
+	legacyView := x.call(t, x.owner, list, body{"include_activity": false}, 200, "", "")
+	if _, exposed := legacyView["activity"]; exposed || len(legacyView) != 7 {
+		t.Fatal("activity must be opt-in")
+	}
+	x.checkFiscalActivity(t, fiscalActivityCounts{})
 	const read = "overview/read"
 	const post = "entries/post"
 	for _, skew := range []int64{-90, 90} {
@@ -150,6 +191,7 @@ func (x splitFixture) testMachine(t *testing.T) func() {
 	tampered := c.sign(t, read, body{"cursor": ""}, 0)
 	tampered.Header.Set("Authorization", c.sign(t, read, body{}, 0).Header.Get("Authorization"))
 	c.check(t, tampered, 401, "UNAUTHORIZED", 0)
+	x.checkFiscalActivity(t, fiscalActivityCounts{})
 	for _, bad := range []body{{"cursor": nil}, {"cursor": "foreign"}, {"family_id": ""}, {"CURSOR": ""}, {"extra": strings.Repeat("x", 8192)}} {
 		c.check(t, c.sign(t, read, bad, 0), 400, "MALFORMED", 0)
 	}
@@ -158,6 +200,9 @@ func (x splitFixture) testMachine(t *testing.T) func() {
 	invalidAgain.Header.Set("Authorization", invalid.Header.Get("Authorization"))
 	c.check(t, invalid, 422, "VALIDATION_FAILED", 0)
 	c.check(t, invalidAgain, 409, "CONFLICT", 0)
+	// Four malformed inputs reached business validation. Oversize input
+	// failed before admission. The invalid month counted only once.
+	since := x.checkFiscalActivity(t, fiscalActivityCounts{other: 5})
 	reader.check(t, reader.sign(t, "cash/read", body{"month": "2026-01"}, 0), 403, "FORBIDDEN", 0)
 	command := func() body {
 		return body{"schema_version": 1, "operation_id": onboardingID(t), "kind": "SERVICE", "amount_centavos": 1212}
@@ -184,6 +229,7 @@ func (x splitFixture) testMachine(t *testing.T) func() {
 	bad["access_token"] = ""
 	c.check(t, c.sign(t, post, bad, 0), 400, "MALFORMED", 0)
 	x.clients(t, 0, true)
+	x.checkFiscalActivity(t, fiscalActivityCounts{other: 7})
 	retry := c.sign(t, post, sale, 0)
 	first := c.sign(t, post, sale, 0)
 	retry.Header.Set("Authorization", first.Header.Get("Authorization"))
@@ -246,6 +292,11 @@ func (x splitFixture) testMachine(t *testing.T) func() {
 	if len(x.clients(t, 11, true)) != 1 {
 		t.Fatal("revoked client visible")
 	}
+	// The charged read of the now-revoked client remains counted. A denied
+	// proof after revocation and duplicate request IDs add no refusal.
+	if x.checkFiscalActivity(t, fiscalActivityCounts{used: 11, replays: 2, other: 8}) != since {
+		t.Fatal("observation start moved during the term")
+	}
 	// Seed only the disposable term counter. The losing request must not
 	// leave a purchase, audit receipt, stock change or usage receipt.
 	tag, err := x.f.Admin.Exec(t.Context(), "UPDATE org_fiscal_usage SET used=24999 WHERE org_id=$1", c.org)
@@ -265,9 +316,23 @@ func (x splitFixture) testMachine(t *testing.T) func() {
 	c.check(t, c.sign(t, read, body{}, 0), 429, "QUOTA_EXCEEDED", 0)
 	c.check(t, c.sign(t, post, sale, 0), 200, "", 25000)
 	x.clients(t, 25000, true)
+	// A new command with no corresponding sale would return NOT_FOUND if
+	// it reached the journal. Invalid input still fails before that gate.
+	const create = "drafts/create"
+	missing := body{"schema_version": 1, "operation_id": onboardingID(t), "sale_id": onboardingID(t), "model": "NFSE"}
+	blocked, repeatedProof := c.sign(t, create, missing, 0), c.sign(t, create, missing, 0)
+	repeatedProof.Header.Set("Authorization", blocked.Header.Get("Authorization"))
+	c.check(t, blocked, 429, "QUOTA_EXCEEDED", 0)
+	c.check(t, repeatedProof, 409, "CONFLICT", 0)
+	missing["model"] = "UNKNOWN"
+	c.check(t, c.sign(t, create, missing, 0), 422, "VALIDATION_FAILED", 0)
+	if err := x.f.Admin.QueryRow(t.Context(), "SELECT count(*) FROM org_audit_events WHERE org_id=$1 AND operation_id=$2",
+		c.org, missing["operation_id"]).Scan(&n); err != nil || n != 0 {
+		t.Fatal("quota refusal retained the tentative operation")
+	}
+	x.checkFiscalActivity(t, fiscalActivityCounts{used: 25000, replays: 3, other: 9, quota: 3})
 	// The first recovery response may also be lost. Two concurrent
 	// attempts at a second recovery compete for one remaining receipt.
-	const create = "drafts/create"
 	c.check(t, c.sign(t, create, draft, 0), 200, "", 25000)
 	compete(c.sign(t, create, draft, 0), c.sign(t, create, draft, 0), 429)
 	limited, repeated := c.sign(t, create, draft, 0), c.sign(t, create, draft, 0)
@@ -284,6 +349,7 @@ func (x splitFixture) testMachine(t *testing.T) func() {
 	// A different operation can still be recovered at full paid quota.
 	c.check(t, c.sign(t, "cash/record", cash, 0), 200, "", 25000)
 	x.clients(t, 25000, true)
+	x.checkFiscalActivity(t, fiscalActivityCounts{used: 25000, replays: 6, other: 10, quota: 3, limited: 2})
 	// Protect retries from unbounded receipt growth without spending a unit.
 	// Seed 120 fresh receipts instead of relying on the rate of the test host.
 	_, err = x.f.Admin.Exec(t.Context(), `INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,operation_id,charged)
@@ -306,13 +372,18 @@ func (x splitFixture) testMachine(t *testing.T) func() {
 	if len(x.clients(t, 25000, true)) != 1 {
 		t.Fatal("expired grant visible")
 	}
+	if x.checkFiscalActivity(t, fiscalActivityCounts{used: 25000, replays: 6, other: 10, quota: 3, limited: 4}) != since {
+		t.Fatal("replay limit or expiry moved observation start")
+	}
 	return func() {
 		c.check(t, c.sign(t, read, body{}, 0), 403, "FORBIDDEN", 0)
 		x.clients(t, 0, false)
+		x.checkFiscalActivity(t, fiscalActivityCounts{})
 		x.revoke(t, c)
 		if len(x.clients(t, 0, false)) != 0 {
 			t.Fatal("revocation after refund")
 		}
+		x.checkFiscalActivity(t, fiscalActivityCounts{})
 	}
 }
 
@@ -323,6 +394,7 @@ func (x splitFixture) testReadQuota(t *testing.T) {
 	peer := x.integration(t, "ledger.read")
 	month := body{"month": "2026-01"}
 	peer.check(t, peer.sign(t, "report/read", month, 0), 200, "", 1)
+	since := x.checkFiscalActivity(t, fiscalActivityCounts{used: 1})
 	tag, err := x.f.Admin.Exec(t.Context(), "UPDATE org_fiscal_usage SET used=24999 WHERE org_id=$1", c.org)
 	if err != nil || tag.RowsAffected() != 1 {
 		t.Fatal("seed final unit", err)
@@ -357,6 +429,14 @@ func (x splitFixture) testReadQuota(t *testing.T) {
 	if err := x.f.Admin.QueryRow(t.Context(), "SELECT count(*) FROM org_fiscal_requests WHERE org_id=$1", c.org).Scan(&n); err != nil || n != 2 {
 		t.Fatal("refusal created a durable receipt", n, err)
 	}
+	if x.checkFiscalActivity(t, fiscalActivityCounts{used: 25000, quota: 3}) != since {
+		t.Fatal("racing reads moved observation start")
+	}
+	if _, err := x.f.Runtime.Exec(t.Context(), `UPDATE company_web_sessions SET authenticated_at=authenticated_at-interval '20 minutes',
+		created_at=created_at-interval '20 minutes',expires_at=expires_at-interval '20 minutes' WHERE id=$1`, x.owner.session); err != nil {
+		t.Fatal("age owner proof")
+	}
+	x.call(t, x.owner, "/fiscal/clients/list", body{"include_activity": true}, 401, "FRESH_AUTH_REQUIRED", "")
 }
 
 func TestFiscalMachineRenewalAndOwnership(t *testing.T) { runFiscalBilling(t, "renewal") }
@@ -366,10 +446,17 @@ func (x splitFixture) testRenewal(t *testing.T, advance func()) {
 	c := x.integration(t, "ledger.read", "ledger.write")
 	sale := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "kind": "SERVICE", "amount_centavos": 400}
 	c.check(t, c.sign(t, "entries/post", sale, 0), 200, "", 1)
+	c.check(t, c.sign(t, "report/read", map[string]any{"month": "2026-13"}, 0), 422, "VALIDATION_FAILED", 0)
+	prior := x.checkFiscalActivity(t, fiscalActivityCounts{used: 1, other: 1})
 	advance()
 	x.clients(t, 0, true)
+	x.checkFiscalActivity(t, fiscalActivityCounts{})
 	if c.check(t, c.sign(t, "entries/post", sale, 0), 200, "", 0)["replayed"] != true {
 		t.Fatal("lost a paid prior term receipt")
+	}
+	since := x.checkFiscalActivity(t, fiscalActivityCounts{replays: 1})
+	if since <= prior {
+		t.Fatal("renewal inherited the prior observation window")
 	}
 	const read = "overview/read"
 	c.check(t, c.sign(t, read, struct{}{}, 0), 200, "", 1)
@@ -377,6 +464,12 @@ func (x splitFixture) testRenewal(t *testing.T, advance func()) {
 	if err := x.f.Admin.QueryRow(t.Context(), "SELECT count(*),sum(used) FROM org_fiscal_usage WHERE org_id=$1", c.org).Scan(&terms, &charged); err != nil || terms != 2 || charged != 2 {
 		t.Fatal("renewal usage", terms, charged, err)
 	}
+	// A replacement key with identical scopes cannot recover another
+	// client's operation. The refusal belongs to the shared current term.
+	replacement := x.integration(t, "ledger.read", "ledger.write")
+	replacement.check(t, replacement.sign(t, "entries/post", sale, 0), 409, "OPERATION_ID_REUSED", 0)
+	x.revoke(t, replacement)
+	x.checkFiscalActivity(t, fiscalActivityCounts{used: 1, replays: 1, other: 1})
 	// A later reappointment of the same account must not reactivate the
 	// original grant. The current owner may still close it.
 	matrixAssign(t, x.deviceFixtureState, x.owner, "ADMIN", "ORG", "ACTIVE")
@@ -385,4 +478,7 @@ func (x splitFixture) testRenewal(t *testing.T, advance func()) {
 	c.check(t, c.sign(t, read, struct{}{}, 0), 403, "FORBIDDEN", 0)
 	x.clients(t, 1, true)
 	x.revoke(t, c)
+	if x.checkFiscalActivity(t, fiscalActivityCounts{used: 1, replays: 1, other: 1}) != since {
+		t.Fatal("revocation changed company observation window")
+	}
 }

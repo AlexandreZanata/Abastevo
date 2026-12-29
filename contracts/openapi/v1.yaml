@@ -23216,13 +23216,13 @@ paths:
       - $ref: '#/components/parameters/CompanySessionCSRF'
       - $ref: '#/components/parameters/EnterpriseOrgID'
       requestBody:
-        description: Send an empty object with the current owner session.
+        description: Send {} for the original view or opt in to activity with fresh owner proof.
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/EnterpriseFiscalClientListRequest'
-            example: {}
+            example: {include_activity: true}
       responses:
         '200':
           description: List Fiscal integration clients and the shared term allowance.
@@ -23240,6 +23240,7 @@ paths:
                 term_end: 1801440000
                 limit: 25000
                 used: 13
+                activity: {since: 1798761611, replays: 3, refusals: 2, quota_exceeded: 0, rate_limited: 1}
                 clients:
                 - client_id: 7b0e2a54-0000-4000-8000-000000002321
                   fingerprint: 394783d9ce5fc4d17c7f1f1167101f06043ecac276b1cbaafecc5228f1adfffc
@@ -70341,7 +70342,8 @@ components:
       type: object
       description: Read the current owner's grants and allowance without client filters.
       additionalProperties: false
-      properties: {}
+      properties:
+        include_activity: {type: boolean}
     EnterpriseFiscalClientScopes:
       type: array
       description: >-
@@ -70381,6 +70383,20 @@ components:
         term_end: {type: integer, format: int64, minimum: 0}
         limit: {type: integer, enum: [0, 25000, 150000, 1000000]}
         used: {type: integer, minimum: 0, maximum: 1000000}
+        activity:
+          type: object
+          description: >-
+            Present only on request. Since is the earliest observed admission in the current term in Unix seconds.
+            Zero means no observations. Disabled terms return zeros. Refusals include both disjoint limit counts.
+            Excludes failed admission, reused proofs and aborted transactions.
+          additionalProperties: false
+          required: [since, replays, refusals, quota_exceeded, rate_limited]
+          properties:
+            since: {type: integer, minimum: 0, maximum: 253402300799}
+            replays: {type: integer, minimum: 0, maximum: 9007199254740991}
+            refusals: {type: integer, minimum: 0, maximum: 9007199254740991}
+            quota_exceeded: {type: integer, minimum: 0, maximum: 9007199254740991}
+            rate_limited: {type: integer, minimum: 0, maximum: 9007199254740991}
         clients:
           type: array
           maxItems: 20

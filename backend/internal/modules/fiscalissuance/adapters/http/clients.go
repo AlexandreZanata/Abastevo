@@ -1,6 +1,7 @@
 package http
 
 import (
+	"bytes"
 	"context"
 
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
@@ -10,7 +11,20 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-type clientList struct{}
+type clientList struct {
+	IncludeActivity bool `json:"include_activity,omitempty"`
+}
+
+func (v *clientList) UnmarshalJSON(raw []byte) error {
+	type plain clientList
+	var parsed plain
+	if !bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")) || httpapi.DecodeJSON(raw, &parsed) != nil ||
+		(checkFields(raw, false) != nil && checkFields(raw, false, "include_activity") != nil) {
+		return orgapi.Malformed
+	}
+	*v = clientList(parsed)
+	return nil
+}
 
 func (clientList) Credentials() orgapi.Session { return orgapi.Session{} }
 
@@ -41,8 +55,12 @@ func (v *clientRevoke) UnmarshalJSON(raw []byte) error {
 }
 
 func registerClients(router chi.Router, service app.ClientWorkspace, gateway orgapi.Gateway, auth access.Authorization) error {
-	if err := register(router, "clients/list", gateway, auth, app.ClientPolicy("list"), func(ctx context.Context, p app.Principal, _ clientList) (any, error) {
-		return service.Clients(ctx, p)
+	if err := register(router, "clients/list", gateway, auth, app.ClientPolicy("list"), func(ctx context.Context, p app.Principal, input clientList) (any, error) {
+		out, err := service.Clients(ctx, p)
+		if !input.IncludeActivity {
+			out.Activity = nil
+		}
+		return out, err
 	}); err != nil {
 		return err
 	}

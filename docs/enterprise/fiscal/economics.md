@@ -148,7 +148,12 @@ per organization and operation ID and 120 per client in a rolling minute.
 This protects recovery of a second lost response. At full quota, an
 authenticated read stops after proof reservation and a counter lookup,
 before ledger queries. The atomic charge still arbitrates concurrent
-requests. Refusals still cost CPU, database time and short-lived storage.
+requests. A new well-formed write in an exhausted term stops after the
+audit identity check, before the journal work. Refusals still cost CPU,
+database time and short-lived storage. In the [local write-volume comparison](signed-load.md#logging-volume-under-repeated-calls),
+tracking each outcome increased statement WAL for recoveries and exhausted
+reads, even as the mixed workload used fewer database calls. Measure each
+outcome separately when replacing the provisional reserve.
 
 **Stress case.** One Starter account uses 25,000 included calls and one
 misconfigured integration repeats a valid command with fresh proofs
@@ -182,17 +187,75 @@ extra cost the plan could absorb before losing the target margin.
 | Business | 173.11 | 119.98 | 53.13 | 531,300 |
 | Scale | 363.14 | 319.98 | 43.16 | 431,600 |
 
-These are planning signals only. The following controls are proposed for
-later implementation and would leave the advertised prices unchanged.
+### Offline check for one organization and term
+
+**B-BR-FIS-037 / BUC-FIS-ACTIVITY.** The [activity calculator](../../../scripts/fiscal_pricing/activity.py)
+estimates how much of one plan's 20% margin buffer the observed uncharged
+calls would consume. It changes no prices, allowances or access decisions.
+Run it from the repository root using only manual aggregate counts or
+synthetic scenarios. It reads no files of customer data and calls no API.
+
+For a recorded observation, use the enabled plan and counts from the same
+[owner activity view](clients.md#private-owner-interface). Confirm the term
+and check `since` first. A zero or missing start gives no evidence of prior
+activity. Even a nonzero start may cover only part of a term. Do not infer
+zero earlier failures, extrapolate from the first counted request or add
+two cumulative snapshots. Duplicate proofs, pre-admission failures,
+network throttling and aborted transactions are outside these aggregates.
+Never supply the JSON response, credentials, timestamps or identifiers.
+
+- Enter `--plan`, `--replays` and total `--refusals` for one organization.
+  Keep all clients together. Successful paid calls are already budgeted at
+  the full allowance. Do not add `used` or multiply counts by portfolio size.
+- Optionally supply both `--quota-exceeded` and `--rate-limited`. They are
+  disjoint subsets already included in refusals. The rate limit here is
+  the verified replay limit. Without both counts, use one blended refusal
+  cost. Use `--accounts` for the total number of paid subscriptions across
+  plans, default 100. The share of the BRL 6,000 overhead rounds up to a
+  centavo per account, following the price target calculation.
+- Use integer **BRL centavos per million outcomes** for `--replay-cost`
+  and `--refusal-cost`. Both default to 10,000, equivalent to the provisional
+  BRL 0.0001 per call. With both subset counts, `--quota-cost` and
+  `--rate-cost` override the refusal cost only for those outcomes. The
+  default refusal cost applies to all other refusals. These are hypothetical
+  marginal processing costs. They exclude overhead already allocated.
+- Compare the cost of replays plus refusals with the buffer before rounding.
+  `BELOW_HALF` applies below 50%, `INVESTIGATE` from 50% up to 100%, and
+  `REVIEW` at or above 100% or when the starting buffer is nonpositive.
+  A low signal on partial data cannot establish a viable margin.
+
+The first command reproduces the one-command stress case. The next two
+vary only the cost of a verified rate refusal. The last one reproduces
+the same total volume spread across 15 commands.
+
+```sh
+python3 -B scripts/fiscal_pricing/activity.py --plan STARTER --replays 86400 --refusals 1209600
+python3 -B scripts/fiscal_pricing/activity.py --plan STARTER --replays 86400 --refusals 1209600 --quota-exceeded 0 --rate-limited 1209600 --rate-cost 72
+python3 -B scripts/fiscal_pricing/activity.py --plan STARTER --replays 86400 --refusals 1209600 --quota-exceeded 0 --rate-limited 1209600 --rate-cost 73
+python3 -B scripts/fiscal_pricing/activity.py --plan STARTER --replays 1296000 --refusals 0
+```
+
+| Starter scenario | Extra cost BRL | Result after overhead BRL | Remaining buffer BRL | Signal |
+| --- | ---: | ---: | ---: | --- |
+| Default costs, one command | 129.60 | -60.10 | -120.08 | REVIEW |
+| Rate refusals at 72 centavos per million | 9.510912 | 59.989088 | 0.009088 | INVESTIGATE |
+| Rate refusals at 73 centavos per million | 9.523008 | 59.976992 | -0.003008 | REVIEW |
+| Default costs, 15 commands | 129.60 | -60.10 | -120.08 | REVIEW |
+
+The narrow difference illustrates sensitivity to an unmeasured cost.
+The extra precision is for scenario comparison only. The result uses
+the original full-use assumptions and omits any unobserved expense.
+
+### Remaining rollout checks
 
 1. **Measure first.** Compare synthetic normal, repeated and refused calls
    for every operation, including an 8,192-byte signed body and concurrent
    large agendas. Record CPU time, database lock waits, bytes returned,
    receipt and index growth, WAL and backup size. Estimate marginal BRL
    per outcome from actual invoices without counting fixed capacity twice.
-2. **Observe by term.** Count charged successes, free replays and verified
-   refusals separately across all clients in the same organization and
-   paid term. Use bounded aggregate counters under organization isolation.
+2. **Observe by term.** Reconcile charged successes, free replays and verified
+   refusals across all clients in the same organization and paid term.
+   Verify the observation window before comparing reporting periods.
    Keep unidentified traffic in separate service totals. Never charge a
    claimed organization for an unverified identity. Keep raw addresses,
    identifiers, bodies, signatures and key material out of metrics.

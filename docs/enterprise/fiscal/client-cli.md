@@ -170,6 +170,11 @@ quota an admitted read can return `QUOTA_EXCEEDED` before the server
 validates business fields. Stop that read until a new paid term. For
 an uncertain write, retain the original command for recovery even when
 the allowance is exhausted. A new operation ID could duplicate the posting.
+Use the original grant to recover an uncertain receipt before a planned
+rotation. A replacement grant produces `OPERATION_ID_REUSED` even under
+the same owner. An exhausted term rejects a new well-formed write after
+the operation identity check, before ledger access. The owner can check
+[uncharged activity](clients.md#private-owner-interface) separately.
 
 Private transport logs use server-generated correlation and the route
 template. Do not use `X-Request-ID` as the signed request ID or business

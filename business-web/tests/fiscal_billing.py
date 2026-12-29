@@ -28,6 +28,7 @@ from playwright.sync_api import expect, sync_playwright
 API_VERSION = "2026-09-30.endive"
 PREFIX = "ANPFUEL_FISCAL_"
 AMOUNT = 29990
+NO_ACTIVITY = {"since": 0, "replays": 0, "refusals": 0, "quota_exceeded": 0, "rate_limited": 0}
 SCOPE_LABELS = {
     "ledger.read": "Consultar lançamentos, estoque e relatórios",
     "ledger.write": "Registrar lançamentos e criar rascunhos",
@@ -149,10 +150,19 @@ def schedule_scopes(grant, refresh, entry_id):
     grant(list(SCOPE_LABELS), 6)
     assert len(refresh(6)["clients"]) == 4
 
+    print("Checking free recoveries and a verified refusal against the same paid term", flush=True)
+    for _ in range(2):
+        assert allowed(writer, "schedule", command, 6) == {"operation_id": command["operation_id"], "replayed": True}
+    refused = writer("cash/schedule", command)
+    assert refused.status == 429 and refused.json() == {"code": "RATE_LIMITED"}
+    assert refused.headers["retry-after"] == "60" and "x-fiscal-used" not in refused.headers
+    refresh(6, replays=2, limited=1)
+
 
 def machine_access(page, origin, base, client, saved):
     """BUC-FIS-GRANT, BUC-FIS-CALL and BUC-FIS-METER on the same active test term."""
     org = str(uuid.UUID(base.split("/")[-3]))
+    since = 0
 
     def encode(raw):
         return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
@@ -160,20 +170,36 @@ def machine_access(page, origin, base, client, saved):
     def field(name):
         return page.locator("#fiscal-clients-" + name)
 
-    def read(observed, used):
+    def read(observed, used, replays=0, limited=0):
+        nonlocal since
         response = observed.value
         assert response.status == 200 and response.headers.get("cache-control") == "no-store"
+        assert response.request.post_data_json == {"include_activity": True}
         data = response.json()
         assert data["enabled"] and data["plan"] == "STARTER"
         assert data["used"] == used and data["limit"] == 25000
         expect(field("usage")).to_have_attribute("value", str(used))
         expect(field("usage")).to_have_attribute("max", "25000")
+        if used:
+            if not since:
+                since = data["activity"]["since"]
+            assert data["term_start"] <= since < data["term_end"]
+            expect(field("since")).to_contain_text("Contagem desde")
+            expect(field("replays")).to_have_text(str(replays))
+            expect(field("refusals")).to_have_text(str(limited))
+            expect(field("rate-limited")).to_have_text(str(limited))
+            expect(field("quota-exceeded")).to_have_text("0")
+            expect(field("other-refusals")).to_have_text("0")
+        else:
+            expect(field("since")).to_contain_text("Ainda não há dados")
+            expect(field("refusals")).to_have_count(0)
+        assert data["activity"] == dict(NO_ACTIVITY, since=since, replays=replays, refusals=limited, rate_limited=limited)
         return data
 
-    def refresh(used):
+    def refresh(used, replays=0, limited=0):
         with page.expect_response(base + "clients/list") as listed:
             field("load").click()
-        return read(listed, used)
+        return read(listed, used, replays, limited)
 
     def signed(client_id, private, action, payload):
         # The private signing key exists only in this independent test process.
@@ -338,10 +364,22 @@ def exercise(page, origin, dsn, webhook, config, attempts):
     assert saved[0]["kind"] == "SERVICE" and saved[0]["revenue_centavos"] == 2300
     expect(field("summary")).to_contain_text("Receita de serviçosR$ 23,00")
     machine_access(page, origin, base, webhook, saved)
+    legacy = page.context.request.post(base + "clients/list", headers=headers, data={}, max_redirects=0)
+    assert legacy.status == 200 and set(legacy.json()) == {"enabled", "plan", "term_start", "term_end", "limit", "used", "clients"}
+    assert legacy.json()["used"] == 6
     deliver(webhook, secret, refund)
     denied()
     assert overview("REVIEW", "Somente consulta")["entries"] == saved
     expect(field("summary")).to_contain_text("Receita de serviçosR$ 23,00")
+    expect(field("clients-activity")).to_be_empty()
+    expect(field("clients-list")).to_be_empty()
+    with page.expect_response(base + "clients/list") as disabled:
+        field("clients-load").click()
+    assert disabled.value.status == 200 and disabled.value.request.post_data_json == {"include_activity": True}
+    inactive = disabled.value.json()
+    assert not inactive["enabled"] and inactive["used"] == 0 and inactive["activity"] == NO_ACTIVITY
+    expect(field("clients-limit")).to_contain_text("Sem assinatura ativa")
+    expect(field("clients-activity")).to_be_empty()
 
 
 def checks(origin, dsn, channel, config):
@@ -391,7 +429,7 @@ def main():
     config = catalog()
     with disposable_database() as dsn:
         run(dsn, lambda host, db: checks(host, db, "chrome" if args.chrome else None, config), settings=config)
-    print("PASS: local checkout, unpaid return, signed activation, service, API grants, schedule scopes, allowance, revocation and refund lock")
+    print("PASS: local checkout, unpaid return, signed activation, service, API grants, scopes, metering, recoveries, refusal, revocation and refund lock")
 
 
 def private_failure(kind, _value, trace):

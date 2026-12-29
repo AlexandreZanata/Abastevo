@@ -11,60 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const chargeFiscalCall = `-- name: ChargeFiscalCall :one
-INSERT INTO org_fiscal_usage AS u(org_id,term_start,term_end,plan,used)
-VALUES($1::text::uuid,$2,$3,$4,1)
-ON CONFLICT(org_id,term_start) DO UPDATE SET used=u.used+1
- WHERE u.used<$5::bigint AND u.term_end=excluded.term_end AND u.plan=excluded.plan
-RETURNING used
-`
-
-type ChargeFiscalCallParams struct {
-	OrgID     string `json:"org_id"`
-	TermStart int64  `json:"term_start"`
-	TermEnd   int64  `json:"term_end"`
-	Plan      string `json:"plan"`
-	Allowance int64  `json:"allowance"`
-}
-
-// PostgreSQL rechecks the predicate under the row lock. Losing a race
-// for the final unit rolls back the business command in the same transaction.
-func (q *Queries) ChargeFiscalCall(ctx context.Context, arg ChargeFiscalCallParams) (int64, error) {
-	row := q.db.QueryRow(ctx, chargeFiscalCall,
-		arg.OrgID,
-		arg.TermStart,
-		arg.TermEnd,
-		arg.Plan,
-		arg.Allowance,
-	)
-	var used int64
-	err := row.Scan(&used)
-	return used, err
-}
-
-const ensureFiscalReplayTerm = `-- name: EnsureFiscalReplayTerm :exec
-INSERT INTO org_fiscal_usage(org_id,term_start,term_end,plan,used)
-VALUES($1::text::uuid,$2,$3,$4,0)
-ON CONFLICT DO NOTHING
-`
-
-type EnsureFiscalReplayTermParams struct {
-	OrgID     string `json:"org_id"`
-	TermStart int64  `json:"term_start"`
-	TermEnd   int64  `json:"term_end"`
-	Plan      string `json:"plan"`
-}
-
-func (q *Queries) EnsureFiscalReplayTerm(ctx context.Context, arg EnsureFiscalReplayTermParams) error {
-	_, err := q.db.Exec(ctx, ensureFiscalReplayTerm,
-		arg.OrgID,
-		arg.TermStart,
-		arg.TermEnd,
-		arg.Plan,
-	)
-	return err
-}
-
 const expireFiscalAttempts = `-- name: ExpireFiscalAttempts :exec
 DELETE FROM org_fiscal_attempts a USING (
  SELECT org_id,client_id,request_id FROM org_fiscal_attempts
@@ -160,7 +106,7 @@ func (q *Queries) FiscalClientProof(ctx context.Context, arg FiscalClientProofPa
 }
 
 const fiscalClientUsed = `-- name: FiscalClientUsed :one
-SELECT used,plan,term_end FROM org_fiscal_usage
+SELECT used,plan,term_end,observed_from,replays,refusals,quota_exceeded,rate_limited FROM org_fiscal_usage
 WHERE org_id=$1::text::uuid AND term_start=$2
 `
 
@@ -170,15 +116,29 @@ type FiscalClientUsedParams struct {
 }
 
 type FiscalClientUsedRow struct {
-	Used    int64  `json:"used"`
-	Plan    string `json:"plan"`
-	TermEnd int64  `json:"term_end"`
+	Used          int64  `json:"used"`
+	Plan          string `json:"plan"`
+	TermEnd       int64  `json:"term_end"`
+	ObservedFrom  int64  `json:"observed_from"`
+	Replays       int64  `json:"replays"`
+	Refusals      int64  `json:"refusals"`
+	QuotaExceeded int64  `json:"quota_exceeded"`
+	RateLimited   int64  `json:"rate_limited"`
 }
 
 func (q *Queries) FiscalClientUsed(ctx context.Context, arg FiscalClientUsedParams) (FiscalClientUsedRow, error) {
 	row := q.db.QueryRow(ctx, fiscalClientUsed, arg.OrgID, arg.TermStart)
 	var i FiscalClientUsedRow
-	err := row.Scan(&i.Used, &i.Plan, &i.TermEnd)
+	err := row.Scan(
+		&i.Used,
+		&i.Plan,
+		&i.TermEnd,
+		&i.ObservedFrom,
+		&i.Replays,
+		&i.Refusals,
+		&i.QuotaExceeded,
+		&i.RateLimited,
+	)
 	return i, err
 }
 
@@ -230,24 +190,6 @@ func (q *Queries) FiscalReplayLimited(ctx context.Context, arg FiscalReplayLimit
 	return limited, err
 }
 
-const fiscalRequestSeen = `-- name: FiscalRequestSeen :one
-SELECT EXISTS(SELECT 1 FROM org_fiscal_requests WHERE org_id=$1::text::uuid
- AND client_id=$2::text::uuid AND request_id=$3::text::uuid)::boolean AS seen
-`
-
-type FiscalRequestSeenParams struct {
-	OrgID     string `json:"org_id"`
-	ClientID  string `json:"client_id"`
-	RequestID string `json:"request_id"`
-}
-
-func (q *Queries) FiscalRequestSeen(ctx context.Context, arg FiscalRequestSeenParams) (bool, error) {
-	row := q.db.QueryRow(ctx, fiscalRequestSeen, arg.OrgID, arg.ClientID, arg.RequestID)
-	var seen bool
-	err := row.Scan(&seen)
-	return seen, err
-}
-
 const grantFiscalClient = `-- name: GrantFiscalClient :exec
 INSERT INTO org_fiscal_clients(org_id,client_id,owner_id,assignment_id,account_id,public_key,scopes,created_at,expires_at)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,
@@ -278,6 +220,53 @@ func (q *Queries) GrantFiscalClient(ctx context.Context, arg GrantFiscalClientPa
 		arg.Days,
 	)
 	return err
+}
+
+const recordFiscalOutcome = `-- name: RecordFiscalOutcome :one
+INSERT INTO org_fiscal_usage AS u(org_id,term_start,term_end,plan,observed_from,
+ used,replays,refusals,quota_exceeded,rate_limited)
+VALUES($1::text::uuid,$2,$3,$4,$5,
+ ($6::text='charged')::integer,
+ ($6::text='replay')::integer,
+ ($6::text IN ('quota','rate','refused'))::integer,
+ ($6::text='quota')::integer,
+ ($6::text='rate')::integer)
+ON CONFLICT(org_id,term_start) DO UPDATE SET
+ used=u.used+excluded.used,
+ observed_from=least(nullif(u.observed_from,0),excluded.observed_from),
+ replays=u.replays+excluded.replays,refusals=u.refusals+excluded.refusals,
+ quota_exceeded=u.quota_exceeded+excluded.quota_exceeded,
+ rate_limited=u.rate_limited+excluded.rate_limited
+ WHERE u.used+excluded.used<=$7::bigint
+ AND u.term_end=excluded.term_end AND u.plan=excluded.plan
+RETURNING used
+`
+
+type RecordFiscalOutcomeParams struct {
+	OrgID        string `json:"org_id"`
+	TermStart    int64  `json:"term_start"`
+	TermEnd      int64  `json:"term_end"`
+	Plan         string `json:"plan"`
+	ObservedFrom int64  `json:"observed_from"`
+	Outcome      string `json:"outcome"`
+	Allowance    int64  `json:"allowance"`
+}
+
+// Serialize one outcome per committed proof, including the first refusal
+// or recovery of a new term. Only a new success spends a unit.
+func (q *Queries) RecordFiscalOutcome(ctx context.Context, arg RecordFiscalOutcomeParams) (int64, error) {
+	row := q.db.QueryRow(ctx, recordFiscalOutcome,
+		arg.OrgID,
+		arg.TermStart,
+		arg.TermEnd,
+		arg.Plan,
+		arg.ObservedFrom,
+		arg.Outcome,
+		arg.Allowance,
+	)
+	var used int64
+	err := row.Scan(&used)
+	return used, err
 }
 
 const recordFiscalRequest = `-- name: RecordFiscalRequest :execrows
@@ -313,24 +302,51 @@ func (q *Queries) RecordFiscalRequest(ctx context.Context, arg RecordFiscalReque
 	return result.RowsAffected(), nil
 }
 
-const reserveFiscalAttempt = `-- name: ReserveFiscalAttempt :execrows
-INSERT INTO org_fiscal_attempts(org_id,client_id,request_id)
-VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid)
-ON CONFLICT DO NOTHING
+const reserveFiscalAttempt = `-- name: ReserveFiscalAttempt :one
+WITH reserved AS (
+ INSERT INTO org_fiscal_attempts(org_id,client_id,request_id)
+ SELECT $4::text::uuid,$5::text::uuid,$6::text::uuid
+ WHERE NOT EXISTS (SELECT 1 FROM org_fiscal_requests r
+  WHERE r.org_id=$4::text::uuid AND r.client_id=$5::text::uuid
+   AND r.request_id=$6::text::uuid)
+ ON CONFLICT DO NOTHING
+ RETURNING org_id
+)
+SELECT coalesce(u.used,0)::bigint AS used,
+ (u.org_id IS NULL OR (u.term_end=$1::bigint AND u.plan=$2::text))::boolean AS matched
+FROM reserved LEFT JOIN org_fiscal_usage u
+ ON u.org_id=reserved.org_id AND u.term_start=$3::bigint
 `
 
 type ReserveFiscalAttemptParams struct {
+	TermEnd   int64  `json:"term_end"`
+	Plan      string `json:"plan"`
+	TermStart int64  `json:"term_start"`
 	OrgID     string `json:"org_id"`
 	ClientID  string `json:"client_id"`
 	RequestID string `json:"request_id"`
 }
 
-func (q *Queries) ReserveFiscalAttempt(ctx context.Context, arg ReserveFiscalAttemptParams) (int64, error) {
-	result, err := q.db.Exec(ctx, reserveFiscalAttempt, arg.OrgID, arg.ClientID, arg.RequestID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+type ReserveFiscalAttemptRow struct {
+	Used    int64 `json:"used"`
+	Matched bool  `json:"matched"`
+}
+
+// A durable receipt must still block reuse after its temporary row expires.
+// For new attempts read the meter in the same statement. The final upsert
+// still arbitrates concurrent charges under the row lock.
+func (q *Queries) ReserveFiscalAttempt(ctx context.Context, arg ReserveFiscalAttemptParams) (ReserveFiscalAttemptRow, error) {
+	row := q.db.QueryRow(ctx, reserveFiscalAttempt,
+		arg.TermEnd,
+		arg.Plan,
+		arg.TermStart,
+		arg.OrgID,
+		arg.ClientID,
+		arg.RequestID,
+	)
+	var i ReserveFiscalAttemptRow
+	err := row.Scan(&i.Used, &i.Matched)
+	return i, err
 }
 
 const revokeFiscalClient = `-- name: RevokeFiscalClient :execrows

@@ -58,7 +58,8 @@ type Usage struct {
 }
 type ClientList struct {
 	Usage
-	Clients []ClientView `json:"clients"`
+	Activity *client.Activity `json:"activity,omitempty"`
+	Clients  []ClientView     `json:"clients"`
 }
 
 type ClientAuthority interface {

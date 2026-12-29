@@ -185,6 +185,14 @@ def collect(source, paths, schemes):
         if isinstance(example, dict) and "properties" in binding:
             properties = dict(binding["properties"])
             for field, child in properties.items():
+                # Preview XML is already complete on the media and object
+                # examples. Keep the scalar schema without a third copy.
+                if field == "xml" and field in example:
+                    if child.get("example") == example[field]:
+                        properties[field] = {
+                            k: v for k, v in child.items() if k != "example"
+                        }
+                    continue
                 if field in example:
                     properties[field] = include_example(child, example[field])
             result["properties"] = properties

@@ -332,6 +332,18 @@ func runFiscalBilling(t *testing.T, cause string) {
 		x.testStockHistory(t)
 		return
 	}
+	if cause == "activity_volume" {
+		x.testFiscalVolume(t)
+		return
+	}
+	if cause == "activity_upgrade" {
+		x.testFiscalActivityUpgrade(t)
+		return
+	}
+	if cause == "activity" {
+		x.testFiscalActivity(t)
+		return
+	}
 	if cause == "read_quota" {
 		x.testReadQuota(t)
 		return

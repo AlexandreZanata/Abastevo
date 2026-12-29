@@ -1,6 +1,6 @@
 import { type Fiscal, PLANS } from './fiscal.js';
 import { CLIENT_LIMIT, type Client, type ClientList, SCOPE_LABELS } from './fiscalclients.js';
-import { count, dateTime } from './format.js';
+import { count, dateTime, moment } from './format.js';
 import type { controls } from './privatepanel.js';
 import { known } from './reviewqueue.js';
 
@@ -11,7 +11,7 @@ export function mountFiscalClients(ui: ReturnType<typeof controls>, browser: Win
   const {make, area, input, form, button, panel} = ui;
   const box = make(panel, 'details', 'clients');
   box.hidden = true;
-  make(box, 'summary', '', 'Clientes da API Fiscal').dataset.find = 'integração cliente chave consumo cota franquia';
+  make(box, 'summary', '', 'Clientes da API Fiscal').dataset.find = 'integração cliente chave consumo cota franquia atividade da API recuperações recusas';
   make(box, 'p', '', 'Somente o titular pode gerenciar as integrações da empresa. A API de teste não emite notas nem movimenta dinheiro.', 'field-help');
   const load = button(box, 'clients-load', 'Consultar clientes e consumo', () => { void c.listClients(); });
   const status = make(box, 'p', 'clients-status', '', 'field-help');
@@ -25,9 +25,10 @@ export function mountFiscalClients(ui: ReturnType<typeof controls>, browser: Win
   const period = make(usage, 'p', 'clients-period', '', 'field-help');
   const warning = make(usage, 'p', 'clients-alert');
   warning.setAttribute('role', 'status');
+  const activity = make(usage,'div','clients-activity');
   const limit = make(content, 'p', 'clients-limit');
   const rotation = make(content, 'p', 'clients-rotation',
-    'Para trocar uma chave, cadastre outra, teste o novo ID e depois revogue o acesso anterior. Cada integração deve usar uma chave exclusiva.', 'field-help');
+    'Use uma chave exclusiva por integração. Para trocar uma chave, cadastre outra e teste o novo ID. Confira os lançamentos pendentes antes de revogar o acesso anterior. Só o ID original recupera seus comprovantes.', 'field-help');
 
   const create = form(content, 'clients-create');
   const heading = make(create, 'h3', 'clients-heading');
@@ -130,7 +131,35 @@ export function mountFiscalClients(ui: ReturnType<typeof controls>, browser: Win
     });
   }
 
+  function drawActivity(data: ClientList['activity']) {
+    make(activity,'h4','','Atividade sem consumo de cota');
+    if (!data?.since) {
+      make(activity,'p','clients-since','Ainda não há dados de atividade neste período. Pode ter havido recuperações ou recusas antes do início da contagem.','field-help');
+      return;
+    }
+    const since = moment(new Date(data.since * 1000).toISOString());
+    make(activity,'p','clients-since','Contagem desde ' + since + ' no horário deste dispositivo, para todos os clientes da empresa.','field-help');
+    const grid = area(activity,'field-grid');
+    function counter(list: HTMLElement, id: string, label: string, value: number) {
+      make(list,'dt','',label);
+      make(list,'dd','clients-' + id,count(value));
+    }
+    const summary = area(grid);
+    make(summary,'strong','','Resultados');
+    const outcomes = make(summary,'dl','','','record-fields');
+    counter(outcomes,'replays','Comprovantes recuperados',data.replays);
+    counter(outcomes,'refusals','Tentativas recusadas',data.refusals);
+    const breakdown = area(grid);
+    make(breakdown,'strong','','Motivos das recusas');
+    const reasons = make(breakdown,'dl','','','record-fields');
+    counter(reasons,'quota-exceeded','Cota esgotada',data.quota_exceeded);
+    counter(reasons,'rate-limited','Excesso de repetições',data.rate_limited);
+    counter(reasons,'other-refusals','Outros motivos',data.refusals - data.quota_exceeded - data.rate_limited);
+    make(activity,'p','','Recuperar um comprovante não repete o lançamento. A contagem exclui falhas de autenticação, falta de permissão e bloqueios de rede.','field-help');
+  }
+
   function draw(page: ClientList | null) {
+    activity.replaceChildren();
     rows.replaceChildren();
     create.reset();
     heading.textContent = 'Cadastrar cliente';
@@ -150,8 +179,9 @@ export function mountFiscalClients(ui: ReturnType<typeof controls>, browser: Win
       period.textContent = 'De ' + instant(page.start) + ' até ' + instant(page.end) +
         ' · Limite compartilhado por todos os clientes. As consultas deste painel não consomem chamadas.';
       warning.hidden = !page.warning;
-      warning.textContent = page.exhausted ? 'Limite atingido. Novas chamadas ficam bloqueadas até o próximo período. Não há cobrança adicional.'
+      warning.textContent = page.exhausted ? 'Limite atingido. Novas chamadas serão recusadas até a renovação da cota. Ainda é possível recuperar comprovantes, respeitando o limite de repetições. Não há cobrança adicional.'
         : page.warning ? 'Atenção ao consumo. Restam ' + count(page.remaining) + ' chamadas neste período.' : '';
+      drawActivity(page.activity);
     }
     limit.hidden = !create.hidden;
     rotation.hidden = !page.enabled;
@@ -167,9 +197,10 @@ export function mountFiscalClients(ui: ReturnType<typeof controls>, browser: Win
     box.hidden = !c.clientAccess;
     box.dataset.denied = String(!c.clientAccess);
     if (!c.clientAccess) box.open = false;
-    if (!state.authority || previous !== state.clients) {
-      draw(state.clients);
-      previous = state.clients;
+    const page = c.clientAccess ? state.clients : null;
+    if (!state.authority || previous !== page) {
+      draw(page);
+      previous = page;
     }
     status.textContent = c.clientAccess && !state.busy && box.open ? state.message : '';
   };

@@ -222,7 +222,9 @@ export class Fiscal extends CompanyPanel<State> {
     const cursor = cursors.at(-1);
     const raw = await this.api.privatePost(base + 'fiscal/overview/read', cursor ? { cursor } : {}, signal);
     const view = parseOverview(raw, this.owner, cursors);
-    return { view, cursors, cash: null, history: null, agenda: null, terms: null, comparison:null, review: null, reviewInput: null, preview: null,
+    // An overview can reflect a refund or a new term without exposing the
+    // term identity. Require a fresh owner read before showing counters again.
+    return { view, cursors, clients:null, cash: null, history: null, agenda: null, terms: null, comparison:null, review: null, reviewInput: null, preview: null,
       productSelection: null, product: null, productEdited:false, goods:null, stockItem:null, stock:null };
   }
   async load() {
@@ -725,7 +727,9 @@ export class Fiscal extends CompanyPanel<State> {
   }
   get clientAccess() { return this.active && this.owner && this.whole(ACCESS); }
   private async clientPage(base: string, signal: AbortSignal) {
-    return parseClients(await this.api.privatePost(base + 'fiscal/clients/list', {}, signal));
+    const response = await this.api.privatePost(base + 'fiscal/clients/list', {include_activity:true}, signal);
+    if (signal.aborted || !this.clientAccess) throw new ApiError('denied');
+    return parseClients(response,true);
   }
   async listClients() {
     if (this.locked || !this.clientAccess) return;

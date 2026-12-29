@@ -98,6 +98,8 @@ func runFiscalBurst(t *testing.T, x, other splitFixture, pool *pgxpool.Pool) {
 	writer := x.integration(t, "ledger.write")
 	a := x.integration(t, "ledger.read")
 	b := other.integration(t, "ledger.read")
+	x.checkFiscalActivity(t, fiscalActivityCounts{})
+	other.checkFiscalActivity(t, fiscalActivityCounts{})
 	server := httptest.NewTLSServer(x.router)
 	defer server.Close()
 	client := server.Client()
@@ -182,6 +184,10 @@ func runFiscalBurst(t *testing.T, x, other splitFixture, pool *pgxpool.Pool) {
 	after := pool.Stat()
 	checkBurstTotals(t, x, 12, 48, 60)
 	checkBurstTotals(t, other, 0, 24, 24)
+	// Outside the timed waves, compare the owner's billing view against
+	// both independent sets of committed admissions, including refusals.
+	x.checkFiscalActivity(t, fiscalActivityCounts{used: 24, replays: 24, limited: 12})
+	other.checkFiscalActivity(t, fiscalActivityCounts{used: 24})
 	t.Logf("burst total_ms=%d concurrent_ms=%d pool_acquires=%d empty_acquires=%d pool_acquire_us=%d", end.Sub(start).Milliseconds(), end.Sub(active).Milliseconds(), after.AcquireCount()-before.AcquireCount(), after.EmptyAcquireCount()-before.EmptyAcquireCount(), (after.AcquireDuration() - before.AcquireDuration()).Microseconds())
 	for _, key := range []string{"control", "isolated_read", "active_read", "original", "replay", "refusal"} {
 		s := stats[key]

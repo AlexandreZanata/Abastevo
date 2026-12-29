@@ -23,19 +23,24 @@ func allowance(s app.Status) app.Usage {
 	}
 	return app.Usage{Enabled: true, Plan: s.Plan, TermStart: s.TermStart, TermEnd: s.TermEnd, Limit: limit}
 }
-func termUsage(ctx context.Context, q *db.Queries, org string, u app.Usage) (app.Usage, error) {
+func termUsage(ctx context.Context, q *db.Queries, org string, u app.Usage) (app.Usage, *client.Activity, error) {
 	if !u.Enabled {
-		return u, nil
+		return u, &client.Activity{}, nil
 	}
 	row, err := q.FiscalClientUsed(ctx, db.FiscalClientUsedParams{OrgID: org, TermStart: u.TermStart})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return u, nil
+		return u, &client.Activity{}, nil
 	}
 	if err != nil || row.TermEnd != u.TermEnd || row.Plan != u.Plan || row.Used < 0 || row.Used > u.Limit {
-		return app.Usage{}, app.ErrUnavailable
+		return app.Usage{}, nil, app.ErrUnavailable
+	}
+	activity := client.Activity{Since: row.ObservedFrom, Replays: row.Replays, Refusals: row.Refusals,
+		QuotaExceeded: row.QuotaExceeded, RateLimited: row.RateLimited}
+	if !activity.Valid(u.TermStart, u.TermEnd) {
+		return app.Usage{}, nil, app.ErrUnavailable
 	}
 	u.Used = row.Used
-	return u, nil
+	return u, &activity, nil
 }
 
 func (s Store) Clients(ctx context.Context, p app.Principal) (app.ClientList, error) {
@@ -47,7 +52,7 @@ func (s Store) Clients(ctx context.Context, p app.Principal) (app.ClientList, er
 		if err != nil {
 			return err
 		}
-		out.Usage, err = termUsage(ctx, q, org, allowance(state))
+		out.Usage, out.Activity, err = termUsage(ctx, q, org, allowance(state))
 		if err != nil {
 			return err
 		}

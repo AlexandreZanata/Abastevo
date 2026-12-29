@@ -34,31 +34,34 @@ WHERE c.org_id=sqlc.arg(org_id)::text::uuid AND c.client_id=sqlc.arg(client_id):
  AND NOT EXISTS(SELECT 1 FROM org_fiscal_client_revocations r WHERE (r.org_id,r.client_id)=(c.org_id,c.client_id));
 
 -- name: FiscalClientUsed :one
-SELECT used,plan,term_end FROM org_fiscal_usage
+SELECT used,plan,term_end,observed_from,replays,refusals,quota_exceeded,rate_limited FROM org_fiscal_usage
 WHERE org_id=sqlc.arg(org_id)::text::uuid AND term_start=sqlc.arg(term_start);
 
--- name: ChargeFiscalCall :one
--- PostgreSQL rechecks the predicate under the row lock. Losing a race
--- for the final unit rolls back the business command in the same transaction.
-INSERT INTO org_fiscal_usage AS u(org_id,term_start,term_end,plan,used)
-VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(term_start),sqlc.arg(term_end),sqlc.arg(plan),1)
-ON CONFLICT(org_id,term_start) DO UPDATE SET used=u.used+1
- WHERE u.used<sqlc.arg(allowance)::bigint AND u.term_end=excluded.term_end AND u.plan=excluded.plan
+-- name: RecordFiscalOutcome :one
+-- Serialize one outcome per committed proof, including the first refusal
+-- or recovery of a new term. Only a new success spends a unit.
+INSERT INTO org_fiscal_usage AS u(org_id,term_start,term_end,plan,observed_from,
+ used,replays,refusals,quota_exceeded,rate_limited)
+VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(term_start),sqlc.arg(term_end),sqlc.arg(plan),sqlc.arg(observed_from),
+ (sqlc.arg(outcome)::text='charged')::integer,
+ (sqlc.arg(outcome)::text='replay')::integer,
+ (sqlc.arg(outcome)::text IN ('quota','rate','refused'))::integer,
+ (sqlc.arg(outcome)::text='quota')::integer,
+ (sqlc.arg(outcome)::text='rate')::integer)
+ON CONFLICT(org_id,term_start) DO UPDATE SET
+ used=u.used+excluded.used,
+ observed_from=least(nullif(u.observed_from,0),excluded.observed_from),
+ replays=u.replays+excluded.replays,refusals=u.refusals+excluded.refusals,
+ quota_exceeded=u.quota_exceeded+excluded.quota_exceeded,
+ rate_limited=u.rate_limited+excluded.rate_limited
+ WHERE u.used+excluded.used<=sqlc.arg(allowance)::bigint
+ AND u.term_end=excluded.term_end AND u.plan=excluded.plan
 RETURNING used;
 
 -- name: RecordFiscalRequest :execrows
 INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,operation_id,charged)
 VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(client_id)::text::uuid,sqlc.arg(request_id)::text::uuid,
  sqlc.arg(term_start),sqlc.arg(action),NULLIF(sqlc.arg(operation_id)::text,'')::uuid,sqlc.arg(charged))
-ON CONFLICT DO NOTHING;
-
--- name: FiscalRequestSeen :one
-SELECT EXISTS(SELECT 1 FROM org_fiscal_requests WHERE org_id=sqlc.arg(org_id)::text::uuid
- AND client_id=sqlc.arg(client_id)::text::uuid AND request_id=sqlc.arg(request_id)::text::uuid)::boolean AS seen;
-
--- name: EnsureFiscalReplayTerm :exec
-INSERT INTO org_fiscal_usage(org_id,term_start,term_end,plan,used)
-VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(term_start),sqlc.arg(term_end),sqlc.arg(plan),0)
 ON CONFLICT DO NOTHING;
 
 -- name: FiscalReplayLimited :one
@@ -73,10 +76,23 @@ SELECT (EXISTS(SELECT 1 FROM org_fiscal_requests
  AND NOT charged AND recorded_at>statement_timestamp()-interval '1 minute'
  OFFSET 119 LIMIT 1))::boolean AS limited;
 
--- name: ReserveFiscalAttempt :execrows
-INSERT INTO org_fiscal_attempts(org_id,client_id,request_id)
-VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(client_id)::text::uuid,sqlc.arg(request_id)::text::uuid)
-ON CONFLICT DO NOTHING;
+-- name: ReserveFiscalAttempt :one
+-- A durable receipt must still block reuse after its temporary row expires.
+-- For new attempts read the meter in the same statement. The final upsert
+-- still arbitrates concurrent charges under the row lock.
+WITH reserved AS (
+ INSERT INTO org_fiscal_attempts(org_id,client_id,request_id)
+ SELECT sqlc.arg(org_id)::text::uuid,sqlc.arg(client_id)::text::uuid,sqlc.arg(request_id)::text::uuid
+ WHERE NOT EXISTS (SELECT 1 FROM org_fiscal_requests r
+  WHERE r.org_id=sqlc.arg(org_id)::text::uuid AND r.client_id=sqlc.arg(client_id)::text::uuid
+   AND r.request_id=sqlc.arg(request_id)::text::uuid)
+ ON CONFLICT DO NOTHING
+ RETURNING org_id
+)
+SELECT coalesce(u.used,0)::bigint AS used,
+ (u.org_id IS NULL OR (u.term_end=sqlc.arg(term_end)::bigint AND u.plan=sqlc.arg(plan)::text))::boolean AS matched
+FROM reserved LEFT JOIN org_fiscal_usage u
+ ON u.org_id=reserved.org_id AND u.term_start=sqlc.arg(term_start)::bigint;
 
 -- name: ExpireFiscalAttempts :exec
 DELETE FROM org_fiscal_attempts a USING (

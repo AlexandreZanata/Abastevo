@@ -207,8 +207,12 @@ substitute for the documents in the
 
 1. Open **Clientes da API Fiscal**. Request the list and shared usage for
    the company's verified test period. At 80% warn the owner. At 100%
-   indicate that further calls are blocked. Never infer permission or
-   available capacity from a previous subscription.
+   explain that new calls are blocked but an original client can still
+   recover a receipt within both retry limits. Show the start of
+   [observed activity](clients.md#private-owner-interface), free recoveries,
+   refusals and the breakdown of refusals. A zero start means no observation.
+   Refresh the list after a navigation or overview reload. Clear all
+   previous results if the company, subscription or permission changes.
 2. Enter only a canonical `ed25519:` public key with 32 bytes encoded as
    unpadded base64url. Keep the corresponding private key outside the
    company portal. Choose one or more independent permissions and a
@@ -216,8 +220,9 @@ substitute for the documents in the
    interval and permissions before granting. At most 20 live clients are
    supported.
 3. Copy the client UUID from the confirmed list. To rotate, add a new key,
-   verify the replacement independently, then permanently revoke the old
-   client. No revocation is automatic. Recheck any grants after an owner
+   verify the replacement independently and reconcile outstanding receipts
+   with the original client before revoking it permanently. For a compromised
+   credential revoke immediately and reconcile using protected records. No revocation is automatic. Recheck any grants after an owner
    change. Unexpired grants may no longer have a valid owner mandate.
 4. A lost write response can only retry the identical request. Once a
    receipt arrives, a failed refresh requires another list request.

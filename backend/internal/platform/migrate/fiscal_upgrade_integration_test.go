@@ -231,6 +231,12 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		assertTrue("SELECT NOT EXISTS (SELECT FROM " + pgx.Identifier{table}.Sanitize() + ")")
 	}
 
+	// Keep the original paid count and receipts on a populated upgrade.
+	// Historical free attempts cannot be reconstructed after expiration.
+	upgradeWithRecovery("000534_fiscal_activity.sql", checkDPSUpgrade)
+	assertTrue("SELECT ("+legacyRows+")=$2", org, originalRows)
+	assertTrue(`SELECT used=10 AND observed_from=0 AND replays=0 AND refusals=0
+		AND quota_exceeded=0 AND rate_limited=0 FROM org_fiscal_usage WHERE org_id=$1 AND term_start=1`, org)
 	// Runtime grants always name the current head, including later migrations.
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal(err)
@@ -265,6 +271,30 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 			wantState(err, "42501")
 		}
 	}
+	// The original table policies cover every activity counter.
+	for _, wrong := range []string{"", other} {
+		scope(wrong)
+		tag, err := conn.Exec(ctx, "UPDATE org_fiscal_usage SET replays=1, observed_from=1 WHERE org_id=$1", org)
+		if err != nil || tag.RowsAffected() != 0 {
+			t.Fatal("foreign activity write", err)
+		}
+		assertTrue("SELECT NOT EXISTS(SELECT replays FROM org_fiscal_usage)")
+	}
+	scope(org)
+	for _, set := range []string{
+		"observed_from=10", "observed_from=-1", "refusals=1", "replays=1",
+		"observed_from=1, replays=-1", "observed_from=1, refusals=-1",
+		"observed_from=1, replays=9007199254740992", "observed_from=1, refusals=9007199254740992",
+		"observed_from=1, quota_exceeded=-1", "observed_from=1, rate_limited=-1",
+		"observed_from=1, refusals=1, quota_exceeded=1, rate_limited=1",
+	} {
+		_, err = conn.Exec(ctx, "UPDATE org_fiscal_usage SET "+set+" WHERE term_start=1")
+		wantState(err, "23514")
+	}
+	run("BEGIN")
+	run("UPDATE org_fiscal_usage SET observed_from=1, replays=1, refusals=3, quota_exceeded=1, rate_limited=1 WHERE term_start=1")
+	run("ROLLBACK")
+	assertTrue("SELECT used=10 AND observed_from=0 AND refusals=0 AND replays=0 FROM org_fiscal_usage WHERE term_start=1")
 	// The new action is only a charged read, under the existing RLS policy.
 	for _, wrong := range []string{"", other} {
 		scope(wrong)

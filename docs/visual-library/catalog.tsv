@@ -12708,3 +12708,12 @@ AV-012661	add	business-web	renderer	mountFiscalBatch.reset	business-web/src/fisc
 AV-012662	add	business-web	renderer	mountFiscalBatch.updateSelection	business-web/src/fiscalbatchpanel.ts
 AV-012663	add	business-web	renderer	parseComparison	business-web/src/fiscalcash.ts
 AV-012664	add	business-web	renderer	parseComparison.events	business-web/src/fiscalcash.ts
+AV-012665	add	business-web	css	#fiscal-clients-activity	business-web/static/assets/business.css
+AV-012666	add	business-web	css	#fiscal-clients-activity .field-grid	business-web/static/assets/business.css
+AV-012667	add	business-web	css	#fiscal-clients-activity .record-fields	business-web/static/assets/business.css
+AV-012668	add	business-web	css	#fiscal-clients-activity dd	business-web/static/assets/business.css
+AV-012669	add	business-web	css	#fiscal-clients-activity dt	business-web/static/assets/business.css
+AV-012670	add	business-web	css	#fiscal-clients-activity h4	business-web/static/assets/business.css
+AV-012671	add	business-web	css	#fiscal-clients-activity p:last-child	business-web/static/assets/business.css
+AV-012672	add	business-web	renderer	mountFiscalClients.drawActivity	business-web/src/fiscalclientpanel.ts
+AV-012673	add	business-web	renderer	mountFiscalClients.drawActivity.counter	business-web/src/fiscalclientpanel.ts

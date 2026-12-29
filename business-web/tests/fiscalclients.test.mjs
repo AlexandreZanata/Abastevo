@@ -18,8 +18,11 @@ const key='ed25519:'+bytes.toString('base64url');
 const digest=createHash('sha256').update(bytes).digest('hex');
 const grant={key,days:'15',scopes:['ledger.read','cash.write']};
 const client={client_id:id,scopes:['ledger.read'],fingerprint:'b'.repeat(64),created_at:'2026-12-22T12:30:00Z',expires_at:'2027-01-31T12:30:00Z'};
-const list={enabled:true,plan:'STARTER',term_start:1797811200,term_end:1800489600,limit:25000,used:20000,clients:[client]};
-const disabled={enabled:false,plan:'',term_start:0,term_end:0,limit:0,used:0,clients:[client]};
+const empty={since:0,replays:0,refusals:0,quota_exceeded:0,rate_limited:0};
+const activity={since:1797811210,replays:4,refusals:8,quota_exceeded:0,rate_limited:3};
+const legacy={enabled:true,plan:'STARTER',term_start:1797811200,term_end:1800489600,limit:25000,used:20000,clients:[client]};
+const list={...legacy,activity};
+const disabled={enabled:false,plan:'',term_start:0,term_end:0,limit:0,used:0,clients:[client],activity:empty};
 
 function fixture(data=list,answer=body=>({operation_id:body.operation_id,replayed:false}),who=actor(owner,fiscal)){
   const calls=[],lost=[];
@@ -49,23 +52,81 @@ test('only canonical unpadded Ed25519 public bytes, explicit scopes and expiry a
 
 test('owner list verifies shared quotas, periods, 80 percent threshold, safe counts and metadata only',()=>{
   for(const [plan,limit] of [['STARTER',25000],['BUSINESS',150000],['SCALE',1000000]]){
-    const page=(used)=>parseClients({...list,plan,limit,used});
+    const page=(used)=>parseClients({...list,plan,limit,used},true);
     assert.equal(page(limit*4/5-1).warning,false);
     assert.equal(page(limit*4/5).warning,true);
     assert.equal(page(limit).remaining,0);
     assert.equal(page(limit).exhausted,true);
   }
-  assert.equal(parseClients(disabled).clients.length,1);
-  assert.equal(parseClients(disabled).warning,false);
+  assert.equal(parseClients(disabled,true).clients.length,1);
+  assert.equal(parseClients(disabled,true).warning,false);
   for(const patch of [{plan:'TEST'},{enabled:1},{used:0.1},{used:-1},{used:25001},{limit:25001},{term_start:0},
     {term_end:1},{term_end:2**54},{clients:[client,client]},{clients:[{...client,client_id:'bad'}]},
     {clients:[{...client,fingerprint:'A'.repeat(64)}]},{clients:[{...client,scopes:[]}]},
     {clients:[{...client,scopes:['ledger.read','ledger.read']}]},{clients:[{...client,scopes:['admin']}]},
     {clients:[{...client,expires_at:client.created_at}]},{clients:[{...client,expires_at:'2029-12-22T12:00:00Z'}]},
     {clients:[{...client,public_key:key}]},{clients:[{...client,extra:'hidden'}]},{clients:Array(21).fill(client)}])
-    assert.throws(()=>parseClients({...list,...patch}),{kind:'unavailable'});
+    assert.throws(()=>parseClients({...list,...patch},true),{kind:'unavailable'});
   for(const patch of [{plan:'SCALE'},{term_start:1},{used:1},{limit:1},{term_end:1}])
-    assert.throws(()=>parseClients({...disabled,...patch}),{kind:'unavailable'});
+    assert.throws(()=>parseClients({...disabled,...patch},true),{kind:'unavailable'});
+});
+
+test('BUC-FIS-ACTIVITY requires the requested shape and never infers earlier observations from paid usage',()=>{
+  assert.equal(parseClients(legacy).activity,null);
+  assert.equal(parseClients(legacy,false).activity,null);
+  for(const data of [legacy,{...list,activity:null},{...list,other:1},{...legacy,unknown:activity},
+    {...list,activity:{...activity,client_id:id}},{...list,activity:{...activity,quota_exceeded:undefined}},
+    {...disabled,activity},{...list,activity:[activity]}])
+    assert.throws(()=>parseClients(data,true),{kind:'unavailable'});
+  assert.throws(()=>parseClients(list,false),{kind:'unavailable'});
+  assert.deepEqual(parseClients({...list,activity:empty},true).activity,empty);
+  assert.deepEqual(parseClients(list,true).activity,activity);
+  for(const since of [list.term_start,list.term_end-1]){
+    const counts={since,replays:Number.MAX_SAFE_INTEGER,refusals:Number.MAX_SAFE_INTEGER,
+      quota_exceeded:Number.MAX_SAFE_INTEGER-1,rate_limited:1};
+    assert.deepEqual(parseClients({...list,used:list.limit,activity:counts},true).activity,counts);
+  }
+  for(const patch of [{since:0},{since:list.term_start-1},{since:list.term_end},{refusals:1},
+    {quota_exceeded:6},{refusals:Number.MAX_SAFE_INTEGER,quota_exceeded:Number.MAX_SAFE_INTEGER-1,rate_limited:2},
+    ...Object.keys(activity).flatMap(k=>[-1,0.001,null,undefined,'2',2**53].map(v=>({[k]:v})))])
+    assert.throws(()=>parseClients({...list,activity:{...activity,...patch}},true),{kind:'unavailable'});
+});
+
+test('all owner refreshes request activity and discard an old observation on malformed or inaccessible replies',async()=>{
+  for(const mode of ['refresh','grant','revoke','denied','fresh']){
+    let first=true;
+    const {c,calls}=fixture(()=>{
+      if(first){first=false;return list;}
+      if(mode==='denied'||mode==='fresh')throw new ApiError(mode);
+      return legacy;
+    });
+    await c.listClients();
+    assert.deepEqual(c.state.clients.activity,activity);
+    if(mode==='grant')await c.grantClient(grant,operation,()=>true);
+    else if(mode==='revoke')await c.revokeClient(id,operation,()=>true);
+    else await c.listClients();
+    assert.deepEqual(calls.filter(r=>r.url===path+'list').map(r=>r.body),[{include_activity:true},{include_activity:true}]);
+    assert.equal(c.state.clients,null);
+    assert.equal(c.retryable,false);
+  }
+});
+
+test('a billing hold, loss of the owner role or a late list response clears private term activity',async()=>{
+  const {c}=fixture();
+  await c.listClients();
+  assert.deepEqual(c.state.clients.activity,activity);
+  c.api.privatePost=async()=>({items:[],entries:[],drafts:[],more:false,next_cursor:'',
+    billing:{state:'REVIEW',plan:'',can_write:false,sales:false,portal_url:''}});
+  await c.load();
+  assert.ok(c.state.view);
+  assert.equal(c.state.clients,null);
+  const pending=deferred();
+  const f=fixture(()=>pending.promise);
+  const load=f.c.listClients();
+  f.c.select(actor(fiscal));
+  pending.resolve(list);await load;
+  assert.equal(f.c.state.clients,null);
+  assert.equal(f.c.clientAccess,false);
 });
 
 test('only organization owners load or administer clients, fresh proof failure resets all data',async()=>{
@@ -170,7 +231,7 @@ test('six independent scopes never widen legacy cash permissions or imply a read
   assert.match(SCOPE_LABELS['schedule.write'],/Criar, substituir e remover/);
   for(const scopes of [...all.map(value=>[value]),all,['cash.read','cash.write']]){
     const grantList={...list,clients:[{...client,scopes}]};
-    assert.deepEqual(parseClients(grantList).clients[0].scopes,scopes);
+    assert.deepEqual(parseClients(grantList,true).clients[0].scopes,scopes);
     const {c,calls}=fixture(grantList);
     await c.listClients();
     await c.grantClient({...grant,scopes},operation,proof=>{assert.deepEqual(proof.scopes,scopes);return true;});
@@ -178,6 +239,6 @@ test('six independent scopes never widen legacy cash permissions or imply a read
   }
   for(const scopes of [['schedule'],['schedule.manage'],['schedule.read','schedule.read'],[...all,'schedule.write']]){
     assert.throws(()=>grantInput({...grant,scopes}),{kind:'invalid'});
-    assert.throws(()=>parseClients({...list,clients:[{...client,scopes}]}),{kind:'unavailable'});
+    assert.throws(()=>parseClients({...list,clients:[{...client,scopes}]},true),{kind:'unavailable'});
   }
 });

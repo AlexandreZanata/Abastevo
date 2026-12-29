@@ -100,7 +100,8 @@ operation ID and the complete original body. The server limits uncharged
 command replays to 120 per client and two per organization and operation ID
 in a rolling minute. Respect Retry-After on RATE_LIMITED. At full quota an
 admitted read can return QUOTA_EXCEEDED before business validation.
-A write can still recover a prior command subject to both replay limits."""
+A new write stops before journal access. A write can still recover a prior
+command subject to both replay limits using the original client."""
 
 
 def meter_headers():

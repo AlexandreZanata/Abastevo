@@ -69,9 +69,21 @@ function client(raw: unknown) {
 }
 export type Client = ReturnType<typeof client>;
 
-export function parseClients(raw: unknown) {
+function parseActivity(raw: unknown, start: number, end: number) {
   const r = record(raw);
-  check(Object.keys(r).length === 7 && typeof r.enabled === 'boolean' &&
+  check(Object.keys(r).length === 5);
+  const since = tally(r.since), replays = tally(r.replays), refusals = tally(r.refusals);
+  const quota_exceeded = tally(r.quota_exceeded), rate_limited = tally(r.rate_limited);
+  // The two reasons are disjoint. Subtract before comparing to keep the
+  // arithmetic exact even at the maximum representable count.
+  check(quota_exceeded <= refusals && rate_limited <= refusals - quota_exceeded);
+  check(since ? since >= start && since < end : !replays && !refusals);
+  return {since,replays,refusals,quota_exceeded,rate_limited};
+}
+
+export function parseClients(raw: unknown, includeActivity = false) {
+  const r = record(raw);
+  check(Object.keys(r).length === (includeActivity ? 8 : 7) && typeof r.enabled === 'boolean' &&
     Array.isArray(r.clients) && r.clients.length <= CLIENT_LIMIT);
   const start = tally(r.term_start), end = tally(r.term_end), limit = tally(r.limit), used = tally(r.used);
   const plan = r.plan;
@@ -80,7 +92,8 @@ export function parseClients(raw: unknown) {
   const clients = r.clients.map(client);
   check(new Set(clients.map(v => v.id)).size === clients.length &&
     new Set(clients.map(v => v.fingerprint)).size === clients.length);
-  return {enabled:r.enabled, plan, start, end, limit, used, remaining:limit-used, clients,
+  const activity = includeActivity ? parseActivity(r.activity,start,end) : null;
+  return {enabled:r.enabled, plan, start, end, limit, used, remaining:limit-used, clients, activity,
     warning:r.enabled && used*5 >= limit*4, exhausted:r.enabled && used === limit};
 }
 export type ClientList = ReturnType<typeof parseClients>;
