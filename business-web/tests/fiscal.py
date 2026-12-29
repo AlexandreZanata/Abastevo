@@ -51,8 +51,10 @@ class Ledger(Reviews):
             return 200, {"month": "2026-12", "items": [item, service, purchase], "more": False, "next_cursor": "", "receivable_centavos": "66200",
                              "payable_centavos": "30000", "inflow_centavos": "100000", "outflow_centavos": "15000", "net_centavos": "85000", "unmatched": 1}
         if path == BASE + "fiscal/report/read":
-            assert body == {"month": "2026-12"}
-            return 200, {"month": "2026-12", "revenue_centavos": "900719925474099312345",
+            assert body == {"month": "2026-12", "include_expenses": True}
+            return 200, {"month": "2026-12", "expense_breakdown": [
+                {"category": "RENT", "charges_centavos": "900719925474099312345",
+                 "reversed_centavos": "900719925474099312338", "net_centavos": "7"}], "revenue_centavos": "900719925474099312345",
                              "cost_centavos": "900719925474099312343", "expense_centavos": "7",
                              "adjustment_centavos": "-9", "result_centavos": "-14", "entries": 1000000000, "sales": 5, "open_drafts": 42}
         if path == BASE + "fiscal/overview/read":
@@ -115,6 +117,8 @@ def exercise(browser, origin, screenshots):
     field("report-load").click()
     expect(field("report-values")).to_contain_text("R$ 9.007.199.254.740.993.123,45")
     expect(field("report-values")).to_contain_text("Resultado gerencial após ajustes-R$ 0,14")
+    expect(field("expense-totals").locator("dd")).to_have_text([
+        "R$ 9.007.199.254.740.993.123,45", "R$ 9.007.199.254.740.993.123,38", "R$ 0,07"])
     field("next").click()
     expect(field("page-number")).to_have_text("Página 2")
     expect(field("summary")).to_contain_text("Margem bruta de mercadoriasR$ 0,00")

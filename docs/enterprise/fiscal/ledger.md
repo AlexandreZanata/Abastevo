@@ -108,3 +108,51 @@ The [domain tests](../../../backend/internal/modules/fiscalissuance/domain/ledge
 exercise the arithmetic contract. A storage adapter must additionally
 prove isolation, replay, rollback, simultaneous withdrawals and competing
 corrections on disposable PostGIS before deployment.
+
+## Monthly operating expenses
+
+**B-BR-FIS-045 / BUC-FIS-EXPENSES.** A manager or scoped ledger client
+may assign one management category to a direct expense on posting and
+reconcile the month's operating expenses to the result. These labels
+have no legal, tax deductibility, payroll, payment or approval effect.
+Keep the original immutable. Reverse it and post again to correct a label.
+
+- Only `EXPENSE` accepts optional `expense_category`. Allow exactly
+  `RENT`, `UTILITIES`, `PAYROLL`, `TAXES`, `SERVICES`, `MAINTENANCE`,
+  `TRANSPORT` or `OTHER`. Reject blank, null, aliases, free text, output-only
+  buckets and the field on other operations. Include the supplied key in
+  replay identity and the original overview row. Preserve the old identity
+  and wire shape on omission, including for existing data.
+- Request `include_expenses: true` on the existing monthly report to
+  receive `expense_breakdown`. Omission or false retains the existing
+  report. Return one row per occupied `category` in ascending ASCII order,
+  including zero-valued withdrawals. An empty month returns an empty list.
+  Direct costs without a category use `UNCLASSIFIED`. Stock withdrawals
+  use `STOCK_CONSUMPTION`. A reversal inherits its source's bucket in the
+  same organization and contributes only in its own reporting month.
+- Use the same authorized ledger snapshot and local calendar as the
+  report. Sum original charges and absolute reversals separately into
+  `charges_centavos` and `reversed_centavos`. Return their difference as
+  `net_centavos`. Use exact integer strings throughout. The sum of all
+  net values must equal `expense_centavos`, even in negative months.
+  Exclude merchandise purchases, sales, service revenue, stock counts,
+  payments, schedules, matches and refunds of sales.
+
+### Verification
+
+Run `TestFiscalExpenseCategories` on disposable PostGIS with the race
+detector. It checks the owner and signed surface, including independent
+concurrent requests for one business operation. With the same isolated
+setup run `TestFiscalUpgradeRecoveryAndRuntimeIsolation` and
+`go test -tags=integration -run '^$' -bench '^BenchmarkFiscalReads$/^expenses$' -benchtime=30x ./internal/platform/migrate`
+from `backend`. The benchmark uses 16,000 direct expenses and 4,000
+reversals. Its expected net of `11999999999999999` exercises a one-cent
+difference beyond the JavaScript safe integer range.
+
+After building `business-web`, run `EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_api.py --chrome`
+there against a disposable local database. For the same-month example,
+1,975 rent plus 1,950 services, 5,000 consumption and 1,015 unclassified
+give 9,940 gross. Reversing 1,150 rent leaves 8,790 expense. The separate
+inventory variance still affects the result. An empty reporting month
+must clear the categories. See [panel rules](panel.md) and
+[scoped client examples](clients.md).

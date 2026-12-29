@@ -363,6 +363,37 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	assertTrue(`SELECT convalidated FROM pg_constraint WHERE conrelid='org_fiscal_requests'::regclass
         AND conname='org_fiscal_requests_action_check'`)
 
+	// B-BR-FIS-045. Preserve an old writer's unclassified expense on
+	// failure, retry and replay. Keep the later fixture independent.
+	const insertExpense = `INSERT INTO org_fiscal_entries(org_id,operation_id,actor_membership_id,sku,unit,
+        recorded_at,reporting_day,reporting_zone,sequence_no,kind,quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment)
+        VALUES ($1,$2,$3,'','','2026-02-01T03:30:00Z','2026-01-31','America/Cuiaba',1,'EXPENSE',0,0,0,0,0,0,925,0)`
+	run(insertExpense, org, checkout, member)
+	checkPreCategory := func() {
+		t.Helper()
+		assertTrue("SELECT ("+legacyRows+")=$2", org, originalRows)
+		assertTrue(`SELECT NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid='org_fiscal_entries'::regclass
+          AND attname='expense_category' AND NOT attisdropped)`)
+		assertTrue("SELECT expense=925 FROM org_fiscal_entries WHERE org_id=$1 AND operation_id=$2", org, checkout)
+	}
+	checkPreCategory()
+	upgradeWithRecovery("000539_fiscal_expense_category.sql", checkPreCategory)
+	assertTrue("SELECT expense_category='' AND expense=925 FROM org_fiscal_entries WHERE org_id=$1 AND operation_id=$2", org, checkout)
+	assertTrue(`SELECT convalidated FROM pg_constraint WHERE conrelid='org_fiscal_entries'::regclass
+      AND conname='org_fiscal_entries_expense_category'`)
+	for _, bad := range []string{"OTHER ", "UNCLASSIFIED", "STOCK_CONSUMPTION", "rent"} {
+		_, err = conn.Exec(ctx, "UPDATE org_fiscal_entries SET expense_category=$1 WHERE org_id=$2 AND operation_id=$3", bad, org, checkout)
+		wantState(err, "23514")
+	}
+	_, err = conn.Exec(ctx, "UPDATE org_fiscal_entries SET expense_category='RENT' WHERE org_id=$1 AND operation_id=$2", org, buy)
+	wantState(err, "23514")
+	month := fiscal.FiscalReportParams{OrgID: org, MonthStart: pgtype.Date{Time: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Valid: true}, IncludeExpenses: true}
+	legacy, err := fiscal.New(conn).FiscalReport(ctx, month)
+	if err != nil || legacy.Expense != "925" || !strings.Contains(legacy.ExpenseBreakdown, "UNCLASSIFIED") {
+		t.Fatal("lost legacy expense", legacy, err)
+	}
+	run("DELETE FROM org_fiscal_entries WHERE org_id=$1 AND operation_id=$2", org, checkout)
+
 	// Runtime grants always name the current head, including later migrations.
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal(err)

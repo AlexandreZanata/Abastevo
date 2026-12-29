@@ -1,5 +1,6 @@
 import { type CompanyTransport } from './api.js';
-import { ACTIONS, Fiscal, type FiscalEntry, KINDS, MODELS, PLANS, STATES, UNITS, allowedModels } from './fiscal.js';
+import { ACTIONS, EXPENSE_BUCKETS, EXPENSE_CATEGORIES, type ExpenseAmounts, Fiscal, type FiscalEntry,
+  KINDS, MODELS, PLANS, STATES, UNITS, allowedModels } from './fiscal.js';
 import { count, dateTime, exactMoney, money, quantity } from './format.js';
 import { mountFiscalCash } from './fiscalcashpanel.js';
 import { mountFiscalClients } from './fiscalclientpanel.js';
@@ -16,6 +17,7 @@ function balance(item: StockItem): string {
 
 function describe(e: FiscalEntry): string {
   const fields = [KINDS[e.kind], e.sku, e.unit && quantity(e.quantity, e.unit)];
+  if (e.kind === 'EXPENSE') fields.push(EXPENSE_BUCKETS[e.expenseCategory ?? 'UNCLASSIFIED']);
   if (e.value) fields.push('Estoque ' + money(e.value));
   if (e.revenue) fields.push('Receita ' + money(e.revenue));
   if (e.cost) fields.push('Custo da venda ' + money(e.cost));
@@ -43,6 +45,13 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   const monthHeading = make(monthly, 'h3', 'report-title');
   const monthResults = make(monthly, 'dl', 'report-values', '', 'record-fields');
   monthResults.setAttribute('aria-labelledby', monthHeading.id);
+  const breakdown = make(monthly, 'section', 'expense-breakdown');
+  const expenseTitle = make(breakdown, 'h4', 'expense-title', 'Despesas por categoria');
+  breakdown.setAttribute('aria-labelledby', expenseTitle.id);
+  make(breakdown, 'p', '', 'O líquido já está no resultado do mês. Cada estorno reduz a despesa da categoria original no mês em que foi registrado.', 'field-help');
+  const expenseRows = make(breakdown, 'ul', 'expense-rows', '', 'record-list');
+  const expenseEmpty = make(breakdown, 'p', 'expense-empty', 'Nenhuma despesa, retirada ou estorno de despesa neste mês.');
+  const expenseTotals = make(breakdown, 'div', 'expense-totals');
   const c = new Fiscal(api, render, lost, url => browser.location.assign(url));
   const renderClients = mountFiscalClients(ui, browser, c);
   const content = area(panel);
@@ -58,6 +67,8 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   make(create, 'h3', '', 'Novo lançamento');
   const grid = area(create, 'field-grid');
   const kind = select(grid, 'kind', 'Operação', ACTIONS);
+  const category = select(grid, 'expense-category', 'Categoria da despesa (opcional)',
+    {'':EXPENSE_BUCKETS.UNCLASSIFIED,...EXPENSE_CATEGORIES}, false);
   const sku = input(grid, 'sku', 'Código do produto (SKU)');
   sku.maxLength = 40;
   sku.pattern = '[A-Z0-9][A-Z0-9_.\\-]{0,39}';
@@ -82,6 +93,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   volume.placeholder = 'Ex. 1,250';
   amount.placeholder = 'Ex. 49,90';
   const hint = make(create, 'p', 'help', '', 'field-help');
+  category.setAttribute('aria-describedby',hint.id);
   button(create, 'post', 'Registrar lançamento');
 
   const stock = make(content, 'details', 'inventory');
@@ -209,10 +221,23 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   reportForm.onsubmit = event => { event.preventDefault(); void c.report(month.value); };
   month.oninput = () => showReport(null);
 
+  function expenseAmounts(host: HTMLElement, label: string, values: ExpenseAmounts) {
+    make(host, 'strong', '', label);
+    const metrics = make(host, 'dl');
+    for (const [name,value] of Object.entries({Bruto:values.charges, Estornos:values.reversed, Líquido:values.net})) {
+      const column = area(metrics);
+      make(column, 'dt', '', name);
+      make(column, 'dd', '', exactMoney(value));
+    }
+  }
+
   function showReport(report: Fiscal['state']['report']) {
     monthHeading.hidden = monthResults.hidden = !report || report.month !== month.value;
     monthHeading.textContent = '';
     monthResults.replaceChildren();
+    breakdown.hidden = true;
+    expenseRows.replaceChildren();
+    expenseTotals.replaceChildren();
     if (!report || monthResults.hidden) return;
     monthHeading.textContent = 'Mês completo · ' + report.month.slice(5) + '/' + report.month.slice(0, 4);
     const values = {
@@ -229,10 +254,22 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       make(monthResults, 'dt', '', name);
       make(monthResults, 'dd', '', value);
     }
+    if (!report.expenses) return;
+    breakdown.hidden = false;
+    expenseEmpty.hidden = report.expenses.rows.length > 0;
+    for (const row of report.expenses.rows) {
+      const li = make(expenseRows, 'li');
+      li.dataset.category = row.category;
+      expenseAmounts(li, EXPENSE_BUCKETS[row.category], row);
+    }
+    expenseAmounts(expenseTotals, 'Total do mês', report.expenses.totals);
   }
 
   function adjust() {
     const direct = kind.value === 'EXPENSE' || kind.value === 'SERVICE', counting = kind.value === 'COUNT', consumption = kind.value === 'WITHDRAWAL';
+    category.parentElement!.hidden = kind.value !== 'EXPENSE';
+    category.disabled = c.locked || kind.value !== 'EXPENSE';
+    if (kind.value !== 'EXPENSE') category.value = '';
     for (const field of [sku, unit, volume]) {
       field.parentElement!.hidden = direct;
       field.disabled = c.locked || direct;
@@ -264,7 +301,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     volume.labels![0].textContent = counting ? 'Quantidade total contada' : 'Quantidade';
     amount.labels![0].textContent = counting ? 'Valor apenas do excedente (R$)' : 'Valor total (R$)';
     hint.textContent = kind.value === 'SERVICE' ? 'Informe o preço do serviço. O estoque não muda. Depois, você pode preparar um rascunho de NFS-e.'
-      : direct ? 'Inclua somente despesas ainda não registradas nas despesas da frota ou nas contas a pagar.'
+      : direct ? 'Inclua somente despesas ainda não registradas nas despesas da frota ou nas contas a pagar. A categoria é gerencial. Para corrigi-la, estorne a despesa e registre-a novamente.'
       : counting ? 'Informe o saldo medido, inclusive zero. Preencha o valor somente se o saldo aumentou.'
       : consumption ? 'O custo da retirada será calculado pelo custo médio do estoque.'
       : kind.value === 'SALE' ? 'Informe o total da venda. O custo dos itens sai do estoque pelo custo médio.'
@@ -276,9 +313,11 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     const view = c.state.view;
     if (!view || !c.writable || !known(ACTIONS, kind.value)) return;
     const fields = { kind: kind.value, ...(sku.disabled ? {} : { sku: sku.value, unit: unit.value, quantity: volume.value }),
+      ...(!category.disabled && category.value ? {expenseCategory:category.value} : {}),
       ...(amount.disabled ? {} : { amount: amount.value }), ...(initial.checked && !initial.disabled ? {initial: true} : {}) };
     void c.post(fields, operation(), parsed => {
-      const facts = [ACTIONS[parsed.kind], fields.sku, 'quantity_milli' in parsed && quantity(parsed.quantity_milli, parsed.unit),
+      const facts = [ACTIONS[parsed.kind], parsed.kind === 'EXPENSE' && EXPENSE_BUCKETS[parsed.expense_category ?? 'UNCLASSIFIED'],
+        fields.sku, 'quantity_milli' in parsed && quantity(parsed.quantity_milli, parsed.unit),
         parsed.amount_centavos && money(parsed.amount_centavos)].filter(Boolean).join(' · ');
       const basis = parsed.kind !== 'COUNT' ? '' : 'expected_revision' in parsed && parsed.expected_revision === 0
         ? 'Contagem inicial · revisão 0\n' : available.textContent + '\n';

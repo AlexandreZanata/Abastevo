@@ -21743,6 +21743,7 @@ paths:
         Request the first page with an empty object. Each list contains at most 100 rows. While more is true,
         send next_cursor as cursor to continue through balances, entries and open drafts. Drafts have no tax effect.
         Each entry reports corrections and draft preparation at the first page cutoff, including facts on other pages.
+        Only an original EXPENSE with an explicit category includes expense_category, even after reversal.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -21833,6 +21834,7 @@ paths:
         Use the company's local calendar month. Monetary totals are exact decimal strings in centavos.
         The result is revenue minus cost and expenses plus adjustments. Sales include services. Open drafts
         count drafts recorded that month whose source sale has no return or reversal at the time of reading.
+        Set include_expenses to true to reconcile expenses by category in the same snapshot.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -21853,7 +21855,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/EnterpriseFiscalReportRequest'
-            example: {month: '2027-01'}
+            example: {month: '2027-01', include_expenses: true}
       responses:
         '200':
           description: Read the monthly operating result.
@@ -21871,9 +21873,13 @@ paths:
                 expense_centavos: '420'
                 adjustment_centavos: '-30'
                 result_centavos: '-50'
-                entries: 4
+                entries: 5
                 sales: 1
                 open_drafts: 1
+                expense_breakdown:
+                - {category: RENT, charges_centavos: '0', reversed_centavos: '30', net_centavos: '-30'}
+                - {category: STOCK_CONSUMPTION, charges_centavos: '0', reversed_centavos: '0', net_centavos: '0'}
+                - {category: UNCLASSIFIED, charges_centavos: '450', reversed_centavos: '0', net_centavos: '450'}
         '400':
           $ref: '#/components/responses/EnterprisePrivateError'
         '401':
@@ -22835,7 +22841,10 @@ paths:
       operationId: enterpriseFiscalPost
       summary: Post a merchandise movement or an operating expense
       description: >-
-        Provide SKU, unit and quantity for stock and the total amount for purchase or sale. COUNT requires the absolute quantity and expected_revision of the measured item, with amount only for surplus. SERVICE and EXPENSE take only amount. RETURN and REVERSAL take only original_id.
+        Provide SKU, unit and quantity for stock and the total amount for purchase or sale. COUNT requires
+        the absolute quantity and expected_revision of the measured item, with amount only for surplus.
+        SERVICE and EXPENSE require an amount. Only EXPENSE accepts an optional expense_category.
+        Preserve the category or its omission on retry. RETURN and REVERSAL take only original_id.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -70083,6 +70092,10 @@ components:
       properties:
         split_version: {type: integer, format: int64, minimum: 1}
         replayed: {type: boolean}
+    EnterpriseFiscalExpenseCategory:
+      type: string
+      description: Management label supplied on a direct expense. No tax or payment effect.
+      enum: [RENT, UTILITIES, PAYROLL, TAXES, SERVICES, MAINTENANCE, TRANSPORT, OTHER]
     EnterpriseFiscalPost:
       description: One management event in the current organization. Use integer centavos and thousandths.
       type: object
@@ -70098,6 +70111,10 @@ components:
         amount_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
         expected_revision: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
         original_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        expense_category: {$ref: '#/components/schemas/EnterpriseFiscalExpenseCategory'}
+      anyOf:
+      - not: {type: object, required: [expense_category]}
+      - properties: {kind: {type: string, enum: [EXPENSE]}}
       oneOf:
       - required: [sku, unit, quantity_milli, amount_centavos]
         properties:
@@ -70831,6 +70848,10 @@ components:
           description: >-
             Model requested for this sale by the first page cutoff. Absence means no draft at that time.
             A corrected sale retains its historical model even though the draft is no longer open.
+        expense_category: {$ref: '#/components/schemas/EnterpriseFiscalExpenseCategory'}
+      anyOf:
+      - not: {type: object, required: [expense_category]}
+      - properties: {kind: {type: string, enum: [EXPENSE]}}
     EnterpriseFiscalOverviewRequest:
       description: Omit the cursor to start a new read. Keep subsequent cursors in memory only.
       type: object
@@ -71476,6 +71497,24 @@ components:
       required: [month]
       properties:
         month: {$ref: '#/components/schemas/EnterpriseFiscalMonth'}
+        include_expenses:
+          type: boolean
+          description: Request the expense breakdown. False or omission preserves the original response.
+    EnterpriseFiscalExpenseBreakdownRow:
+      description: >-
+        Charges less absolute reversals equals net. Each reversal uses the source category
+        in the reversal month. UNCLASSIFIED groups direct expenses without an explicit label.
+        STOCK_CONSUMPTION groups withdrawals, including zero-cost issues.
+      type: object
+      additionalProperties: false
+      required: [category, charges_centavos, reversed_centavos, net_centavos]
+      properties:
+        category:
+          type: string
+          enum: [MAINTENANCE, OTHER, PAYROLL, RENT, SERVICES, STOCK_CONSUMPTION, TAXES, TRANSPORT, UNCLASSIFIED, UTILITIES]
+        charges_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashTotal'}
+        reversed_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashTotal'}
+        net_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
     EnterpriseFiscalReport:
       description: Exact management totals for all pages. Sales count original postings. Open drafts exclude corrected sales.
       type: object
@@ -71491,6 +71530,15 @@ components:
         entries: {type: integer, format: int64, minimum: 0}
         sales: {type: integer, format: int64, minimum: 0}
         open_drafts: {type: integer, format: int64, minimum: 0}
+        expense_breakdown:
+          description: >-
+            Present only when include_expenses is true. Return one row per occupied category
+            in ascending ASCII order, or an empty array for no expenses. Sum net_centavos
+            across these rows to obtain expense_centavos.
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/EnterpriseFiscalExpenseBreakdownRow'}
     EnterpriseExpenseCategories:
       type: object
       additionalProperties: false

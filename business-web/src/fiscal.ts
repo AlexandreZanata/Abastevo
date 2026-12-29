@@ -18,6 +18,11 @@ import { scaledStock } from './stock.js';
 const ACCESS = 'fiscal.ledger.manage';
 export const ACTIONS = { PURCHASE: 'Compra', SALE: 'Venda de mercadoria', SERVICE: 'Prestação de serviço', WITHDRAWAL: 'Retirada para consumo', COUNT: 'Contagem física', EXPENSE: 'Despesa avulsa' };
 export const KINDS = { ...ACTIONS, RETURN: 'Devolução de venda', REVERSAL: 'Estorno' };
+export const EXPENSE_CATEGORIES = {
+  RENT:'Aluguel', UTILITIES:'Água, luz e outros serviços essenciais', PAYROLL:'Folha de pagamento', TAXES:'Tributos',
+  SERVICES:'Serviços contratados', MAINTENANCE:'Manutenção', TRANSPORT:'Transporte', OTHER:'Outras despesas',
+};
+export const EXPENSE_BUCKETS = {...EXPENSE_CATEGORIES, UNCLASSIFIED:'Sem categoria', STOCK_CONSUMPTION:'Retiradas para consumo'};
 export const MODELS = { '55': 'NF-e · modelo 55', '65': 'NFC-e · modelo 65', NFSE: 'NFS-e · serviços' };
 export const UNITS = { UN: 'Unidade', KG: 'Quilograma', L: 'Litro', M: 'Metro' };
 export const PLANS = { STARTER: 'Starter', BUSINESS: 'Business', SCALE: 'Scale' };
@@ -40,6 +45,8 @@ function entry(raw: unknown) {
     (r.kind === 'REVERSAL' || r.kind === 'RETURN'
       ? isUuid(r.original_id) && r.original_id !== r.operation_id : r.original_id === ''));
   const draftModel = r.draft_model;
+  const expenseCategory = r.expense_category;
+  check(expenseCategory === undefined || r.kind === 'EXPENSE' && known(EXPENSE_CATEGORIES,expenseCategory));
   check(r.corrected === undefined || r.corrected === true && !r.original_id);
   check(draftModel === undefined || known(MODELS, draftModel) && known(allowedModels(r.kind), draftModel));
   const direct = r.kind === 'EXPENSE' || r.kind === 'SERVICE' || !!r.original_id && r.sku === '';
@@ -60,7 +67,7 @@ function entry(raw: unknown) {
   else if (r.kind === 'RETURN') check(direct ? shapes.SERVICE : sale);
   else check(shapes[r.kind]);
   return { id: r.operation_id, kind: r.kind, original: r.original_id, at: r.recorded_at,
-    corrected: r.corrected === true, draftModel,
+    corrected: r.corrected === true, draftModel, expenseCategory,
     sku: r.sku as string, unit: r.unit as string, quantity, value, revenue, cost, expense, adjustment };
 }
 export type FiscalEntry = ReturnType<typeof entry>;
@@ -155,7 +162,9 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
 
 type Overview = ReturnType<typeof parseOverview>;
 type StockLookup = {sku:string; item:StockItem | null};
-export interface FiscalInput { kind: string; sku?: string; unit?: string; quantity?: string; amount?: string; initial?: boolean }
+export interface FiscalInput {
+  kind: string; sku?: string; unit?: string; quantity?: string; amount?: string; initial?: boolean; expenseCategory?: string;
+}
 
 // The exact result supplements one overview page without changing its totals or cursor.
 function currentItem(view: Overview, sku: string, lookup: StockLookup | null) {
@@ -163,13 +172,14 @@ function currentItem(view: Overview, sku: string, lookup: StockLookup | null) {
 }
 
 export function entryInput(input: FiscalInput, view: Overview, lookup: StockLookup | null = null) {
-  const {kind, sku, unit} = input;
+  const {kind, sku, unit, expenseCategory} = input;
   if (!known(ACTIONS, kind) || input.initial && kind !== 'COUNT') throw new ApiError('invalid');
+  if (expenseCategory !== undefined && (kind !== 'EXPENSE' || !known(EXPENSE_CATEGORIES,expenseCategory))) throw new ApiError('invalid');
   const amount = input.amount?.trim() ? scaledStock(input.amount, 2) : undefined;
   if (amount === 0) throw new ApiError('invalid');
   if (kind === 'EXPENSE' || kind === 'SERVICE') {
     if (!amount || sku || unit || input.quantity) throw new ApiError('invalid');
-    return {kind, amount_centavos: amount};
+    return {kind, amount_centavos: amount, ...(expenseCategory ? {expense_category:expenseCategory} : {})};
   }
   if (!validCode(sku) || !known(UNITS, unit)) throw new ApiError('invalid');
   const quantity = scaledStock(input.quantity ?? '', 3);
@@ -184,7 +194,29 @@ export function entryInput(input: FiscalInput, view: Overview, lookup: StockLook
     ...(kind === 'COUNT' ? {expected_revision: current?.revision ?? 0} : {})};
 }
 
-export function parseReport(raw: unknown, month: string) {
+export type ExpenseAmounts = {charges:bigint; reversed:bigint; net:bigint};
+function expenseBreakdown(raw: unknown, expense: bigint, entries: number) {
+  check(Array.isArray(raw) && raw.length <= Object.keys(EXPENSE_BUCKETS).length && raw.length <= entries);
+  const totals: ExpenseAmounts = {charges:0n,reversed:0n,net:0n};
+  let previous = '';
+  const rows = raw.map(value => {
+    const r = record(value), category = r.category;
+    check(Object.keys(r).length === 4 && known(EXPENSE_BUCKETS,category) && category > previous);
+    previous = category;
+    const charges = signedCents(r.charges_centavos), reversed = signedCents(r.reversed_centavos), net = signedCents(r.net_centavos);
+    check(charges >= 0n && reversed >= 0n && net === charges - reversed);
+    // A withdrawal can have no carrying cost, unlike a direct expense.
+    check(category === 'STOCK_CONSUMPTION' || charges > 0n || reversed > 0n);
+    totals.charges += charges;
+    totals.reversed += reversed;
+    totals.net += net;
+    return {category,charges,reversed,net};
+  });
+  check(totals.net === expense);
+  return {rows,totals};
+}
+
+export function parseReport(raw: unknown, month: string, includeExpenses = false) {
   const r = record(raw);
   check(monthPattern.test(month) && r.month === month);
   const revenue = signedCents(r.revenue_centavos), cost = signedCents(r.cost_centavos);
@@ -192,7 +224,8 @@ export function parseReport(raw: unknown, month: string) {
   const result = signedCents(r.result_centavos);
   const entries = tally(r.entries), sales = tally(r.sales), drafts = tally(r.open_drafts);
   check(result === revenue - cost - expense + adjustment && sales <= entries);
-  return { month, revenue, cost, expense, adjustment, result, entries, sales, drafts };
+  const expenses = includeExpenses || Object.hasOwn(r,'expense_breakdown') ? expenseBreakdown(r.expense_breakdown,expense,entries) : null;
+  return { month, revenue, cost, expense, adjustment, result, entries, sales, drafts, expenses };
 }
 
 export const CASH_AUTHORITY = 'Somente o titular ou quem tem o cargo Financeiro atribuído diretamente para toda a empresa pode acessar o caixa. Uma delegação temporária não dá esse acesso.';
@@ -265,8 +298,8 @@ export class Fiscal extends CompanyPanel<State> {
       return;
     }
     await this.run(async (base, signal) => {
-      const response = await this.api.privatePost(base + 'fiscal/report/read', { month }, signal);
-      return { report: parseReport(response, month), message: 'Relatório mensal do Fiscal atualizado.' };
+      const response = await this.api.privatePost(base + 'fiscal/report/read', { month, include_expenses:true }, signal);
+      return { report: parseReport(response, month, true), message: 'Relatório mensal do Fiscal atualizado.' };
     });
   }
   protected override kept(error: ApiError): Partial<State> {
@@ -300,6 +333,8 @@ export class Fiscal extends CompanyPanel<State> {
   }
   private async write(path: 'entries/post' | 'drafts/create', payload: object, operation: string) {
     if (!this.writable || !isUuid(operation)) return;
+    // A lost reply can still change the expense totals or the open draft count.
+    this.state.report = null;
     if (path === 'entries/post') {
       this.state.lookup = null;
       this.closeStock();

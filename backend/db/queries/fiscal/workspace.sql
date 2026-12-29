@@ -12,11 +12,11 @@ FROM org_fiscal_entries e WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.oper
 
 -- name: FiscalPost :exec
 INSERT INTO org_fiscal_entries(org_id,operation_id,actor_membership_id,sku,unit,sequence_no,kind,original_id,
- quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at,reporting_day,reporting_zone)
+ quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at,reporting_day,reporting_zone,expense_category)
 VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(operation_id)::text::uuid,sqlc.arg(member)::text::uuid,
  sqlc.arg(sku),sqlc.arg(unit),sqlc.arg(sequence_no),sqlc.arg(kind),NULLIF(sqlc.arg(original_id)::text,'')::uuid,
  sqlc.arg(quantity_before),sqlc.arg(value_before),sqlc.arg(quantity_after),sqlc.arg(value_after),
- sqlc.arg(revenue),sqlc.arg(cost),sqlc.arg(expense),sqlc.arg(adjustment),sqlc.arg(recorded_at),sqlc.arg(reporting_day)::text::date,sqlc.arg(reporting_zone));
+ sqlc.arg(revenue),sqlc.arg(cost),sqlc.arg(expense),sqlc.arg(adjustment),sqlc.arg(recorded_at),sqlc.arg(reporting_day)::text::date,sqlc.arg(reporting_zone),sqlc.arg(expense_category));
 
 -- name: FiscalDraft :exec
 INSERT INTO org_fiscal_drafts(org_id,operation_id,actor_membership_id,sale_id,model,recorded_at,reporting_day,reporting_zone)
@@ -42,7 +42,7 @@ ORDER BY sku,sequence_no DESC LIMIT 101;
 -- name: FiscalRecent :many
 -- A linked fact can appear on a different page from its source. Bind
 -- eligibility to the same watermark as the independent draft list.
-SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,COALESCE(e.original_id::text,'')::text AS original_id,
+SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,e.expense_category,COALESCE(e.original_id::text,'')::text AS original_id,
  e.quantity_before,e.value_before,e.quantity_after,e.value_after,e.revenue,e.cost,e.expense,e.adjustment,e.recorded_at,
  EXISTS(SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=e.org_id AND c.original_id=e.operation_id
    AND c.recorded_at<=sqlc.arg(as_of)::timestamptz) AS corrected,
@@ -72,11 +72,27 @@ WITH bounds AS (
   COALESCE(sum(e.expense),0) AS expense,COALESCE(sum(e.adjustment),0) AS adjustment
  FROM org_fiscal_entries e JOIN bounds b ON b.org_id=e.org_id
  WHERE e.reporting_day>=b.since AND e.reporting_day<b.until_at
+), buckets AS (
+ -- Gate the second scan on the opt-in flag. Read amounts and original
+ -- classifications in the same statement snapshot as the result.
+ SELECT CASE WHEN COALESCE(src.kind,e.kind)='WITHDRAWAL' THEN 'STOCK_CONSUMPTION'
+             ELSE COALESCE(NULLIF(COALESCE(src.expense_category,e.expense_category),''),'UNCLASSIFIED')
+        END AS category,
+   sum(greatest(e.expense,0)) AS charges, sum(greatest(-e.expense,0)) AS reversed
+ FROM org_fiscal_entries e JOIN bounds b ON b.org_id=e.org_id
+ LEFT JOIN org_fiscal_entries src ON e.kind='REVERSAL' AND src.org_id=e.org_id AND src.operation_id=e.original_id
+ WHERE sqlc.arg(include_expenses)::boolean AND e.reporting_day>=b.since AND e.reporting_day<b.until_at
+   AND e.kind IN ('EXPENSE','WITHDRAWAL','REVERSAL') AND COALESCE(src.kind,e.kind) IN ('EXPENSE','WITHDRAWAL')
+ GROUP BY 1
 )
 SELECT t.entries,t.sales,t.revenue::text AS revenue,t.cost::text AS cost,t.expense::text AS expense,t.adjustment::text AS adjustment,
  (t.revenue-t.cost-t.expense+t.adjustment)::text AS result,
  (SELECT count(*) FROM org_fiscal_drafts d WHERE d.org_id=b.org_id AND d.reporting_day>=b.since AND d.reporting_day<b.until_at
-  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id))::bigint AS open_drafts
+  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id))::bigint AS open_drafts,
+ (SELECT COALESCE(json_agg(json_build_object(
+    'category',category,'charges_centavos',charges::text,'reversed_centavos',reversed::text,
+    'net_centavos',(charges-reversed)::text) ORDER BY category COLLATE "C"),'[]'::json)
+    FROM buckets)::text AS expense_breakdown
 FROM bounds b CROSS JOIN totals t;
 
 -- name: FiscalReviewService :one

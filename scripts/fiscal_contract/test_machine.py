@@ -142,6 +142,41 @@ class FiscalMachineSpec(unittest.TestCase):
         self.assertIn("billing", canonical["EnterpriseFiscalOverview"]["properties"])
         self.assertEqual(self.spec, machine.project(self.source))
 
+    def test_signed_expense_detail_reconciles_charges_and_prior_month_reversals(self):
+        schemas = self.spec["components"]["schemas"]
+        for key in ("Post", "Entry"):
+            schema = schemas["EnterpriseFiscal" + key]
+            self.assertNotIn("expense_category", schema["required"])
+            self.assertEqual(
+                schema["properties"]["expense_category"],
+                {"$ref": "#/components/schemas/EnterpriseFiscalExpenseCategory"},
+            )
+        op = self.spec["paths"][PREFIX + "report/read"]["post"]
+        query = op["requestBody"]["content"]["application/json"]["example"]
+        report = op["responses"]["200"]["content"]["application/json"]["example"]
+        self.assertEqual(query["month"], report["month"])
+        self.assertIs(query["include_expenses"], True)
+        rows = report["expense_breakdown"]
+        labels = [row["category"] for row in rows]
+        self.assertEqual(labels, sorted(set(labels)))
+        self.assertIn("UNCLASSIFIED", labels)
+        self.assertIn("STOCK_CONSUMPTION", labels)
+        self.assertTrue(any(int(row["net_centavos"]) < 0 for row in rows))
+        self.assertTrue(any(row["net_centavos"] == "0" for row in rows))
+        total = 0
+        for row in rows:
+            net = int(row["charges_centavos"]) - int(row["reversed_centavos"])
+            self.assertEqual(row["net_centavos"], str(net))
+            total += net
+        self.assertEqual(report["expense_centavos"], str(total))
+        result = (
+            int(report["revenue_centavos"])
+            - int(report["cost_centavos"])
+            - total
+            + int(report["adjustment_centavos"])
+        )
+        self.assertEqual(report["result_centavos"], str(result))
+
     def test_stock_read_only_accepts_sku_and_returns_the_overview_item(self):
         op = self.spec["paths"][PREFIX + "stock/read"]["post"]
         self.assertEqual(op["operationId"], "fiscalMachineStockRead")

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	company "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/adapters/http"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
@@ -44,8 +45,16 @@ func (r records) Check(_ context.Context, scope kernel.OrgScope, subject access.
 type overview struct {
 	Cursor string `json:"cursor,omitempty"`
 }
-type report struct {
-	Month string `json:"month"`
+type report app.ReportQuery
+
+func (v *report) UnmarshalJSON(raw []byte) error {
+	var parsed app.ReportQuery
+	if httpapi.DecodeJSON(raw, &parsed) != nil ||
+		(checkFields(raw, false, "month") != nil && checkFields(raw, false, "month", "include_expenses") != nil) {
+		return orgapi.Malformed
+	}
+	*v = report(parsed)
+	return nil
 }
 
 func (report) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -79,10 +88,14 @@ func (v *posting) UnmarshalJSON(raw []byte) error {
 		return err
 	}
 	for key, value := range fields {
-		if bytes.Equal(value, []byte("null")) {
+		if bytes.Equal(value, []byte("null")) || key != "expense_category" && strings.EqualFold(key, "expense_category") {
 			return orgapi.Malformed
 		}
 		switch key {
+		case "expense_category":
+			if parsed.Kind != ledger.Expense || parsed.ExpenseCategory == "" {
+				return orgapi.Malformed
+			}
 		case "sku", "unit", "original_id":
 			if bytes.Equal(value, []byte(`""`)) {
 				return orgapi.Malformed
@@ -157,7 +170,7 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 		return err
 	}
 	if err := register(router, "report/read", gateway, auth, app.Policy(false), func(ctx context.Context, p app.Principal, in report) (any, error) {
-		return service.Report(ctx, p, in.Month)
+		return service.Report(ctx, p, app.ReportQuery(in))
 	}); err != nil {
 		return err
 	}

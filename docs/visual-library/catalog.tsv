@@ -12771,3 +12771,14 @@ AV-012724	add	business-web	css	#fiscal-stock-status	business-web/static/assets/b
 AV-012725	add	business-web	css	#fiscal-stock-status:empty	business-web/static/assets/business.css
 AV-012726	add	business-web	renderer	mountFiscal.locate	business-web/src/fiscalpanel.ts
 AV-012727	add	business-web	renderer	mountFiscal.showLookup	business-web/src/fiscalpanel.ts
+AV-012728	add	business-web	css	#fiscal-expense-breakdown	business-web/static/assets/business.css
+AV-012729	add	business-web	css	#fiscal-expense-breakdown dd	business-web/static/assets/business.css
+AV-012730	add	business-web	css	#fiscal-expense-breakdown dl	business-web/static/assets/business.css
+AV-012731	add	business-web	css	#fiscal-expense-breakdown dl > div	business-web/static/assets/business.css
+AV-012732	add	business-web	css	#fiscal-expense-breakdown dl > div:last-child dd	business-web/static/assets/business.css
+AV-012733	add	business-web	css	#fiscal-expense-breakdown dt	business-web/static/assets/business.css
+AV-012734	add	business-web	css	#fiscal-expense-rows	business-web/static/assets/business.css
+AV-012735	add	business-web	css	#fiscal-expense-rows li	business-web/static/assets/business.css
+AV-012736	add	business-web	css	#fiscal-expense-title	business-web/static/assets/business.css
+AV-012737	add	business-web	css	#fiscal-expense-totals	business-web/static/assets/business.css
+AV-012738	add	business-web	renderer	mountFiscal.expenseAmounts	business-web/src/fiscalpanel.ts

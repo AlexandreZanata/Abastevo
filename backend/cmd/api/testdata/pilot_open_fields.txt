@@ -120,6 +120,7 @@ expected_end
 expected_revision
 expected_tenure_id
 expected_transfer_id
+expense_category
 expense_id
 expense_ids
 expense_revision

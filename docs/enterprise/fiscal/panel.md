@@ -59,6 +59,11 @@ substitute for the documents in the
   `result = revenue − cost of goods sold − expenses + inventory adjustments`.
   Display signed adjustments separately. The result precedes any tax
   determination. It does not establish a statutory profit or cash balance.
+  Ask for [monthly expenses](ledger.md#monthly-operating-expenses).
+  Validate category order, charges, reversals, each net and their sum in
+  integer centavos. Hide a stale report on a change of month or an attempted
+  write, including a lost acknowledgement. Display an empty month separately
+  from a month with charges and fully offsetting reversals.
 - **B-BR-FIS-WEB-007** A physical count replaces the balance seen by the
   operator. Require a positive safe integer `revision` on each inventory
   item. Send exactly that revision in `expected_revision` for a count.
@@ -140,6 +145,10 @@ substitute for the documents in the
    Use thousandths for quantities and centavos for money. A zero count
    must be explicit. A count surplus needs the value of the difference.
    Select the existing posting when correcting an entry.
+   On a direct expense only, choose an optional management category.
+   Check the amount and category together before confirming. A posting
+   without a choice appears as **Sem categoria**. A reversal takes its
+   category from the original, including across month boundaries.
 3. An optional draft saves the selected sale and requested model. A service
    sale offers NFS-e only. A merchandise sale offers model 55 or 65. It never sends an invoice, calculates tax or reserves a number.
 4. Each confirmed action has one operation ID. Lock input during a write.

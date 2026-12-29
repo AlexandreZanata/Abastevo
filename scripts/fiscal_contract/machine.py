@@ -43,6 +43,8 @@ SHARED = {
     "CashTotal",
     "Draft",
     "Entry",
+    "ExpenseCategory",
+    "ExpenseBreakdownRow",
     "Item",
     "Month",
     "StockMovement",

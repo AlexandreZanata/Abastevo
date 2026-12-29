@@ -41,9 +41,13 @@ type Input struct {
 	Amount           *int64      `json:"amount_centavos,omitempty"`
 	OriginalID       string      `json:"original_id,omitempty"`
 	ExpectedRevision *int64      `json:"expected_revision,omitempty"`
+	ExpenseCategory  string      `json:"expense_category,omitempty"`
 }
 
 func (i Input) Valid() bool {
+	if i.ExpenseCategory != "" && (i.Kind != ledger.Expense || !expenseCategory(i.ExpenseCategory)) {
+		return false
+	}
 	if i.Kind != ledger.Count && i.ExpectedRevision != nil {
 		return false
 	}
@@ -78,20 +82,21 @@ type Item struct {
 	Value    int64  `json:"value_centavos"`
 }
 type Entry struct {
-	Corrected  bool        `json:"corrected,omitempty"`
-	DraftModel string      `json:"draft_model,omitempty"`
-	ID         string      `json:"operation_id"`
-	SKU        string      `json:"sku"`
-	Unit       string      `json:"unit"`
-	Kind       ledger.Kind `json:"kind"`
-	Quantity   int64       `json:"quantity_delta_milli"`
-	Value      int64       `json:"value_delta_centavos"`
-	Revenue    int64       `json:"revenue_centavos"`
-	Cost       int64       `json:"cost_centavos"`
-	Expense    int64       `json:"expense_centavos"`
-	Adjustment int64       `json:"adjustment_centavos"`
-	At         time.Time   `json:"recorded_at"`
-	OriginalID string      `json:"original_id"`
+	ExpenseCategory string      `json:"expense_category,omitempty"`
+	Corrected       bool        `json:"corrected,omitempty"`
+	DraftModel      string      `json:"draft_model,omitempty"`
+	ID              string      `json:"operation_id"`
+	SKU             string      `json:"sku"`
+	Unit            string      `json:"unit"`
+	Kind            ledger.Kind `json:"kind"`
+	Quantity        int64       `json:"quantity_delta_milli"`
+	Value           int64       `json:"value_delta_centavos"`
+	Revenue         int64       `json:"revenue_centavos"`
+	Cost            int64       `json:"cost_centavos"`
+	Expense         int64       `json:"expense_centavos"`
+	Adjustment      int64       `json:"adjustment_centavos"`
+	At              time.Time   `json:"recorded_at"`
+	OriginalID      string      `json:"original_id"`
 }
 type Draft struct {
 	ID string `json:"operation_id"`
@@ -137,7 +142,7 @@ type Operations interface {
 	ScheduleWorkspace
 	CashWorkspace
 	Read(context.Context, Principal, Position) (Overview, error)
-	Report(context.Context, Principal, string) (Report, error)
+	Report(context.Context, Principal, ReportQuery) (Report, error)
 	Post(context.Context, Principal, string, Input) (bool, error)
 	PrepareDraft(context.Context, Principal, string, Prepare) (bool, error)
 }
@@ -165,14 +170,19 @@ type Position struct {
 	DraftID                            string
 	ItemsDone, EntriesDone, DraftsDone bool
 }
+type ReportQuery struct {
+	Month           string `json:"month"`
+	IncludeExpenses bool   `json:"include_expenses,omitempty"`
+}
 type Report struct {
-	Month      string `json:"month"`
-	Revenue    string `json:"revenue_centavos"`
-	Cost       string `json:"cost_centavos"`
-	Expense    string `json:"expense_centavos"`
-	Adjustment string `json:"adjustment_centavos"`
-	Result     string `json:"result_centavos"`
-	Entries    int64  `json:"entries"`
-	Sales      int64  `json:"sales"`
-	OpenDrafts int64  `json:"open_drafts"`
+	ExpenseBreakdown []ExpenseRow `json:"expense_breakdown,omitzero"`
+	Month            string       `json:"month"`
+	Revenue          string       `json:"revenue_centavos"`
+	Cost             string       `json:"cost_centavos"`
+	Expense          string       `json:"expense_centavos"`
+	Adjustment       string       `json:"adjustment_centavos"`
+	Result           string       `json:"result_centavos"`
+	Entries          int64        `json:"entries"`
+	Sales            int64        `json:"sales"`
+	OpenDrafts       int64        `json:"open_drafts"`
 }

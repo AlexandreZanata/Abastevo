@@ -217,7 +217,7 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 		}
 		return q.FiscalPost(ctx, db.FiscalPostParams{OrgID: org, RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone,
 			OperationID: id, Member: p.Member, Sku: in.SKU, Unit: in.Unit, SequenceNo: last.SequenceNo + 1,
-			Kind: string(in.Kind), OriginalID: in.OriginalID, QuantityBefore: post.Before.QuantityMilli, ValueBefore: post.Before.ValueCentavos, QuantityAfter: post.After.QuantityMilli, ValueAfter: post.After.ValueCentavos, Revenue: post.RevenueCentavos, Cost: post.CostCentavos, Expense: post.ExpenseCentavos, Adjustment: post.AdjustmentCentavos})
+			ExpenseCategory: in.ExpenseCategory, Kind: string(in.Kind), OriginalID: in.OriginalID, QuantityBefore: post.Before.QuantityMilli, ValueBefore: post.Before.ValueCentavos, QuantityAfter: post.After.QuantityMilli, ValueAfter: post.After.ValueCentavos, Revenue: post.RevenueCentavos, Cost: post.CostCentavos, Expense: post.ExpenseCentavos, Adjustment: post.AdjustmentCentavos})
 	})
 }
 
@@ -310,7 +310,7 @@ func (s Store) Read(ctx context.Context, p app.Principal, position app.Position)
 			out.Items = append(out.Items, app.Item{Revision: r.SequenceNo, SKU: r.Sku, Unit: r.Unit, Quantity: r.QuantityAfter, Value: r.ValueAfter})
 		}
 		for _, r := range entries[:min(limit, len(entries))] {
-			out.Entries = append(out.Entries, app.Entry{ID: r.OperationID, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID, Corrected: r.Corrected, DraftModel: r.DraftModel})
+			out.Entries = append(out.Entries, app.Entry{ID: r.OperationID, ExpenseCategory: r.ExpenseCategory, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID, Corrected: r.Corrected, DraftModel: r.DraftModel})
 		}
 		for _, r := range drafts[:min(limit, len(drafts))] {
 			out.Drafts = append(out.Drafts, app.Draft{ID: r.OperationID, Prepare: app.Prepare{SaleID: r.SaleID, Model: r.Model}, At: r.RecordedAt.Time.UTC()})
@@ -350,7 +350,8 @@ func (s Store) Checkout(ctx context.Context, p app.Principal, id, plan string) (
 	return result, nil
 }
 
-func (s Store) Report(ctx context.Context, p app.Principal, month string) (app.Report, error) {
+func (s Store) Report(ctx context.Context, p app.Principal, in app.ReportQuery) (app.Report, error) {
+	month := in.Month
 	t, err := time.Parse("2006-01", month)
 	if err != nil || t.Year() < 2000 || t.Year() > 2099 {
 		return app.Report{}, app.ErrInvalid
@@ -358,11 +359,17 @@ func (s Store) Report(ctx context.Context, p app.Principal, month string) (app.R
 	var row db.FiscalReportRow
 	err = s.transaction(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
 		var e error
-		row, e = db.New(tx).FiscalReport(ctx, db.FiscalReportParams{OrgID: p.Scope.OrgID().String(), MonthStart: pgtype.Date{Time: t, Valid: true}})
+		row, e = db.New(tx).FiscalReport(ctx, db.FiscalReportParams{IncludeExpenses: in.IncludeExpenses, OrgID: p.Scope.OrgID().String(), MonthStart: pgtype.Date{Time: t, Valid: true}})
 		return e
 	})
 	if err != nil {
 		return app.Report{}, err
 	}
-	return app.Report{Month: month, Revenue: row.Revenue, Cost: row.Cost, Expense: row.Expense, Adjustment: row.Adjustment, Result: row.Result, Entries: row.Entries, Sales: row.Sales, OpenDrafts: row.OpenDrafts}, nil
+	out := app.Report{Month: month, Revenue: row.Revenue, Cost: row.Cost, Expense: row.Expense, Adjustment: row.Adjustment, Result: row.Result, Entries: row.Entries, Sales: row.Sales, OpenDrafts: row.OpenDrafts}
+	if in.IncludeExpenses {
+		if json.Unmarshal([]byte(row.ExpenseBreakdown), &out.ExpenseBreakdown) != nil || !out.ExpensesReconcile() {
+			return app.Report{}, app.ErrUnavailable
+		}
+	}
+	return out, nil
 }

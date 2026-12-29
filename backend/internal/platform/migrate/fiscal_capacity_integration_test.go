@@ -4,6 +4,7 @@ package migrate
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"testing"
 	"time"
@@ -229,6 +230,49 @@ func BenchmarkFiscalReads(b *testing.B) {
 		run("SET ROLE " + quoted)
 		benchmarkStockCard(b, q, org)
 	})
+	b.Run("expenses", func(b *testing.B) {
+		run("RESET ROLE")
+		seedExpenseMonth(run, org, member)
+		run("ANALYZE org_fiscal_entries")
+		run("SET ROLE " + quoted)
+		params := fiscal.FiscalReportParams{OrgID: org, MonthStart: pgtype.Date{Time: time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC), Valid: true}}
+		for _, detail := range []bool{false, true} {
+			params.IncludeExpenses = detail
+			b.Run(fmt.Sprintf("detail-%t", detail), func(b *testing.B) {
+				var report fiscal.FiscalReportRow
+				for b.Loop() {
+					report, err = q.FiscalReport(b.Context(), params)
+					if err != nil || report.Entries != 20000 || report.Expense != "11999999999999999" || report.Result != "-11999999999999999" {
+						b.Fatal("monthly expense total", err)
+					}
+				}
+				var rows []map[string]string
+				if json.Unmarshal([]byte(report.ExpenseBreakdown), &rows) != nil || (!detail && len(rows) != 0) ||
+					(detail && (len(rows) != 2 || rows[0]["category"] != "RENT" || rows[0]["net_centavos"] != "5999999999999999" || rows[1]["category"] != "UTILITIES" || rows[1]["net_centavos"] != "6000000000000000")) {
+					b.Fatal("expense rows", report.ExpenseBreakdown)
+				}
+			})
+		}
+	})
+}
+
+// 16k charges and 4k reversals. Deliberately lose a cent in the last
+// rent amount so a floating point implementation would fail.
+func seedExpenseMonth(run func(string, ...any), org, member string) {
+	run(`WITH audit AS (
+  INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+  SELECT $1,op,$2,'fiscal.entry.posted','fiscal.entry',op,repeat('e',64)
+  FROM (SELECT ('00000000-0000-4000-8010-'||lpad(i::text,12,'0'))::uuid op FROM generate_series(1,20000) i) ids
+  RETURNING org_id,operation_id,actor_id
+ )
+ INSERT INTO org_fiscal_entries(org_id,operation_id,actor_membership_id,sku,unit,sequence_no,kind,original_id,
+  quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at,reporting_day,reporting_zone,expense_category)
+ SELECT org_id,operation_id,actor_id,'','',i+100000,CASE WHEN i<=16000 THEN 'EXPENSE' ELSE 'REVERSAL' END,
+  CASE WHEN i>16000 THEN ('00000000-0000-4000-8010-'||lpad((i-16000)::text,12,'0'))::uuid END,
+  0,0,0,0,0,0,CASE WHEN i>16000 THEN -1000000000000 WHEN i=16000 THEN 999999999999 ELSE 1000000000000 END,0,
+  '2026-05-01T00:00:00Z'::timestamptz+i*interval '1 second','2026-05-01','UTC',
+  CASE WHEN i>16000 THEN '' WHEN i%2=0 THEN 'RENT' ELSE 'UTILITIES' END
+ FROM (SELECT *,right(operation_id::text,12)::int i FROM audit) ids`, org, member)
 }
 
 // Of the original 20k partially paid purchases, schedule 12k and then clear

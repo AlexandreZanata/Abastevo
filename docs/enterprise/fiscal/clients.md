@@ -170,6 +170,42 @@ Each authenticated attempt prunes up to 32 expired reservations in its
 own organization. A pre-admission refusal or an aborted outer transaction
 may not reserve anything. Always generate a new request ID for a retry.
 
+### Monthly operating expenses
+
+**B-BR-FIS-045 / BUC-FIS-EXPENSES.** Send an optional management
+category on `entries/post` with `ledger.write`. Only a direct `EXPENSE`
+accepts it. For example, this synthetic posting records BRL 4.50.
+
+```json
+{"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000002396","kind":"EXPENSE","amount_centavos":450,"expense_category":"RENT"}
+```
+
+Use one of the eight [expense categories](ledger.md#monthly-operating-expenses)
+or omit the field. Never send an empty string, null or a reporting
+bucket. Preserve the label or its omission on an identical retry.
+To correct the category, reverse the original posting and record a
+new expense. With `ledger.read`, `overview/read` shows the supplied
+label on the original expense only, even after a reversal.
+
+For a breakdown, sign one `report/read` request with `ledger.read`.
+The usual single charge for a successful read covers both the report
+and the breakdown.
+
+```json
+{"month":"2027-01","include_expenses":true}
+```
+
+Omission or false preserves the original report. Null is invalid.
+With true, expect `expense_breakdown` to contain zero to ten rows in
+ascending ASCII order by category. Include `STOCK_CONSUMPTION` for
+withdrawals, even at zero cost, and `UNCLASSIFIED` for unlabeled direct
+expenses. A reversal uses its source category in the month of reversal.
+Read the three centavo strings as exact integers. Check that each
+`charges_centavos` minus `reversed_centavos` equals `net_centavos`,
+then sum the signed net amounts and compare with `expense_centavos`.
+An empty array reconciles to zero. The operating result already
+includes these expenses.
+
 ### Current stock by SKU
 
 **B-BR-FIS-044 / BUC-FIS-STOCK-LOOKUP.** Sign a POST to

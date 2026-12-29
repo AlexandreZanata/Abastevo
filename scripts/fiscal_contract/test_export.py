@@ -39,10 +39,24 @@ class FiscalSpec(unittest.TestCase):
         # Budget each extension separately so growth in one cannot mask
         # regressions in the original 20 operations or statement review.
         existing = deepcopy(spec)
+        schemas = existing["components"]["schemas"]
+        for suffix in ("ExpenseCategory", "ExpenseBreakdownRow"):
+            del schemas["EnterpriseFiscal" + suffix]
+        for suffix, field in (
+            ("Post", "expense_category"),
+            ("Entry", "expense_category"),
+            ("ReportRequest", "include_expenses"),
+            ("Report", "expense_breakdown"),
+        ):
+            schema = schemas["EnterpriseFiscal" + suffix]
+            del schema["properties"][field]
+            schema["example"].pop(field, None)
+        before_expenses = len(json.dumps(existing))
+        self.assertLess(len(json.dumps(spec)) - before_expenses, 5 * 1024)
         del existing["paths"][BASE + "stock/read"]
         del existing["components"]["schemas"]["EnterpriseFiscalStockReadRequest"]
         before_lookup = len(json.dumps(existing))
-        self.assertLess(len(json.dumps(spec)) - before_lookup, 4 * 1024)
+        self.assertLess(before_expenses - before_lookup, 4 * 1024)
         del existing["paths"][BASE + "cash/movements"]
         for name in ("MovementsRequest", "Movements", "Movement", "MovementEvent"):
             del existing["components"]["schemas"]["EnterpriseFiscalCash" + name]
@@ -63,6 +77,86 @@ class FiscalSpec(unittest.TestCase):
         size = len(json.dumps(existing))
         self.assertLess(size, 144 * 1024)
         self.assertLess(previous - size, 16 * 1024)
+
+    def test_expense_category_is_optional_only_on_direct_expenses(self):
+        schemas = project(self.source)["components"]["schemas"]
+        prefix = "EnterpriseFiscalExpense"
+        labels = schemas[prefix + "Category"]
+        self.assertEqual(labels["type"], "string")
+        self.assertCountEqual(
+            labels["enum"],
+            [
+                "RENT",
+                "UTILITIES",
+                "PAYROLL",
+                "TAXES",
+                "SERVICES",
+                "MAINTENANCE",
+                "TRANSPORT",
+                "OTHER",
+            ],
+        )
+        for key in ("EnterpriseFiscalPost", "EnterpriseFiscalEntry"):
+            schema = schemas[key]
+            self.assertFalse(schema["additionalProperties"])
+            self.assertNotIn("expense_category", schema["required"])
+            self.assertEqual(
+                schema["properties"]["expense_category"],
+                {"$ref": "#/components/schemas/" + prefix + "Category"},
+            )
+            absent, direct = schema["anyOf"]
+            self.assertEqual(
+                absent, {"not": {"type": "object", "required": ["expense_category"]}}
+            )
+            self.assertEqual(
+                direct,
+                {"properties": {"kind": {"type": "string", "enum": ["EXPENSE"]}}},
+            )
+        self.assertNotIn(
+            "expense_category", schemas["EnterpriseFiscalStockMovement"]["properties"]
+        )
+
+    def test_expense_detail_is_an_opt_in_closed_report_extension(self):
+        schemas = project(self.source)["components"]["schemas"]
+        request = schemas["EnterpriseFiscalReportRequest"]
+        self.assertEqual(request["required"], ["month"])
+        self.assertEqual(set(request["properties"]), {"month", "include_expenses"})
+        option = request["properties"]["include_expenses"]
+        self.assertEqual(option["type"], "boolean")
+        self.assertNotIn("enum", option)
+        self.assertFalse(option.get("nullable", False))
+        report = schemas["EnterpriseFiscalReport"]
+        self.assertFalse(
+            request["additionalProperties"] or report["additionalProperties"]
+        )
+        self.assertEqual(
+            set(report["properties"]) - set(report["required"]), {"expense_breakdown"}
+        )
+        rows = report["properties"]["expense_breakdown"]
+        self.assertEqual(rows["type"], "array")
+        self.assertEqual((rows.get("minItems", 0), rows["maxItems"]), (0, 10))
+        self.assertTrue(rows["uniqueItems"])
+        name = "EnterpriseFiscalExpenseBreakdownRow"
+        self.assertEqual(rows["items"], {"$ref": "#/components/schemas/" + name})
+        row = schemas[name]
+        self.assertFalse(row["additionalProperties"])
+        fields = row["properties"]
+        self.assertCountEqual(row["required"], fields)
+        self.assertEqual(
+            set(fields),
+            {"category", "charges_centavos", "reversed_centavos", "net_centavos"},
+        )
+        self.assertEqual(fields["category"]["type"], "string")
+        self.assertCountEqual(
+            fields["category"]["enum"],
+            schemas["EnterpriseFiscalExpenseCategory"]["enum"]
+            + ["STOCK_CONSUMPTION", "UNCLASSIFIED"],
+        )
+        for key in ("charges_centavos", "reversed_centavos", "net_centavos"):
+            suffix = "Amount" if key == "net_centavos" else "CashTotal"
+            self.assertEqual(
+                fields[key], {"$ref": "#/components/schemas/EnterpriseFiscal" + suffix}
+            )
 
     def test_xml_examples_stay_complete_without_a_third_copy(self):
         schemas = project(self.source)["components"]["schemas"]

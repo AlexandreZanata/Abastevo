@@ -222,33 +222,34 @@ func (q *Queries) FiscalOriginal(ctx context.Context, arg FiscalOriginalParams) 
 
 const fiscalPost = `-- name: FiscalPost :exec
 INSERT INTO org_fiscal_entries(org_id,operation_id,actor_membership_id,sku,unit,sequence_no,kind,original_id,
- quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at,reporting_day,reporting_zone)
+ quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at,reporting_day,reporting_zone,expense_category)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,
  $4,$5,$6,$7,NULLIF($8::text,'')::uuid,
  $9,$10,$11,$12,
- $13,$14,$15,$16,$17,$18::text::date,$19)
+ $13,$14,$15,$16,$17,$18::text::date,$19,$20)
 `
 
 type FiscalPostParams struct {
-	OrgID          string             `json:"org_id"`
-	OperationID    string             `json:"operation_id"`
-	Member         string             `json:"member"`
-	Sku            string             `json:"sku"`
-	Unit           string             `json:"unit"`
-	SequenceNo     int64              `json:"sequence_no"`
-	Kind           string             `json:"kind"`
-	OriginalID     string             `json:"original_id"`
-	QuantityBefore int64              `json:"quantity_before"`
-	ValueBefore    int64              `json:"value_before"`
-	QuantityAfter  int64              `json:"quantity_after"`
-	ValueAfter     int64              `json:"value_after"`
-	Revenue        int64              `json:"revenue"`
-	Cost           int64              `json:"cost"`
-	Expense        int64              `json:"expense"`
-	Adjustment     int64              `json:"adjustment"`
-	RecordedAt     pgtype.Timestamptz `json:"recorded_at"`
-	ReportingDay   string             `json:"reporting_day"`
-	ReportingZone  string             `json:"reporting_zone"`
+	OrgID           string             `json:"org_id"`
+	OperationID     string             `json:"operation_id"`
+	Member          string             `json:"member"`
+	Sku             string             `json:"sku"`
+	Unit            string             `json:"unit"`
+	SequenceNo      int64              `json:"sequence_no"`
+	Kind            string             `json:"kind"`
+	OriginalID      string             `json:"original_id"`
+	QuantityBefore  int64              `json:"quantity_before"`
+	ValueBefore     int64              `json:"value_before"`
+	QuantityAfter   int64              `json:"quantity_after"`
+	ValueAfter      int64              `json:"value_after"`
+	Revenue         int64              `json:"revenue"`
+	Cost            int64              `json:"cost"`
+	Expense         int64              `json:"expense"`
+	Adjustment      int64              `json:"adjustment"`
+	RecordedAt      pgtype.Timestamptz `json:"recorded_at"`
+	ReportingDay    string             `json:"reporting_day"`
+	ReportingZone   string             `json:"reporting_zone"`
+	ExpenseCategory string             `json:"expense_category"`
 }
 
 func (q *Queries) FiscalPost(ctx context.Context, arg FiscalPostParams) error {
@@ -272,12 +273,13 @@ func (q *Queries) FiscalPost(ctx context.Context, arg FiscalPostParams) error {
 		arg.RecordedAt,
 		arg.ReportingDay,
 		arg.ReportingZone,
+		arg.ExpenseCategory,
 	)
 	return err
 }
 
 const fiscalRecent = `-- name: FiscalRecent :many
-SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,COALESCE(e.original_id::text,'')::text AS original_id,
+SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,e.expense_category,COALESCE(e.original_id::text,'')::text AS original_id,
  e.quantity_before,e.value_before,e.quantity_after,e.value_after,e.revenue,e.cost,e.expense,e.adjustment,e.recorded_at,
  EXISTS(SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=e.org_id AND c.original_id=e.operation_id
    AND c.recorded_at<=$1::timestamptz) AS corrected,
@@ -296,22 +298,23 @@ type FiscalRecentParams struct {
 }
 
 type FiscalRecentRow struct {
-	OperationID    string             `json:"operation_id"`
-	Sku            string             `json:"sku"`
-	Unit           string             `json:"unit"`
-	Kind           string             `json:"kind"`
-	OriginalID     string             `json:"original_id"`
-	QuantityBefore int64              `json:"quantity_before"`
-	ValueBefore    int64              `json:"value_before"`
-	QuantityAfter  int64              `json:"quantity_after"`
-	ValueAfter     int64              `json:"value_after"`
-	Revenue        int64              `json:"revenue"`
-	Cost           int64              `json:"cost"`
-	Expense        int64              `json:"expense"`
-	Adjustment     int64              `json:"adjustment"`
-	RecordedAt     pgtype.Timestamptz `json:"recorded_at"`
-	Corrected      bool               `json:"corrected"`
-	DraftModel     string             `json:"draft_model"`
+	OperationID     string             `json:"operation_id"`
+	Sku             string             `json:"sku"`
+	Unit            string             `json:"unit"`
+	Kind            string             `json:"kind"`
+	ExpenseCategory string             `json:"expense_category"`
+	OriginalID      string             `json:"original_id"`
+	QuantityBefore  int64              `json:"quantity_before"`
+	ValueBefore     int64              `json:"value_before"`
+	QuantityAfter   int64              `json:"quantity_after"`
+	ValueAfter      int64              `json:"value_after"`
+	Revenue         int64              `json:"revenue"`
+	Cost            int64              `json:"cost"`
+	Expense         int64              `json:"expense"`
+	Adjustment      int64              `json:"adjustment"`
+	RecordedAt      pgtype.Timestamptz `json:"recorded_at"`
+	Corrected       bool               `json:"corrected"`
+	DraftModel      string             `json:"draft_model"`
 }
 
 // A linked fact can appear on a different page from its source. Bind
@@ -335,6 +338,7 @@ func (q *Queries) FiscalRecent(ctx context.Context, arg FiscalRecentParams) ([]F
 			&i.Sku,
 			&i.Unit,
 			&i.Kind,
+			&i.ExpenseCategory,
 			&i.OriginalID,
 			&i.QuantityBefore,
 			&i.ValueBefore,
@@ -368,34 +372,52 @@ WITH bounds AS (
   COALESCE(sum(e.expense),0) AS expense,COALESCE(sum(e.adjustment),0) AS adjustment
  FROM org_fiscal_entries e JOIN bounds b ON b.org_id=e.org_id
  WHERE e.reporting_day>=b.since AND e.reporting_day<b.until_at
+), buckets AS (
+ -- Gate the second scan on the opt-in flag. Read amounts and original
+ -- classifications in the same statement snapshot as the result.
+ SELECT CASE WHEN COALESCE(src.kind,e.kind)='WITHDRAWAL' THEN 'STOCK_CONSUMPTION'
+             ELSE COALESCE(NULLIF(COALESCE(src.expense_category,e.expense_category),''),'UNCLASSIFIED')
+        END AS category,
+   sum(greatest(e.expense,0)) AS charges, sum(greatest(-e.expense,0)) AS reversed
+ FROM org_fiscal_entries e JOIN bounds b ON b.org_id=e.org_id
+ LEFT JOIN org_fiscal_entries src ON e.kind='REVERSAL' AND src.org_id=e.org_id AND src.operation_id=e.original_id
+ WHERE $3::boolean AND e.reporting_day>=b.since AND e.reporting_day<b.until_at
+   AND e.kind IN ('EXPENSE','WITHDRAWAL','REVERSAL') AND COALESCE(src.kind,e.kind) IN ('EXPENSE','WITHDRAWAL')
+ GROUP BY 1
 )
 SELECT t.entries,t.sales,t.revenue::text AS revenue,t.cost::text AS cost,t.expense::text AS expense,t.adjustment::text AS adjustment,
  (t.revenue-t.cost-t.expense+t.adjustment)::text AS result,
  (SELECT count(*) FROM org_fiscal_drafts d WHERE d.org_id=b.org_id AND d.reporting_day>=b.since AND d.reporting_day<b.until_at
-  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id))::bigint AS open_drafts
+  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id))::bigint AS open_drafts,
+ (SELECT COALESCE(json_agg(json_build_object(
+    'category',category,'charges_centavos',charges::text,'reversed_centavos',reversed::text,
+    'net_centavos',(charges-reversed)::text) ORDER BY category COLLATE "C"),'[]'::json)
+    FROM buckets)::text AS expense_breakdown
 FROM bounds b CROSS JOIN totals t
 `
 
 type FiscalReportParams struct {
-	OrgID      string      `json:"org_id"`
-	MonthStart pgtype.Date `json:"month_start"`
+	OrgID           string      `json:"org_id"`
+	MonthStart      pgtype.Date `json:"month_start"`
+	IncludeExpenses bool        `json:"include_expenses"`
 }
 
 type FiscalReportRow struct {
-	Entries    int64  `json:"entries"`
-	Sales      int64  `json:"sales"`
-	Revenue    string `json:"revenue"`
-	Cost       string `json:"cost"`
-	Expense    string `json:"expense"`
-	Adjustment string `json:"adjustment"`
-	Result     string `json:"result"`
-	OpenDrafts int64  `json:"open_drafts"`
+	Entries          int64  `json:"entries"`
+	Sales            int64  `json:"sales"`
+	Revenue          string `json:"revenue"`
+	Cost             string `json:"cost"`
+	Expense          string `json:"expense"`
+	Adjustment       string `json:"adjustment"`
+	Result           string `json:"result"`
+	OpenDrafts       int64  `json:"open_drafts"`
+	ExpenseBreakdown string `json:"expense_breakdown"`
 }
 
 // Half-open local calendar boundaries. SUM(bigint) is numeric. Preserve
 // exact totals as decimal strings all the way to the browser.
 func (q *Queries) FiscalReport(ctx context.Context, arg FiscalReportParams) (FiscalReportRow, error) {
-	row := q.db.QueryRow(ctx, fiscalReport, arg.OrgID, arg.MonthStart)
+	row := q.db.QueryRow(ctx, fiscalReport, arg.OrgID, arg.MonthStart, arg.IncludeExpenses)
 	var i FiscalReportRow
 	err := row.Scan(
 		&i.Entries,
@@ -406,6 +428,7 @@ func (q *Queries) FiscalReport(ctx context.Context, arg FiscalReportParams) (Fis
 		&i.Adjustment,
 		&i.Result,
 		&i.OpenDrafts,
+		&i.ExpenseBreakdown,
 	)
 	return i, err
 }

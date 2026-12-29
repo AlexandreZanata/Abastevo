@@ -1492,6 +1492,7 @@ sql:
       - db/migrations/000536_fiscal_journal_permits.sql
       - db/migrations/000537_fiscal_cash_movements.sql
       - db/migrations/000538_fiscal_stock_lookup.sql
+      - db/migrations/000539_fiscal_expense_category.sql
     gen:
       go:
         package: fiscal

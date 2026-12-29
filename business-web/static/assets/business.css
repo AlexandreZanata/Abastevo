@@ -489,6 +489,26 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
   .fiscal-offers p { text-align:left; }
 }
 @media print { .fiscal-subscription { display:none; } }
+#fiscal-expense-breakdown { margin-block:1.5rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+#fiscal-expense-title { margin:0; font:700 1.125rem/1.25 var(--font-display); }
+#fiscal-expense-rows { margin-bottom:0; }
+#fiscal-expense-rows li, #fiscal-expense-totals {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,3fr); align-items:center; gap:.75rem; padding:1rem;
+}
+#fiscal-expense-breakdown dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.75rem; text-align:end; margin:0; }
+#fiscal-expense-breakdown dt { color:var(--portal-muted); font-size:.9375rem; }
+#fiscal-expense-breakdown dd { margin:.25rem 0 0; }
+#fiscal-expense-breakdown dl > div:last-child dd { font-weight:750; }
+#fiscal-expense-totals { background:var(--subtle); font-weight:650; }
+@media (max-width:850px) {
+  #fiscal-expense-rows li, #fiscal-expense-totals { grid-template-columns:minmax(0,1fr); }
+  #fiscal-expense-breakdown dl { text-align:start; }
+}
+@media (max-width:600px) {
+  #fiscal-expense-breakdown dl { grid-template-columns:minmax(0,1fr); gap:.375rem; }
+  #fiscal-expense-breakdown dl > div { display:flex; align-items:baseline; justify-content:space-between; gap:.5rem; }
+  #fiscal-expense-breakdown dd { margin:0; min-width:0; text-align:end; }
+}
 #fiscal-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.75rem; margin:0 0 2rem; }
 #fiscal-summary div { min-width:0; padding-block:.75rem; border-top:1px solid var(--portal-black); border-bottom:1px solid var(--portal-line); }
 #fiscal-summary dt { overflow-wrap:anywhere; color:var(--portal-muted); font-size:.9375rem; }

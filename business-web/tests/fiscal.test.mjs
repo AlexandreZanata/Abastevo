@@ -477,8 +477,11 @@ test('service revenue has no inventory effect and permits only a service draft',
 
 const firstPage = {...view, more:true, next_cursor:'page-two'};
 const lastPage = {...view, items:[],entries:[correction]};
-const report = {month:'2026-12', revenue_centavos:'900719925474099312345',cost_centavos:'900719925474099312343',
+const legacyReport = {month:'2026-12', revenue_centavos:'900719925474099312345',cost_centavos:'900719925474099312343',
   expense_centavos:'7',adjustment_centavos:'-9',result_centavos:'-14',entries:1000000000,sales:5,open_drafts:42};
+const expenseRow = (category, charges, reversed = 0n) => ({category, charges_centavos:String(charges),
+  reversed_centavos:String(reversed), net_centavos:String(BigInt(charges)-BigInt(reversed))});
+const report = {...legacyReport,expense_breakdown:[expenseRow('UNCLASSIFIED',7)]};
 
 test('paging re-reads an opaque cursor, previous page and refresh with page-local totals', async () => {
   const {c,calls} = fixture(b => b.cursor ? lastPage : firstPage);
@@ -544,7 +547,7 @@ test('monthly report verifies signed exact strings, count integrity, requested m
   assert.equal(calls.length,0);
   await c.report(report.month);
   assert.equal(calls[0].path,base+'report/read');
-  assert.deepEqual(calls[0].body,{month:report.month});
+  assert.deepEqual(calls[0].body,{month:report.month,include_expenses:true});
   assert.equal(c.state.report.result,-14n);
   await c.report('2020-01');
   assert.equal(c.state.report,null);
@@ -568,4 +571,124 @@ test('monthly reporting stays independent of pagination and drops stale results 
   assert.equal(f.c.state.report,null);
   await f.c.report(report.month);
   assert.equal(f.calls.length,1);
+});
+
+const categories = ['RENT','UTILITIES','PAYROLL','TAXES','SERVICES','MAINTENANCE','TRANSPORT','OTHER'];
+const invalidCategories = ['',null,1,'RENT ','rent','STOCK_CONSUMPTION','UNCLASSIFIED','toString','__proto__','PRIVATE',{}];
+const expense = {kind:'EXPENSE',amount:'1,23'};
+const expenseLine = {...line,kind:'EXPENSE',sku:'',unit:'',quantity_delta_milli:0,value_delta_centavos:0,
+  revenue_centavos:0,cost_centavos:0,expense_centavos:123};
+
+test('B-BR-FIS-045 preserves omission and accepts a management category only on direct expenses',()=>{
+  const v = parseOverview(view);
+  assert.deepEqual(entryInput(expense,v),{kind:'EXPENSE',amount_centavos:123});
+  assert.equal(parseOverview({...view,entries:[expenseLine]}).entries[0].expenseCategory,undefined);
+  for (const category of categories) {
+    assert.deepEqual(entryInput({...expense,expenseCategory:category},v),
+      {kind:'EXPENSE',amount_centavos:123,expense_category:category});
+    const result = parseOverview({...view,entries:[{...expenseLine,expense_category:category}]});
+    assert.equal(result.entries[0].expenseCategory,category);
+    assert.equal(result.totals.expense,123);
+  }
+  for (const value of invalidCategories) {
+    assert.throws(()=>entryInput({...expense,expenseCategory:value},v),{kind:'invalid'});
+    assert.throws(()=>parseOverview({...view,entries:[{...expenseLine,expense_category:value}]}),{kind:'unavailable'});
+  }
+  for (const input of [purchase,{...purchase,kind:'SALE'},{...purchase,kind:'WITHDRAWAL',amount:''},
+    {...purchase,kind:'COUNT',amount:''},{kind:'SERVICE',amount:'1'}]) {
+    assert.throws(()=>entryInput({...input,expenseCategory:'RENT'},v),{kind:'invalid'});
+  }
+  const reversed = {...expenseLine,kind:'REVERSAL',original_id:sale,operation_id:uuid(733),expense_centavos:-123};
+  const original = {...expenseLine,expense_category:'SERVICES'};
+  const corrected = parseOverview({...view,entries:[reversed,original]});
+  assert.equal(corrected.totals.expense,0);
+  assert.equal(corrected.entries[0].expenseCategory,undefined);
+  assert.equal(corrected.entries[1].expenseCategory,'SERVICES');
+  assert.equal(corrected.entries[1].corrected,true);
+  for (const entry of [line,correction,reversed]) {
+    assert.throws(()=>parseOverview({...view,entries:[{...entry,expense_category:'RENT'}]}),{kind:'unavailable'});
+  }
+});
+
+test('confirmation and retry bind the same expense category, cancellation and reversal cannot rewrite it',async()=>{
+  let sent = false;
+  const {c,calls} = fixture({...view,entries:[{...expenseLine,expense_category:'RENT'}]},(path,body)=>{
+    if (!sent) { sent = true; throw new ApiError('unavailable'); }
+    return {operation_id:body.operation_id,replayed:true};
+  });
+  await c.load();
+  const input = {...expense,expenseCategory:'TAXES'};
+  await c.post(input,operation,body=>{assert.equal(body.expense_category,'TAXES');return false;});
+  await c.post({...expense,expenseCategory:'UNCLASSIFIED'},operation);
+  assert.equal(calls.length,1);
+  await c.post(input,operation);
+  assert.equal(c.retryable,true);
+  input.expenseCategory = 'OTHER';
+  await c.post(input,operation);
+  await c.retry();
+  assert.equal(calls[1].path,base+'entries/post');
+  assert.deepEqual(calls[1].body,{schema_version:1,operation_id:operation,kind:'EXPENSE',amount_centavos:123,expense_category:'TAXES'});
+  assert.deepEqual(calls[2].body,calls[1].body);
+  await c.correct('REVERSAL',sale,uuid(989));
+  assert.deepEqual(calls[4].body,{schema_version:1,operation_id:uuid(989),kind:'REVERSAL',original_id:sale});
+});
+
+test('monthly expense arithmetic preserves large cents, prior-month reversals and zero-cost withdrawals',async()=>{
+  const huge = 900719925474099312345n;
+  const rows = [expenseRow('RENT',huge,huge-1n),expenseRow('STOCK_CONSUMPTION',0),
+    expenseRow('TAXES',0,10),expenseRow('UNCLASSIFIED',2)];
+  const negative = {...report,expense_centavos:'-7',result_centavos:'0',expense_breakdown:rows};
+  const {c,calls} = fixture(view,()=>negative);
+  await c.report(report.month);
+  assert.deepEqual(calls[0].body,{month:report.month,include_expenses:true});
+  const {expenses} = c.state.report;
+  assert.deepEqual(expenses.totals,{charges:huge+2n,reversed:huge+9n,net:-7n});
+  assert.deepEqual(expenses.rows[1],{category:'STOCK_CONSUMPTION',charges:0n,reversed:0n,net:0n});
+  assert.deepEqual(expenses.rows[2],{category:'TAXES',charges:0n,reversed:10n,net:-10n});
+  const all = [...categories,'UNCLASSIFIED','STOCK_CONSUMPTION'].sort();
+  const full = {...report,expense_breakdown:all.map((cat,i)=>expenseRow(cat,i===0?8:1,1))};
+  assert.deepEqual(parseReport(full,report.month).expenses.rows.map(r=>r.category),all);
+  const empty = {...report,entries:0,sales:0,open_drafts:0,revenue_centavos:'0',cost_centavos:'0',expense_centavos:'0',
+    adjustment_centavos:'0',result_centavos:'0',expense_breakdown:[]};
+  assert.deepEqual(parseReport(empty,report.month).expenses,{rows:[],totals:{charges:0n,reversed:0n,net:0n}});
+  assert.equal(parseReport(legacyReport,report.month).expenses,null);
+});
+
+test('requested breakdown is mandatory, unique, ordered, strict and reconciled before any rows are shown',async()=>{
+  const row = expenseRow('RENT',7);
+  const invalid = [null,{},[],[null],[row,expenseRow('RENT',1,1)],
+    [expenseRow('UTILITIES',5),expenseRow('OTHER',2)],[expenseRow('PAYROLL',6)],
+    [row,expenseRow('UTILITIES',0)],[row,expenseRow('TAXES',-1,-1)],
+    ...[{category:'PRIVATE'},{category:'__proto__'},{category:'rent'},{extra:'PRIVATE'},{net_centavos:'8'},
+      {net_centavos:7},{reversed_centavos:'-0'},{charges_centavos:'07'},{charges_centavos:7},
+      {charges_centavos:'1'.repeat(29)},{reversed_centavos:null},{reversed_centavos:undefined}].map(p=>[{...row,...p}])];
+  for (const expense_breakdown of invalid) {
+    assert.throws(()=>parseReport({...report,expense_breakdown},report.month),{kind:'unavailable'});
+  }
+  for (const bad of [legacyReport,{...report,expense_breakdown:[{...row,category:'PRIVATE'}]}]) {
+    let current = report;
+    const {c} = fixture(view,()=>current);
+    await c.report(report.month);
+    assert.ok(c.state.report);
+    current = bad;
+    await c.report(report.month);
+    assert.equal(c.state.report,null);
+    assert.equal(c.retryable,false);
+    assert.doesNotMatch(c.state.message,/PRIVATE/);
+  }
+});
+
+test('an unacknowledged expense cannot leave a stale monthly result on screen',async()=>{
+  const {c} = fixture(view,path=>{
+    if (path.endsWith('/report/read')) return report;
+    throw new ApiError('unavailable');
+  });
+  await c.load();
+  await c.report(report.month);
+  assert.ok(c.state.report);
+  await c.post({...expense,expenseCategory:'TRANSPORT'},operation,()=>false);
+  assert.ok(c.state.report);
+  await c.post({...expense,expenseCategory:'TRANSPORT'},operation);
+  assert.equal(c.retryable,true);
+  assert.equal(c.state.report,null);
 });

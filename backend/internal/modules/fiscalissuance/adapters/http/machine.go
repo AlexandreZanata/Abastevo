@@ -191,10 +191,10 @@ func invoke(ctx context.Context, ops app.Operations, p app.Principal, req app.Si
 		return page, err
 	case "report/read":
 		var in report
-		if httpapi.DecodeJSON(raw, &in) != nil || checkFields(raw, false, "month") != nil {
+		if httpapi.DecodeJSON(raw, &in) != nil {
 			return nil, orgapi.Malformed
 		}
-		return ops.Report(ctx, p, in.Month)
+		return ops.Report(ctx, p, app.ReportQuery(in))
 	case "entries/post":
 		var in posting
 		if httpapi.DecodeJSON(raw, &in) != nil || !valid(in.Command) || in.Revision != nil || !machinePostingFields(raw) {
@@ -306,7 +306,7 @@ func machinePostingFields(raw []byte) bool {
 	}
 	for key := range fields {
 		switch key {
-		case "schema_version", "operation_id", "kind", "sku", "unit", "quantity_milli", "amount_centavos", "original_id", "expected_revision":
+		case "schema_version", "operation_id", "kind", "sku", "unit", "quantity_milli", "amount_centavos", "original_id", "expected_revision", "expense_category":
 		default:
 			return false
 		}

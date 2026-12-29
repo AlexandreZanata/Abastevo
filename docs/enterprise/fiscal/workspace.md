@@ -22,6 +22,8 @@ corrections, statement matching and organization lifecycle reporting.
   same reference. Reusing a reference for different facts is a conflict.
   Use expenses here for independent operating costs only. A reviewed fleet
   expense or a supplier payable already in Empresas must not be re-entered.
+  Use [operating expense categories](ledger.md#monthly-operating-expenses)
+  to explain the monthly expense total, including corrections and consumption.
 - **B-BR-FIS-004 / BUC-FIS-PREPARE.** Prepare at most one draft per unreversed
   sale. Only the server resolves the original sale in the organization. A
   correction invalidates its open draft. The selected document model is a
@@ -254,12 +256,19 @@ back to the customer into the UNDATED filter. See the
   [534](../../../backend/db/migrations/000534_fiscal_activity.sql),
   [535](../../../backend/db/migrations/000535_fiscal_nfe_recovery.sql),
   [536](../../../backend/db/migrations/000536_fiscal_journal_permits.sql),
-  [537](../../../backend/db/migrations/000537_fiscal_cash_movements.sql) and
-  [538](../../../backend/db/migrations/000538_fiscal_stock_lookup.sql)
+  [537](../../../backend/db/migrations/000537_fiscal_cash_movements.sql),
+  [538](../../../backend/db/migrations/000538_fiscal_stock_lookup.sql) and
+  [539](../../../backend/db/migrations/000539_fiscal_expense_category.sql)
   require regenerated least-privilege grants. The three DPS and four NF-e tables are
   reserved for a dedicated operator. The web login has no grants on them
   or on the [local permit table](restore-fence.md). Migration 537 adds an
   ordered index. Both 537 and 538 extend the signed read constraint.
+  Migration 539 adds a checked column with an empty default and validates
+  existing entries. Rehearse the table lock on a restored copy first.
+  Upgrade all API instances before enabling the new report in the web app.
+  On rollback, withdraw the new controls first. Preserve the column, the
+  original receipts and their category-aware replay path. Older API
+  versions cannot replay a categorized write or display its label.
   Allow for index creation and constraint validation locks before
   upgrading a populated database. Deploy the schema and its runtime grants before enabling
   signed movements and stock lookup. Disable these routes on rollback and retain receipts.
