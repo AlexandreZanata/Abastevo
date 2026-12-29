@@ -262,7 +262,7 @@ func (r *defenseRun) act(t *testing.T) {
 	r.admin(t, r.owner, "GET", incident, strings.Replace(base, guesses.ID, operationID(t), 1), nil, 404)
 	r.admin(t, r.owner, "GET", incident, "/v1/admin/defense/incidents/1", nil, 400)
 	r.order(t, incident+"/approve", base+"/approve", map[string]any{"clients": []any{guesses.Suspects[0].Ref}}, 200)
-	got = r.until(t, "the approved measure", func(o adapters.Overview) bool { return holds(o) == 2 })
+	r.until(t, "the approved measure", func(o adapters.Overview) bool { return holds(o) == 2 })
 	got = r.until(t, "the answer of the process", func(o adapters.Overview) bool { return len(o.Orders) > 0 && len(o.Orders[0].Answers) == 1 })
 	if a := got.Orders[0].Answers[0]; a.Result != defensedomain.Done || a.Server != "primary" {
 		t.Fatalf("%+v", a)
