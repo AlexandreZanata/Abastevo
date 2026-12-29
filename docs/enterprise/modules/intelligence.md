@@ -119,7 +119,7 @@ Reports and exports:
 - **BR-RPT-015 — A logbook report says what it is not.** A trip logbook report states on every page that it is an operational record and not a time or journey record, and it computes no working hours (EDR-028).
 
 - **BR-RPT-016 — Each published PDF has one receipt.** Manual and scheduled jobs use the same issuer. A new server-generated export UUID gives a distinct public serial, including for each recipient of a schedule. The serial remains stable on a retry. A failed, unfinished or legacy export has no registered serial. The requester sees `report_serial` in their own ready or expired job view only when a matching receipt exists.
-- **BR-RPT-017 — External verification discloses no document.** The public check accepts a serial, an optional page number and an optional full-file SHA-256. It never receives the file. Possession of a serial discloses the UTC issuance time, number of pages and the two reference digests of the selected page. A complete matching file digest is required for `VERIFIED`. A copied QR, a matching page, a photograph or a print cannot prove file integrity.
+- **BR-RPT-017 — External verification discloses no document.** The public check accepts a serial, an optional page number and an optional full-file SHA-256. It never receives the file. Possession of a serial discloses the UTC issuance time and the number of pages. The two reference digests of the selected page come only with `VERIFIED`, which requires the complete matching file digest: given for a serial alone they would confirm a guess of a value covered on a printed copy. A copied QR, a matching page, a photograph or a print cannot prove file integrity.
 
 ### PDF issuance and verification
 
@@ -127,13 +127,18 @@ The admitted PDF reports are `rpt.trip_logbook.pdf`, `rpt.fueling_statement.pdf`
 `rpt.period_summary.pdf`. Each has a Portuguese A4 layout, selectable text and
 a QR on every page. The logbook and statement each show the latest 200 eligible
 records, ordered by occurrence descending and identifier, with the limit printed.
+When older eligible records exist, every page says that they are left out. Counts
+and the statement total cover the printed records only. The value of an internal
+fueling is the cost of the fuel taken from the company's own tank, not a payment.
+Products have the names of the company panel.
 Approval and corrected quantities use the admitted export rules. The summary
 uses the competence basis and rejects cash, a reversed interval and invalid days.
 Its optional period applies to operating cost. Work orders and open findings are
 organization-wide counts at generation. Pending amounts, if requested, are
 separate. The report shows the reference instant in company time. The receipt
 records actual publication time. The job fails if its output exceeds the row,
-time or byte limit or text cannot fit on the page.
+time or byte limit or text cannot fit on the page. Only the company name is
+shortened, with a visible `…`, when two lines cannot hold it.
 
 The issuer takes the first 32 lowercase hex digits of SHA-256 over UTF-8
 `abastevo-report-v1:` followed by the lowercase server-assigned export UUID.
@@ -152,19 +157,29 @@ time. The runtime may only insert and read receipts. The append-only
 publication timestamp and two arrays of page digests. It has no organization,
 user, job identifier, content or storage reference. These fingerprints persist
 after the private download expires so a recipient can still verify a retained
-copy. No old job is backfilled.
+copy. They stay while the service exists and a company cannot withdraw one
+([retention schedule](../privacy-security.md#101-retention-schedule-defaults-every-period-needs-legal-validation)).
+No old job is backfilled.
+
+The private download carries the whole file as base64 inside one JSON answer,
+about 10 MB for 200 rows. The panel and the API give that request two minutes,
+so a slow connection can finish it. Every other panel request keeps its
+ten-second limit.
 
 The [anonymous verification contract](../../../contracts/openapi/v1.yaml)
 uses `POST /v1/reports/verify` and a no-store JSON response. Hash the *original*
 file locally, including the header, cross-reference table, trailer and any
 trailing bytes. The maximum file size is 16 MiB. Request bodies are limited to
 512 bytes. Supply lowercase hexadecimal digests. Unknown serials and unknown
-pages return the same 404. A serial-only lookup returns `REGISTERED`. A
+pages return the same 404. Each client address has a small allowance, and above
+it the answer is `429`. A serial-only lookup returns `REGISTERED`. A
 different file digest returns `MISMATCH`, including for reordered pages,
 re-saved files, changed fonts, overlays or appended objects. A page check
-cannot override this result. Verification relies on the live Abastevo HTTPS
-service and its issuance ledger. It does not provide an offline digital
-signature or establish that the underlying business entries were truthful.
+cannot override this result. `REGISTERED` and `MISMATCH` carry no page digest,
+so the public page compares text and pixels only for the original file.
+Verification relies on the live Abastevo HTTPS service and its issuance ledger.
+It does not provide an offline digital signature or establish that the
+underlying business entries were truthful.
 
 #### Reference format v1
 

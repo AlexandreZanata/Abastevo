@@ -32482,6 +32482,26 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - points
+                - omitted_count
+                properties:
+                  points:
+                    type: array
+                    maxItems: 12000
+                    description: Stored points in upload order. A trip with more points is thinned, see omitted_count.
+                    items:
+                      type: object
+                  omitted_count:
+                    type: integer
+                    minimum: 0
+                    description: |-
+                      Points left out because the trip has more than 12,000. Zero means that every readable point is in
+                      points. A thinned answer keeps the first and the last point, both sides of each gap and the points
+                      where the vehicle stops or starts to move, and spreads the others by time at most 180 seconds
+                      apart. A trip that does not fit keeps only the sides of its gaps, and one that still does not fit
+                      is thinned evenly, so its points can be more than 180 seconds apart without a gap. No point is
+                      changed or invented. The summary is computed from every point.
         '400':
           $ref: '#/components/responses/EnterprisePrivateError'
         '401':
@@ -35966,9 +35986,11 @@ paths:
         Anonymous, read-only lookup of a server-issued serial. The JSON body is limited to 512 bytes.
         No query parameters or credentials are required. Send the SHA-256 of the entire original
         file to check integrity. Serial-only REGISTERED never attests a file. MISMATCH means that
-        the supplied file digest differs, even when one or more page layers match. No job, file
-        hash, organization, owner or private report data is returned. The receipt remains available
-        when the private download expires. An unknown issuance or page returns 404.
+        the supplied file digest differs, even when one or more page layers match. The two page
+        digests come only with VERIFIED, because they would confirm a guess of a value covered on
+        a printed page. No job, file hash, organization, owner or private report data is returned.
+        The receipt remains available when the private download expires. An unknown issuance or
+        page returns 404. A client address that asks too often gets 429 with Retry-After.
       requestBody:
         required: true
         content:
@@ -35977,7 +35999,7 @@ paths:
               $ref: '#/components/schemas/ReportVerificationRequest'
       responses:
         '200':
-          description: Issuance receipt with the two reference fingerprints for the requested page.
+          description: Issuance receipt. A VERIFIED receipt also has the two reference digests of the requested page.
           headers:
             Cache-Control: {$ref: '#/components/headers/EnterpriseNoStore'}
           content:
@@ -47975,7 +47997,7 @@ components:
     ReportVerificationReceipt:
       type: object
       additionalProperties: false
-      required: [status, serial, issued_at, page, pages, text_sha256, image_sha256]
+      required: [status, serial, issued_at, page, pages]
       properties:
         status: {type: string, enum: [REGISTERED, VERIFIED, MISMATCH]}
         serial: {type: string, pattern: '^[0-9a-f]{32}$'}
@@ -47985,11 +48007,11 @@ components:
         text_sha256:
           type: string
           pattern: '^[0-9a-f]{64}$'
-          description: SHA-256 of the exact uncompressed page content stream, including Unicode text and positions.
+          description: Only with VERIFIED. SHA-256 of the exact uncompressed page content stream, including Unicode text and positions.
         image_sha256:
           type: string
           pattern: '^[0-9a-f]{64}$'
-          description: SHA-256 of the full 1190 by 1684 reference image, row-major RGB, 8 bits per channel.
+          description: Only with VERIFIED. SHA-256 of the full 1190 by 1684 reference image, row-major RGB, 8 bits per channel.
     EnterpriseExportView:
       description: One export job of the calling member. File facts are present from READY on; nothing here is content, a storage address or a capability.
       type: object

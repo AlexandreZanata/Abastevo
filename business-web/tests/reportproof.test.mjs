@@ -49,11 +49,22 @@ test('public proof is bound to the page and file and never sends content or acco
    await assert.rejects(requestProof(ref,null,new AbortController().signal,async()=>Response.json(sample,{headers:{'Cache-Control':'no-store'}})));
  }
 });
+test('a receipt is accepted without page digests, which come only for the verified file',async()=>{
+ const ask=(bytes,reply)=>requestProof(ref,bytes,new AbortController().signal,async()=>Response.json(reply,{headers:{'Cache-Control':'no-store'}}));
+ const {text_sha256,image_sha256,...plain}=record;
+ assert.deepEqual(await ask(null,{...plain,status:'REGISTERED'}),{...plain,status:'REGISTERED'});
+ assert.deepEqual(await ask(source,{...plain,status:'MISMATCH'}),{...plain,status:'MISMATCH'});
+ assert.equal((await ask(source,plain)).status,'VERIFIED');
+ // Digests from another version of the service say nothing about a file that differs.
+ for(const [bytes,status]of [[null,'REGISTERED'],[source,'MISMATCH']])assert.deepEqual(await ask(bytes,{...record,status}),{...plain,status});
+ for(const damaged of [{...plain,text_sha256},{...plain,image_sha256},{...record,text_sha256:'x'},{...record,image_sha256:null}])await assert.rejects(ask(source,damaged),/unavailable/);
+});
 test('a copied page marker or metadata-only edit cannot authorize the full PDF',async()=>{
  const edited=file(image,text,'extra');
  const reply=await requestProof(ref,edited,new AbortController().signal,async(_,x)=>{
    assert.notEqual(JSON.parse(x.body).sha256,hash(source));
-   return Response.json({...record,status:'MISMATCH'},{headers:{'Cache-Control':'no-store'}});
+   const {text_sha256,image_sha256,...plain}=record;
+   return Response.json({...plain,status:'MISMATCH'},{headers:{'Cache-Control':'no-store'}});
  });
  assert.equal(reply.status,'MISMATCH');
 });

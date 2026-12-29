@@ -96,7 +96,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
   const reports = panel('exports', 'Relatórios e exportações', 'Somente você pode baixar seus pedidos. Cada acesso exige confirmação recente da sua identidade e fica registrado.');
   const studio = make(reports.section, 'section', 'pdf-studio');
   make(studio, 'h3', '', 'Emitir um PDF');
-  make(studio, 'p', '', 'Cada emissão tem um número de série e um QR Code por página. Quem receber o arquivo pode conferir a cópia sem entrar na empresa.');
+  make(studio, 'p', '', 'Cada emissão tem um número de série e um QR Code por página. Quem receber o arquivo pode conferir a cópia sem entrar na empresa. Essa conferência pública continua depois que o arquivo expira e não pode ser cancelada.');
   const cards = area(studio, 'report-options');
   const publicCheck = button(reports.section, 'verify-reports', 'Verificar autenticidade de um PDF');
   publicCheck.onclick = () => { browser.open('/empresas/verificar/', '_blank', 'noopener,noreferrer'); };
@@ -222,7 +222,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
     }
     const canRequest = kinds.options.length > 1;
     create.hidden = !canRequest;
-    notice.textContent = busy === 'exports' ? 'Consultando o servidor…' : state.message ||
+    notice.textContent = busy === 'exports' ? (c.downloading ? 'Baixando o arquivo. Pode levar até dois minutos.' : 'Consultando o servidor…') : state.message ||
       (!canRequest && c.exports ? 'O acesso atual permite consultar pedidos, mas nenhum formato de leitura está habilitado.' : '');
     retry.hidden = !c.retryable;
     next.hidden = !state.cursor || state.filter !== filter.value;

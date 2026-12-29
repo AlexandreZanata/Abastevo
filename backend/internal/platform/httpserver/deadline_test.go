@@ -82,6 +82,48 @@ func TestARouteMayKeepItsOwnDeadline(t *testing.T) {
 	}
 }
 
+// A file on a slow connection leaves the server for longer than WriteTimeout.
+// Only a route with its own deadline gets that time, for one request.
+func TestARouteWithALongDeadlineMayAnswerASlowReader(t *testing.T) {
+	opts := testOptions(&bytes.Buffer{})
+	opts.RequestTimeout, opts.ReadTimeout, opts.WriteTimeout = 100*time.Millisecond, 400*time.Millisecond, 400*time.Millisecond
+	opts.Deadline = func(r *http.Request) time.Duration {
+		switch r.URL.Path {
+		case "/file":
+			return 20 * time.Second
+		case "/late":
+			return 600 * time.Millisecond
+		}
+		return 0
+	}
+	size := 32 << 20 // more than both sockets hold
+	answer := func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(make([]byte, size)) }
+	srv := startTestServer(t, opts, func(r Router) {
+		r.Use(AnswerExpired)
+		r.Get("/file", answer)
+		r.Get("/work", answer)
+		r.Get("/late", func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+	})
+	client := &http.Client{Transport: &http.Transport{MaxConnsPerHost: 1}}
+	defer client.CloseIdleConnections()
+	for _, step := range []struct {
+		path   string
+		status int
+		whole  bool
+	}{{"/file", http.StatusOK, true}, {"/work", http.StatusOK, false}, {"/late", http.StatusServiceUnavailable, false}} {
+		resp, err := client.Get("http://" + srv.Addr().String() + step.path)
+		if err != nil {
+			t.Fatalf("%s: the reader got no answer: %v", step.path, err)
+		}
+		time.Sleep(2 * opts.WriteTimeout)
+		got, err := io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != step.status || (got == int64(size) && err == nil) != step.whole {
+			t.Errorf("%s: status %d, %d bytes, %v", step.path, resp.StatusCode, got, err)
+		}
+	}
+}
+
 // The shared cache runs a handler on a context of its own with the same
 // deadline. Its timer may fire first, and the answer must still not be an
 // empty 200.

@@ -2,11 +2,13 @@ package main
 
 import (
 	"net/http"
+	"path"
 	"strings"
 	"time"
 
 	helpdeskhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/adapters/http"
 	helpdeskdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/domain"
+	exporthttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters/http"
 	privacyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
@@ -28,12 +30,15 @@ const boardLifetime = 5 * time.Second
 
 // unseenWrite names the frequent requests that change no shared answer: a
 // counted page view, the challenge before a signed request, the renewal of a
-// session, the reads of an account export, which are POSTs, and everything
-// about help reports, which only their owner and support see.
+// session, the reads of an account export and of a report receipt, which are
+// POSTs, the operations that company phones send, which write only private
+// company records, and everything about help reports, which only their owner and
+// support see.
 func unseenWrite(path string) bool {
 	return path == "/v1/diagnostics/crashes" || path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh" ||
 		path == privacyhttp.AccountExportStatusPath || path == privacyhttp.AccountExportDownloadPath ||
-		strings.HasPrefix(path, "/v1/helpdesk/")
+		path == exporthttp.VerificationPath || strings.HasPrefix(path, "/v1/helpdesk/") ||
+		strings.HasPrefix(path, "/v1/orgs/") && strings.HasSuffix(path, "/sync/operations")
 }
 
 // sharedPublicRead selects the anonymous reads of the edge cache allowlist.
@@ -97,6 +102,8 @@ func clientAllowances(perSecond int, client func(*http.Request) (string, error),
 		"accounts": readlimit.NewBurst(10, 100, client, unprovenAccountRequest, now),
 		// A page view sends one and does not wait for the answer.
 		"counts": readlimit.NewBurst(10, 100, client, websiteCount, now),
+		// A person checks one page at a time; an office can share one address.
+		"receipts": readlimit.NewBurst(5, 50, client, receiptLookup, now),
 		// Five recordings of one message are a hundred parts.
 		"transfers": readlimit.NewBurst(10, 200, client, helpdeskTransfer, now),
 		// The integrations of several companies can share one address.
@@ -137,6 +144,11 @@ func unprovenAccountRequest(r *http.Request) bool {
 // websiteCount selects the anonymous event of a page of the site.
 func websiteCount(r *http.Request) bool {
 	return r.Method == http.MethodPost && r.URL.Path == "/v1/usage/web"
+}
+
+// receiptLookup selects the public check of a report receipt.
+func receiptLookup(r *http.Request) bool {
+	return r.Method == http.MethodPost && r.URL.Path == exporthttp.VerificationPath
 }
 
 // datasetRequest selects the calls that the integrations of the companies make
@@ -236,6 +248,8 @@ func transferDeadline(cfg config.Config) func(*http.Request) time.Duration {
 		case r.Method == http.MethodGet && (strings.HasPrefix(path, "/v1/helpdesk/content/") ||
 			strings.HasPrefix(path, "/v1/admin/helpdesk/files/")):
 			return helpdeskhttp.ContentDeadline(helpdeskdomain.MaxRecordingBytes)
+		case exportContent(r):
+			return exporthttp.ContentTimeout
 		}
 		if cfg.PrivateStorageRelay() && strings.HasPrefix(path, "/"+cfg.R2.Bucket+"/") ||
 			r.Method == http.MethodPut && strings.HasPrefix(path, "/v1/uploads/") ||
@@ -247,6 +261,13 @@ func transferDeadline(cfg config.Config) func(*http.Request) time.Duration {
 		}
 		return 0
 	}
+}
+
+// exportContent selects the download of a ready company export, whose whole
+// file travels inside one JSON answer.
+func exportContent(r *http.Request) bool {
+	match, _ := path.Match("/v1/orgs/*/reports/exports/*/content", r.URL.Path)
+	return match && r.Method == http.MethodPost
 }
 
 // clientSubject groups a client the way the read limiter does.

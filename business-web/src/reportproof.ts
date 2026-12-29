@@ -5,7 +5,7 @@ const rgbBytes = 1190 * 1684 * 3;
 type Bytes = Uint8Array<ArrayBuffer>;
 export type Reference = { serial: string; page: number };
 export type Receipt = Reference & { pages: number; issued_at: string; status: 'REGISTERED' | 'VERIFIED' | 'MISMATCH';
-  text_sha256: string; image_sha256: string };
+  text_sha256?: string; image_sha256?: string };
 export function parseReference(fragment: string): Reference | null {
   const match = /^#([a-f0-9]{32})\/([1-9]|[12][0-9]|3[0-2])$/.exec(fragment);
   return match ? {serial: match[1], page: Number(match[2])} : null;
@@ -77,10 +77,13 @@ export async function requestProof(ref: Reference, bytes: Bytes | null, signal: 
   if (response.status === 404 && data?.error?.code === 'NOT_FOUND') throw new Error('missing');
   if (response.status === 429) throw new Error('limited');
   const hash = (v: unknown) => typeof v==='string' && /^[a-f0-9]{64}$/.test(v);
+  const plain = data?.text_sha256 === undefined && data?.image_sha256 === undefined;
   if (response.status !== 200 || data?.serial !== ref.serial || data.page !== ref.page ||
       !Number.isInteger(data.pages) || data.pages < ref.page || data.pages > 32 ||
       !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(data.issued_at) || !Number.isFinite(Date.parse(data.issued_at)) ||
-      !hash(data.text_sha256) || !hash(data.image_sha256) ||
+      !(plain || hash(data.text_sha256) && hash(data.image_sha256)) ||
       (bytes ? data.status!=='VERIFIED' && data.status!=='MISMATCH' : data.status!=='REGISTERED')) throw new Error('unavailable');
+  // Page digests describe the verified file only.
+  if (data.status !== 'VERIFIED') { delete data.text_sha256; delete data.image_sha256; }
   return data;
 }

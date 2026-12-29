@@ -24,12 +24,15 @@ type Receipt struct {
 	Status, Serial string
 	Page, Pages    int
 	IssuedAt       time.Time
-	Reference      domain.PageProof
+	// Reference is set only when Status is VERIFIED.
+	Reference domain.PageProof
 }
 
 // VerifyReport never discloses the file fingerprint. Possession of a QR
 // identifies an issuance. A matching digest of all bytes is also needed to
-// verify the file itself.
+// verify the file itself and to receive the page fingerprints: a page has
+// little that a reader does not see, so its fingerprint would confirm a guess
+// of a value covered on a printed copy.
 func VerifyReport(ctx context.Context, src Issuances, serial string, page int, digest string) (Receipt, error) {
 	if !domain.ValidSerial(serial) || page < 1 || page > domain.MaxReportPages || digest != "" && !domain.ValidSHA256(digest) {
 		return Receipt{}, domain.ErrInvalid
@@ -51,11 +54,11 @@ func VerifyReport(ctx context.Context, src Issuances, serial string, page int, d
 	if !domain.ValidSHA256(ref.Text) || !domain.ValidSHA256(ref.Image) {
 		return Receipt{}, ErrUnavailable
 	}
-	result := Receipt{Status: "REGISTERED", Serial: serial, Page: page, Pages: len(pub.Pages), IssuedAt: pub.IssuedAt.UTC(), Reference: ref}
+	result := Receipt{Status: "REGISTERED", Serial: serial, Page: page, Pages: len(pub.Pages), IssuedAt: pub.IssuedAt.UTC()}
 	if digest != "" {
 		result.Status = "MISMATCH"
 		if subtle.ConstantTimeCompare([]byte(pub.File), []byte(digest)) == 1 {
-			result.Status = "VERIFIED"
+			result.Status, result.Reference = "VERIFIED", ref
 		}
 	}
 	return result, nil
