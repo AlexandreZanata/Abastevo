@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -13,6 +14,8 @@ const keyFiscalEnabled = "ANPFUEL_FISCAL_ENABLED"
 // counts (B-BR-FIS-195). It is off in every environment.
 const keyFiscalAlertsEnabled = "ANPFUEL_FISCAL_ALERTS_ENABLED"
 
+const keyFiscalArchiveMonths = "ANPFUEL_FISCAL_ARCHIVE_RETENTION_MONTHS"
+
 // FiscalSingleUse identifies a pool verified by the sandbox provisioner.
 // Configuration alone cannot establish Stripe's completed-session limit.
 const FiscalSingleUse = "single_use_v1"
@@ -22,14 +25,17 @@ const FiscalSingleUse = "single_use_v1"
 type FiscalConfig struct {
 	// Enabled mounts the workspace and signed routes and announces them to
 	// the panel. It opens neither issuance nor billing.
-	Enabled    bool
-	Mode       string
-	Sales      bool
-	LinkPolicy string
-	Portal     string                             `json:"-"`
-	Secret     string                             `json:"-"`
-	Offers     map[string]CommercialStripeOffer   `json:"-"`
-	ExtraLinks map[string][]CommercialStripeOffer `json:"-"`
+	Enabled bool
+	// ArchiveMonths is how long a stored document must stay. Zero says that no
+	// term was approved, and then nothing ever reaches its end.
+	ArchiveMonths int
+	Mode          string
+	Sales         bool
+	LinkPolicy    string
+	Portal        string                             `json:"-"`
+	Secret        string                             `json:"-"`
+	Offers        map[string]CommercialStripeOffer   `json:"-"`
+	ExtraLinks    map[string][]CommercialStripeOffer `json:"-"`
 }
 
 func (FiscalConfig) String() string     { return "[fiscal configuration]" }
@@ -56,8 +62,28 @@ func loadFiscalEnabled(getenv func(string) (string, bool), cfg Config) (bool, er
 	}
 }
 
+// loadFiscalArchive reads the retention setting (B-BR-FIS-252). The product
+// proposes no value: the term waits for legal advice, and zero is refused so
+// that it cannot be mistaken for "delete now".
+func loadFiscalArchive(getenv func(string) (string, bool)) (int, error) {
+	raw, _ := getenv(keyFiscalArchiveMonths)
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, nil
+	}
+	months, err := strconv.Atoi(raw)
+	if err != nil || months < 1 || months > 1200 || strconv.Itoa(months) != raw {
+		return 0, errors.New(keyFiscalArchiveMonths + " must be a whole number of months from 1 to 1200, or absent")
+	}
+	return months, nil
+}
+
 func loadFiscal(getenv func(string) (string, bool), cfg Config) (FiscalConfig, error) {
 	enabled, err := loadFiscalEnabled(getenv, cfg)
+	if err != nil {
+		return FiscalConfig{}, err
+	}
+	months, err := loadFiscalArchive(getenv)
 	if err != nil {
 		return FiscalConfig{}, err
 	}
@@ -65,7 +91,7 @@ func loadFiscal(getenv func(string) (string, bool), cfg Config) (FiscalConfig, e
 	bad := errors.New("ANPFUEL_FISCAL_* requires isolated development, unique sandbox links, portal and webhook")
 	badPolicy := errors.New("ANPFUEL_FISCAL_LINK_POLICY must be single_use_v1 for sales or extra links")
 	c := FiscalConfig{
-		Enabled: enabled, Mode: read("MODE"), LinkPolicy: read("LINK_POLICY"),
+		Enabled: enabled, ArchiveMonths: months, Mode: read("MODE"), LinkPolicy: read("LINK_POLICY"),
 		Portal: read("PORTAL_URL"), Secret: read("WEBHOOK_SECRET"),
 		Offers: make(map[string]CommercialStripeOffer), ExtraLinks: make(map[string][]CommercialStripeOffer),
 	}
@@ -105,7 +131,7 @@ func loadFiscal(getenv func(string) (string, bool), cfg Config) (FiscalConfig, e
 		}
 	}
 	if c.Mode == "" && !c.Sales && c.LinkPolicy == "" && c.Portal == "" && c.Secret == "" && len(c.Offers) == 0 {
-		return FiscalConfig{Enabled: enabled}, nil
+		return FiscalConfig{Enabled: enabled, ArchiveMonths: months}, nil
 	}
 	token := regexp.MustCompile("^[A-Za-z0-9_]+$")
 	valid := func(v, prefix string) bool {

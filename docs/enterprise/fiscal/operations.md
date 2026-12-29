@@ -60,6 +60,8 @@ and the grants of a release only add. Migration 640 therefore:
 | --- | --- |
 | `org_fiscal_entries`, `org_fiscal_drafts`, `org_fiscal_cash`, `org_fiscal_schedules`, `org_fiscal_products`, `org_fiscal_clients`, `org_fiscal_client_revocations`, `org_fiscal_requests`, `fiscal_checkouts`, `fiscal_checkout_resolutions`, `fiscal_stripe_events` | Read and append |
 | `org_fiscal_dps_*`, `org_fiscal_nfe_*` | Nothing. The [restricted operator](restore-fence.md) reads and appends. |
+| `org_fiscal_archive` | Read. The restricted operator [registers a stored document](archive.md#rules). |
+| `org_fiscal_archive_holds` | Read and append |
 | `org_fiscal_usage` | Read, append and update. It holds counters, not history. |
 | `org_fiscal_attempts` | Read, append, lock and prune expired reservations. |
 | `fiscal_journal_permits` | Nothing. Administrator only. |

@@ -22,7 +22,7 @@ func TestSettingsReadGrantsOnlyTheRecordedRoles(t *testing.T) {
 		}
 	}
 	_, version := d.SystemCatalog().Versions()
-	if version != "org-permissions-v11" {
+	if version != "org-permissions-v12" {
 		t.Fatal("unversioned read amendment")
 	}
 }

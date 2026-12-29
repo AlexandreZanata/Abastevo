@@ -47,6 +47,8 @@ var matrixRepresentatives = []matrixRoute{
 	{"idn.membership.manage", "/memberships/{membership_id}/read", true, false},
 	{"org.legal_entity.manage", "/legal-entities/list", false, false},
 	{"org.settings.manage", "/settings/change", true, true},
+	{"fiscal.document.approve", "/fiscal/archive/hold", true, false},
+	{"fiscal.document.read", "/fiscal/archive/list", false, false},
 	{"fiscal.ledger.manage", "/fiscal/overview/read", false, false},
 	{"org.settings.read", "/settings/read", false, false},
 	{"org.structure.manage", "/units/list", false, false},
@@ -111,7 +113,7 @@ func matrixOracle(t *testing.T) ([]string, map[string]map[string]string) {
 		t.Fatal("authorization test location unavailable")
 	}
 	directory := filepath.Join(filepath.Dir(source), "../../../../../contracts/testdata/enterprise")
-	file, err := os.Open(filepath.Join(directory, "authorization-catalog-v11.psv"))
+	file, err := os.Open(filepath.Join(directory, "authorization-catalog-v12.psv"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,8 +142,8 @@ func matrixOracle(t *testing.T) ([]string, map[string]map[string]string) {
 			cells[parts[0]][role] = cell
 		}
 	}
-	if scanner.Err() != nil || len(cells) != 86 {
-		t.Fatal("authorization oracle must cover all 86 keys")
+	if scanner.Err() != nil || len(cells) != 93 {
+		t.Fatal("authorization oracle must cover all 93 keys")
 	}
 	var inventory struct {
 		Version            int    `json:"schema_version"`
@@ -155,7 +157,7 @@ func matrixOracle(t *testing.T) ([]string, map[string]map[string]string) {
 		} `json:"permissions"`
 	}
 	raw, err := os.ReadFile(filepath.Join(directory, "authorization-routes-v1.json"))
-	if err != nil || json.Unmarshal(raw, &inventory) != nil || inventory.Version != 1 || inventory.Roles != "org-roles-v1" || inventory.PermissionsVersion != "org-permissions-v11" || len(inventory.Permissions) != 86 {
+	if err != nil || json.Unmarshal(raw, &inventory) != nil || inventory.Version != 1 || inventory.Roles != "org-roles-v1" || inventory.PermissionsVersion != "org-permissions-v12" || len(inventory.Permissions) != 93 {
 		t.Fatal("independent route inventory unavailable or invalid")
 	}
 	routed := map[string]string{}
@@ -505,6 +507,10 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 					return map[string]any{"transfer_id": proposalID}
 				case "idn.employee.manage":
 					return map[string]any{"display_name": "Synthetic matrix candidate"}
+				case "fiscal.document.approve":
+					return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "document_id": onboardingID(t), "action": "PLACE", "reason": "TAX_AUDIT", "expected_hold_revision": 0}
+				case "fiscal.document.read":
+					return map[string]any{"month": "2026-01"}
 				case "org.settings.manage":
 					var revision int64
 					var values []byte
@@ -580,6 +586,10 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 				if entry.permission == "fuel.fueling.amend" && want == 200 {
 					// An authorized member reaches a fueling nobody approved yet.
 					want, code = 409, "CONFLICT"
+				}
+				if entry.permission == "fiscal.document.approve" && want == 200 {
+					// An authorized member reaches a document that nobody stored.
+					want, code = 404, "NOT_FOUND"
 				}
 				if entry.permission == "subs.plan.manage" && want == 200 {
 					// No paid term is provisioned in this permission matrix. The
@@ -715,7 +725,7 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 						if entry.permission == "fuel.fueling.amend" && want == 200 {
 							want, code = 409, "CONFLICT"
 						}
-						if entry.permission == "subs.plan.manage" && want == 200 {
+						if (entry.permission == "subs.plan.manage" || entry.permission == "fiscal.document.approve") && want == 200 {
 							want, code = 404, "NOT_FOUND"
 						}
 						matrixCall(t, fx, router, actor, path(entry, organization), body(entry), want, code, key, edit)
@@ -791,7 +801,7 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 			}
 		})
 	}
-	if exercised != 660 || allowed != 253 || denied != 407 {
+	if exercised != 680 || allowed != 258 || denied != 422 {
 		t.Fatal("runtime matrix coverage drift", exercised, allowed, denied)
 	}
 	t.Logf("actual CompanyOnly HTTP: %d runtime cells (%d allowed/%d denied), 10 ordinary roles; station-only roles excluded; 20 permissions not yet routed; one actual signed Meter producer; Fleet S cells cover only assigned assets, never the organization list; document S cells cover only own documents; trip.trip.start S cells cover only the own mission list; incident, fueling, expense and maintenance request S cells cover only the own record or list; a UNIT-scoped grant opens only the lists filtered by its reach, no other organization-level representative nor another unit's asset", exercised, allowed, denied)

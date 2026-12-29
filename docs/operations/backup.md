@@ -143,7 +143,8 @@ keep them for 35 days ([privacy plan](../security/security-privacy.md),
   (`q/`, `f/`, `org/`, `claims/`, `training/`, `helpdesk-q/`), and
   `.minio.sys/tmp`, where the storage parks a deleted object until it purges it.
   A new prefix with an expiry needs its `--exclude` in the daily tar;
-  `test-manifests.py` fails without it. `driver-photos/` never expires and stays.
+  `test-manifests.py` fails without it. `driver-photos/` and `fiscal/`
+  never expire and stay.
 - **Rows:** the data of `account_export_chunks`, `identity_challenges`,
   `identity_rate_windows`, `account_email_codes`, `helpdesk_web_codes` and
   `fiscal_journal_permits`, in

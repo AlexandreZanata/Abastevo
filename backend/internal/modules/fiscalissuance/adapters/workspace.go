@@ -36,7 +36,7 @@ const (
 )
 
 func Definitions() []audit.Definition {
-	return []audit.Definition{
+	return append(ArchiveDefinitions(), []audit.Definition{
 		{Action: productAction, TargetType: "fiscal.product"},
 		{Action: "fiscal.client.granted", TargetType: "fiscal.client"},
 		{Action: "fiscal.client.revoked", TargetType: "fiscal.client"},
@@ -46,7 +46,7 @@ func Definitions() []audit.Definition {
 		{Action: reconcileAction, TargetType: "fiscal.cash"},
 		{Action: scheduleAction, TargetType: "fiscal.schedule"},
 		{Action: draftAction, TargetType: "fiscal.draft"},
-	}
+	}...)
 }
 
 type Store struct {
@@ -345,12 +345,28 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 	})
 }
 
+// mayPrepare is the separate right to prepare a document (B-BR-FIS-250). A
+// signed client was already admitted under the rights of its owner.
+func (s Store) mayPrepare(ctx context.Context, tx pgx.Tx, p app.Principal) error {
+	if s.admitted != nil {
+		return nil
+	}
+	err := s.Authority.CheckFiscalTx(ctx, tx, p, app.DocumentPolicy(app.PrepareDocument))
+	if errors.Is(err, permissions.ErrPermissionDenied) {
+		return app.ErrDocumentDenied
+	}
+	return err
+}
+
 func (s Store) PrepareDraft(ctx context.Context, p app.Principal, id string, in app.Prepare) (bool, error) {
 	if !in.Valid() {
 		return false, app.ErrInvalid
 	}
 	org := p.Scope.OrgID().String()
 	return s.change(ctx, p, id, draftAction, in, func(q *db.Queries, tx pgx.Tx) error {
+		if err := s.mayPrepare(ctx, tx, p); err != nil {
+			return err
+		}
 		r, err := original(ctx, q, org, in.SaleID)
 		if err != nil {
 			return err

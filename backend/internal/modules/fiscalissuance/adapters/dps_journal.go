@@ -34,7 +34,7 @@ const (
 )
 
 func DPSDefinitions() []audit.Definition {
-	return append(commandDefinitions(dpsTarget), audit.Definition{Action: dpsReserveAction, TargetType: dpsTarget})
+	return append(commandDefinitions(dpsTarget), archiveStoredDefinition, audit.Definition{Action: dpsReserveAction, TargetType: dpsTarget})
 }
 
 // DPSApproval names a separately reviewed preview and its signer. The

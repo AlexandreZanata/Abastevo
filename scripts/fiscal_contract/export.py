@@ -34,6 +34,9 @@ ROUTES = {
     "clients/list": False,
     "clients/grant": True,
     "clients/revoke": True,
+    "archive/list": False,
+    "archive/open": False,
+    "archive/hold": True,
 }
 SECONDARY = {
     "drafts/preview": "org.legal_entity.manage",
@@ -68,10 +71,18 @@ def project(source):
             role = "subs.plan.manage"
         elif name.startswith("cash/"):
             role = "fin.payment.record"
+        elif name.startswith("archive/"):
+            # B-BR-FIS-250: a hold belongs to who approves a document.
+            role = "fiscal.document.approve" if write else "fiscal.document.read"
         if name.startswith("products/") and (
             op.get("requestBody", {}).get("x-max-bytes") != 8192
         ):
             raise ValueError("review the private product body limit")
+        # B-BR-FIS-250: preparing a document is a right of its own.
+        if name == "drafts/create" and op.get(
+            "x-abastevo-additional-permissions"
+        ) != ["fiscal.document.prepare"]:
+            raise ValueError("review the permission to prepare")
         stock = name in ("stock/read", "stock/history")
         if stock and (
             "x-abastevo-additional-permissions" in op
@@ -82,7 +93,7 @@ def project(source):
             SECONDARY[name]
         ]:
             raise ValueError("review the secondary permission")
-        if stock or name in SECONDARY:
+        if stock or name in SECONDARY or name.startswith("archive/"):
             responses = op.get("responses", {})
             headers = responses.get("200", {}).get("headers", {})
             no_store = (

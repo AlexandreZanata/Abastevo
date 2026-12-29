@@ -24,7 +24,7 @@ const (
 
 // NFeDefinitions belongs to the private operator catalog only.
 func NFeDefinitions() []audit.Definition {
-	return append(commandDefinitions(nfeTarget), audit.Definition{Action: nfeReserveAction, TargetType: nfeTarget})
+	return append(commandDefinitions(nfeTarget), archiveStoredDefinition, audit.Definition{Action: nfeReserveAction, TargetType: nfeTarget})
 }
 
 // NFeWorker is never installed by the serving application. Authorize and

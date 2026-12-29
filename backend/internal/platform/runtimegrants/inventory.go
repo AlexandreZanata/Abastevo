@@ -85,6 +85,10 @@ func ReviewedExceptions() Exceptions {
 			Table:  "org_fiscal_nfe_steps",
 			Reason: "only the restricted NF-e operator may access the protected journal (B-BR-FIS-039)",
 		}, {
+			Table:   "org_fiscal_archive",
+			Allowed: []string{Select},
+			Reason:  "only the restricted operator registers a stored fiscal document (B-BR-FIS-251)",
+		}, {
 			Table:  "org_document_fiscal_consultations",
 			Reason: "serving login cannot read or record external fiscal results (EMP-INTEG-004)",
 		}},

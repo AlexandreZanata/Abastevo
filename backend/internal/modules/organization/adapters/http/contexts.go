@@ -12,6 +12,7 @@ import (
 	"mime"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -125,9 +126,9 @@ func (e accountContextEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request
 				orgapi.WriteError(w, r, mapped(err))
 				return
 			}
-			response = map[string]any{"account_id": session.AccountID, "organization": contextMetadata(v.Organization), "employee_id": v.EmployeeID, "time_zone": v.TimeZone, "permissions": v.Permissions, "scoped_permissions": v.ScopedPermissions, "invitation_grants": v.InvitationGrants, "invitation_validity_days": v.InvitationValidityDays}
+			response = map[string]any{"account_id": session.AccountID, "organization": contextMetadata(v.Organization), "employee_id": v.EmployeeID, "time_zone": v.TimeZone, "permissions": e.named(v.Permissions), "scoped_permissions": e.named(v.ScopedPermissions), "invitation_grants": v.InvitationGrants, "invitation_validity_days": v.InvitationValidityDays}
 			if slices.Contains(v.Permissions, "auth.role.assign") {
-				response["role_guide"] = roleGuide()
+				response["role_guide"] = e.roleGuide()
 			}
 			// Absent when nothing optional is mounted, as before.
 			if len(e.features) > 0 {
@@ -154,8 +155,17 @@ func RegisterAccountContexts(router chi.Router, enabled bool, source app.Account
 	return nil
 }
 
+// named leaves out the permissions of a surface that this process does not
+// mount, so that a closed Fiscal has no visible trace (B-BR-FIS-250).
+func (e accountContextEndpoint) named(keys []permissions.Permission) []permissions.Permission {
+	if slices.Contains(e.features, "fiscal") {
+		return keys
+	}
+	return slices.DeleteFunc(slices.Clone(keys), func(key permissions.Permission) bool { return strings.HasPrefix(string(key), "fiscal.") })
+}
+
 // roleGuide describes the source catalog. Never treat it as effective authority.
-func roleGuide() map[permissions.Role]map[string][]permissions.Permission {
+func (e accountContextEndpoint) roleGuide() map[permissions.Role]map[string][]permissions.Permission {
 	catalog := permissions.SystemCatalog()
 	out := map[permissions.Role]map[string][]permissions.Permission{}
 	for _, key := range []permissions.Role{permissions.Owner, permissions.Admin, permissions.FleetManager, permissions.Supervisor, permissions.Finance, permissions.Approver, permissions.Driver, permissions.OperationsStaff, permissions.Auditor, permissions.DataManager} {
@@ -172,6 +182,7 @@ func roleGuide() map[permissions.Role]map[string][]permissions.Permission {
 				groups["own"] = append(groups["own"], r.Permission())
 			}
 		}
+		groups["assigned"], groups["own"] = e.named(groups["assigned"]), e.named(groups["own"])
 		out[key] = groups
 	}
 	return out

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -30,6 +31,12 @@ var (
 		"fiscal_checkout_resolutions",
 		"org_fiscal_dps_jobs", "org_fiscal_dps_series", "org_fiscal_dps_steps",
 		"org_fiscal_nfe_issuers", "org_fiscal_nfe_jobs", "org_fiscal_nfe_series", "org_fiscal_nfe_steps",
+	}
+	// History created after migration 640, with all that the serving login may
+	// do. Its own migration removes the inherited grants.
+	fiscalLater = map[string]string{
+		"org_fiscal_archive":       "r", // the restricted operator appends, B-BR-FIS-251
+		"org_fiscal_archive_holds": "r,a",
 	}
 	fiscalState = []string{
 		"fiscal_journal_permits", // administrator only, B-BR-FIS-042
@@ -186,7 +193,7 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	known := slices.Sorted(slices.Values(slices.Concat(fiscalHistory, fiscalClosed, fiscalState)))
+	known := slices.Sorted(slices.Values(slices.Concat(fiscalHistory, fiscalClosed, fiscalState, slices.Collect(maps.Keys(fiscalLater)))))
 	rows, err := conn.Query(ctx, `SELECT relname::text FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind IN ('r','p')
 		AND relname ~ '^(org_)?fiscal_' ORDER BY relname`)
 	if err != nil {
@@ -203,6 +210,12 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	for _, table := range fiscalHistory {
 		if got := answer(rights, role, table); got != "r,a" {
 			t.Errorf("a later release gave %s back to %s", got, table)
+		}
+	}
+
+	for table, want := range fiscalLater {
+		if got := answer(rights, role, table); got != want {
+			t.Errorf("the serving login has %q on %s, want %q", got, table, want)
 		}
 	}
 

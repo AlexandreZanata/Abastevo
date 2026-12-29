@@ -72,6 +72,12 @@ The private journals add B-BR-FIS-120 to 127 and BUC-FIS-120 to 126 for
 abandoned, rejected, reopened and succeeded attempts. See
 [journal outcomes](../fiscal/journal-outcomes.md).
 
+**B-BR-FIS-250 to 255 and BUC-FIS-251 to 254** separate the rights over a
+document and cover the [archive of confirmed documents](../fiscal/archive.md):
+register, retention setting, legal hold, monthly package and audited access
+after the plan ends. They implement the synthetic part of BR-FIS-010 and approve
+no term.
+
 The rehearsal rules with dates or limits live beside their feature. Read
 [B-BR-FIS-100 and 101](../fiscal/goods-preview.md) for the goods scenario
 periods and the consumer on model 65, [B-BR-FIS-102 and 103](../fiscal/nfe-integration.md)
@@ -116,8 +122,11 @@ into rejection or make their numbers available.
 
 ## 7. Roles and permissions
 
-Candidate keys for a future [permission registry](../permissions.md) revision.
-No existing role receives them here. Every grant is limited to the selected
+The [permission registry](../permissions.md) already separates
+`fiscal.document.{read,prepare,approve,export}` for the beta
+([B-BR-FIS-250](../fiscal/archive.md#rules)) and keeps `issue` and `cancel`
+granted to nobody. The other keys below are candidates for a later revision, and
+no role receives them here. Every grant is limited to the selected
 organization and explicit establishment and environment. Enforce current
 membership, server-side entitlement, scope and proof on every protected action.
 
@@ -126,7 +135,7 @@ membership, server-side entitlement, scope and proof on every protected action.
 | Legal delegate and independent enrollment reviewer | `fiscal.issuer.manage`, `fiscal.issuer.approve` | No self-approval or private-key extraction. |
 | Operator and independent finance reviewer | `fiscal.document.prepare`, `fiscal.document.approve`, `fiscal.document.issue` | Approval and dispatch bind a digest. Step up for issuance and sensitive changes. |
 | Authorized fiscal delegate | `fiscal.event.request`, `fiscal.document.reconcile` | Reason and current evidence required. No arbitrary status writes. |
-| Scoped reader or accountant | `fiscal.document.read`, `fiscal.archive.export` | Metadata, original and bulk export need distinct checks. Review export purpose and record delivery. |
+| Scoped reader or accountant | `fiscal.document.read`, `fiscal.document.export` | Metadata, original and bulk export need distinct checks. Review export purpose and record delivery. |
 
 Drivers, station claimants, support, auditors and admins receive no implicit
 signing rights. Separate worker, signer and read-only reconciliation credentials.
