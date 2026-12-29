@@ -84,6 +84,10 @@ class EnterpriseJourneyTest {
         assertEquals(records.takeLast(1), lookup("", HistoryFilter.OPEN))
         assertEquals(records.take(1), lookup("Caminhão", HistoryFilter.FINISHED))
         assertTrue(lookup("00000000-0000").isEmpty())
+        assertEquals(records.take(1), lookup("02012026"))
+        assertEquals(records, lookup("01/2026"))
+        // The digits of a date are not a fleet number.
+        for (number in listOf("20", "26", "02", "2026")) assertTrue(lookup(number).isEmpty(), number)
     }
 
     @Test fun `local work queue distinguishes review, refusal, unsent entries and closure from approved delivery`() {

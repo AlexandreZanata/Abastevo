@@ -70,6 +70,8 @@ object Journey {
 
     fun history(trips: List<TripView>, query: String, filter: HistoryFilter, zone: ZoneId): List<TripView> {
         val needle = fold(query)
+        // A short number is a fleet number: its digits also occur in every date.
+        val dated = '/' in query || '-' in query || needle.length == 8 && needle.all(Char::isDigit)
         return trips.filter { view ->
             val trip = view.trip
             when (filter) {
@@ -78,7 +80,8 @@ object Journey {
                 HistoryFilter.ALL -> true
             } && (query.isBlank() || needle.isNotEmpty() && run {
                 val date = trip.startedAt.atZone(zone).toLocalDate()
-                listOf(trip.label.name, trip.label.fleetNumber, trip.label.plate, date.toString(), day.format(date)).any { needle in fold(it) }
+                listOf(trip.label.name, trip.label.fleetNumber, trip.label.plate).any { needle in fold(it) } ||
+                    dated && listOf(date.toString(), day.format(date)).any { needle in fold(it) }
             })
         }
     }
