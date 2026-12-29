@@ -7,7 +7,7 @@ const {load,cleanup}=compile();
 process.on('exit',cleanup);
 const { Fiscal }=await load('fiscal');
 const { ApiError }=await load('api');
-const { parseClients, publicFingerprint, grantInput }=await load('fiscalclients');
+const { parseClients, publicFingerprint, grantInput, SCOPE_LABELS }=await load('fiscalclients');
 const owner='subs.plan.manage', fiscal='fiscal.ledger.manage';
 const actor=(...permissions)=>({accountId:uuid(1),organization:{id:uuid(2),name:'Empresa',membershipId:uuid(9)},permissions});
 const path='/v1/orgs/'+uuid(2)+'/fiscal/clients/';
@@ -161,4 +161,23 @@ test('a conflicting client grant requires checking the list before authorizing a
   await c.retry();
   await c.grantClient(grant,uuid(101),()=>true);
   assert.equal(calls.length,2);
+});
+
+test('six independent scopes never widen legacy cash permissions or imply a read',async()=>{
+  const all=['ledger.read','ledger.write','cash.read','cash.write','schedule.read','schedule.write'];
+  assert.deepEqual(Object.keys(SCOPE_LABELS),all);
+  assert.match(SCOPE_LABELS['schedule.read'],/agenda.*parcelas.*saldos/);
+  assert.match(SCOPE_LABELS['schedule.write'],/Criar, substituir e remover/);
+  for(const scopes of [...all.map(value=>[value]),all,['cash.read','cash.write']]){
+    const grantList={...list,clients:[{...client,scopes}]};
+    assert.deepEqual(parseClients(grantList).clients[0].scopes,scopes);
+    const {c,calls}=fixture(grantList);
+    await c.listClients();
+    await c.grantClient({...grant,scopes},operation,proof=>{assert.deepEqual(proof.scopes,scopes);return true;});
+    assert.deepEqual(calls[1].body.scopes,scopes);
+  }
+  for(const scopes of [['schedule'],['schedule.manage'],['schedule.read','schedule.read'],[...all,'schedule.write']]){
+    assert.throws(()=>grantInput({...grant,scopes}),{kind:'invalid'});
+    assert.throws(()=>parseClients({...list,clients:[{...client,scopes}]}),{kind:'unavailable'});
+  }
 });

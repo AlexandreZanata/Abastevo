@@ -16,6 +16,7 @@ const page={month,items:[item],more:false,next_cursor:'',receivable_centavos:'75
   inflow_centavos:'900719925474099312345',outflow_centavos:'900719925474099312346',net_centavos:'-1',unmatched:1};
 const event={operation_id:tx,original_id:'',kind:'SETTLE',amount_centavos:2500,direction:'IN',method:'PIX',recorded_at:at,matched:false,reversed:false};
 const history={item,events:[event],more:false,next_cursor:''};
+const terms={today:'2026-12-28',item,schedule_revision:0,installments:[]};
 const settle={kind:'SETTLE',amount:'75,00',method:'PIX',reference};
 const match={kind:'MATCH',amount:'25',direction:'IN',original:tx,reference};
 const reverse={kind:'REVERSE',original:tx};
@@ -28,6 +29,7 @@ function fixture(answer=()=>({operation_id:op,replayed:false}),owner=actor(ledge
     if(path.endsWith('/overview/read'))return view;
     if(path.endsWith('/cash/read'))return page;
     if(path.endsWith('/cash/history'))return history;
+    if(path.endsWith('/cash/terms'))return terms;
     return answer(body);
   }},()=>{},()=>{},()=>{});
   c.select(owner);
@@ -92,7 +94,7 @@ test('both organization-wide permissions and server write capability are checked
   }
   const {c,calls}=fixture(undefined,undefined,{...overview,billing:{...overview.billing,can_write:false}});
   await ready(c);await c.cashRecord(settle,op,()=>true);
-  assert.equal(calls.length,3);assert.equal(c.state.history.item.revision,2);
+  assert.equal(calls.length,4);assert.equal(c.state.history.item.revision,2);
 });
 
 test('explicit consent, uncertain delivery and review after conflict never regenerate a command',async()=>{
@@ -100,14 +102,14 @@ test('explicit consent, uncertain delivery and review after conflict never regen
   const {c,calls}=fixture(()=>{if(!attempt++)throw new ApiError('unavailable');throw new ApiError('conflict','CONFLICT');});
   await ready(c);
   await c.cashRecord(settle,op,()=>false);
-  assert.equal(calls.length,3);
+  assert.equal(calls.length,4);
   const copy={...settle};
   await c.cashRecord(copy,op,()=>true);
   assert.equal(c.retryable,true);copy.amount='5';copy.reference='CHANGED';
   await c.cashRecord(copy,uuid(16),()=>true);await c.retry();await c.retry();
-  assert.equal(calls.length,5);
-  assert.deepEqual(calls[3].body,{schema_version:1,operation_id:op,entry_id:id,revision:2,kind:'SETTLE',method:'PIX',amount_centavos:7500,reference});
-  assert.deepEqual(calls[4].body,calls[3].body);assert.equal(c.retryable,false);
+  assert.equal(calls.length,6);
+  assert.deepEqual(calls[4].body,{schema_version:1,operation_id:op,entry_id:id,revision:2,kind:'SETTLE',method:'PIX',amount_centavos:7500,reference});
+  assert.deepEqual(calls[5].body,calls[4].body);assert.equal(c.retryable,false);
   assert.equal(c.state.history,null);assert.equal(c.state.cash,null);assert.match(c.state.message,/Atualize/);
   assert.ok(calls.every(x=>!x.path.includes(reference)));
 });
@@ -115,12 +117,12 @@ test('explicit consent, uncertain delivery and review after conflict never regen
 test('receipt refreshes month and detail, while a lost refresh cannot issue a second payment',async()=>{
   const {c,calls}=fixture();
   await ready(c);await c.cashRecord(match,op,()=>true);
-  assert.deepEqual(calls.slice(3).map(x=>x.path.split('/').at(-1)),['record','read','history']);
-  assert.deepEqual(calls[4].body,{month});assert.deepEqual(calls[5].body,{entry_id:id});
+  assert.deepEqual(calls.slice(4).map(x=>x.path.split('/').at(-1)),['record','read','history','terms']);
+  assert.deepEqual(calls[5].body,{month});assert.deepEqual(calls[6].body,{entry_id:id});
   const before=c.api.privatePost;
   c.api.privatePost=async (...args)=>{if(args[0].endsWith('cash/read'))throw new ApiError('unavailable');return before(...args);};
   await c.cashRecord(reverse,op,()=>true);await c.retry();
-  assert.equal(c.retryable,false);assert.equal(calls.length,7);
+  assert.equal(c.retryable,false);assert.equal(calls.length,9);
 });
 
 test('month input, stale details, late replies and company changes cannot cross a reconciliation',async()=>{
@@ -136,7 +138,7 @@ test('month input, stale details, late replies and company changes cannot cross 
   await ready(f.c);
   const pending=f.c.cashRecord(settle,op,()=>true);
   f.c.select(actor(ledger));wait.resolve({operation_id:op,replayed:false});await pending;
-  assert.equal(f.calls.length,4);assert.equal(f.calls.at(-1).signal.aborted,true);
+  assert.equal(f.calls.length,5);assert.equal(f.calls.at(-1).signal.aborted,true);
   assert.equal(f.c.state.cash,null);assert.equal(f.c.state.history,null);assert.equal(f.c.retryable,false);
 });
 
@@ -147,10 +149,11 @@ test('opaque month and event cursors stay in request bodies and never mix snapsh
   c.api.privatePost=async(path,body)=>{
     log.push({path,body});
     if(path.endsWith('/cash/read'))return body.cursor ? page : {...page,next_cursor:'position-token',more:true};
+    if(path.endsWith('/cash/terms'))return terms;
     return body.cursor ? {...history,events:[]} : {...history,next_cursor:'older-token',more:true};
   };
   await c.cashRead(month);await c.cashRead(month,true);await c.cashOpen(id);await c.cashOpen(id,true);
-  assert.deepEqual(log.map(v=>v.body),[{month},{month,cursor:'position-token'},{entry_id:id},{entry_id:id,cursor:'older-token'}]);
+  assert.deepEqual(log.map(v=>v.body),[{month},{month,cursor:'position-token'},{entry_id:id},{entry_id:id},{entry_id:id,cursor:'older-token'},{entry_id:id}]);
   assert.ok(log.every(v=>!v.path.includes('token')));
   assert.equal(c.state.cash.cursors.length,1);
   assert.equal(c.state.history.cursors.length,1);
@@ -167,7 +170,7 @@ test('opaque month and event cursors stay in request bodies and never mix snapsh
 test('organization change while requesting confirmation cannot send a payment to the next company',async()=>{
   const {c,calls}=fixture();await ready(c);
   await c.cashRecord(settle,op,()=>{c.select(actor(ledger,finance));return true;});
-  assert.equal(calls.length,3);
+  assert.equal(calls.length,4);
   assert.equal(c.state.history,null);
 });
 
@@ -175,14 +178,14 @@ test('closed period discards the form and never retries a command',async()=>{
   const {c,calls}=fixture(()=>{throw new ApiError('conflict','PERIOD_LOCKED');});
   await ready(c);
   await c.cashRecord(settle,op,()=>true);await c.retry();
-  assert.equal(calls.length,4);
+  assert.equal(calls.length,5);
   assert.equal(c.retryable,false);
   assert.equal(c.state.history,null);
   assert.match(c.state.message,/período financeiro está fechado/);
 });
 
 test('403 on a delegated payment hint drops all cash, leaves ledger refresh and requires company reselection',async()=>{
-  for(const path of ['read','history','record']){
+  for(const path of ['read','history','terms','record']){
     const {c,calls}=fixture();
     const send=c.api.privatePost;
     c.api.privatePost=async (url,...args)=>{

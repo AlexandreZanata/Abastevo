@@ -28,13 +28,16 @@ class Ledger(Reviews):
         if not path.startswith(BASE + "fiscal/"):
             return super().answer(path, body, csrf)
         assert csrf == CSRF
-        if path in (BASE + "fiscal/cash/read", BASE + "fiscal/cash/history"):
+        if path in (BASE + "fiscal/cash/read", BASE + "fiscal/cash/history", BASE + "fiscal/cash/terms"):
             assert "fin.payment.record" in self.permissions
             if self.delegated:
                 return error(403, "FORBIDDEN")
             # 23:30 in Cuiabá on Dec 31, 00:30 in São Paulo on Jan 1.
             item = {"entry_id": SALE, "kind": "SALE", "sku": "OLEO-01", "recorded_at": "2027-01-01T03:30:00Z", "face_centavos": 1200, "due_centavos": 1200,
                         "paid_centavos": 0, "balance_centavos": 1200, "direction": "IN", "state": "OPEN", "revision": 1, "unmatched": 0}
+            if path.endswith("terms"):
+                assert body == {"entry_id": SALE}
+                return 200, {"item": item, "today": "2027-01-01", "schedule_revision": 0, "installments": []}
             if path.endswith("history"):
                 assert body == {"entry_id": SALE}
                 return 200, {"item": item, "events": [], "more": False, "next_cursor": ""}
@@ -55,7 +58,10 @@ class Ledger(Reviews):
         if path == BASE + "fiscal/overview/read":
             if body:
                 assert body == {"cursor": "page-two"}
-                return 200, {"items": [], "entries": [], "billing": self.billing, "drafts": [], "more": False, "next_cursor": ""}
+                service = dict(self.entries[-1], operation_id=uid(305), kind="SERVICE", sku="", unit="", quantity_delta_milli=0,
+                               value_delta_centavos=0, cost_centavos=0, draft_model="NFSE")
+                corrected = dict(service, operation_id=uid(306), corrected=True)
+                return 200, {"items": [], "entries": [service, corrected], "billing": self.billing, "drafts": [], "more": False, "next_cursor": ""}
             items = [{"sku": "OLEO-01", "unit": "L", "quantity_milli": 1875, "value_centavos": 985, "revision": 7}]
             return 200, {"items": items, "entries": self.entries, "billing": self.billing, "drafts": self.drafts, "more": True, "next_cursor": "page-two"}
         self.sent.append(body)
@@ -115,6 +121,19 @@ def exercise(browser, origin, screenshots):
     expect(field("coverage")).to_have_text("Valores apenas desta página")
     expect(field("report-values")).to_contain_text("R$ 9.007.199.254.740.993.123,45")
     expect(field("next")).to_be_hidden()
+    field("documents").locator("summary").click()
+    expect(field("prepare")).to_be_hidden()
+    expect(field("sale").locator("option")).to_have_count(1)
+    field("history").locator("summary").click()
+    rows = field("entries").locator("li")
+    expect(rows.nth(0)).to_contain_text("Rascunho já preparado · NFS-e")
+    expect(rows.nth(0).locator("button")).to_have_count(2)
+    expect(rows.nth(1)).to_contain_text("Lançamento já corrigido")
+    expect(rows.nth(1)).to_contain_text("Rascunho histórico · NFS-e")
+    expect(rows.nth(1)).to_contain_text("SEM VALOR FISCAL")
+    expect(rows.nth(1).locator("button")).to_have_count(0)
+    field("history").locator("summary").click()
+    field("documents").locator("summary").click()
     field("kind").select_option("COUNT")
     field("sku").fill("oleo-01")
     expect(field("available")).to_contain_text("localize")
@@ -231,6 +250,15 @@ def cash_roles(browser, origin, captures):
         page.locator("#fiscal-load").click()
         expect(page.locator("#fiscal-create")).to_be_visible()
         expect(page.locator("#fiscal-cash")).to_be_visible(visible=finance)
+        query = page.locator("#portal-query")
+        results = page.locator("#portal-results li").filter(has_text="Fiscal")
+        for text in ("contas a receber", "parcelamento", "consultar caixa"):
+            query.fill(text)
+            if finance:
+                expect(results.first).to_contain_text("Recebimentos e pagamentos")
+            else:
+                expect(results).to_have_count(0)
+        query.press("Escape")
         if finance:
             page.locator("#fiscal-cash > summary").click()
             expect(page.locator("#fiscal-cash-access")).to_contain_text("delegação temporária")
@@ -240,6 +268,9 @@ def cash_roles(browser, origin, captures):
             expect(page.locator("#fiscal-status")).to_contain_text("Acesso ao caixa recusado")
             expect(page.locator("#fiscal-retry")).to_be_hidden()
             expect(page.locator("#fiscal-cash-month")).to_have_value("")
+            query.fill("consultar caixa")
+            expect(results).to_have_count(0)
+            query.press("Escape")
             page.locator("#fiscal-load").click()
             expect(page.locator("#fiscal-create")).to_be_visible()
             expect(page.locator("#fiscal-cash")).to_be_hidden()

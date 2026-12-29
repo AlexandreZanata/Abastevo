@@ -3,6 +3,7 @@ import { type Authority, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, instant, known } from './reviewqueue.js';
 import { type CashHistory, type CashInput, type CashPage, cashCommand, parseCash, parseHistory } from './fiscalcash.js';
+import { type Agenda, type Proposal, type Terms, parseAgenda, parseTerms, scheduleCommand, validPeriod, verifyAgenda } from './fiscalschedule.js';
 import { CLIENT_LIMIT, type Client, type ClientList, type ClientReview, type GrantInput, grantInput, parseClients, publicFingerprint } from './fiscalclients.js';
 import { integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
 import { scaledStock } from './stock.js';
@@ -31,6 +32,9 @@ function entry(raw: unknown) {
   check(isUuid(r.operation_id) && known(KINDS, r.kind) && instant(r.recorded_at) && typeof r.original_id === 'string' &&
     (r.kind === 'REVERSAL' || r.kind === 'RETURN'
       ? isUuid(r.original_id) && r.original_id !== r.operation_id : r.original_id === ''));
+  const draftModel = r.draft_model;
+  check(r.corrected === undefined || r.corrected === true && !r.original_id);
+  check(draftModel === undefined || known(MODELS, draftModel) && known(allowedModels(r.kind), draftModel));
   const direct = r.kind === 'EXPENSE' || r.kind === 'SERVICE' || !!r.original_id && r.sku === '';
   check(direct ? r.sku === '' && r.unit === '' : validCode(r.sku) && known(UNITS, r.unit));
   // A reversal negates exactly one original shape. Its source may be on a different page.
@@ -49,11 +53,12 @@ function entry(raw: unknown) {
   else if (r.kind === 'RETURN') check(direct ? shapes.SERVICE : sale);
   else check(shapes[r.kind]);
   return { id: r.operation_id, kind: r.kind, original: r.original_id, at: r.recorded_at,
+    corrected: r.corrected === true, draftModel,
     sku: r.sku as string, unit: r.unit as string, quantity, value, revenue, cost, expense, adjustment };
 }
 export type FiscalEntry = ReturnType<typeof entry>;
 
-export function allowedModels(kind: FiscalEntry['kind']): Record<string, string> {
+export function allowedModels(kind: keyof typeof KINDS): Record<string, string> {
   if (kind === 'SERVICE') return { NFSE: MODELS.NFSE };
   if (kind === 'SALE') return { '55': MODELS['55'], '65': MODELS['65'] };
   return {};
@@ -107,6 +112,7 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
           source.sku === e.sku && source.unit === e.unit && source.quantity === -e.quantity &&
           source.value === -e.value && source.revenue === -e.revenue && source.cost === -e.cost &&
           source.expense === -e.expense && source.adjustment === -e.adjustment);
+        source.corrected = true;
       }
       corrected.add(e.original);
     }
@@ -118,10 +124,13 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
   }
   for (const d of drafts) {
     const source = originals.get(d.sale);
-    check(!source || known(allowedModels(source.kind), d.model));
+    if (source) {
+      check(!source.corrected && known(allowedModels(source.kind), d.model) && (!source.draftModel || source.draftModel === d.model));
+      source.draftModel = d.model;
+    }
   }
-  const open = entries.filter(e => !e.original && !corrected.has(e.id));
-  const sales = open.filter(e => (e.kind === 'SALE' || e.kind === 'SERVICE') && !prepared.has(e.id));
+  const open = entries.filter(e => !e.original && !e.corrected);
+  const sales = open.filter(e => (e.kind === 'SALE' || e.kind === 'SERVICE') && !e.draftModel);
   return { items, entries, drafts, more: v.more, next, partial: v.more || cursors.length > 0, totals, open, sales,
     state: b.state, plan: b.plan, write: b.can_write && (b.state === 'ACTIVE' || b.state === 'DISABLED'),
     checkout: owner && b.sales && (b.state === 'UNPAID' || b.state === 'ENDED'),
@@ -171,12 +180,12 @@ class ClientConflict extends ApiError {}
 interface State {
   view: Overview | null; cursors: string[]; report: ReturnType<typeof parseReport> | null;
   cash: CashPage | null; history: CashHistory | null; cashBlocked: boolean;
-  clients: ClientList | null;
+  agenda: Agenda | null; terms: Terms | null; clients: ClientList | null;
 }
 export class Fiscal extends CompanyPanel<State> {
   constructor(api: CompanyTransport, render: (state: Fiscal['state']) => void, lost: (message: string) => void,
     private readonly navigate: (link: string) => void) {
-    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, history: null, cashBlocked: false, clients: null}));
+    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, history: null, agenda: null, terms: null, cashBlocked: false, clients: null}));
   }
   override select(authority?: Authority) {
     super.select(authority?.permissions?.includes(ACCESS) && (authority.organization.state ?? 'ACTIVE') === 'ACTIVE' ? authority : undefined);
@@ -188,7 +197,7 @@ export class Fiscal extends CompanyPanel<State> {
     const cursor = cursors.at(-1);
     const raw = await this.api.privatePost(base + 'fiscal/overview/read', cursor ? { cursor } : {}, signal);
     const view = parseOverview(raw, this.owner, cursors);
-    return { view, cursors, cash: null, history: null };
+    return { view, cursors, cash: null, history: null, agenda: null, terms: null };
   }
   async load() {
     await this.run(async (base, signal) => ({ ...await this.read(base, signal), report: null, message: 'Dados atualizados.' }));
@@ -262,17 +271,17 @@ export class Fiscal extends CompanyPanel<State> {
   get cashAccess() { return !this.state.cashBlocked && this.active && this.whole(ACCESS) && this.whole('fin.payment.record') && !!this.state.view; }
   cashClose() {
     if (this.locked) return;
-    this.state.history = null;
+    this.state.history = this.state.terms = null;
     this.message('');
   }
   clearCash() {
     if (this.locked) return;
-    this.state.cash = this.state.history = null;
+    this.state.cash = this.state.history = this.state.terms = this.state.agenda = null;
     this.message('');
   }
   // Permission hints can include delegated rights. The cash endpoint
   // requires both grants directly and can refuse an otherwise valid user.
-  private async cashRequest(base: string, action: 'read' | 'history' | 'record', body: object, signal: AbortSignal) {
+  private async cashRequest(base: string, action: 'read' | 'history' | 'record' | 'terms' | 'schedule' | 'agenda', body: object, signal: AbortSignal) {
     try { return await this.api.privatePost(base + 'fiscal/cash/' + action, body, signal); }
     catch (e) {
       if (e instanceof ApiError && e.kind === 'denied' && e.code === 'FORBIDDEN') throw new CashForbidden('denied', e.code);
@@ -284,15 +293,35 @@ export class Fiscal extends CompanyPanel<State> {
     const raw = await this.cashRequest(base, 'read', {month, ...(cursor ? {cursor} : {})}, signal);
     return parseCash(raw, month, cursors);
   }
-  private async transactions(base: string, signal: AbortSignal, id: string, cash: CashPage, cursors: readonly string[] = []) {
+  private async transactions(base: string, signal: AbortSignal, id: string, cash: CashPage | null, cursors: readonly string[] = []) {
     const cursor = cursors.at(-1);
     const raw = await this.cashRequest(base, 'history', {entry_id:id, ...(cursor ? {cursor} : {})}, signal);
     const history = parseHistory(raw, id, cursors);
-    const listed = cash.items.find(i => i.id === id);
+    const listed = cash?.items.find(i => i.id === id);
     if (listed && (listed.revision !== history.item.revision || listed.balance !== history.item.balance ||
       listed.paid !== history.item.paid || listed.kind !== history.item.kind || listed.sku !== history.item.sku ||
       listed.face !== history.item.face || listed.unmatched !== history.item.unmatched)) throw new ApiError('conflict', 'CONFLICT');
     return history;
+  }
+  private async agendaPage(base: string, signal: AbortSignal, period: string, previous?: Agenda) {
+    const body = {period, ...(previous ? {cursor:previous.next} : {})};
+    return parseAgenda(await this.cashRequest(base,'agenda',body,signal),period,previous);
+  }
+  async cashAgenda(period: string, next = false) {
+    if (this.locked || !this.cashAccess) return;
+    if (!validPeriod(period)) { this.message('Escolha um mês de vencimento, contas em atraso ou sem vencimento.'); return; }
+    const previous = this.state.agenda;
+    if (next && (!previous?.next || period !== previous.period)) return;
+    await this.run(async (base, signal) => {
+      const agenda = await this.agendaPage(base,signal,period,next && previous ? previous : undefined);
+      return {agenda, cash:null, history:null, terms:null, message:'Agenda de vencimentos atualizada.'};
+    });
+  }
+  private async paymentTerms(base: string, signal: AbortSignal, history: CashHistory, agenda: Agenda | null) {
+    const raw = await this.cashRequest(base,'terms',{entry_id:history.item.id},signal);
+    const terms = parseTerms(raw,history.item);
+    if (agenda) verifyAgenda(agenda,terms);
+    return terms;
   }
   async cashRead(month: string, next = false) {
     if (this.locked || !this.cashAccess) return;
@@ -304,24 +333,38 @@ export class Fiscal extends CompanyPanel<State> {
       const cash = await this.positions(base, signal, month, cursors);
       if (next && current) check(current.receivable === cash.receivable && current.payable === cash.payable &&
         current.inflow === cash.inflow && current.outflow === cash.outflow && current.unmatched === cash.unmatched);
-      return {cash, history:null, message:'Recebimentos e pagamentos atualizados.'};
+      return {cash, history:null, terms:null, agenda:null, message:'Recebimentos e pagamentos atualizados.'};
     });
   }
   async cashOpen(id: string, next = false) {
-    const {cash, history:current} = this.state;
-    if (this.locked || !this.cashAccess || !cash || !isUuid(id) ||
-      !cash.items.some(i => i.id === id) && current?.item.id !== id) return;
+    const {cash, agenda, history:current} = this.state;
+    if (this.locked || !this.cashAccess || !isUuid(id) ||
+      !(cash ?? agenda)?.items.some(i => i.id === id) && current?.item.id !== id) return;
     if (next && (!current?.next || current.item.id !== id)) return;
     const cursors = next && current ? [...current.cursors, current.next] : [];
     await this.run(async (base, signal) => {
       const history = await this.transactions(base, signal, id, cash, cursors);
       if (next && current?.item.revision !== history.item.revision) throw new ApiError('conflict', 'CONFLICT');
-      return {history, message:'Histórico atualizado.'};
+      if (signal.aborted) return {message:''};
+      const terms = await this.paymentTerms(base,signal,history,agenda);
+      return {history, terms, message:'Histórico e vencimentos atualizados.'};
     });
   }
+  async cashSchedule(proposal: Proposal[] | null, operation: string, consent: (command: ReturnType<typeof scheduleCommand>) => boolean) {
+    const {terms,history} = this.state;
+    if (!this.writable || !this.cashAccess || !terms || !history || !isUuid(operation)) return;
+    let command;
+    try { command = scheduleCommand(proposal,terms); }
+    catch {
+      this.message('Confira datas em ordem crescente e valores positivos. O total deve igualar o valor original e o plano precisa mudar.');
+      return;
+    }
+    if (!consent(command) || this.state.terms !== terms || !this.writable || !this.cashAccess) return;
+    await this.changeCash('schedule',{schema_version:1,operation_id:operation,...command});
+  }
   async cashRecord(input: CashInput, operation: string, consent: (command: ReturnType<typeof cashCommand>) => boolean) {
-    const {cash, history} = this.state;
-    if (!this.writable || !this.cashAccess || !cash || !history || !isUuid(operation)) return;
+    const {history} = this.state;
+    if (!this.writable || !this.cashAccess || !this.state.terms || !history || !isUuid(operation)) return;
     let command;
     try { command = cashCommand(input, history); }
     catch {
@@ -330,17 +373,26 @@ export class Fiscal extends CompanyPanel<State> {
       return;
     }
     if (!consent(command) || this.state.history !== history || !this.cashAccess || !this.writable) return;
-    const body = {schema_version:1, operation_id:operation, ...command};
+    await this.changeCash('record',{schema_version:1,operation_id:operation,...command});
+  }
+  private async changeCash(action: 'record' | 'schedule', body: Record<string,unknown>) {
+    const {cash,agenda,history} = this.state;
+    if (!history || !cash && !agenda) return;
     await this.run(async (base, signal, received) => {
-      const result = await this.cashRequest(base, 'record', body, signal);
-      check(result.operation_id === operation && typeof result.replayed === 'boolean');
+      const result = await this.cashRequest(base, action, body, signal);
+      check(result.operation_id === body.operation_id && typeof result.replayed === 'boolean');
       received();
       if (signal.aborted) return {message:''};
-      const refreshed = await this.positions(base, signal, cash.month);
+      const refreshed = cash && action === 'record' ? await this.positions(base,signal,cash.month) : cash;
+      const updated = agenda && await this.agendaPage(base,signal,agenda.period);
       if (signal.aborted) return {message:''};
-      const detail = await this.transactions(base, signal, history.item.id, refreshed);
-      return {cash:refreshed, history:detail, message:'Registro confirmado. Confira o saldo e o histórico atualizados.'};
-    }, true);
+      const detail = await this.transactions(base,signal,history.item.id,refreshed);
+      if (signal.aborted) return {message:''};
+      const terms = await this.paymentTerms(base,signal,detail,updated);
+      const message = action === 'schedule' ? 'Vencimentos atualizados. Confira as parcelas e os saldos.'
+        : 'Registro confirmado. Confira o saldo e o histórico atualizados.';
+      return {cash:refreshed,agenda:updated,history:detail,terms,message};
+    },true);
   }
   get clientAccess() { return this.active && this.owner && this.whole(ACCESS); }
   private async clientPage(base: string, signal: AbortSignal) {

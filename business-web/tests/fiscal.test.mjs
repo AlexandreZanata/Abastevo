@@ -35,7 +35,7 @@ function fixture(overview = view, answer = () => accepted, user = who(access)) {
   return { c, calls, redirects, lost };
 }
 
-test('company transport allows only the eleven exact private routes', async () => {
+test('company transport allows only the fourteen exact private routes', async () => {
   const calls = [];
   const api = new CompanyApi(async p => {
     if (p.endsWith('/session/read')) return json({}, 401);
@@ -45,11 +45,11 @@ test('company transport allows only the eleven exact private routes', async () =
     return json({});
   });
   await api.signIn('synthetic');
-  for (const path of ['overview/read','report/read','entries/post','drafts/create','checkout/start','cash/read','cash/history','cash/record','clients/list','clients/grant','clients/revoke']) await api.privatePost(base + path, {});
-  for (const path of ['','issue','report','report/read?month=2026-01','entries/post/','../subscriptions/plan/read','checkout','cash','cash/start','cash/read?reference=bad','cash/record/','cash/history/more','clients','clients/list?key','clients/access','clients/revoke/','clients/grant/extra','drafts/create?a=1','entries/post/extra']) {
+  for (const path of ['overview/read','report/read','entries/post','drafts/create','checkout/start','cash/read','cash/history','cash/record','cash/agenda','cash/terms','cash/schedule','clients/list','clients/grant','clients/revoke']) await api.privatePost(base + path, {});
+  for (const path of ['','issue','report','report/read?month=2026-01','entries/post/','../subscriptions/plan/read','checkout','cash','cash/start','cash/read?reference=bad','cash/record/','cash/history/more','cash/agenda?period=OVERDUE','cash/terms/','cash/schedule/edit','clients','clients/list?key','clients/access','clients/revoke/','clients/grant/extra','drafts/create?a=1','entries/post/extra']) {
     await assert.rejects(api.privatePost(base + path, {}), {kind: 'denied'});
   }
-  assert.equal(calls.length, 11);
+  assert.equal(calls.length, 14);
 });
 
 test('ledger accepts exact quantities, money and explicit counts with the surplus value only on increase', () => {
@@ -119,6 +119,46 @@ test('read validates ledger signs, one unit, bounded pages, state, correction an
     {billing:{...view.billing, state:'UNKNOWN'}}, {billing:{...view.billing,can_write:'no'}}, {drafts:[{...draft, model:'57'}]}]) {
     assert.throws(() => parseOverview({...view,...patch}), {kind:'unavailable'});
   }
+});
+
+test('cutoff facts block duplicate actions across pages without carrying over totals or drafts', async () => {
+  const drafted = {...line,operation_id:uuid(90),draft_model:'65'};
+  const historical = {...line,corrected:true,draft_model:'55'};
+  const corrected = {...line,operation_id:uuid(91),corrected:true};
+  const first = {...view,entries:[correction],drafts:[{...draft,sale_id:drafted.operation_id,model:'65'}],more:true,next_cursor:'p2'};
+  const second = {...view,items:[],entries:[historical,drafted,corrected]};
+  const { c, calls } = fixture(body => body.cursor ? second : first);
+  await c.load();
+  await c.next();
+  assert.deepEqual(c.state.view.sales,[]);
+  assert.deepEqual(c.state.view.open.map(e => e.id),[drafted.operation_id]);
+  assert.deepEqual(c.state.view.drafts,[]);
+  assert.equal(c.state.view.totals.revenue,3600);
+  for (const id of [sale,corrected.operation_id]) {
+    await c.correct('RETURN',id,operation);
+    await c.correct('REVERSAL',id,operation);
+    await c.draft(id,'55',operation);
+  }
+  await c.draft(drafted.operation_id,'55',operation);
+  assert.equal(calls.length,2);
+  await c.correct('REVERSAL',drafted.operation_id,operation);
+  assert.equal(calls[2].body.original_id,drafted.operation_id);
+});
+
+test('rejects invalid or inconsistent overview links but honors matching and visible evidence', () => {
+  const service = {...line,kind:'SERVICE',sku:'',unit:'',quantity_delta_milli:0,value_delta_centavos:0,cost_centavos:0};
+  const historical = {...line,corrected:true,draft_model:'55'};
+  for (const patch of [
+    ...[false,null,1,'true'].map(corrected => ({entries:[{...line,corrected}]})),
+    ...[null,'NFSE','57',55,''].map(draft_model => ({entries:[{...line,draft_model}]})),
+    {entries:[{...service,draft_model:'55'}]}, {entries:[{...correction,corrected:true}]},
+    {entries:[{...correction,draft_model:'55'}]}, {entries:[historical],drafts:[draft]},
+    {entries:[{...line,draft_model:'65'}],drafts:[draft]},
+  ]) assert.throws(() => parseOverview({...view,...patch}), {kind:'unavailable'});
+  for (const patch of [
+    {entries:[{...service,draft_model:'NFSE'}]}, {entries:[historical,correction]},
+    {entries:[{...line,draft_model:'55'}],drafts:[draft]}, {entries:[line,correction]}, {drafts:[draft]},
+  ]) assert.deepEqual(parseOverview({...view,...patch}).sales,[]);
 });
 
 test('whole active authority, explicit write flag and eligible sale are mandatory', async () => {

@@ -47,7 +47,7 @@ class Clients(Ledger):
         op = body["operation_id"]
         command = {"schema_version": 1, "operation_id": op}
         if action == "grant":
-            assert self.enabled and body == dict(command, public_key=ENCODED, scopes=["ledger.read", "cash.write"], days=15)
+            assert self.enabled and body == dict(command, public_key=ENCODED, scopes=["ledger.read", "cash.write", "schedule.read", "schedule.write"], days=15)
             if self.granted is None:
                 self.granted = op
                 self.clients.append({"client_id": op, "fingerprint": DIGEST, "scopes": body["scopes"],
@@ -80,6 +80,16 @@ def exercise(browser, origin, screenshots):
     errors, member = [], Clients(owner=False)
     context, page = session(browser, origin, member, errors, section="fiscal")
     expect(page.locator("#fiscal-clients")).to_be_hidden()
+    search = page.locator("#portal-query")
+    results = page.locator("#portal-results li").filter(has_text="Fiscal")
+    for query in ("cadastrar cliente", "chave pública", "consultar caixa", "gerenciar assinatura de teste",
+                  "clientes da api", "contas a receber", "agenda por vencimento", "registrar baixas"):
+        search.fill(query)
+        expect(results).to_have_count(0)
+    for query in ("nota fiscal", "notas fiscais", "nf-e", "nfe", "nfc-e", "nfce", "nfs-e", "nfse", "compras"):
+        search.fill(query)
+        expect(results.first.locator("strong")).to_have_text("Fiscal")
+    search.press("Escape")
     page.locator("#fiscal-load").click()
     expect(page.locator("#fiscal-create")).to_be_visible()
     assert not member.actions and not errors
@@ -93,7 +103,11 @@ def exercise(browser, origin, screenshots):
     def field(name):
         return page.locator("#fiscal-clients-" + name)
 
-    page.locator("#fiscal-clients > summary").click()
+    search = page.locator("#portal-query")
+    search.fill("clientes da api fiscal")
+    expect(page.locator("#portal-results li").first).to_contain_text("Clientes da API Fiscal")
+    search.press("Enter")
+    expect(page.locator("#fiscal-clients > summary")).to_be_focused()
     expect(field("create")).to_be_hidden()
     assert not api.actions
     field("load").click()
@@ -104,7 +118,10 @@ def exercise(browser, origin, screenshots):
     expect(field("count")).to_contain_text("80%")
     expect(field("id-1")).to_have_value(FIRST)
     expect(field("list")).to_contain_text(OLD)
+    expect(field("scopes").locator("input")).to_have_count(6)
     expect(field("scopes").locator("input:checked")).to_have_count(0)
+    expect(field("list")).not_to_contain_text("agenda")
+    expect(field("list")).not_to_contain_text("remover planos")
     viewport_checks(page, "fiscal", None)
     if screenshots:
         capture(page, screenshots)
@@ -130,11 +147,18 @@ def exercise(browser, origin, screenshots):
     field("key").fill(ENCODED)
     field("scope-ledger-read").check()
     field("scope-cash-write").check()
+    expect(field("scope-schedule-read")).not_to_be_checked()
+    expect(field("scope-schedule-write")).not_to_be_checked()
+    field("scope-schedule-write").check()
+    expect(field("scope-schedule-read")).not_to_be_checked()
+    field("scope-schedule-read").check()
     with page.expect_event("dialog") as consent:
         field("grant").click()
     prompt = consent.value.message
     assert DIGEST in prompt and "15 dias" in prompt and ENCODED not in prompt
     assert "Consultar lançamentos" in prompt and "Registrar baixas" in prompt
+    assert "Consultar agenda, parcelas e saldos" in prompt and "Criar, substituir e remover" in prompt
+    assert "Consultar contas e histórico" not in prompt
     expect(page.locator("#fiscal-retry")).to_be_visible()
     expect(field("key")).to_have_value("")
     expect(field("grant")).to_be_disabled()
@@ -143,6 +167,8 @@ def exercise(browser, origin, screenshots):
     expect(field("id-2")).to_have_value(api.granted)
     expect(field("status")).to_contain_text("Cliente cadastrado")
     expect(field("list")).to_contain_text(DIGEST)
+    expect(rows.last).to_contain_text("Consultar agenda, parcelas e saldos")
+    expect(rows.last).to_contain_text("Criar, substituir e remover")
     assert api.actions == ["list", "grant", "grant", "list"]
     assert ENCODED not in page.content() and ENCODED not in page.url
     assert not page.evaluate("v => [localStorage,sessionStorage].some(store=>JSON.stringify(store).includes(v))", ENCODED)

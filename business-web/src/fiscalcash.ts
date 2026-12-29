@@ -8,7 +8,7 @@ export const METHODS = { PIX: 'Pix', CASH: 'Dinheiro', CARD: 'Cartão', TRANSFER
 export const DIRECTIONS = { IN: 'Entrada', OUT: 'Saída' };
 export const POSITIONS = { OPEN: 'Em aberto', PARTIAL: 'Parcial', SETTLED: 'Quitado', OVERPAID: 'Valor a devolver', CANCELLED: 'Cancelado' };
 export const EVENTS = { SETTLE: 'Baixa', REFUND: 'Devolução', REVERSE: 'Estorno', MATCH: 'Conferência manual' };
-const origins = { SALE: 'IN', SERVICE: 'IN', PURCHASE: 'OUT', EXPENSE: 'OUT' } as const;
+export const origins = { SALE: 'IN', SERVICE: 'IN', PURCHASE: 'OUT', EXPENSE: 'OUT' } as const;
 const opposite = (direction: string) => direction === 'IN' ? 'OUT' : 'IN';
 
 function moment(value: unknown): string {
@@ -18,7 +18,7 @@ function moment(value: unknown): string {
   return value;
 }
 
-function position(raw: unknown) {
+export function position(raw: unknown) {
   const r = record(raw);
   check(isUuid(r.entry_id) && known(origins, r.kind) && known(POSITIONS, r.state) && known(DIRECTIONS, r.direction));
   check(r.kind === 'SALE' || r.kind === 'PURCHASE' ? validCode(r.sku) : r.sku === '');
@@ -34,7 +34,7 @@ function position(raw: unknown) {
 }
 export type Position = ReturnType<typeof position>;
 
-function page(r: Record<string, unknown>, size: number, cursors: readonly string[]) {
+export function page(r: Record<string, unknown>, size: number, cursors: readonly string[]) {
   const next = r.next_cursor;
   check(typeof next === 'string' && next.length <= 2048 && !!next === r.more &&
     (!next || size > 0 && !cursors.includes(next)));

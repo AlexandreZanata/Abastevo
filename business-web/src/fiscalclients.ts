@@ -8,7 +8,10 @@ export const SCOPE_LABELS = {
   'ledger.write': 'Registrar lançamentos e criar rascunhos',
   'cash.read': 'Consultar contas e histórico de caixa',
   'cash.write': 'Registrar baixas, devoluções, estornos e conferências',
+  'schedule.read': 'Consultar agenda, parcelas e saldos das contas',
+  'schedule.write': 'Criar, substituir e remover planos de vencimento',
 };
+const SCOPE_COUNT = Object.keys(SCOPE_LABELS).length;
 const LIMITS = {STARTER:25_000, BUSINESS:150_000, SCALE:1_000_000};
 export const CLIENT_LIMIT = 20;
 type Scope = keyof typeof SCOPE_LABELS;
@@ -16,7 +19,7 @@ export interface GrantInput { key: string; scopes: string[]; days: string }
 export interface ClientReview { fingerprint: string; scopes: Scope[]; days: number }
 
 function scopes(values: unknown): values is Scope[] {
-  return Array.isArray(values) && values.length > 0 && values.length <= 4 && values.every(v => known(SCOPE_LABELS, v)) &&
+  return Array.isArray(values) && values.length > 0 && values.length <= SCOPE_COUNT && values.every(v => known(SCOPE_LABELS, v)) &&
     new Set(values).size === values.length;
 }
 

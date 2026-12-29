@@ -1,6 +1,7 @@
 import { CASH_AUTHORITY, type Fiscal, KINDS } from './fiscal.js';
 import { canReverse, type CashEvent, type CashHistory, type CashInput, type CashPage, DIRECTIONS, EVENTS, METHODS,
   type Position, POSITIONS, statementCandidates, statementLimit } from './fiscalcash.js';
+import { mountFiscalAgenda, mountFiscalTerms } from './fiscalschedulepanel.js';
 import { count, dateTime, exactMoney, money } from './format.js';
 import type { controls } from './privatepanel.js';
 
@@ -24,22 +25,38 @@ function transaction(e: CashEvent) {
 export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLElement, browser: Window, c: Fiscal) {
   const {make, area, form, button, input, select} = ui;
   const box = make(host, 'details', 'cash');
-  make(box, 'summary', '', 'Recebimentos e pagamentos');
+  make(box, 'summary', '', 'Recebimentos e pagamentos').dataset.find =
+    'caixa contas a receber contas a pagar recebíveis conciliação extrato baixa parcelas parcelamento vencimentos agenda atraso sem vencimento';
   make(box, 'p', '', 'Registre pagamentos já realizados e confira o extrato manualmente. Nenhum dinheiro será movimentado. Evite repetir despesas da frota ou contas já cadastradas.', 'field-help');
   make(box, 'p', 'cash-access', CASH_AUTHORITY, 'field-help');
   const filter = form(box, 'cash-filter', 'inline-form');
+  make(box,'p','cash-help','Use a agenda para ver saldos em aberto pelo vencimento. Abra uma conta para definir parcelas ou registrar uma baixa.','field-help');
+  const view = select(filter,'cash-view','Consulta',{ORIGIN:'Caixa por mês de origem',MONTH:'Agenda por vencimento',OVERDUE:'Em atraso',UNDATED:'Sem vencimento'});
   const month = input(filter, 'cash-month', 'Mês dos lançamentos', 'month');
   month.min = '2000-01';
   month.max = '2099-12';
   month.placeholder = 'AAAA-MM';
-  button(filter, 'cash-load', 'Consultar caixa');
+  const load = button(filter, 'cash-load', 'Consultar caixa');
+  function filterType() {
+    const dated = view.value === 'MONTH' || view.value === 'ORIGIN';
+    month.parentElement!.hidden = !dated;
+    month.required = dated;
+    month.labels![0].textContent = view.value === 'MONTH' ? 'Mês de vencimento' : 'Mês dos lançamentos';
+    load.textContent = view.value === 'ORIGIN' ? 'Consultar caixa' : 'Consultar agenda';
+  }
+  view.onchange = () => { month.value = ''; filterType(); c.clearCash(); };
   month.oninput = () => c.clearCash();
-  filter.onsubmit = event => { event.preventDefault(); void c.cashRead(month.value); };
+  filter.onsubmit = event => {
+    event.preventDefault();
+    if (view.value === 'ORIGIN') void c.cashRead(month.value);
+    else void c.cashAgenda(view.value === 'MONTH' ? month.value : view.value);
+  };
 
   const result = area(box);
-  const heading = make(result, 'h3', 'cash-period');
-  make(result, 'p', 'cash-zone', 'Datas e horários seguem o fuso deste dispositivo. Os totais usam o mês da empresa. Na virada do mês, a data exibida pode cair no mês anterior ou seguinte.', 'field-help');
-  const totals = area(result, 'field-grid');
+  const balances = area(result);
+  const heading = make(balances, 'h3', 'cash-period');
+  make(balances, 'p', 'cash-zone', 'Datas e horários seguem o fuso deste dispositivo. Os totais usam o mês da empresa. Na virada do mês, a data exibida pode cair no mês anterior ou seguinte.', 'field-help');
+  const totals = area(balances, 'field-grid');
   const status = make(box, 'p', 'cash-status', '', 'field-help');
   const listing = area(result);
   const listTitle = make(listing, 'h4', 'cash-page');
@@ -47,10 +64,11 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   const items = make(listing, 'ul', 'cash-items', '', 'record-list');
   const next = button(listing, 'cash-next', 'Próxima página', () => { void c.cashRead(month.value, true); });
 
+  const agenda = mountFiscalAgenda(ui,result,c);
   const detail = make(result, 'div', 'cash-detail');
   const title = make(detail, 'h4', 'cash-title');
   title.tabIndex = -1;
-  button(detail, 'cash-back', 'Voltar à lista', () => { c.cashClose(); listTitle.focus(); });
+  button(detail, 'cash-back', 'Voltar à lista', () => { c.cashClose(); (c.state.agenda ? agenda.heading : listTitle).focus(); });
   const facts = make(detail, 'dl', 'cash-facts', '', 'record-fields');
   const notice = make(detail, 'p', 'cash-notice', '', 'field-help');
 
@@ -103,8 +121,11 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
     return field;
   }
 
-  const privacy = make(detail, 'p', 'cash-privacy', 'Use apenas códigos fictícios com 6 a 64 caracteres. Comece com uma letra maiúscula ou um número. Use A a Z, números, traço ou sublinhado. Não informe nomes, chaves Pix nem dados bancários. Cada baixa ou devolução exige um código único, mesmo após estorno.', 'field-help');
-  const payment = form(detail, 'cash-payment');
+  const scheduleHost = area(detail);
+  const movements = area(detail);
+  const renderTerms = mountFiscalTerms(ui,scheduleHost,browser,c,source,editing => { movements.hidden = editing; });
+  const privacy = make(movements, 'p', 'cash-privacy', 'Use apenas códigos fictícios com 6 a 64 caracteres. Comece com uma letra maiúscula ou um número. Use A a Z, números, traço ou sublinhado. Não informe nomes, chaves Pix nem dados bancários. Cada baixa ou devolução exige um código único, mesmo após estorno.', 'field-help');
+  const payment = form(movements, 'cash-payment');
   const paymentTitle = make(payment, 'h4');
   const grid = area(payment, 'field-grid');
   const amount = input(grid, 'cash-amount', 'Valor observado (R$)');
@@ -113,10 +134,10 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   const ref = reference(grid, 'cash-reference');
   const submit = button(payment, 'cash-post', 'Confirmar baixa');
 
-  const historyTitle = make(detail, 'h4', 'cash-history-title');
+  const historyTitle = make(movements, 'h4', 'cash-history-title');
   historyTitle.tabIndex = -1;
-  const events = make(detail, 'ol', 'cash-events', '', 'record-list');
-  const navigation = area(detail, 'state-actions');
+  const events = make(movements, 'ol', 'cash-events', '', 'record-list');
+  const navigation = area(movements, 'state-actions');
   const first = button(navigation, 'cash-latest', 'Ver mais recentes', () => {
     if (c.state.history) void c.cashOpen(c.state.history.item.id);
   });
@@ -124,7 +145,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
     if (c.state.history) void c.cashOpen(c.state.history.item.id, true);
   });
 
-  const check = form(detail, 'cash-check');
+  const check = form(movements, 'cash-check');
   const checkTitle = make(check, 'h4');
   checkTitle.tabIndex = -1;
   make(check, 'p', '', 'Confira a linha do extrato em uma fonte independente. Digite os dados ou selecione uma linha do CSV fictício. Confira a referência antes de confirmar. A conferência é manual e não confirma a liquidação pelo banco.', 'field-help');
@@ -276,15 +297,20 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   let previous: CashPage | null = null, last: CashHistory | null = null;
   return function renderCash(state: Fiscal['state']) {
     box.hidden = !c.cashAccess;
+    box.dataset.denied = String(!c.whole('fin.payment.record') || state.cashBlocked);
     if (!state.authority || state.cashBlocked) {
       box.open = false;
       filter.reset();
+      filterType();
     }
     const {cash, history} = state;
-    result.hidden = !cash;
-    listing.hidden = !!history;
+    result.hidden = !cash && !state.agenda;
+    balances.hidden = !cash;
+    listing.hidden = !cash || !!history;
     detail.hidden = !history;
-    status.textContent = cash && !state.busy ? state.message : '';
+    status.textContent = (cash || state.agenda) && !state.busy ? state.message : '';
+    agenda.render(state);
+    renderTerms(state);
     if (cash !== previous) {
       totals.replaceChildren();
       items.replaceChildren();

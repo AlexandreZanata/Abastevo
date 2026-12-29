@@ -12535,3 +12535,38 @@ AV-012490	add	business-web	renderer	mountFiscalClients.draw	business-web/src/fis
 AV-012491	add	business-web	renderer	mountFiscalClients.drawClient	business-web/src/fiscalclientpanel.ts
 AV-012492	add	business-web	renderer	mountFiscalClients.renderClients	business-web/src/fiscalclientpanel.ts
 AV-012493	add	business-web	renderer	grantInput	business-web/src/fiscalclients.ts
+AV-012494	add	business-web	css	#fiscal-agenda-items > li	business-web/static/assets/business.css
+AV-012495	add	business-web	css	#fiscal-agenda-items button	business-web/static/assets/business.css
+AV-012496	add	business-web	css	#fiscal-agenda-items li:only-child:not(:has(button))	business-web/static/assets/business.css
+AV-012497	add	business-web	css	#fiscal-agenda-items p	business-web/static/assets/business.css
+AV-012498	add	business-web	css	#fiscal-agenda-summary	business-web/static/assets/business.css
+AV-012499	add	business-web	css	#fiscal-agenda-summary strong	business-web/static/assets/business.css
+AV-012500	add	business-web	css	#fiscal-cash .fiscal-past-due	business-web/static/assets/business.css
+AV-012501	add	business-web	css	#fiscal-cash input[type=date]	business-web/static/assets/business.css
+AV-012502	add	business-web	css	#fiscal-cash input[type=month]	business-web/static/assets/business.css
+AV-012503	add	business-web	css	#fiscal-cash-filter	business-web/static/assets/business.css
+AV-012504	add	business-web	css	#fiscal-cash-filter > *	business-web/static/assets/business.css
+AV-012505	add	business-web	css	#fiscal-cash-filter > div	business-web/static/assets/business.css
+AV-012506	add	business-web	css	#fiscal-cash-view	business-web/static/assets/business.css
+AV-012507	add	business-web	css	#fiscal-schedule-cancel	business-web/static/assets/business.css
+AV-012508	add	business-web	css	#fiscal-schedule-difference	business-web/static/assets/business.css
+AV-012509	add	business-web	css	#fiscal-schedule-editor button	business-web/static/assets/business.css
+AV-012510	add	business-web	css	#fiscal-schedule-generator	business-web/static/assets/business.css
+AV-012511	add	business-web	css	#fiscal-schedule-generator > *	business-web/static/assets/business.css
+AV-012512	add	business-web	css	#fiscal-schedule-lines > div	business-web/static/assets/business.css
+AV-012513	add	business-web	css	#fiscal-terms	business-web/static/assets/business.css
+AV-012514	add	business-web	css	#fiscal-terms-lines > li	business-web/static/assets/business.css
+AV-012515	add	business-web	css	#fiscal-terms-lines p	business-web/static/assets/business.css
+AV-012516	add	business-web	renderer	mountFiscalCash.filterType	business-web/src/fiscalcashpanel.ts
+AV-012517	add	business-web	renderer	parseAgenda	business-web/src/fiscalschedule.ts
+AV-012518	add	business-web	renderer	parseAgenda.keys	business-web/src/fiscalschedule.ts
+AV-012519	add	business-web	renderer	mountFiscalAgenda	business-web/src/fiscalschedulepanel.ts
+AV-012520	add	business-web	renderer	mountFiscalAgenda.draw	business-web/src/fiscalschedulepanel.ts
+AV-012521	add	business-web	renderer	mountFiscalAgenda.render	business-web/src/fiscalschedulepanel.ts
+AV-012522	add	business-web	renderer	mountFiscalTerms	business-web/src/fiscalschedulepanel.ts
+AV-012523	add	business-web	renderer	mountFiscalTerms.build	business-web/src/fiscalschedulepanel.ts
+AV-012524	add	business-web	renderer	mountFiscalTerms.draw	business-web/src/fiscalschedulepanel.ts
+AV-012525	add	business-web	renderer	mountFiscalTerms.editing	business-web/src/fiscalschedulepanel.ts
+AV-012526	add	business-web	renderer	mountFiscalTerms.preview	business-web/src/fiscalschedulepanel.ts
+AV-012527	add	business-web	renderer	mountFiscalTerms.renderTerms	business-web/src/fiscalschedulepanel.ts
+AV-012528	add	business-web	renderer	mountFiscalTerms.ready	business-web/src/fiscalschedulepanel.ts

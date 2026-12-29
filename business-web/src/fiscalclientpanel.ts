@@ -11,7 +11,7 @@ export function mountFiscalClients(ui: ReturnType<typeof controls>, browser: Win
   const {make, area, input, form, button, panel} = ui;
   const box = make(panel, 'details', 'clients');
   box.hidden = true;
-  make(box, 'summary', '', 'Clientes da API Fiscal');
+  make(box, 'summary', '', 'Clientes da API Fiscal').dataset.find = 'integração cliente chave consumo cota franquia';
   make(box, 'p', '', 'Somente o titular pode gerenciar as integrações da empresa. A API de teste não emite notas nem movimenta dinheiro.', 'field-help');
   const load = button(box, 'clients-load', 'Consultar clientes e consumo', () => { void c.listClients(); });
   const status = make(box, 'p', 'clients-status', '', 'field-help');
@@ -54,7 +54,7 @@ export function mountFiscalClients(ui: ReturnType<typeof controls>, browser: Win
   days.step = '1';
   const group = make(create, 'fieldset', 'clients-scopes');
   make(group, 'legend', '', 'Permissões desta integração');
-  make(group, 'p', '', 'Escolha pelo menos uma opção. Permitir a escrita não concede acesso de leitura.', 'field-help');
+  make(group, 'p', '', 'Escolha somente o que a integração precisa. Permitir a escrita não concede leitura. O acesso ao caixa não inclui a agenda nem a gestão dos vencimentos.', 'field-help');
   const checks = Object.entries(SCOPE_LABELS).map(([scope, name]) => {
     const label = make(group, 'label', '', '', 'check-label');
     const check = make(label, 'input', 'clients-scope-' + scope.replace('.', '-'));
@@ -165,6 +165,7 @@ export function mountFiscalClients(ui: ReturnType<typeof controls>, browser: Win
   let previous: ClientList | null = null;
   return function renderClients(state: Fiscal['state']) {
     box.hidden = !c.clientAccess;
+    box.dataset.denied = String(!c.clientAccess);
     if (!c.clientAccess) box.open = false;
     if (!state.authority || previous !== state.clients) {
       draw(state.clients);

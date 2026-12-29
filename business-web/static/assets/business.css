@@ -498,6 +498,31 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 }
 
 /* Owner-only API access, including long public fingerprints and quotas. */
+#fiscal-cash-filter { align-items:end; gap:1rem; }
+#fiscal-cash-view { max-width:100%; }
+#fiscal-cash-filter > div { flex:1 1 14rem; }
+#fiscal-agenda-summary { border-block:1px solid var(--portal-line); padding-block:1rem; }
+#fiscal-agenda-summary strong { display:block; font-size:1.4rem; font-variant-numeric:tabular-nums; }
+#fiscal-agenda-items > li, #fiscal-terms-lines > li {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.75rem; align-items:center; font-variant-numeric:tabular-nums;
+}
+#fiscal-agenda-items button { justify-self:end; margin:0; }
+#fiscal-agenda-items p, #fiscal-terms-lines p { margin:.25rem 0 0; }
+#fiscal-agenda-items li:only-child:not(:has(button)) { display:block; }
+#fiscal-cash .fiscal-past-due { border-inline-start:3px solid currentColor; padding-inline-start:.55rem; }
+#fiscal-terms { padding-block:.5rem 1rem; border-top:1px solid var(--portal-line); }
+#fiscal-schedule-generator { align-items:end; gap:1rem; }
+#fiscal-schedule-lines > div { border-block-start:1px solid var(--portal-line); padding-top:.75rem; }
+#fiscal-schedule-difference { font-size:1.125rem; font-weight:700; font-variant-numeric:tabular-nums; }
+#fiscal-schedule-cancel { margin-block:.6rem; }
+@media (max-width:860px) {
+  #fiscal-agenda-items > li, #fiscal-terms-lines > li { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:600px) {
+  #fiscal-cash-filter > *, #fiscal-agenda-items button, #fiscal-schedule-editor button, #fiscal-schedule-generator > * { width:100%; }
+  #fiscal-agenda-items > li, #fiscal-terms-lines > li { grid-template-columns:minmax(0,1fr); gap:.45rem; }
+  #fiscal-cash input[type=date], #fiscal-cash input[type=month] { min-width:0; max-width:100%; }
+}
 #fiscal-clients { margin-bottom:1.5rem; }
 #fiscal-clients > summary { font-weight:700; cursor:pointer; padding-block:.85rem; }
 #fiscal-clients-status:empty { display:none; }

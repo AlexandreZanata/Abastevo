@@ -249,6 +249,11 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       const li = make(entries, 'li');
       make(li, 'strong', '', describe(e));
       make(li, 'p', '', dateTime(e.at) + ' · ' + e.id + (e.original ? ' · Origem ' + e.original : ''), 'field-help');
+      if (e.corrected) make(li, 'p', '', 'Lançamento já corrigido.', 'field-help');
+      if (e.draftModel) {
+        const status = e.corrected ? 'Rascunho histórico' : 'Rascunho já preparado';
+        make(li, 'p', '', status + ' · ' + MODELS[e.draftModel] + ' · SEM VALOR FISCAL', 'field-help');
+      }
       if (v.write && openIDs.has(e.id)) {
         const actions = area(li, 'state-actions');
         if (e.kind === 'SALE' || e.kind === 'SERVICE') {
@@ -290,6 +295,10 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     refresh.textContent = s.view ? 'Atualizar dados' : 'Consultar dados';
     expenses.hidden = !c.has('exp.expense.review') && !c.whole('exp.expense.read');
     payables.hidden = !c.whole('fin.payment.record');
+    expenses.dataset.denied = String(expenses.hidden);
+    payables.dataset.denied = String(payables.hidden);
+    portal.dataset.denied = String(!c.owner);
+    create.dataset.denied = prepare.dataset.denied = String(!!s.view && !s.view.write);
     related.hidden = expenses.hidden && payables.hidden;
     if (previous !== s.view || !s.authority) {
       populate(s.view);

@@ -83,10 +83,19 @@ records externally observed transactions and manual statement checks.
 Device times may display a date outside the company's reporting month.
 Use only synthetic references. Never enter bank details or credentials.
 
+Use **Agenda por vencimento**, **Em atraso** or **Sem vencimento** in
+the same cash panel to review obligations across source months. Select
+an account to review [installments](../docs/enterprise/fiscal/schedules.md)
+or edit a monthly proposal before confirmation. The calendar uses the
+company's local day. A plan records expected amounts without moving funds.
+
 **Clientes da API Fiscal** lets the direct owner inspect shared usage,
 choose permissions and review an integration's public fingerprint. Use
 only the public part of an externally generated Ed25519 key pair. Rotate
 by registering and testing a different key before revoking the old one.
+Grant agenda and installment access separately from cash operations.
+Schedule reads include account balances. Schedule writes allow plan
+creation, replacement and removal. Each permission requires consent.
 The [machine API contract](../docs/enterprise/fiscal/clients.md) defines
 the signed requests and the allowance per paid test period.
 
@@ -341,6 +350,8 @@ Local-only checks (never target staging, production or a user's browser):
 
 ```sh
 python3 -B business-web/tests/fiscal.py --chrome      # synthetic API and responsive panel
+python3 -B business-web/tests/fiscal_agenda.py --chrome  # synthetic calendar, editor and responsive checks
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_schedule.py --chrome  # local plans, allocation and revision conflicts
 python3 -B business-web/tests/fiscal_clients.py --chrome  # synthetic owner, API quotas and rotation
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_api.py --chrome  # same local requirements as browser.py
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_cash.py --chrome  # local receipts, matching, refund and conflict

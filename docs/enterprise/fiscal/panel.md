@@ -26,8 +26,13 @@ authorization. It cannot substitute for the documents in the
   state `ACTIVE` or the unbilled beta state `DISABLED` before recording an
   entry or saving a draft. Accept only whole corrections of a selected
   original. Show the company, operation and relevant values before
-  confirmation. A new draft refers to a visible sale with no visible
-  correction or draft. Server-side checks must include off-page entries.
+  confirmation. Honor each original's optional `corrected: true` and
+  `draft_model` at the overview cutoff, including links outside this page.
+  Also check visible corrections and drafts, even without these fields.
+  A corrected sale cannot be corrected or drafted again. A sale with a
+  draft may still be corrected. When both fields are present the draft
+  is historical and has no fiscal value. Recheck eligibility on the server
+  under lock before accepting a command.
 - **B-BR-FIS-WEB-004** Billing actions additionally require company-wide
   `subs.plan.manage`. Offer checkout only when the server enables sales in
   `UNPAID` or `ENDED`. Use the server-provided Stripe test payment link or
@@ -71,11 +76,36 @@ authorization. It cannot substitute for the documents in the
   an active Fiscal subscription can grant access. Listing and permanent
   revocation remain available if billing stops. Keep key material out of
   storage, URLs, history and messages. The panel accepts public keys only.
-  The server verifies the mandate on every request.
+  The server verifies the mandate on every request. Keep the six scopes
+  independent. `schedule.read` reveals the agenda, installments and account
+  balances. `schedule.write` creates, replaces or removes plans. Existing
+  cash grants confer neither. Never preselect a scope or infer read access
+  from write access. Show every selected scope in the confirmation.
+- **B-BR-FIS-WEB-010** The [installment plan and agenda](schedules.md)
+  use the same direct company-wide cash authority. Separate the month of
+  origin, due date and actual payment. A plan records expectations for
+  the full face amount and does not change revenue, expense or cash flow.
+  Show the organization's calendar day supplied by the server. Never
+  reinterpret date-only values as instants on the device.
+- **B-BR-FIS-WEB-011** A plan has 1–60 positive amounts in integer
+  centavos and strictly increasing dates in 2000–2099. In the optional
+  monthly generator, divide by the count and allocate one extra centavo
+  to each of the first installments until exhausted. Anchor each month
+  to the day of the first due date, clamped to the last available day.
+  For BRL 100.00 starting 2027-01-31, propose BRL 33.34 on Jan 31, BRL
+  33.33 on Feb 28 and BRL 33.33 on Mar 31. All proposals require review.
+  Already paid amounts apply from the earliest line, including after a
+  replacement. A corrected account can have a separate undated refund.
+- **B-BR-FIS-WEB-012** The workspace search may open the Fiscal beta
+  by document name or abbreviation. Search does not authorize access or
+  issue documents. Restrict owner actions, cash actions and their search
+  aliases to the same permissions as their panels. Suppress cash actions
+  after the server denies a finance delegation.
 
 ## BUC-FIS-WEB-01 — Consult and post
 
-1. Open Fiscal and request the overview. Review the company and displayed
+1. Open Fiscal from Finance or find it with **nota fiscal**, **NFe**,
+   **NFC-e** or **NFSe** in workspace search. Request the overview. Review the company and displayed
    coverage. The result includes at most 100 items, 100 entries and 100
    drafts. Missing detail on a partial page does not establish absence.
 2. Record a purchase, merchandise or service sale, withdrawal, measured
@@ -95,8 +125,10 @@ authorization. It cannot substitute for the documents in the
 1. Open the overview. Use **Próxima** or **Anterior** to request another
    page. Each page replaces its predecessor. Its summary covers only the
    current page, including when the last page has no successor. Correction
-   and draft choices refer only to visible entries. A write or refresh
-   starts the overview again and clears earlier report figures.
+   and draft choices refer only to visible entries. In history review
+   the correction status and draft model even if their linked records
+   are on other pages. A write or refresh starts the overview again
+   and clears earlier report figures.
 2. Open the monthly report, choose the month and request it separately.
    The server supplies the whole month even when an overview page is
    partial. Sales count the original sales of goods and services recorded
@@ -169,6 +201,29 @@ authorization. It cannot substitute for the documents in the
    receipt arrives, a failed refresh requires another list request.
    A company switch discards all forms, evidence and pending retries.
 
+## BUC-FIS-WEB-06 — Plan installments and review outstanding amounts
+
+1. In **Recebimentos e pagamentos**, choose the original month or a
+   forecast by due month, overdue obligations or undated balances. Agenda
+   totals cover all pages. Read only the selected page and retain its
+   private continuation in memory. Refresh to see newer payments.
+2. Open an account to check its latest history and terms. Require matching
+   identity, cash revision and amounts before displaying them together.
+   Review each allocation and remaining amount. Use the existing cash form
+   to record a payment only after observing it externally.
+3. For an open or partial account, generate a proposal from the first due
+   date and installment count, or edit an existing plan. Review individual
+   dates, amounts and the exact difference from face. A change to the
+   generator keeps manual edits until the operator explicitly regenerates
+   the proposal or restores the earlier inputs. Confirm a new plan,
+   replacement or explicit removal against the company, source, cash
+   revision and schedule revision. Never infer removal from missing inputs.
+4. After a receipt, refresh the terms and any visible agenda. Discard a
+   conflicting snapshot and require a new review. Never resend an accepted
+   command if a refresh failed. An uncertain receipt permits resending
+   only the original request. Switching company or losing permission
+   clears the proposal, agenda, account data and pending command.
+
 ## Private transport
 
 The shared [company API](../../../business-web/src/api.ts) handles session
@@ -183,6 +238,9 @@ are used by this panel.
 | `fiscal/drafts/create` | Operation ID, schema version 1, sale ID and requested model |
 | `fiscal/cash/read` | Origin month and optional opaque cursor |
 | `fiscal/cash/history` | Selected entry ID and optional opaque cursor |
+| `fiscal/cash/terms` | Selected entry ID |
+| `fiscal/cash/schedule` | Version 1, operation and entry IDs, cash and schedule revisions, reviewed installments or an explicit empty array to remove |
+| `fiscal/cash/agenda` | Due month, `OVERDUE` or `UNDATED`, and optional opaque cursor |
 | `fiscal/cash/record` | Schema version 1, operation ID, entry ID, revision and [event fields](cash.md) |
 | `fiscal/clients/list` | Empty object |
 | `fiscal/clients/grant` | Version 1, operation ID, canonical public key, independent scopes and days |
@@ -204,6 +262,14 @@ preserve the updated balance until a newly reviewed count succeeds.
 Run `node --test tests/fiscalcash.test.mjs` for cash rules and
 `python3 -B tests/fiscal_cash.py --chrome` for the local API flow with
 disposable PostGIS and the same prerequisites.
+
+Run `node --test tests/fiscalschedule.test.mjs` for anchored proposals,
+agenda snapshots, allocation checks, permission loss and retry behavior.
+Use `python3 -B tests/fiscal_agenda.py --chrome` for synthetic responsive
+checks. Add `--screenshots` and a directory to save the simulated calendar
+and editor. Run `EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_schedule.py --chrome`
+against a disposable loopback database to check the actual account,
+plan, payment, correction and concurrent edit flow.
 
 For the owner controls, run `node --test tests/fiscalclients.test.mjs` and
 `python3 -B tests/fiscal_clients.py --chrome` in `business-web` after the

@@ -293,7 +293,7 @@ def exercise(page, origin, dsn):
     expect(field("create")).to_be_visible()
 
 
-def checks(origin, dsn, channel):
+def checks(origin, dsn, channel, scenario=exercise):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=channel, headless=True, args=[
             "--disable-background-networking", "--no-proxy-server",
@@ -314,7 +314,7 @@ def checks(origin, dsn, channel):
             page.on("pageerror", lambda _: errors.append("page error"))
             page.on("dialog", lambda d: d.accept())
             expect.set_options(timeout=20_000)
-            exercise(page, origin, dsn)
+            scenario(page, origin, dsn)
             assert not errors
             context.close()
         finally:
