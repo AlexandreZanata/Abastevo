@@ -5,8 +5,8 @@ synthetic data only. Production sales and legal issuance stay closed.
 
 The private [Fiscal panel](../../../business-web/src/fiscalpanel.ts) uses
 the [merchandise ledger](ledger.md). It opens in the Finance menu after
-a company has been selected. It offers management entries and a record of
-draft requests only. A draft has no fiscal value, no number and no
+a company has been selected. It offers management entries, draft requests
+and transient service reviews. A draft has no fiscal value, no number and no
 authorization. It cannot substitute for the documents in the
 [issuance workflow](../modules/fiscal-issuance.md).
 
@@ -101,6 +101,13 @@ authorization. It cannot substitute for the documents in the
   issue documents. Restrict owner actions, cash actions and their search
   aliases to the same permissions as their panels. Suppress cash actions
   after the server denies a finance delegation.
+- **B-BR-FIS-WEB-013** Apply the [private NFS-e review](nfse-review.md)
+  only to an open service draft. Require company-wide ledger access, even
+  when recording entries is disabled. Start every field empty. Never infer
+  a date, profile, location or service code from a sale or organization.
+  Keep the review transient. No taxpayer, recipient, receipt, tax amount
+  or credentials belong in this request. The only issuance status is
+  blocked. Every outcome remains **SEM VALOR FISCAL**.
 
 ## BUC-FIS-WEB-01 — Consult and post
 
@@ -224,6 +231,24 @@ authorization. It cannot substitute for the documents in the
    only the original request. Switching company or losing permission
    clears the proposal, agenda, account data and pending command.
 
+## BUC-FIS-WEB-07 — Check a synthetic service draft
+
+1. In the draft list, select **Conferir NFS-e** on an open service draft.
+   Enter the explicit competence day in 2000–2099, the provider's regime for
+   that day, both IBGE codes and the proposed national service code.
+   Show the chosen day with the month spelled out, independent of the
+   browser's ordering of day and month. Preserve leading zeros. The format
+   check cannot prove applicability.
+2. Request a fresh review. Verify the returned draft, sale, amount when
+   visible, Cuiabá calendar day, blocked state and ordered checks against
+   [B-BR-FIS-024](nfse-review.md). Show the recorded gross revenue once.
+   Never infer cash received or a tax base from it. Label the review as
+   guidance for a professional, with no issuance or legal approval.
+3. Changing a field removes the result. Closing the form, selecting another
+   draft, loading another page, changing company or losing authority clears
+   both inputs and results. Ignore late responses. A missing or corrected
+   draft requires refreshing the overview. Never retry a review as a write.
+
 ## Private transport
 
 The shared [company API](../../../business-web/src/api.ts) handles session
@@ -236,6 +261,7 @@ are used by this panel.
 | `fiscal/report/read` | One `month` field in `YYYY-MM` format |
 | `fiscal/entries/post` | Operation ID, schema version 1 and [kind-specific fields](ledger.md) |
 | `fiscal/drafts/create` | Operation ID, schema version 1, sale ID and requested model |
+| `fiscal/drafts/review` | Draft ID, competence, regime, provider city, service city and national service code only |
 | `fiscal/cash/read` | Origin month and optional opaque cursor |
 | `fiscal/cash/history` | Selected entry ID and optional opaque cursor |
 | `fiscal/cash/terms` | Selected entry ID |
@@ -258,6 +284,14 @@ For a real local API check, run `python3 -B tests/fiscal_api.py --chrome`
 with the disposable loopback PostGIS settings from `tests/browser.py`.
 A second write between the read and the count must cause a conflict and
 preserve the updated balance until a newly reviewed count succeeds.
+
+Run `node --test tests/fiscalreview.test.mjs` to verify the strict NFS-e
+review contract. With the same local database settings, run
+`EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_review.py --chrome`.
+Verify gross revenue after partial collection, input and draft changes,
+blocked issuance and a concurrent correction. Optionally add
+`--screenshots DIRECTORY` to capture the synthetic review at mobile and
+desktop widths.
 
 Run `node --test tests/fiscalcash.test.mjs` for cash rules and
 `python3 -B tests/fiscal_cash.py --chrome` for the local API flow with

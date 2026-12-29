@@ -72,6 +72,9 @@ Open **Financeiro → Fiscal** in a selected company. The [panel](../docs/enterp
 requires organization-wide permission. The [public page](../landing/static/fiscal/index.html)
 at `/fiscal/` describes the beta. Use synthetic operations only. Entries,
 stock counts, cost summaries and draft requests have no fiscal value.
+Select **Conferir NFS-e** on a saved service draft to run the
+[transient review](../docs/enterprise/fiscal/nfse-review.md). Use
+synthetic values only. The result never authorizes issuance.
 [Checkout](../docs/enterprise/fiscal/stripe-operations.md) uses an isolated
 development sandbox. Never configure a provider or a certificate for the
 local browser scenarios.
@@ -354,6 +357,7 @@ python3 -B business-web/tests/fiscal_agenda.py --chrome  # synthetic calendar, e
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_schedule.py --chrome  # local plans, allocation and revision conflicts
 python3 -B business-web/tests/fiscal_clients.py --chrome  # synthetic owner, API quotas and rotation
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_api.py --chrome  # same local requirements as browser.py
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_review.py --chrome  # transient review and stale service draft
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_cash.py --chrome  # local receipts, matching, refund and conflict
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_billing.py --chrome  # local signed events and API proofs using Python cryptography
 python3 business-web/tests/caddy.py           # pinned Caddy image; needs Docker and PyYAML

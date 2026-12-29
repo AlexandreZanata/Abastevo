@@ -473,6 +473,25 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 #fiscal-summary dd { margin:.375rem 0 0; font:800 1.35rem/1.2 var(--font-display); letter-spacing:-.025em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 #fiscal-items li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.5rem 1rem; }
 #fiscal-panel :is(select,input) { min-width:0; max-width:100%; }
+#fiscal-review { margin-block:1.5rem 0; padding:1.25rem 0 .75rem; border-block:1px solid var(--portal-black); }
+#fiscal-review :is(h3,h4) { margin-block:.5rem; scroll-margin-top:6rem; }
+#fiscal-review .eyebrow { margin-bottom:.25rem; }
+#fiscal-review-form { margin-block:1.25rem; }
+#fiscal-review-form .field-grid { align-items:start; gap:1rem; }
+#fiscal-review-form #fiscal-review-day { margin-block-start:.3rem; }
+#fiscal-review-form .field-help { margin-block:0; align-self:center; }
+#fiscal-review-result { border-top:1px solid var(--portal-line); padding-top:1rem; }
+#fiscal-review-outcome { font-size:1.125rem; border-inline-start:4px solid currentColor; padding-inline-start:.75rem; }
+#fiscal-review-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; margin-block:1rem; }
+#fiscal-review-summary dt { color:var(--portal-muted); font-size:.9375rem; }
+#fiscal-review-summary dd { margin:.3rem 0 0; font-size:1.25rem; font-weight:700; font-variant-numeric:tabular-nums; }
+#fiscal-review-findings { padding-inline-start:1.5rem; }
+#fiscal-review-findings li { padding-inline-start:.3rem; margin-block:.65rem; }
+#fiscal-review-findings li::marker { font-weight:700; }
+@media (max-width:600px) {
+  #fiscal-review-form button, #fiscal-drafts button { width:100%; margin-inline:0; }
+  #fiscal-review-summary { grid-template-columns:minmax(0,1fr); }
+}
 @media (max-width:1000px) {
   #fiscal-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
   #fiscal-summary dd { font-size:1.125rem; }

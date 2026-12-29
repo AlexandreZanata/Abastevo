@@ -6,6 +6,7 @@ import { type CashHistory, type CashInput, type CashPage, cashCommand, parseCash
 import { type Agenda, type Proposal, type Terms, parseAgenda, parseTerms, scheduleCommand, validPeriod, verifyAgenda } from './fiscalschedule.js';
 import { CLIENT_LIMIT, type Client, type ClientList, type ClientReview, type GrantInput, grantInput, parseClients, publicFingerprint } from './fiscalclients.js';
 import { integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
+import { type ReviewInput, parseReview, reviewRequest } from './fiscalreview.js';
 import { scaledStock } from './stock.js';
 
 const ACCESS = 'fiscal.ledger.manage';
@@ -176,16 +177,19 @@ export function parseReport(raw: unknown, month: string) {
 export const CASH_AUTHORITY = 'Somente o titular ou quem tem o cargo Financeiro atribuído diretamente para toda a empresa pode acessar o caixa. Uma delegação temporária não dá esse acesso.';
 class CashForbidden extends ApiError {}
 class ClientConflict extends ApiError {}
+class ReviewFailure extends ApiError {}
 
 interface State {
   view: Overview | null; cursors: string[]; report: ReturnType<typeof parseReport> | null;
   cash: CashPage | null; history: CashHistory | null; cashBlocked: boolean;
   agenda: Agenda | null; terms: Terms | null; clients: ClientList | null;
+  review: ReturnType<typeof parseReview> | null;
 }
 export class Fiscal extends CompanyPanel<State> {
+  private reviewGeneration = 0;
   constructor(api: CompanyTransport, render: (state: Fiscal['state']) => void, lost: (message: string) => void,
     private readonly navigate: (link: string) => void) {
-    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, history: null, agenda: null, terms: null, cashBlocked: false, clients: null}));
+    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, history: null, agenda: null, terms: null, cashBlocked: false, clients: null, review: null}));
   }
   override select(authority?: Authority) {
     super.select(authority?.permissions?.includes(ACCESS) && (authority.organization.state ?? 'ACTIVE') === 'ACTIVE' ? authority : undefined);
@@ -197,7 +201,7 @@ export class Fiscal extends CompanyPanel<State> {
     const cursor = cursors.at(-1);
     const raw = await this.api.privatePost(base + 'fiscal/overview/read', cursor ? { cursor } : {}, signal);
     const view = parseOverview(raw, this.owner, cursors);
-    return { view, cursors, cash: null, history: null, agenda: null, terms: null };
+    return { view, cursors, cash: null, history: null, agenda: null, terms: null, review: null };
   }
   async load() {
     await this.run(async (base, signal) => ({ ...await this.read(base, signal), report: null, message: 'Dados atualizados.' }));
@@ -229,6 +233,11 @@ export class Fiscal extends CompanyPanel<State> {
     return {cashBlocked: this.state.cashBlocked || error instanceof CashForbidden};
   }
   protected override refused(error: ApiError): string {
+    if (error instanceof ReviewFailure) {
+      const reason = error.code === 'NOT_FOUND' ? 'Rascunho indisponível. Consulte os dados novamente para ver os rascunhos em aberto.'
+        : super.refused(error);
+      return 'Conferência de NFS-e · SEM VALOR FISCAL. ' + reason;
+    }
     if (error instanceof ClientConflict) return 'Atualize a lista de clientes e confira o limite de acessos e a chave pública antes de continuar.';
     if (error instanceof CashForbidden) return 'Acesso ao caixa recusado. ' + CASH_AUTHORITY + ' Consulte os dados do Fiscal novamente ou reabra a empresa se seu cargo mudou.';
     if (error.code === 'STOCK_INSUFFICIENT') return 'Estoque insuficiente. Atualize e confira a quantidade disponível.';
@@ -267,6 +276,35 @@ export class Fiscal extends CompanyPanel<State> {
     const source = this.state.view?.sales.find(s => s.id === sale);
     if (!source || !known(allowedModels(source.kind), model)) return;
     await this.write('drafts/create', {sale_id:sale, model}, operation);
+  }
+  discardReview() {
+    this.reviewGeneration++;
+    if (this.state.review) {
+      this.state.review = null;
+      this.message('');
+    }
+  }
+  async review(input: ReviewInput) {
+    const view = this.state.view;
+    if (!view || this.locked || !this.active || !this.whole(ACCESS)) return;
+    this.discardReview();
+    let body;
+    try { body = reviewRequest(input); }
+    catch { this.message('SEM VALOR FISCAL. Confira a competência entre 2000 e 2099, o regime e os códigos informados.'); return; }
+    const draft = view.drafts.find(d => d.id === body.draft_id && d.model === 'NFSE');
+    if (!draft) return;
+    const visible = view.entries.find(e => e.id === draft.sale);
+    const generation = this.reviewGeneration;
+    await this.run(async (base, signal) => {
+      try {
+        const result = await this.api.privatePost(base + 'fiscal/drafts/review', body, signal);
+        if (signal.aborted || generation !== this.reviewGeneration) return {message:''};
+        const review = parseReview(result, body, draft.sale, visible?.revenue);
+        return {review, message:'Conferência concluída. Emissão bloqueada. SEM VALOR FISCAL.'};
+      } catch (error) {
+        throw error instanceof ApiError ? new ReviewFailure(error.kind, error.code) : new ReviewFailure('unavailable');
+      }
+    });
   }
   get cashAccess() { return !this.state.cashBlocked && this.active && this.whole(ACCESS) && this.whole('fin.payment.record') && !!this.state.view; }
   cashClose() {
