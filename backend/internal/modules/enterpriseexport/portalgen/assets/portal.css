@@ -158,10 +158,10 @@ html:is(:lang(en), :lang(es)) .topnav a { padding-inline: 0.5rem; }
 .crumb-row { padding-top: 1.6rem; }
 .crumb-row + main { padding-top: 1.8rem; }
 @media (max-width: 31rem) { .crumb-row { padding-top: .9rem; } .crumb-row + main { padding-top: 1.25rem; } }
-.site-crumb { display: flex; flex-wrap: wrap; gap: 0 .7rem; color: #111416; font: 400 1rem/1.45 var(--font-sans); overflow-wrap: anywhere; }
-.site-crumb a { display: inline-flex; align-items: center; min-width: 2.75rem; min-height: 2.75rem; margin-block: -.65rem; color: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: .17em; }
+.site-crumb { display: flex; flex-wrap: wrap; gap: 1.3rem .7rem; color: #111416; font: 400 1rem/1.45 var(--font-sans); overflow-wrap: anywhere; }
+.site-crumb a { position: relative; display: inline-flex; align-items: center; min-width: 2.75rem; min-height: 2.75rem; margin-block: -.65rem; color: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: .17em; }
 .site-crumb strong { font-weight: 700; }
-@media (max-width: 31rem) { .site-crumb { gap: 0 .4rem; font-size: .94rem; } }
+@media (max-width: 31rem) { .site-crumb { gap: 1.3rem .4rem; font-size: .94rem; } }
 
 /* Typography */
 h1, h2, h3, .button, .price, caption, label, th { font-family: var(--font-display); }

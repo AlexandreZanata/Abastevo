@@ -14,6 +14,7 @@ REFERENCE = '/revendas/'
 CRUMBS = ['/pauta/', '/chamados/', '/ia/', '/guias/', '/guias/pesquisa-anp/', '/guias/gnv-compensa/', '/ferramentas/',
           '/ferramentas/custo-de-viagem/', '/como-usar/', '/como-usar/buscar/', '/privacidade/', '/contribuidores/', '/pedagios/', '/consumo-de-carros/',
           '/sobre/', '/en/guides/', '/es/ia/']
+LONG = ['/guias/como-calcular-consumo-medio/', '/guias/como-economizar-combustivel/']  # they wrap at 320 px
 ACTIVE = {'/como-usar/': 'Como usar', '/como-usar/buscar/': 'Como usar', '/guias/': 'Guias', '/guias/pesquisa-anp/': 'Guias',
           '/ferramentas/custo-de-viagem/': 'Ferramentas', '/revendas/': 'Revendas', '/ia/': 'IA', '/en/ai/': 'AI', '/es/guias/': 'Guías'}
 LOOK = '''() => {
@@ -28,6 +29,23 @@ MARKED = '''() => [...document.querySelectorAll('.topnav a')].filter(link => {
   const line = getComputedStyle(link, '::after');
   return line.content === '""' && line.height === '2px' && line.backgroundColor === 'rgb(255, 255, 255)';
 }).map(link => link.textContent)'''
+
+# Points of each breadcrumb link that open something else, and how far the title is from the target of the links.
+TOUCH = '''() => {
+  const links = [...document.querySelectorAll('.site-crumb a')], stolen = [];
+  for (const link of links) {
+    const box = link.getBoundingClientRect();
+    for (const x of [box.left + 3, box.right - 3]) for (const y of [box.top + 2, box.top + box.height / 2, box.bottom - 2])
+      if (!link.contains(document.elementFromPoint(x, y))) stolen.push(`${link.textContent} ${Math.round(y - box.top)}`);
+  }
+  const title = document.querySelector('h1').getBoundingClientRect();
+  return { stolen, room: title.top >= Math.max(...links.map(link => link.getBoundingClientRect().bottom)) };
+}'''
+# The lines of the dealer page: the breadcrumb with its side link, then the pairs of the comparison.
+LINES = '''() => [...document.querySelectorAll('.rv-line')].filter(line => line.offsetHeight).map(line => {
+  const [first, last] = [line.firstElementChild, line.lastElementChild], a = first.getBoundingClientRect(), b = last.getBoundingClientRect();
+  return { middle: Math.abs(a.top + a.height / 2 - b.top - b.height / 2), size: [getComputedStyle(first).fontSize, getComputedStyle(last).fontSize] };
+})'''
 
 
 def serve(route):
@@ -56,6 +74,19 @@ def main():
                 page.evaluate('document.fonts.ready')
                 assert page.evaluate(LOOK) == expected, (width, path, page.evaluate(LOOK), expected)
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, path)
+
+        for width in (320, 390, 1280):
+            page.set_viewport_size({'width': width, 'height': 900})
+            for path in [REFERENCE, *CRUMBS, *LONG]:
+                page.goto(SITE + path)
+                page.evaluate('document.fonts.ready')
+                touch = page.evaluate(TOUCH)
+                assert touch == {'stolen': [], 'room': True}, (width, path, touch)
+            page.goto(SITE + REFERENCE)
+            page.evaluate('document.fonts.ready')
+            top, *pairs = page.evaluate(LINES)
+            assert top['size'][0] == top['size'][1], (width, top)
+            assert pairs and all(pair['middle'] < 1 for pair in pairs), (width, pairs)
 
         for path, label in ACTIVE.items():
             page.goto(SITE + path)

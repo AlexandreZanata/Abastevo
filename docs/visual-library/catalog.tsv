@@ -12530,3 +12530,4 @@ AV-012394	add	portal	css	html:lang(es) .topbar-actions > .topbar-link	backend/in
 AV-012395	add	portal	css	html:lang(es) .topnav a	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
 AV-012396	add	portal	template	crumbTrail	backend/internal/modules/enterpriseexport/portalgen/templates.go
 AV-012397	add	portal	template	navLinks	backend/internal/modules/enterpriseexport/portalgen/templates.go
+AV-012398	add	landing	css	.rv .rv-top	landing/static/assets/revendas.css
