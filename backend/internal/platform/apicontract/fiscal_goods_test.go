@@ -61,6 +61,7 @@ func TestFiscalGoodsPreviewContract(t *testing.T) {
 		"xml":                {"<NFe/>"},
 		"include_qr_preview": {true, nil, "true", float64(1)},
 		"includeQRPreview":   {false},
+		"consumer_document":  {"52998224725", "ZZBUYER0000140", "", nil},
 		"qr_code":            {"https://example.invalid/qr"},
 		"url_chave":          {"https://example.invalid/consulta"},
 	})
@@ -87,6 +88,36 @@ func TestFiscalGoodsPreviewContract(t *testing.T) {
 		bad[field] = sample[field]
 		if request.Schema.Value.VisitJSON(bad) == nil {
 			t.Error("identified consumer in anonymous scenario", field)
+		}
+	}
+	// B-BR-FIS-101. One unformatted CPF or CNPJ on model 65 only.
+	for value, valid := range map[any]bool{
+		"52998224725": true, "ZZBUYER0000140": true, "": false, nil: false, "529.982.247-25": false,
+		"5299822472": false, "zzbuyer0000140": false, "00000000000": false, "00000000000000": false, float64(52998224725): false,
+	} {
+		changed := maps.Clone(anonymous)
+		changed["consumer_document"] = value
+		if (request.Schema.Value.VisitJSON(changed) == nil) != valid {
+			t.Error("unexpected consumer document validation", valid)
+		}
+	}
+	// B-BR-FIS-100. Each scenario admits its own dates and no others.
+	for _, tc := range []struct {
+		scenario, issued string
+		valid            bool
+	}{
+		{"SIMPLES_RESALE_CASH_2027_PRE_RTC", "2027-01-01T00:00:00-04:00", true},
+		{"SIMPLES_RESALE_CASH_2027_PRE_RTC", "2027-02-28T23:59:59-04:00", true},
+		{"SIMPLES_RESALE_CASH_2027_PRE_RTC", "2027-02-29T00:00:00-04:00", false},
+		{"SIMPLES_RESALE_CASH_2027_PRE_RTC", "2027-03-01T00:00:00-04:00", false},
+		{"SIMPLES_RESALE_CASH_2027_PRE_RTC", "2026-12-31T23:59:59-04:00", false},
+		{"SIMPLES_RESALE_CASH_2026", "2027-01-01T00:00:00-04:00", false},
+		{"SIMPLES_RESALE_CASH_2026", "2027-03-01T00:00:00-04:00", false},
+	} {
+		changed := maps.Clone(sample)
+		changed["scenario"], changed["issued_at"] = tc.scenario, tc.issued
+		if (request.Schema.Value.VisitJSON(changed) == nil) != tc.valid {
+			t.Error("unexpected scenario period", tc.scenario, tc.issued)
 		}
 	}
 	response := op.Responses.Value("200").Value.Content.Get("application/json")
@@ -163,7 +194,7 @@ func TestFiscalGoodsPreviewExampleMatchesSerializer(t *testing.T) {
 	// immediately below the ceiling, then cross it by one centavo.
 	in.Model, sale.Draft.Model, out.Model = "65", "65", "65"
 	in.BuyerCNPJ, in.BuyerPostalCode, in.BuyerStreet, in.BuyerNumber, in.BuyerDistrict = "", "", "", "", ""
-	sale.Draft.Amount, out.Amount = 999999, 999999
+	sale.Draft.Amount, out.Amount = 99999, 99999
 	snapshot, err = in.Snapshot(provider, sale, now)
 	if err != nil {
 		t.Fatal("eligible anonymous buyer rejected")
@@ -180,9 +211,37 @@ func TestFiscalGoodsPreviewExampleMatchesSerializer(t *testing.T) {
 	if err != nil || json.Unmarshal(raw, &body) != nil || schema.VisitJSON(body) != nil {
 		t.Fatal("anonymous NFC-e disagrees with the contract")
 	}
-	body["amount_centavos"] = float64(1000000)
+	body["amount_centavos"] = float64(100000)
 	if schema.VisitJSON(body) == nil {
 		t.Error("anonymous sale at the excluded ceiling")
+	}
+	for _, document := range []string{"52998224725", "ZZBUYER0000140"} {
+		identified, sold := in, *sale.Draft
+		identified.ConsumerDocument, sold.Amount = document, 999999
+		other := sale
+		other.Draft = &sold
+		consumer, err := identified.Snapshot(provider, other, now)
+		if err != nil {
+			t.Fatal("identified consumer rejected")
+		}
+		raw, err := nfe.PrepareGoods(consumer)
+		if err != nil {
+			t.Fatal("identified NFC-e serializer failed")
+		}
+		doc := maps.Clone(body)
+		doc["amount_centavos"], doc["xml"] = float64(999999), string(raw)
+		if schema.VisitJSON(doc) != nil {
+			t.Fatal("identified NFC-e disagrees with the contract")
+		}
+		doc["amount_centavos"] = float64(1000000)
+		if schema.VisitJSON(doc) == nil {
+			t.Error("NFC-e at the ceiling that needs an address")
+		}
+		doc["amount_centavos"] = float64(999999)
+		doc["xml"] = strings.Replace(string(raw), "SEM VALOR FISCAL</xNome>", "OUTRO</xNome>", 1)
+		if schema.VisitJSON(doc) == nil {
+			t.Error("consumer without the homologation label accepted")
+		}
 	}
 
 	// Preserve the entire existing XML except for the suffix. The schema

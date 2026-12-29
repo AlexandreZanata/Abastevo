@@ -121,6 +121,61 @@ func TestPrepareGoodsWithQR(t *testing.T) {
 	}
 }
 
+// B-BR-FIS-101. Only the document, the homologation label and the non-taxpayer
+// indicator identify the consumer. Everything else keeps its bytes.
+func TestPrepareGoodsConsumer(t *testing.T) {
+	for _, tc := range []struct{ cpf, cnpj, document string }{
+		{"52998224725", "", "<CPF>52998224725</CPF>"},
+		{"", "ZZBUYER0000140", "<CNPJ>ZZBUYER0000140</CNPJ>"},
+	} {
+		s := syntheticGoods("65")
+		s.AmountCentavos = 99_999
+		anonymous, err := PrepareGoodsWithQR(s)
+		if err != nil {
+			t.Fatal("anonymous sale below the limit")
+		}
+		s.BuyerCPF, s.BuyerCNPJ = tc.cpf, tc.cnpj
+		raw, err := PrepareGoodsWithQR(s)
+		dest := "<dest>" + tc.document + "<xNome>NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL</xNome><indIEDest>9</indIEDest></dest>"
+		if err != nil || strings.Replace(string(raw), dest, "", 1) != string(anonymous) ||
+			!strings.Contains(string(raw), "</emit>"+dest+"<det ") {
+			t.Fatal("unexpected consumer group")
+		}
+		s.AmountCentavos = 100_000
+		if _, err = PrepareGoods(s); err != nil {
+			t.Fatal("identified sale at the limit")
+		}
+		s.BuyerCPF, s.BuyerCNPJ = "", ""
+		if raw, err = PrepareGoods(s); err != ErrInvalid || raw != nil {
+			t.Fatal("anonymous sale at the limit")
+		}
+	}
+}
+
+// B-BR-FIS-100. The second period changes the date, the key and its digit
+// alone. No RTC group, code or amount appears before its reviewed start.
+func TestPrepareGoodsPreRTC(t *testing.T) {
+	for _, model := range []string{"55", "65"} {
+		s := syntheticGoods(model)
+		before, err := PrepareGoods(s)
+		if err != nil {
+			t.Fatal("2026 preview")
+		}
+		old := s.AccessKey()
+		s.Scenario, s.IssuedAt = goods.ScenarioPreRTC, time.Date(2027, 2, 28, 23, 59, 59, 0, s.IssuedAt.Location())
+		after, err := PrepareGoods(s)
+		key := s.AccessKey()
+		if err != nil || key[2:6] != "2702" {
+			t.Fatal("2027 preview")
+		}
+		want := strings.NewReplacer(old, key, "2026-12-22T11:00:00-04:00", "2027-02-28T23:59:59-04:00",
+			"<cDV>"+old[43:], "<cDV>"+key[43:]).Replace(string(before))
+		if string(after) != want {
+			t.Fatal("the treatment changed with the year")
+		}
+	}
+}
+
 func TestPrepareGoodsPrecisionAndGTIN(t *testing.T) {
 	s := syntheticGoods("55")
 	s.QuantityMilli, s.AmountCentavos, s.Profile.GTIN = 3000, 100, "00203043"

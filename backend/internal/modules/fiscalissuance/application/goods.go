@@ -1,6 +1,7 @@
 package application
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"log/slog"
@@ -57,12 +58,21 @@ type GoodsPreviewInput struct {
 }
 
 // GoodsPreviewRequest is the private HTTP rehearsal of those declarations.
-// The QR option (B-BR-FIS-048) selects a model 65 serializer only and has no
-// path to the numbering worker, its sealed record or its recovery.
+// The QR option (B-BR-FIS-048) and the consumer CPF or CNPJ (B-BR-FIS-101)
+// belong to model 65 only and have no path to the numbering worker, its
+// sealed record or its recovery.
 type GoodsPreviewRequest struct {
 	GoodsPreviewInput
-	IncludeQRPreview bool `json:"include_qr_preview"`
+	IncludeQRPreview bool   `json:"include_qr_preview"`
+	ConsumerDocument string `json:"consumer_document"`
 }
+
+// Specific refusals of the rehearsal. Each one is also an ErrInvalid.
+var (
+	ErrScenarioPeriod   = fmt.Errorf("%w: no reviewed scenario on this date", ErrInvalid)
+	ErrConsumerRequired = fmt.Errorf("%w: consumer identification required", ErrInvalid)
+	ErrConsumerDocument = fmt.Errorf("%w: consumer document", ErrInvalid)
+)
 
 type GoodsPreview struct {
 	privateGoods
@@ -94,12 +104,55 @@ func (i GoodsPreviewInput) ValidReferences() bool {
 }
 
 func (r GoodsPreviewRequest) ValidReferences() bool {
-	return r.GoodsPreviewInput.ValidReferences() && (!r.IncludeQRPreview || r.Model == "65")
+	return r.GoodsPreviewInput.ValidReferences() && (r.Model == "65" || !r.IncludeQRPreview && r.ConsumerDocument == "")
 }
 
 // Snapshot joins the authoritative stock, sale and establishment to
 // explicitly confirmed rehearsal inputs. It never observes the cash balance.
 func (i GoodsPreviewInput) Snapshot(p Provider, v Product, at time.Time) (goods.Snapshot, error) {
+	s, err := i.join(p, v, at)
+	if err != nil || !s.Valid() {
+		return goods.Snapshot{}, cmp.Or(err, ErrInvalid)
+	}
+	return s, nil
+}
+
+// Snapshot adds the optional consumer to the same join. It names the refusal
+// that the operator can correct.
+func (r GoodsPreviewRequest) Snapshot(p Provider, v Product, at time.Time) (goods.Snapshot, error) {
+	if !r.ValidReferences() {
+		return goods.Snapshot{}, ErrInvalid
+	}
+	s, err := r.GoodsPreviewInput.join(p, v, at)
+	if err != nil {
+		return goods.Snapshot{}, err
+	}
+	if r.ConsumerDocument != "" {
+		// The five buyer fields belong to model 55. Never merge two sources.
+		if s.BuyerCNPJ != "" {
+			return goods.Snapshot{}, ErrInvalid
+		}
+		if !goods.ConsumerDocument(r.ConsumerDocument, s.IssuerCNPJ) {
+			return goods.Snapshot{}, ErrConsumerDocument
+		}
+		if len(r.ConsumerDocument) == 11 {
+			s.BuyerCPF = r.ConsumerDocument
+		} else {
+			s.BuyerCNPJ = r.ConsumerDocument
+		}
+	} else if s.BuyerCNPJ != "" && s.Model == "65" {
+		return goods.Snapshot{}, ErrInvalid
+	}
+	if s.ConsumerRequired() {
+		return goods.Snapshot{}, ErrConsumerRequired
+	}
+	if !s.Valid() {
+		return goods.Snapshot{}, ErrInvalid
+	}
+	return s, nil
+}
+
+func (i GoodsPreviewInput) join(p Provider, v Product, at time.Time) (goods.Snapshot, error) {
 	if !i.ValidReferences() {
 		return goods.Snapshot{}, ErrInvalid
 	}
@@ -115,16 +168,19 @@ func (i GoodsPreviewInput) Snapshot(p Provider, v Product, at time.Time) (goods.
 		return goods.Snapshot{}, ErrUnavailable
 	}
 	issued, err := time.Parse(time.RFC3339, i.IssuedAt)
-	if err != nil || issued.Format(time.RFC3339) != i.IssuedAt || issued.After(at) || p.City != "5107925" || !v.NCMReference.Listed {
+	_, offset := issued.Zone()
+	if err != nil || issued.Format(time.RFC3339) != i.IssuedAt || offset != -4*3600 {
 		return goods.Snapshot{}, ErrInvalid
 	}
-	s := goods.Snapshot{Scenario: i.Scenario, Model: d.Model, Series: i.Series, Number: i.Number, NumericCode: i.NumericCode, IssuedAt: issued,
+	if goods.ScenarioAt(issued) == "" {
+		return goods.Snapshot{}, ErrScenarioPeriod
+	}
+	if issued.After(at) || p.City != "5107925" || !v.NCMReference.Listed {
+		return goods.Snapshot{}, ErrInvalid
+	}
+	return goods.Snapshot{Scenario: i.Scenario, Model: d.Model, Series: i.Series, Number: i.Number, NumericCode: i.NumericCode, IssuedAt: issued,
 		IssuerName: p.Name, IssuerCNPJ: p.CNPJ, IssuerIE: i.IssuerIE, BuyerCNPJ: i.BuyerCNPJ,
 		IssuerAddress: goods.Address{PostalCode: i.IssuerPostalCode, Street: i.IssuerStreet, Number: i.IssuerNumber, District: i.IssuerDistrict},
 		BuyerAddress:  goods.Address{PostalCode: i.BuyerPostalCode, Street: i.BuyerStreet, Number: i.BuyerNumber, District: i.BuyerDistrict},
-		SKU:           v.SKU, Unit: v.Unit, Profile: *v.Profile, AmountCentavos: d.Amount, QuantityMilli: d.Quantity}
-	if !s.Valid() {
-		return goods.Snapshot{}, ErrInvalid
-	}
-	return s, nil
+		SKU:           v.SKU, Unit: v.Unit, Profile: *v.Profile, AmountCentavos: d.Amount, QuantityMilli: d.Quantity}, nil
 }

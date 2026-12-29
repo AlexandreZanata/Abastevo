@@ -172,7 +172,14 @@ func TestClassificationAtCompetence(t *testing.T) {
 	if !s.Valid() {
 		t.Fatal("retroactive 2026 competence used the issuance year")
 	}
-	s.Facts.Competence = "2027-01-01"
+	// B-BR-FIS-104. Joint Act 27/2026 starts the duty of pure Simples on 1 March.
+	for _, day := range []string{"2026-12-31", "2027-01-01", "2027-02-28"} {
+		s.Facts.Competence = day
+		if !s.Valid() {
+			t.Fatal("optional group refused", day)
+		}
+	}
+	s.Facts.Competence = "2027-03-01"
 	reject(t, s)
 	s.RTC = &RTC{Operation: "010101", CST: "000", Classification: "000001"}
 	reject(t, s)

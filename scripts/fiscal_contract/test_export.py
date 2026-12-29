@@ -40,6 +40,13 @@ class FiscalSpec(unittest.TestCase):
         # regressions in the original 20 operations or statement review.
         existing = deepcopy(spec)
         schemas = existing["components"]["schemas"]
+        # B-BR-FIS-100/101: the scenario periods and the consumer on model 65.
+        goods = schemas["EnterpriseFiscalGoodsPreviewRequest"]
+        del goods["anyOf"], goods["properties"]["consumer_document"]
+        del goods["oneOf"][0]["not"], goods["properties"]["scenario"]["description"]
+        del schemas["EnterpriseFiscalGoodsPreview"]["oneOf"][2]
+        before_goods = len(json.dumps(existing))
+        self.assertLess(len(json.dumps(spec)) - before_goods, 2 * 1024)
         for suffix in ("ExpenseCategory", "ExpenseBreakdownRow"):
             del schemas["EnterpriseFiscal" + suffix]
         for suffix, field in (
@@ -52,7 +59,7 @@ class FiscalSpec(unittest.TestCase):
             del schema["properties"][field]
             schema["example"].pop(field, None)
         before_expenses = len(json.dumps(existing))
-        self.assertLess(len(json.dumps(spec)) - before_expenses, 5 * 1024)
+        self.assertLess(before_goods - before_expenses, 5 * 1024)
         del existing["paths"][BASE + "stock/read"]
         del existing["components"]["schemas"]["EnterpriseFiscalStockReadRequest"]
         before_lookup = len(json.dumps(existing))
@@ -439,7 +446,7 @@ class FiscalSpec(unittest.TestCase):
             schema = spec["components"]["schemas"][name]
             self.assertFalse(schema["additionalProperties"])
             optional = (
-                {"include_qr_preview"}
+                {"include_qr_preview", "consumer_document"}
                 if name == "EnterpriseFiscalGoodsPreviewRequest"
                 else set()
             )
@@ -519,7 +526,13 @@ class FiscalSpec(unittest.TestCase):
         field = "include_qr_preview"
         name = "EnterpriseFiscalGoodsPreview"
         request = schemas[name + "Request"]
-        self.assertEqual(set(request["properties"]) - set(request["required"]), {field})
+        document = "consumer_document"
+        self.assertEqual(
+            set(request["properties"]) - set(request["required"]), {field, document}
+        )
+        self.assertNotIn(document, request["example"])
+        self.assertNotIn(document, schemas[name]["properties"])
+        self.assertEqual(request["oneOf"][0]["not"], {"required": [document]})
         self.assertNotIn(field, request["example"])
         flag = request["properties"][field]
         self.assertEqual(flag["type"], "boolean")
@@ -544,6 +557,36 @@ class FiscalSpec(unittest.TestCase):
         self.assertNotRegex(xml, shape["not"]["pattern"])
         for part in ("example.invalid/qr", "example.invalid/consulta", "|3|2"):
             self.assertNotRegex(xml.replace(part, "other"), shape["pattern"])
+
+    def test_goods_scenarios_cover_their_own_dates(self):
+        name = "EnterpriseFiscalGoodsPreviewRequest"
+        request = project(self.source)["components"]["schemas"][name]
+        day = request["properties"]["issued_at"]["pattern"]
+        found = {}
+        for case in request["anyOf"]:
+            (scenario,) = case["properties"]["scenario"]["enum"]
+            period = case["properties"]["issued_at"]["pattern"]
+            found[scenario] = [
+                value
+                for value in (
+                    "2025-12-31",
+                    "2026-01-01",
+                    "2026-12-31",
+                    "2027-01-01",
+                    "2027-02-28",
+                    "2027-03-01",
+                )
+                if re.search(day, value + "T00:00:00-04:00")
+                and re.search(period, value)
+            ]
+        self.assertEqual(
+            found,
+            {
+                "SIMPLES_RESALE_CASH_2026": ["2026-01-01", "2026-12-31"],
+                "SIMPLES_RESALE_CASH_2027_PRE_RTC": ["2027-01-01", "2027-02-28"],
+            },
+        )
+        self.assertEqual(set(request["properties"]["scenario"]["enum"]), found.keys())
 
     def test_private_dps_preview(self):
         request, result = self.check_private_preview(

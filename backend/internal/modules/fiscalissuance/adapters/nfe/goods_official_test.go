@@ -3,8 +3,10 @@ package nfe
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfe/testdata/verifygoods"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/goods"
 )
 
 func goodsSchema(t *testing.T) string {
@@ -51,6 +53,26 @@ func TestOfficialRestrictedGoodsXSD(t *testing.T) {
 			supplemented := strings.TrimSuffix(string(withQR), "</NFe>") + goodsPlaceholder(s.AccessKey()) + "</NFe>"
 			checkGoodsSchema(t, schema, supplemented, 0)
 		}
+		if model == "65" {
+			for _, consumer := range [][2]string{{"52998224725", ""}, {"", "ZZBUYER0000140"}} {
+				c := s
+				c.BuyerCPF, c.BuyerCNPJ, c.AmountCentavos = consumer[0], consumer[1], 100_000
+				raw, err := PrepareGoods(c)
+				if err != nil {
+					t.Fatal("identified consumer")
+				}
+				doc := strings.TrimSuffix(string(raw), "</NFe>") + goodsPlaceholder(c.AccessKey()) + "</NFe>"
+				checkGoodsSchema(t, schema, doc, 0)
+				checkGoodsSchema(t, schema, strings.Replace(doc, "<indIEDest>9", "<indIEDest>0", 1), 3)
+			}
+		}
+		c := s
+		c.Scenario, c.IssuedAt = goods.ScenarioPreRTC, time.Date(2027, 1, 1, 0, 0, 0, 0, s.IssuedAt.Location())
+		next, err := PrepareGoods(c)
+		if err != nil {
+			t.Fatal("2027 preview")
+		}
+		checkGoodsSchema(t, schema, strings.TrimSuffix(string(next), "</NFe>")+goodsPlaceholder(c.AccessKey())+"</NFe>", 0)
 		for _, pair := range [][2]string{
 			{"<tpAmb>2", "<tpAmb>3"},
 			{"<NCM>94033000", "<NCM>9403300"},

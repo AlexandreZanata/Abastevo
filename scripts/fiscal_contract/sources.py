@@ -26,6 +26,7 @@ HOSTS = {
     "acraiz.icpbrasil.gov.br",
     "adn.nfse.gov.br",
     "adn.producaorestrita.nfse.gov.br",
+    "app1.sefaz.mt.gov.br",
     "atendimento.receita.rs.gov.br",
     "cff.svrs.rs.gov.br",
     "cgibs.gov.br",
@@ -39,6 +40,7 @@ HOSTS = {
     "piloto-cbs.tributos.gov.br",
     "portal.fazenda.sp.gov.br",
     "portal.stf.jus.br",
+    "portaldalegislacao.presidencia.gov.br",
     "portalunico.siscomex.gov.br",
     "repositorio.iti.gov.br",
     "sefin.nfse.gov.br",
@@ -58,6 +60,7 @@ HOSTS = {
 PARAMETERS = {
     "AspxAutoDetectCookieSupport",
     "Informe",
+    "OpenDocument",
     "c",
     "conteudo",
     "e",

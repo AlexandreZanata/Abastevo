@@ -261,7 +261,7 @@ func TestFiscalPreviewContract(t *testing.T) {
 	}, map[string][]any{
 		"amount_centavos": {float64(1)}, "provider_cnpj": {"ZZTEST00000101"}, "xml": {"<DPS/>"},
 		"entity_revision": {float64(0)}, "establishment_revision": {float64(-1)},
-		"competence": {"2026-10-31", "2026-11-31", "2027-01-01", "2100-01-01"}, "regime": {"MEI"},
+		"competence": {"2026-10-31", "2026-11-31", "2027-03-01", "2100-01-01"}, "regime": {"MEI"},
 		"issued_at": {"2026-11-15T12:00:00Z", "2026-11-15T12:00:00.000-04:00", "2026-11-15T24:00:00-04:00"},
 		"profile":   {""}, "provider_city": {"1234567"}, "service_city": {"1234567"},
 		"issue_city": {"1234567"}, "buyer_city": {"1234567"}, "service_code": {"990001", "000000"},
@@ -272,6 +272,18 @@ func TestFiscalPreviewContract(t *testing.T) {
 		"buyer_postal_code": {"00000000", "7000000"}, "buyer_street": {"東京"}, "buyer_number": {""}, "buyer_district": {" "},
 		"nbs": {"000000000"}, "cst": {"000"}, "operation": {"012345"}, "classification": {"000001"},
 	})
+	// B-BR-FIS-104. The group is optional up to the last day before the duty.
+	for day, valid := range map[string]bool{"2026-12-31": true, "2027-01-01": true, "2027-02-28": true, "2027-02-29": false, "2027-03-01": false, "2027-10-01": false} {
+		var plain obj
+		raw, err := json.Marshal(request.Example)
+		if err != nil || json.Unmarshal(raw, &plain) != nil || plain["operation"] != "" {
+			t.Fatal("missing plain example")
+		}
+		plain["competence"], plain["issued_at"] = day, "2027-12-31T09:00:00-04:00"
+		if (request.Schema.Value.VisitJSON(plain) == nil) != valid {
+			t.Error("unexpected RTC window", day)
+		}
+	}
 	var rtc obj
 	raw, err := json.Marshal(request.Example)
 	if err != nil || json.Unmarshal(raw, &rtc) != nil {

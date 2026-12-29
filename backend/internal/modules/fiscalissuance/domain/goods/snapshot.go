@@ -18,7 +18,12 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 )
 
-const Scenario = "SIMPLES_RESALE_CASH_2026"
+// Limits of the anonymous and of the unaddressed NFC-e consumer, exclusive.
+// Portaria SEFAZ-MT 177/2021, art. 8, II, "a" and MOC W16-60 (B-BR-FIS-101).
+const (
+	anonymousBelow   = 100_000
+	unaddressedBelow = 1_000_000
+)
 
 type private struct{}
 
@@ -38,6 +43,7 @@ type Snapshot struct {
 	IssuedAt                                    time.Time
 	Series, Number                              int
 	IssuerName, IssuerCNPJ, IssuerIE, BuyerCNPJ string
+	BuyerCPF                                    string // Model 65 consumer only.
 	IssuerAddress, BuyerAddress                 Address
 	SKU, Unit                                   string
 	QuantityMilli, AmountCentavos               int64
@@ -85,6 +91,37 @@ func cnpj(s string) bool {
 	return err == nil && id.Normalized() == s
 }
 
+// cpf checks an unformatted number. Its two digits use modulo 11 with
+// descending weights. Eleven equal digits pass the sum but identify nobody.
+func cpf(s string) bool {
+	if !digits(s, 11) || strings.Count(s, s[:1]) == 11 {
+		return false
+	}
+	for end := 9; end < 11; end++ {
+		sum := 0
+		for i := range end {
+			sum += int(s[i]-'0') * (end + 1 - i)
+		}
+		want := 0
+		if rest := sum % 11; rest >= 2 {
+			want = 11 - rest
+		}
+		if int(s[end]-'0') != want {
+			return false
+		}
+	}
+	return true
+}
+
+// ConsumerDocument reports a well-formed CPF or CNPJ other than the issuer
+// (MOC E02-20). Shape alone never proves that the person exists.
+func ConsumerDocument(s, issuer string) bool { return s != issuer && (cpf(s) || cnpj(s)) }
+
+// ConsumerRequired reports an anonymous model 65 sale from the MT limit on.
+func (s Snapshot) ConsumerRequired() bool {
+	return s.Model == "65" && s.BuyerCPF == "" && s.BuyerCNPJ == "" && s.AmountCentavos >= anonymousBelow
+}
+
 func validCode(s string, number int) bool {
 	// Also exclude the known B03-10 model 55 patterns for 65 in this rehearsal.
 	if !digits(s, 8) || strings.Contains("01234567890123456", s) || strings.Count(s, s[:1]) == 8 {
@@ -96,7 +133,7 @@ func validCode(s string, number int) bool {
 
 func (s Snapshot) Valid() bool {
 	_, offset := s.IssuedAt.Zone()
-	if s.Scenario != Scenario || s.IssuedAt.Year() != 2026 || offset != -4*3600 || s.IssuedAt.Nanosecond() != 0 ||
+	if s.Scenario == "" || s.Scenario != ScenarioAt(s.IssuedAt) || offset != -4*3600 || s.IssuedAt.Nanosecond() != 0 ||
 		s.Series < 1 || s.Series > 889 || s.Number < 1 || s.Number > 999999999 || !validCode(s.NumericCode, s.Number) ||
 		!text(s.IssuerName, 2) || !cnpj(s.IssuerCNPJ) || !digits(s.IssuerIE, 9) || !s.IssuerAddress.valid() {
 		return false
@@ -107,9 +144,15 @@ func (s Snapshot) Valid() bool {
 	}
 	switch s.Model {
 	case "55":
-		return cnpj(s.BuyerCNPJ) && s.BuyerCNPJ != s.IssuerCNPJ && s.BuyerAddress.valid()
+		return s.BuyerCPF == "" && cnpj(s.BuyerCNPJ) && s.BuyerCNPJ != s.IssuerCNPJ && s.BuyerAddress.valid()
 	case "65":
-		return s.BuyerCNPJ == "" && s.BuyerAddress == (Address{}) && s.AmountCentavos < 1_000_000
+		if s.BuyerAddress != (Address{}) || s.ConsumerRequired() || s.AmountCentavos >= unaddressedBelow {
+			return false
+		}
+		if s.BuyerCPF != "" {
+			return s.BuyerCNPJ == "" && cpf(s.BuyerCPF)
+		}
+		return s.BuyerCNPJ == "" || cnpj(s.BuyerCNPJ) && s.BuyerCNPJ != s.IssuerCNPJ
 	default:
 		return false
 	}

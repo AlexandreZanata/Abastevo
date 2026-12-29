@@ -69,6 +69,23 @@ func TestGoodsWireContract(t *testing.T) {
 			t.Fatal("wrong QR wire or model constraint", tc.model, tc.flag)
 		}
 	}
+	for _, bad := range []string{`"consumer_document":null`, `"consumer_document":""`, `"consumer_document":52998224725`,
+		`"Consumer_Document":"52998224725"`, `"consumer_document":"52998224725","consumer_document":"52998224725"`} {
+		malformed("{" + bad + "," + body[1:])
+	}
+	for _, tc := range []struct {
+		model string
+		valid bool
+	}{{"65", true}, {"55", false}} {
+		raw := `{"include_qr_preview":true,"consumer_document":"52998224725",` + strings.Replace(body[1:], `"model":"55"`, `"model":"`+tc.model+`"`, 1)
+		if httpapi.DecodeJSON([]byte(raw), &input) != nil || input.ConsumerDocument != "52998224725" ||
+			app.GoodsPreviewRequest(input).ValidReferences() != tc.valid {
+			t.Fatal("wrong consumer wire or model constraint", tc.model)
+		}
+		if strings.Contains(fmt.Sprintf("%+v %#v", input, app.GoodsPreviewRequest(input)), "52998224725") {
+			t.Fatal("personal document disclosed")
+		}
+	}
 	// JSON decoding discards outer whitespace before custom unmarshalling.
 	// The integration test exercises the full HTTP bound including padding.
 	malformed("{" + strings.Repeat(" ", 8193) + body[1:])
