@@ -42,6 +42,14 @@ class SourceIndexTests(unittest.TestCase):
             workbooks[0]["sha256"],
             "6a5daff40d9082c6cf17cbc1b492d17303ee420fb846762a3f6fc9cb36f55ced",
         )
+        files = {ref["file"] for r in rows for ref in r["references"]}
+        for name in (
+            "tax-calculation",
+            "goods-document",
+            "nfse-variants",
+            "nfce-contingency",
+        ):
+            self.assertIn(f"docs/enterprise/fiscal/{name}.md", files)
         for row in rows:
             self.assertTrue(row["references"])
             self.assertTrue(row["url"].startswith("https://" + row["host"] + "/"))
