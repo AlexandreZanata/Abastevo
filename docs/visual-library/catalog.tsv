@@ -12515,3 +12515,23 @@ AV-012470	add	business-web	renderer	mountFiscalCash.stopCheck	business-web/src/f
 AV-012471	add	business-web	css	#fiscal-cash-check code	business-web/static/assets/business.css
 AV-012472	add	business-web	css	#fiscal-cash-check summary	business-web/static/assets/business.css
 AV-012473	add	business-web	css	#fiscal-cash-statement	business-web/static/assets/business.css
+AV-012474	add	business-web	css	#fiscal-clients	business-web/static/assets/business.css
+AV-012475	add	business-web	css	#fiscal-clients > summary	business-web/static/assets/business.css
+AV-012476	add	business-web	css	#fiscal-clients-alert	business-web/static/assets/business.css
+AV-012477	add	business-web	css	#fiscal-clients-count	business-web/static/assets/business.css
+AV-012478	add	business-web	css	#fiscal-clients-create h3	business-web/static/assets/business.css
+AV-012479	add	business-web	css	#fiscal-clients-list code	business-web/static/assets/business.css
+AV-012480	add	business-web	css	#fiscal-clients-list input	business-web/static/assets/business.css
+AV-012481	add	business-web	css	#fiscal-clients-meter	business-web/static/assets/business.css
+AV-012482	add	business-web	css	#fiscal-clients-meter h3	business-web/static/assets/business.css
+AV-012483	add	business-web	css	#fiscal-clients-scopes	business-web/static/assets/business.css
+AV-012484	add	business-web	css	#fiscal-clients-scopes legend	business-web/static/assets/business.css
+AV-012485	add	business-web	css	#fiscal-clients-status:empty	business-web/static/assets/business.css
+AV-012486	add	business-web	css	#fiscal-clients-usage	business-web/static/assets/business.css
+AV-012487	add	business-web	renderer	Fiscal.grantClient	business-web/src/fiscal.ts
+AV-012488	add	business-web	renderer	mountFiscalClients	business-web/src/fiscalclientpanel.ts
+AV-012489	add	business-web	renderer	mountFiscalClients.copy	business-web/src/fiscalclientpanel.ts
+AV-012490	add	business-web	renderer	mountFiscalClients.draw	business-web/src/fiscalclientpanel.ts
+AV-012491	add	business-web	renderer	mountFiscalClients.drawClient	business-web/src/fiscalclientpanel.ts
+AV-012492	add	business-web	renderer	mountFiscalClients.renderClients	business-web/src/fiscalclientpanel.ts
+AV-012493	add	business-web	renderer	grantInput	business-web/src/fiscalclients.ts

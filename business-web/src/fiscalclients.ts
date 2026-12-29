@@ -1,0 +1,83 @@
+import { ApiError } from './api.js';
+import { tally } from './fiscalvalues.js';
+import { isUuid, record } from './model.js';
+import { check, day, known } from './reviewqueue.js';
+
+export const SCOPE_LABELS = {
+  'ledger.read': 'Consultar lançamentos, estoque e relatórios',
+  'ledger.write': 'Registrar lançamentos e criar rascunhos',
+  'cash.read': 'Consultar contas e histórico de caixa',
+  'cash.write': 'Registrar baixas, devoluções, estornos e conferências',
+};
+const LIMITS = {STARTER:25_000, BUSINESS:150_000, SCALE:1_000_000};
+export const CLIENT_LIMIT = 20;
+type Scope = keyof typeof SCOPE_LABELS;
+export interface GrantInput { key: string; scopes: string[]; days: string }
+export interface ClientReview { fingerprint: string; scopes: Scope[]; days: number }
+
+function scopes(values: unknown): values is Scope[] {
+  return Array.isArray(values) && values.length > 0 && values.length <= 4 && values.every(v => known(SCOPE_LABELS, v)) &&
+    new Set(values).size === values.length;
+}
+
+function publicBytes(value: string): Uint8Array<ArrayBuffer> {
+  if (typeof value !== 'string' || !/^ed25519:[A-Za-z0-9_-]{43}$/.test(value)) throw new ApiError('invalid');
+  const encoded = value.slice(8).replaceAll('-', '+').replaceAll('_', '/') + '=';
+  const decoded = atob(encoded);
+  // Reject noncanonical padding bits as well as the wrong byte length.
+  if (decoded.length !== 32 || btoa(decoded) !== encoded) throw new ApiError('invalid');
+  // Match the two reserved encodings refused by the Go grant decoder.
+  if (decoded.charCodeAt(0) <= 1 && decoded.slice(1) === '\0'.repeat(31)) throw new ApiError('invalid');
+  const bytes = new Uint8Array(32);
+  for (let index = 0; index < bytes.length; index++) bytes[index] = decoded.charCodeAt(index);
+  return bytes;
+}
+
+export async function publicFingerprint(value: string): Promise<string> {
+  const bytes = publicBytes(value);
+  try {
+    const hash = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes));
+    return Array.from(hash, n => n.toString(16).padStart(2, '0')).join('');
+  } finally { bytes.fill(0); }
+}
+
+export function grantInput(input: GrantInput) {
+  if (!scopes(input.scopes) || typeof input.days !== 'string' || !/^(?:[1-9]|[1-8][0-9]|90)$/.test(input.days))
+    throw new ApiError('invalid');
+  publicBytes(input.key).fill(0);
+  return {public_key:input.key, scopes:[...input.scopes], days:Number(input.days)};
+}
+
+function timestamp(value: unknown): string {
+  check(typeof value === 'string' && day(value.slice(0,10)) &&
+    /^.{10}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(value) &&
+    Number.isFinite(Date.parse(value)));
+  return value;
+}
+
+function client(raw: unknown) {
+  const r = record(raw);
+  check(Object.keys(r).length === 5 && isUuid(r.client_id) && typeof r.fingerprint === 'string' &&
+    /^[0-9a-f]{64}$/.test(r.fingerprint) && scopes(r.scopes));
+  const created = timestamp(r.created_at), expires = timestamp(r.expires_at);
+  const lifetime = Date.parse(expires) - Date.parse(created);
+  check(lifetime > 0 && lifetime <= 90 * 86400_000);
+  return {id:r.client_id, fingerprint:r.fingerprint, scopes:[...r.scopes], created, expires};
+}
+export type Client = ReturnType<typeof client>;
+
+export function parseClients(raw: unknown) {
+  const r = record(raw);
+  check(Object.keys(r).length === 7 && typeof r.enabled === 'boolean' &&
+    Array.isArray(r.clients) && r.clients.length <= CLIENT_LIMIT);
+  const start = tally(r.term_start), end = tally(r.term_end), limit = tally(r.limit), used = tally(r.used);
+  const plan = r.plan;
+  check(r.enabled ? known(LIMITS, plan) && limit === LIMITS[plan] && used <= limit &&
+    start > 0 && end > start && end <= 253402300799 : plan === '' && !start && !end && !limit && !used);
+  const clients = r.clients.map(client);
+  check(new Set(clients.map(v => v.id)).size === clients.length &&
+    new Set(clients.map(v => v.fingerprint)).size === clients.length);
+  return {enabled:r.enabled, plan, start, end, limit, used, remaining:limit-used, clients,
+    warning:r.enabled && used*5 >= limit*4, exhausted:r.enabled && used === limit};
+}
+export type ClientList = ReturnType<typeof parseClients>;

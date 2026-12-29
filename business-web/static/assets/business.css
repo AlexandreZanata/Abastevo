@@ -496,3 +496,18 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
   #fiscal-cash .record-fields { grid-template-columns:minmax(0,1fr); }
   #fiscal-cash-items li > div, #fiscal-cash-items button { width:100%; }
 }
+
+/* Owner-only API access, including long public fingerprints and quotas. */
+#fiscal-clients { margin-bottom:1.5rem; }
+#fiscal-clients > summary { font-weight:700; cursor:pointer; padding-block:.85rem; }
+#fiscal-clients-status:empty { display:none; }
+#fiscal-clients-meter { padding:1rem 0; margin-top:1rem; border-block:1px solid var(--portal-line); }
+#fiscal-clients-meter h3 { margin-top:0; }
+#fiscal-clients-count { font-size:1.25rem; font-variant-numeric:tabular-nums; }
+#fiscal-clients-usage { display:block; width:100%; height:1rem; margin:.6rem 0; accent-color:var(--portal-black); }
+#fiscal-clients-alert { border-inline-start:4px solid currentColor; padding-inline-start:.8rem; font-weight:700; }
+#fiscal-clients-create h3, #fiscal-clients-list code { overflow-wrap:anywhere; }
+#fiscal-clients-list code { display:block; margin-block:.35rem 1rem; font-size:.9375rem; }
+#fiscal-clients-scopes { border:1px solid var(--portal-line); min-inline-size:0; margin:0 0 1.25rem; padding:1rem; }
+#fiscal-clients-scopes legend { font-weight:700; }
+#fiscal-clients-list input { font-variant-numeric:tabular-nums; }

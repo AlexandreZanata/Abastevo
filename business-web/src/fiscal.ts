@@ -3,6 +3,7 @@ import { type Authority, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, instant, known } from './reviewqueue.js';
 import { type CashHistory, type CashInput, type CashPage, cashCommand, parseCash, parseHistory } from './fiscalcash.js';
+import { CLIENT_LIMIT, type Client, type ClientList, type ClientReview, type GrantInput, grantInput, parseClients, publicFingerprint } from './fiscalclients.js';
 import { integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
 import { scaledStock } from './stock.js';
 
@@ -165,15 +166,17 @@ export function parseReport(raw: unknown, month: string) {
 
 export const CASH_AUTHORITY = 'Somente o titular ou quem tem o cargo Financeiro atribuído diretamente para toda a empresa pode acessar o caixa. Uma delegação temporária não dá esse acesso.';
 class CashForbidden extends ApiError {}
+class ClientConflict extends ApiError {}
 
 interface State {
   view: Overview | null; cursors: string[]; report: ReturnType<typeof parseReport> | null;
   cash: CashPage | null; history: CashHistory | null; cashBlocked: boolean;
+  clients: ClientList | null;
 }
 export class Fiscal extends CompanyPanel<State> {
   constructor(api: CompanyTransport, render: (state: Fiscal['state']) => void, lost: (message: string) => void,
     private readonly navigate: (link: string) => void) {
-    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, history: null, cashBlocked: false}));
+    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, history: null, cashBlocked: false, clients: null}));
   }
   override select(authority?: Authority) {
     super.select(authority?.permissions?.includes(ACCESS) && (authority.organization.state ?? 'ACTIVE') === 'ACTIVE' ? authority : undefined);
@@ -217,6 +220,7 @@ export class Fiscal extends CompanyPanel<State> {
     return {cashBlocked: this.state.cashBlocked || error instanceof CashForbidden};
   }
   protected override refused(error: ApiError): string {
+    if (error instanceof ClientConflict) return 'Atualize a lista de clientes e confira o limite de acessos e a chave pública antes de continuar.';
     if (error instanceof CashForbidden) return 'Acesso ao caixa recusado. ' + CASH_AUTHORITY + ' Consulte os dados do Fiscal novamente ou reabra a empresa se seu cargo mudou.';
     if (error.code === 'STOCK_INSUFFICIENT') return 'Estoque insuficiente. Atualize e confira a quantidade disponível.';
     if (error.code === 'STOCK_PRODUCT_MISMATCH') return 'Confira a unidade já registrada para este produto.';
@@ -336,6 +340,64 @@ export class Fiscal extends CompanyPanel<State> {
       if (signal.aborted) return {message:''};
       const detail = await this.transactions(base, signal, history.item.id, refreshed);
       return {cash:refreshed, history:detail, message:'Registro confirmado. Confira o saldo e o histórico atualizados.'};
+    }, true);
+  }
+  get clientAccess() { return this.active && this.owner && this.whole(ACCESS); }
+  private async clientPage(base: string, signal: AbortSignal) {
+    return parseClients(await this.api.privatePost(base + 'fiscal/clients/list', {}, signal));
+  }
+  async listClients() {
+    if (this.locked || !this.clientAccess) return;
+    await this.run(async (base, signal) => ({
+      clients:await this.clientPage(base, signal), message:'Clientes e consumo da API atualizados.',
+    }));
+  }
+  async grantClient(input: GrantInput, operation: string, confirm: (proof: ClientReview) => boolean) {
+    const page = this.state.clients;
+    if (this.locked || !this.clientAccess || !page?.enabled || page.clients.length >= CLIENT_LIMIT ||
+        !isUuid(operation) || page.clients.some(v => v.id === operation)) return;
+    let grant, fingerprint;
+    try {
+      grant = grantInput(input);
+      fingerprint = await publicFingerprint(grant.public_key);
+    } catch {
+      if (this.state.clients === page && !this.locked) this.message('Confira a chave pública Ed25519, o prazo de 1 a 90 dias e pelo menos uma permissão.');
+      return;
+    }
+    if (this.state.clients !== page || this.locked || !this.clientAccess) return;
+    if (page.clients.some(v => v.fingerprint === fingerprint)) {
+      this.message('Esta chave já aparece na lista. Use uma chave pública diferente para cada integração.');
+      return;
+    }
+    if (!confirm({fingerprint, scopes:[...grant.scopes], days:grant.days}) || this.state.clients !== page) return;
+    await this.changeClient('grant', operation, grant);
+  }
+  async revokeClient(id: string, operation: string, confirm: (client: Client) => boolean) {
+    const page = this.state.clients;
+    const selected = page?.clients.find(client => client.id === id);
+    if (this.locked || !this.clientAccess || !selected || !isUuid(operation) || operation === id ||
+      !confirm(selected) || this.state.clients !== page) return;
+    await this.changeClient('revoke', operation, {client_id:id});
+  }
+  private async changeClient(action: 'grant' | 'revoke', operation: string, fields: ReturnType<typeof grantInput> | {client_id:string}) {
+    if (this.locked || !this.clientAccess) return;
+    const body = {schema_version:1, operation_id:operation, ...fields};
+    await this.run(async (base, signal, received) => {
+      let result;
+      try {
+        result = await this.api.privatePost(base + 'fiscal/clients/' + action, body, signal);
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'CONFLICT') throw new ClientConflict('conflict');
+        throw error;
+      }
+      check(result.operation_id === operation && typeof result.replayed === 'boolean');
+      received();
+      if (signal.aborted) return {message:''};
+      const clients = await this.clientPage(base, signal);
+      const message = action === 'revoke' ? 'Revogação confirmada. Lista atualizada.'
+        : clients.clients.some(v => v.id === operation) ? 'Cliente cadastrado. Copie o ID e teste a integração.'
+        : 'Cadastro confirmado. O cliente já não consta na lista atual.';
+      return {clients, message};
     }, true);
   }
   async checkout(plan: string, operation: string) {

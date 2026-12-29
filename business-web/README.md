@@ -83,6 +83,13 @@ records externally observed transactions and manual statement checks.
 Device times may display a date outside the company's reporting month.
 Use only synthetic references. Never enter bank details or credentials.
 
+**Clientes da API Fiscal** lets the direct owner inspect shared usage,
+choose permissions and review an integration's public fingerprint. Use
+only the public part of an externally generated Ed25519 key pair. Rotate
+by registering and testing a different key before revoking the old one.
+The [machine API contract](../docs/enterprise/fiscal/clients.md) defines
+the signed requests and the allowance per paid test period.
+
 ### Street maps for company operations
 
 The default build names one immutable national OpenStreetMap archive on
@@ -334,9 +341,10 @@ Local-only checks (never target staging, production or a user's browser):
 
 ```sh
 python3 -B business-web/tests/fiscal.py --chrome      # synthetic API and responsive panel
+python3 -B business-web/tests/fiscal_clients.py --chrome  # synthetic owner, API quotas and rotation
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_api.py --chrome  # same local requirements as browser.py
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_cash.py --chrome  # local receipts, matching, refund and conflict
-EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_billing.py --chrome  # local signed synthetic events only
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_billing.py --chrome  # local signed events and API proofs using Python cryptography
 python3 business-web/tests/caddy.py           # pinned Caddy image; needs Docker and PyYAML
 python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playwright/Chromium,
                                               # psycopg, Go, openssl, disposable loopback

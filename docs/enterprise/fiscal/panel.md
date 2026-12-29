@@ -65,6 +65,13 @@ authorization. It cannot substitute for the documents in the
   references in memory only while entering or retrying a pending request.
   Never put them in URLs, logs, confirmation messages, history or storage.
   A company change or lost authority clears all private fields.
+- **B-BR-FIS-WEB-009** Only the direct company owner may manage
+  [Fiscal integration clients](clients.md). Prefer minimal explicit
+  permissions. Use fresh proof on every list, grant and revocation. Only
+  an active Fiscal subscription can grant access. Listing and permanent
+  revocation remain available if billing stops. Keep key material out of
+  storage, URLs, history and messages. The panel accepts public keys only.
+  The server verifies the mandate on every request.
 
 ## BUC-FIS-WEB-01 — Consult and post
 
@@ -142,6 +149,26 @@ authorization. It cannot substitute for the documents in the
    uncertain delivery repeat only the saved request before acknowledgement.
    A locked period prevents changes. No action moves funds or issues a note.
 
+## BUC-FIS-WEB-05 — Manage integration access
+
+1. Open **Clientes da API Fiscal**. Request the list and shared usage for
+   the company's verified test period. At 80% warn the owner. At 100%
+   indicate that further calls are blocked. Never infer permission or
+   available capacity from a previous subscription.
+2. Enter only a canonical `ed25519:` public key with 32 bytes encoded as
+   unpadded base64url. Keep the corresponding private key outside the
+   company portal. Choose one or more independent permissions and a
+   lifetime of 1–90 days. Review the company, SHA-256 fingerprint, expiry
+   interval and permissions before granting. At most 20 live clients are
+   supported.
+3. Copy the client UUID from the confirmed list. To rotate, add a new key,
+   verify the replacement independently, then permanently revoke the old
+   client. No revocation is automatic. Recheck any grants after an owner
+   change. Unexpired grants may no longer have a valid owner mandate.
+4. A lost write response can only retry the identical request. Once a
+   receipt arrives, a failed refresh requires another list request.
+   A company switch discards all forms, evidence and pending retries.
+
 ## Private transport
 
 The shared [company API](../../../business-web/src/api.ts) handles session
@@ -157,6 +184,9 @@ are used by this panel.
 | `fiscal/cash/read` | Origin month and optional opaque cursor |
 | `fiscal/cash/history` | Selected entry ID and optional opaque cursor |
 | `fiscal/cash/record` | Schema version 1, operation ID, entry ID, revision and [event fields](cash.md) |
+| `fiscal/clients/list` | Empty object |
+| `fiscal/clients/grant` | Version 1, operation ID, canonical public key, independent scopes and days |
+| `fiscal/clients/revoke` | Version 1, new operation ID and selected client ID |
 | `fiscal/checkout/start` | Operation ID, schema version 1 and plan code |
 
 Run `npm run typecheck`, `node --test tests/fiscal.test.mjs`,
@@ -174,3 +204,17 @@ preserve the updated balance until a newly reviewed count succeeds.
 Run `node --test tests/fiscalcash.test.mjs` for cash rules and
 `python3 -B tests/fiscal_cash.py --chrome` for the local API flow with
 disposable PostGIS and the same prerequisites.
+
+For the owner controls, run `node --test tests/fiscalclients.test.mjs` and
+`python3 -B tests/fiscal_clients.py --chrome` in `business-web` after the
+build. The browser receives only synthetic data on loopback. Use the
+optional `--screenshots` directory for desktop and mobile views.
+
+For the combined owner and machine proof, run `EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_billing.py --chrome`
+with the same disposable database and no inherited service configuration.
+This test reuses the Python `cryptography` package used in the map fixtures.
+Its in-memory Ed25519 signer is separate from the browser. Check the
+fingerprint against the grant consent, refuse an out-of-scope call for free,
+charge one ledger read and refuse a new signature after revocation. The
+Chrome session and signed requests use loopback HTTPS and synthetic billing
+evidence only.

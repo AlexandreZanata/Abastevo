@@ -2,6 +2,7 @@ import { type CompanyTransport } from './api.js';
 import { ACTIONS, Fiscal, type FiscalEntry, KINDS, MODELS, PLANS, STATES, UNITS, allowedModels } from './fiscal.js';
 import { count, dateTime, exactMoney, money, quantity } from './format.js';
 import { mountFiscalCash } from './fiscalcashpanel.js';
+import { mountFiscalClients } from './fiscalclientpanel.js';
 import { controls } from './privatepanel.js';
 import { known } from './reviewqueue.js';
 
@@ -38,6 +39,8 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   const monthHeading = make(monthly, 'h3', 'report-title');
   const monthResults = make(monthly, 'dl', 'report-values', '', 'record-fields');
   monthResults.setAttribute('aria-labelledby', monthHeading.id);
+  const c = new Fiscal(api, render, lost, url => browser.location.assign(url));
+  const renderClients = mountFiscalClients(ui, browser, c);
   const content = area(panel);
   const pagination = area(content, 'state-actions');
   const previousPage = button(pagination, 'previous', 'Anterior', () => { void c.previous(); });
@@ -46,7 +49,6 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   const coverage = make(content, 'h3', 'coverage');
   const totals = make(content, 'dl', 'summary');
 
-  const c = new Fiscal(api, render, lost, url => browser.location.assign(url));
   const renderCash = mountFiscalCash(ui, content, browser, c);
   const create = form(content, 'create');
   make(create, 'h3', '', 'Novo lançamento');
@@ -293,6 +295,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       populate(s.view);
       previous = s.view;
     }
+    renderClients(s);
     renderCash(s);
     update(s, c.retryable);
     model.disabled = c.locked || !sale.value;

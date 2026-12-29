@@ -7,6 +7,8 @@ webhook endpoint using signed, synthetic sandbox data. No Stripe account,
 listener, provider connection or external payment is involved.
 """
 import argparse
+import base64
+import hashlib
 import hmac
 import json
 import os
@@ -15,6 +17,8 @@ import secrets
 import time
 import uuid
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from playwright.sync_api import expect, sync_playwright
 
 from browser import EXPORT_STORAGE, disposable_database, run
@@ -89,6 +93,94 @@ def deliver(client, secret, event, expected=200):
     result = client.post("/v1/fiscal/webhook", data=payload, max_redirects=0, headers={
         "Content-Type": "application/json", "Stripe-Signature": f"t={stamp},v1={signature}"})
     assert result.status == expected and result.headers.get("cache-control") == "no-store"
+
+
+def machine_access(page, origin, base, client, saved):
+    """BUC-FIS-GRANT, BUC-FIS-CALL and BUC-FIS-METER on the same active test term."""
+    org = str(uuid.UUID(base.split("/")[-3]))
+    private = Ed25519PrivateKey.generate()
+    public = private.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    fingerprint = hashlib.sha256(public).hexdigest()
+
+    def encode(raw):
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+    def field(name):
+        return page.locator("#fiscal-clients-" + name)
+
+    def read(observed, used):
+        response = observed.value
+        assert response.status == 200 and response.headers.get("cache-control") == "no-store"
+        data = response.json()
+        assert data["enabled"] and data["plan"] == "STARTER"
+        assert data["used"] == used and data["limit"] == 25000
+        expect(field("usage")).to_have_attribute("value", str(used))
+        expect(field("usage")).to_have_attribute("max", "25000")
+        return data
+
+    def refresh(used):
+        with page.expect_response(base + "clients/list") as listed:
+            field("load").click()
+        return read(listed, used)
+
+    def machine(action, body):
+        # The private signing key exists only in this independent test process.
+        # This API request context has no owner cookies, CSRF or browser Origin.
+        path = f"/v1/fiscal/organizations/{org}/{action}"
+        stamp, request_id = str(int(time.time())), str(uuid.uuid4())
+        preamble = "\n".join(["abastevo-fiscal-v1", client_id, stamp, request_id, "POST", origin, path, ""])
+        signature = encode(private.sign(preamble.encode() + body))
+        proof = f"Fiscal-Ed25519 {client_id}.{stamp}.{request_id}.{signature}"
+        result = client.post(path, max_redirects=0, data=body,
+                             headers={"Content-Type": "application/json", "Authorization": proof})
+        assert result.url == origin + path
+        assert result.headers.get("cache-control") == "private, no-store"
+        return result
+
+    print("Checking a public-key grant and the shared term allowance", flush=True)
+    page.locator("#fiscal-clients > summary").click()
+    assert not refresh(0)["clients"]
+    field("key").fill("ed25519:" + encode(public))
+    field("days").fill("30")
+    field("scope-ledger-read").check()
+    with page.expect_response(base + "clients/list") as listed:
+        with page.expect_response(base + "clients/grant") as granted:
+            with page.expect_event("dialog") as consent:
+                field("grant").click()
+            assert fingerprint in consent.value.message
+        assert granted.value.status == 200 and not granted.value.json()["replayed"]
+    client_id = str(uuid.UUID(granted.value.json()["operation_id"]))
+    data = read(listed, 0)
+    assert len(data["clients"]) == 1
+    row = data["clients"][0]
+    assert row["client_id"] == client_id and row["scopes"] == ["ledger.read"]
+    assert row["fingerprint"] == fingerprint and "public_key" not in row
+    expect(field("id-1")).to_have_value(client_id)
+    expect(field("key")).to_have_value("")
+
+    # Scope refusals are free. A successful page costs one shared call.
+    denied = machine("cash/read", b'{"month":"2026-12"}')
+    assert denied.status == 403 and denied.json()["code"] == "FORBIDDEN"
+    refresh(0)
+    response = machine("overview/read", b"{}")
+    assert response.status == 200 and response.headers["x-fiscal-used"] == "1"
+    assert response.headers["x-fiscal-limit"] == "25000"
+    assert response.headers["x-fiscal-term-end"] == str(data["term_end"])
+    assert "billing" not in response.json() and response.json()["entries"] == saved
+    assert refresh(1)["clients"] == data["clients"]
+
+    print("Checking revocation and refusal without consuming another call", flush=True)
+    with page.expect_response(base + "clients/list") as listed:
+        with page.expect_response(base + "clients/revoke") as revoked:
+            with page.expect_event("dialog") as consent:
+                field("list").get_by_text("Revogar acesso").click()
+            assert fingerprint in consent.value.message and client_id in consent.value.message
+        assert revoked.value.status == 200 and not revoked.value.json()["replayed"]
+    assert not read(listed, 1)["clients"]
+    expect(field("id-1")).to_have_count(0)
+    refused = machine("overview/read", b"{}")
+    assert refused.status == 401 and refused.json()["code"] == "UNAUTHORIZED"
+    assert not refresh(1)["clients"]
 
 
 def exercise(page, origin, dsn, webhook, config, attempts):
@@ -171,6 +263,7 @@ def exercise(page, origin, dsn, webhook, config, attempts):
     assert len(saved) == 1 and saved[0]["operation_id"] == posted.value.json()["operation_id"]
     assert saved[0]["kind"] == "SERVICE" and saved[0]["revenue_centavos"] == 2300
     expect(field("summary")).to_contain_text("Receita de serviçosR$ 23,00")
+    machine_access(page, origin, base, webhook, saved)
     deliver(webhook, secret, refund)
     denied()
     assert overview("REVIEW", "Somente consulta")["entries"] == saved
@@ -224,7 +317,7 @@ def main():
     config = catalog()
     with disposable_database() as dsn:
         run(dsn, lambda host, db: checks(host, db, "chrome" if args.chrome else None, config), settings=config)
-    print("PASS: local checkout, unpaid return, signed activation, service revenue and refund lock")
+    print("PASS: local checkout, unpaid return, signed activation, service, API grant, allowance, revocation and refund lock")
 
 
 if __name__ == "__main__":

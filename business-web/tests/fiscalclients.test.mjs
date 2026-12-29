@@ -1,0 +1,164 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { compile, uuid, deferred } from './support.mjs';
+
+const {load,cleanup}=compile();
+process.on('exit',cleanup);
+const { Fiscal }=await load('fiscal');
+const { ApiError }=await load('api');
+const { parseClients, publicFingerprint, grantInput }=await load('fiscalclients');
+const owner='subs.plan.manage', fiscal='fiscal.ledger.manage';
+const actor=(...permissions)=>({accountId:uuid(1),organization:{id:uuid(2),name:'Empresa',membershipId:uuid(9)},permissions});
+const path='/v1/orgs/'+uuid(2)+'/fiscal/clients/';
+const id=uuid(10),operation=uuid(11);
+// RFC 8032 public verification key for Ed25519 test 1.
+const bytes=Buffer.from('d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a','hex');
+const key='ed25519:'+bytes.toString('base64url');
+const digest=createHash('sha256').update(bytes).digest('hex');
+const grant={key,days:'15',scopes:['ledger.read','cash.write']};
+const client={client_id:id,scopes:['ledger.read'],fingerprint:'b'.repeat(64),created_at:'2026-12-22T12:30:00Z',expires_at:'2027-01-31T12:30:00Z'};
+const list={enabled:true,plan:'STARTER',term_start:1797811200,term_end:1800489600,limit:25000,used:20000,clients:[client]};
+const disabled={enabled:false,plan:'',term_start:0,term_end:0,limit:0,used:0,clients:[client]};
+
+function fixture(data=list,answer=body=>({operation_id:body.operation_id,replayed:false}),who=actor(owner,fiscal)){
+  const calls=[],lost=[];
+  const c=new Fiscal({async privatePost(url,body,signal){
+    calls.push({url,body:structuredClone(body),signal});
+    if(url===path+'list')return typeof data==='function'?data():data;
+    return answer(body,url);
+  }},()=>{},msg=>lost.push(msg),()=>{});
+  c.select(who);
+  return {c,calls,lost};
+}
+
+test('only canonical unpadded Ed25519 public bytes, explicit scopes and expiry are admitted',async()=>{
+  assert.equal(await publicFingerprint(key),digest);
+  assert.deepEqual(grantInput(grant),{public_key:key,days:15,scopes:grant.scopes});
+  for(const wrong of ['',key+'=',key+' ',key.slice(0,-1),key.replace('ed25519','other'),key.slice(0,-1)+'p',
+    key+key.slice(8),key.replace('ed25519:',''),key.replace('ed25519:','ed25519:/'),
+    ...[0,1].map(first=>'ed25519:'+Buffer.alloc(32).fill(first,0,1).toString('base64url'))]){
+    assert.throws(()=>grantInput({...grant,key:wrong}),{kind:'invalid'});
+  }
+  for(const patch of [{days:'0'},{days:'91'},{days:'10.0'},{days:' 5'},{days:'1e1'},{scopes:[]},
+    {scopes:['cash.read','cash.read']},{scopes:['ledger.admin']},{scopes:['__proto__']}])
+    assert.throws(()=>grantInput({...grant,...patch}),{kind:'invalid'});
+  assert.equal(grantInput({...grant,days:'1'}).days,1);
+  assert.equal(grantInput({...grant,days:'90'}).days,90);
+});
+
+test('owner list verifies shared quotas, periods, 80 percent threshold, safe counts and metadata only',()=>{
+  for(const [plan,limit] of [['STARTER',25000],['BUSINESS',150000],['SCALE',1000000]]){
+    const page=(used)=>parseClients({...list,plan,limit,used});
+    assert.equal(page(limit*4/5-1).warning,false);
+    assert.equal(page(limit*4/5).warning,true);
+    assert.equal(page(limit).remaining,0);
+    assert.equal(page(limit).exhausted,true);
+  }
+  assert.equal(parseClients(disabled).clients.length,1);
+  assert.equal(parseClients(disabled).warning,false);
+  for(const patch of [{plan:'TEST'},{enabled:1},{used:0.1},{used:-1},{used:25001},{limit:25001},{term_start:0},
+    {term_end:1},{term_end:2**54},{clients:[client,client]},{clients:[{...client,client_id:'bad'}]},
+    {clients:[{...client,fingerprint:'A'.repeat(64)}]},{clients:[{...client,scopes:[]}]},
+    {clients:[{...client,scopes:['ledger.read','ledger.read']}]},{clients:[{...client,scopes:['admin']}]},
+    {clients:[{...client,expires_at:client.created_at}]},{clients:[{...client,expires_at:'2029-12-22T12:00:00Z'}]},
+    {clients:[{...client,public_key:key}]},{clients:[{...client,extra:'hidden'}]},{clients:Array(21).fill(client)}])
+    assert.throws(()=>parseClients({...list,...patch}),{kind:'unavailable'});
+  for(const patch of [{plan:'SCALE'},{term_start:1},{used:1},{limit:1},{term_end:1}])
+    assert.throws(()=>parseClients({...disabled,...patch}),{kind:'unavailable'});
+});
+
+test('only organization owners load or administer clients, fresh proof failure resets all data',async()=>{
+  for(const who of [actor(fiscal),actor(owner),{...actor(fiscal),scoped:[owner]}]){
+    const {c,calls}=fixture(list,undefined,who);
+    await c.listClients();await c.grantClient(grant,operation,()=>true);await c.revokeClient(id,operation,()=>true);
+    assert.equal(calls.length,0);
+  }
+  const {c,lost}=fixture(()=>{throw new ApiError('fresh');});
+  await c.listClients();assert.equal(c.state.authority,null);assert.equal(c.state.clients,null);assert.equal(lost.length,1);
+});
+
+test('disabled billing preserves confirmed revocation but never grants or revokes arbitrary clients',async()=>{
+  const {c,calls}=fixture(disabled);
+  await c.listClients();
+  await c.grantClient(grant,operation,()=>true);
+  await c.revokeClient(uuid(35),operation,()=>true);
+  await c.revokeClient(id,operation,()=>false);
+  assert.equal(calls.length,1);
+  await c.revokeClient(id,operation,()=>true);
+  assert.deepEqual(calls.map(x=>x.url),[path+'list',path+'revoke',path+'list']);
+  assert.deepEqual(calls[1].body,{operation_id:operation,schema_version:1,client_id:id});
+});
+
+test('rotation adds a distinct confirmed client, shows the public digest and never revokes automatically',async()=>{
+  let current=list;
+  const {c,calls}=fixture(()=>current,body=>{
+    current={...list,clients:[client,{...client,client_id:operation,fingerprint:digest,scopes:grant.scopes}]};
+    return {operation_id:body.operation_id,replayed:false};
+  });
+  await c.listClients();
+  await c.grantClient(grant,operation,()=>false);
+  assert.equal(calls.length,1);
+  await c.grantClient(grant,operation,proof=>{assert.deepEqual(proof,{fingerprint:digest,days:15,scopes:grant.scopes});return true;});
+  assert.deepEqual(calls.map(x=>x.url),[path+'list',path+'grant',path+'list']);
+  assert.deepEqual(calls[1].body,{schema_version:1,operation_id:operation,public_key:key,days:15,scopes:grant.scopes});
+  assert.equal(c.state.clients.clients.length,2);
+  assert.ok(!JSON.stringify(c.state).includes(key));
+  await c.grantClient(grant,uuid(12),()=>true);
+  assert.equal(calls.length,3);
+});
+
+test('limit of 20 live clients suppresses grants but allows reviewing the list',async()=>{
+  const clients=Array.from({length:20},(_,i)=>({...client,client_id:uuid(13+i),fingerprint:i.toString(16).padStart(64,'0')}));
+  const {c,calls}=fixture({...list,clients});
+  await c.listClients();
+  await c.grantClient(grant,operation,()=>true);
+  assert.equal(calls.length,1);
+});
+
+test('lost grant acknowledgement freezes payload, post-receipt list failure never retries the grant',async()=>{
+  let writes=0;
+  const {c,calls}=fixture(()=>{if(writes===2)throw new ApiError('unavailable');return list;},body=>{
+    if(!writes++)throw new ApiError('unavailable');return {operation_id:body.operation_id,replayed:true};
+  });
+  await c.listClients();
+  const input={...grant,scopes:[...grant.scopes]};
+  await c.grantClient(input,operation,()=>true);
+  input.scopes.push('ledger.write');input.days='30';
+  assert.equal(c.retryable,true);await c.revokeClient(id,uuid(17),()=>true);
+  await c.retry();await c.retry();
+  assert.deepEqual(calls.map(x=>x.url),[path+'list',path+'grant',path+'grant',path+'list']);
+  assert.deepEqual(calls[1].body,calls[2].body);
+  assert.deepEqual(calls[2].body.scopes,grant.scopes);
+  assert.equal(c.retryable,false);assert.equal(c.state.clients,null);
+});
+
+test('late digest, consent, response and retry cannot cross a company change',async()=>{
+  const f=fixture();
+  await f.c.listClients();
+  const pending=f.c.grantClient(grant,operation,()=>true);
+  f.c.select(actor(fiscal));
+  await pending;
+  assert.equal(f.calls.length,1);assert.equal(f.c.state.clients,null);
+  const changed=fixture();
+  await changed.c.listClients();
+  await changed.c.revokeClient(id,operation,()=>{changed.c.select(actor(owner,fiscal));return true;});
+  assert.equal(changed.calls.length,1);
+  const wait=deferred(), {c,calls}=fixture(list,()=>wait.promise);
+  await c.listClients();
+  const late=c.revokeClient(id,operation,()=>true);
+  c.select(actor(fiscal));wait.resolve({operation_id:operation,replayed:false});
+  await late;await c.retry();
+  assert.equal(calls.length,2);assert.equal(calls[1].signal.aborted,true);assert.equal(c.state.clients,null);
+});
+
+test('a conflicting client grant requires checking the list before authorizing another key',async()=>{
+  const {c,calls}=fixture(list,()=>{throw new ApiError('conflict','CONFLICT');});
+  await c.listClients();
+  await c.grantClient(grant,operation,()=>true);
+  assert.match(c.state.message,/lista de clientes/);
+  assert.equal(c.state.clients,null);
+  await c.retry();
+  await c.grantClient(grant,uuid(101),()=>true);
+  assert.equal(calls.length,2);
+});
