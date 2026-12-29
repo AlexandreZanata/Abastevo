@@ -82,6 +82,9 @@ times the applicable amount per unit. Use the official per-field rounding
 point. Recompute totals from the required components and reconcile tax
 included in or added to price independently of what is payable.
 
+The [tax calculation engine](tax-calculation.md) implements this section for
+rehearsals under B-BR-FIS-150 to 159. No route or serializer uses it.
+
 Synthetic oracles for review, **not** production rate configuration:
 
 | Scenario | Expected result |
