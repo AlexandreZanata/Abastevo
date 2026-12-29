@@ -153,6 +153,9 @@ caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && systemctl re
 
 The web tier reads its file only at start (`admin off`): apply the ConfigMap,
 then `kubectl -n abastevo-temp rollout restart deployment/abastevo-temp-web`.
+The old pod keeps answering for 5 seconds before it stops (`preStop`), because
+one refused connection makes the edge send the pages to the other server, which
+has none and answers 503. Change the second server first.
 
 ## In-process shared cache
 
