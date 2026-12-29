@@ -125,6 +125,21 @@ type OperationKey struct {
 	Schema int64
 }
 
+// UniformOperation identifies a single operation family only if every item
+// shares the same type and schema. Empty and mixed batches use the default.
+func UniformOperation(operations []protocol.Operation) OperationKey {
+	var key OperationKey
+	for i, op := range operations {
+		item := op.Snapshot()
+		candidate := OperationKey{Type: item.Type, Schema: item.OperationSchema}
+		if i != 0 && candidate != key {
+			return OperationKey{}
+		}
+		key = candidate
+	}
+	return key
+}
+
 type FollowupMode string
 
 const NoAsyncFollowup FollowupMode = "NO_ASYNC_FOLLOWUP"
@@ -198,7 +213,7 @@ type Store interface {
 	Process(context.Context, Source, protocol.Operation, protocol.Limits, Handler) (protocol.Acknowledgement, error)
 }
 type Admission interface {
-	AdmitBatch(context.Context, Source, int) error
+	AdmitBatch(context.Context, Source, int, OperationKey) error
 }
 
 type Registry struct {
@@ -298,7 +313,11 @@ func (service Service) intake(ctx context.Context, source Source, batch protocol
 		process = store.ProcessLate
 	}
 	operations := prepared.Operations()
-	if err := service.Admission.AdmitBatch(ctx, source, max(1, len(operations))); err != nil {
+	var key OperationKey
+	if !late {
+		key = UniformOperation(operations)
+	}
+	if err := service.Admission.AdmitBatch(ctx, source, max(1, len(operations)), key); err != nil {
 		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
@@ -320,7 +339,11 @@ func (service Service) intake(ctx context.Context, source Source, batch protocol
 				return nil, canceled
 			}
 			if err == nil {
+				fresh := acknowledgement.NewReceipt()
 				acknowledgement, err = protocol.ParseAcknowledgement(acknowledgement.CanonicalBytes(), operation, prepared.Limits())
+				if err == nil && fresh {
+					acknowledgement = acknowledgement.WithNewReceipt()
+				}
 			}
 		} else {
 			err = ErrUnavailable

@@ -19,8 +19,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import androidx.compose.material3.Text
-import com.anpfuel.app.ui.designsystem.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.produceState
+import androidx.compose.material3.LinearProgressIndicator
+import com.anpfuel.application.enterprise.tracking.TrackingActivity
+import com.anpfuel.application.enterprise.tracking.TrackingHealth
+import com.anpfuel.domain.enterprise.tracking.TrackingSamplingPolicy
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -102,6 +108,8 @@ internal fun TrackingCard(
     onRefresh: () -> Unit,
     /** EMP-GPS-015: the session this phone collects now; null when not known (nothing is said then). */
     collecting: (() -> String?)? = null,
+    activity: TrackingActivity? = null,
+    onSend: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val session: TrackingSessionView? = tracking?.session(tripId)
@@ -160,7 +168,7 @@ internal fun TrackingCard(
                 }
                 if (session.coarse && session.precision != LocationPermission.APPROXIMATE) Text(stringResource(R.string.enterprise_tracking_coarse_parts),
                     modifier = Modifier.testTag("enterprise-tracking-coarse"))
-                if (session.pendingFixes > 0 || session.batches.isNotEmpty()) {
+                if (session.health == null && (session.pendingFixes > 0 || session.batches.isNotEmpty())) {
                     Text(stringResource(R.string.enterprise_tracking_pending, session.pendingFixes), modifier = Modifier.testTag("enterprise-tracking-pending"))
                     Text(stringResource(R.string.enterprise_tracking_batches, session.batches.count { it.sync == EnterpriseSyncStatus.ACCEPTED },
                         session.batches.count { it.sync != EnterpriseSyncStatus.ACCEPTED }), modifier = Modifier.testTag("enterprise-tracking-batches"))
@@ -181,7 +189,7 @@ internal fun TrackingCard(
                     // OFF hides every control; a policy never read says so (B-BR-EMP-495).
                     if (policy == null) Text(stringResource(R.string.enterprise_tracking_policy_unknown), modifier = Modifier.testTag("enterprise-tracking-unknown"))
                 }
-                declined && session == null -> TextButton(onClick = { declined = false }, modifier = Modifier.testTag("enterprise-tracking-reconsider")) {
+                declined && session == null -> OutlinedButton(onClick = { declined = false }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-tracking-reconsider")) {
                     Text(stringResource(R.string.enterprise_tracking_start))
                 }
                 else -> {
@@ -197,12 +205,20 @@ internal fun TrackingCard(
                         Text(stringResource(if (session == null || session.state == TrackingSessionState.NOT_STARTED) R.string.enterprise_tracking_start
                             else R.string.enterprise_tracking_resume))
                     }
-                    if (session == null) TextButton(onClick = { declined = true }, modifier = Modifier.fillMaxWidth().testTag("enterprise-tracking-without")) {
+                    if (session == null) OutlinedButton(onClick = { declined = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-tracking-without")) {
                         Text(stringResource(R.string.enterprise_tracking_without))
                     }
                 }
             }
-            if (inProgress && connected) TextButton(onClick = onRefresh, enabled = !busy, modifier = Modifier.testTag("enterprise-tracking-refresh")) {
+            if (session != null) {
+                val running = activity?.takeIf { it.sessionId == session.sessionId && it.tripId == tripId &&
+                    session.state == TrackingSessionState.RECORDING }
+                val flow = running?.health
+                val health = (if (flow != null) flow.collectAsState().value else null) ?: session.health
+                if (health != null) TrackingHealthPanel(health, running != null, formatted, connected && !busy, onSend)
+                else if (running != null) Text(stringResource(R.string.enterprise_tracking_signal_waiting))
+            }
+            if (inProgress && connected) OutlinedButton(onClick = onRefresh, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-tracking-refresh")) {
                 Text(stringResource(R.string.enterprise_tracking_policy_refresh))
             }
         }
@@ -216,4 +232,61 @@ private fun stateAfter(type: String): TrackingSessionState = when (type) {
     com.anpfuel.domain.enterprise.tracking.TrackingOperations.SUSPEND -> TrackingSessionState.SUSPENDED
     com.anpfuel.domain.enterprise.tracking.TrackingOperations.INTERRUPT -> TrackingSessionState.INTERRUPTED
     else -> TrackingSessionState.ENDED
+}
+
+/** Shows the driver what this phone can prove. No coordinates or inferred vehicle movement. */
+@Composable
+private fun TrackingHealthPanel(status: TrackingHealth, running: Boolean, formatted: @Composable (Instant) -> String,
+    canSend: Boolean, onSend: (() -> Unit)?) {
+    val title = MaterialTheme.typography.titleSmall
+    val detail = MaterialTheme.typography.bodySmall
+    val error = MaterialTheme.colorScheme.error
+    val heading = Modifier.semantics { heading() }
+    Column(Modifier.fillMaxWidth().testTag("enterprise-tracking-signal"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.enterprise_tracking_signal), style = title, modifier = heading)
+        val last = status.recordedAt
+        val accuracy = status.accuracyMetres
+        if (last == null || accuracy == null) {
+            Text(stringResource(R.string.enterprise_tracking_signal_waiting), style = detail)
+        } else {
+            Text(stringResource(R.string.enterprise_tracking_recorded, formatted(last), accuracy), style = detail)
+            if (running) {
+                val now by produceState(System.currentTimeMillis(), last) {
+                    while (true) { value = System.currentTimeMillis(); delay(TrackingSamplingPolicy.REQUEST_MILLIS) }
+                }
+                status.ageSeconds(now)?.let { Text(stringResource(R.string.enterprise_tracking_age, it), style = detail) }
+            }
+        }
+        if (running && status.economy) Text(stringResource(R.string.enterprise_tracking_economy), style = detail)
+        val dropped = status.dropped
+        if (dropped.mock + dropped.accuracy + dropped.jump + dropped.stale > 0) {
+            Text(stringResource(R.string.enterprise_tracking_dropped, dropped.accuracy, dropped.stale, dropped.jump, dropped.mock), style = detail)
+            Text(stringResource(R.string.enterprise_tracking_signal_help), style = detail)
+        }
+    }
+    Column(Modifier.fillMaxWidth().testTag("enterprise-tracking-buffer"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.enterprise_tracking_buffer), style = title, modifier = heading)
+        Text(stringResource(R.string.enterprise_tracking_capacity, status.pending, status.capacity), style = detail,
+            modifier = Modifier.testTag("enterprise-tracking-pending"))
+        LinearProgressIndicator(progress = { status.pending.toFloat() / status.capacity }, modifier = Modifier.fillMaxWidth())
+        if (status.storagePressure) Text(stringResource(R.string.enterprise_tracking_pressure), style = detail, color = error)
+        else if (running) Text(stringResource(R.string.enterprise_tracking_runway, status.capacityMinutes), style = detail)
+        if (status.overflow > 0) Text(stringResource(R.string.enterprise_tracking_overflow, status.overflow), style = detail, color = error)
+    }
+    Column(Modifier.fillMaxWidth().testTag("enterprise-tracking-delivery"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.enterprise_tracking_delivery), style = title, modifier = heading)
+        val confirmed = status.confirmedAt
+        val received = status.receivedAt
+        Text(if (confirmed != null && received != null)
+            stringResource(R.string.enterprise_tracking_confirmed, formatted(confirmed), formatted(received))
+        else stringResource(R.string.enterprise_tracking_unconfirmed), style = detail)
+        Text(stringResource(R.string.enterprise_tracking_receipts, status.accepted, status.waiting, status.refused),
+            style = detail, modifier = Modifier.testTag("enterprise-tracking-batches"))
+        if (status.waiting > 0 && onSend != null) {
+            OutlinedButton(onClick = onSend, enabled = canSend,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-tracking-send")) {
+                Text(stringResource(R.string.enterprise_tracking_send_queue))
+            }
+        }
+    }
 }

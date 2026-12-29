@@ -321,7 +321,7 @@ private fixture format are recorded in the [subscription module](modules/subscri
 
 ### VAL-28 — A tracking interruption becomes a gap
 
-- **Given** a tracking session `RECORDING` for a trip of A on an emulator, one fix every 10 seconds.
+- **Given** a tracking session `RECORDING` for a trip of A on an emulator. Feed a precise moving fix every 3 seconds and repeat with a delayed provider delivering every 10 seconds. Check that only actual eligible observations are queued, including the initial point.
 - **When** (a) the location permission is revoked at 10:20:00 and granted again at 10:35:00, and Bruno resumes; (b) the app process is killed at 11:00:00 and reopened at 11:06:00; (c) in a second run only approximate location is granted; (d) the trip is paused and then ended.
 - **Then** (a) the session is `INTERRUPTED` and the track has a gap of `10:35:00 − 10:20:00 = 900` seconds with no invented fixes; (b) recording does not resume silently: the app asks Bruno to resume, and the gap is 360 seconds; (c) the track quality is `APPROXIMATE` and is shown as such; (d) no fix is recorded while the trip is paused or after it ends, and the session is `ENDED`. The manifest requests no background location and the location guard in `scripts/check-mobile.sh` passes with the tracking service listed. Behaviour on real devices of several manufacturers is owed evidence (§7).
 - **Proves** BR-PRIV-006, BR-PRIV-015, BR-TIME-005, EDR-015 · **Profiles** `V-APP`, `V-SYNC`, `V-PRIV` · **Run by** EMP-REL-005.
@@ -384,7 +384,8 @@ private fixture format are recorded in the [subscription module](modules/subscri
 
 ### VAL-37 — Capacity benchmark with a synthetic fleet
 
-- **Given** a synthetic fleet of 300 moving vehicles, each sending one batch of 6 fixes every 60 seconds (one fix every 10 seconds), plus the read and write mix of §6, for 30 minutes.
+- **Live workload.** For sampling-v2, run a separate 30-minute scenario with 300 moving vehicles and one eligible signed delivery per vehicle every 3 seconds. The target is 100 batches per second and 180,000 single-fix submissions. Measure the same latency and resource metrics below plus receipt growth, nonce rotation, backlog, retries and accepted vs submitted counts. Report throttling and loss independently. The baseline alone cannot validate this rate.
+- **Given** a baseline synthetic fleet of 300 moving vehicles, each sending one batch of 6 fixes every 60 seconds (one fix every 10 seconds), plus the read and write mix of §6, for 30 minutes.
 - **When** the benchmark runs against real PostGIS with the API and worker roles on the documented hardware.
 - **Then** the input is `300 / 60 = 5` batches per second, `5 × 1 800 = 9 000` batches and `9 000 × 6 = 54 000` fixes; the hypothesis for stored track size is `54 000 × 25 = 1 350 000` bytes. The run records the measured intake p50, p95 and p99, queue delay, table and index growth, CPU and memory, and compares each with the hypotheses of [09-architecture](architecture.md) §9. The scenario passes when every figure is measured and recorded and each threshold that was crossed has its listed next step opened as a task. It never passes by restating a hypothesis.
 - **Proves** the capacity hypotheses of 09-architecture §9, AS-03 · **Profiles** `V-PERF` · **Run by** EMP-REL-010.

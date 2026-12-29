@@ -151,6 +151,9 @@ cp "$MAP_SOURCES/GuidanceService.kt" "$MAP_SOURCES/RouteCurrentFix.kt" "$SKELETO
 # The manifest declares the EMP-GPS-002 tracking service, so the skeleton carries its pinned sources too.
 TRACKING_SOURCES=app/src/main/kotlin/com/anpfuel/app/ui/enterprise/tracking
 COLLECTOR=application/src/main/kotlin/com/anpfuel/application/enterprise/tracking/TrackingCollector.kt
+POLICY=domain/src/main/kotlin/com/anpfuel/domain/enterprise/tracking/TrackingBuffer.kt
+mkdir -p "$SKELETON/$(dirname "$POLICY")"
+cp "$POLICY" "$SKELETON/$POLICY"
 mkdir -p "$SKELETON/$TRACKING_SOURCES" "$SKELETON/$(dirname "$COLLECTOR")"
 cp "$TRACKING_SOURCES/OrganizationTrackingService.kt" "$SKELETON/$TRACKING_SOURCES/"
 cp "$COLLECTOR" "$SKELETON/$COLLECTOR"
@@ -181,7 +184,18 @@ sed 's/return START_NOT_STICKY/return START_STICKY/' \
     "$TRACKING_SOURCES/OrganizationTrackingService.kt" > "$SKELETON/$TRACKING_SOURCES/OrganizationTrackingService.kt"
 assert_fail "sticky tracking service refused" \
     env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only
-sed 's/LocationRequestCompat.Builder(5_000L)/LocationRequestCompat.Builder(500L)/' \
+sed 's/REQUEST_MILLIS = 3_000L/REQUEST_MILLIS = 5_000L/' "$POLICY" > "$SKELETON/$POLICY"
+assert_fail "stale precise tracking interval refused" \
+    env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only
+sed 's/ROUTINE_MILLIS = REQUEST_MILLIS/ROUTINE_MILLIS = 500L/' "$POLICY" > "$SKELETON/$POLICY"
+assert_fail "unexpected recording cadence refused" \
+    env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only
+cp "$POLICY" "$SKELETON/$POLICY"
+sed 's/TrackingSamplingPolicy.REQUEST_MILLIS else 5_000L/TrackingSamplingPolicy.REQUEST_MILLIS else 500L/' \
+    "$TRACKING_SOURCES/OrganizationTrackingService.kt" > "$SKELETON/$TRACKING_SOURCES/OrganizationTrackingService.kt"
+assert_fail "unexpected coarse tracking interval refused" \
+    env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only
+sed 's/LocationRequestCompat.Builder(interval)/LocationRequestCompat.Builder(500L)/' \
     "$TRACKING_SOURCES/OrganizationTrackingService.kt" > "$SKELETON/$TRACKING_SOURCES/OrganizationTrackingService.kt"
 assert_fail "unexpected tracking interval refused" \
     env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only

@@ -114,6 +114,8 @@ class TrackingCollector(
         // The subscription changes on a watchdog tick. Its grant can fall sooner and rises only on a new start.
         private var allowed = precision
         var lastLiveCheck: Long? = null
+        val health = MutableStateFlow<TrackingHealth?>(null)
+        val visibleHealth = health.asStateFlow()
         @Synchronized fun observe(granted: LocationPermission): LocationPermission {
             allowed = TrackingInterruptions.fixPrecision(allowed, granted) ?: LocationPermission.NONE
             return allowed
@@ -132,7 +134,7 @@ class TrackingCollector(
     private fun publishActivity() {
         val current = binding
         activityState.value = if (current == null || !mutable.value.active) null else TrackingActivity(current.partition, current.sessionId,
-            current.tripId, current.organizationName, current.since, mutable.value.precision ?: current.precision, mutable.value.gap)
+            current.tripId, current.organizationName, current.since, mutable.value.precision ?: current.precision, mutable.value.gap, current.visibleHealth)
     }
     /** The session this process is collecting for, if any (the recovery check of B-BR-EMP-499). */
     val runningSessionId: String? get() = binding?.sessionId
@@ -230,13 +232,21 @@ class TrackingCollector(
         suspend fun valid() = binding === current && stopCause(current) == null && sameOwner(account, current)
         try {
             if (!lock.withLock { valid() }) return
-            deliver(account, current.partition)
+            suspend fun send() {
+                deliver(account, current.partition)
+                // Only an open status card needs the receipt before the next observation.
+                if (current.health.subscriptionCount.value > 0) {
+                    val status = service.health(account, current.partition, current.sessionId, platform.batteryLow())
+                    lock.withLock { if (valid()) current.health.value = status }
+                }
+            }
+            send()
             if (request.action != Dispatch.RETRY) return
             // After a successful retry, flush an overdue backlog now. A failed retry can never spin.
             val ready = lock.withLock {
                 valid() && service.prepareDispatch(account, current.partition, current.sessionId, clock(), live = false) == Dispatch.SEALED
             }
-            if (ready) deliver(account, current.partition)
+            if (ready) send()
         } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) {
             // The sealed queue and buffer survive an unavailable network or store.
         }
@@ -249,6 +259,7 @@ class TrackingCollector(
         val economy = platform.batteryLow()
         val observation = TrackingObservation(s.latitude, s.longitude, s.accuracyMetres, s.speedMetresPerSecond, s.bearingDegrees, s.mock, s.elapsedMillis)
         var precision = mutable.value.precision
+        var motion = false
         val account = try { lease() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { return@withLock }
         val outcome = try {
             val granted = platform.permission()
@@ -257,7 +268,10 @@ class TrackingCollector(
             val report = TrackingInterruptions.fixPrecision(received.permission, granted) ?: return@withLock
             precision = TrackingInterruptions.fixPrecision(precision, report) ?: return@withLock
             service.record(account, current.partition, current.sessionId, observation, economy, received.elapsed, Instant.ofEpochMilli(received.wall),
-                platform.bootId(), precision)
+                platform.bootId(), precision) { status, moving ->
+                    current.health.value = status
+                    motion = moving
+                }
         } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { TrackingObservationOutcome.IGNORED }
         val recorded = mutable.value.recorded + if (outcome == TrackingObservationOutcome.RECORDED) 1 else 0
         // An accepted fix closes an open gap; the ongoing notification stops saying so (B-BR-EMP-544).
@@ -269,8 +283,8 @@ class TrackingCollector(
         val work = deliveries ?: return@withLock
         if (outcome != TrackingObservationOutcome.RECORDED) return@withLock
         val now = clock()
-        if (!TrackingBatching.liveDue(observation, precision, economy, now.elapsedMillis, current.lastLiveCheck)) return@withLock
-        current.lastLiveCheck = now.elapsedMillis
+        if (!TrackingBatching.liveDue(observation, precision, economy, now.elapsedMillis, current.lastLiveCheck, motion)) return@withLock
+        current.lastLiveCheck = observation.elapsedMillis
         try {
             if (current.observe(platform.permission()) != LocationPermission.PRECISE || !platform.notificationVisible() ||
                 !sameOwner(account, current)) return@withLock
@@ -284,6 +298,7 @@ class TrackingCollector(
 
     private fun detachLocked(stoppedBy: TrackingCause?) {
         if (binding == null) return
+        binding?.health?.value = null
         binding = null
         platform.detach()
         mutable.value = TrackingRuntimeState(active = false, accepted = accepted.get(), stoppedBy = stoppedBy)

@@ -95,11 +95,11 @@ type admission struct {
 
 type admissionFunc func(context.Context, app.Source, int) error
 
-func (function admissionFunc) AdmitBatch(ctx context.Context, source app.Source, units int) error {
+func (function admissionFunc) AdmitBatch(ctx context.Context, source app.Source, units int, _ app.OperationKey) error {
 	return function(ctx, source, units)
 }
 
-func (a *admission) AdmitBatch(_ context.Context, _ app.Source, units int) error {
+func (a *admission) AdmitBatch(_ context.Context, _ app.Source, units int, _ app.OperationKey) error {
 	a.units = append(a.units, units)
 	return a.err
 }
@@ -441,5 +441,22 @@ func TestOutcomeReadinessAndCopiesNeverFollowReviewLabel(t *testing.T) {
 	value.Result = protocol.Accepted
 	if !value.EffectReady() {
 		t.Fatal("applied decision lost explicit readiness")
+	}
+}
+
+func TestOnlyUniformNonemptyBatchesQualifyForSpecializedAdmission(t *testing.T) {
+	gps, another, meter := operation(t, 191, "gps.track.batch"), operation(t, 192, "gps.track.batch"), operation(t, 193, "meter.reading.record")
+	for _, tc := range []struct {
+		ops  []protocol.Operation
+		want app.OperationKey
+	}{
+		{nil, app.OperationKey{}},
+		{[]protocol.Operation{gps, meter}, app.OperationKey{}},
+		{[]protocol.Operation{gps, another}, app.OperationKey{Type: "gps.track.batch", Schema: 1}},
+		{[]protocol.Operation{meter}, app.OperationKey{Type: "meter.reading.record", Schema: 1}},
+	} {
+		if key := app.UniformOperation(tc.ops); key != tc.want {
+			t.Fatal("incorrect budget classification")
+		}
 	}
 }

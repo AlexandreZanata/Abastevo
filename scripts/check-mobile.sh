@@ -154,9 +154,13 @@ if [[ -n "$tracking_block" || -f "$tracking" ]]; then
     if grep -nE 'requestLocationUpdates|requestUpdates\(' "$tracking" | grep -Ev '^[0-9]+:[[:space:]]*LocationManagerCompat\.requestLocationUpdates\(manager, provider, request, listener, Looper\.getMainLooper\(\)\)$'; then
         fail "unexpected continuous location source in OrganizationTrackingService"
     fi
+    sampling="$ROOT/domain/src/main/kotlin/com/anpfuel/domain/enterprise/tracking/TrackingBuffer.kt"
     if ! grep -Fq 'val provider = if (precision == LocationPermission.PRECISE) LocationManager.GPS_PROVIDER else coarseProvider(manager)' "$tracking" ||
-       ! grep -Fq 'val request = LocationRequestCompat.Builder(5_000L).setMinUpdateIntervalMillis(5_000L)' "$tracking"; then
-        fail "OrganizationTrackingService must request five-second GPS (precise) or fused/network (approximate) updates"
+       ! grep -Fxq '        val interval = if (precision == LocationPermission.PRECISE) TrackingSamplingPolicy.REQUEST_MILLIS else 5_000L' "$tracking" ||
+       ! grep -Fxq '        val request = LocationRequestCompat.Builder(interval).setMinUpdateIntervalMillis(interval)' "$tracking" ||
+       ! grep -Fxq '    const val REQUEST_MILLIS = 3_000L' "$sampling" ||
+       ! grep -Fxq '    const val ROUTINE_MILLIS = REQUEST_MILLIS' "$sampling"; then
+        fail "OrganizationTrackingService must request three-second GPS (precise) or five-second fused/network (approximate) updates"
     fi
     if grep -nE 'START_STICKY|START_REDELIVER_INTENT' "$tracking" || ! grep -Fq 'return START_NOT_STICKY' "$tracking"; then
         fail "OrganizationTrackingService must never be restarted by the system"

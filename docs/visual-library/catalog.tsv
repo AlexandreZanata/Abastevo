@@ -12390,3 +12390,4 @@ AV-012345	add	business-web	renderer	visibleRoads.seen	business-web/src/streets.t
 AV-012346	add	business-web	token	--ops-route	business-web/static/assets/business.css
 AV-012347	add	business-web	token	--ops-stale	business-web/static/assets/business.css
 AV-012348	add	business-web	token	--ops-zone	business-web/static/assets/business.css
+AV-012349	add	android	compose	TrackingHealthPanel	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/tracking/TrackingCard.kt

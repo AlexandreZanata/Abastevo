@@ -25,15 +25,22 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 fun interface EnterpriseDeviceSigner {
     suspend fun headers(binding: EnterpriseAccessBinding, path: String, body: ByteArray): Map<String, String>
+
+    suspend fun trackingHeaders(binding: EnterpriseAccessBinding, path: String, body: ByteArray,
+        continuation: (String) -> String?): Map<String, String> = headers(binding, path, body)
 }
 
 /** Reuses the existing identity-v1 key, contributor registration, binding and nonce implementation. */
 class EnterpriseIdentityV1ContactSigner(private val proof: PhotoProofTransport) : EnterpriseDeviceSigner {
-    override suspend fun headers(binding: EnterpriseAccessBinding, path: String, body: ByteArray): Map<String, String> {
+    override suspend fun headers(binding: EnterpriseAccessBinding, path: String, body: ByteArray): Map<String, String> =
+        trackingHeaders(binding, path, body) { null }
+
+    override suspend fun trackingHeaders(binding: EnterpriseAccessBinding, path: String, body: ByteArray,
+        continuation: (String) -> String?): Map<String, String> {
         if (EnterprisePartition.canonicalOrigin(proof.origin) != binding.origin) throw EnterpriseLocalDenied()
         val scope = proof.identityScope()
         if (!scope.startsWith("account:${binding.accountId}:")) throw EnterpriseLocalDenied()
-        val headers = proof.postProofHeaders(path, body)
+        val headers = proof.postProofHeaders(path, body, continuation)
         if (proof.ownerScope() != scope) throw EnterpriseLocalDenied()
         return headers
     }

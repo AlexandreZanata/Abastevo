@@ -118,6 +118,12 @@ func BaseLines(r *http.Request, authority string, created, expires, keyID, nonce
 // Verify checks the request proof and consumes its nonce atomically,
 // returning the server-derived identity.
 func (v Verifier) Verify(ctx context.Context, r *http.Request) (Identity, error) {
+	return v.VerifyScopedSign(ctx, r, "")
+}
+
+// VerifyScopedSign also permits a continuation issued for this exact
+// server-derived scope. Generic and differently scoped consumers cannot use it.
+func (v Verifier) VerifyScopedSign(ctx context.Context, r *http.Request, scope string) (Identity, error) {
 	sig, err := singleValue(r.Header, HeaderSignature)
 	if err != nil {
 		return Identity{}, err
@@ -194,7 +200,7 @@ func (v Verifier) Verify(ctx context.Context, r *http.Request) (Identity, error)
 		return Identity{}, fmt.Errorf("%w: %v", ErrAuthDenied, err)
 	}
 	nonceID, _, _ := splitNonce(nonce)
-	if err := consumeNonce(ctx, v.Pool, nonceID, keyID, nonce); err != nil {
+	if err := consumeNonce(ctx, v.Pool, nonceID, keyID, nonce, scope); err != nil {
 		return Identity{}, err
 	}
 	return Identity{
@@ -217,7 +223,7 @@ func splitNonce(nonce string) (string, string, error) {
 // rows means a concurrent replay already won: deny without touching
 // anything else. A failed proof never reaches this point, so its challenge
 // stays usable.
-func consumeNonce(ctx context.Context, pool *pgxpool.Pool, challengeID, fingerprint, nonce string) error {
+func consumeNonce(ctx context.Context, pool *pgxpool.Pool, challengeID, fingerprint, nonce, scope string) error {
 	chUUID, err := parseUUID(challengeID)
 	if err != nil {
 		return ErrAuthMalformed
@@ -236,7 +242,7 @@ func consumeNonce(ctx context.Context, pool *pgxpool.Pool, challengeID, fingerpr
 	if row.Fingerprint != fingerprint || row.Purpose != "SIGN" {
 		return ErrAuthDenied
 	}
-	if row.NonceHash != nonceHash(nonce) {
+	if row.NonceHash != nonceHash(nonce) && (scope == "" || row.NonceHash != nonceHash(domain.ScopedNonce(scope, nonce))) {
 		return ErrAuthDenied
 	}
 	if _, err := q.ConsumeChallenge(ctx, chUUID); err != nil {

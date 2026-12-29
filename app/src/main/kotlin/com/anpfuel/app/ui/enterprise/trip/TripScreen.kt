@@ -135,7 +135,8 @@ private sealed interface TripMode {
 internal class TripTrackingActions(val onStart: (tripId: String, TrackingDevice) -> Unit, val onStop: (tripId: String) -> Unit,
     val onRefresh: () -> Unit,
     /** EMP-GPS-015 (B-BR-EMP-548): the session this phone collects now; null when the screen does not know the collector. */
-    val collecting: (() -> String?)? = null)
+    val collecting: (() -> String?)? = null,
+    val activity: com.anpfuel.application.enterprise.tracking.TrackingActivity? = null)
 
 /** The meters the driver may read for a choice: the picker's in-service meters, by kind. */
 internal fun meterChoices(choice: EnterpriseAssetChoice): List<TripMeterChoice> =
@@ -508,7 +509,7 @@ private fun LazyListScope.tripDetail(view: TripView, connected: Boolean, busy: B
         val recording = state.tracking?.session(tripId)?.state == com.anpfuel.domain.enterprise.tracking.TrackingSessionState.RECORDING
         TrackingCard(tripId, (recording || state.context?.offersNewWork == true) && view.trip.state == TripLocalState.IN_PROGRESS, state.tracking, state.trackingRefusal, state.trackingPolicyFailed,
             connected, busy, { formatted(it) }, onStart = { tracking.onStart(tripId, it) }, onStop = { tracking.onStop(tripId) },
-            onRefresh = tracking.onRefresh, collecting = tracking.collecting)
+            onRefresh = tracking.onRefresh, collecting = tracking.collecting, activity = tracking.activity, onSend = onSend)
     }
     item(key = "detail-timeline") {
         Text(stringResource(R.string.enterprise_trips_timeline), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })

@@ -8793,18 +8793,17 @@ Evidence. Builds on
 EMP-GPS-002 (the service and its session operations) and EMP-GPS-004 (the
 `gps.track.batch` intake); owner decision EDR-271.
 
-- **B-BR-EMP-501 — Approved sampling `sampling-v1`.** While a session records,
-  the service requests a location every 5 seconds (GPS for precise, the fused
-  or network provider for approximate) and records, among the fixes that pass
-  the filter: the first fix of the session; while moving (speed of at least
-  1.5 m/s) a fix 10 seconds after the last recorded one, or earlier on a turn
-  of at least 30° once 5 seconds have passed; while slow, a fix 50 m away from
-  the last recorded one; a heartbeat every 120 seconds; with approximate
-  precision the heartbeat only. Below 15 % battery and not charging the
-  routine interval becomes 30 seconds and the turn trigger is off; the trip
-  screen says so and no battery-optimisation exemption is requested. The
-  values are the documented defaults of the specification (§10.2) and change
-  only through a new policy version.
+- **B-BR-EMP-501 — Approved sampling `sampling-v2`.** During authorized
+  recording the device requests precise GPS fixes every 3 seconds or
+  approximate fused/network updates every 5 seconds. Record the first
+  eligible fix. With precise permission, record detectable movement every
+  3 seconds at most. Speed of 1.5 m/s or more qualifies. Lower positive
+  speeds require at least 1 m of displacement. At zero or missing speed
+  the distance must also exceed both accuracy radii. When stationary or
+  approximate, use the 120-second heartbeat. Below 15 % battery while
+  unplugged, use the 30-second economy interval and inform the driver.
+  The platform may deliver fewer observations. Missing fixes are never
+  extrapolated. Changes require a new policy version (§10.2).
 - **B-BR-EMP-502 — Each fix is filtered and flagged before it counts.** A
   report with non-finite or out-of-range coordinates is ignored; a mock
   report is never recorded and is counted `mock`; a report older than 15
@@ -8834,7 +8833,10 @@ EMP-GPS-002 (the service and its session operations) and EMP-GPS-004 (the
   on the session operation that opened the fixes' recording period. Sealing
   removes exactly those fixes from the buffer in the same protected write as
   the queued operation; a refused or failed write keeps both unchanged.
-  Fixes are sealed when the oldest has waited 60 seconds, when 200 wait, when
+  For live delivery, seal the first eligible precise fix and then eligible
+  movement at least 3 seconds apart. Allow one outstanding live envelope.
+  Respect storage pressure, economy mode and the queue's retry deadline.
+  Otherwise seal when the oldest has waited 60 seconds, when 200 wait, when
   a gap opens, when recording stops, ends or is found interrupted, and before
   a new boot's fixes; delivery is the ordinary queue's, after the session
   operations it depends on. Go and Kotlin share the batch vectors.

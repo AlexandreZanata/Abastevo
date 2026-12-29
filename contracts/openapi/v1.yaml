@@ -25292,7 +25292,9 @@ paths:
         a held form, late holder or follow-up. ACCEPTED carries the session history length (session operations) or the
         batch sequence (gps.track.batch); a batch stores one segment whose fixes outside the recording periods, while
         the trip is paused, at or after the trip's finish or cancellation, mock-flagged or already stored are counted on
-        the segment, never in the receipt.
+        the segment, never in the receipt. Current homogeneous gps.track.batch v1 deliveries have an independent
+        weighted limit of 1500 attempts/hour per account and device and 1500000/hour per organization. Empty,
+        mixed, other-schema and late deliveries retain the ordinary sync limit.
         The check.run.complete owner (EMP-CHECK-002) stores one completed checklist run of an asset with its answers,
         the device outcome and the named policy revision as declared, and the server's recheck against the named
         template version and the policy in force at the declared completion by its own history (server outcome,
@@ -25652,6 +25654,13 @@ paths:
         '200':
           description: Complete intent-bound ACKs in original request order, without claiming batch atomicity.
           headers:
+            Abastevo-Next-GPS-Nonce:
+              description: Optional single-use identity-v1 SIGN challenge for another gps.track.batch v1 delivery
+                by this key, account, organization, membership and enrollment. Valid for five minutes. Only new
+                accepted GPS batches qualify. Do not persist or log. Fall back to ordinary challenges on absence.
+              schema:
+                type: string
+                maxLength: 69
             Cache-Control:
               $ref: '#/components/headers/EnterpriseNoStore'
           content:

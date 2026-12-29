@@ -7,7 +7,7 @@
     <string name="enterprise_tracking_policy_unknown">Отслеживание недоступно: политика компании ещё не загружена на это устройство. Подключитесь, чтобы обновить.</string>
     <string name="enterprise_tracking_policy_refresh">Обновить политику отслеживания</string>
     <string name="enterprise_tracking_policy_failed">Сейчас не удалось прочитать политику. Действует последняя загруженная.</string>
-    <string name="enterprise_tracking_notice">Пока отслеживание включено, приложение записывает положение этого телефона только во время этой поездки и до остановки. Версия уведомления компании: %1$s.</string>
+    <string name="enterprise_tracking_notice">Пока отслеживание включено, приложение записывает положение этого телефона только во время этой поездки и до остановки. Версия уведомления компании: %1$s. При движении с точной геолокацией приложение пытается отправлять позицию каждые 3 секунды.</string>
     <string name="enterprise_tracking_start">Начать отслеживание</string>
     <string name="enterprise_tracking_resume">Возобновить отслеживание</string>
     <string name="enterprise_tracking_resume_question">Возобновить отслеживание?</string>
@@ -41,4 +41,21 @@
     <string name="enterprise_tracking_gap_provider_disabled">Геолокация выключена с %1$s. За этот интервал ничего не записывается.</string>
     <string name="enterprise_tracking_gap_mock_location">Имитированные местоположения игнорируются с %1$s. За этот интервал ничего не записывается.</string>
     <string name="enterprise_tracking_gaps_count">Интервалов без сигнала в этой поездке: %1$d</string>
+    <string name="enterprise_tracking_signal">Сигнал GPS</string>
+    <string name="enterprise_tracking_signal_waiting">Пока нет записанных позиций</string>
+    <string name="enterprise_tracking_recorded">Последняя запись %1$s · Точность ±%2$d м</string>
+    <string name="enterprise_tracking_age">Записано %1$d с назад</string>
+    <string name="enterprise_tracking_economy">Низкий заряд · В движении каждые 30 с</string>
+    <string name="enterprise_tracking_dropped">Отброшено с прошлого пакета · Низкая точность %1$d · Задержки %2$d · Скачки %3$d · Имитации %4$d</string>
+    <string name="enterprise_tracking_signal_help">После безопасной парковки проверьте геолокацию на открытом месте.</string>
+    <string name="enterprise_tracking_buffer">Автономный запас</string>
+    <string name="enterprise_tracking_capacity">Ожидают отправки в пакетах %1$d из %2$d позиций</string>
+    <string name="enterprise_tracking_runway">Примерно %1$d мин при записи каждые 3 с</string>
+    <string name="enterprise_tracking_pressure">Мало места. Передача в реальном времени ограничена.</string>
+    <string name="enterprise_tracking_overflow">Из-за нехватки места потеряно позиций — %1$d</string>
+    <string name="enterprise_tracking_delivery">Подтверждения доставки</string>
+    <string name="enterprise_tracking_confirmed">Последний принятый пакет · Запись до %1$s · Получен %2$s</string>
+    <string name="enterprise_tracking_unconfirmed">Нет принятых пакетов</string>
+    <string name="enterprise_tracking_receipts">Принято %1$d · Ожидание %2$d · Не принято %3$d</string>
+    <string name="enterprise_tracking_send_queue">Отправить доступные данные компании</string>
 </resources>

@@ -114,7 +114,7 @@ The four distances of a trip (planned, engine estimate, GPS, odometer) are four 
 - **BR-GPS-015 — Watchdog.** Every 30 seconds while `RECORDING` the service re-checks permission, precision, provider, notification visibility, owner and trip state, because a change may arrive without a callback; a failed check moves the session to the state that the cause requires.
 - **BR-GPS-016 — Long stationary guard.** After 4 hours (default; range 1 to 12 hours, or disabled) without leaving a 200 m radius, the app suspends the session with reason `LONG_STATIONARY`, tells the driver, and resumes only by the driver's action.
 - **BR-GPS-017 — Fix quality filter.** A fix is accepted only when its coordinates are finite, it is at most 15 seconds old at collection, its accuracy is known and at most 50 m (precise mode), the speed implied from the previous accepted fix is at most 70 m/s and it is not flagged as mock; rejected fixes are counted by reason and not stored.
-- **BR-GPS-018 — Adaptive sampling.** Accepted fixes are recorded according to the versioned policy of §10.2 (defaults: every 10 seconds while moving, 50 m when moving slowly, a turn of 30 degrees, a heartbeat every 120 seconds when stationary), and the policy version is stored with the session.
+- **BR-GPS-018 — Adaptive sampling.** Accepted fixes are recorded according to the versioned policy of §10.2 (defaults: every 3 seconds during detectable movement with precise permission, a heartbeat every 120 seconds when stationary).
 - **BR-GPS-019 — Battery economy.** Below 15 % of battery and not charging, the routine interval becomes 30 seconds, the change is recorded on the session and shown to the driver; the app does not ask for a battery-optimisation exemption by default.
 - **BR-GPS-020 — Durable buffer and batches.** Recorded fixes are written to the device's protected store before they count, and are uploaded in batches of at most 200 fixes within the 8 KiB operation limit (EDR-326), after pending operations and before attachments; the app never drops an unsent fix by itself (BR-OFFL-013).
 - **BR-GPS-021 — Idempotent batch intake.** The server keeps one result per (organization, batch identifier): an identical resend returns it, the same identifier with a different digest is refused with `OPERATION_ID_REUSED`, and a fix already stored for the session is ignored.
@@ -274,8 +274,8 @@ Scopes follow BR-AUTH-004 and BR-AUTH-005: a supervisor of a unit sees positions
 
 ### 8.1 Rules
 
-- **Offline:** route computation, preview, guidance and recording work without a network when the map region is on the device; fixes stay in the protected local store (BR-PRIV-016) until acknowledged. One day of a vehicle is about 86 KB, so the buffer is never trimmed to save space.
-- **Order of delivery:** pending operations, then track batches, then attachments. Session transitions are ordinary operations of [10-offline-sync](../offline-sync.md) (`gps.session.start`, `suspend`, `resume`, `interrupt`, `end`) handled by this module; fixes travel in batches on their own endpoint with the same authentication, organization sealing and replay rule.
+- **Offline:** route computation, preview, guidance and recording work without a network when the map region is on the device; fixes stay in the protected local store (BR-PRIV-016) until acknowledged. The sealed buffer holds at most 2,000 unbatched fixes per session. When full it counts omitted fixes. Existing fixes stay intact.
+- **Order of delivery:** pending operations, then track batches, then attachments. Session transitions are ordinary operations of [10-offline-sync](../offline-sync.md) (`gps.session.start`, `suspend`, `resume`, `interrupt`, `end`) handled by this module; fixes travel in `gps.track.batch` operations on the same signed sync endpoint with organization sealing and replay protection.
 - **Held sessions:** when a session operation is accepted for review (for example after the membership ended, BR-OFFL-011), its batches are stored in the same held form and excluded from the live map, distance and replay until the review item is resolved; if it is refused, the fixes are purged within 24 hours.
 - **Concurrency:** batches may arrive out of order; segments are ordered by sequence and instant when processed. The live position is replaced under a row lock only by a later collection instant. Two reviewers recording an outcome for the same divergence act on the summary revision; the second receives `CONFLICT`.
 - **Handover and second device:** the session stays one; each segment names its device. A fix is stored only when its device held the session at the fix's instant according to accepted session operations.
@@ -329,27 +329,26 @@ Platform behaviour is quoted from 18-references §1; every source there was read
 
 Selection rule for a figure that needs travelled distance (BR-GPS-028): odometer distance; else GPS distance if quality is `PRECISE`, labelled "por GPS"; else `INSUFFICIENT_DATA`. The label and the basis are part of the figure (BR-TRUTH-004).
 
-### 10.2 Sampling policy `sampling-v1`
+### 10.2 Sampling policy `sampling-v2`
 
 | Parameter | Default | Range | Effect |
 |---|---|---|---|
-| Moving threshold | Speed of at least 1.5 m/s | 1 to 3 m/s | Below it the vehicle is treated as slow or stationary |
-| Routine trigger while moving | 10 s since the last recorded fix | 5 to 60 s | Upper bound of 360 routine fixes per hour |
-| Slow-movement trigger | 50 m from the last recorded fix, speed below the moving threshold | 20 to 200 m | Keeps a crawling vehicle from recording every 10 s |
-| Turn trigger | Bearing change of at least 30° since the last recorded fix, while moving, not sooner than 5 s | 15 to 60° | Keeps curves in the geometry |
+| Moving threshold | Speed of at least 1.5 m/s | 1 to 3 m/s | Lower and missing speeds use displacement checks |
+| Routine trigger while moving | 3 s since the last recorded fix | 3 to 60 s | Upper bound of 1,200 routine fixes per hour |
+| Slow or missing speed | At least 1 m from the last recorded precise fix at positive speed below 1.5 m/s. At zero or unknown speed the distance must also exceed each reported accuracy radius | Fixed | Keeps the three-second cadence for detectable yard movement and filters stationary jitter. No speed is invented |
 | Stationary heartbeat | 120 s | 60 to 600 s | Shows that the device is alive; coarse mode records at this rate only |
 | Accuracy filter | Drop accuracy worse than 50 m (precise mode) | 25 to 100 m | Same limit as the existing guidance fix policy |
 | Economy interval | 30 s below 15 % battery, not charging | 15 to 60 s | BR-GPS-019 |
-| Upload trigger | First eligible precise fix, then moving observations at least 30 s apart | 60 s watchdog for other cases | Battery economy, approximate permission, storage pressure, offline operation and queue backoff can delay delivery. The panel never predicts a missing point |
+| Upload trigger | First eligible precise fix, then moving observations at least 3 s apart | Seal after 60 s for other cases | Battery economy, approximate permission, storage pressure, offline operation and queue backoff can delay delivery. The panel never predicts a missing point |
 | Batch limit | 200 fixes within 8 KiB per operation | fixed | Split earlier when the encoded operation would exceed its byte budget (EDR-326) |
 
-The synthetic runtime shares an org.sync allowance of 200 operations per
-hour on each organization, account and device axis. Early dispatch does
-not override that allowance. Measure aggregate fleet traffic and validate
-queue and device behaviour before enabling real use. A poll interval does
-not guarantee delivery latency.
+The Android foreground service requests precise observations every three seconds only during authorized recording. Monotonic fix times govern both sampling and live dispatch. A busy sender, missing or inaccurate fixes, reduced permission, device power policy and connectivity can all lower the effective rate. A single live envelope can be outstanding. A failed delivery leaves the queue in charge of backoff and Retry-After. The 30-second watchdog checks eligibility and may send one catch-up batch after a successful retry. The panel cannot guarantee a three-second end-to-end latency.
 
-The 10-second default follows common practice (Google's driver SDK reports every 10 seconds by default with a 5-second minimum; developers.google.com/maps/documentation/mobility/driver-sdk/on-demand/android/vehicle-ready, read 2026-11-10). Capacity cross-check with [09-architecture](../architecture.md) §9: 6 hours of movement × 360 routine fixes per hour = 2 160 fixes per vehicle per day; 2 160 × 40 bytes ≈ 86 KB of upload per day; 2 160 × 22 days = 47 520 fixes per month. Turn fixes add to that figure and slow traffic subtracts from it; the net is a hypothesis until measured in EMP-GOV-006 and EMP-REL-010. Storage follows EDR-018: one row per accepted batch, one live-position row per trip in progress, one simplified geometry (tolerance 20 m, at most 1 000 points) per finished trip.
+The driver sees the last recording time and accuracy, elapsed age and filter counts since the previous seal, with guidance for checking location while parked. The offline indicator gives the unbatched count, capacity and approximate minutes remaining at the fastest cadence. It reports storage pressure and overflow separately. Sealing and local retention affect this estimate. The receipt section distinguishes waiting, accepted and nonaccepted batches. It shows the last fix time from the latest accepted batch and the server's receipt time. Acceptance does not imply every point qualified for the map. A connected driver may request delivery of eligible items in this company's queue. The queue still enforces its retry deadlines. No coordinates are displayed.
+
+Only nonempty, homogeneous, preflighted `gps.track.batch` schema 1 intake uses the separate `org.sync.gps` budget. Each operation costs one unit. The hourly ceilings of 1,500 per account and device and 1,500,000 per organization allow 1,200 routine observations per driver plus bounded retries. Mixed, empty, late and other-schema deliveries keep the ordinary `org.sync` allowance of 200 operations per hour on each axis. The organization budget is a ceiling, not a measured capacity guarantee. Six continuous hours at the maximum cadence produce 7,200 fixes, potentially 7,200 signed operations and receipts, plus retries. The existing vault pressure guard still reduces live delivery near the local retention limit. Measure fleet throughput, device power, vault size and retention before rollout.
+
+An ordinary identity-v1 SIGN challenge starts the delivery sequence. After current-device revalidation, a successful response containing only newly committed, accepted GPS receipts may carry one `Abastevo-Next-GPS-Nonce` header. This optional single-use challenge retains the existing five-minute expiry and key proof, scoped to that origin, account, organization, membership, enrollment and GPS operation family. Mixed requests, replays, late or suspended sources, failures and nonaccepted receipts cannot renew it. The Android client uses a single in-memory slot with a three-minute freshness check. Missing, invalid or expired continuations fall back to ordinary challenge issuance. Neither the challenge nor its value belongs in logs, durable client storage or caches.
 
 ### 10.3 Batch envelope (documentation example, not a frozen contract)
 
@@ -360,7 +359,7 @@ The 10-second default follows common practice (Google's driver SDK reports every
   "trip_id": "3a9e0c22-0000-4000-8000-000000000005",
   "membership_id": "2f4b7c10-0000-4000-8000-000000000002",
   "device_id": "9a1d3e77-0000-4000-8000-000000000003",
-  "seq": 42, "policy": "sampling-v1", "precision": "FINE", "source": "PHONE",
+  "seq": 42, "policy": "sampling-v2", "precision": "FINE", "source": "PHONE",
   "boot_id": "b7e1…", "sent_elapsed_ms": 9123456,
   "base": {"at": "2026-11-10T13:42:05Z", "elapsed_ms": 9063000, "lat_e7": -100000000, "lon_e7": -500000000},
   "fixes": [[0, 0, 0, 8, 1389, 270, 0], [10000, 0, -12670, 6, 1389, 270, 0]],

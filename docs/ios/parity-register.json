@@ -1214,7 +1214,7 @@
       ],
       "acceptance": "Política da empresa, histórico privado e interrupções. Validar permissões e coleta no aparelho.",
       "reviewed": {
-        "change": "a310cf8f43f4",
+        "change": "6ba651c1567a",
         "as": "pending",
         "why": "Open a trip or checklist from an assigned vehicle in the selected company."
       }
@@ -1286,7 +1286,12 @@
       ],
       "ios": [
         "AnpFuelShell/EnterpriseTrackingView"
-      ]
+      ],
+      "reviewed": {
+        "change": "29cb6ba32423",
+        "as": "pending",
+        "why": "Show recording age and accuracy, discard reasons, unbatched capacity and overflow, delivery receipts and an action to send eligible company items. Bind the active indicator to the selected trip and company."
+      }
     },
     "company-checklists": {
       "android": [
@@ -1683,9 +1688,9 @@
         "PortableOutboxAndSync"
       ],
       "reviewed": {
-        "change": "772a10fbca31",
-        "as": "pending",
-        "why": "Apply a delivery result only to the original attempt and revision, including final refusals after a retry."
+        "change": "d33380033e02",
+        "as": "not for iOS",
+        "why": "The Android shared signing transport adds a GPS-only continuation hook. Ordinary contribution requests retain the original SIGN challenge path. Track GPS changes in rules-company-sync."
       }
     },
     "rules-price-board": {
@@ -2313,7 +2318,12 @@
         "EnterpriseCompanyNotice",
         "EnterpriseCompanyReport",
         "EnterpriseEntry"
-      ]
+      ],
+      "reviewed": {
+        "change": "16f09923602f",
+        "as": "not for iOS",
+        "why": "The Android signer interface delegates non-GPS operations to unchanged identity-v1 signing. The GPS continuation is tracked in rules-company-sync."
+      }
     },
     "rules-company-trips": {
       "android": [
@@ -2359,9 +2369,9 @@
         "EnterpriseTrackingSession"
       ],
       "reviewed": {
-        "change": "74d5215d62e0",
+        "change": "b9a0c1e03e49",
         "as": "pending",
-        "why": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Send the first precise fix promptly and group moving fixes at 30-second intervals, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance."
+        "why": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Request and send eligible precise moving fixes every three seconds, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance."
       }
     },
     "rules-company-fuelings": {
@@ -2454,9 +2464,9 @@
         "EnterpriseTransport"
       ],
       "reviewed": {
-        "change": "334ba3bba041",
-        "as": "not for iOS",
-        "why": "Extract the existing Android vault pressure check for reuse. Queue thresholds and sync behavior are unchanged. The foreground tracking behavior is covered by rules-company-tracking."
+        "change": "4c56e3a8b796",
+        "as": "pending",
+        "why": "Use an optional, in-memory, one-use SIGN continuation on GPS-only deliveries with device, organization, contributor and enrollment guards. Respect existing retry deadlines."
       }
     },
     "android-wiring": {
@@ -3631,6 +3641,13 @@
       ]
     },
     {
+      "unit": "company-tracking",
+      "state": "pending",
+      "what": "Show recording age and accuracy, discard reasons, unbatched capacity and overflow, delivery receipts and an action to send eligible company items. Bind the active indicator to the selected trip and company.",
+      "risk": "high",
+      "since": "b6affd4ae"
+    },
+    {
       "unit": "company-checklists",
       "state": "pending",
       "what": "Select the vehicle from the asset shortcut among the eligible checklist options.",
@@ -3855,9 +3872,16 @@
     {
       "unit": "rules-company-tracking",
       "state": "pending",
-      "what": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Send the first precise fix promptly and group moving fixes at 30-second intervals, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance.",
+      "what": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Request and send eligible precise moving fixes every three seconds, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance.",
       "risk": "high",
       "since": "8d59836c1"
+    },
+    {
+      "unit": "rules-company-sync",
+      "state": "pending",
+      "what": "Use an optional, in-memory, one-use SIGN continuation on GPS-only deliveries with device, organization, contributor and enrollment guards. Respect existing retry deadlines.",
+      "risk": "high",
+      "since": "b6affd4ae"
     }
   ],
   "look": {

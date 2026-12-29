@@ -29,6 +29,9 @@ import com.anpfuel.domain.enterprise.sync.SyncBatch
 import com.anpfuel.domain.enterprise.sync.SyncBatchResponse
 import com.anpfuel.domain.enterprise.sync.SyncDeliveryBudget
 import com.anpfuel.domain.enterprise.sync.SyncLimits
+import com.anpfuel.domain.enterprise.sync.SyncResult
+import com.anpfuel.domain.enterprise.tracking.TrackingBatchOperations
+import java.util.concurrent.atomic.AtomicReference
 import com.anpfuel.domain.portable.PortableAuth
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -156,6 +159,13 @@ class EnterpriseOperationHttpClient(
     private val signer: EnterpriseDeviceSigner,
     private val limits: SyncLimits = SyncLimits.DEFAULT,
 ) : EnterpriseOperationTransport {
+    // One in-memory opportunity, destroyed before every use, including failed requests.
+    // The server's SIGN lifetime is five minutes. Allow for transport and signing delays.
+    private class NextProof(val binding: EnterpriseAccessBinding, val path: String, val enrollmentId: String,
+        val key: String, val nonce: String, val issued: Long = System.nanoTime()) {
+        override fun toString(): String = "NextProof(redacted)"
+    }
+    private val nextProof = AtomicReference<NextProof?>()
     private val http = http.newBuilder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).cookieJar(CookieJar.NO_COOKIES).cache(null)
         .authenticator(Authenticator.NONE).proxyAuthenticator(Authenticator.NONE)
@@ -176,7 +186,15 @@ class EnterpriseOperationHttpClient(
             val path = "/v1/orgs/${partition.organizationId}/sync/operations"
             val binding = EnterpriseAccessBinding(session.accountId, source.apiOrigin, session.familyId, attempt.account.epoch)
             if (source.proof(attempt) != session) throw EnterpriseLocalDenied()
-            val headers = signer.headers(binding, path, raw.copyOf()).toMap()
+            val gps = expected.isNotEmpty() && expected.all { it.type == TrackingBatchOperations.TYPE && it.supportsSchema }
+            val headers = if (!gps) signer.headers(binding, path, raw.copyOf()).toMap() else {
+                val proof = nextProof.getAndSet(null)
+                signer.trackingHeaders(binding, path, raw.copyOf()) { key ->
+                    proof?.takeIf { it.binding == binding && it.path == path && it.key == key &&
+                        it.enrollmentId == attempt.enrollment.enrollmentId &&
+                        System.nanoTime() - it.issued in 0..TimeUnit.MINUTES.toNanos(3) }?.nonce
+                }.toMap()
+            }
             require(headers.keys == PROOF_HEADERS && headers.values.all { value ->
                 value.length in 1..2048 && value.all { it.code in 33..126 }
             })
@@ -201,6 +219,13 @@ class EnterpriseOperationHttpClient(
                 require(!input.request(limits.maxBatchBytes.toLong() + 1))
                 val decoded = SyncBatchResponse.parse(input.readByteArray(), expected, limits)
                 if (source.proof(attempt) != session) throw EnterpriseLocalDenied()
+                if (gps && decoded.acknowledgements.all { it.result == SyncResult.ACCEPTED }) {
+                    response.headers.values("Abastevo-Next-GPS-Nonce").singleOrNull()?.takeIf {
+                        it.length == 69 && GPS_NONCE.matches(it)
+                    }?.let { nonce ->
+                        nextProof.set(NextProof(binding, path, attempt.enrollment.enrollmentId, headers.getValue("Signature-Keyid"), nonce))
+                    }
+                }
                 EnterpriseOperationDelivery(decoded.acknowledgements, retryAfter)
             }
         } catch (cancelled: CancellationException) { throw cancelled }
@@ -211,6 +236,7 @@ class EnterpriseOperationHttpClient(
 
     override fun toString(): String = "EnterpriseOperationHttpClient(redacted)"
     companion object {
+        private val GPS_NONCE = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}[.][0-9a-f]{32}")
         private val JSON = "application/json".toMediaType()
         private val PROOF_HEADERS = setOf("Signature", "Signature-Created", "Signature-Expires", "Signature-Keyid", "Signature-Nonce")
     }

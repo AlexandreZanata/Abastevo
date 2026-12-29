@@ -12,17 +12,15 @@ import java.time.Instant
  * value here prints redacted.
  */
 
-/** The approved policy `sampling-v1` (gps-navigation §10.2 defaults; B-BR-EMP-501). */
+/** The approved policy `sampling-v2` (gps-navigation §10.2 defaults; B-BR-EMP-501). */
 object TrackingSamplingPolicy {
-    const val VERSION = "sampling-v1"
+    const val VERSION = "sampling-v2"
     /** The platform request interval (EDR-323); the sampler decides what is recorded. */
-    const val REQUEST_MILLIS = 5_000L
+    const val REQUEST_MILLIS = 3_000L
     const val MOVING_CM_PER_SECOND = 150
-    const val ROUTINE_MILLIS = 10_000L
+    const val ROUTINE_MILLIS = REQUEST_MILLIS
     const val ECONOMY_MILLIS = 30_000L
-    const val SLOW_METRES = 50.0
-    const val TURN_DEGREES = 30
-    const val TURN_MIN_MILLIS = 5_000L
+    const val MIN_DISPLACEMENT_METRES = 1.0
     const val HEARTBEAT_MILLIS = 120_000L
     const val MAX_ACCURACY_METRES = 50
     const val MAX_AGE_MILLIS = 15_000L
@@ -103,7 +101,8 @@ class SessionBuffer(
     fun onBoot(bootId: String): SessionBuffer {
         if (bootId == this.bootId) return this
         require(fixes.isEmpty()) { "Seal the previous boot's fixes first" }
-        return copy(bootId = bootId)
+        // elapsedRealtime starts over at boot. Keep the wall-clock filter and retained history.
+        return copy(bootId = bootId, lastRecorded = null)
     }
     val checkpointAt: Instant? get() = listOfNotNull(lastRecorded?.at, lastAcceptedAt).maxOrNull()
 
@@ -131,7 +130,6 @@ object TrackingSampler {
         val h = Math.sin(dp / 2).let { it * it } + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2).let { it * it }
         return 2 * TrackingSamplingPolicy.EARTH_RADIUS_METRES * Math.asin(Math.min(1.0, Math.sqrt(h)))
     }
-    private fun turn(a: Int?, b: Int?): Int? = if (a == null || b == null) null else Math.abs(a - b).let { if (it > 180) 360 - it else it }
 
     /**
      * Filters, samples and records one observation made [nowElapsed] / [nowWall] on the device, inside a recording period
@@ -174,19 +172,30 @@ object TrackingSampler {
         return accepted.copy(pending = buffer.pending + fix, lastRecorded = fix, recorded = buffer.recorded + 1) to TrackingObservationOutcome.RECORDED
     }
 
-    /** sampling-v1: first fix; moving every 10 s (30 s in economy) or on a 30° turn after 5 s; slow on 50 m; heartbeat 120 s; coarse at heartbeat only. */
+    /**
+     * Yard maneuvers can be slower than 1.5 m/s. A positive low speed needs a metre of
+     * displacement. With zero or absent speed, both accuracy radii must be exceeded.
+     * Never derive a speed to put on the wire. Compare only the last recorded fix.
+     */
+    fun moving(last: BufferedFix?, fix: BufferedFix): Boolean {
+        if (last == null || last.coarse || fix.coarse) return false
+        val speed = fix.speedCmPerSecond ?: 0
+        if (speed >= TrackingSamplingPolicy.MOVING_CM_PER_SECOND) return true
+        val distance = metres(last.latE7, last.lonE7, fix.latE7, fix.lonE7)
+        if (distance < TrackingSamplingPolicy.MIN_DISPLACEMENT_METRES) return false
+        return speed > 0 || distance > maxOf(last.accuracyMetres, fix.accuracyMetres)
+    }
+
+    /** sampling-v2: first fix, then moving every 3 s (30 s in economy), stationary/coarse heartbeat every 120 s. */
     fun record(last: BufferedFix?, fix: BufferedFix, precision: LocationPermission, economy: Boolean): Boolean {
-        if (last == null) return true
-        val since = fix.at.toEpochMilli() - last.at.toEpochMilli()
+        // A new driver-authorized period may restore precision after an approximate run.
+        // Its first fix must not compare coordinates or cadence with an old coarse sample.
+        if (last == null || last.coarse && precision == LocationPermission.PRECISE) return true
+        val since = fix.elapsedMillis - last.elapsedMillis
         if (since >= TrackingSamplingPolicy.HEARTBEAT_MILLIS) return true
         if (precision == LocationPermission.APPROXIMATE) return false
-        val moving = (fix.speedCmPerSecond ?: 0) >= TrackingSamplingPolicy.MOVING_CM_PER_SECOND
-        if (moving) {
-            if (since >= if (economy) TrackingSamplingPolicy.ECONOMY_MILLIS else TrackingSamplingPolicy.ROUTINE_MILLIS) return true
-            val turned = turn(last.bearingDegrees, fix.bearingDegrees)
-            return !economy && turned != null && turned >= TrackingSamplingPolicy.TURN_DEGREES && since >= TrackingSamplingPolicy.TURN_MIN_MILLIS
-        }
-        return metres(last.latE7, last.lonE7, fix.latE7, fix.lonE7) >= TrackingSamplingPolicy.SLOW_METRES
+        val interval = if (economy) TrackingSamplingPolicy.ECONOMY_MILLIS else TrackingSamplingPolicy.ROUTINE_MILLIS
+        return since >= interval && moving(last, fix)
     }
 
     /**
@@ -305,18 +314,15 @@ class TrackingBufferBook private constructor(val membershipId: String, val enrol
 
 /** Sealing pending fixes into batch envelopes (B-BR-EMP-504): ≤ 200 fixes and ≤ 8 KiB, never across a gap or a boot. */
 object TrackingBatching {
-    // The ordinary signed intake meters operations per organization, account and device. Keep moving fixes together.
-    private const val LIVE_MILLIS = 30_000L
-
     /** Only for a report already recorded durably. Never promote an old inbox item, a heartbeat or an economy fix. */
     fun liveDue(observation: TrackingObservation, precision: LocationPermission?, economy: Boolean, nowElapsed: Long,
-        lastSentElapsed: Long?): Boolean {
+        lastSentElapsed: Long?, motionConfirmed: Boolean = false): Boolean {
         if (precision != LocationPermission.PRECISE || economy ||
             nowElapsed - observation.elapsedMillis !in 0..TrackingSamplingPolicy.MAX_AGE_MILLIS) return false
         if (lastSentElapsed == null) return true
-        val speed = observation.speedMetresPerSecond ?: return false
-        return speed.isFinite() && speed * 100 >= TrackingSamplingPolicy.MOVING_CM_PER_SECOND &&
-            nowElapsed - lastSentElapsed >= LIVE_MILLIS
+        val speed = observation.speedMetresPerSecond
+        val moving = motionConfirmed || speed != null && speed.isFinite() && speed * 100 >= TrackingSamplingPolicy.MOVING_CM_PER_SECOND
+        return moving && observation.elapsedMillis - lastSentElapsed >= TrackingSamplingPolicy.ROUTINE_MILLIS
     }
 
     /** The oldest pending fixes that one batch may carry: a continuous run that does not cross a closed gap's start. */
