@@ -157,6 +157,67 @@ func TestFiscalOpeningCash(t *testing.T) {
 	wantFields(t, balance(month).(fiscalBody), fiscalBody{"closing_centavos": "1"})
 }
 
+// B-BR-FIS-143. Undoing a mistake moves no money into or out of the opening.
+func TestFiscalOpeningCashUndo(t *testing.T) {
+	x := expenseSplitFixture(t)
+	month, day := x.fiscalMonth(t)
+	start, err := time.Parse("2006-01", month)
+	if err != nil {
+		t.Fatal(err)
+	}
+	on := func(n int) string { return start.AddDate(0, -1, n-1).Format("2006-01-02") }
+	bill := x.fiscalEntry(t, fiscalBody{"kind": "EXPENSE", "amount_centavos": 5000, "occurred_on": on(1)})
+	work := x.fiscalEntry(t, fiscalBody{"kind": "SERVICE", "amount_centavos": 5000, "occurred_on": on(1)})
+	revision := map[string]int{bill: 1, work: 1}
+	send := func(entry string, fields fiscalBody) string {
+		t.Helper()
+		c := fiscalCommand(t, fields)
+		c["entry_id"], c["revision"] = entry, revision[entry]
+		x.call(t, x.finance, fiscalCashRecord, c, 200, "", "")
+		revision[entry]++
+		return c["operation_id"].(string)
+	}
+	settle := func(entry, ref, day string) string {
+		t.Helper()
+		fields := fiscalBody{"kind": "SETTLE", "amount_centavos": 500, "method": "PIX", "reference": ref}
+		if day != "" {
+			fields["occurred_on"] = day
+		}
+		return send(entry, fields)
+	}
+	reverse := func(entry, payment string) {
+		t.Helper()
+		send(entry, fiscalBody{"kind": "REVERSE", "original_id": payment})
+	}
+	balance := func(month, want string) {
+		t.Helper()
+		v := x.valid(t, "EnterpriseFiscalCashOverview", x.call(t, x.finance, fiscalCashRead, fiscalBody{"month": month}, 200, "", ""))
+		wantFields(t, v["balance"].(fiscalBody), fiscalBody{"closing_centavos": want})
+	}
+	paid, received := settle(bill, "SYNTHETIC-1433", on(5)), settle(work, "SYNTHETIC-1434", on(5))
+	x.call(t, x.finance, fiscalPost, fiscalCommand(t, fiscalBody{"kind": "OPENING_CASH", "amount_centavos": 100000, "occurred_on": on(10)}), 200, "", "")
+	balance(month, "100000")
+	reverse(bill, paid)
+	balance(month, "100000")
+	reverse(work, received)
+	balance(month, "100000")
+	settle(bill, "SYNTHETIC-1433", on(5)) // The same payment again, on its true day.
+	balance(month, "100000")
+	reverse(bill, settle(bill, "SYNTHETIC-1435", on(6))) // Recorded after the opening, dated before it.
+	balance(month, "100000")
+
+	// A later payment and its undo both count, each in its own month.
+	later := settle(bill, "SYNTHETIC-1436", on(12))
+	balance(month, "99500")
+	reverse(bill, later)
+	balance(on(1)[:7], "99500")
+	balance(month, "100000")
+	settle(bill, "SYNTHETIC-1437", "") // Without a day it is a flow of today.
+	balance(month, "99500")
+	settle(work, "SYNTHETIC-1438", day)
+	balance(month, "100000")
+}
+
 func (x splitFixture) fiscalResult(t *testing.T, month string) fiscalBody {
 	t.Helper()
 	return x.valid(t, "EnterpriseFiscalReport", x.call(t, x.finance, "/fiscal/report/read", fiscalBody{"month": month}, 200, "", ""))

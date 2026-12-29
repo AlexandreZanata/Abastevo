@@ -80,12 +80,14 @@ SELECT EXISTS(SELECT 1 FROM org_fiscal_entries e WHERE e.org_id=sqlc.arg(org_id)
  AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id)) AS opened;
 
 -- name: FiscalCashBalance :one
--- Earlier flows are already inside the opening amount. No row without an
--- active opening on or before the last day of the month.
+-- Earlier flows are already inside the opening amount, and so is a payment
+-- undone later: a REVERSE follows the payment it names (B-BR-FIS-143). No row
+-- without an active opening on or before the last day of the month.
 SELECT o.operation_id::text AS entry_id,o.opening,to_char(o.reporting_day,'YYYY-MM-DD')::text AS opening_day,
  (o.opening+COALESCE((SELECT sum(CASE WHEN c.direction='IN' THEN c.amount_centavos ELSE -c.amount_centavos END) FROM org_fiscal_cash c
+  LEFT JOIN org_fiscal_cash p ON p.org_id=c.org_id AND p.operation_id=c.original_id AND c.kind='REVERSE'
   WHERE c.org_id=o.org_id AND c.kind<>'MATCH' AND c.recorded_at<=sqlc.arg(as_of)::timestamptz
-  AND (c.reporting_day,c.recorded_at)>(o.reporting_day,o.recorded_at)
+  AND (COALESCE(p.reporting_day,c.reporting_day),COALESCE(p.recorded_at,c.recorded_at))>(o.reporting_day,o.recorded_at)
   AND c.reporting_day<(sqlc.arg(month_start)::date+INTERVAL '1 month')::date),0))::text AS closing
 FROM org_fiscal_entries o WHERE o.org_id=sqlc.arg(org_id)::text::uuid AND o.kind='OPENING_CASH' AND o.recorded_at<=sqlc.arg(as_of)::timestamptz
  AND o.reporting_day<(sqlc.arg(month_start)::date+INTERVAL '1 month')::date

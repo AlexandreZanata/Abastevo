@@ -71317,8 +71317,8 @@ components:
       - properties: {more: {type: boolean, enum: [true]}, next_cursor: {type: string, minLength: 1}}
     EnterpriseFiscalCashBalance:
       description: >-
-        Present from the month of an active OPENING_CASH. Closing adds every flow after the opening up to the last day
-        of the month. It is not a bank balance.
+        Present from the month of an active OPENING_CASH. Closing adds every later flow up to the end of the month.
+        A REVERSE counts only when its payment does.
       type: object
       additionalProperties: false
       required: [entry_id, opening_day, opening_centavos, closing_centavos]

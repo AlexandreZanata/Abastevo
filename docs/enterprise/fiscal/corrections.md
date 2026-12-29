@@ -138,6 +138,13 @@ of the month do not include it. `cash/read` returns `balance` from its month onw
 the opening amount plus every later flow up to the end of the month asked. This is
 arithmetic over recorded payments, not a bank balance.
 
+A flow is later when its day, and then its record instant, come after those of the opening.
+A `REVERSE` moves no money. It says that a payment was a mistake, so it follows the payment
+it undoes. Undoing a payment already inside the opening, or dated before it, does not
+change the balance, whatever the day of the undo. Undoing a later payment takes its effect
+out from the day of the undo. Record the replacement with the day the money really moved.
+Without a day it counts as a flow of today.
+
 Only direct finance authority (`fin.payment.record`) records, undoes or sees the
 opening cash. The overview of the ledger never shows it. Signed API clients can record
 the other three openings with `ledger.write`, but not this one.
