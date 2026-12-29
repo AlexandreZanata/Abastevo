@@ -77,6 +77,13 @@ SHA = re.compile(r"`([0-9a-f]{64})`")
 
 def publisher(url):
     part = urlsplit(url)
+    if part.netloc == "portal.stf.jus.br" and part.path == "/processos/detalhe.asp":
+        if url not in {
+            "https://portal.stf.jus.br/processos/detalhe.asp?incidente=7761308",
+            "https://portal.stf.jus.br/processos/detalhe.asp?incidente=7773512",
+        }:
+            raise ValueError("unreviewed court docket")
+        return part.netloc
     if (
         not url.isascii()
         or not url.isprintable()

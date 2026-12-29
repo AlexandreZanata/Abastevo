@@ -180,3 +180,34 @@ navigation aid only. No entry grants network, signing, transmission or
 production authority. A missing digest means that the index offers no
 pinned file for comparison. The catalog is not an allowlist for an agent
 or an automatic synchronizer.
+
+## Transition checklist for agents
+
+**B-BR-FIS-025 / BUC-FIS-TRANSITION.** An agent preparing a transition
+review needs the original language, dates, conditions and references in
+the [2027–2030 calendar](regulatory-calendar.md). Generate a second local
+JSON artifact alongside the source index.
+
+```sh
+python3 -B scripts/fiscal_contract/transition.py > /tmp/abastevo-fiscal-transition.json
+```
+
+Use the same revision for both exports. Preserve the calendar SHA-256,
+review date and line numbers. Index the change table, fuel boundaries,
+cancellation and substitution table, and selected exceptions. Keep
+the court warning with every export. Keep collection guidance, filing
+schedules, pending technical deployments and enacted rules separate,
+even on the same day. Retain original windows, never invent a start date
+for an annual review or infer deployment from a normative date.
+
+Use dates to locate boundary tests only. Read the complete calendar,
+including its controls for rates, regimes, liability, scope and privacy.
+Review every applicable source against the jurisdiction, taxpayer and
+competence, including later instruments and court proceedings. Resolve any
+conflict with a fiscal reviewer. The export is deliberately incomplete as
+a rule engine. No output may authorize network activity, an effective rate,
+a filing, a calculation, document transmission or automatic cancellation.
+The [generator](../../../scripts/fiscal_contract/transition.py) binds
+26 cases to the exact reviewed calendar. Review changes to its text,
+publications and boundaries before updating the SHA-256 pin and tests.
+Do not regenerate the pin automatically.

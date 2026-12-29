@@ -33,12 +33,17 @@ opinion or endpoint is authorized for production by this review.
 
 **Critical exception for 2027.** The constitutional starting point is January.
 The [PGFN statement of 23 December](https://www.gov.br/fazenda/pt-br/canais_atendimento/imprensa/notas-a-imprensa/2026/dezembro/pgfn-reafirma-seguranca-juridica-e-pleno-cumprimento-da-decisao-do-stf-sobre-o-cronograma-da-reforma-tributaria-do-consumo) reports the 21 December order in
-ADIs 8053 and 8071, immediately effective with plenary review interrupted.
+[ADI 8053](https://portal.stf.jus.br/processos/detalhe.asp?incidente=7761308)
+and [ADI 8071](https://portal.stf.jus.br/processos/detalhe.asp?incidente=7773512),
+immediately effective with plenary review interrupted.
 Read the [operative order, p. 16](https://portal.stf.jus.br/processos/downloadPeca.asp?ext=.pdf&id=15393317066#page=16)
 before mapping any agreement clause to code. It excludes clause 7.2 and
 is subject to plenary review. Do not encode a final disposition from this order.
 The [24 December RFB/CGIBS instructions](https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/dezembro/comunicado-conjunto-receita-federal-do-brasil-2013-rfb-e-comite-gestor-do-ibs-2013-cgibs) apply it to reporting and
-collection and anticipate further adjustments. Recheck both dockets and
+collection and anticipate further adjustments. See also the
+[Ministry joint notice](https://www.gov.br/fazenda/pt-br/canais_atendimento/imprensa/notas-conjuntas/comite-gestor-do-IBS-e-receita-federal-emitem-comunicado-conjunto-sobre-adiamento-da-reforma-tributaria).
+Distinguish the earlier injunction decisions from review of the later
+agreement. Recheck both dockets and
 implementing acts before every activation. Retain both statutory and exceptional
 timelines with their authority and supersession. A future reversal needs a
 review of affected periods, never a silent rewrite of issued XML.
@@ -49,8 +54,11 @@ review of affected periods, never a silent rewrite of issued XML.
 | 1 Jan–28 Feb 2027 | **Guidance.** Retain PIS/Pasep, Cofins, IPI and IOF on insurance under prior rules and filings. ICMS and ISS continue. Display CBS/IBS on the scheduled documents in test mode at applicable 2027 values, with no collection of these new taxes. No IS display until March. | This applies to real documents, independently of technical homologation. Keep payable amounts separate from display. Test tax fields, total rules and journal export independently. Verify PNCT conditions before relying on any relief. |
 | 1 Jan 2027 | **Schedule.** NF-e for monophase fuel supplies and imports, residual NFS-e services under art. 1 III h, NFGas, NFAg, Duimp and specified transactional DeRE events enter scope. | Reject unsupported special models. Preserve the existing 65 obligations. Do not transplant the date for 55 to every sale. |
 | 15 Feb 2027 | **Schedule.** First monthly delivery for the specified January DeRE events D-1121 and D-2102. | Only for covered declarants. Keep separate from ordinary invoice issuance. |
+| 28 Feb 2027 | **Guidance.** Check Technical CNPJ registration for affected persons before the March transition. The December RFB/CGIBS notice also addresses import declarations and export trading companies seeking suspension. | Determine which registration and qualification conditions actually apply. Do not impose a universal registration deadline on all companies. |
 | 1 Mar 2027 | **Guidance.** Begin CBS, IBS and applicable IS incidence and collection. Apply the PIS/Cofins transition and general IPI zeroing with the Manaus Free Trade Zone exception under ADCT art. 126. Keep residual credits, returns, prior-period filings and outstanding obligations. | Classify IS under LC 214 arts. 409 onward and Annex XVII at the liable stage. Do not apply IS to all retail fuel. Verify the enacted rate and IPI exception by product. |
+| 1 Mar 2027 | **Guidance.** RFB/CGIBS section D describes potential use of PIS/Cofins credits determined for January and February against CBS from March, subject to further instructions. | Preserve separate balances and evidence by period. Check the effective implementing instruction, eligibility and prior use. No automatic offset or duplicate credit. |
 | 1 Mar 2027 | **Schedule.** Remaining covered Simples taxpayers outside regular IBS/CBS, specified rentals, intangible assets, condominium receipts, services under LC 116 items 1.03, 1.05, 1.09 and 16.01, covered platforms, NF-e ABI and specified passenger documents. | Use the precise item and exclusions in the amended act. The RFB schedule marks the platform layout unpublished at review. Block that path until confirmed. |
+| 16 Apr 2027 | **Guidance.** RFB/CGIBS section C anticipates access to the simplified adjustment module for the first assisted assessment, covering March 2027. | Recheck actual availability and the applicable contract. Do not treat the training environment as a filing channel or the access date as a payment deadline. |
 | During 2027 | **Pending deployment.** The [SVRS technical notices](https://dfe-portal.svrs.rs.gov.br/Nfe/Documentos) describe staged RTC changes including 22 Mar and 26 Apr. The [Paraná implementation history](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/HistoricoDeImpla.html) pairs test and production dates for the listed revisions. | Reconfirm by rule ID, version, environment, UF and model after the judicial change. A [deferred rejection](https://cgibs.gov.br/receita-federal-e-comite-gestor-do-ibs-esclarecem-adiamento-das-regras-de-validacao-dos-documentos-fiscais-eletronicos) does not waive reporting. Retest NT 2026.005, .006, .007, .008, .011, .012 and superseding releases. |
 | 1 Jan 2028 | **Law.** The nine cancellation deadlines listed in Joint Act 12 art. 208 take effect, including the three below. The two-part IBS and general CBS adjustment continue. | Cut over the event window separately. Obtain the 2028 rate instrument. Do not copy the 2027 percentage. Reassess support and payment schedules. |
 | 1 Jan 2029 | **Law.** ICMS and ISS enter the 9/10 step. New IBS rates replace the initial 0.05% + 0.05% rule. The temporary CBS reduction ends. Fuel IBS moves to the specific unit regime where applicable. | Load destination rates, benefits, special regimes and annual fuel instruments. Reassess consumer refund identification under LC 214 art. 123. |

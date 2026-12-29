@@ -6,6 +6,14 @@ import sources
 
 
 class SourceIndexTests(unittest.TestCase):
+    def test_specific_constitutional_dockets(self):
+        prefix = "https://portal.stf.jus.br/processos/detalhe.asp?incidente="
+        for suffix in ("7761308", "7773512"):
+            self.assertEqual(sources.publisher(prefix + suffix), "portal.stf.jus.br")
+        for suffix in ("1", "7761308&incidente=1", "7761308#fragment", "7773512%20"):
+            with self.assertRaises(ValueError):
+                sources.publisher(prefix + suffix)
+
     def test_canonical_references(self):
         result = sources.index()
         self.assertEqual(result, sources.index())
@@ -14,7 +22,7 @@ class SourceIndexTests(unittest.TestCase):
         rows = result["sources"]
         urls = [r["url"] for r in rows]
         self.assertEqual(urls, sorted(set(urls)))
-        self.assertGreaterEqual(len(rows), 121)
+        self.assertGreaterEqual(len(rows), 124)
         self.assertIn(
             "https://www.gov.br/nfse/pt-br/mei-e-demais-empresas/codigos-de-tributacao-nacional-nbs",
             urls,
