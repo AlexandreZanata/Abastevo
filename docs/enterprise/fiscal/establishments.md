@@ -39,9 +39,9 @@ append-only row per company says which declared establishment that key means.
 **B-BR-FIS-202 / BUC-FIS-202 — Omitted establishment.** A client or panel that
 does not send `establishment_id` works as before while the company has one
 establishment or none. With two or more, refuse with `ESTABLISHMENT_REQUIRED`.
-Count every declared establishment and every withdrawn one that has postings. A
-command that names an earlier record takes the establishment of that record, so it
-still works without the field. If it sends the field, both must agree.
+Count every declared establishment and every withdrawn one that has postings or is
+the default. A command that names an earlier record takes the establishment of that
+record, so it still works without the field. If it sends the field, both must agree.
 
 **B-BR-FIS-203 / BUC-FIS-203 — Separate balances.** Stock is one pool per company,
 establishment and SKU, with its own quantity, average cost and revision. The
