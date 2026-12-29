@@ -26,7 +26,7 @@ import (
 func TestFiscalMachineRouteInventory(t *testing.T) {
 	const base = "/v1/fiscal/organizations/{org_id}/"
 	expected := map[string]string{
-		"overview/read": "ledger.read", "report/read": "ledger.read",
+		"overview/read": "ledger.read", "report/read": "ledger.read", "stock/history": "ledger.read",
 		"entries/post": "ledger.write", "drafts/create": "ledger.write",
 		"cash/read": "cash.read", "cash/history": "cash.read", "cash/record": "cash.write",
 		"cash/terms": "schedule.read", "cash/schedule": "schedule.write", "cash/agenda": "schedule.read",
@@ -58,8 +58,8 @@ func TestFiscalMachineRouteInventory(t *testing.T) {
 			count++
 		}
 	}
-	if count != 19 {
-		t.Fatalf("expected nineteen private Fiscal operations, got %d", count)
+	if count != 20 {
+		t.Fatalf("expected twenty private Fiscal operations, got %d", count)
 	}
 }
 
@@ -71,6 +71,7 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 	}{
 		{"overview/read", "EnterpriseFiscalOverviewRequest", "EnterpriseFiscalOverview", false},
 		{"report/read", "EnterpriseFiscalReportRequest", "EnterpriseFiscalReport", false},
+		{"stock/history", "EnterpriseFiscalStockHistoryRequest", "EnterpriseFiscalStockHistory", false},
 		{"cash/read", "EnterpriseFiscalCashOverviewRequest", "EnterpriseFiscalCashOverview", false},
 		{"cash/history", "EnterpriseFiscalCashHistoryRequest", "EnterpriseFiscalCashHistory", false},
 		{"cash/record", "EnterpriseFiscalCashRecord", "EnterpriseFiscalReceipt", true},

@@ -101,6 +101,7 @@ The count of open drafts is a current view of records opened in the month.
 | What can a beta operator do? | [Private panel](panel.md), [public product page](../../../landing/static/fiscal/index.html), [operating rules](ledger.md) |
 | How does a client authenticate? | [Company gateway](../../../backend/internal/modules/fiscalissuance/adapters/http/routes.go), [versioned API](../../../contracts/openapi/v1.yaml), [role matrix](../permissions.md) |
 | Where is authority checked at commit? | [Fiscal authority](../../../backend/internal/modules/organization/adapters/fiscal_authority.go), [transaction adapter](../../../backend/internal/modules/fiscalissuance/adapters/workspace.go), [period gate](../../../backend/internal/modules/review/adapters/periods.go) |
+| How did a SKU reach its current value? | [Stock card](stock-card.md), [movement checks](../../../backend/internal/modules/fiscalissuance/domain/ledger/card.go), [indexed page](../../../backend/db/queries/fiscal/stock.sql) |
 | What has the company collected or paid? | [Cash rules](cash.md), [payment decisions](../../../backend/internal/modules/fiscalissuance/domain/cash/cash.go), [account and event queries](../../../backend/db/queries/fiscal/cash.sql) |
 | What is due across all posting months? | [Terms and agenda](schedules.md), [allocation rules](../../../backend/internal/modules/fiscalissuance/domain/schedule/schedule.go), [time-bounded queries](../../../backend/db/queries/fiscal/schedules.sql) |
 | How do payments affect access? | [Sandbox operations](stripe-operations.md), [event intake](../../../backend/internal/modules/fiscalissuance/adapters/stripehook/doc.go), [settlement reducer](../../../backend/internal/modules/fiscalissuance/domain/settlement/doc.go), [estimates](economics.md) |
@@ -113,10 +114,10 @@ Use the [isolated company setup](../../operations/enterprise-activation.md)
 and a synthetic active company. The beta uses the private Empresas API.
 It does not accept Commercial Data keys or disclose organization data through
 the developer site. For a server integration, follow the [signed API](clients.md)
-and [CLI setup](client-cli.md). That interface has ten operational routes
+and [CLI setup](client-cli.md). That interface has eleven operational routes
 on a separate prefix. It never receives the owner's cookie, a company
 session token or access to checkout. It requires the isolated Fiscal
-billing service. The web gateway has nineteen routes including the three
+billing service. The web gateway has twenty routes including the three
 [owner controls](clients.md#private-owner-interface).
 
 Use `POST /v1/orgs/{org_id}/fiscal/` followed by the operation below. Use
@@ -135,7 +136,10 @@ an ambiguous retry. An unknown write result does not justify a second sale.
 3. Read the overview again. Expect 1,000 thousandths of FILTER, valued at
    1,000 centavos, 1,500 in revenue, 1,000 in costs and 200 in expenses.
    For the local posting month `report/read` returns a result of `"300"`
-   centavos. A period closure prevents additional ledger entries.
+   centavos. Read [`stock/history`](stock-card.md) with
+   `{"sku":"FILTER","revision":2}`. Expect a sale and a purchase in that
+   order, with zero opening and the same closing balance as the overview.
+   A period closure prevents additional ledger entries.
 4. Review the sale with `drafts/create`. Only SERVICE accepts NFSE. Only
    SALE accepts 55 or 65. Never present this record as an XML, authorization,
    receipt or printable fiscal representation. A full return compensates
@@ -229,8 +233,9 @@ back to the customer into the UNDATED filter. See the
   [527](../../../backend/db/migrations/000527_fiscal_clients.sql),
   [528](../../../backend/db/migrations/000528_fiscal_schedules.sql),
   [529](../../../backend/db/migrations/000529_fiscal_replay_index.sql),
-  [530](../../../backend/db/migrations/000530_fiscal_link_reservations.sql) and
-  [531](../../../backend/db/migrations/000531_fiscal_products.sql)
+  [530](../../../backend/db/migrations/000530_fiscal_link_reservations.sql),
+  [531](../../../backend/db/migrations/000531_fiscal_products.sql) and
+  [532](../../../backend/db/migrations/000532_fiscal_stock_history.sql)
   require regenerated least-privilege grants. The new operating rows and
   checkouts use forced RLS. The provider inbox stores restricted test event
   facts and digests, separate from company rows. Digests remain sensitive.
@@ -284,6 +289,8 @@ back to the customer into the UNDATED filter. See the
    partial payment allocation, changes, stale revisions, clearing and
    returns. The [NFS-e test](../../../business-web/tests/fiscal_review.py)
    verifies a gross amount after partial settlement and a concurrent return.
+   The [stock card test](../../../business-web/tests/fiscal_stock.py)
+   checks return valuation and stable pagination across a concurrent purchase.
    No bank credentials or payment instructions are used.
 4. The [national](nfse-integration.md) and [state](nfe-validation.md) schema
    exercises require separate public files. Run the external checks with
@@ -327,7 +334,7 @@ key or a duplicated key is always malformed, even if values agree.
 
 Generate a narrow OpenAPI 3.1 JSON document for offline tooling with Python
 and the existing PyYAML tooling. The [generator](../../../scripts/fiscal_contract/export.py)
-accepts the nineteen documented same-origin operations only. It follows local
+accepts the twenty documented same-origin operations only. It follows local
 references from the canonical contract. It refuses missing guards, changes to
 proof or permission requirements, unreviewed paths and external references.
 The output contains no active server, login key, issuer, client token or
@@ -335,7 +342,7 @@ Stripe endpoint. Inspect it offline in a trusted tool. Do not publish the
 private API as a service for third-party keys.
 
 The [second generator](../../../scripts/fiscal_contract/machine.py) exports
-the ten server integration operations separately. Its authentication
+the eleven server integration operations separately. Its authentication
 scheme, refusal format, usage headers and cursor scope are specific to this
 transport. The external overview excludes all billing fields. Run both
 projections after changing the canonical contract or operating vocabulary.

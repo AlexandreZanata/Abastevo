@@ -129,6 +129,13 @@ func BenchmarkFiscalReads(b *testing.B) {
 	run("ANALYZE org_fiscal_schedules, org_fiscal_entries, org_fiscal_cash")
 	run("SET ROLE " + quoted)
 	benchmarkFiscalAgenda(b, q, run, org, member)
+	b.Run("stock-card", func(b *testing.B) {
+		run("RESET ROLE")
+		seedStockCard(run, org, member)
+		run("ANALYZE org_fiscal_entries")
+		run("SET ROLE " + quoted)
+		benchmarkStockCard(b, q, org)
+	})
 }
 
 // Of the original 20k partially paid purchases, schedule 12k and then clear
@@ -259,5 +266,52 @@ func benchmarkFiscalAgenda(b *testing.B, q *fiscal.Queries, run func(string, ...
 		})
 		params.AsOf = fresh.AsOf
 		check(b, tc, params, next+1, due, "")
+	}
+}
+
+// B-BR-FIS-033. Use a single long SKU after the other benchmark cases.
+// The last reversal restores the opening balance of the very first buy.
+func seedStockCard(run func(string, ...any), org, member string) {
+	run(`INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+ SELECT $1,op,$2,'fiscal.entry.posted','fiscal.entry',op,repeat('e',64)
+ FROM (SELECT ('00000000-0000-4000-8010-'||lpad(i::text,12,'0'))::uuid op
+       FROM generate_series(1,20000) i) a`, org, member)
+	run(`INSERT INTO org_fiscal_entries(org_id,operation_id,actor_membership_id,sku,unit,sequence_no,kind,original_id,
+ quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at,reporting_day,reporting_zone)
+ SELECT $1,('00000000-0000-4000-8010-'||lpad(i::text,12,'0'))::uuid,$2,'DEEP','UN',i,
+ CASE WHEN i<=10000 THEN 'PURCHASE' ELSE 'REVERSAL' END,
+ CASE WHEN i>10000 THEN ('00000000-0000-4000-8010-'||lpad((20001-i)::text,12,'0'))::uuid END,
+ 1000*prior,500*prior,1000*remaining,500*remaining,0,0,0,0,
+ '2026-04-01T00:00:00Z'::timestamptz+i*interval '1 second','2026-04-01','UTC'
+ FROM (SELECT i,least(i-1,20001-i) prior,least(i,20000-i) remaining FROM generate_series(1,20000) i) a`, org, member)
+}
+
+func benchmarkStockCard(b *testing.B, q *fiscal.Queries, org string) {
+	for _, tc := range []struct {
+		name   string
+		newest int64
+	}{{"latest-reversals", 20000}, {"middle", 10000}, {"oldest", 50}} {
+		b.Run(tc.name, func(b *testing.B) {
+			params := fiscal.FiscalStockWindowParams{OrgID: org, Sku: "DEEP", Oldest: max(1, tc.newest-50), Newest: tc.newest}
+			for b.Loop() {
+				rows, err := q.FiscalStockWindow(b.Context(), params)
+				if err != nil || int64(len(rows)) != params.Newest-params.Oldest+1 {
+					b.Fatal("stock window", err)
+				}
+				for i, row := range rows {
+					n := tc.newest - int64(i)
+					if row.SequenceNo != n || row.ValueAfter != 500*min(n, 20000-n) || row.QuantityAfter != 1000*min(n, 20000-n) {
+						b.Fatal("unexpected stock balance")
+					}
+					if n > 10000 {
+						if row.Kind != "REVERSAL" || row.SourceKind != "PURCHASE" || row.SourceQuantityAfter != row.QuantityBefore || row.SourceValueBefore != row.ValueAfter {
+							b.Fatal("correction lookup lost its exact source")
+						}
+					} else if row.Kind != "PURCHASE" || row.SourceKind != "" || row.OriginalID != "" {
+						b.Fatal("unexpected original")
+					}
+				}
+			}
+		})
 	}
 }

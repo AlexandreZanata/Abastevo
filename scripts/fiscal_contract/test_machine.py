@@ -11,6 +11,7 @@ PREFIX = "/v1/fiscal/organizations/{org_id}/"
 ROUTES = {
     "overview/read": "ledger.read",
     "report/read": "ledger.read",
+    "stock/history": "ledger.read",
     "entries/post": "ledger.write",
     "drafts/create": "ledger.write",
     "cash/read": "cash.read",
@@ -40,6 +41,7 @@ class FiscalMachineSpec(unittest.TestCase):
         self.assertFalse(any(path.startswith(PREFIX) for path in self.source["paths"]))
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {PREFIX + name for name in ROUTES})
+        self.assertEqual(len(spec["paths"]), 11)
         self.assertNotIn("servers", spec)
         security = spec["components"]["securitySchemes"]
         self.assertEqual(set(security), {"FiscalEd25519"})

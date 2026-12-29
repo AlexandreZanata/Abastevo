@@ -328,6 +328,10 @@ func runFiscalBilling(t *testing.T, cause string) {
 		x.testRenewal(t, advance)
 		return
 	}
+	if cause == "stock" {
+		x.testStockHistory(t)
+		return
+	}
 	if cause == "read_quota" {
 		x.testReadQuota(t)
 		return

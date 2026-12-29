@@ -1,0 +1,87 @@
+package adapters
+
+import (
+	"context"
+
+	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
+	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/ledger"
+	"github.com/jackc/pgx/v5"
+)
+
+// StockHistory reads one immutable window of a single merchandise stream.
+// The signed machine path reuses the caller's authorization and transaction.
+func (s Store) StockHistory(ctx context.Context, p app.Principal, q app.StockQuery) (app.StockHistory, error) {
+	var out app.StockHistory
+	if !q.Valid() {
+		return out, app.ErrInvalid
+	}
+	newest := q.From
+	if newest == 0 {
+		newest = q.Revision
+	}
+	err := s.transaction(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
+		rows, err := db.New(tx).FiscalStockWindow(ctx, db.FiscalStockWindowParams{
+			OrgID: p.Scope.OrgID().String(), Sku: q.SKU, Newest: newest, Oldest: max(1, newest-app.StockPageSize),
+		})
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 || rows[0].SequenceNo != newest {
+			return app.ErrMissing
+		}
+		out, err = stockWindow(q, newest, rows)
+		return err
+	})
+	if err != nil {
+		return app.StockHistory{}, err
+	}
+	return out, nil
+}
+
+func stockWindow(q app.StockQuery, newest int64, rows []db.FiscalStockWindowRow) (app.StockHistory, error) {
+	if newest <= 0 || int64(len(rows)) != min(newest, app.StockPageSize+1) {
+		return app.StockHistory{}, app.ErrUnavailable
+	}
+	head := rows[0]
+	if head.Unit != "KG" && head.Unit != "L" && head.Unit != "UN" && head.Unit != "M" {
+		return app.StockHistory{}, app.ErrUnavailable
+	}
+	n := min(newest, app.StockPageSize)
+	out := app.StockHistory{SKU: q.SKU, Unit: head.Unit, Revision: q.Revision, ClosingQuantity: head.QuantityAfter,
+		ClosingValue: head.ValueAfter, Movements: make([]app.StockMovement, 0, n), More: newest > n, Next: newest - n}
+	for i, r := range rows {
+		p := stockPosting(r)
+		if r.SequenceNo != newest-int64(i) || r.Unit != head.Unit || !r.RecordedAt.Valid || !p.ValidStockMovement(correctionSource(r)) ||
+			(r.OriginalID != "") != (r.SourceKind != "") || r.SequenceNo == 1 && p.Before != (ledger.Balance{}) ||
+			i > 0 && (rows[i-1].QuantityBefore != r.QuantityAfter || rows[i-1].ValueBefore != r.ValueAfter) {
+			return app.StockHistory{}, app.ErrUnavailable
+		}
+		if int64(i) == n {
+			break
+		} // The extra row anchors the next page.
+		out.OpeningQuantity, out.OpeningValue = r.QuantityBefore, r.ValueBefore
+		out.Movements = append(out.Movements, app.StockMovement{
+			Revision: r.SequenceNo, ID: r.OperationID, OriginalID: r.OriginalID, Kind: p.Kind,
+			At: r.RecordedAt.Time.UTC(), Day: r.ReportingDay, QuantityAfter: r.QuantityAfter, ValueAfter: r.ValueAfter,
+			QuantityDelta: p.QuantityDeltaMilli, ValueDelta: p.ValueDeltaCentavos,
+			Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment,
+		})
+	}
+	return out, nil
+}
+
+func stockPosting(r db.FiscalStockWindowRow) ledger.Posting {
+	return ledger.Posting{Kind: ledger.Kind(r.Kind), Before: ledger.Balance{QuantityMilli: r.QuantityBefore, ValueCentavos: r.ValueBefore},
+		After: ledger.Balance{QuantityMilli: r.QuantityAfter, ValueCentavos: r.ValueAfter}, QuantityDeltaMilli: r.QuantityAfter - r.QuantityBefore,
+		ValueDeltaCentavos: r.ValueAfter - r.ValueBefore, RevenueCentavos: r.Revenue, CostCentavos: r.Cost, ExpenseCentavos: r.Expense, AdjustmentCentavos: r.Adjustment}
+}
+
+func correctionSource(r db.FiscalStockWindowRow) *ledger.Posting {
+	if r.SourceKind == "" {
+		return nil
+	}
+	p := stockPosting(db.FiscalStockWindowRow{Kind: r.SourceKind, QuantityBefore: r.SourceQuantityBefore, QuantityAfter: r.SourceQuantityAfter,
+		ValueBefore: r.SourceValueBefore, ValueAfter: r.SourceValueAfter, Revenue: r.SourceRevenue, Cost: r.SourceCost, Expense: r.SourceExpense, Adjustment: r.SourceAdjustment})
+	return &p
+}

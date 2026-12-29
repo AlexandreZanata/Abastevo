@@ -21890,6 +21890,86 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/stock/history:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalStockHistory
+      summary: Audit merchandise stock
+      description: Newest first. Reuse next_cursor with the same SKU and revision.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        required: true
+        description: Item and cutoff.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalStockHistoryRequest'
+            example: {sku: FILTER, revision: 1}
+      responses:
+        '200':
+          description: Thousandths and centavos.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalStockHistory'
+              example:
+                sku: FILTER
+                unit: UN
+                revision: 1
+                opening_quantity_milli: 0
+                opening_value_centavos: 0
+                closing_quantity_milli: 2000
+                closing_value_centavos: 2000
+                movements: &stockHistoryMovements
+                - revision: 1
+                  operation_id: 7b0e2a54-0000-4000-8000-000000005201
+                  original_id: ''
+                  kind: PURCHASE
+                  recorded_at: '2026-12-22T02:30:00Z'
+                  reporting_day: '2026-12-21'
+                  quantity_delta_milli: 2000
+                  value_delta_centavos: 2000
+                  quantity_after_milli: 2000
+                  value_after_centavos: 2000
+                  revenue_centavos: 0
+                  cost_centavos: 0
+                  expense_centavos: 0
+                  adjustment_centavos: 0
+                more: false
+                next_cursor: ''
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fiscal/cash/read:
     post:
       tags:
@@ -70229,6 +70309,78 @@ components:
       anyOf:
       - properties: {quantity_milli: {type: integer, minimum: 1}}
       - properties: {value_centavos: {type: integer, maximum: 0}}
+    EnterpriseFiscalStockHistoryRequest:
+      type: object
+      additionalProperties: false
+      description: Use the overview revision. Omit cursor initially.
+      required: [sku, revision]
+      properties:
+        sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$', example: FILTER}
+        revision: {type: integer, minimum: 1, maximum: 9007199254740991, example: 1}
+        cursor: {type: string, minLength: 1, maxLength: 2048, example: opaque}
+    EnterpriseFiscalStockMovement:
+      type: object
+      additionalProperties: false
+      description: Posting effects and local day.
+      required: [revision, operation_id, original_id, kind, recorded_at, reporting_day, quantity_delta_milli,
+        value_delta_centavos, quantity_after_milli, value_after_centavos, revenue_centavos, cost_centavos,
+        expense_centavos, adjustment_centavos]
+      properties:
+        revision: {type: integer, minimum: 1, maximum: 9007199254740991, example: 1}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        original_id: {type: string, example: ''}
+        kind: {type: string, enum: [PURCHASE, SALE, WITHDRAWAL, COUNT, RETURN, REVERSAL], example: PURCHASE}
+        recorded_at: {type: string, format: date-time, example: '2026-12-22T02:30:00Z'}
+        reporting_day: {type: string, format: date, example: '2026-12-21'}
+        quantity_delta_milli: {type: integer, minimum: -1000000000, maximum: 1000000000, example: 2000}
+        value_delta_centavos: {type: integer, minimum: -1000000000000, maximum: 1000000000000, example: 2000}
+        quantity_after_milli: {type: integer, minimum: 0, maximum: 1000000000, example: 2000}
+        value_after_centavos: {type: integer, minimum: 0, maximum: 1000000000000, example: 2000}
+        revenue_centavos: {type: integer, minimum: -1000000000000, maximum: 1000000000000, example: 0}
+        cost_centavos: {type: integer, minimum: -1000000000000, maximum: 1000000000000, example: 0}
+        expense_centavos: {type: integer, minimum: -1000000000000, maximum: 1000000000000, example: 0}
+        adjustment_centavos: {type: integer, minimum: -1000000000000, maximum: 1000000000000, example: 0}
+      oneOf:
+      - properties: {kind: {enum: [RETURN, REVERSAL]}, original_id: {$ref: '#/components/schemas/EnterpriseUUID'}}
+      - properties: {kind: {enum: [PURCHASE, SALE, WITHDRAWAL, COUNT]}, original_id: {enum: ['']}}
+      not:
+        properties: {quantity_after_milli: {type: integer, maximum: 0}, value_after_centavos: {type: integer, minimum: 1}}
+    EnterpriseFiscalStockHistory:
+      type: object
+      additionalProperties: false
+      description: Page opening and closing balances.
+      required: [sku, unit, revision, opening_quantity_milli, opening_value_centavos,
+        closing_quantity_milli, closing_value_centavos, movements, more, next_cursor]
+      properties:
+        sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$', example: FILTER}
+        unit: {type: string, enum: [UN, KG, L, M], example: UN}
+        revision: {type: integer, minimum: 1, maximum: 9007199254740991, example: 1}
+        opening_quantity_milli: {type: integer, minimum: 0, maximum: 1000000000, example: 0}
+        opening_value_centavos: {type: integer, minimum: 0, maximum: 1000000000000, example: 0}
+        closing_quantity_milli: {type: integer, minimum: 0, maximum: 1000000000, example: 2000}
+        closing_value_centavos: {type: integer, minimum: 0, maximum: 1000000000000, example: 2000}
+        movements:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: {$ref: '#/components/schemas/EnterpriseFiscalStockMovement'}
+          example: *stockHistoryMovements
+        more: {type: boolean, example: false}
+        next_cursor: {type: string, maxLength: 2048, example: ''}
+      oneOf:
+      - properties:
+          more: {type: boolean, enum: [false]}
+          next_cursor: {type: string, maxLength: 0}
+          opening_quantity_milli: {type: integer, maximum: 0}
+      - properties:
+          more: {type: boolean, enum: [true]}
+          next_cursor: {type: string, minLength: 1}
+          revision: {type: integer, minimum: 51}
+          movements: {type: array, minItems: 50}
+      not:
+        anyOf:
+        - properties: {opening_quantity_milli: {type: integer, maximum: 0}, opening_value_centavos: {type: integer, minimum: 1}}
+        - properties: {closing_quantity_milli: {type: integer, maximum: 0}, closing_value_centavos: {type: integer, minimum: 1}}
     EnterpriseFiscalEntry:
       description: Immutable stock and financial movements. Corrections name the original operation and carry signed deltas.
       type: object

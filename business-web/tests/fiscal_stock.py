@@ -1,0 +1,143 @@
+"""Audit a synthetic stock card in Chrome over loopback HTTPS and disposable PostGIS."""
+import argparse
+import os
+import uuid
+from pathlib import Path
+
+from browser import EXPORT_STORAGE, disposable_database, run
+from fiscal_api import setup
+from fiscal_cash import checks
+from fiscal_review import capture
+from playwright.sync_api import expect
+
+
+def exercise(page, origin, dsn, shots):
+    base, headers = setup(page, origin, dsn)
+    card = page.locator("#fiscal-stock-card")
+    rows = page.locator("#fiscal-stock-movements > li")
+    inventory = page.locator("#fiscal-inventory")
+    sku = "FILTRO-AR-01"
+    bulk = "FILTRO-02"
+
+    def field(key):
+        return page.locator("#fiscal-stock-" + key)
+
+    def item(key):
+        return page.locator(f'#fiscal-items button[data-stock-sku="{key}"]')
+
+    def post(kind, **fields):
+        op = str(uuid.uuid4())
+        body = dict(fields, kind=kind, operation_id=op, schema_version=1)
+        r = page.context.request.post(base + "entries/post", headers=headers, data=body, max_redirects=0)
+        assert r.status == 200 and r.json() == {"operation_id": op, "replayed": False}
+        return op
+
+    def refresh():
+        with page.expect_response(base + "overview/read") as view:
+            page.locator("#fiscal-load").click()
+        assert view.value.status == 200
+        expect(page.locator("#fiscal-panel")).to_have_attribute("aria-busy", "false")
+        if not inventory.evaluate("host => host.open"):
+            inventory.locator("summary").first.click()
+
+    def read(trigger, code, revision, cursor=""):
+        with page.expect_response(base + "stock/history") as seen:
+            trigger.click()
+        r = seen.value
+        assert r.status == 200 and r.request.method == "POST" and r.headers.get("cache-control") == "no-store"
+        query = {"sku": code, "revision": revision}
+        if cursor:
+            query["cursor"] = cursor
+        assert r.request.post_data_json == query
+        assert code not in page.url
+        result = r.json()
+        expect(card).to_be_visible()
+        expect(field("title")).to_contain_text(code)
+        expect(field("title")).to_be_focused()
+        expect(rows).to_have_count(len(result["movements"]))
+        assert rows.evaluate_all("els => els.map(el => Number(el.dataset.revision))") == [m["revision"] for m in result["movements"]]
+        return result
+
+    print("Checking a full return after a purchase changed the average cost", flush=True)
+    post("PURCHASE", sku=sku, unit="UN", quantity_milli=10000, amount_centavos=32000)
+    sale = post("SALE", sku=sku, unit="UN", quantity_milli=2000, amount_centavos=13000)
+    post("PURCHASE", sku=sku, unit="UN", quantity_milli=2000, amount_centavos=8400)
+    post("RETURN", original_id=sale)
+    refresh()
+    data = read(item(sku), sku, 4)
+    assert data["closing_quantity_milli"] == 12000 and data["closing_value_centavos"] == 40400
+    assert data["movements"][0]["cost_centavos"] == -6400
+    expect(rows.first).to_contain_text("Devolução de venda")
+    expect(rows.first).to_contain_text(sale)
+    expect(field("closing")).to_contain_text("404,00")
+    expect(field("older")).to_be_hidden()
+    expect(field("newer")).to_be_hidden()
+    if shots:
+        capture(page, shots, "stock-card", "extrato")
+    for width in (360, 390, 1440):
+        page.set_viewport_size({"width": width, "height": 860})
+        assert card.evaluate("c => c.scrollWidth <= c.clientWidth + 1")
+    page.emulate_media(media="print")
+    expect(card).to_be_hidden()
+    page.emulate_media(media="screen")
+    field("close").click()
+    expect(item(sku)).to_be_focused()
+    expect(rows).to_have_count(0)
+
+    print("Verifying older and newer windows across another purchase", flush=True)
+    post("PURCHASE", sku=bulk, unit="UN", quantity_milli=3000, amount_centavos=300)
+    sold = post("SALE", sku=bulk, unit="UN", quantity_milli=1000, amount_centavos=250)
+    post("PURCHASE", sku=bulk, unit="UN", quantity_milli=1000, amount_centavos=700)
+    post("RETURN", original_id=sold)
+    for revision in range(4, 53):
+        post("COUNT", sku=bulk, unit="UN", quantity_milli=4000, expected_revision=revision)
+    refresh()
+    first = read(item(bulk), bulk, 53)
+    assert first["more"] and first["opening_value_centavos"] == 900
+    expect(rows).to_have_count(50)
+    expect(rows.last).to_contain_text(sold)
+    post("PURCHASE", sku=bulk, unit="UN", quantity_milli=1000, amount_centavos=500)
+    second = read(field("older"), bulk, 53, first["next_cursor"])
+    assert second["closing_value_centavos"] == first["opening_value_centavos"] and not second["more"]
+    expect(field("page")).to_contain_text("Página 2")
+    expect(field("older")).to_be_hidden()
+    expect(rows).to_have_count(3)
+    back = read(field("newer"), bulk, 53)
+    assert first["movements"] == back["movements"]
+    expect(field("page")).to_contain_text("Página 1")
+    refresh()
+    expect(card).to_be_hidden()
+    expect(rows).to_have_count(0)
+    current = read(item(bulk), bulk, 54)
+    assert current["closing_value_centavos"] == 1500
+    inventory.locator("summary").first.click()
+    expect(rows).to_have_count(0)
+    assert page.evaluate("localStorage.length + sessionStorage.length") == 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--chrome", action="store_true")
+    parser.add_argument("--screenshots", type=Path)
+    args = parser.parse_args()
+    if not __debug__ or EXPORT_STORAGE or any(
+            key.startswith(("ANPFUEL_", "STRIPE_", "FISCAL_")) and key != "ANPFUEL_TEST_DATABASE_URL"
+            or key in {"PWDEBUG", "DEBUG", "PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE"} for key in os.environ):
+        raise SystemExit("Require clean local settings, tracing off, disposable PostGIS and assertions enabled")
+    os.environ.update(GOPROXY="off", GOFLAGS="-p=2", GOMAXPROCS="2")
+    with disposable_database() as dsn:
+        run(dsn, lambda host, db: checks(host, db, "chrome" if args.chrome else None,
+                                       lambda page, origin, target: exercise(page, origin, target, args.screenshots)))
+    print("PASS: merchandise stock, historical valuation, navigation, refresh and cleanup")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:  # noqa: BLE001 - keep credentials and private responses out of diagnostics
+        trace, lines = exc.__traceback__, []
+        while trace:
+            if trace.tb_frame.f_code.co_filename == __file__:
+                lines.append(str(trace.tb_lineno))
+            trace = trace.tb_next
+        raise SystemExit(f"Stock check failed ({type(exc).__name__}, local lines {', '.join(lines)})") from None

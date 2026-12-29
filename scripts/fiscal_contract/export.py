@@ -12,6 +12,7 @@ BASE = "/v1/orgs/{org_id}/fiscal/"
 ROUTES = {
     "overview/read": False,
     "report/read": False,
+    "stock/history": False,
     "cash/read": False,
     "cash/history": False,
     "cash/record": True,
@@ -60,6 +61,11 @@ def project(source):
             op.get("requestBody", {}).get("x-max-bytes") != 8192
         ):
             raise ValueError("review the private product body limit")
+        if name == "stock/history" and (
+            op.get("requestBody", {}).get("x-max-bytes") != 8192
+            or "x-abastevo-additional-permissions" in op
+        ):
+            raise ValueError("review the stock history permission and body limit")
         if name in ("drafts/preview", "drafts/goods-preview"):
             responses = op.get("responses", {})
             headers = responses.get("200", {}).get("headers", {})
@@ -173,7 +179,14 @@ def collect(source, paths, schemes):
                 if field in example:
                     properties[field] = include_example(child, example[field])
             result["properties"] = properties
-        elif isinstance(example, list) and example and "items" in binding:
+        # An explicit array example already illustrates its items. Preserve
+        # that example instead of copying its first row to a shared schema.
+        elif (
+            isinstance(example, list)
+            and example
+            and "items" in binding
+            and "example" not in binding
+        ):
             result["items"] = include_example(binding["items"], example[0])
         return result
 

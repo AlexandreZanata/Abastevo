@@ -168,6 +168,7 @@ func TestFullProductionRouterEnterpriseContractAndDefaultOff(t *testing.T) {
 						"/v1/orgs/{org_id}/fiscal/products/read",
 						"/v1/orgs/{org_id}/fiscal/products/save",
 						"/v1/orgs/{org_id}/fiscal/report/read",
+						"/v1/orgs/{org_id}/fiscal/stock/history",
 						"/v1/orgs/{org_id}/fiscal/entries/post",
 						"/v1/orgs/{org_id}/fiscal/drafts/create",
 						"/v1/orgs/{org_id}/fiscal/drafts/goods-preview",

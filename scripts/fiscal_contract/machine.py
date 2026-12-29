@@ -11,6 +11,7 @@ OPERATIONS = {
     # Required grant, request schema, response schema in the source contract.
     "overview/read": ("ledger.read", "OverviewRequest", "Overview"),
     "report/read": ("ledger.read", "ReportRequest", "Report"),
+    "stock/history": ("ledger.read", "StockHistoryRequest", "StockHistory"),
     "entries/post": ("ledger.write", "Post", "Receipt"),
     "drafts/create": ("ledger.write", "Prepare", "Receipt"),
     "cash/read": ("cash.read", "CashOverviewRequest", "CashOverview"),
@@ -40,6 +41,7 @@ SHARED = {
     "Entry",
     "Item",
     "Month",
+    "StockMovement",
 }
 ERRORS = {
     "400": ["MALFORMED"],

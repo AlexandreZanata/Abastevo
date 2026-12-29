@@ -11,7 +11,7 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-artifact-'));
  try{
   const {outDir,assets}=build({outDir:path.join(tmp,'dist')});
-  assert.equal(checkDist(outDir),161);
+  assert.equal(checkDist(outDir),163);
   assert.match(fs.readFileSync(path.join(outDir,'index.html'),'utf8'),/<meta name="company-streets" content="brasil-[a-f0-9]{64}">/);
   for(const asset of ['rolehelp.js','maptools.js','geolayer.js','streets.js','streetpaint.js','mapdeck.js']) assert.ok(assets[asset],asset);
   assert.ok(assets['companygoogle.js']);
@@ -25,6 +25,8 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
   assert.ok(assets['fiscalreviewpanel.js']);
   assert.ok(assets['fiscalpreview.js']);
   assert.ok(assets['fiscalpreviewpanel.js']);
+  assert.ok(assets['fiscalstock.js']);
+  assert.ok(assets['fiscalstockpanel.js']);
   assert.ok(assets['fiscalproducts.js']);
   assert.ok(assets['fiscalproductpanel.js']);
   assert.ok(assets['fiscalgoods.js']);
@@ -67,7 +69,7 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
    assert.ok(served.includes(from),from);fs.writeFileSync(drifted,served.replace(from,to));
    assert.throws(()=>checkDist(outDir,drifted),/Served company policy/,from);
   }
-  assert.equal(checkDist(outDir),161);
+  assert.equal(checkDist(outDir),163);
   assert.throws(()=>build({outDir:root}),/Unsafe output/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
@@ -109,7 +111,7 @@ test('street publication requires a pinned public regional archive and exposes o
   const entry=fs.readFileSync(path.join(outDir,'index.html'),'utf8');
   assert.ok(entry.includes('<meta name="company-streets" content="'+streetPin+'">'));
   assert.ok(!entry.includes(streetFile));
-  assert.equal(checkDist(outDir),162);
+  assert.equal(checkDist(outDir),164);
   assert.ok(fs.readFileSync(path.join(outDir,'assets','streets-'+streetPin+'.abmap')).equals(fs.readFileSync(streetFile)));
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });

@@ -17,7 +17,7 @@ signed proof, current direct owner mandate, active organization and verified
 Fiscal test subscription for every call. Recheck under the same locks as
 the corresponding ledger operation. No company cookie, Data API key,
 station proof or web entitlement can invoke a machine route. Only the
-ten listed operating routes are available. No Stripe administration,
+eleven listed operating routes are available. No Stripe administration,
 legal emission, plan, credential or organization management via machine
 proof. Bind requests to the exact body, path, account scope and a short
 validity window. Reject duplicate signed requests. Preserve the original
@@ -67,12 +67,13 @@ require fresh proof. Use canonical UUIDs and exactly the documented fields.
 
 Use HTTPS POST under `/v1/fiscal/organizations/{org_id}/`. The body is
 JSON with the same payload and success schema as the private workspace
-except `overview/read` omits billing. Use `ledger.read` for `report/read`
-and `overview/read`, `ledger.write` for `entries/post` and `drafts/create`,
+except `overview/read` omits billing. Use `ledger.read` for `report/read`,
+`overview/read` and [`stock/history`](stock-card.md), `ledger.write` for `entries/post` and `drafts/create`,
 `cash.read` for `cash/read` and `cash/history`, `cash.write` for `cash/record`,
 `schedule.read` for `cash/terms` and `cash/agenda`, and `schedule.write` for
 `cash/schedule`. A grant created with only the older four scopes keeps
-the same access after upgrade. Register a new public key with explicit
+its original scope names after upgrade. Existing `ledger.read` grants
+can now read the full history of a selected SKU. Review these grants before rollout. Register a new public key with explicit
 permission to view account balances and forecast dates or change payment
 terms if that access is needed. Verify it before revoking the old grant.
 Use the
@@ -143,8 +144,9 @@ For a two-company TLS exercise with real PostGIS accounting, see the
 
 Use the [workspace checks](workspace.md#reproduce-the-beta-checks) with
 a disposable database only. The [HTTP test](../../../backend/internal/modules/organization/adapters/fiscal_machine_integration_test.go)
-uses an independent signer. It exercises all ten operations and checks
-the failure cases below.
+uses an independent signer. Together with the
+[stock card test](../../../backend/internal/modules/organization/adapters/fiscal_stock_integration_test.go)
+it covers eleven operations. Check the failure cases below.
 
 | Risk | Required outcome |
 |---|---|

@@ -72,7 +72,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 			t.Fatalf("expected SQLSTATE %s, got %v", code, err)
 		}
 	}
-	upgrade := func(file string, tables ...string) {
+	upgradeWithRecovery := func(file string, afterFailure func(), tables ...string) {
 		t.Helper()
 		body, err := fs.ReadFile(dbmigrations.Files, file)
 		if err != nil {
@@ -86,6 +86,9 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		for _, table := range tables {
 			assertTrue("SELECT to_regclass($1) IS NULL", table)
 		}
+		if afterFailure != nil {
+			afterFailure()
+		}
 		chain[file] = &fstest.MapFile{Data: body}
 		if ids, err := Apply(ctx, dsn, chain); err != nil || len(ids) != 1 || ids[0] != file[:6] {
 			t.Fatalf("retry %s: %v %v", file, ids, err)
@@ -96,6 +99,10 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		for _, table := range tables {
 			assertTrue("SELECT to_regclass($1) IS NOT NULL", table)
 		}
+	}
+	upgrade := func(file string, tables ...string) {
+		t.Helper()
+		upgradeWithRecovery(file, nil, tables...)
 	}
 
 	const org = "00000000-0000-4000-8000-000000000523"
@@ -164,6 +171,42 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 			VALUES($1,$2,$3,'fiscal.cash.recorded','fiscal.cash',$2,repeat('b',64))`, org, id, member)
 	}
 
+	// B-BR-FIS-033. Upgrade a paid term with every pre-stock action.
+	// Retain the original receipts throughout the runtime isolation checks.
+	const legacyClient = "00000000-0000-4000-8000-000000000110"
+	run(`INSERT INTO org_role_assignments(org_id,id,membership_id,role,scope_type,scope_target,valid_from,assigned_by,reason)
+ VALUES ($1,$2,$2,'OWNER','ORG',$1,clock_timestamp(),$2,'synthetic')`, org, member)
+	run(`INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+ VALUES($1,$2,$3,'fiscal.client.granted','fiscal.client',$2,repeat('d',64))`, org, legacyClient, member)
+	run(`INSERT INTO org_fiscal_clients(org_id,client_id,owner_id,assignment_id,account_id,public_key,scopes,created_at,expires_at)
+ VALUES($1,$2,$3,$3,$3,decode(repeat('d',64),'hex'),
+ ARRAY['ledger.read','ledger.write','cash.read','cash.write','schedule.read','schedule.write'],
+ statement_timestamp(),statement_timestamp()+interval '1 day')`, org, legacyClient, member)
+	run(`INSERT INTO org_fiscal_usage(org_id,term_start,term_end,plan,used) VALUES ($1,1,10,'STARTER',10)`, org)
+	const recordAction = `INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,operation_id,charged)
+ VALUES ($1,$2,gen_random_uuid(),1,$3,$4,$5)`
+	writes := map[string]any{"entries/post": buy, "drafts/create": draft, "cash/record": receipt, "cash/schedule": plan}
+	for _, action := range []string{"report/read", "overview/read", "entries/post", "drafts/create", "cash/read",
+		"cash/history", "cash/record", "cash/terms", "cash/agenda", "cash/schedule"} {
+		run(recordAction, org, legacyClient, action, writes[action], true)
+	}
+	const legacyRows = `SELECT jsonb_agg(to_jsonb(r) ORDER BY request_id)::text FROM org_fiscal_requests r WHERE org_id=$1 AND term_start=1`
+	var originalRows string
+	if err := conn.QueryRow(ctx, legacyRows, org).Scan(&originalRows); err != nil {
+		t.Fatal(err)
+	}
+	checkOldAction := func() {
+		t.Helper()
+		assertTrue("SELECT ("+legacyRows+")=$2", org, originalRows)
+		_, err := conn.Exec(ctx, recordAction, org, legacyClient, "stock/history", nil, true)
+		wantState(err, "23514")
+	}
+	checkOldAction()
+	upgradeWithRecovery("000532_fiscal_stock_history.sql", checkOldAction)
+	assertTrue("SELECT ("+legacyRows+")=$2", org, originalRows)
+	assertTrue(`SELECT convalidated FROM pg_constraint WHERE conrelid='org_fiscal_requests'::regclass
+		AND conname='org_fiscal_requests_action_check'`)
+
 	// Runtime grants always name the current head, including later migrations.
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal(err)
@@ -179,9 +222,27 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
 		t.Fatalf("runtime grants: %v %v", ok, err)
 	}
-	run(`INSERT INTO org_role_assignments(org_id,id,membership_id,role,scope_type,scope_target,valid_from,assigned_by,reason)
- VALUES ($1,$2,$2,'OWNER','ORG',$1,clock_timestamp(),$2,'synthetic')`, org, member)
 	run("SET ROLE " + quoted)
+	// The new action is only a charged read, under the existing RLS policy.
+	for _, wrong := range []string{"", other} {
+		scope(wrong)
+		_, err = conn.Exec(ctx, recordAction, org, legacyClient, "stock/history", nil, true)
+		wantState(err, "42501")
+	}
+	scope(org)
+	_, err = conn.Exec(ctx, recordAction, org, legacyClient, "stock/history", buy, true)
+	wantState(err, "23514")
+	_, err = conn.Exec(ctx, recordAction, org, legacyClient, "stock/history", nil, false)
+	wantState(err, "23514")
+	_, err = conn.Exec(ctx, recordAction, org, legacyClient, "stock/read", nil, true)
+	wantState(err, "23514")
+	run("BEGIN")
+	run("UPDATE org_fiscal_usage SET used=used+1 WHERE term_start=1")
+	run(recordAction, org, legacyClient, "stock/history", nil, true)
+	run("COMMIT")
+	assertTrue(`SELECT count(*)=11 AND count(DISTINCT action)=11 AND bool_and(charged)
+		AND count(*) FILTER (WHERE action='stock/history' AND operation_id IS NULL)=1
+		FROM org_fiscal_requests WHERE term_start=1`)
 	const product = "00000000-0000-4000-8000-000000000531"
 	const correction = "00000000-0000-4000-8000-000000000532"
 	for _, id := range []string{product, correction} {
@@ -267,7 +328,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	_, err = conn.Exec(ctx, insertUsage, org, 25001)
 	wantState(err, "23514")
 	run(insertUsage, org, 0)
-	run("UPDATE org_fiscal_usage SET used=used+1")
+	run("UPDATE org_fiscal_usage SET used=used+1 WHERE term_start=10")
 	for _, wrong := range []string{"", other} {
 		scope(wrong)
 		_, err = conn.Exec(ctx, reserve, org, buy, sale)
@@ -506,9 +567,11 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 	// DELETE are available before grant convergence during deployment.
 	assertTrue(`WITH changed AS (UPDATE org_fiscal_products SET origin='1' RETURNING 1) SELECT NOT EXISTS (SELECT FROM changed)`)
 	assertTrue(`WITH removed AS (DELETE FROM org_fiscal_products RETURNING 1) SELECT NOT EXISTS (SELECT FROM removed)`)
-	assertTrue(`SELECT (SELECT count(*) FROM org_fiscal_attempts)=1 AND (SELECT count(*) FROM org_fiscal_clients)=1 AND (SELECT count(*) FROM org_fiscal_requests)=1
+	assertTrue(`SELECT (SELECT count(*) FROM org_fiscal_attempts)=1 AND (SELECT count(*) FROM org_fiscal_clients)=2
+ AND (SELECT count(*) FROM org_fiscal_requests WHERE term_start=1)=11 AND (SELECT count(*) FROM org_fiscal_requests WHERE term_start=10)=1
  AND (SELECT count(*) FROM org_fiscal_products)=2
- AND (SELECT count(*) FROM org_fiscal_client_revocations)=1 AND (SELECT used FROM org_fiscal_usage)=1
+ AND (SELECT count(*) FROM org_fiscal_client_revocations)=1 AND (SELECT used FROM org_fiscal_usage WHERE term_start=1)=11
+ AND (SELECT used FROM org_fiscal_usage WHERE term_start=10)=1
  AND (SELECT count(*) FROM org_fiscal_schedules)=1 AND (SELECT count(*) FROM org_fiscal_cash)=2 AND (SELECT count(*) FROM org_fiscal_entries)=2
 		AND (SELECT count(*) FROM org_fiscal_drafts)=1 AND (SELECT count(*) FROM fiscal_checkouts)=1`)
 }

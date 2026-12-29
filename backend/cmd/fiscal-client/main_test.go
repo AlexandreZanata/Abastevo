@@ -149,6 +149,7 @@ func TestCallSignsExactBytesOfEachAllowedOperationOverTLS(t *testing.T) {
 	uuid4 := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 	for _, tc := range []struct{ op, body string }{
 		{"overview/read", "{}" + strings.Repeat(" ", 8190)},
+		{"stock/history", `{"sku":"MESA-01","revision":3}`},
 		{"report/read", " \n{ \"month\": \"2027-01\" }\n"},
 		{"entries/post", `{"schema_version":1,"operation_id":"10000000-0000-4000-8000-000000000001","kind":"SERVICE","amount_centavos":100}`},
 		{"drafts/create", `{"schema_version":1,"operation_id":"10000000-0000-4000-8000-000000000002","sale_id":"10000000-0000-4000-8000-000000000001","model":"NFSE"}`},

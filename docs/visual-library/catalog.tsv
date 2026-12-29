@@ -12665,3 +12665,22 @@ AV-012620	add	business-web	renderer	mountFiscalGoods.render	business-web/src/fis
 AV-012621	add	business-web	renderer	mountFiscalGoods.validate	business-web/src/fiscalgoodspanel.ts
 AV-012622	add	business-web	renderer	mountProvider	business-web/src/fiscalpreviewpanel.ts
 AV-012623	add	business-web	renderer	mountProvider.render	business-web/src/fiscalpreviewpanel.ts
+AV-012624	add	business-web	css	#fiscal-items li > span	business-web/static/assets/business.css
+AV-012625	add	business-web	css	#fiscal-stock-card	business-web/static/assets/business.css
+AV-012626	add	business-web	css	#fiscal-stock-movements .stock-reference	business-web/static/assets/business.css
+AV-012627	add	business-web	css	#fiscal-stock-movements :is(.stock-effects,.stock-reference)	business-web/static/assets/business.css
+AV-012628	add	business-web	css	#fiscal-stock-movements :is(p,h4)	business-web/static/assets/business.css
+AV-012629	add	business-web	css	#fiscal-stock-movements > li	business-web/static/assets/business.css
+AV-012630	add	business-web	css	#fiscal-stock-movements > li > div:first-child	business-web/static/assets/business.css
+AV-012631	add	business-web	css	#fiscal-stock-movements strong	business-web/static/assets/business.css
+AV-012632	add	business-web	css	#fiscal-stock-page	business-web/static/assets/business.css
+AV-012633	add	business-web	css	#fiscal-stock-summary	business-web/static/assets/business.css
+AV-012634	add	business-web	css	#fiscal-stock-summary dd	business-web/static/assets/business.css
+AV-012635	add	business-web	css	#fiscal-stock-summary dt	business-web/static/assets/business.css
+AV-012636	add	business-web	css	#fiscal-stock-title	business-web/static/assets/business.css
+AV-012637	add	business-web	renderer	mountFiscalStock	business-web/src/fiscalstockpanel.ts
+AV-012638	add	business-web	renderer	mountFiscalStock.metric	business-web/src/fiscalstockpanel.ts
+AV-012639	add	business-web	renderer	mountFiscalStock.offer	business-web/src/fiscalstockpanel.ts
+AV-012640	add	business-web	renderer	mountFiscalStock.render	business-web/src/fiscalstockpanel.ts
+AV-012641	add	business-web	renderer	mountFiscalStock.row	business-web/src/fiscalstockpanel.ts
+AV-012642	add	business-web	renderer	mountFiscalStock.row.column	business-web/src/fiscalstockpanel.ts

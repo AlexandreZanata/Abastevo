@@ -21,7 +21,7 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 19)
+        self.assertEqual(len(spec["paths"]), 20)
         self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
@@ -39,6 +39,82 @@ class FiscalSpec(unittest.TestCase):
         # The unsigned NF-e adds a closed schema and a full XML example
         # propagated to both the response schema and its XML property.
         self.assertLess(len(json.dumps(spec)), 144 * 1024)
+
+    def test_stock_history(self):
+        path = BASE + "stock/history"
+        spec = project(self.source)
+        op = spec["paths"][path]["post"]
+        self.assertEqual(
+            op["x-abastevo-organization"],
+            {
+                "permission": "fiscal.ledger.manage",
+                "company_only": True,
+                "write": False,
+                "fresh": False,
+                "require_revision": False,
+                "success": 200,
+            },
+        )
+        request = op["requestBody"]
+        response = op["responses"]["200"]
+        self.assertEqual(request["x-max-bytes"], 8192)
+        self.assertEqual(
+            response["headers"]["Cache-Control"]["$ref"],
+            "#/components/headers/EnterpriseNoStore",
+        )
+        schemas = spec["components"]["schemas"]
+        for suffix in ("StockHistoryRequest", "StockHistory", "StockMovement"):
+            shape = schemas["EnterpriseFiscal" + suffix]
+            self.assertFalse(shape["additionalProperties"])
+            optional = {"cursor"} if suffix == "StockHistoryRequest" else set()
+            self.assertCountEqual(
+                shape["required"], shape["properties"].keys() - optional
+            )
+        query = request["content"]["application/json"]["example"]
+        page = response["content"]["application/json"]["example"]
+        self.assertEqual(query, {"sku": page["sku"], "revision": page["revision"]})
+        self.assertEqual(
+            schemas["EnterpriseFiscalStockHistory"]["properties"]["movements"][
+                "example"
+            ],
+            page["movements"],
+        )
+        self.assertFalse(page["more"])
+        self.assertEqual(page["next_cursor"], "")
+        self.assertEqual(page["movements"][0]["revision"], page["revision"])
+        quantity = value = 0
+        for revision, movement in enumerate(reversed(page["movements"]), 1):
+            self.assertEqual(movement["revision"], revision)
+            quantity += movement["quantity_delta_milli"]
+            value += movement["value_delta_centavos"]
+            self.assertEqual(
+                (quantity, value),
+                (movement["quantity_after_milli"], movement["value_after_centavos"]),
+            )
+        self.assertEqual(
+            (quantity, value),
+            (page["closing_quantity_milli"], page["closing_value_centavos"]),
+        )
+        for change in (
+            {"requestBody": {**request, "x-max-bytes": 8193}},
+            {"x-abastevo-additional-permissions": ["org.legal_entity.manage"]},
+            {
+                "x-abastevo-organization": {
+                    **op["x-abastevo-organization"],
+                    "write": True,
+                }
+            },
+            {
+                "x-abastevo-organization": {
+                    **op["x-abastevo-organization"],
+                    "permission": "subs.plan.manage",
+                }
+            },
+        ):
+            source = {**self.source, "paths": dict(self.source["paths"])}
+            source["paths"][path] = {"post": {**op, **change}}
+            with self.assertRaises(ValueError):
+                project(source)
 
     def test_private_draft_review(self):
         spec = project(self.source)

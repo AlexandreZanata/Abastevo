@@ -35,7 +35,7 @@ function fixture(overview = view, answer = () => accepted, user = who(access)) {
   return { c, calls, redirects, lost };
 }
 
-test('company transport allows only the nineteen exact private routes', async () => {
+test('company transport allows only the twenty exact private routes', async () => {
   const calls = [];
   const api = new CompanyApi(async p => {
     if (p.endsWith('/session/read')) return json({}, 401);
@@ -45,11 +45,11 @@ test('company transport allows only the nineteen exact private routes', async ()
     return json({});
   });
   await api.signIn('synthetic');
-  for (const path of ['overview/read','report/read','entries/post','drafts/create','drafts/review','drafts/preview','drafts/goods-preview','products/read','products/save','checkout/start','cash/read','cash/history','cash/record','cash/agenda','cash/terms','cash/schedule','clients/list','clients/grant','clients/revoke']) await api.privatePost(base + path, {});
-  for (const path of ['','issue','report','report/read?month=2026-01','entries/post/','../subscriptions/plan/read','checkout','cash','cash/start','cash/read?reference=bad','cash/record/','cash/history/more','cash/agenda?period=OVERDUE','cash/terms/','cash/schedule/edit','clients','clients/list?key','clients/access','clients/revoke/','clients/grant/extra','drafts/create?a=1','drafts/review?draft_id=1','drafts/review/','drafts/preview?draft_id=1','drafts/preview/','drafts/sign','drafts/issue','drafts/goods-preview/','drafts/goods-preview?sku=ABC','drafts/goods-preview/sign','products','products/issue','products/read?sku=ABC','products/save/','products/other/save','entries/post/extra']) {
+  for (const path of ['overview/read','stock/history','report/read','entries/post','drafts/create','drafts/review','drafts/preview','drafts/goods-preview','products/read','products/save','checkout/start','cash/read','cash/history','cash/record','cash/agenda','cash/terms','cash/schedule','clients/list','clients/grant','clients/revoke']) await api.privatePost(base + path, {});
+  for (const path of ['','stock','stock/history/','stock/history?sku=A','stock/adjust','issue','report','report/read?month=2026-01','entries/post/','../subscriptions/plan/read','checkout','cash','cash/start','cash/read?reference=bad','cash/record/','cash/history/more','cash/agenda?period=OVERDUE','cash/terms/','cash/schedule/edit','clients','clients/list?key','clients/access','clients/revoke/','clients/grant/extra','drafts/create?a=1','drafts/review?draft_id=1','drafts/review/','drafts/preview?draft_id=1','drafts/preview/','drafts/sign','drafts/issue','drafts/goods-preview/','drafts/goods-preview?sku=ABC','drafts/goods-preview/sign','products','products/issue','products/read?sku=ABC','products/save/','products/other/save','entries/post/extra']) {
     await assert.rejects(api.privatePost(base + path, {}), {kind: 'denied'});
   }
-  assert.equal(calls.length, 19);
+  assert.equal(calls.length, 20);
 });
 
 test('ledger accepts exact quantities, money and explicit counts with the surplus value only on increase', () => {

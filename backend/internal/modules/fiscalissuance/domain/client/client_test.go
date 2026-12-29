@@ -71,7 +71,7 @@ func TestScopesAndPaidLimits(t *testing.T) {
 			t.Fatal(code)
 		}
 	}
-	for path, scope := range map[string]string{"report/read": "ledger.read", "overview/read": "ledger.read", "entries/post": "ledger.write", "drafts/create": "ledger.write", "cash/read": "cash.read", "cash/history": "cash.read", "cash/record": "cash.write", "cash/agenda": "schedule.read", "cash/terms": "schedule.read", "cash/schedule": "schedule.write", "clients/grant": "", "checkout/start": "", "webhook": "", "": ""} {
+	for path, scope := range map[string]string{"report/read": "ledger.read", "stock/history": "ledger.read", "overview/read": "ledger.read", "entries/post": "ledger.write", "drafts/create": "ledger.write", "cash/read": "cash.read", "cash/history": "cash.read", "cash/record": "cash.write", "cash/agenda": "schedule.read", "cash/terms": "schedule.read", "cash/schedule": "schedule.write", "clients/grant": "", "checkout/start": "", "webhook": "", "": ""} {
 		if RequiredScope(path) != scope {
 			t.Fatal(path)
 		}

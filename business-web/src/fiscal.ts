@@ -10,6 +10,7 @@ import { type ReviewInput, parseReview, reviewRequest } from './fiscalreview.js'
 import { type Preview, type PreviewInput, companies, establishments, parsePreview, previewRequest } from './fiscalpreview.js';
 import { type Product, type ProductInput, type ProductSelection, parseProduct, productProfile, productSelection, verifySavedProduct } from './fiscalproducts.js';
 import { type GoodsInput, eligible, goodsRequest, parseGoods, validIssuer } from './fiscalgoods.js';
+import { type StockItem, type StockPage, StockTrace } from './fiscalstock.js';
 import { scaledStock } from './stock.js';
 
 const ACCESS = 'fiscal.ledger.manage';
@@ -192,6 +193,7 @@ class ProductMissing extends ApiError {
 
 type PreviewKind = 'preview' | 'goods';
 interface State {
+  stockItem: StockItem | null; stock: StockPage | null;
   view: Overview | null; cursors: string[]; report: ReturnType<typeof parseReport> | null;
   cash: CashPage | null; history: CashHistory | null; cashBlocked: boolean;
   agenda: Agenda | null; terms: Terms | null; clients: ClientList | null;
@@ -206,7 +208,7 @@ export class Fiscal extends CompanyPanel<State> {
   constructor(api: CompanyTransport, render: (state: Fiscal['state']) => void, lost: (message: string) => void,
     private readonly navigate: (link: string) => void) {
     super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, history: null, agenda: null, terms: null, cashBlocked: false, clients: null,
-      review: null, reviewInput: null, preview: null, productSelection: null, product: null, productEdited:false, goods:null}));
+      review: null, reviewInput: null, preview: null, productSelection: null, product: null, productEdited:false, goods:null, stockItem:null, stock:null}));
   }
   override select(authority?: Authority) {
     super.select(authority?.permissions?.includes(ACCESS) && (authority.organization.state ?? 'ACTIVE') === 'ACTIVE' ? authority : undefined);
@@ -219,7 +221,7 @@ export class Fiscal extends CompanyPanel<State> {
     const raw = await this.api.privatePost(base + 'fiscal/overview/read', cursor ? { cursor } : {}, signal);
     const view = parseOverview(raw, this.owner, cursors);
     return { view, cursors, cash: null, history: null, agenda: null, terms: null, review: null, reviewInput: null, preview: null,
-      productSelection: null, product: null, productEdited:false, goods:null };
+      productSelection: null, product: null, productEdited:false, goods:null, stockItem:null, stock:null };
   }
   async load() {
     await this.run(async (base, signal) => ({ ...await this.read(base, signal), report: null, message: 'Dados atualizados.' }));
@@ -278,6 +280,7 @@ export class Fiscal extends CompanyPanel<State> {
   }
   private async write(path: 'entries/post' | 'drafts/create', payload: object, operation: string) {
     if (!this.writable || !isUuid(operation)) return;
+    if (path === 'entries/post') this.closeStock();
     const body = {schema_version: 1, operation_id: operation, ...payload};
     await this.run(async (base, signal, received) => {
       const result = await this.api.privatePost(base + 'fiscal/' + path, body, signal);
@@ -310,11 +313,46 @@ export class Fiscal extends CompanyPanel<State> {
     if (!source || !known(allowedModels(source.kind), model)) return;
     await this.write('drafts/create', {sale_id:sale, model}, operation);
   }
-  closeProduct() {
+  closeStock() {
+    if (!this.state.stockItem) return;
+    this.state.stockItem = this.state.stock = null;
+    this.message(this.retryable ? this.state.message : '');
+  }
+  async stockOpen(sku: string) {
+    const view = this.state.view;
+    const item = view?.items.find(i => i.sku === sku);
+    if (!view || !item || this.locked || !this.active || !this.whole(ACCESS)) return;
+    this.resetProduct();
+    await this.stockPage(new StockTrace(view,item),0);
+  }
+  async stockOlder() {
+    const page = this.state.stock;
+    if (page?.more) await this.stockPage(page.trace,page.index+1);
+  }
+  async stockNewer() {
+    const page = this.state.stock;
+    if (page && page.index > 0) await this.stockPage(page.trace,page.index-1);
+  }
+  private async stockPage(trace: StockTrace, index: number) {
+    const {item} = trace;
+    if (this.locked || !this.active || !this.whole(ACCESS) || !this.state.view?.items.includes(item)) return;
+    this.state.stockItem = item;
+    this.state.stock = null;
+    await this.run(async (base,signal) => {
+      const stock = await trace.read(this.api,base,signal,index,entry);
+      if (signal.aborted || this.state.stockItem !== item) return {message:''};
+      if (!this.active || !this.whole(ACCESS)) throw new ApiError('denied');
+      return {stock,message:'Extrato do estoque atualizado.'};
+    });
+  }
+  private resetProduct() {
     this.previewGeneration.goods++;
     this.state.goods = null;
     this.state.productEdited = false;
     this.state.productSelection = this.state.product = null;
+  }
+  closeProduct() {
+    this.resetProduct();
     this.message(this.retryable ? this.state.message : '');
   }
   private async lookupProduct(base: string, signal: AbortSignal, selection: ProductSelection, saved = false) {
@@ -332,11 +370,9 @@ export class Fiscal extends CompanyPanel<State> {
     if (!view || this.locked || !this.active || !this.whole(ACCESS)) return;
     const selection = productSelection(input, view);
     if (!selection) return;
-    this.previewGeneration.goods++;
-    this.state.goods = null;
-    this.state.productEdited = false;
+    this.state.stockItem = this.state.stock = null;
+    this.resetProduct();
     this.state.productSelection = selection;
-    this.state.product = null;
     await this.run(async (base, signal) => {
       const raw = await this.lookupProduct(base, signal, selection);
       if (signal.aborted || this.state.productSelection !== selection) return {message:''};

@@ -313,6 +313,19 @@ substitute for the documents in the
    covers fractional pricing, company selection, partial collection and a
    simultaneous change to the merchandise declaration.
 
+## BUC-FIS-WEB-11 — Reconcile an inventory balance
+
+1. In the Fiscal inventory select **Ver extrato** beside the SKU. Check
+   the revision, opening, closing and the running quantity and amount in
+   [newest-first order](stock-card.md). Follow the original operation ID
+   for a return or reversal. The company day can differ from device time.
+2. Use **Mais antigos** and **Mais recentes** to trace up to 50 movements
+   per page. A concurrent posting becomes visible on a fresh overview.
+   Stop if the pages do not reconcile. Reload before starting over.
+3. **Fechar extrato** restores focus to the item. Closing inventory,
+   refreshing or losing authority clears the transient rows. Exclude them
+   from printing and browser storage. No posting or correction is made.
+
 ## Private transport
 
 The shared [company API](../../../business-web/src/api.ts) handles session

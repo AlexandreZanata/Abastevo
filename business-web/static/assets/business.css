@@ -472,6 +472,24 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 #fiscal-summary dt { overflow-wrap:anywhere; color:var(--portal-muted); font-size:.9375rem; }
 #fiscal-summary dd { margin:.375rem 0 0; font:800 1.35rem/1.2 var(--font-display); letter-spacing:-.025em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 #fiscal-items li { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:.5rem 1rem; }
+#fiscal-items li > span { flex:1 1 12rem; font-variant-numeric:tabular-nums; }
+#fiscal-stock-card { margin-top:1.5rem; padding-block:1.25rem; border-block:1px solid var(--portal-black); overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+#fiscal-stock-title { scroll-margin-top:6rem; margin:.25rem 0; }
+#fiscal-stock-page { margin:.35rem 0 0; }
+#fiscal-stock-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; padding:1rem; background:var(--subtle); }
+#fiscal-stock-summary dt { color:var(--portal-muted); font-size:.9375rem; }
+#fiscal-stock-summary dd { margin:.375rem 0 0; font:750 1.25rem/1.25 var(--font-display); }
+#fiscal-stock-movements > li { display:grid; grid-template-columns:minmax(0,1.3fr) repeat(2,minmax(0,1fr)); gap:.5rem 1rem; }
+#fiscal-stock-movements :is(p,h4) { margin:0; }
+#fiscal-stock-movements strong { display:block; margin:.25rem 0; font-size:1.1rem; }
+#fiscal-stock-movements :is(.stock-effects,.stock-reference) { grid-column:1 / -1; }
+#fiscal-stock-movements .stock-reference { font-size:.875rem; }
+@media (max-width:760px) {
+  #fiscal-stock-movements > li { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #fiscal-stock-movements > li > div:first-child { grid-column:1 / -1; }
+  #fiscal-stock-summary { grid-template-columns:minmax(0,1fr); }
+}
+@media print { #fiscal-stock-card { display:none; } }
 #fiscal-product { margin-block:1.5rem 0; padding:1.25rem 0; border-block:1px solid var(--portal-black); }
 #fiscal-product :is(h3,h4) { margin-block:.5rem; scroll-margin-top:6rem; }
 #fiscal-product-source { color:var(--portal-muted); overflow-wrap:anywhere; }
