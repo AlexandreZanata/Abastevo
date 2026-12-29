@@ -26,9 +26,10 @@ import (
 )
 
 const (
-	cashAction  = "fiscal.cash.recorded"
-	entryAction = "fiscal.entry.posted"
-	draftAction = "fiscal.draft.prepared"
+	cashAction     = "fiscal.cash.recorded"
+	scheduleAction = "fiscal.schedule.recorded"
+	entryAction    = "fiscal.entry.posted"
+	draftAction    = "fiscal.draft.prepared"
 )
 
 func Definitions() []audit.Definition {
@@ -38,6 +39,7 @@ func Definitions() []audit.Definition {
 		{Action: "fiscal.checkout.started", TargetType: "fiscal.checkout"},
 		{Action: entryAction, TargetType: "fiscal.entry"},
 		{Action: cashAction, TargetType: "fiscal.cash"},
+		{Action: scheduleAction, TargetType: "fiscal.schedule"},
 		{Action: draftAction, TargetType: "fiscal.draft"},
 	}
 }
@@ -100,6 +102,8 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 		target = "fiscal.draft"
 	} else if action == cashAction {
 		policy, target = app.CashPolicy(true), "fiscal.cash"
+	} else if action == scheduleAction {
+		policy, target = app.CashPolicy(true), "fiscal.schedule"
 	}
 	event := audit.Event{OperationID: id, ActorID: p.Actor.AccountID, Action: action, TargetID: id, TargetType: target, RequestHash: hex.EncodeToString(digest[:])}
 	var replay bool
@@ -118,7 +122,7 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 		return e
 	})
 	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "23505" && (pg.TableName == "org_fiscal_entries" || pg.TableName == "org_fiscal_drafts" || pg.TableName == "org_fiscal_cash") {
+	if errors.As(err, &pg) && pg.Code == "23505" && (pg.TableName == "org_fiscal_entries" || pg.TableName == "org_fiscal_drafts" || pg.TableName == "org_fiscal_cash" || pg.TableName == "org_fiscal_schedules") {
 		return false, app.ErrConflict
 	}
 	if s.admitted != nil {
@@ -237,6 +241,16 @@ func (s Store) Read(ctx context.Context, p app.Principal, position app.Position)
 		if err != nil {
 			return err
 		}
+		// Membership grants visibility into operating status. Checkout and
+		// portal controls additionally require a current direct owner assignment.
+		if s.admitted == nil && (state.Sales || state.Portal != "") {
+			_, ownerErr := q.FiscalOwnerMandate(ctx, db.FiscalOwnerMandateParams{OrgID: org, OwnerID: p.Member})
+			if errors.Is(ownerErr, pgx.ErrNoRows) {
+				state.Portal, state.Sales = "", false
+			} else if ownerErr != nil {
+				return ownerErr
+			}
+		}
 		out.Billing = state
 		if position.AsOf.IsZero() {
 			mark, err := q.FiscalWatermark(ctx, org)
@@ -259,7 +273,7 @@ func (s Store) Read(ctx context.Context, p app.Principal, position app.Position)
 			}
 		}
 		if !position.EntriesDone {
-			entries, err = q.FiscalRecent(ctx, db.FiscalRecentParams{OrgID: org, BeforeAt: pgtype.Timestamptz{Time: position.BeforeEntry, Valid: true}, BeforeID: position.EntryID})
+			entries, err = q.FiscalRecent(ctx, db.FiscalRecentParams{OrgID: org, AsOf: asOf, BeforeAt: pgtype.Timestamptz{Time: position.BeforeEntry, Valid: true}, BeforeID: position.EntryID})
 			if err != nil {
 				return err
 			}
@@ -289,7 +303,7 @@ func (s Store) Read(ctx context.Context, p app.Principal, position app.Position)
 			out.Items = append(out.Items, app.Item{Revision: r.SequenceNo, SKU: r.Sku, Unit: r.Unit, Quantity: r.QuantityAfter, Value: r.ValueAfter})
 		}
 		for _, r := range entries[:min(limit, len(entries))] {
-			out.Entries = append(out.Entries, app.Entry{ID: r.OperationID, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID})
+			out.Entries = append(out.Entries, app.Entry{ID: r.OperationID, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID, Corrected: r.Corrected, DraftModel: r.DraftModel})
 		}
 		for _, r := range drafts[:min(limit, len(drafts))] {
 			out.Drafts = append(out.Drafts, app.Draft{ID: r.OperationID, Prepare: app.Prepare{SaleID: r.SaleID, Model: r.Model}, At: r.RecordedAt.Time.UTC()})

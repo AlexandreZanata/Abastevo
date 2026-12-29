@@ -543,8 +543,8 @@ The [Fiscal beta](fiscal/workspace.md) amendment (`org-permissions-v11`,
 EDR-457) preserves every v10 cell and appends `fiscal.ledger.manage` for
 organization-wide OWNER, ADMIN and FINANCE. It grants no other role, scoped
 assignment or delegation access to the journal. [Fiscal cash](fiscal/cash.md)
-requires both direct organization-wide ledger and `fin.payment.record`
-permissions, including reads. This admits OWNER and FINANCE. An ADMIN with
+and [payment schedules](fiscal/schedules.md) require both direct
+organization-wide ledger and `fin.payment.record` permissions, including reads. This admits OWNER and FINANCE. An ADMIN with
 delegated FINANCE has no cash access. Only the owner may start a
 sandbox checkout under the existing `subs.plan.manage` permission. Neither
 permission enables fiscal transmission.

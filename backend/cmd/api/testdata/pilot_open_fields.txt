@@ -93,6 +93,7 @@ distance_m
 doc_date_tolerance_days
 doc_quantity_tolerance_percent
 document_number
+due_date
 due_on
 duplicate_of
 duplicate_window_minutes
@@ -147,6 +148,7 @@ hour_lead_s
 id
 identifier
 incident_report_id
+installments
 invoice_required
 item_kind
 items
@@ -273,6 +275,7 @@ role_key
 role_name
 sale_id
 schedule_id
+schedule_revision
 scheduled_at
 schema_version
 scope

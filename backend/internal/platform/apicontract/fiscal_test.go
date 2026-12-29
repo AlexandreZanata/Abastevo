@@ -4,12 +4,15 @@ import (
 	"encoding/json"
 	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	fiscalweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/http"
 	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	grants "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/client"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/schedule"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/getkin/kin-openapi/openapi3"
@@ -24,6 +27,7 @@ func TestFiscalMachineRouteInventory(t *testing.T) {
 		"overview/read": "ledger.read", "report/read": "ledger.read",
 		"entries/post": "ledger.write", "drafts/create": "ledger.write",
 		"cash/read": "cash.read", "cash/history": "cash.read", "cash/record": "cash.write",
+		"cash/terms": "schedule.read", "cash/schedule": "schedule.write", "cash/agenda": "schedule.read",
 	}
 	router := chi.NewRouter()
 	gateway := orgapi.Gateway{Enabled: true, Origin: "https://fiscal.example.invalid", CursorSecret: make([]byte, 32)}
@@ -52,8 +56,8 @@ func TestFiscalMachineRouteInventory(t *testing.T) {
 			count++
 		}
 	}
-	if count != 11 {
-		t.Fatalf("expected eleven private Fiscal operations, got %d", count)
+	if count != 14 {
+		t.Fatalf("expected fourteen private Fiscal operations, got %d", count)
 	}
 }
 
@@ -68,6 +72,9 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 		{"cash/read", "EnterpriseFiscalCashOverviewRequest", "EnterpriseFiscalCashOverview", false},
 		{"cash/history", "EnterpriseFiscalCashHistoryRequest", "EnterpriseFiscalCashHistory", false},
 		{"cash/record", "EnterpriseFiscalCashRecord", "EnterpriseFiscalReceipt", true},
+		{"cash/terms", "EnterpriseFiscalCashTermsRequest", "EnterpriseFiscalCashTerms", false},
+		{"cash/schedule", "EnterpriseFiscalCashSchedule", "EnterpriseFiscalReceipt", true},
+		{"cash/agenda", "EnterpriseFiscalCashAgendaRequest", "EnterpriseFiscalCashAgenda", false},
 		{"entries/post", "EnterpriseFiscalPost", "EnterpriseFiscalReceipt", true},
 		{"drafts/create", "EnterpriseFiscalPrepare", "EnterpriseFiscalReceipt", true},
 		{"checkout/start", "EnterpriseFiscalCheckout", "EnterpriseFiscalLink", true},
@@ -96,7 +103,7 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 			}
 			raw, err := json.Marshal(op.Extensions["x-abastevo-organization"])
 			if err != nil || json.Unmarshal(raw, &guard) != nil || !guard.CompanyOnly || guard.Fresh != (route.write || route.path == "clients/list") || guard.Write != route.write || guard.Permission != want ||
-				guard.Success != 200 || guard.Revision == nil || *guard.Revision != (route.path == "cash/record") || !op.RequestBody.Value.Required {
+				guard.Success != 200 || guard.Revision == nil || *guard.Revision != (route.path == "cash/record" || route.path == "cash/schedule") || !op.RequestBody.Value.Required {
 				t.Fatal("unexpected organization guard", guard)
 			}
 			for name, media := range map[string]*openapi3.MediaType{
@@ -187,6 +194,37 @@ func TestFiscalLedgerShapesAndReports(t *testing.T) {
 	check("Overview", false, page)
 	page["next_cursor"] = ""
 	check("Overview", true, page)
+	entry := obj{
+		"operation_id": id, "kind": "SALE", "sku": "X1", "unit": "UN", "original_id": "",
+		"quantity_delta_milli": float64(-1000), "value_delta_centavos": float64(-50),
+		"revenue_centavos": float64(90), "cost_centavos": float64(50),
+		"expense_centavos": float64(0), "adjustment_centavos": float64(0), "recorded_at": "2027-01-01T00:00:00Z",
+	}
+	page["entries"] = []any{entry}
+	check("Overview", true, page)
+	for _, model := range []string{"55", "65", "NFSE"} {
+		if model == "NFSE" {
+			entry["kind"], entry["sku"], entry["unit"] = "SERVICE", "", ""
+			entry["quantity_delta_milli"], entry["value_delta_centavos"], entry["cost_centavos"] = float64(0), float64(0), float64(0)
+		}
+		entry["draft_model"] = model
+		check("Overview", true, page)
+		entry["corrected"] = true
+		check("Overview", true, page)
+		delete(entry, "draft_model")
+		check("Overview", true, page)
+		delete(entry, "corrected")
+	}
+	for key, invalid := range map[string][]any{
+		"corrected":   {false, nil, "true", float64(1)},
+		"draft_model": {nil, "", float64(55), "57", "nfse", true},
+	} {
+		for _, value := range invalid {
+			entry[key] = value
+			check("Overview", false, page)
+		}
+		delete(entry, key)
+	}
 	page["more"] = true
 	check("Overview", false, page)
 	page["next_cursor"] = "sealed"
@@ -353,7 +391,9 @@ func TestFiscalCashContracts(t *testing.T) {
 		"outflow_centavos": "450", "net_centavos": "-450", "unmatched": float64(1),
 	}
 	history := obj{"item": item, "events": []any{event}, "more": false, "next_cursor": ""}
-	for name, body := range map[string]obj{"Overview": overview, "History": history} {
+	agendaRow := obj{"entry_id": entry, "kind": "PURCHASE", "sku": "X1", "direction": "OUT", "number": float64(2), "due_date": "2027-02-10", "balance_centavos": float64(450), "state": "UPCOMING"}
+	agenda := obj{"period": "2027-02", "today": "2027-01-10", "items": []any{agendaRow}, "receivable_centavos": "0", "payable_centavos": "450", "more": false, "next_cursor": ""}
+	for name, body := range map[string]obj{"Overview": overview, "History": history, "Agenda": agenda} {
 		closed(name, body)
 		check(name, false, change(body, "next_cursor", "unexpected"))
 		check(name, false, change(body, "more", true))
@@ -379,6 +419,143 @@ func TestFiscalCashContracts(t *testing.T) {
 		for _, v := range []any{"-0", "00", "+9", "0.1", float64(1)} {
 			check("Overview", false, change(overview, field, v))
 		}
+	}
+	// B-BR-FIS-020 and 021. Plans have an independent revision and
+	// remain visible after source corrections with cancelled lines.
+	{
+		closed("TermsRequest", obj{"entry_id": entry})
+		check("TermsRequest", false, obj{"entry_id": entry, "cursor": ""})
+		line := obj{"due_date": "2027-02-10", "amount_centavos": float64(900)}
+		closed("ScheduleLine", line)
+		schedule := obj{"schema_version": float64(1), "operation_id": operation, "entry_id": entry, "revision": float64(2), "schedule_revision": float64(0), "installments": []any{line}}
+		closed("Schedule", schedule)
+		check("Schedule", true, change(change(schedule, "schedule_revision", float64(1)), "installments", []any{}))
+		check("Schedule", true, change(schedule, "schedule_revision", float64(9007199254740991)))
+		for key, invalid := range map[string][]any{
+			"entry_id": {strings.ToUpper(entry)}, "operation_id": {"x"}, "schema_version": {float64(2)},
+			"revision":          {float64(0), float64(9007199254740992)},
+			"schedule_revision": {float64(-1), 1.5, "1", float64(9007199254740992)},
+			"installments":      {[]any{nil}, []any{line, line}, []any{change(line, "number", float64(1))}},
+		} {
+			for _, v := range invalid {
+				check("Schedule", false, change(schedule, key, v))
+			}
+		}
+		for _, date := range []string{"2000-01-01", "2000-02-29", "2028-02-29", "2099-12-31"} {
+			check("ScheduleLine", true, change(line, "due_date", date))
+		}
+		for _, date := range []string{"", "1999-12-31", "2100-01-01", "2027-00-01", "2027-02-29", "2028-02-30", "2027-04-31", "2027-01-00", "2027-2-01", "2027-02-01T00:00:00Z"} {
+			check("ScheduleLine", false, change(line, "due_date", date))
+		}
+		for _, amount := range []any{float64(0), float64(-1), float64(1000000000001), 0.5, "100"} {
+			check("ScheduleLine", false, change(line, "amount_centavos", amount))
+		}
+		var lines []any
+		for i := range 61 {
+			lines = append(lines, change(line, "due_date", time.Date(2027, 1, 1+i, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)))
+		}
+		check("Schedule", true, change(schedule, "installments", lines[:60]))
+		check("Schedule", false, change(schedule, "installments", lines))
+		row := maps.Clone(line)
+		row["number"], row["paid_centavos"], row["balance_centavos"], row["state"] = float64(1), float64(450), float64(450), "UPCOMING"
+		closed("Installment", row)
+		for _, n := range []float64{0, 61} {
+			check("Installment", false, change(row, "number", n))
+		}
+		for _, state := range []string{"OVERDUE", "TODAY", "UPCOMING"} {
+			check("Installment", true, change(row, "state", state))
+		}
+		paid := change(change(change(row, "state", "PAID"), "paid_centavos", float64(900)), "balance_centavos", float64(0))
+		cancelled := change(change(paid, "state", "CANCELLED"), "paid_centavos", float64(0))
+		check("Installment", true, paid)
+		check("Installment", true, cancelled)
+		check("Installment", false, change(paid, "balance_centavos", float64(1)))
+		check("Installment", false, change(cancelled, "paid_centavos", float64(1)))
+		check("Installment", false, change(row, "state", "UNDATED"))
+		terms := obj{"item": item, "schedule_revision": float64(1), "today": "2027-01-10", "installments": []any{row}}
+		closed("Terms", terms)
+		check("Terms", false, change(terms, "today", "2100-01-01"))
+		check("Terms", false, change(terms, "schedule_revision", float64(0)))
+		noLines := change(terms, "installments", []any{})
+		check("Terms", true, noLines)
+		check("Terms", true, change(noLines, "schedule_revision", float64(0)))
+		check("Terms", true, change(change(terms, "item", overpaid), "installments", []any{cancelled}))
+		check("Terms", false, change(terms, "item", overpaid))
+		check("Terms", false, change(terms, "installments", []any{cancelled}))
+	}
+	// B-BR-FIS-022. Only undated refunds may reverse the cash direction.
+	{
+		closed("AgendaRequest", obj{"period": "OVERDUE"})
+		for _, period := range []string{"OVERDUE", "UNDATED", "2000-01", "2099-12"} {
+			check("AgendaRequest", true, obj{"period": period, "cursor": ""})
+		}
+		for _, period := range []string{"overdue", "TODAY", "2027-1", "2100-01", "2027-13", ""} {
+			check("AgendaRequest", false, obj{"period": period})
+		}
+		for _, cursor := range []any{nil, strings.Repeat("x", 2049)} {
+			check("AgendaRequest", false, obj{"period": "UNDATED", "cursor": cursor})
+		}
+		closed("AgendaItem", agendaRow)
+		for key, invalid := range map[string][]any{"due_date": {"", "2027-04-31"}, "number": {float64(0), float64(61)}, "sku": {""}, "direction": {"IN"}, "state": {"CANCELLED", "PAID", "UNDATED"}, "balance_centavos": {float64(0)}} {
+			for _, v := range invalid {
+				check("AgendaItem", false, change(agendaRow, key, v))
+			}
+		}
+		undated := maps.Clone(agendaRow)
+		undated["number"], undated["due_date"], undated["state"], undated["direction"] = float64(0), "", "UNDATED", "IN"
+		closed("AgendaItem", undated)
+		check("AgendaItem", false, change(undated, "due_date", "2027-02-10"))
+		check("AgendaItem", false, change(undated, "number", float64(1)))
+		check("Agenda", true, change(change(agenda, "period", "UNDATED"), "items", []any{undated}))
+		check("Agenda", false, change(agenda, "items", []any{undated}))
+		check("Agenda", false, change(agenda, "period", "UNDATED"))
+		check("Agenda", false, change(agenda, "period", "OVERDUE"))
+		check("Agenda", true, change(change(agenda, "period", "OVERDUE"), "items", []any{change(change(agendaRow, "state", "OVERDUE"), "due_date", "2027-01-01")}))
+		check("Agenda", false, change(agenda, "payable_centavos", "-1"))
+		check("Agenda", false, change(agenda, "receivable_centavos", "01"))
+		check("Agenda", false, change(agenda, "today", "2027-02-29"))
+	}
+}
+
+// Use the actual wire structs and domain allocation to keep the three
+// schedule examples consistent as terms and agenda projections evolve.
+func TestFiscalScheduleAllocationExamples(t *testing.T) {
+	doc := loadSpec(t)
+	decode := func(action string, request bool, dst any) {
+		t.Helper()
+		op := doc.Paths.Value("/v1/orgs/{org_id}/fiscal/cash/" + action).Post
+		content := op.Responses.Value("200").Value.Content
+		if request {
+			content = op.RequestBody.Value.Content
+		}
+		media := content.Get("application/json")
+		raw, err := json.Marshal(media.Example)
+		if err != nil || json.Unmarshal(raw, dst) != nil {
+			t.Fatal("example incompatible with server DTO", action)
+		}
+		roundTrip, err := json.Marshal(dst)
+		var body map[string]any
+		if err != nil || json.Unmarshal(roundTrip, &body) != nil || media.Schema.Value.VisitJSON(body) != nil {
+			t.Fatal("server DTO drift", action)
+		}
+	}
+	var command struct {
+		fiscal.ScheduleInput
+		SchemaVersion int    `json:"schema_version"`
+		OperationID   string `json:"operation_id"`
+		Revision      int64  `json:"revision"`
+	}
+	var terms fiscal.Terms
+	var agenda fiscal.Agenda
+	decode("schedule", true, &command)
+	decode("terms", false, &terms)
+	decode("agenda", false, &agenda)
+	lines, err := schedule.Allocate(terms.Item.Face, terms.Item.Paid, false, terms.Today, command.Installments)
+	if err != nil || !slices.Equal(lines, terms.Installments) || command.EntryID != terms.Item.EntryID || command.Revision != terms.Item.Revision || command.RevisionOfTerms+1 != terms.Revision {
+		t.Fatal("schedule and allocation disagree")
+	}
+	if len(agenda.Items) != 1 || len(lines) != 2 || agenda.Items[0].Balance != lines[1].Balance || agenda.Items[0].EntryID != terms.Item.EntryID {
+		t.Fatal("agenda omitted the outstanding installment")
 	}
 }
 
@@ -423,7 +600,7 @@ func TestFiscalClientContracts(t *testing.T) {
 	}
 	const id = "7b0e2a54-0000-4000-8000-000000002321"
 	const key = "ed25519:l437lfKiydvZ07K5a4ua-4Pz01AQEwgzdt3k8O3QhhA"
-	scopes := []any{"ledger.read", "ledger.write", "cash.read", "cash.write"}
+	scopes := []any{"ledger.read", "ledger.write", "cash.read", "cash.write", "schedule.read", "schedule.write"}
 	grant := obj{"schema_version": float64(1), "operation_id": id, "public_key": key, "days": float64(1), "scopes": scopes}
 	closed("Grant", grant)
 	closed("Revoke", obj{"schema_version": float64(1), "operation_id": "7b0e2a54-0000-4000-8000-000000002322", "client_id": id})
@@ -448,7 +625,28 @@ func TestFiscalClientContracts(t *testing.T) {
 	client := obj{"client_id": id, "fingerprint": strings.Repeat("a", 64), "scopes": scopes, "created_at": "2027-01-01T00:00:00Z", "expires_at": "2027-02-01T00:00:00Z"}
 	closed("", client)
 	check("", false, change(client, "public_key", key))
-	for _, invalid := range []any{[]any{}, []any{"ledger.read", "ledger.read"}, []any{"cash"}, []any{"*"}, []any{"cash.write", nil}, "ledger.read"} {
+	// Accept all subsets, including legacy grants and schedule-only clients.
+	// No write scope implies read access.
+	for mask := 1; mask < 1<<len(scopes); mask++ {
+		var input []any
+		var names []string
+		for i, scope := range scopes {
+			if mask&(1<<i) != 0 {
+				input = append(input, scope)
+				names = append(names, scope.(string))
+			}
+		}
+		if !grants.ValidGrant(names, 30) {
+			t.Fatalf("server rejected independent scopes %v", names)
+		}
+		check("Grant", true, change(grant, "scopes", input))
+		check("", true, change(client, "scopes", input))
+	}
+	for _, invalid := range []any{
+		[]any{}, []any{"ledger.read", "ledger.read"}, []any{"cash"}, []any{"*"}, []any{"cash.write", nil}, "ledger.read",
+		[]any{"schedule.read", "schedule.read"}, []any{"schedule.*"}, []any{"cash.schedule"}, []any{"schedule"},
+		append(slices.Clone(scopes), "schedule.write"),
+	} {
 		check("Grant", false, change(grant, "scopes", invalid))
 		check("", false, change(client, "scopes", invalid))
 	}

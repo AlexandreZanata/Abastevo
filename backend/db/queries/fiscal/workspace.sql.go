@@ -277,14 +277,19 @@ func (q *Queries) FiscalPost(ctx context.Context, arg FiscalPostParams) error {
 }
 
 const fiscalRecent = `-- name: FiscalRecent :many
-SELECT operation_id::text AS operation_id,sku,unit,kind,COALESCE(original_id::text,'')::text AS original_id,
- quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at
-FROM org_fiscal_entries WHERE org_id=$1::text::uuid
- AND (recorded_at,operation_id)<($2::timestamptz,$3::text::uuid)
-ORDER BY recorded_at DESC,operation_id DESC LIMIT 101
+SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,COALESCE(e.original_id::text,'')::text AS original_id,
+ e.quantity_before,e.value_before,e.quantity_after,e.value_after,e.revenue,e.cost,e.expense,e.adjustment,e.recorded_at,
+ EXISTS(SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=e.org_id AND c.original_id=e.operation_id
+   AND c.recorded_at<=$1::timestamptz) AS corrected,
+ COALESCE((SELECT d.model FROM org_fiscal_drafts d WHERE d.org_id=e.org_id AND d.sale_id=e.operation_id
+   AND d.recorded_at<=$1::timestamptz),'')::text AS draft_model
+FROM org_fiscal_entries e WHERE e.org_id=$2::text::uuid AND e.recorded_at<=$1::timestamptz
+ AND (e.recorded_at,e.operation_id)<($3::timestamptz,$4::text::uuid)
+ORDER BY e.recorded_at DESC,e.operation_id DESC LIMIT 101
 `
 
 type FiscalRecentParams struct {
+	AsOf     pgtype.Timestamptz `json:"as_of"`
 	OrgID    string             `json:"org_id"`
 	BeforeAt pgtype.Timestamptz `json:"before_at"`
 	BeforeID string             `json:"before_id"`
@@ -305,10 +310,19 @@ type FiscalRecentRow struct {
 	Expense        int64              `json:"expense"`
 	Adjustment     int64              `json:"adjustment"`
 	RecordedAt     pgtype.Timestamptz `json:"recorded_at"`
+	Corrected      bool               `json:"corrected"`
+	DraftModel     string             `json:"draft_model"`
 }
 
+// A linked fact can appear on a different page from its source. Bind
+// eligibility to the same watermark as the independent draft list.
 func (q *Queries) FiscalRecent(ctx context.Context, arg FiscalRecentParams) ([]FiscalRecentRow, error) {
-	rows, err := q.db.Query(ctx, fiscalRecent, arg.OrgID, arg.BeforeAt, arg.BeforeID)
+	rows, err := q.db.Query(ctx, fiscalRecent,
+		arg.AsOf,
+		arg.OrgID,
+		arg.BeforeAt,
+		arg.BeforeID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -331,6 +345,8 @@ func (q *Queries) FiscalRecent(ctx context.Context, arg FiscalRecentParams) ([]F
 			&i.Expense,
 			&i.Adjustment,
 			&i.RecordedAt,
+			&i.Corrected,
+			&i.DraftModel,
 		); err != nil {
 			return nil, err
 		}
@@ -398,6 +414,7 @@ const fiscalWatermark = `-- name: FiscalWatermark :one
 SELECT clock_timestamp()::timestamptz AS at_time, greatest('epoch'::timestamptz,
  (SELECT max(recorded_at) FROM org_fiscal_entries WHERE org_id=$1::text::uuid),
  (SELECT max(recorded_at) FROM org_fiscal_drafts WHERE org_id=$1::text::uuid),
+ (SELECT max(recorded_at) FROM org_fiscal_schedules WHERE org_id=$1::text::uuid),
  (SELECT max(recorded_at) FROM org_fiscal_cash WHERE org_id=$1::text::uuid)
 )::timestamptz AS last_post
 `

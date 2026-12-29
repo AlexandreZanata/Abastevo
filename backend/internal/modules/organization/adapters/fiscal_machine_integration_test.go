@@ -115,7 +115,7 @@ func (x splitFixture) revoke(t *testing.T, c fiscalIntegration) {
 func (x splitFixture) testMachine(t *testing.T) func() {
 	t.Helper()
 	type body = map[string]any
-	c := x.integration(t, "ledger.read", "ledger.write", "cash.read", "cash.write")
+	c := x.integration(t, "ledger.read", "ledger.write", "cash.read", "cash.write", "schedule.read", "schedule.write")
 	reader := x.integration(t, "ledger.read")
 	if len(x.clients(t, 0, true)) != 2 {
 		t.Fatal("client count")
@@ -159,6 +159,22 @@ func (x splitFixture) testMachine(t *testing.T) func() {
 		return body{"schema_version": 1, "operation_id": onboardingID(t), "kind": "SERVICE", "amount_centavos": 1212}
 	}
 	sale := command()
+	plan := body{"schema_version": 1, "operation_id": onboardingID(t), "entry_id": sale["operation_id"], "revision": 2, "schedule_revision": 0, "installments": []body{{"due_date": "2030-01-01", "amount_centavos": 712}, {"due_date": "2030-02-01", "amount_centavos": 500}}}
+	terms := body{"entry_id": sale["operation_id"]}
+	forecast := body{"period": "2030-02"}
+	legacy := x.integration(t, "ledger.read", "ledger.write", "cash.read", "cash.write")
+	calendar := x.integration(t, "schedule.read")
+	calendar.check(t, calendar.sign(t, "cash/read", body{"month": "2030-02"}, 0), 403, "FORBIDDEN", 0)
+	calendar.check(t, calendar.sign(t, "cash/schedule", plan, 0), 403, "FORBIDDEN", 0)
+	for op, input := range map[string]body{"cash/terms": terms, "cash/schedule": plan, "cash/agenda": forecast} {
+		reader.check(t, reader.sign(t, op, input, 0), 403, "FORBIDDEN", 0)
+		legacy.check(t, legacy.sign(t, op, input, 0), 403, "FORBIDDEN", 0)
+	}
+	x.revoke(t, legacy)
+	x.revoke(t, calendar)
+	malformed := maps.Clone(plan)
+	malformed["installments"] = []body{{"DUE_DATE": "2030-02-01", "amount_centavos": 1212}}
+	c.check(t, c.sign(t, "cash/schedule", malformed, 0), 400, "MALFORMED", 0)
 	reader.check(t, reader.sign(t, post, sale, 0), 403, "FORBIDDEN", 0)
 	bad := maps.Clone(sale)
 	bad["access_token"] = ""
@@ -190,6 +206,17 @@ func (x splitFixture) testMachine(t *testing.T) func() {
 	c.check(t, c.sign(t, "cash/read", month, 0), 200, "", 5)
 	c.check(t, c.sign(t, "report/read", month, 0), 200, "", 6)
 	reader.check(t, reader.sign(t, read, body{}, 0), 200, "", 7)
+	for _, again := range []bool{false, true} {
+		if c.check(t, c.sign(t, "cash/schedule", plan, 0), 200, "", 8)["replayed"] != again {
+			t.Fatal("schedule replay or meter")
+		}
+	}
+	if r := c.check(t, c.sign(t, "cash/terms", terms, 0), 200, "", 9); r["schedule_revision"] != float64(1) || len(r["installments"].([]any)) != 2 {
+		t.Fatal("missing terms")
+	}
+	if r := c.check(t, c.sign(t, "cash/agenda", forecast, 0), 200, "", 10); r["receivable_centavos"] != "500" || len(r["items"].([]any)) != 1 {
+		t.Fatal("missing forecast")
+	}
 	compete := func(a, b *http.Request, want int) {
 		t.Helper()
 		var group sync.WaitGroup
@@ -206,13 +233,13 @@ func (x splitFixture) testMachine(t *testing.T) func() {
 	r1, r2 := c.sign(t, read, body{}, 0), c.sign(t, read, body{}, 0)
 	r2.Header.Set("Authorization", r1.Header.Get("Authorization"))
 	compete(r1, r2, 409)
-	x.clients(t, 8, true)
+	x.clients(t, 11, true)
 	var n int
-	if err := x.f.Admin.QueryRow(t.Context(), "SELECT count(*) FROM org_fiscal_requests WHERE org_id=$1 AND charged", c.org).Scan(&n); err != nil || n != 8 {
+	if err := x.f.Admin.QueryRow(t.Context(), "SELECT count(*) FROM org_fiscal_requests WHERE org_id=$1 AND charged", c.org).Scan(&n); err != nil || n != 11 {
 		t.Fatal("charge reconciliation", n, err)
 	}
 	x.revoke(t, reader)
-	if len(x.clients(t, 8, true)) != 1 {
+	if len(x.clients(t, 11, true)) != 1 {
 		t.Fatal("revoked client visible")
 	}
 	// Seed only the disposable term counter. The losing request must not

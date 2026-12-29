@@ -16,6 +16,9 @@ ROUTES = {
     "cash/read": "cash.read",
     "cash/history": "cash.read",
     "cash/record": "cash.write",
+    "cash/terms": "schedule.read",
+    "cash/schedule": "schedule.write",
+    "cash/agenda": "schedule.read",
 }
 
 
@@ -68,6 +71,9 @@ class FiscalMachineSpec(unittest.TestCase):
             op = item["post"]
             self.assertEqual(op["security"], [{"FiscalEd25519": []}])
             self.assertEqual(op["x-fiscal-scope"], scope)
+            self.assertTrue(
+                op["description"].startswith(f"Requires the {scope} scope. ")
+            )
             self.assertEqual(
                 op["parameters"], [{"$ref": "#/components/parameters/EnterpriseOrgID"}]
             )
@@ -111,6 +117,61 @@ class FiscalMachineSpec(unittest.TestCase):
         )
         self.assertIn("billing", canonical["EnterpriseFiscalOverview"]["properties"])
         self.assertEqual(self.spec, machine.project(self.source))
+
+    def test_scheduled_cash_examples(self):
+        def example(name, request=False):
+            op = self.spec["paths"][PREFIX + "cash/" + name]["post"]
+            body = op["requestBody"] if request else op["responses"]["200"]
+            return body["content"]["application/json"]["example"]
+
+        schedule = example("schedule", request=True)
+        terms = example("terms")
+        agenda = example("agenda")
+        self.assertEqual(
+            example("terms", request=True)["entry_id"], schedule["entry_id"]
+        )
+        self.assertEqual(terms["item"]["entry_id"], schedule["entry_id"])
+        self.assertEqual(terms["item"]["revision"], schedule["revision"])
+        self.assertEqual(terms["schedule_revision"], schedule["schedule_revision"] + 1)
+        installments = schedule["installments"]
+        dates = [row["due_date"] for row in installments]
+        self.assertEqual(dates, sorted(set(dates)))
+        self.assertEqual(
+            sum(row["amount_centavos"] for row in installments),
+            terms["item"]["face_centavos"],
+        )
+        self.assertEqual(
+            sum(row["paid_centavos"] for row in terms["installments"]),
+            terms["item"]["paid_centavos"],
+        )
+        self.assertEqual(agenda["period"], example("agenda", request=True)["period"])
+        self.assertEqual(agenda["today"], terms["today"])
+        self.assertEqual(
+            agenda["payable_centavos"], str(terms["item"]["balance_centavos"])
+        )
+        for row in agenda["items"]:
+            line = terms["installments"][row["number"] - 1]
+            for field in ("state", "balance_centavos", "due_date"):
+                self.assertEqual(row[field], line[field])
+            self.assertEqual(row["due_date"][:7], agenda["period"])
+
+    def test_overview_retains_historical_draft_on_corrected_entry(self):
+        schemas = self.spec["components"]["schemas"]
+        entry = schemas["EnterpriseFiscalEntry"]
+        for key in ("corrected", "draft_model"):
+            self.assertNotIn(key, entry["required"])
+        self.assertEqual(entry["properties"]["corrected"]["enum"], [True])
+        self.assertCountEqual(
+            entry["properties"]["draft_model"]["enum"], ["55", "65", "NFSE"]
+        )
+        overview = schemas["FiscalMachineOverview"]["example"]
+        reversal, sale = overview["entries"]
+        self.assertEqual(reversal["original_id"], sale["operation_id"])
+        self.assertNotIn("corrected", reversal)
+        self.assertNotIn("draft_model", reversal)
+        self.assertIs(sale["corrected"], True)
+        self.assertEqual(sale["draft_model"], "NFSE")
+        self.assertEqual(overview["drafts"], [])
 
     def test_meter_headers_and_errors(self):
         errors = {

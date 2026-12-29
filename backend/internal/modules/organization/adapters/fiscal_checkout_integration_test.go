@@ -55,8 +55,27 @@ func runFiscalBilling(t *testing.T, cause string) {
 			t.Fatalf("want %s access, got %v", want, b)
 		}
 	}
+	checkBilling := func(state string) {
+		t.Helper()
+		for _, tc := range []struct {
+			actor matrixPerson
+			owner bool
+		}{{x.owner, true}, {x.finance, false}} {
+			got := x.valid(t, "EnterpriseFiscalOverview", x.call(t, tc.actor, "/fiscal/overview/read", map[string]any{}, 200, "", ""))["billing"].(map[string]any)
+			portal := ""
+			if tc.owner && state == "ACTIVE" {
+				portal = cfg.Portal
+			}
+			if got["sales"] != (tc.owner && state == "UNPAID") || got["portal_url"] != portal || got["can_write"] != (state == "ACTIVE") || got["state"] != state {
+				t.Fatalf("unexpected billing controls for owner=%t, state=%q", tc.owner, state)
+			}
+		}
+	}
 	cmd := map[string]any{"operation_id": onboardingID(t), "schema_version": 1, "plan": "STARTER"}
 	view("UNPAID")
+	if cause == "refund" {
+		checkBilling("UNPAID")
+	}
 	x.call(t, x.owner, "/fiscal/clients/list", map[string]any{}, 200, "", "")
 	x.call(t, x.finance, checkout, cmd, 403, "FORBIDDEN", "subs.plan.manage")
 	activate := func() string {
@@ -143,6 +162,9 @@ func runFiscalBilling(t *testing.T, cause string) {
 	}
 	deliver("invoice", "invoice.paid", invoice(), 200)
 	view("ACTIVE")
+	if cause == "refund" {
+		checkBilling("ACTIVE")
+	}
 	if cause == "renewal" {
 		advance := func() {
 			// Wait for the actual half-open boundary on PostgreSQL, not an estimated delay.

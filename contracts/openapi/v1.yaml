@@ -21742,6 +21742,7 @@ paths:
       description: >-
         Request the first page with an empty object. Each list contains at most 100 rows. While more is true,
         send next_cursor as cursor to continue through balances, entries and open drafts. Drafts have no tax effect.
+        Each entry reports corrections and draft preparation at the first page cutoff, including facts on other pages.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -21775,7 +21776,33 @@ paths:
                 $ref: '#/components/schemas/EnterpriseFiscalOverview'
               example:
                 items: []
-                entries: []
+                entries:
+                - operation_id: 7b0e2a54-0000-4000-8000-000000002343
+                  sku: ''
+                  unit: ''
+                  kind: REVERSAL
+                  quantity_delta_milli: 0
+                  value_delta_centavos: 0
+                  revenue_centavos: -7500
+                  cost_centavos: 0
+                  expense_centavos: 0
+                  adjustment_centavos: 0
+                  recorded_at: '2027-01-05T10:30:00Z'
+                  original_id: 7b0e2a54-0000-4000-8000-000000002341
+                - operation_id: 7b0e2a54-0000-4000-8000-000000002341
+                  sku: ''
+                  unit: ''
+                  kind: SERVICE
+                  quantity_delta_milli: 0
+                  value_delta_centavos: 0
+                  revenue_centavos: 7500
+                  cost_centavos: 0
+                  expense_centavos: 0
+                  adjustment_centavos: 0
+                  recorded_at: '2027-01-04T10:00:00Z'
+                  original_id: ''
+                  corrected: true
+                  draft_model: NFSE
                 drafts: []
                 billing: {state: DISABLED, plan: '', sales: false, can_write: true, portal_url: ''}
                 more: false
@@ -22098,6 +22125,242 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/cash/terms:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalCashTerms
+      summary: Read one Fiscal cash position and its current installments
+      description: >-
+        Apply net payments in due date order. A reversal reopens the last covered installment first.
+        Today follows the company time zone. A correction cancels scheduled balances and moves any
+        remaining refund to the undated agenda. An absent or cleared schedule returns an empty list.
+        The transaction also requires fiscal.ledger.manage for the same company.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Use the original journal entry ID. Read both revisions before changing the schedule.
+        required: true
+        x-max-bytes: 8192
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalCashTermsRequest'
+            example: {entry_id: 7b0e2a54-0000-4000-8000-000000002301}
+      responses:
+        '200':
+          description: Read one Fiscal cash position and its current installments.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalCashTerms'
+              example:
+                item:
+                  entry_id: 7b0e2a54-0000-4000-8000-000000002301
+                  kind: PURCHASE
+                  sku: TEST-01
+                  recorded_at: '2027-01-04T12:00:00-04:00'
+                  face_centavos: 900
+                  due_centavos: 900
+                  paid_centavos: 450
+                  balance_centavos: 450
+                  direction: OUT
+                  state: PARTIAL
+                  revision: 2
+                  unmatched: 1
+                today: '2027-01-15'
+                schedule_revision: 1
+                installments:
+                - number: 1
+                  due_date: '2027-01-10'
+                  amount_centavos: 300
+                  paid_centavos: 300
+                  balance_centavos: 0
+                  state: PAID
+                - number: 2
+                  due_date: '2027-02-10'
+                  amount_centavos: 600
+                  paid_centavos: 150
+                  balance_centavos: 450
+                  state: UPCOMING
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/cash/schedule:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalCashSchedule
+      summary: Set, replace or clear a Fiscal installment schedule
+      description: >-
+        Only OPEN and PARTIAL positions accept changes in an open reporting period. Send up to 60 installments
+        in strictly increasing date order. Past dates are allowed. The sum must equal the original face amount,
+        including amounts already paid. Send an empty array to clear an existing plan. A stale revision,
+        identical schedule or ineligible change conflicts. Retry uncertain delivery with the original operation ID
+        and body. Refresh terms and agenda on success. This changes no payment, ledger entry or invoice.
+        The transaction also requires fiscal.ledger.manage for the same company.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Supply the latest cash and schedule revisions. The schedule revision starts at zero.
+        required: true
+        x-max-bytes: 8192
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalCashSchedule'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002341
+              entry_id: 7b0e2a54-0000-4000-8000-000000002301
+              revision: 2
+              schedule_revision: 0
+              installments:
+              - {due_date: '2027-01-10', amount_centavos: 300}
+              - {due_date: '2027-02-10', amount_centavos: 600}
+      responses:
+        '200':
+          description: Set, replace or clear a Fiscal installment schedule.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalReceipt'
+              example:
+                operation_id: 7b0e2a54-0000-4000-8000-000000002341
+                replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/cash/agenda:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalCashAgenda
+      summary: Read expected cash movements by due date
+      description: >-
+        Select the due month across all posting months, OVERDUE for all past due balances, or UNDATED for
+        outstanding balances without a schedule, including refunds. Results sort by due date, entry ID and
+        installment number. Each cursor preserves the local date, posting cutoff, filter and full totals.
+        Check cash/terms before changing a plan and cash/history before recording a payment.
+        The transaction also requires fiscal.ledger.manage for the same company.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Omit the cursor or send an empty string on the first page. Keep the same period on subsequent pages.
+        required: true
+        x-max-bytes: 8192
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalCashAgendaRequest'
+            example: {period: '2027-02'}
+      responses:
+        '200':
+          description: Read expected cash movements by due date.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalCashAgenda'
+              example:
+                period: '2027-02'
+                today: '2027-01-15'
+                items:
+                - entry_id: 7b0e2a54-0000-4000-8000-000000002301
+                  kind: PURCHASE
+                  sku: TEST-01
+                  direction: OUT
+                  number: 2
+                  due_date: '2027-02-10'
+                  balance_centavos: 450
+                  state: UPCOMING
+                receivable_centavos: '0'
+                payable_centavos: '450'
+                more: false
+                next_cursor: ''
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fiscal/entries/post:
     post:
       tags:
@@ -22314,7 +22577,7 @@ paths:
       - $ref: '#/components/parameters/CompanySessionCSRF'
       - $ref: '#/components/parameters/EnterpriseOrgID'
       requestBody:
-        description: Grant only the required scopes for one to 90 days.
+        description: Grant one to six distinct scopes for one to 90 days.
         required: true
         content:
           application/json:
@@ -68997,11 +69260,14 @@ components:
       properties: {}
     EnterpriseFiscalClientScopes:
       type: array
-      description: Each scope is independent. Grant only what this integration needs.
+      description: >-
+        Grant only what the integration needs. Each scope is independent. Existing cash grants keep their
+        original access. Reading terms or the agenda requires schedule.read. Setting, replacing or clearing
+        installments requires schedule.write. A write grant does not include read access.
       uniqueItems: true
       minItems: 1
-      maxItems: 4
-      items: {type: string, enum: [ledger.read, ledger.write, cash.read, cash.write]}
+      maxItems: 6
+      items: {type: string, enum: [ledger.read, ledger.write, cash.read, cash.write, schedule.read, schedule.write]}
     EnterpriseFiscalClient:
       type: object
       description: Unrevoked grant within its lifetime. The server rechecks the owner's mandate on each call.
@@ -69173,6 +69439,16 @@ components:
         adjustment_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
         recorded_at: {type: string, format: date-time}
         original_id: {type: string, maxLength: 36}
+        corrected:
+          type: boolean
+          enum: [true]
+          description: Present only if this entry was returned or reversed by the first page cutoff. Absence means no correction at that time.
+        draft_model:
+          type: string
+          enum: ['55', '65', NFSE]
+          description: >-
+            Model requested for this sale by the first page cutoff. Absence means no draft at that time.
+            A corrected sale retains its historical model even though the draft is no longer open.
     EnterpriseFiscalOverviewRequest:
       description: Omit the cursor to start a new read. Keep subsequent cursors in memory only.
       type: object
@@ -69420,6 +69696,245 @@ components:
       oneOf:
       - properties: {more: {type: boolean, enum: [false]}, next_cursor: {type: string, maxLength: 0}}
       - properties: {more: {type: boolean, enum: [true]}, next_cursor: {type: string, minLength: 1}}
+    EnterpriseFiscalCashDueDate:
+      type: string
+      format: date
+      description: A valid calendar date from 2000-01-01 through 2099-12-31, including leap days.
+      pattern: '^20([0-9]{2}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))|([02468][048]|[13579][26])-02-29)$'
+    EnterpriseFiscalCashScheduleRevision:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 9007199254740991
+      description: Zero before the first schedule. Each replacement or clear increments this independently of the cash revision.
+    EnterpriseFiscalCashTermsRequest:
+      description: Select the original sale, service, purchase or expense.
+      type: object
+      additionalProperties: false
+      required: [entry_id]
+      example: {entry_id: 7b0e2a54-0000-4000-8000-000000002301}
+      properties:
+        entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+    EnterpriseFiscalCashScheduleLine:
+      description: One due date and its full installment amount in BRL centavos.
+      type: object
+      additionalProperties: false
+      required: [due_date, amount_centavos]
+      properties:
+        due_date: {$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}
+        amount_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
+    EnterpriseFiscalCashSchedule:
+      description: >-
+        Record a full schedule for the original face amount or clear the active schedule.
+        The server checks date order, total, current account eligibility and both revisions.
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, entry_id, revision, schedule_revision, installments]
+      example:
+        schema_version: 1
+        operation_id: 7b0e2a54-0000-4000-8000-000000002342
+        entry_id: 7b0e2a54-0000-4000-8000-000000002301
+        revision: 2
+        schedule_revision: 1
+        installments: []
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        revision: {$ref: '#/components/schemas/EnterpriseFiscalCashRevision'}
+        schedule_revision: {$ref: '#/components/schemas/EnterpriseFiscalCashScheduleRevision'}
+        installments:
+          type: array
+          description: Use strictly increasing dates. Empty requests removal of an existing plan.
+          maxItems: 60
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/EnterpriseFiscalCashScheduleLine'}
+    EnterpriseFiscalCashInstallment:
+      description: Current allocation of net payments in due date order. A correction cancels all lines.
+      type: object
+      additionalProperties: false
+      required: [number, due_date, amount_centavos, paid_centavos, balance_centavos, state]
+      properties:
+        number: {type: integer, minimum: 1, maximum: 60}
+        due_date: {$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}
+        amount_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
+        paid_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+        balance_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+        state: {type: string, enum: [PAID, CANCELLED, OVERDUE, TODAY, UPCOMING]}
+      oneOf:
+      - properties:
+          state: {type: string, enum: [PAID]}
+          paid_centavos: {type: integer, minimum: 1}
+          balance_centavos: {type: integer, maximum: 0}
+      - properties:
+          state: {type: string, enum: [CANCELLED]}
+          paid_centavos: {type: integer, maximum: 0}
+          balance_centavos: {type: integer, maximum: 0}
+      - properties:
+          state: {type: string, enum: [OVERDUE, TODAY, UPCOMING]}
+          balance_centavos: {type: integer, minimum: 1}
+    EnterpriseFiscalCashTerms:
+      description: Current account position and latest schedule, including paid or cancelled lines. A cleared plan retains its revision.
+      type: object
+      additionalProperties: false
+      required: [item, today, schedule_revision, installments]
+      example:
+        item:
+          entry_id: 7b0e2a54-0000-4000-8000-000000002301
+          kind: PURCHASE
+          sku: TEST-01
+          recorded_at: '2027-01-04T12:00:00-04:00'
+          face_centavos: 900
+          due_centavos: 900
+          paid_centavos: 450
+          balance_centavos: 450
+          direction: OUT
+          state: PARTIAL
+          revision: 2
+          unmatched: 1
+        today: '2027-01-15'
+        schedule_revision: 0
+        installments: []
+      properties:
+        item: {$ref: '#/components/schemas/EnterpriseFiscalCashItem'}
+        today: {$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}
+        schedule_revision: {$ref: '#/components/schemas/EnterpriseFiscalCashScheduleRevision'}
+        installments:
+          type: array
+          maxItems: 60
+          items: {$ref: '#/components/schemas/EnterpriseFiscalCashInstallment'}
+      anyOf:
+      - properties: {schedule_revision: {type: integer, minimum: 1}}
+      - properties: {installments: {type: array, maxItems: 0}}
+      oneOf:
+      - properties:
+          item:
+            type: object
+            properties: {state: {type: string, enum: [CANCELLED, OVERPAID]}}
+          installments:
+            type: array
+            items:
+              type: object
+              properties: {state: {type: string, enum: [CANCELLED]}}
+      - properties:
+          item:
+            type: object
+            properties: {state: {type: string, enum: [OPEN, PARTIAL, SETTLED]}}
+          installments:
+            type: array
+            items:
+              type: object
+              properties: {state: {type: string, enum: [PAID, OVERDUE, TODAY, UPCOMING]}}
+    EnterpriseFiscalCashAgendaPeriod:
+      description: Select a due month, all overdue balances or all balances without a due date.
+      type: string
+      oneOf:
+      - $ref: '#/components/schemas/EnterpriseFiscalMonth'
+      - {type: string, enum: [OVERDUE, UNDATED]}
+    EnterpriseFiscalCashAgendaRequest:
+      description: Select a forecast period. A continuation binds the same filter, snapshot and authorized caller.
+      type: object
+      additionalProperties: false
+      required: [period]
+      example: {period: OVERDUE}
+      properties:
+        period: {$ref: '#/components/schemas/EnterpriseFiscalCashAgendaPeriod'}
+        cursor: {type: string, maxLength: 2048}
+    EnterpriseFiscalCashAgendaItem:
+      description: >-
+        Outstanding balance for a scheduled installment or a single undated obligation.
+        An overpayment flips the original direction and remains undated.
+      type: object
+      additionalProperties: false
+      required: [entry_id, kind, sku, direction, number, due_date, balance_centavos, state]
+      properties:
+        entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        kind: {type: string, enum: [SALE, SERVICE, PURCHASE, EXPENSE]}
+        sku: {type: string, maxLength: 40}
+        direction: {$ref: '#/components/schemas/EnterpriseFiscalCashDirection'}
+        number: {type: integer, minimum: 0, maximum: 60}
+        due_date: {type: string, maxLength: 10}
+        balance_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
+        state: {type: string, enum: [OVERDUE, TODAY, UPCOMING, UNDATED]}
+      allOf:
+      - oneOf:
+        - properties:
+            kind: {type: string, enum: [SALE, PURCHASE]}
+            sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$'}
+        - properties:
+            kind: {type: string, enum: [SERVICE, EXPENSE]}
+            sku: {type: string, maxLength: 0}
+      - oneOf:
+        - properties:
+            state: {type: string, enum: [UNDATED]}
+            number: {type: integer, maximum: 0}
+            due_date: {type: string, maxLength: 0}
+        - properties:
+            state: {type: string, enum: [OVERDUE, TODAY, UPCOMING]}
+            number: {type: integer, minimum: 1}
+            due_date: {$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}
+          oneOf:
+          - properties:
+              kind: {type: string, enum: [SALE, SERVICE]}
+              direction: {type: string, enum: [IN]}
+          - properties:
+              kind: {type: string, enum: [PURCHASE, EXPENSE]}
+              direction: {type: string, enum: [OUT]}
+    EnterpriseFiscalCashAgenda:
+      description: Due-date forecast with full matching totals for money expected in and out, including rows beyond this page.
+      type: object
+      additionalProperties: false
+      required: [period, today, items, receivable_centavos, payable_centavos, more, next_cursor]
+      example:
+        period: UNDATED
+        today: '2027-01-15'
+        items:
+        - entry_id: 7b0e2a54-0000-4000-8000-000000002301
+          kind: PURCHASE
+          sku: TEST-01
+          direction: OUT
+          number: 0
+          due_date: ''
+          balance_centavos: 450
+          state: UNDATED
+        receivable_centavos: '0'
+        payable_centavos: '450'
+        more: false
+        next_cursor: ''
+      properties:
+        period: {$ref: '#/components/schemas/EnterpriseFiscalCashAgendaPeriod'}
+        today: {$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}
+        items: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/EnterpriseFiscalCashAgendaItem'}}
+        receivable_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashTotal'}
+        payable_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashTotal'}
+        more: {type: boolean}
+        next_cursor: {type: string, maxLength: 2048, description: Private forecast continuation. Empty on the final page.}
+      allOf:
+      - oneOf:
+        - properties: {more: {type: boolean, enum: [false]}, next_cursor: {type: string, maxLength: 0}}
+        - properties: {more: {type: boolean, enum: [true]}, next_cursor: {type: string, minLength: 1}}
+      - oneOf:
+        - properties:
+            period: {$ref: '#/components/schemas/EnterpriseFiscalMonth'}
+            items:
+              type: array
+              items:
+                type: object
+                properties: {state: {type: string, enum: [OVERDUE, TODAY, UPCOMING]}}
+        - properties:
+            period: {type: string, enum: [OVERDUE]}
+            items:
+              type: array
+              items:
+                type: object
+                properties: {state: {type: string, enum: [OVERDUE]}}
+        - properties:
+            period: {type: string, enum: [UNDATED]}
+            items:
+              type: array
+              items:
+                type: object
+                properties: {state: {type: string, enum: [UNDATED]}}
     EnterpriseFiscalReportRequest:
       description: Read the whole fiscal journal for one calendar month.
       type: object

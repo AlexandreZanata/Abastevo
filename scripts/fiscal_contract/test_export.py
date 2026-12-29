@@ -1,8 +1,10 @@
 """The generated client view must retain the reviewed private boundary."""
 
 import base64
+import calendar
 import hashlib
 import json
+import re
 import unittest
 from copy import deepcopy
 
@@ -18,7 +20,7 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 11)
+        self.assertEqual(len(spec["paths"]), 14)
         self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
@@ -80,6 +82,28 @@ class FiscalSpec(unittest.TestCase):
         self.assertEqual(client["client_id"], grant["example"]["operation_id"])
         self.assertNotIn("public_key", schemas["EnterpriseFiscalClient"]["properties"])
 
+    def test_schedule_grants_are_explicit_and_independent(self):
+        schemas = project(self.source)["components"]["schemas"]
+        for name in ("EnterpriseFiscalClientGrant", "EnterpriseFiscalClient"):
+            self.assertEqual(
+                schemas[name]["properties"]["scopes"],
+                {"$ref": "#/components/schemas/EnterpriseFiscalClientScopes"},
+            )
+        scopes = schemas["EnterpriseFiscalClientScopes"]
+        self.assertIs(scopes["uniqueItems"], True)
+        self.assertEqual((scopes["minItems"], scopes["maxItems"]), (1, 6))
+        self.assertCountEqual(
+            scopes["items"]["enum"],
+            [
+                "ledger.read",
+                "ledger.write",
+                "cash.read",
+                "cash.write",
+                "schedule.read",
+                "schedule.write",
+            ],
+        )
+
     def test_cash_bindings_and_examples(self):
         spec = project(self.source)
         schemas = spec["components"]["schemas"]
@@ -95,9 +119,24 @@ class FiscalSpec(unittest.TestCase):
                 "EnterpriseFiscalCashHistory",
             ),
             ("cash/record", "EnterpriseFiscalCashRecord", "EnterpriseFiscalReceipt"),
+            (
+                "cash/terms",
+                "EnterpriseFiscalCashTermsRequest",
+                "EnterpriseFiscalCashTerms",
+            ),
+            (
+                "cash/schedule",
+                "EnterpriseFiscalCashSchedule",
+                "EnterpriseFiscalReceipt",
+            ),
+            (
+                "cash/agenda",
+                "EnterpriseFiscalCashAgendaRequest",
+                "EnterpriseFiscalCashAgenda",
+            ),
         ):
             op = spec["paths"][BASE + path]["post"]
-            command = path == "cash/record"
+            command = path in ("cash/record", "cash/schedule")
             self.assertEqual(
                 op["x-abastevo-organization"],
                 {
@@ -110,6 +149,8 @@ class FiscalSpec(unittest.TestCase):
                 },
             )
             self.assertTrue(op["requestBody"]["required"])
+            if path in ("cash/terms", "cash/schedule", "cash/agenda"):
+                self.assertEqual(op["requestBody"]["x-max-bytes"], 8192)
             examples = {}
             for key, body in (
                 (request, op["requestBody"]),
@@ -131,9 +172,16 @@ class FiscalSpec(unittest.TestCase):
         )
 
     def test_cash_guards_cannot_be_relaxed(self):
-        for suffix in ("cash/history", "cash/read", "cash/record"):
+        for suffix in (
+            "cash/history",
+            "cash/read",
+            "cash/record",
+            "cash/terms",
+            "cash/schedule",
+            "cash/agenda",
+        ):
             path = BASE + suffix
-            command = suffix == "cash/record"
+            command = suffix in ("cash/record", "cash/schedule")
             for field, wrong in (
                 ("company_only", False),
                 ("permission", "fiscal.ledger.manage"),
@@ -147,6 +195,21 @@ class FiscalSpec(unittest.TestCase):
                 spec["paths"][path]["post"]["x-abastevo-organization"][field] = wrong
                 with self.assertRaises(ValueError):
                     project(spec)
+
+    def test_schedule_dates_follow_the_company_calendar(self):
+        schema = project(self.source)["components"]["schemas"][
+            "EnterpriseFiscalCashDueDate"
+        ]
+        self.assertEqual(schema["format"], "date")
+        valid = re.compile(schema["pattern"])
+        for year in range(2000, 2100):
+            for month in range(1, 13):
+                last = calendar.monthrange(year, month)[1]
+                for day in range(33):
+                    value = f"{year:04d}-{month:02d}-{day:02d}"
+                    self.assertEqual(
+                        bool(valid.fullmatch(value)), 1 <= day <= last, value
+                    )
 
     def test_unreviewed(self):
         path = BASE + "checkout/start"

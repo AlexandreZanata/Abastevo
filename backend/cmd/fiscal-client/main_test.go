@@ -154,6 +154,9 @@ func TestCallSignsExactBytesOfEachAllowedOperationOverTLS(t *testing.T) {
 		{"drafts/create", `{"schema_version":1,"operation_id":"10000000-0000-4000-8000-000000000002","sale_id":"10000000-0000-4000-8000-000000000001","model":"NFSE"}`},
 		{"cash/read", `{"month":"2027-01"}`},
 		{"cash/history", `{"entry_id":"10000000-0000-4000-8000-000000000001"}`},
+		{"cash/terms", `{"entry_id":"10000000-0000-4000-8000-000000000001"}`},
+		{"cash/schedule", `{"schema_version":1,"operation_id":"10000000-0000-4000-8000-000000000004","entry_id":"10000000-0000-4000-8000-000000000001","revision":1,"schedule_revision":0,"installments":[{"due_date":"2027-01-31","amount_centavos":50},{"due_date":"2027-02-28","amount_centavos":50}]}`},
+		{"cash/agenda", `{"period":"2027-01"}`},
 		{"cash/record", settlement},
 		{"cash/record", settlement}, // A business replay still needs fresh proof.
 	} {
@@ -230,7 +233,7 @@ func TestCallRejectsInvalidInputBeforeSending(t *testing.T) {
 	reject(nil, "")
 	reject(args[:5], "{}")
 	reject(append(args, "private-text"), "{}")
-	for _, op := range []string{"clients/grant", "checkout/start", "../cash/read", "overview%2Fread", "cash/history?x", "cash/record#x", "report/read/", "/report/read"} {
+	for _, op := range []string{"clients/grant", "checkout/start", "../cash/read", "overview%2Fread", "cash/history?x", "cash/record#x", "report/read/", "/report/read", "cash/schedule/", "cash/agenda?period=OVERDUE", "cash%2Fterms"} {
 		reject(append(args[:5:5], op), "{}")
 	}
 	for _, id := range []string{"00000000-0000-0000-0000-000000000000", "private-text", "../" + org, strings.ToUpper(org)} {

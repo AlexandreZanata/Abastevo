@@ -78,6 +78,8 @@ type Item struct {
 	Value    int64  `json:"value_centavos"`
 }
 type Entry struct {
+	Corrected  bool        `json:"corrected,omitempty"`
+	DraftModel string      `json:"draft_model,omitempty"`
 	ID         string      `json:"operation_id"`
 	SKU        string      `json:"sku"`
 	Unit       string      `json:"unit"`
@@ -125,6 +127,7 @@ type Workspace interface {
 	Checkout(context.Context, Principal, string, string) (string, error)
 }
 type Operations interface {
+	ScheduleWorkspace
 	CashWorkspace
 	Read(context.Context, Principal, Position) (Overview, error)
 	Report(context.Context, Principal, string) (Report, error)

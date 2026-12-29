@@ -82,7 +82,7 @@ func BenchmarkFiscalReads(b *testing.B) {
 			if err != nil || len(rows) != 101 || rows[0].SequenceNo != 20 || rows[100].QuantityAfter != 20000 || rows[0].ValueAfter != 10000 {
 				b.Fatal("inventory", err)
 			}
-			entries, err := q.FiscalRecent(ctx, fiscal.FiscalRecentParams{OrgID: org, BeforeAt: at, BeforeID: "00000000-0000-0000-0000-000000000000"})
+			entries, err := q.FiscalRecent(ctx, fiscal.FiscalRecentParams{OrgID: org, AsOf: at, BeforeAt: at, BeforeID: "00000000-0000-0000-0000-000000000000"})
 			if err != nil || len(entries) != 101 || entries[0].OperationID != "00000000-0000-4000-8000-000000020000" {
 				b.Fatal("journal", err)
 			}
@@ -124,4 +124,140 @@ func BenchmarkFiscalReads(b *testing.B) {
 			}
 		}
 	})
+	run("RESET ROLE")
+	seedFiscalAgenda(run, org, member)
+	run("ANALYZE org_fiscal_schedules, org_fiscal_entries, org_fiscal_cash")
+	run("SET ROLE " + quoted)
+	benchmarkFiscalAgenda(b, q, run, org, member)
+}
+
+// Of the original 20k partially paid purchases, schedule 12k and then clear
+// 2k plans. Schedule half of 2k new receivables. Each view has 11k open lines.
+func seedFiscalAgenda(run func(string, ...any), org, member string) {
+	run(`WITH audit AS (
+		INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+		SELECT $1,op,$2,'fiscal.entry.posted','fiscal.entry',op,repeat('c',64)
+		FROM (SELECT ('00000000-0000-4000-8002-'||lpad(i::text,12,'0'))::uuid op FROM generate_series(1,2000) i) ids
+		RETURNING org_id,operation_id,actor_id
+	)
+	INSERT INTO org_fiscal_entries(org_id,operation_id,actor_membership_id,sku,unit,sequence_no,kind,
+		quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at,reporting_day,reporting_zone)
+	SELECT org_id,operation_id,actor_id,'','',right(operation_id::text,12)::int,'SERVICE',0,0,0,0,500,0,0,0,
+		'2026-03-01T00:00:00Z'::timestamptz+right(operation_id::text,12)::int*interval '1 second','2026-03-01','UTC'
+	FROM audit`, org, member)
+	run(`WITH plans AS (
+		SELECT tag,('00000000-0000-4000-'||tag||'-'||lpad(i::text,12,'0'))::uuid op,
+			('00000000-0000-4000-'||src||'-'||lpad(i::text,12,'0'))::uuid entry,
+			(i-1)/per_day AS d, i+time_shift AS secs
+		FROM (VALUES ('8003','8000',1,12000,500,0), ('8004','8002',1,1000,50,12000),
+			('8005','8000',10001,12000,500,3000)) v(tag,src,lo,hi,per_day,time_shift)
+		CROSS JOIN LATERAL generate_series(lo,hi) i
+	), audit AS (
+		INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+		SELECT $1,op,$2,'fiscal.schedule.recorded','fiscal.schedule',entry,repeat('d',64) FROM plans
+		RETURNING org_id,operation_id,actor_id
+	)
+	INSERT INTO org_fiscal_schedules(org_id,operation_id,entry_id,actor_membership_id,source_revision,schedule_revision,
+		face_centavos,due_dates,amounts,cumulative,recorded_at,reporting_day,reporting_zone)
+	SELECT org_id,op,entry,actor_id,CASE WHEN tag='8004' THEN 1 ELSE 2 END,CASE WHEN tag='8005' THEN 2 ELSE 1 END,500,
+		CASE tag WHEN '8005' THEN '{}'::date[] WHEN '8004' THEN ARRAY[DATE '2026-03-01'+d,DATE '2026-04-01'+d]
+			ELSE ARRAY[DATE '2026-02-15',DATE '2026-03-01'+d,DATE '2026-04-01'+d] END,
+		CASE tag WHEN '8005' THEN '{}'::bigint[] WHEN '8004' THEN ARRAY[300,200] ELSE ARRAY[100,200,200] END,
+		CASE tag WHEN '8005' THEN '{}'::bigint[] WHEN '8004' THEN ARRAY[300,500] ELSE ARRAY[100,300,500] END,
+		'2026-03-01T01:00:00Z'::timestamptz+secs*interval '1 second','2026-03-01','UTC'
+	FROM plans JOIN audit ON operation_id=op`, org, member)
+}
+
+func benchmarkFiscalAgenda(b *testing.B, q *fiscal.Queries, run func(string, ...any), org, member string) {
+	ctx := b.Context()
+	day := func(month time.Month, d int) pgtype.Date {
+		return pgtype.Date{Time: time.Date(2026, month, d, 0, 0, 0, 0, time.UTC), Valid: true}
+	}
+	minDay := pgtype.Date{Time: time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), Valid: true}
+	noDue := pgtype.Date{Valid: true}
+	purchase := func(id int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", id) }
+	type period struct {
+		name                           string
+		params                         fiscal.FiscalAgendaParams
+		first                          int
+		firstDue                       pgtype.Date
+		installment                    int32
+		net                            int64
+		receivable, payable, refreshed string
+	}
+	opening := func(start, end pgtype.Date, undated bool) fiscal.FiscalAgendaParams {
+		return fiscal.FiscalAgendaParams{OrgID: org, AsOf: pgtype.Timestamptz{Time: day(4, 1).Time, Valid: true},
+			StartDay: start, EndDay: end, Undated: undated, AfterDay: noDue, AfterID: "00000000-0000-0000-0000-000000000000"}
+	}
+	cases := []period{
+		{"agenda-month", opening(day(4, 1), day(5, 1), false), 1, day(4, 1), 3, -200, "200000", "2000000", "1999800"},
+		{"agenda-overdue", opening(minDay, day(4, 1), false), 1, day(3, 1), 2, -50, "300000", "500000", "499950"},
+		{"agenda-undated", opening(minDay, minDay, true), 10001, noDue, 0, -250, "500000", "2500000", "2499750"},
+	}
+	check := func(b *testing.B, tc period, p fiscal.FiscalAgendaParams, start int, due pgtype.Date, payable string) {
+		b.Helper()
+		rows, err := q.FiscalAgenda(ctx, p)
+		if err != nil || len(rows) != 51 {
+			b.Fatalf("%s: expected 50 rows and sentinel, got %d: %v", tc.name, len(rows), err)
+		}
+		for i, row := range rows {
+			if row.EntryID != purchase(start+i) || row.Kind != "PURCHASE" || row.Installment != tc.installment ||
+				!row.Due.Valid || !row.Due.Time.Equal(due.Time) || row.Net != tc.net {
+				b.Fatalf("%s: unexpected row %d: %+v", tc.name, i, row)
+			}
+		}
+		// The adapter pins opening totals in the cursor. The continuation
+		// SELECT only totals its own bounded page and must not replace them.
+		if !p.Continuation && (rows[0].Receivable != tc.receivable || rows[0].Payable != payable) {
+			b.Fatalf("%s: unexpected receivable/payable %s/%s", tc.name, rows[0].Receivable, rows[0].Payable)
+		}
+	}
+	for _, tc := range cases {
+		b.Run(tc.name, func(b *testing.B) {
+			for b.Loop() {
+				check(b, tc, tc.params, tc.first, tc.firstDue, tc.payable)
+			}
+		})
+	}
+	// After the opening reads settle the first purchase on page 111. One
+	// payment affects both dated views, the other the undated view.
+	run(`WITH audit AS (
+		INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+		SELECT $1,replace(operation_id::text,'-8000-','-8006-')::uuid,$2,'fiscal.cash.recorded',
+			'fiscal.cash',operation_id,repeat('e',64) FROM org_fiscal_entries
+		WHERE org_id=$1 AND operation_id IN ($3,$4)
+		RETURNING org_id,operation_id,actor_id,target_id
+	)
+	INSERT INTO org_fiscal_cash(org_id,operation_id,entry_id,actor_membership_id,source_revision,kind,method,direction,
+		amount_centavos,reference_digest,recorded_at,reporting_day,reporting_zone)
+	SELECT org_id,operation_id,target_id,actor_id,2,'SETTLE','PIX','OUT',250,
+		repeat('f',52)||right(operation_id::text,12),'2026-04-02T00:00:00Z','2026-04-02','UTC' FROM audit`,
+		org, member, purchase(5001), purchase(15501))
+	for _, tc := range cases {
+		params := tc.params
+		check(b, tc, params, tc.first, tc.firstDue, tc.payable)
+		fresh := params
+		fresh.AsOf.Time = day(4, 3).Time
+		check(b, tc, fresh, tc.first, tc.firstDue, tc.refreshed)
+		// 5,500 prior rows: ten days of 500 purchases and 50 services
+		// each, or a contiguous stretch of purchases with no due date.
+		params.Continuation = true
+		next, due := 5001, noDue
+		if params.Undated {
+			next = 15501
+			params.AfterID = purchase(next - 1)
+		} else {
+			params.AfterDay = day(tc.firstDue.Time.Month(), 10)
+			params.AfterID = "00000000-0000-4000-8002-000000000500"
+			params.AfterNumber = tc.installment - 1
+			due = day(tc.firstDue.Time.Month(), 11)
+		}
+		b.Run(tc.name+"-page-111", func(b *testing.B) {
+			for b.Loop() {
+				check(b, tc, params, next, due, "")
+			}
+		})
+		params.AsOf = fresh.AsOf
+		check(b, tc, params, next+1, due, "")
+	}
 }

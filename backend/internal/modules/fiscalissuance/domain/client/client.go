@@ -39,6 +39,10 @@ func RequiredScope(path string) string {
 		return "ledger.write"
 	case "cash/read", "cash/history":
 		return "cash.read"
+	case "cash/terms", "cash/agenda":
+		return "schedule.read"
+	case "cash/schedule":
+		return "schedule.write"
 	case "cash/record":
 		return "cash.write"
 	}
@@ -46,13 +50,13 @@ func RequiredScope(path string) string {
 }
 
 func ValidGrant(scopes []string, days int) bool {
-	if days < 1 || days > 90 || len(scopes) < 1 || len(scopes) > 4 {
+	if days < 1 || days > 90 || len(scopes) < 1 || len(scopes) > 6 {
 		return false
 	}
 	seen := map[string]bool{}
 	for _, s := range scopes {
 		switch s {
-		case "ledger.read", "ledger.write", "cash.read", "cash.write":
+		case "ledger.read", "ledger.write", "cash.read", "cash.write", "schedule.read", "schedule.write":
 		default:
 			return false
 		}

@@ -273,3 +273,59 @@ func TestFiscalStaleCount(t *testing.T) {
 	x.call(t, x.owner, post, fresh, 200, "", "")
 	read(140000, 3)
 }
+
+func TestFiscalEntryFactsStayBoundToOverview(t *testing.T) {
+	x := expenseSplitFixture(t)
+	type obj = map[string]any
+	create := func() string {
+		t.Helper()
+		id := onboardingID(t)
+		x.call(t, x.owner, fiscalPost, obj{"schema_version": 1, "operation_id": id, "kind": "SERVICE", "amount_centavos": 250}, 200, "", "")
+		return id
+	}
+	prepare := func(id string) {
+		t.Helper()
+		x.call(t, x.owner, "/fiscal/drafts/create", obj{"schema_version": 1, "operation_id": onboardingID(t), "sale_id": id, "model": "NFSE"}, 200, "", "")
+	}
+	correct := func(id string) {
+		t.Helper()
+		x.call(t, x.owner, fiscalPost, obj{"schema_version": 1, "operation_id": onboardingID(t), "original_id": id, "kind": "RETURN"}, 200, "", "")
+	}
+	page := func(cursor string) obj {
+		t.Helper()
+		return x.valid(t, "EnterpriseFiscalOverview", x.call(t, x.owner, "/fiscal/overview/read", obj{"cursor": cursor}, 200, "", ""))
+	}
+	old, late := create(), create()
+	prepare(old)
+	for range 100 {
+		create()
+	}
+	correct(old)
+	first := page("")
+	prepare(late)
+	correct(late)
+	check := func(cursor string, changed bool) {
+		t.Helper()
+		entries := page(cursor)["entries"].([]any)
+		seen := 0
+		for _, v := range entries {
+			r := v.(obj)
+			if r["operation_id"] != old && r["operation_id"] != late {
+				continue
+			}
+			seen++
+			if r["operation_id"] == old || changed {
+				if r["corrected"] != true || r["draft_model"] != "NFSE" {
+					t.Fatal("missing cross-page facts")
+				}
+			} else if r["corrected"] != nil || r["draft_model"] != nil {
+				t.Fatal("post-cutoff correction or draft changed the frozen page")
+			}
+		}
+		if seen != 2 {
+			t.Fatal("source rows")
+		}
+	}
+	check(first["next_cursor"].(string), false)
+	check(page("")["next_cursor"].(string), true)
+}

@@ -53,10 +53,10 @@ func TestProofBindsAllFieldsAndExactPayload(t *testing.T) {
 	}
 }
 func TestScopesAndPaidLimits(t *testing.T) {
-	if !ValidGrant([]string{"ledger.read", "ledger.write", "cash.read", "cash.write"}, 90) || !ValidGrant([]string{"cash.read"}, 1) {
+	if !ValidGrant([]string{"ledger.read", "ledger.write", "cash.read", "cash.write", "schedule.read", "schedule.write"}, 90) || !ValidGrant([]string{"cash.read"}, 1) {
 		t.Fatal("grant")
 	}
-	for _, s := range [][]string{nil, {"cash.read", "cash.read"}, {"ledger"}, {"cash.write", "admin"}, {"checkout/start"}} {
+	for _, s := range [][]string{nil, {"cash.read", "cash.read"}, {"schedule.write", "schedule.write"}, {"schedule.admin"}, {"ledger"}, {"cash.write", "admin"}, {"checkout/start"}} {
 		if ValidGrant(s, 1) {
 			t.Fatal("invalid grant")
 		}
@@ -71,7 +71,7 @@ func TestScopesAndPaidLimits(t *testing.T) {
 			t.Fatal(code)
 		}
 	}
-	for path, scope := range map[string]string{"report/read": "ledger.read", "overview/read": "ledger.read", "entries/post": "ledger.write", "drafts/create": "ledger.write", "cash/read": "cash.read", "cash/history": "cash.read", "cash/record": "cash.write", "clients/grant": "", "checkout/start": "", "webhook": "", "": ""} {
+	for path, scope := range map[string]string{"report/read": "ledger.read", "overview/read": "ledger.read", "entries/post": "ledger.write", "drafts/create": "ledger.write", "cash/read": "cash.read", "cash/history": "cash.read", "cash/record": "cash.write", "cash/agenda": "schedule.read", "cash/terms": "schedule.read", "cash/schedule": "schedule.write", "clients/grant": "", "checkout/start": "", "webhook": "", "": ""} {
 		if RequiredScope(path) != scope {
 			t.Fatal(path)
 		}

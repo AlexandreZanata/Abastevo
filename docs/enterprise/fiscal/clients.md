@@ -17,7 +17,7 @@ signed proof, current direct owner mandate, active organization and verified
 Fiscal test subscription for every call. Recheck under the same locks as
 the corresponding ledger operation. No company cookie, Data API key,
 station proof or web entitlement can invoke a machine route. Only the
-seven listed operating routes are available. No Stripe administration,
+ten listed operating routes are available. No Stripe administration,
 legal emission, plan, credential or organization management via machine
 proof. Bind requests to the exact body, path, account scope and a short
 validity window. Reject duplicate signed requests. Preserve the original
@@ -48,7 +48,8 @@ require fresh proof. Use canonical UUIDs and exactly the documented fields.
 - `clients/grant` accepts `{schema_version:1,operation_id,public_key,scopes,days}`.
   Use `ed25519:` plus canonical unpadded base64url of the 32 public bytes.
   Days is an integer from 1 to 90. Scopes is a nonempty array of unique
-  values from `ledger.read`, `ledger.write`, `cash.read`, `cash.write`.
+  values from `ledger.read`, `ledger.write`, `cash.read`, `cash.write`,
+  `schedule.read`, `schedule.write`.
   Each is independent. Registration requires active Fiscal billing.
 - `clients/revoke` accepts `{schema_version:1,operation_id,client_id}`.
   Both writes return `{operation_id,replayed}`. A retry must be identical.
@@ -59,8 +60,15 @@ Use HTTPS POST under `/v1/fiscal/organizations/{org_id}/`. The body is
 JSON with the same payload and success schema as the private workspace
 except `overview/read` omits billing. Use `ledger.read` for `report/read`
 and `overview/read`, `ledger.write` for `entries/post` and `drafts/create`,
-`cash.read` for `cash/read` and `cash/history` and `cash.write` for
-`cash/record`. No redirects, query, cookies, content encoding or browser
+`cash.read` for `cash/read` and `cash/history`, `cash.write` for `cash/record`,
+`schedule.read` for `cash/terms` and `cash/agenda`, and `schedule.write` for
+`cash/schedule`. A grant created with only the older four scopes keeps
+the same access after upgrade. Register a new public key with explicit
+permission to view account balances and forecast dates or change payment
+terms if that access is needed. Verify it before revoking the old grant.
+Use the
+[terms and agenda contract](schedules.md) for installments. A reschedule
+requires both observed revisions. No redirects, query, cookies, content encoding or browser
 origin. Keep cursors bound to the exact client and scope.
 
 Use `Content-Type: application/json` and a single `Authorization` header
@@ -116,7 +124,7 @@ may not reserve anything. Always generate a new request ID for a retry.
 
 Use the [workspace checks](workspace.md#reproduce-the-beta-checks) with
 a disposable database only. The [HTTP test](../../../backend/internal/modules/organization/adapters/fiscal_machine_integration_test.go)
-uses an independent signer. It exercises all seven operations and checks
+uses an independent signer. It exercises all ten operations and checks
 the seven failure boundaries below.
 
 | Risk | Required outcome |

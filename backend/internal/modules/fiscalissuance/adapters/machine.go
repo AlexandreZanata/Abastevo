@@ -46,7 +46,7 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 	}
 	write := strings.HasSuffix(scope, ".write")
 	policy := app.Policy(write)
-	if strings.HasPrefix(scope, "cash.") {
+	if strings.HasPrefix(scope, "cash.") || strings.HasPrefix(scope, "schedule.") {
 		policy = app.CashPolicy(write)
 	}
 	var out app.MachineResult

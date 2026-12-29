@@ -25,7 +25,7 @@ func RegisterMachine(r chi.Router, service app.ClientWorkspace, g orgapi.Gateway
 	if service == nil || !g.Enabled || !strings.HasPrefix(g.Origin, "https://") || len(g.CursorSecret) < 32 {
 		return app.ErrUnavailable
 	}
-	for _, action := range []string{"overview/read", "report/read", "entries/post", "drafts/create", "cash/read", "cash/history", "cash/record"} {
+	for _, action := range []string{"overview/read", "report/read", "entries/post", "drafts/create", "cash/read", "cash/history", "cash/record", "cash/terms", "cash/schedule", "cash/agenda"} {
 		r.Post("/v1/fiscal/organizations/{org_id}/"+action, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "private, no-store")
 			w.Header().Set("Content-Type", "application/json")
@@ -187,6 +187,35 @@ func invoke(ctx context.Context, ops app.Operations, p app.Principal, req app.Si
 		}
 		replay, err := ops.PrepareDraft(ctx, p, in.OperationID, in.Prepare)
 		return receipt{in.OperationID, replay}, err
+	case "cash/terms":
+		var in cashTerms
+		if httpapi.DecodeJSON(raw, &in) != nil {
+			return nil, orgapi.Malformed
+		}
+		return ops.Terms(ctx, p, in.EntryID)
+	case "cash/schedule":
+		var in cashSchedule
+		if httpapi.DecodeJSON(raw, &in) != nil || !valid(in.Command) || in.Revision == nil {
+			return nil, orgapi.Malformed
+		}
+		replay, err := ops.RecordSchedule(ctx, p, in.OperationID, *in.Revision, in.ScheduleInput)
+		return receipt{in.OperationID, replay}, err
+	case "cash/agenda":
+		var in cashAgenda
+		var pos app.AgendaPosition
+		if httpapi.DecodeJSON(raw, &in) != nil {
+			return nil, orgapi.Malformed
+		}
+		c := cursor(in.Period)
+		if c.open(in.Cursor, &pos) != nil {
+			return nil, orgapi.Malformed
+		}
+		v, err := ops.Agenda(ctx, p, in.Period, pos)
+		if err != nil {
+			return nil, err
+		}
+		v.Cursor, err = c.seal(v.More, v.Next)
+		return v, err
 	case "cash/record":
 		var in cashRecord
 		if httpapi.DecodeJSON(raw, &in) != nil || !valid(in.Command) || in.Revision == nil {

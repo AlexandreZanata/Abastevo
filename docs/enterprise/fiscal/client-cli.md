@@ -33,7 +33,8 @@ variables, logs, prompts or source files.
 Only the public line `ed25519:` followed by unpadded base64url belongs in
 the [owner's grant](clients.md#private-owner-interface). Omit the line
 ending. Have the owner grant only the scopes needed for this integration
-for 1–90 days. The grant operation UUID becomes the client ID. Keep a
+for 1–90 days. Choose one to six distinct scopes. Each scope is independent.
+The grant operation UUID becomes the client ID. Keep a
 separate key for every integration. Rotate by granting a new public key,
 verifying a permitted operation and revoking the old grant. Revoke exposed
 keys immediately.
@@ -62,8 +63,9 @@ printf '%s' '{"month":"2027-01"}' > "$client_dir/request.json"
 
 The operation is the final argument. Send one UTF-8 JSON object on stdin
 with at most 8192 bytes including whitespace. Use the request shapes from
-the [workspace](workspace.md) and [cash ledger](cash.md). The server
-validates the business fields.
+the [workspace](workspace.md), [cash ledger](cash.md) and
+[installment contract](schedules.md#wire-contract). The server validates
+the business fields.
 
 | Operation | Required scope | Input |
 |---|---|---|
@@ -74,12 +76,52 @@ validates the business fields.
 | `cash/read` | `cash.read` | Month and optional cursor from this client. |
 | `cash/history` | `cash.read` | Entry ID and optional cursor from this client. |
 | `cash/record` | `cash.write` | One settlement, refund, match or reversal with the observed revision. |
+| `cash/terms` | `schedule.read` | Entry ID for the current cash item, plan revision and installments. |
+| `cash/agenda` | `schedule.read` | Due month, `OVERDUE` or `UNDATED` in `period`, plus an optional cursor. |
+| `cash/schedule` | `schedule.write` | One plan replacement or clear with both observed revisions. |
 
 The client signs the exact bytes, including any final newline. It creates
 a fresh UUIDv4 and Unix timestamp per attempt. Keep the host clock within
 60 seconds of the service. It uses system certificate trust, TLS 1.2 or
 later, a 20-second timeout, no ambient proxy, cookies, redirect following,
 compression or automatic business retries.
+
+### Schedule an outstanding payment
+
+Existing `cash.read` and `cash.write` grants keep their original access.
+For a read-only agenda, ask the owner for `schedule.read` alone. The
+following workflow reads and replaces a plan, so request both `schedule.read`
+and `schedule.write` in a new grant. An integration with only `schedule.write`
+cannot read the current revisions. Recording a payment requires a separate
+`cash.write` scope.
+
+Read `cash/terms` with the entry ID before editing a plan. For example,
+suppose a synthetic service sale of 100 centavos has cash revision 1 and
+no plan. After confirming the returned values, prepare a command like
+the following in a private file. Replace the example identifiers with
+the actual test entry and a fresh operation UUID.
+
+```json
+{
+  "schema_version": 1,
+  "operation_id": "10000000-0000-4000-8000-000000000004",
+  "entry_id": "10000000-0000-4000-8000-000000000001",
+  "revision": 1,
+  "schedule_revision": 0,
+  "installments": [
+    {"due_date": "2027-01-31", "amount_centavos": 50},
+    {"due_date": "2027-02-28", "amount_centavos": 50}
+  ]
+}
+```
+
+Send the file with `call` and the operation `cash/schedule`. Use 1–60
+increasing due dates. Cover the entire original face even if some money
+has already been received. The earliest installment absorbs net payments
+first. To remove an existing plan, use its latest revision and an empty
+`installments` array. Reopen `cash/terms` and start a fresh `cash/agenda`
+page, for example with `{"period":"2027-01"}`. A schedule records expected
+dates only. Actual cash events use `cash/record`.
 
 ## 3. Interpret the result
 
@@ -102,7 +144,7 @@ compression or automatic business retries.
 
 When the Fiscal test service is enabled, each API process admits
 **10 Fiscal attempts per second with a burst of 100** per IPv4 address
-or IPv6 /64. One token returns every 100 ms. All seven POST operations
+or IPv6 /64. One token returns every 100 ms. All ten POST operations
 share this budget across clients and organizations on that network.
 The separate Data API, browser sessions and Stripe webhook do not spend
 it. Disabling the anonymous read budget does not disable the private
@@ -127,6 +169,6 @@ unchanged command body.
 ## Local verification
 
 From `backend/` run `go test -race -count=1 ./cmd/fiscal-client`. Tests
-generate ephemeral keys and use loopback HTTPS. They verify all seven
+generate ephemeral keys and use loopback HTTPS. They verify all ten
 signatures with both the standard library and the server's protocol
 implementation. No Stripe account, real key or remote API is required.

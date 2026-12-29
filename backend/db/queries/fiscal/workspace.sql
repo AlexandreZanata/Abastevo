@@ -29,6 +29,7 @@ VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(operation_id)::text::uuid,sqlc.arg(
 SELECT clock_timestamp()::timestamptz AS at_time, greatest('epoch'::timestamptz,
  (SELECT max(recorded_at) FROM org_fiscal_entries WHERE org_id=sqlc.arg(org_id)::text::uuid),
  (SELECT max(recorded_at) FROM org_fiscal_drafts WHERE org_id=sqlc.arg(org_id)::text::uuid),
+ (SELECT max(recorded_at) FROM org_fiscal_schedules WHERE org_id=sqlc.arg(org_id)::text::uuid),
  (SELECT max(recorded_at) FROM org_fiscal_cash WHERE org_id=sqlc.arg(org_id)::text::uuid)
 )::timestamptz AS last_post;
 
@@ -39,11 +40,17 @@ WHERE org_id=sqlc.arg(org_id)::text::uuid AND sku<>'' AND sku>sqlc.arg(after_sku
 ORDER BY sku,sequence_no DESC LIMIT 101;
 
 -- name: FiscalRecent :many
-SELECT operation_id::text AS operation_id,sku,unit,kind,COALESCE(original_id::text,'')::text AS original_id,
- quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at
-FROM org_fiscal_entries WHERE org_id=sqlc.arg(org_id)::text::uuid
- AND (recorded_at,operation_id)<(sqlc.arg(before_at)::timestamptz,sqlc.arg(before_id)::text::uuid)
-ORDER BY recorded_at DESC,operation_id DESC LIMIT 101;
+-- A linked fact can appear on a different page from its source. Bind
+-- eligibility to the same watermark as the independent draft list.
+SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,COALESCE(e.original_id::text,'')::text AS original_id,
+ e.quantity_before,e.value_before,e.quantity_after,e.value_after,e.revenue,e.cost,e.expense,e.adjustment,e.recorded_at,
+ EXISTS(SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=e.org_id AND c.original_id=e.operation_id
+   AND c.recorded_at<=sqlc.arg(as_of)::timestamptz) AS corrected,
+ COALESCE((SELECT d.model FROM org_fiscal_drafts d WHERE d.org_id=e.org_id AND d.sale_id=e.operation_id
+   AND d.recorded_at<=sqlc.arg(as_of)::timestamptz),'')::text AS draft_model
+FROM org_fiscal_entries e WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.recorded_at<=sqlc.arg(as_of)::timestamptz
+ AND (e.recorded_at,e.operation_id)<(sqlc.arg(before_at)::timestamptz,sqlc.arg(before_id)::text::uuid)
+ORDER BY e.recorded_at DESC,e.operation_id DESC LIMIT 101;
 
 -- name: FiscalDrafts :many
 SELECT d.operation_id::text AS operation_id,d.sale_id::text AS sale_id,d.model,d.recorded_at

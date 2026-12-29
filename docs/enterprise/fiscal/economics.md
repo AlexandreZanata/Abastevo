@@ -117,6 +117,89 @@ companies that value an integrated API and controls. If demand is weak,
 negotiate lower supplier commitments before discounting. Review realized
 margin by cohort before making an annual promise.
 
+## Signed API cost and retry exposure
+
+The integration signs locally with its own Ed25519 key. Abastevo verifies
+the signature. This authentication step is separate from signing a fiscal
+document. The model includes BRL 0.0001 per processed call, equivalent to
+BRL 2.50, 15.00 and 100.00 for the respective full plan allowances. This
+is a provisional all-in processing reserve. Do not add a second signing fee.
+It has yet to be validated against serving and retaining real traffic.
+
+As a narrow reference, the Go 1.27.5 standard library benchmarks on a
+shared Linux amd64 development host used a 13-byte synthetic message.
+Median elapsed times over three single-core runs were 86.56 µs to sign
+on the client and 114.34 µs to verify, with verification ranging from
+65.63 to 257.76 µs. At the median, one verification per included call
+would take about 2.86, 17.15 and 114.34 seconds per customer per term.
+These figures exclude real message sizes, HTTPS, database work and
+contention. They cannot establish VPS throughput or a cost per call.
+To repeat the small benchmark from `backend/` run
+`go test -run '^$' -bench '^Benchmark(Signing|Verification)$' -benchtime=300ms -count=3 -cpu=1 crypto/ed25519`.
+
+The [admission path](../../../backend/internal/modules/fiscalissuance/adapters/machine.go)
+checks credentials, current authority and payment evidence before a business
+retry can recover a receipt. Successful replays also persist a request row.
+Business refusals can reserve a request ID. Neither consumes a paid unit.
+The [transport control](client-cli.md#operational-limits) allows 10 attempts
+per second per network and process with a 100-call burst when enabled.
+The [database](clients.md#machine-api) permits 120 successful free replays
+per client in a rolling minute. The short-lived request ID reservation
+prevents reuse of one proof. Fresh proofs for the same business operation
+can still accumulate costs.
+
+**Stress case.** One Starter account uses 25,000 included calls and one
+misconfigured integration repeats a valid command with fresh proofs
+30 times per minute for 30 days. This is 0.5 retries per second, within
+both limits with evenly spaced traffic. It adds 1,296,000 uncharged
+receipts, or BRL 129.60 at the same assumed reserve. Total volume is
+1,321,000 calls, 5,284% of the allowance. Contribution falls from
+BRL 129.50 to **−BRL 0.10** before overhead. If all 100 Starter customers
+did this from separate networks, the modeled result would be **−BRL 6,010**
+per month. This estimates exposure at unchanged prices. It does not predict
+traffic or prove the infrastructure can handle that load.
+
+## Proposed cost controls before commercial rollout
+
+Keep paid usage and operating expense separate. At 100 subscriptions,
+allocate BRL 60 of fixed cost per organization. Subtract that share and
+20% of gross price from baseline contribution. The remainder is the
+extra cost the plan could absorb before losing the target margin.
+
+| Plan | Baseline result per account BRL | Target result BRL | Extra cost to target BRL | Equivalent extra calls at BRL 0.0001 |
+| --- | ---: | ---: | ---: | ---: |
+| Starter | 69.50 | 59.98 | 9.52 | 95,200 |
+| Business | 173.11 | 119.98 | 53.13 | 531,300 |
+| Scale | 363.14 | 319.98 | 43.16 | 431,600 |
+
+These are planning signals only. The following controls are proposed for
+later implementation and would leave the advertised prices unchanged.
+
+1. **Measure first.** Compare synthetic normal, repeated and refused calls
+   for every operation, including an 8,192-byte signed body and concurrent
+   large agendas. Record CPU time, database lock waits, bytes returned,
+   receipt and index growth, WAL and backup size. Estimate marginal BRL
+   per outcome from actual invoices without counting fixed capacity twice.
+2. **Observe by term.** Count charged successes, free replays and verified
+   refusals separately across all clients in the same organization and
+   paid term. Use bounded aggregate counters under organization isolation.
+   Keep unidentified traffic in separate service totals. Never charge a
+   claimed organization for an unverified identity. Keep raw addresses,
+   identifiers, bodies, signatures and key material out of metrics.
+3. **Alert on projected extra cost.** Recalculate the table for the actual
+   active account count and measured costs. Start in observation mode.
+   Investigate when observed or projected excess reaches half the available
+   margin and reassess rollout at the full amount. For Starter this means
+   BRL 4.76 and 9.52 per term. A nonpositive remainder warrants review even
+   without retries.
+4. **Contain retry loops without billing for them.** After measuring normal
+   retry patterns, consider a shared, transactional rate limit on repeated
+   attempts across verified clients. Reserve capacity for safe recovery of
+   an existing receipt. Return `429 RATE_LIMITED` and `Retry-After` on excess.
+   Preserve operation identity, paid quota and historical receipts. Test
+   concurrent requests across replicas, key rotation, term boundaries and
+   recovery after lost responses before enforcing a new limit.
+
 ## Reproduction
 
 Run from the repository root. Inputs are integers. A value of 10,000 basis
@@ -128,6 +211,7 @@ python3 -B scripts/fiscal_pricing/model.py
 python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0
 python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0 --gateway-bps 10000
 python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0 --documents-pct 50 --requests-pct 50
+python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0 --requests-pct 5284
 python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0 --fixed-brl 9000 --tax-bps 1600 --loss-bps 400 --gateway-bps 13000 --support-pct 200
 python3 -B scripts/fiscal_pricing/model.py --mix 0 0 100 --fixed-brl 9000 --tax-bps 1600 --loss-bps 400 --gateway-bps 13000 --support-pct 200 --documents-pct 150 --requests-pct 150
 ```

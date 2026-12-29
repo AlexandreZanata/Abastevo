@@ -16,16 +16,25 @@ OPERATIONS = {
     "cash/read": ("cash.read", "CashOverviewRequest", "CashOverview"),
     "cash/history": ("cash.read", "CashHistoryRequest", "CashHistory"),
     "cash/record": ("cash.write", "CashRecord", "Receipt"),
+    "cash/terms": ("schedule.read", "CashTermsRequest", "CashTerms"),
+    "cash/schedule": ("schedule.write", "CashSchedule", "Receipt"),
+    "cash/agenda": ("schedule.read", "CashAgendaRequest", "CashAgenda"),
 }
 # Refuse new transitive dependencies until their exposure has been reviewed.
 SHARED = {
     "Amount",
+    "CashAgendaItem",
+    "CashAgendaPeriod",
     "CashAmount",
     "CashDirection",
+    "CashDueDate",
     "CashEvent",
+    "CashInstallment",
     "CashItem",
     "CashMethod",
     "CashRevision",
+    "CashScheduleLine",
+    "CashScheduleRevision",
     "CashTotal",
     "Draft",
     "Entry",
@@ -76,6 +85,10 @@ no legal effect. Use a current owner grant and active test subscription.
 Send HTTPS POST with exactly one Content-Type header set to application/json
 and at most 8192 UTF-8 body bytes. Disable redirects. Omit cookies, browser
 Origin, content encoding and X-HTTP-Method-Override.
+
+Each operation requires its stated scope. Existing cash grants retain their
+original access. Installment reads require schedule.read and changing a plan
+requires schedule.write. Each scope must be granted independently.
 
 Each accepted page or command counts once against the company's shared term
 allowance. Failed calls and identical command replays consume no units.

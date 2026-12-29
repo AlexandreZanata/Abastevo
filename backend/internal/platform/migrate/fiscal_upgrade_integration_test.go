@@ -105,6 +105,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	const draft = "00000000-0000-4000-8000-000000000104"
 	const checkout = "00000000-0000-4000-8000-000000000105"
 	const receipt = "00000000-0000-4000-8000-000000000106"
+	const plan = "00000000-0000-4000-8000-000000000108"
 	const evidence = "00000000-0000-4000-8000-000000000107"
 	scope := func(id string) { run("SELECT set_config('anpfuel.org_id',$1,false)", id) }
 	scope(org)
@@ -131,6 +132,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	upgrade("000525_fiscal_access_indexes.sql", "fiscal_session_events", "org_fiscal_item_sequence", "org_fiscal_entry_day", "org_fiscal_draft_day")
 	upgrade("000526_fiscal_cash.sql", "org_fiscal_cash", "org_fiscal_cash_reference", "org_fiscal_cash_followup", "org_fiscal_cash_day", "org_fiscal_cash_recent", "org_fiscal_cash_month")
 	upgrade("000527_fiscal_clients.sql", "org_fiscal_clients", "org_fiscal_client_revocations", "org_fiscal_usage", "org_fiscal_requests", "org_fiscal_attempts")
+	upgrade("000528_fiscal_schedules.sql", "org_fiscal_schedules", "org_fiscal_schedule_recent", "org_fiscal_schedule_version")
 	assertTrue(`SELECT count(*)=5 FROM pg_class WHERE oid IN ('org_fiscal_attempts'::regclass,'org_fiscal_clients'::regclass,'org_fiscal_client_revocations'::regclass,
 		'org_fiscal_usage'::regclass,'org_fiscal_requests'::regclass) AND relrowsecurity AND relforcerowsecurity`)
 	assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='org_fiscal_cash'::regclass`)
@@ -140,6 +142,9 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		AND (SELECT count(*) FROM org_audit_events WHERE org_id=$1)=4
 		AND (SELECT count(*) FROM org_fiscal_entries WHERE org_id=$1 AND operation_id=$2 AND value_after=1000)=1`, org, buy)
 
+	assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='org_fiscal_schedules'::regclass`)
+	run(`INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+ VALUES($1,$2,$3,'fiscal.schedule.recorded','fiscal.schedule',$2,repeat('b',64))`, org, plan, member)
 	for _, id := range []string{receipt, evidence} {
 		run(`INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
 			VALUES($1,$2,$3,'fiscal.cash.recorded','fiscal.cash',$2,repeat('b',64))`, org, id, member)
@@ -227,6 +232,31 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	}
 	scope(org)
 	run(insertSale, org, sale, member)
+	const insertPlan = `INSERT INTO org_fiscal_schedules(org_id,operation_id,entry_id,actor_membership_id,source_revision,schedule_revision,
+ face_centavos,due_dates,amounts,cumulative,recorded_at,reporting_day,reporting_zone)
+ VALUES ($1,$2,$3,$4,1,1,750,$5::text::date[],$6::text::bigint[],$7::text::bigint[],'2026-02-01T03:35:00Z','2026-01-31','America/Cuiaba')`
+	const due = "{2026-01-31,2026-02-28}"
+	for _, wrong := range []string{"", other} {
+		scope(wrong)
+		_, err = conn.Exec(ctx, insertPlan, org, plan, sale, member, due, "{50,700}", "{50,750}")
+		wantState(err, "42501")
+	}
+	scope(org)
+	for _, bad := range [][3]string{
+		{due, "{50,699}", "{50,749}"}, {due, "{50,701}", "{50,751}"}, {due, "{50,700}", "{40,750}"},
+		{due, "{750}", "{750}"}, {due, "{NULL,750}", "{0,750}"}, {due, "{50,700}", "{NULL,750}"},
+		{due, "{0,750}", "{0,750}"}, {due, "[0:1]={50,700}", "{50,750}"}, {due, "{{50,700}}", "{50,750}"},
+		{"{2026-01-31,2026-01-31}", "{50,700}", "{50,750}"}, {"{2026-01-31,NULL}", "{50,700}", "{50,750}"},
+		{"{1999-01-31,2026-01-31}", "{50,700}", "{50,750}"}, {"{2026-01-31,2025-01-31}", "{50,700}", "{50,750}"},
+	} {
+		_, err = conn.Exec(ctx, insertPlan, org, plan, sale, member, bad[0], bad[1], bad[2])
+		wantState(err, "23514")
+	}
+	_, err = conn.Exec(ctx, insertPlan, org, plan, other, member, due, "{50,700}", "{50,750}")
+	wantState(err, "23503")
+	run(insertPlan, org, plan, sale, member, due, "{50,700}", "{50,750}")
+	_, err = conn.Exec(ctx, insertPlan, org, plan, sale, member, due, "{50,700}", "{50,750}")
+	wantState(err, "23505")
 	const insertCash = `INSERT INTO org_fiscal_cash(org_id,operation_id,entry_id,actor_membership_id,source_revision,
 		kind,original_id,method,direction,amount_centavos,reference_digest,recorded_at,reporting_day,reporting_zone)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,'PIX','IN',750,$8,'2026-02-01T04:15:00Z','2026-02-01','America/Cuiaba')`
@@ -291,6 +321,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	scope(org)
 	for _, sql := range []string{
 		"TRUNCATE org_fiscal_attempts",
+		"UPDATE org_fiscal_schedules SET face_centavos=1", "DELETE FROM org_fiscal_schedules", "TRUNCATE org_fiscal_schedules",
 		"UPDATE org_fiscal_clients SET scopes=ARRAY['cash.write']", "DELETE FROM org_fiscal_clients", "TRUNCATE org_fiscal_clients",
 		"UPDATE org_fiscal_client_revocations SET revoked_at=now()", "DELETE FROM org_fiscal_client_revocations", "TRUNCATE org_fiscal_client_revocations",
 		"UPDATE org_fiscal_requests SET charged=false", "DELETE FROM org_fiscal_requests", "TRUNCATE org_fiscal_requests",
@@ -310,7 +341,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		AND (SELECT count(*) FROM org_fiscal_drafts WHERE sale_id=$1 AND model='55')=1`, sale)
 	const empty = `SELECT NOT EXISTS (SELECT FROM org_fiscal_attempts) AND NOT EXISTS (SELECT FROM org_fiscal_clients) AND NOT EXISTS (SELECT FROM org_fiscal_requests)
  AND NOT EXISTS (SELECT FROM org_fiscal_client_revocations) AND NOT EXISTS (SELECT FROM org_fiscal_usage)
- AND NOT EXISTS (SELECT FROM org_fiscal_cash) AND NOT EXISTS (SELECT FROM org_fiscal_entries)
+ AND NOT EXISTS (SELECT FROM org_fiscal_schedules) AND NOT EXISTS (SELECT FROM org_fiscal_cash) AND NOT EXISTS (SELECT FROM org_fiscal_entries)
 		AND NOT EXISTS (SELECT FROM org_fiscal_drafts) AND NOT EXISTS (SELECT FROM fiscal_checkouts)`
 	for _, wrong := range []string{"", other} {
 		scope(wrong)
@@ -323,6 +354,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	for _, name := range []string{"org_fiscal_attempts", "org_fiscal_clients", "org_fiscal_requests", "org_fiscal_client_revocations", "org_fiscal_usage"} {
 		run("ALTER TABLE " + pgx.Identifier{name}.Sanitize() + " OWNER TO " + quoted)
 	}
+	run("ALTER TABLE org_fiscal_schedules OWNER TO " + quoted)
 	run("ALTER TABLE org_fiscal_cash OWNER TO " + quoted)
 	run("ALTER TABLE org_fiscal_entries OWNER TO " + quoted)
 	run("ALTER TABLE org_fiscal_drafts OWNER TO " + quoted)
@@ -333,6 +365,6 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	scope(org)
 	assertTrue(`SELECT (SELECT count(*) FROM org_fiscal_attempts)=1 AND (SELECT count(*) FROM org_fiscal_clients)=1 AND (SELECT count(*) FROM org_fiscal_requests)=1
  AND (SELECT count(*) FROM org_fiscal_client_revocations)=1 AND (SELECT used FROM org_fiscal_usage)=1
- AND (SELECT count(*) FROM org_fiscal_cash)=2 AND (SELECT count(*) FROM org_fiscal_entries)=2
+ AND (SELECT count(*) FROM org_fiscal_schedules)=1 AND (SELECT count(*) FROM org_fiscal_cash)=2 AND (SELECT count(*) FROM org_fiscal_entries)=2
 		AND (SELECT count(*) FROM org_fiscal_drafts)=1 AND (SELECT count(*) FROM fiscal_checkouts)=1`)
 }

@@ -3,6 +3,7 @@
 **Construction contract.** [Ledger rules](ledger.md) govern this operational
 subledger. [Cash rules](cash.md) cover balances, external payments, refunds,
 corrections, statement matching and organization lifecycle reporting.
+[Payment schedules](schedules.md) project outstanding balances by due date.
 [Integration clients](clients.md) use independent grants and metered proofs.
 [Issuance](../modules/fiscal-issuance.md) has its own release gates.
 
@@ -29,6 +30,9 @@ corrections, statement matching and organization lifecycle reporting.
   `subs.plan.manage` authority can start checkout. Use a dedicated Stripe
   Payment Link with an opaque single-use reference. Verify signatures,
   environment, subscription, scope, price, period and settlement server-side.
+  Only a current direct OWNER receives the checkout availability flag
+  or test portal URL. For every other member return `sales=false` and an
+  empty `portal_url`. The signed API omits billing entirely.
   A return URL never confers access. Keep sales closed until acceptance.
   Reconciliation and access to existing evidence must survive a sales stop.
 
@@ -40,7 +44,14 @@ actual invoice, collection, stock and accounting records separately.
   organization, account, membership and route. Read at most 100 balances,
   100 journal entries and 100 open drafts at the watermark from the first
   page. Later writes appear on refresh. An invalid or foreign cursor cannot
-  select another organization's records. A monthly report covers the entire
+  select another organization's records. Each entry carries optional
+  `corrected: true` if a return or reversal exists at the cutoff and
+  `draft_model` (55, 65 or NFSE as a string) if a draft was prepared at
+  that cutoff. Omission means no such fact. On a corrected sale the
+  model, if present, is historical. Never offer correction of an already
+  corrected source or preparation of an already drafted sale. Derive both
+  facts server-side even if the linked records are on a different page.
+  Recheck both facts under lock on writes. A monthly report covers the entire
   Fiscal subledger in the organization's configured time zone, even if the
   overview is truncated. Use the half-open local calendar month and exact
   integer sums. Operating result equals revenue less cost of sales and
@@ -89,6 +100,7 @@ The count of open drafts is a current view of records opened in the month.
 | How does a client authenticate? | [Company gateway](../../../backend/internal/modules/fiscalissuance/adapters/http/routes.go), [versioned API](../../../contracts/openapi/v1.yaml), [role matrix](../permissions.md) |
 | Where is authority checked at commit? | [Fiscal authority](../../../backend/internal/modules/organization/adapters/fiscal_authority.go), [transaction adapter](../../../backend/internal/modules/fiscalissuance/adapters/workspace.go), [period gate](../../../backend/internal/modules/review/adapters/periods.go) |
 | What has the company collected or paid? | [Cash rules](cash.md), [payment decisions](../../../backend/internal/modules/fiscalissuance/domain/cash/cash.go), [account and event queries](../../../backend/db/queries/fiscal/cash.sql) |
+| What is due across all posting months? | [Terms and agenda](schedules.md), [allocation rules](../../../backend/internal/modules/fiscalissuance/domain/schedule/schedule.go), [time-bounded queries](../../../backend/db/queries/fiscal/schedules.sql) |
 | How do payments affect access? | [Sandbox operations](stripe-operations.md), [event intake](../../../backend/internal/modules/fiscalissuance/adapters/stripehook/doc.go), [settlement reducer](../../../backend/internal/modules/fiscalissuance/domain/settlement/doc.go), [estimates](economics.md) |
 | When may the product issue? | [Admission in Sorriso](sorriso-mt.md), [issuance workflow](implementation.md), [calendar](regulatory-calendar.md), [source directory](official-sources.md) |
 | What has been validated against official files? | [National restricted schema](nfse-integration.md), [55 and 65 verification](nfe-validation.md), [MT status and protocol](nfe-integration.md) |
@@ -99,10 +111,10 @@ Use the [isolated company setup](../../operations/enterprise-activation.md)
 and a synthetic active company. The beta uses the private Empresas API.
 It does not accept Commercial Data keys or disclose organization data through
 the developer site. For a server integration, follow the [signed API](clients.md)
-and [CLI setup](client-cli.md). That interface has seven operational routes
+and [CLI setup](client-cli.md). That interface has ten operational routes
 on a separate prefix. It never receives the owner's cookie, a company
 session token or access to checkout. It requires the isolated Fiscal
-billing service. The web gateway has eleven routes including the three
+billing service. The web gateway has fourteen routes including the three
 [owner controls](clients.md#private-owner-interface).
 
 Use `POST /v1/orgs/{org_id}/fiscal/` followed by the operation below. Use
@@ -167,13 +179,32 @@ the 500 becomes payable until the customer receives a refund. Follow the
 [cash contract](cash.md) to record that refund. None of these actions
 transfers funds or creates a legal invoice.
 
+### Scheduling the outstanding amount
+
+Before the return, read `cash/terms` for the example sale. At cash revision
+3 and schedule revision 0, submit the following to `cash/schedule`. These
+figures cover the original sale including the collected portion.
+
+```json
+{"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000005207","entry_id":"7b0e2a54-0000-4000-8000-000000005202","revision":3,"schedule_revision":0,"installments":[{"due_date":"2028-02-29","amount_centavos":750},{"due_date":"2028-03-31","amount_centavos":750}]}
+```
+
+Read `cash/terms` again. Expect cash revision 3, schedule revision 1,
+250 still due on the first installment and 750 on the second. For this
+example company, `cash/agenda` with `{"period":"2028-02"}` returns
+`"250"` receivable. The undated purchase and expense still total 2,200
+payable. A subsequent return cancels both lines and moves the 500 owed
+back to the customer into the UNDATED filter. See the
+[snapshot and recovery rules](schedules.md#storage-and-recovery).
+
 ## Persistence, capacity and recovery
 
 - Migrations [523](../../../backend/db/migrations/000523_fiscal_workspace.sql),
   [524](../../../backend/db/migrations/000524_fiscal_billing.sql),
   [525](../../../backend/db/migrations/000525_fiscal_access_indexes.sql),
-  [526](../../../backend/db/migrations/000526_fiscal_cash.sql) and
-  [527](../../../backend/db/migrations/000527_fiscal_clients.sql)
+  [526](../../../backend/db/migrations/000526_fiscal_cash.sql),
+  [527](../../../backend/db/migrations/000527_fiscal_clients.sql) and
+  [528](../../../backend/db/migrations/000528_fiscal_schedules.sql)
   require regenerated least-privilege grants. The new operating rows and
   checkouts use forced RLS. The provider inbox stores restricted test event
   facts and digests, separate from company rows. Digests remain sensitive.
@@ -222,7 +253,10 @@ transfers funds or creates a legal invoice.
    open Stripe, authorize payment, use an issuer or confirm sandbox delivery.
    The [cash test](../../../business-web/tests/fiscal_cash.py) records
    payments, handles a competing write, checks a match with a local
-   synthetic CSV and compensates a payment and sale. No bank credentials or payment instructions are used.
+   synthetic CSV and compensates a payment and sale. The [schedule
+   test](../../../business-web/tests/fiscal_schedule.py) covers leap days,
+   partial payment allocation, changes, stale revisions, clearing and
+   returns. No bank credentials or payment instructions are used.
 4. The [national](nfse-integration.md) and [state](nfe-validation.md) schema
    exercises require separate public files. Run the external checks with
    their documented digest pins. Never infer approval from XSD validation.
@@ -241,7 +275,11 @@ PostGIS test DSN configured as in the [test instructions](../../../backend/READM
 The benchmark creates and drops its own database. It seeds 20,000 journal
 entries over 1,000 SKUs and 20,000 partial payments. Under the ordinary
 runtime role, sub-benchmarks check stock and journal reads, the opening
-cash page with exact totals, page 201 and the lifecycle payable count. It excludes gateway costs, provider activity, concurrent writers,
+cash page with exact totals, page 201 and the lifecycle payable count. Then add 2,000 services and
+15,000 [schedule versions](schedules.md#local-load-sample). Exercise three
+filters at opening and at page 111, checking balances before and after
+two late-arriving payments. The benchmark excludes gateway costs,
+provider activity, concurrent writers,
 storage growth over time and network latency beyond loopback. Use a
 dedicated host and production-shaped workloads before setting any SLA.
 
@@ -261,7 +299,7 @@ key or a duplicated key is always malformed, even if values agree.
 
 Generate a narrow OpenAPI 3.1 JSON document for offline tooling with Python
 and the existing PyYAML tooling. The [generator](../../../scripts/fiscal_contract/export.py)
-accepts the eleven documented same-origin operations only. It follows local
+accepts the fourteen documented same-origin operations only. It follows local
 references from the canonical contract. It refuses missing guards, changes to
 proof or permission requirements, unreviewed paths and external references.
 The output contains no active server, login key, issuer, client token or
@@ -269,7 +307,7 @@ Stripe endpoint. Inspect it offline in a trusted tool. Do not publish the
 private API as a service for third-party keys.
 
 The [second generator](../../../scripts/fiscal_contract/machine.py) exports
-the seven server integration operations separately. Its authentication
+the ten server integration operations separately. Its authentication
 scheme, refusal format, usage headers and cursor scope are specific to this
 transport. The external overview excludes all billing fields. Run both
 projections after changing the canonical contract or operating vocabulary.

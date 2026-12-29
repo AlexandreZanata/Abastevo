@@ -15,6 +15,9 @@ ROUTES = {
     "cash/read": False,
     "cash/history": False,
     "cash/record": True,
+    "cash/terms": False,
+    "cash/schedule": True,
+    "cash/agenda": False,
     "entries/post": True,
     "drafts/create": True,
     "checkout/start": True,
@@ -42,6 +45,7 @@ def project(source):
         item = paths[BASE + name]
         op = item.get("post", {})
         auth = op.get("x-abastevo-organization", {})
+        revision = name in ("cash/record", "cash/schedule")
         role = "fiscal.ledger.manage"
         if name == "checkout/start" or name.startswith("clients/"):
             role = "subs.plan.manage"
@@ -53,7 +57,7 @@ def project(source):
             or auth.get("write") is not write
             or auth.get("fresh") is not (write or name == "clients/list")
             or auth.get("company_only") is not True
-            or auth.get("require_revision") is not (name == "cash/record")
+            or auth.get("require_revision") is not revision
             or auth.get("success") != 200
             or op.get("requestBody", {}).get("required") is not True
             or op.get("security") != [{"CompanySessionCookie": []}]
