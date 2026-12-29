@@ -34,6 +34,9 @@ opinion or endpoint is authorized for production by this review.
 **Critical exception for 2027.** The constitutional starting point is January.
 The [PGFN statement of 23 December](https://www.gov.br/fazenda/pt-br/canais_atendimento/imprensa/notas-a-imprensa/2026/dezembro/pgfn-reafirma-seguranca-juridica-e-pleno-cumprimento-da-decisao-do-stf-sobre-o-cronograma-da-reforma-tributaria-do-consumo) reports the 21 December order in
 ADIs 8053 and 8071, immediately effective with plenary review interrupted.
+Read the [operative order, p. 16](https://portal.stf.jus.br/processos/downloadPeca.asp?ext=.pdf&id=15393317066#page=16)
+before mapping any agreement clause to code. It excludes clause 7.2 and
+is subject to plenary review. Do not encode a final disposition from this order.
 The [24 December RFB/CGIBS instructions](https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/dezembro/comunicado-conjunto-receita-federal-do-brasil-2013-rfb-e-comite-gestor-do-ibs-2013-cgibs) apply it to reporting and
 collection and anticipate further adjustments. Recheck both dockets and
 implementing acts before every activation. Retain both statutory and exceptional

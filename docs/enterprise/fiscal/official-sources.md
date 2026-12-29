@@ -160,3 +160,23 @@ interfaces. No taxpayer data, API credential, certificate, production request,
 provider approval or successful homologation was used as evidence. Some
 portals require JavaScript, mutual TLS or a permitted participant. A successful
 page load alone proves neither the binary version nor service availability.
+
+## Offline index for agents
+
+Use the reviewed links as discovery evidence. Run the following at the
+repository root to export source URLs, publisher hosts, documentation
+references and the four public document checksums used during validation.
+
+```sh
+python3 -B scripts/fiscal_contract/sources.py > /tmp/abastevo-fiscal-sources.json
+```
+
+The [generator](../../../scripts/fiscal_contract/sources.py) reads the
+technical and legal Markdown files locally. It does not contact any URL.
+A change of publisher requires review. Resolve each reference against
+the exact Git revision that produced the index and check the source's
+legal and technical scope separately. Treat the host category as a
+navigation aid only. No entry grants network, signing, transmission or
+production authority. A missing digest means that the index offers no
+pinned file for comparison. The catalog is not an allowlist for an agent
+or an automatic synchronizer.
