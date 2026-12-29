@@ -13,7 +13,23 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-const stockPath = "stock/history"
+const (
+	stockPath     = "stock/history"
+	stockReadPath = "stock/read"
+)
+
+type stockRead struct{ app.StockLookup }
+
+func (stockRead) MaxRequestBytes() int64      { return client.MaxBody }
+func (stockRead) Credentials() orgapi.Session { return orgapi.Session{} }
+func (in *stockRead) UnmarshalJSON(raw []byte) error {
+	var q app.StockLookup
+	if len(raw) > client.MaxBody || httpapi.DecodeJSON(raw, &q) != nil || checkFields(raw, false, "sku") != nil {
+		return orgapi.Malformed
+	}
+	in.StockLookup = q
+	return nil
+}
 
 type stockHistory struct {
 	SKU      string `json:"sku"`
@@ -41,6 +57,11 @@ func (in stockHistory) query(from int64) app.StockQuery {
 }
 
 func registerStock(router chi.Router, service app.Operations, gateway orgapi.Gateway, auth access.Authorization) error {
+	if err := register(router, stockReadPath, gateway, auth, app.Policy(false), func(ctx context.Context, p app.Principal, in stockRead) (any, error) {
+		return service.StockRead(ctx, p, in.StockLookup)
+	}); err != nil {
+		return err
+	}
 	return register(router, stockPath, gateway, auth, app.Policy(false), func(ctx context.Context, p app.Principal, in stockHistory) (any, error) {
 		subject := orgapi.Principal{Scope: p.Scope, MembershipID: p.Member, Actor: orgapi.Actor{AccountID: p.Actor.AccountID}}
 		const route = prefix + stockPath

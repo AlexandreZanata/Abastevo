@@ -41,13 +41,12 @@ export function mountFiscalStock(ui:ReturnType<typeof controls>, c:Fiscal, host:
   let trigger:HTMLButtonElement | null = null;
   let shown:StockPage | null = null;
   host.addEventListener('toggle',() => { if (!host.open) c.closeStock(); });
-  new MutationObserver(() => {
-    if (ui.panel.hasAttribute('data-off')) c.closeStock();
-  }).observe(ui.panel,{attributes:true,attributeFilter:['data-off']});
 
-  function offer(row:HTMLElement, item:StockItem) {
-    const action = button(row,'','Ver extrato',() => {
-      if (c.locked || !host.open || !row.isConnected || !c.state.view?.items.includes(item)) return;
+  function offer(row:HTMLElement, item:StockItem, fromCount=false) {
+    const action = button(row,fromCount ? 'count-card' : '','Ver extrato',() => {
+      if (c.locked || !row.isConnected || c.stockCurrent(item.sku) !== item) return;
+      if (fromCount) host.open = true;
+      if (!host.open) return;
       clearReview();
       trigger?.setAttribute('aria-expanded','false');
       trigger = action;

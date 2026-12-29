@@ -12,6 +12,7 @@ BASE = "/v1/orgs/{org_id}/fiscal/"
 ROUTES = {
     "overview/read": False,
     "report/read": False,
+    "stock/read": False,
     "stock/history": False,
     "cash/read": False,
     "cash/history": False,
@@ -71,28 +72,30 @@ def project(source):
             op.get("requestBody", {}).get("x-max-bytes") != 8192
         ):
             raise ValueError("review the private product body limit")
-        if name == "stock/history" and (
-            op.get("requestBody", {}).get("x-max-bytes") != 8192
-            or "x-abastevo-additional-permissions" in op
+        stock = name in ("stock/read", "stock/history")
+        if stock and (
+            "x-abastevo-additional-permissions" in op
+            or "404" not in op.get("responses", {})
         ):
-            raise ValueError("review the stock history permission and body limit")
-        if name in SECONDARY:
+            raise ValueError("review the stock permission and missing-item response")
+        if name in SECONDARY and op.get("x-abastevo-additional-permissions") != [
+            SECONDARY[name]
+        ]:
+            raise ValueError("review the secondary permission")
+        if stock or name in SECONDARY:
             responses = op.get("responses", {})
             headers = responses.get("200", {}).get("headers", {})
             no_store = (
                 source["components"].get("headers", {}).get("EnterpriseNoStore", {})
             )
             if (
-                op.get("x-abastevo-additional-permissions") != [SECONDARY[name]]
-                or op.get("requestBody", {}).get("x-max-bytes") != 8192
+                op.get("requestBody", {}).get("x-max-bytes") != 8192
                 or "403" not in responses
                 or headers.get("Cache-Control")
                 != {"$ref": "#/components/headers/EnterpriseNoStore"}
                 or no_store.get("schema") != {"type": "string", "enum": ["no-store"]}
             ):
-                raise ValueError(
-                    "review secondary permission and private body controls"
-                )
+                raise ValueError("review private body and response controls")
         if (
             set(item) != {"post"}
             or auth.get("permission") != role

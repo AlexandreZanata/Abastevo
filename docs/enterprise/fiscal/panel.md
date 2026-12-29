@@ -168,12 +168,15 @@ substitute for the documents in the
 
 ## BUC-FIS-WEB-03 — Confirm a physical count
 
-1. Locate the item in the current inventory page and choose **Contagem
+1. Find the SKU on the inventory page or use the
+   [exact lookup](stock-card.md#exact-inventory-lookup) and choose **Contagem
    física**. Check the quantity, unit, book value and revision against the
    measured total before confirming. The maximum safe revision is
    9,007,199,254,740,991.
-2. If the SKU is missing, locate the page with the item before counting
-   it. Only a new product permits an initial count with explicit consent.
+2. Use Enter on the count SKU to find an item on another page without
+   submitting a count. Keep that result separate from the paginated
+   overview. A known zero still has a revision and a fixed unit.
+   Only a new product permits an initial count with explicit consent.
    Changing the SKU or action clears this consent. The server must reject
    a claimed initial count for an existing SKU, including one on another
    page.
@@ -325,7 +328,8 @@ substitute for the documents in the
 
 ## BUC-FIS-WEB-11 — Reconcile an inventory balance
 
-1. In the Fiscal inventory select **Ver extrato** beside the SKU. Check
+1. In the Fiscal inventory select **Ver extrato** beside the SKU in
+   the inventory list or a current search result. Check
    the revision, opening, closing and the running quantity and amount in
    [newest-first order](stock-card.md). Follow the original operation ID
    for a return or reversal. The company day can differ from device time.
@@ -380,6 +384,8 @@ are used by this panel.
 | Path | Payload |
 |---|---|
 | `fiscal/overview/read` | Empty object for the first page, then the unchanged `cursor` field |
+| `fiscal/stock/read` | One exact merchandise SKU, outside overview pagination |
+| `fiscal/stock/history` | Stock code, ledger revision and optional opaque history cursor |
 | `fiscal/report/read` | One `month` field in `YYYY-MM` format |
 | `fiscal/entries/post` | Operation ID, schema version 1 and [kind-specific fields](ledger.md) |
 | `fiscal/drafts/create` | Operation ID, schema version 1, sale ID and requested model |

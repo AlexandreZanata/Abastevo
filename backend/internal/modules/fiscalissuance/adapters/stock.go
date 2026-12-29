@@ -2,12 +2,37 @@ package adapters
 
 import (
 	"context"
+	"errors"
 
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/ledger"
 	"github.com/jackc/pgx/v5"
 )
+
+// StockRead reuses the indexed journal head used to price the next write.
+// A depleted SKU keeps its unit and revision, including after corrections.
+func (s Store) StockRead(ctx context.Context, p app.Principal, q app.StockLookup) (app.Item, error) {
+	if !q.Valid() {
+		return app.Item{}, app.ErrInvalid
+	}
+	var item app.Item
+	err := s.transaction(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
+		row, err := db.New(tx).FiscalBalance(ctx, db.FiscalBalanceParams{OrgID: p.Scope.OrgID().String(), Sku: q.SKU})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return app.ErrMissing
+		}
+		if err != nil {
+			return err
+		}
+		item = app.Item{SKU: q.SKU, Unit: row.Unit, Quantity: row.QuantityAfter, Value: row.ValueAfter, Revision: row.SequenceNo}
+		return nil
+	})
+	if err != nil {
+		return app.Item{}, err
+	}
+	return item, nil
+}
 
 // StockHistory reads one immutable window of a single merchandise stream.
 // The signed machine path reuses the caller's authorization and transaction.

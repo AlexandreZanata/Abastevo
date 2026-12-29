@@ -11,6 +11,7 @@ PREFIX = "/v1/fiscal/organizations/{org_id}/"
 ROUTES = {
     "overview/read": "ledger.read",
     "report/read": "ledger.read",
+    "stock/read": "ledger.read",
     "stock/history": "ledger.read",
     "entries/post": "ledger.write",
     "drafts/create": "ledger.write",
@@ -42,7 +43,7 @@ class FiscalMachineSpec(unittest.TestCase):
         self.assertFalse(any(path.startswith(PREFIX) for path in self.source["paths"]))
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {PREFIX + name for name in ROUTES})
-        self.assertEqual(len(spec["paths"]), 12)
+        self.assertEqual(len(spec["paths"]), 13)
         self.assertNotIn("servers", spec)
         security = spec["components"]["securitySchemes"]
         self.assertEqual(set(security), {"FiscalEd25519"})
@@ -140,6 +141,31 @@ class FiscalMachineSpec(unittest.TestCase):
         )
         self.assertIn("billing", canonical["EnterpriseFiscalOverview"]["properties"])
         self.assertEqual(self.spec, machine.project(self.source))
+
+    def test_stock_read_only_accepts_sku_and_returns_the_overview_item(self):
+        op = self.spec["paths"][PREFIX + "stock/read"]["post"]
+        self.assertEqual(op["operationId"], "fiscalMachineStockRead")
+        success = op["responses"]["200"]["content"]["application/json"]
+        overview = self.spec["components"]["schemas"]["FiscalMachineOverview"]
+        self.assertEqual(success["schema"], overview["properties"]["items"]["items"])
+        path = export.BASE + "stock/read"
+        for envelope, other in (
+            ("request", "EnterpriseFiscalStockHistoryRequest"),
+            ("response", "EnterpriseFiscalProduct"),
+        ):
+            source = {**self.source, "paths": dict(self.source["paths"])}
+            source["paths"][path] = deepcopy(self.source["paths"][path])
+            operation = source["paths"][path]["post"]
+            body = (
+                operation["requestBody"]
+                if envelope == "request"
+                else operation["responses"]["200"]
+            )
+            body["content"]["application/json"]["schema"] = {
+                "$ref": "#/components/schemas/" + other
+            }
+            with self.assertRaisesRegex(ValueError, "machine schema binding"):
+                machine.project(source)
 
     def test_owner_resume_never_reaches_machine_clients(self):
         path = export.BASE + "overview/read"

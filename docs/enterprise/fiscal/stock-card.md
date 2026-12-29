@@ -11,13 +11,40 @@ data, billing information, product classification, cross-company query
 or access to the company's internal fuel tanks. Never expose inputs in
 URLs, storage, logs or telemetry.
 
+## Exact inventory lookup
+
+**B-BR-FIS-044 / BUC-FIS-STOCK-LOOKUP.** Find a single merchandise
+balance by its exact company stock code, including an item outside the
+current 100-item overview page or one that has been depleted. Use
+`POST /v1/orgs/{org_id}/fiscal/stock/read` or a freshly signed
+`POST /v1/fiscal/organizations/{org_id}/stock/read`. Both accept exactly
+`{"sku":"FILTER-01"}` with the same limits and SKU grammar as history.
+Apply the same company and client controls. Each successful signed
+lookup consumes one `ledger.read` unit. A miss consumes no paid unit.
+Refusals still count toward the existing abuse controls.
+
+Return the latest committed `{sku,unit,quantity_milli,value_centavos,revision}`
+as an overview item, independently of any overview cursor. A known
+depleted SKU returns 200 with both amounts zero, the prior unit and a
+positive revision. Unknown and foreign-only codes have the same 404.
+No partial matches, wildcard search, normalization by the server,
+per-item request for a full inventory page or creation on miss.
+The ledger revision is independent of the product profile revision.
+
+Use this revision for a history read. For an absolute count, show
+the current balance and require confirmation with the same unit and
+`expected_revision`. A zero balance is never sufficient to infer a new
+SKU. After a conflict refresh and ask for a new count. Never transfer
+the observed quantity to a newer revision without confirmation. A
+failed lookup is no evidence of an absent SKU.
+
 ## Request
 
 POST JSON to `/v1/orgs/{org_id}/fiscal/stock/history` or
 `/v1/fiscal/organizations/{org_id}/stock/history`. Required `sku`
 (uppercase ASCII letters or digits first, then also dot, hyphen and
 underscore, 1–40 characters) and integer `revision` (1 through
-9007199254740991) as returned by `overview/read`. This identifies
+9007199254740991) as returned by `overview/read` or `stock/read`. This identifies
 an exact historical high-water mark for that SKU. Optionally send
 `cursor` (nonempty string up to 2048 characters) from the preceding page
 with the same SKU and revision. Use the normal private proof or a fresh
@@ -68,7 +95,8 @@ the overview when a refresh is needed.
 Review existing `ledger.read` clients with the owner before enabling
 the route. The scope includes historical quantities and amounts.
 Apply [migration 532](../../../backend/db/migrations/000532_fiscal_stock_history.sql)
-before deploying readers. It replaces the validated request action check.
+before deploying history readers and [migration 538](../../../backend/db/migrations/000538_fiscal_stock_lookup.sql)
+before deploying exact lookup. Each replaces the validated request action check.
 Budget for a lock and validation scan on the request table and rehearse
 on a representative copy. Retain every request and regenerate the runtime
 grants as described in the [workspace](workspace.md). Roll back the
@@ -84,8 +112,8 @@ connection supplied privately in `ANPFUEL_TEST_DATABASE_URL`, follow the
 [workspace prerequisites](workspace.md#reproduce-the-beta-checks).
 
 ```sh
-(cd backend && go test -tags=integration -race -count=1 -run '^TestFiscalStockHistory$' ./internal/modules/organization/adapters)
-(cd backend && go test -tags=integration -run '^$' -bench '^BenchmarkFiscalReads$/^stock-card$' -benchtime=100x -benchmem ./internal/platform/migrate)
+(cd backend && go test -tags=integration -race -count=1 -run '^TestFiscalStock(History|Lookup)' ./internal/modules/organization/adapters)
+(cd backend && go test -tags=integration -run '^$' -bench '^BenchmarkFiscalReads$/^stock-(card|lookup)$' -benchtime=100x -benchmem ./internal/platform/migrate)
 (cd business-web && npm run build && EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_stock.py --chrome)
 ```
 

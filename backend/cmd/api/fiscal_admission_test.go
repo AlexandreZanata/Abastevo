@@ -55,7 +55,7 @@ func TestFiscalTrafficKeepsUnrelatedYoungAnswers(t *testing.T) {
 }
 
 func TestFiscalMachineDefenseOnlyWatchesPrivateCalls(t *testing.T) {
-	for _, op := range []string{"overview/read", "report/read", "stock/history", "entries/post", "drafts/create", "cash/read", "cash/movements", "cash/history", "cash/record", "cash/terms", "cash/schedule", "cash/agenda"} {
+	for _, op := range []string{"overview/read", "report/read", "stock/history", "stock/read", "entries/post", "drafts/create", "cash/read", "cash/movements", "cash/history", "cash/record", "cash/terms", "cash/schedule", "cash/agenda"} {
 		if defenseKind("POST", fiscalProbe+op) != defensehttp.Watched {
 			t.Errorf("%s counted as public write", op)
 		}

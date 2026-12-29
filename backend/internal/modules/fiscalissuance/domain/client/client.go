@@ -33,7 +33,7 @@ func Limit(plan string) int64 {
 
 func RequiredScope(path string) string {
 	switch path {
-	case "overview/read", "report/read", "stock/history":
+	case "overview/read", "report/read", "stock/history", "stock/read":
 		return "ledger.read"
 	case "entries/post", "drafts/create":
 		return "ledger.write"

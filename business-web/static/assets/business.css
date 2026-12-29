@@ -495,6 +495,22 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 #fiscal-summary dd { margin:.375rem 0 0; font:800 1.35rem/1.2 var(--font-display); letter-spacing:-.025em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 #fiscal-items li { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:.5rem 1rem; }
 #fiscal-items li > span { flex:1 1 12rem; font-variant-numeric:tabular-nums; }
+#fiscal-stock-search { align-items:end; margin-block:1.25rem .75rem; }
+#fiscal-stock-search > div { flex:1 1 18rem; }
+#fiscal-stock-search label { display:block; margin-bottom:.5rem; }
+#fiscal-stock-status:empty, #fiscal-count-lookup > div:empty { display:none; }
+#fiscal-stock-status, #fiscal-stock-found, #fiscal-quantity { scroll-margin-top:6rem; }
+#fiscal-stock-found, #fiscal-count-lookup {
+  display:flex; flex-wrap:wrap; align-items:center; gap:.75rem 1rem;
+  padding:1rem; background:var(--subtle); font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+#fiscal-stock-found > *, #fiscal-count-lookup > * { min-width:0; }
+#fiscal-stock-found > span, #fiscal-count-lookup > p { flex:1 1 14rem; margin:0; }
+#fiscal-count-lookup, #fiscal-create .check-label { grid-column:1 / -1; }
+@media (max-width:600px) {
+  #fiscal-stock-search button, #fiscal-stock-found > *, #fiscal-count-lookup :is(button,div) { width:100%; }
+}
+@media print { #fiscal-stock-search, #fiscal-stock-status, #fiscal-stock-found, #fiscal-count-lookup { display:none; } }
 #fiscal-stock-card { margin-top:1.5rem; padding-block:1.25rem; border-block:1px solid var(--portal-black); overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 #fiscal-stock-title { scroll-margin-top:6rem; margin:.25rem 0; }
 #fiscal-stock-page { margin:.35rem 0 0; }

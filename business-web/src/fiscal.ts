@@ -154,9 +154,15 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
 }
 
 type Overview = ReturnType<typeof parseOverview>;
+type StockLookup = {sku:string; item:StockItem | null};
 export interface FiscalInput { kind: string; sku?: string; unit?: string; quantity?: string; amount?: string; initial?: boolean }
 
-export function entryInput(input: FiscalInput, view: Overview) {
+// The exact result supplements one overview page without changing its totals or cursor.
+function currentItem(view: Overview, sku: string, lookup: StockLookup | null) {
+  return view.items.find(i => i.sku === sku) ?? (lookup?.sku === sku ? lookup.item ?? undefined : undefined);
+}
+
+export function entryInput(input: FiscalInput, view: Overview, lookup: StockLookup | null = null) {
   const {kind, sku, unit} = input;
   if (!known(ACTIONS, kind) || input.initial && kind !== 'COUNT') throw new ApiError('invalid');
   const amount = input.amount?.trim() ? scaledStock(input.amount, 2) : undefined;
@@ -167,7 +173,7 @@ export function entryInput(input: FiscalInput, view: Overview) {
   }
   if (!validCode(sku) || !known(UNITS, unit)) throw new ApiError('invalid');
   const quantity = scaledStock(input.quantity ?? '', 3);
-  const current = view.items.find(i => i.sku === sku);
+  const current = currentItem(view, sku, lookup);
   if (current && current.unit !== unit || quantity === 0 && kind !== 'COUNT') throw new ApiError('invalid');
   if (kind === 'COUNT') {
     // Absence on a page never establishes a zero balance.
@@ -202,7 +208,7 @@ class ProductMissing extends ApiError {
 
 type PreviewKind = 'preview' | 'goods';
 interface State {
-  stockItem: StockItem | null; stock: StockPage | null;
+  lookup: StockLookup | null; stockItem: StockItem | null; stock: StockPage | null;
   view: Overview | null; cursors: string[]; report: ReturnType<typeof parseReport> | null;
   cash: CashPage | null; movements: MovementPage | null; history: CashHistory | null; cashBlocked: boolean; comparison: Comparison | null;
   agenda: Agenda | null; terms: Terms | null; clients: ClientList | null;
@@ -212,6 +218,7 @@ interface State {
   goods: Preview | null; productEdited: boolean;
 }
 export class Fiscal extends CompanyPanel<State> {
+  private lookupGeneration = 0;
   private batchGeneration = 0;
   private moving: AbortController | null = null;
   private reviewGeneration = 0;
@@ -219,7 +226,7 @@ export class Fiscal extends CompanyPanel<State> {
   constructor(api: CompanyTransport, render: (state: Fiscal['state']) => void, lost: (message: string) => void,
     private readonly navigate: (link: string) => void) {
     super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, movements:null, history: null, agenda: null, terms: null, comparison:null, cashBlocked: false, clients: null,
-      review: null, reviewInput: null, preview: null, productSelection: null, product: null, productEdited:false, goods:null, stockItem:null, stock:null}));
+      review: null, reviewInput: null, preview: null, productSelection: null, product: null, productEdited:false, goods:null, lookup:null, stockItem:null, stock:null}));
   }
   override select(authority?: Authority) {
     super.select(authority?.permissions?.includes(ACCESS) && (authority.organization.state ?? 'ACTIVE') === 'ACTIVE' ? authority : undefined);
@@ -234,7 +241,7 @@ export class Fiscal extends CompanyPanel<State> {
     // An overview can reflect a refund or a new term without exposing the
     // term identity. Require a fresh owner read before showing counters again.
     return { view, cursors, clients:null, cash: null, movements:null, history: null, agenda: null, terms: null, comparison:null, review: null, reviewInput: null, preview: null,
-      productSelection: null, product: null, productEdited:false, goods:null, stockItem:null, stock:null };
+      productSelection: null, product: null, productEdited:false, goods:null, lookup:null, stockItem:null, stock:null };
   }
   async load() {
     await this.run(async (base, signal) => ({ ...await this.read(base, signal), report: null, message: 'Dados atualizados.' }));
@@ -293,7 +300,10 @@ export class Fiscal extends CompanyPanel<State> {
   }
   private async write(path: 'entries/post' | 'drafts/create', payload: object, operation: string) {
     if (!this.writable || !isUuid(operation)) return;
-    if (path === 'entries/post') this.closeStock();
+    if (path === 'entries/post') {
+      this.state.lookup = null;
+      this.closeStock();
+    }
     const body = {schema_version: 1, operation_id: operation, ...payload};
     await this.run(async (base, signal, received) => {
       const result = await this.api.privatePost(base + 'fiscal/' + path, body, signal);
@@ -308,7 +318,7 @@ export class Fiscal extends CompanyPanel<State> {
     const view = this.state.view;
     if (!this.writable || !view) return;
     let fields;
-    try { fields = entryInput(input, view); }
+    try { fields = entryInput(input, view, this.state.lookup); }
     catch { this.message('Confira o código, a unidade, a quantidade e o valor. Use vírgula para os decimais e omita os pontos de milhar.'); return; }
     if (!confirm || confirm(fields)) await this.write('entries/post', fields, operation);
   }
@@ -326,6 +336,41 @@ export class Fiscal extends CompanyPanel<State> {
     if (!source || !known(allowedModels(source.kind), model)) return;
     await this.write('drafts/create', {sale_id:sale, model}, operation);
   }
+  stockCurrent(sku: string) {
+    return this.state.view ? currentItem(this.state.view,sku,this.state.lookup) : undefined;
+  }
+  clearLookup() {
+    this.lookupGeneration++;
+    const {lookup,stockItem} = this.state;
+    if (!lookup) return;
+    this.state.lookup = null;
+    if (stockItem && stockItem === lookup.item) this.closeStock();
+    else this.message(this.retryable ? this.state.message : '');
+  }
+  async stockFind(sku: string) {
+    const view = this.state.view;
+    if (!view || this.locked || !this.active || !this.whole(ACCESS) || !validCode(sku)) return;
+    const current = this.stockCurrent(sku), generation = ++this.lookupGeneration;
+    this.state.lookup = this.state.stockItem = this.state.stock = null;
+    await this.run(async (base,signal) => {
+      let found: StockItem | null = null;
+      try {
+        const raw = await this.api.privatePost(base+'fiscal/stock/read',{sku},signal);
+        check(Object.keys(raw).length === 5);
+        found = item(raw);
+        check(found.sku === sku);
+      } catch (error) {
+        if (!(error instanceof ApiError && error.kind === 'denied' && error.code === 'NOT_FOUND')) throw error;
+      }
+      if (signal.aborted || generation !== this.lookupGeneration || this.state.view !== view) return {message:''};
+      if (!this.active || !this.whole(ACCESS)) throw new ApiError('denied');
+      // A new observation must never silently rebase a count already in progress.
+      if ((current && (!found || current.revision !== found.revision || current.unit !== found.unit ||
+        current.value !== found.value || current.quantity !== found.quantity)) ||
+        view.entries.some(e => e.sku === sku && e.unit !== found?.unit)) throw new ApiError('conflict','CONFLICT');
+      return {lookup:{sku,item:current ?? found},message:''};
+    });
+  }
   closeStock() {
     if (!this.state.stockItem) return;
     this.state.stockItem = this.state.stock = null;
@@ -333,7 +378,7 @@ export class Fiscal extends CompanyPanel<State> {
   }
   async stockOpen(sku: string) {
     const view = this.state.view;
-    const item = view?.items.find(i => i.sku === sku);
+    const item = this.stockCurrent(sku);
     if (!view || !item || this.locked || !this.active || !this.whole(ACCESS)) return;
     this.resetProduct();
     await this.stockPage(new StockTrace(view,item),0);
@@ -348,7 +393,7 @@ export class Fiscal extends CompanyPanel<State> {
   }
   private async stockPage(trace: StockTrace, index: number) {
     const {item} = trace;
-    if (this.locked || !this.active || !this.whole(ACCESS) || !this.state.view?.items.includes(item)) return;
+    if (this.locked || !this.active || !this.whole(ACCESS) || this.stockCurrent(item.sku) !== item) return;
     this.state.stockItem = item;
     this.state.stock = null;
     await this.run(async (base,signal) => {

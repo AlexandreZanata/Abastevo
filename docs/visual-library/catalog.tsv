@@ -12753,3 +12753,21 @@ AV-012706	add	business-web	css	#fiscal-movements-summary dl	business-web/static/
 AV-012707	add	business-web	css	#fiscal-movements-summary dl > div	business-web/static/assets/business.css
 AV-012708	add	business-web	css	#fiscal-movements-summary dt	business-web/static/assets/business.css
 AV-012709	add	business-web	css	#fiscal-movements-title	business-web/static/assets/business.css
+AV-012710	add	business-web	css	#fiscal-count-lookup	business-web/static/assets/business.css
+AV-012711	add	business-web	css	#fiscal-count-lookup :is(button,div)	business-web/static/assets/business.css
+AV-012712	add	business-web	css	#fiscal-count-lookup > *	business-web/static/assets/business.css
+AV-012713	add	business-web	css	#fiscal-count-lookup > div:empty	business-web/static/assets/business.css
+AV-012714	add	business-web	css	#fiscal-count-lookup > p	business-web/static/assets/business.css
+AV-012715	add	business-web	css	#fiscal-create .check-label	business-web/static/assets/business.css
+AV-012716	add	business-web	css	#fiscal-quantity	business-web/static/assets/business.css
+AV-012717	add	business-web	css	#fiscal-stock-found	business-web/static/assets/business.css
+AV-012718	add	business-web	css	#fiscal-stock-found > *	business-web/static/assets/business.css
+AV-012719	add	business-web	css	#fiscal-stock-found > span	business-web/static/assets/business.css
+AV-012720	add	business-web	css	#fiscal-stock-search	business-web/static/assets/business.css
+AV-012721	add	business-web	css	#fiscal-stock-search > div	business-web/static/assets/business.css
+AV-012722	add	business-web	css	#fiscal-stock-search button	business-web/static/assets/business.css
+AV-012723	add	business-web	css	#fiscal-stock-search label	business-web/static/assets/business.css
+AV-012724	add	business-web	css	#fiscal-stock-status	business-web/static/assets/business.css
+AV-012725	add	business-web	css	#fiscal-stock-status:empty	business-web/static/assets/business.css
+AV-012726	add	business-web	renderer	mountFiscal.locate	business-web/src/fiscalpanel.ts
+AV-012727	add	business-web	renderer	mountFiscal.showLookup	business-web/src/fiscalpanel.ts

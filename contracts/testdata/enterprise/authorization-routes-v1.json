@@ -366,7 +366,8 @@
     "POST /v1/orgs/{org_id}/fiscal/products/read",
     "POST /v1/orgs/{org_id}/fiscal/products/save",
     "POST /v1/orgs/{org_id}/fiscal/report/read",
-    "POST /v1/orgs/{org_id}/fiscal/stock/history"
+    "POST /v1/orgs/{org_id}/fiscal/stock/history",
+    "POST /v1/orgs/{org_id}/fiscal/stock/read"
    ],
    "reason": ""
   },

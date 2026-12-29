@@ -21890,6 +21890,66 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/stock/read:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalStockRead
+      summary: Read the current inventory balance for one SKU
+      description: >-
+        Return one item at its latest revision, including a known SKU with zero stock.
+        An absent SKU and a SKU known only to another company both give 404.
+        A missing, null or empty SKU gives 400. A nonempty string outside the SKU
+        format gives 422. Use the returned SKU and revision to read stock history.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        required: true
+        description: Send only the exact stock code.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalStockReadRequest'
+            example: {sku: FILTER}
+      responses:
+        '200':
+          description: Current quantity in thousandths and carrying value in centavos.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalItem'
+              example: {sku: FILTER, unit: UN, quantity_milli: 0, value_centavos: 0, revision: 2}
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fiscal/stock/history:
     post:
       tags:
@@ -70665,10 +70725,16 @@ components:
       anyOf:
       - properties: {quantity_milli: {type: integer, minimum: 1}}
       - properties: {value_centavos: {type: integer, maximum: 0}}
+    EnterpriseFiscalStockReadRequest:
+      type: object
+      additionalProperties: false
+      required: [sku]
+      properties:
+        sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$', example: FILTER}
     EnterpriseFiscalStockHistoryRequest:
       type: object
       additionalProperties: false
-      description: Use the overview revision. Omit cursor initially.
+      description: Use the revision from stock/read or overview/read. Omit cursor initially.
       required: [sku, revision]
       properties:
         sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$', example: FILTER}

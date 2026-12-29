@@ -38,7 +38,7 @@ func validID(v string) bool {
 
 func allowed(op string) bool {
 	switch op {
-	case "overview/read", "report/read", "stock/history", "entries/post", "drafts/create",
+	case "overview/read", "report/read", "stock/history", "stock/read", "entries/post", "drafts/create",
 		"cash/read", "cash/movements", "cash/history", "cash/record", "cash/terms", "cash/agenda", "cash/schedule":
 		return true
 	}

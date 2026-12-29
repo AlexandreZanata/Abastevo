@@ -59,6 +59,7 @@ function successLimit(path: string): number {
   if (path.endsWith('/tracking/geofences/list')) return 2 * 1024 * 1024;
   // Replay returns the whole retained track, including its gaps and logbook.
   if (path.endsWith('/track/replay')) return 4 * 1024 * 1024;
+  if (path.endsWith('/fiscal/stock/read')) return 8192;
   // At most 100 items, 100 postings and 100 draft references.
   if (path.endsWith('/fiscal/overview/read')) return 2 * JSON_LIMIT;
   // A preview names every problem of up to 500 lines.
@@ -152,7 +153,12 @@ export class CompanyApi implements SessionPort {
       answered = true;
       if (!response.ok) {
         if (response.status === 401) throw await this.#refusal(response);
-        if (response.status === 403 || response.status === 404) throw await this.#businessError(response, 'denied');
+        if (response.status === 403 || response.status === 404) {
+          const denial = await this.#businessError(response, 'denied');
+          // Only a real 404 permits retaining the inventory page on an exact miss.
+          if (response.status === 403 && denial.code === 'NOT_FOUND' && path.endsWith('/fiscal/stock/read')) throw new ApiError('denied');
+          throw denial;
+        }
         if (response.status === 429) throw await this.#businessError(response, 'limited');
         if (response.status === 410 && path.includes('/reports/exports/')) throw await this.#businessError(response, 'conflict');
         if (response.status === 410 && path === KEY_LOGIN) throw await this.#businessError(response, 'denied');
@@ -284,7 +290,7 @@ export class CompanyApi implements SessionPort {
         // Company billing overview and an explicit fleet plan selection.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/subscriptions\/(?:plan\/read|vehicles\/select)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/data\/(?:usage\/read|keys\/(?:list|issue|[0-9a-f-]{36}\/(?:rotate|revoke))|watchlists\/(?:list|create|[0-9a-f-]{36}\/disable))$/.test(path) &&
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fiscal\/(?:overview\/read|stock\/history|report\/read|entries\/post|drafts\/(?:create|review|preview|goods-preview)|products\/(?:read|save)|checkout\/start|cash\/(?:read|movements|history|record|agenda|schedule|terms|compare|reconcile)|clients\/(?:list|grant|revoke))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fiscal\/(?:overview\/read|stock\/(?:read|history)|report\/read|entries\/post|drafts\/(?:create|review|preview|goods-preview)|products\/(?:read|save)|checkout\/start|cash\/(?:read|movements|history|record|agenda|schedule|terms|compare|reconcile)|clients\/(?:list|grant|revoke))$/.test(path) &&
         // Management, maintenance and intelligence commands.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:intelligence\/(?:kpis\/overview|consumption\/read|findings\/(?:list|decide)|settings\/(?:read|save))|approvals\/policy\/(?:read|save)|expense-categories\/(?:list|save)|audit\/events\/list|maintenance\/(?:plans\/(?:list|save)|work-orders\/(?:list|save|review\/(?:list|decide)))|stock\/(?:tanks\/(?:list|save)|movements\/(?:list|record))|consolidation\/grants\/list)$/.test(path) &&
         // Station agreements panel: exactly the reads and commands agreements.ts sends.

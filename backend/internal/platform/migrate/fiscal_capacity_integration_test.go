@@ -76,6 +76,17 @@ func BenchmarkFiscalReads(b *testing.B) {
 	q := fiscal.New(conn)
 	at := pgtype.Timestamptz{Time: time.Date(2026, 2, 2, 0, 0, 0, 0, time.UTC), Valid: true}
 	start := pgtype.Date{Time: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC), Valid: true}
+	// B-BR-FIS-044. Position 1,000 is beyond the initial inventory
+	// page. The journal head must be returned without walking the list.
+	b.Run("stock-lookup", func(b *testing.B) {
+		key := fiscal.FiscalBalanceParams{OrgID: org, Sku: "PART-0999"}
+		for b.Loop() {
+			item, err := q.FiscalBalance(ctx, key)
+			if err != nil || item.Unit != "UN" || item.SequenceNo != 20 || item.QuantityAfter != 20000 || item.ValueAfter != 10000 {
+				b.Fatal("lookup of the last SKU", err)
+			}
+		}
+	})
 	b.Run("inventory-journal-report", func(b *testing.B) {
 		for b.Loop() {
 			rows, err := q.FiscalItems(ctx, fiscal.FiscalItemsParams{OrgID: org, AsOf: at})

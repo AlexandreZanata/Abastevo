@@ -21,7 +21,7 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 23)
+        self.assertEqual(len(spec["paths"]), 24)
         self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
@@ -39,11 +39,15 @@ class FiscalSpec(unittest.TestCase):
         # Budget each extension separately so growth in one cannot mask
         # regressions in the original 20 operations or statement review.
         existing = deepcopy(spec)
+        del existing["paths"][BASE + "stock/read"]
+        del existing["components"]["schemas"]["EnterpriseFiscalStockReadRequest"]
+        before_lookup = len(json.dumps(existing))
+        self.assertLess(len(json.dumps(spec)) - before_lookup, 4 * 1024)
         del existing["paths"][BASE + "cash/movements"]
         for name in ("MovementsRequest", "Movements", "Movement", "MovementEvent"):
             del existing["components"]["schemas"]["EnterpriseFiscalCash" + name]
         previous = len(json.dumps(existing))
-        self.assertLess(len(json.dumps(spec)) - previous, 12 * 1024)
+        self.assertLess(before_lookup - previous, 12 * 1024)
         for path in ("cash/compare", "cash/reconcile"):
             del existing["paths"][BASE + path]
         for name in (
@@ -102,6 +106,51 @@ class FiscalSpec(unittest.TestCase):
             if key != name:
                 self.assertNotIn(field, json.dumps(schema))
 
+    def test_stock_read_returns_only_the_current_item_even_when_depleted(self):
+        spec = project(self.source)
+        op = spec["paths"][BASE + "stock/read"]["post"]
+        history = spec["paths"][BASE + "stock/history"]["post"]
+        self.assertEqual(op["operationId"], "enterpriseFiscalStockRead")
+        for field in ("security", "parameters", "x-abastevo-organization"):
+            self.assertEqual(op[field], history[field])
+        self.assertNotIn("x-abastevo-additional-permissions", op)
+        self.assertEqual(op["requestBody"]["x-max-bytes"], 8192)
+        self.assertEqual(set(op["responses"]), set(history["responses"]))
+        self.assertEqual(
+            op["responses"]["200"]["headers"], history["responses"]["200"]["headers"]
+        )
+        body = op["requestBody"]["content"]["application/json"]
+        result = op["responses"]["200"]["content"]["application/json"]
+        schemas = spec["components"]["schemas"]
+        for media, name, fields in (
+            (body, "EnterpriseFiscalStockReadRequest", {"sku"}),
+            (
+                result,
+                "EnterpriseFiscalItem",
+                {"sku", "unit", "quantity_milli", "value_centavos", "revision"},
+            ),
+        ):
+            self.assertEqual(media["schema"], {"$ref": "#/components/schemas/" + name})
+            shape = schemas[name]
+            self.assertFalse(shape["additionalProperties"])
+            self.assertCountEqual(shape["required"], fields)
+            self.assertEqual(set(shape["properties"]), fields)
+            self.assertEqual(set(media["example"]), fields)
+        code = schemas["EnterpriseFiscalStockReadRequest"]["properties"]["sku"]
+        self.assertEqual(code["type"], "string")
+        self.assertEqual(
+            code["pattern"],
+            schemas["EnterpriseFiscalItem"]["properties"]["sku"]["pattern"],
+        )
+        for valid in (body["example"]["sku"], "1", "A.-_09", "X" * 40):
+            self.assertRegex(valid, code["pattern"])
+        for invalid in ("", " ", "x", ".ITEM", "A/B", "a123", "A ", "X" * 41):
+            self.assertNotRegex(invalid, code["pattern"])
+        item = result["example"]
+        self.assertEqual(body["example"], {"sku": item["sku"]})
+        self.assertGreater(item["revision"], 0)
+        self.assertEqual((item["quantity_milli"], item["value_centavos"]), (0, 0))
+
     def test_stock_history(self):
         path = BASE + "stock/history"
         spec = project(self.source)
@@ -157,26 +206,29 @@ class FiscalSpec(unittest.TestCase):
             (quantity, value),
             (page["closing_quantity_milli"], page["closing_value_centavos"]),
         )
-        for change in (
-            {"requestBody": {**request, "x-max-bytes": 8193}},
-            {"x-abastevo-additional-permissions": ["org.legal_entity.manage"]},
-            {
-                "x-abastevo-organization": {
-                    **op["x-abastevo-organization"],
-                    "write": True,
-                }
-            },
-            {
-                "x-abastevo-organization": {
-                    **op["x-abastevo-organization"],
-                    "permission": "subs.plan.manage",
-                }
-            },
-        ):
-            source = {**self.source, "paths": dict(self.source["paths"])}
-            source["paths"][path] = {"post": {**op, **change}}
-            with self.assertRaises(ValueError):
-                project(source)
+
+    def test_stock_read_and_history_keep_the_same_access_boundary(self):
+        for path in (BASE + "stock/history", BASE + "stock/read"):
+            op = self.source["paths"][path]["post"]
+            auth = op["x-abastevo-organization"]
+            responses = op["responses"]
+            for change in (
+                {"requestBody": {**op["requestBody"], "x-max-bytes": 8193}},
+                {"x-abastevo-additional-permissions": ["org.legal_entity.manage"]},
+                {"x-abastevo-organization": {**auth, "write": True}},
+                {"x-abastevo-organization": {**auth, "permission": "subs.plan.manage"}},
+                {"responses": {k: v for k, v in responses.items() if k != "404"}},
+                {
+                    "responses": {
+                        **responses,
+                        "200": {**responses["200"], "headers": {}},
+                    }
+                },
+            ):
+                source = {**self.source, "paths": dict(self.source["paths"])}
+                source["paths"][path] = {"post": {**op, **change}}
+                with self.assertRaises(ValueError):
+                    project(source)
 
     def test_private_draft_review(self):
         spec = project(self.source)

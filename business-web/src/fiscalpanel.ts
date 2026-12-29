@@ -5,11 +5,12 @@ import { mountFiscalCash } from './fiscalcashpanel.js';
 import { mountFiscalClients } from './fiscalclientpanel.js';
 import { mountFiscalReview } from './fiscalreviewpanel.js';
 import { mountFiscalStock } from './fiscalstockpanel.js';
+import type { StockItem } from './fiscalstock.js';
 import { mountFiscalProduct } from './fiscalproductpanel.js';
 import { controls } from './privatepanel.js';
 import { known } from './reviewqueue.js';
 
-function balance(item: NonNullable<Fiscal['state']['view']>['items'][number]): string {
+function balance(item: StockItem): string {
   return quantity(item.quantity, item.unit) + ' · ' + money(item.value) + ' · revisão ' + item.revision;
 }
 
@@ -61,21 +62,21 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   sku.maxLength = 40;
   sku.pattern = '[A-Z0-9][A-Z0-9_.\\-]{0,39}';
   sku.placeholder = 'Ex. FILTRO-01';
-  const available = make(grid, 'p', 'available', '', 'field-help');
+  const countTools = make(grid, 'div', 'count-lookup');
+  const find = button(countTools, 'count-find', 'Buscar saldo', () => { void locate(sku); });
+  const available = make(countTools, 'p', 'available', '', 'field-help');
   available.setAttribute('role', 'status');
+  const countCard = area(countTools);
+  find.setAttribute('aria-controls', available.id);
+  sku.setAttribute('aria-describedby', available.id);
   const initialLabel = make(grid, 'label', '', '', 'check-label');
   const initial = make(initialLabel, 'input', 'initial');
   initial.type = 'checkbox';
   initialLabel.append(' Confirmo que este código é novo e quero registrar a contagem inicial.');
-  sku.oninput = () => {
-    initial.checked = false;
-    sku.value = sku.value.toUpperCase();
-    const current = c.state.view?.items.find(i => i.sku === sku.value);
-    if (current) unit.value = current.unit;
-    adjust();
-  };
+  initial.setAttribute('aria-describedby', available.id);
   const unit = select(grid, 'unit', 'Unidade do produto', UNITS);
   const volume = input(grid, 'quantity', 'Quantidade');
+  volume.setAttribute('aria-describedby', available.id);
   const amount = input(grid, 'amount', 'Valor total (R$)');
   volume.inputMode = amount.inputMode = 'decimal';
   volume.placeholder = 'Ex. 1,250';
@@ -85,6 +86,20 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
 
   const stock = make(content, 'details', 'inventory');
   const stockTitle = make(stock, 'summary');
+  const search = form(stock, 'stock-search', 'inline-form');
+  const code = input(search, 'stock-sku', 'Buscar em todo o estoque pelo SKU exato', 'search');
+  code.maxLength = sku.maxLength;
+  code.pattern = sku.pattern;
+  code.placeholder = sku.placeholder;
+  const searchButton = button(search, 'stock-find', 'Buscar produto');
+  const status = make(stock, 'p', 'stock-status', '', 'field-help');
+  status.tabIndex = -1;
+  status.setAttribute('role', 'status');
+  const found = make(stock, 'div', 'stock-found');
+  found.hidden = true;
+  found.tabIndex = -1;
+  code.setAttribute('aria-describedby', status.id);
+  searchButton.setAttribute('aria-controls', status.id+' '+found.id);
   const products = make(stock, 'ul', 'items', '', 'record-list');
   const documents = make(content, 'details', 'documents');
   const draftsTitle = make(documents, 'summary');
@@ -125,6 +140,72 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   const operation = () => browser.crypto.randomUUID();
   retry.onclick = () => { void c.retry(); };
   let previous: Fiscal['state']['view'] = null;
+  let offered: StockItem | undefined;
+  let shown: Fiscal['state']['lookup'] = null;
+  new MutationObserver(() => {
+    if (!panel.hasAttribute('data-off')) return;
+    search.reset();
+    c.clearLookup();
+    c.closeStock();
+  }).observe(panel,{attributes:true,attributeFilter:['data-off']});
+  for (const field of [sku,code]) {
+    field.spellcheck = false;
+    field.autocapitalize = 'characters';
+    field.oninput = () => {
+      // Fold only ASCII letters. A different identifier must not be manufactured from Unicode.
+      field.value = field.value.replace(/[a-z]/g, char => char.toUpperCase());
+      if (field === sku) initial.checked = false;
+      if (field.value !== c.state.lookup?.sku) c.clearLookup();
+      adjust();
+    };
+  }
+  sku.onkeydown = event => {
+    if (kind.value !== 'COUNT' || event.key !== 'Enter') return;
+    event.preventDefault();
+    if (!event.isComposing && !event.repeat) void locate(sku);
+  };
+  search.onsubmit = event => { event.preventDefault(); void locate(code); };
+
+  async function locate(field: HTMLInputElement) {
+    const {view,authority} = c.state;
+    if (!view || c.locked || !field.reportValidity()) return;
+    if (field === sku) initial.checked = false;
+    await c.stockFind(field.value);
+    if (!authority || c.state.authority !== authority || panel.hasAttribute('data-off')) return;
+    if (!c.state.view) { ui.status.tabIndex = -1; ui.status.focus(); return; }
+    const result = c.state.lookup;
+    if (view !== c.state.view || !result || result.sku !== field.value) return;
+    if (field === code) (result.item ? found : status).focus();
+    else (result.item ? volume : sku).focus();
+  }
+
+  function startCount(item: StockItem) {
+    if (!c.writable || c.stockCurrent(item.sku) !== item) return;
+    if (kind.value !== 'COUNT' || sku.value !== item.sku) {
+      if ((sku.value || volume.value || amount.value || initial.checked) &&
+        !browser.confirm(company() + '\nDescartar os dados do lançamento em edição e iniciar a contagem de ' + item.sku + '?')) return;
+      create.reset();
+      kind.value = 'COUNT';
+      sku.value = item.sku;
+    }
+    adjust();
+    volume.focus();
+  }
+
+  function showLookup(result: Fiscal['state']['lookup']) {
+    if (shown === result) return;
+    shown = result;
+    found.replaceChildren();
+    const match = result?.sku === code.value ? result : null;
+    found.hidden = !match?.item;
+    status.textContent = !match ? '' : match.item ? 'Produto localizado' : 'Produto não encontrado nesta empresa. Confira o SKU.';
+    if (!match?.item) return;
+    const item = match.item;
+    make(found, 'strong', '', item.sku);
+    make(found, 'span', '', balance(item));
+    card.offer(found, item);
+    if (c.state.view?.write) button(found, 'stock-count', 'Contar estoque', () => startCount(item));
+  }
   reportForm.onsubmit = event => { event.preventDefault(); void c.report(month.value); };
   month.oninput = () => showReport(null);
 
@@ -156,15 +237,26 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       field.parentElement!.hidden = direct;
       field.disabled = c.locked || direct;
     }
-    const current = c.state.view?.items.find(i => i.sku === sku.value);
+    const current = c.stockCurrent(sku.value);
     const missing = counting && !!sku.value && !current;
+    if (current) unit.value = current.unit;
+    const showCard = counting ? current : undefined;
+    if (offered !== showCard) {
+      offered = showCard;
+      countCard.replaceChildren();
+      if (offered) card.offer(countCard,offered,true);
+    }
+    countTools.hidden = direct || !counting && !current;
+    find.hidden = !counting;
+    find.disabled = c.locked || !counting;
     initialLabel.hidden = !missing;
     initial.required = missing;
     initial.disabled = c.locked || !missing;
     if (!missing) initial.checked = false;
     available.hidden = direct || !current && !missing;
     available.textContent = current ? 'Saldo consultado · ' + balance(current)
-      : missing ? 'Produto ausente nesta página. Se o código já existe, localize a página com o saldo antes de contar.' : '';
+      : !missing ? '' : c.state.lookup?.sku === sku.value ? 'Produto não encontrado nesta empresa. Confira o SKU antes da contagem inicial.'
+      : 'Produto ausente nesta página. Antes de confirmar um cadastro novo, localize o produto com “Buscar saldo”.';
     unit.disabled = c.locked || direct || !!current;
     amount.parentElement!.hidden = consumption;
     amount.disabled = c.locked || consumption;
@@ -214,6 +306,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     plans.replaceChildren();
     sale.replaceChildren();
     create.reset();
+    search.reset();
     model.replaceChildren();
     state.textContent = coverage.textContent = stockTitle.textContent = draftsTitle.textContent = historyTitle.textContent = '';
     if (!v) {
@@ -231,7 +324,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       make(item, 'dt', '', name);
       make(item, 'dd', '', money(value));
     }
-    stockTitle.textContent = 'Estoque por produto (' + v.items.length + ')';
+    stockTitle.textContent = 'Estoque por produto (' + v.items.length + (v.partial ? ' nesta página)' : ')');
     for (const i of v.items) {
       const li = make(products, 'li');
       make(li, 'strong', '', i.sku);
@@ -337,6 +430,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     }
     renderClients(s);
     const cancelMovements = renderCash(s);
+    showLookup(s.lookup);
     update(s, c.retryable);
     cancelMovements.disabled = !c.movementLoading;
     review.render(s);

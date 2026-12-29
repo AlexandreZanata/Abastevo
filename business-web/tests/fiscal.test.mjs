@@ -36,7 +36,7 @@ function fixture(overview = view, answer = () => accepted, user = who(access)) {
   return { c, calls, redirects, lost };
 }
 
-test('company transport allows only the twenty-three exact private routes', async () => {
+test('company transport allows only the twenty-four exact private routes', async () => {
   const calls = [];
   const api = new CompanyApi(async p => {
     if (p.endsWith('/session/read')) return json({}, 401);
@@ -46,11 +46,40 @@ test('company transport allows only the twenty-three exact private routes', asyn
     return json({});
   });
   await api.signIn('synthetic');
-  for (const path of ['overview/read','stock/history','report/read','entries/post','drafts/create','drafts/review','drafts/preview','drafts/goods-preview','products/read','products/save','checkout/start','cash/read','cash/movements','cash/history','cash/record','cash/agenda','cash/terms','cash/schedule','cash/compare','cash/reconcile','clients/list','clients/grant','clients/revoke']) await api.privatePost(base + path, {});
-  for (const path of ['','stock','stock/history/','stock/history?sku=A','stock/adjust','issue','report','report/read?month=2026-01','entries/post/','../subscriptions/plan/read','checkout','cash','cash/start','cash/read?reference=bad','cash/movements/','cash/movements?month=2027-01','cash/movements/list','cash/record/','cash/history/more','cash/agenda?period=OVERDUE','cash/terms/','cash/schedule/edit','cash/compare?reference=bad','cash/reconcile/','cash/reconcile/post','clients','clients/list?key','clients/access','clients/revoke/','clients/grant/extra','drafts/create?a=1','drafts/review?draft_id=1','drafts/review/','drafts/preview?draft_id=1','drafts/preview/','drafts/sign','drafts/issue','drafts/goods-preview/','drafts/goods-preview?sku=ABC','drafts/goods-preview/sign','products','products/issue','products/read?sku=ABC','products/save/','products/other/save','entries/post/extra']) {
+  for (const path of ['overview/read','stock/read','stock/history','report/read','entries/post','drafts/create','drafts/review','drafts/preview','drafts/goods-preview','products/read','products/save','checkout/start','cash/read','cash/movements','cash/history','cash/record','cash/agenda','cash/terms','cash/schedule','cash/compare','cash/reconcile','clients/list','clients/grant','clients/revoke']) await api.privatePost(base + path, {});
+  for (const path of ['','stock','stock/read/','stock/read/extra','stock/read?sku=A','stock/history/','stock/history?sku=A','stock/adjust','issue','report','report/read?month=2026-01','entries/post/','../subscriptions/plan/read','checkout','cash','cash/start','cash/read?reference=bad','cash/movements/','cash/movements?month=2027-01','cash/movements/list','cash/record/','cash/history/more','cash/agenda?period=OVERDUE','cash/terms/','cash/schedule/edit','cash/compare?reference=bad','cash/reconcile/','cash/reconcile/post','clients','clients/list?key','clients/access','clients/revoke/','clients/grant/extra','drafts/create?a=1','drafts/review?draft_id=1','drafts/review/','drafts/preview?draft_id=1','drafts/preview/','drafts/sign','drafts/issue','drafts/goods-preview/','drafts/goods-preview?sku=ABC','drafts/goods-preview/sign','products','products/issue','products/read?sku=ABC','products/save/','products/other/save','entries/post/extra']) {
     await assert.rejects(api.privatePost(base + path, {}), {kind: 'denied'});
   }
-  assert.equal(calls.length, 23);
+  assert.equal(calls.length, 24);
+});
+
+test('exact SKU transport sends private data only in JSON and distinguishes a real miss from denial', async () => {
+  const requests = [];
+  const replies = [json({ error:{code:'NOT_FOUND'} }, 404), json({ error:{code:'NOT_FOUND'} }, 403),
+    json({oversize:'x'.repeat(8192)}), json(view.items[0])];
+  const api = new CompanyApi(async (path, request) => {
+    if (path.endsWith('/session/read')) return json({}, 401);
+    if (path.endsWith('/keys/login')) return json({account:{account_id:uuid(3)},session:{family_id:uuid(65),access_token:'exchange'}});
+    if (path.endsWith('/session/login')) return json({account_id:uuid(3),authenticated_at:clock,expires_at:'2099-01-01T00:00:00Z',csrf_token:'abv_company_csrf_'+'b'.repeat(64)});
+    requests.push({path, request});
+    return replies.shift();
+  });
+  await api.signIn('synthetic');
+  const read = () => api.privatePost(base+'stock/read',{sku});
+  await assert.rejects(read(),{kind:'denied',code:'NOT_FOUND'});
+  await assert.rejects(read(),{kind:'denied',code:''});
+  await assert.rejects(read(),{kind:'unavailable'});
+  assert.deepEqual(await read(),view.items[0]);
+  assert.equal(requests.length,4);
+  for (const {path,request} of requests) {
+    assert.equal(path,base+'stock/read');
+    assert.equal(request.method,'POST');
+    assert.equal(request.credentials,'same-origin');
+    assert.equal(request.redirect,'error');
+    assert.equal(request.referrerPolicy,'no-referrer');
+    assert.equal(request.cache,'no-store');
+    assert.deepEqual(JSON.parse(request.body),{sku});
+  }
 });
 
 test('ledger accepts exact quantities, money and explicit counts with the surplus value only on increase', () => {

@@ -346,6 +346,23 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	assertTrue(`SELECT convalidated FROM pg_constraint WHERE conrelid='org_fiscal_requests'::regclass
 		AND conname='org_fiscal_requests_action_check'`)
 
+	// B-BR-FIS-044. A rollback must restore the prior action vocabulary.
+	// Stock reads have no write identifier and can never be free replays.
+	checkPreLookup := func() {
+		t.Helper()
+		assertTrue("SELECT ("+legacyRows+")=$2", org, originalRows)
+		_, err := conn.Exec(ctx, recordAction, org, legacyClient, "stock/read", nil, true)
+		wantState(err, "23514")
+		run("BEGIN")
+		run(recordAction, org, legacyClient, "cash/movements", nil, true)
+		run("ROLLBACK")
+	}
+	checkPreLookup()
+	upgradeWithRecovery("000538_fiscal_stock_lookup.sql", checkPreLookup)
+	assertTrue("SELECT ("+legacyRows+")=$2", org, originalRows)
+	assertTrue(`SELECT convalidated FROM pg_constraint WHERE conrelid='org_fiscal_requests'::regclass
+        AND conname='org_fiscal_requests_action_check'`)
+
 	// Runtime grants always name the current head, including later migrations.
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal(err)
@@ -394,8 +411,8 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	run("UPDATE org_fiscal_usage SET observed_from=1, replays=1, refusals=3, quota_exceeded=1, rate_limited=1 WHERE term_start=1")
 	run("ROLLBACK")
 	assertTrue("SELECT used=10 AND observed_from=0 AND refusals=0 AND replays=0 FROM org_fiscal_usage WHERE term_start=1")
-	// Both additions are charged reads, under the existing RLS policy.
-	for _, action := range []string{"stock/history", "cash/movements"} {
+	// All three additions are charged reads, under the existing RLS policy.
+	for _, action := range []string{"stock/history", "cash/movements", "stock/read"} {
 		for _, wrong := range []string{"", other} {
 			scope(wrong)
 			_, err = conn.Exec(ctx, recordAction, org, legacyClient, action, nil, true)
@@ -407,14 +424,16 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		_, err = conn.Exec(ctx, recordAction, org, legacyClient, action, nil, false)
 		wantState(err, "23514")
 	}
-	_, err = conn.Exec(ctx, recordAction, org, legacyClient, "stock/read", nil, true)
+	_, err = conn.Exec(ctx, recordAction, org, legacyClient, "stock/list", nil, true)
 	wantState(err, "23514")
 	run("BEGIN")
-	run("UPDATE org_fiscal_usage SET used=used+2 WHERE term_start=1")
+	run("UPDATE org_fiscal_usage SET used=used+3 WHERE term_start=1")
+	run(recordAction, org, legacyClient, "stock/read", nil, true)
 	run(recordAction, org, legacyClient, "stock/history", nil, true)
 	run(recordAction, org, legacyClient, "cash/movements", nil, true)
 	run("COMMIT")
-	assertTrue(`SELECT count(*)=12 AND count(DISTINCT action)=12 AND bool_and(charged)
+	assertTrue(`SELECT count(*)=13 AND count(DISTINCT action)=13 AND bool_and(charged)
+		AND count(*) FILTER (WHERE action='stock/read' AND operation_id IS NULL)=1
 		AND count(*) FILTER (WHERE action='cash/movements' AND operation_id IS NULL)=1
 		AND count(*) FILTER (WHERE action='stock/history' AND operation_id IS NULL)=1
 		FROM org_fiscal_requests WHERE term_start=1`)
@@ -746,9 +765,9 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 	assertTrue(`WITH changed AS (UPDATE org_fiscal_products SET origin='1' RETURNING 1) SELECT NOT EXISTS (SELECT FROM changed)`)
 	assertTrue(`WITH removed AS (DELETE FROM org_fiscal_products RETURNING 1) SELECT NOT EXISTS (SELECT FROM removed)`)
 	assertTrue(`SELECT (SELECT count(*) FROM org_fiscal_attempts)=1 AND (SELECT count(*) FROM org_fiscal_clients)=2
- AND (SELECT count(*) FROM org_fiscal_requests WHERE term_start=1)=12 AND (SELECT count(*) FROM org_fiscal_requests WHERE term_start=10)=1
+ AND (SELECT count(*) FROM org_fiscal_requests WHERE term_start=1)=13 AND (SELECT count(*) FROM org_fiscal_requests WHERE term_start=10)=1
  AND (SELECT count(*) FROM org_fiscal_products)=2
- AND (SELECT count(*) FROM org_fiscal_client_revocations)=1 AND (SELECT used FROM org_fiscal_usage WHERE term_start=1)=12
+ AND (SELECT count(*) FROM org_fiscal_client_revocations)=1 AND (SELECT used FROM org_fiscal_usage WHERE term_start=1)=13
  AND (SELECT used FROM org_fiscal_usage WHERE term_start=10)=1
  AND (SELECT count(*) FROM org_fiscal_schedules)=1 AND (SELECT count(*) FROM org_fiscal_cash)=2 AND (SELECT count(*) FROM org_fiscal_entries)=2
 		AND (SELECT count(*) FROM org_fiscal_drafts)=1 AND (SELECT count(*) FROM fiscal_checkouts)=1`)

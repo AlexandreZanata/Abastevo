@@ -8,7 +8,14 @@ import (
 
 const StockPageSize int64 = 50
 
-// StockQuery anchors every page to the revision selected in the overview.
+// StockLookup identifies one exact current position across inventory pages.
+type StockLookup struct {
+	SKU string `json:"sku"`
+}
+
+func (q StockLookup) Valid() bool { return code.MatchString(q.SKU) }
+
+// StockQuery anchors every page to a revision from an overview or lookup.
 // From is server-only, opened from a cursor bound to both inputs.
 type StockQuery struct {
 	SKU            string

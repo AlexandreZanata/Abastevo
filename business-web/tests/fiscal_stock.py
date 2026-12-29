@@ -112,6 +112,116 @@ def exercise(page, origin, dsn, shots):
     assert current["closing_value_centavos"] == 1500
     inventory.locator("summary").first.click()
     expect(rows).to_have_count(0)
+    print("Checking an exact SKU beyond the first 100 items and a known zero", flush=True)
+    # This item sorts after the two stock cards above and 98 other SKUs.
+    lookup = "VEDACAO-101"
+    for i in range(98):
+        post("PURCHASE", sku=f"BASE-{i:03d}", unit="UN", quantity_milli=1000, amount_centavos=100)
+    post("PURCHASE", sku=lookup, unit="KG", quantity_milli=2500, amount_centavos=12500)
+    post("SALE", sku=lookup, unit="KG", quantity_milli=2500, amount_centavos=15000)
+    refresh()
+    expect(item(lookup)).to_have_count(0)
+    expect(inventory.locator("summary").first).to_contain_text("100 nesta página")
+    screen = page.locator("#fiscal-items")
+    expect(screen.locator("button[data-stock-sku]")).to_have_count(100)
+    inventory_text = screen.inner_text()
+    search = field("sku")
+    found = field("found")
+
+    def control(name):
+        return page.locator("#fiscal-" + name)
+
+    def seek(box, code, status=200):
+        box.fill(code)
+        calls = []
+
+        def observe(req):
+            if req.url.startswith(base):
+                calls.append(req.url)
+
+        page.on("request", observe)
+        try:
+            with page.expect_response(base + "stock/read") as seen:
+                box.press("Enter")
+            r = seen.value
+            expect(control("panel")).to_have_attribute("aria-busy", "false")
+            assert calls == [base + "stock/read"]
+            assert r.status == status and r.request.method == "POST" and r.headers.get("cache-control") == "no-store"
+            assert r.request.post_data_json == {"sku": code}
+            assert code not in page.url
+            return r.json()
+        finally:
+            page.remove_listener("request", observe)
+
+    assert seek(search, "NAO-CADASTRADO", 404)["error"]["code"] == "NOT_FOUND"
+    expect(field("status")).to_contain_text("Produto não encontrado")
+    empty = {"sku": lookup, "unit": "KG", "quantity_milli": 0, "value_centavos": 0, "revision": 2}
+    assert seek(search, lookup) == empty
+    assert screen.inner_text() == inventory_text
+    expect(found).to_contain_text(lookup)
+    button = found.locator(f'button[data-stock-sku="{lookup}"]')
+    assert read(button, lookup, 2)["closing_quantity_milli"] == 0
+    field("close").click()
+    expect(button).to_be_focused()
+    field("count").click()
+    expect(control("quantity")).to_be_focused()
+    expect(control("kind")).to_have_value("COUNT")
+    expect(control("unit")).to_have_value("KG")
+    expect(control("unit")).to_be_disabled()
+    expect(control("initial")).to_be_hidden()
+    expect(control("available")).to_contain_text("revisão 2")
+
+    # Simulate incoming stock on a second session between lookup and count.
+    post("PURCHASE", sku=lookup, unit="KG", quantity_milli=3000, amount_centavos=15000)
+    control("quantity").fill("0")
+    with page.expect_response(base + "entries/post") as refused:
+        control("post").click()
+    assert refused.value.status == 409 and refused.value.json()["error"]["code"] == "CONFLICT"
+    assert refused.value.request.post_data_json["expected_revision"] == 2
+    expect(control("status")).to_contain_text("Atualize")
+    expect(control("retry")).to_be_hidden()
+    refresh()
+    expect(item(lookup)).to_have_count(0)
+    current = {**empty, "quantity_milli": 3000, "value_centavos": 15000, "revision": 3}
+    assert seek(search, lookup) == current
+    page.emulate_media(media="print")
+    expect(found).to_be_hidden()
+    expect(field("search")).to_be_hidden()
+    page.emulate_media(media="screen")
+    for width in (360, 390, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert found.evaluate("c => c.scrollWidth <= c.clientWidth + 1")
+        if shots and width != 360:
+            # Include the search form, omit all surrounding records.
+            top = round(page.locator(".portal-bar").bounding_box()["height"]) + 24
+            inventory.evaluate("(el, top) => scrollBy(0, el.getBoundingClientRect().top - top)", top)
+            box, result = inventory.bounding_box(), found.bounding_box()
+            bottom = result["y"] + result["height"]
+            assert box["x"] >= 10 and box["y"] >= top - 2 and box["x"] + box["width"] <= width - 10
+            assert bottom + 10 <= 900
+            page.screenshot(path=shots / f"empresas-fiscal-busca-{width}.png", clip={
+                "x": box["x"] - 10, "y": box["y"], "width": box["width"] + 20,
+                "height": bottom - box["y"] + 10})
+    control("kind").select_option("COUNT")
+    assert seek(control("sku"), lookup) == current
+    expect(control("available")).to_contain_text("revisão 3")
+    expect(control("unit")).to_have_value("KG")
+    expect(control("initial")).to_be_hidden()
+    assert read(control("count-card"), lookup, 3)["closing_quantity_milli"] == 3000
+    field("close").click()
+    expect(control("count-card")).to_be_focused()
+    expect(control("available")).to_contain_text("revisão 3")
+    control("quantity").fill("2")
+    with page.expect_response(base + "entries/post") as counted, page.expect_response(base + "overview/read") as updated:
+        control("post").click()
+    command = counted.value.request.post_data_json
+    assert counted.value.status == 200 and command["kind"] == "COUNT" and command["sku"] == lookup
+    assert command["quantity_milli"] == 2000 and command["unit"] == "KG" and command["expected_revision"] == 3
+    assert updated.value.status == 200
+    expect(control("panel")).to_have_attribute("aria-busy", "false")
+    if not inventory.evaluate("host => host.open"):
+        inventory.locator("summary").first.click()
+    assert seek(search, lookup) == {**current, "quantity_milli": 2000, "value_centavos": 10000, "revision": 4}
     assert page.evaluate("localStorage.length + sessionStorage.length") == 0
 
 
@@ -128,7 +238,7 @@ def main():
     with disposable_database() as dsn:
         run(dsn, lambda host, db: checks(host, db, "chrome" if args.chrome else None,
                                        lambda page, origin, target: exercise(page, origin, target, args.screenshots)))
-    print("PASS: merchandise stock, historical valuation, navigation, refresh and cleanup")
+    print("PASS: merchandise stock, historical valuation, navigation, off-page lookup, known zero and concurrent count")
 
 
 if __name__ == "__main__":

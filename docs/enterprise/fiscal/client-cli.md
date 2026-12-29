@@ -70,7 +70,8 @@ the business fields.
 | Operation | Required scope | Input |
 |---|---|---|
 | `overview/read` | `ledger.read` | `{}` or a cursor from this client. The result omits billing. |
-| [`stock/history`](stock-card.md) | `ledger.read` | `{"sku":"FILTER","revision":2}` from the overview. Add the previous `next_cursor` as `cursor` for older pages. |
+| [`stock/read`](stock-card.md#exact-inventory-lookup) | `ledger.read` | `{"sku":"FILTER"}` for the current quantity, value, unit and revision even at zero. |
+| [`stock/history`](stock-card.md) | `ledger.read` | `{"sku":"FILTER","revision":2}` from the overview or exact lookup. Add the previous `next_cursor` as `cursor` for older pages. |
 | `report/read` | `ledger.read` | `{"month":"2027-01"}` |
 | `entries/post` | `ledger.write` | One stock, sale, expense or correction command with its own operation ID. |
 | `drafts/create` | `ledger.write` | One draft command for an existing sale or service. No fiscal validity. |
@@ -146,7 +147,7 @@ dates only. Actual cash events use `cash/record`.
 
 When the Fiscal test service is enabled, each API process admits
 **10 Fiscal attempts per second with a burst of 100** per IPv4 address
-or IPv6 /64. One token returns every 100 ms. All twelve POST operations
+or IPv6 /64. One token returns every 100 ms. All thirteen POST operations
 share this budget across clients and organizations on that network.
 The separate Data API, browser sessions and Stripe webhook do not spend
 it. Disabling the anonymous read budget does not disable the private
