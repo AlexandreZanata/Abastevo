@@ -16,9 +16,8 @@ const (
 	// OCREvaluationPurpose permits private evaluation during evidence retention.
 	OCREvaluationPurpose = "OCR_EVALUATION"
 	OCREvaluationTermsV2 = "training-terms-v2"
-	// TrainingTermsV1 is the current server terms revision pinned by
-	// the golden fixtures. Rotation requires a fresh explicit grant;
-	// old revisions refuse with ErrTermsOutdated.
+	// TrainingTermsV1 identifies the retired derivative terms. Those grants
+	// never authorize private OCR evaluation.
 	TrainingTermsV1 = "training-terms-v1"
 	// MaxTermsDigestChars bounds the recorded terms digest so one
 	// consent row cannot become an unbounded blob.

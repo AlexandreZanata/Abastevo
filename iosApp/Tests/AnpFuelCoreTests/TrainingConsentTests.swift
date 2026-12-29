@@ -84,7 +84,8 @@ final class TrainingConsentTests: XCTestCase {
         for name in ["consent-grant-valid", "consent-grant-stale-terms"] {
             let policy = try fixture(name, directory: "privacy-consent")
             let decision = try XCTUnwrap(JSONSerialization.jsonObject(with: policy.value) as? [String: Any])
-            XCTAssertEqual(decision["purpose"] as? String, "TRAINING")
+            XCTAssertEqual(decision["purpose"] as? String, policy.valid ? "OCR_EVALUATION" : "TRAINING")
+            XCTAssertEqual(decision["terms_digest"] as? String == TrainingTermsContract.digestSha256, policy.valid)
             XCTAssertEqual(decision["state"] as? String, "GRANTED")
             XCTAssertEqual(decision["terms_version"] as? String == TrainingTermsContract.version, policy.valid)
         }
