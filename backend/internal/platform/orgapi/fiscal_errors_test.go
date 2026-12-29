@@ -6,8 +6,7 @@ import (
 	"testing"
 )
 
-// B-BR-FIS-100/101: closed reasons, never the refused value.
-// B-BR-FIS-230/234.
+// B-BR-FIS-230/234: closed reasons, never a value of the person.
 func TestPartyRefusalIsRegistered(t *testing.T) {
 	for _, pair := range [][2]string{{"buyer", "DIFFERS_FROM_PARTY"}, {"buyer", "PARTY_ERASED"}, {"supplier_id", "NOT_MATCHING"}} {
 		w := httptest.NewRecorder()
@@ -23,6 +22,7 @@ func TestPartyRefusalIsRegistered(t *testing.T) {
 	}
 }
 
+// B-BR-FIS-100/101: closed reasons, never the refused value.
 func TestGoodsPreviewRefusalIsRegistered(t *testing.T) {
 	for _, pair := range [][2]string{{"issued_at", "OUTSIDE_SCENARIO_PERIOD"},
 		{"consumer_document", "REQUIRED_FROM_BRL_1000"}, {"consumer_document", "INVALID_DOCUMENT"}} {
