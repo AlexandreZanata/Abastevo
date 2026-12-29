@@ -5,9 +5,10 @@ Start with [workspace behavior](workspace.md), [signed integrations](clients.md)
 [Sorriso admission](sorriso-mt.md), [unsigned DPS preview](nfse-preview.md),
 [national NFS-e](nfse-integration.md), [state model validation](nfe-validation.md) and [MT reconciliation](nfe-integration.md). Read the [module rules and use cases](../modules/fiscal-issuance.md),
 [calendar](regulatory-calendar.md) and [official sources](official-sources.md)
-first. Start with the smallest unapproved decision. A documentation PR does
-not grant authority to change the product boundary, handle customer files
-or call an issuer.
+first. The [traceability matrix](traceability.md) has the state, code and tests
+of each requirement. Start with the smallest unapproved decision. A
+documentation PR does not grant authority to change the product boundary,
+handle customer files or call an issuer.
 
 ## Repository audit
 
