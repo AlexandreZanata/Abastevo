@@ -62,6 +62,44 @@ func TestFullTableStillSeesANewFlood(t *testing.T) {
 	}
 }
 
+// networks sends one request from each of many different networks.
+func (b *bench) networks(from, count int, signal Signal) {
+	for n := from; n < from+count; n++ {
+		b.send(fmt.Sprintf("2001:db8:%x:%x::1", n>>16, n&0xffff), signal, 1)
+	}
+}
+
+// B-BR-DEF-07: a flood is the furthest from every threshold while it is young.
+// Many new networks between two of its reads do not make the table forget it.
+func TestFullTableDoesNotForgetAYoungFlood(t *testing.T) {
+	for name, signal := range map[string]Signal{"an unknown route": UnknownRoute, "a refused proof": ProofRefused} {
+		b := start(t, Act)
+		b.networks(0, maxClients, signal)
+		for n := range 40 {
+			b.send("203.0.113.9", Read, 1)
+			b.networks(maxClients+n*400, 400, signal)
+		}
+		b.send("203.0.113.9", Read, 960)
+		if len(b.clients) != maxClients || b.passed("203.0.113.9", Reads, 100) != 40 {
+			t.Errorf("%s: %d clients, and the flood is not slowed", name, len(b.clients))
+		}
+	}
+}
+
+// B-BR-DEF-07: nor do they hide a client that comes back rarely and is nearer
+// to a threshold than they are.
+func TestFullTableDoesNotForgetASlowGuesser(t *testing.T) {
+	b := start(t, Observe)
+	b.networks(0, maxClients, UnknownRoute)
+	for n := range 10 {
+		b.send("203.0.113.9", ProofRefused, 1)
+		b.networks(maxClients+n*2000, 2000, UnknownRoute)
+	}
+	if i := b.incident(Guessing); i == nil || i.Clients != 1 || len(b.clients) != maxClients {
+		t.Fatalf("%d clients, and the guesser is hidden: %+v", len(b.clients), i)
+	}
+}
+
 func TestWavesOfSeveralDaysAreNotOneIncident(t *testing.T) {
 	b := start(t, Observe)
 	b.send("203.0.113.9", ProofRefused, 10)

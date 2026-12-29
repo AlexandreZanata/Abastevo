@@ -22,8 +22,9 @@ const (
 	shares = 8
 	// renamed bounds the life of a random name.
 	renamed = 24 * time.Hour
-	// sampled clients compete for the place to give up in a full table.
-	sampled = 8
+	// sampled clients are looked at to give up a place in a full table. The half
+	// that was used last keeps its place.
+	sampled = 16
 )
 
 // Event is what one finished request showed. Client is the zero value for an
@@ -38,6 +39,7 @@ type Event struct {
 
 type client struct {
 	seen    time.Time
+	used    uint64 // its turn among all the requests, exact where the clock is not
 	counts  [perClientRules]window
 	records *sketch
 	region  string
@@ -97,6 +99,7 @@ type Engine struct {
 	mu        sync.Mutex
 	fresh     bool
 	clients   map[netip.Prefix]*client
+	uses      uint64 // requests of clients so far
 	holds     map[place]*hold
 	hourly    window
 	totals    [len(definitions)]window
@@ -246,8 +249,9 @@ func (e *Engine) Record(now time.Time, ev Event) {
 }
 
 func (e *Engine) client(now time.Time, p netip.Prefix) *client {
+	e.uses++
 	if c := e.clients[p]; c != nil {
-		c.seen = now
+		c.seen, c.used = now, e.uses
 		return c
 	}
 	if len(e.clients) >= maxClients {
@@ -257,23 +261,34 @@ func (e *Engine) client(now time.Time, p netip.Prefix) *client {
 			e.giveUp(now)
 		}
 	}
-	c := &client{seen: now}
+	c := &client{seen: now, used: e.uses}
 	e.clients[p] = c
 	return c
 }
 
 // giveUp forgets the least suspicious of a few random clients. Somebody who
 // fills the table with harmless looking networks pushes out the same kind of
-// client and not the one that is close to a threshold.
+// client and not the one that is close to a threshold. A flood that has just
+// begun looks harmless too, but it comes back all the time: only the half of the
+// sample that was silent for longer can go.
 func (e *Engine) giveUp(now time.Time) {
-	var chosen netip.Prefix
-	least, looked := math.MaxInt, 0
+	type candidate struct {
+		prefix netip.Prefix
+		client *client
+	}
+	var room [sampled]candidate
+	sample := room[:0]
 	for p, c := range e.clients { // a map starts at a random place
-		if near := e.nearest(now, c); near < least {
-			chosen, least = p, near
-		}
-		if looked++; looked == sampled {
+		if sample = append(sample, candidate{p, c}); len(sample) == sampled {
 			break
+		}
+	}
+	slices.SortFunc(sample, func(a, b candidate) int { return cmp.Compare(a.client.used, b.client.used) })
+	var chosen netip.Prefix
+	least := math.MaxInt
+	for _, s := range sample[:(len(sample)+1)/2] {
+		if near := e.nearest(now, s.client); near < least {
+			chosen, least = s.prefix, near
 		}
 	}
 	delete(e.clients, chosen)
