@@ -21,7 +21,7 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 16)
+        self.assertEqual(len(spec["paths"]), 18)
         self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
@@ -50,6 +50,88 @@ class FiscalSpec(unittest.TestCase):
         for shape in (model, schemas["EnterpriseFiscalReviewRequest"]):
             self.assertFalse(shape["additionalProperties"])
             self.assertEqual(set(shape["required"]), set(shape["properties"]))
+
+    def test_private_product_profiles(self):
+        spec = project(self.source)
+        bodies = {}
+        for action in ("read", "save"):
+            path = BASE + "products/" + action
+            op = spec["paths"][path]["post"]
+            guard = op["x-abastevo-organization"]
+            write = action == "save"
+            self.assertEqual(
+                guard,
+                {
+                    "permission": "fiscal.ledger.manage",
+                    "company_only": True,
+                    "write": write,
+                    "fresh": write,
+                    "require_revision": False,
+                    "success": 200,
+                },
+            )
+            request, response = op["requestBody"], op["responses"]["200"]
+            self.assertEqual(request["x-max-bytes"], 8192)
+            self.assertEqual(
+                response["headers"]["Cache-Control"]["$ref"],
+                "#/components/headers/EnterpriseNoStore",
+            )
+            bodies[action] = [
+                item["content"]["application/json"]["example"]
+                for item in (request, response)
+            ]
+            for change in (
+                {"requestBody": {**request, "x-max-bytes": 8193}},
+                {"x-abastevo-organization": {**guard, "fresh": not write}},
+                {
+                    "x-abastevo-organization": {
+                        **guard,
+                        "permission": "subs.plan.manage",
+                    }
+                },
+            ):
+                source = {**self.source, "paths": dict(self.source["paths"])}
+                source["paths"][path] = {"post": {**op, **change}}
+                with self.assertRaises(ValueError):
+                    project(source)
+
+        lookup, product = bodies["read"]
+        command, receipt = bodies["save"]
+        self.assertEqual(lookup, {"draft_id": product["draft"]["draft_id"]})
+        self.assertEqual(
+            (product["status"], product["issuance"]), ("DECLARED", "BLOCKED")
+        )
+        self.assertEqual(product["sku"], command["sku"])
+        self.assertEqual(product["revision"], command["expected_revision"] + 1)
+        self.assertEqual(product["profile"]["ncm"], "84212300")
+        self.assertEqual(
+            product["ncm_reference"], {"edition": "2026-12-10", "listed": True}
+        )
+        self.assertNotIn("ncm_reference", json.dumps(command))
+        schemas = spec["components"]["schemas"]
+        self.assertEqual(
+            schemas["EnterpriseFiscalProduct"]["properties"]["ncm_reference"],
+            {"$ref": "#/components/schemas/EnterpriseFiscalNCMReference"},
+        )
+        reference = schemas["EnterpriseFiscalNCMReference"]
+        self.assertEqual(reference["properties"]["edition"]["enum"], ["2026-12-10"])
+        self.assertEqual(reference["properties"]["listed"]["type"], "boolean")
+        self.assertEqual(product["profile"], command["profile"])
+        self.assertEqual(
+            receipt, {"operation_id": command["operation_id"], "replayed": False}
+        )
+        for suffix in (
+            "ProductRead",
+            "Product",
+            "ProductSave",
+            "ProductProfile",
+            "NCMReference",
+            "GoodsDraft",
+        ):
+            shape = spec["components"]["schemas"]["EnterpriseFiscal" + suffix]
+            self.assertFalse(shape["additionalProperties"])
+            if suffix not in ("ProductRead", "Product"):
+                self.assertCountEqual(shape["required"], shape["properties"].keys())
 
     def test_private_dps_preview(self):
         path = BASE + "drafts/preview"

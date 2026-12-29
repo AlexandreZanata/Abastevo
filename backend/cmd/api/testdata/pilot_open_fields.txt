@@ -44,6 +44,7 @@ category_id
 category_version
 center_lat_e7
 center_lon_e7
+cest
 change
 choice_revision
 claim_state
@@ -139,6 +140,7 @@ fueling_id
 given_on
 grant_id
 grants
+gtin
 handover_digest
 heavy_asset_notice
 hold_active
@@ -183,6 +185,7 @@ modulus
 municipality
 municipality_code
 name
+ncm
 new_label
 note
 notice_in_force_at
@@ -196,6 +199,7 @@ operation_id
 optional
 options
 org_label
+origin
 origin_id
 origin_kind
 original

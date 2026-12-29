@@ -25,7 +25,7 @@ manifestation and retrieval of private documents require separate authority.
 | Goods and retail XML | [SVRS NF-e documents](https://dfe-portal.svrs.rs.gov.br/Nfe/Documentos), [SVRS NFC-e documents](https://dfe-portal.svrs.rs.gov.br/Nfce/Documentos), [MOC overview](https://www.confaz.fazenda.gov.br/legislacao/arquivo-manuais/moc7-visao-geral.pdf), [layout and validation annex](https://www.confaz.fazenda.gov.br/legislacao/arquivo-manuais/moc7-anexo-i-leiaute-e-rv.pdf), [ATC 14](https://cgibs.gov.br/upload/arquivos/202612/05073640-ato-tecnico-conjunto-atc-14.pdf) | Download the matching ZIP/XSD including imports, technical note, implementation calendar, response codes, events, QR/DANFE and contingency instructions. Base MOC alone is insufficient. |
 | Service XML and dictionaries | [Restricted packages](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita), [production packages](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual), [municipal participation](https://www.gov.br/nfse/pt-br/municipios/municipios-conveniados) | Match environment, version and release. Take DPS/NFS-e and event XSDs plus annexes I, II and A–C for cities, countries, service/NBS and operation indicators. Verify the active issuer, municipal parameters and service code effective for the competence. |
 | IBS/CBS tax situation and classification | [Conformidade Fácil table](https://dfe-portal.svrs.rs.gov.br/Dfe/ClassificacaoTributaria), [SVRS API announcement](https://dfe-portal.svrs.rs.gov.br/Cff/Noticias/3007), [validation tool](https://dfe-portal.svrs.rs.gov.br/Cff/ValidadorRtcNfe) | [GET classTrib](https://cff.svrs.rs.gov.br/api/v1/consultas/classTrib) returns JSON via ICP-Brasil mutual TLS. Use the published filters only. SVRS recommends one daily GET per company. Cache, never poll per invoice. Check CST, cClassTrib, validity, indicators, allowed models, reduction and compatible credit tables. |
-| Goods classification | [RFB download instructions](https://www.gov.br/receitafederal/pt-br/assuntos/aduana-e-comercio-exterior/classificacao-fiscal-de-mercadorias/download-ncm-nomenclatura-comum-do-mercosul), [Siscomex NCM JSON](https://portalunico.siscomex.gov.br/classif/api/publico/nomenclatura/download/json) | Keep leading zeros, full leaf, validity and legal act. A current download cannot reconstruct historical versions. Separately obtain effective CFOP, CEST/ST, GTIN rules, UF cBenef, FCP and interstate tables from CONFAZ, model notes and the competent UF. |
+| Goods classification | [RFB download instructions](https://www.gov.br/receitafederal/pt-br/assuntos/aduana-e-comercio-exterior/classificacao-fiscal-de-mercadorias/download-ncm-nomenclatura-comum-do-mercosul), [Siscomex NCM JSON](https://portalunico.siscomex.gov.br/classif/api/publico/nomenclatura/download/json) | See the [versioned MDIC check](ncm.md). Keep leading zeros, full leaf, validity and legal act. A current download cannot reconstruct historical versions. Separately obtain effective CFOP, CEST/ST, GTIN rules, UF cBenef, FCP and interstate tables from CONFAZ, model notes and the competent UF. |
 | People, establishments and places | [RFB CNPJ transition and test material](https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/acoes-e-programas/programas-e-atividades/cnpj-alfanumerico), [municipal and country annexes](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual) | Validate numeric and alphanumeric identities by version, IBGE codes and jurisdiction history. Verify registration status, IE, IM, CCC/LCC and representation through permitted channels. A valid check digit proves format only. |
 | Product and agent | [ANP retailer file and metadata entry](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/arquivos/arquivos-dados-cadastrais-dos-revendedores-varejistas-de-combustiveis-automotivos/dados-cadastrais-revendedores-varejistas-combustiveis-automoveis.csv/view), [ANP station consultation](https://www.gov.br/anp/pt-br/assuntos/distribuicao-e-revenda/revendedor/consulta-posto-web-1), [SIMP](https://www.gov.br/anp/pt-br/acesso-a-informacao/perguntas-frequentes/agente-economico/simp), [LMC](https://www.gov.br/anp/pt-br/acesso-a-informacao/perguntas-frequentes/agente-economico/livro-de-movimentacao-de-combustiveis) | Match the effective ANP product to the invoice fuel table, NCM, category, establishment, mixture and authorized activity. Do not ingest registry data into a public document index. ANP surveys never set a commercial amount, tax rate or mandate. |
 | Fuel taxation | [ICMS 15/23](https://www.confaz.fazenda.gov.br/legislacao/convenios/2023/CV015_23), [199/22](https://www.confaz.fazenda.gov.br/legislacao/convenios/2022/CV199_22), [SCANC](https://portal.fazenda.sp.gov.br/servicos/scanc), [CBS instrument and amendment history](https://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=154060), [unit methodology](https://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=153937) | Load product, stage, legal unit, rate, conversion, origin and effective interval per tax. Use the current annex and UF implementation. Block conflicting or missing rates. |
@@ -165,11 +165,15 @@ page load alone proves neither the binary version nor service availability.
 
 Use the reviewed links as discovery evidence. Run the following at the
 repository root to export source URLs, publisher hosts, documentation
-references and the five public document checksums used during validation.
+references and the six public document checksums used during validation.
 
 ```sh
 python3 -B scripts/fiscal_contract/sources.py > /tmp/abastevo-fiscal-sources.json
 ```
+
+The [2026-12-29 merchandise addendum](products.md) includes a separate
+[Annex I verification](ncm.md). Its publication date does not update
+the general legal review date.
 
 The [generator](../../../scripts/fiscal_contract/sources.py) reads the
 technical and legal Markdown files locally. It does not contact any URL.
@@ -207,6 +211,10 @@ competence, including later instruments and court proceedings. Resolve any
 conflict with a fiscal reviewer. The export is deliberately incomplete as
 a rule engine. No output may authorize network activity, an effective rate,
 a filing, a calculation, document transmission or automatic cancellation.
+The [2026-12-29 merchandise addendum](products.md) includes a separate
+[Annex I verification](ncm.md). Its publication date does not update
+the general legal review date.
+
 The [generator](../../../scripts/fiscal_contract/transition.py) binds
 26 cases to the exact reviewed calendar. Review changes to its text,
 publications and boundaries before updating the SHA-256 pin and tests.

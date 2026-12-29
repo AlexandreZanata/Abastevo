@@ -13,6 +13,7 @@ from zipfile import ZipFile
 from browser import EXPORT_STORAGE, disposable_database, run
 from fiscal_api import setup
 from fiscal_cash import checks
+from fiscal_product import exercise_products
 from playwright.sync_api import expect
 
 
@@ -121,7 +122,7 @@ def preview(page, base, headers, draft, sale, archive, screenshots):
     assert page.evaluate("localStorage.length + sessionStorage.length") == 0
 
 
-def exercise(page, origin, dsn, screenshots, archive):
+def exercise(page, origin, dsn, screenshots, archive, goods_archive):
     base, headers = setup(page, origin, dsn)
     endpoint = base + "drafts/review"
 
@@ -173,14 +174,14 @@ def exercise(page, origin, dsn, screenshots, archive):
     product = {"sku": "FILTRO-01", "unit": "UN", "quantity_milli": 1000}
     command("entries/post", kind="PURCHASE", amount_centavos=1000, **product)
     goods = command("entries/post", kind="SALE", amount_centavos=2500, **product)
-    command("drafts/create", sale_id=goods, model="55")
+    first_goods = command("drafts/create", sale_id=goods, model="55")
 
     print("Checking explicit inputs and gross service revenue after partial collection", flush=True)
     page.locator("#fiscal-load").click()
     page.locator("#fiscal-documents > summary").click()
     expect(page.locator("#fiscal-drafts li")).to_have_count(3)
-    expect(page.locator("#fiscal-drafts button")).to_have_count(2)
-    expect(page.locator("#fiscal-drafts li").filter(has_text=goods).locator("button")).to_have_count(0)
+    expect(page.locator('#fiscal-drafts button[aria-controls="fiscal-review"]')).to_have_count(2)
+    expect(page.locator("#fiscal-drafts li").filter(has_text=goods).locator('button[aria-controls="fiscal-review"]')).to_have_count(0)
     choose(sale)
     for day in ("1999-12-31", "2100-01-01"):
         field("competence").fill(day)
@@ -235,12 +236,19 @@ def exercise(page, origin, dsn, screenshots, archive):
     expect(page.locator("#fiscal-drafts li").filter(has_text=other)).to_have_count(0)
     assert page.evaluate("localStorage.length + sessionStorage.length") == 0
 
+    def shot(current):
+        capture(current, screenshots, "product", "produto")
+
+    exercise_products(page, base, headers, command, product, goods, first_goods, draft,
+                      goods_archive, shot if screenshots else None)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chrome", action="store_true")
     parser.add_argument("--screenshots", type=Path)
     parser.add_argument("--xsd-zip", type=Path, help="Validate the unsigned preview with the pinned official restricted ZIP")
+    parser.add_argument("--nfe-zip", type=Path, help="Apply declared fields to offline synthetic 55/65 schema fixtures")
     args = parser.parse_args()
     if not __debug__ or EXPORT_STORAGE or any(
             key.startswith(("ANPFUEL_", "STRIPE_", "FISCAL_")) and key != "ANPFUEL_TEST_DATABASE_URL"
@@ -249,7 +257,7 @@ def main():
     os.environ.update(GOPROXY="off", GOFLAGS="-p=2", GOMAXPROCS="2")
     with disposable_database() as dsn:
         run(dsn, lambda host, db: checks(host, db, "chrome" if args.chrome else None,
-                                       lambda page, origin, target: exercise(page, origin, target, args.screenshots, args.xsd_zip)))
+                                       lambda page, origin, target: exercise(page, origin, target, args.screenshots, args.xsd_zip, args.nfe_zip)))
     print("PASS: private service draft review, explicit fields, gross revenue, reset and concurrent correction")
 
 
@@ -259,7 +267,8 @@ if __name__ == "__main__":
     except Exception as exc:  # noqa: BLE001 - prevent browser or database diagnostics leaking inputs
         trace, lines = exc.__traceback__, []
         while trace:
-            if trace.tb_frame.f_code.co_filename == __file__:
-                lines.append(str(trace.tb_lineno))
+            name = Path(trace.tb_frame.f_code.co_filename).name
+            if name in ("fiscal_review.py", "fiscal_product.py"):
+                lines.append(f"{name}#{trace.tb_lineno}")
             trace = trace.tb_next
         raise SystemExit(f"Draft review failed ({type(exc).__name__}, local lines {', '.join(lines)})") from None

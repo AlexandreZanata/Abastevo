@@ -190,6 +190,8 @@ func TestFiscalPilotAdmission(t *testing.T) {
 		t.Fatal("production fallback")
 	}
 	x.call(t, x.owner, post, request, 403, "ENTITLEMENT_REQUIRED", "")
+	declaration := productCommand(t, 0, "Synthetic")
+	x.call(t, x.owner, productSavePath, declaration, 403, "ENTITLEMENT_REQUIRED", "")
 	tx, err := x.f.Admin.Begin(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -209,6 +211,11 @@ func TestFiscalPilotAdmission(t *testing.T) {
 	if len(v["entries"].([]any)) != 1 || v["billing"].(map[string]any)["sales"] != false {
 		t.Fatal("pilot should allow only test entries")
 	}
+	stockForProduct(t, x, "PURCHASE", 1000, 500)
+	x.call(t, x.owner, productSavePath, declaration, 200, "", "")
+	if productView(t, x, productBody{"sku": productSKU})["revision"] != float64(1) {
+		t.Fatal("missing synthetic pilot declaration")
+	}
 }
 
 const fiscalDraftReview = "/fiscal/drafts/review"
@@ -225,6 +232,7 @@ func TestFiscalReviewPrivate(t *testing.T) {
 	x.call(t, x.owner, fiscalPost, obj{"schema_version": 1, "operation_id": sale, "kind": "SERVICE", "amount_centavos": 12345}, 200, "", "")
 	x.call(t, x.owner, "/fiscal/drafts/create", obj{"schema_version": 1, "operation_id": id, "sale_id": sale, "model": "NFSE"}, 200, "", "")
 	x.call(t, x.finance, fiscalCashRecord, obj{"schema_version": 1, "operation_id": onboardingID(t), "revision": 1, "kind": "SETTLE", "entry_id": sale, "amount_centavos": 2345, "method": "PIX", "reference": "SYNTHETIC-3001"}, 200, "", "")
+	x.call(t, x.owner, productReadPath, obj{"draft_id": id}, 404, "NOT_FOUND", "")
 	facts := serviceFacts(id)
 	x.call(t, x.as(t, "DRIVER", "ORG"), fiscalDraftReview, facts, 403, "FORBIDDEN", "fiscal.ledger.manage")
 	x.call(t, x.finance, fiscalDraftReview, serviceFacts(sale), 404, "NOT_FOUND", "")

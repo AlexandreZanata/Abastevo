@@ -26,6 +26,7 @@ import (
 )
 
 const (
+	productAction  = "fiscal.product.declared"
 	cashAction     = "fiscal.cash.recorded"
 	scheduleAction = "fiscal.schedule.recorded"
 	entryAction    = "fiscal.entry.posted"
@@ -34,6 +35,7 @@ const (
 
 func Definitions() []audit.Definition {
 	return []audit.Definition{
+		{Action: productAction, TargetType: "fiscal.product"},
 		{Action: "fiscal.client.granted", TargetType: "fiscal.client"},
 		{Action: "fiscal.client.revoked", TargetType: "fiscal.client"},
 		{Action: "fiscal.checkout.started", TargetType: "fiscal.checkout"},
@@ -98,7 +100,9 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 	digest := sha256.Sum256(raw)
 	policy := app.Policy(true)
 	target := "fiscal.entry"
-	if action == draftAction {
+	if action == productAction {
+		target = "fiscal.product"
+	} else if action == draftAction {
 		target = "fiscal.draft"
 	} else if action == cashAction {
 		policy, target = app.CashPolicy(true), "fiscal.cash"
@@ -122,7 +126,7 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 		return e
 	})
 	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "23505" && (pg.TableName == "org_fiscal_entries" || pg.TableName == "org_fiscal_drafts" || pg.TableName == "org_fiscal_cash" || pg.TableName == "org_fiscal_schedules") {
+	if errors.As(err, &pg) && pg.Code == "23505" && (pg.TableName == "org_fiscal_entries" || pg.TableName == "org_fiscal_drafts" || pg.TableName == "org_fiscal_cash" || pg.TableName == "org_fiscal_schedules" || pg.TableName == "org_fiscal_products") {
 		return false, app.ErrConflict
 	}
 	if s.admitted != nil {

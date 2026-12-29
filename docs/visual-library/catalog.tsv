@@ -12617,3 +12617,27 @@ AV-012572	add	business-web	css	#fiscal-preview-profile	business-web/static/asset
 AV-012573	add	business-web	css	#fiscal-preview-result	business-web/static/assets/business.css
 AV-012574	add	business-web	css	#fiscal-preview-sha	business-web/static/assets/business.css
 AV-012575	add	business-web	css	#fiscal-preview-xml	business-web/static/assets/business.css
+AV-012576	add	business-web	css	#fiscal-items button	business-web/static/assets/business.css
+AV-012577	add	business-web	css	#fiscal-product	business-web/static/assets/business.css
+AV-012578	add	business-web	css	#fiscal-product :is(h3,h4)	business-web/static/assets/business.css
+AV-012579	add	business-web	css	#fiscal-product button	business-web/static/assets/business.css
+AV-012580	add	business-web	css	#fiscal-product-fields	business-web/static/assets/business.css
+AV-012581	add	business-web	css	#fiscal-product-fields dd	business-web/static/assets/business.css
+AV-012582	add	business-web	css	#fiscal-product-form	business-web/static/assets/business.css
+AV-012583	add	business-web	css	#fiscal-product-form .check-label	business-web/static/assets/business.css
+AV-012584	add	business-web	css	#fiscal-product-form .field-grid	business-web/static/assets/business.css
+AV-012585	add	business-web	css	#fiscal-product-form .field-grid .check-label	business-web/static/assets/business.css
+AV-012586	add	business-web	css	#fiscal-product-form .product-wide	business-web/static/assets/business.css
+AV-012587	add	business-web	css	#fiscal-product-origin-help	business-web/static/assets/business.css
+AV-012588	add	business-web	css	#fiscal-product-source	business-web/static/assets/business.css
+AV-012589	add	business-web	css	#fiscal-product-status	business-web/static/assets/business.css
+AV-012590	add	business-web	css	#fiscal-product-summary:empty	business-web/static/assets/business.css
+AV-012591	add	business-web	renderer	Fiscal.productRead	business-web/src/fiscal.ts
+AV-012592	add	business-web	renderer	Fiscal.productSave	business-web/src/fiscal.ts
+AV-012593	add	business-web	renderer	mountFiscalProduct	business-web/src/fiscalproductpanel.ts
+AV-012594	add	business-web	renderer	mountFiscalProduct.clear	business-web/src/fiscalproductpanel.ts
+AV-012595	add	business-web	renderer	mountFiscalProduct.edits	business-web/src/fiscalproductpanel.ts
+AV-012596	add	business-web	renderer	mountFiscalProduct.offer	business-web/src/fiscalproductpanel.ts
+AV-012597	add	business-web	renderer	mountFiscalProduct.render	business-web/src/fiscalproductpanel.ts
+AV-012598	add	business-web	renderer	mountFiscalProduct.row	business-web/src/fiscalproductpanel.ts
+AV-012599	add	business-web	renderer	productProfile	business-web/src/fiscalproducts.ts

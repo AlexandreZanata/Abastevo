@@ -22424,6 +22424,155 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/products/read:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalProductRead
+      summary: Read a declared merchandise profile for a stock SKU or open goods draft
+      description: >-
+        Use exactly one selector. Only a draft lookup includes the original SALE quantity and
+        gross revenue. A foreign or unknown source, corrected sale or service draft returns 404.
+        For each declaration compare the saved NCM against the dated MDIC Annex I list on read.
+        A code absent from the list remains available for review. A corrupt reference returns 503.
+        Neither outcome confirms classification, tax treatment or eligibility for issuance.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        description: Send the canonical stock SKU or one open draft ID. The size limit includes surrounding whitespace.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalProductRead'
+            example: {draft_id: 7b0e2a54-0000-4000-8000-000000005204}
+      responses:
+        '200':
+          description: Latest company declaration or MISSING for a known SKU without a profile. SEM VALOR FISCAL.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalProduct'
+              example:
+                sku: FILTER
+                unit: UN
+                revision: 1
+                status: DECLARED
+                issuance: BLOCKED
+                profile:
+                  description: Filtro sintético
+                  ncm: '84212300'
+                  origin: '0'
+                  gtin: '00000017'
+                  cest: ''
+                ncm_reference: {edition: '2026-12-10', listed: true}
+                draft:
+                  draft_id: 7b0e2a54-0000-4000-8000-000000005204
+                  sale_id: 7b0e2a54-0000-4000-8000-000000005202
+                  model: '55'
+                  quantity_milli: 1000
+                  amount_centavos: 1500
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/products/save:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalProductSave
+      summary: Append a merchandise profile declaration to an existing company SKU
+      description: >-
+        Requires fresh authentication and write entitlement. Send the observed profile revision,
+        zero for the initial declaration. A stock movement alone leaves this revision unchanged.
+        Unknown SKU returns 404. A stale revision or changed payload under the same operation ID
+        returns 409. No sale, stock balance or draft changes. No document is issued or reserved.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        description: After uncertain delivery reuse the same body and operation ID. Count all bytes including surrounding whitespace.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalProductSave'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000005219
+              sku: FILTER
+              expected_revision: 0
+              profile:
+                description: Filtro sintético
+                ncm: '84212300'
+                origin: '0'
+                gtin: '00000017'
+                cest: ''
+      responses:
+        '200':
+          description: Receipt for the declaration. Read the current profile before another change.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalReceipt'
+              example: {operation_id: 7b0e2a54-0000-4000-8000-000000005219, replayed: false}
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fiscal/drafts/review:
     post:
       tags:
@@ -69422,6 +69571,101 @@ components:
           - required: [unit]
           - required: [quantity_milli]
           - required: [amount_centavos]
+    EnterpriseFiscalProductRead:
+      description: Identify either an existing stock SKU or an open merchandise draft in the selected organization.
+      type: object
+      additionalProperties: false
+      properties:
+        sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$', example: FILTER}
+        draft_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+      oneOf:
+      - required: [sku]
+      - required: [draft_id]
+    EnterpriseFiscalProductProfile:
+      type: object
+      additionalProperties: false
+      description: Synthetic merchandise declaration only. Preserve leading zeros. No personal data or confirmed classification.
+      required: [description, ncm, origin, gtin, cest]
+      properties:
+        description:
+          example: Filtro sintético
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^[\x21-\x7E\xA1-\xAC\xAE-\xFF]([\x20-\x7E\xA1-\xAC\xAE-\xFF]*[\x21-\x7E\xA1-\xAC\xAE-\xFF])?$'
+        ncm: {type: string, pattern: '^[0-9]{8}$', not: {enum: ['00000000']}, example: '84212300'}
+        origin: {type: string, pattern: '^[0-8]$', example: '0'}
+        gtin:
+          example: '00000017'
+          type: string
+          description: Declare absence explicitly with SEM GTIN. The server checks the GS1 check digit on numeric values.
+          pattern: '^(SEM GTIN|[0-9]{8}|[0-9]{12,14})$'
+          not: {enum: ['00000000', '000000000000', '0000000000000', '00000000000000']}
+        cest:
+          example: ''
+          type: string
+          description: An empty string omits the code without establishing an exemption.
+          pattern: '^([0-9]{7})?$'
+          not: {enum: ['0000000']}
+    EnterpriseFiscalProductSave:
+      description: A versioned declaration for one company SKU with its observed profile revision.
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, sku, expected_revision, profile]
+      properties:
+        schema_version: {type: integer, enum: [1], example: 1}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$', example: FILTER}
+        expected_revision: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991, example: 0}
+        profile: {$ref: '#/components/schemas/EnterpriseFiscalProductProfile'}
+    EnterpriseFiscalGoodsDraft:
+      type: object
+      additionalProperties: false
+      description: Open merchandise draft with the original quantity in thousandths and gross revenue in centavos.
+      required: [draft_id, sale_id, model, quantity_milli, amount_centavos]
+      properties:
+        draft_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        model: {type: string, enum: ['55', '65'], example: '55'}
+        quantity_milli: {type: integer, format: int64, minimum: 1, maximum: 1000000000, example: 1000}
+        amount_centavos: {type: integer, format: int64, minimum: 1, maximum: 1000000000000, example: 1500}
+    EnterpriseFiscalNCMReference:
+      type: object
+      description: >-
+        Exact eight-digit NCM membership in this MDIC Annex I edition. The service computes
+        this result on read. A miss requires review. Neither result establishes a tax rate.
+      readOnly: true
+      additionalProperties: false
+      required: [edition, listed]
+      properties:
+        edition: {type: string, format: date, enum: ['2026-12-10'], example: '2026-12-10'}
+        listed: {type: boolean, example: true}
+    EnterpriseFiscalProduct:
+      type: object
+      additionalProperties: false
+      description: Unit comes from inventory. Revision belongs to the profile. Only a draft lookup includes draft.
+      required: [sku, unit, revision, status, issuance]
+      properties:
+        sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$', example: FILTER}
+        unit: {type: string, enum: [UN, KG, L, M], example: UN}
+        revision: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991, example: 1}
+        status: {type: string, enum: [MISSING, DECLARED], example: DECLARED}
+        issuance: {type: string, enum: [BLOCKED], example: BLOCKED}
+        profile: {$ref: '#/components/schemas/EnterpriseFiscalProductProfile'}
+        ncm_reference: {$ref: '#/components/schemas/EnterpriseFiscalNCMReference'}
+        draft: {$ref: '#/components/schemas/EnterpriseFiscalGoodsDraft'}
+      oneOf:
+      - properties:
+          status: {type: string, enum: [MISSING]}
+          revision: {type: integer, enum: [0]}
+        not:
+          anyOf:
+          - required: [profile]
+          - required: [ncm_reference]
+      - required: [profile, ncm_reference]
+        properties:
+          status: {type: string, enum: [DECLARED]}
+          revision: {type: integer, minimum: 1}
     EnterpriseFiscalReviewRequest:
       description: Compare a saved service draft with explicit competence, tax profile and locations. Never transmit or reserve.
       type: object

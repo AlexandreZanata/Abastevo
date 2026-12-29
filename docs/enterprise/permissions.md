@@ -549,6 +549,12 @@ delegated FINANCE has no cash access. Only the owner may start a
 sandbox checkout under the existing `subs.plan.manage` permission. Neither
 permission enables fiscal transmission.
 
+The [merchandise profile](fiscal/products.md) uses the existing
+organization-wide `fiscal.ledger.manage` permission. A company session
+may read the current declaration by stock SKU or open 55/65 draft.
+Saving requires fresh authentication and write entitlement. These
+two operations grant no integration client access or issuance rights.
+
 The [private DPS preview](fiscal/nfse-preview.md) is a company read for
 synthetic data. It checks both `fiscal.ledger.manage` and
 `org.legal_entity.manage` at organization scope in the same transaction.

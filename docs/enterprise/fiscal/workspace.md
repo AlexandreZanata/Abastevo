@@ -5,6 +5,7 @@ subledger. [Cash rules](cash.md) cover balances, external payments, refunds,
 corrections, statement matching and organization lifecycle reporting.
 [Payment schedules](schedules.md) project outstanding balances by due date.
 [Integration clients](clients.md) use independent grants and metered proofs.
+[Goods profiles](products.md) pair current declarations with inventory or open sales.
 [NFS-e review](nfse-review.md) checks open synthetic service drafts.
 [Issuance](../modules/fiscal-issuance.md) has its own release gates.
 
@@ -115,7 +116,7 @@ the developer site. For a server integration, follow the [signed API](clients.md
 and [CLI setup](client-cli.md). That interface has ten operational routes
 on a separate prefix. It never receives the owner's cookie, a company
 session token or access to checkout. It requires the isolated Fiscal
-billing service. The web gateway has sixteen routes including the three
+billing service. The web gateway has eighteen routes including the three
 [owner controls](clients.md#private-owner-interface).
 
 Use `POST /v1/orgs/{org_id}/fiscal/` followed by the operation below. Use
@@ -161,6 +162,15 @@ The draft request for the example sale is a separate command.
 ```json
 {"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000005204","sale_id":"7b0e2a54-0000-4000-8000-000000005202","model":"55"}
 ```
+
+For the [merchandise profile](products.md), read `products/read` with
+`{"sku":"FILTER"}`. A known SKU without a declaration returns `MISSING`
+and revision 0. After reviewing the synthetic fields, use `products/save`
+with that profile revision and a new operation ID. Read `products/read`
+with `{"draft_id":"7b0e2a54-0000-4000-8000-000000005204"}` to inspect
+the latest profile beside the original sale of 1,000 thousandths for
+1,500 centavos. Stock and profile revisions advance independently.
+A declaration leaves issuance blocked.
 
 ### Recording an external receipt and checking its statement
 
@@ -213,8 +223,9 @@ back to the customer into the UNDATED filter. See the
   [526](../../../backend/db/migrations/000526_fiscal_cash.sql),
   [527](../../../backend/db/migrations/000527_fiscal_clients.sql),
   [528](../../../backend/db/migrations/000528_fiscal_schedules.sql),
-  [529](../../../backend/db/migrations/000529_fiscal_replay_index.sql) and
-  [530](../../../backend/db/migrations/000530_fiscal_link_reservations.sql)
+  [529](../../../backend/db/migrations/000529_fiscal_replay_index.sql),
+  [530](../../../backend/db/migrations/000530_fiscal_link_reservations.sql) and
+  [531](../../../backend/db/migrations/000531_fiscal_products.sql)
   require regenerated least-privilege grants. The new operating rows and
   checkouts use forced RLS. The provider inbox stores restricted test event
   facts and digests, separate from company rows. Digests remain sensitive.
@@ -311,7 +322,7 @@ key or a duplicated key is always malformed, even if values agree.
 
 Generate a narrow OpenAPI 3.1 JSON document for offline tooling with Python
 and the existing PyYAML tooling. The [generator](../../../scripts/fiscal_contract/export.py)
-accepts the sixteen documented same-origin operations only. It follows local
+accepts the eighteen documented same-origin operations only. It follows local
 references from the canonical contract. It refuses missing guards, changes to
 proof or permission requirements, unreviewed paths and external references.
 The output contains no active server, login key, issuer, client token or

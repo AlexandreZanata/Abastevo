@@ -19,6 +19,8 @@ ROUTES = {
     "cash/schedule": True,
     "cash/agenda": False,
     "entries/post": True,
+    "products/read": False,
+    "products/save": True,
     "drafts/create": True,
     "drafts/review": False,
     "drafts/preview": False,
@@ -53,6 +55,10 @@ def project(source):
             role = "subs.plan.manage"
         elif name.startswith("cash/"):
             role = "fin.payment.record"
+        if name.startswith("products/") and (
+            op.get("requestBody", {}).get("x-max-bytes") != 8192
+        ):
+            raise ValueError("review the private product body limit")
         if name == "drafts/preview" and (
             op.get("x-abastevo-additional-permissions") != ["org.legal_entity.manage"]
             or op.get("requestBody", {}).get("x-max-bytes") != 8192

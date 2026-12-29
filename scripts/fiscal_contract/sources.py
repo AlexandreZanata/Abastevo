@@ -11,6 +11,8 @@ DOCUMENTS = (
     "official-sources",
     "regulatory-calendar",
     "sorriso-mt",
+    "products",
+    "ncm",
     "nfe-validation",
     "nfe-integration",
     "nfse-integration",
@@ -47,6 +49,7 @@ HOSTS = {
     "www.confaz.fazenda.gov.br",
     "www.gov.br",
     "www.ibge.gov.br",
+    "www.in.gov.br",
     "www.nfe.fazenda.gov.br",
     "www2.camara.leg.br",
     "www5.sefaz.mt.gov.br",
@@ -77,6 +80,10 @@ SHA = re.compile(r"`([0-9a-f]{64})`")
 
 def publisher(url):
     part = urlsplit(url)
+    if part.netloc == "www.in.gov.br" and url != (
+        "https://www.in.gov.br/web/dou/-/resolucao-gecex-n-948-de-4-de-agosto-de-2026-723734269"
+    ):
+        raise ValueError("unreviewed gazette reference")
     if part.netloc == "portal.stf.jus.br" and part.path == "/processos/detalhe.asp":
         if url not in {
             "https://portal.stf.jus.br/processos/detalhe.asp?incidente=7761308",
@@ -133,12 +140,15 @@ def index():
                 "Restricted Annex II",
             ):
                 digest = SHA.search(text[match.end() :].splitlines()[0])
-            if name == "nfe-validation" and label == "official ZIP":
+            if (name, label) in (
+                ("ncm", "official MDIC workbook"),
+                ("nfe-validation", "official ZIP"),
+            ):
                 digest = SHA.search(text[match.end() :].split("\n\n", 1)[0])
             if digest:
                 row["sha256"] = digest.group(1)
-    if not review or sum("sha256" in row for row in rows.values()) != 5:
-        raise ValueError("review the five public archive and documentation pins")
+    if not review or sum("sha256" in row for row in rows.values()) != 6:
+        raise ValueError("review the six public archive and documentation pins")
     return {
         "format_version": 1,
         "review_date": review.group(1),

@@ -22,12 +22,22 @@ class SourceIndexTests(unittest.TestCase):
         rows = result["sources"]
         urls = [r["url"] for r in rows]
         self.assertEqual(urls, sorted(set(urls)))
-        self.assertGreaterEqual(len(rows), 124)
+        self.assertGreaterEqual(len(rows), 129)
         self.assertIn(
             "https://www.gov.br/nfse/pt-br/mei-e-demais-empresas/codigos-de-tributacao-nacional-nbs",
             urls,
         )
-        self.assertEqual(sum("sha256" in r for r in rows), 5)
+        self.assertEqual(sum("sha256" in r for r in rows), 6)
+        workbooks = [
+            r
+            for r in rows
+            if r["url"].endswith("10-12-2026-anexos-i-a-x-resolucao-gecex-272-21.xlsx")
+        ]
+        self.assertEqual(len(workbooks), 1)
+        self.assertEqual(
+            workbooks[0]["sha256"],
+            "6a5daff40d9082c6cf17cbc1b492d17303ee420fb846762a3f6fc9cb36f55ced",
+        )
         for row in rows:
             self.assertTrue(row["references"])
             self.assertTrue(row["url"].startswith("https://" + row["host"] + "/"))
@@ -43,6 +53,7 @@ class SourceIndexTests(unittest.TestCase):
 
     def test_unreviewed_or_private_locations_are_rejected(self):
         for url in (
+            "https://www.in.gov.br/web/dou/-/unreviewed",
             "http://www.gov.br/file",
             "https://user@www.gov.br/test",
             "https://www.gov.br:443/test",

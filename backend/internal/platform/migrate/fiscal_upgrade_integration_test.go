@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -151,6 +152,10 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	assertTrue(`SELECT link_digest='' AND link_url_digest='' AND reference_digest=repeat('d',64)
         FROM fiscal_checkouts WHERE org_id=$1 AND operation_id=$2`, org, buy)
 	run("DELETE FROM fiscal_checkouts WHERE org_id=$1 AND operation_id=$2", org, buy)
+	upgrade("000531_fiscal_products.sql", "org_fiscal_products")
+	assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='org_fiscal_products'::regclass`)
+	assertTrue(`SELECT NOT EXISTS (SELECT FROM org_fiscal_products)
+		AND (SELECT count(*) FROM org_fiscal_entries WHERE org_id=$1 AND sku='FILTER' AND value_after=1000)=1`, org)
 	assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='org_fiscal_schedules'::regclass`)
 	run(`INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
  VALUES($1,$2,$3,'fiscal.schedule.recorded','fiscal.schedule',$2,repeat('b',64))`, org, plan, member)
@@ -177,6 +182,71 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	run(`INSERT INTO org_role_assignments(org_id,id,membership_id,role,scope_type,scope_target,valid_from,assigned_by,reason)
  VALUES ($1,$2,$2,'OWNER','ORG',$1,clock_timestamp(),$2,'synthetic')`, org, member)
 	run("SET ROLE " + quoted)
+	const product = "00000000-0000-4000-8000-000000000531"
+	const correction = "00000000-0000-4000-8000-000000000532"
+	for _, id := range []string{product, correction} {
+		run(`INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+ VALUES($1,$2,$3,'fiscal.product.declared','fiscal.product',$2,repeat('f',64))`, org, id, member)
+	}
+	const declareProduct = `INSERT INTO org_fiscal_products(org_id,operation_id,actor_membership_id,sku,
+		revision,description,ncm,origin,gtin,cest)
+ VALUES (@org,@op,@member,@sku,@revision,@description,@ncm,@origin,@gtin,@cest)`
+	profile := func() pgx.NamedArgs {
+		return pgx.NamedArgs{
+			"org": org, "op": product, "member": member, "sku": "FILTER", "revision": 1,
+			"description": "Filtro sintético", "ncm": "01234567", "origin": "0", "gtin": "SEM GTIN", "cest": "",
+		}
+	}
+	for _, wrong := range []string{"", other} {
+		scope(wrong)
+		_, err = conn.Exec(ctx, declareProduct, profile())
+		wantState(err, "42501")
+	}
+	scope(org)
+	for field, invalid := range map[string][]any{
+		"sku":         {"", "filter", "_FILTER", strings.Repeat("A", 41)},
+		"revision":    {0, -1, int64(9007199254740992)},
+		"description": {"", " test", "test ", "a\tb", "a\nb", "a\u00a0b", "a\u00adb", "a€", strings.Repeat("á", 121)},
+		"ncm":         {"00000000", "1234567", "123456789", "1234567A", "１２３４５６７８"},
+		"origin":      {"", "00", "9", "A"},
+		"gtin":        {"", "sem gtin", "00000000", "000203043", "0020304X", "00203044", "000050301095", "0001001110001", "01002000300041"},
+		"cest":        {"0000000", "123456", "12345678", "123456X"},
+	} {
+		for _, value := range invalid {
+			args := profile()
+			args[field] = value
+			_, err = conn.Exec(ctx, declareProduct, args)
+			wantState(err, "23514")
+		}
+	}
+	for _, field := range []string{"op", "member"} {
+		args := profile()
+		args[field] = other
+		_, err = conn.Exec(ctx, declareProduct, args)
+		wantState(err, "23503")
+	}
+	run(declareProduct, profile())
+	args := profile()
+	args["revision"] = 2
+	_, err = conn.Exec(ctx, declareProduct, args)
+	wantState(err, "23505") // existing operation, new version
+	args["op"], args["revision"] = correction, 1
+	_, err = conn.Exec(ctx, declareProduct, args)
+	wantState(err, "23505") // fresh operation, occupied SKU version
+	args["revision"], args["origin"], args["cest"] = 2, "8", "0123456"
+	args["description"] = strings.Repeat("á", 120)
+	for _, code := range []string{"00203043", "000050301096", "0001001110002"} {
+		args["gtin"] = code
+		run("BEGIN")
+		run(declareProduct, args)
+		run("ROLLBACK")
+	}
+	args["gtin"] = "01002000300042"
+	run(declareProduct, args)
+	assertTrue(`SELECT count(*)=2 AND bool_and(isfinite(recorded_at))
+		AND count(*) FILTER (WHERE revision=1 AND gtin='SEM GTIN' AND cest='' AND description='Filtro sintético')=1
+		AND count(*) FILTER (WHERE revision=2 AND gtin='01002000300042' AND cest='0123456' AND ncm='01234567')=1
+		FROM org_fiscal_products WHERE sku='FILTER'`)
 	const insertClient = `INSERT INTO org_fiscal_clients(org_id,client_id,owner_id,assignment_id,account_id,public_key,scopes,created_at,expires_at)
  VALUES ($1,$2,$3,$3,$3,decode(repeat('b',64),'hex'),$4,statement_timestamp(),statement_timestamp()+interval '90 days')`
 	const insertUsage = `INSERT INTO org_fiscal_usage(org_id,term_start,term_end,plan,used) VALUES ($1,10,20,'STARTER',$2)`
@@ -387,6 +457,7 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 	scope(org)
 	for _, sql := range []string{
 		"TRUNCATE org_fiscal_attempts",
+		"UPDATE org_fiscal_products SET origin='1'", "DELETE FROM org_fiscal_products", "TRUNCATE org_fiscal_products",
 		"UPDATE org_fiscal_schedules SET face_centavos=1", "DELETE FROM org_fiscal_schedules", "TRUNCATE org_fiscal_schedules",
 		"UPDATE org_fiscal_clients SET scopes=ARRAY['cash.write']", "DELETE FROM org_fiscal_clients", "TRUNCATE org_fiscal_clients",
 		"UPDATE org_fiscal_client_revocations SET revoked_at=now()", "DELETE FROM org_fiscal_client_revocations", "TRUNCATE org_fiscal_client_revocations",
@@ -406,6 +477,7 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 		AND (SELECT count(*) FROM org_fiscal_entries)=2
 		AND (SELECT count(*) FROM org_fiscal_drafts WHERE sale_id=$1 AND model='55')=1`, sale)
 	const empty = `SELECT NOT EXISTS (SELECT FROM org_fiscal_attempts) AND NOT EXISTS (SELECT FROM org_fiscal_clients) AND NOT EXISTS (SELECT FROM org_fiscal_requests)
+ AND NOT EXISTS (SELECT FROM org_fiscal_products)
  AND NOT EXISTS (SELECT FROM org_fiscal_client_revocations) AND NOT EXISTS (SELECT FROM org_fiscal_usage)
  AND NOT EXISTS (SELECT FROM org_fiscal_schedules) AND NOT EXISTS (SELECT FROM org_fiscal_cash) AND NOT EXISTS (SELECT FROM org_fiscal_entries)
 		AND NOT EXISTS (SELECT FROM org_fiscal_drafts) AND NOT EXISTS (SELECT FROM fiscal_checkouts)`
@@ -421,6 +493,7 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 		run("ALTER TABLE " + pgx.Identifier{name}.Sanitize() + " OWNER TO " + quoted)
 	}
 	run("ALTER TABLE org_fiscal_schedules OWNER TO " + quoted)
+	run("ALTER TABLE org_fiscal_products OWNER TO " + quoted)
 	run("ALTER TABLE org_fiscal_cash OWNER TO " + quoted)
 	run("ALTER TABLE org_fiscal_entries OWNER TO " + quoted)
 	run("ALTER TABLE org_fiscal_drafts OWNER TO " + quoted)
@@ -429,7 +502,12 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 	scope(other)
 	assertTrue(empty)
 	scope(org)
+	// Forced read/insert policies protect profile history even if UPDATE and
+	// DELETE are available before grant convergence during deployment.
+	assertTrue(`WITH changed AS (UPDATE org_fiscal_products SET origin='1' RETURNING 1) SELECT NOT EXISTS (SELECT FROM changed)`)
+	assertTrue(`WITH removed AS (DELETE FROM org_fiscal_products RETURNING 1) SELECT NOT EXISTS (SELECT FROM removed)`)
 	assertTrue(`SELECT (SELECT count(*) FROM org_fiscal_attempts)=1 AND (SELECT count(*) FROM org_fiscal_clients)=1 AND (SELECT count(*) FROM org_fiscal_requests)=1
+ AND (SELECT count(*) FROM org_fiscal_products)=2
  AND (SELECT count(*) FROM org_fiscal_client_revocations)=1 AND (SELECT used FROM org_fiscal_usage)=1
  AND (SELECT count(*) FROM org_fiscal_schedules)=1 AND (SELECT count(*) FROM org_fiscal_cash)=2 AND (SELECT count(*) FROM org_fiscal_entries)=2
 		AND (SELECT count(*) FROM org_fiscal_drafts)=1 AND (SELECT count(*) FROM fiscal_checkouts)=1`)

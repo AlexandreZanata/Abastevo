@@ -8,6 +8,7 @@ import { CLIENT_LIMIT, type Client, type ClientList, type ClientReview, type Gra
 import { integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
 import { type ReviewInput, parseReview, reviewRequest } from './fiscalreview.js';
 import { type Preview, type PreviewInput, companies, establishments, parsePreview, previewRequest } from './fiscalpreview.js';
+import { type Product, type ProductInput, type ProductSelection, parseProduct, productProfile, productSelection, verifySavedProduct } from './fiscalproducts.js';
 import { scaledStock } from './stock.js';
 
 const ACCESS = 'fiscal.ledger.manage';
@@ -125,6 +126,8 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
     totals.adjustment += e.adjustment;
   }
   for (const d of drafts) {
+    // No draft can stand in for a sale, even when the journal row is off-page.
+    check(!prepared.has(d.id));
     const source = originals.get(d.sale);
     if (source) {
       check(!source.corrected && known(allowedModels(source.kind), d.model) && (!source.draftModel || source.draftModel === d.model));
@@ -180,6 +183,10 @@ class CashForbidden extends ApiError {}
 class ClientConflict extends ApiError {}
 class ReviewFailure extends ApiError {}
 class PreviewFailure extends ApiError {}
+class ProductConflict extends ApiError {}
+class ProductMissing extends ApiError {
+  constructor(readonly afterSave: 'draft' | 'sku' | null = null) { super('denied','NOT_FOUND'); }
+}
 
 interface State {
   view: Overview | null; cursors: string[]; report: ReturnType<typeof parseReport> | null;
@@ -187,6 +194,7 @@ interface State {
   agenda: Agenda | null; terms: Terms | null; clients: ClientList | null;
   review: ReturnType<typeof parseReview> | null;
   reviewInput: ReviewInput | null; preview: Preview | null;
+  productSelection: ProductSelection | null; product: Product | null;
 }
 export class Fiscal extends CompanyPanel<State> {
   private reviewGeneration = 0;
@@ -194,7 +202,7 @@ export class Fiscal extends CompanyPanel<State> {
   constructor(api: CompanyTransport, render: (state: Fiscal['state']) => void, lost: (message: string) => void,
     private readonly navigate: (link: string) => void) {
     super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, history: null, agenda: null, terms: null, cashBlocked: false, clients: null,
-      review: null, reviewInput: null, preview: null}));
+      review: null, reviewInput: null, preview: null, productSelection: null, product: null}));
   }
   override select(authority?: Authority) {
     super.select(authority?.permissions?.includes(ACCESS) && (authority.organization.state ?? 'ACTIVE') === 'ACTIVE' ? authority : undefined);
@@ -206,7 +214,8 @@ export class Fiscal extends CompanyPanel<State> {
     const cursor = cursors.at(-1);
     const raw = await this.api.privatePost(base + 'fiscal/overview/read', cursor ? { cursor } : {}, signal);
     const view = parseOverview(raw, this.owner, cursors);
-    return { view, cursors, cash: null, history: null, agenda: null, terms: null, review: null, reviewInput: null, preview: null };
+    return { view, cursors, cash: null, history: null, agenda: null, terms: null, review: null, reviewInput: null, preview: null,
+      productSelection: null, product: null };
   }
   async load() {
     await this.run(async (base, signal) => ({ ...await this.read(base, signal), report: null, message: 'Dados atualizados.' }));
@@ -238,6 +247,12 @@ export class Fiscal extends CompanyPanel<State> {
     return {cashBlocked: this.state.cashBlocked || error instanceof CashForbidden};
   }
   protected override refused(error: ApiError): string {
+    if (error instanceof ProductMissing) {
+      if (error.afterSave === 'draft') return 'Declaração registrada. Rascunho indisponível. Atualize e consulte o SKU em estoque.';
+      if (error.afterSave === 'sku') return 'Declaração registrada. Produto indisponível. Atualize os dados do estoque.';
+      return 'Produto ou rascunho indisponível. Atualize os dados do Fiscal e consulte novamente.';
+    }
+    if (error instanceof ProductConflict) return 'A declaração do produto mudou ou o pedido já foi usado. Consulte os dados e revise o perfil atual antes de salvar.';
     if (error instanceof PreviewFailure) return 'Prévia da DPS indisponível. ' + super.refused(error) + ' Refaça a conferência.';
     if (error instanceof ReviewFailure) {
       const reason = error.code === 'NOT_FOUND' ? 'Rascunho indisponível. Consulte os dados novamente para ver os rascunhos em aberto.'
@@ -279,12 +294,66 @@ export class Fiscal extends CompanyPanel<State> {
     if (!original || (kind !== 'REVERSAL' && (kind !== 'RETURN' || original.kind !== 'SALE' && original.kind !== 'SERVICE'))) return;
     // The server may void this draft even if the acknowledgement is lost.
     if (this.state.view?.drafts.some(d => d.sale === id && d.id === this.state.review?.draft)) this.discardReview();
+    if (this.state.product?.draft?.sale === id) this.closeProduct();
     await this.write('entries/post', {kind, original_id:id}, operation);
   }
   async draft(sale: string, model: string, operation: string) {
     const source = this.state.view?.sales.find(s => s.id === sale);
     if (!source || !known(allowedModels(source.kind), model)) return;
     await this.write('drafts/create', {sale_id:sale, model}, operation);
+  }
+  closeProduct() {
+    this.state.productSelection = this.state.product = null;
+    this.message(this.retryable ? this.state.message : '');
+  }
+  private async lookupProduct(base: string, signal: AbortSignal, selection: ProductSelection, saved = false) {
+    try {
+      return await this.api.privatePost(base + 'fiscal/products/read', selection, signal);
+    } catch (error) {
+      if (error instanceof ApiError && error.kind === 'denied' && error.code === 'NOT_FOUND') {
+        throw new ProductMissing(saved ? ('draft_id' in selection ? 'draft' : 'sku') : null);
+      }
+      throw error;
+    }
+  }
+  async productRead(input: ProductSelection) {
+    const view = this.state.view;
+    if (!view || this.locked || !this.active || !this.whole(ACCESS)) return;
+    const selection = productSelection(input, view);
+    if (!selection) return;
+    this.state.productSelection = selection;
+    this.state.product = null;
+    await this.run(async (base, signal) => {
+      const raw = await this.lookupProduct(base, signal, selection);
+      if (signal.aborted || this.state.productSelection !== selection) return {message:''};
+      return {product:parseProduct(raw, selection, view), message:'Perfil fiscal consultado. A emissão continua bloqueada.'};
+    });
+  }
+  async productSave(input: ProductInput, operation: string) {
+    const {view, product, productSelection:selection} = this.state;
+    if (!this.writable || !view || !product || !selection || !isUuid(operation)) return;
+    let profile;
+    try { profile = productProfile(input); }
+    catch { this.message('Confira a descrição, os códigos, a origem e a confirmação dos dados do produto.'); return; }
+    const body = {schema_version:1, operation_id:operation, sku:product.sku, expected_revision:product.revision, profile};
+    await this.run(async (base, signal, received) => {
+      try {
+        const receipt = await this.api.privatePost(base + 'fiscal/products/save', body, signal);
+        check(Object.keys(receipt).length === 2 && receipt.operation_id === operation && typeof receipt.replayed === 'boolean');
+        received();
+        const message = 'Declaração registrada. A classificação fiscal continua pendente de conferência.';
+        if (signal.aborted || this.state.productSelection !== selection) return {message};
+        const raw = await this.lookupProduct(base, signal, selection, true);
+        if (signal.aborted || this.state.productSelection !== selection) return {message};
+        const current = parseProduct(raw, selection, view);
+        verifySavedProduct(current, product, profile);
+        return {product:current, message:current.revision === product.revision + 1 ? message
+          : 'Declaração registrada. Já existe uma revisão posterior. Confira o perfil atual.'};
+      } catch (error) {
+        if (error instanceof ApiError && error.kind === 'conflict') throw new ProductConflict(error.kind);
+        throw error;
+      }
+    }, true);
   }
   discardReview() {
     this.reviewGeneration++;

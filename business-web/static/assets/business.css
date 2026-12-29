@@ -471,7 +471,24 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 #fiscal-summary div { min-width:0; padding-block:.75rem; border-top:1px solid var(--portal-black); border-bottom:1px solid var(--portal-line); }
 #fiscal-summary dt { overflow-wrap:anywhere; color:var(--portal-muted); font-size:.9375rem; }
 #fiscal-summary dd { margin:.375rem 0 0; font:800 1.35rem/1.2 var(--font-display); letter-spacing:-.025em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-#fiscal-items li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.5rem 1rem; }
+#fiscal-items li { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:.5rem 1rem; }
+#fiscal-product { margin-block:1.5rem 0; padding:1.25rem 0; border-block:1px solid var(--portal-black); }
+#fiscal-product :is(h3,h4) { margin-block:.5rem; scroll-margin-top:6rem; }
+#fiscal-product-source { color:var(--portal-muted); overflow-wrap:anywhere; }
+#fiscal-product-status { font-weight:700; font-size:1.125rem; padding-inline-start:.75rem; border-inline-start:4px solid currentColor; }
+#fiscal-product-summary:empty { display:none; }
+#fiscal-product-form { border-block:1px solid var(--portal-line); margin-top:1.25rem; padding-block:1rem; }
+#fiscal-product-form .field-grid { gap:1rem; align-items:start; margin-block:1rem; }
+#fiscal-product-form .product-wide { grid-column:1 / -1; margin:0; }
+#fiscal-product-form .check-label { align-self:center; line-height:1.5; font-weight:500; }
+#fiscal-product-origin-help { align-self:center; margin:0; }
+#fiscal-product-fields { background:var(--subtle); padding:1rem; }
+#fiscal-product-fields dd { white-space:pre-wrap; }
+@media (max-width:600px) {
+  #fiscal-product button, #fiscal-items button { width:100%; margin-inline:0; }
+  #fiscal-product-form .field-grid .check-label { margin-top:0; }
+}
+@media print { #fiscal-product { display:none; } }
 #fiscal-panel :is(select,input) { min-width:0; max-width:100%; }
 #fiscal-review { margin-block:1.5rem 0; padding:1.25rem 0 .75rem; border-block:1px solid var(--portal-black); }
 #fiscal-review :is(h3,h4) { margin-block:.5rem; scroll-margin-top:6rem; }

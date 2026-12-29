@@ -91,6 +91,7 @@ export function mountFiscalReview(ui: ReturnType<typeof controls>, documents: HT
     if (draft.model !== 'NFSE') return;
     const start = button(row, '', 'Conferir NFS-e', () => {
       if (c.locked || !row.isConnected || !c.state.view?.drafts.includes(draft)) return;
+      if (c.state.productSelection) c.closeProduct();
       close(false);
       trigger = start;
       selected = draft.id;
@@ -128,5 +129,5 @@ export function mountFiscalReview(ui: ReturnType<typeof controls>, documents: HT
     title.focus();
   }
   reset();
-  return {offer, render};
+  return {offer, render, discard: () => close(false)};
 }

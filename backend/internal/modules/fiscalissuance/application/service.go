@@ -122,6 +122,7 @@ type Principal struct {
 	Member string
 }
 type Workspace interface {
+	ProductWorkspace
 	DraftReviewer
 	ClientWorkspace
 	Operations

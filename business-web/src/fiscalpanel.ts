@@ -4,6 +4,7 @@ import { count, dateTime, exactMoney, money, quantity } from './format.js';
 import { mountFiscalCash } from './fiscalcashpanel.js';
 import { mountFiscalClients } from './fiscalclientpanel.js';
 import { mountFiscalReview } from './fiscalreviewpanel.js';
+import { mountFiscalProduct } from './fiscalproductpanel.js';
 import { controls } from './privatepanel.js';
 import { known } from './reviewqueue.js';
 
@@ -101,6 +102,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   const noSale = make(documents, 'p', 'no-sale', 'Nenhuma venda disponível para um novo rascunho nesta consulta.');
   const drafts = make(documents, 'ul', 'drafts', '', 'record-list');
   const review = mountFiscalReview(ui, documents, c);
+  const product = mountFiscalProduct(ui, c, stock, documents, () => browser.crypto.randomUUID(), review.discard);
   const history = make(content, 'details', 'history');
   const historyTitle = make(history, 'summary');
   const entries = make(history, 'ol', 'entries', '', 'record-list');
@@ -232,6 +234,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       const li = make(products, 'li');
       make(li, 'strong', '', i.sku);
       make(li, 'span', '', balance(i));
+      product.offer(li,i);
     }
     if (!v.items.length) make(products, 'li', '', v.partial ? 'Nenhum produto nesta página.' : 'Registre uma compra para iniciar o estoque.');
     draftsTitle.textContent = 'Rascunhos de notas (' + v.drafts.length + ') · SEM VALOR FISCAL';
@@ -245,6 +248,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       make(li, 'strong', '', MODELS[d.model] + ' · SEM VALOR FISCAL');
       make(li, 'p', '', dateTime(d.at) + ' · Venda ' + d.sale);
       review.offer(li, d);
+      product.offer(li,d);
     }
     historyTitle.textContent = 'Histórico de lançamentos (' + v.entries.length + ')';
     const openIDs = new Set(v.open.map(e => e.id));
@@ -311,6 +315,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     renderCash(s);
     update(s, c.retryable);
     review.render(s);
+    product.render(s);
     model.disabled = c.locked || !sale.value;
     adjust();
   }

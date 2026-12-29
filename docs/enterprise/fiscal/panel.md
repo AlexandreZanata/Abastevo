@@ -7,6 +7,7 @@ The private [Fiscal panel](../../../business-web/src/fiscalpanel.ts) uses
 the [merchandise ledger](ledger.md). It opens in the Finance menu after
 a company has been selected. It offers management entries, draft requests
 and transient service reviews with an optional unsigned DPS preview.
+Stock and merchandise drafts share a versioned company product profile.
 A draft has no fiscal value, no number and no authorization. It cannot
 substitute for the documents in the
 [issuance workflow](../modules/fiscal-issuance.md).
@@ -113,6 +114,11 @@ substitute for the documents in the
   only for eligible synthetic companies and authorized members. Require
   the user to declare the profile. No signed API, production issuance,
   certificate uploads, file ingestion, remote validation or payments.
+- **B-BR-FIS-WEB-015** Apply the [product profile](products.md) only
+  to existing stock codes and open goods drafts. Display the current
+  declaration separately from sale facts and proposed edits. Keep NCM
+  membership tied to the listed source edition and saved code. Require
+  a fresh user confirmation and version for every new declaration.
 
 ## BUC-FIS-WEB-01 — Consult and post
 
@@ -267,6 +273,21 @@ substitute for the documents in the
    result on changes and clear private inputs on close or context loss.
    Require fresh selection after a stale source. Never offer transmission.
 
+## BUC-FIS-WEB-09 — Review goods in inventory or a draft
+
+1. Open **Perfil fiscal** from stock or **Conferir produto** on a 55/65
+   draft. Check the unit, the profile revision and any [NCM reference](ncm.md).
+   For a draft, also verify the exact original sale, quantity and gross
+   revenue, even after a partial payment. A depleted SKU is still available.
+2. Check the description, NCM, CEST if applicable, origin and GTIN or
+   explicit declaration of its absence. Preserve leading zeros and confirm
+   the company-wide scope. Reconfirm after editing any field.
+3. Refresh the same selection after a receipt. A competing revision must
+   clear the stale editor. If the sale disappears during a refresh after a
+   successful save, retain the acknowledgement and consult the stock code
+   separately. Never resend the acknowledged declaration. A later change
+   to the profile does not amend a historical sale or authorize issuance.
+
 ## Private transport
 
 The shared [company API](../../../business-web/src/api.ts) handles session
@@ -283,6 +304,8 @@ are used by this panel.
 | `legal-entities/list` | DECLARED filter, page limit and optional cursor |
 | `legal-entities/{id}/establishments/list` | Page limit and optional cursor |
 | `fiscal/drafts/preview` | Exact [preview fields](nfse-preview.md#contract), including source revisions |
+| `fiscal/products/read` | Exactly one stock code or goods draft ID |
+| `fiscal/products/save` | Version 1, operation ID, stock code, observed profile revision and five declared fields |
 | `fiscal/cash/read` | Origin month and optional opaque cursor |
 | `fiscal/cash/history` | Selected entry ID and optional opaque cursor |
 | `fiscal/cash/terms` | Selected entry ID |
@@ -316,6 +339,13 @@ wrong-version control using the [restricted package](nfse-integration.md).
 Use a post-cutover test clock for this check. Optionally add
 `--screenshots DIRECTORY` to capture the synthetic review at mobile and
 desktop widths.
+
+Run `node --test tests/fiscalproducts.test.mjs` and the same Chrome
+review test with `--nfe-zip "$NFE_XSD_ZIP"` for both merchandise models.
+Use the [pinned SVRS ZIP](nfe-validation.md). The test inserts the saved
+profile and single-unit sale into local synthetic fixtures. It does not
+construct a legal invoice. Check loss of a draft, stale edits, the
+reference edition and preservation of leading zeros.
 
 Run `node --test tests/fiscalcash.test.mjs` for cash rules and
 `python3 -B tests/fiscal_cash.py --chrome` for the local API flow with
