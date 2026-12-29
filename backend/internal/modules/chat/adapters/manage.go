@@ -165,8 +165,18 @@ func report(b domain.Budget) string {
 	w := csv.NewWriter(&out)
 	w.Comma = ';'
 	dec := func(n int64) string { return strconv.FormatInt(n, 10) }
-	_ = w.Write([]string{"source", "start", "end", "state", "fuel", "observations", "mean_milli_brl_numerator", "mean_milli_brl_denominator", "monthly_litres", "monthly_brl_cents"})
-	_ = w.Write([]string{"ANP_WEEKLY", b.Start, b.End, b.State, b.Fuel, dec(b.Count), dec(b.Numerator), dec(b.Denominator), strconv.Itoa(b.Litres), dec(b.Cents)})
+	header := []string{"source", "start", "end", "state", "fuel", "observations", "mean_milli_brl_numerator", "mean_milli_brl_denominator", "monthly_litres", "monthly_brl_cents"}
+	litres := strconv.Itoa(b.Litres)
+	if b.Fleet.MonthlyKM > 0 {
+		litres = b.Fleet.MonthlyLitres
+	}
+	data := []string{"ANP_WEEKLY", b.Start, b.End, b.State, b.Fuel, dec(b.Count), dec(b.Numerator), dec(b.Denominator), litres, dec(b.Cents)}
+	if f := b.Fleet; f.MonthlyKM > 0 {
+		header = append(header, "trip_km", "trips_per_month", "km_per_litre_tenths", "monthly_km", "litres_numerator", "litres_denominator")
+		data = append(data, dec(f.TripKM), dec(f.TripsPerMonth), dec(f.KMPerLitreTenths), dec(f.MonthlyKM), dec(f.LitresNumerator), dec(f.LitresDenominator))
+	}
+	_ = w.Write(header)
+	_ = w.Write(data)
 	w.Flush()
 	return out.String()
 }

@@ -227,3 +227,55 @@ func TestReceiptsCannotCrossGrantsOrAuthorizeDownloads(t *testing.T) {
 		}
 	}
 }
+
+func TestFleetAndSingleVolumeCompeteForOnePendingReview(t *testing.T) {
+	ctx := t.Context()
+	now := time.Unix(1000, 0)
+	ledger := New(func() time.Time { return now }, func(context.Context, Proof) bool { return true })
+	owner := Proof{Owner: "owner", Family: "web", Expires: 1600}
+	ledger.Open("page", owner)
+	request := domain.Request{Client: domain.Client{ID: "test", Redirect: "https://client.invalid/cb"}, Scope: domain.Read + " " + domain.Prepare, Challenge: digest(verifier)}
+	_, code, _ := ledger.Decide("page", owner, ledger.Preview("page", owner, request), true, true)
+	token, _ := ledger.Exchange(ctx, code, "test", request.Client.Redirect, verifier)
+	grant, ok := ledger.Access(ctx, token.Token)
+	if !ok {
+		t.Fatal("no grant")
+	}
+	q := domain.Quote{State: "SP", Fuel: "DIESEL_S10", Start: "2026-01-04", End: "2026-01-10", Count: 1, Numerator: 6000, Denominator: 1}
+	individual, err := q.Budget(40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fleet, err := q.FleetBudget(domain.FleetPlan{TripKM: 120, TripsPerMonth: 1, KMPerLitreTenths: 30})
+	if err != nil || individual.Cents != fleet.Cents {
+		t.Fatal("expected equal totals")
+	}
+	type decision struct {
+		receipt string
+		budget  domain.Budget
+	}
+	replies := make(chan decision, 2)
+	for id, b := range map[string]domain.Budget{"fleet": fleet, "personal": individual} {
+		go func() { replies <- decision{ledger.Prepare(ctx, grant, b, id), b} }()
+	}
+	first, second := <-replies, <-replies
+	if first.receipt == "" {
+		first, second = second, first
+	}
+	if first.receipt == "" || second.receipt != "" {
+		t.Fatal("expected one pending draft")
+	}
+	pending := ledger.List(ctx, owner)[0].Pending
+	if pending == nil || pending.Budget != first.budget {
+		t.Fatal("draft no longer matches its assumptions")
+	}
+	if _, ok := ledger.Resolve(ctx, owner, pending.ID, false); !ok || ledger.Status(grant, first.receipt) != "rejected" {
+		t.Fatal("rejection")
+	}
+	if ledger.Prepare(ctx, grant, first.budget, "new ID") != "" {
+		t.Fatal("replayed rejected draft")
+	}
+	if ledger.Prepare(ctx, grant, second.budget, "next") == "" {
+		t.Fatal("different assumptions with the same cost must remain distinct")
+	}
+}

@@ -171,6 +171,11 @@ def test(browser):
     assert len(rpc(limited, 'tools/list', {})['result']['tools']) == 1
     args = dict(state='SP', fuel='GASOLINE_REGULAR')
     budget = dict(name='prepare_fuel_budget', arguments={**args, 'litres': 80})
+    fleet = dict(name='prepare_fleet_budget', arguments={**args, 'trip_km': 120,
+                 'trips_per_month': 900, 'km_per_litre_tenths': 30})
+    denied = rpc(limited, 'tools/call', fleet)['result']
+    assert denied['isError'] and 'budget.prepare' in denied['_meta']['mcp/www_authenticate'][0]
+    assert 'structuredContent' not in denied
     refused = rpc(limited, 'tools/call', budget)['result']
     assert refused['isError'] and 'budget.prepare' in refused['_meta']['mcp/www_authenticate'][0]
     assert 'structuredContent' not in refused
@@ -179,8 +184,19 @@ def test(browser):
     token = authorize(page)
     init = rpc(token, 'initialize', dict(protocolVersion='2025-11-25', capabilities={}, clientInfo=dict(name='local', version='1')))
     assert init['result']['protocolVersion'] == '2025-11-25'
+    info = init['result']['serverInfo']
+    assert info['title'] == 'Abastevo' and info['websiteUrl'] == 'https://abastevo.com.br/'
+    assert info['icons'] == [
+        dict(src=f'https://abastevo.com.br/assets/brand/icon-{size}.png', mimeType='image/png', sizes=[f'{size}x{size}'])
+        for size in (512, 192)
+    ]
     call('/mcp', dict(method='notifications/initialized', jsonrpc='2.0'), token, expected=202)
-    assert len(rpc(token, 'tools/list', {})['result']['tools']) == 3
+    listing = rpc(token, 'tools/list', {})['result']['tools']
+    assert [t['name'] for t in listing] == ['anp_weekly_price', 'prepare_fuel_budget', 'fuel_budget_status',
+                                              'prepare_fleet_budget']
+    for key in ['driver', 'org_id', 'litres', 'confirm', 'route']:
+        assert 'error' in rpc(token, 'tools/call', {**fleet, 'arguments': {**fleet['arguments'], key: 'other'}})
+
     for key in ['owner', 'org_id', 'account_id', 'confirm', 'url']:
         assert 'error' in rpc(token, 'tools/call', dict(name='anp_weekly_price', arguments={**args, key: 'other'}))
     price = rpc(token, 'tools/call', dict(name='anp_weekly_price', arguments=args))['result']['structuredContent']
@@ -220,6 +236,8 @@ def test(browser):
                                ('#copy-example', page.locator('#example').inner_text())]:
         page.click(selector)
         assert page.evaluate('window.publicCopy') == expected
+    page.click('[data-copy-fleet]')
+    assert '900 viagens' in page.evaluate('window.publicCopy')
     page.evaluate('window.denyCopy = true')
     page.click('#copy-server')
     page.get_by_text('O navegador bloqueou a cópia.', exact=False).wait_for()
@@ -236,6 +254,8 @@ def test(browser):
     page.locator('#grants article').wait_for()
     assert page.locator('#retry').is_hidden()
     before = len(requests)
+    page.fill('#portal-query', 'frota')
+    assert 'Orçamentos' in page.locator('#portal-results').inner_text()
     page.fill('#portal-query', 'orçamento')
     assert 'Orçamentos' in page.locator('#portal-results').inner_text()
     assert 'Gasolina' not in page.locator('#portal-results').inner_text()
@@ -263,6 +283,22 @@ def test(browser):
     assert status(receipt)['structuredContent'] == {'status': 'confirmed'}
     assert rpc(token, 'tools/call', budget, 4)['result']['isError']
     page.locator('#queue article').wait_for(state='detached')
+    estimate = rpc(token, 'tools/call', fleet, 21)['result']['structuredContent']
+    assert estimate['fleet']['monthly_km'] == 108000 and estimate['fleet']['monthly_litres'] == '36000.000'
+    assert estimate['monthly_brl_cents'] == 22644000 and 'csv' not in estimate and 'id' not in estimate
+    assert status(estimate['receipt'])['structuredContent'] == {'status': 'pending_confirmation'}
+    page.locator('#budgets [data-refresh]').click()
+    review = page.locator('#queue article')
+    review.wait_for()
+    for part in ['frota', '900 viagens', '120 km', '108.000 km', '3,0 km/L', '36.000', '226.440,00', 'pedágios']:
+        assert part in review.inner_text(), part
+    shot(page, 'fleet-phone')
+    with page.expect_download() as fleet_file:
+        review.get_by_text('Confirmar e baixar CSV').click()
+    assert fleet_file.value.path().read_text().endswith(';36000.000;22644000;120;900;30;108000;36000;1\n')
+    assert status(estimate['receipt'])['structuredContent'] == {'status': 'confirmed'}
+    assert rpc(token, 'tools/call', fleet, 22)['result']['isError']
+    review.wait_for(state='detached')
     budget['arguments']['litres'] = 100
     assert 'error' not in rpc(token, 'tools/call', budget, 5)
     page.locator('#budgets [data-refresh]').click()
@@ -292,6 +328,8 @@ def test(browser):
 
 
 def sdk_test(browser):
+    # The protocol suite already used six logins for the first account.
+    # Use the other synthetic owner here and close each review session.
     context = browser.new_context(ignore_https_errors=True)
     def local_only(route):
         if route.request.url.startswith(ORIGIN + '/'):
@@ -315,14 +353,14 @@ def sdk_test(browser):
                 if 'authorize' in message:
                     assert message['authorize'].startswith(ORIGIN + '/authorize?')
                     page.goto(message['authorize'])
-                    sign_in(page)
+                    sign_in(page, OTHER)
                     assert not page.is_checked('#permit')
                     page.check('#permit')
                     page.click('#allow')
                     page.wait_for_url(DESTINATION + '?*')
                     result = page.url
                     page.goto(ORIGIN + '/conectar/#budgets')
-                    sign_in(page)
+                    sign_in(page, OTHER)
                 elif 'litres' in message:
                     litres = message['litres']
                     page.click('#budgets [data-refresh]')
@@ -336,10 +374,28 @@ def sdk_test(browser):
                         assert file.value.path().read_text().endswith(f';{litres};{litres * 629}\n')
                         result = 'confirmed'
                     page.locator('#queue article').wait_for(state='detached')
+                elif 'trips' in message:
+                    trips = message['trips']
+                    page.click('#budgets [data-refresh]')
+                    review = page.locator('#queue article')
+                    review.filter(has_text=f'{trips} viagens').wait_for()
+                    assert 'frota' in review.inner_text() and '120 km' in review.inner_text()
+                    if trips == 80:
+                        review.locator('button.secondary').click()
+                        result = 'rejected'
+                    else:
+                        with page.expect_download() as file:
+                            review.get_by_text('Confirmar e baixar CSV').click()
+                        assert file.value.path().read_text().endswith(
+                            f';{trips * 40}.000;{trips * 40 * 629};120;{trips};30;{trips * 120};{trips * 40};1\n')
+                        result = 'confirmed'
+                    review.wait_for(state='detached')
                 elif message.get('revoke'):
                     page.click('a[href="#connections"]')
                     page.locator('#grants button').click()
                     page.get_by_text('Acesso revogado.').wait_for()
+                    page.click('#exit')
+                    page.locator('#login').wait_for()
                     result = 'revoked'
                 else:
                     assert message == {'done': True} and proc.wait(timeout=10) == 0

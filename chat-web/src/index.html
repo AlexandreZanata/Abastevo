@@ -39,7 +39,7 @@
       <h2>Permissões por até 10 minutos</h2>
       <p>O chat pode consultar a média semanal da ANP por estado e combustível. Não recebe sua chave, seu perfil, dados de empresas nem arquivos.</p>
       <label id="optional" hidden><input id="permit" type="checkbox"> Permitir também que o chat prepare orçamentos para minha revisão.</label>
-      <p id="receipt-hint" hidden>Com essa permissão, o chat envia os litros por mês, recebe a estimativa e pode consultar se você confirmou ou recusou o pedido. Só você pode baixar o CSV no painel.</p>
+      <p id="receipt-hint" hidden>Com essa permissão, o chat envia os litros por mês ou a distância por viagem, o total de viagens da frota e o rendimento em km/L. O chat recebe a estimativa e pode consultar se você confirmou ou recusou o pedido. Só você pode baixar o CSV no painel.</p>
       <p>Você pode revogar o acesso em Conexões. Isso não apaga a conversa no provedor nem os arquivos que você baixou.</p>
       <p><a href="https://abastevo.com.br/privacidade/#conexao-chat" target="_blank" rel="noopener noreferrer">Privacidade da conexão (nova aba)</a></p>
       <div class="actions"><button id="allow">Autorizar</button><button class="secondary" id="deny">Recusar</button></div>
@@ -53,7 +53,7 @@
     </section>
     <section id="budgets" hidden>
       <h1 tabindex="-1">Orçamentos</h1>
-      <p>Confira a média da amostra semanal da ANP e o volume mensal antes de baixar o arquivo.</p>
+      <p>Confira a média semanal da ANP e o volume mensal. Para frotas, revise também a distância, as viagens e o rendimento antes de baixar o arquivo.</p>
       <button data-refresh>Atualizar</button>
       <div id="queue" class="records"></div>
     </section>
@@ -70,7 +70,10 @@
       <p>Escolha OAuth com PKCE e solicite <code>prices.read</code>. Para preparar um orçamento, inclua <code>budget.prepare</code>. O chat deve abrir a tela de autorização.</p>
       <h2>4. Faça um pedido no chat</h2>
       <div class="public-setting"><p id="example">Consulte a média da gasolina comum em SP na última pesquisa semanal da ANP, com o período e o tamanho da amostra.</p><button type="button" class="secondary" id="copy-example">Copiar exemplo</button></div>
-      <p>Se autorizou orçamentos, peça uma estimativa para 80 litros por mês. Volte a Orçamentos para decidir sobre o arquivo.</p>
+      <p>Se autorizou orçamentos, peça uma estimativa para 80 litros por mês ou use o exemplo de frota.</p>
+      <div class="public-setting"><p>Estime o gasto mensal com diesel S10 em SP para uma frota com 900 viagens de 120 km cada, já contando a volta, e rendimento de 3 km/L. Mostre a semana da ANP e o consumo estimado.</p><button type="button" class="secondary" data-copy-fleet>Copiar exemplo de frota</button></div>
+      <p>Para cada grupo de veículos com rendimento semelhante, informe de 1 a 10.000 km por viagem, de 1 a 1.000.000 de viagens por mês e de 0,5 a 100 km/L, com uma casa decimal.</p>
+      <p>Use o total de viagens de todos os veículos e evite nomes, placas ou endereços. Em <a href="#budgets">Orçamentos</a>, escolha se quer baixar o CSV.</p>
     </section>
   </main>
 </body>

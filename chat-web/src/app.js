@@ -155,7 +155,19 @@ async function copyPublic(text) {
 
 function budget(client, item, expires) {
   const box = row($('queue'), fuels[item.fuel] + ' · ' + item.state, 'Aguardando revisão', 'wait');
-  add(box, 'p', client + ' pediu uma estimativa para ' + item.litres + ' litros por mês.');
+  const fleet = item.fleet;
+  if (fleet) {
+    add(box, 'p', client + ' pediu uma estimativa mensal para a frota.');
+    const trips = fleet.trips_per_month.toLocaleString('pt-BR') + (fleet.trips_per_month === 1 ? ' viagem' : ' viagens');
+    add(box, 'p', trips + ' de ' + fleet.trip_km.toLocaleString('pt-BR') + ' km cada · ' +
+      fleet.monthly_km.toLocaleString('pt-BR') + ' km no mês.');
+    const economy = (fleet.km_per_litre_tenths / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1 });
+    const volume = Number(fleet.monthly_litres).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+    add(box, 'p', 'Com rendimento de ' + economy + ' km/L, o consumo estimado é de ' + volume + ' L por mês.');
+    add(box, 'p', 'Confira se a distância inclui a volta, quando houver. O valor cobre apenas o combustível e exclui pedágios e outras despesas. O cálculo usa o volume e a média sem arredondamento prévio.');
+  } else {
+    add(box, 'p', client + ' pediu uma estimativa para ' + item.litres + ' litros por mês.');
+  }
   add(box, 'strong', money.format(item.monthly_brl_cents / 100) + ' por mês');
   const price = item.mean_milli_brl_numerator / item.mean_milli_brl_denominator / 1000;
   add(box, 'p', 'Média de ' + price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 3 }) +
@@ -206,7 +218,7 @@ async function reload() {
     buttons.className = 'actions';
     if (grant.pending) {
       budget(grant.client, grant.pending, grant.expires);
-      const review = add(buttons, 'a', 'Revisar orçamento');
+      const review = add(buttons, 'a', grant.pending.fleet ? 'Revisar orçamento da frota' : 'Revisar orçamento');
       review.className = 'primary';
       review.href = '#budgets';
     }
@@ -247,6 +259,8 @@ $('signin').onsubmit = event => {
 };
 $('copy-server').onclick = () => copyPublic(location.origin + '/mcp');
 $('copy-example').onclick = () => copyPublic($('example').textContent);
+const copyFleet = document.querySelector('[data-copy-fleet]');
+copyFleet.onclick = () => copyPublic(copyFleet.previousElementSibling.textContent);
 for (const op of ['allow', 'deny']) $(op).onclick = () => run(async () => {
   const { redirect } = await signed(op, { id: preview.id, prepare: $('permit').checked });
   reset();

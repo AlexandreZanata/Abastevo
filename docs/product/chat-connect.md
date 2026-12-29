@@ -49,6 +49,45 @@
   client and its exact destination. Other people opening setup see only
   shared clients. Owners can inspect and revoke their own grants as usual.
 
+### Monthly fuel for a fleet
+
+- **B-BR-CHAT-13.** `prepare_fleet_budget` uses the existing `prices.read`
+  and `budget.prepare` grant. Ask only for one state, one supported liquid
+  fuel and three aggregate integers. `trip_km` is the entire distance of
+  one trip, including any return leg (1–10,000 km). `trips_per_month`
+  counts all such trips across the fleet (1–1,000,000). Express combined
+  fuel economy as `km_per_litre_tenths` (5–1,000, meaning 0.5–100 km/L).
+  The upper bounds keep monthly distance at or below 10 billion km and
+  total cents within the exact integer range of a JavaScript number.
+  Reject missing or additional fields. No driver, vehicle, route, account
+  or organization identifiers, no location queries or access to fleet records.
+  Multiply distance by trip count once. Divide by fuel
+  economy as an exact fraction. Use the unrounded weekly ANP sample mean
+  and round only the monthly amount to cents, half up. Keep the exact litre
+  fraction alongside a three-decimal display volume. This estimates fuel
+  alone at one statewide weekly price. It cannot quote tolls, freight or
+  a live price. A mixed fleet can submit a separate scenario per group.
+  Freeze the inputs, volume, survey and total together. Apply the same
+  one-pending limit, replay protection, expiry, receipt and signed review
+  as for a budget in litres. Only confirmation by the account holder
+  produces the CSV once. Individual budgets keep their existing format.
+- **BUC-CHAT-13.** A planner expects 900 trips of 120 km in total per trip
+  across a fleet averaging 3.0 km/L. They ask for the monthly diesel S10
+  estimate in SP. Abastevo shows 108,000 km, 36,000 litres, the survey
+  week and sample size, and the monthly fuel cost. The owner checks these
+  assumptions in **Orçamentos** before declining or downloading the CSV.
+
+### Connector identity
+
+- **B-BR-CHAT-14.** Legacy initialization and stateless discovery identify
+  Abastevo using the canonical website and the same official PNGs in
+  512 × 512 and 192 × 192. The website and asset URLs are fixed. Neither a
+  request header nor the OAuth client can change them. The service still
+  refuses an unexpected request host or origin. A client decides whether it
+  can display these assets.
+- **BUC-CHAT-14.** A person opening a compatible client sees the same
+  connector title, site and available icons under either protocol.
+
 ## What a user can do
 
 The public guide at `/ia/` (also `/en/ai/` and `/es/ia/`) works without
@@ -66,10 +105,14 @@ and portal run separately.
    clear for reads. Deny an unexpected request.
 3. Ask for the most recent weekly regular gasoline survey in SP, with dates
    and sample size. For a budget, request both scopes before consent, check
-   the extra box and ask for a monthly estimate for 80 litres.
+   the extra box and ask for a monthly estimate for 80 litres. For fleet
+   planning use **Copiar exemplo de frota** and replace its aggregate trip
+   figures with your own. Never share addresses, names or licence plates.
 4. Open **Orçamentos** in a separate tab, signing in again with the same
    account if necessary. Refresh the list. Review the client, survey,
-   volume and amount. Reject or confirm and download the CSV. A lost download
+   volume and amount. For a fleet, check the monthly trip count, distance
+   including any return leg, and combined fuel economy. Reject or confirm
+   and download the CSV. A lost download
    cannot be replayed. There is no upload, payment or change to a fuel price.
 5. Ask the chat to check that budget using its receipt. It may see your
    decision while the connection is valid. A different grant cannot look up
@@ -119,8 +162,12 @@ public client and an origin-restricted fetch. It has no model credentials.
 | [Anthropic SDK](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) 1.25.0 | Apache-2.0 | Runnable MCP tools, price, 80-litre estimate, status after rejection |
 | [Google Gen AI](https://googleapis.github.io/js-genai/) 3.12.0 | Apache-2.0 | MCP tool declarations and calls, price, 120-litre estimate, status after download |
 
-In the SDK pass, only the MCP client handles OAuth. The three adapters
-consume its grant locally. The separate loopback client also exercises
+In the SDK pass, only the MCP client handles OAuth. Each adapter uses
+its own grant, consent and revocation. Independent SDKs can reuse JSON-RPC
+request IDs, which must remain distinct inside one grant. Each adapter also
+exercises a second estimate for 40, 80 or 120 trips of 120 km at 3 km/L
+using the same signed decision and receipt path as the single-volume
+estimate. The separate loopback client also exercises
 two confidential registrations with ephemeral credentials on its private
 pipe. It checks PKCE, read-only consent, price lookup and authenticated
 revocation for each method. No provider managed the redirect, logged in a user or

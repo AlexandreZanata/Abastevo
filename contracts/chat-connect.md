@@ -96,6 +96,16 @@ Notifications return 202. Use distinct integer or string IDs.
   `resultType=complete`. Tool lists use `cacheScope=private` and `ttlMs=0`
   because grants can differ or be revoked.
 
+Both `initialize.result.serverInfo` and the discovery result's
+`_meta["io.modelcontextprotocol/serverInfo"]` include the name `abastevo`,
+title `Abastevo`, server version and `websiteUrl` of
+`https://abastevo.com.br/`. The `icons` array advertises the public
+`assets/brand/icon-512.png` and `assets/brand/icon-192.png` URLs under
+that canonical website with MIME type `image/png` and sizes `["512x512"]`
+and `["192x192"]`, respectively. These are presentation metadata. OAuth
+discovery, the resource and the client callback continue to use their own
+configured origins.
+
 After legacy initialization and listing tools, send each example separately.
 
 ```json
@@ -155,6 +165,41 @@ Do not invent a price or retry a disputed action automatically. Reconnect on
 401, check the configured origin on 403, respect Retry-After on 429 and
 retry later on 503. POST bodies are capped at 16 KiB.
 
+### Aggregate fleet estimate
+
+The fourth tool, `prepare_fleet_budget`, needs the same two scopes as
+`prepare_fuel_budget`. Choose one representative journey at a time. A
+monthly count already covers the entire fleet. Do not multiply it again
+by vehicle count. Include return kilometres in the trip distance when
+applicable. Send aggregate numbers only, without routes or identifiers.
+
+```json
+{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"prepare_fleet_budget","arguments":{"state":"SP","fuel":"DIESEL_S10","trip_km":120,"trips_per_month":900,"km_per_litre_tenths":30}}}
+```
+
+All five fields are required. The state and fuel use the same values as
+the price tool. Supply integer `trip_km` from 1 to 10,000,
+`trips_per_month` from 1 to 1,000,000, and `km_per_litre_tenths` from
+5 to 1,000 (30 means 3.0 km/L). No `litres` override. Unknown or invalid
+arguments fail before the survey lookup.
+
+The response retains the same quote, receipt, status, review URL and cents
+as the personal-budget format. In place of `litres`, it has
+`fuel_only: true`, `monthly_brl` (a two-decimal string based on the final
+cents) and a `fleet` object. Here is the latter for this example.
+
+```json
+{"trip_km":120,"trips_per_month":900,"km_per_litre_tenths":30,"monthly_km":108000,"monthly_litres":"36000.000","litres_numerator":36000,"litres_denominator":1}
+```
+
+The exact litre fraction is monthly kilometres times ten divided by
+`km_per_litre_tenths`, reduced to lowest terms. The three-decimal
+`monthly_litres` string is for display only. Apply the exact weekly mean
+and round the final cents half up. The estimate covers fuel alone in
+one state and excludes tolls or freight. Confirm or reject in the owner
+portal. Check status with `fuel_budget_status` as for any other receipt.
+Both forms share all pending and replay limits.
+
 ## Owner-only portal
 
 The portal entry is `GET /conectar/`. The server also serves `GET /` in the
@@ -181,3 +226,10 @@ Proof failure returns 401 and consumed or unavailable decisions return 409.
 | `revoke` | Connection `id` | Empty object |
 | `confirm`, `reject` | Pending `id` | Semicolon-separated `csv` on confirmation only, otherwise an empty object |
 | `logout` | None | Empty object |
+
+A pending fleet snapshot includes the same aggregate `fleet` object. On
+confirmation, the first ten CSV columns retain their order. Fleet rows
+use `monthly_litres` with three decimal places, then the exact total
+`monthly_brl_cents`, and append `trip_km`, `trips_per_month`,
+`km_per_litre_tenths`, `monthly_km`, `litres_numerator` and
+`litres_denominator`. The individual CSV and the status result are unchanged.

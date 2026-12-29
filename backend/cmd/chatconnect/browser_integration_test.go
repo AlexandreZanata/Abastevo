@@ -78,7 +78,7 @@ func TestBrowser(t *testing.T) {
 	for _, d := range digests {
 		private = append(private, d.SHA256)
 	}
-	for _, secret := range append(private, "GASOLINE_REGULAR", "127.0.0.1", "access_token", "code_challenge", "account", "family", "litres", "client.invalid") {
+	for _, secret := range append(private, "GASOLINE_REGULAR", "127.0.0.1", "access_token", "code_challenge", "account", "family", "litres", "trip_km", "trips_per_month", "monthly_km", "22644000", "client.invalid") {
 		if strings.Contains(events.String(), secret) {
 			t.Fatal("private audit")
 		}
