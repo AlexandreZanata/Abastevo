@@ -102,6 +102,9 @@ account at `https://abastevo.com.br/excluir-conta/`, specific data at
 their own topics, comments and public driver photo in the app. Nothing is
 declared ephemeral. Independent security review: **no**.
 
+The analytics purpose of Photos is the optional check of the photo reader. No
+evaluator runs yet: add the purpose in the Console before one is turned on.
+
 | Data type (Play category) | Collected | Shared | Optional | Purposes | Source |
 |---|---|---|---|---|---|
 | Location — approximate | Yes | Yes: OSM Nominatim gets the 0.02° grid position when the user asks to find their city (BR-021) | No: the chosen city's IBGE code goes with regional reads | App functionality | Feed, catalog and ranking reads; `NominatimReverseGeocodeClient.kt`. |
@@ -111,9 +114,9 @@ declared ephemeral. Independent security review: **no**.
 | Personal info — user IDs | Yes | No | Yes | App functionality, account management, fraud prevention | Username, account ID, public name, session tokens. |
 | Financial info — purchase history | Yes | No | Yes | App functionality, account management | Play purchase token verified and restored by the server, bound to the account. |
 | Financial info — other | Yes | No | Yes | App functionality | Fuel and expense ledger sync (default off, consent per dataset); company fuelings and expenses for organization members. |
-| Photos | Yes | No | Yes | App functionality, fraud prevention | Price-board photo (EXIF removed, 24-hour window); public driver photo (EXIF removed); company receipt originals, image kept and metadata removed on the device (EDR-450). The vehicle photo stays on the device. |
+| Photos | Yes | No | Yes | App functionality, fraud prevention, analytics | Price-board photo (EXIF removed, 24-hour window), which may also check the reading quality when the person authorizes it and selects the photo; public driver photo (EXIF removed); company receipt originals, image kept and metadata removed on the device (EDR-450). The vehicle photo stays on the device. |
 | Files and docs | Yes | No | Yes | App functionality | Signed PDF of a station claim. |
-| App activity — app interactions | Yes | No | Yes | App functionality, fraud prevention | Price contributions, votes, reports, blocks, training-consent choices. |
+| App activity — app interactions | Yes | No | Yes | App functionality, fraud prevention | Price contributions, votes, reports, blocks, the authorization to check the photo reader. |
 | App activity — other user-generated content | Yes | No | Yes | App functionality | Forum, charging observations, quality reports, station corrections, the optional contributor profile. |
 | App info and performance — diagnostics | Yes | No | Yes | Analytics | Google ML Kit through Play services, only when OCR runs ([ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure)); image content stays on the device. |
 | App info and performance — crash logs and diagnostics (first-party, gated) | Only if activated | No | Yes | Analytics | [Consent, retention and declaration before activation](../operations/android-crashes.md). |
