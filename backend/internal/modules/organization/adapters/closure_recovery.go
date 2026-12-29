@@ -18,6 +18,7 @@ var (
 	ErrClosureReplayMoot      = errors.New("the closure request of this job is no longer pending: acknowledge the job")
 	ErrClosureReplayNotDue    = errors.New("the closure date has not passed")
 	ErrClosureReplayOpenItems = errors.New("the company still has an open trip or station agreement")
+	ErrClosureReplayFiscal    = errors.New("the company still has a Fiscal subscription that may be charged")
 	errClosureSettled         = errors.New("organization closure: request already settled")
 )
 
@@ -27,12 +28,15 @@ func ClosureReplayAuditDefinitions() []audit.Definition {
 
 // RecheckClosureReplayTx says whether a dead closure job of this company may
 // run again, and returns the record of that decision without its operator.
-func RecheckClosureReplayTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, job jobs.Job) (audit.Event, error) {
+func RecheckClosureReplayTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, renewals FiscalRenewals, job jobs.Job) (audit.Event, error) {
 	payload, owner, ok := decodeClosureJob(job)
 	if !ok || owner != scope {
 		return audit.Event{}, ErrClosureReplayMoot
 	}
-	_, _, err := closureReadyTx(ctx, tx, scope, payload.OperationID, job.ID)
+	if renewals == nil {
+		return audit.Event{}, errors.New("organization closure: Fiscal evidence unavailable")
+	}
+	_, _, err := closureReadyTx(ctx, tx, scope, renewals, payload.OperationID, job.ID)
 	if errors.Is(err, errClosureSettled) || errors.Is(err, errOrganizationClosureJob) {
 		return audit.Event{}, ErrClosureReplayMoot
 	}

@@ -12783,3 +12783,4 @@ AV-012736	add	business-web	css	#fiscal-expense-title	business-web/static/assets/
 AV-012737	add	business-web	css	#fiscal-expense-totals	business-web/static/assets/business.css
 AV-012738	add	business-web	renderer	mountFiscal.expenseAmounts	business-web/src/fiscalpanel.ts
 AV-012615	retire	business-web	renderer	parseGoods.end	business-web/src/fiscalgoods.ts
+AV-012739	add	business-web	css	.fiscal-offers strong ~ span	business-web/static/assets/business.css

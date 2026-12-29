@@ -1493,6 +1493,7 @@ sql:
       - db/migrations/000614_fiscal_cash_movements.sql
       - db/migrations/000615_fiscal_stock_lookup.sql
       - db/migrations/000616_fiscal_expense_category.sql
+      - db/migrations/000620_fiscal_checkout_resolution.sql
       - db/migrations/000625_fiscal_journal_outcomes.sql
     gen:
       go:

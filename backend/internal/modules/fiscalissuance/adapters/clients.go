@@ -10,6 +10,7 @@ import (
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/client"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/settlement"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/jackc/pgx/v5"
@@ -18,10 +19,11 @@ import (
 
 func allowance(s app.Status) app.Usage {
 	limit := client.Limit(s.Plan)
-	if s.State != "ACTIVE" || !s.CanWrite || s.TermStart <= 0 || s.TermEnd <= s.TermStart || limit == 0 {
+	if s.State != settlement.Active && s.State != settlement.Grace || !s.CanWrite || s.TermStart <= 0 ||
+		s.TermEnd <= s.TermStart || s.AccessEnd < s.TermEnd || limit == 0 {
 		return app.Usage{}
 	}
-	return app.Usage{Enabled: true, Plan: s.Plan, TermStart: s.TermStart, TermEnd: s.TermEnd, Limit: limit}
+	return app.Usage{Enabled: true, Plan: s.Plan, TermStart: s.TermStart, TermEnd: s.TermEnd, AccessEnd: s.AccessEnd, Limit: limit}
 }
 func termUsage(ctx context.Context, q *db.Queries, org string, u app.Usage) (app.Usage, *client.Activity, error) {
 	if !u.Enabled {

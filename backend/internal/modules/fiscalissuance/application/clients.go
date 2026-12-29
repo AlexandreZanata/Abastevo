@@ -17,6 +17,20 @@ var (
 	ErrQuota        = errors.New("fiscal: term exhausted")
 )
 
+// QuotaRefusal discloses the allowance only to the verified client that
+// exhausted it (B-BR-FIS-115). Now is the database clock of the admission.
+type QuotaRefusal struct {
+	Usage Usage
+	Now   int64
+}
+
+func (QuotaRefusal) Error() string { return ErrQuota.Error() }
+func (QuotaRefusal) Unwrap() error { return ErrQuota }
+
+// RetryAfter waits for the next possible term. The renewal is confirmed by a
+// delayed provider event, so never suggest less than one minute.
+func (q QuotaRefusal) RetryAfter() int64 { return max(60, q.Usage.TermEnd-q.Now) }
+
 func ClientPolicy(action string) access.Policy {
 	p := access.Policy{Permission: "subs.plan.manage", Capability: "organizations", Fresh: true}
 	switch action {
@@ -53,6 +67,7 @@ type Usage struct {
 	Plan      string `json:"plan"`
 	TermStart int64  `json:"term_start"`
 	TermEnd   int64  `json:"term_end"`
+	AccessEnd int64  `json:"-"`
 	Limit     int64  `json:"limit"`
 	Used      int64  `json:"used"`
 }

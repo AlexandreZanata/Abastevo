@@ -66,7 +66,12 @@ type OpenOrganizationItems struct {
 
 var ErrOrganizationOpenWork = errors.New("organization: open operations")
 
-type OrganizationOpenWork struct{ Trips, Agreements int64 }
+// OrganizationOpenWork is what stops an archive or closure. FiscalRenews
+// means that the Fiscal subscription may still be charged (B-BR-FIS-114).
+type OrganizationOpenWork struct {
+	Trips, Agreements int64
+	FiscalRenews      bool
+}
 
 func (OrganizationOpenWork) Error() string { return ErrOrganizationOpenWork.Error() }
 func (OrganizationOpenWork) Unwrap() error { return ErrOrganizationOpenWork }

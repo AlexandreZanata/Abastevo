@@ -44,8 +44,15 @@ type FiscalOpenPayables interface {
 	OpenPayablesTx(context.Context, pgx.Tx, kernel.OrgScope) (int64, error)
 }
 
+// FiscalRenewals says whether the Fiscal subscription of a company may still
+// be charged. It must fail rather than guess.
+type FiscalRenewals interface {
+	RenewsTx(context.Context, pgx.Tx, kernel.OrgScope) (bool, error)
+}
+
 type LifecycleStore struct {
 	Fiscal       FiscalOpenPayables
+	Renewals     FiscalRenewals
 	Pool         *pgxpool.Pool
 	Roots        *Store
 	Memberships  members.TransactionRepository
@@ -218,8 +225,15 @@ func (s LifecycleStore) change(ctx context.Context, tx pgx.Tx, scope kernel.OrgS
 		if status.ClosesAt != nil {
 			return app.LifecycleStatus{}, d.ErrConflict
 		}
-		if status.Items.Trips > 0 || status.Items.Agreements > 0 {
-			return app.LifecycleStatus{}, app.OrganizationOpenWork{Trips: status.Items.Trips, Agreements: status.Items.Agreements}
+		if s.Renewals == nil {
+			return app.LifecycleStatus{}, app.ErrUnavailable
+		}
+		renews, err := s.Renewals.RenewsTx(ctx, tx, scope)
+		if err != nil {
+			return app.LifecycleStatus{}, err
+		}
+		if status.Items.Trips > 0 || status.Items.Agreements > 0 || renews {
+			return app.LifecycleStatus{}, app.OrganizationOpenWork{Trips: status.Items.Trips, Agreements: status.Items.Agreements, FiscalRenews: renews}
 		}
 		if command.Action == app.ScheduleClosure && current.State == d.Archived {
 			next, err = root.ReviseArchivedClosure(scope, command.ExpectedRevision)

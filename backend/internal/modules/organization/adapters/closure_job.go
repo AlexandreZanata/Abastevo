@@ -25,19 +25,22 @@ type organizationClosureJob struct {
 	OperationID string `json:"operation_id"`
 }
 
-type OrganizationClosureWorker struct{ Pool *pgxpool.Pool }
+type OrganizationClosureWorker struct {
+	Pool     *pgxpool.Pool
+	Renewals FiscalRenewals
+}
 
 func (OrganizationClosureWorker) Kind() string { return organizationClosureKind }
 func (OrganizationClosureWorker) Version() int { return 1 }
 
 func (w OrganizationClosureWorker) Handle(ctx context.Context, job jobs.Job) error {
 	payload, scope, ok := decodeClosureJob(job)
-	if w.Pool == nil || job.LeaseToken < 1 || !ok {
+	if w.Pool == nil || w.Renewals == nil || job.LeaseToken < 1 || !ok {
 		return errOrganizationClosureJob
 	}
 	roots := NewStore(w.Pool)
 	err := database.WithOrgTx(ctx, w.Pool, scope, func(tx pgx.Tx) error {
-		current, next, err := closureReadyTx(ctx, tx, scope, payload.OperationID, job.ID)
+		current, next, err := closureReadyTx(ctx, tx, scope, w.Renewals, payload.OperationID, job.ID)
 		if errors.Is(err, errClosureSettled) {
 			return nil
 		}
@@ -88,7 +91,7 @@ func decodeClosureJob(job jobs.Job) (organizationClosureJob, kernel.OrgScope, bo
 
 // closureReadyTx locks the company and says whether this job may close it now.
 // The handler and the operator replay ask the same question.
-func closureReadyTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, operation, jobID string) (current d.Snapshot, next d.Organization, err error) {
+func closureReadyTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, renewals FiscalRenewals, operation, jobID string) (current d.Snapshot, next d.Organization, err error) {
 	org := scope.OrgID().String()
 	queries := q.New(tx)
 	// Take account locks before the organization. Archived organizations
@@ -134,6 +137,15 @@ func closureReadyTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, opera
 	}
 	if items.Trips > 0 || items.Agreements > 0 {
 		return current, next, ErrClosureReplayOpenItems
+	}
+	// A cancellation withdrawn after the request would keep charging a
+	// company that nobody can open any more (B-BR-FIS-114).
+	renews, err := renewals.RenewsTx(ctx, tx, scope)
+	if err != nil {
+		return current, next, err
+	}
+	if renews {
+		return current, next, ErrClosureReplayFiscal
 	}
 	return current, next, nil
 }

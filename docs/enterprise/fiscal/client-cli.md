@@ -135,7 +135,8 @@ dates only. Actual cash events use `cash/record`.
 - On failure the client exits nonzero and writes a bounded local message
   or a [documented HTTP status and code](clients.md#machine-api) to
   stderr. Treat any partial output as unusable. Quota is shared across
-  clients. `QUOTA_EXCEEDED` requires a new eligible term or account review.
+  clients. `QUOTA_EXCEEDED` requires a new eligible term or account review. Its
+  `Retry-After` counts to the end of the paid term.
 - A timeout, malformed response or output error can follow a committed
   write. Check the current record. If retrying, run `call` again with the
   **same file bytes and operation ID**. The new request proof prevents

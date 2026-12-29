@@ -172,3 +172,19 @@ homologation and explicit release authority. The [ordered work and negative test
 define the review units before any backlog allocation. The critical risks are
 wrong supplier, duplicate liability, missed deadlines, inaccessible originals
 and unauthorized signing. A successful test for one route enables no other route.
+
+## 13. Subscription recovery, renewal and quota rules
+
+These rules govern the test-mode Fiscal subscription, never a tax document.
+[Sandbox billing](../fiscal/stripe-operations.md#abandoned-checkouts-renewal-grace-and-closure)
+has the operating detail. Values marked **pending owner approval** are beta
+settings chosen by the implementation, not a commercial decision.
+
+- **B-BR-FIS-110 / BUC-FIS-110 — Abandoned checkout with signed evidence.** An unbound reservation closes when a signed `checkout.session.expired` event matches its provider link, reference, plan and amount, and every session opened inside the reservation window has had time to expire. The company may then start again. The closed reservation keeps its record and its link. A signed completion that arrives later always takes precedence over the closure.
+- **B-BR-FIS-111 / BUC-FIS-111 — Operator resolution.** Without that event, an accountable operator may close the same kind of reservation once, after the same waiting time and after checking at the provider that its link is inactive with zero completed sessions. One append-only row and one audit event commit together. The command cannot close a reservation with any payment evidence, grant access or erase history.
+- **B-BR-FIS-112 / BUC-FIS-112 — Renewal grace.** After the end of a fully paid term, access continues as `GRACE` for `RenewalGraceSeconds` (six hours, **pending owner approval**) while renewal evidence is incomplete. Require an active subscription without a scheduled cancellation and no refund, dispute or failed charge for the paid term or its renewal. Calls consume the allowance of the paid term. Grace ends at the exact second and becomes `REVIEW`.
+- **B-BR-FIS-113 / BUC-FIS-113 — Full refund after termination.** When the subscription is terminal, a payment refunded in full closes the attempt as `ENDED`. It never becomes `ACTIVE`. A partial refund, an unresolved or lost dispute, or a full refund while the subscription is not terminal stays in `REVIEW`.
+- **B-BR-FIS-114 / BUC-FIS-114 — Closure while a term renews.** Refuse company archive and closure while a checkout is pending or a Fiscal term is `ACTIVE`, `GRACE` or `REVIEW` without a signed scheduled cancellation. Check again when the scheduled closure runs. Restore and closure cancellation stay available.
+- **B-BR-FIS-115 / BUC-FIS-115 — Quota refusal.** `QUOTA_EXCEEDED` states the limit, the use, the end of the paid term and the seconds until a new term can start. No other refusal discloses usage.
+- **B-BR-FIS-116 / BUC-FIS-116 — Webhook admission.** Bound the provider endpoint by network address and by concurrent deliveries before reading the body or checking its signature. A refusal asks for a retry and records nothing.
+- **B-BR-FIS-117 / BUC-FIS-117 — Offer text.** Every offer and confirmation states the enforced signed-call allowance. Document volume is described as planned until it is metered.

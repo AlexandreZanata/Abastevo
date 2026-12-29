@@ -16,6 +16,7 @@ from revendas import SITE, VERSION, cli
 
 EVENTS = (
     "checkout.session.completed",
+    "checkout.session.expired",
     "customer.subscription.created",
     "customer.subscription.updated",
     "customer.subscription.deleted",

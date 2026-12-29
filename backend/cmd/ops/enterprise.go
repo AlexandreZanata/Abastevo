@@ -209,6 +209,9 @@ func runEnterprise(args []string, getenv func(string) string, out io.Writer) err
 		}
 		return runEnterpriseBillingBind(args[1:], getenv, out)
 	}
+	if len(args) > 0 && args[0] == "fiscal-checkout" {
+		return runFiscalCheckout(args[1:], getenv, out)
+	}
 	if len(args) > 0 && args[0] == "adjustment" {
 		return runEnterpriseAdjustment(args[1:], getenv, out)
 	}

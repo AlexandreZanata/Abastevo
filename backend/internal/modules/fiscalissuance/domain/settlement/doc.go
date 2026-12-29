@@ -7,7 +7,8 @@
 // events, including competing bindings and payment links. Never pass a
 // truncated set. Only digests of identifiers enter this package. While an
 // unbound reference is fresh, only its original owner command may resume.
-// At expiry a missing webhook requires review. A late signed event created
+// At expiry a missing webhook requires review until B-BR-FIS-110 or 111
+// closes the reservation. A late signed event created
 // within the reservation window can still reconcile that reservation.
 //
 // BUC-FIS-BILL-02. Resolve the subscription as of server time, independent
@@ -18,8 +19,13 @@
 // earlier failure of the same invoice. A scheduled cancellation retains the
 // paid period. After that period, require review until a signed terminal
 // state or settled renewal arrives. Only confirmed termination reopens
-// checkout. Any unresolved or lost dispute or refund of a linked payment
-// requires review. An unlinked adjustment has no authority.
+// checkout. Any unresolved or lost dispute of a linked payment requires
+// review, and so does a refund, except a full one after termination
+// (B-BR-FIS-113). An unlinked adjustment has no authority.
+//
+// B-BR-FIS-112 / BUC-FIS-112. For a short time after a fully paid term ends,
+// Grace keeps that term while its renewal evidence is absent or incomplete.
+// Adverse or contradictory evidence refuses it.
 //
 // Only related observations created between issuance and now, inclusive,
 // can contribute. A paid time must fall within the invoice's half-open

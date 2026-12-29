@@ -64,6 +64,16 @@ func (h Handler) observe(event stripe.Event) (Observation, bool) {
 		// An expanded link may supply its own metadata. Contradictory
 		// evidence belongs in review under the signed session's scope.
 		f.Valid = !m.child("payment_link").foreign() && h.checkout(raw, &f)
+	case "checkout.session.expired":
+		if !scoped {
+			return Observation{}, false
+		}
+		f.Session = m.id("id", "cs_test_")
+		f.PaymentLink = m.id("payment_link", "plink_")
+		if v, ok := m["client_reference_id"].(string); ok && reference.MatchString(v) {
+			f.ClientReference = v
+		}
+		f.Valid = !m.child("payment_link").foreign() && h.expired(raw, m, &f)
 	case "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted":
 		if !scoped {
 			return Observation{}, false
@@ -130,6 +140,26 @@ func (h Handler) checkout(raw []byte, f *Observation) bool {
 		f.Session == "" || f.Customer == "" || f.Subscription == "" || f.Invoice == "" {
 		return false
 	}
+	return h.slot(&v, f)
+}
+
+// expired is proof that one unpaid session of an approved link can no longer
+// complete (B-BR-FIS-110). A session that can be recovered, or that names a
+// subscription, invoice or payment, proves nothing.
+func (h Handler) expired(raw []byte, m object, f *Observation) bool {
+	var v stripe.CheckoutSession
+	if json.Unmarshal(raw, &v) != nil || v.Object != "checkout.session" || v.Livemode || v.Mode != "subscription" || v.Status != "expired" ||
+		v.PaymentStatus != "unpaid" || v.Currency != "brl" || v.PaymentLink == nil || v.PaymentLink.Livemode ||
+		v.PaymentLink.Object != "" && v.PaymentLink.Object != "payment_link" || v.AfterExpiration != nil && v.AfterExpiration.Recovery != nil ||
+		m["subscription"] != nil || m["invoice"] != nil || m["payment_intent"] != nil ||
+		f.PaymentLink == "" || v.PaymentLink.ID != f.PaymentLink || f.ClientReference == "" || v.ClientReferenceID != f.ClientReference || f.Session == "" {
+		return false
+	}
+	return h.slot(&v, f)
+}
+
+// slot matches the approved plan by its exact link, amount and signed policy.
+func (h Handler) slot(v *stripe.CheckoutSession, f *Observation) bool {
 	for plan, o := range h.Offers {
 		if o.Amount != v.AmountTotal {
 			continue

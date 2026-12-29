@@ -85,9 +85,23 @@ func (c fiscalIntegration) check(t *testing.T, r *http.Request, want int, code s
 		t.Fatalf("machine response %d expected %d", w.Code, want)
 	}
 	if want != 200 {
-		if len(v) != 1 || v["code"] != code || w.Header().Get("X-Fiscal-Used") != "" ||
-			w.Header().Get("X-Fiscal-Limit") != "" || w.Header().Get("X-Fiscal-Term-End") != "" ||
-			(code == "RATE_LIMITED") != (w.Header().Get("Retry-After") == "60") {
+		// B-BR-FIS-115. Only an exhausted term discloses its meter.
+		meter, wait := "", ""
+		if code == "QUOTA_EXCEEDED" {
+			meter = "25000"
+			end, _ := strconv.ParseInt(w.Header().Get("X-Fiscal-Term-End"), 10, 64)
+			left, _ := strconv.ParseInt(w.Header().Get("Retry-After"), 10, 64)
+			if gap := end - time.Now().Unix(); left < 60 || left > max(60, gap+30) || left < gap {
+				t.Fatal("wrong wait for the next term", left, gap)
+			}
+			w.Header().Del("Retry-After")
+			w.Header().Del("X-Fiscal-Term-End")
+		} else if code == "RATE_LIMITED" {
+			wait = "60"
+		}
+		if len(v) != 1 || v["code"] != code || w.Header().Get("X-Fiscal-Used") != meter ||
+			w.Header().Get("X-Fiscal-Limit") != meter || w.Header().Get("X-Fiscal-Term-End") != "" ||
+			w.Header().Get("Retry-After") != wait {
 			t.Fatal("error contract", v["code"], code)
 		}
 	} else if w.Header().Get("X-Fiscal-Limit") != "25000" || w.Header().Get("X-Fiscal-Used") != strconv.Itoa(used) || w.Header().Get("X-Fiscal-Term-End") == "" || v["billing"] != nil {

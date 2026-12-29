@@ -51,6 +51,7 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 	}
 	var out app.MachineResult
 	var refused error
+	var quota app.QuotaRefusal
 	err := database.WithOrgTx(ctx, s.Pool, req.Scope, func(tx pgx.Tx) error {
 		q := db.New(tx)
 		org := req.Scope.OrgID().String()
@@ -95,7 +96,7 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 			return err
 		}
 		usage := allowance(state)
-		if !usage.Enabled || now < usage.TermStart || now >= usage.TermEnd {
+		if !usage.Enabled || now < usage.TermStart || now >= usage.AccessEnd {
 			return app.ErrForbidden
 		}
 		if err = q.ExpireFiscalAttempts(ctx, org); err != nil {
@@ -113,8 +114,11 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 		}
 		meter := db.RecordFiscalOutcomeParams{
 			OrgID: org, TermStart: usage.TermStart, TermEnd: usage.TermEnd, Plan: usage.Plan,
-			Allowance: usage.Limit, ObservedFrom: now,
+			// A term opened only by its grace still observes inside itself.
+			Allowance: usage.Limit, ObservedFrom: min(now, usage.TermEnd-1),
 		}
+		quota = app.QuotaRefusal{Usage: usage, Now: now}
+		quota.Usage.Used = usage.Limit
 		// A write still needs the audit lookup for receipt recovery. Reads
 		// can stop here without opening a savepoint or reading the ledger.
 		exhausted := reserved.Used == usage.Limit
@@ -156,6 +160,9 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 	})
 	if err != nil {
 		return app.MachineResult{}, err
+	}
+	if errors.Is(refused, app.ErrQuota) {
+		return app.MachineResult{}, quota
 	}
 	if refused != nil {
 		return app.MachineResult{}, refused

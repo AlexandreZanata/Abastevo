@@ -24,6 +24,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// prices are fixed in centavos. A closed sales mode must not change how
+// already signed evidence is read.
+var prices = map[string]int64{"STARTER": 29990, "BUSINESS": 59990, "SCALE": 159990}
+
 type Service struct {
 	pool   *pgxpool.Pool
 	sales  bool
@@ -44,7 +48,7 @@ func Register(pool *pgxpool.Pool, c config.FiscalConfig) (app.Billing, http.Hand
 		return nil, nil, app.ErrUnavailable
 	}
 	s := &Service{pool: pool, portal: c.Portal, sales: c.Sales, offers: map[string]hook.Offer{}, links: map[string][]hostedLink{}}
-	for code, price := range map[string]int64{"STARTER": 29990, "BUSINESS": 59990, "SCALE": 159990} {
+	for code, price := range prices {
 		o, ok := c.Offers[code]
 		if !ok {
 			return nil, nil, app.ErrUnavailable
@@ -179,35 +183,37 @@ func (s *Service) access(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) 
 	var pending *db.CheckoutAttemptsRow
 	for i := range rows {
 		r := &rows[i]
-		history, err := q.StripeHistory(ctx, db.StripeHistoryParams{LinkDigest: r.LinkDigest, Reference: r.ReferenceDigest})
+		a, err := settle(ctx, q, now, *r)
 		if err != nil {
 			return app.Status{}, nil, err
 		}
-		if len(history) > 1024 || !boundHistory(*r, history) {
-			return review, nil, nil
-		}
-		v, start, end := settlement.ResolveTerm(now, r.CreatedAt.Time.Unix(), r.ReferenceDigest, r.Plan, s.offers[r.Plan].Amount, facts(history))
-		switch v {
-		case "UNPAID":
+		switch a.state {
+		case settlement.Unpaid:
 			if pending != nil {
 				return review, nil, nil
 			}
 			pending = r
-		case "ENDED":
-			if out.State == "UNPAID" {
-				out = app.Status{State: v, Plan: r.Plan, Portal: s.portal, Sales: sales}
+		case settlement.Abandoned:
+			// The company may start again. The row still counts towards
+			// maxCheckouts and still holds its single-use link.
+		case settlement.Ended:
+			if out.State == settlement.Unpaid {
+				out = app.Status{State: a.state, Plan: r.Plan, Portal: s.portal, Sales: sales}
 			}
-		case "ACTIVE":
-			if out.State == "ACTIVE" {
+		case settlement.Active, settlement.Grace:
+			if out.CanWrite {
 				return review, nil, nil
 			}
-			out = app.Status{State: v, Plan: r.Plan, Portal: s.portal, CanWrite: true, TermStart: start, TermEnd: end}
+			out = app.Status{State: a.state, Plan: r.Plan, Portal: s.portal, CanWrite: true, TermStart: a.start, TermEnd: a.end, AccessEnd: a.end}
+			if a.state == settlement.Grace {
+				out.AccessEnd += settlement.RenewalGraceSeconds
+			}
 		default:
 			return review, nil, nil
 		}
 	}
 	if pending != nil {
-		if out.State == settlement.Active {
+		if out.CanWrite {
 			return review, nil, nil
 		}
 		out.Plan = pending.Plan

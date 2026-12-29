@@ -153,6 +153,10 @@ headers `X-Fiscal-Limit`, `X-Fiscal-Used` and `X-Fiscal-Term-End`
 401 UNAUTHORIZED, 403 FORBIDDEN, 404 NOT_FOUND, 409 CONFLICT,
 OPERATION_ID_REUSED or PERIOD_LOCKED, 422 VALIDATION_FAILED,
 429 RATE_LIMITED or QUOTA_EXCEEDED, or 503 UNAVAILABLE.
+`QUOTA_EXCEEDED` also carries the three usage headers and `Retry-After`,
+the seconds left in the paid term and at least 60 (B-BR-FIS-115). No other
+failure discloses usage. During the [renewal grace](stripe-operations.md#renewal-grace)
+calls continue on the ended term, and `X-Fiscal-Term-End` is in the past.
 Use a fresh signature after a failed request. Never retry a write with
 a different operation ID or a different body after uncertain delivery.
 

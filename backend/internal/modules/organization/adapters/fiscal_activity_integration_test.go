@@ -203,7 +203,7 @@ func (x splitFixture) testFiscalActivityUpgrade(t *testing.T) {
 			continue
 		}
 		if r.Code != 429 || strings.TrimSpace(r.Body.String()) != `{"code":"QUOTA_EXCEEDED"}` ||
-			r.Header().Get("X-Fiscal-Used") != "" || r.Header().Get("Retry-After") != "" {
+			r.Header().Get("X-Fiscal-Used") != "25000" || r.Header().Get("Retry-After") == "" {
 			t.Fatal("unexpected last-unit response", r.Code)
 		}
 	}

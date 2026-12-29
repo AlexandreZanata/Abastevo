@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	fiscalbilling "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/billing"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	orgpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters"
@@ -104,7 +105,7 @@ func ReplayDeadJob(ctx context.Context, o Options, in JobReplay) (JobReplayResul
 			people := &notifypg.Store{Pool: o.Pool, Authority: accesspg.NewStore(o.Pool)}
 			event, err = watch.RecheckReplayTx(ctx, tx, in.Scope, job, people)
 		} else {
-			event, err = orgpg.RecheckClosureReplayTx(ctx, tx, in.Scope, job)
+			event, err = orgpg.RecheckClosureReplayTx(ctx, tx, in.Scope, fiscalbilling.Renewals{}, job)
 		}
 		if err != nil {
 			return err

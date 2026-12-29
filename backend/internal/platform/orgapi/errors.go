@@ -101,13 +101,16 @@ var statuses = map[Code]int{
 	StockInsufficient: 409, StockProductMismatch: 422,
 }
 
-type organizationOpenOperations struct{ trips, agreements int64 }
+type organizationOpenOperations struct {
+	trips, agreements int64
+	fiscalRenews      bool
+}
 
 func (organizationOpenOperations) Error() string { return string(OrgHasOpenOperations) }
 func (organizationOpenOperations) Unwrap() error { return OrgHasOpenOperations }
 
-func OrganizationOpenOperations(trips, agreements int64) error {
-	return organizationOpenOperations{trips: trips, agreements: agreements}
+func OrganizationOpenOperations(trips, agreements int64, fiscalRenews bool) error {
+	return organizationOpenOperations{trips: trips, agreements: agreements, fiscalRenews: fiscalRenews}
 }
 
 type permissionFailure struct{ key string }
@@ -402,6 +405,9 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		}
 		if openOrg.agreements > 0 {
 			details = append(details, httpapi.Detail{Field: "agreements", Code: "IN_USE", Count: strconv.FormatInt(openOrg.agreements, 10)})
+		}
+		if openOrg.fiscalRenews {
+			details = append(details, httpapi.Detail{Field: "fiscal_subscription", Code: "IN_USE"})
 		}
 	}
 	var open assetOpenOperationsFailure
