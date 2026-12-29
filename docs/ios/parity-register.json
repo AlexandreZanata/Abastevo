@@ -373,9 +373,9 @@
       ],
       "acceptance": "Câmera real, recusa, OCR, sanitização e falha de envio.",
       "reviewed": {
-        "change": "f8a80af5d72e",
+        "change": "0a7d8b4f6bc9",
         "as": "pending",
-        "why": "Add the optional per-photo checkbox to eligible camera reviews only. Reset it on retake and restore pending submissions without changing the saved choice."
+        "why": "The no-station-nearby notice is a tinted card with a title and a line of help Add the optional per-photo checkbox to eligible camera reviews only. Reset it on retake and restore pending submissions without changing the saved choice."
       }
     },
     "my-contributions": {
@@ -839,7 +839,7 @@
       ],
       "acceptance": "Reautenticar, trocar e-mail, exportar e apagar a conta.",
       "reviewed": {
-        "change": "333bb1e78c70",
+        "change": "cec472c7237a",
         "as": "pending",
         "why": "Add the AI guide and browser connection portal in Manage account. Explain optional access, how to find the key and what to do without a saved copy. Never send account data to the browser."
       }
@@ -1079,7 +1079,7 @@
       ],
       "acceptance": "Política da empresa, histórico privado e interrupções. Validar permissões e coleta no aparelho.",
       "reviewed": {
-        "change": "6ba651c1567a",
+        "change": "c8d349fc0579",
         "as": "pending",
         "why": "Open a trip or checklist from an assigned vehicle in the selected company."
       }
@@ -1140,7 +1140,7 @@
       ],
       "acceptance": "Missão, rota, pausa, ocorrência, retorno e encerramento.",
       "reviewed": {
-        "change": "75955549253e",
+        "change": "15135c99fede",
         "as": "pending",
         "why": "Add the driver agenda, overlapping mission links, filtered trip history, action queue and selected trip summary with evidence shortcuts and data quality notices."
       }
@@ -1153,7 +1153,7 @@
         "AnpFuelShell/EnterpriseTrackingView"
       ],
       "reviewed": {
-        "change": "29cb6ba32423",
+        "change": "22005643bb6e",
         "as": "pending",
         "why": "Show recording age and accuracy, discard reasons, unbatched capacity and overflow, delivery receipts and an action to send eligible company items. Bind the active indicator to the selected trip and company."
       }
@@ -1174,7 +1174,7 @@
       ],
       "acceptance": "Saída, retorno e foto obrigatória com recibo.",
       "reviewed": {
-        "change": "f04c8d22084b",
+        "change": "e1a1bf55be3d",
         "as": "pending",
         "why": "Show answered and outstanding checklist counts, nonconformities and direct navigation to required or failed items."
       }
@@ -1518,7 +1518,7 @@
         "PortableOutboxAndSync"
       ],
       "reviewed": {
-        "change": "e32b63e41a61",
+        "change": "fd322cabcd49",
         "as": "pending",
         "why": "Keep the signed OCR evaluation revision with a new photo through durable retries. Never infer authorization for queued or historical uploads."
       }
@@ -1541,9 +1541,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "a0e9ef62028b",
+        "change": "2e8000b60d8b",
         "as": "pending",
-        "why": "Port and verify column matching, non-offer rejection, payment warnings and corroborated reading of raised decimals with iPhone camera pixels."
+        "why": "Verify on-demand text recognition and lifetime of image buffers in live camera and photo flows, including failed first use and concurrent client creation. Port and verify column matching, non-offer rejection, payment warnings and corroborated reading of raised decimals with iPhone camera pixels."
       }
     },
     "rules-community": {
@@ -1698,7 +1698,7 @@
         "PublishedDocuments"
       ],
       "reviewed": {
-        "change": "8387ecc0f1b5",
+        "change": "ffb0cc7d1049",
         "as": "pending",
         "why": "Validate the explicit OCR_EVALUATION purpose and current account binding. Enforce local opt-out immediately, synchronize withdrawal and reject stale revisions."
       }
@@ -2164,9 +2164,9 @@
         "EnterpriseTrackingSession"
       ],
       "reviewed": {
-        "change": "a069cfc69b7d",
+        "change": "f6b0ccd4a6ad",
         "as": "pending",
-        "why": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Request and send eligible precise moving fixes every three seconds, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance."
+        "why": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Request and send eligible precise moving fixes every three seconds, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance. Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Send the first precise fix promptly and group moving fixes at 30-second intervals, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance."
       }
     },
     "rules-company-fuelings": {
@@ -2259,7 +2259,7 @@
         "EnterpriseTransport"
       ],
       "reviewed": {
-        "change": "4c56e3a8b796",
+        "change": "c8a710cefd16",
         "as": "pending",
         "why": "Use an optional, in-memory, one-use SIGN continuation on GPS-only deliveries with device, organization, contributor and enrollment guards. Respect existing retry deadlines."
       }
@@ -2700,6 +2700,13 @@
     },
     {
       "unit": "contribution",
+      "state": "pending",
+      "what": "The no-station-nearby notice is a tinted card with a title and a line of help Add the optional per-photo checkbox to eligible camera reviews only. Reset it on retake and restore pending submissions without changing the saved choice.",
+      "risk": "high",
+      "since": "e89346412"
+    },
+    {
+      "unit": "contribution",
       "state": "different",
       "what": "Saving the reviewed local prices has no intermediate waiting message.",
       "why": "The local iPhone submission runs synchronously. Failures and retries have separate messages.",
@@ -3095,7 +3102,7 @@
       "state": "pending",
       "what": "Add the AI guide and browser connection portal in Manage account. Explain optional access, how to find the key and what to do without a saved copy. Never send account data to the browser.",
       "risk": "medium",
-      "since": "65ca197f3",
+      "since": "e89346412",
       "texts": [
         "account_assistants_access",
         "account_assistants_guide",
@@ -3438,7 +3445,7 @@
       "state": "pending",
       "what": "Open a trip or checklist from an assigned vehicle in the selected company.",
       "risk": "medium",
-      "since": "3437e591d"
+      "since": "e89346412"
     },
     {
       "unit": "company",
@@ -3503,7 +3510,7 @@
       "state": "pending",
       "what": "Add the driver agenda, overlapping mission links, filtered trip history, action queue and selected trip summary with evidence shortcuts and data quality notices.",
       "risk": "medium",
-      "since": "a82d87ac4",
+      "since": "e89346412",
       "texts": [
         "enterprise_journey_absent",
         "enterprise_journey_after",
@@ -3574,8 +3581,8 @@
       "unit": "company-tracking",
       "state": "pending",
       "what": "Show recording age and accuracy, discard reasons, unbatched capacity and overflow, delivery receipts and an action to send eligible company items. Bind the active indicator to the selected trip and company.",
-      "risk": "high",
-      "since": "b6affd4ae"
+      "risk": "medium",
+      "since": "e89346412"
     },
     {
       "unit": "company-checklists",
@@ -3589,7 +3596,7 @@
       "state": "pending",
       "what": "Show answered and outstanding checklist counts, nonconformities and direct navigation to required or failed items.",
       "risk": "medium",
-      "since": "a82d87ac4",
+      "since": "e89346412",
       "texts": [
         "enterprise_journey_first_missing",
         "enterprise_journey_hide",
@@ -3713,7 +3720,7 @@
       "state": "pending",
       "what": "Keep the signed OCR evaluation revision with a new photo through durable retries. Never infer authorization for queued or historical uploads.",
       "risk": "high",
-      "since": "01747d490"
+      "since": "e89346412"
     },
     {
       "unit": "rules-price-board",
@@ -3751,6 +3758,13 @@
       "since": "cac9d5b6e"
     },
     {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "Verify on-demand text recognition and lifetime of image buffers in live camera and photo flows, including failed first use and concurrent client creation. Port and verify column matching, non-offer rejection, payment warnings and corroborated reading of raised decimals with iPhone camera pixels.",
+      "risk": "medium",
+      "since": "e89346412"
+    },
+    {
       "unit": "rules-community",
       "state": "pending",
       "what": "Match durable, encrypted station feedback retries, idempotent delivery and removal on account or session changes.",
@@ -3783,7 +3797,7 @@
       "state": "pending",
       "what": "Validate the explicit OCR_EVALUATION purpose and current account binding. Enforce local opt-out immediately, synchronize withdrawal and reject stale revisions.",
       "risk": "high",
-      "since": "01747d490"
+      "since": "e89346412"
     },
     {
       "unit": "rules-driver",
@@ -3877,6 +3891,13 @@
       "since": "8d59836c1"
     },
     {
+      "unit": "rules-company-tracking",
+      "state": "pending",
+      "what": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Request and send eligible precise moving fixes every three seconds, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance. Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Send the first precise fix promptly and group moving fixes at 30-second intervals, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance.",
+      "risk": "medium",
+      "since": "e89346412"
+    },
+    {
       "unit": "rules-company-records",
       "state": "pending",
       "what": "Project valid responses, first missing answer and failed checklist item positions in template order.",
@@ -3887,8 +3908,8 @@
       "unit": "rules-company-sync",
       "state": "pending",
       "what": "Use an optional, in-memory, one-use SIGN continuation on GPS-only deliveries with device, organization, contributor and enrollment guards. Respect existing retry deadlines.",
-      "risk": "high",
-      "since": "b6affd4ae"
+      "risk": "medium",
+      "since": "e89346412"
     }
   ],
   "look": {
