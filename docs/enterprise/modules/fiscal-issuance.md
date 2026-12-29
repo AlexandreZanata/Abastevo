@@ -78,7 +78,9 @@ same private journal. See the [NFC-e 65 journal](../fiscal/nfce-journal.md).
 B-BR-FIS-215 to 222 and BUC-FIS-215 to 217 keep a second private journal for the
 events of those documents: cancellation, correction letter and substitution.
 Its dispatcher refuses while the official event schemas are absent. See the
-[event journal](../fiscal/event-journal.md).
+[event journal](../fiscal/event-journal.md). B-BR-FIS-223 and BUC-FIS-223 render
+an unsigned [NFS-e cancellation](../fiscal/nfse-cancellation.md#request-builder)
+for review.
 
 The rehearsal rules with dates or limits live beside their feature. Read
 [B-BR-FIS-100 and 101](../fiscal/goods-preview.md) for the goods scenario
