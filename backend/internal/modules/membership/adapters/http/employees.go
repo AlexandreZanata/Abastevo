@@ -81,7 +81,23 @@ func (v changeRequest) CommandFields() orgapi.Command {
 
 type completeRequest struct{ changeRequest }
 type readRequest struct{ companyRequest }
+type employeeReadRequest struct {
+	companyRequest
+	IncludeMembership bool `json:"include_membership,omitempty"`
+}
+
+func (v *employeeReadRequest) UnmarshalJSON(raw []byte) error {
+	type plain employeeReadRequest
+	return decode(raw, (*plain)(v))
+}
+
 type listRequest struct {
+	Search      string                `json:"search,omitempty"`
+	JobTitle    string                `json:"job_title,omitempty"`
+	HomeUnitID  string                `json:"home_unit_id,omitempty"`
+	AccessState d.EmployeeAccessState `json:"access_state,omitempty"`
+	WithoutJob  bool                  `json:"without_job,omitempty"`
+	IncludeJobs bool                  `json:"include_jobs,omitempty"`
 	companyRequest
 	orgapi.Page
 	State d.EmployeeState `json:"state,omitempty"`
@@ -320,7 +336,7 @@ func RegisterEmployees(router chi.Router, service app.EmployeeService, cookies c
 			return e
 		}
 	}
-	if e := guarded.Register(owned, EmployeeReadPath, gateway, employeeRule(app.EmployeeRead, false, 200), authorization, app.EmployeePolicy(app.EmployeeRead), resource, func(ctx context.Context, p orgapi.Principal, decision access.Decision, _ readRequest) (any, error) {
+	if e := guarded.Register(owned, EmployeeReadPath, gateway, employeeRule(app.EmployeeRead, false, 200), authorization, app.EmployeePolicy(app.EmployeeRead), resource, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input employeeReadRequest) (any, error) {
 		a, e := actor(ctx)
 		if e != nil {
 			return nil, e
@@ -328,6 +344,17 @@ func RegisterEmployees(router chi.Router, service app.EmployeeService, cookies c
 		id, e := pathID(ctx)
 		if e != nil {
 			return nil, orgapi.NotFound
+		}
+		if input.IncludeMembership {
+			v, err := service.ReadAccess(ctx, p.Scope, a, decision, id)
+			if err != nil {
+				return nil, mapped(err)
+			}
+			out, err := employeeView(p.Scope, v.Record)
+			if err == nil && v.MembershipID != "" {
+				out["membership_id"] = v.MembershipID
+			}
+			return out, err
 		}
 		r, e := service.Read(ctx, p.Scope, a, decision, id)
 		if e != nil {
@@ -346,11 +373,15 @@ func RegisterEmployees(router chi.Router, service app.EmployeeService, cookies c
 		if e != nil {
 			return nil, orgapi.Malformed
 		}
-		f := app.EmployeeFilter{Limit: page.Limit, State: input.State}
+		f := app.EmployeeFilter{Limit: page.Limit, State: input.State, Search: input.Search, JobTitle: input.JobTitle, HomeUnitID: input.HomeUnitID, AccessState: input.AccessState, WithoutJob: input.WithoutJob, IncludeJobs: input.IncludeJobs}
 		if f.Validate() != nil {
 			return nil, orgapi.Malformed
 		}
 		filters := fmt.Sprintf("employees.v1:%s:%d", input.State, page.Limit)
+		if f.Search != "" || f.JobTitle != "" || f.HomeUnitID != "" || f.AccessState != "" || f.WithoutJob || f.IncludeJobs {
+			raw, _ := json.Marshal([]any{2, input.State, page.Limit, f.Search, f.JobTitle, f.HomeUnitID, f.AccessState, f.WithoutJob, f.IncludeJobs})
+			filters = fmt.Sprintf("employees.v2:%x", sha256.Sum256(raw))
+		}
 		f.AfterID, e = gateway.OpenCursor(p, EmployeeListPath, filters, page.Cursor)
 		if e != nil {
 			return nil, orgapi.Malformed
@@ -410,5 +441,14 @@ func employeePage(p orgapi.Principal, gateway orgapi.Gateway, path, filters stri
 			return nil, orgapi.Unavailable
 		}
 	}
-	return map[string]any{"items": items, "next_cursor": next}, nil
+	out := map[string]any{"items": items, "next_cursor": next}
+	if page.Jobs != nil {
+		jobs := make([]map[string]any, 0, len(page.Jobs))
+		for _, job := range page.Jobs {
+			jobs = append(jobs, map[string]any{"title": job.Title, "employees": job.Employees})
+		}
+		out["jobs"] = jobs
+		out["jobs_partial"] = page.JobsPartial
+	}
+	return out, nil
 }

@@ -136,3 +136,17 @@ test('an order names a supplier in use, keeps an archived one and works without 
  const reviewer=fixture(()=>order(quoted),finance);await reviewer.c.list('review');assert.equal(reviewer.names.length,0);
  const ended=fixture(answer,auth,()=>{throw new ApiError('unauthenticated');});await ended.c.vehicles();assert.equal(ended.lost.length,1);
 });
+
+test('fleet maintenance refreshes the exact vehicle and rejects a stale company, inactive or substituted vehicle', async () => {
+  for (const received of [vehicle, {...vehicle,state:'INACTIVE'}, {...vehicle,id:uuid(81)}]) {
+    const {c,calls} = fixture(path => path.endsWith('/read') ? received : {...mode,plans:[]});
+    await c.fromFleet({...auth}, asset, 'oil');
+    assert.equal(calls.length,0);
+    await c.fromFleet(auth,asset,'oil');
+    assert.equal(calls[0][0],'/v1/orgs/'+org+'/fleet/assets/'+asset+'/read');
+    assert.equal(c.state.focus?.asset === asset,received === vehicle);
+    assert.ok(calls.every(([,body])=>!body.operation_id));
+  }
+  const {c,calls} = fixture(()=>vehicle,finance); await c.fromFleet(finance,asset,'oil');
+  assert.equal(calls.length,0);
+});

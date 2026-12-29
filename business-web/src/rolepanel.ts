@@ -1,4 +1,5 @@
 import { type CompanyTransport } from './api.js';
+import { mountGuide } from './rolehelp.js';
 import { ROLES } from './company.js';
 import { dateTime } from './format.js';
 import { DEVICE_STATES, REVOCATIONS, Roles, SCOPES, STATES, type Assignment, type Device, type RoleIntent } from './roles.js';
@@ -10,7 +11,7 @@ const actions = {
   end: ['Encerrar papel', 'As permissões desta atribuição deixarão de valer. Os demais papéis serão mantidos.'],
   suspend: ['Suspender acesso', 'A pessoa perderá o acesso à empresa até que o vínculo seja reativado.'],
   reactivate: ['Reativar acesso', 'A pessoa voltará a acessar a empresa com os papéis que ainda estiverem vigentes.'],
-  offboard: ['Encerrar vínculo', 'O acesso à empresa será encerrado definitivamente. O cadastro da pessoa será mantido.'],
+  offboard: ['Encerrar vínculo', 'O acesso à empresa será encerrado definitivamente. O cadastro só será desligado se você marcar essa opção.'],
   revoke: ['Desligar aparelho', 'A conta pessoal e as outras empresas não mudam. Para voltar a trabalhar, a pessoa conecta um aparelho pelo aplicativo.'],
 };
 const CAUSE_EFFECT = {
@@ -36,8 +37,15 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
   function option(id: string, text: string) {
     const n = node('option', text); n.value = id; return n;
   }
+  const guide = mountGuide(doc, el('lookup'), 'roles');
   const controller = new Roles(api, draw, sessionLost);
   const editor = el<HTMLFormElement>('editor');
+  const filter = node('select', '');
+  filter.id = 'roles-filter';
+  filter.append(option('', 'Todos os papéis'), ...Object.entries(ROLES).map(([key, label]) => option(key, label.split(' — ')[0])));
+  const field = node('label', 'Filtrar por papel');
+  field.append(filter);
+  el('load').before(field);
   let action: Action | null = null, chosen: Assignment | undefined, phone: Device | undefined, member = '';
   let shown: typeof controller.state.handover = null;
   let lastTargets = controller.state.targets;
@@ -126,6 +134,7 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
   }
   function draw() {
     const s = controller.state, detail = s.member;
+    guide(s.authority?.roleGuide);
     const changed = member !== s.memberId;
     member = s.memberId;
     el('panel').hidden = s.phase === 'closed';
@@ -133,7 +142,8 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
     el('status').textContent = s.phase === 'loading' ? 'Aguardando o servidor…' : s.message;
     el('status').setAttribute('role', s.phase === 'failed' || s.phase === 'denied' ? 'alert' : 'status');
     el('lookup').hidden = !s.authority;
-    el('load').hidden = el('history').hidden = !controller.roles;
+    field.hidden = el('load').hidden = el('history').hidden = !controller.roles;
+    if (!s.authority || member) filter.value = '';
     el('detail').hidden = !member;
     el('info').textContent = member ? ['Vínculo ' + member, detail ? STATES[detail.state] : '',
       detail?.managed ? 'Acesso gerenciado' : '', detail?.origin === 'EMPLOYEE_INACTIVE' ? 'Cadastro inativo' : '',
@@ -164,8 +174,8 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
     el('retry').hidden = !controller.retryable;
     el<HTMLButtonElement>('retry').disabled = !controller.retryable;
   }
-  el('load').addEventListener('click', () => { void controller.list(); });
-  el('history').addEventListener('click', () => { void controller.list(false, true); });
+  el('load').addEventListener('click', () => { void controller.list(false, false, filter.value); });
+  el('history').addEventListener('click', () => { void controller.list(false, true, filter.value); });
   el('next').addEventListener('click', () => { cancel(); void controller.list(true); });
   el('retry').addEventListener('click', () => { void controller.retry(); });
   el('reload').addEventListener('click', () => { void controller.open(member); });
@@ -205,6 +215,8 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
       lines.push(select('cause').selectedOptions[0].text, el('cause-effect').textContent);
     }
     if (action === 'offboard') {
+      command.terminate = input('terminate').checked;
+      lines.push(command.terminate ? 'Desligar o funcionário e encerrar seu acesso' : 'Encerrar apenas o acesso e manter o cadastro');
       command.flags = Array.from(el('flags').querySelectorAll<HTMLInputElement>('input:checked'), n => n.value);
       lines.push('Pendências sob responsabilidade da gestão · ' + command.flags.length);
     }

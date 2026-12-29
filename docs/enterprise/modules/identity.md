@@ -2,6 +2,32 @@
 
 Module code `IDN`.
 
+### Finding employees and reviewing access
+
+An employee profile, its job title and the account's current membership
+have independent lifetimes. A title is descriptive. A manager can reuse
+existing titles or enter a new one. Only explicit grants of system roles,
+at a supported scope, confer permissions. The role guide is drawn from
+the server catalog for actors with `auth.role.assign`. It describes what a
+grant can cover. Every operation still uses current server authority,
+including capability, membership, assignment and freshness checks.
+
+With `idn.employee.read`, combine a literal search over name, registration
+and title (case and common Portuguese accents folded), an exact title or
+no title, home unit, employee state and access state. The cursor binds
+the selection. On request the directory also returns counts of active
+employees by title across the organization, independent of filters and
+pages. At most 100 groups are shown and additional groups are flagged.
+The detail may include the current membership reference only on a fresh
+read with management authority. Opening a linked profile or membership
+revalidates the selected company and person.
+
+Invitations can combine distinct permitted role and scope pairs. The
+admission still requires all existing checks on issue and acceptance,
+including confirmation where applicable. Offboarding ends access. Ending
+employment as part of the same handover requires an explicit choice.
+
+
 EMP-IDN-015 adds actual existing-account signed key enrolment/current checks and
 fresh account-bound self/manager scoped list/revoke. Server-owned deployment
 configuration defaults to3 devices, range1–5; source locks serialize slots.

@@ -32268,7 +32268,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseTrackingLiveList
       summary: List live trip positions and operational alerts
-      description: Lists non-expired live trip projections and active operational alerts under gps.location.read_live.
+      description: Lists non-expired live trip projections and active operational alerts under gps.location.read_live. A location identifies its source as PHONE or VEHICLE_GPS. Vehicle positions do not add phone replay points.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -54779,9 +54779,13 @@ components:
         revision: 1
     EnterpriseEmployeeReadRequest:
       type: object
-      description: Read one scoped employee; no credentials or authority are accepted in the body.
+      description: Read one scoped employee. No credentials or authority are accepted in the body.
       additionalProperties: false
-      properties: {}
+      properties:
+        include_membership:
+          type: boolean
+          default: false
+          description: Also require fresh organization membership management to resolve an active or suspended link.
       required: []
       example: {}
     EnterpriseEmployeeListRequest:
@@ -54790,6 +54794,26 @@ components:
         uses idn.employee.read.
       additionalProperties: false
       properties:
+        search:
+          type: string
+          description: Literal substring of name, registration or job. Ignores case and common Portuguese accents. Up to 200 UTF-8 bytes.
+          maxLength: 200
+        access_state:
+          type: string
+          enum: ['', NONE, INVITED, ACTIVE, SUSPENDED]
+        home_unit_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        job_title:
+          type: string
+          maxLength: 120
+          description: Exact job title, up to 120 UTF-8 bytes. Incompatible with without_job.
+        without_job:
+          type: boolean
+          default: false
+        include_jobs:
+          type: boolean
+          description: Include active employee counts by job across the organization independent of filters.
+          default: false
         cursor:
           type: string
           maxLength: 4096
@@ -54914,6 +54938,8 @@ components:
         zero; no account identity or credential is included.
       additionalProperties: false
       properties:
+        membership_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
         id:
           $ref: '#/components/schemas/EnterpriseUUID'
         display_name:
@@ -55192,6 +55218,24 @@ components:
         and bind only a digest of private filters in their cursor.
       additionalProperties: false
       properties:
+        jobs_partial:
+          type: boolean
+          description: Additional job groups exist beyond the first 100.
+        jobs:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [title, employees]
+            properties:
+              title:
+                type: string
+                description: Empty for employees without a job.
+                maxLength: 120
+              employees:
+                type: integer
+                minimum: 1
         items:
           type: array
           maxItems: 100
@@ -56854,6 +56898,22 @@ components:
             - exp.expense.review
             - check.incident.manage
             - auth.delegation.manage
+        role_guide:
+          type: object
+          description: Reference for role managers only. Rules and requirements are evaluated at each use.
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required: [assigned, own]
+            properties:
+              assigned:
+                type: array
+                items:
+                  type: string
+              own:
+                type: array
+                items:
+                  type: string
         invitation_grants:
           type: array
           uniqueItems: true

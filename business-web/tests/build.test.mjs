@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import {build,root} from '../scripts/build.mjs';
@@ -10,7 +11,9 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-artifact-'));
  try{
   const {outDir,assets}=build({outDir:path.join(tmp,'dist')});
-  assert.equal(checkDist(outDir),138);
+  assert.equal(checkDist(outDir),144);
+  assert.match(fs.readFileSync(path.join(outDir,'index.html'),'utf8'),/<meta name="company-streets" content="brasil-[a-f0-9]{64}">/);
+  for(const asset of ['rolehelp.js','maptools.js','geolayer.js','streets.js','streetpaint.js','mapdeck.js']) assert.ok(assets[asset],asset);
   assert.ok(assets['companygoogle.js']);
   assert.ok(assets['subscriptions.js']);
   assert.ok(assets['subscriptionpanel.js']);
@@ -47,7 +50,7 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
    assert.ok(served.includes(from),from);fs.writeFileSync(drifted,served.replace(from,to));
    assert.throws(()=>checkDist(outDir,drifted),/Served company policy/,from);
   }
-  assert.equal(checkDist(outDir),138);
+  assert.equal(checkDist(outDir),144);
   assert.throws(()=>build({outDir:root}),/Unsafe output/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
@@ -75,4 +78,21 @@ test('runtime source never uses unsafe DOM, persistence, console, privileged rou
   'aria-labelledby="missions-title"','id="mission-status" role="status"','for="mission-vehicle"','for="assign-employee"','for="vehicle-asset"','for="plan-cost-centre"','for="cancel-reason"','aria-label="Reservas do veículo"',
   // EMP-CHECK-004 panel: labelled release and treatment, an announced status, the block list.
   'aria-labelledby="checks-title"','id="checks-status" role="status"','for="release-reason"','for="decide-action"','for="decide-note"','for="decide-duplicate"','aria-label="Motivos da disponibilidade do veículo"'])assert.ok(html.includes(required),required);
+});
+
+test('street publication requires a pinned public regional archive and exposes only its digest',()=>{
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'public-streets-'));
+ try{
+  const outDir=path.join(tmp,'out'),streetFile=path.join(tmp,'sample.abmap');
+  fs.writeFileSync(streetFile,'ABMAP1\nfixture');
+  const streetPin=crypto.createHash('sha256').update(fs.readFileSync(streetFile)).digest('hex');
+  assert.throws(()=>build({outDir,streetFile,streetPin:'a'.repeat(64)}),/street pack/);
+  assert.throws(()=>build({outDir,streetPin,streetFile:''}),/street pack/);
+  build({outDir,streetFile,streetPin});
+  const entry=fs.readFileSync(path.join(outDir,'index.html'),'utf8');
+  assert.ok(entry.includes('<meta name="company-streets" content="'+streetPin+'">'));
+  assert.ok(!entry.includes(streetFile));
+  assert.equal(checkDist(outDir),145);
+  assert.ok(fs.readFileSync(path.join(outDir,'assets','streets-'+streetPin+'.abmap')).equals(fs.readFileSync(streetFile)));
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });

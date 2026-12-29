@@ -8,9 +8,15 @@ export interface Invitation { id: string; employeeId: string; membershipId: stri
 export interface Admission { invitationId: string; membershipId: string; accountAlias: string; state: string; revision: number; deadline: string }
 export interface Delivery { code: string; link: string }
 export interface Page<T> { items: T[]; nextCursor: string }
+export interface DirectoryQuery {
+  search?: string; job_title?: string; without_job?: boolean; access_state?: string; home_unit_id?: string;
+}
+interface Job { title: string; employees: number }
+interface Directory extends Page<Employee> { jobs?: Job[]; partial?: boolean }
 export interface EmployeeProfile { display_name: string; registration_number: string; work_email: string; work_phone: string; job_title: string; home_unit_id: string }
 export interface AccessSource {
-  employees(orgId: string, state: string, cursor: string, signal: AbortSignal): Promise<Page<Employee>>;
+  employees(orgId: string, state: string, cursor: string, signal: AbortSignal, query?: DirectoryQuery, jobs?: boolean): Promise<Directory>;
+  units(org: string, cursor: string, signal: AbortSignal): Promise<Page<{id: string; name: string}>>;
   employee(orgId: string, id: string, signal: AbortSignal): Promise<Employee>;
   matches(orgId: string, profile: EmployeeProfile, signal: AbortSignal): Promise<Page<Employee>>;
   create(orgId: string, body: unknown, signal: AbortSignal): Promise<Record<string, unknown>>;
@@ -21,7 +27,7 @@ export interface AccessSource {
   admissionAction(orgId: string, id: string, action: string, body: unknown, signal: AbortSignal): Promise<Admission>;
 }
 const text = (v: unknown, limit = 500): v is string => typeof v === 'string' && v.length <= limit;
-function parseEmployee(raw: unknown): Employee {
+export function parseEmployee(raw: unknown): Employee {
   const v = record(raw);
   if (!isUuid(v.id) || !['ACTIVE', 'INACTIVE', 'TERMINATED', 'MERGED'].includes(String(v.state)) || !['NONE', 'INVITED', 'ACTIVE', 'SUSPENDED', 'UNKNOWN'].includes(String(v.access_state)) || !Number.isSafeInteger(v.profile_revision) || Number(v.profile_revision) < 0 ||
       !['display_name', 'registration_number', 'home_unit_id', 'work_email', 'work_phone', 'job_title'].every(k => text(v[k]))) throw new ApiError('unavailable');
@@ -46,8 +52,23 @@ function parsePage<T>(raw: Record<string, unknown>, parse: (v: unknown) => T): P
 export class EmployeeAccessApi implements AccessSource {
   constructor(private readonly api: CompanyTransport) {}
   #path(org: string, tail: string): string { if (!isUuid(org)) throw new ApiError('denied'); return `/v1/orgs/${org}/${tail}`; }
-  async employees(org: string, state: string, cursor: string, signal: AbortSignal): Promise<Page<Employee>> {
-    return parsePage(await this.api.privatePost(this.#path(org, 'employees/list'), { limit: 50, ...(state ? { state } : {}), ...(cursor ? { cursor } : {}) }, signal), parseEmployee);
+  async employees(org: string, state: string, cursor: string, signal: AbortSignal, query: DirectoryQuery = {}, jobs = false): Promise<Directory> {
+    const raw = await this.api.privatePost(this.#path(org, 'employees/list'), { ...query, limit: 50, ...(jobs && { include_jobs: true }), ...(state && { state }), ...(cursor && { cursor }) }, signal);
+    const page = parsePage(raw, parseEmployee);
+    if (!jobs) return page;
+    if (!Array.isArray(raw.jobs) || raw.jobs.length > 100 || typeof raw.jobs_partial !== 'boolean') throw new ApiError('unavailable');
+    return { ...page, partial: raw.jobs_partial, jobs: raw.jobs.map(item => {
+      const v = record(item);
+      if (!text(v.title, 120) || !Number.isSafeInteger(v.employees) || Number(v.employees) <= 0) throw new ApiError('unavailable');
+      return { title: v.title, employees: Number(v.employees) };
+    }) };
+  }
+  async units(org: string, cursor: string, signal: AbortSignal) {
+    return parsePage(await this.api.privatePost(this.#path(org, 'units/list'), { limit: 50, state: 'ACTIVE', ...(cursor && { cursor }) }, signal), item => {
+      const v = record(item);
+      if (!isUuid(v.id) || !text(v.name, 200) || v.state !== 'ACTIVE') throw new ApiError('unavailable');
+      return { id: v.id, name: v.name };
+    });
   }
   async employee(org: string, id: string, signal: AbortSignal): Promise<Employee> {
     if (!isUuid(id)) throw new ApiError('denied');
@@ -82,8 +103,8 @@ export class EmployeeAccessApi implements AccessSource {
   }
 }
 export type AccessPhase = 'closed' | 'loading' | 'ready' | 'review' | 'failed' | 'denied';
-export interface AccessState { phase: AccessPhase; authority: Authority | null; employees: Employee[]; nextCursor: string; filter: string; employee: Employee | null; invitations: Invitation[]; invitationCursor: string; admission: Admission | null; duplicates: Employee[]; delivery: Delivery | null; message: string }
-const initial = (): AccessState => ({ phase: 'closed', authority: null, employees: [], nextCursor: '', filter: '', employee: null, invitations: [], invitationCursor: '', admission: null, duplicates: [], delivery: null, message: '' });
+export interface AccessState { phase: AccessPhase; query: DirectoryQuery; jobs?: Job[]; partial?: boolean; units: { id: string; name: string }[]; unitCursor: string; authority: Authority | null; employees: Employee[]; nextCursor: string; filter: string; employee: Employee | null; invitations: Invitation[]; invitationCursor: string; admission: Admission | null; duplicates: Employee[]; delivery: Delivery | null; message: string }
+const initial = (): AccessState => ({ phase: 'closed', query: {}, units: [], unitCursor: '', authority: null, employees: [], nextCursor: '', filter: '', employee: null, invitations: [], invitationCursor: '', admission: null, duplicates: [], delivery: null, message: '' });
 // Refusals of one action. The records stay open; the person's access did not change.
 const ACTION_REFUSALS: Record<string, string> = {
   LIMIT_REACHED: 'O plano da empresa chegou ao limite contratado. Fale com o responsável pelo plano.',
@@ -147,12 +168,22 @@ export class EmployeeAccessController {
     }
   }
   async open(authority: Authority): Promise<void> { this.clear(); this.#show({ authority }); await this.list(); }
-  async list(filter = this.state.filter, cursor = ''): Promise<void> {
+  async loadUnits(): Promise<void> {
+    if (!this.#allowed('org.structure.manage')) return;
+    const { units, unitCursor } = this.state;
+    await this.#run(async (epoch, signal) => {
+      const page = await this.source.units(this.#org(), unitCursor, signal);
+      if (this.#current(epoch)) this.#show({ phase: 'ready', units: [...(unitCursor ? units : []), ...page.items], unitCursor: page.nextCursor,
+        message: page.items.length ? 'Unidades disponíveis para filtrar e cadastrar.' : 'Nenhuma unidade ativa encontrada.' });
+    });
+  }
+  async list(filter = this.state.filter, cursor = '', query: DirectoryQuery = this.state.query, jobs = false): Promise<void> {
+    const criteria = { ...query };
     if (!this.#allowed('idn.employee.read')) { this.#fail(new ApiError('denied'), this.#epoch); return; }
     const org = this.#org();
     await this.#run(async (epoch, signal) => {
-      const page = await this.source.employees(org, filter, cursor, signal);
-      if (this.#current(epoch)) this.#show({ phase: 'ready', employees: page.items, nextCursor: page.nextCursor, filter, employee: null, invitations: [], invitationCursor: '', admission: null, duplicates: [] });
+      const page = await this.source.employees(org, filter, cursor, signal, criteria, jobs);
+      if (this.#current(epoch)) this.#show({ phase: 'ready', employees: page.items, query: criteria, ...(jobs && { jobs: page.jobs, partial: page.partial }), nextCursor: page.nextCursor, filter, employee: null, invitations: [], invitationCursor: '', admission: null, duplicates: [] });
     });
   }
   async openEmployee(id: string): Promise<void> {
@@ -201,11 +232,12 @@ export class EmployeeAccessController {
   }
   async issue(grants: InvitationGrant[]): Promise<void> {
     const employee = this.state.employee;
-    if (!employee || !this.#allowed('idn.invitation.manage') || grants.length < 1 || grants.length > 10 || grants.some(g => !this.state.authority?.invitationGrants?.some(option => option.role === g.role && option.scope === g.scope))) { this.#fail(new ApiError('denied'), this.#epoch); return; }
+    if (!employee || !this.#allowed('idn.invitation.manage') || grants.length < 1 || grants.length > 10 || new Set(grants.map(g => g.role + ":" + g.scope)).size !== grants.length || grants.some(g => !this.state.authority?.invitationGrants?.some(option => option.role === g.role && option.scope === g.scope))) { this.#fail(new ApiError('denied'), this.#epoch); return; }
     const org = this.#org(), body = { schema_version: 1, operation_id: crypto.randomUUID(), employee_id: employee.id, grants: grants.map(g => ({ ...g })) };
     await this.#run(async (epoch, signal) => {
       const result = await this.source.issue(org, body, signal);
-      if (result.invitation.employeeId !== employee.id) throw new ApiError('denied');
+      if (result.invitation.employeeId !== employee.id || result.invitation.grants.length !== body.grants.length ||
+        !body.grants.every(g => result.invitation.grants.some(v => v.role === g.role && v.scope === g.scope))) throw new ApiError('denied');
       if (!this.#current(epoch)) return;
       this.#retry = null;
       this.#show({ phase: 'ready', invitations: [result.invitation, ...this.state.invitations.filter(i => i.id !== result.invitation.id)], delivery: result.delivery, admission: null, message: result.delivery ? 'Convite emitido. Guarde o código agora: ele não aparecerá no histórico.' : 'Operação confirmada. O código não pode ser exibido novamente; use Reemitir se precisar de um novo.' });

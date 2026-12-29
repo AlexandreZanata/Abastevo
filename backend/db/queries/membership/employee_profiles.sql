@@ -25,11 +25,25 @@ SELECT e.id::text AS id,e.state,e.revision AS identity_revision,COALESCE(e.merge
  COALESCE(p.revision,0)::bigint AS profile_revision,COALESCE(p.display_name,'')::text AS display_name,
  COALESCE(p.registration_number,'')::text AS registration_number,COALESCE(p.work_email,'')::text AS work_email,
  COALESCE(p.work_phone,'')::text AS work_phone,COALESCE(p.job_title,'')::text AS job_title,COALESCE(p.home_unit_id::text,'')::text AS home_unit_id,
- COALESCE((SELECT m.state FROM org_memberships m WHERE (m.org_id,m.employee_id)=(e.org_id,e.id) AND m.state<>'ENDED'),'NONE')::text AS access_state
+ COALESCE(m.state,'NONE')::text AS access_state
 FROM org_employee_identities e LEFT JOIN org_employee_profiles p ON (p.org_id,p.employee_id)=(e.org_id,e.id)
+LEFT JOIN org_memberships m ON (m.org_id,m.employee_id)=(e.org_id,e.id) AND m.state<>'ENDED'
 WHERE e.org_id=CAST(@org_id::text AS uuid) AND (@state_filter::text='' OR e.state= @state_filter::text)
+ AND (@access_filter::text='' OR COALESCE(m.state,'NONE')= @access_filter::text)
+ AND (@unit_filter::text='' OR p.home_unit_id=NULLIF(@unit_filter::text,'')::uuid)
+ AND (@job_filter::text='' OR p.job_title= @job_filter::text)
+ AND (NOT @without_job::boolean OR COALESCE(p.job_title,'')='')
+ AND (@search::text='' OR strpos(
+   translate(lower(concat_ws(chr(10),p.display_name,p.registration_number,p.job_title)),'áàâãäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc'),
+   translate(lower(@search::text),'áàâãäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc'))>0)
  AND (@after_id::text='' OR e.id>NULLIF(@after_id::text,'')::uuid)
 ORDER BY e.id LIMIT @row_limit::int;
+
+-- name: ActiveEmployeeJobs :many
+SELECT COALESCE(p.job_title,'')::text AS title, count(*)::bigint AS employees
+FROM org_employee_identities e LEFT JOIN org_employee_profiles p ON (p.org_id,p.employee_id)=(e.org_id,e.id)
+WHERE e.org_id=CAST(@org_id::text AS uuid) AND e.state='ACTIVE'
+GROUP BY COALESCE(p.job_title,'') ORDER BY count(*) DESC,COALESCE(p.job_title,'') LIMIT 101;
 
 -- name: MatchEmployeeRecords :many
 SELECT e.id::text AS id,e.state,e.revision AS identity_revision,COALESCE(e.merged_into::text,'')::text AS merged_into,

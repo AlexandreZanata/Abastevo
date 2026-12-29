@@ -58,6 +58,137 @@ filters across page loads and offers start-time ordering. A vehicle selected
 through fleet search beyond the ten-page picker is checked individually.
 The approvals filter hides confirmed empty queues only.
 
+After a build, `python3 -B tests/workfleet.py` exercises job lookup, a
+paginated synthetic fleet, automatic replay updates, a local reference
+map, fence configuration and loss of permission. Use `--screenshots DIR`
+for local captures. The [web guide](../docs/enterprise/ux-web.md#5-data-and-freshness)
+defines the visible refresh interval and map limits. The signed
+[vehicle adapter](../docs/enterprise/modules/imports-notifications-integrations.md#company-connection-registry)
+is separate from the phone recording flow.
+
+### Street maps for company operations
+
+The default build names one immutable national OpenStreetMap archive on
+the existing same-origin map distribution mount. Opening the visible map
+with live permission fetches positions automatically. The first public
+range request reads eleven bytes. Subsequent requests fetch the root,
+directories and only the cells at the current scale. A reviewed regional
+build or a local file can override the default. Removing the file
+restores automatic loading. A browser never requests tiles, fonts, routing or
+geocoding from an external provider. Without coverage, the panel keeps the
+position, track, fence and accessible list layers. The independent WGS84
+GeoJSON overlay is still available for private yards.
+
+#### National roads and overview
+
+Prepare a country-wide public Brazil PBF with a verified digest. The
+example assumes a new, private staging directory with enough temporary
+disk and the following inputs already set, `PUBLIC_PBF`, `PBF_SHA256`,
+`WORK` and `BUSINESS` (the absolute path to this directory). Use
+the published geographic extract independently of fleet locations.
+The offline C++17 tool streams OSM XML through system Expat (MIT) with
+DTDs disabled and no external entity loader. It uses system zlib
+(zlib license) for bounded gzip members. Both libraries are for offline
+preparation on a patched host. No native code or new dependency runs in
+the web app. Source metadata is removed before indexing. The process
+rejects missing nodes, malformed coordinates and oversized cells.
+
+```bash
+set -euo pipefail
+cd "$WORK"
+printf '%s  %s\n' "$PBF_SHA256" "$PUBLIC_PBF" | sha256sum -c -
+osmconvert "$PUBLIC_PBF" --drop-author --drop-version --drop-relations -o=brazil.o5m
+osmfilter brazil.o5m --keep='highway=' --keep-tags='all highway= name= ref= area=' \
+  --drop-author --drop-version -o=roads.o5m
+g++ -O3 -std=c++17 -Wall -Wextra -Werror "$BUSINESS/scripts/streets_country.cpp" \
+  -lexpat -lz -o prepare
+osmconvert roads.o5m --out-osm | ABMAP_MAJOR_FILE="$WORK/major.jsonl" \
+  ./prepare "$PBF_SHA256" "$WORK/roads.abmap"
+python3 -B "$BUSINESS/scripts/streets_overview.py" roads.abmap major.jsonl brasil.abmap
+sha256sum brasil.abmap
+python3 -B "$BUSINESS/tests/test_streets_country.py"
+python3 -B "$BUSINESS/tests/test_streets_overview.py"
+```
+
+The one-step command accepts up to 134,217,728 nodes. Allow memory for its
+1.5 GiB node table, the sparse directory and the system. On build hosts
+with short job windows, the following two steps can replace the pipeline
+that writes `roads.abmap`. Only use the private intermediate directory
+on the same trusted machine and with the same tool build. The second step
+can be retried without reading the extract again. Keep both the completed
+checkpoint and its corresponding major-road file until verification.
+
+```bash
+osmconvert roads.o5m --out-osm | ABMAP_MAJOR_FILE="$WORK/major.jsonl" \
+  ./prepare --partition "$PBF_SHA256" "$WORK/checkpoint"
+./prepare --assemble "$WORK/checkpoint" "$WORK/roads.abmap"
+```
+
+The prefix is `ABMAP2\n`, then the same length and JSON framing as
+ABMAP1. The root carries the public PBF SHA-256 and a one-degree
+directory per populated area in `tiles`. Each entry points to a plain
+JSON index (up to 200 KiB) of up to 50 × 50 street cells. Cells still
+use global signed indices with mathematical floor and the ABMAP1 gzip
+payload. All offsets are relative to the end of the root. The optional
+`overview` array has three additional directory sets using 10 × 10
+cells at 0.2°, 2° and 20°. These levels preserve selected vertices of
+major roads and prioritize longer ways. The overview is cartographic
+context only. Precise trip data and fence geometry use their own scale.
+
+After source, distribution and ODbL offer review, publish the archive
+read-only as `/srv/map-dist/empresas/streets-<archive-sha256>.abmap`.
+Use the digest of the finished bytes in `scripts/build.mjs`. The default
+web bundle contains the reference only, keeping the large database
+out of the signed landing bundle and Git. Retain the previous digest for
+rollback. Verify a 206 byte-range response on
+`/dados/mapa-dist/empresas/streets-<archive-sha256>.abmap` before rolling
+out a build. Never forward cookies, referrers or range header logs to a
+map provider. Coverage reflects roads present in that edition of OSM.
+If distribution is unavailable, retry under **Ruas e áreas da empresa**
+or select the verified file locally. The fleet and list remain usable.
+
+#### Regional files
+
+For private validation, use a public OSM extract with a pinned source and
+SHA-256. Follow the [source register](../docs/architecture/sources/register.md).
+Prepare a node-first regional OSM XML file with the existing offline tools.
+Choose the region from public geography independently of any company.
+Retain its source date, URL, region bounds, digest and the corresponding
+ODbL source offer outside the web artifact. Use a new output path for
+each generation. Never add private geometry, POIs, fleet records or
+organization identifiers to the public archive.
+
+```sh
+osmconvert "$PUBLIC_PBF" --drop-author --drop-version --drop-relations \
+  -b="$PUBLIC_REGION_BOUNDS" -o=region.o5m
+osmfilter region.o5m --keep="highway= building= leisure=park natural=water" \
+  --drop-author --drop-version -o=region.osm
+python3 scripts/streets.py region.osm region.abmap
+sha256sum region.abmap
+python3 -B tests/test_streets.py
+```
+
+`ABMAP1` consists of ASCII `ABMAP1\n`, a little-endian unsigned 32-bit
+header size, a UTF-8 JSON index and independent gzip JSON cells. The
+index carries the input XML digest and maps `floor(latE7/200000):floor(lonE7/200000)`
+to a byte offset relative to the end of the index and a length. Each
+feature is a drawing class, a short label and a flat list of latitude and
+longitude E7 pairs. A complete feature can intersect several cells. The
+renderer removes duplicates before painting. Cells omit incomplete ways
+and the generator rejects author metadata, DTDs and excessive sizes.
+If a dense region exceeds a cell limit, prepare a roads-only extract.
+
+After source and distribution approval, an operator can set both
+`ANPFUEL_COMPANY_STREETS_FILE` (absolute path ending in `.abmap`) and
+`ANPFUEL_COMPANY_STREETS_SHA256` (reviewed digest) for `npm run build`.
+The default build references the national edition. An override build verifies the
+copy and includes it under `/empresas/assets/streets-<digest>.abmap`.
+The HTML carries only the digest. Serve it with byte-range support.
+Check for 206 and exact Content-Range. Whole-file responses and
+redirects are refused. No credentials or referrer are sent. Byte ranges
+can reveal the area in use, so keep them out of request logs. The local
+file option sends no archive requests at all.
+
 Run `python3 -B tests/dispatch.py` and `python3 -B tests/workspace.py` after
 building. These loopback-only browser checks use synthetic responses and complement the real API
 and database exercise in `tests/browser.py`.

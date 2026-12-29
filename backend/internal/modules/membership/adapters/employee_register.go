@@ -313,6 +313,52 @@ func (s *EmployeeStore) ReadEmployee(ctx context.Context, scope kernel.OrgScope,
 	}
 	return result, nil
 }
+func (s *EmployeeStore) ReadEmployeeAccess(ctx context.Context, scope kernel.OrgScope, a app.EmployeeActor, member, employeeID string) (app.EmployeeAccessView, error) {
+	if err := employeeCall(scope, a, member); err != nil {
+		return app.EmployeeAccessView{}, err
+	}
+	if _, err := id(scope, employeeID); err != nil {
+		return app.EmployeeAccessView{}, err
+	}
+	if !s.ready() {
+		return app.EmployeeAccessView{}, app.ErrRegisterUnavailable
+	}
+	var view app.EmployeeAccessView
+	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
+		if err := s.Authority.CheckEmployeeTx(ctx, tx, scope, a, member, employeeID, app.EmployeeRead); err != nil {
+			return err
+		}
+		if err := s.Authority.CheckEmployeeTx(ctx, tx, scope, a, member, scope.OrgID().String(), app.EmployeeLink); err != nil {
+			return err
+		}
+		record, err := loadEmployeeRecord(ctx, tx, scope, employeeID)
+		if err != nil {
+			return err
+		}
+		view.Record = record
+		v, err := record.Snapshot(scope)
+		if err != nil {
+			return err
+		}
+		if v.AccessState != "ACTIVE" && v.AccessState != "SUSPENDED" {
+			return nil
+		}
+		link, err := q.New(tx).InvitationLiveMembership(ctx, q.InvitationLiveMembershipParams{OrgID: scope.OrgID().String(), EmployeeID: employeeID})
+		if err != nil {
+			return err
+		}
+		if link.State != string(v.AccessState) {
+			return d.ErrConflict
+		}
+		view.MembershipID = link.ID
+		return nil
+	})
+	if err != nil {
+		return app.EmployeeAccessView{}, employeeRegisterError(ctx, err)
+	}
+	return view, nil
+}
+
 func (s *EmployeeStore) ListEmployees(ctx context.Context, scope kernel.OrgScope, a app.EmployeeActor, member string, f app.EmployeeFilter) (app.EmployeePage, error) {
 	if e := employeeCall(scope, a, member); e != nil {
 		return app.EmployeePage{}, e
@@ -328,7 +374,25 @@ func (s *EmployeeStore) ListEmployees(ctx context.Context, scope kernel.OrgScope
 		if e := s.Authority.CheckEmployeeTx(ctx, tx, scope, a, member, scope.OrgID().String(), app.EmployeeRead); e != nil {
 			return e
 		}
-		rows, e := q.New(tx).ListEmployeeRecords(ctx, q.ListEmployeeRecordsParams{OrgID: scope.OrgID().String(), StateFilter: string(f.State), AfterID: f.AfterID, RowLimit: int32(f.Limit + 1)})
+		queries := q.New(tx)
+		if f.IncludeJobs {
+			jobs, err := queries.ActiveEmployeeJobs(ctx, scope.OrgID().String())
+			if err != nil {
+				return err
+			}
+			result.Jobs = []app.EmployeeJob{}
+			for i, job := range jobs {
+				if i == 100 {
+					result.JobsPartial = true
+					break
+				}
+				result.Jobs = append(result.Jobs, app.EmployeeJob{Title: job.Title, Employees: job.Employees})
+			}
+		}
+		rows, e := queries.ListEmployeeRecords(ctx, q.ListEmployeeRecordsParams{
+			OrgID: scope.OrgID().String(), StateFilter: string(f.State), AfterID: f.AfterID, RowLimit: int32(f.Limit + 1),
+			Search: f.Search, JobFilter: f.JobTitle, UnitFilter: f.HomeUnitID, WithoutJob: f.WithoutJob, AccessFilter: string(f.AccessState),
+		})
 		if e != nil {
 			return e
 		}
