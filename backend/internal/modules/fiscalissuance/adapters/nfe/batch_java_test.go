@@ -79,3 +79,23 @@ func TestGoodsSignatureBatchJava(t *testing.T) {
 		checkJavaGoods(t, der, changed, false, nested)
 	})
 }
+
+// Keep the signed invoice attached to its ancestors. Adding a prefix on
+// the envelope changes inclusive C14N even with identical invoice bytes.
+func TestGoodsSignatureSOAPJava(t *testing.T) {
+	requireJavaGoods(t)
+	der, batch, _, _ := sampleBatch55(t)
+	const mode = "--soap-batch"
+	wire := `<Envelope xmlns="` + soapNS + `"><Body><nfeDadosMsg xmlns="` + batchService + `">` + string(batch) + `</nfeDadosMsg></Body></Envelope>`
+	checkJavaGoods(t, der, []byte(wire), true, mode)
+	prefixed := strings.NewReplacer("<Envelope xmlns=", "<s:Envelope xmlns:s=", "<Body>", "<s:Body>", "</Body>", "</s:Body>", "</Envelope>", "</s:Envelope>").Replace(wire)
+	for name, changed := range map[string]string{
+		"ancestor-prefix":  prefixed,
+		"lot":              strings.Replace(wire, "<idLote>42", "<idLote>43", 1),
+		"service":          strings.Replace(wire, batchService, batchService+"Other", 1),
+		"body":             strings.Replace(wire, "</Body>", "<Body/></Body>", 1),
+		"missing-envelope": string(batch),
+	} {
+		t.Run(name, func(t *testing.T) { checkJavaGoods(t, der, []byte(changed), false, mode) })
+	}
+}

@@ -69,7 +69,8 @@ func (w NFeWorker) current(ctx context.Context, tx pgx.Tx, p app.Principal, a NF
 		return nfeSource{}, err
 	}
 	raw, err := nfe.PrepareGoods(snapshot)
-	if err != nil || snapshot.Model != "55" || !a.valid(p.Actor.AccountID, in.Number, at) || nfeHash(raw) != a.PreviewHash {
+	if err != nil || snapshot.Model != "55" || !nfe.CompatibleLeaf55(w.LeafDER, snapshot.IssuedAt) ||
+		!a.valid(p.Actor.AccountID, in.Number, at) || nfeHash(raw) != a.PreviewHash {
 		return nfeSource{}, app.ErrLegalDenied
 	}
 	return nfeSource{Approval: a, Input: in, Product: product, CNPJ: provider.CNPJ, Name: provider.Name, XML: raw}, nil

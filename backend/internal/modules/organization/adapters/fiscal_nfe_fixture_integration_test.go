@@ -7,7 +7,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -26,27 +25,10 @@ import (
 
 const (
 	nfeTestNS      = "http://www.portalfiscal.inf.br/nfe"
-	nfeTestLeaf    = "NF-e journal synthetic leaf"
 	nfeTestReceipt = "2026-12-22T11:01:00-04:00"
 )
 
 var nfeTestPeer = sha256.Sum256([]byte("synthetic lookup mTLS pin"))
-
-// These are deterministic wire markers, not signatures. B-BR-FIS-038
-// exercises real synthetic XMLDSig and independent XSD validation separately.
-func nfeTestProof(unsigned []byte, key string) ([]byte, string) {
-	binding := sha256.Sum256(unsigned)
-	ref := base64.StdEncoding.EncodeToString(binding[:20])
-	const ds = "http://www.w3.org/2000/09/xmldsig#"
-	const c14n = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315"
-	proof := `<Signature xmlns="` + ds + `"><SignedInfo><CanonicalizationMethod Algorithm="` + c14n + `"/>` +
-		`<SignatureMethod Algorithm="` + ds + `rsa-sha1"/><Reference URI="#NFe` + key + `"><Transforms>` +
-		`<Transform Algorithm="` + ds + `enveloped-signature"/><Transform Algorithm="` + c14n + `"/></Transforms>` +
-		`<DigestMethod Algorithm="` + ds + `sha1"/><DigestValue>` + ref + `</DigestValue></Reference></SignedInfo>` +
-		`<SignatureValue>AA==</SignatureValue><KeyInfo><X509Data><X509Certificate>` +
-		base64.StdEncoding.EncodeToString([]byte(nfeTestLeaf)) + `</X509Certificate></X509Data></KeyInfo></Signature></NFe>`
-	return []byte(strings.TrimSuffix(string(unsigned), "</NFe>") + proof), ref
-}
 
 func nfeTestProtocol(key, ref string) string {
 	return `<protNFe versao="4.00"><infProt Id="ID151260000000001"><tpAmb>2</tpAmb><verAplic>MTTEST</verAplic><chNFe>` +
@@ -65,21 +47,25 @@ func nfeTestSOAP(key, ref string, lookup bool) []byte {
 		nfeTestProtocol(key, ref) + "</" + root + "></nfeResultMsg></s:Body></s:Envelope>")
 }
 
-type nfeTestPolicy struct{ denied bool }
+type nfeTestPolicy struct {
+	denied bool
+	peer   [32]byte
+}
 
-func (nfeTestPolicy) VerifyOriginal(_ context.Context, sale goods.Snapshot, lot uint64, signed []byte) (string, error) {
-	unsigned, err := nfe.PrepareGoods(sale)
-	want, ref := nfeTestProof(unsigned, sale.AccessKey())
-	if err != nil || lot == 0 || !bytes.Equal(signed, want) {
+func (nfeTestPolicy) VerifyOriginal(ctx context.Context, sale goods.Snapshot, lot uint64, signed []byte) (string, error) {
+	if ctx.Err() != nil || lot == 0 || sale.IssuerCNPJ != previewProvider && sale.IssuerCNPJ != previewBranch {
 		return "", nfe.ErrInvalid
 	}
-	return ref, nil
+	return nfe.VerifyCompact55(sale, signed, nfeTestLeafDER())
 }
 
 func (p nfeTestPolicy) VerifyEvidence(_ context.Context, s nfe.Scope, lot uint64, lookup bool, soap, processed []byte) error {
 	var peer [32]byte
 	if lookup {
-		peer = nfeTestPeer
+		peer = p.peer
+		if peer == [32]byte{} {
+			peer = nfeTestPeer
+		}
 	}
 	if p.denied || lot == 0 || s.Model != "55" || s.Municipality != "5107925" ||
 		s.CertificateDigest != peer ||
@@ -88,15 +74,6 @@ func (p nfeTestPolicy) VerifyEvidence(_ context.Context, s nfe.Scope, lot uint64
 		return nfe.ErrInvalid
 	}
 	return nil
-}
-
-func nfeTestSign(_ context.Context, s goods.Snapshot, unsigned []byte) ([]byte, error) {
-	want, err := nfe.PrepareGoods(s)
-	if err != nil || !bytes.Equal(unsigned, want) {
-		return nil, nfe.ErrInvalid
-	}
-	signed, _ := nfeTestProof(unsigned, s.AccessKey())
-	return signed, nil
 }
 
 func nfePermit(context.Context, pgx.Tx, app.Principal, fiscal.NFeApproval, app.GoodsPreviewInput, string) error {
@@ -113,20 +90,36 @@ func nfeWorkers(t *testing.T, x splitFixture) (fiscal.NFeWorker, fiscal.NFeWorke
 		if err != nil {
 			t.Fatal("initialize synthetic NF-e vault")
 		}
-		return fiscal.NFeWorker{Store: nfeOperatorStore(t, x), Vault: vault, LeafDER: []byte(nfeTestLeaf),
+		leaf := nfeTestLeafDER()
+		if len(leaf) == 0 {
+			t.Fatal("initialize synthetic NF-e leaf")
+		}
+		return fiscal.NFeWorker{Store: nfeOperatorStore(t, x), Vault: vault, LeafDER: leaf,
 			Authorize: nfePermit, Sign: nfeTestSign, Policy: nfeTestPolicy{}}
 	}
 	return create(), create(), actor, key
 }
 
 type nfeCommand struct {
-	a        fiscal.NFeApproval
-	in       app.GoodsPreviewInput
-	key, ref string
-	signed   []byte
+	a                fiscal.NFeApproval
+	in               app.GoodsPreviewInput
+	key, ref         string
+	unsigned, signed []byte
 }
 
 func nfeApproval(t *testing.T, x splitFixture, m productBody, lot int64) nfeCommand {
+	t.Helper()
+	c := nfeUnsignedApproval(t, x, m, lot)
+	c.signed, c.ref = nfeTestProof(c.unsigned, c.key)
+	if len(c.signed) == 0 || c.ref == "" {
+		t.Fatal("unexpected synthetic NF-e profile")
+	}
+	return c
+}
+
+// The restoration drill cannot prepare a signature before the worker
+// commits SIGNING. Keep the exact bytes returned by the company API.
+func nfeUnsignedApproval(t *testing.T, x splitFixture, m productBody, lot int64) nfeCommand {
 	t.Helper()
 	view := x.call(t, x.owner, goodsPath, m, 200, "", "")
 	b, err := json.Marshal(m)
@@ -140,11 +133,14 @@ func nfeApproval(t *testing.T, x splitFixture, m productBody, lot int64) nfeComm
 	if !ok || !end || len(key) != 44 {
 		t.Fatal("missing synthetic NF-e identity")
 	}
-	signed, ref := nfeTestProof([]byte(raw), key)
+	leaf := nfeTestLeafDER()
+	if len(leaf) == 0 || view["sha256"] != fmt.Sprintf("%x", sha256.Sum256([]byte(raw))) {
+		t.Fatal("synthetic leaf or preview digest unavailable")
+	}
 	return nfeCommand{a: fiscal.NFeApproval{OperationID: onboardingID(t), ReviewerID: onboardingID(t),
-		PreviewHash: view["sha256"].(string), LeafHash: fmt.Sprintf("%x", sha256.Sum256([]byte(nfeTestLeaf))),
+		PreviewHash: view["sha256"].(string), LeafHash: fmt.Sprintf("%x", sha256.Sum256(leaf)),
 		FirstNumber: 7, FirstLot: 42, Lot: lot, Expires: time.Now().Add(time.Hour).Unix()},
-		in: in, key: key, ref: ref, signed: signed}
+		in: in, key: key, unsigned: []byte(raw)}
 }
 
 func (c nfeCommand) batch() []byte {

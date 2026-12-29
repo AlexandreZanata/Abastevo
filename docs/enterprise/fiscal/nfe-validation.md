@@ -185,3 +185,20 @@ test -s "$NFE_XSD_ZIP" && cd backend &&
 These controls exercise the private adapter without credentials or network
 access outside loopback. Neither a test receipt nor a matching signature
 establishes legal authorization, sale eligibility or model 65 readiness.
+
+The [model 55 restore drill](nfe-recovery.md#end-to-end-verification-of-the-stored-original)
+uses the same [test validators](../../../backend/internal/modules/fiscalissuance/adapters/nfe/testdata/verifygoods)
+on a separate company sale after a lost reply and a database restore. It
+requires both controls explicitly. The external processes receive synthetic
+data only, with an isolated environment. No credential, database URL,
+private key or application state is passed to the validators.
+
+For B-BR-FIS-041, also run `TestGoodsSignatureSOAPJava` under the same
+environment. The Java verifier accepts the explicit `--soap-batch` mode
+only for the synthetic service, synchronous lot 42 and original model 55
+profile. It keeps the invoice in its SOAP document during C14N. Check the
+default-namespace envelope and reject a new inherited prefix, a changed
+lot, another service, an extra body or an extracted batch. The restore
+test passes the actual bytes read by the test server to this same mode.
+An enveloped XML signature does not authenticate the SOAP service or its
+metadata. Review any actual MT transport and processing rules separately.

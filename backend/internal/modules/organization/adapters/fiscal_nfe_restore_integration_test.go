@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/binary"
 	"encoding/hex"
 	"os"
 	"os/exec"
@@ -17,7 +18,10 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/roles"
 	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/dpsvault"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfe"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfe/testdata/verifygoods"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/dispatch"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/goods"
 	auditpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/adapters"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
@@ -26,10 +30,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// B-BR-FIS-039. Explicit opt-in only, with two isolated local PostGIS
+// B-BR-FIS-039 and B-BR-FIS-041. Explicit opt-in only, with two isolated local PostGIS
 // containers. The destination must be disposable and empty. Use a new
 // operator, session and connection pool, retaining only the synthetic key.
 func TestFiscalNFeJournalRestore(t *testing.T) {
+	if os.Getenv("NFE_XSD_ZIP") == "" || os.Getenv("NFE_JAVA_VERIFY") != "1" {
+		t.Fatal("explicit NFE_XSD_ZIP and NFE_JAVA_VERIFY=1 required")
+	}
+	invoiceSchema, batchSchema := verifygoods.Schema(t), verifygoods.BatchSchema(t)
 	sourceID, targetID := os.Getenv("NFE_SOURCE_CONTAINER"), os.Getenv("NFE_RESTORE_CONTAINER")
 	dsn := os.Getenv("NFE_RESTORE_DATABASE_URL")
 	ids := regexp.MustCompile(`^[a-f0-9]{64}$`)
@@ -58,18 +66,45 @@ func TestFiscalNFeJournalRestore(t *testing.T) {
 
 	in := goodsRequest(t, x, "55")
 	goodsDeclaration(t, x, 0, "94033000", "Mesa & suporte")
-	w, _, p, key := nfeWorkers(t, x)
-	c := nfeApproval(t, x, in, 42)
+	w, observer, p, key := nfeWorkers(t, x)
+	c := nfeUnsignedApproval(t, x, in, 42)
 	id, org := c.a.OperationID, p.Scope.OrgID().String()
+	leaf := bytes.Clone(w.LeafDER)
+	signs := 0
+	var sale goods.Snapshot
+	w.Sign = func(ctx context.Context, s goods.Snapshot, raw []byte) ([]byte, error) {
+		signs++
+		if signs != 1 || s.AccessKey() != c.key || !bytes.Equal(raw, c.unsigned) {
+			t.Fatal("signature input drift or duplicate")
+		}
+		nfeProgress(t, observer, p, id, dispatch.Signing)
+		signed, e := nfeTestSign(ctx, s, raw)
+		if e != nil {
+			t.Fatal("synthetic signing failed")
+		}
+		ref, e := nfe.VerifyCompact55(s, signed, leaf)
+		if e != nil {
+			t.Fatal("invalid synthetic signature")
+		}
+		sale, c.signed, c.ref = s, bytes.Clone(signed), ref
+		return signed, nil
+	}
 	nfeReserve(t, w, p, c)
 	nfeProgress(t, w, p, id, dispatch.Signed)
+	w.Sign = nil
+	submit, lookup, pin, verifyWire := nfeLoopback(t, c)
+	var transmitted []byte
 	interrupted, stop := context.WithCancel(ctx)
 	defer stop()
 	sends, queries := 0, 0
-	w.Submit = func(_ context.Context, body []byte) ([]byte, error) {
+	w.Submit = func(work context.Context, body []byte) ([]byte, error) {
 		sends++
 		if !bytes.Equal(body, c.batch()) {
 			t.Fatal("unexpected batch")
+		}
+		transmitted = bytes.Clone(body)
+		if raw, e := submit(work, body); e == nil || len(raw) != 0 {
+			t.Fatal("expected lost reply")
 		}
 		stop()
 		return nil, context.Canceled
@@ -90,12 +125,12 @@ func TestFiscalNFeJournalRestore(t *testing.T) {
 		t.Fatal("restore key")
 	}
 	r := fiscal.NFeWorker{Store: fiscal.Store{Pool: restored, Audit: auditpg.NewStore(restored, catalog), Authority: w.Store.Authority},
-		Vault: vault, Authorize: nfePermit, Policy: nfeTestPolicy{}, Lookup: func(_ context.Context, k, d string) ([]byte, [32]byte, error) {
+		Vault: vault, Authorize: nfePermit, Policy: nfeTestPolicy{peer: pin}, Lookup: func(work context.Context, k, d string) ([]byte, [32]byte, error) {
 			queries++
 			if k != c.key || d != c.ref {
 				t.Fatal("original reference lost")
 			}
-			return nfeTestSOAP(k, d, true), nfeTestPeer, nil
+			return lookup(work, k, d)
 		}}
 	// The restored operator has neither signing nor submission ability.
 	verify := func(pool *pgxpool.Pool, stage string) []byte {
@@ -126,19 +161,88 @@ func TestFiscalNFeJournalRestore(t *testing.T) {
 	}
 	progress := nfeProgress(t, r, p, id, dispatch.Matched)
 	if progress.Checks != 1 || progress.Revision != 6 || nfeProgress(t, r, p, id, dispatch.Matched) != progress ||
-		sends != 1 || queries != 1 || !bytes.Equal(original, verify(restored, "MATCHED")) ||
+		signs != 1 || sends != 1 || queries != 1 || !bytes.Equal(original, verify(restored, "MATCHED")) ||
 		!bytes.Equal(original, verify(w.Store.Pool, "SENDING")) {
 		t.Fatal("repeated or missing work after recovery")
 	}
-	var box []byte
-	if err = admin.QueryRow(ctx, `SELECT evidence_box FROM org_fiscal_nfe_steps WHERE org_id=$1 AND operation_id=$2 AND stage='MATCHED'`, org, id).Scan(&box); err != nil {
-		t.Fatal("no recovered receipt")
+	wire := verifyWire()
+	var signedBox, matchedBox []byte
+	if err = database.WithOrgTx(ctx, restored, p.Scope, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT s.evidence_box,m.evidence_box
+  FROM org_fiscal_nfe_steps s JOIN org_fiscal_nfe_steps m USING(org_id,operation_id)
+  WHERE s.org_id=$1 AND s.operation_id=$2 AND s.stage='SIGNED' AND m.stage='MATCHED'`, org, id).Scan(&signedBox, &matchedBox)
+	}); err != nil {
+		t.Fatal("missing restored evidence")
 	}
-	receipt, err := vault.Open(org, id, "MATCHED", box)
-	if err != nil || !bytes.Contains(receipt, c.processed()) {
+	signed, err := vault.Open(org, id, "SIGNED", signedBox)
+	if err != nil || !bytes.Equal(signed, c.signed) {
+		t.Fatal("original changed during recovery")
+	}
+	if d, e := nfe.VerifyCompact55(sale, signed, leaf); e != nil || d != c.ref {
+		t.Fatal("restored signature mismatch")
+	}
+	receipt, err := vault.Open(org, id, "MATCHED", matchedBox)
+	soap := nfeTestSOAP(c.key, c.ref, true)
+	const header = 1 + 32 + 4
+	if err != nil || len(receipt) <= header+len(soap) || receipt[0] != 1 || !bytes.Equal(receipt[1:33], pin[:]) ||
+		int(binary.BigEndian.Uint32(receipt[33:header])) != len(soap) || !bytes.Equal(receipt[header:header+len(soap)], soap) {
+		t.Fatal("wrong receipt version, transport or SOAP bytes")
+	}
+	proc := receipt[header+len(soap):]
+	if !bytes.Equal(proc, c.processed()) || !bytes.Contains(proc, signed) || !bytes.Contains(transmitted, signed) || !bytes.Contains(wire, transmitted) {
 		t.Fatal("wrong assembled document")
 	}
-	t.Log("Restored frozen bytes on independent cluster. Source SENDING, destination MATCHED. One lookup, zero resubmissions, one sale and one reservation.")
+	// No database transaction or private key material is handed to the external validators.
+	checkRestored55(t, invoiceSchema, batchSchema, leaf, signed, transmitted, proc)
+	verifygoods.Java(t, leaf, wire, true, "--soap-batch")
+	t.Logf("Restored signed=%d batch=%d request=%d soap=%d processed=%d bytes. One signing, one complete mTLS submission, one inquiry, zero resubmissions. Source SENDING, destination MATCHED.", len(signed), len(transmitted), len(wire), len(soap), len(proc))
+}
+
+func checkRestored55(t *testing.T, invoiceSchema, batchSchema string, leaf, signed, batch, proc []byte) {
+	t.Helper()
+	verifygoods.CheckSchema(t, invoiceSchema, string(signed), 0)
+	verifygoods.CheckSchema(t, batchSchema, string(batch), 0)
+	verifygoods.CheckSchema(t, batchSchema, string(proc), 0)
+	verifygoods.Java(t, leaf, signed, true)
+	verifygoods.Java(t, leaf, proc, true, "--nfe-proc")
+	for _, tc := range []struct {
+		name, from, to string
+		schemaExit     int
+	}{
+		{"signed-total", "<vNF>25.61", "<vNF>25.62", 0},
+		{"protocol-status", "<cStat>100", "<cStat>204", 0},
+		{"protocol-length", "<nProt>151260000000001", "<nProt>1", 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if bytes.Count(proc, []byte(tc.from)) != 1 {
+				t.Fatal("missing mutation target")
+			}
+			changed := bytes.Replace(proc, []byte(tc.from), []byte(tc.to), 1)
+			verifygoods.CheckSchema(t, batchSchema, string(changed), tc.schemaExit)
+			verifygoods.Java(t, leaf, changed, false, "--nfe-proc")
+		})
+	}
+	t.Run("changed-signature", func(t *testing.T) {
+		raw := bytes.Clone(signed)
+		tag := []byte("<SignatureValue>")
+		pos := bytes.Index(raw, tag)
+		if pos < 0 {
+			t.Fatal("missing signature")
+		}
+		i := pos + len(tag)
+		if raw[i] == 'A' {
+			raw[i] = 'B'
+		} else {
+			raw[i] = 'A'
+		}
+		verifygoods.CheckSchema(t, invoiceSchema, string(raw), 0)
+		verifygoods.Java(t, leaf, raw, false)
+	})
+	t.Run("changed-pin", func(t *testing.T) {
+		wrong := bytes.Clone(leaf)
+		wrong[len(wrong)-1] ^= 1
+		verifygoods.Java(t, wrong, signed, false)
+	})
 }
 
 func checkNFeRestoreTarget(t *testing.T, ctx context.Context, source, target *pgxpool.Pool, srcID, dstID string) func() {

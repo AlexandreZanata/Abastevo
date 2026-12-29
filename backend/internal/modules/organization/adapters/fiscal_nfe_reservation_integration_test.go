@@ -3,7 +3,9 @@
 package adapters_test
 
 import (
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"maps"
 	"testing"
 
@@ -66,6 +68,11 @@ func TestFiscalNFeReservation(t *testing.T) {
 		func(w *fiscal.NFeWorker, _ *nfeCommand) { w.Policy = (*nfeTestPolicy)(nil) },
 		func(w *fiscal.NFeWorker, _ *nfeCommand) { w.Vault = nil },
 		func(w *fiscal.NFeWorker, _ *nfeCommand) { w.LeafDER = []byte("other synthetic leaf") },
+		// A matching hash cannot authorize a certificate the signer cannot use.
+		func(w *fiscal.NFeWorker, c *nfeCommand) {
+			w.LeafDER = []byte("unparseable approved signing credential")
+			c.a.LeafHash = fmt.Sprintf("%x", sha256.Sum256(w.LeafDER))
+		},
 		func(_ *fiscal.NFeWorker, c *nfeCommand) { c.a.ReviewerID = p.Actor.AccountID },
 		func(_ *fiscal.NFeWorker, c *nfeCommand) { c.a.Expires = 1 },
 		func(_ *fiscal.NFeWorker, c *nfeCommand) { c.in.IssuerStreet = "Other" },

@@ -1,55 +1,15 @@
 package nfe
 
 import (
-	"archive/zip"
-	"bytes"
-	"context"
-	"crypto/sha256"
-	"fmt"
-	"io"
-	"io/fs"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfe/testdata/verifygoods"
 )
 
-// Match the reviewed 010i v1.02 closure in scripts/fiscal_schemas/verify.py.
 func goodsSchema(t *testing.T) string {
 	t.Helper()
-	path := os.Getenv("NFE_XSD_ZIP")
-	if path == "" {
-		t.Skip("set NFE_XSD_ZIP to the local 010i v1.02 ZIP")
-	}
-	const size = 74509
-	const digest = "47816c411efac8b585e98d2f7526e9ccf30c96aa4824599f3684270adaf5f25b"
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal("unreadable NF-e schema package")
-	}
-	defer f.Close()
-	raw, err := io.ReadAll(io.LimitReader(f, size+1))
-	if err != nil || len(raw) != size || fmt.Sprintf("%x", sha256.Sum256(raw)) != digest {
-		t.Fatal("review NF-e schema package drift")
-	}
-	z, err := zip.NewReader(bytes.NewReader(raw), size)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	for _, name := range []string{"nfe_v4.00.xsd", "leiauteNFe_v4.00.xsd", "tiposBasico_v4.00.xsd",
-		"DFeTiposBasicos_v1.00.xsd", "xmldsig-core-schema_v1.01.xsd"} {
-		data, err := fs.ReadFile(z, "PL_010i_v1.02/NFe/"+name)
-		if err != nil || len(data) == 0 || len(data) > 512<<10 {
-			t.Fatal("invalid package member")
-		}
-		if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return filepath.Join(dir, "nfe_v4.00.xsd")
+	return verifygoods.Schema(t)
 }
 
 // Schema shape only. AA== is a single placeholder byte. No keys or signing.
@@ -66,14 +26,7 @@ func goodsPlaceholder(key string) string {
 
 func checkGoodsSchema(t *testing.T, schema, doc string, want int) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "xmllint", "--nonet", "--nocatalogs", "--noout", "--schema", schema, "-")
-	cmd.Stdin = strings.NewReader(doc)
-	err := cmd.Run()
-	if ctx.Err() != nil || cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != want || (err != nil && want == 0) {
-		t.Fatalf("expected xmllint exit %d for synthetic goods, got %v", want, err)
-	}
+	verifygoods.CheckSchema(t, schema, doc, want)
 }
 
 func TestOfficialRestrictedGoodsXSD(t *testing.T) {

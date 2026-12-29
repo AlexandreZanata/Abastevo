@@ -167,12 +167,15 @@ to interpret the detached fragment. Keep the original envelope separately.
 ### Private adapter and release boundary
 
 1. Construct [Batch55](../../../backend/internal/modules/fiscalissuance/adapters/nfe/batch.go)
-   with an independently frozen SHA-256 and a trusted `BatchPolicy`.
+   with the frozen SHA-256, the independently approved signing leaf
+   fingerprint and a trusted `BatchPolicy`.
    `VerifyOriginal` must match the authenticated organization, establishment,
    approved range and lot, source revision, exact bytes, credential, mandate,
    signature and current tax and layout rules on each action. It returns the
-   verified reference digest for that NFe. The local shape checks do not
-   verify XMLDSig. The beta provisions only a synthetic implementation.
+   verified reference digest for that NFe. The [compact verifier](../../../backend/internal/modules/fiscalissuance/adapters/nfe/compact.go)
+   independently rebuilds the signed target and checks XMLDSig with the
+   pinned public key. Reject any disagreement. No live trust policy is
+   provisioned.
 2. `Prepare` returns the sensitive batch bytes for private examination.
    `Match` consumes a complete synchronous SOAP response offline. It has no
    transport identity, so its certificate digest is empty. Require an
@@ -193,13 +196,15 @@ to interpret the detached fragment. Keep the original envelope separately.
    calculation and live authorization remain release prerequisites.
 
 The [loopback test](../../../backend/internal/modules/fiscalissuance/adapters/nfe/batch_loopback_test.go)
-alone joins the prepared message to a TLS transport. It uses independent
+joins the prepared message to a TLS transport. It uses independent
 ephemeral client and server keys, and resolves every connection to a test
 listener. Check a synchronous result, socket loss, redirect, gateway error,
 partial reply, missing protocol, digest mismatch, revoked grant and reordered
 fields. Each ambiguous case has one simulated submission and one explicit
 read. No automatic resubmission. The separate concurrent test mutates
-returned buffers while other readers use the same batch.
+returned buffers while other readers use the same batch. The [journal
+restore drill](nfe-recovery.md#end-to-end-verification-of-the-stored-original)
+also carries the signed batch across local mutual TLS.
 
 When all five reviewed exports are privately available, add
 `55-authorization.wsdl` alongside the four read files. Run from `backend/`.

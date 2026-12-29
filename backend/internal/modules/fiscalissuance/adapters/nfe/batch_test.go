@@ -52,7 +52,7 @@ func newSample55(t *testing.T) (*Batch55, *samplePolicy55, string) {
 		t.Fatal("test document")
 	}
 	p := &samplePolicy55{testArchive: testArchive{sale: sale, pin: der, original: bytes.Clone(doc), frozen: sha256.Sum256(doc)}}
-	b, err := NewBatch55(t.Context(), sale, 42, doc, p.frozen, p)
+	b, err := NewBatch55(t.Context(), sale, 42, doc, p.frozen, sha256.Sum256(p.pin), p)
 	if err != nil {
 		t.Fatal("batch admission")
 	}
@@ -174,7 +174,7 @@ func TestBatch55Admission(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			i := input{p.sale, 42, bytes.Clone(p.original), p.frozen, p}
 			edit(&i)
-			if got, err := NewBatch55(t.Context(), i.sale, i.lot, i.signed, i.frozen, i.policy); got != nil || err != ErrInvalid {
+			if got, err := NewBatch55(t.Context(), i.sale, i.lot, i.signed, i.frozen, sha256.Sum256(p.pin), i.policy); got != nil || err != ErrInvalid {
 				t.Fatal("invalid batch admitted")
 			}
 		})

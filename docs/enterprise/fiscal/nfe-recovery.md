@@ -133,10 +133,13 @@ container IDs as `NFE_SOURCE_CONTAINER` and `NFE_RESTORE_CONTAINER`.
 Set `NFE_RESTORE_DATABASE_URL` to an empty `nfj_restored` database on the
 second cluster with no fallback host. Use `sslmode=disable` only for this
 isolated loopback lab. Never print these URLs. Use a fresh target per run.
+For the restore drill, set `NFE_XSD_ZIP` to the reviewed [010i v1.02
+archive](nfe-validation.md) and install Java 21 and xmllint at
+`/usr/bin/java` and `/usr/bin/xmllint`. Both controls are mandatory.
 
 ```sh
 go test -race -count=1 -tags=integration -run '^TestFiscalNFe' ./internal/modules/organization/adapters
-go test -race -count=1 -tags=integration,fiscalrestore -run '^TestFiscalNFeJournalRestore$' ./internal/modules/organization/adapters
+NFE_JAVA_VERIFY=1 go test -race -v -count=1 -tags=integration,fiscalrestore -run '^TestFiscalNFeJournalRestore$' ./internal/modules/organization/adapters
 ```
 
 The [restore test](../../../backend/internal/modules/organization/adapters/fiscal_nfe_restore_integration_test.go)
@@ -146,9 +149,14 @@ transaction restore without owners or ACLs, and new grants. Require the
 source to stay in `SENDING` and the destination to reach `MATCHED` with
 identical sealed source and signature, one inquiry, one sale and zero
 resubmissions. The destination worker lacks signing and sending functions.
-Both clusters share a host and the synthetic key stays in memory. The
-journal fixtures use simulated signature and SOAP markers. Run the
-[separate signature and XSD checks](nfe-validation.md) as well.
+Both clusters share a host. The synthetic vault key stays in memory and
+the restored worker has a fresh connection pool. The test process still
+holds the ephemeral signing key. This cannot establish independent key
+recovery. The [transport](../../../backend/internal/modules/organization/adapters/fiscal_nfe_transport_integration_test.go)
+is an isolated simulation of SOAP over mutual TLS 1.3. It closes the
+socket after comparing the whole lot, before returning any bytes. Only
+one original-key lookup may follow. Replaying the terminal observation
+must cause no traffic.
 
 Before any hosted use, demonstrate off-host restoration and key custody,
 clock discipline, mandate revocation, reconciliation of reservations
@@ -158,3 +166,79 @@ ambiguous evidence. An older snapshot can omit a committed send. Keep
 reconciled. Verify effective WSDLs, issuer accreditation, tax profile and
 authority behavior in the authorized environment. NFC-e and DPS follow
 separate profiles.
+
+## End-to-end verification of the stored original
+
+**B-BR-FIS-041 / BUC-FIS-MT-04.** Use an ephemeral signing key only in
+tests. For every model 55 journal signature, before storage and on every
+read, independently verify the tightly constrained compact signature on
+the exact approved preview. Pin the approved public leaf and match the
+digest returned by the independent policy. A permissive policy alone
+must never admit an invalid signature. Preserve the separate policy
+requirement for provenance, trust, revocation, law and authorization.
+Do not accept an arbitrary XML input, a caller-selected algorithm, any
+external reference or an alternative transformation.
+
+Exercise one synthetic sale through the company API, the private operator,
+the encrypted journal, a lost reply on mutually authenticated loopback,
+transactional restoration to a second cluster, one authenticated lookup
+and recovery of the exact original and processed bytes. Require separate
+offline XSD and Java controls over those same bytes. Altering a signed
+value, a protocol, the pin or a signature must fail the appropriate check.
+No submitted taxpayer data, network access to MT, legal status, deployed
+signer or credential import is permitted by this exercise.
+
+### Compact verification boundary
+
+The [private verifier](../../../backend/internal/modules/fiscalissuance/adapters/nfe/compact.go)
+restricts the [MOC profile](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/VisaoGeral.html)
+to the exact output of `PrepareGoods` and the unprefixed, expanded XMLDSig
+fixture. The following additional limits are engineering choices for the
+synthetic cohort. They do not define legal eligibility.
+
+- Before consuming numbers, require a matching SHA-256 of a DER X.509 v3
+  end-entity certificate up to 4 KiB, valid at the stated issue instant,
+  with digital signature usage, no unhandled critical extensions and a
+  2048-bit RSA key with exponent 65537. Screen the same profile again
+  before signing and submission. A matching hash alone is insufficient.
+- Rebuild the one infNFe target from the frozen sale. For inclusive C14N
+  inherit the default namespace, place Id before versao and restore literal
+  text quotes. This works solely for the fixed elements, attributes and
+  printable fields of this serializer. Review any serializer change with
+  the independent verifier. Rebuild SignedInfo with the one local reference,
+  enveloped-signature and C14N 1.0 transforms. Require exact bytes including
+  the canonical base64 values. No input-directed algorithms or dereferencing.
+- Restrict SHA-1 to the legacy XML digest and RSA signature verification.
+  Retain separate SHA-256 fingerprints for the artifact and approved leaf.
+  Require the separate policy even on replay. The verifier cannot establish
+  ICP-Brasil trust, ownership of the establishment, non-revocation or consent.
+- After decryption on the target, compare the complete receipt framing,
+  peer fingerprint, SOAP capture and processed document. Outside database
+  transactions, run the [independent checks](nfe-validation.md) on the
+  restored original, the exact transmitted batch and the restored nfeProc.
+  The XSD tests use the pinned 010i v1.02 package with local root declarations
+  for the batch and processed document. Java checks the original and the
+  processed document against the separately retained public leaf. The
+  protocol is outside the signed infNFe. The Java protocol check compares
+  the expected synthetic fields and cannot authenticate an authority.
+
+| Change after recovery | Expected schema result | Expected independent Java result |
+| --- | --- | --- |
+| Original and processed bytes unchanged | Accept | Accept |
+| Change the signed total by one cent | Accept | Reject |
+| Change status 100 to 204 | Accept | Reject |
+| Shorten the protocol number to one digit | Reject | Reject |
+| Change one base64 character in the signature | Accept | Reject |
+| Change only the independently retained leaf | XML unchanged | Reject |
+
+Run the separate adapter and journal checks. A skipped WSDL test leaves the
+respective MT contract unverified. Keep the sandbox and government release
+decisions separate.
+
+For BUC-FIS-MT-04 also verify the signed subtree in the actual captured
+SOAP request. Use default namespaces for the synthetic SOAP 1.2 envelope
+and the service wrapper. With inclusive canonicalization a new inherited
+prefix can change the signed node set even if the standalone invoice bytes
+are identical. Require a negative control with a prefixed envelope and a
+separate lot mismatch control. The envelope and lot are outside infNFe.
+The test compares the expected synthetic route and lot independently.

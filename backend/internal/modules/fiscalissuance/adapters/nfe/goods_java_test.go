@@ -1,64 +1,15 @@
 package nfe
 
 import (
-	"bytes"
-	"context"
-	"encoding/base64"
-	"io"
 	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
 	"testing"
-	"time"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfe/testdata/verifygoods"
 )
 
-// Compare the complete response without storing or printing unexpected output.
-type goodsVerifierReply struct {
-	remaining string
-	mismatch  bool
-}
-
-func (r *goodsVerifierReply) Write(p []byte) (int, error) {
-	if !strings.HasPrefix(r.remaining, string(p)) {
-		r.mismatch = true
-	} else {
-		r.remaining = r.remaining[len(p):]
-	}
-	return len(p), nil
-}
-
-// B-BR-FIS-032. Java receives only the pinned public leaf and the synthetic
-// document on stdin. A missing JDK, timeout or other error is never a refusal.
 func checkJavaGoods(t *testing.T, der, document []byte, valid bool, mode ...string) {
 	t.Helper()
-	source, err := filepath.Abs("../../../../../../scripts/fiscal_schemas/VerifyGoods.java")
-	if err != nil {
-		t.Fatal("cannot locate the offline Goods verifier")
-	}
-	code, token := 0, "PASS\n"
-	if !valid {
-		code, token = 3, "INVALID\n"
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
-	defer cancel()
-	// Use source-file mode directly. Some Java 21 installations provide
-	// jdk.compiler but omit the release archive needed by --source 21.
-	args := []string{"-Xmx96m", "-XX:ActiveProcessorCount=2", "-XX:-UsePerfData", source}
-	cmd := exec.CommandContext(ctx, "java", append(args, mode...)...)
-	cmd.Dir = t.TempDir()
-	cmd.Env = []string{"LC_ALL=C.UTF-8"}
-	cmd.WaitDelay = time.Second
-	cmd.Stdin = io.MultiReader(strings.NewReader(base64.StdEncoding.EncodeToString(der)+"\n"), bytes.NewReader(document))
-	out, diagnostics := &goodsVerifierReply{remaining: token}, &goodsVerifierReply{}
-	cmd.Stdout, cmd.Stderr = out, diagnostics
-	err = cmd.Run()
-	if ctx.Err() != nil || cmd.ProcessState == nil {
-		t.Fatal("offline Java Goods verifier unavailable or timed out")
-	}
-	if cmd.ProcessState.ExitCode() != code || (err == nil) != valid || out.mismatch || out.remaining != "" || diagnostics.mismatch {
-		t.Fatalf("unexpected Goods verifier result (exit %d, expected %d)", cmd.ProcessState.ExitCode(), code)
-	}
+	verifygoods.Java(t, der, document, valid, mode...)
 }
 
 func requireJavaGoods(t *testing.T) {

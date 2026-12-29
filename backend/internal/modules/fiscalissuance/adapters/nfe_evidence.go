@@ -4,34 +4,21 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfe"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 )
 
 // The protected approval pins the exact signing leaf across rotations.
-// This checks the serializer's envelope, never trust or signature validity.
-// Both are mandatory independent checks in BatchPolicy.VerifyOriginal.
+// The batch also requires the independent BatchPolicy on every use.
 func (w NFeWorker) checkedBatch(ctx context.Context, j nfeJob, signed []byte) (*nfe.Batch55, error) {
-	if len(signed) == 0 || len(signed) > 16<<10 {
+	pin, err := hex.DecodeString(j.source.Approval.LeafHash)
+	if err != nil || len(pin) != sha256.Size || len(signed) > 16<<10 {
 		return nil, app.ErrUnavailable
 	}
-	const start = "<X509Certificate>"
-	if bytes.Count(signed, []byte(start)) != 1 {
-		return nil, app.ErrUnavailable
-	}
-	_, tail, _ := bytes.Cut(signed, []byte(start))
-	encoded, _, ok := bytes.Cut(tail, []byte("</X509Certificate>"))
-	if !ok || len(encoded) == 0 {
-		return nil, app.ErrUnavailable
-	}
-	leaf, err := base64.StdEncoding.Strict().DecodeString(string(encoded))
-	if err != nil || base64.StdEncoding.EncodeToString(leaf) != string(encoded) || nfeHash(leaf) != j.source.Approval.LeafHash {
-		return nil, app.ErrUnavailable
-	}
-	return nfe.NewBatch55(ctx, j.snapshot, uint64(j.source.Approval.Lot), signed, sha256.Sum256(signed), w.Policy)
+	return nfe.NewBatch55(ctx, j.snapshot, uint64(j.source.Approval.Lot), signed, sha256.Sum256(signed), [32]byte(pin), w.Policy)
 }
 
 const receiptHeader = 1 + sha256.Size + 4

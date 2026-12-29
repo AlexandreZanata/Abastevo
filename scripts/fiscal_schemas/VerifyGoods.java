@@ -155,10 +155,33 @@ class VerifyGoods {
         }
     }
 
-    static void verify(Document doc, X509Certificate leaf, String pin, boolean processed) throws Exception {
+    // B-BR-FIS-041. Inspect the captured MT test request in place. Allow
+    // both tested SOAP spellings here so the signature check itself must
+    // reject the added ancestor prefix under inclusive canonicalization.
+    static Element checkEnvelope(Element root) {
+        String soap = "http://www.w3.org/2003/05/soap-envelope";
+        String service = NFE + "/wsdl/NFeAutorizacao4";
+        boolean prefixed = "s:Envelope".equals(root.getTagName());
+        require((prefixed || "Envelope".equals(root.getTagName())) && soap.equals(root.getNamespaceURI()));
+        require(root.getAttributes().getLength() == 1 && soap.equals(root.getAttribute(prefixed ? "xmlns:s" : "xmlns")));
+        var body = children(root, prefixed ? "s:Body" : "Body")[0];
+        require(soap.equals(body.getNamespaceURI()) && !body.hasAttributes());
+        var message = children(body, "nfeDadosMsg")[0];
+        require(service.equals(message.getNamespaceURI()) && service.equals(message.getAttribute("xmlns"))
+                && message.getAttributes().getLength() == 1);
+        var batch = children(message, "enviNFe")[0];
+        require(NFE.equals(batch.getNamespaceURI()) && NFE.equals(batch.getAttribute("xmlns"))
+                && "4.00".equals(batch.getAttribute("versao")) && batch.getAttributes().getLength() == 2);
+        var items = children(batch, "idLote", "indSinc", "NFe");
+        for (int i = 0; i < 2; i++) require(!items[i].hasAttributes() && NFE.equals(items[i].getNamespaceURI()));
+        require("42".equals(text(items[0])) && "1".equals(text(items[1])));
+        return items[2];
+    }
+
+    static void verify(Document doc, X509Certificate leaf, String pin, boolean processed, boolean soap) throws Exception {
         var root = doc.getDocumentElement();
         require(doc.getChildNodes().getLength() == 1);
-        var invoice = root;
+        var invoice = soap ? checkEnvelope(root) : root;
         if (processed) {
             require("nfeProc".equals(root.getTagName()) && NFE.equals(root.getNamespaceURI()));
             require(NFE.equals(root.getAttribute("xmlns")) && "4.00".equals(root.getAttribute("versao"))
@@ -174,7 +197,7 @@ class VerifyGoods {
         for (var tag : List.of("NFe", "infNFe", "Signature", "SignedInfo", "Reference", "KeyInfo", "X509Certificate"))
             require(doc.getElementsByTagNameNS("*", tag).getLength() == 1);
         String id = checkGoods(parts[0]);
-        if (processed) require("55".equals(field(parts[0], "mod")));
+        if (processed || soap) require("55".equals(field(parts[0], "mod")));
         var sig = children(parts[1], "SignedInfo", "SignatureValue", "KeyInfo");
         var signed = children(sig[0], "CanonicalizationMethod", "SignatureMethod", "Reference");
         algorithm(signed[0], CanonicalizationMethod.INCLUSIVE);
@@ -211,7 +234,8 @@ class VerifyGoods {
                 int lf = 0;
                 while (lf < raw.length && raw[lf] != '\n') lf++;
                 boolean processed = args.length == 1 && "--nfe-proc".equals(args[0]);
-                require(args.length == 0 || processed);
+                boolean soap = args.length == 1 && "--soap-batch".equals(args[0]);
+                require(args.length == 0 || processed || soap);
                 require(lf > 0 && lf <= MAX_PIN && lf + 1 < raw.length && raw.length - lf - 1 <= MAX_XML);
                 var pin = new String(raw, 0, lf, StandardCharsets.US_ASCII);
                 var der = Base64.getDecoder().decode(pin);
@@ -232,7 +256,7 @@ class VerifyGoods {
                 require(Arrays.equals(san, leaf.getExtensionValue("2.5.29.17")));
                 leaf.checkValidity(Date.from(java.time.OffsetDateTime.parse(ISSUED).toInstant()));
                 leaf.verify(leaf.getPublicKey());
-                verify(builder.parse(new ByteArrayInputStream(raw, lf + 1, raw.length - lf - 1)), leaf, pin, processed);
+                verify(builder.parse(new ByteArrayInputStream(raw, lf + 1, raw.length - lf - 1)), leaf, pin, processed, soap);
                 System.out.println("PASS");
             } catch (IllegalArgumentException | CertificateException | SAXException | IOException | InvalidKeyException | SignatureException invalid) {
                 System.out.println("INVALID");

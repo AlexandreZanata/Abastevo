@@ -1,27 +1,15 @@
 package nfe
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfe/testdata/verifygoods"
 )
 
-// B-BR-FIS-038. Declare only the three document roots locally. The complete
-// content models come from the pinned 010i layout extracted by goodsSchema.
+// B-BR-FIS-038. Use the three local roots over the pinned 010i layout.
 func TestGoodsSignatureBatchSchema(t *testing.T) {
-	dir := filepath.Dir(goodsSchema(t))
-	const roots = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
-		targetNamespace="` + nfeNS + `" xmlns:nfe="` + nfeNS + `" elementFormDefault="qualified">
-		<xs:include schemaLocation="leiauteNFe_v4.00.xsd"/>
-		<xs:element name="enviNFe" type="nfe:TEnviNFe"/>
-		<xs:element name="retEnviNFe" type="nfe:TRetEnviNFe"/>
-		<xs:element name="nfeProc" type="nfe:TNfeProc"/>
-	</xs:schema>`
-	schema := filepath.Join(dir, "batch-roots.xsd")
-	if err := os.WriteFile(schema, []byte(roots), 0600); err != nil {
-		t.Fatal(err)
-	}
+	schema := verifygoods.BatchSchema(t)
 	_, batch, response, processed := sampleBatch55(t)
 	_, tail, ok := strings.Cut(string(batch), "<DigestValue>")
 	digest, _, closed := strings.Cut(tail, "</DigestValue>")

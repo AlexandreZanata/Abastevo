@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/xml"
 	"fmt"
 	"io"
@@ -39,6 +38,7 @@ type Batch55 struct {
 	lot      uint64
 	original []byte
 	frozen   [32]byte
+	leafPin  [32]byte
 	policy   BatchPolicy
 }
 
@@ -54,11 +54,12 @@ type Archive55 struct {
 func (Archive55) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, "[private MT archive]") }
 
 // NewBatch55 admits one frozen 4.00 document, without allocating a number.
-func NewBatch55(ctx context.Context, sale goods.Snapshot, lot uint64, signed []byte, frozen [32]byte, policy BatchPolicy) (*Batch55, error) {
-	if sale.Model != "55" || lot == 0 || lot > 999_999_999_999_999 || len(signed) == 0 || len(signed) > 16<<10 || !BatchPolicyPresent(policy) {
+// leafPin is the SHA-256 of the DER leaf from the independent approval.
+func NewBatch55(ctx context.Context, sale goods.Snapshot, lot uint64, signed []byte, frozen, leafPin [32]byte, policy BatchPolicy) (*Batch55, error) {
+	if sale.Model != "55" || lot == 0 || lot > 999_999_999_999_999 || len(signed) == 0 || len(signed) > maxSigned55 || !BatchPolicyPresent(policy) {
 		return nil, ErrInvalid
 	}
-	b := &Batch55{sale: sale, lot: lot, original: bytes.Clone(signed), frozen: frozen, policy: policy}
+	b := &Batch55{sale: sale, lot: lot, original: bytes.Clone(signed), frozen: frozen, leafPin: leafPin, policy: policy}
 	if _, err := b.approved(ctx); err != nil {
 		return nil, ErrInvalid
 	}
@@ -69,27 +70,19 @@ func (b *Batch55) approved(ctx context.Context) (Scope, error) {
 	if b == nil || !BatchPolicyPresent(b.policy) || !present(ctx) || ctx.Err() != nil || sha256.Sum256(b.original) != b.frozen {
 		return Scope{}, ErrInvalid
 	}
-	unsigned, err := PrepareGoods(b.sale)
+	leaf, err := pinnedLeaf55(b.original, b.leafPin)
 	if err != nil {
 		return Scope{}, ErrInvalid
 	}
-	prefix, ok := bytes.CutSuffix(unsigned, []byte("</NFe>"))
-	proof, found := bytes.CutPrefix(b.original, prefix)
-	if !ok || !found || !bytes.HasPrefix(proof, []byte(`<Signature xmlns="http://www.w3.org/2000/09/xmldsig#"><SignedInfo>`)) ||
-		!bytes.HasSuffix(proof, []byte("</Signature></NFe>")) {
+	ref, err := VerifyCompact55(b.sale, b.original, leaf)
+	if err != nil {
 		return Scope{}, ErrInvalid
 	}
 	d, err := b.policy.VerifyOriginal(ctx, b.sale, b.lot, bytes.Clone(b.original))
-	if err != nil || ctx.Err() != nil || len(d) != 28 {
+	if err != nil || ctx.Err() != nil || d != ref {
 		return Scope{}, ErrInvalid
 	}
-	digest, err := base64.StdEncoding.Strict().DecodeString(d)
 	key := b.sale.AccessKey()
-	if err != nil || len(digest) != 20 || bytes.Count(proof, []byte("<Reference ")) != 1 ||
-		!bytes.Contains(proof, []byte(`<Reference URI="#NFe`+key+`">`)) || bytes.Count(proof, []byte("<DigestValue>")) != 1 ||
-		!bytes.Contains(proof, []byte("<DigestValue>"+d+"</DigestValue>")) {
-		return Scope{}, ErrInvalid
-	}
 	return Scope{Issuer: b.sale.IssuerCNPJ, Municipality: "5107925", Model: "55", AccessKey: key, Digest: d}, nil
 }
 
