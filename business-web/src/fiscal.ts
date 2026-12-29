@@ -1,0 +1,276 @@
+import { ApiError, type CompanyTransport } from './api.js';
+import { type Authority, isUuid, record } from './model.js';
+import { CompanyPanel } from './privatepanel.js';
+import { check, instant, known } from './reviewqueue.js';
+import { scaledStock } from './stock.js';
+
+const ACCESS = 'fiscal.ledger.manage';
+export const ACTIONS = { PURCHASE: 'Compra', SALE: 'Venda de mercadoria', SERVICE: 'Prestação de serviço', WITHDRAWAL: 'Retirada para consumo', COUNT: 'Contagem física', EXPENSE: 'Despesa avulsa' };
+export const KINDS = { ...ACTIONS, RETURN: 'Devolução de venda', REVERSAL: 'Estorno' };
+export const MODELS = { '55': 'NF-e · modelo 55', '65': 'NFC-e · modelo 65', NFSE: 'NFS-e · serviços' };
+export const UNITS = { UN: 'Unidade', KG: 'Quilograma', L: 'Litro', M: 'Metro' };
+export const PLANS = { STARTER: 'Starter', BUSINESS: 'Business', SCALE: 'Scale' };
+export const STATES = { DISABLED: 'Beta sem cobrança', UNPAID: 'Sem assinatura ativa', ACTIVE: 'Assinatura ativa', REVIEW: 'Assinatura em análise', ENDED: 'Assinatura encerrada' };
+
+const validCode = (v: unknown): v is string => typeof v === 'string' && /^[A-Z0-9][A-Z0-9_.-]{0,39}$/.test(v);
+function integer(v: unknown, limit = 1_000_000_000_000) {
+  check(typeof v === 'number' && Number.isSafeInteger(v) && Math.abs(v) <= limit);
+  return v;
+}
+function item(raw: unknown) {
+  const r = record(raw);
+  const quantity = integer(r.quantity_milli, 1_000_000_000), value = integer(r.value_centavos);
+  const revision = integer(r.revision, Number.MAX_SAFE_INTEGER);
+  check(revision > 0 && validCode(r.sku) && known(UNITS, r.unit) && quantity >= 0 && value >= 0 && (quantity > 0 || value === 0));
+  return { sku: r.sku, unit: r.unit, quantity, value, revision };
+}
+
+function entry(raw: unknown) {
+  const r = record(raw);
+  const quantity = integer(r.quantity_delta_milli, 1_000_000_000), value = integer(r.value_delta_centavos);
+  const cost = integer(r.cost_centavos), revenue = integer(r.revenue_centavos);
+  const expense = integer(r.expense_centavos), adjustment = integer(r.adjustment_centavos);
+  check(isUuid(r.operation_id) && known(KINDS, r.kind) && instant(r.recorded_at) && typeof r.original_id === 'string' &&
+    (r.kind === 'REVERSAL' || r.kind === 'RETURN'
+      ? isUuid(r.original_id) && r.original_id !== r.operation_id : r.original_id === ''));
+  const direct = r.kind === 'EXPENSE' || r.kind === 'SERVICE' || !!r.original_id && r.sku === '';
+  check(direct ? r.sku === '' && r.unit === '' : validCode(r.sku) && known(UNITS, r.unit));
+  // A reversal negates exactly one original shape. Its source may be on a different page.
+  const sign = r.original_id ? -1 : 1;
+  const sale = quantity*sign < 0 && revenue*sign > 0 && cost*sign >= 0 && cost === -value && !expense && !adjustment;
+  const shapes = {
+    PURCHASE: quantity*sign > 0 && value*sign > 0 && !revenue && !cost && !expense && !adjustment,
+    SALE: sale,
+    SERVICE: direct && !quantity && !value && revenue*sign > 0 && !cost && !expense && !adjustment,
+    WITHDRAWAL: quantity*sign < 0 && expense*sign >= 0 && expense === -value && !revenue && !cost && !adjustment,
+    COUNT: value === adjustment && !expense && !cost && !revenue &&
+      (quantity*sign > 0 ? value*sign > 0 : quantity === 0 ? value === 0 : value*sign <= 0),
+    EXPENSE: direct && !quantity && !value && expense*sign > 0 && !revenue && !cost && !adjustment,
+  };
+  if (r.kind === 'REVERSAL') check(direct ? shapes.EXPENSE || shapes.SERVICE : Object.values(shapes).some(Boolean));
+  else if (r.kind === 'RETURN') check(direct ? shapes.SERVICE : sale);
+  else check(shapes[r.kind]);
+  return { id: r.operation_id, kind: r.kind, original: r.original_id, at: r.recorded_at,
+    sku: r.sku as string, unit: r.unit as string, quantity, value, revenue, cost, expense, adjustment };
+}
+export type FiscalEntry = ReturnType<typeof entry>;
+
+export function allowedModels(kind: FiscalEntry['kind']): Record<string, string> {
+  if (kind === 'SERVICE') return { NFSE: MODELS.NFSE };
+  if (kind === 'SALE') return { '55': MODELS['55'], '65': MODELS['65'] };
+  return {};
+}
+
+function draft(raw: unknown) {
+  const r = record(raw);
+  check(isUuid(r.operation_id) && isUuid(r.sale_id) && known(MODELS, r.model) && instant(r.recorded_at));
+  return { id: r.operation_id, sale: r.sale_id, model: r.model, at: r.recorded_at };
+}
+
+// Beta accepts only provider-hosted test pages, with no user-supplied destinations.
+export function stripeLink(value: unknown, kind: 'checkout' | 'portal'): string {
+  if (typeof value !== 'string' || value.length > 512) return '';
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.href !== value || url.username || url.password || value.includes('#')) return '';
+    if (kind === 'portal') return url.host === 'billing.stripe.com' && !value.includes('?') &&
+      /^\/p\/login\/test_[A-Za-z0-9_-]+$/.test(url.pathname) ? value : '';
+    return url.host === 'buy.stripe.com' && /^\/test_[A-Za-z0-9_-]+$/.test(url.pathname) &&
+      /^\?client_reference_id=[A-Za-z0-9_-]{1,200}$/.test(url.search) ? value : '';
+  } catch { return ''; }
+}
+
+function page<T>(rows: unknown, decode: (r: unknown) => T): T[] {
+  check(Array.isArray(rows) && rows.length <= 100);
+  return rows.map(decode);
+}
+export function parseOverview(raw: unknown, owner = false, cursors: readonly string[] = []) {
+  const v = record(raw), b = record(v.billing);
+  check(typeof v.more === 'boolean' && known(STATES, b.state) && (b.plan === '' || known(PLANS, b.plan)) &&
+    typeof b.sales === 'boolean' && typeof b.can_write === 'boolean' && typeof b.portal_url === 'string');
+  const items = page(v.items, item), entries = page(v.entries, entry), drafts = page(v.drafts, draft);
+  const next = v.next_cursor;
+  check(typeof next === 'string' && next.length <= 2048 && !!next === v.more &&
+    (!next || !cursors.includes(next) && items.length + entries.length + drafts.length > 0));
+  const units = new Map(items.map(i => [i.sku, i.unit]));
+  const ids = new Set([...entries, ...drafts].map(e => e.id));
+  const originals = new Map(entries.map(e => [e.id, e]));
+  const corrected = new Set<string>(), prepared = new Set(drafts.map(d => d.sale));
+  check(units.size === items.length && ids.size === entries.length + drafts.length && prepared.size === drafts.length);
+  // At most 100 values of 10^12 centavos each, below Number.MAX_SAFE_INTEGER.
+  const totals = { stock: items.reduce((sum, i) => sum + i.value, 0), revenue: 0, service: 0, cost: 0, expense: 0, adjustment: 0 };
+  for (const e of entries) {
+    check(!units.has(e.sku) || units.get(e.sku) === e.unit);
+    if (e.original) {
+      check(!corrected.has(e.original) && !prepared.has(e.original));
+      const source = originals.get(e.original);
+      if (source) {
+        check(!source.original && (e.kind === 'REVERSAL' || source.kind === 'SALE' || source.kind === 'SERVICE') &&
+          source.sku === e.sku && source.unit === e.unit && source.quantity === -e.quantity &&
+          source.value === -e.value && source.revenue === -e.revenue && source.cost === -e.cost &&
+          source.expense === -e.expense && source.adjustment === -e.adjustment);
+      }
+      corrected.add(e.original);
+    }
+    totals.revenue += e.revenue;
+    if (!e.sku) totals.service += e.revenue;
+    totals.cost += e.cost;
+    totals.expense += e.expense;
+    totals.adjustment += e.adjustment;
+  }
+  for (const d of drafts) {
+    const source = originals.get(d.sale);
+    check(!source || known(allowedModels(source.kind), d.model));
+  }
+  const open = entries.filter(e => !e.original && !corrected.has(e.id));
+  const sales = open.filter(e => (e.kind === 'SALE' || e.kind === 'SERVICE') && !prepared.has(e.id));
+  return { items, entries, drafts, more: v.more, next, partial: v.more || cursors.length > 0, totals, open, sales,
+    state: b.state, plan: b.plan, write: b.can_write && (b.state === 'ACTIVE' || b.state === 'DISABLED'),
+    checkout: owner && b.sales && (b.state === 'UNPAID' || b.state === 'ENDED'),
+    portal: owner ? stripeLink(b.portal_url, 'portal') : '' };
+}
+
+type Overview = ReturnType<typeof parseOverview>;
+export interface FiscalInput { kind: string; sku?: string; unit?: string; quantity?: string; amount?: string; initial?: boolean }
+
+export function entryInput(input: FiscalInput, view: Overview) {
+  const {kind, sku, unit} = input;
+  if (!known(ACTIONS, kind) || input.initial && kind !== 'COUNT') throw new ApiError('invalid');
+  const amount = input.amount?.trim() ? scaledStock(input.amount, 2) : undefined;
+  if (amount === 0) throw new ApiError('invalid');
+  if (kind === 'EXPENSE' || kind === 'SERVICE') {
+    if (!amount || sku || unit || input.quantity) throw new ApiError('invalid');
+    return {kind, amount_centavos: amount};
+  }
+  if (!validCode(sku) || !known(UNITS, unit)) throw new ApiError('invalid');
+  const quantity = scaledStock(input.quantity ?? '', 3);
+  const current = view.items.find(i => i.sku === sku);
+  if (current && current.unit !== unit || quantity === 0 && kind !== 'COUNT') throw new ApiError('invalid');
+  if (kind === 'COUNT') {
+    // Absence on a page never establishes a zero balance.
+    if (current ? input.initial : input.initial !== true) throw new ApiError('invalid');
+    if ((quantity > (current?.quantity ?? 0)) !== !!amount) throw new ApiError('invalid');
+  } else if ((kind === 'WITHDRAWAL') === !!amount) throw new ApiError('invalid');
+  return {kind, sku, unit, quantity_milli: quantity, ...(amount ? {amount_centavos: amount} : {}),
+    ...(kind === 'COUNT' ? {expected_revision: current?.revision ?? 0} : {})};
+}
+
+const monthPattern = /^20[0-9]{2}-(?:0[1-9]|1[0-2])$/;
+
+function tally(v: unknown): number {
+  check(typeof v === 'number' && Number.isSafeInteger(v) && v >= 0);
+  return v;
+}
+
+function signedCents(v: unknown): bigint {
+  // A safe-integer count times the per-entry limit needs at most 28 digits.
+  check(typeof v === 'string' && /^(?:0|-?[1-9][0-9]{0,27})$/.test(v));
+  return BigInt(v);
+}
+
+export function parseReport(raw: unknown, month: string) {
+  const r = record(raw);
+  check(monthPattern.test(month) && r.month === month);
+  const revenue = signedCents(r.revenue_centavos), cost = signedCents(r.cost_centavos);
+  const expense = signedCents(r.expense_centavos), adjustment = signedCents(r.adjustment_centavos);
+  const result = signedCents(r.result_centavos);
+  const entries = tally(r.entries), sales = tally(r.sales), drafts = tally(r.open_drafts);
+  check(result === revenue - cost - expense + adjustment && sales <= entries);
+  return { month, revenue, cost, expense, adjustment, result, entries, sales, drafts };
+}
+
+interface State { view: Overview | null; cursors: string[]; report: ReturnType<typeof parseReport> | null }
+export class Fiscal extends CompanyPanel<State> {
+  constructor(api: CompanyTransport, render: (state: Fiscal['state']) => void, lost: (message: string) => void,
+    private readonly navigate: (link: string) => void) {
+    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null}));
+  }
+  override select(authority?: Authority) {
+    super.select(authority?.permissions?.includes(ACCESS) && (authority.organization.state ?? 'ACTIVE') === 'ACTIVE' ? authority : undefined);
+  }
+  get owner() { return this.whole('subs.plan.manage'); }
+  get writable() { return !this.locked && this.active && this.whole(ACCESS) && this.state.view?.write; }
+
+  private async read(base: string, signal: AbortSignal, cursors: string[] = []) {
+    const cursor = cursors.at(-1);
+    const raw = await this.api.privatePost(base + 'fiscal/overview/read', cursor ? { cursor } : {}, signal);
+    const view = parseOverview(raw, this.owner, cursors);
+    return { view, cursors };
+  }
+  async load() {
+    await this.run(async (base, signal) => ({ ...await this.read(base, signal), report: null, message: 'Dados atualizados.' }));
+  }
+  async next() {
+    const next = this.state.view?.next;
+    if (next) await this.move([...this.state.cursors, next]);
+  }
+  async previous() {
+    if (this.state.cursors.length) await this.move(this.state.cursors.slice(0, -1));
+  }
+  private async move(cursors: string[]) {
+    await this.run(async (base, signal) => ({ ...await this.read(base, signal, cursors),
+      message: 'Página ' + (cursors.length + 1) + ' carregada.' }));
+  }
+  async report(month: string) {
+    if (this.locked) return;
+    this.state.report = null;
+    if (!monthPattern.test(month)) {
+      this.message('Escolha um mês entre janeiro de 2000 e dezembro de 2099.');
+      return;
+    }
+    await this.run(async (base, signal) => {
+      const response = await this.api.privatePost(base + 'fiscal/report/read', { month }, signal);
+      return { report: parseReport(response, month), message: 'Relatório mensal do Fiscal atualizado.' };
+    });
+  }
+  protected override refused(error: ApiError): string {
+    if (error.code === 'STOCK_INSUFFICIENT') return 'Estoque insuficiente. Atualize e confira a quantidade disponível.';
+    if (error.code === 'STOCK_PRODUCT_MISMATCH') return 'Confira a unidade já registrada para este produto.';
+    if (error.kind === 'conflict' && error.code === 'CONFLICT') {
+      return 'Atualize os dados e confira o registro. Para contagens, verifique o saldo e a revisão antes de confirmar novamente.';
+    }
+    return super.refused(error);
+  }
+  private async write(path: 'entries/post' | 'drafts/create', payload: object, operation: string) {
+    if (!this.writable || !isUuid(operation)) return;
+    const body = {schema_version: 1, operation_id: operation, ...payload};
+    await this.run(async (base, signal, received) => {
+      const result = await this.api.privatePost(base + 'fiscal/' + path, body, signal);
+      check(result.operation_id === operation && typeof result.replayed === 'boolean');
+      received();
+      if (signal.aborted) return {message:''};
+      const message = path === 'entries/post' ? 'Lançamento registrado.' : 'Rascunho salvo. SEM VALOR FISCAL.';
+      return {...await this.read(base, signal), report: null, message};
+    }, true);
+  }
+  async post(input: FiscalInput, operation: string, confirm?: (fields: ReturnType<typeof entryInput>) => boolean) {
+    const view = this.state.view;
+    if (!this.writable || !view) return;
+    let fields;
+    try { fields = entryInput(input, view); }
+    catch { this.message('Confira o código, a unidade, a quantidade e o valor. Use vírgula para os decimais e omita os pontos de milhar.'); return; }
+    if (!confirm || confirm(fields)) await this.write('entries/post', fields, operation);
+  }
+  async correct(kind: 'RETURN' | 'REVERSAL', id: string, operation: string) {
+    const original = this.state.view?.open.find(e => e.id === id);
+    if (!original || (kind !== 'REVERSAL' && (kind !== 'RETURN' || original.kind !== 'SALE' && original.kind !== 'SERVICE'))) return;
+    await this.write('entries/post', {kind, original_id:id}, operation);
+  }
+  async draft(sale: string, model: string, operation: string) {
+    const source = this.state.view?.sales.find(s => s.id === sale);
+    if (!source || !known(allowedModels(source.kind), model)) return;
+    await this.write('drafts/create', {sale_id:sale, model}, operation);
+  }
+  async checkout(plan: string, operation: string) {
+    if (this.locked || !this.owner || !this.active || !this.state.view?.checkout || !isUuid(operation) || !known(PLANS, plan)) return;
+    const body = {schema_version:1, operation_id:operation, plan};
+    await this.run(async (base, signal, received) => {
+      const result = await this.api.privatePost(base + 'fiscal/checkout/start', body, signal);
+      received();
+      const url = stripeLink(result.url, 'checkout');
+      if (!url || signal.aborted || !this.owner) return {message: 'Link de teste indisponível. Atualize e tente novamente.'};
+      this.navigate(url);
+      return {message: 'Abrindo o ambiente de testes da Stripe.'};
+    }, true);
+  }
+}

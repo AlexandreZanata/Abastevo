@@ -66,6 +66,16 @@ defines the visible refresh interval and map limits. The signed
 [vehicle adapter](../docs/enterprise/modules/imports-notifications-integrations.md#company-connection-registry)
 is separate from the phone recording flow.
 
+### Fiscal beta
+
+Open **Financeiro → Fiscal** in a selected company. The [panel](../docs/enterprise/fiscal/panel.md)
+requires organization-wide permission. The [public page](../landing/static/fiscal/index.html)
+at `/fiscal/` describes the beta. Use synthetic operations only. Entries,
+stock counts, cost summaries and draft requests have no fiscal value.
+[Checkout](../docs/enterprise/fiscal/stripe-operations.md) uses an isolated
+development sandbox. Never configure a provider or a certificate for the
+local browser scenarios.
+
 ### Street maps for company operations
 
 The default build names one immutable national OpenStreetMap archive on
@@ -316,6 +326,9 @@ change. `release-staging` copies `dist/` into the landing bundle's `empresas/`.
 Local-only checks (never target staging, production or a user's browser):
 
 ```sh
+python3 -B business-web/tests/fiscal.py --chrome      # synthetic API and responsive panel
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_api.py --chrome  # same local requirements as browser.py
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_billing.py --chrome  # local signed synthetic events only
 python3 business-web/tests/caddy.py           # pinned Caddy image; needs Docker and PyYAML
 python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playwright/Chromium,
                                               # psycopg, Go, openssl, disposable loopback

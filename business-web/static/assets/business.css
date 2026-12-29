@@ -465,3 +465,15 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
  #ops-panel .ops-layers button:before { display:none; }
  .ops-overview .field-help { font-size:.85rem; }
 }
+
+/* Monetary figures use the overview's rules and tabular numerals. */
+#fiscal-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.75rem; margin:0 0 2rem; }
+#fiscal-summary div { min-width:0; padding-block:.75rem; border-top:1px solid var(--portal-black); border-bottom:1px solid var(--portal-line); }
+#fiscal-summary dt { overflow-wrap:anywhere; color:var(--portal-muted); font-size:.9375rem; }
+#fiscal-summary dd { margin:.375rem 0 0; font:800 1.35rem/1.2 var(--font-display); letter-spacing:-.025em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+#fiscal-items li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.5rem 1rem; }
+#fiscal-panel :is(select,input) { min-width:0; max-width:100%; }
+@media (max-width:1000px) {
+  #fiscal-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #fiscal-summary dd { font-size:1.125rem; }
+}

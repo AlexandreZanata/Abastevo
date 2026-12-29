@@ -12412,3 +12412,76 @@ AV-012367	add	landing	renderer	setupFuelBudget	landing/src/search.ts
 AV-012368	add	landing	renderer	setupFuelBudget.update	landing/src/search.ts
 AV-012369	add	landing	renderer	setupFuelBudget.update.show	landing/src/search.ts
 AV-012370	add	portal	template	fuelBudget	backend/internal/modules/enterpriseexport/portalgen/templates.go
+AV-012371	add	business-web	css	#fiscal-items li	business-web/static/assets/business.css
+AV-012372	add	business-web	css	#fiscal-panel :is(select,input)	business-web/static/assets/business.css
+AV-012373	add	business-web	css	#fiscal-summary	business-web/static/assets/business.css
+AV-012374	add	business-web	css	#fiscal-summary dd	business-web/static/assets/business.css
+AV-012375	add	business-web	css	#fiscal-summary div	business-web/static/assets/business.css
+AV-012376	add	business-web	css	#fiscal-summary dt	business-web/static/assets/business.css
+AV-012377	add	business-web	dom-class	Fiscal	business-web/src/fiscal.ts
+AV-012378	add	business-web	renderer	Fiscal.post	business-web/src/fiscal.ts
+AV-012379	add	business-web	renderer	Fiscal.select	business-web/src/fiscal.ts
+AV-012380	add	business-web	renderer	entryInput	business-web/src/fiscal.ts
+AV-012381	add	business-web	renderer	parseOverview	business-web/src/fiscal.ts
+AV-012382	add	business-web	renderer	parseOverview.corrected	business-web/src/fiscal.ts
+AV-012383	add	business-web	renderer	mountFiscal	business-web/src/fiscalpanel.ts
+AV-012384	add	business-web	renderer	mountFiscal.adjust	business-web/src/fiscalpanel.ts
+AV-012385	add	business-web	renderer	mountFiscal.populate	business-web/src/fiscalpanel.ts
+AV-012386	add	business-web	renderer	mountFiscal.render	business-web/src/fiscalpanel.ts
+AV-012387	add	landing	css	.fi-card	landing/static/assets/fiscal.css
+AV-012388	add	landing	css	.fi-card input	landing/static/assets/fiscal.css
+AV-012389	add	landing	css	.fi-card input:disabled	landing/static/assets/fiscal.css
+AV-012390	add	landing	css	.fi-card meter	landing/static/assets/fiscal.css
+AV-012391	add	landing	css	.fi-card meter::-moz-meter-bar	landing/static/assets/fiscal.css
+AV-012392	add	landing	css	.fi-card meter::-webkit-meter-bar	landing/static/assets/fiscal.css
+AV-012393	add	landing	css	.fi-card meter::-webkit-meter-optimum-value	landing/static/assets/fiscal.css
+AV-012394	add	landing	css	.fi-card strong	landing/static/assets/fiscal.css
+AV-012395	add	landing	css	.fi-columns	landing/static/assets/fiscal.css
+AV-012396	add	landing	css	.fi-columns p:not(.fi-price)	landing/static/assets/fiscal.css
+AV-012397	add	landing	css	.fi-crumb	landing/static/assets/fiscal.css
+AV-012398	add	landing	css	.fi-demo > p	landing/static/assets/fiscal.css
+AV-012399	add	landing	css	.fi-demo h2	landing/static/assets/fiscal.css
+AV-012400	add	landing	css	.fi-ends	landing/static/assets/fiscal.css
+AV-012401	add	landing	css	.fi-example	landing/static/assets/fiscal.css
+AV-012402	add	landing	css	.fi-intro	landing/static/assets/fiscal.css
+AV-012403	add	landing	css	.fi-intro .lp-actions > a	landing/static/assets/fiscal.css
+AV-012404	add	landing	css	.fi-number	landing/static/assets/fiscal.css
+AV-012405	add	landing	css	.fi-operations .fi-columns	landing/static/assets/fiscal.css
+AV-012406	add	landing	css	.fi-price	landing/static/assets/fiscal.css
+AV-012407	add	landing	css	.fi-pricing .lp-lead	landing/static/assets/fiscal.css
+AV-012408	add	landing	css	.fi-pricing article	landing/static/assets/fiscal.css
+AV-012409	add	landing	css	.fi-receipt	landing/static/assets/fiscal.css
+AV-012410	add	landing	css	.fi-receipt output	landing/static/assets/fiscal.css
+AV-012411	add	landing	css	.fi-receipt p	landing/static/assets/fiscal.css
+AV-012412	add	landing	css	.fi-remaining	landing/static/assets/fiscal.css
+AV-012413	add	landing	css	.fi-row	landing/static/assets/fiscal.css
+AV-012414	add	landing	css	.fiscal	landing/static/assets/fiscal.css
+AV-012415	add	landing	css	.fiscal .fi-disclaimer	landing/static/assets/fiscal.css
+AV-012416	add	landing	css	.fiscal .lp-title	landing/static/assets/fiscal.css
+AV-012417	add	landing	css	.fiscal :is(h2, h3)	landing/static/assets/fiscal.css
+AV-012418	add	landing	css	.fiscal h3	landing/static/assets/fiscal.css
+AV-012419	add	landing	css	.fiscal section.fi-demo	landing/static/assets/fiscal.css
+AV-012420	add	landing	css	.fiscal section.fi-operations	landing/static/assets/fiscal.css
+AV-012421	add	landing	css	.fiscal section.fi-pricing	landing/static/assets/fiscal.css
+AV-012422	add	landing	element	#conteudo	landing/static/fiscal/index.html
+AV-012423	add	landing	element	#fi-faq-title	landing/static/fiscal/index.html
+AV-012424	add	landing	element	#fi-level	landing/static/fiscal/index.html
+AV-012425	add	landing	element	#fi-operations-title	landing/static/fiscal/index.html
+AV-012426	add	landing	element	#fi-prices-title	landing/static/fiscal/index.html
+AV-012427	add	landing	element	#fi-sold	landing/static/fiscal/index.html
+AV-012428	add	landing	element	#fi-stock	landing/static/fiscal/index.html
+AV-012429	add	landing	element	#fi-title	landing/static/fiscal/index.html
+AV-012430	add	landing	element	#fi-total	landing/static/fiscal/index.html
+AV-012431	add	landing	element	#fiscal-quantity	landing/static/fiscal/index.html
+AV-012432	add	landing	element	#planos	landing/static/fiscal/index.html
+AV-012433	add	landing	element	article	landing/static/fiscal/index.html
+AV-012434	add	landing	element	header	landing/static/fiscal/index.html
+AV-012435	add	landing	element	nav.fi-crumb	landing/static/fiscal/index.html
+AV-012436	add	landing	element	section.fi-demo	landing/static/fiscal/index.html
+AV-012437	add	landing	element	section.fi-faq.faq-split	landing/static/fiscal/index.html
+AV-012438	add	landing	element	section.fi-operations	landing/static/fiscal/index.html
+AV-012439	add	landing	page	static/fiscal/index.html	landing/static/fiscal/index.html
+AV-012440	add	landing	renderer	enableSimulation	landing/src/fiscal.ts
+AV-012441	add	landing	renderer	enableSimulation.update	landing/src/fiscal.ts
+AV-012442	add	landing	token	--fi-space	landing/static/assets/fiscal.css
+AV-012443	add	business-web	renderer	mountFiscal.showReport	business-web/src/fiscalpanel.ts

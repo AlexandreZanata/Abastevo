@@ -1,0 +1,131 @@
+# Fiscal in the company workspace
+
+**Sorriso, Mato Grosso beta.** No establishment has been accredited. Use
+synthetic data only. Production sales and legal issuance stay closed.
+
+The private [Fiscal panel](../../../business-web/src/fiscalpanel.ts) uses
+the [merchandise ledger](ledger.md). It opens in the Finance menu after
+a company has been selected. It offers management entries and a record of
+draft requests only. A draft has no fiscal value, no number and no
+authorization. It cannot substitute for the documents in the
+[issuance workflow](../modules/fiscal-issuance.md).
+
+## Rules
+
+- **B-BR-FIS-WEB-001** Require organization-wide `fiscal.ledger.manage`
+  and an active organization. Scope hints never authorize the backend.
+  Load only on request. The current company owns the request, displayed
+  records and unsent fields. Clear all on a context change. The server
+  decides every access again and requires fresh proof for writes.
+- **B-BR-FIS-WEB-002** Show only figures derived from validated entries
+  and the latest inventory for each item. Label a truncated overview
+  explicitly. Never mix company-wide totals with partial results. Count
+  returns and reversals with their signed amounts. Keep the expense review
+  and payable screens separate. Never repeat a cost already entered there.
+- **B-BR-FIS-WEB-003** Require the server's write capability and billing
+  state `ACTIVE` or the unbilled beta state `DISABLED` before recording an
+  entry or saving a draft. Accept only whole corrections of a selected
+  original. Show the company, operation and relevant values before
+  confirmation. A new draft refers to a visible sale with no visible
+  correction or draft. Server-side checks must include off-page entries.
+- **B-BR-FIS-WEB-004** Billing actions additionally require company-wide
+  `subs.plan.manage`. Offer checkout only when the server enables sales in
+  `UNPAID` or `ENDED`. Use the server-provided Stripe test payment link or
+  billing login link only after validating its destination and shape.
+  Never attach account keys, company identifiers or amounts to a link.
+  No payment outcome comes from the browser redirect. Read the server
+  state again after returning.
+- **B-BR-FIS-WEB-005** Treat the cursor as a private opaque continuation
+  bound to this organization. Keep a stack of at most one token per
+  visited page in memory. Never add a token to a URL, cache a page as
+  current or infer that an item outside this page has zero balance.
+  Reject loops, inconsistent end markers and tokens over 2,048 characters.
+- **B-BR-FIS-WEB-006** A monthly report covers the Fiscal subledger alone,
+  in the organization's local calendar as resolved by the server. Require
+  a month between January 2000 and December 2099. Verify the echoed month
+  and the exact centavo identity
+  `result = revenue − cost of goods sold − expenses + inventory adjustments`.
+  Display signed adjustments separately. The result precedes any tax
+  determination. It does not establish a statutory profit or cash balance.
+- **B-BR-FIS-WEB-007** A physical count replaces the balance seen by the
+  operator. Require a positive safe integer `revision` on each inventory
+  item. Send exactly that revision in `expected_revision` for a count.
+  Only an explicit initial count for a new SKU may send zero. No other
+  operation may send this field. The server checks it atomically against
+  the current SKU in the selected organization.
+
+## BUC-FIS-WEB-01 — Consult and post
+
+1. Open Fiscal and request the overview. Review the company and displayed
+   coverage. The result includes at most 100 items, 100 entries and 100
+   drafts. Missing detail on a partial page does not establish absence.
+2. Record a purchase, merchandise or service sale, withdrawal, measured
+   count or direct expense. A service has only a positive monetary amount.
+   Use thousandths for quantities and centavos for money. A zero count
+   must be explicit. A count surplus needs the value of the difference.
+   Select the existing posting when correcting an entry.
+3. An optional draft saves the selected sale and requested model. A service
+   sale offers NFS-e only. A merchandise sale offers model 55 or 65. It never sends an invoice, calculates tax or reserves a number.
+4. Each confirmed action has one operation ID. Lock input during a write.
+   If the reply is lost, retry the same request in the same company.
+   After acknowledgement, retry only the overview. When the session
+   changes, consult the history before creating another operation.
+
+## BUC-FIS-WEB-02 — Navigate and report
+
+1. Open the overview. Use **Próxima** or **Anterior** to request another
+   page. Each page replaces its predecessor. Its summary covers only the
+   current page, including when the last page has no successor. Correction
+   and draft choices refer only to visible entries. A write or refresh
+   starts the overview again and clears earlier report figures.
+2. Open the monthly report, choose the month and request it separately.
+   The server supplies the whole month even when an overview page is
+   partial. Sales count the original sales of goods and services recorded
+   in the month. Open drafts count drafts prepared in that month which
+   remain open. They may relate to sales from other months.
+3. The report uses signed decimal integer strings and exact integer
+   arithmetic. The browser displays BRL without converting centavo amounts
+   to floating point. It sends no invoice, produces no export and stores
+   no report, organization or cursor in browser storage.
+
+## BUC-FIS-WEB-03 — Confirm a physical count
+
+1. Locate the item in the current inventory page and choose **Contagem
+   física**. Check the quantity, unit, book value and revision against the
+   measured total before confirming. The maximum safe revision is
+   9,007,199,254,740,991.
+2. If the SKU is missing, locate the page with the item before counting
+   it. Only a new product permits an initial count with explicit consent.
+   Changing the SKU or action clears this consent. The server must reject
+   a claimed initial count for an existing SKU, including one on another
+   page.
+3. On HTTP 409 `CONFLICT`, discard the stale overview. Request updated
+   data and confirm a new count against the current revision. Never
+   refresh the revision on an old command. For a lost response retry only
+   the same payload including operation ID and expected revision.
+
+## Private transport
+
+The shared [company API](../../../business-web/src/api.ts) handles session
+and CSRF checks. Only these POST paths relative to `/v1/orgs/{org_id}/`
+are used by this panel.
+
+| Path | Payload |
+|---|---|
+| `fiscal/overview/read` | Empty object for the first page, then the unchanged `cursor` field |
+| `fiscal/report/read` | One `month` field in `YYYY-MM` format |
+| `fiscal/entries/post` | Operation ID, schema version 1 and [kind-specific fields](ledger.md) |
+| `fiscal/drafts/create` | Operation ID, schema version 1, sale ID and requested model |
+| `fiscal/checkout/start` | Operation ID, schema version 1 and plan code |
+
+Run `npm run typecheck`, `node --test tests/fiscal.test.mjs`,
+`npm run build` and `npm run check` in `business-web`. After the build, use
+`python3 -B tests/fiscal.py` with Playwright Chromium, or append
+`--chrome` for an installed Chrome. This browser exercise intercepts the
+company API with synthetic answers on loopback. It does not open Stripe
+or send a document.
+
+For a real local API check, run `python3 -B tests/fiscal_api.py --chrome`
+with the disposable loopback PostGIS settings from `tests/browser.py`.
+A second write between the read and the count must cause a conflict and
+preserve the updated balance until a newly reviewed count succeeds.

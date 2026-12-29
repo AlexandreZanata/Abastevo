@@ -1,0 +1,298 @@
+import { type CompanyTransport } from './api.js';
+import { ACTIONS, Fiscal, type FiscalEntry, KINDS, MODELS, PLANS, STATES, UNITS, allowedModels } from './fiscal.js';
+import { count, dateTime, exactMoney, money, quantity } from './format.js';
+import { controls } from './privatepanel.js';
+import { known } from './reviewqueue.js';
+
+function balance(item: NonNullable<Fiscal['state']['view']>['items'][number]): string {
+  return quantity(item.quantity, item.unit) + ' · ' + money(item.value) + ' · revisão ' + item.revision;
+}
+
+function describe(e: FiscalEntry): string {
+  const fields = [KINDS[e.kind], e.sku, e.unit && quantity(e.quantity, e.unit)];
+  if (e.value) fields.push('Estoque ' + money(e.value));
+  if (e.revenue) fields.push('Receita ' + money(e.revenue));
+  if (e.cost) fields.push('Custo da venda ' + money(e.cost));
+  if (e.expense) fields.push('Despesa ' + money(e.expense));
+  if (e.adjustment) fields.push('Variação ' + money(e.adjustment));
+  return fields.filter(Boolean).join(' · ');
+}
+
+export function mountFiscal(doc: Document, browser: Window, api: CompanyTransport, lost: (message: string) => void,
+  open: (target: 'payables' | 'expenses') => void) {
+  const { make, form, area, button, input, select, options, panel, title, heading, retry, update } = controls(doc, 'fiscal');
+  title.textContent = 'Fiscal';
+  const refresh = button(heading, 'load', 'Consultar dados', () => { void c.load(); });
+  make(panel, 'p', 'beta', 'Beta em Sorriso (MT) · Use dados fictícios. A emissão de notas e a cobrança real estão desativadas.', 'field-help');
+  const monthly = make(panel, 'details', 'monthly');
+  make(monthly, 'summary', '', 'Relatório mensal do Fiscal');
+  make(monthly, 'p', '', 'Considera apenas este módulo, no mês da empresa. Inclui todas as páginas. O resultado gerencial não apura impostos nem representa o saldo em caixa.', 'field-help');
+  const reportForm = form(monthly, 'report', 'inline-form');
+  const month = input(reportForm, 'month', 'Mês de referência', 'month');
+  month.min = '2000-01';
+  month.max = '2099-12';
+  month.placeholder = 'AAAA-MM';
+  button(reportForm, 'report-load', 'Consultar mês');
+  const monthHeading = make(monthly, 'h3', 'report-title');
+  const monthResults = make(monthly, 'dl', 'report-values', '', 'record-fields');
+  monthResults.setAttribute('aria-labelledby', monthHeading.id);
+  const content = area(panel);
+  const pagination = area(content, 'state-actions');
+  const previousPage = button(pagination, 'previous', 'Anterior', () => { void c.previous(); });
+  const pageNumber = make(pagination, 'strong', 'page-number');
+  const nextPage = button(pagination, 'next', 'Próxima', () => { void c.next(); });
+  const coverage = make(content, 'h3', 'coverage');
+  const totals = make(content, 'dl', 'summary');
+
+  const create = form(content, 'create');
+  make(create, 'h3', '', 'Novo lançamento');
+  const grid = area(create, 'field-grid');
+  const kind = select(grid, 'kind', 'Operação', ACTIONS);
+  const sku = input(grid, 'sku', 'Código do produto (SKU)');
+  sku.maxLength = 40;
+  sku.pattern = '[A-Z0-9][A-Z0-9_.\\-]{0,39}';
+  sku.placeholder = 'Ex. FILTRO-01';
+  const available = make(grid, 'p', 'available', '', 'field-help');
+  available.setAttribute('role', 'status');
+  const initialLabel = make(grid, 'label', '', '', 'check-label');
+  const initial = make(initialLabel, 'input', 'initial');
+  initial.type = 'checkbox';
+  initialLabel.append(' Confirmo que este código é novo e quero registrar a contagem inicial.');
+  sku.oninput = () => {
+    initial.checked = false;
+    sku.value = sku.value.toUpperCase();
+    const current = c.state.view?.items.find(i => i.sku === sku.value);
+    if (current) unit.value = current.unit;
+    adjust();
+  };
+  const unit = select(grid, 'unit', 'Unidade do produto', UNITS);
+  const volume = input(grid, 'quantity', 'Quantidade');
+  const amount = input(grid, 'amount', 'Valor total (R$)');
+  volume.inputMode = amount.inputMode = 'decimal';
+  volume.placeholder = 'Ex. 1,250';
+  amount.placeholder = 'Ex. 49,90';
+  const hint = make(create, 'p', 'help', '', 'field-help');
+  button(create, 'post', 'Registrar lançamento');
+
+  const stock = make(content, 'details', 'inventory');
+  const stockTitle = make(stock, 'summary');
+  const products = make(stock, 'ul', 'items', '', 'record-list');
+  const documents = make(content, 'details', 'documents');
+  const draftsTitle = make(documents, 'summary');
+  make(documents, 'p', '', 'SEM VALOR FISCAL. O rascunho guarda a venda e o modelo para revisão. Nenhum número é reservado ou enviado ao fisco.', 'field-help');
+  const prepare = form(documents, 'prepare');
+  const fields = area(prepare, 'field-grid');
+  const sale = select(fields, 'sale', 'Venda registrada', {});
+  const model = select(fields, 'model', 'Modelo para revisão', {});
+  function selectModel() {
+    const entry = c.state.view?.sales.find(e => e.id === sale.value);
+    options(model, { '': 'Selecione o modelo', ...(entry ? allowedModels(entry.kind) : {}) });
+    model.disabled = c.locked || !entry;
+  }
+  sale.onchange = selectModel;
+  button(prepare, 'draft', 'Salvar rascunho');
+  const noSale = make(documents, 'p', 'no-sale', 'Nenhuma venda disponível para um novo rascunho nesta consulta.');
+  const drafts = make(documents, 'ul', 'drafts', '', 'record-list');
+  const history = make(content, 'details', 'history');
+  const historyTitle = make(history, 'summary');
+  const entries = make(history, 'ol', 'entries', '', 'record-list');
+
+  const billing = area(content);
+  make(billing, 'h3', '', 'Assinatura do Fiscal');
+  const state = make(billing, 'p', 'billing');
+  const plans = area(billing, 'field-grid');
+  const portal = button(billing, 'portal', 'Gerenciar assinatura de teste na Stripe', () => {
+    const link = c.state.view?.portal;
+    if (c.owner && !c.locked && link) browser.location.assign(link);
+  });
+  const related = area(panel, 'state-actions');
+  const expenses = button(related, 'expenses', 'Consultar despesas', () => open('expenses'));
+  const payables = button(related, 'payables', 'Contas a pagar', () => open('payables'));
+
+  const c = new Fiscal(api, render, lost, url => browser.location.assign(url));
+  const company = () => c.state.authority?.organization.name ?? '';
+  const operation = () => browser.crypto.randomUUID();
+  retry.onclick = () => { void c.retry(); };
+  let previous: Fiscal['state']['view'] = null;
+  reportForm.onsubmit = event => { event.preventDefault(); void c.report(month.value); };
+  month.oninput = () => showReport(null);
+
+  function showReport(report: Fiscal['state']['report']) {
+    monthHeading.hidden = monthResults.hidden = !report || report.month !== month.value;
+    monthHeading.textContent = '';
+    monthResults.replaceChildren();
+    if (!report || monthResults.hidden) return;
+    monthHeading.textContent = 'Mês completo · ' + report.month.slice(5) + '/' + report.month.slice(0, 4);
+    const values = {
+      'Receita de mercadorias e serviços': exactMoney(report.revenue),
+      'Custo das mercadorias vendidas': exactMoney(report.cost),
+      'Despesas e retiradas para consumo': exactMoney(report.expense),
+      'Variação de inventário': exactMoney(report.adjustment),
+      'Resultado gerencial após ajustes': exactMoney(report.result),
+      'Lançamentos': count(report.entries),
+      'Vendas originais de mercadorias e serviços': count(report.sales),
+      'Rascunhos criados no mês ainda em aberto': count(report.drafts),
+    };
+    for (const [name, value] of Object.entries(values)) {
+      make(monthResults, 'dt', '', name);
+      make(monthResults, 'dd', '', value);
+    }
+  }
+
+  function adjust() {
+    const direct = kind.value === 'EXPENSE' || kind.value === 'SERVICE', counting = kind.value === 'COUNT', consumption = kind.value === 'WITHDRAWAL';
+    for (const field of [sku, unit, volume]) {
+      field.parentElement!.hidden = direct;
+      field.disabled = c.locked || direct;
+    }
+    const current = c.state.view?.items.find(i => i.sku === sku.value);
+    const missing = counting && !!sku.value && !current;
+    initialLabel.hidden = !missing;
+    initial.required = missing;
+    initial.disabled = c.locked || !missing;
+    if (!missing) initial.checked = false;
+    available.hidden = direct || !current && !missing;
+    available.textContent = current ? 'Saldo consultado · ' + balance(current)
+      : missing ? 'Produto ausente nesta página. Se o código já existe, localize a página com o saldo antes de contar.' : '';
+    unit.disabled = c.locked || direct || !!current;
+    amount.parentElement!.hidden = consumption;
+    amount.disabled = c.locked || consumption;
+    amount.required = !counting && !consumption;
+    volume.labels![0].textContent = counting ? 'Quantidade total contada' : 'Quantidade';
+    amount.labels![0].textContent = counting ? 'Valor apenas do excedente (R$)' : 'Valor total (R$)';
+    hint.textContent = kind.value === 'SERVICE' ? 'Informe o preço do serviço. O estoque não muda. Depois, você pode preparar um rascunho de NFS-e.'
+      : direct ? 'Inclua somente despesas ainda não registradas nas despesas da frota ou nas contas a pagar.'
+      : counting ? 'Informe o saldo medido, inclusive zero. Preencha o valor somente se o saldo aumentou.'
+      : consumption ? 'O custo da retirada será calculado pelo custo médio do estoque.'
+      : kind.value === 'SALE' ? 'Informe o total da venda. O custo dos itens sai do estoque pelo custo médio.'
+      : 'Use o custo total de aquisição. A compra aumenta o estoque sem duplicar a despesa.';
+  }
+  kind.onchange = adjust;
+  create.onsubmit = event => {
+    event.preventDefault();
+    const view = c.state.view;
+    if (!view || !c.writable || !known(ACTIONS, kind.value)) return;
+    const fields = { kind: kind.value, ...(sku.disabled ? {} : { sku: sku.value, unit: unit.value, quantity: volume.value }),
+      ...(amount.disabled ? {} : { amount: amount.value }), ...(initial.checked && !initial.disabled ? {initial: true} : {}) };
+    void c.post(fields, operation(), parsed => {
+      const facts = [ACTIONS[parsed.kind], fields.sku, 'quantity_milli' in parsed && quantity(parsed.quantity_milli, parsed.unit),
+        parsed.amount_centavos && money(parsed.amount_centavos)].filter(Boolean).join(' · ');
+      const basis = parsed.kind !== 'COUNT' ? '' : 'expected_revision' in parsed && parsed.expected_revision === 0
+        ? 'Contagem inicial · revisão 0\n' : available.textContent + '\n';
+      return browser.confirm(company() + '\n' + basis + facts + '\nConfirmar este lançamento?');
+    });
+  };
+  prepare.onsubmit = event => {
+    event.preventDefault();
+    const chosen = c.state.view?.sales.find(e => e.id === sale.value);
+    if (chosen && known(MODELS, model.value) && browser.confirm(company() + '\n' + describe(chosen) +
+      '\nSalvar rascunho de ' + MODELS[model.value] + ' SEM VALOR FISCAL?')) void c.draft(chosen.id, model.value, operation());
+  };
+
+  function correct(e: FiscalEntry, action: 'REVERSAL' | 'RETURN') {
+    const warning = action === 'REVERSAL' ? 'Estornar todo o lançamento?' : e.kind === 'SERVICE'
+      ? 'Registrar a devolução integral do serviço? Nenhum dinheiro será transferido.' : 'Devolver toda a venda e repor o estoque?';
+    if (browser.confirm(company() + '\n' + dateTime(e.at) + ' · ' + describe(e) + '\n' + warning +
+        '\nO histórico será preservado. Um rascunho ligado à venda deixará de valer.')) void c.correct(action, e.id, operation());
+  }
+  function populate(v: Fiscal['state']['view']) {
+    totals.replaceChildren();
+    products.replaceChildren();
+    entries.replaceChildren();
+    drafts.replaceChildren();
+    plans.replaceChildren();
+    sale.replaceChildren();
+    create.reset();
+    model.replaceChildren();
+    state.textContent = coverage.textContent = stockTitle.textContent = draftsTitle.textContent = historyTitle.textContent = '';
+    if (!v) {
+      stock.open = history.open = documents.open = false;
+      return;
+    }
+    coverage.textContent = v.partial ? 'Valores apenas desta página' : 'Resumo dos lançamentos';
+    const t = v.totals;
+    const indicators = { 'Receita de vendas': t.revenue, 'Venda de mercadorias': t.revenue - t.service,
+      'Receita de serviços': t.service, 'Despesas': t.expense, 'Valor em estoque': t.stock,
+      'Custo das mercadorias vendidas': t.cost, 'Margem bruta de mercadorias': t.revenue - t.service - t.cost,
+      'Variação de inventário': t.adjustment };
+    for (const [name, value] of Object.entries(indicators)) {
+      const item = area(totals);
+      make(item, 'dt', '', name);
+      make(item, 'dd', '', money(value));
+    }
+    stockTitle.textContent = 'Estoque por produto (' + v.items.length + ')';
+    for (const i of v.items) {
+      const li = make(products, 'li');
+      make(li, 'strong', '', i.sku);
+      make(li, 'span', '', balance(i));
+    }
+    if (!v.items.length) make(products, 'li', '', v.partial ? 'Nenhum produto nesta página.' : 'Registre uma compra para iniciar o estoque.');
+    draftsTitle.textContent = 'Rascunhos de notas (' + v.drafts.length + ') · SEM VALOR FISCAL';
+    options(sale, { '': 'Selecione a venda', ...Object.fromEntries(v.sales.map(e =>
+      [e.id, dateTime(e.at) + ' · ' + (e.sku || 'Serviço') + ' · ' + money(e.revenue) + ' · ' + e.id.slice(-8)])) });
+    selectModel();
+    noSale.hidden = !v.write || v.sales.length > 0;
+    prepare.hidden = !v.write || !v.sales.length;
+    for (const d of v.drafts) {
+      const li = make(drafts, 'li');
+      make(li, 'strong', '', MODELS[d.model] + ' · SEM VALOR FISCAL');
+      make(li, 'p', '', dateTime(d.at) + ' · Venda ' + d.sale);
+    }
+    historyTitle.textContent = 'Histórico de lançamentos (' + v.entries.length + ')';
+    const openIDs = new Set(v.open.map(e => e.id));
+    for (const e of v.entries) {
+      const li = make(entries, 'li');
+      make(li, 'strong', '', describe(e));
+      make(li, 'p', '', dateTime(e.at) + ' · ' + e.id + (e.original ? ' · Origem ' + e.original : ''), 'field-help');
+      if (v.write && openIDs.has(e.id)) {
+        const actions = area(li, 'state-actions');
+        if (e.kind === 'SALE' || e.kind === 'SERVICE') {
+          button(actions, '', e.kind === 'SERVICE' ? 'Registrar devolução de serviço' : 'Devolver venda', () => correct(e, 'RETURN'));
+        }
+        button(actions, '', 'Estornar lançamento', () => correct(e, 'REVERSAL'));
+      }
+    }
+    if (!v.entries.length) make(entries, 'li', '', v.partial ? 'Nenhum lançamento nesta página.' : 'Nenhum lançamento registrado.');
+    state.textContent = [STATES[v.state], known(PLANS, v.plan) && PLANS[v.plan], !v.write && 'Somente consulta'].filter(Boolean).join(' · ');
+    portal.hidden = !v.portal;
+    plans.hidden = !v.checkout;
+    if (v.checkout) {
+      const offers = { STARTER: '100 documentos · R$ 299,90/mês', BUSINESS: '1.000 documentos · R$ 599,90/mês', SCALE: '5.000 documentos · R$ 1.599,90/mês' };
+      for (const [plan, offer] of Object.entries(offers)) {
+        if (!known(PLANS, plan)) continue;
+        const box = area(plans);
+        make(box, 'strong', '', PLANS[plan]);
+        make(box, 'p', '', offer);
+        button(box, 'checkout-' + plan, 'Simular ' + PLANS[plan] + ' na Stripe', () => {
+          if (browser.confirm(company() + '\n' + PLANS[plan] + ' · ' + offer + '\nAbrir o teste da Stripe sem cobrança real?')) void c.checkout(plan, operation());
+        });
+      }
+    }
+  }
+  function render(s: Fiscal['state']) {
+    if (!s.authority) {
+      monthly.open = false;
+      reportForm.reset();
+    }
+    showReport(s.report);
+    content.hidden = !s.view;
+    pagination.hidden = !s.view?.partial;
+    previousPage.hidden = s.cursors.length === 0;
+    nextPage.hidden = !s.view?.more;
+    pageNumber.textContent = s.view ? 'Página ' + (s.cursors.length + 1) : '';
+    panel.setAttribute('aria-busy', String(s.busy));
+    create.hidden = !s.view?.write;
+    refresh.textContent = s.view ? 'Atualizar dados' : 'Consultar dados';
+    expenses.hidden = !c.has('exp.expense.review') && !c.whole('exp.expense.read');
+    payables.hidden = !c.whole('fin.payment.record');
+    related.hidden = expenses.hidden && payables.hidden;
+    if (previous !== s.view || !s.authority) {
+      populate(s.view);
+      previous = s.view;
+    }
+    update(s, c.retryable);
+    model.disabled = c.locked || !sale.value;
+    adjust();
+  }
+  return c;
+}

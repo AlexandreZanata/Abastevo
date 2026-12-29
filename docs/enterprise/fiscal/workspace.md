@@ -1,0 +1,235 @@
+# Fiscal workspace in Empresas
+
+**Construction contract.** [Ledger rules](ledger.md) govern this operational
+subledger. [Issuance](../modules/fiscal-issuance.md) has its own release gates.
+
+- **B-BR-FIS-002 / BUC-FIS-LEDGER.** A current, organization-wide owner,
+  administrator or finance officer with `fiscal.ledger.manage` may read the
+  workspace through the private company session. Recheck current membership,
+  company, assignment and entitlement inside the transaction. Require fresh
+  proof and a unique operation ID for each mutation. No scoped assignment,
+  station badge, developer token or Stripe payment grants this permission.
+- **B-BR-FIS-003 / BUC-FIS-POST.** Record one stock or operating expense fact
+  and its audit receipt atomically. The server computes costs and balances.
+  A stock code keeps one unit in the organization. Corrections name a single
+  original entry and use its stored amount. A confirmed replay returns the
+  same reference. Reusing a reference for different facts is a conflict.
+  Use expenses here for independent operating costs only. A reviewed fleet
+  expense or a supplier payable already in Empresas must not be re-entered.
+- **B-BR-FIS-004 / BUC-FIS-PREPARE.** Prepare at most one draft per unreversed
+  sale. Only the server resolves the original sale in the organization. A
+  correction invalidates its open draft. The selected document model is a
+  requested classification for review. There is no reserved series or number,
+  tax calculation, legal representation, submission, or authorization here.
+  Display **SEM VALOR FISCAL**. Never reuse an incoming document as a draft.
+- **B-BR-FIS-005 / BUC-FIS-SUBSCRIBE.** Only the current owner with fresh
+  `subs.plan.manage` authority can start checkout. Use a dedicated Stripe
+  Payment Link with an opaque single-use reference. Verify signatures,
+  environment, subscription, scope, price, period and settlement server-side.
+  A return URL never confers access. Keep sales closed until acceptance.
+  Reconciliation and access to existing evidence must survive a sales stop.
+
+Operations use integer centavos and thousandths. Internal management figures
+are not statutory books, declared tax or evidence of payment. Reconcile the
+actual invoice, collection, stock and accounting records separately.
+
+- **B-BR-FIS-006 / BUC-FIS-READ.** A single private cursor binds the
+  organization, account, membership and route. Read at most 100 balances,
+  100 journal entries and 100 open drafts at the watermark from the first
+  page. Later writes appear on refresh. An invalid or foreign cursor cannot
+  select another organization's records. A monthly report covers the entire
+  Fiscal subledger in the organization's configured time zone, even if the
+  overview is truncated. Use the half-open local calendar month and exact
+  integer sums. Operating result equals revenue less cost of sales and
+  expenses plus signed adjustments. Count original sale and service postings
+  separately from corrections. Count drafts opened that month and still
+  awaiting review. Never classify this report as a filed tax statement.
+
+- **B-BR-FIS-007 / BUC-FIS-CLOSE.** Use the existing Empresas period
+  gate under the same transaction and exact database timestamp as the
+  posting. A closed local month rejects new movements and corrections.
+  Preserve prior facts and allow authorized replays of prior success.
+  A later correction belongs to its own open month. Preparing a draft
+  does not rewrite the sale, backdate a posting or open a period.
+
+## Beta admission
+
+**B-BR-FIS-008 / BUC-FIS-PILOT.** With billing disabled, writes are limited to
+development or an active company admitted through the existing Empresas
+pilot. A server-side lookup of the pilot declaration, the organizations
+capability and the current role are mandatory on the pilot route. Use invented
+data only. Outside these conditions preserve read access for authorized
+members. With isolated test billing configured, require verified active
+settlement for new ledger and draft operations. Existing receipts remain
+readable. There is no signing role or live sales switch in this beta.
+
+## Concurrent stock and reporting dates
+
+**B-BR-FIS-009 / BUC-FIS-COUNT.** An absolute count uses the revision of the
+SKU that the operator measured. The first observation of a new SKU uses
+revision zero. A new movement of any kind advances the revision, even when
+a later correction restores the same balance. A stale count returns a
+conflict under the organization lock. Refresh, measure and confirm again.
+An exact replay of a committed operation still returns its receipt.
+
+**B-BR-FIS-010 / BUC-FIS-DATE.** Freeze the local calendar date and zone
+of every posting and draft from the period gate at creation. A later
+company time zone change cannot move the entry to another month or
+reopen closed books. Corrections use the date of their own posting.
+The count of open drafts is a current view of records opened in the month.
+
+## Agent navigation
+
+| Question | Source |
+| --- | --- |
+| What can a beta operator do? | [Private panel](panel.md), [public product page](../../../landing/static/fiscal/index.html), [operating rules](ledger.md) |
+| How does a client authenticate? | [Company gateway](../../../backend/internal/modules/fiscalissuance/adapters/http/routes.go), [versioned API](../../../contracts/openapi/v1.yaml), [role matrix](../permissions.md) |
+| Where is authority checked at commit? | [Fiscal authority](../../../backend/internal/modules/organization/adapters/fiscal_authority.go), [transaction adapter](../../../backend/internal/modules/fiscalissuance/adapters/workspace.go), [period gate](../../../backend/internal/modules/review/adapters/periods.go) |
+| How do payments affect access? | [Sandbox operations](stripe-operations.md), [event intake](../../../backend/internal/modules/fiscalissuance/adapters/stripehook/doc.go), [settlement reducer](../../../backend/internal/modules/fiscalissuance/domain/settlement/doc.go), [estimates](economics.md) |
+| When may the product issue? | [Admission in Sorriso](sorriso-mt.md), [issuance workflow](implementation.md), [calendar](regulatory-calendar.md), [source directory](official-sources.md) |
+| What has been validated against official files? | [National restricted schema](nfse-integration.md), [55 and 65 verification](nfe-validation.md), [MT status and protocol](nfe-integration.md) |
+
+## API exercise
+
+Use the [isolated company setup](../../operations/enterprise-activation.md)
+and a synthetic active company. The beta uses the private Empresas API.
+It does not accept Commercial Data keys or disclose organization data through
+the developer site. A future machine client needs separate key custody,
+client-specific grants, audited consent, rate limits, revocation and metering.
+
+Use `POST /v1/orgs/{org_id}/fiscal/` followed by the operation below. Use
+the same-origin company cookie and CSRF header. Never put credentials in
+a URL, example, test output or prompt. The organization comes only from the
+authorized path. Send JSON, no query parameters. Use a new canonical UUID
+per independent write. Retain the same operation ID and original body on
+an ambiguous retry. An unknown write result does not justify a second sale.
+
+1. Read `overview/read` with `{}`. Check `billing.can_write` and the current
+   permission. A sales flag only controls new subscription checkout.
+2. Post the three synthetic bodies below to `entries/post`, in order.
+   Use a clean organization. A repeated first command returns its receipt
+   with `replayed=true`. A changed amount with the same ID returns
+   `409 OPERATION_ID_REUSED`.
+3. Read the overview again. Expect 1,000 thousandths of FILTER, valued at
+   1,000 centavos, 1,500 in revenue, 1,000 in costs and 200 in expenses.
+   For the local posting month `report/read` returns a result of `"300"`
+   centavos. A period closure prevents additional ledger entries.
+4. Review the sale with `drafts/create`. Only SERVICE accepts NFSE. Only
+   SALE accepts 55 or 65. Never present this record as an XML, authorization,
+   receipt or printable fiscal representation. A full return compensates
+   the sale and removes that draft from the open projection.
+
+```json
+[
+  {"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000005201","kind":"PURCHASE","sku":"FILTER","unit":"UN","quantity_milli":2000,"amount_centavos":2000},
+  {"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000005202","kind":"SALE","sku":"FILTER","unit":"UN","quantity_milli":1000,"amount_centavos":1500},
+  {"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000005203","kind":"EXPENSE","amount_centavos":200}
+]
+```
+
+Send each object separately. The array above is example notation only.
+The draft request for the example sale is a separate command.
+
+```json
+{"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000005204","sale_id":"7b0e2a54-0000-4000-8000-000000005202","model":"55"}
+```
+
+## Persistence, capacity and recovery
+
+- Migrations [523](../../../backend/db/migrations/000523_fiscal_workspace.sql),
+  [524](../../../backend/db/migrations/000524_fiscal_billing.sql) and
+  [525](../../../backend/db/migrations/000525_fiscal_access_indexes.sql)
+  require regenerated least-privilege grants. The new operating rows and
+  checkouts use forced RLS. The provider inbox stores restricted test event
+  facts and digests, separate from company rows. Digests remain sensitive.
+- User writes hold the existing organization root lock. This serializes
+  conflicting stock effects per company. There is no external I/O inside
+  the transaction. Each posting carries its post-balance, original link and
+  attributable receipt. The database rejects a second correction or draft.
+  Treat a retry after a deadlock as the same command.
+- The keyset cursor expires after 15 minutes. Refresh after new operations.
+  A month uses each record’s original reporting day.
+  It is an operating report. Before any statutory use, review historical
+  attribution rules, time zone changes and reconcile source records.
+- The provider inbox deduplicates authenticated event IDs and hashes of the normalized facts.
+  An unrelated return URL, invoice or adjustment cannot enable access.
+  The reconciliation query follows subscription, session, invoice and intent.
+  After 32 attempts, decline new checkouts. Preserve existing settlements
+  and the last pending replay. Over 32 historical attempts or over 1,024
+  related facts for one checkout require manual review. Never grant from
+  a partial set.
+- Retain the existing organization, account and device admission limits.
+  Benchmark root contention, page reads, statement latency, provider bursts,
+  isolation from public search and recovery under representative data before
+  any commercial SLA. No production throughput is certified.
+- Roll back by closing new sales, preserving the webhook for unsettled
+  evidence, disabling the new UI or reverting the application through the
+  normal release path. Never drop history to roll back a release. Restore a
+  backup to an isolated database and reconcile audit receipts, inventory and
+  provider evidence before reopening. Never replay a fiscal transmission.
+
+## Reproduce the beta checks
+
+1. Run `make test-fiscal` at the repository root for the isolated domain,
+   adapters, pricing, schema guards, CLI orchestration, configuration and
+   contract projection. It uses synthetic events and no merchant account.
+   The Go SDK and other repository dependencies must be available.
+2. With a dedicated disposable loopback PostGIS DSN, run the integration
+   checks below from `backend/`. They create temporary databases and
+   ordinary runtime roles. Do not use a database shared with any deployment.
+3. Follow the [browser setup](../../../business-web/README.md#commands).
+   The [journal test](../../../business-web/tests/fiscal_api.py) uses a
+   synthetic owner. The [billing test](../../../business-web/tests/fiscal_billing.py)
+   intercepts the hosted checkout navigation, signs local events and exercises
+   the real HTTP receiver. It checks unpaid return, invalid signatures,
+   duplicate delivery, activation and suspension after a refund. It does not
+   open Stripe, authorize payment, use an issuer or confirm sandbox delivery.
+4. The [national](nfse-integration.md) and [state](nfe-validation.md) schema
+   exercises require separate public files. Run the external checks with
+   their documented digest pins. Never infer approval from XSD validation.
+
+```sh
+go test -race -count=1 -timeout=45m -tags=integration \
+  -run '^TestFiscal|^TestAuthorizationMatrixActualCompanyHTTP$|^TestRuntimeScriptMatchesHead$' \
+  ./internal/modules/organization/adapters ./internal/platform/migrate \
+  ./internal/platform/runtimegrants ./internal/platform/apicontract
+```
+
+## Disposable load sample
+
+Run the following from `backend/` with the explicit disposable loopback
+PostGIS test DSN configured as in the [test instructions](../../../backend/README.md).
+The benchmark creates and drops its own database. It seeds 20,000 journal
+entries over 1,000 SKUs, then runs the actual sqlc reads under the runtime
+role. Each iteration checks the newest page, item balances and exact monthly
+sums. It excludes gateway costs, provider activity, concurrent writers,
+storage growth over time and network latency beyond loopback. Use a
+dedicated host and production-shaped workloads before setting any SLA.
+
+```sh
+go test -tags=integration -run '^$' -bench '^BenchmarkFiscalReads$' -benchtime=100x -benchmem ./internal/platform/migrate
+```
+
+## Request boundaries
+
+For `entries/post`, omit optional fields that do not apply. Explicit
+`null`, empty product identifiers, empty units and empty original references
+are malformed. A count requires `expected_revision` in addition to its
+absolute quantity. Other movement types reject that field. An unexpected
+key or a duplicated key is always malformed, even if values agree.
+
+## Contract for agents
+
+Generate a narrow OpenAPI 3.1 JSON document for offline tooling with Python
+and the existing PyYAML tooling. The [generator](../../../scripts/fiscal_contract/export.py)
+accepts the five documented same-origin operations only. It follows local
+references from the canonical contract. It refuses missing guards, changes to
+proof or permission requirements, unreviewed paths and external references.
+The output contains no active server, login key, issuer, client token or
+Stripe endpoint. Inspect it offline in a trusted tool. Do not publish the
+private API as a service for third-party keys.
+
+```sh
+python3 -B -m unittest discover -s scripts/fiscal_contract
+python3 -B scripts/fiscal_contract/export.py > /tmp/abastevo-fiscal-beta.json
+```

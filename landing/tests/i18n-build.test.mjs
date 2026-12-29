@@ -374,7 +374,8 @@ test('production locales: every translation is AI-reviewed, fresh and emitted wi
     const { today } = stages[0];
     buildSite({ projectRoot: root, outDir, canonicalOrigin: origin, storeState: 'prelaunch', today });
     const sitemap = read(outDir, 'sitemap.xml');
-    const fixed = 77 + states.length + brands.length + routes.length;
+    assert.ok(sitemap.includes(`<loc>${origin}/fiscal/</loc>`));
+    const fixed = 78 + states.length + brands.length + routes.length;
     for (const stage of stages) {
       const readings = dueReadings(stage);
       const listed = renderSitemap(loadSite(root, { readingsDir: stage.readingsDir, today: stage.today }), origin);

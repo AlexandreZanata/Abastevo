@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>Abastevo Fiscal | Estoque, despesas e rascunhos de notas</title>
+  <meta name="description" content="Simule uma venda e acompanhe o estoque, os gastos e o rascunho da nota no Abastevo Fiscal. Conheça o beta para empresas de Sorriso, MT.">
+  <link rel="canonical" href="{{CANONICAL_ORIGIN}}/fiscal/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="abastevo">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:url" content="{{CANONICAL_ORIGIN}}/fiscal/">
+  <meta property="og:title" content="Abastevo Fiscal | Estoque, despesas e rascunhos de notas">
+  <meta property="og:description" content="Simule uma venda e acompanhe o estoque, os gastos e o rascunho da nota no Abastevo Fiscal. Conheça o beta para empresas de Sorriso, MT.">
+  <meta property="og:image" content="{{CANONICAL_ORIGIN}}/assets/brand/og-image-v1.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Abastevo · Preços de combustíveis no Brasil">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Abastevo Fiscal | Estoque, despesas e rascunhos de notas">
+  <meta name="twitter:description" content="Simule uma venda e acompanhe o estoque, os gastos e o rascunho da nota no Abastevo Fiscal. Conheça o beta para empresas de Sorriso, MT.">
+  <meta name="twitter:image" content="{{CANONICAL_ORIGIN}}/assets/brand/og-image-v1.png">
+  <!-- TAB_ICONS -->
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#ffffff">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type":"ListItem","position":1,"name":"Início","item":"{{CANONICAL_ORIGIN}}/"},
+      {"@type":"ListItem","position":2,"name":"Abastevo Fiscal","item":"{{CANONICAL_ORIGIN}}/fiscal/"}
+    ]
+  }
+  </script>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="/assets/fiscal.css">
+  <script type="module" src="/assets/main.js"></script>
+  <script type="module" src="/assets/fiscal.js"></script>
+</head>
+<body class="landing-home">
+  <a href="#conteudo" class="skip-link">Pular para o conteúdo</a>
+  <!-- SITE_HEADER -->
+  <main id="conteudo" class="fiscal">
+    <div class="shell">
+      <nav class="fi-crumb" aria-label="Caminho da página">
+        <a href="/">Início</a> / <strong aria-current="page">Abastevo Fiscal</strong>
+      </nav>
+      <div class="fi-intro">
+        <header>
+          <p class="kicker"><span class="dot"></span> Beta em Sorriso, MT</p>
+          <h1 class="lp-title">Da entrada no estoque ao rascunho da nota.</h1>
+          <p class="lp-lead">No Abastevo Fiscal, registre compras, vendas e despesas da empresa. Confira o saldo de cada item e prepare o rascunho a partir da venda.</p>
+          <div class="lp-actions">
+            <a class="btn-dark" href="/empresas/">Abrir o Empresas</a>
+            <a class="text-link" href="#planos">Comparar planos</a>
+          </div>
+          <p class="fi-disclaimer">Beta com dados fictícios, sem cobrança e sem emissão de notas fiscais.</p>
+        </header>
+
+        <section class="fi-demo" aria-labelledby="fi-title">
+          <div class="fi-row">
+            <h2 id="fi-title">Simule uma venda</h2>
+            <span class="fi-example">Exemplo</span>
+          </div>
+          <p>Filtro de óleo · R$ 38,50 por unidade</p>
+          <div class="fi-card">
+            <label class="fi-row" for="fiscal-quantity">Quantidade vendida
+              <strong id="fi-sold" aria-hidden="true">6 un.</strong>
+            </label>
+            <input id="fiscal-quantity" type="range" min="1" max="24" step="1" value="6" disabled>
+            <div class="fi-row fi-ends" aria-hidden="true"><span>1 un.</span><span>24 un.</span></div>
+            <div class="fi-row fi-remaining">
+              <span>Estoque após a venda</span>
+              <strong id="fi-stock">18 un.</strong>
+            </div>
+            <meter id="fi-level" min="0" max="24" value="18" aria-label="Saldo em unidades">18 de 24</meter>
+            <div class="fi-receipt">
+              <div class="fi-row">
+                <strong>Rascunho da venda</strong>
+                <output for="fiscal-quantity" id="fi-total">R$ 231,00</output>
+              </div>
+              <p>SEM VALOR FISCAL</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="fi-operations" aria-labelledby="fi-operations-title">
+        <h2 id="fi-operations-title">O que sua equipe pode testar</h2>
+        <div class="fi-columns">
+          <div>
+            <span class="fi-number" aria-hidden="true">01</span>
+            <h3>Movimentar o estoque</h3>
+            <p>Registre entradas, vendas e retiradas. Faça uma contagem física e compare o saldo com o histórico de cada produto.</p>
+          </div>
+          <div>
+            <span class="fi-number" aria-hidden="true">02</span>
+            <h3>Acompanhar despesas</h3>
+            <p>Lance gastos diretos da operação uma única vez. Para corrigir um lançamento, faça um estorno vinculado ao registro original.</p>
+          </div>
+          <div>
+            <span class="fi-number" aria-hidden="true">03</span>
+            <h3>Preparar a nota</h3>
+            <p>Escolha uma venda e indique o modelo de documento. O rascunho guarda essa referência para conferência, sem reservar numeração ou calcular tributos.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="planos" class="fi-pricing" aria-labelledby="fi-prices-title">
+        <h2 id="fi-prices-title">Planos em avaliação</h2>
+        <p class="lp-lead">Estimativas mensais por CNPJ para o módulo web e a futura API de integração. Preços e limites podem mudar. As assinaturas ainda estão fechadas.</p>
+        <div class="fi-columns">
+          <article>
+            <h3>Starter</h3>
+            <p class="fi-price">R$ 299,90</p>
+            <p>100 documentos</p>
+            <p>25 mil chamadas de API</p>
+          </article>
+          <article>
+            <h3>Business</h3>
+            <p class="fi-price">R$ 599,90</p>
+            <p>1.000 documentos</p>
+            <p>150 mil chamadas de API</p>
+          </article>
+          <article>
+            <h3>Scale</h3>
+            <p class="fi-price">R$ 1.599,90</p>
+            <p>5.000 documentos</p>
+            <p>1 milhão de chamadas de API</p>
+          </article>
+        </div>
+        <p class="fi-disclaimer">O pagamento mensal por cartão via Stripe está em teste. Esta página não solicita dados de pagamento.</p>
+      </section>
+
+      <section class="fi-faq faq-split" aria-labelledby="fi-faq-title">
+        <h2 id="fi-faq-title">Dúvidas sobre o beta</h2>
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary class="faq-summary">O rascunho vale como nota fiscal?</summary>
+            <div class="faq-content"><p>Não. A simulação não envia dados à prefeitura ou à Sefaz. Continue usando seu emissor autorizado para documentar vendas reais.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary class="faq-summary">Como acessar o módulo?</summary>
+            <div class="faq-content"><p>Entre no <a href="/empresas/">Abastevo Empresas</a>, selecione uma empresa de teste e abra Fiscal no menu financeiro. A equipe precisa ter acesso ao piloto e permissão para gerenciar os lançamentos.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary class="faq-summary">Posso usar dados da minha loja?</summary>
+            <div class="faq-content"><p>Use somente exemplos fictícios durante o beta. Não envie certificados, documentos de clientes ou registros reais de venda.</p></div>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+  <!-- SITE_FOOTER -->
+  <button type="button" class="back-to-top" data-back-to-top hidden aria-label="Voltar ao início da página">↑ Topo</button>
+</body>
+</html>

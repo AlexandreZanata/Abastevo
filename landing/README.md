@@ -51,6 +51,20 @@ translationsDir, messagesDir })` overrides the `enabled` flags of
 Production reads the registry flags. A locale is emitted only when its flag is
 on, its dictionary is `reviewed` and the page is `reviewed`.
 
+## Fiscal beta
+
+The Portuguese page at `/fiscal/` runs a synthetic sale in the browser.
+It accepts only a bounded example quantity. No checkout, transmission or
+company data is handled on that page. It links to the separately deployed
+company workspace at `/empresas/`. Keep that directory out of this build.
+The [proposed monthly prices](../docs/enterprise/fiscal/economics.md) stay
+illustrative throughout the Sorriso beta. Run `node --test tests/fiscal.test.mjs`
+and the browser check after building.
+
+```sh
+CHROME_BIN=/usr/bin/google-chrome python3 tests/fiscal_browser.py
+```
+
 ## Pauta editor
 
 The Portuguese page at `/pauta/` includes a free, dated price preview and

@@ -1,6 +1,8 @@
 # Agent guide for fiscal issuance
 
-**PROPOSED and disabled.** Read the [module rules and use cases](../modules/fiscal-issuance.md),
+**Sorriso beta implemented for internal records. Official issuance disabled.**
+Start with [workspace behavior](workspace.md), [Sorriso admission](sorriso-mt.md),
+[national NFS-e](nfse-integration.md), [state model validation](nfe-validation.md) and [MT reconciliation](nfe-integration.md). Read the [module rules and use cases](../modules/fiscal-issuance.md),
 [calendar](regulatory-calendar.md) and [official sources](official-sources.md)
 first. Start with the smallest unapproved decision. A documentation PR does
 not grant authority to change the product boundary, handle customer files
@@ -25,7 +27,7 @@ source evidence. None is a production readiness assertion.
 Keep one signed-off record for **each establishment × environment × model ×
 jurisdiction × operation × regime × effective interval**. Initially every
 combination is blocked, including all 26 states, DF and every municipality.
-No representative company, fiscal domicile or POS was specified. Neither
+Sorriso, MT is the selected municipality. No representative company, approved regime or POS was specified. Neither
 an official directory entry nor success in one city admits another.
 
 | Owner | Required proof and questions to resolve |
@@ -90,7 +92,7 @@ Synthetic oracles for review, **not** production rate configuration:
 
 ## Dispatch and recovery
 
-Proposed home `backend/internal/modules/fiscalissuance/`, following the
+The beta lives in `backend/internal/modules/fiscalissuance/`. The proposed dispatch workflow follows the
 [existing modular monolith](../architecture.md). Pure Go domain owns route
 selection, exact values, validation and transitions. Application commands use
 explicit ports to organization, access, mandate, clock, supply, approved rules,

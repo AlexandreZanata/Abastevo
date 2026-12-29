@@ -11,13 +11,15 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-artifact-'));
  try{
   const {outDir,assets}=build({outDir:path.join(tmp,'dist')});
-  assert.equal(checkDist(outDir),144);
+  assert.equal(checkDist(outDir),146);
   assert.match(fs.readFileSync(path.join(outDir,'index.html'),'utf8'),/<meta name="company-streets" content="brasil-[a-f0-9]{64}">/);
   for(const asset of ['rolehelp.js','maptools.js','geolayer.js','streets.js','streetpaint.js','mapdeck.js']) assert.ok(assets[asset],asset);
   assert.ok(assets['companygoogle.js']);
   assert.ok(assets['subscriptions.js']);
   assert.ok(assets['subscriptionpanel.js']);
   assert.ok(assets['format.js']);
+  assert.ok(assets['fiscal.js']);
+  assert.ok(assets['fiscalpanel.js']);
   assert.ok(assets['data.js']);
   assert.ok(assets['datapanel.js']);
   assert.equal(fs.existsSync(path.join(outDir,'_headers')),false);
@@ -50,7 +52,7 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
    assert.ok(served.includes(from),from);fs.writeFileSync(drifted,served.replace(from,to));
    assert.throws(()=>checkDist(outDir,drifted),/Served company policy/,from);
   }
-  assert.equal(checkDist(outDir),144);
+  assert.equal(checkDist(outDir),146);
   assert.throws(()=>build({outDir:root}),/Unsafe output/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
@@ -92,7 +94,7 @@ test('street publication requires a pinned public regional archive and exposes o
   const entry=fs.readFileSync(path.join(outDir,'index.html'),'utf8');
   assert.ok(entry.includes('<meta name="company-streets" content="'+streetPin+'">'));
   assert.ok(!entry.includes(streetFile));
-  assert.equal(checkDist(outDir),145);
+  assert.equal(checkDist(outDir),147);
   assert.ok(fs.readFileSync(path.join(outDir,'assets','streets-'+streetPin+'.abmap')).equals(fs.readFileSync(streetFile)));
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });

@@ -1,6 +1,8 @@
 # Issuing Brazilian invoices for Abastevo Empresas
 
-**PROPOSED · blocked by [CX-13 and OQ-17](../decisions.md) · no issuer enabled.**
+**Management beta in [Sorriso, MT](../fiscal/sorriso-mt.md). Official issuance
+remains proposed under [CX-13 and OQ-17](../decisions.md). No issuer enabled.**
+See the [implemented workspace](../fiscal/workspace.md) for operations available today.
 This is the entry point for an agent evaluating issuance. Read the
 [regulatory calendar](../fiscal/regulatory-calendar.md), [official sources and interfaces](../fiscal/official-sources.md)
 and [implementation and acceptance guide](../fiscal/implementation.md) in that order.
@@ -30,7 +32,7 @@ the sector rules and the applicable local law before selecting an adapter.
 | Freight, transport of own goods, travel, electricity or piped gas | Evaluate CT-e/CT-e OS, MDF-e, BP-e, NF3e or NFGas separately. A freight estimate, mission, charging stop or pump label is insufficient to choose a document. |
 | Abastevo charges for its own software or intermediates a sale | Separate supplier, municipality, classification, platform-liability and billing decisions. [Subscriptions](subscriptions.md) and payment webhooks grant no issuance power. |
 
-Proposed first slice for review is one regular-regime service provider,
+The first candidate for review is one eligible Simples Nacional ME/EPP service provider,
 one municipality using the national issuer, one domestic service and one
 recipient class in restricted production. It exercises the legal and technical
 chain without a pump, retail contingency or a state POS. Select a different

@@ -1,5 +1,7 @@
 # Current delivery
 
+- **INTEGRATION_PENDING** on `codex/empresas-fiscal-erp` from dev `df8254e02`. The [Sorriso Fiscal beta](docs/enterprise/fiscal/workspace.md) backend at `d83b2be05` passed scoped race, PostGIS and local browser checks with synthetic events. Keep live issuance and sales closed. Confirm the dedicated Stripe sandbox grant and obtain accredited issuer evidence separately.
+
 - **INTEGRATION_PENDING** on dev from `244b2f1a9`. Isolated
   [empty-store recovery](docs/operations/recovery.md#empty-helpdesk-storage)
   retires absent files before post-data. The
@@ -17,7 +19,7 @@
   passed targeted checks and signed deployment checks on both nodes.
   Live account actions and individual provider approvals remain separate.
 
-- **INTEGRATION_PENDING** from dev at `244b2f1a9`. The [company invoice proposal](docs/enterprise/modules/fiscal-issuance.md) covers the 2027–2030 rules and official interfaces. Links, fiscal structure and access tests passed. Review CX-13 and OQ-17 before implementation.
+- **INTEGRATION_PENDING** from dev at `244b2f1a9`. The [company invoice proposal](docs/enterprise/modules/fiscal-issuance.md) covers the 2027–2030 rules and official interfaces. Links, fiscal structure and access tests passed. Review CX-13 and OQ-17 before any official submission.
 
 - [EV planning](iosApp/PARITY.md#b-br-map28-waypoints--buc-map28--charging-along-the-previewed-route) on `codex/ios-equivalencia`, PR #314. **INTEGRATION_PENDING**. The route preview feeds personal stops and avoidances to MapKit. Use the registered connector and discard late results on edits. At `95ba51980` the [iPad and compact driving scenarios](https://github.com/AlexandreZanata/Abastevo/actions/runs/50670139534/job/156352086962) passed. A center tap failed to open the compact savings comparison. Follow-up `c720c4612` and `612c589d8` made the entire outlined button interactive. At [612c589d8](https://github.com/AlexandreZanata/Abastevo/actions/runs/50678850303), [iPhone Simulator](https://github.com/AlexandreZanata/Abastevo/actions/runs/50678850303/job/156379598029) passed 769 core and 15 UI tests, and the [archive job](https://github.com/AlexandreZanata/Abastevo/actions/runs/50678850303/job/156379597778) passed the unsigned Release archive, both iPad checks and both compact iPhone checks (including center and edge taps on Simulate). Uploading `compact-screens` timed out in GitHub's artifact service, leaving the separate ad-variant step skipped. The other 10 PR checks passed. Six portrait store captures passed `scripts/ios_store_screens.py`. Integrated main `f7d1640f4` (PR #319). Next re-verify the full workflow including the ad variant, plus physical-device, staging, legal and signing gates.
 

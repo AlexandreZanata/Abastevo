@@ -59,6 +59,8 @@ function successLimit(path: string): number {
   if (path.endsWith('/tracking/geofences/list')) return 2 * 1024 * 1024;
   // Replay returns the whole retained track, including its gaps and logbook.
   if (path.endsWith('/track/replay')) return 4 * 1024 * 1024;
+  // At most 100 items, 100 postings and 100 draft references.
+  if (path.endsWith('/fiscal/overview/read')) return 2 * JSON_LIMIT;
   // A preview names every problem of up to 500 lines.
   if (path.endsWith('/fueling-imports/preview')) return 4 * JSON_LIMIT;
   return JSON_LIMIT;
@@ -282,6 +284,7 @@ export class CompanyApi implements SessionPort {
         // Company billing overview and an explicit fleet plan selection.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/subscriptions\/(?:plan\/read|vehicles\/select)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/data\/(?:usage\/read|keys\/(?:list|issue|[0-9a-f-]{36}\/(?:rotate|revoke))|watchlists\/(?:list|create|[0-9a-f-]{36}\/disable))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fiscal\/(?:overview\/read|report\/read|entries\/post|drafts\/create|checkout\/start)$/.test(path) &&
         // Management, maintenance and intelligence commands.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:intelligence\/(?:kpis\/overview|consumption\/read|findings\/(?:list|decide)|settings\/(?:read|save))|approvals\/policy\/(?:read|save)|expense-categories\/(?:list|save)|audit\/events\/list|maintenance\/(?:plans\/(?:list|save)|work-orders\/(?:list|save|review\/(?:list|decide)))|stock\/(?:tanks\/(?:list|save)|movements\/(?:list|record))|consolidation\/grants\/list)$/.test(path) &&
         // Station agreements panel: exactly the reads and commands agreements.ts sends.

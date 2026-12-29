@@ -1,0 +1,91 @@
+.fiscal {
+  --fi-space: clamp(2.75rem, 6vw, 5.5rem);
+  font-size: 1.125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  padding: 1.5rem 0 var(--fi-space);
+}
+.fi-crumb { display: flex; gap: .625rem; color: var(--muted); font-size: 1rem; }
+.fi-intro {
+  display: grid;
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: center;
+  padding-block: clamp(2rem, 4vw, 3.5rem) var(--fi-space);
+}
+.fiscal .lp-title { font-family: var(--display); letter-spacing: -.06em; }
+.fiscal .fi-disclaimer { margin-top: 1.25rem; font-size: 1rem; color: var(--muted); }
+.fiscal :is(h2, h3) { color: inherit; font: 800 clamp(1.875rem, 3.5vw, 2.75rem)/1.1 var(--display); letter-spacing: -.045em; }
+.fiscal h3 { font-size: 1.375rem; margin-bottom: .75rem; }
+.fi-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.fiscal section.fi-demo {
+  padding: clamp(1rem, 2.5vw, 2rem);
+  background: #102d26;
+  color: var(--page);
+  border-radius: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.fi-demo h2 { font-size: clamp(1.5rem, 2.25vw, 2.125rem); }
+.fi-demo > p { color: #d0e6e1; font-size: 1rem; margin: .375rem 0 1.375rem; }
+.fi-example {
+  font: 700 .875rem/1.5 var(--font-sans);
+  padding: .2rem .75rem;
+  border: 1px solid #638f84;
+  border-radius: var(--radius-pill);
+  color: #bafbd2;
+}
+.fi-card {
+  padding: clamp(1rem, 2vw, 1.75rem);
+  color: var(--ink);
+  background: var(--page);
+  border-radius: 1rem;
+}
+.fi-card strong { font-family: var(--display); font-size: 1.125rem; }
+.fi-card input {
+  width: 100%;
+  height: 2.75rem;
+  display: block;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+.fi-card input:disabled { cursor: default; }
+.fi-ends { font-size: .9375rem; color: var(--muted); }
+.fi-remaining { margin-top: 1.5rem; }
+.fi-card meter {
+  display: block;
+  width: 100%;
+  height: 1rem;
+  margin-top: .75rem;
+  border: 0;
+  border-radius: .25rem;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.fi-card meter::-webkit-meter-bar { background: var(--surface-2); border: none; height: 1rem; border-radius: .25rem; }
+.fi-card meter::-webkit-meter-optimum-value { background: var(--accent); }
+.fi-card meter::-moz-meter-bar { background: var(--accent); }
+.fi-receipt { border-top: 1px dashed var(--line-interactive); margin-top: 1.75rem; padding-top: 1rem; }
+.fi-receipt output { font: 800 clamp(1.65rem, 2.5vw, 2.125rem)/1.25 var(--display); letter-spacing: -.045em; }
+.fi-receipt p { color: var(--muted); font: 700 .8125rem/1.5 var(--font-sans); letter-spacing: .1em; margin-top: .25rem; }
+.fiscal section.fi-operations { padding-block: var(--fi-space); border-top: 1px solid var(--line); }
+.fi-columns { display: grid; gap: 1.5rem; margin-top: clamp(1.75rem, 3.5vw, 3rem); }
+.fi-columns p:not(.fi-price) { color: var(--muted); }
+.fi-number { display: block; margin-bottom: .75rem; color: var(--accent); font: 800 1rem var(--display); }
+.fiscal section.fi-pricing {
+  padding: clamp(1rem, 4vw, 3rem);
+  background: var(--surface);
+  border-radius: 1.5rem;
+  margin-bottom: var(--fi-space);
+}
+.fi-pricing .lp-lead { max-width: 48rem; margin-top: 1rem; }
+.fi-pricing article { background: var(--page); padding: clamp(1rem, 2vw, 1.75rem); border-radius: 1rem; }
+.fi-price { margin-bottom: 1rem; font: 800 clamp(1.75rem, 3vw, 2.375rem)/1.2 var(--display); letter-spacing: -.05em; }
+@media (min-width: 52rem) {
+  .fi-intro { grid-template-columns: 1fr 1fr; }
+  .fi-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fi-operations .fi-columns { gap: clamp(2rem, 4vw, 4rem); }
+}
+@media (max-width: 30rem) {
+  .fi-intro .lp-actions > a { width: 100%; }
+  .fi-card { font-size: 1rem; }
+}
