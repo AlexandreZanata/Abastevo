@@ -175,6 +175,8 @@ def exercise(origin, dsn, key):
         ana.locator("#personal-key-use").click()
         ana.locator("#login-form button[type=submit]").click()
         expect(ana.locator("#session-fingerprint")).to_have_text("Ana Revisora")
+        # The header is set before the security probe finishes and the role menu opens.
+        expect(ana.locator("#view-overview")).to_be_visible()
         assert [name.split("\n")[0] for name in ana.locator("#main-nav a:visible").all_inner_texts()] == ["Início", "Moderação", "Postos"]
         # The menu is only a courtesy: the server refuses the other areas.
         assert ana.evaluate("fetch('/v1/admin/audit').then(r => r.status)") == 403
@@ -328,6 +330,8 @@ def hire(owner, page, admin, role, name, account=""):
     with page.expect_response(lambda answer: answer.url.endswith("/v1/admin/session") and answer.request.method == "POST") as session:
         page.locator("#login-form button[type=submit]").click()
     expect(page.locator("#session-fingerprint")).to_have_text(name)
+    # The header is set before the security probe finishes and the role menu opens.
+    expect(page.locator("#view-overview")).to_be_visible()
     return session.value.json()["csrf_token"]
 
 
