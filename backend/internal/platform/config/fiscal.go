@@ -9,6 +9,10 @@ import (
 // keyFiscalEnabled opens the private Fiscal workspace (B-BR-FIS-190).
 const keyFiscalEnabled = "ANPFUEL_FISCAL_ENABLED"
 
+// keyFiscalAlertsEnabled lets the alert evaluator read the Fiscal health
+// counts (B-BR-FIS-195). It is off in every environment.
+const keyFiscalAlertsEnabled = "ANPFUEL_FISCAL_ALERTS_ENABLED"
+
 // FiscalSingleUse identifies a pool verified by the sandbox provisioner.
 // Configuration alone cannot establish Stripe's completed-session limit.
 const FiscalSingleUse = "single_use_v1"

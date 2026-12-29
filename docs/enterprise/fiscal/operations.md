@@ -119,6 +119,49 @@ reads stuck and checks the third, an exact lookup and the recovery.
 No sustained load test through the proxy was run yet, so 2, 6 and 4 s are
 starting values and not measured capacity.
 
+## Health
+
+**B-BR-FIS-195 / BUC-FIS-195.** One read tells whether a Fiscal journal or test
+billing waits for a person. `public.fiscal_health()`, from
+[migration 642](../../../backend/db/migrations/000642_fiscal_health.sql),
+answers nine rows with a signal, how many cases and the age of the oldest one
+in seconds. It returns no company, document, customer or provider identifier.
+
+| Signal | One case is | What to do |
+| --- | --- | --- |
+| `nfe_review`, `dps_review` | A job whose three checks found no answer. It never moves alone. | Do not send again and do not use another number. Follow the [goods](nfe-recovery.md) or [service](dps-recovery.md) recovery with the same identity. |
+| `nfe_stuck`, `dps_stuck` | A job not finished whose last step is older than 15 minutes, or that has no step. The longest planned wait is 8 minutes. | The private operator workflow stopped. Its original operator repeats the original command for the same operation; the journal decides the next step. No product screen or schedule does this. |
+| `billing_unmatched` | A subscription paid more than one hour ago that belongs to no reservation. | Somebody paid and has no plan. Find the event in the test account, compare its link with the [pool](stripe-operations.md), and decide on a refund there. |
+| `billing_unsettled` | A completed checkout that after one hour still lacks the paid invoice, its payment or the subscription. | Send the missing events again from the provider's panel. Do not insert a row by hand. |
+| `billing_overdue` | A paid term that ended more than 6 hours ago without a renewal or a cancellation. | Look at the renewal invoice. A failed payment and a lost webhook look the same here. |
+| `billing_rejected` | A signed event of this product refused in the last 24 hours. | Compare the offer, the amount and the mode with the configuration. |
+| `billing_abandoned` | A reservation older than one hour that nobody completed. It keeps its single-use link. | Information only, never an alert. Many of them empty the pool. |
+
+The signals call a person. They decide no access: only the settlement rules do,
+and they also check amounts, periods, refunds and disputes. An event that never
+arrived for a checkout that was never recorded is invisible here; compare the
+reports of the provider for that.
+
+Read it by hand as the owner of the schema:
+
+```sql
+SELECT signal, cases, oldest_seconds FROM public.fiscal_health();
+```
+
+Nobody else may call it, including the serving login. To let the
+[scheduled evaluator](../../operations/monitoring.md#scheduled-evaluator-staging)
+tell about it:
+
+1. apply [the monitoring role](../../../infra/db/monitoring-role.sql) again after
+   migration 642. It grants this one function and no Fiscal table;
+2. set `ANPFUEL_FISCAL_ALERTS_ENABLED=true` in the evaluator, not in the API;
+3. run it once and expect `monitoring ok` or `fiscal_attention` with the open
+   signals. `eval_failed` with `rule=fiscal_attention` means that a grant is
+   missing or the owner of the function lacks `BYPASSRLS`.
+
+Every table behind it forces row security. An owner that cannot bypass it would
+see no company, so the function refuses to answer instead of answering zero.
+
 ## Continuous checks
 
 **B-BR-FIS-194 / BUC-FIS-194.** A Fiscal check that stops running is a failure.
