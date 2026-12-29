@@ -19,9 +19,9 @@ func TestDispatchStateAndTransitionMatrix(t *testing.T) {
 		successors []State
 	}
 	want := map[point]rule{
-		{Reserved, 0}:  {Sign, []State{Signing}},
-		{Signing, 0}:   {Sign, []State{Signing, Signed}},
-		{Signed, 0}:    {Submit, []State{Sending}},
+		{Reserved, 0}:  {Sign, []State{Signing, Abandoned}},
+		{Signing, 0}:   {Sign, []State{Signing, Signed, Abandoned}},
+		{Signed, 0}:    {Submit, []State{Sending, Abandoned}},
 		{Sending, 0}:   {Lookup, []State{Matched, Rejected, Uncertain, Checking}},
 		{Checking, 1}:  {Lookup, []State{Matched, Uncertain, Checking}},
 		{Checking, 2}:  {Lookup, []State{Matched, Uncertain, Checking}},
@@ -35,12 +35,26 @@ func TestDispatchStateAndTransitionMatrix(t *testing.T) {
 		{Matched, 2}:   {Stop, nil},
 		{Matched, 3}:   {Stop, nil},
 		{Rejected, 0}:  {Stop, nil},
-		{Review, 3}:    {Stop, nil},
+		{Review, 3}:    {Stop, []State{Checking}},
+		{Abandoned, 0}: {Stop, nil},
+		// Lookups 4 to 6 exist only after an operator reopens the review.
+		{Checking, 4}:  {Escalate, []State{Matched, Uncertain, Review}},
+		{Checking, 5}:  {Escalate, []State{Matched, Uncertain, Review}},
+		{Checking, 6}:  {Escalate, []State{Matched, Uncertain, Review}},
+		{Uncertain, 4}: {Escalate, []State{Review}},
+		{Uncertain, 5}: {Escalate, []State{Review}},
+		{Uncertain, 6}: {Escalate, []State{Review}},
+		{Matched, 4}:   {Stop, nil},
+		{Matched, 5}:   {Stop, nil},
+		{Matched, 6}:   {Stop, nil},
+		{Review, 4}:    {Stop, []State{Checking}},
+		{Review, 5}:    {Stop, []State{Checking}},
+		{Review, 6}:    {Stop, nil},
 	}
-	states := []State{"", "unknown", "signed", Reserved, Signing, Signed, Sending, Checking, Uncertain, Matched, Rejected, Review}
+	states := []State{"", "unknown", "signed", Reserved, Signing, Signed, Sending, Checking, Uncertain, Matched, Rejected, Review, Abandoned}
 	at := time.Date(2026, 12, 31, 23, 59, 59, 0, time.UTC)
 	for _, from := range states {
-		for _, checks := range []int{math.MinInt, -1, 0, 1, 2, 3, 4, math.MaxInt} {
+		for _, checks := range []int{math.MinInt, -1, 0, 1, 2, 3, 4, 5, 6, 7, math.MaxInt} {
 			r, ok := want[point{from, checks}]
 			got, err := Next(from, checks, at, at.Add(24*time.Hour))
 			if (err == nil) != ok || got != r.due {
