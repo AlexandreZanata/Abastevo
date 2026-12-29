@@ -5,6 +5,8 @@ Sorriso (5107925), UF MT (51), model 55 or 65, environment 2, normal issue
 and one credential. Require independently reviewed, locally supplied WSDL
 and private authorization before each SOAP call. Public callers, production,
 contingency, transmission of invoices and event registration are excluded.
+The offline rules for [events, disposal and signature trust](nfe-events.md)
+are separate and unsupported for use.
 
 **BUC-FIS-MT-01.** A private worker checks service availability or recovers
 an existing authorization by the original access key and signed document
