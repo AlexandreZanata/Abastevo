@@ -291,3 +291,31 @@ orphan completion, rotation, wrong or missing client reference and
 extra slot. Verify JSON redaction and independent source signatures.
 Test the same scenarios in the dedicated authorized sandbox before
 claiming provider acceptance.
+
+### Local evidence for d901e5d1a
+
+The 2026-12-29 MT exercise used synthetic payment events throughout.
+Real PostgreSQL with PostGIS and ordinary runtime roles exercised a
+two-organization race for one slot. One request succeeded, the other
+returned 503 without committing the attempt or its audit event. Replay
+preserved the original URL. Changing it failed closed. An additional
+verified slot allowed the previously refused command to proceed.
+A completed link without a local reservation remained unassigned.
+Reusing a consumed URL with a different ID failed. A missing or switched
+reference held the original reservation for review without assigning
+access to the other company.
+
+A forced migration failure rolled back. Retry and replay through 530
+passed with legacy data. The regenerated grant set changed only the
+schema version. A separate Chrome scenario intercepted external navigation
+and exercised signed activation and refund lockout. A dump restored on
+the same disposable server preserved 38 rows across 12 tables, both
+reservation and event digests, forced RLS and three new indexes. This
+does not establish an off-host restore or an operational recovery time.
+The company authorization matrix exercised 660 cells across ten ordinary
+roles, with 253 permitted and 407 refused. Its existing scope exclusions
+remain in force, including station-only roles and unrouted permissions.
+
+The selected CLI grant did not pass the dedicated sandbox preflight.
+No product, link, subscription or payment was created with the provider
+during this exercise. Keep merchant validation and commercial release open.
