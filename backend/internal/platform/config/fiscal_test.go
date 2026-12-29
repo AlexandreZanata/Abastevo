@@ -150,3 +150,53 @@ func TestFiscalLinkPolicy(t *testing.T) {
 	e[extra] += "," + pair
 	check(false)
 }
+
+// B-BR-FIS-190. The beta opens only by an explicit development environment or
+// an explicit value; neither choice touches issuance or billing.
+func TestFiscalSwitch(t *testing.T) {
+	enterprise := map[string]string{}
+	for _, tc := range []struct {
+		name          string
+		env, value    string
+		off, closed   bool
+		enabled, fail bool
+	}{
+		{name: "nothing configured", closed: true},
+		{name: "unnamed environment"},
+		{name: "explicit development", env: "development", enabled: true},
+		{name: "development without enterprise", env: "development", off: true},
+		{name: "development closed", env: "development", value: "false"},
+		{name: "staging", env: "staging"},
+		{name: "production", env: "production"},
+		{name: "staging opened", env: "staging", value: "true", enabled: true},
+		{name: "production opened", env: "production", value: "true", enabled: true},
+		{name: "opened without enterprise", env: "production", value: "true", off: true, fail: true},
+		{name: "unknown value", env: "development", value: "synthetic-secret", fail: true},
+		{name: "ambiguous value", env: "development", value: "1", fail: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clear(enterprise)
+			if tc.env != "" {
+				enterprise[keyEnv] = tc.env
+			}
+			if tc.value != "" {
+				enterprise[keyFiscalEnabled] = tc.value
+			}
+			cfg := Config{Env: Environment(tc.env), EnterpriseEnabled: !tc.off && !tc.closed}
+			if tc.env == "" {
+				cfg.Env = EnvDevelopment
+			}
+			c, err := loadFiscal(envFunc(enterprise), cfg)
+			if (err != nil) != tc.fail || c.Enabled != tc.enabled || c.Mode != "" || c.Sales {
+				t.Fatalf("enabled %t, error %v", c.Enabled, err)
+			}
+			if err != nil && (!strings.Contains(err.Error(), keyFiscalEnabled) || strings.Contains(err.Error(), "synthetic-secret")) {
+				t.Fatal("unclear or disclosing refusal")
+			}
+		})
+	}
+	cfg, err := load(envFunc(map[string]string{}))
+	if err != nil || cfg.Fiscal.Enabled {
+		t.Fatal("empty configuration opened Fiscal", err)
+	}
+}

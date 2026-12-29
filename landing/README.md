@@ -40,7 +40,9 @@ npm test
 `https://abastevo.com.br`), `--store-state prelaunch|published`, `--store-url
 <Play URL>` (required when published; must be the `com.abastevo` listing),
 `--out-dir <dir>`, `--api-origin <https-origin>` (or `ABASTEVO_API_ORIGIN`;
-empty keeps the contributors list disabled). `check.mjs` accepts `--origin`
+empty keeps the contributors list disabled), `--fiscal` (or
+`ABASTEVO_FISCAL=1`; publishes the closed `/fiscal/` beta with its links and
+sitemap entry). `check.mjs` accepts `--origin`
 and `--dist-dir`. `make quick-verify` runs all four npm steps when `landing/`
 changes.
 
@@ -62,6 +64,7 @@ illustrative throughout the Sorriso beta. Run `node --test tests/fiscal.test.mjs
 and the browser check after building.
 
 ```sh
+npm run build -- --fiscal
 CHROME_BIN=/usr/bin/google-chrome python3 tests/fiscal_browser.py
 ```
 

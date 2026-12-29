@@ -61,7 +61,7 @@ func approvalLevelsFixture(t *testing.T) levelsFixture {
 	x := expenseFixture(t)
 	fx := x.deviceFixtureState
 	router := chi.NewRouter()
-	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{49}, 32), Pool: fx.f.RuntimePool(t, 6), Accounts: fx.accounts}); err != nil {
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Fiscal: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{49}, 32), Pool: fx.f.RuntimePool(t, 6), Accounts: fx.accounts}); err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewTLSServer(router)

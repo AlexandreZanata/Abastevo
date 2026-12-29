@@ -5,6 +5,7 @@ package adapters_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	accountpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
 	account "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	accountd "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
@@ -108,6 +109,19 @@ func TestAccountContextsThroughActualCompanyHTTP(t *testing.T) {
 	}
 	selected := map[string]any{"organization_id": org, "membership_id": member}
 	view := call("/v1/org-access/contexts/read", selected, 200, nil)
+	if _, ok := view["features"]; ok {
+		t.Fatal("closed Fiscal announced to the panel")
+	}
+	// B-BR-FIS-190: the same session behind an open switch learns of Fiscal.
+	closed := router
+	router = chi.NewRouter()
+	if e := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Fiscal: true, Origin: origin, CursorSecret: bytes.Repeat([]byte{9}, 32), Pool: fx.f.Runtime, Accounts: accounts}); e != nil {
+		t.Fatal(e)
+	}
+	if open := call("/v1/org-access/contexts/read", selected, 200, nil); fmt.Sprint(open["features"]) != "[fiscal]" {
+		t.Fatal("open Fiscal is not announced", open["features"])
+	}
+	router = closed
 	if view["account_id"] != auth.Account.ID || view["organization"].(map[string]any)["membership_id"] != member || len(view["invitation_grants"].([]any)) == 0 || view["invitation_validity_days"] != float64(7) {
 		t.Fatal("selected context controls")
 	}
@@ -159,7 +173,7 @@ func TestAccountContextsThroughActualCompanyHTTP(t *testing.T) {
 	// A stale proof retains operational expense correction and current employee,
 	// document, plan, Data usage and fleet panels and the management,
 	// operations and agreement reads; no fresh-only control survives.
-	wantReadHints := []any{"idn.employee.read", "doc.document.view_content", "subs.plan.read", "data.usage.read", "fleet.asset.read", "kpi.dashboard.read", "find.finding.read", "audit.event.read", "maint.plan.manage", "maint.workorder.manage", "stock.tank.manage", "stock.movement.record", "gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage", "org.structure.manage", "org.legal_entity.manage", "org.settings.manage", "trip.mission.manage", "trip.trip.review", "fuel.fueling.review", "exp.expense.review", "check.template.manage", "check.incident.manage", "trip.trip.read", "fuel.fueling.read", "integ.connection.manage", "budg.budget.manage", "fleet.supplier.manage", "fin.period.close", "fin.payment.record", "maint.workorder.review", "back.support.approve", "trip.trip.close_for_other", "org.settings.read", "exp.expense.read", "agree.agreement.manage", "agree.authorization.issue", "exp.expense.record"}
+	wantReadHints := []any{"idn.employee.read", "doc.document.view_content", "subs.plan.read", "data.usage.read", "fleet.asset.read", "kpi.dashboard.read", "find.finding.read", "audit.event.read", "maint.plan.manage", "maint.workorder.manage", "fiscal.ledger.manage", "stock.tank.manage", "stock.movement.record", "gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage", "org.structure.manage", "org.legal_entity.manage", "org.settings.manage", "trip.mission.manage", "trip.trip.review", "fuel.fueling.review", "exp.expense.review", "check.template.manage", "check.incident.manage", "trip.trip.read", "fuel.fueling.read", "integ.connection.manage", "budg.budget.manage", "fleet.supplier.manage", "fin.period.close", "fin.payment.record", "maint.workorder.review", "back.support.approve", "trip.trip.close_for_other", "org.settings.read", "exp.expense.read", "agree.agreement.manage", "agree.authorization.issue", "exp.expense.record"}
 	if hints := view["permissions"].([]any); !slices.Equal(hints, wantReadHints) || len(view["invitation_grants"].([]any)) != 0 {
 		t.Fatal("stale proof enabled private management", hints)
 	}

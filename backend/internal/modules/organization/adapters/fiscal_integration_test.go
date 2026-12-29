@@ -180,7 +180,7 @@ func TestFiscalPagesAndFullCalendarMonth(t *testing.T) {
 func TestFiscalPilotAdmission(t *testing.T) {
 	x := expenseSplitFixture(t)
 	x.router = chi.NewRouter()
-	if err := enterprisesuite.Register(x.router, enterprisesuite.Options{Enabled: true, PilotOnly: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{49}, 32), Pool: x.f.RuntimePool(t, 5), Accounts: x.accounts}); err != nil {
+	if err := enterprisesuite.Register(x.router, enterprisesuite.Options{Enabled: true, Fiscal: true, PilotOnly: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{49}, 32), Pool: x.f.RuntimePool(t, 5), Accounts: x.accounts}); err != nil {
 		t.Fatal(err)
 	}
 	const read = "/fiscal/overview/read"

@@ -772,8 +772,12 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err != nil {
 		return err
 	}
-	router.Method(http.MethodPost, "/v1/fiscal/webhook", fiscalHook)
-	if err := enterprisesuite.Register(router, enterprisesuite.Options{FiscalBilling: fiscalService, Enabled: cfg.EnterpriseEnabled, PilotOnly: cfg.Env != config.EnvDevelopment, BillingEnabled: cfg.EnterpriseBillingEnabled, ScheduledWork: cfg.EnterpriseScheduledWorkEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
+	// A configured sandbox keeps receiving delayed signed events while the
+	// workspace is closed (B-BR-FIS-190).
+	if cfg.Fiscal.Enabled || cfg.Fiscal.Mode != "" {
+		router.Method(http.MethodPost, "/v1/fiscal/webhook", fiscalHook)
+	}
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{Fiscal: cfg.Fiscal.Enabled, FiscalBilling: fiscalService, Enabled: cfg.EnterpriseEnabled, PilotOnly: cfg.Env != config.EnvDevelopment, BillingEnabled: cfg.EnterpriseBillingEnabled, ScheduledWork: cfg.EnterpriseScheduledWorkEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
 		return err
 	}
 	// Station/fuel feedback (P14-T03). Same closure rule: session

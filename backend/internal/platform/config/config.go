@@ -374,6 +374,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("source_alerts_enabled", c.SourceAlertsEnabled),
 		slog.Bool("enterprise_enabled", c.EnterpriseEnabled),
 		slog.Bool("enterprise_scheduled_work_enabled", c.EnterpriseScheduledWorkEnabled),
+		slog.Bool("fiscal_enabled", c.Fiscal.Enabled),
 		slog.Bool("enterprise_billing_enabled", c.EnterpriseBillingEnabled),
 		slog.Bool("enterprise_meter_plausibility", c.EnterpriseMeterPlausibility),
 		slog.Bool("commercial_api_enabled", c.CommercialAPI.Enabled),

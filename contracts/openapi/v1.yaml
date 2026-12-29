@@ -58770,6 +58770,16 @@ components:
           description: Additive B-BR-EMP-846 field. IANA time zone of the company. Its calendar decides which day is
             today for advances, returns and payments. The list never carries it.
           example: America/Manaus
+        features:
+          type: array
+          uniqueItems: true
+          minItems: 1
+          maxItems: 1
+          description: Additive B-BR-FIS-190 field. Optional surfaces that this server mounts. Absent when it mounts
+            none; the panel then hides them and requests nothing from them. It grants nothing.
+          items:
+            type: string
+            enum: [fiscal]
         permissions:
           type: array
           uniqueItems: true

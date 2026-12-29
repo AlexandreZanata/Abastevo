@@ -68,7 +68,7 @@ func checkoutRouter(t *testing.T, x splitFixture, pool *pgxpool.Pool, cfg config
 	observer := &checkoutObserver{Billing: service}
 	router := chi.NewRouter()
 	router.Method(http.MethodPost, "/v1/fiscal/webhook", hook)
-	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, FiscalBilling: observer, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{49}, 32), Pool: pool, Accounts: x.accounts}); err != nil {
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Fiscal: true, FiscalBilling: observer, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{49}, 32), Pool: pool, Accounts: x.accounts}); err != nil {
 		t.Fatal(err)
 	}
 	return router, observer

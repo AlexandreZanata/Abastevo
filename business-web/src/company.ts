@@ -103,7 +103,7 @@ export class CurrentMemberships implements MembershipSource {
     const selected = organization(raw.organization);
     if (raw.account_id !== accountId || selected.id !== orgId || selected.membershipId !== membershipId || selected.dataMode !== entry.dataMode ||
         !Array.isArray(raw.permissions) || raw.permissions.length > 500 || !raw.permissions.every(p => typeof p === 'string' && /^[a-z][a-z0-9_.]{1,99}$/.test(p)) ||
-        !scopedKeys(raw.scoped_permissions) || !Array.isArray(raw.invitation_grants) || raw.invitation_grants.length > 20 || !raw.invitation_grants.every(validGrant) ||
+        !scopedKeys(raw.scoped_permissions) || !scopedKeys(raw.features) || !Array.isArray(raw.invitation_grants) || raw.invitation_grants.length > 20 || !raw.invitation_grants.every(validGrant) ||
         !Number.isInteger(raw.invitation_validity_days) || Number(raw.invitation_validity_days) < 0 || Number(raw.invitation_validity_days) > 365) throw new ApiError('denied');
     // Restrict pilot UI even if a role normally grants wider rights.
     // The company API rechecks every private read and command independently.
@@ -118,6 +118,6 @@ export class CurrentMemberships implements MembershipSource {
         roleGuide[role] = { assigned: v.assigned.filter(usable), own: v.own.filter(usable) };
       }
     }
-    return { accountId, organization: selected, permissions, ...(Object.keys(roleGuide).length && { roleGuide }), ...(scoped.length ? { scoped } : {}), ...(knownZone(raw.time_zone) ? { timeZone: raw.time_zone } : {}), invitationGrants: raw.invitation_grants.map(g => ({ ...g })), invitationValidityDays: Number(raw.invitation_validity_days) };
+    return { accountId, organization: selected, permissions, ...(Object.keys(roleGuide).length && { roleGuide }), ...(scoped.length ? { scoped } : {}), ...(raw.features ? { features: [...raw.features as string[]] } : {}), ...(knownZone(raw.time_zone) ? { timeZone: raw.time_zone } : {}), invitationGrants: raw.invitation_grants.map(g => ({ ...g })), invitationValidityDays: Number(raw.invitation_validity_days) };
   }
 }

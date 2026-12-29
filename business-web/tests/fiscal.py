@@ -17,6 +17,7 @@ class Ledger(Reviews):
     def __init__(self):
         super().__init__()
         self.permissions = ["fiscal.ledger.manage", "subs.plan.manage", "fin.payment.record", "exp.expense.review"]
+        self.features = ["fiscal"]
         self.sent, self.drafts = [], []
         self.delegated = False
         self.entries = [{"operation_id": SALE, "sku": "OLEO-01", "unit": "L", "kind": "SALE", "original_id": "", "recorded_at": AT,
@@ -26,7 +27,11 @@ class Ledger(Reviews):
 
     def answer(self, path, body, csrf):
         if not path.startswith(BASE + "fiscal/"):
-            return super().answer(path, body, csrf)
+            status, answer = super().answer(path, body, csrf)
+            if path == "/v1/org-access/contexts/read" and self.features:
+                answer = dict(answer, features=self.features)
+            return status, answer
+        assert self.features, "The panel asked a server without Fiscal for " + path
         assert csrf == CSRF
         if path in (BASE + "fiscal/cash/read", BASE + "fiscal/cash/history", BASE + "fiscal/cash/terms"):
             assert "fin.payment.record" in self.permissions
@@ -301,6 +306,20 @@ def cash_roles(browser, origin, captures):
         context.close()
 
 
+def closed_server(browser, origin):
+    """B-BR-FIS-190: without the announced surface there is no tab, no search result and no request."""
+    errors, api = [], Ledger()
+    api.features = []
+    context, page = session(browser, origin, api, errors, section="expensereviews", timezone_id="America/Cuiaba", locale="pt-BR")
+    expect(page.locator("#fiscal-panel")).to_be_hidden()
+    assert not page.locator("#portal-nav a:visible, nav a:visible").filter(has_text=re.compile("^Fiscal$")).count()
+    query = page.locator("#portal-query")
+    query.fill("nota fiscal")
+    expect(page.locator("#portal-results li").filter(has_text=re.compile("^Fiscal"))).to_have_count(0)
+    assert not api.sent and not errors, errors
+    context.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screenshots", type=Path)
@@ -316,10 +335,11 @@ def main():
             browser = playwright.chromium.launch(channel="chrome" if args.chrome else None)
             exercise(browser, f"http://127.0.0.1:{server.server_port}", args.screenshots)
             cash_roles(browser, f"http://127.0.0.1:{server.server_port}", args.cash_screenshots)
+            closed_server(browser, f"http://127.0.0.1:{server.server_port}")
             browser.close()
     finally:
         server.shutdown()
-    print("PASS: private beta, responsive ledger, initial count conflict, pagination, exact monthly report, draft, expense, return, test billing, cash permissions and access loss")
+    print("PASS: private beta, responsive ledger, initial count conflict, pagination, exact monthly report, draft, expense, return, test billing, cash permissions, access loss and a server without Fiscal")
 
 
 if __name__ == "__main__":

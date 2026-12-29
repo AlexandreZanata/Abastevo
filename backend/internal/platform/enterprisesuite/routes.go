@@ -105,6 +105,9 @@ import (
 )
 
 type Options struct {
+	// Fiscal mounts the beta workspace and signed routes and announces them
+	// to the panel (B-BR-FIS-190).
+	Fiscal        bool
 	FiscalBilling fiscal.Billing
 	Enabled       bool
 	// PilotOnly refuses new demonstration organizations (see org.Onboarding).
@@ -309,14 +312,19 @@ func Register(router chi.Router, o Options) error {
 		flags.PlanWrites = plans
 	}
 	authorization := access.Authorization{Source: roles, Capabilities: entitlements, Records: orgweb.SetupRecords{}, Now: time.Now}
+	// The company lifecycle reads the same store with the routes closed.
 	workspace := fiscalpg.Store{Periods: reviewpg.PeriodGate{}, Pool: o.Pool, Audit: auditStore, Billing: o.FiscalBilling, BetaWrites: !o.PilotOnly, Authority: orgpg.FiscalAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
-	if o.FiscalBilling != nil {
-		if err := fiscalweb.RegisterMachine(router, workspace, gateway); err != nil {
+	var features []string
+	if o.Fiscal {
+		features = append(features, "fiscal")
+		if o.FiscalBilling != nil {
+			if err := fiscalweb.RegisterMachine(router, workspace, gateway); err != nil {
+				return err
+			}
+		}
+		if err := fiscalweb.Register(router, workspace, cookies, gateway, authorization); err != nil {
 			return err
 		}
-	}
-	if err := fiscalweb.Register(router, workspace, cookies, gateway, authorization); err != nil {
-		return err
 	}
 	billingOverview := billpg.OverviewStore{Pool: o.Pool, Capabilities: capabilities, BillingEnabled: o.BillingEnabled,
 		Authority: orgpg.SubscriptionAuthority{Memberships: memberStore, Roles: roles}}
@@ -472,7 +480,7 @@ func Register(router chi.Router, o Options) error {
 	if o.BillingEnabled {
 		contexts.Plans = plans
 	}
-	if err := orgweb.RegisterAccountContexts(router, true, contexts, cookies); err != nil {
+	if err := orgweb.RegisterAccountContexts(router, true, contexts, cookies, features...); err != nil {
 		return err
 	}
 	settingsAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: orgweb.SettingsRecords{}, Now: time.Now}

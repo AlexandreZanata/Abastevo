@@ -7,6 +7,7 @@ corrections, statement matching and organization lifecycle reporting.
 [Integration clients](clients.md) use independent grants and metered proofs.
 [Goods profiles](products.md) pair current declarations with inventory or open sales.
 [NFS-e review](nfse-review.md) checks open synthetic service drafts.
+[Operations](operations.md) covers the switch, read limits, health and recovery.
 [Issuance](../modules/fiscal-issuance.md) has its own release gates.
 
 - **B-BR-FIS-002 / BUC-FIS-LEDGER.** A current, organization-wide owner,
@@ -73,6 +74,9 @@ actual invoice, collection, stock and accounting records separately.
   does not rewrite the sale, backdate a posting or open a period.
 
 ## Beta admission
+
+The [Fiscal switch](operations.md#switch) comes first: closed, none of the
+routes below exists.
 
 **B-BR-FIS-008 / BUC-FIS-PILOT.** With billing disabled, writes are limited to
 development or an active company admitted through the existing Empresas
