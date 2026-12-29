@@ -6,6 +6,8 @@ import { mountFiscalCash } from './fiscalcashpanel.js';
 import { mountFiscalClients } from './fiscalclientpanel.js';
 import { mountFiscalReview } from './fiscalreviewpanel.js';
 import { mountFiscalStock } from './fiscalstockpanel.js';
+import { correctable, adjusted } from './fiscalcorrection.js';
+import { mountFiscalCorrection } from './fiscalcorrectionpanel.js';
 import type { StockItem } from './fiscalstock.js';
 import { mountFiscalProduct } from './fiscalproductpanel.js';
 import { controls } from './privatepanel.js';
@@ -134,6 +136,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   const product = mountFiscalProduct(ui, c, stock, documents, () => browser.crypto.randomUUID(), review.discard);
   const history = make(content, 'details', 'history');
   const historyTitle = make(history, 'summary');
+  const correction = mountFiscalCorrection(ui, c, history, browser);
   const entries = make(history, 'ol', 'entries', '', 'record-list');
 
   const billing = area(content, 'fiscal-subscription');
@@ -390,14 +393,19 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     for (const e of v.entries) {
       const li = make(entries, 'li');
       make(li, 'strong', '', describe(e));
-      make(li, 'p', '', dateTime(e.at) + ' · ' + e.id + (e.original ? ' · Origem ' + e.original : ''), 'field-help');
+      make(li, 'p', '', dateTime(e.at) + ' · ' + e.id + (e.original ? ' · Origem ' + e.original : '') + (e.corrects ? ' · Compra corrigida ' + e.corrects : ''), 'field-help');
       if (e.corrected) make(li, 'p', '', 'Lançamento já corrigido.', 'field-help');
+      if (e.acquired && !e.corrected) make(li, 'p', '', (adjusted(e) ? 'Compra corrigida para ' : 'Correções desfeitas. Compra em ') +
+        quantity(e.acquired.quantity, e.unit) + ' · ' + money(e.acquired.value), 'field-help');
       if (e.draftModel) {
         const status = e.corrected ? 'Rascunho histórico' : 'Rascunho já preparado';
         make(li, 'p', '', status + ' · ' + MODELS[e.draftModel] + ' · SEM VALOR FISCAL', 'field-help');
       }
-      if (v.write && openIDs.has(e.id)) {
-        const actions = area(li, 'state-actions');
+      const reversible = v.write && openIDs.has(e.id), fixable = v.write && correctable(e);
+      if (!reversible && !fixable) continue;
+      const actions = area(li, 'state-actions');
+      if (fixable) correction.offer(actions, e);
+      if (reversible) {
         if (e.kind === 'SALE' || e.kind === 'SERVICE') {
           button(actions, '', e.kind === 'SERVICE' ? 'Registrar devolução de serviço' : 'Devolver venda', () => correct(e, 'RETURN'));
         }
@@ -474,6 +482,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     cancelMovements.disabled = !c.movementLoading;
     review.render(s);
     card.render(s);
+    correction.render(s);
     product.render(s);
     model.disabled = c.locked || !sale.value;
     adjust();

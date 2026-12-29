@@ -74,6 +74,17 @@ type posting struct {
 	app.Input
 }
 
+// Go matches JSON names without regard to case. Refuse aliases of every
+// field added after the first contract.
+func postingAlias(key string) bool {
+	for _, name := range []string{"expense_category", "corrects_id", "quantity_delta_milli", "value_delta_centavos"} {
+		if key != name && strings.EqualFold(key, name) {
+			return true
+		}
+	}
+	return false
+}
+
 // A nil pointer must mean an omitted field. Treating explicit null or
 // empty product links as omission would collapse distinct request bodies
 // into the same audit receipt.
@@ -87,13 +98,21 @@ func (v *posting) UnmarshalJSON(raw []byte) error {
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		return err
 	}
+	if parsed.Kind == ledger.Correction && checkFields(raw, false, "schema_version", "operation_id", "kind",
+		"corrects_id", "quantity_delta_milli", "value_delta_centavos", "expected_revision") != nil {
+		return orgapi.Malformed
+	}
 	for key, value := range fields {
-		if bytes.Equal(value, []byte("null")) || key != "expense_category" && strings.EqualFold(key, "expense_category") {
+		if bytes.Equal(value, []byte("null")) || postingAlias(key) {
 			return orgapi.Malformed
 		}
 		switch key {
 		case "expense_category":
 			if parsed.Kind != ledger.Expense || parsed.ExpenseCategory == "" {
+				return orgapi.Malformed
+			}
+		case "corrects_id", "quantity_delta_milli", "value_delta_centavos":
+			if parsed.Kind != ledger.Correction {
 				return orgapi.Malformed
 			}
 		case "sku", "unit", "original_id":

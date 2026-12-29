@@ -70104,7 +70104,7 @@ components:
       properties:
         schema_version: {type: integer, enum: [1]}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL]}
+        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL, CORRECTION]}
         sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$'}
         unit: {type: string, enum: [UN, KG, L, M]}
         quantity_milli: {type: integer, format: int64, minimum: 0, maximum: 1000000000}
@@ -70112,6 +70112,17 @@ components:
         expected_revision: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
         original_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         expense_category: {$ref: '#/components/schemas/EnterpriseFiscalExpenseCategory'}
+        corrects_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        quantity_delta_milli: {type: integer, format: int64, minimum: -1000000000, maximum: 1000000000}
+        value_delta_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
+      allOf:
+      - anyOf:
+        - properties: {kind: {type: string, enum: [CORRECTION]}}
+        - not:
+            anyOf:
+            - {type: object, required: [corrects_id]}
+            - {type: object, required: [quantity_delta_milli]}
+            - {type: object, required: [value_delta_centavos]}
       anyOf:
       - not: {type: object, required: [expense_category]}
       - properties: {kind: {type: string, enum: [EXPENSE]}}
@@ -70151,6 +70162,27 @@ components:
           - required: [unit]
           - required: [quantity_milli]
           - required: [original_id]
+      - type: object
+        required: [corrects_id, quantity_delta_milli, value_delta_centavos, expected_revision]
+        description: >-
+          Correct a purchase after later movements. Send both signed differences, with zero for the one
+          that does not change, and the observed item revision. The purchase stays in the journal.
+          Stock absorbs the share of units still held, the rest is a separate adjustment, and the payable
+          follows the corrected value.
+        properties:
+          kind: {type: string, enum: [CORRECTION]}
+          expected_revision: {type: integer, minimum: 1}
+        not:
+          anyOf:
+          - required: [sku]
+          - required: [unit]
+          - required: [quantity_milli]
+          - required: [amount_centavos]
+          - required: [original_id]
+          - type: object
+            properties:
+              quantity_delta_milli: {type: integer, enum: [0]}
+              value_delta_centavos: {type: integer, enum: [0]}
       - required: [original_id]
         properties:
           kind: {type: string, enum: [RETURN, REVERSAL]}
@@ -70779,7 +70811,10 @@ components:
         revision: {type: integer, minimum: 1, maximum: 9007199254740991, example: 1}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         original_id: {type: string, example: ''}
-        kind: {type: string, enum: [PURCHASE, SALE, WITHDRAWAL, COUNT, RETURN, REVERSAL], example: PURCHASE}
+        corrects_id:
+          allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
+          description: Purchase changed by this correction or by the reversal of one.
+        kind: {type: string, enum: [PURCHASE, SALE, WITHDRAWAL, COUNT, RETURN, REVERSAL, CORRECTION], example: PURCHASE}
         recorded_at: {type: string, format: date-time, example: '2026-12-22T02:30:00Z'}
         reporting_day: {type: string, format: date, example: '2026-12-21'}
         quantity_delta_milli: {type: integer, minimum: -1000000000, maximum: 1000000000, example: 2000}
@@ -70793,6 +70828,8 @@ components:
       oneOf:
       - properties: {kind: {enum: [RETURN, REVERSAL]}, original_id: {$ref: '#/components/schemas/EnterpriseUUID'}}
       - properties: {kind: {enum: [PURCHASE, SALE, WITHDRAWAL, COUNT]}, original_id: {enum: ['']}}
+      - required: [corrects_id]
+        properties: {kind: {enum: [CORRECTION]}, original_id: {enum: ['']}}
       not:
         properties: {quantity_after_milli: {type: integer, maximum: 0}, value_after_centavos: {type: integer, minimum: 1}}
     EnterpriseFiscalStockHistory:
@@ -70840,7 +70877,7 @@ components:
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         sku: {type: string, maxLength: 40}
         unit: {type: string, enum: ['', UN, KG, L, M]}
-        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL]}
+        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL, CORRECTION]}
         quantity_delta_milli: {type: integer, format: int64, minimum: -1000000000, maximum: 1000000000}
         value_delta_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
         revenue_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
@@ -70849,6 +70886,16 @@ components:
         adjustment_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
         recorded_at: {type: string, format: date-time}
         original_id: {type: string, maxLength: 36}
+        corrects_id:
+          allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
+          description: Purchase changed by this CORRECTION, or by the REVERSAL of one. Absent on every other entry.
+        acquired_quantity_milli:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000
+          description: Present on a PURCHASE that was ever corrected, with acquired_value_centavos. Both are zero for a purchase that never happened.
+        acquired_value_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
         corrected:
           type: boolean
           enum: [true]
@@ -70860,6 +70907,19 @@ components:
             Model requested for this sale by the first page cutoff. Absence means no draft at that time.
             A corrected sale retains its historical model even though the draft is no longer open.
         expense_category: {$ref: '#/components/schemas/EnterpriseFiscalExpenseCategory'}
+      allOf:
+      - oneOf:
+        - not:
+            anyOf:
+            - {type: object, required: [acquired_quantity_milli]}
+            - {type: object, required: [acquired_value_centavos]}
+        - required: [acquired_quantity_milli, acquired_value_centavos]
+          properties: {kind: {type: string, enum: [PURCHASE]}}
+      - oneOf:
+        - not: {type: object, required: [corrects_id]}
+          properties: {kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL]}}
+        - required: [corrects_id]
+          properties: {kind: {type: string, enum: [CORRECTION, REVERSAL]}}
       anyOf:
       - not: {type: object, required: [expense_category]}
       - properties: {kind: {type: string, enum: [EXPENSE]}}
@@ -70991,8 +71051,8 @@ components:
           - required: [reference]
     EnterpriseFiscalCashItem:
       description: >-
-        Current position of an original journal posting. The face is unchanged. A corrected posting
-        has zero due. Paid is net of refunds and reversals. Balance is the absolute difference
+        Current position of an original journal posting. The face is unchanged. A reversed
+        posting owes zero, a corrected purchase its new value. Paid is net of refunds and reversals. Balance is the absolute difference
         between due and paid. The cash direction flips only on overpayment.
       type: object
       additionalProperties: false
@@ -71053,7 +71113,7 @@ components:
             balance_centavos: {type: integer, maximum: 0}
         - properties:
             state: {type: string, enum: [OVERPAID]}
-            due_centavos: {type: integer, maximum: 0}
+            due_centavos: {type: integer, minimum: 0}
             paid_centavos: {type: integer, minimum: 1}
             balance_centavos: {type: integer, minimum: 1}
         - properties:
@@ -71291,7 +71351,7 @@ components:
         amount_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
     EnterpriseFiscalCashSchedule:
       description: >-
-        Record a full schedule for the original face amount or clear the active schedule.
+        Record a full schedule for the current due amount or clear the active schedule.
         The server checks date order, total, current account eligibility and both revisions.
       type: object
       additionalProperties: false

@@ -14,6 +14,15 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// owed is the amount a plan must add up to. A corrected purchase owes its
+// adjusted value, and an older plan stops applying (B-BR-FIS-131).
+func owed(row db.FiscalCashAccountsRow) int64 {
+	if row.Adjustments > 0 {
+		return row.CurrentFace
+	}
+	return row.Face
+}
+
 func latestTerms(ctx context.Context, q *db.Queries, org string, row db.FiscalCashAccountsRow, at pgtype.Timestamptz) (int64, []schedule.Line, error) {
 	data, err := q.FiscalLatestSchedule(ctx, db.FiscalLatestScheduleParams{OrgID: org, EntryID: row.EntryID, AsOf: at})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -22,7 +31,10 @@ func latestTerms(ctx context.Context, q *db.Queries, org string, row db.FiscalCa
 	if err != nil {
 		return 0, nil, err
 	}
-	if data.FaceCentavos != row.Face || len(data.DueDates) != len(data.Amounts) {
+	if row.Adjustments > 0 && (data.FaceCentavos != owed(row) || !row.Corrected && row.Paid > owed(row)) {
+		return data.ScheduleRevision, []schedule.Line{}, nil
+	}
+	if data.FaceCentavos != owed(row) || len(data.DueDates) != len(data.Amounts) {
 		return 0, nil, app.ErrUnavailable
 	}
 	lines := make([]schedule.Line, len(data.Amounts))
@@ -59,7 +71,12 @@ func (s Store) Terms(ctx context.Context, p app.Principal, entryID string) (app.
 			return e
 		}
 		out.Revision = rev
-		out.Installments, e = schedule.Allocate(source.Face, source.Paid, source.Corrected, out.Today, lines)
+		if len(lines) == 0 {
+			// Nothing is planned, including on a purchase corrected to zero.
+			out.Installments = []schedule.Installment{}
+			return nil
+		}
+		out.Installments, e = schedule.Allocate(owed(source), min(source.Paid, owed(source)), source.Corrected, out.Today, lines)
 		if e != nil {
 			return app.ErrUnavailable
 		}
@@ -95,7 +112,7 @@ func (s Store) RecordSchedule(ctx context.Context, p app.Principal, id string, r
 		if source.Revision != revision || (state.State != "OPEN" && state.State != "PARTIAL") {
 			return app.ErrConflict
 		}
-		if schedule.Validate(source.Face, in.Installments) != nil {
+		if schedule.Validate(owed(source), in.Installments) != nil {
 			return app.ErrInvalid
 		}
 		rev, lines, err := latestTerms(ctx, q, org, source, at)
@@ -107,7 +124,7 @@ func (s Store) RecordSchedule(ctx context.Context, p app.Principal, id string, r
 		}
 		n := len(in.Installments)
 		params := db.FiscalScheduleRecordParams{OrgID: org, EntryID: in.EntryID, OperationID: id, Member: p.Member, SourceRevision: revision, ScheduleRevision: rev + 1,
-			FaceCentavos: source.Face, DueDates: make([]pgtype.Date, n), Amounts: make([]int64, n), Cumulative: make([]int64, n),
+			FaceCentavos: owed(source), DueDates: make([]pgtype.Date, n), Amounts: make([]int64, n), Cumulative: make([]int64, n),
 			RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone}
 		var total int64
 		for i, line := range in.Installments {

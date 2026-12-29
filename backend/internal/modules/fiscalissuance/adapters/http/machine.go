@@ -306,7 +306,8 @@ func machinePostingFields(raw []byte) bool {
 	}
 	for key := range fields {
 		switch key {
-		case "schema_version", "operation_id", "kind", "sku", "unit", "quantity_milli", "amount_centavos", "original_id", "expected_revision", "expense_category":
+		case "schema_version", "operation_id", "kind", "sku", "unit", "quantity_milli", "amount_centavos", "original_id", "expected_revision", "expense_category",
+			"corrects_id", "quantity_delta_milli", "value_delta_centavos":
 		default:
 			return false
 		}

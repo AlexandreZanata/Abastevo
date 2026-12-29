@@ -35,6 +35,13 @@ substitute for the documents in the
   draft may still be corrected. When both fields are present the draft
   is historical and has no fiscal value. Recheck eligibility on the server
   under lock before accepting a command.
+- **B-BR-FIS-132 / BUC-FIS-132** Offer `Corrigir compra` beside each listed
+  purchase that is not reversed, not only while it can be reversed. Start the
+  form from the state in force and take the correct quantity and total, never
+  signed differences. Compute both exact differences in the browser, show them
+  with the item before confirmation and send the reviewed stock revision. Explain
+  that old sales keep their cost and that the rest appears as an inventory
+  adjustment. The [correction rules](corrections.md#purchases) stay on the server.
 - **B-BR-FIS-WEB-004** Billing actions additionally require company-wide
   `subs.plan.manage`. Offer a new checkout only when the server enables
   sales in `UNPAID` or `ENDED`. For a [pending reservation](stripe-operations.md#resume-a-pending-checkout)

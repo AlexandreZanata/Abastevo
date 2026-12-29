@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { compile, uuid } from './support.mjs';
+
+const { load, cleanup } = compile();
+process.on('exit', cleanup);
+const { Fiscal, parseOverview } = await load('fiscal');
+const { correctionInput, correctable } = await load('fiscalcorrection');
+const { parseHistory, position } = await load('fiscalcash');
+const { parseTerms } = await load('fiscalschedule');
+const { StockTrace } = await load('fiscalstock');
+const { ApiError } = await load('api');
+const access = 'fiscal.ledger.manage', org = uuid(1), base = '/v1/orgs/' + org + '/fiscal/';
+const who = { accountId: uuid(2), organization: { id: org, name: 'Empresa A', membershipId: uuid(3) }, permissions: [access] };
+const effects = { revenue_centavos: 0, cost_centavos: 0, expense_centavos: 0, adjustment_centavos: 0 };
+const buy = { ...effects, operation_id: uuid(10), kind: 'PURCHASE', sku: 'FIX-1', unit: 'UN', recorded_at: '2026-12-20T15:00:00Z', original_id: '',
+  quantity_delta_milli: 100000, value_delta_centavos: 10000 };
+const sale = { ...buy, operation_id: uuid(11), kind: 'SALE', recorded_at: '2026-12-21T15:00:00Z', quantity_delta_milli: -40000,
+  value_delta_centavos: -4000, cost_centavos: 4000, revenue_centavos: 9000 };
+const fix = { ...buy, operation_id: uuid(12), kind: 'CORRECTION', recorded_at: '2026-12-22T15:00:00Z', corrects_id: buy.operation_id,
+  quantity_delta_milli: 0, value_delta_centavos: -5400, adjustment_centavos: 3600 };
+const corrected = { ...buy, acquired_quantity_milli: 100000, acquired_value_centavos: 1000 };
+const undo = { ...fix, operation_id: uuid(13), kind: 'REVERSAL', original_id: fix.operation_id, recorded_at: '2026-12-23T15:00:00Z',
+  value_delta_centavos: 5400, adjustment_centavos: -3600 };
+const billing = { state: 'DISABLED', can_write: true, sales: false, plan: '', portal_url: '' };
+const item = { sku: 'FIX-1', unit: 'UN', quantity_milli: 60000, value_centavos: 600, revision: 3 };
+const view = { items: [item], entries: [fix, sale, corrected], drafts: [], billing, more: false, next_cursor: '' };
+
+test('overview keeps the purchase, its correction and the state in force', () => {
+  const v = parseOverview(view);
+  assert.equal(v.entries[0].corrects, buy.operation_id);
+  assert.deepEqual(v.entries[2].acquired, {quantity: 100000, value: 1000});
+  assert.equal(v.totals.adjustment, 3600);
+  // The purchase cannot be reversed around an active correction, but can be corrected again.
+  assert.deepEqual(v.open.map(e => e.id), [fix.operation_id, sale.operation_id]);
+  assert.equal(correctable(v.entries[2]), true);
+  const undone = parseOverview({...view, items: [{...item, value_centavos: 6000, revision: 4}],
+    entries: [undo, {...fix, corrected: true}, sale, {...corrected, acquired_value_centavos: 10000}]});
+  assert.deepEqual(undone.open.map(e => e.kind), ['SALE', 'PURCHASE']);
+  assert.equal(correctable(parseOverview({...view, entries: [{...buy, acquired_quantity_milli: 0, acquired_value_centavos: 0}]}).entries[0]), false);
+});
+
+test('inconsistent corrections never reach the screen', () => {
+  for (const change of [
+    {entries: [{...fix, corrects_id: undefined}]}, {entries: [{...fix, corrects_id: 'x'}]}, {entries: [{...fix, original_id: uuid(20)}]},
+    {entries: [{...fix, corrects_id: fix.operation_id}]}, {entries: [{...fix, cost_centavos: 1}]}, {entries: [{...fix, revenue_centavos: 1}]},
+    {entries: [{...fix, value_delta_centavos: 3600}]}, {entries: [{...sale, corrects_id: buy.operation_id}]},
+    {entries: [{...sale, acquired_quantity_milli: 1, acquired_value_centavos: 1}]}, {entries: [{...buy, acquired_quantity_milli: 1}]},
+    {entries: [{...buy, acquired_quantity_milli: 0, acquired_value_centavos: 1}]}, {entries: [{...buy, acquired_quantity_milli: -1, acquired_value_centavos: 1}]},
+    {entries: [fix, buy]}, {entries: [fix, {...sale, operation_id: buy.operation_id}]}, {entries: [{...undo, corrects_id: undefined}]},
+  ]) assert.throws(() => parseOverview({...view, ...change}), JSON.stringify(change));
+});
+
+test('correction input sends exact signed differences', () => {
+  const v = parseOverview(view), source = v.entries[2], stock = v.items[0];
+  const fields = (quantity, amount) => correctionInput(source, stock, {id: source.id, quantity, amount});
+  assert.deepEqual(fields('100,000', '12,34'), {kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: 0, value_delta_centavos: 234, expected_revision: 3});
+  assert.deepEqual(fields('80', '10'), {kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: -20000, value_delta_centavos: 0, expected_revision: 3});
+  for (const [q, a] of [['100', '10,00'], ['0', '1'], ['1', '0'], ['-1', '1'], ['', ''], ['1.000,5', '1'], ['100', '1,234']]) {
+    assert.throws(() => fields(q, a), error => error.kind === 'invalid', q + ' ' + a);
+  }
+  assert.throws(() => fields('39,999', '10'), error => error.code === 'STOCK_INSUFFICIENT');
+  assert.throws(() => fields('0', '0'), error => error.code === 'STOCK_INSUFFICIENT');
+});
+
+function fixture(answer) {
+  const calls = [];
+  const c = new Fiscal({ async privatePost(path, body) {
+    calls.push({path, body});
+    return path.endsWith('/overview/read') ? view : answer(path, body);
+  } }, () => {}, () => {}, () => {});
+  c.select(who);
+  return {c, calls};
+}
+
+test('a correction is sent once after an explicit confirmation', async () => {
+  const {c, calls} = fixture((_, body) => ({operation_id: body.operation_id, replayed: false}));
+  await c.load();
+  const input = {id: buy.operation_id, quantity: '100', amount: '20,00'};
+  await c.amend(input, uuid(30), () => false);
+  await c.amend({...input, id: sale.operation_id}, uuid(30), () => true);
+  await c.amend({...input, amount: '10,00'}, uuid(30), () => true);
+  assert.match(c.state.message, /Confira a quantidade/);
+  await c.amend({...input, quantity: '1'}, uuid(30), () => true);
+  assert.match(c.state.message, /Estoque insuficiente/);
+  assert.equal(calls.length, 1);
+  let proof;
+  await c.amend(input, uuid(30), fields => { proof = fields; return true; });
+  assert.equal(proof.value_delta_centavos, 1000);
+  assert.deepEqual(calls[1], {path: base + 'entries/post', body: {schema_version: 1, operation_id: uuid(30), kind: 'CORRECTION',
+    corrects_id: buy.operation_id, quantity_delta_milli: 0, value_delta_centavos: 1000, expected_revision: 3}});
+  assert.equal(calls[2].path, base + 'overview/read');
+});
+
+const account = {entry_id: buy.operation_id, kind: 'PURCHASE', sku: 'FIX-1', recorded_at: buy.recorded_at, face_centavos: 10000, due_centavos: 1000,
+  paid_centavos: 10000, balance_centavos: 9000, direction: 'IN', state: 'OVERPAID', revision: 3, unmatched: 1};
+test('a corrected purchase can owe more or less than its original value', () => {
+  const history = change => parseHistory({item: {...account, ...change}, events: [], more: false, next_cursor: ''}, buy.operation_id);
+  assert.equal(history({}).item.balance, 9000);
+  history({due_centavos: 15000, balance_centavos: 5000, direction: 'OUT', state: 'PARTIAL'});
+  history({due_centavos: 12000, paid_centavos: 12000, balance_centavos: 0, direction: 'OUT', state: 'SETTLED'});
+  for (const bad of [{state: 'PARTIAL'}, {balance_centavos: 1}, {direction: 'OUT'}, {due_centavos: -1},
+    {kind: 'SALE', direction: 'OUT'}, {kind: 'EXPENSE', sku: ''}]) assert.throws(() => history(bad));
+  const terms = {item: {...account, due_centavos: 1500, paid_centavos: 0, balance_centavos: 1500, direction: 'OUT', state: 'OPEN', unmatched: 0, revision: 2},
+    today: '2026-12-22', schedule_revision: 1, installments: [{number: 1, due_date: '2027-01-05', amount_centavos: 1500, paid_centavos: 0, balance_centavos: 1500, state: 'UPCOMING'}]};
+  assert.equal(parseTerms(terms, position(terms.item)).lines.length, 1);
+  assert.throws(() => parseTerms({...terms, installments: [{...terms.installments[0], amount_centavos: 10000, balance_centavos: 10000}]}, position(terms.item)));
+});
+
+test('stock card walks back through a correction', async () => {
+  const v = parseOverview(view), row = (e, revision, q, value) => {
+    const {sku, unit, corrected: _c, acquired_quantity_milli: _q, acquired_value_centavos: _v, ...rest} = e;
+    return {...rest, revision, reporting_day: e.recorded_at.slice(0, 10), quantity_after_milli: q, value_after_centavos: value};
+  };
+  const page = {sku: 'FIX-1', unit: 'UN', revision: 3, opening_quantity_milli: 0, opening_value_centavos: 0, closing_quantity_milli: 60000,
+    closing_value_centavos: 600, movements: [row(fix, 3, 60000, 600), row(sale, 2, 60000, 6000), row(buy, 1, 100000, 10000)], more: false, next_cursor: ''};
+  const decode = raw => parseOverview({...view, items: [], entries: [raw]}).entries[0];
+  const read = body => new StockTrace(v, v.items[0]).read({privatePost: async () => body}, base, new AbortController().signal, 0, decode);
+  assert.equal((await read(page)).movements[0].corrects, buy.operation_id);
+  const other = structuredClone(page);
+  other.movements[0].corrects_id = uuid(40);
+  await assert.rejects(read(other));
+  const missing = structuredClone(page);
+  delete missing.movements[0].corrects_id;
+  await assert.rejects(read(missing), error => error instanceof ApiError || error instanceof Error);
+});

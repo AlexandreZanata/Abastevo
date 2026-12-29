@@ -45,6 +45,7 @@ type StockMovement struct {
 	Revision      int64       `json:"revision"`
 	ID            string      `json:"operation_id"`
 	OriginalID    string      `json:"original_id"`
+	CorrectsID    string      `json:"corrects_id,omitempty"`
 	Kind          ledger.Kind `json:"kind"`
 	At            time.Time   `json:"recorded_at"`
 	Day           string      `json:"reporting_day"`

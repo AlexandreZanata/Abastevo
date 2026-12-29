@@ -183,6 +183,17 @@ Each authenticated attempt prunes up to 32 expired reservations in its
 own organization. A pre-admission refusal or an aborted outer transaction
 may not reserve anything. Always generate a new request ID for a retry.
 
+### Purchase corrections
+
+**B-BR-FIS-130 / BUC-FIS-130.** With `ledger.write`, `entries/post` accepts a
+`CORRECTION` with exactly `corrects_id`, `quantity_delta_milli`,
+`value_delta_centavos` and `expected_revision`, all required. Read the
+[rules](corrections.md#purchases) before retrying a conflict.
+
+```json
+{"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000002397","kind":"CORRECTION","corrects_id":"7b0e2a54-0000-4000-8000-000000002390","quantity_delta_milli":0,"value_delta_centavos":-9000,"expected_revision":2}
+```
+
 ### Monthly operating expenses
 
 **B-BR-FIS-045 / BUC-FIS-EXPENSES.** Send an optional management

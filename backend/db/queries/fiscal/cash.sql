@@ -13,7 +13,10 @@ VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(operation_id)::text::uuid,sqlc.arg(
 WITH sources AS (
  SELECT e.org_id,e.operation_id,e.kind,e.sku,e.recorded_at,
   CASE WHEN e.kind='PURCHASE' THEN e.value_after-e.value_before WHEN e.kind='EXPENSE' THEN e.expense ELSE e.revenue END::bigint AS face,
-  EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.recorded_at<=sqlc.arg(as_of)::timestamptz) AS corrected
+  EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.recorded_at<=sqlc.arg(as_of)::timestamptz) AS corrected,
+  (SELECT count(*) FROM org_fiscal_entries a WHERE a.org_id=e.org_id AND a.corrects_id=e.operation_id AND a.recorded_at<=sqlc.arg(as_of)::timestamptz)::bigint AS adjustments,
+  COALESCE((SELECT a.acquired_value FROM org_fiscal_entries a WHERE a.org_id=e.org_id AND a.corrects_id=e.operation_id AND a.recorded_at<=sqlc.arg(as_of)::timestamptz
+   ORDER BY a.sequence_no DESC LIMIT 1),0)::bigint AS current_face
  FROM org_fiscal_entries e
  WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.recorded_at<=sqlc.arg(as_of)::timestamptz
  AND e.kind IN ('PURCHASE','EXPENSE','SALE','SERVICE')
@@ -23,17 +26,17 @@ WITH sources AS (
  ORDER BY e.recorded_at DESC,e.operation_id DESC
  LIMIT CASE WHEN sqlc.arg(continuation)::boolean THEN 51 END
 ), amounts AS (
- SELECT s.operation_id,s.kind,s.sku,s.recorded_at,s.face,s.corrected,
-  (1+s.corrected::integer+count(c.operation_id))::bigint AS revision,
+ SELECT s.operation_id,s.kind,s.sku,s.recorded_at,s.face,s.corrected,s.adjustments,s.current_face,
+  (1+s.corrected::integer+s.adjustments+count(c.operation_id))::bigint AS revision,
   count(c.operation_id) FILTER(WHERE c.original_id IS NULL AND NOT EXISTS(
     SELECT 1 FROM org_fiscal_cash f WHERE f.org_id=c.org_id AND f.original_id=c.operation_id AND f.recorded_at<=sqlc.arg(as_of)::timestamptz
   )) AS unmatched,
   COALESCE(sum(CASE WHEN c.kind='MATCH' THEN 0
     WHEN (s.kind IN ('SALE','SERVICE'))=(c.direction='IN') THEN c.amount_centavos ELSE -c.amount_centavos END),0)::bigint AS paid
  FROM sources s LEFT JOIN org_fiscal_cash c ON c.org_id=s.org_id AND c.entry_id=s.operation_id AND c.recorded_at<=sqlc.arg(as_of)::timestamptz
- GROUP BY s.operation_id,s.kind,s.sku,s.recorded_at,s.face,s.corrected
+ GROUP BY s.operation_id,s.kind,s.sku,s.recorded_at,s.face,s.corrected,s.adjustments,s.current_face
 ), balances AS (
- SELECT *, (CASE WHEN corrected THEN 0 ELSE face END-paid) *
+ SELECT *, (CASE WHEN corrected THEN 0 WHEN adjustments>0 THEN current_face ELSE face END-paid) *
    (CASE WHEN kind IN ('SALE','SERVICE') THEN 1 ELSE -1 END) AS net
  FROM amounts
 ), totals AS (
@@ -42,7 +45,7 @@ WITH sources AS (
   (sum(unmatched) OVER ())::bigint AS all_unmatched
  FROM balances
 )
-SELECT operation_id::text AS entry_id,kind,sku,recorded_at,face,corrected,revision,unmatched,paid,receivable,payable,all_unmatched
+SELECT operation_id::text AS entry_id,kind,sku,recorded_at,face,corrected,adjustments,current_face,revision,unmatched,paid,receivable,payable,all_unmatched
 FROM totals
 ORDER BY recorded_at DESC,operation_id DESC LIMIT 51;
 
@@ -73,17 +76,21 @@ ORDER BY e.source_revision DESC LIMIT 51;
 -- name: FiscalOpenPayables :one
 -- Outgoing obligations only. A corrected paid sale becomes a refund owed.
 -- Positive cash flow is inbound regardless of the source's normal direction.
-WITH source_net AS (
+WITH adjusted AS (
+ SELECT DISTINCT ON (a.corrects_id) a.corrects_id,a.acquired_value FROM org_fiscal_entries a
+ WHERE a.org_id=sqlc.arg(org_id)::text::uuid AND a.corrects_id IS NOT NULL ORDER BY a.corrects_id,a.sequence_no DESC
+), source_net AS (
  SELECT e.operation_id,
    CASE WHEN r.operation_id IS NOT NULL THEN 0
-        WHEN e.kind='PURCHASE' THEN e.value_after-e.value_before
+        WHEN e.kind='PURCHASE' THEN COALESCE(a.acquired_value,e.value_after-e.value_before)
         WHEN e.kind='EXPENSE' THEN e.expense ELSE -e.revenue END
    + COALESCE(sum(CASE WHEN c.direction='IN' THEN c.amount_centavos ELSE -c.amount_centavos END),0) AS outgoing
  FROM org_fiscal_entries e
+ LEFT JOIN adjusted a ON a.corrects_id=e.operation_id
  LEFT JOIN org_fiscal_entries r ON r.org_id=e.org_id AND r.original_id=e.operation_id
  LEFT JOIN org_fiscal_cash c ON c.org_id=e.org_id AND c.entry_id=e.operation_id AND c.kind<>'MATCH'
  WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.kind IN ('PURCHASE','EXPENSE','SALE','SERVICE')
- GROUP BY e.org_id,e.operation_id,r.operation_id
+ GROUP BY e.org_id,e.operation_id,r.operation_id,a.acquired_value
 )
 SELECT count(*)::bigint AS obligations FROM source_net WHERE outgoing>0;
 

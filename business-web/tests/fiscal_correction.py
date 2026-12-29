@@ -1,0 +1,108 @@
+"""Correct everyday Fiscal records in Chrome over the real local API and a disposable PostGIS."""
+import argparse
+import os
+import uuid
+from pathlib import Path
+
+from browser import EXPORT_STORAGE, disposable_database, run
+from fiscal_api import setup
+from fiscal_cash import checks
+from fiscal_review import capture
+from playwright.sync_api import expect
+
+
+def exercise(page, origin, dsn, shots):
+    base, headers = setup(page, origin, dsn)
+    history = page.locator("#fiscal-history")
+
+    def field(key):
+        return page.locator("#fiscal-" + key)
+
+    def post(kind, status=200, **fields):
+        op = str(uuid.uuid4())
+        body = dict(fields, kind=kind, operation_id=op, schema_version=1)
+        r = page.context.request.post(base + "entries/post", headers=headers, data=body, max_redirects=0)
+        assert r.status == status, r.text()
+        return op
+
+    def refresh():
+        with page.expect_response(base + "overview/read") as view:
+            field("load").click()
+        assert view.value.status == 200
+        expect(field("panel")).to_have_attribute("aria-busy", "false")
+        if not history.evaluate("host => host.open"):
+            history.locator("summary").first.click()
+
+    def fits(locator):
+        for width in (360, 390, 1440):
+            page.set_viewport_size({"width": width, "height": 900})
+            assert locator.evaluate("c => c.scrollWidth <= c.clientWidth + 1")
+
+    print("Correcting a purchase after a sale", flush=True)
+    sku = "FILTRO-AR-01"
+    buy = post("PURCHASE", sku=sku, unit="UN", quantity_milli=100000, amount_centavos=10000)
+    post("SALE", sku=sku, unit="UN", quantity_milli=40000, amount_centavos=9000)
+    refresh()
+    row = field("entries").locator("li", has_text=buy)
+    form = field("correction")
+    expect(form).to_be_hidden()
+    row.get_by_role("button", name="Corrigir compra").click()
+    expect(field("correction-title")).to_be_focused()
+    expect(field("correction-quantity")).to_have_value("100")
+    expect(field("correction-amount")).to_have_value("100,00")
+    fits(form)
+    if shots:
+        capture(page, shots, "correction", "correcao-compra")
+    page.emulate_media(media="print")
+    expect(form).to_be_hidden()
+    page.emulate_media(media="screen")
+    field("correction-cancel").click()
+    expect(form).to_be_hidden()
+    expect(row.get_by_role("button", name="Corrigir compra")).to_be_focused()
+    row.get_by_role("button", name="Corrigir compra").click()
+    field("correction-save").click()
+    expect(field("status")).to_contain_text("Confira a quantidade")
+    field("correction-amount").fill("10,00")
+    with page.expect_response(base + "entries/post") as sent:
+        field("correction-save").click()
+    assert sent.value.status == 200
+    body = sent.value.request.post_data_json
+    assert body["corrects_id"] == buy and body["quantity_delta_milli"] == 0
+    assert body["value_delta_centavos"] == -9000 and body["expected_revision"] == 2
+    expect(field("status")).to_contain_text("Lançamento registrado")
+    expect(form).to_be_hidden()
+    refresh()
+    row = field("entries").locator("li", has_text="Compra corrigida para")
+    expect(row).to_contain_text("10,00")
+    expect(row.get_by_role("button", name="Estornar")).to_have_count(0)
+    expect(field("entries").locator("li").first).to_contain_text("Correção de compra")
+    expect(field("entries").locator("li").first).to_contain_text("36,00")
+    fits(field("entries"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--chrome", action="store_true")
+    parser.add_argument("--screenshots", type=Path)
+    args = parser.parse_args()
+    if not __debug__ or EXPORT_STORAGE or any(
+            key.startswith(("ANPFUEL_", "STRIPE_", "FISCAL_")) and key != "ANPFUEL_TEST_DATABASE_URL"
+            or key in {"PWDEBUG", "DEBUG", "PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE"} for key in os.environ):
+        raise SystemExit("Require clean local settings, tracing off, disposable PostGIS and assertions enabled")
+    os.environ.update(GOPROXY="off", GOFLAGS="-p=2", GOMAXPROCS="2")
+    with disposable_database() as dsn:
+        run(dsn, lambda host, db: checks(host, db, "chrome" if args.chrome else None,
+                                       lambda page, origin, target: exercise(page, origin, target, args.screenshots)))
+    print("PASS: everyday corrections on mobile and desktop")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:  # noqa: BLE001 - keep credentials and private responses out of diagnostics
+        trace, lines = exc.__traceback__, []
+        while trace:
+            if trace.tb_frame.f_code.co_filename == __file__:
+                lines.append(str(trace.tb_lineno))
+            trace = trace.tb_next
+        raise SystemExit(f"Correction check failed ({type(exc).__name__}, local lines {', '.join(lines)})") from None

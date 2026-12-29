@@ -27,6 +27,7 @@ const (
 	Expense    Kind = "EXPENSE"
 	Return     Kind = "RETURN"
 	Reversal   Kind = "REVERSAL"
+	Correction Kind = "CORRECTION"
 )
 
 type Balance struct {
@@ -42,16 +43,20 @@ func (b Balance) valid() bool {
 
 // Command holds the actual total and quantity. Count uses an absolute
 // measurement and only the surplus value. Corrections take Original alone,
-// resolved from the immutable journal by the caller.
+// resolved from the immutable journal by the caller. Correction takes signed
+// differences and Acquired, the purchase as it stands after any earlier
+// correction. A reversal also takes Acquired while one remains active.
 type Command struct {
 	Kind           Kind
 	QuantityMilli  int64
 	AmountCentavos int64
 	Original       *Posting
+	Acquired       *Balance
 }
 
 // Posting records signed effects. Cost is COGS, Expense covers withdrawals
-// and direct expenses, and Adjustment keeps count variances separate.
+// and direct expenses, and Adjustment keeps count and purchase variances
+// separate. Only a correction and its reversal carry the acquired states.
 type Posting struct {
 	Kind               Kind
 	Before, After      Balance
@@ -61,18 +66,25 @@ type Posting struct {
 	CostCentavos       int64
 	ExpenseCentavos    int64
 	AdjustmentCentavos int64
+	AcquiredBefore     Balance
+	AcquiredAfter      Balance
 }
 
 // Apply returns no posting on failure. Its caller must serialize the pool,
 // verify ownership and prevent duplicate operations and corrections.
 func Apply(before Balance, c Command) (Posting, error) {
 	q, amount := c.QuantityMilli, c.AmountCentavos
-	if !before.valid() || q < 0 || q > MaxQuantityMilli || amount < 0 || amount > MaxValueCentavos ||
+	if !before.valid() || q < -MaxQuantityMilli || q > MaxQuantityMilli || amount < -MaxValueCentavos || amount > MaxValueCentavos ||
+		(q < 0 || amount < 0) && c.Kind != Correction || c.Acquired != nil && c.Kind != Correction && c.Kind != Reversal ||
 		(c.Original != nil) != (c.Kind == Return || c.Kind == Reversal) {
 		return Posting{}, ErrInvalid
 	}
 	p := Posting{Kind: c.Kind, Before: before}
 	switch c.Kind {
+	case Correction:
+		if err := p.correct(c.Acquired, q, amount); err != nil {
+			return Posting{}, err
+		}
 	case Purchase:
 		if q == 0 || amount == 0 {
 			return Posting{}, ErrInvalid
@@ -122,6 +134,12 @@ func Apply(before Balance, c Command) (Posting, error) {
 		if c.Kind == Reversal && original.Kind != Expense && original.Kind != Service && before != original.After {
 			return Posting{}, ErrStale
 		}
+		// Undo the latest state of a purchase first. The purchase itself
+		// becomes reversible once none of its corrections remains.
+		if (original.Kind == Correction) != (c.Acquired != nil) || c.Acquired != nil && *c.Acquired != original.AcquiredAfter {
+			return Posting{}, ErrStale
+		}
+		p.AcquiredBefore, p.AcquiredAfter = original.AcquiredAfter, original.AcquiredBefore
 		p.QuantityDeltaMilli = -original.QuantityDeltaMilli
 		p.ValueDeltaCentavos = -original.ValueDeltaCentavos
 		p.RevenueCentavos = -original.RevenueCentavos
@@ -139,6 +157,45 @@ func Apply(before Balance, c Command) (Posting, error) {
 		return Posting{}, ErrInvalid
 	}
 	return p, nil
+}
+
+// correct moves the difference of one purchase into the units assumed to
+// remain from it, at most the whole pool. Whatever belongs to units that
+// already left becomes a separate variance and never rewrites their cost
+// (B-BR-FIS-130).
+func (p *Posting) correct(acquired *Balance, quantity, value int64) error {
+	if acquired == nil || !acquired.valid() || quantity == 0 && value == 0 {
+		return ErrInvalid
+	}
+	if *acquired == (Balance{}) {
+		return ErrStale
+	}
+	next := Balance{QuantityMilli: acquired.QuantityMilli + quantity, ValueCentavos: acquired.ValueCentavos + value}
+	left := p.Before.QuantityMilli + quantity
+	if !next.valid() || (next.QuantityMilli == 0) != (next.ValueCentavos == 0) || left > MaxQuantityMilli {
+		return ErrInvalid
+	}
+	if left < 0 {
+		return ErrInsufficientStock
+	}
+	stock := max(-p.Before.ValueCentavos, next.share(left)-acquired.share(p.Before.QuantityMilli))
+	if left == 0 {
+		stock = -p.Before.ValueCentavos
+	}
+	if variance := stock - value; variance > MaxValueCentavos || variance < -MaxValueCentavos {
+		return ErrInvalid
+	}
+	p.AcquiredBefore, p.AcquiredAfter = *acquired, next
+	p.QuantityDeltaMilli, p.ValueDeltaCentavos, p.AdjustmentCentavos = quantity, stock, stock-value
+	return nil
+}
+
+// share values the units of a purchase that can still be in a pool.
+func (b Balance) share(pool int64) int64 {
+	if pool == 0 || b.QuantityMilli == 0 {
+		return 0
+	}
+	return b.issueCost(min(pool, b.QuantityMilli))
 }
 
 // issueCost computes round_half_up(value * out / quantity) for 0 < out <=
@@ -163,6 +220,9 @@ func (p Posting) consistentOriginal() bool {
 	case Sale, Withdrawal:
 		cmd.QuantityMilli = p.Before.QuantityMilli - p.After.QuantityMilli
 		cmd.AmountCentavos = p.RevenueCentavos
+	case Correction:
+		cmd.QuantityMilli, cmd.Acquired = p.QuantityDeltaMilli, &p.AcquiredBefore
+		cmd.AmountCentavos = p.ValueDeltaCentavos - p.AdjustmentCentavos
 	case Count:
 		cmd.QuantityMilli = p.After.QuantityMilli
 		cmd.AmountCentavos = max(0, p.After.ValueCentavos-p.Before.ValueCentavos)

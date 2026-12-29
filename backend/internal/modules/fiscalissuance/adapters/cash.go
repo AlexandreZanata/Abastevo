@@ -42,7 +42,8 @@ func cashAt(t time.Time) pgtype.Timestamptz {
 }
 
 func cashAccount(row db.FiscalCashAccountsRow) cash.Account {
-	return cash.Account{Kind: row.Kind, Face: row.Face, Paid: row.Paid, Revision: row.Revision, Unmatched: row.Unmatched, Corrected: row.Corrected}
+	return cash.Account{Kind: row.Kind, Face: row.Face, Paid: row.Paid, Revision: row.Revision, Unmatched: row.Unmatched, Corrected: row.Corrected,
+		Adjustments: row.Adjustments, Current: row.CurrentFace}
 }
 
 func cashItem(row db.FiscalCashAccountsRow) (app.CashItem, error) {

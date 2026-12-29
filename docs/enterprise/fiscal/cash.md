@@ -28,8 +28,9 @@ zero. Any net paid amount then becomes an overpayment. REFUND records
 its partial or full return. REVERSE compensates one SETTLE or REFUND
 exactly once using stored values. It corrects a mistaken record and
 invalidates its match. Never allow negative net payments, payment above
-the original face, or a new settlement on a corrected source. Revision is
-one plus the number of cash events and the number of source corrections.
+the amount due, or a new settlement on a reversed source. A
+[corrected purchase](corrections.md#purchases) owes its corrected value.
+Revision is one plus the number of cash events and the number of source corrections.
 A stale revision conflicts even if the original amount comes back.
 
 **B-BR-FIS-013 / BUC-FIS-MATCH.** Record an opaque, synthetic external

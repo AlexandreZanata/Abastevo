@@ -175,7 +175,14 @@ func (q *Queries) FiscalItems(ctx context.Context, arg FiscalItemsParams) ([]Fis
 
 const fiscalOriginal = `-- name: FiscalOriginal :one
 SELECT e.sku,e.unit,e.kind,e.quantity_before,e.value_before,e.quantity_after,e.value_after,
- e.revenue,e.cost,e.expense,e.adjustment,
+ e.revenue,e.cost,e.expense,e.adjustment,COALESCE(e.corrects_id::text,'')::text AS corrects_id,
+ COALESCE(e.acquired_quantity,0)::bigint AS acquired_quantity,COALESCE(e.acquired_value,0)::bigint AS acquired_value,
+ COALESCE((SELECT a.acquired_quantity FROM org_fiscal_entries a WHERE a.org_id=e.org_id
+  AND a.corrects_id=COALESCE(e.corrects_id,e.operation_id) ORDER BY a.sequence_no DESC LIMIT 1),e.quantity_after-e.quantity_before)::bigint AS current_quantity,
+ COALESCE((SELECT a.acquired_value FROM org_fiscal_entries a WHERE a.org_id=e.org_id
+  AND a.corrects_id=COALESCE(e.corrects_id,e.operation_id) ORDER BY a.sequence_no DESC LIMIT 1),e.value_after-e.value_before)::bigint AS current_value,
+ (SELECT count(*) FILTER(WHERE a.kind='CORRECTION')-count(*) FILTER(WHERE a.kind='REVERSAL') FROM org_fiscal_entries a
+  WHERE a.org_id=e.org_id AND a.corrects_id=COALESCE(e.corrects_id,e.operation_id))::bigint AS active_corrections,
  EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id) AS corrected
 FROM org_fiscal_entries e WHERE e.org_id=$1::text::uuid AND e.operation_id=$2::text::uuid
 `
@@ -186,20 +193,27 @@ type FiscalOriginalParams struct {
 }
 
 type FiscalOriginalRow struct {
-	Sku            string `json:"sku"`
-	Unit           string `json:"unit"`
-	Kind           string `json:"kind"`
-	QuantityBefore int64  `json:"quantity_before"`
-	ValueBefore    int64  `json:"value_before"`
-	QuantityAfter  int64  `json:"quantity_after"`
-	ValueAfter     int64  `json:"value_after"`
-	Revenue        int64  `json:"revenue"`
-	Cost           int64  `json:"cost"`
-	Expense        int64  `json:"expense"`
-	Adjustment     int64  `json:"adjustment"`
-	Corrected      bool   `json:"corrected"`
+	Sku               string `json:"sku"`
+	Unit              string `json:"unit"`
+	Kind              string `json:"kind"`
+	QuantityBefore    int64  `json:"quantity_before"`
+	ValueBefore       int64  `json:"value_before"`
+	QuantityAfter     int64  `json:"quantity_after"`
+	ValueAfter        int64  `json:"value_after"`
+	Revenue           int64  `json:"revenue"`
+	Cost              int64  `json:"cost"`
+	Expense           int64  `json:"expense"`
+	Adjustment        int64  `json:"adjustment"`
+	CorrectsID        string `json:"corrects_id"`
+	AcquiredQuantity  int64  `json:"acquired_quantity"`
+	AcquiredValue     int64  `json:"acquired_value"`
+	CurrentQuantity   int64  `json:"current_quantity"`
+	CurrentValue      int64  `json:"current_value"`
+	ActiveCorrections int64  `json:"active_corrections"`
+	Corrected         bool   `json:"corrected"`
 }
 
+// The purchase state comes from its latest correction or the undo of one.
 func (q *Queries) FiscalOriginal(ctx context.Context, arg FiscalOriginalParams) (FiscalOriginalRow, error) {
 	row := q.db.QueryRow(ctx, fiscalOriginal, arg.OrgID, arg.ID)
 	var i FiscalOriginalRow
@@ -215,6 +229,12 @@ func (q *Queries) FiscalOriginal(ctx context.Context, arg FiscalOriginalParams) 
 		&i.Cost,
 		&i.Expense,
 		&i.Adjustment,
+		&i.CorrectsID,
+		&i.AcquiredQuantity,
+		&i.AcquiredValue,
+		&i.CurrentQuantity,
+		&i.CurrentValue,
+		&i.ActiveCorrections,
 		&i.Corrected,
 	)
 	return i, err
@@ -222,34 +242,41 @@ func (q *Queries) FiscalOriginal(ctx context.Context, arg FiscalOriginalParams) 
 
 const fiscalPost = `-- name: FiscalPost :exec
 INSERT INTO org_fiscal_entries(org_id,operation_id,actor_membership_id,sku,unit,sequence_no,kind,original_id,
- quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at,reporting_day,reporting_zone,expense_category)
+ quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at,reporting_day,reporting_zone,expense_category,
+ corrects_id,acquired_quantity,acquired_value)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,
  $4,$5,$6,$7,NULLIF($8::text,'')::uuid,
  $9,$10,$11,$12,
- $13,$14,$15,$16,$17,$18::text::date,$19,$20)
+ $13,$14,$15,$16,$17,$18::text::date,$19,$20,
+ NULLIF($21::text,'')::uuid,
+ CASE WHEN $21::text<>'' THEN $22::bigint END,
+ CASE WHEN $21::text<>'' THEN $23::bigint END)
 `
 
 type FiscalPostParams struct {
-	OrgID           string             `json:"org_id"`
-	OperationID     string             `json:"operation_id"`
-	Member          string             `json:"member"`
-	Sku             string             `json:"sku"`
-	Unit            string             `json:"unit"`
-	SequenceNo      int64              `json:"sequence_no"`
-	Kind            string             `json:"kind"`
-	OriginalID      string             `json:"original_id"`
-	QuantityBefore  int64              `json:"quantity_before"`
-	ValueBefore     int64              `json:"value_before"`
-	QuantityAfter   int64              `json:"quantity_after"`
-	ValueAfter      int64              `json:"value_after"`
-	Revenue         int64              `json:"revenue"`
-	Cost            int64              `json:"cost"`
-	Expense         int64              `json:"expense"`
-	Adjustment      int64              `json:"adjustment"`
-	RecordedAt      pgtype.Timestamptz `json:"recorded_at"`
-	ReportingDay    string             `json:"reporting_day"`
-	ReportingZone   string             `json:"reporting_zone"`
-	ExpenseCategory string             `json:"expense_category"`
+	OrgID            string             `json:"org_id"`
+	OperationID      string             `json:"operation_id"`
+	Member           string             `json:"member"`
+	Sku              string             `json:"sku"`
+	Unit             string             `json:"unit"`
+	SequenceNo       int64              `json:"sequence_no"`
+	Kind             string             `json:"kind"`
+	OriginalID       string             `json:"original_id"`
+	QuantityBefore   int64              `json:"quantity_before"`
+	ValueBefore      int64              `json:"value_before"`
+	QuantityAfter    int64              `json:"quantity_after"`
+	ValueAfter       int64              `json:"value_after"`
+	Revenue          int64              `json:"revenue"`
+	Cost             int64              `json:"cost"`
+	Expense          int64              `json:"expense"`
+	Adjustment       int64              `json:"adjustment"`
+	RecordedAt       pgtype.Timestamptz `json:"recorded_at"`
+	ReportingDay     string             `json:"reporting_day"`
+	ReportingZone    string             `json:"reporting_zone"`
+	ExpenseCategory  string             `json:"expense_category"`
+	CorrectsID       string             `json:"corrects_id"`
+	AcquiredQuantity int64              `json:"acquired_quantity"`
+	AcquiredValue    int64              `json:"acquired_value"`
 }
 
 func (q *Queries) FiscalPost(ctx context.Context, arg FiscalPostParams) error {
@@ -274,6 +301,9 @@ func (q *Queries) FiscalPost(ctx context.Context, arg FiscalPostParams) error {
 		arg.ReportingDay,
 		arg.ReportingZone,
 		arg.ExpenseCategory,
+		arg.CorrectsID,
+		arg.AcquiredQuantity,
+		arg.AcquiredValue,
 	)
 	return err
 }
@@ -283,9 +313,16 @@ SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,e.expense_catego
  e.quantity_before,e.value_before,e.quantity_after,e.value_after,e.revenue,e.cost,e.expense,e.adjustment,e.recorded_at,
  EXISTS(SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=e.org_id AND c.original_id=e.operation_id
    AND c.recorded_at<=$1::timestamptz) AS corrected,
+ COALESCE(e.corrects_id::text,'')::text AS corrects_id,
+ (a.operation_id IS NOT NULL)::boolean AS adjusted,
+ COALESCE(a.acquired_quantity,0)::bigint AS acquired_quantity,COALESCE(a.acquired_value,0)::bigint AS acquired_value,
  COALESCE((SELECT d.model FROM org_fiscal_drafts d WHERE d.org_id=e.org_id AND d.sale_id=e.operation_id
    AND d.recorded_at<=$1::timestamptz),'')::text AS draft_model
-FROM org_fiscal_entries e WHERE e.org_id=$2::text::uuid AND e.recorded_at<=$1::timestamptz
+FROM org_fiscal_entries e
+LEFT JOIN LATERAL (SELECT x.operation_id,x.acquired_quantity,x.acquired_value FROM org_fiscal_entries x
+  WHERE x.org_id=e.org_id AND x.corrects_id=e.operation_id AND x.recorded_at<=$1::timestamptz
+  ORDER BY x.sequence_no DESC LIMIT 1) a ON e.kind='PURCHASE'
+WHERE e.org_id=$2::text::uuid AND e.recorded_at<=$1::timestamptz
  AND (e.recorded_at,e.operation_id)<($3::timestamptz,$4::text::uuid)
 ORDER BY e.recorded_at DESC,e.operation_id DESC LIMIT 101
 `
@@ -298,23 +335,27 @@ type FiscalRecentParams struct {
 }
 
 type FiscalRecentRow struct {
-	OperationID     string             `json:"operation_id"`
-	Sku             string             `json:"sku"`
-	Unit            string             `json:"unit"`
-	Kind            string             `json:"kind"`
-	ExpenseCategory string             `json:"expense_category"`
-	OriginalID      string             `json:"original_id"`
-	QuantityBefore  int64              `json:"quantity_before"`
-	ValueBefore     int64              `json:"value_before"`
-	QuantityAfter   int64              `json:"quantity_after"`
-	ValueAfter      int64              `json:"value_after"`
-	Revenue         int64              `json:"revenue"`
-	Cost            int64              `json:"cost"`
-	Expense         int64              `json:"expense"`
-	Adjustment      int64              `json:"adjustment"`
-	RecordedAt      pgtype.Timestamptz `json:"recorded_at"`
-	Corrected       bool               `json:"corrected"`
-	DraftModel      string             `json:"draft_model"`
+	OperationID      string             `json:"operation_id"`
+	Sku              string             `json:"sku"`
+	Unit             string             `json:"unit"`
+	Kind             string             `json:"kind"`
+	ExpenseCategory  string             `json:"expense_category"`
+	OriginalID       string             `json:"original_id"`
+	QuantityBefore   int64              `json:"quantity_before"`
+	ValueBefore      int64              `json:"value_before"`
+	QuantityAfter    int64              `json:"quantity_after"`
+	ValueAfter       int64              `json:"value_after"`
+	Revenue          int64              `json:"revenue"`
+	Cost             int64              `json:"cost"`
+	Expense          int64              `json:"expense"`
+	Adjustment       int64              `json:"adjustment"`
+	RecordedAt       pgtype.Timestamptz `json:"recorded_at"`
+	Corrected        bool               `json:"corrected"`
+	CorrectsID       string             `json:"corrects_id"`
+	Adjusted         bool               `json:"adjusted"`
+	AcquiredQuantity int64              `json:"acquired_quantity"`
+	AcquiredValue    int64              `json:"acquired_value"`
+	DraftModel       string             `json:"draft_model"`
 }
 
 // A linked fact can appear on a different page from its source. Bind
@@ -350,6 +391,10 @@ func (q *Queries) FiscalRecent(ctx context.Context, arg FiscalRecentParams) ([]F
 			&i.Adjustment,
 			&i.RecordedAt,
 			&i.Corrected,
+			&i.CorrectsID,
+			&i.Adjusted,
+			&i.AcquiredQuantity,
+			&i.AcquiredValue,
 			&i.DraftModel,
 		); err != nil {
 			return nil, err

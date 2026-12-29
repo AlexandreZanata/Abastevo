@@ -18,6 +18,9 @@ function moment(value: unknown): string {
   return value;
 }
 
+// Only a purchase can be corrected after payments, above or below its face.
+const limit = (kind: unknown, face: number) => kind === 'PURCHASE' ? 1_000_000_000_000 : face;
+
 export function position(raw: unknown) {
   const r = record(raw);
   check(isUuid(r.entry_id) && known(origins, r.kind) && known(POSITIONS, r.state) && known(DIRECTIONS, r.direction));
@@ -25,8 +28,8 @@ export function position(raw: unknown) {
   const face = integer(r.face_centavos), due = integer(r.due_centavos), paid = integer(r.paid_centavos);
   const balance = integer(r.balance_centavos), revision = tally(r.revision), unmatched = tally(r.unmatched);
   const normal = origins[r.kind];
-  const state = !due ? paid ? 'OVERPAID' : 'CANCELLED' : !paid ? 'OPEN' : paid === due ? 'SETTLED' : 'PARTIAL';
-  check(face > 0 && (due === 0 || due === face) && paid >= 0 && paid <= face && revision > 0 &&
+  const state = paid > due ? 'OVERPAID' : !due ? 'CANCELLED' : !paid ? 'OPEN' : paid === due ? 'SETTLED' : 'PARTIAL';
+  check(face > 0 && due >= 0 && (due === 0 || due === face || r.kind === 'PURCHASE') && paid >= 0 && paid <= limit(r.kind,face) && revision > 0 &&
     balance === Math.abs(due - paid) && r.state === state && unmatched < revision &&
     r.direction === (paid > due ? opposite(normal) : normal));
   return { id:r.entry_id, kind:r.kind, sku:r.sku as string, at:moment(r.recorded_at), state:r.state, direction:r.direction,
@@ -59,7 +62,7 @@ function cashEvent(raw: unknown, item: Pick<Position,'id'|'kind'|'face'>) {
     known(METHODS, r.method) && typeof r.matched === 'boolean' && typeof r.reversed === 'boolean' &&
     typeof r.original_id === 'string' && !('reference' in r || 'reference_digest' in r));
   const amount = integer(r.amount_centavos);
-  check(amount > 0 && amount <= item.face);
+  check(amount > 0 && amount <= limit(item.kind,item.face));
   if (r.kind === 'SETTLE' || r.kind === 'REFUND') {
     const original = origins[item.kind];
     check(r.original_id === '' && !(r.reversed && r.matched) &&
@@ -100,7 +103,7 @@ export interface CashInput {
 
 export function canReverse(item: Position, event: CashEvent) {
   if (event.reversed || event.original) return false;
-  return event.kind === 'SETTLE' ? item.paid >= event.amount : item.paid + event.amount <= item.face;
+  return event.kind === 'SETTLE' ? item.paid >= event.amount : item.paid + event.amount <= limit(item.kind,item.face);
 }
 
 function requireInput(condition: unknown): asserts condition {

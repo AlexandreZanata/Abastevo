@@ -87,7 +87,7 @@ func stockWindow(q app.StockQuery, newest int64, rows []db.FiscalStockWindowRow)
 		} // The extra row anchors the next page.
 		out.OpeningQuantity, out.OpeningValue = r.QuantityBefore, r.ValueBefore
 		out.Movements = append(out.Movements, app.StockMovement{
-			Revision: r.SequenceNo, ID: r.OperationID, OriginalID: r.OriginalID, Kind: p.Kind,
+			Revision: r.SequenceNo, ID: r.OperationID, OriginalID: r.OriginalID, CorrectsID: r.CorrectsID, Kind: p.Kind,
 			At: r.RecordedAt.Time.UTC(), Day: r.ReportingDay, QuantityAfter: r.QuantityAfter, ValueAfter: r.ValueAfter,
 			QuantityDelta: p.QuantityDeltaMilli, ValueDelta: p.ValueDeltaCentavos,
 			Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment,
@@ -97,16 +97,17 @@ func stockWindow(q app.StockQuery, newest int64, rows []db.FiscalStockWindowRow)
 }
 
 func stockPosting(r db.FiscalStockWindowRow) ledger.Posting {
-	return ledger.Posting{Kind: ledger.Kind(r.Kind), Before: ledger.Balance{QuantityMilli: r.QuantityBefore, ValueCentavos: r.ValueBefore},
+	return withAcquired(ledger.Posting{Kind: ledger.Kind(r.Kind), Before: ledger.Balance{QuantityMilli: r.QuantityBefore, ValueCentavos: r.ValueBefore},
 		After: ledger.Balance{QuantityMilli: r.QuantityAfter, ValueCentavos: r.ValueAfter}, QuantityDeltaMilli: r.QuantityAfter - r.QuantityBefore,
-		ValueDeltaCentavos: r.ValueAfter - r.ValueBefore, RevenueCentavos: r.Revenue, CostCentavos: r.Cost, ExpenseCentavos: r.Expense, AdjustmentCentavos: r.Adjustment}
+		ValueDeltaCentavos: r.ValueAfter - r.ValueBefore, RevenueCentavos: r.Revenue, CostCentavos: r.Cost, ExpenseCentavos: r.Expense, AdjustmentCentavos: r.Adjustment},
+		r.CorrectsID, r.AcquiredQuantity, r.AcquiredValue)
 }
 
 func correctionSource(r db.FiscalStockWindowRow) *ledger.Posting {
 	if r.SourceKind == "" {
 		return nil
 	}
-	p := stockPosting(db.FiscalStockWindowRow{Kind: r.SourceKind, QuantityBefore: r.SourceQuantityBefore, QuantityAfter: r.SourceQuantityAfter,
+	p := stockPosting(db.FiscalStockWindowRow{Kind: r.SourceKind, CorrectsID: r.CorrectsID, AcquiredQuantity: r.SourceAcquiredQuantity, AcquiredValue: r.SourceAcquiredValue, QuantityBefore: r.SourceQuantityBefore, QuantityAfter: r.SourceQuantityAfter,
 		ValueBefore: r.SourceValueBefore, ValueAfter: r.SourceValueAfter, Revenue: r.SourceRevenue, Cost: r.SourceCost, Expense: r.SourceExpense, Adjustment: r.SourceAdjustment})
 	return &p
 }

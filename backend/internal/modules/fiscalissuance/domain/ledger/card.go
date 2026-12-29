@@ -5,13 +5,17 @@ package ledger
 // The store binds the original ID, SKU, unit, organization and chronology.
 func (p Posting) ValidStockMovement(original *Posting) bool {
 	switch p.Kind {
-	case Purchase, Sale, Withdrawal, Count:
+	case Purchase, Sale, Withdrawal, Count, Correction:
 		return original == nil && p.consistentOriginal()
 	case Reversal, Return:
 		if original == nil || original.Kind == Service || original.Kind == Expense {
 			return false
 		}
-		expected, err := Apply(p.Before, Command{Kind: p.Kind, Original: original})
+		cmd := Command{Kind: p.Kind, Original: original}
+		if original.Kind == Correction {
+			cmd.Acquired = &original.AcquiredAfter
+		}
+		expected, err := Apply(p.Before, cmd)
 		return err == nil && expected == p
 	default:
 		return false

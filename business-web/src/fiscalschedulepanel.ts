@@ -149,7 +149,7 @@ export function mountFiscalTerms(ui: UI, parent: HTMLElement, browser: Window, c
       const dates = lines.length ? [lines.length === 1 ? '1 parcela' : count(lines.length) + ' parcelas',
         calendar(lines[0].due_date),lines.length > 1 && calendar(lines[lines.length-1].due_date)].filter(Boolean).join(' · ') : '';
       return browser.confirm([c.state.authority?.organization.name,source(item),label,dates,
-        'Total ' + money(item.face) + ' · Já pago ' + money(item.paid) + ' · Saldo ' + money(item.balance),
+        'Total ' + money(item.due) + ' · Já pago ' + money(item.paid) + ' · Saldo ' + money(item.balance),
         'Revisão da conta ' + item.revision + ' · Revisão do plano ' + terms.revision,
         'Nenhum dinheiro será movimentado.'].filter(Boolean).join('\n'));
     });
@@ -173,12 +173,12 @@ export function mountFiscalTerms(ui: UI, parent: HTMLElement, browser: Window, c
       total += amount;
       if (terms.lines[index]?.amount !== amount || terms.lines[index]?.date !== value) different = true;
     }
-    const missing = terms.item.face - total;
+    const missing = terms.item.due - total;
     difference.textContent = 'Soma ' + money(total) + ' · ' + (missing === 0 ? 'Total conferido' :
       (missing > 0 ? 'Faltam ' : 'Excede em ') + money(Math.abs(missing)));
     explanation.textContent = !datesOK ? 'Informe datas válidas de 2000 a 2099 em ordem crescente, sem repetir dias.' :
       !different ? 'O plano continua igual ao registrado. Edite uma data ou um valor antes de salvar.' :
-      'Valor original ' + money(terms.item.face) + ' · Já pago ' + money(terms.item.paid) + ' · Saldo ' + money(terms.item.balance);
+      'Valor devido ' + money(terms.item.due) + ' · Já pago ' + money(terms.item.paid) + ' · Saldo ' + money(terms.item.balance);
     return !missing && datesOK && different;
   }
 
@@ -215,7 +215,7 @@ export function mountFiscalTerms(ui: UI, parent: HTMLElement, browser: Window, c
     const terms = c.state.terms;
     if (editor.hidden || !terms || !c.writable || !c.cashAccess) return;
     try {
-      const proposals = monthlySchedule(terms.item.face,first.value,size.value);
+      const proposals = monthlySchedule(terms.item.due,first.value,size.value);
       build(proposals);
       ready();
       fields[0].date.focus();
@@ -236,7 +236,8 @@ export function mountFiscalTerms(ui: UI, parent: HTMLElement, browser: Window, c
     heading.textContent = 'Vencimentos · revisão ' + terms.revision;
     date.textContent = 'Hoje na empresa · ' + calendar(terms.today);
     notice.textContent = item.state === 'OVERPAID' ? 'As parcelas foram canceladas. A devolução em aberto aparece na agenda sem vencimento.' :
-      !terms.lines.length ? item.balance ? 'Conta sem vencimento definido.' : 'Conta encerrada sem vencimentos.' :
+      !terms.lines.length ? item.balance ? terms.revision && item.due !== item.face ?
+        'A compra foi corrigida e o plano anterior deixou de valer. Defina os vencimentos do valor atual.' : 'Conta sem vencimento definido.' : 'Conta encerrada sem vencimentos.' :
       !item.due ? 'O lançamento foi corrigido. As parcelas foram canceladas.' :
       'As baixas cobrem primeiro a parcela mais antiga em aberto. Estornos podem reabrir parcelas.';
     edit.textContent = terms.lines.length ? 'Editar vencimentos' : 'Definir vencimentos';

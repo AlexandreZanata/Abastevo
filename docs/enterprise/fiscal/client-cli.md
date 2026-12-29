@@ -119,7 +119,7 @@ the actual test entry and a fresh operation UUID.
 ```
 
 Send the file with `call` and the operation `cash/schedule`. Use 1–60
-increasing due dates. Cover the entire original face even if some money
+increasing due dates. Cover the entire amount due even if some money
 has already been received. The earliest installment absorbs net payments
 first. To remove an existing plan, use its latest revision and an empty
 `installments` array. Reopen `cash/terms` and start a fresh `cash/agenda`

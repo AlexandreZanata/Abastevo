@@ -1,0 +1,59 @@
+# Everyday Fiscal corrections
+
+This page owns the rules for changing a mistake after other records already
+depend on it. The [ledger](ledger.md) owns the calculation of ordinary postings,
+[cash](cash.md) owns payments and [schedules](schedules.md) owns due dates.
+Every rule keeps the original row. The journal is append-only: a correction is
+always one more row, with its own operation, actor and period check. None of
+these commands moves money or changes a document already sent to a tax authority.
+
+## Purchases
+
+**B-BR-FIS-130 / BUC-FIS-130 — Compensating purchase correction.** `REVERSAL`
+undoes a purchase only while nothing else moved the item. After a sale or any
+other movement, record a `CORRECTION` instead. It names the purchase and carries
+two signed differences, one of quantity and one of value, and the stock revision
+the operator reviewed. Send both, with zero for the one that does not change.
+Refuse both at zero. The corrected purchase must keep a positive quantity and a
+positive value, or have zero in both, which means it never happened. A purchase
+at zero accepts no further correction.
+
+With the purchase going from quantity `q0` and value `v0` to `q1` and `v1`, and
+the item going from `Q` to `Q' = Q + q1 - q0`:
+
+- Refuse `Q' < 0`. Units that already left cannot be uncounted.
+- Assume that up to `q` units of the pool come from the purchase. The share still
+  held is `round_half_up(v × min(Q, q) / q)`, or zero without units.
+- Stock changes by the share after the correction less the share before. It never
+  makes the stock value negative, and an item left at zero keeps no value.
+- The rest of the value difference belongs to units that already left. Post it as
+  a signed adjustment, separate from cost of goods sold and expenses. Never rewrite
+  the cost of an old sale.
+
+The value difference always equals the stock change less the adjustment. Example:
+100 units bought for 10,000 centavos should cost 1,000. After selling 40 units,
+stock falls by 5,400 and the adjustment adds 3,600 to the result.
+
+A purchase accepts several corrections, each against its latest state. The latest
+one can be reversed while its closing balance is still the current balance. The
+purchase itself can be reversed only when no correction remains active. Two people
+correcting the same revision produce one row and one conflict.
+
+**B-BR-FIS-131 / BUC-FIS-131 — Adjusted payable.** The face of the payable stays
+the original value. The amount due becomes the corrected value, or zero for a
+purchase that never happened. Payments already recorded stay as they are. When
+they exceed the amount due the account is `OVERPAID`, the difference is money to
+receive back, and only then a `REFUND` is accepted. A higher amount reopens a
+settled account. Each correction and each reversal of one adds one to the account
+revision. A payment plan holds only while its total equals the amount due. An
+older plan stops applying, the balance appears without a due date, and a new plan
+must add up to the amount due.
+
+## Checks
+
+```sh
+(cd backend && go test ./internal/modules/fiscalissuance/domain/... ./internal/modules/fiscalissuance/application ./internal/modules/fiscalissuance/adapters/http)
+(cd backend && go test -race -tags=integration -run '^TestFiscal(PurchaseCorrection|CorrectedPurchase)' ./internal/modules/organization/adapters)
+(cd backend && go test -race -tags=integration -run '^TestFiscalEverydayUpgrade' ./internal/platform/migrate)
+(cd business-web && npm run build && EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_correction.py --chrome)
+```

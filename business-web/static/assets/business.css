@@ -531,6 +531,9 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
   #fiscal-stock-search button, #fiscal-stock-found > *, #fiscal-count-lookup :is(button,div) { width:100%; }
 }
 @media print { #fiscal-stock-search, #fiscal-stock-status, #fiscal-stock-found, #fiscal-count-lookup { display:none; } }
+#fiscal-correction { margin-block:1rem 1.5rem; padding-block:1.25rem; border-block:1px solid var(--portal-black); overflow-wrap:anywhere; }
+#fiscal-correction h3 { margin:0; scroll-margin-top:6rem; }
+@media print { #fiscal-correction { display:none; } }
 #fiscal-stock-card { margin-top:1.5rem; padding-block:1.25rem; border-block:1px solid var(--portal-black); overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 #fiscal-stock-title { scroll-margin-top:6rem; margin:.25rem 0; }
 #fiscal-stock-page { margin:.35rem 0 0; }

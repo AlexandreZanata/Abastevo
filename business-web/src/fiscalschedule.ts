@@ -56,7 +56,7 @@ export function parseTerms(raw: unknown, item: Position) {
     sum += amount;
     return {number:index+1,date:last,amount,paid,balance,state};
   });
-  check(!lines.length || revision > 0 && sum === item.face);
+  check(!lines.length || revision > 0 && (item.due ? sum === item.due : item.kind === 'PURCHASE' || sum === item.face));
   return {item, today, revision, lines};
 }
 export type Terms = ReturnType<typeof parseTerms>;
@@ -78,7 +78,7 @@ export function scheduleCommand(proposal: readonly Proposal[] | null, terms: Ter
     previous = row.date;
     return {due_date:row.date,amount_centavos:amount};
   });
-  requireInput(proposal === null || changed && sum === item.face);
+  requireInput(proposal === null || changed && sum === item.due);
   return {entry_id:item.id,revision:item.revision,schedule_revision:revision,installments};
 }
 

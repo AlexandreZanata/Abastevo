@@ -12,6 +12,40 @@ from copy import deepcopy
 from export import BASE, ROUTES, load, project
 
 
+EVERYDAY = {
+    "corrects_id",
+    "quantity_delta_milli",
+    "value_delta_centavos",
+    "acquired_quantity_milli",
+    "acquired_value_centavos",
+}
+
+
+def without_everyday(spec):
+    """Drop the everyday corrections, B-BR-FIS-130 to 149, from a copy."""
+    result = deepcopy(spec)
+    schemas = result["components"]["schemas"]
+    added = {
+        "Post": EVERYDAY,
+        "Entry": EVERYDAY - {"quantity_delta_milli", "value_delta_centavos"},
+        "StockMovement": {"corrects_id"},
+    }
+    for suffix, fields in added.items():
+        schema = schemas["EnterpriseFiscal" + suffix]
+        for field in fields & schema["properties"].keys():
+            del schema["properties"][field]
+        # These rules only relate the fields removed above.
+        schema.pop("allOf", None)
+        for rule in ("oneOf", "anyOf"):
+            if rule in schema:
+                schema[rule] = [
+                    branch
+                    for branch in schema[rule]
+                    if not fields & set(branch.get("required", ()))
+                ]
+    return result
+
+
 class FiscalSpec(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -38,7 +72,9 @@ class FiscalSpec(unittest.TestCase):
         self.assertIn("EnterpriseFiscalReport", spec["components"]["schemas"])
         # Budget each extension separately so growth in one cannot mask
         # regressions in the original 20 operations or statement review.
-        existing = deepcopy(spec)
+        existing = without_everyday(spec)
+        before_everyday = len(json.dumps(existing))
+        self.assertLess(len(json.dumps(spec)) - before_everyday, 4 * 1024)
         schemas = existing["components"]["schemas"]
         for suffix in ("ExpenseCategory", "ExpenseBreakdownRow"):
             del schemas["EnterpriseFiscal" + suffix]
@@ -52,7 +88,7 @@ class FiscalSpec(unittest.TestCase):
             del schema["properties"][field]
             schema["example"].pop(field, None)
         before_expenses = len(json.dumps(existing))
-        self.assertLess(len(json.dumps(spec)) - before_expenses, 5 * 1024)
+        self.assertLess(before_everyday - before_expenses, 5 * 1024)
         del existing["paths"][BASE + "stock/read"]
         del existing["components"]["schemas"]["EnterpriseFiscalStockReadRequest"]
         before_lookup = len(json.dumps(existing))
@@ -271,7 +307,10 @@ class FiscalSpec(unittest.TestCase):
         for suffix in ("StockHistoryRequest", "StockHistory", "StockMovement"):
             shape = schemas["EnterpriseFiscal" + suffix]
             self.assertFalse(shape["additionalProperties"])
-            optional = {"cursor"} if suffix == "StockHistoryRequest" else set()
+            optional = {
+                "StockHistoryRequest": {"cursor"},
+                "StockMovement": {"corrects_id"},
+            }.get(suffix, set())
             self.assertCountEqual(
                 shape["required"], shape["properties"].keys() - optional
             )

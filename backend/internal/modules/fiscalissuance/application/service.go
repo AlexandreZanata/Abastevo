@@ -42,9 +42,23 @@ type Input struct {
 	OriginalID       string      `json:"original_id,omitempty"`
 	ExpectedRevision *int64      `json:"expected_revision,omitempty"`
 	ExpenseCategory  string      `json:"expense_category,omitempty"`
+	CorrectsID       string      `json:"corrects_id,omitempty"`
+	QuantityDelta    *int64      `json:"quantity_delta_milli,omitempty"`
+	ValueDelta       *int64      `json:"value_delta_centavos,omitempty"`
+}
+
+// A correction names its purchase and both signed differences, even when one
+// is zero, and the stock revision they were reviewed against (B-BR-FIS-130).
+func (i Input) validCorrection() bool {
+	return i.Kind == ledger.Correction && audit.ValidID(i.CorrectsID) && i.QuantityDelta != nil && i.ValueDelta != nil &&
+		i.ExpectedRevision != nil && *i.ExpectedRevision > 0 && *i.ExpectedRevision < 1<<53 &&
+		i.SKU == "" && i.Unit == "" && i.Quantity == nil && i.Amount == nil && i.OriginalID == "" && i.ExpenseCategory == ""
 }
 
 func (i Input) Valid() bool {
+	if i.Kind == ledger.Correction || i.CorrectsID != "" || i.QuantityDelta != nil || i.ValueDelta != nil {
+		return i.validCorrection()
+	}
 	if i.ExpenseCategory != "" && (i.Kind != ledger.Expense || !expenseCategory(i.ExpenseCategory)) {
 		return false
 	}
@@ -97,6 +111,10 @@ type Entry struct {
 	Adjustment      int64       `json:"adjustment_centavos"`
 	At              time.Time   `json:"recorded_at"`
 	OriginalID      string      `json:"original_id"`
+	CorrectsID      string      `json:"corrects_id,omitempty"`
+	// Purchases only, once corrected: what the company really acquired.
+	AcquiredQuantity *int64 `json:"acquired_quantity_milli,omitempty"`
+	AcquiredValue    *int64 `json:"acquired_value_centavos,omitempty"`
 }
 type Draft struct {
 	ID string `json:"operation_id"`

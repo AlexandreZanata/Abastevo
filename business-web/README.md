@@ -365,6 +365,7 @@ EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_schedule.py --chrome  
 python3 -B business-web/tests/fiscal_clients.py --chrome  # synthetic owner, API quotas and rotation
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_api.py --chrome  # same local requirements as browser.py
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_stock.py --chrome  # stock valuation and stable pages
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_correction.py --chrome  # everyday corrections
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_review.py --chrome  # transient review and stale service draft
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_cash.py --chrome  # local receipts, matching, refund and conflict
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_billing.py --chrome  # local signed events and API proofs using Python cryptography

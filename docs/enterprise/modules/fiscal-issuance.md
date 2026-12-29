@@ -3,6 +3,7 @@
 **Management beta in [Sorriso, MT](../fiscal/sorriso-mt.md). Official issuance
 remains proposed under [CX-13 and OQ-17](../decisions.md). No issuer enabled.**
 See the [implemented workspace](../fiscal/workspace.md) and [cash controls](../fiscal/cash.md) for operations available today.
+Mistakes found later follow [everyday corrections](../fiscal/corrections.md), B-BR-FIS-130 to 149.
 This is the entry point for an agent evaluating issuance. Read the
 [regulatory calendar](../fiscal/regulatory-calendar.md), [official sources and interfaces](../fiscal/official-sources.md)
 and [implementation and acceptance guide](../fiscal/implementation.md) in that order.

@@ -26,7 +26,8 @@ const same = (a:Balance,b:Balance) => a.quantity === b.quantity && a.value === b
 
 function movement(raw:unknown, item:StockItem, decode:(row:unknown)=>FiscalEntry): Movement {
   const r = record(raw), at = r.recorded_at;
-  check(Object.keys(r).length === fields.length && fields.every(k => Object.hasOwn(r,k)) &&
+  const linked = Object.hasOwn(r,'corrects_id');
+  check(Object.keys(r).length === fields.length + Number(linked) && fields.every(k => Object.hasOwn(r,k)) &&
     r.kind !== 'EXPENSE' && r.kind !== 'SERVICE' && day(r.reporting_day) && typeof at === 'string' && day(at.slice(0,10)) &&
     /^.{10}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(at) &&
     Number.isFinite(Date.parse(at)));
@@ -38,7 +39,7 @@ function movement(raw:unknown, item:StockItem, decode:(row:unknown)=>FiscalEntry
 
 function before(m:Movement): Balance {
   const b = balance(m.after.quantity - m.quantity,m.after.value - m.value);
-  if (!m.original && m.quantity < 0) {
+  if (!m.original && !m.corrects && m.quantity < 0) {
     // Half up at the centavo. A product of the two bounds exceeds 2^53.
     const q = BigInt(b.quantity);
     check(BigInt(-m.value) === (BigInt(b.value) * BigInt(-m.quantity) + q / 2n) / q);
@@ -46,7 +47,7 @@ function before(m:Movement): Balance {
   return b;
 }
 function correction(source:FiscalEntry, undo:Movement) {
-  check(!source.original && source.sku === undo.sku && source.unit === undo.unit &&
+  check(!source.original && source.sku === undo.sku && source.unit === undo.unit && source.corrects === undo.corrects &&
     (undo.kind === 'REVERSAL' || source.kind === 'SALE') && effects.every(k => source[k] === -undo[k]));
 }
 
@@ -67,7 +68,7 @@ export class StockTrace {
     const visible = this.#entries.get(m.id), undo = this.#pending.get(m.id);
     check(!this.#seen.has(m.id) && !this.#drafts.some(d => d.id === m.id ||
       d.sale === m.id && (d.model === 'NFSE' || m.kind !== 'SALE' || undo)));
-    if (visible) check(visible.kind === m.kind && visible.original === m.original &&
+    if (visible) check(visible.kind === m.kind && visible.original === m.original && visible.corrects === m.corrects &&
       visible.sku === m.sku && visible.unit === m.unit && visible.at === m.at &&
       visible.corrected === !!undo && effects.every(k => visible[k] === m[k]));
     if (undo) {
