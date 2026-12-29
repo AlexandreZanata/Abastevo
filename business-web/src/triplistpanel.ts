@@ -1,4 +1,5 @@
 import { type CompanyTransport } from './api.js';
+import { intervalLabel, reviewBox } from './dispatchreview.js';
 import { shares } from './expensereviewpanel.js';
 import { CATEGORIES } from './expensereviews.js';
 import { dateTime, money, product, quantity } from './format.js';
@@ -6,7 +7,7 @@ import { STATES as FUEL_STATES } from './fuelreviewpanel.js';
 import { formatMeter } from './meters.js';
 import { controls } from './privatepanel.js';
 import { REVIEW, STEP } from './reviewqueue.js';
-import { ANALYSIS, ENDED, EVERY, FACT, received, TripList, type TripRecord } from './triplist.js';
+import { ANALYSIS, ENDED, EVERY, FACT, pauseTimeline, turnarounds, received, TripList, type TripRecord } from './triplist.js';
 import { MISSING, OPERATION } from './tripreviews.js';
 
 const date = (value: string) => value ? value.split('-').reverse().join('/') : 'Data contábil pendente';
@@ -39,7 +40,43 @@ export function mountTripList(doc: Document, api: CompanyTransport, lost: (messa
   const open = area(detail, 'inline-form');
   const analyse = button(open, 'analyse', 'Abrir na análise de viagens', () => { const { trip } = c.state; if (trip) links.trip(trip.id); });
   const held = button(open, 'held', 'Ver registros retidos', () => { links.held(); });
-  make(detail, 'h4', 'timeline-title', 'Linha do tempo');
+  const pace = reviewBox(rows, 'triplist-turnaround', 'Intervalos entre viagens do mesmo veículo',
+    'Compare a próxima saída com o fim mais recente nas páginas da última consulta, sem cancelamentos. Horários registrados podem mudar com a sincronização.');
+  const gap = pace.select('minutes', 'Sinalizar saídas', { all: 'Com menos de 30 minutos', overlap: 'Antes do fim da anterior', quick: 'Com menos de 15 minutos', short: 'Com menos de 1 hora' });
+  function transitions() {
+    const { items, cursor } = c.state;
+    pace.box.inert = c.locked;
+    if (!pace.show(items.length > 0) || !pace.box.open) return;
+    const rows = turnarounds(items, ({ overlap: 0, quick: 15, all: 30, short: 60 })[gap.value] ?? 30);
+    pace.status.textContent = (rows.length ? 'Intervalos a conferir: ' + rows.length + '.' : 'Nenhum intervalo com este filtro.') +
+      (cursor ? ' Há mais viagens para consultar.' : '');
+    for (const row of rows) {
+      const title = row.next.vehicle + ' · ' + (row.gap < 0 ? 'Saiu ' + intervalLabel(-row.gap) + ' antes do fim anterior' : intervalLabel(row.gap) + ' de intervalo');
+      const li = pace.row(title, 'Fim em ' + dateTime(row.previous.ended!) + ' · Nova saída em ' + dateTime(row.next.started));
+      const buttons = pace.child(li, 'div', '', 'state-actions');
+      pace.action(buttons, 'Abrir anterior', () => { void c.open(row.previous.id); }, title);
+      pace.action(buttons, 'Abrir seguinte', () => { void c.open(row.next.id); }, title);
+    }
+  }
+  gap.onchange = pace.box.ontoggle = transitions;
+  const timelineTitle = make(detail, 'h4', 'timeline-title', 'Linha do tempo');
+  const breaks = reviewBox(timelineTitle, 'triplist-breaks', 'Tempo em pausa e fora de pausa',
+    'Apenas pausas e retomadas explícitas entram na conta. O restante inclui paradas e outras atividades. Consulte a linha do tempo antes de avaliar a viagem.');
+  function durations(trip: TripRecord | null) {
+    if (!breaks.show(trip?.operation === 'COMPLETED') || !trip) return;
+    const result = pauseTimeline(trip);
+    if (!result) {
+      breaks.status.textContent = trip.held ? 'Há registros retidos. Confira os registros antes de calcular as pausas.' :
+        trip.truncated ? 'A linha do tempo está incompleta. Não foi possível calcular as pausas.' :
+          'Confira a sequência de fatos. Não foi possível confirmar os horários de início, fim e retomadas.';
+      return;
+    }
+    breaks.status.textContent = 'Duração total: ' + intervalLabel(result.elapsed) + ' · Em pausa: ' + intervalLabel(result.paused) +
+      ' · Fora de pausa: ' + intervalLabel(result.elapsed - result.paused) + (result.segments.length ? '' : ' · Nenhuma pausa registrada.');
+    for (const segment of result.segments) {
+      breaks.row(intervalLabel(Date.parse(segment.to) - Date.parse(segment.from)), 'De ' + dateTime(segment.from) + ' até ' + dateTime(segment.to));
+    }
+  }
   const timeline = make(detail, 'ol', 'timeline', '', 'record-list'); timeline.setAttribute('aria-labelledby', 'triplist-timeline-title');
   const partial = make(detail, 'p', 'partial', 'Só os 150 primeiros fatos aparecem aqui.', 'field-help');
   make(detail, 'h4', 'history-title', 'Histórico da análise');
@@ -107,6 +144,7 @@ export function mountTripList(doc: Document, api: CompanyTransport, lost: (messa
       if (!trip.history.length) make(history, 'li', '', 'O motorista ainda não enviou a viagem para análise.');
       drawCosts(state);
     }
+    transitions(); durations(trip);
     partial.hidden = !trip?.truncated;
     analyse.hidden = !trip?.history.length || !c.has('trip.trip.review');
     held.hidden = !trip?.held || !c.has('trip.trip.review');

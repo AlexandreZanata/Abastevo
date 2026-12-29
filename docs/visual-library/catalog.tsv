@@ -12522,3 +12522,401 @@ AV-012472	add	android	compose	AgendaRow	app/src/main/kotlin/com/anpfuel/app/ui/e
 AV-012473	add	android	compose	Heading	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt
 AV-012474	add	android	compose	interval	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt
 AV-012475	add	android	compose	usageText	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt
+AV-012476	add	business-web	asset	activate	business-web/guide/captures/activate.jpg
+AV-012477	add	business-web	asset	advance-age	business-web/guide/captures/advance-age.jpg
+AV-012478	add	business-web	asset	advances	business-web/guide/captures/advances.jpg
+AV-012479	add	business-web	asset	agreement-new	business-web/guide/captures/agreement-new.jpg
+AV-012480	add	business-web	asset	agreements	business-web/guide/captures/agreements.jpg
+AV-012481	add	business-web	asset	approvallimits	business-web/guide/captures/approvallimits.jpg
+AV-012482	add	business-web	asset	approvals	business-web/guide/captures/approvals.jpg
+AV-012483	add	business-web	asset	audit-target	business-web/guide/captures/audit-target.jpg
+AV-012484	add	business-web	asset	audit	business-web/guide/captures/audit.jpg
+AV-012485	add	business-web	asset	budget-create	business-web/guide/captures/budget-create.jpg
+AV-012486	add	business-web	asset	budget-pressure	business-web/guide/captures/budget-pressure.jpg
+AV-012487	add	business-web	asset	budget-scenario	business-web/guide/captures/budget-scenario.jpg
+AV-012488	add	business-web	asset	budgets	business-web/guide/captures/budgets.jpg
+AV-012489	add	business-web	asset	cash-plan	business-web/guide/captures/cash-plan.jpg
+AV-012490	add	business-web	asset	categories	business-web/guide/captures/categories.jpg
+AV-012491	add	business-web	asset	checks-repeat	business-web/guide/captures/checks-repeat.jpg
+AV-012492	add	business-web	asset	checks-waiting	business-web/guide/captures/checks-waiting.jpg
+AV-012493	add	business-web	asset	checks	business-web/guide/captures/checks.jpg
+AV-012494	add	business-web	asset	choose	business-web/guide/captures/choose.jpg
+AV-012495	add	business-web	asset	claim-review	business-web/guide/captures/claim-review.jpg
+AV-012496	add	business-web	asset	connections	business-web/guide/captures/connections.jpg
+AV-012497	add	business-web	asset	consent	business-web/guide/captures/consent.jpg
+AV-012498	add	business-web	asset	consumption	business-web/guide/captures/consumption.jpg
+AV-012499	add	business-web	asset	coverage	business-web/guide/captures/coverage.jpg
+AV-012500	add	business-web	asset	data	business-web/guide/captures/data.jpg
+AV-012501	add	business-web	asset	delegate-history	business-web/guide/captures/delegate-history.jpg
+AV-012502	add	business-web	asset	delegate	business-web/guide/captures/delegate.jpg
+AV-012503	add	business-web	asset	delegations	business-web/guide/captures/delegations.jpg
+AV-012504	add	business-web	asset	detect	business-web/guide/captures/detect.jpg
+AV-012505	add	business-web	asset	dispatch	business-web/guide/captures/dispatch.jpg
+AV-012506	add	business-web	asset	download	business-web/guide/captures/download.jpg
+AV-012507	add	business-web	asset	duplicate-bills	business-web/guide/captures/duplicate-bills.jpg
+AV-012508	add	business-web	asset	employee-filter	business-web/guide/captures/employee-filter.jpg
+AV-012509	add	business-web	asset	employees	business-web/guide/captures/employees.jpg
+AV-012510	add	business-web	asset	expense-state	business-web/guide/captures/expense-state.jpg
+AV-012511	add	business-web	asset	expenses	business-web/guide/captures/expenses.jpg
+AV-012512	add	business-web	asset	exports	business-web/guide/captures/exports.jpg
+AV-012513	add	business-web	asset	fence	business-web/guide/captures/fence.jpg
+AV-012514	add	business-web	asset	findinglimits	business-web/guide/captures/findinglimits.jpg
+AV-012515	add	business-web	asset	fleet-average	business-web/guide/captures/fleet-average.jpg
+AV-012516	add	business-web	asset	fleet-coverage	business-web/guide/captures/fleet-coverage.jpg
+AV-012517	add	business-web	asset	fleet-find	business-web/guide/captures/fleet-find.jpg
+AV-012518	add	business-web	asset	fleet-volumes	business-web/guide/captures/fleet-volumes.jpg
+AV-012519	add	business-web	asset	fleet	business-web/guide/captures/fleet.jpg
+AV-012520	add	business-web	asset	fuel-gaps	business-web/guide/captures/fuel-gaps.jpg
+AV-012521	add	business-web	asset	fuels	business-web/guide/captures/fuels.jpg
+AV-012522	add	business-web	asset	gps	business-web/guide/captures/gps.jpg
+AV-012523	add	business-web	asset	heldcosts	business-web/guide/captures/heldcosts.jpg
+AV-012524	add	business-web	asset	heldtrips	business-web/guide/captures/heldtrips.jpg
+AV-012525	add	business-web	asset	history-file	business-web/guide/captures/history-file.jpg
+AV-012526	add	business-web	asset	history-model	business-web/guide/captures/history-model.jpg
+AV-012527	add	business-web	asset	history	business-web/guide/captures/history.jpg
+AV-012528	add	business-web	asset	home	business-web/guide/captures/home.jpg
+AV-012529	add	business-web	asset	import-file	business-web/guide/captures/import-file.jpg
+AV-012530	add	business-web	asset	import-model	business-web/guide/captures/import-model.jpg
+AV-012531	add	business-web	asset	imports	business-web/guide/captures/imports.jpg
+AV-012532	add	business-web	asset	indicator	business-web/guide/captures/indicator.jpg
+AV-012533	add	business-web	asset	intel	business-web/guide/captures/intel.jpg
+AV-012534	add	business-web	asset	issue	business-web/guide/captures/issue.jpg
+AV-012535	add	business-web	asset	jobs	business-web/guide/captures/jobs.jpg
+AV-012536	add	business-web	asset	legal	business-web/guide/captures/legal.jpg
+AV-012537	add	business-web	asset	login	business-web/guide/captures/login.jpg
+AV-012538	add	business-web	asset	maintenance	business-web/guide/captures/maintenance.jpg
+AV-012539	add	business-web	asset	mismatch	business-web/guide/captures/mismatch.jpg
+AV-012540	add	business-web	asset	mission-again	business-web/guide/captures/mission-again.jpg
+AV-012541	add	business-web	asset	mission-collisions	business-web/guide/captures/mission-collisions.jpg
+AV-012542	add	business-web	asset	mission-departures	business-web/guide/captures/mission-departures.jpg
+AV-012543	add	business-web	asset	missions	business-web/guide/captures/missions.jpg
+AV-012544	add	business-web	asset	notice-prefs	business-web/guide/captures/notice-prefs.jpg
+AV-012545	add	business-web	asset	notices	business-web/guide/captures/notices.jpg
+AV-012546	add	business-web	asset	ops	business-web/guide/captures/ops.jpg
+AV-012547	add	business-web	asset	orders	business-web/guide/captures/orders.jpg
+AV-012548	add	business-web	asset	ownership	business-web/guide/captures/ownership.jpg
+AV-012549	add	business-web	asset	payables	business-web/guide/captures/payables.jpg
+AV-012550	add	business-web	asset	people-renewals	business-web/guide/captures/people-renewals.jpg
+AV-012551	add	business-web	asset	people	business-web/guide/captures/people.jpg
+AV-012552	add	business-web	asset	period-list	business-web/guide/captures/period-list.jpg
+AV-012553	add	business-web	asset	periods	business-web/guide/captures/periods.jpg
+AV-012554	add	business-web	asset	pricewatches	business-web/guide/captures/pricewatches.jpg
+AV-012555	add	business-web	asset	readings	business-web/guide/captures/readings.jpg
+AV-012556	add	business-web	asset	reference	business-web/guide/captures/reference.jpg
+AV-012557	add	business-web	asset	registered	business-web/guide/captures/registered.jpg
+AV-012558	add	business-web	asset	reimbursements	business-web/guide/captures/reimbursements.jpg
+AV-012559	add	business-web	asset	replace	business-web/guide/captures/replace.jpg
+AV-012560	add	business-web	asset	replay	business-web/guide/captures/replay.jpg
+AV-012561	add	business-web	asset	role-history	business-web/guide/captures/role-history.jpg
+AV-012562	add	business-web	asset	roles-ending	business-web/guide/captures/roles-ending.jpg
+AV-012563	add	business-web	asset	roles-impact	business-web/guide/captures/roles-impact.jpg
+AV-012564	add	business-web	asset	roles	business-web/guide/captures/roles.jpg
+AV-012565	add	business-web	asset	route	business-web/guide/captures/route.jpg
+AV-012566	add	business-web	asset	running	business-web/guide/captures/running.jpg
+AV-012567	add	business-web	asset	schedule	business-web/guide/captures/schedule.jpg
+AV-012568	add	business-web	asset	settings	business-web/guide/captures/settings.jpg
+AV-012569	add	business-web	asset	setup	business-web/guide/captures/setup.jpg
+AV-012570	add	business-web	asset	signal	business-web/guide/captures/signal.jpg
+AV-012571	add	business-web	asset	speed	business-web/guide/captures/speed.jpg
+AV-012572	add	business-web	asset	stops	business-web/guide/captures/stops.jpg
+AV-012573	add	business-web	asset	streets	business-web/guide/captures/streets.jpg
+AV-012574	add	business-web	asset	structure-kind	business-web/guide/captures/structure-kind.jpg
+AV-012575	add	business-web	asset	structure	business-web/guide/captures/structure.jpg
+AV-012576	add	business-web	asset	subscription	business-web/guide/captures/subscription.jpg
+AV-012577	add	business-web	asset	supplier-new	business-web/guide/captures/supplier-new.jpg
+AV-012578	add	business-web	asset	suppliers	business-web/guide/captures/suppliers.jpg
+AV-012579	add	business-web	asset	support	business-web/guide/captures/support.jpg
+AV-012580	add	business-web	asset	switch	business-web/guide/captures/switch.jpg
+AV-012581	add	business-web	asset	template-assign	business-web/guide/captures/template-assign.jpg
+AV-012582	add	business-web	asset	template-new	business-web/guide/captures/template-new.jpg
+AV-012583	add	business-web	asset	templates	business-web/guide/captures/templates.jpg
+AV-012584	add	business-web	asset	tracker	business-web/guide/captures/tracker.jpg
+AV-012585	add	business-web	asset	triplist-breaks	business-web/guide/captures/triplist-breaks.jpg
+AV-012586	add	business-web	asset	triplist-turnaround	business-web/guide/captures/triplist-turnaround.jpg
+AV-012587	add	business-web	asset	triplist	business-web/guide/captures/triplist.jpg
+AV-012588	add	business-web	asset	trips	business-web/guide/captures/trips.jpg
+AV-012589	add	business-web	asset	vehicles	business-web/guide/captures/vehicles.jpg
+AV-012590	add	business-web	asset	verified	business-web/guide/captures/verified.jpg
+AV-012591	add	business-web	asset	verify-link	business-web/guide/captures/verify-link.jpg
+AV-012592	add	business-web	asset	visits	business-web/guide/captures/visits.jpg
+AV-012593	add	business-web	asset	work-review	business-web/guide/captures/work-review.jpg
+AV-012594	add	business-web	asset	yard	business-web/guide/captures/yard.jpg
+AV-012595	add	business-web	css	#exports-panel :is(dt,dd,li,.field-help)	business-web/static/assets/business.css
+AV-012596	add	business-web	css	#pdf-studio	business-web/static/assets/business.css
+AV-012597	add	business-web	css	.money-result	business-web/static/assets/business.css
+AV-012598	add	business-web	css	.money-review	business-web/static/assets/business.css
+AV-012599	add	business-web	css	.money-review .check-label	business-web/static/assets/business.css
+AV-012600	add	business-web	css	.money-review .check-label input	business-web/static/assets/business.css
+AV-012601	add	business-web	css	.money-review .record-list:empty	business-web/static/assets/business.css
+AV-012602	add	business-web	css	.money-review :is(.check-label, fieldset, .record-list, .field-grid)	business-web/static/assets/business.css
+AV-012603	add	business-web	css	.money-review :is(button, input, label)	business-web/static/assets/business.css
+AV-012604	add	business-web	css	.money-review > div	business-web/static/assets/business.css
+AV-012605	add	business-web	css	.money-review fieldset	business-web/static/assets/business.css
+AV-012606	add	business-web	css	.money-review summary	business-web/static/assets/business.css
+AV-012607	add	business-web	css	.report-options	business-web/static/assets/business.css
+AV-012608	add	business-web	css	.report-options button	business-web/static/assets/business.css
+AV-012609	add	business-web	css	.report-options button span	business-web/static/assets/business.css
+AV-012610	add	business-web	css	.report-options button[aria-pressed="true"]	business-web/static/assets/business.css
+AV-012611	add	business-web	css	.report-options strong	business-web/static/assets/business.css
+AV-012612	add	business-web	css	#guide-dialog	business-web/static/assets/reference.css
+AV-012613	add	business-web	css	#guide-dialog > div:first-child	business-web/static/assets/reference.css
+AV-012614	add	business-web	css	#guide-dialog::backdrop	business-web/static/assets/reference.css
+AV-012615	add	business-web	css	#guide-groups	business-web/static/assets/reference.css
+AV-012616	add	business-web	css	#guide-groups a	business-web/static/assets/reference.css
+AV-012617	add	business-web	css	#guide-groups a span	business-web/static/assets/reference.css
+AV-012618	add	business-web	css	#guide-groups a span::after	business-web/static/assets/reference.css
+AV-012619	add	business-web	css	#guide-groups a:is(:hover,:focus-visible) strong	business-web/static/assets/reference.css
+AV-012620	add	business-web	css	#guide-groups li	business-web/static/assets/reference.css
+AV-012621	add	business-web	css	#guide-groups section	business-web/static/assets/reference.css
+AV-012622	add	business-web	css	#guide-groups ul	business-web/static/assets/reference.css
+AV-012623	add	business-web	css	#guide-status	business-web/static/assets/reference.css
+AV-012624	add	business-web	css	#lesson > .eyebrow	business-web/static/assets/reference.css
+AV-012625	add	business-web	css	#lesson h1	business-web/static/assets/reference.css
+AV-012626	add	business-web	css	#proof-preview	business-web/static/assets/reference.css
+AV-012627	add	business-web	css	#proof-preview canvas	business-web/static/assets/reference.css
+AV-012628	add	business-web	css	#proof-result	business-web/static/assets/reference.css
+AV-012629	add	business-web	css	#proof-result :is(dd,dl)	business-web/static/assets/reference.css
+AV-012630	add	business-web	css	#proof-result code	business-web/static/assets/reference.css
+AV-012631	add	business-web	css	#proof-result dd	business-web/static/assets/reference.css
+AV-012632	add	business-web	css	#proof-result dt	business-web/static/assets/reference.css
+AV-012633	add	business-web	css	#proof-result[data-state=ok]	business-web/static/assets/reference.css
+AV-012634	add	business-web	css	#proof-result[data-state=ok] h2	business-web/static/assets/reference.css
+AV-012635	add	business-web	css	#proof-result[data-state=warn]	business-web/static/assets/reference.css
+AV-012636	add	business-web	css	#proof-result[data-state=warn] h2	business-web/static/assets/reference.css
+AV-012637	add	business-web	css	#serial	business-web/static/assets/reference.css
+AV-012638	add	business-web	css	.audit-id	business-web/static/assets/reference.css
+AV-012639	add	business-web	css	.company-reference .button-primary	business-web/static/assets/reference.css
+AV-012640	add	business-web	css	.company-reference > main	business-web/static/assets/reference.css
+AV-012641	add	business-web	css	.company-reference a	business-web/static/assets/reference.css
+AV-012642	add	business-web	css	.company-reference h1	business-web/static/assets/reference.css
+AV-012643	add	business-web	css	.company-reference h2	business-web/static/assets/reference.css
+AV-012644	add	business-web	css	.company-reference summary	business-web/static/assets/reference.css
+AV-012645	add	business-web	css	.guest-entry	business-web/static/assets/reference.css
+AV-012646	add	business-web	css	.guide-more	business-web/static/assets/reference.css
+AV-012647	add	business-web	css	.guide-more a	business-web/static/assets/reference.css
+AV-012648	add	business-web	css	.guide-more a:is(:hover,:focus-visible) strong	business-web/static/assets/reference.css
+AV-012649	add	business-web	css	.guide-more span	business-web/static/assets/reference.css
+AV-012650	add	business-web	css	.guide-photo	business-web/static/assets/reference.css
+AV-012651	add	business-web	css	.guide-photo img	business-web/static/assets/reference.css
+AV-012652	add	business-web	css	.guide-scroll	business-web/static/assets/reference.css
+AV-012653	add	business-web	css	.guide-scroll .guide-photo	business-web/static/assets/reference.css
+AV-012654	add	business-web	css	.guide-scroll img	business-web/static/assets/reference.css
+AV-012655	add	business-web	css	.guide-step	business-web/static/assets/reference.css
+AV-012656	add	business-web	css	.guide-step .guest	business-web/static/assets/reference.css
+AV-012657	add	business-web	css	.guide-step dd	business-web/static/assets/reference.css
+AV-012658	add	business-web	css	.guide-step dl	business-web/static/assets/reference.css
+AV-012659	add	business-web	css	.guide-step dt	business-web/static/assets/reference.css
+AV-012660	add	business-web	css	.guide-step figcaption	business-web/static/assets/reference.css
+AV-012661	add	business-web	css	.guide-step figure	business-web/static/assets/reference.css
+AV-012662	add	business-web	css	.guide-step figure button	business-web/static/assets/reference.css
+AV-012663	add	business-web	css	.guide-step h2	business-web/static/assets/reference.css
+AV-012664	add	business-web	css	.guide-step h2 span	business-web/static/assets/reference.css
+AV-012665	add	business-web	css	.guide-step p	business-web/static/assets/reference.css
+AV-012666	add	business-web	css	.guide-step.illustrated	business-web/static/assets/reference.css
+AV-012667	add	business-web	css	.guide-steps	business-web/static/assets/reference.css
+AV-012668	add	business-web	css	.guide-tools	business-web/static/assets/reference.css
+AV-012669	add	business-web	css	.lesson-intro	business-web/static/assets/reference.css
+AV-012670	add	business-web	css	.lesson-intro a	business-web/static/assets/reference.css
+AV-012671	add	business-web	css	.lesson-intro p	business-web/static/assets/reference.css
+AV-012672	add	business-web	css	.reference-intro	business-web/static/assets/reference.css
+AV-012673	add	business-web	css	.route-trail	business-web/static/assets/reference.css
+AV-012674	add	business-web	css	.route-trail a	business-web/static/assets/reference.css
+AV-012675	add	business-web	css	.verification	business-web/static/assets/reference.css
+AV-012676	add	business-web	css	.verification .state-actions	business-web/static/assets/reference.css
+AV-012677	add	business-web	css	.verification .state-actions button	business-web/static/assets/reference.css
+AV-012678	add	business-web	css	.verification > *	business-web/static/assets/reference.css
+AV-012679	add	business-web	css	.verification input::file-selector-button	business-web/static/assets/reference.css
+AV-012680	add	business-web	css	.verification input[type=file]	business-web/static/assets/reference.css
+AV-012681	add	business-web	element	#conteudo	business-web/static/ajuda.html
+AV-012682	add	business-web	element	#guide-clear	business-web/static/ajuda.html
+AV-012683	add	business-web	element	#guide-dialog	business-web/static/ajuda.html
+AV-012684	add	business-web	element	#guide-groups	business-web/static/ajuda.html
+AV-012685	add	business-web	element	#guide-index	business-web/static/ajuda.html
+AV-012686	add	business-web	element	#guide-platform	business-web/static/ajuda.html
+AV-012687	add	business-web	element	#guide-query	business-web/static/ajuda.html
+AV-012688	add	business-web	element	#guide-retry	business-web/static/ajuda.html
+AV-012689	add	business-web	element	#guide-return	business-web/static/ajuda.html
+AV-012690	add	business-web	element	#guide-status	business-web/static/ajuda.html
+AV-012691	add	business-web	element	#guide-title	business-web/static/ajuda.html
+AV-012692	add	business-web	element	#lesson	business-web/static/ajuda.html
+AV-012693	add	business-web	element	#picture-close	business-web/static/ajuda.html
+AV-012694	add	business-web	element	#picture-label	business-web/static/ajuda.html
+AV-012695	add	business-web	element	nav.route-trail	business-web/static/ajuda.html
+AV-012696	add	business-web	element	#clear	business-web/static/verificar.html
+AV-012697	add	business-web	element	#conteudo	business-web/static/verificar.html
+AV-012698	add	business-web	element	#document	business-web/static/verificar.html
+AV-012699	add	business-web	element	#inspection	business-web/static/verificar.html
+AV-012700	add	business-web	element	#local-note	business-web/static/verificar.html
+AV-012701	add	business-web	element	#manual	business-web/static/verificar.html
+AV-012702	add	business-web	element	#page	business-web/static/verificar.html
+AV-012703	add	business-web	element	#proof-digests	business-web/static/verificar.html
+AV-012704	add	business-web	element	#proof-fields	business-web/static/verificar.html
+AV-012705	add	business-web	element	#proof-image	business-web/static/verificar.html
+AV-012706	add	business-web	element	#proof-note	business-web/static/verificar.html
+AV-012707	add	business-web	element	#proof-preview	business-web/static/verificar.html
+AV-012708	add	business-web	element	#proof-result	business-web/static/verificar.html
+AV-012709	add	business-web	element	#proof-state	business-web/static/verificar.html
+AV-012710	add	business-web	element	#proof-text	business-web/static/verificar.html
+AV-012711	add	business-web	element	#serial	business-web/static/verificar.html
+AV-012712	add	business-web	element	#verify	business-web/static/verificar.html
+AV-012713	add	business-web	element	nav.route-trail	business-web/static/verificar.html
+AV-012714	add	business-web	page	static/ajuda.html	business-web/static/ajuda.html
+AV-012715	add	business-web	page	static/verificar.html	business-web/static/verificar.html
+AV-012716	add	business-web	renderer	mountCheckPanel.delays	business-web/src/checkpanel.ts
+AV-012717	add	business-web	renderer	mountCheckPanel.recurrence	business-web/src/checkpanel.ts
+AV-012718	add	business-web	renderer	reviewBox	business-web/src/dispatchreview.ts
+AV-012719	add	business-web	renderer	reviewBox.action	business-web/src/dispatchreview.ts
+AV-012720	add	business-web	renderer	reviewBox.box	business-web/src/dispatchreview.ts
+AV-012721	add	business-web	renderer	reviewBox.child	business-web/src/dispatchreview.ts
+AV-012722	add	business-web	renderer	reviewBox.child.n	business-web/src/dispatchreview.ts
+AV-012723	add	business-web	renderer	reviewBox.clear	business-web/src/dispatchreview.ts
+AV-012724	add	business-web	renderer	reviewBox.select	business-web/src/dispatchreview.ts
+AV-012725	add	business-web	renderer	reviewBox.show	business-web/src/dispatchreview.ts
+AV-012726	add	business-web	renderer	repeated	business-web/src/finance.ts
+AV-012727	add	business-web	renderer	action	business-web/src/financepanel.ts
+AV-012728	add	business-web	renderer	advanceReview	business-web/src/financepanel.ts
+AV-012729	add	business-web	renderer	advanceReview.update	business-web/src/financepanel.ts
+AV-012730	add	business-web	renderer	billReview	business-web/src/financepanel.ts
+AV-012731	add	business-web	renderer	billReview.update	business-web/src/financepanel.ts
+AV-012732	add	business-web	renderer	billReview.view	business-web/src/financepanel.ts
+AV-012733	add	business-web	renderer	budgetReview	business-web/src/financepanel.ts
+AV-012734	add	business-web	renderer	budgetReview.selected	business-web/src/financepanel.ts
+AV-012735	add	business-web	renderer	budgetReview.update	business-web/src/financepanel.ts
+AV-012736	add	business-web	renderer	claimReview	business-web/src/financepanel.ts
+AV-012737	add	business-web	renderer	field	business-web/src/financepanel.ts
+AV-012738	add	business-web	renderer	fuelReview	business-web/src/financepanel.ts
+AV-012739	add	business-web	renderer	node	business-web/src/financepanel.ts
+AV-012740	add	business-web	renderer	node.n	business-web/src/financepanel.ts
+AV-012741	add	business-web	renderer	results	business-web/src/financepanel.ts
+AV-012742	add	business-web	renderer	review	business-web/src/financepanel.ts
+AV-012743	add	business-web	renderer	review.box	business-web/src/financepanel.ts
+AV-012744	add	business-web	renderer	mountFleet.drawVolumes	business-web/src/fleetpanel.ts
+AV-012745	add	business-web	renderer	mountFleet.forgetCoverage	business-web/src/fleetpanel.ts
+AV-012746	add	business-web	renderer	mountFleet.picked	business-web/src/fleetpanel.ts
+AV-012747	add	business-web	renderer	mountFleet.projections	business-web/src/fleetpanel.ts
+AV-012748	add	business-web	renderer	mountFleet.resetProjections	business-web/src/fleetpanel.ts
+AV-012749	add	business-web	renderer	add	business-web/src/guide.ts
+AV-012750	add	business-web	renderer	add.node	business-web/src/guide.ts
+AV-012751	add	business-web	renderer	byId	business-web/src/guide.ts
+AV-012752	add	business-web	renderer	illustrate	business-web/src/guide.ts
+AV-012753	add	business-web	renderer	list	business-web/src/guide.ts
+AV-012754	add	business-web	renderer	load	business-web/src/guide.ts
+AV-012755	add	business-web	renderer	photo	business-web/src/guide.ts
+AV-012756	add	business-web	renderer	route	business-web/src/guide.ts
+AV-012757	add	business-web	renderer	showLesson	business-web/src/guide.ts
+AV-012758	add	business-web	renderer	mountMissionBoard.showDispatch	business-web/src/missionpanel.ts
+AV-012759	add	business-web	renderer	mountPeople.drawRenewals	business-web/src/peoplepanel.ts
+AV-012760	add	business-web	renderer	mountPeople.marked	business-web/src/peoplepanel.ts
+AV-012761	add	business-web	renderer	mountPeople.reset	business-web/src/peoplepanel.ts
+AV-012762	add	business-web	renderer	mountRolePanel.drawTerms	business-web/src/rolepanel.ts
+AV-012763	add	business-web	renderer	mountRolePanel.impact	business-web/src/rolepanel.ts
+AV-012764	add	business-web	renderer	mountTripList.durations	business-web/src/triplistpanel.ts
+AV-012765	add	business-web	renderer	mountTripList.transitions	business-web/src/triplistpanel.ts
+AV-012766	add	business-web	renderer	announce	business-web/src/verify.ts
+AV-012767	add	business-web	renderer	check	business-web/src/verify.ts
+AV-012768	add	business-web	renderer	get	business-web/src/verify.ts
+AV-012769	add	business-web	renderer	invalidate	business-web/src/verify.ts
+AV-012770	add	business-web	renderer	pair	business-web/src/verify.ts
+AV-012771	add	business-web	renderer	pair.dt	business-web/src/verify.ts
+AV-012772	add	business-web	renderer	receipt	business-web/src/verify.ts
+AV-012773	add	business-web	renderer	reference	business-web/src/verify.ts
+AV-012774	add	business-web	asset	access-end	business-web/guide/captures/access-end.jpg
+AV-012775	add	business-web	asset	access	business-web/guide/captures/access.jpg
+AV-012776	add	business-web	asset	approvals-priority	business-web/guide/captures/approvals-priority.jpg
+AV-012777	add	business-web	asset	archive	business-web/guide/captures/archive.jpg
+AV-012778	add	business-web	asset	authorize	business-web/guide/captures/authorize.jpg
+AV-012779	add	business-web	asset	checklist-items	business-web/guide/captures/checklist-items.jpg
+AV-012780	add	business-web	asset	checklist-preview	business-web/guide/captures/checklist-preview.jpg
+AV-012781	add	business-web	asset	checklist-update	business-web/guide/captures/checklist-update.jpg
+AV-012782	add	business-web	asset	close-company	business-web/guide/captures/close-company.jpg
+AV-012783	add	business-web	asset	configure	business-web/guide/captures/configure.jpg
+AV-012784	add	business-web	asset	cost-held	business-web/guide/captures/cost-held.jpg
+AV-012785	add	business-web	asset	cost-split	business-web/guide/captures/cost-split.jpg
+AV-012786	add	business-web	asset	delegate-cover	business-web/guide/captures/delegate-cover.jpg
+AV-012787	add	business-web	asset	employee-grant	business-web/guide/captures/employee-grant.jpg
+AV-012788	add	business-web	asset	employee-match	business-web/guide/captures/employee-match.jpg
+AV-012789	add	business-web	asset	expense-category	business-web/guide/captures/expense-category.jpg
+AV-012790	add	business-web	asset	expense-return	business-web/guide/captures/expense-return.jpg
+AV-012791	add	business-web	asset	fuel-amend	business-web/guide/captures/fuel-amend.jpg
+AV-012792	add	business-web	asset	fuel-decision	business-web/guide/captures/fuel-decision.jpg
+AV-012793	add	business-web	asset	fuel-supplier	business-web/guide/captures/fuel-supplier.jpg
+AV-012794	add	business-web	asset	fuel-void	business-web/guide/captures/fuel-void.jpg
+AV-012795	add	business-web	asset	gps-notice	business-web/guide/captures/gps-notice.jpg
+AV-012796	add	business-web	asset	handover-end	business-web/guide/captures/handover-end.jpg
+AV-012797	add	business-web	asset	handover-person	business-web/guide/captures/handover-person.jpg
+AV-012798	add	business-web	asset	import-card	business-web/guide/captures/import-card.jpg
+AV-012799	add	business-web	asset	import-confirm	business-web/guide/captures/import-confirm.jpg
+AV-012800	add	business-web	asset	import-preview	business-web/guide/captures/import-preview.jpg
+AV-012801	add	business-web	asset	invite-accepted	business-web/guide/captures/invite-accepted.jpg
+AV-012802	add	business-web	asset	invite-issue	business-web/guide/captures/invite-issue.jpg
+AV-012803	add	business-web	asset	issue-action	business-web/guide/captures/issue-action.jpg
+AV-012804	add	business-web	asset	issue-release	business-web/guide/captures/issue-release.jpg
+AV-012805	add	business-web	asset	key-create	business-web/guide/captures/key-create.jpg
+AV-012806	add	business-web	asset	key-replace	business-web/guide/captures/key-replace.jpg
+AV-012807	add	business-web	asset	legal-form	business-web/guide/captures/legal-form.jpg
+AV-012808	add	business-web	asset	legal-place	business-web/guide/captures/legal-place.jpg
+AV-012809	add	business-web	asset	legal-private	business-web/guide/captures/legal-private.jpg
+AV-012810	add	business-web	asset	match-card	business-web/guide/captures/match-card.jpg
+AV-012811	add	business-web	asset	meter-review	business-web/guide/captures/meter-review.jpg
+AV-012812	add	business-web	asset	mission-assign	business-web/guide/captures/mission-assign.jpg
+AV-012813	add	business-web	asset	mission-compare	business-web/guide/captures/mission-compare.jpg
+AV-012814	add	business-web	asset	person-edit	business-web/guide/captures/person-edit.jpg
+AV-012815	add	business-web	asset	person-licence	business-web/guide/captures/person-licence.jpg
+AV-012816	add	business-web	asset	person-match	business-web/guide/captures/person-match.jpg
+AV-012817	add	business-web	asset	person-rehire	business-web/guide/captures/person-rehire.jpg
+AV-012818	add	business-web	asset	plan-limits	business-web/guide/captures/plan-limits.jpg
+AV-012819	add	business-web	asset	price-stop	business-web/guide/captures/price-stop.jpg
+AV-012820	add	business-web	asset	receive-company	business-web/guide/captures/receive-company.jpg
+AV-012821	add	business-web	asset	role-departure	business-web/guide/captures/role-departure.jpg
+AV-012822	add	business-web	asset	role-devices	business-web/guide/captures/role-devices.jpg
+AV-012823	add	business-web	asset	role-grant	business-web/guide/captures/role-grant.jpg
+AV-012824	add	business-web	asset	service-calendar	business-web/guide/captures/service-calendar.jpg
+AV-012825	add	business-web	asset	service-oil	business-web/guide/captures/service-oil.jpg
+AV-012826	add	business-web	asset	service-open	business-web/guide/captures/service-open.jpg
+AV-012827	add	business-web	asset	service-parts	business-web/guide/captures/service-parts.jpg
+AV-012828	add	business-web	asset	service-review	business-web/guide/captures/service-review.jpg
+AV-012829	add	business-web	asset	structure-add	business-web/guide/captures/structure-add.jpg
+AV-012830	add	business-web	asset	structure-archive	business-web/guide/captures/structure-archive.jpg
+AV-012831	add	business-web	asset	structure-create	business-web/guide/captures/structure-create.jpg
+AV-012832	add	business-web	asset	supplier-create	business-web/guide/captures/supplier-create.jpg
+AV-012833	add	business-web	asset	supplier-link	business-web/guide/captures/supplier-link.jpg
+AV-012834	add	business-web	asset	suspend	business-web/guide/captures/suspend.jpg
+AV-012835	add	business-web	asset	tank-create	business-web/guide/captures/tank-create.jpg
+AV-012836	add	business-web	asset	transfer	business-web/guide/captures/transfer.jpg
+AV-012837	add	business-web	asset	trip-amend	business-web/guide/captures/trip-amend.jpg
+AV-012838	add	business-web	asset	trip-costs	business-web/guide/captures/trip-costs.jpg
+AV-012839	add	business-web	asset	trip-decision	business-web/guide/captures/trip-decision.jpg
+AV-012840	add	business-web	asset	trip-held	business-web/guide/captures/trip-held.jpg
+AV-012841	add	business-web	asset	vehicle-book	business-web/guide/captures/vehicle-book.jpg
+AV-012842	add	business-web	asset	vehicle-driver	business-web/guide/captures/vehicle-driver.jpg
+AV-012843	add	business-web	asset	vehicle-hitch	business-web/guide/captures/vehicle-hitch.jpg
+AV-012844	add	business-web	asset	vehicle-hold	business-web/guide/captures/vehicle-hold.jpg
+AV-012845	add	business-web	asset	vehicle-lifecycle	business-web/guide/captures/vehicle-lifecycle.jpg
+AV-012846	add	business-web	asset	vehicle-move	business-web/guide/captures/vehicle-move.jpg
+AV-012847	add	business-web	asset	vehicle-onboard	business-web/guide/captures/vehicle-onboard.jpg
+AV-012848	add	business-web	asset	advance-give	business-web/guide/captures/advance-give.jpg
+AV-012849	add	business-web	asset	advance-return	business-web/guide/captures/advance-return.jpg
+AV-012850	add	business-web	asset	advance-settle	business-web/guide/captures/advance-settle.jpg
+AV-012851	add	business-web	asset	approval-levels	business-web/guide/captures/approval-levels.jpg
+AV-012852	add	business-web	asset	batch-undo	business-web/guide/captures/batch-undo.jpg
+AV-012853	add	business-web	asset	bill-payment	business-web/guide/captures/bill-payment.jpg
+AV-012854	add	business-web	asset	bill-record	business-web/guide/captures/bill-record.jpg
+AV-012855	add	business-web	asset	bill-reverse	business-web/guide/captures/bill-reverse.jpg
+AV-012856	add	business-web	asset	category-rename	business-web/guide/captures/category-rename.jpg
+AV-012857	add	business-web	asset	consult-settings	business-web/guide/captures/consult-settings.jpg
+AV-012858	add	business-web	asset	fence-edit	business-web/guide/captures/fence-edit.jpg
+AV-012859	add	business-web	asset	finding-dates	business-web/guide/captures/finding-dates.jpg
+AV-012860	add	business-web	asset	finding-settings	business-web/guide/captures/finding-settings.jpg
+AV-012861	add	business-web	asset	finish-setup	business-web/guide/captures/finish-setup.jpg
+AV-012862	add	business-web	asset	first-unit	business-web/guide/captures/first-unit.jpg
+AV-012863	add	business-web	asset	open-company	business-web/guide/captures/open-company.jpg
+AV-012864	add	business-web	asset	overrun-rule	business-web/guide/captures/overrun-rule.jpg
+AV-012865	add	business-web	asset	period-reopen	business-web/guide/captures/period-reopen.jpg
+AV-012866	add	business-web	asset	refund-pay	business-web/guide/captures/refund-pay.jpg
+AV-012867	add	business-web	asset	refund-reverse	business-web/guide/captures/refund-reverse.jpg
+AV-012868	add	business-web	asset	street-package	business-web/guide/captures/street-package.jpg
+AV-012869	add	business-web	asset	street-reference	business-web/guide/captures/street-reference.jpg
+AV-012870	add	business-web	asset	tank-compare	business-web/guide/captures/tank-compare.jpg
+AV-012871	add	business-web	asset	tank-receive	business-web/guide/captures/tank-receive.jpg
+AV-012872	add	business-web	asset	tracker-approve	business-web/guide/captures/tracker-approve.jpg
+AV-012873	add	business-web	asset	usage-details	business-web/guide/captures/usage-details.jpg

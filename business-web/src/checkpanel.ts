@@ -1,6 +1,7 @@
+import { intervalLabel, reviewBox } from './dispatchreview.js';
 import { type Authority, may } from './model.js';
 import { AVAILABILITY } from './format.js';
-import { type CheckSource, type CheckState, type ReportAction, type ReportSummary, type Run, CheckPanelController, reportStateLabel, runOutcomeLabel } from './checks.js';
+import { type CheckSource, type CheckState, type ReportAction, type ReportSummary, type Run, CheckPanelController, recurringIssues, waitingReports, reportStateLabel, runOutcomeLabel } from './checks.js';
 
 // EMP-CHECK-004 DOM for SCR-CHECK-04/05 (EDR-330). Every label is fixed pt-BR
 // copy over the server's own vocabulary; unknown values are never echoed as
@@ -102,7 +103,53 @@ export function mountCheckPanel(doc: Document, browser: Window, source: CheckSou
     doc.body.append(link); link.click(); link.remove();
     browser.setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
+  const repeated = reviewBox(el('checks-runs'), 'checks-repeat', 'Falhas recorrentes por veículo',
+    'Compare o mesmo item da mesma versão do modelo nas páginas consultadas. Inclui falhas já liberadas e versões antigas. Confira a situação atual no detalhe.');
+  const minimum = repeated.select('minimum', 'Número mínimo de checklists', { 2: '2 ou mais', 3: '3 ou mais', 5: '5 ou mais' });
+  const critical = repeated.select('critical', 'Criticidade', { all: 'Todas as falhas', critical: 'Crítica em pelo menos um checklist' });
+  const waiting = reviewBox(el('checks-reports'), 'checks-waiting', 'Ocorrências sem atualização',
+    'Acompanhe casos abertos nas páginas consultadas. Casos marcados como impeditivos pelo relator vêm primeiro. Confira a disponibilidade no detalhe.');
+  const hours = waiting.select('hours', 'Tempo sem atualização', { 8: '8 horas ou mais', 24: '24 horas ou mais', 48: '48 horas ou mais', 168: '7 dias ou mais' });
+  const mode = waiting.select('mode', 'Impacto no uso', { all: 'Todos os casos', blocking: 'Marcados como impeditivos' });
+  async function inspect(type: 'run' | 'report', id: string) {
+    if (type === 'run') await controller.openRun(id);
+    else await controller.openReport(id);
+    if (controller.state[type]?.id === id) el('checks-detail-title').focus();
+  }
+  function recurrence() {
+    const state = controller.state;
+    repeated.box.inert = state.phase === 'loading';
+    if (!repeated.show(Boolean(state.runsAt)) || !repeated.box.open) return;
+    const cases = recurringIssues(state.runs, Number(minimum.value)).filter(row => critical.value === 'all' || row.critical);
+    repeated.status.textContent = (cases.length ? 'Itens recorrentes nesta consulta: ' + cases.length + '.' : 'Nenhuma repetição com esses filtros.') +
+      (state.runCursor ? ' Há mais checklists para consultar.' : '');
+    for (const row of cases) {
+      const title = assetLabel(state, row.last.assetId) + ' · Item ' + row.item + ' · Modelo versão ' + row.last.version;
+      const li = repeated.row(title, row.count + ' checklists · Falhas críticas: ' + row.critical +
+        ' · De ' + when(row.first.completedAt) + ' até ' + when(row.last.completedAt));
+      const buttons = repeated.child(li, 'div', '', 'state-actions');
+      repeated.action(buttons, 'Abrir o mais recente', () => { void inspect('run', row.last.id); }, title);
+      repeated.action(buttons, 'Abrir o primeiro', () => { void inspect('run', row.first.id); }, title);
+    }
+  }
+  function delays() {
+    const state = controller.state;
+    waiting.box.inert = state.phase === 'loading';
+    if (!waiting.show(Boolean(state.reportsAt)) || !waiting.box.open) return;
+    const now = Date.now();
+    const cases = waitingReports(state.reports, Number(hours.value), now).filter(r => mode.value === 'all' || r.blocksUse);
+    waiting.status.textContent = (cases.length ? 'Casos para acompanhar: ' + cases.length + '.' : 'Nenhum caso com esses filtros.') +
+      (state.reportCursor ? ' Há mais ocorrências para consultar.' : '');
+    for (const r of cases) {
+      const title = intervalLabel(now - Date.parse(r.updatedAt)) + ' sem atualização · ' + assetLabel(state, r.assetId);
+      const li = waiting.row(title, reportLine(state, r) + ' · Última atualização em ' + when(r.updatedAt));
+      waiting.action(li, 'Ver tratamento', () => { void inspect('report', r.id); }, title);
+    }
+  }
+  repeated.box.ontoggle = minimum.onchange = critical.onchange = recurrence;
+  waiting.box.ontoggle = hours.onchange = mode.onchange = delays;
   function render(state: CheckState): void {
+    recurrence(); delays();
     const root = el('checks-panel'), busy = state.phase === 'loading', run = state.run, rep = state.report, open = run ?? rep;
     root.hidden = state.phase === 'closed';
     root.setAttribute('aria-busy', String(busy));

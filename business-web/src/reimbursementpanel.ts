@@ -1,3 +1,4 @@
+import { claimReview } from './financepanel.js';
 import { type CompanyTransport } from './api.js';
 import { CATEGORY } from './budgets.js';
 import { dayField } from './companyday.js';
@@ -19,6 +20,7 @@ export function mountReimbursements(doc: Document, browser: Window, api: Company
   make(panel, 'p', 'help', 'Uma despesa ou um abastecimento aprovado que o funcionário pagou entra aqui sozinho. O Abastevo só registra o pagamento: nenhum dinheiro sai por aqui, e o custo da empresa não muda.', 'field-help');
   const total = make(panel, 'p', 'total');
   const rows = make(panel, 'ul', 'list', '', 'record-list');
+  const analyze = claimReview(rows, id => { void c.open(id); });
   const next = button(panel, 'next', 'Mais reembolsos', () => { void c.list(c.state.mine, c.state.history, true); });
   const detail = area(panel); detail.id = 'reimbursements-detail';
   const name = make(detail, 'h3', 'heading'); name.tabIndex = -1;
@@ -72,6 +74,7 @@ export function mountReimbursements(doc: Document, browser: Window, api: Company
     }
     pay.hidden = !current || !c.active || current.left === '0';
     back.hidden = !current || !c.active || !current.entries.some(e => e.open);
+    analyze(state);
     update(state, c.retryable);
     if (changed && current) name.focus();
     paymentDay.refuse(c.refusedDay);

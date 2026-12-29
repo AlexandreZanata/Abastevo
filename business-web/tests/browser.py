@@ -607,6 +607,50 @@ def export_and_audit_checks(page, context, origin, headers, org, foreign, asset)
     assert page.evaluate("localStorage.length + sessionStorage.length") == 0
     print("PASS: worker, private ZIP with one active vehicle, wrong-tenant grant refused and both sensitive access records")
 
+    # The anonymous verifier receives a digest only, even on the same host as a signed-in manager.
+    open_section(page, "exports")
+    page.locator('.report-options button[value="rpt.period_summary.pdf"]').click()
+    created = capture_panel_response(page, "/reports/exports/request", lambda: page.locator("#exports-request").click(), 202)
+    report = str(uuid.UUID(created["export"]["export_id"]))
+    assert "report_serial" not in created["export"]
+    route = "/reports/exports/" + report
+    deadline = time.monotonic() + 45
+    while True:
+        current = capture_panel_response(page, route + "/read", lambda: page.locator("#exports-refresh").click())
+        if current["state"] == "READY":
+            break
+        assert current["state"] in ("QUEUED", "RUNNING") and time.monotonic() < deadline, "PDF not ready"
+        page.wait_for_timeout(500)
+    serial = current["report_serial"]
+    assert re.fullmatch("[0-9a-f]{32}", serial)
+    expect(page.locator("#exports-data")).to_contain_text(serial)
+    with page.expect_download() as pdf:
+        page.locator("#exports-download").click()
+    data = Path(pdf.value.path()).read_bytes()
+    assert data.startswith(b"%PDF-1.4") and hashlib.sha256(data).hexdigest() == current["sha256"]
+    with context.expect_page() as tab:
+        page.locator("#exports-verify").click()
+    check = tab.value
+    state = check.locator("#proof-state")
+    expect(state).to_have_text("Emissão localizada")
+    assert check.url == origin+"/empresas/verificar/#"+serial+"/1"
+    for file, message in [(data, "Arquivo íntegro"), (data + b" ", "Arquivo diferente")]:
+        check.locator("#document").set_input_files(dict(name="original.pdf", mimeType="application/pdf", buffer=file))
+        with check.expect_response(origin + "/v1/reports/verify") as posted:
+            check.locator("#verify").click()
+        proof = posted.value
+        assert proof.status == 200
+        assert not ({"authorization", "referer", "cookie"} & proof.request.all_headers().keys())
+        assert proof.request.post_data_json == dict(serial=serial, page=1, sha256=hashlib.sha256(file).hexdigest())
+        expect(state).to_have_text(message)
+        expect(check.locator("#proof-fields")).to_contain_text("Pixels da página")
+        if file == data:
+            expect(check.locator("#proof-preview")).to_be_visible()
+        else:
+            expect(check.locator("#proof-preview")).to_be_hidden()
+    check.close()
+    print("PASS: authenticated PDF issue, private download, public QR landing and byte-exact verification")
+
 
 def browser_checks(origin, dsn):
     with sync_playwright() as p:

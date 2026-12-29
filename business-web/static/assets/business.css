@@ -533,3 +533,23 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 .capacity-list > li p { margin:.45rem 0; }
 .workshop-days > section { min-width:0; }
 .workshop-days h4 { margin:0 0 .5rem; }
+
+/* Each review uses the same list and controls as its source panel. */
+.money-review { border-top: 1px solid var(--line); padding-block: .35rem; margin-block: .5rem; overflow-wrap: anywhere; }
+.money-review summary { cursor: pointer; font-weight: 600; min-height: 44px; padding-block: .8rem; }
+.money-review > div { padding: 1rem; border-radius: 1rem; background: var(--page); }
+.money-review :is(.check-label, fieldset, .record-list, .field-grid) { min-width: 0; }
+.money-review fieldset { padding: 0; margin-block: 1rem; border: 0; }
+.money-review .check-label { display: flex; gap: .75rem; padding-block: .6rem; align-items: center; min-height: 44px; }
+.money-review .check-label input { flex: none; }
+.money-review :is(button, input, label) { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.money-result { font-weight: 600; font-variant-numeric: tabular-nums; }
+.money-review .record-list:empty { display: none; }
+
+#pdf-studio { margin-block: 1.2rem; }
+.report-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .8rem; }
+.report-options button { flex-direction: column; align-items: start; justify-content: start; text-align: start; padding: 1.1rem; gap: .5rem; min-width: 0; }
+.report-options button[aria-pressed="true"] { outline: 2px solid var(--ink); background: var(--surface); }
+.report-options strong { font-size: 1.15rem; }
+.report-options button span { display: block; margin: 0; }
+#exports-panel :is(dt,dd,li,.field-help) { overflow-wrap: anywhere; }

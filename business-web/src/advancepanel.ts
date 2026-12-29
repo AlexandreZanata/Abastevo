@@ -1,3 +1,4 @@
+import { advanceReview } from './financepanel.js';
 import { type CompanyTransport } from './api.js';
 import { Advances, ENTRY, most, SITUATION } from './advances.js';
 import { CATEGORY } from './budgets.js';
@@ -34,6 +35,7 @@ export function mountAdvances(doc: Document, browser: Window, api: CompanyTransp
   button(giving, 'give-save', 'Registrar adiantamento');
 
   const rows = make(panel, 'ul', 'list', '', 'record-list');
+  const analyze = advanceReview(rows, id => { void c.open(id); });
   const next = button(panel, 'next', 'Mais adiantamentos', () => { void c.list(c.state.mine, c.state.history, true); });
   const detail = area(panel); detail.id = 'advances-detail';
   const name = make(detail, 'h3', 'heading'); name.tabIndex = -1;
@@ -116,6 +118,7 @@ export function mountAdvances(doc: Document, browser: Window, api: CompanyTransp
     settle.hidden = !usable || !current.costs.length; none.hidden = !usable || !!current.costs.length; waiting.hidden = !current?.more;
     back.hidden = !usable;
     undo.hidden = !current || !c.active || !current.entries.some(e => e.open);
+    analyze(state, c.today);
     update(state, c.retryable);
     if (changed && current) name.focus();
     else if (state.giving && !offered) employee.focus();

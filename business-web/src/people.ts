@@ -13,8 +13,18 @@ export interface Licence { control: boolean; recorded: boolean; categories: stri
 export interface Profile { display_name: string; registration_number: string; work_email: string; work_phone: string; job_title: string; home_unit_id: string }
 export interface Person extends Profile { id: string; state: PersonState; access: keyof typeof ACCESS; identity: number; profile: number; merged: string }
 export interface Merge { target: Person; source: Person; digest: string; teams: string[]; blocked: boolean }
-interface State { filter: PersonState; items: Person[]; cursor: string; item: Person | null; units: { id: string; name: string }[]; matches: Person[]; duplicates: boolean; merge: Merge | null; licence: Licence | null; saved: string }
-const initial = (): State => ({ filter: 'ACTIVE', items: [], cursor: '', item: null, units: [], matches: [], duplicates: false, merge: null, licence: null, saved: '' });
+interface Renewal { id: string; status: Licence['status']; day: string; expiry: string }
+export function renewalList(items: Renewal[], days: number) {
+  // The API evaluates each home unit's calendar day. Device time would
+  // misclassify licences on opposite sides of midnight.
+  return items.map(item => ({ ...item, days: item.status === 'NOT_INFORMED' ? null :
+    (Date.parse(item.expiry) - Date.parse(item.day)) / 86_400_000 }))
+    .filter(row => row.days === null || row.days <= days)
+    .sort((a, b) => (a.days ?? Infinity) - (b.days ?? Infinity));
+}
+
+interface State { renewals: Renewal[]; filter: PersonState; items: Person[]; cursor: string; item: Person | null; units: { id: string; name: string }[]; matches: Person[]; duplicates: boolean; merge: Merge | null; licence: Licence | null; saved: string }
+const initial = (): State => ({ renewals: [], filter: 'ACTIVE', items: [], cursor: '', item: null, units: [], matches: [], duplicates: false, merge: null, licence: null, saved: '' });
 const LIMITS: Record<keyof Profile, number> = { display_name: 200, registration_number: 64, work_email: 254, work_phone: 16, job_title: 120, home_unit_id: 36 };
 const FIELDS = Object.keys(LIMITS) as (keyof Profile)[];
 const line = (v: unknown, limit: number): v is string => typeof v === 'string' && [...v].length <= limit && !/[\p{Cc}\p{Cs}]/u.test(v);
@@ -78,7 +88,7 @@ export class People extends CompanyPanel<State> {
     const { authority: _authority, busy: _busy, message: _message, ...shown } = this.state;
     if (error.code === 'DUPLICATE_REVIEW_REQUIRED') return { ...shown, duplicates: true };
     if (error.code === 'MERGE_CONFLICT') return { ...shown, merge: null };
-    if (error.code === 'CONTROL_DISABLED') return { ...shown, licence: null };
+    if (error.code === 'CONTROL_DISABLED') return { ...shown, licence: null, renewals: [] };
     return error.kind === 'invalid' ? shown : { filter: shown.filter };
   }
   async #page(base: string, tail: string, body: object, cursor: string, signal: AbortSignal) {
@@ -106,7 +116,7 @@ export class People extends CompanyPanel<State> {
     check(item.id === id);
     const units = await this.#units(base, signal);
     const alike = this.has(MANAGE) && item.display_name && !item.merged ? (await this.#page(base, 'matches', { display_name: item.display_name, work_email: item.work_email, work_phone: item.work_phone, exclude_employee_id: id }, '', signal)).items : [];
-    return { item, units, matches: alike.filter(v => v.id !== id && !v.merged), duplicates: false, merge: null, licence: null, items: this.state.items.map(v => v.id === id ? item : v).filter(v => v.state === this.state.filter) };
+    return { renewals: [], item, units, matches: alike.filter(v => v.id !== id && !v.merged), duplicates: false, merge: null, licence: null, items: this.state.items.map(v => v.id === id ? item : v).filter(v => v.state === this.state.filter) };
   }
   async fromEmployee(owner: Authority, id: string): Promise<void> {
     if (this.locked || owner !== this.state.authority || !isUuid(id) || !this.has(READ)) return;
@@ -136,10 +146,31 @@ export class People extends CompanyPanel<State> {
   async #licence(base: string, id: string, signal: AbortSignal): Promise<Licence> {
     return parseLicence(await this.api.privatePost(base + 'employees/' + id + '/driver-profile/read', {}, signal), id);
   }
+  get mayReview(): boolean {
+    return this.active && this.whole(READ) && this.state.filter === 'ACTIVE' && this.state.authority?.organization.dataMode === 'SYNTHETIC';
+  }
+  async reviewLicences(ids: string[]) {
+    if (this.locked || !this.mayReview || !ids.length || ids.length > 10 || new Set(ids).size !== ids.length ||
+        ids.some(id => !this.state.items.some(row => row.id === id && !row.merged && row.state === 'ACTIVE'))) return;
+    const selected = [...ids];
+    this.state.renewals = [];
+    this.state.licence = null;
+    await this.run(async (base, signal) => {
+      const renewals: Renewal[] = [];
+      for (const id of selected) {
+        signal.throwIfAborted();
+        const value = await this.#licence(base, id, signal);
+        if (!value.control) return { renewals: [], message: 'O controle de CNH está desligado. Nenhuma validade foi exibida.' };
+        const { status, expiry, day } = value;
+        renewals.push({ id, status, day, expiry });
+      }
+      return { renewals, message: 'Consulta concluída. Confira os prazos de renovação.' };
+    });
+  }
   async licence(): Promise<void> {
     const { item } = this.state;
     if (this.locked || !item || !this.licensed) return;
-    await this.run(async (base, signal) => ({ licence: await this.#licence(base, item.id, signal), message: '' }));
+    await this.run(async (base, signal) => ({ renewals: [], licence: await this.#licence(base, item.id, signal), message: '' }));
   }
   // No fact at all removes what is stored.
   async license(categories: string[], expiry: string, operation: string): Promise<void> {
@@ -154,7 +185,7 @@ export class People extends CompanyPanel<State> {
       const raw = await this.api.privatePost(base + 'employees/' + item.id + '/driver-profile/change', body, signal);
       check(raw.employee_id === item.id && isDataMode(raw.data_mode) && typeof raw.replayed === 'boolean' && known(ELIGIBILITY, raw.eligibility));
       received();
-      return { licence: await this.#licence(base, item.id, signal), saved: operation,
+      return { renewals: [], licence: await this.#licence(base, item.id, signal), saved: operation,
         message: removal ? 'Dados da CNH apagados.' : raw.eligibility === 'EXPIRED' ? 'Dados da CNH salvos. Atenção: a validade já passou.' : 'Dados da CNH salvos.' };
     }, true);
   }
@@ -166,7 +197,7 @@ export class People extends CompanyPanel<State> {
       const raw = await this.api.privatePost(base + 'maintenance/plans/save', { schema_version: 1, operation_id: operation, action: 'COMPLIANCE_TOGGLE_LICENCE', licence_enabled: on }, signal);
       check(isDataMode(raw.data_mode) && record(raw.result).licence_control_enabled === on);
       received();
-      return { licence: await this.#licence(base, item.id, signal), message: on ? 'Controle de CNH ligado para toda a empresa.' : 'Controle de CNH desligado para toda a empresa.' };
+      return { renewals: [], licence: await this.#licence(base, item.id, signal), message: on ? 'Controle de CNH ligado para toda a empresa.' : 'Controle de CNH desligado para toda a empresa.' };
     }, true);
   }
   async rehire(reason: string, operation: string): Promise<void> {

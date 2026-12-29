@@ -26,9 +26,9 @@ export function checkDist(dir=path.join(root,'dist'),served=caddyfile){
  const errors=[],files=[];
  function walk(at){for(const e of fs.readdirSync(at,{withFileTypes:true})){const name=path.join(at,e.name);if(e.isDirectory())walk(name);else files.push(path.relative(dir,name));}}
  walk(dir);
- for(const required of ['index.html','entrar/index.html','criar/index.html','404.html','robots.txt'])if(!files.includes(required))errors.push('Missing '+required);
+ for(const required of ['index.html','entrar/index.html','criar/index.html','404.html','robots.txt','verificar/index.html','ajuda/index.html'])if(!files.includes(required))errors.push('Missing '+required);
  if(files.includes('_headers'))errors.push('Unserved policy file _headers');
- for(const module of ['main','app','companygoogle','invitation','forms','api','controller','model','overview','sections','company','employees','panel','setup','setuppanel','roles','rolepanel','delegations','delegationspanel','fleet','fleetpanel','meters','meterpanel','heldreadings','heldpanel','missions','missionpanel','reviewqueue','tripreviews','tripreviewpanel','opentrips','opentrippanel','triplist','triplistpanel','approvals','approvalpanel','heldtrips','heldtrippanel','heldcosts','heldcostpanel','fuelreviews','fuelreviewpanel','fuelamendpanel','expensereviews','expensereviewpanel','expensesplits','expensesplitpanel','expensecategories','expensecategorypanel','templates','templatepanel','exports','exportpanel','schedules','schedulepanel','notices','noticepanel','connections','connectionpanel','trackers','trackerpanel','privatepanel','periods','periodpanel','budgets','overruns','overrunpanel','reimbursements','reimbursementpanel','advances','advancepanel','payables','payablepanel','findinglimits','findinglimitpanel','approvallimits','approvallimitpanel','budgetpanel','support','supportpanel','structure','structurepanel','vehicles','vehiclespanel','suppliers','consumption','consumptionpanel','sheet','imports','importpanel','history','historypanel','supplierspanel','people','peoplepanel','legal','legalpanel','ownership','ownershippanel','trackingpolicy','maintenance','maintenancepanel','checks','checkpanel','mapport','maptools','streets','streetpaint','mapdeck','geolayer','fieldops','mappoints','itinerary','dispatch','rolehelp','operations','operationspanel','intelligence','intelligencepanel','findings','stock','agreements','agreementspanel','format'])if(!files.some(n=>new RegExp(`^assets/${module}\\.[a-f0-9]{8}\\.js$`).test(n)))errors.push('Missing module '+module);
+ for(const module of ['main','app','guide','verify','reportproof','finance','financepanel','dispatchreview','companygoogle','invitation','forms','api','controller','model','overview','sections','company','employees','panel','setup','setuppanel','roles','rolepanel','delegations','delegationspanel','fleet','fleetpanel','meters','meterpanel','heldreadings','heldpanel','missions','missionpanel','reviewqueue','tripreviews','tripreviewpanel','opentrips','opentrippanel','triplist','triplistpanel','approvals','approvalpanel','heldtrips','heldtrippanel','heldcosts','heldcostpanel','fuelreviews','fuelreviewpanel','fuelamendpanel','expensereviews','expensereviewpanel','expensesplits','expensesplitpanel','expensecategories','expensecategorypanel','templates','templatepanel','exports','exportpanel','schedules','schedulepanel','notices','noticepanel','connections','connectionpanel','trackers','trackerpanel','privatepanel','periods','periodpanel','budgets','overruns','overrunpanel','reimbursements','reimbursementpanel','advances','advancepanel','payables','payablepanel','findinglimits','findinglimitpanel','approvallimits','approvallimitpanel','budgetpanel','support','supportpanel','structure','structurepanel','vehicles','vehiclespanel','suppliers','consumption','consumptionpanel','sheet','imports','importpanel','history','historypanel','supplierspanel','people','peoplepanel','legal','legalpanel','ownership','ownershippanel','trackingpolicy','maintenance','maintenancepanel','checks','checkpanel','mapport','maptools','streets','streetpaint','mapdeck','geolayer','fieldops','mappoints','itinerary','dispatch','rolehelp','operations','operationspanel','intelligence','intelligencepanel','findings','stock','agreements','agreementspanel','format'])if(!files.some(n=>new RegExp(`^assets/${module}\\.[a-f0-9]{8}\\.js$`).test(n)))errors.push('Missing module '+module);
  function mounted(ref,owner){
   if(ref.startsWith('#'))return;
   if(!ref.startsWith('/empresas/')||ref.includes('..')){errors.push('Unmounted resource in '+owner);return;}
@@ -49,7 +49,7 @@ export function checkDist(dir=path.join(root,'dist'),served=caddyfile){
     // Without the module, a native submit would put a named key in the URL.
     const credential=/<input[^>]*id="account-key"[^>]*>/.exec(text)?.[0];
     if(credential!==undefined&&(/\sname=/.test(credential)||!/<button id="login-button"[^>]*\sdisabled[\s>]/.test(text)))errors.push('Natively submittable credential '+file);
-    for(const m of text.matchAll(/(?:src|href)="([^"]+)"/g))mounted(m[1],file);
+    for(const m of text.matchAll(/(?:src|href|data-catalog)="([^"]+)"/g))mounted(m[1],file);
    }
    if(file.endsWith('.css'))for(const m of text.matchAll(/url\(['"]?([^)'"]+)['"]?\)/g))mounted(m[1],file);
    if(file.endsWith('.js'))for(const m of text.matchAll(/(?:from|import) ['"]\.\/([^'"]+)['"]/g))if(!files.includes('assets/'+m[1]))errors.push('Missing module import '+m[1]);
@@ -57,7 +57,11 @@ export function checkDist(dir=path.join(root,'dist'),served=caddyfile){
    // frame with its icons, about 1.5 KiB, over its own 15.
    if(zlib.gzipSync(source).length>(file.endsWith('.css')?25:file.endsWith('.html')?18:15)*1024)errors.push('Budget exceeded '+file);
   }
-  const fingerprint=/\.([a-f0-9]{8})\.(?:js|css|svg)$/.exec(file);
+  const fingerprint=/\.([a-f0-9]{8})\.(?:js|css|svg|jpg|json|png)$/.exec(file);
+  if(/^assets\/lessons\.[a-f0-9]{8}\.json$/.test(file)) {
+    const chapters=JSON.parse(fs.readFileSync(path.join(dir,file),'utf8'));
+    for(const chapter of chapters)for(const step of chapter.steps)if(step.image)mounted(step.image,file);
+  }
   if(fingerprint&&hash(fs.readFileSync(path.join(dir,file)))!==fingerprint[1])errors.push('Hash mismatch '+file);
  }
  checkServedPolicy(served,errors);

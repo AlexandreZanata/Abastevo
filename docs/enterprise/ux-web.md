@@ -241,6 +241,108 @@ A replacement rechecks both revisions while disabled, preserves the previous
 device history and requires explicit activation. Provisioning, provider
 approval and device firmware remain outside the company panel.
 
+### Reviewing the next shift
+
+Operational comparisons use the signed-in company's authorized pages. Changing
+company or scope clears the records, selections and drafts. The views have no
+export, persistent cache, background polling or authority to approve work.
+Opening a record still uses the owning panel's server read.
+
+* **Employee register.** Active company members with organization-wide
+  `idn.employee.read` outside the pilot may explicitly select up to ten active,
+  unmerged employees. The browser reads their driver profiles sequentially
+  only on request. The renewal list keeps the expiry, eligibility and the
+  server's evaluation day for each employee. It orders expired, due and
+  incomplete records for a 7, 30, 60 or 90 day horizon. A refusal or disabled
+  control clears all results. The comparison never blocks a trip.
+* **Roles.** With `auth.role.assign`, review grants in force that end within
+  7, 30 or 90 days. Opening a membership and choosing to end or replace a role
+  previews the activities with no other loaded grant for the same membership,
+  scope type, target and channel (assigned or own). This requires the server's
+  activity guide. The preview does not infer effective access, broader grants,
+  delegation or the proposed replacement. The full membership identifier is
+  available on demand.
+* **Vehicles and drivers.** With `fleet.asset.read`, compare nominal capacity
+  for active vehicles and machines on the loaded pages by compatible product.
+  Each tank contributes once per comparison. Totals keep units separate and
+  say nothing about current levels. A second, explicit read checks up to ten
+  selected assets in sequence, up to five pages of assignments each. For the
+  next 8, 12, 24 or 168 hours it merges active and scheduled half-open periods
+  and shows gaps in the recorded assignments. Incomplete, duplicate or invalid
+  intervals leave coverage unconfirmed. A link does not confirm availability
+  or permission to drive.
+* **Missions.** With `trip.mission.manage`, compare all loaded open missions
+  before local filters. Each new departure shows one overlapping example per
+  resource (vehicle or assignee). Declined assignments no longer count for the
+  person. A separate view groups future departures by origin unit, destination
+  unit or normalized text, and load kind within 15, 30, 60 or 120 minutes of
+  each group's first departure. Confirm destination, seats and route before
+  combining trips. Organization-wide planners can prefill the existing new
+  mission form for another date. Only the title, duration and a still-listed
+  active vehicle carry over. An unsupported end time requires manual entry.
+  Planning, assignment, acceptance and reservation are separate server actions.
+* **Checklists and incidents.** Under `check.incident.manage`, compare the same
+  item of the same template version for the same vehicle across distinct runs.
+  Inspect the first and latest occurrence, including previously released runs.
+  For incidents, filter open reports by hours since the last update and the
+  reporter's restriction flag. Confirm availability separately on the server.
+* **Trip list.** Within the last authorized `trip.trip.read` query, compare
+  each departure with the latest recorded end for the same asset ID. Ignore
+  cancellations. Flag overlapping records or gaps shorter than 15, 30 or 60
+  minutes. For completed trips with a complete timeline and no held records,
+  pair explicit pauses and resumptions. Missing or inconsistent events prevent
+  the calculation. Time outside recorded pauses includes stops and other work
+  and must never be presented as driving time.
+
+### Finance and consumption reviews
+
+Use the authorized query in the current company. Each review names its
+population, warns when another page exists and clears on a new result,
+loss of authority or company change. A shortcut opens the existing record
+with its normal server checks. No review posts a payment or decides a claim.
+
+* Group outstanding payable balances by the company's local day and an
+  inclusive planning date. Separate overdue, due today, future, later and
+  undated bills. Keep undated bills out of the dated cash requirement.
+  Compare non-cancelled documents by supplier identity and document number.
+  A match is an invitation to inspect both records.
+* Group outstanding reimbursements by employee ID, even for identical
+  display names. Sort unclosed advances by elapsed calendar days and show
+  the outstanding total at the selected threshold. Neither team review is
+  available from the personal query.
+* Separate already exceeded limits from those that would be exceeded by
+  approving pending charges. The expense simulator applies the full amount
+  separately to each selected limit, with and without pending charges.
+  Use integer cents throughout. It confers no authorization or reservation.
+* Compare only valid intervals for the same product, measurement basis and
+  source. Use the ratio of totals for the fleet and keep hours and distance
+  separate. Missing readings open the affected vehicle's intervals.
+
+### Issuing and checking reports
+
+Show only the permitted models in the export section. Each PDF uses the
+same authenticated job, recent-login download and audit flow as other
+exports. Show the serial for a published issuance, including one whose
+private file has expired. Never synthesize a serial for a historical export.
+The report action opens the public verifier without an opener. A recipient
+can read the QR or enter the serial. Without a file the result confirms only
+registration. A whole-file mismatch is conclusive even if the selected page
+matches. Bound the page decompression, display only verified reference pixels
+and clear old results when the reference, page or file changes. The
+[report contract](modules/intelligence.md#pdf-issuance-and-verification)
+defines the byte and page comparisons.
+
+### Help without a session
+
+Every section in the company navigation has a corresponding web lesson.
+Guides also cover account selection, setup, tracking equipment, routes,
+external verification and the Android company workflows. Keep screenshots
+in step with the controls and mark the relevant action in red. Instructions
+must still work without color or images. Search, navigation and zoom need
+to work on a keyboard and at 320 CSS pixels. Do not display protected
+Android screens. Use the existing public profile entry and written steps
+for the private flow. See the [capture procedure](../../business-web/README.md#company-guides-and-public-pdf-verification).
+
 ## 6. Action and failure boundaries
 
 Server-dependent decisions, role changes, budget holds and voucher redemption

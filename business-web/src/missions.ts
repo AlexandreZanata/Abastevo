@@ -505,3 +505,53 @@ export class MissionBoardController {
   }
   async retry(): Promise<void> { await this.#retry?.(); }
 }
+
+// Keep the longest outstanding interval for each resource. This gives one
+// witness per colliding departure even for deeply nested shifts.
+export function missionCollisions(rows: Mission[]) {
+  type Reason = 'person' | 'asset';
+  const results: {first:Mission; second:Mission; reason:Reason; duration:number}[] = [];
+  const active = { person: new Map<string,Mission>(), asset: new Map<string,Mission>() };
+  for (const item of rows.filter(openMission).sort(byStart)) {
+    const from = Date.parse(item.startsAt), to = Date.parse(item.endsAt);
+    if (to <= from) continue;
+    for (const reason of ['asset','person'] as const) {
+      const id = reason === 'asset' ? item.assetId : item.assigneeId;
+      if (!id || reason === 'person' && (item.answer === 'DECLINE' || item.state === 'DECLINED')) continue;
+      const previous = active[reason].get(id);
+      const until = previous ? Date.parse(previous.endsAt) : -Infinity;
+      if (previous && until > from) results.push({ first:previous, second:item, reason, duration:Math.min(until,to)-from });
+      if (to > until) active[reason].set(id,item);
+    }
+  }
+  return results;
+}
+
+export function repeatDraft(item: Mission, start: string, assets: BoardAsset[]): CreateDraft | null {
+  const duration = Date.parse(item.endsAt) - Date.parse(item.startsAt), from = Date.parse(start);
+  const end = new Date(from + duration);
+  if (duration <= 0 || !Number.isFinite(end.getTime())) return null;
+  return { title:item.title, assetId:assets.some(a => a.id === item.assetId) ? item.assetId : '',
+    startsAt:new Date(from).toISOString(), endsAt:end.toISOString() };
+}
+
+// Same origin unit and recorded destination are candidates for human
+// review only. Match within one window of the first trip, never a chain.
+export function sharedDepartures(rows: Mission[], minutes: number, now = Date.now()) {
+  type Group = { items: Mission[]; passengers: number };
+  const current = new Map<string, Group>(), groups: Group[] = [];
+  for (const item of rows.filter(openMission).sort(byStart)) {
+    const plan = item.plan, at = Date.parse(item.startsAt);
+    if (!plan || at < now || item.state === 'IN_PROGRESS') continue;
+    const text = plan.destinationText.trim().replace(/\s+/g, ' ').normalize('NFC').toLocaleLowerCase('pt-BR');
+    if (!text && !plan.destinationUnitId) continue;
+    const key = JSON.stringify([item.unitId,plan.destinationUnitId || '',text,plan.load]);
+    let group = current.get(key);
+    if (!group || at - Date.parse(group.items[0].startsAt) > minutes * 60_000) {
+      group = { items:[], passengers:0 }; current.set(key,group); groups.push(group);
+    }
+    group.items.push(item);
+    if (plan.load === 'PASSENGERS') group.passengers += plan.passengers;
+  }
+  return groups.filter(group => group.items.length > 1);
+}

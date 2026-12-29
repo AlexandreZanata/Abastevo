@@ -178,6 +178,13 @@ def run():
                     assert "noindex" in headers["X-Robots-Tag"]
                     assert "base-uri 'none'" in headers["Content-Security-Policy"]
                     assert "accounts.google.com" not in headers["Content-Security-Policy"]
+            for route, marker in (("/empresas/ajuda/", b'guide-index'), ("/empresas/verificar/", b'proof-state')):
+                code, headers, raw = request(route, {"If-None-Match": "*"})
+                assert code == 200 and marker in raw and b'login-form' not in raw
+                assert headers["Cache-Control"] == "no-store" and not headers.get("ETag")
+                assert headers["Referrer-Policy"] == "no-referrer"
+                assert "connect-src 'self'" in headers["Content-Security-Policy"]
+                assert "accounts.google.com" not in headers["Content-Security-Policy"]
             for path in ["/empresas/unknown/", "/empresas/assets/missing.js", "/empresas/organizacoes/foreign/", "/empresas/_headers",
                          "/empresas/criar/unknown/", "/empresas/configuracao/", "/empresas/organizacoes/foreign/configuracao/",
                          "/empresas/organizacoes/7b0e2a54-0000-4000-8000-000000000002/configuracao/unknown/",

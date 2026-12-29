@@ -1,0 +1,787 @@
+[
+  {
+    "title": "Pedir um piloto para sua frota",
+    "group": "App Android · Acesso",
+    "steps": [
+      "Com internet, abra Perfil e toque em Entrar em uma empresa. Deixe o Código do convite vazio.",
+      "Em Você gerencia uma frota?, toque em Solicitar piloto gratuito. O site abre no navegador.",
+      "Faça o pedido no site e aguarde a análise. No piloto, use apenas referências internas, sem fotos, documentos pessoais ou localização de colaboradores."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseInvitationScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterprisePanelCard.kt"
+    ],
+    "key": "app-pedir-um-piloto-para-sua-frota",
+    "guestEntry": true
+  },
+  {
+    "title": "Entrar com o convite da empresa",
+    "group": "App Android · Acesso",
+    "steps": [
+      "Em Perfil, toque em Entrar em uma empresa. Se necessário, toque em Entrar na minha conta e autentique-se.",
+      "Com conexão, informe o Código do convite e toque em Consultar convite. Verifique a empresa, a situação dos dados jurídicos e o Acesso oferecido.",
+      "Leia quais dados serão compartilhados. Se concordar, marque a confirmação e toque em Aceitar convite. Para não entrar, toque em Recusar convite.",
+      "Espere a confirmação do servidor. Se o acesso estiver ativo, toque em Ver minhas empresas. Se estiver pendente, aguarde a liberação."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseInvitationScreen.kt"
+    ],
+    "key": "app-entrar-com-o-convite-da-empresa",
+    "guestEntry": true
+  },
+  {
+    "title": "Resolver um convite inválido ou sem confirmação",
+    "group": "App Android · Acesso",
+    "steps": [
+      "Confira se está usando a conta que recebeu o convite. Use Usar outro código para substituir o código antes de decidir.",
+      "Se a conexão cair ao aceitar ou recusar, reconecte-se e toque em Tentar a mesma decisão novamente quando disponível.",
+      "Se o código expirou, peça outro ao responsável. Se houver bloqueio por tentativas, aguarde o prazo informado."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseInvitationScreen.kt"
+    ],
+    "key": "app-resolver-um-convite-invalido-ou-sem-confirmacao"
+  },
+  {
+    "title": "Escolher a empresa certa",
+    "group": "App Android · Acesso",
+    "steps": [
+      "Abra Perfil e toque em Modo empresa. Sem acesso ativo, use Entrar em uma empresa para consultar um convite.",
+      "Em Escolher espaço, toque em Atualizar empresas. Use Próxima página se necessário.",
+      "Toque em Entrar em seguido do nome da empresa. Confira o título Você está em e o aviso de ambiente antes de lançar qualquer dado.",
+      "Se aparecer Confirmar acesso, faça isso com internet. Observe os avisos de suspensão ou arquivamento antes de tentar iniciar um trabalho."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseContextScreen.kt"
+    ],
+    "key": "app-escolher-a-empresa-certa"
+  },
+  {
+    "title": "Mudar de empresa ou voltar ao uso pessoal",
+    "group": "App Android · Acesso",
+    "steps": [
+      "No início da empresa, toque em Trocar espaço. Confira a indicação de trabalho pendente em cada empresa.",
+      "Selecione o nome da outra empresa ou toque em Usar modo pessoal. Para manter a seleção, use Fechar seleção quando disponível.",
+      "Confira o espaço ativo. Cada empresa mantém sua própria fila e seus registros permanecem no espaço de origem."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseContextScreen.kt"
+    ],
+    "key": "app-mudar-de-empresa-ou-voltar-ao-uso-pessoal"
+  },
+  {
+    "title": "Recuperar o acesso aos dados locais",
+    "group": "App Android · Acesso",
+    "steps": [
+      "Se o aparelho pedir proteção, configure um bloqueio de tela, toque em Desbloquear dispositivo e confirme sua identidade. Selecione a empresa novamente.",
+      "Se a cópia local não puder ser reaberta, consulte o responsável antes de prosseguir. Recomeçar dados locais apaga também os registros ainda não enviados dessa empresa.",
+      "Somente se puder perder esses registros, confira o nome, toque em Recomeçar dados locais e confirme em Descartar e verificar acesso com conexão."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseContextScreen.kt"
+    ],
+    "key": "app-recuperar-o-acesso-aos-dados-locais"
+  },
+  {
+    "title": "Abrir o painel de gestão pelo celular",
+    "group": "App Android · Acesso",
+    "steps": [
+      "Com internet e uma função autorizada, selecione a empresa e confirme o acesso.",
+      "Em Painel da empresa, veja as tarefas indicadas para sua função. Toque em Abrir painel no navegador.",
+      "Entre no site e confirme a empresa antes de administrar equipe, frota ou revisões. O navegador usa uma sessão separada."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseContextScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterprisePanelCard.kt"
+    ],
+    "key": "app-abrir-o-painel-de-gestao-pelo-celular"
+  },
+  {
+    "title": "Conferir seus veículos e equipamentos",
+    "group": "App Android · Frota",
+    "steps": [
+      "Em Modo empresa, toque em Abrir meus ativos. Com internet, use Atualizar lista e confira a hora da consulta.",
+      "Localize o item pela frota ou placa e toque nele. Verifique o tipo de atribuição, o prazo e a situação do ativo.",
+      "Em Detalhes do ativo, consulte os produtos aceitos e medidores instalados. Se a lista estiver vazia ou a atribuição tiver vencido, confirme com o gestor."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseContextScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt"
+    ],
+    "key": "app-conferir-seus-veiculos-e-equipamentos"
+  },
+  {
+    "title": "Registrar a leitura atual do veículo",
+    "group": "App Android · Frota",
+    "steps": [
+      "Em Abrir meus ativos, selecione o ativo com medidor instalado. Confira se o campo pede Hodômetro (km) ou Horímetro (horas).",
+      "Em Registrar leitura, transcreva o valor do painel. Se ele for menor que a última leitura, confira o ativo e a unidade antes de tocar em Salvar leitura.",
+      "Confira Suas leituras neste aparelho. Com internet, use Enviar agora quando disponível. A leitura avulsa mantém a hora atual e não altera uma viagem encerrada."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseContextScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MeterReadingCard.kt"
+    ],
+    "key": "app-registrar-a-leitura-atual-do-veiculo"
+  },
+  {
+    "title": "Iniciar um trabalho pelo veículo",
+    "group": "App Android · Frota",
+    "steps": [
+      "Em Abrir meus ativos, abra o veículo e confirme a atribuição e a situação.",
+      "Se o acesso permitir, toque em Iniciar viagem ou Iniciar checklist. O atalho restringe a seleção ao ativo escolhido. Implementos não oferecem o início de viagem.",
+      "Confirme o ativo na tela seguinte. Se a empresa precisar revisar a escolha, leia o aviso antes de decidir se deve continuar. O atalho por si só não inicia GPS."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseContextScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt"
+    ],
+    "key": "app-iniciar-um-trabalho-pelo-veiculo"
+  },
+  {
+    "title": "Abrir o checklist correto",
+    "group": "App Android · Inspeção",
+    "steps": [
+      "Com a empresa selecionada, toque em Abrir checklists e escolha o ativo. Confira o veículo em Qual checklist? e selecione Saída, Retorno ou Inspeção avulsa.",
+      "Com internet, toque em Atualizar checklist e confira a data de confirmação. Se não houver um modelo aplicável, confirme a configuração com a empresa.",
+      "Toque em Iniciar checklist. Para um modelo vencido, use Iniciar de novo quando disponível."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/checklist/ChecklistRunScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-abrir-o-checklist-correto"
+  },
+  {
+    "title": "Registrar a inspeção de cada item",
+    "group": "App Android · Inspeção",
+    "steps": [
+      "No checklist em andamento, confira a descrição e a indicação de Item crítico.",
+      "Marque OK ou Não OK de acordo com a inspeção. Use Não se aplica apenas em itens opcionais.",
+      "Para acrescentar detalhes, preencha Observação (opcional) e toque em Salvar observação. Verifique se a resposta foi salva no aparelho."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/checklist/ChecklistRunScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-registrar-a-inspecao-de-cada-item"
+  },
+  {
+    "title": "Revisar itens faltantes e problemas",
+    "group": "App Android · Inspeção",
+    "steps": [
+      "No checklist em andamento, veja os totais de Sem resposta, Não OK e Com pedido de foto.",
+      "Toque em Ir ao item seguido do número sem resposta para ir direto à primeira pendência. Depois de responder, volte ao topo para conferir a contagem.",
+      "Toque em Revisar problemas e escolha um item pelo número e pela descrição. Os críticos aparecem primeiro.",
+      "Se houver Foto solicitada, avise a empresa. O app ainda não recebe fotos de checklist e bloqueia a conclusão com essa pendência. Preserve o resultado da inspeção."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/checklist/ChecklistRunScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-revisar-itens-faltantes-e-problemas"
+  },
+  {
+    "title": "Concluir a inspeção e consultar a decisão",
+    "group": "App Android · Inspeção",
+    "steps": [
+      "Com todas as respostas salvas, leia os avisos. Marque Estou ciente das pendências apenas quando a opção for apresentada e você tiver conferido os problemas.",
+      "Toque em Concluir checklist e veja Resultado no aparelho. Se aparecer Bloqueando o uso, consulte a empresa antes de prosseguir.",
+      "Com internet, toque em Enviar agora. Confira Resultado da empresa, inclusive eventuais diferenças entre a avaliação local e a decisão recebida."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/checklist/ChecklistRunScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-concluir-a-inspecao-e-consultar-a-decisao"
+  },
+  {
+    "title": "Planejar a jornada pelas missões",
+    "group": "App Android · Missões",
+    "steps": [
+      "Na empresa, toque em Abrir viagens e depois em Minha jornada. Com missões habilitadas, selecione Agenda de missões.",
+      "Use Atualizar missões com internet. Confira o horário da consulta e a quantidade de missões que aguardam resposta. Os horários seguem o fuso do celular.",
+      "Veja primeiro as missões dentro do horário previsto, depois A seguir e as que passaram do horário. Toque em Abrir missão para conferir o plano.",
+      "Se houver aviso de lista antiga ou de limite de 100 missões, confirme as demais com o gestor."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-planejar-a-jornada-pelas-missoes"
+  },
+  {
+    "title": "Comparar missões no mesmo horário",
+    "group": "App Android · Missões",
+    "steps": [
+      "Em Abrir viagens, entre em Minha jornada e selecione Agenda de missões. Atualize a lista.",
+      "Em uma missão com conflito, toque em Missões no mesmo horário. Compare os intervalos exibidos e toque em Abrir seguido do título da outra missão.",
+      "Confira a atribuição e combine o ajuste com o gestor antes de responder. O alerta considera só as suas missões nessa cópia e não remarca horários."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-comparar-missoes-no-mesmo-horario"
+  },
+  {
+    "title": "Aceitar ou recusar uma missão",
+    "group": "App Android · Missões",
+    "steps": [
+      "Em Abrir viagens, localize Missões atribuídas. Toque em Atualizar missões com internet e depois em Abrir missão.",
+      "Confira a janela, o veículo, o destino, o motivo e a carga ou os passageiros quando informados.",
+      "Toque em Aceitar ou selecione Recusar, preencha Motivo da recusa e toque em Salvar recusa.",
+      "Confira se a resposta ainda está no aparelho ou se já foi registrada pela empresa. Se o plano tiver mudado, atualize as missões antes de prosseguir."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/MissionInbox.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-aceitar-ou-recusar-uma-missao"
+  },
+  {
+    "title": "Sair em viagem de uma missão aceita",
+    "group": "App Android · Missões",
+    "steps": [
+      "Em Abrir viagens, abra a missão. Aguarde a empresa confirmar seu aceite e toque em Iniciar viagem da missão.",
+      "Confirme o veículo definido no plano ou, se a escolha estiver livre, selecione um dos seus ativos. Confira o checklist de saída.",
+      "Informe a leitura de saída ou justifique a ausência. Toque em Salvar início e confira o vínculo com a missão. Se a viagem já existir, toque em Abrir viagem da missão."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/MissionInbox.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-sair-em-viagem-de-uma-missao-aceita"
+  },
+  {
+    "title": "Iniciar uma viagem avulsa",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Em Abrir viagens, toque em Iniciar viagem. Escolha o ativo, confira placa e frota e observe os avisos de revisão e de checklist.",
+      "Em Leitura de saída, confira se o medidor usa quilômetros ou horas. Se a leitura não estiver disponível, escolha Sem leitura e informe o motivo.",
+      "Toque em Salvar início. Verifique a situação e o horário na Linha do tempo. Se o início for recusado, confira o motivo antes de prosseguir."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-iniciar-uma-viagem-avulsa"
+  },
+  {
+    "title": "Localizar uma viagem por placa, frota ou data",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Em Abrir viagens, toque em Minha jornada e selecione Buscar viagem.",
+      "Em Veículo, frota, placa ou data, digite o nome, o identificador ou a data local de início em DD/MM/AAAA.",
+      "Combine com Todas as viagens, Em andamento ou em pausa ou Encerradas. Confira a quantidade exibida e toque em Abrir viagem.",
+      "Use Limpar filtros para voltar a ver todos os registros locais da empresa."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-localizar-uma-viagem-por-placa-frota-ou-data"
+  },
+  {
+    "title": "Priorizar viagens que exigem atenção",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Em Abrir viagens, entre em Minha jornada e selecione Viagens para conferir.",
+      "Veja a primeira providência de cada viagem. A lista prioriza recusas, registros em revisão, fechamento por conferir e envios sem confirmação.",
+      "Toque em Abrir viagem e confira toda a Linha do tempo. Se necessário, consulte também a situação local de sincronização. Uma fila vazia não confirma aprovação pela empresa."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-priorizar-viagens-que-exigem-atencao"
+  },
+  {
+    "title": "Abrir o destino e as paradas no mapa",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Com o veículo parado, em Abrir viagens, abra a viagem vinculada à missão. Atualize as missões se o destino ainda não estiver disponível.",
+      "Use Navegar quando houver destino compatível. Em Rota da viagem, com o plano carregado, toque no nome da parada que tem coordenadas.",
+      "Confira o trajeto no mapa. Para uma unidade da empresa sem coordenadas, use a busca do mapa e confirme o local. A navegação não envia sua posição. Ao chegar, registre o evento no diário."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripNavigationAction.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripFieldCards.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripRouteCard.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-abrir-o-destino-e-as-paradas-no-mapa"
+  },
+  {
+    "title": "Consultar alertas e autorizações em campo",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Com conexão, abra a viagem da empresa. Se houver dados disponíveis, procure Gestão em campo.",
+      "Confira pendências de regularidade, manutenção e abastecimentos internos, conforme os avisos exibidos. Combine as providências com o gestor.",
+      "Em Autorizações de abastecimento, confira os limites e a validade antes de usar a autorização. Se estiver expirada ou bloqueada, contate a empresa."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripFieldCards.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripFieldManagementCard.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/StationAgreementCard.kt"
+    ],
+    "key": "app-consultar-alertas-e-autorizacoes-em-campo"
+  },
+  {
+    "title": "Registrar paradas, chegadas, saídas e notas",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Em Abrir viagens, abra a viagem em andamento ou pausada. Toque em Adicionar evento.",
+      "Selecione Parada, Chegada, Saída ou Nota. Para uma nota, preencha Texto da nota. Nos demais eventos, inclua uma descrição se necessário.",
+      "Toque em Salvar evento. Confira o horário e o envio na Linha do tempo. Registre a saída correspondente quando deixar o local."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-registrar-paradas-chegadas-saidas-e-notas"
+  },
+  {
+    "title": "Pausar, retomar ou cancelar uma viagem",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Com os controles disponíveis, abra a viagem em andamento. Toque em Pausar viagem, informe um motivo se desejar e toque em Salvar pausa.",
+      "Para continuar, abra a viagem pausada, toque em Retomar viagem e em Salvar retomada. Confira o novo estado na Linha do tempo.",
+      "Se precisar cancelar uma viagem aberta, toque em Cancelar viagem, preencha Motivo do cancelamento e toque em Salvar cancelamento. Confira se a empresa recebeu o registro."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/MissionInbox.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-pausar-retomar-ou-cancelar-uma-viagem"
+  },
+  {
+    "title": "Relatar um problema durante a viagem",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Abra a viagem em andamento ou pausada e toque em Relatar problema quando disponível. Escolha o tipo de ocorrência.",
+      "Preencha O que aconteceu? e, se aplicável, Parte do veículo. Use referências internas, sem dados pessoais.",
+      "Responda se o veículo pode continuar em uso e toque em Salvar ocorrência. Confira o envio.",
+      "Somente na demonstração interna com captura habilitada, use Adicionar foto do problema com uma imagem sintética."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripIncident.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseFieldControls.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-relatar-um-problema-durante-a-viagem"
+  },
+  {
+    "title": "Encerrar a viagem e registrar a leitura final",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Abra a viagem e toque em Encerrar viagem. Confirme o medidor e informe a Leitura final.",
+      "Confira alertas de valor abaixo da partida ou de variação inesperada. Para leitura indisponível, use Sem leitura e justifique.",
+      "Toque em Salvar encerramento. Confira o horário e a situação Encerrada no aparelho antes de revisar os vínculos e enviar."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-encerrar-a-viagem-e-registrar-a-leitura-final"
+  },
+  {
+    "title": "Medir o uso do veículo durante a viagem",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Em Abrir viagens, localize uma viagem encerrada e toque em Abrir viagem e Resumo da viagem.",
+      "Confira Variação da saída ao encerramento. O resultado usa quilômetros para o hodômetro ou a duração para o horímetro.",
+      "Se faltar uma leitura, o valor diminuir ou houver troca de segmento ou medidor, confira a Linha do tempo com o gestor. O app evita estimar o uso nesses casos."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-medir-o-uso-do-veiculo-durante-a-viagem"
+  },
+  {
+    "title": "Conferir a transição entre duas viagens",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Em Abrir viagens, abra a viagem e toque em Resumo da viagem. Procure a variação desde o encerramento anterior.",
+      "Confira o horário e o valor. Toque em Abrir viagem anterior para conferir a leitura final do mesmo ativo.",
+      "Se não existir um encerramento anterior único neste aparelho ou as leituras forem incompatíveis, confira os registros com o gestor. A diferença não identifica quem usou o veículo."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-conferir-a-transicao-entre-duas-viagens"
+  },
+  {
+    "title": "Revisar a duração e as pausas declaradas",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Em Abrir viagens, abra uma viagem encerrada e toque em Resumo da viagem.",
+      "Em Tempo declarado, confira Total, Pausas e Sem pausas. Compare com a Linha do tempo.",
+      "Se a sequência de horários não puder ser confirmada, confira os registros com o gestor. Os valores não medem tempo ao volante nem jornada de trabalho."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-revisar-a-duracao-e-as-pausas-declaradas"
+  },
+  {
+    "title": "Consultar a permanência nas paradas",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Em Abrir viagens, abra a viagem e toque em Resumo da viagem. Localize Paradas do diário.",
+      "Veja cada parada na sequência. Compare a chegada ou parada com a saída e confira a permanência quando calculada.",
+      "Observe chegadas ou saídas ausentes, horários inconsistentes e eventos após o encerramento. A análise usa o diário, sem deduzir horários pelo GPS."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-consultar-a-permanencia-nas-paradas"
+  },
+  {
+    "title": "Encontrar leituras e comprovantes pendentes",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Em Abrir viagens, abra uma viagem encerrada e toque em Resumo da viagem. Procure Conferir leituras e comprovantes.",
+      "Veja as leituras declaradas ausentes e separe os registros sem foto dos que têm foto pendente. Se a lista for parcial, confira também os registros de origem.",
+      "Na demonstração interna com captura habilitada, toque em Adicionar foto da leitura quando disponível e use apenas imagem sintética. Para os demais itens, consulte a despesa ou o abastecimento correspondente.",
+      "Confirme o envio antes de repetir uma foto. A contagem não determina aprovação ou obrigatoriedade."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/JourneyPanel.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseFieldControls.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-encontrar-leituras-e-comprovantes-pendentes"
+  },
+  {
+    "title": "Marcar o fechamento e enviar para análise",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Em Abrir viagens, abra a viagem encerrada e confira a seção Conferência de fechamento. Veja os registros de saída, chegada, despesas, abastecimentos e fotos vinculados.",
+      "Se os dados estiverem corretos, toque em Marcar pronta para enviar. Com internet, toque em Enviar agora quando disponível.",
+      "Confira o estado do envio e consulte a decisão da empresa separadamente. Um recibo de envio não equivale à aprovação do fechamento."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-marcar-o-fechamento-e-enviar-para-analise"
+  },
+  {
+    "title": "Corrigir uma viagem devolvida",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Abra a viagem enviada e, com internet, toque em Consultar decisão da empresa. Confira a revisão, a data e o motivo.",
+      "Se aparecer Devolvida para correção e a opção estiver disponível, toque em Adicionar nota. Escreva a Nota para a empresa e toque em Salvar nota.",
+      "Quando os registros chegarem à empresa e a ação estiver disponível, toque em Reenviar para revisão. Consulte novamente a decisão. Só a empresa corrige veículo, horário ou leitura."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/ReviewNextStep.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-corrigir-uma-viagem-devolvida"
+  },
+  {
+    "title": "Escolher se quer rastrear a viagem",
+    "group": "App Android · Rastreamento",
+    "steps": [
+      "Recurso de demonstração interna com dados sintéticos, fora da versão da loja. Use somente em ambiente de teste autorizado. No piloto, não colete localização de funcionários.",
+      "Em Abrir viagens, abra uma viagem em andamento. Em Rastreamento da viagem, toque em Atualizar política de rastreamento com internet.",
+      "Leia o aviso e a política. Se decidir participar, toque em Iniciar rastreamento e responda às permissões de localização e notificação do Android. Para seguir sem coleta, toque em Continuar sem rastrear.",
+      "Confira se aparece Rastreamento ativo. O app registra a posição deste celular durante a viagem."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseFieldControls.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/tracking/TrackingCard.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-escolher-se-quer-rastrear-a-viagem"
+  },
+  {
+    "title": "Verificar sinal e entrega do GPS",
+    "group": "App Android · Rastreamento",
+    "steps": [
+      "Na demonstração interna com rastreamento habilitado, abra a viagem e veja Sinal de GPS. Confira o horário e a precisão do último registro.",
+      "Em movimento e com localização precisa, o app tenta enviar a cada três segundos. Observe avisos de economia de bateria, falta de sinal e Capacidade offline.",
+      "Em Recibos de envio, confira aceitos, pendentes e recusados. Com conexão, use Enviar pendências liberadas da empresa quando disponível. A frequência de envio não garante chegada imediata."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseFieldControls.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/tracking/TrackingCard.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/tracking/OrganizationTrackingService.kt"
+    ],
+    "key": "app-verificar-sinal-e-entrega-do-gps"
+  },
+  {
+    "title": "Interromper, retomar e consultar suas sessões",
+    "group": "App Android · Rastreamento",
+    "steps": [
+      "Na demonstração interna, abra a viagem e toque em Parar rastreamento. Confira o estado. A viagem pode continuar sem registrar novas posições.",
+      "Em caso de interrupção, leia o motivo e resolva a pendência indicada. Com a viagem em andamento, use Retomar rastreamento se a opção for oferecida e você quiser retomar.",
+      "No início da empresa, toque em Ver meu rastreamento. Confira O que é coletado, Quem vê, Por quanto tempo e Suas sessões neste celular, inclusive intervalos sem sinal."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseFieldControls.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/tracking/TrackingCard.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/tracking/TrackingTransparency.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt"
+    ],
+    "key": "app-interromper-retomar-e-consultar-suas-sessoes"
+  },
+  {
+    "title": "Registrar um abastecimento",
+    "group": "App Android · Despesas e abastecimentos",
+    "steps": [
+      "Na empresa, toque em Abrir abastecimentos e em Registrar abastecimento. Escolha o ativo e confirme o produto e a unidade de medida.",
+      "Informe Quantidade e Total pago (R$). Confira o preço unitário e o desconto se forem informados. Selecione Tanque cheio, Parcial ou Não sei.",
+      "Escolha Quem pagou e Forma de pagamento. Registre a leitura do medidor ou explique a ausência em Sem leitura. Se desejar, informe o local e vincule a viagem correspondente.",
+      "Toque em Salvar abastecimento. Confira a confirmação local, abra o registro e, com conexão, use Enviar agora quando disponível."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fueling/FuelingScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-registrar-um-abastecimento"
+  },
+  {
+    "title": "Lançar um gasto do veículo",
+    "group": "App Android · Despesas e abastecimentos",
+    "steps": [
+      "No início da empresa, toque em Abrir despesas e em Registrar despesa. Confirme o ativo e escolha Tipo de despesa.",
+      "Preencha Valor pago (R$) e Valor para a empresa (R$). A parcela da empresa não pode superar o total pago.",
+      "Em Quem pagou, escolha A empresa ou Eu paguei. Confira o vínculo com a viagem, se houver, e toque em Salvar despesa.",
+      "Abra o registro salvo e use Enviar agora com conexão quando disponível. Consulte a decisão antes de contar com o reembolso."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/expense/ExpenseScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-lancar-um-gasto-do-veiculo"
+  },
+  {
+    "title": "Vincular um gasto a uma viagem",
+    "group": "App Android · Despesas e abastecimentos",
+    "steps": [
+      "Ao registrar a despesa ou o abastecimento, confira o veículo selecionado.",
+      "Para uma viagem em aberto, marque Vincular à viagem iniciada em e confira a hora. Para uma anterior do mesmo veículo, toque em Escolher uma viagem encerrada e confira o intervalo.",
+      "Se a opção ficar indisponível, confira o ativo e desmarque o vínculo antes de salvar sem ele. No detalhe salvo, confira se aparece Vínculo com a viagem solicitado."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/CostTripPicker.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/expense/ExpenseScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fueling/FuelingScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-vincular-um-gasto-a-uma-viagem"
+  },
+  {
+    "title": "Juntar ou refazer um comprovante",
+    "group": "App Android · Despesas e abastecimentos",
+    "steps": [
+      "A captura exige uma demonstração interna com dados sintéticos e a função habilitada. Nunca use comprovante real.",
+      "No novo lançamento, localize Comprovante (opcional). Para um registro existente, abra-o e toque em Adicionar comprovante se a ação estiver disponível.",
+      "Toque em Fotografar ou Importar foto. Confira a nitidez e os avisos. Para uma foto inválida, use Fotografar de novo quando disponível.",
+      "Salve o lançamento ou toque em Salvar no aparelho ao adicionar a foto separadamente. Confira o estado da foto até Arquivo guardado pela empresa."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseFieldControls.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/attachment/ReceiptCapture.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/expense/ExpenseScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fueling/FuelingScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-juntar-ou-refazer-um-comprovante"
+  },
+  {
+    "title": "Ler valores de uma foto no celular",
+    "group": "App Android · Despesas e abastecimentos",
+    "steps": [
+      "Na demonstração interna com captura habilitada, escolha uma imagem sintética em Comprovante (opcional) de uma nova despesa ou abastecimento.",
+      "Toque em Ler valores neste aparelho. Confira a confiança e compare cada sugestão com a imagem.",
+      "Toque no valor correto para usá-lo como valor pago ou, em abastecimentos, como desconto. Se faltar um valor ou houver divergência, preencha manualmente. Revise antes de salvar."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseFieldControls.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/attachment/ReceiptCapture.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/expense/ExpenseScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fueling/FuelingScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-ler-valores-de-uma-foto-no-celular"
+  },
+  {
+    "title": "Corrigir ou cancelar um abastecimento",
+    "group": "App Android · Despesas e abastecimentos",
+    "steps": [
+      "Em Abrir abastecimentos, localize o registro, toque em Abrir abastecimento e consulte a decisão da empresa com conexão. Confira o motivo e a versão atual.",
+      "Quando autorizado, toque em Corrigir abastecimento. Revise quantidade, total pago e tanque e toque em Assinar correção.",
+      "Para cancelar, se permitido, escolha Cancelar abastecimento. Confira os efeitos, informe o motivo se desejar e use Assinar cancelamento somente se tiver certeza. A operação não pode ser desfeita.",
+      "Confira a situação do envio e a nova versão na empresa. O histórico da versão anterior é preservado."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fueling/FuelingScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/ReviewNextStep.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-corrigir-ou-cancelar-um-abastecimento"
+  },
+  {
+    "title": "Reenviar uma despesa devolvida",
+    "group": "App Android · Despesas e abastecimentos",
+    "steps": [
+      "Em Abrir despesas, toque em Abrir despesa e em Consultar decisão da empresa. Confira o motivo da devolução e a revisão mais recente.",
+      "Em Corrigir a despesa, faça os ajustes pedidos nos campos disponíveis. Confira a parcela da empresa e quem pagou.",
+      "Com conexão, toque em Reenviar para revisão. Se a decisão mudar, consulte a versão atual antes de tentar novamente."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/expense/ExpenseScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/ReviewNextStep.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-reenviar-uma-despesa-devolvida"
+  },
+  {
+    "title": "Conferir saldo e pagamentos de reembolso",
+    "group": "App Android · Despesas e abastecimentos",
+    "steps": [
+      "Em Modo empresa, toque em Abrir reembolsos. Com internet, use Consultar agora e confira a data da consulta.",
+      "Veja A empresa ainda deve a você e confira cada lançamento aprovado pago por você. Compare Valor, Pago pela empresa e Falta receber.",
+      "Ative Mostrar também as já pagas para verificar quitações. Use Mostrar mais para conferir outras páginas. Sem conexão, observe a data da última consulta."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/expense/OwnReimbursementScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt"
+    ],
+    "key": "app-conferir-saldo-e-pagamentos-de-reembolso"
+  },
+  {
+    "title": "Ler avisos da empresa",
+    "group": "App Android · Avisos e sincronização",
+    "steps": [
+      "No início da empresa, toque em Abrir avisos e em Consultar agora com internet. Verifique o horário da consulta.",
+      "Use Mostrar só os avisos novos para localizar novidades e Mostrar mais para abrir outras páginas. Confira avisos de acesso, função temporária, revisão, adiantamento ou reembolso.",
+      "Toque em Marcar como lido. Se a confirmação falhar, restabeleça a conexão e use Confirmar como lido de novo."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/notice/CompanyNoticeScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt"
+    ],
+    "key": "app-ler-avisos-da-empresa"
+  },
+  {
+    "title": "Encontrar todos os registros devolvidos",
+    "group": "App Android · Avisos e sincronização",
+    "steps": [
+      "Em Abrir avisos, toque em Consultar agora. Procure Devolvidos para mim.",
+      "Confira o tipo de registro, a revisão e a data. Use Ver mais registros devolvidos se necessário.",
+      "Toque em Abrir registro devolvido. Leia o motivo no detalhe, corrija e reenvie quando permitido. Marcar o aviso como lido não corrige o registro."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/notice/CompanyNoticeScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseContextScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt"
+    ],
+    "key": "app-encontrar-todos-os-registros-devolvidos"
+  },
+  {
+    "title": "Acompanhar pendências e recibos",
+    "group": "App Android · Avisos e sincronização",
+    "steps": [
+      "Na empresa correta, procure Sincronização e toque em Ver situação local. Essa fila pertence à empresa e ao aparelho atuais.",
+      "Em Pendências locais, confira os estados e toque em um registro para ver horários, anexos e eventuais motivos de recusa. Use Mostrar mais registros se necessário.",
+      "Com internet, toque em Verificar sincronização. Para atualizar apenas o que está no celular, use Reler situação local.",
+      "Em Histórico preservado, compare os recibos e as decisões de revisão. Aguarde o prazo indicado quando o app limitar uma nova tentativa."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseSyncScreen.kt"
+    ],
+    "key": "app-acompanhar-pendencias-e-recibos"
+  },
+  {
+    "title": "Arquivar uma pendência recusada",
+    "group": "App Android · Avisos e sincronização",
+    "steps": [
+      "Em Ver situação local, abra um registro Não aceito de Pendências locais. Confira o motivo e as orientações antes de ocultar.",
+      "Se a opção estiver disponível, toque em Ocultar das pendências. Leia o aviso e confirme somente se o registro já foi conferido.",
+      "Consulte Histórico preservado para localizar o registro posteriormente. Ocultar mantém a recusa e o histórico."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseSyncScreen.kt"
+    ],
+    "key": "app-arquivar-uma-pendencia-recusada"
+  },
+  {
+    "title": "Sair da conta sem esquecer envios",
+    "group": "App Android · Avisos e sincronização",
+    "steps": [
+      "Antes de sair da conta, pause ou encerre a viagem aberta. Se escolher Sair mesmo assim, a viagem fica aberta e a gravação do trajeto para.",
+      "Se aparecer Registros da empresa não enviados, confira a quantidade e toque em Enviar agora com internet. Se o app não conseguir conferir tudo, volte e abra cada empresa com conexão.",
+      "Se precisar usar Manter no aparelho e sair, entre novamente na mesma conta e abra a empresa com internet para enviar.",
+      "Não apague o app ou o aparelho. O aviso informa que dados locais podem se perder após 30 dias sem abrir a empresa com internet."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/auth/SignOutQuestion.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseSyncScreen.kt"
+    ],
+    "key": "app-sair-da-conta-sem-esquecer-envios"
+  }
+]

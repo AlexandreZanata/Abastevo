@@ -174,7 +174,7 @@ class TrackerFleet(Cards):
         return super().answer(path, body, csrf)
 
 
-def tracker_checks(browser, origin, screenshots):
+def tracker_checks(browser, origin, screenshots, capture=None):
     api, errors = TrackerFleet(), []
     context, page = session(browser, origin, api, errors, now=AT, section="connections")
     assert not any("integrations/trackers" in p for p in api.calls)
@@ -185,23 +185,33 @@ def tracker_checks(browser, origin, screenshots):
     page.keyboard.press("Enter")
     roster = page.locator("#trackers-list")
     expect(roster).to_contain_text("Acima do intervalo")
+    if capture:
+        capture(page, "signal", roster.get_by_role("button", name="Conferir sinal de Expresso"))
     roster.get_by_role("button", name="Conferir sinal de Expresso").click()
     expect(roster).to_contain_text("No intervalo")
     page.locator("#trackers-coverage").click()
     page.locator("#trackers-filter").select_option("missing")
     expect(roster).to_contain_text("Baú Centro")
     expect(roster).not_to_contain_text("Caminhão Sul")
+    if capture:
+        capture(page, "coverage", "#trackers-filter")
     roster.get_by_role("button", name="Cadastrar para Baú Centro").click()
     expect(page.locator("#trackers-asset")).to_have_value(uid(921))
     page.locator("#trackers-label").fill("Central 02")
     page.locator("#trackers-device").fill("EZ-02")
     page.locator("#trackers-provider").fill("frota-sul")
     page.locator("#trackers-seconds").fill("3")
+    if capture:
+        capture(page, "tracker", "#trackers-seconds")
     viewport_checks(page, "connections", screenshots and screenshots / "cadastro")
     page.locator("#trackers-save").click()
     expect(roster).to_contain_text("Aguardando aprovação")
+    if capture:
+        capture(page, "tracker-approve", roster.get_by_role("button", name="Editar Central 02"))
     roster.get_by_role("button", name="Editar Central 02").click()
     page.locator("#trackers-save").click()
+    if capture:
+        capture(page, "activate", roster.get_by_role("button", name="Ativar Central 02", exact=True))
     roster.get_by_role("button", name="Ativar Central 02", exact=True).click()
     expect(roster).to_contain_text("Sem recepção")
     roster.get_by_role("button", name="Editar Central 02").click()
@@ -224,6 +234,8 @@ def tracker_checks(browser, origin, screenshots):
     replace = roster.get_by_role("button", name="Substituir aparelho de Central 02")
     expect(replace).to_have_count(0)
     roster.get_by_role("button", name="Desativar Central 02").click()
+    if capture:
+        capture(page, "replace", replace)
     replace.click()
     expect(page.locator("#trackers-asset")).to_be_disabled()
     assert page.locator("#trackers-provider").evaluate("e=>e.readOnly")

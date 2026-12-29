@@ -1,4 +1,4 @@
-import { isDataMode, type Authority, isUuid, record, may, validOrganization } from './model.js';
+import { isDataMode, type Authority, type RoleGuide, isUuid, record, may, validOrganization } from './model.js';
 import { ApiError, type CompanyTransport } from './api.js';
 import { ROLES } from './company.js';
 import { EmployeeAccessApi, parseEmployee } from './employees.js';
@@ -14,6 +14,28 @@ export interface Assignment {
   id: string; memberId: string; role: string; scope: Scope; target: string;
   from: string; until: string; ended: string; revision: number; reason: string;
 }
+function inForce(item: Assignment, now: number) {
+  return !item.ended && Date.parse(item.from) <= now && (!item.until || Date.parse(item.until) > now);
+}
+
+export function endingRoles(items: Assignment[], days: number, now = Date.now()) {
+  return items.filter(a => inForce(a, now) && a.until && Date.parse(a.until) <= now + days * 86_400_000)
+    .sort((a, b) => Date.parse(a.until) - Date.parse(b.until));
+}
+
+// This compares direct grants only. Neither a broader scope nor an
+// own-record grant can stand in for an exact assigned-scope grant.
+export function roleImpact(item: Assignment, items: Assignment[], guide: RoleGuide | undefined, now = Date.now()) {
+  const granted = guide?.[item.role];
+  if (!guide || !granted || !inForce(item, now)) return null;
+  const others = items.filter(a => a.id !== item.id && a.memberId === item.memberId && a.scope === item.scope &&
+    a.target === item.target && inForce(a, now));
+  if (others.some(a => !guide[a.role])) return null;
+  const unique = (mode: 'assigned' | 'own') => granted[mode].filter(k => !others.some(a => guide[a.role][mode].includes(k)));
+  const assigned = unique('assigned'), own = unique('own');
+  return { assigned, own, overlap: granted.own.length + granted.assigned.length - assigned.length - own.length };
+}
+
 interface Member { employee: string; state: keyof typeof STATES; managed: boolean; revision: number; origin: string }
 export const DEVICE_STATES = { ENROLLED: 'Em uso nesta empresa', REVOKED: 'Desligado desta empresa' };
 export const REVOCATIONS = { LOST_OR_COMPROMISED: 'Perdido, roubado ou comprometido', ACCESS_ENDED: 'Deixou de ser usado no trabalho' };

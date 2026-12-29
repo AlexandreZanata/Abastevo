@@ -1,7 +1,8 @@
 import { type Authority, may, partial } from './model.js';
+import { reviewBox, intervalLabel } from './dispatchreview.js';
 import { missionChip } from './overview.js';
 import { AVAILABILITY, dateTime } from './format.js';
-import { type BoardState, type Mission, type MissionSource, type MissionState, type LoadKind, MissionBoardController, MAX_COMPARED, visibleMissions, bookedWindow, missionStateLabel } from './missions.js';
+import { type BoardState, type Mission, type MissionSource, type MissionState, type LoadKind, MissionBoardController, MAX_COMPARED, missionCollisions, sharedDepartures, repeatDraft, visibleMissions, bookedWindow, missionStateLabel } from './missions.js';
 
 // EMP-TRIP-022 DOM for the mission board (SCR-TRIP-03) and the vehicle agenda
 // list view (SCR-FLEET-06, EDR-306). Every label is fixed pt-BR copy over the
@@ -49,6 +50,80 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
     ACCEPTED: 'Aceita', DECLINED: 'Recusada', IN_PROGRESS: 'Em andamento', COMPLETED: 'Concluída', CANCELLED: 'Cancelada',
   })) situation.append(option(value, label));
   const list = el('mission-list'), count = el('mission-count');
+  const collisions = reviewBox(filters, 'mission-collisions', 'Conferir conflitos de escala',
+    'Compara os horários das missões abertas nas páginas consultadas, antes dos filtros abaixo. Mostra um exemplo por saída e recurso. Não confirma reservas.');
+  const resource = collisions.select('resource', 'Conflito de', { '': 'Pessoa ou veículo', person: 'Pessoa designada', asset: 'Veículo' });
+  const departures = reviewBox(filters, 'mission-departures', 'Combinar saídas para o mesmo destino',
+    'Compare saídas futuras das páginas consultadas com a mesma unidade, destino informado e tipo de carga. Confirme o endereço, as vagas e a rota antes de decidir.');
+  const margin = departures.select('minutes', 'Diferença máxima entre partidas', { 15: '15 minutos', 30: '30 minutos', 60: '1 hora', 120: '2 horas' });
+  const inspect = (id: string) => { focused = ''; void controller.select(id); };
+  function showDispatch() {
+    const state = controller.state, enabled = !!state.authority && !!state.listedAt && state.missions.length > 0;
+    const more = state.cursor ? ' Há mais missões disponíveis.' : '';
+    if (collisions.show(enabled) && collisions.box.open) {
+      const conflicts = missionCollisions(state.missions).filter(item => !resource.value || resource.value === item.reason);
+      collisions.status.textContent = conflicts.length + ' conflitos de horário nas páginas consultadas.' + more;
+      for (const {first, second, reason, duration} of conflicts) {
+        const title = reason === 'person' ? 'Mesma pessoa' : assetLabel(second.assetId);
+        const row = collisions.row(title + ' · ' + intervalLabel(duration) + ' em comum',
+          first.title + ' e ' + second.title + ' · Sobreposição a partir de ' + when(second.startsAt));
+        for (const item of [first,second]) collisions.action(row, 'Revisar ' + item.title, () => inspect(item.id),
+          when(item.startsAt) + ' · ' + assetLabel(item.assetId));
+      }
+    }
+    if (departures.show(enabled) && departures.box.open) {
+      const groups = sharedDepartures(state.missions, Number(margin.value));
+      departures.status.textContent = groups.length + ' grupos para conferir.' + more;
+      for (const {items, passengers} of groups) {
+        const plan = items[0].plan!;
+        const load = passengers ? passengers + ' passageiros previstos' : plan.load === 'CARGO' ? 'Com carga' : 'Sem carga informada';
+        const row = departures.row(plan.destinationText || 'Mesma unidade de destino', items.length + ' saídas · ' + load);
+        for (const m of items) {
+          departures.child(row, 'p', when(m.startsAt) + ' · ' + assetLabel(m.assetId) +
+            (m.plan?.load === 'PASSENGERS' ? ' · ' + m.plan.passengers + ' passageiros' : ''));
+          departures.action(row, 'Conferir ' + m.title, () => inspect(m.id), when(m.startsAt));
+        }
+      }
+    }
+    for (const panel of [collisions, departures]) panel.box.inert = state.phase === 'loading' || controller.pendingWrite;
+  }
+  resource.onchange = margin.onchange = showDispatch;
+  for (const panel of [collisions, departures]) panel.box.ontoggle = () => { if (panel.box.open) showDispatch(); };
+
+  const copy = reviewBox(el('mission-warning'), 'mission-again', 'Repetir missão em outra data',
+    'Reaproveita título, duração e veículo ativo no formulário de nova missão. Cada missão pede seu próprio planejamento, condutor, aceite e reserva.');
+  const wrap = copy.child(copy.controls, 'div');
+  copy.child(wrap, 'label', 'Nova saída · ' + zone).htmlFor = 'mission-again-start';
+  const departure = copy.child(wrap, 'input');
+  departure.id = 'mission-again-start'; departure.type = 'datetime-local';
+  const localInput = (iso: string) => {
+    const date = new Date(iso);
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+  };
+  const prepare = copy.action(copy.actions, 'Preparar nova missão', () => {
+    const { selected, assets, authority, stale } = controller.state;
+    if (!selected || !assets || stale || controller.pendingWrite || !authority?.permissions?.includes('trip.mission.manage')) return;
+    const draft = repeatDraft(selected, departure.value, assets);
+    if (!draft || Date.parse(draft.startsAt) <= Date.now() || localInput(draft.startsAt) !== departure.value) {
+      copy.status.textContent = 'Escolha um horário futuro válido para a saída.'; departure.focus(); return;
+    }
+    if (['mission-title','mission-start','mission-end'].some(k => input(k).value) || select('mission-vehicle').value) {
+      if (!browser.confirm('Substituir os campos já preenchidos em Nova missão?')) return;
+    }
+    const exact = localInput(draft.endsAt);
+    input('mission-title').value = draft.title;
+    select('mission-vehicle').value = draft.assetId;
+    input('mission-start').value = departure.value;
+    // Do not round sub-minute durations or change the instant on a DST fold.
+    input('mission-end').value = local(exact) === draft.endsAt ? exact : '';
+    input('mission-end').setCustomValidity('');
+    el<HTMLDetailsElement>('mission-create').open = true;
+    el('mission-zone').textContent = 'Confira os dados antes de criar a missão. Horários em ' + zone + '.' +
+      (!input('mission-end').value ? ' Confira e informe o fim. O horário original não cabe no campo de minutos.' : '') +
+      (!draft.assetId ? ' Escolha um veículo ativo.' : '');
+    input('mission-title').focus();
+  });
+  prepare.id = 'mission-again-prepare';
   function displayList(state: BoardState) {
     list.replaceChildren();
     count.textContent = '';
@@ -213,6 +288,10 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
     vehiclesById = new Map(state.assets?.map(a => [a.id, [a.name, a.fleetNumber, a.plate].filter(Boolean).join(' · ')]));
     displayList(state);
     showComparison(state);
+    showDispatch();
+    const repeatable = !!detail && !!state.assets?.length && !state.stale && !controller.pendingWrite &&
+      !!state.authority?.permissions?.includes('trip.mission.manage');
+    if (!copy.show(repeatable) || detail?.id + ':' + detail?.revision !== shown) departure.value = '';
     el('missions-next').hidden = state.cursor === '';
     el('mission-create').hidden = !state.listedAt || state.assets === null || partial(state.authority, 'trip.mission.manage');
     el('mission-zone').textContent = `Informe os horários no fuso deste navegador (${zone}).`;

@@ -1,6 +1,7 @@
 import {ApiError, type CompanyTransport} from './api.js';
 import {EmployeeAccessApi, type Employee, type Page} from './employees.js';
-import {FleetApi, FleetCommands, STATES, KINDS, PERIODS, ROLES, thousandths, nextStep, meterOf,
+import {reviewBox} from './dispatchreview.js';
+import {driverWindow, tankPlan, FleetApi, FleetCommands, STATES, KINDS, PERIODS, ROLES, thousandths, nextStep, meterOf,
   type Asset, type Assignment, type Unit, type Action, type Meter} from './fleet.js';
 import {AVAILABILITY, PRODUCTS, dateTime, instant, product, quantity} from './format.js';
 import {mountHeldReadings} from './heldpanel.js';
@@ -73,7 +74,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     el('field-error').textContent = '';
   }
   function clear() {
-    history.clear(); held.clear();
+    history.clear(); held.clear(); resetProjections();
     scope.abort(); scope = new AbortController(); commands.select('');
     authority = undefined; busy = false; current = editing = undefined; retryRead = undefined;
     assets = []; units = []; people = []; cursor = filter = sought = listed = ''; kind = undefined;
@@ -102,6 +103,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
   async function run(work:(org:string, signal:AbortSignal)=>Promise<void>, isWrite=false) {
     if (!authority || busy || !can('fleet.asset.read') || !isWrite && commands.pending) return;
     const signal = scope.signal;
+    if (isWrite) coverage.clear();
     busy = true; retryRead = undefined; updateControls();
     status(isWrite ? 'Aguardando confirmação do servidor…' : 'Consultando a empresa…');
     try {
@@ -141,6 +143,103 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       if (!signal.aborted) { busy = false; updateControls(); }
     }
   }
+  const capacity = reviewBox(el('list'), 'fleet-volumes', 'Planejar capacidade por combustível',
+    'Tanques cadastrados nos veículos e máquinas ativos das páginas consultadas. Cada tanque flex conta uma vez. A capacidade nominal não informa nível atual nem volume a comprar.');
+  const fuel = capacity.select('fuel', 'Produto compatível', { '': 'Todos os produtos' });
+  const coverage = reviewBox(el('list'), 'fleet-coverage', 'Conferir vínculos de condutores por turno',
+    'Escolha até 10 veículos ou máquinas ativos. A consulta verifica períodos de vínculo e não confirma disponibilidade nem autorização para dirigir.');
+  const length = coverage.select('hours', 'Período a partir de agora', {8:'8 horas',12:'12 horas',24:'24 horas',168:'7 dias'});
+  const choices = node('div','');
+  choices.className = 'capacity-select'; choices.id = 'fleet-coverage-choices';
+  coverage.actions.before(choices);
+  const picked = new Set<string>();
+  let generation = 0;
+  function forgetCoverage() {
+    generation++; coverage.clear();
+    coverage.status.textContent = picked.size + ' de 10 selecionados.' + (cursor ? ' A lista tem mais páginas.' : '');
+  }
+  length.onchange = forgetCoverage;
+  const assetName = (asset: Asset) => [asset.name,asset.fleet_number,asset.plate].filter(Boolean).join(' · ');
+  function amounts(volumes: Map<string,bigint>): string {
+    return Array.from(volumes, ([unit,value]) => quantity(value,unit)).join(' · ');
+  }
+  function drawVolumes() {
+    capacity.clear();
+    if (!capacity.box.open || capacity.box.hidden) return;
+    const plan = tankPlan(assets, fuel.value);
+    capacity.status.textContent = (plan.items.length ? amounts(plan.totals) + ' · ' + plan.items.length + ' cadastros compatíveis.' :
+      'Nenhum tanque compatível nas páginas consultadas.') + (plan.unknown ? ' Sem tanque informado em ' + plan.unknown + ' cadastros.' : '') +
+      (cursor ? ' Há mais páginas.' : '');
+    for (const {asset,volumes} of plan.items) {
+      const row = capacity.row(assetName(asset), amounts(volumes));
+      capacity.action(row,'Ver tanques',() => void open(asset.id),assetName(asset));
+    }
+  }
+  fuel.onchange = capacity.box.ontoggle = drawVolumes;
+  function resetProjections() {
+    generation++;
+    coverage.show(false); capacity.show(false); choices.replaceChildren(); picked.clear();
+    fuel.replaceChildren(option('','Todos os produtos'));
+  }
+  function projections(changed: boolean) {
+    resetProjections();
+    if (changed || !listed || !can('fleet.asset.read')) return;
+    const main = assets.filter(asset => asset.state === 'ACTIVE' && asset.kind !== 'IMPLEMENT');
+    if (!main.length) return;
+    const available = new Set(main.flatMap(a=>a.tanks.flatMap(t=>t.products)));
+    for (const key of Object.keys(PRODUCTS)) if (available.has(key)) fuel.append(option(key,product(key)));
+    capacity.show(true); coverage.show(true);
+    for (const asset of main) {
+      const line = node('label',''), box = node('input','');
+      box.type = 'checkbox'; line.append(box,node('span',assetName(asset))); choices.append(line);
+      box.onchange = () => {
+        if (box.checked && picked.size >= 10) {
+          box.checked = false; coverage.status.textContent = 'Desmarque um veículo antes de escolher outro.'; return;
+        }
+        if (box.checked) picked.add(asset.id); else picked.delete(asset.id);
+        forgetCoverage();
+      };
+    }
+    forgetCoverage();
+  }
+  const inspect = coverage.action(coverage.actions, 'Consultar cobertura', () => {
+    const selected = assets.filter(a=>picked.has(a.id) && a.state === 'ACTIVE' && a.kind !== 'IMPLEMENT');
+    if (!selected.length || selected.length !== picked.size || selected.length > 10) {
+      coverage.status.textContent = 'Escolha ao menos um veículo ou máquina.'; return;
+    }
+    const request = ++generation;
+    void run(async (org,signal) => {
+      if (request !== generation) return;
+      coverage.clear();
+      const start = Date.now(), end = start + Number(length.value)*3_600_000;
+      const results = [];
+      for (const asset of selected) {
+        const entries: Assignment[] = [];
+        let after = '';
+        for (let page=0; page<5; page++) {
+          signal.throwIfAborted();
+          const reply = await source.assignments(org, asset.id, after, signal);
+          signal.throwIfAborted();
+          entries.push(...reply.items); after = reply.nextCursor;
+          if (!after) break;
+        }
+        const partial = !!after || new Set(entries.map(a=>a.assignment_id)).size !== entries.length;
+        results.push({asset, window:driverWindow(entries,start,end,partial)});
+      }
+      if (request !== generation) return;
+      coverage.status.textContent = dateTime(new Date(start).toISOString()) + ' até ' + dateTime(new Date(end).toISOString()) +
+        ' · Com lacunas de vínculo em ' + results.filter(v=>v.window?.gaps.length).length +
+        ' · Sem confirmação em ' + results.filter(v=>!v.window).length;
+      for (const {asset,window} of results) {
+        const row = coverage.row(assetName(asset), !window ? 'Consulta incompleta. Confira o cadastro.' :
+          !window.gaps.length ? 'Todo o período com vínculo · ' + window.coveredBy + ' vínculos' :
+          'Sem vínculo de ' + window.gaps.map(g=>dateTime(g.start)+' até '+dateTime(g.end)).join(' · '));
+        coverage.action(row,'Ver condutores',() => void open(asset.id),assetName(asset));
+      }
+      status('Vínculos consultados.');
+    });
+  });
+  inspect.id = 'fleet-coverage-read';
   function displayList() {
     const list = el('list');
     list.replaceChildren();
@@ -171,6 +270,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     const search = input('search').value.trim(), state = select('state').value, type = select('type-filter').value;
     el('clear').hidden = !(search || state || type || sought || filter || kind);
     const changed = search !== sought || state !== filter || type !== (kind ?? '');
+    projections(changed);
     el('more').hidden = changed || !cursor;
     if (changed && listed) {
       el('count').textContent = 'Filtros alterados. Use “Filtrar frota” para atualizar a lista.';
@@ -187,7 +287,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
         history.clear();
         current = undefined;
         el('detail').hidden = true;
-        assets = []; cursor = listed = '';
+        assets = []; cursor = listed = ''; resetProjections();
         el('list').replaceChildren(); el('count').textContent = '';
         el('more').hidden = true;
       }

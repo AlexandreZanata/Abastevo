@@ -26,7 +26,7 @@ function item(raw: unknown) {
     (v.ended_at === null ? v.ended_by === null : instant(v.ended_at) && known(ENDED, v.ended_by)));
   const ended = known(ENDED, v.ended_by) ? v.ended_by : null;
   check(v.operational_state === 'CANCELLED' ? ended === 'CANCELLATION' : v.operational_state === 'COMPLETED' ? ended === 'FINISH' || ended === 'CLOSURE' : !ended);
-  return { id: v.trip_id, vehicle: v.asset_label, driver: person(v.responsible_name), started: v.started_at, ended: v.ended_at as string | null, by: ended, day: v.reporting_day,
+  return { id: v.trip_id, assetId: v.asset_id, vehicle: v.asset_label, driver: person(v.responsible_name), started: v.started_at, ended: v.ended_at as string | null, by: ended, day: v.reporting_day,
     operation: v.operational_state, review: v.review_state, held: v.held_records };
 }
 function reading(raw: unknown) {
@@ -61,6 +61,49 @@ export function parseTripRecord(raw: unknown, id: string) {
 }
 export type Trip = ReturnType<typeof item>;
 export type TripRecord = ReturnType<typeof parseTripRecord>;
+
+// A stop, note or missing upload is not evidence of a pause. Never infer
+// driving hours from the time outside of explicitly recorded pauses.
+export function pauseTimeline(trip: TripRecord) {
+  if (trip.operation !== 'COMPLETED' || !trip.ended || trip.held || trip.truncated) return null;
+  const start = Date.parse(trip.started), end = Date.parse(trip.ended);
+  const first = trip.timeline[0], last = trip.timeline.at(-1);
+  if (first?.kind !== 'START' || !last || last.kind !== trip.by || Date.parse(first.at) !== start || Date.parse(last.at) !== end || end < start) return null;
+  const segments: { from: string; to: string }[] = [];
+  let from = '', paused = 0, previous = start;
+  for (const f of trip.timeline.slice(1, -1)) {
+    const at = Date.parse(f.at);
+    if (at < previous || at > end || ['START', 'CANCEL', 'CLOSURE', 'FINISH'].includes(f.kind)) return null;
+    previous = at;
+    if (f.kind === 'PAUSE') {
+      if (from) return null;
+      from = f.at;
+    }
+    if (f.kind === 'RESUME') {
+      if (!from) return null;
+      paused += at - Date.parse(from);
+      segments.push({ from, to: f.at }); from = '';
+    }
+  }
+  return from ? null : { elapsed: end - start, paused, segments };
+}
+
+// Compare each next start with the latest recorded end so nested trips
+// cannot mask an overlap. An open trip has no end to compare against.
+export function turnarounds(items: Trip[], minutes: number) {
+  const latest = new Map<string, Trip>(), hits: { previous: Trip; next: Trip; gap: number }[] = [];
+  const sorted = items.filter(t => t.operation !== 'CANCELLED' && (!t.ended || Date.parse(t.ended) >= Date.parse(t.started)))
+    .sort((a, b) => Date.parse(a.started) - Date.parse(b.started));
+  for (const next of sorted) {
+    const previous = latest.get(next.assetId);
+    if (previous?.ended) {
+      const gap = Date.parse(next.started) - Date.parse(previous.ended);
+      if (gap < minutes * 60_000) hits.push({ previous, next, gap });
+    }
+    if (next.ended && (!previous?.ended || Date.parse(next.ended) >= Date.parse(previous.ended))) latest.set(next.assetId, next);
+  }
+  return hits;
+}
 
 type Costs<T> = { state: 'denied' | 'failed' } | { state: 'ready'; items: T[]; more: boolean };
 export interface Filter { operation: string; review: string; from: string; to: string; search: string }
@@ -122,7 +165,7 @@ export class TripList extends CompanyPanel<State> {
       const [fuels, expenses] = await Promise.all([this.#costs('fuel.fueling.review', base + 'fuelings/review/list', fuelRow, id, signal),
         this.#costs('exp.expense.review', base + 'expenses/review/list', expenseRow, id, signal)]);
       // The list repeats what the trip says now.
-      return { trip, fuels, expenses, message: '', items: this.state.items.map(v => v.id === id ? { ...v, operation: trip.operation, review: trip.review, held: trip.held, ended: trip.ended, by: trip.by } : v) };
+      return { trip, fuels, expenses, message: '', items: this.state.items.map(v => v.id === id ? { ...v, assetId: trip.assetId, vehicle: trip.vehicle, started: trip.started, operation: trip.operation, review: trip.review, held: trip.held, ended: trip.ended, by: trip.by } : v) };
     });
   }
 }

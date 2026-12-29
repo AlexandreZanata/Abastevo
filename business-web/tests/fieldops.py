@@ -86,7 +86,7 @@ class Dispatch(Board):
         return super().route(route)
 
 
-def verify(screenshots=None, intercept=None):
+def verify(screenshots=None, intercept=None, capture=None):
     expect.set_options(timeout=18000)
     with sync_playwright() as pw:
         browser=pw.chromium.launch()
@@ -118,6 +118,8 @@ def verify(screenshots=None, intercept=None):
         q("#company-choices button").press("Enter")
         open_section(page,"ops")
         expect(q(".ops-fleet li")).to_have_count(4)
+        if capture:
+            capture(page, "ops", "#ops-analyze")
         q("#ops-analyze").click()
         q("#ops-call").click()
         q("#ops-map-host canvas").click(position={"x":200,"y":210})
@@ -126,21 +128,31 @@ def verify(screenshots=None, intercept=None):
         q("#ops-call-lon").fill("-46.6547")
         expect(q("#ops-desk .ops-matches li")).to_have_count(3)
         expect(q("#ops-desk .ops-matches li").first).to_contain_text("Frota 01 · 0 m")
+        if capture:
+            capture(page, "dispatch", "#ops-call-lat")
         snap("despacho","#ops-desk")
         q("#ops-desk .ops-matches li button").first.click()
         expect(q("#ops-replay-summary")).to_contain_text("5 ponto")
         q("#ops-analysis").select_option("yard")
         expect(q("#ops-desk .ops-result")).to_contain_text("2 dentro · 1 fora · 1 sem confirmação")
+        if capture:
+            capture(page, "yard", "#ops-analysis")
         q("#ops-analysis").select_option("speed")
         q("#ops-speed-reference").fill("80")
         expect(q("#ops-desk .ops-result")).to_contain_text("1 acima")
         expect(q("#ops-desk .ops-matches")).to_contain_text("Frota 02")
         expect(q("#ops-desk .ops-matches")).to_contain_text("108 km/h")
+        if capture:
+            capture(page, "speed", "#ops-speed-reference")
         q("#ops-analysis").select_option("stop")
         q("#ops-minimum").fill("1")
         expect(q("#ops-desk .ops-matches")).to_contain_text("Parada de 2 min")
+        if capture:
+            capture(page, "stops", "#ops-minimum")
         q("#ops-desk .ops-matches button").first.click()
         expect(q("#ops-mode")).to_have_text("Reprodução")
+        if capture:
+            capture(page, "replay", "#ops-latest")
         q("#ops-latest").click()
         q("#ops-geofences details summary").click()
         q("#ops-fence-kind").select_option("POLYGON")
@@ -152,13 +164,24 @@ def verify(screenshots=None, intercept=None):
         for i,(lat,lon) in enumerate([("-23.561","-46.655"),("-23.562","-46.652"),("-23.565","-46.654")]):
             q(f"#ops-vertex-{i+1}-lat").fill(lat)
             q(f"#ops-vertex-{i+1}-lon").fill(lon)
+        if capture:
+            capture(page, "fence", "#ops-vertex-mark")
         expect(q("#ops-geofence-form")).to_contain_text("Contorno válido")
         q("#ops-geofence-form button[type=submit]").click()
         expect(q("#ops-geofence-list")).to_contain_text("Pátio de entregas")
-        page.get_by_role("button",name="Editar cerca",exact=True).last.click()
+        edit = page.get_by_role("button", name="Editar cerca", exact=True).last
+        if capture:
+            capture(page, "fence-edit", edit)
+        edit.click()
         q("#ops-fence-name").fill("Pátio de cargas")
         q("#ops-geofence-form button[type=submit]").click()
         expect(q("#ops-geofence-list")).to_contain_text("Pátio de cargas")
+        if capture:
+            capture(page, "streets", "#ops-zones")
+            q(".ops-layer summary").click()
+            capture(page, "street-package", "#ops-street-file")
+            capture(page, "street-reference", "#ops-reference")
+            q(".ops-layer summary").click()
         snap("patios","#ops-title")
         q("#ops-route-plan summary").click()
         q("#ops-route-selected").click()
@@ -178,10 +201,14 @@ def verify(screenshots=None, intercept=None):
         q("#ops-route-distance").fill("450")
         q("#ops-route-form button[type=submit]").click()
         expect(q("#ops-route-revision")).to_have_value("2")
+        if capture:
+            capture(page, "route", "#ops-stop-add")
         snap("roteiro","#ops-route-plan")
         q("#ops-analysis").select_option("visits")
         q("#ops-visit-read").click()
         expect(q("#ops-desk .ops-result")).to_contain_text("3 de 3 pontos")
+        if capture:
+            capture(page, "visits", "#ops-visit-read")
         snap("passagens","#ops-desk")
         check_layout(page,"#ops-panel")
         page.set_viewport_size({"width":390,"height":850})
