@@ -13,6 +13,33 @@ brands need the word "gasolina". Bare diesel follows the existing S500 review
 convention. A nearby S10 or S500 suffix can qualify a split diesel heading. A
 conflicting price or unsupported specification requires manual choice.
 
+B-BR-PC02-CONTEXT / BUC-PC02-CONTEXT. A price in a report of tax,
+measurement, withdrawn offers or historical quotes is not a current offer.
+When a reading clearly identifies such a document, a second crop without
+its heading must not revive suggestions or manual amounts. Ordinary volume
+lines on a pump receipt only exclude their own amounts. Keep the warning
+for app-only prices and membership conditions, including split captions.
+Seeing a condition alone cannot assign a fuel, a grade or a price.
+
+B-BR-PC02-COLUMNS / BUC-PC02-COLUMNS. A horizontal sign can have a
+single strip of adjacent prices and separate captions in each column.
+Accept this reading only when the strip has consistent spacing, the
+decimals have explicit separators and each price owns one unambiguous,
+geometrically aligned caption. Check both caption directions. A line
+which spans multiple cells must not override its individual word boxes.
+Require an explicit, supported diesel grade in the column interpretation.
+Reject inconsistent grades, duplicate fuels, uncertain amounts and
+partial columns. Do not use color, fuel order or typical prices.
+
+B-BR-PC02-THOUSANDTHS / BUC-PC02-THOUSANDTHS. A small raised
+final digit can disappear from the text returned by the recognizer.
+On a repeated raised-digit layout, normalize the original glyphs in a
+single bounded detail view. Accept a completion only for the same fuel
+and the same explicitly read two-decimal prefix. Discard duplicate
+shortened readings of that pair. Keep competing full amounts, conditions
+and ambiguous products under the existing review rules. The extra view
+counts against the four-view limit.
+
 B-BR-PC02-GRADE / BUC-PC02-GRADE. On closely spaced rows, a separate
 S10 or S500 element already enclosed in its matching diesel caption below
 a gasoline row belongs to that diesel caption. Do not borrow the element
@@ -451,3 +478,63 @@ at least 392 of 400 payment hints, and zero suggestions on negative images.
 separately. These are engine measurements. Verify production model loading,
 camera capture and the confirmation flow on the intended devices before
 relying on the measurements for release.
+
+## Price boards with mixed reading order
+
+The Android adapter keeps the original image and the normal colour and
+grade retries. It can spend one of the four views on a strip of at most
+six small, isolated crops. These crops are transient and stay on device.
+An unavailable optional reading leaves the earlier results intact.
+Cancellation still propagates.
+
+- For a horizontal display, require a consistent price pitch and a separate
+  fuel name per cell. A wrapped grade belongs to the caption in that cell.
+  A partial strip may fill gaps in the row result. Conflicting line and
+  element prices or a competing side label prevent automatic completion.
+- For a repeated raised last digit, align the original ink and require a
+  reread of the separator, prefix and final digit. A fully read third
+  zero remains a vote for the original value. A separated final digit
+  needs the box of the isolated last glyph.
+- For otherwise unreadable dot displays, require a price heading, separate
+  captions, repeated rows and a visible decimal mark. Join nearby lit
+  points, read the normalized digits and check the geometry and number
+  of digits. A volume or tax report must not contribute a price.
+- Earlier prices, unavailable offers, measurement reports and tax notices
+  can invalidate a whole image, including crops that lost the heading.
+  Preserve warnings such as a members-only or app-only offer.
+
+The parser never reads a fixture name, expected value, brand price list
+or station history. A suggested pair still requires user review.
+
+## Evaluating the public synthetic boards
+
+The [rendered corpus](../../scripts/ocr-eval/README.md) and
+[synthetic scenes](../../scripts/ocr-scenes/README.md) are evaluation-only
+fixtures. Freeze the candidate before using `held-out` or `challenge`.
+Measure each separately from the private regression set and from the older
+2,640 Android cases. The three public sets contain 864, 432 and 13 images.
+The integrity check reads all 1,309 files and rejects missing or duplicate
+inputs. It does not run inference.
+
+With Python 3.10+, a disposable Android emulator selected by
+`ANDROID_SERIAL`, and the Latin text model available, run from the root:
+
+```bash
+set -euo pipefail
+python3 -B -m unittest scripts.tests.test_public_ocr_corpus scripts.tests.test_score_ocr
+./gradlew :data:assembleDebugAndroidTest
+adb install -r -t data/build/outputs/apk/androidTest/debug/data-debug-androidTest.apk
+results=$(mktemp -d)
+python3 scripts/ocr-eval/device.py development "$results/development"
+python3 scripts/ocr-eval/device.py held-out "$results/held-out"
+python3 scripts/ocr-eval/device.py challenge "$results/challenge"
+```
+
+The runner transfers only numbered JPEGs, in batches of up to 54, to a
+fresh directory owned by the test package. It checks SHA-256 on the host
+and in the emulator, strips token diagnostics before saving predictions,
+and removes each staged batch. Reports include misses, incorrect pairs,
+non-offers, missing condition warnings, recognition failures and latency.
+A wrong price or product counts as both a miss and a false suggestion.
+A successful process alone does not establish an accuracy target.
+Use the same device and model revision when comparing versions.

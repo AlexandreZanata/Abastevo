@@ -25,7 +25,9 @@ import org.junit.runner.RunWith
 class RealImageOcrDeviceTest {
     @Test fun privateCorpusPixels() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val directory = File(context.filesDir, "ocr-evaluation")
+        val publicRun = InstrumentationRegistry.getArguments().getString("publicOcrRun")
+        require(publicRun == null || publicRun.matches(Regex("boards-[a-f0-9]{24}")))
+        val directory = File(context.filesDir, publicRun ?: "ocr-evaluation")
         val files = directory.listFiles()?.filter { it.extension.lowercase() in setOf("jpg","jpeg","png") }?.sortedBy { it.name }.orEmpty()
         assertTrue("Push the private evaluation corpus via run-as before executing", files.isNotEmpty())
         val engine=MlKitImagePriceOcr(context)

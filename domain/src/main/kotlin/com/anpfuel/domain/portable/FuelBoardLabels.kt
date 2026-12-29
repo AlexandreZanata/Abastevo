@@ -8,9 +8,11 @@ import kotlin.math.tan
 internal object FuelBoardLabels {
     val paymentWords = setOf(
         "VISTA", "AVISTA", "DINHEIRO", "CARTAO", "CARTOES", "CREDITO", "DEBITO", "PIX", "APP", "CLUBE",
+        "APLICATIVO", "ASSOCIADO", "ASSOCIADOS", "MEMBRO", "MEMBROS", "SOCIO", "SOCIOS",
         "FIDELIDADE", "PROMOCAO", "DESCONTO", "DESCONTOS", "CASHBACK",
     )
     val nonPriceWords = setOf(
+        "ICMS", "IMPOSTO", "IMPOSTOS", "TRIBUTO", "TRIBUTOS", "PONTOS",
         "TOTAL", "VOLUME", "LITROS", "TEL", "TELEFONE", "FONE", "WHATSAPP", "CONTATO", "DATA", "VALIDADE",
         "DESCONTO", "DESCONTOS", "ECONOMIZE", "ECONOMIA", "CASHBACK",
     )

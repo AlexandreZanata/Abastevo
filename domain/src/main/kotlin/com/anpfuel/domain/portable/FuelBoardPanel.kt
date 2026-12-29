@@ -34,6 +34,17 @@ object FuelBoardPanel {
         return resolve(tokens, panel.prices, panel.uncertain)
     }
 
+    /** A dot-matrix retry can only fill gaps with actual, individually decoded prices. */
+    fun readDots(raw: List<Token>, prices: List<Token>): Reading? {
+        if (prices.size !in 2..6 || raw.size + prices.size > 512) return null
+        val tokens = raw + prices
+        val result = FuelBoardOcr.associate(tokens)
+        if (result.bareDieselOnly || result.conflictingProducts.isNotEmpty() || result.nonOfferDocument) return null
+        val amounts = prices.mapNotNull { PortablePriceOcr.parseCandidates(it.text).singleOrNull()?.priceMilli }
+        if (amounts.size != prices.size || result.rows.size < 2 || result.rows.any { it.amountMilli !in amounts }) return null
+        return Reading(tokens, result)
+    }
+
     private val numeric = Regex("""[0-9., ]+""")
     private const val RAISED_DIGITS = "⁰¹²³⁴⁵⁶⁷⁸⁹"
 
