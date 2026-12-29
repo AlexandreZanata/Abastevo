@@ -88,8 +88,11 @@ def variants(page, base, field, archive, screenshots):
     expect(field("buyer-cnpj")).to_be_hidden()
     expect(field("profile")).to_contain_text("tomador pessoa física")
     field("buyer-cpf").fill(cpf)
-    send({"buyer_cpf": cpf, "iss_withheld_basis_points": 0, "unconditional_discount_centavos": 0},
-         ("<toma><CPF>" + cpf + "</CPF>", "<cMun>3550308</cMun>"), ("R$\xa0165,00",))
+    # The second request changes no field. Controls the panel enabled again
+    # after the first one must not block it.
+    for _ in range(2):
+        send({"buyer_cpf": cpf, "iss_withheld_basis_points": 0, "unconditional_discount_centavos": 0},
+             ("<toma><CPF>" + cpf + "</CPF>", "<cMun>3550308</cMun>"), ("R$\xa0165,00",))
     for width in (390, 1440):
         page.set_viewport_size({"width": width, "height": 900})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

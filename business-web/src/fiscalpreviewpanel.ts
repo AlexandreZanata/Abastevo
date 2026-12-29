@@ -170,8 +170,12 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
   button(area(form,'state-actions'), 'preview-submit', 'Gerar prévia sem assinatura');
   function requirements() {
     const person = kind.value === 'PERSON', away = buyerCity.value !== SORRISO;
-    cnpj.parentElement!.hidden = cnpj.disabled = person;
-    cpf.parentElement!.hidden = cpf.disabled = !person;
+    // The shared panel enables every control after a request, so a hidden
+    // field stays empty and optional instead of disabled.
+    for (const [field, used] of [[cnpj, !person], [cpf, person]] as const) {
+      field.parentElement!.hidden = !(field.required = used);
+      if (!used) field.value = '';
+    }
     rate.setCustomValidity(rate.value && (person || away) ? 'A retenção exige uma empresa de Sorriso como tomadora.' : '');
     const off = discount.value ? cents(discount.value) : '0';
     discount.setCustomValidity(off === null ? 'Informe um valor em reais, sem separador de milhar.'
