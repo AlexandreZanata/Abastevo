@@ -6,8 +6,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 
@@ -49,6 +51,7 @@ func TestFiscalCompanyHTTP(t *testing.T) {
 	d["model"] = "55"
 	d["sale_id"] = sale["operation_id"]
 	x.call(t, x.owner, draft, d, 200, "", "")
+	x.call(t, x.owner, fiscalDraftReview, serviceFacts(d["operation_id"]), 404, "NOT_FOUND", "")
 	if len(x.call(t, x.owner, read, map[string]any{}, 200, "", "")["drafts"].([]any)) != 1 {
 		t.Fatal("draft missing")
 	}
@@ -208,6 +211,77 @@ func TestFiscalPilotAdmission(t *testing.T) {
 	}
 }
 
+const fiscalDraftReview = "/fiscal/drafts/review"
+
+func serviceFacts(id any) map[string]any {
+	return map[string]any{"draft_id": id, "regime": "SIMPLES_ME_EPP", "competence": "2026-10-31", "provider_city": "5107925", "service_city": "5107925", "service_code": "010101"}
+}
+
+// BUC-FIS-NFSE-REVIEW never derives competence or gross revenue from cash.
+func TestFiscalReviewPrivate(t *testing.T) {
+	x := expenseSplitFixture(t)
+	type obj = map[string]any
+	sale, id := onboardingID(t), onboardingID(t)
+	x.call(t, x.owner, fiscalPost, obj{"schema_version": 1, "operation_id": sale, "kind": "SERVICE", "amount_centavos": 12345}, 200, "", "")
+	x.call(t, x.owner, "/fiscal/drafts/create", obj{"schema_version": 1, "operation_id": id, "sale_id": sale, "model": "NFSE"}, 200, "", "")
+	x.call(t, x.finance, fiscalCashRecord, obj{"schema_version": 1, "operation_id": onboardingID(t), "revision": 1, "kind": "SETTLE", "entry_id": sale, "amount_centavos": 2345, "method": "PIX", "reference": "SYNTHETIC-3001"}, 200, "", "")
+	facts := serviceFacts(id)
+	x.call(t, x.as(t, "DRIVER", "ORG"), fiscalDraftReview, facts, 403, "FORBIDDEN", "fiscal.ledger.manage")
+	x.call(t, x.finance, fiscalDraftReview, serviceFacts(sale), 404, "NOT_FOUND", "")
+	x.call(t, x.finance, fiscalDraftReview, serviceFacts(onboardingID(t)), 404, "NOT_FOUND", "")
+	for field, value := range (obj{"org_id": x.scope.OrgID().String(), "DRAFT_ID": id, "operation_id": id, "amount_centavos": 1, "customer": "extra", "xml": "extra", "competence": nil, "service_code": 123456}) {
+		bad := maps.Clone(facts)
+		bad[field] = value
+		x.call(t, x.finance, fiscalDraftReview, bad, 400, "MALFORMED", "")
+	}
+	for field, value := range (obj{"draft_id": "other", "regime": "SIMPLES", "competence": "2027-02-29", "provider_city": "123", "service_city": "0000000", "service_code": "10101"}) {
+		bad := maps.Clone(facts)
+		bad[field] = value
+		x.call(t, x.finance, fiscalDraftReview, bad, 422, "VALIDATION_FAILED", "")
+	}
+	today := func() string {
+		t.Helper()
+		var day string
+		if err := x.f.Admin.QueryRow(t.Context(), "SELECT to_char(statement_timestamp() AT TIME ZONE 'America/Cuiaba','YYYY-MM-DD')").Scan(&day); err != nil {
+			t.Fatal(err)
+		}
+		return day
+	}
+	before := today()
+	answer := x.call(t, x.finance, fiscalDraftReview, facts, 200, "", "")
+	if day := answer["review_day"]; day != before && day != today() {
+		t.Fatal("expected the server civil date in Sorriso")
+	}
+	x.valid(t, "EnterpriseFiscalReview", answer)
+	if answer["issuance"] != "BLOCKED" || answer["amount_centavos"] != float64(12345) || answer["sale_id"] != sale || answer["draft_id"] != id || len(answer) != 6 {
+		t.Fatal("review did not use the original service")
+	}
+	want := []any{"HISTORICAL_ROUTE", "VERIFY_CLASSIFICATION", "VERIFY_TAX_RULES", "VERIFY_CREDENTIALS"}
+	if answer["review_day"].(string) < "2026-10-31" {
+		want = append([]any{"FUTURE_COMPETENCE"}, want...)
+	}
+	if !slices.Equal(answer["findings"].([]any), want) {
+		t.Fatal("incorrect competence or order")
+	}
+	matrixAssign(t, x.deviceFixtureState, x.finance, "FINANCE", "ORG", "NONE")
+	x.call(t, x.finance, fiscalDraftReview, facts, 403, "FORBIDDEN", "fiscal.ledger.manage")
+	// The owner of a second active organization has the same permission
+	// but cannot review the first organization's open service draft.
+	other := x.deviceFixtureState
+	other.legalFixtureState = legalFixtureFor(t, x.f, x.onboarding, x.actor, x.flags)
+	if _, _, err := other.onboarding.Repository.ActivateOrganization(t.Context(), other.scope, other.actor, other.member, onboardingID(t), 1); err != nil {
+		t.Fatal(err)
+	}
+	owner := matrixNewPerson(t, other, x.router)
+	matrixAssign(t, other, owner, "OWNER", "ORG", "ACTIVE")
+	base := "/v1/orgs/" + other.scope.OrgID().String()
+	matrixCall(t, other, x.router, owner, base+"/fiscal/overview/read", obj{}, 200, "", "", nil)
+	matrixCall(t, other, x.router, owner, base+fiscalDraftReview, facts, 404, "NOT_FOUND", "", nil)
+	// Reuse the owner's cookie with a different organization path.
+	matrixCall(t, x.deviceFixtureState, x.router, x.owner, "/v1/orgs/"+onboardingID(t)+fiscalDraftReview, facts, 404, "NOT_FOUND", "", nil)
+	x.call(t, x.owner, fiscalDraftReview, facts, 200, "", "")
+}
+
 func TestFiscalServiceRefund(t *testing.T) {
 	x := expenseSplitFixture(t)
 	const post = "/fiscal/entries/post"
@@ -218,9 +292,13 @@ func TestFiscalServiceRefund(t *testing.T) {
 	draft := func(model string) map[string]any {
 		return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "sale_id": sale, "model": model}
 	}
-	x.call(t, x.owner, drafts, draft("NFSE"), 200, "", "")
+	open := draft("NFSE")
+	x.call(t, x.owner, drafts, open, 200, "", "")
+	facts := serviceFacts(open["operation_id"])
+	x.call(t, x.owner, fiscalDraftReview, facts, 200, "", "")
 	refund := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "original_id": sale, "kind": "RETURN"}
 	x.call(t, x.finance, post, refund, 200, "", "")
+	x.call(t, x.owner, fiscalDraftReview, facts, 404, "NOT_FOUND", "")
 	if x.call(t, x.finance, post, refund, 200, "", "")["replayed"] != true {
 		t.Fatal("refund was not replayed")
 	}

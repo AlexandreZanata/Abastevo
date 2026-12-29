@@ -410,6 +410,36 @@ func (q *Queries) FiscalReport(ctx context.Context, arg FiscalReportParams) (Fis
 	return i, err
 }
 
+const fiscalReviewService = `-- name: FiscalReviewService :one
+SELECT d.sale_id::text AS sale_id, e.revenue,
+ to_char(statement_timestamp() AT TIME ZONE 'America/Cuiaba', 'YYYY-MM-DD')::text AS review_day
+FROM org_fiscal_drafts d
+JOIN org_fiscal_entries e ON e.org_id=d.org_id AND e.operation_id=d.sale_id
+WHERE d.org_id=$1::text::uuid AND d.operation_id=$2::text::uuid
+ AND d.model='NFSE' AND e.kind='SERVICE'
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=d.org_id AND r.original_id=d.sale_id)
+`
+
+type FiscalReviewServiceParams struct {
+	OrgID   string `json:"org_id"`
+	DraftID string `json:"draft_id"`
+}
+
+type FiscalReviewServiceRow struct {
+	SaleID    string `json:"sale_id"`
+	Revenue   int64  `json:"revenue"`
+	ReviewDay string `json:"review_day"`
+}
+
+// This read checks the current source under the organization lock. A
+// correction after the overview watermark already invalidates the draft.
+func (q *Queries) FiscalReviewService(ctx context.Context, arg FiscalReviewServiceParams) (FiscalReviewServiceRow, error) {
+	row := q.db.QueryRow(ctx, fiscalReviewService, arg.OrgID, arg.DraftID)
+	var i FiscalReviewServiceRow
+	err := row.Scan(&i.SaleID, &i.Revenue, &i.ReviewDay)
+	return i, err
+}
+
 const fiscalWatermark = `-- name: FiscalWatermark :one
 SELECT clock_timestamp()::timestamptz AS at_time, greatest('epoch'::timestamptz,
  (SELECT max(recorded_at) FROM org_fiscal_entries WHERE org_id=$1::text::uuid),

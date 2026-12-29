@@ -122,6 +122,7 @@ type Principal struct {
 	Member string
 }
 type Workspace interface {
+	DraftReviewer
 	ClientWorkspace
 	Operations
 	Checkout(context.Context, Principal, string, string) (string, error)

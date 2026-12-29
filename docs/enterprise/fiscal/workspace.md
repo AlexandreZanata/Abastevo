@@ -5,6 +5,7 @@ subledger. [Cash rules](cash.md) cover balances, external payments, refunds,
 corrections, statement matching and organization lifecycle reporting.
 [Payment schedules](schedules.md) project outstanding balances by due date.
 [Integration clients](clients.md) use independent grants and metered proofs.
+[NFS-e review](nfse-review.md) checks open synthetic service drafts.
 [Issuance](../modules/fiscal-issuance.md) has its own release gates.
 
 - **B-BR-FIS-002 / BUC-FIS-LEDGER.** A current, organization-wide owner,
@@ -114,7 +115,7 @@ the developer site. For a server integration, follow the [signed API](clients.md
 and [CLI setup](client-cli.md). That interface has ten operational routes
 on a separate prefix. It never receives the owner's cookie, a company
 session token or access to checkout. It requires the isolated Fiscal
-billing service. The web gateway has fourteen routes including the three
+billing service. The web gateway has fifteen routes including the three
 [owner controls](clients.md#private-owner-interface).
 
 Use `POST /v1/orgs/{org_id}/fiscal/` followed by the operation below. Use
@@ -138,6 +139,9 @@ an ambiguous retry. An unknown write result does not justify a second sale.
    SALE accepts 55 or 65. Never present this record as an XML, authorization,
    receipt or printable fiscal representation. A full return compensates
    the sale and removes that draft from the open projection.
+5. For a separate synthetic service, use the saved NFS-e draft ID with
+   [`drafts/review`](nfse-review.md). Use the explicit service competence
+   and check the original gross amount. Every outcome blocks issuance.
 
 ```json
 [
@@ -203,8 +207,9 @@ back to the customer into the UNDATED filter. See the
   [524](../../../backend/db/migrations/000524_fiscal_billing.sql),
   [525](../../../backend/db/migrations/000525_fiscal_access_indexes.sql),
   [526](../../../backend/db/migrations/000526_fiscal_cash.sql),
-  [527](../../../backend/db/migrations/000527_fiscal_clients.sql) and
-  [528](../../../backend/db/migrations/000528_fiscal_schedules.sql)
+  [527](../../../backend/db/migrations/000527_fiscal_clients.sql),
+  [528](../../../backend/db/migrations/000528_fiscal_schedules.sql) and
+  [529](../../../backend/db/migrations/000529_fiscal_replay_index.sql)
   require regenerated least-privilege grants. The new operating rows and
   checkouts use forced RLS. The provider inbox stores restricted test event
   facts and digests, separate from company rows. Digests remain sensitive.
@@ -248,15 +253,17 @@ back to the customer into the UNDATED filter. See the
    synthetic owner. The [billing test](../../../business-web/tests/fiscal_billing.py)
    intercepts the hosted checkout navigation, signs local events and exercises
    the real HTTP receiver. It checks unpaid return, invalid signatures,
-   duplicate delivery, activation, an ephemeral client grant, scope refusal,
-   one metered call, revocation and suspension after a refund. It does not
+   duplicate delivery, activation, isolated client grants, scope refusals,
+   six metered calls, revocation and suspension after a refund. It does not
    open Stripe, authorize payment, use an issuer or confirm sandbox delivery.
    The [cash test](../../../business-web/tests/fiscal_cash.py) records
    payments, handles a competing write, checks a match with a local
    synthetic CSV and compensates a payment and sale. The [schedule
    test](../../../business-web/tests/fiscal_schedule.py) covers leap days,
    partial payment allocation, changes, stale revisions, clearing and
-   returns. No bank credentials or payment instructions are used.
+   returns. The [NFS-e test](../../../business-web/tests/fiscal_review.py)
+   verifies a gross amount after partial settlement and a concurrent return.
+   No bank credentials or payment instructions are used.
 4. The [national](nfse-integration.md) and [state](nfe-validation.md) schema
    exercises require separate public files. Run the external checks with
    their documented digest pins. Never infer approval from XSD validation.
@@ -299,7 +306,7 @@ key or a duplicated key is always malformed, even if values agree.
 
 Generate a narrow OpenAPI 3.1 JSON document for offline tooling with Python
 and the existing PyYAML tooling. The [generator](../../../scripts/fiscal_contract/export.py)
-accepts the fourteen documented same-origin operations only. It follows local
+accepts the fifteen documented same-origin operations only. It follows local
 references from the canonical contract. It refuses missing guards, changes to
 proof or permission requirements, unreviewed paths and external references.
 The output contains no active server, login key, issuer, client token or

@@ -20,7 +20,7 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 14)
+        self.assertEqual(len(spec["paths"]), 15)
         self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
@@ -36,6 +36,19 @@ class FiscalSpec(unittest.TestCase):
         self.assertIn("EnterprisePrivateError", spec["components"]["responses"])
         self.assertIn("EnterpriseFiscalReport", spec["components"]["schemas"])
         self.assertLess(len(json.dumps(spec)), 128 * 1024)
+
+    def test_private_draft_review(self):
+        spec = project(self.source)
+        op = spec["paths"][BASE + "drafts/review"]["post"]
+        auth = op["x-abastevo-organization"]
+        self.assertEqual(auth["permission"], "fiscal.ledger.manage")
+        self.assertFalse(auth["write"] or auth["fresh"] or auth["require_revision"])
+        schemas = spec["components"]["schemas"]
+        model = schemas["EnterpriseFiscalReview"]
+        self.assertEqual(model["properties"]["issuance"]["enum"], ["BLOCKED"])
+        for shape in (model, schemas["EnterpriseFiscalReviewRequest"]):
+            self.assertFalse(shape["additionalProperties"])
+            self.assertEqual(set(shape["required"]), set(shape["properties"]))
 
     def test_client_management(self):
         spec = project(self.source)

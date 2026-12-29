@@ -56,8 +56,8 @@ func TestFiscalMachineRouteInventory(t *testing.T) {
 			count++
 		}
 	}
-	if count != 14 {
-		t.Fatalf("expected fourteen private Fiscal operations, got %d", count)
+	if count != 15 {
+		t.Fatalf("expected fifteen private Fiscal operations, got %d", count)
 	}
 }
 
@@ -76,6 +76,7 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 		{"cash/schedule", "EnterpriseFiscalCashSchedule", "EnterpriseFiscalReceipt", true},
 		{"cash/agenda", "EnterpriseFiscalCashAgendaRequest", "EnterpriseFiscalCashAgenda", false},
 		{"entries/post", "EnterpriseFiscalPost", "EnterpriseFiscalReceipt", true},
+		{"drafts/review", "EnterpriseFiscalReviewRequest", "EnterpriseFiscalReview", false},
 		{"drafts/create", "EnterpriseFiscalPrepare", "EnterpriseFiscalReceipt", true},
 		{"checkout/start", "EnterpriseFiscalCheckout", "EnterpriseFiscalLink", true},
 		{"clients/list", "EnterpriseFiscalClientListRequest", "EnterpriseFiscalClientList", false},
@@ -144,6 +145,20 @@ func TestFiscalLedgerShapesAndReports(t *testing.T) {
 		}
 	}
 	const id = "7b0e2a54-0000-4000-8000-000000002301"
+	facts := obj{"draft_id": id, "regime": "SIMPLES_ME_EPP", "competence": "2026-11-01", "provider_city": "5107925", "service_city": "5107925", "service_code": "010101"}
+	check("ReviewRequest", true, facts)
+	for field, values := range map[string][]any{
+		"competence": {"1999-12-31", "2100-01-01", "2026-0,-29"},
+		"regime":     {"ME", nil}, "provider_city": {"0000000", "123456"},
+		"service_city": {"0000000", "510792A"}, "service_code": {"000000", float64(10101)},
+		"amount_centavos": {float64(1)}, "operation_id": {id},
+	} {
+		for _, v := range values {
+			bad := maps.Clone(facts)
+			bad[field] = v
+			check("ReviewRequest", false, bad)
+		}
+	}
 	for kind, fields := range map[string]obj{
 		"PURCHASE":   {"sku": "X1", "unit": "UN", "quantity_milli": float64(1), "amount_centavos": float64(1)},
 		"SALE":       {"sku": "X1", "unit": "UN", "quantity_milli": float64(1), "amount_centavos": float64(1)},

@@ -161,6 +161,11 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 	}); err != nil {
 		return err
 	}
+	if err := register(router, "drafts/review", gateway, auth, app.Policy(false), func(ctx context.Context, p app.Principal, in draftReview) (any, error) {
+		return service.ReviewService(ctx, p, app.DraftReview(in))
+	}); err != nil {
+		return err
+	}
 	if err := register(router, "drafts/create", gateway, auth, app.Policy(true), func(ctx context.Context, p app.Principal, in draft) (any, error) {
 		if in.Revision != nil {
 			return nil, app.ErrInvalid

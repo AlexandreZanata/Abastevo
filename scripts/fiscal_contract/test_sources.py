@@ -14,7 +14,11 @@ class SourceIndexTests(unittest.TestCase):
         rows = result["sources"]
         urls = [r["url"] for r in rows]
         self.assertEqual(urls, sorted(set(urls)))
-        self.assertGreaterEqual(len(rows), 120)
+        self.assertGreaterEqual(len(rows), 121)
+        self.assertIn(
+            "https://www.gov.br/nfse/pt-br/mei-e-demais-empresas/codigos-de-tributacao-nacional-nbs",
+            urls,
+        )
         self.assertEqual(sum("sha256" in r for r in rows), 5)
         for row in rows:
             self.assertTrue(row["references"])

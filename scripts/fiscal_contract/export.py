@@ -20,6 +20,7 @@ ROUTES = {
     "cash/agenda": False,
     "entries/post": True,
     "drafts/create": True,
+    "drafts/review": False,
     "checkout/start": True,
     "clients/list": False,
     "clients/grant": True,

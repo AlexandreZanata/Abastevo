@@ -78,3 +78,14 @@ SELECT t.entries,t.sales,t.revenue::text AS revenue,t.cost::text AS cost,t.expen
  (SELECT count(*) FROM org_fiscal_drafts d WHERE d.org_id=b.org_id AND d.reporting_day>=b.since AND d.reporting_day<b.until_at
   AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id))::bigint AS open_drafts
 FROM bounds b CROSS JOIN totals t;
+
+-- name: FiscalReviewService :one
+-- This read checks the current source under the organization lock. A
+-- correction after the overview watermark already invalidates the draft.
+SELECT d.sale_id::text AS sale_id, e.revenue,
+ to_char(statement_timestamp() AT TIME ZONE 'America/Cuiaba', 'YYYY-MM-DD')::text AS review_day
+FROM org_fiscal_drafts d
+JOIN org_fiscal_entries e ON e.org_id=d.org_id AND e.operation_id=d.sale_id
+WHERE d.org_id=sqlc.arg(org_id)::text::uuid AND d.operation_id=sqlc.arg(draft_id)::text::uuid
+ AND d.model='NFSE' AND e.kind='SERVICE'
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=d.org_id AND r.original_id=d.sale_id);

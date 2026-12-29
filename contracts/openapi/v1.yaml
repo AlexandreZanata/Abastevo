@@ -22424,6 +22424,77 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/drafts/review:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalReview
+      summary: Review a synthetic NFS-e draft without issuing a document
+      description: >-
+        Resolve the open service draft against the current journal in this organization.
+        Compare declared facts with the Sorriso pilot. Codes are syntax checked only.
+        A successful response never authorizes issuance or establishes tax treatment.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        description: Transient service facts and original draft ID. Do not send credentials or personal data.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalReviewRequest'
+            example:
+              draft_id: '7b0e2a54-0000-4000-8000-000000002301'
+              competence: '2026-11-01'
+              regime: SIMPLES_ME_EPP
+              provider_city: '5107925'
+              service_city: '5107925'
+              service_code: '010101'
+      responses:
+        '200':
+          description: Review a synthetic NFS-e draft without issuing a document.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalReview'
+              example:
+                draft_id: '7b0e2a54-0000-4000-8000-000000002301'
+                sale_id: '7b0e2a54-0000-4000-8000-000000002300'
+                amount_centavos: 12345
+                review_day: '2026-12-28'
+                issuance: BLOCKED
+                findings: [NATIONAL_REVIEW, VERIFY_CLASSIFICATION, VERIFY_TAX_RULES, VERIFY_CREDENTIALS]
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fiscal/drafts/create:
     post:
       tags:
@@ -69243,6 +69314,36 @@ components:
           - required: [unit]
           - required: [quantity_milli]
           - required: [amount_centavos]
+    EnterpriseFiscalReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [draft_id, competence, regime, provider_city, service_city, service_code]
+      properties:
+        draft_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        competence: {type: string, format: date, pattern: '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$'}
+        regime: {type: string, enum: [SIMPLES_ME_EPP, MEI, OTHER, UNKNOWN]}
+        provider_city: {type: string, pattern: '^[0-9]{7}$', not: {enum: ['0000000']}}
+        service_city: {type: string, pattern: '^[0-9]{7}$', not: {enum: ['0000000']}}
+        service_code: {type: string, pattern: '^[0-9]{6}$', not: {enum: ['000000']}}
+    EnterpriseFiscalReview:
+      type: object
+      additionalProperties: false
+      description: Current gross service amount and review prompts. SEM VALOR FISCAL.
+      required: [draft_id, sale_id, amount_centavos, review_day, issuance, findings]
+      properties:
+        draft_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        amount_centavos: {type: integer, minimum: 1, maximum: 1000000000000}
+        review_day: {type: string, format: date, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+        issuance: {type: string, enum: [BLOCKED]}
+        findings:
+          type: array
+          minItems: 4
+          maxItems: 7
+          uniqueItems: true
+          items:
+            type: string
+            enum: [OUTSIDE_SORRISO, OTHER_SERVICE_CITY, FUTURE_COMPETENCE, REGIME_UNKNOWN, MEI_REVIEW, OTHER_REGIME, HISTORICAL_ROUTE, NATIONAL_REVIEW, VERIFY_CLASSIFICATION, VERIFY_TAX_RULES, VERIFY_CREDENTIALS]
     EnterpriseFiscalPrepare:
       description: Link a requested model to an existing sale for review. Creates no authorization or fiscal number.
       type: object

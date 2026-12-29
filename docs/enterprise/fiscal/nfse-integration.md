@@ -98,14 +98,14 @@ docs. Keep both outside Git. Omit the export command until it is available.
 pkg=./internal/modules/fiscalissuance/adapters/nfse
 go vet "$pkg"
 go test -race -count=1 "$pkg"
-NFSE_XSD_ZIP=/private/restricted-20261208.zip go test -count=1 -v -run '^TestOfficialRestricted(Cancellation)?XSD$' "$pkg"
+NFSE_XSD_ZIP=/private/restricted-20261208.zip go test -count=1 -v -run '^TestOfficialRestricted(Cancellation|Review)?XSD$' "$pkg"
 NFSE_SWAGGER_JSON=/private/restricted-swagger.json go test -count=1 -v -run '^TestOfficialRestrictedOpenAPI$' "$pkg"
 ```
 
 The archive check verifies the pinned hash before opening the eight required
 files. It runs local `xmllint` with network and catalogs disabled. On
 2026-12-28 both synthetic 1.02 fixtures passed and both 1.01 controls failed
-as expected. Placeholder signatures have no cryptographic value. The isolated
+as expected. See the [service field probes](nfse-review.md#schema-evidence) and [cancellation checks](nfse-cancellation.md). Placeholder signatures have no cryptographic value. The isolated
 mTLS tests use ephemeral keys and a loopback server. The Swagger check
 compares the restricted host, base path, operations and key payload fields.
 It was unavailable during this check. Ordinary test runs skip each optional

@@ -15,6 +15,7 @@ DOCUMENTS = (
     "nfe-integration",
     "nfse-integration",
     "nfse-cancellation",
+    "nfse-review",
     "implementation",
     "../modules/fiscal-issuance",
 )
