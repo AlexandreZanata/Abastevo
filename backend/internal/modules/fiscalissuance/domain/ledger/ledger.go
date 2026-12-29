@@ -28,7 +28,19 @@ const (
 	Return     Kind = "RETURN"
 	Reversal   Kind = "REVERSAL"
 	Correction Kind = "CORRECTION"
+	// Openings describe what existed before the first use of the ledger.
+	Opening           Kind = "OPENING"
+	OpeningReceivable Kind = "OPENING_RECEIVABLE"
+	OpeningPayable    Kind = "OPENING_PAYABLE"
+	OpeningCash       Kind = "OPENING_CASH"
 )
+
+// Direct reports a posting with an amount and no merchandise.
+func (k Kind) Direct() bool { return k == Expense || k == Service || k.openingAmount() }
+
+func (k Kind) openingAmount() bool {
+	return k == OpeningReceivable || k == OpeningPayable || k == OpeningCash
+}
 
 type Balance struct {
 	QuantityMilli int64
@@ -66,6 +78,7 @@ type Posting struct {
 	CostCentavos       int64
 	ExpenseCentavos    int64
 	AdjustmentCentavos int64
+	OpeningCentavos    int64
 	AcquiredBefore     Balance
 	AcquiredAfter      Balance
 }
@@ -85,8 +98,8 @@ func Apply(before Balance, c Command) (Posting, error) {
 		if err := p.correct(c.Acquired, q, amount); err != nil {
 			return Posting{}, err
 		}
-	case Purchase:
-		if q == 0 || amount == 0 {
+	case Purchase, Opening:
+		if q == 0 || amount == 0 || c.Kind == Opening && before != (Balance{}) {
 			return Posting{}, ErrInvalid
 		}
 		p.QuantityDeltaMilli, p.ValueDeltaCentavos = q, amount
@@ -114,14 +127,17 @@ func Apply(before Balance, c Command) (Posting, error) {
 		}
 		p.QuantityDeltaMilli, p.ValueDeltaCentavos = delta, amount
 		p.AdjustmentCentavos = amount
-	case Expense, Service:
+	case Expense, Service, OpeningReceivable, OpeningPayable, OpeningCash:
 		if q != 0 || amount == 0 {
 			return Posting{}, ErrInvalid
 		}
-		if c.Kind == Service {
+		switch c.Kind {
+		case Service:
 			p.RevenueCentavos = amount
-		} else {
+		case Expense:
 			p.ExpenseCentavos = amount
+		default:
+			p.OpeningCentavos = amount
 		}
 	case Return, Reversal:
 		if q != 0 || amount != 0 {
@@ -131,7 +147,7 @@ func Apply(before Balance, c Command) (Posting, error) {
 		if (c.Kind == Return && original.Kind != Sale && original.Kind != Service) || !original.consistentOriginal() {
 			return Posting{}, ErrInvalid
 		}
-		if c.Kind == Reversal && original.Kind != Expense && original.Kind != Service && before != original.After {
+		if c.Kind == Reversal && !original.Kind.Direct() && before != original.After {
 			return Posting{}, ErrStale
 		}
 		// Undo the latest state of a purchase first. The purchase itself
@@ -146,6 +162,7 @@ func Apply(before Balance, c Command) (Posting, error) {
 		p.CostCentavos = -original.CostCentavos
 		p.ExpenseCentavos = -original.ExpenseCentavos
 		p.AdjustmentCentavos = -original.AdjustmentCentavos
+		p.OpeningCentavos = -original.OpeningCentavos
 	default:
 		return Posting{}, ErrInvalid
 	}
@@ -214,7 +231,7 @@ func (p Posting) consistentOriginal() bool {
 	}
 	cmd := Command{Kind: p.Kind}
 	switch p.Kind {
-	case Purchase:
+	case Purchase, Opening:
 		cmd.QuantityMilli = p.After.QuantityMilli - p.Before.QuantityMilli
 		cmd.AmountCentavos = p.After.ValueCentavos - p.Before.ValueCentavos
 	case Sale, Withdrawal:
@@ -230,6 +247,8 @@ func (p Posting) consistentOriginal() bool {
 		cmd.AmountCentavos = p.ExpenseCentavos
 	case Service:
 		cmd.AmountCentavos = p.RevenueCentavos
+	case OpeningReceivable, OpeningPayable, OpeningCash:
+		cmd.AmountCentavos = p.OpeningCentavos
 	default:
 		return false
 	}

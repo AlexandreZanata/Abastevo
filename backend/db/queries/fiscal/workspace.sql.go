@@ -207,7 +207,7 @@ func (q *Queries) FiscalItems(ctx context.Context, arg FiscalItemsParams) ([]Fis
 
 const fiscalOriginal = `-- name: FiscalOriginal :one
 SELECT e.sku,e.unit,e.kind,e.quantity_before,e.value_before,e.quantity_after,e.value_after,
- e.revenue,e.cost,e.expense,e.adjustment,COALESCE(e.corrects_id::text,'')::text AS corrects_id,
+ e.revenue,e.cost,e.expense,e.adjustment,e.opening,COALESCE(e.corrects_id::text,'')::text AS corrects_id,
  COALESCE(e.acquired_quantity,0)::bigint AS acquired_quantity,COALESCE(e.acquired_value,0)::bigint AS acquired_value,
  COALESCE((SELECT a.acquired_quantity FROM org_fiscal_entries a WHERE a.org_id=e.org_id
   AND a.corrects_id=COALESCE(e.corrects_id,e.operation_id) ORDER BY a.sequence_no DESC LIMIT 1),e.quantity_after-e.quantity_before)::bigint AS current_quantity,
@@ -236,6 +236,7 @@ type FiscalOriginalRow struct {
 	Cost              int64  `json:"cost"`
 	Expense           int64  `json:"expense"`
 	Adjustment        int64  `json:"adjustment"`
+	Opening           int64  `json:"opening"`
 	CorrectsID        string `json:"corrects_id"`
 	AcquiredQuantity  int64  `json:"acquired_quantity"`
 	AcquiredValue     int64  `json:"acquired_value"`
@@ -261,6 +262,7 @@ func (q *Queries) FiscalOriginal(ctx context.Context, arg FiscalOriginalParams) 
 		&i.Cost,
 		&i.Expense,
 		&i.Adjustment,
+		&i.Opening,
 		&i.CorrectsID,
 		&i.AcquiredQuantity,
 		&i.AcquiredValue,
@@ -275,14 +277,14 @@ func (q *Queries) FiscalOriginal(ctx context.Context, arg FiscalOriginalParams) 
 const fiscalPost = `-- name: FiscalPost :exec
 INSERT INTO org_fiscal_entries(org_id,operation_id,actor_membership_id,sku,unit,sequence_no,kind,original_id,
  quantity_before,value_before,quantity_after,value_after,revenue,cost,expense,adjustment,recorded_at,reporting_day,reporting_zone,expense_category,
- corrects_id,acquired_quantity,acquired_value)
+ corrects_id,acquired_quantity,acquired_value,opening)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,
  $4,$5,$6,$7,NULLIF($8::text,'')::uuid,
  $9,$10,$11,$12,
  $13,$14,$15,$16,$17,$18::text::date,$19,$20,
  NULLIF($21::text,'')::uuid,
  CASE WHEN $21::text<>'' THEN $22::bigint END,
- CASE WHEN $21::text<>'' THEN $23::bigint END)
+ CASE WHEN $21::text<>'' THEN $23::bigint END,$24::bigint)
 `
 
 type FiscalPostParams struct {
@@ -309,6 +311,7 @@ type FiscalPostParams struct {
 	CorrectsID       string             `json:"corrects_id"`
 	AcquiredQuantity int64              `json:"acquired_quantity"`
 	AcquiredValue    int64              `json:"acquired_value"`
+	Opening          int64              `json:"opening"`
 }
 
 func (q *Queries) FiscalPost(ctx context.Context, arg FiscalPostParams) error {
@@ -336,13 +339,14 @@ func (q *Queries) FiscalPost(ctx context.Context, arg FiscalPostParams) error {
 		arg.CorrectsID,
 		arg.AcquiredQuantity,
 		arg.AcquiredValue,
+		arg.Opening,
 	)
 	return err
 }
 
 const fiscalRecent = `-- name: FiscalRecent :many
 SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,e.expense_category,COALESCE(e.original_id::text,'')::text AS original_id,
- e.quantity_before,e.value_before,e.quantity_after,e.value_after,e.revenue,e.cost,e.expense,e.adjustment,e.recorded_at,
+ e.quantity_before,e.value_before,e.quantity_after,e.value_after,e.revenue,e.cost,e.expense,e.adjustment,e.opening,e.recorded_at,
  EXISTS(SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=e.org_id AND c.original_id=e.operation_id
    AND c.recorded_at<=$1::timestamptz) AS corrected,
  COALESCE(e.corrects_id::text,'')::text AS corrects_id,
@@ -354,7 +358,9 @@ FROM org_fiscal_entries e
 LEFT JOIN LATERAL (SELECT x.operation_id,x.acquired_quantity,x.acquired_value FROM org_fiscal_entries x
   WHERE x.org_id=e.org_id AND x.corrects_id=e.operation_id AND x.recorded_at<=$1::timestamptz
   ORDER BY x.sequence_no DESC LIMIT 1) a ON e.kind='PURCHASE'
-WHERE e.org_id=$2::text::uuid AND e.recorded_at<=$1::timestamptz
+WHERE e.org_id=$2::text::uuid AND e.kind<>'OPENING_CASH'
+ AND NOT (e.kind='REVERSAL' AND e.opening<0 AND EXISTS(SELECT 1 FROM org_fiscal_entries o
+  WHERE o.org_id=e.org_id AND o.operation_id=e.original_id AND o.kind='OPENING_CASH')) AND e.recorded_at<=$1::timestamptz
  AND (e.recorded_at,e.operation_id)<($3::timestamptz,$4::text::uuid)
 ORDER BY e.recorded_at DESC,e.operation_id DESC LIMIT 101
 `
@@ -381,6 +387,7 @@ type FiscalRecentRow struct {
 	Cost             int64              `json:"cost"`
 	Expense          int64              `json:"expense"`
 	Adjustment       int64              `json:"adjustment"`
+	Opening          int64              `json:"opening"`
 	RecordedAt       pgtype.Timestamptz `json:"recorded_at"`
 	Corrected        bool               `json:"corrected"`
 	CorrectsID       string             `json:"corrects_id"`
@@ -392,6 +399,7 @@ type FiscalRecentRow struct {
 
 // A linked fact can appear on a different page from its source. Bind
 // eligibility to the same watermark as the independent draft list.
+// Only the finance reads show the cash balance or its reversal.
 func (q *Queries) FiscalRecent(ctx context.Context, arg FiscalRecentParams) ([]FiscalRecentRow, error) {
 	rows, err := q.db.Query(ctx, fiscalRecent,
 		arg.AsOf,
@@ -421,6 +429,7 @@ func (q *Queries) FiscalRecent(ctx context.Context, arg FiscalRecentParams) ([]F
 			&i.Cost,
 			&i.Expense,
 			&i.Adjustment,
+			&i.Opening,
 			&i.RecordedAt,
 			&i.Corrected,
 			&i.CorrectsID,

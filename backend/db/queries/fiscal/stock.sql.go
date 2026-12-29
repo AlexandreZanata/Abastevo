@@ -13,7 +13,7 @@ import (
 
 const fiscalStockWindow = `-- name: FiscalStockWindow :many
 WITH movements AS MATERIALIZED (
- SELECT r.org_id, r.operation_id, r.actor_membership_id, r.sku, r.unit, r.sequence_no, r.kind, r.original_id, r.quantity_before, r.value_before, r.quantity_after, r.value_after, r.revenue, r.cost, r.expense, r.adjustment, r.recorded_at, r.reporting_day, r.reporting_zone, r.expense_category, r.corrects_id, r.acquired_quantity, r.acquired_value FROM org_fiscal_entries r
+ SELECT r.org_id, r.operation_id, r.actor_membership_id, r.sku, r.unit, r.sequence_no, r.kind, r.original_id, r.quantity_before, r.value_before, r.quantity_after, r.value_after, r.revenue, r.cost, r.expense, r.adjustment, r.recorded_at, r.reporting_day, r.reporting_zone, r.expense_category, r.corrects_id, r.acquired_quantity, r.acquired_value, r.opening FROM org_fiscal_entries r
  WHERE r.org_id=$2::text::uuid AND r.sku=$3
  AND r.sequence_no BETWEEN $4::bigint AND $5::bigint
  ORDER BY r.sequence_no DESC LIMIT 51

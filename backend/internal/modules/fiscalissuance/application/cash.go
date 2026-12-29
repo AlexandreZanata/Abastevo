@@ -97,6 +97,16 @@ type CashTotals struct {
 	Outflow    string `json:"outflow_centavos"`
 	Net        string `json:"net_centavos"`
 	Unmatched  int64  `json:"unmatched"`
+	// Balance needs an opening cash, so it is absent without one.
+	Balance *CashBalance `json:"balance,omitempty"`
+}
+
+// CashBalance adds the flows after the opening, up to the end of the month.
+type CashBalance struct {
+	EntryID string `json:"entry_id"`
+	Day     string `json:"opening_day"`
+	Opening int64  `json:"opening_centavos"`
+	Closing string `json:"closing_centavos"`
 }
 
 type CashPosition struct {

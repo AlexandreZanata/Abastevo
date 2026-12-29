@@ -17,7 +17,10 @@ import { type CorrectionInput, adjusted, correctable, correctionFacts, correctio
 import { scaledStock } from './stock.js';
 
 const ACCESS = 'fiscal.ledger.manage';
-export const ACTIONS = { PURCHASE: 'Compra', SALE: 'Venda de mercadoria', SERVICE: 'Prestação de serviço', WITHDRAWAL: 'Retirada para consumo', COUNT: 'Contagem física', EXPENSE: 'Despesa avulsa' };
+export const ACTIONS = { PURCHASE: 'Compra', SALE: 'Venda de mercadoria', SERVICE: 'Prestação de serviço', WITHDRAWAL: 'Retirada para consumo', COUNT: 'Contagem física', EXPENSE: 'Despesa avulsa',
+  OPENING: 'Saldo inicial de estoque', OPENING_RECEIVABLE: 'Conta a receber anterior', OPENING_PAYABLE: 'Conta a pagar anterior' };
+// An amount with no merchandise.
+export const directKind = (kind: unknown) => kind === 'EXPENSE' || kind === 'SERVICE' || kind === 'OPENING_RECEIVABLE' || kind === 'OPENING_PAYABLE';
 export const KINDS = { ...ACTIONS, RETURN: 'Devolução de venda', REVERSAL: 'Estorno', CORRECTION: 'Correção de compra' };
 export const EXPENSE_CATEGORIES = {
   RENT:'Aluguel', UTILITIES:'Água, luz e outros serviços essenciais', PAYROLL:'Folha de pagamento', TAXES:'Tributos',
@@ -42,6 +45,7 @@ function entry(raw: unknown) {
   const quantity = integer(r.quantity_delta_milli, 1_000_000_000), value = integer(r.value_delta_centavos);
   const cost = integer(r.cost_centavos), revenue = integer(r.revenue_centavos);
   const expense = integer(r.expense_centavos), adjustment = integer(r.adjustment_centavos);
+  const opening = Object.hasOwn(r,'opening_centavos') ? integer(r.opening_centavos) : 0;
   check(isUuid(r.operation_id) && known(KINDS, r.kind) && instant(r.recorded_at) && typeof r.original_id === 'string' &&
     (r.kind === 'REVERSAL' || r.kind === 'RETURN'
       ? isUuid(r.original_id) && r.original_id !== r.operation_id : r.original_id === ''));
@@ -51,13 +55,15 @@ function entry(raw: unknown) {
   check(expenseCategory === undefined || r.kind === 'EXPENSE' && known(EXPENSE_CATEGORIES,expenseCategory));
   check(r.corrected === undefined || r.corrected === true && !r.original_id);
   check(draftModel === undefined || known(MODELS, draftModel) && known(allowedModels(r.kind), draftModel));
-  const direct = r.kind === 'EXPENSE' || r.kind === 'SERVICE' || !!r.original_id && r.sku === '';
+  const direct = directKind(r.kind) || !!r.original_id && r.sku === '';
   check(direct ? r.sku === '' && r.unit === '' : validCode(r.sku) && known(UNITS, r.unit));
   // A reversal negates exactly one original shape. Its source may be on a different page.
   const sign = r.original_id ? -1 : 1;
   const sale = quantity*sign < 0 && revenue*sign > 0 && cost*sign >= 0 && cost === -value && !expense && !adjustment;
+  const received = quantity*sign > 0 && value*sign > 0 && !revenue && !cost && !expense && !adjustment;
+  const owed = direct && !quantity && !value && opening*sign > 0 && !revenue && !cost && !expense && !adjustment;
   const shapes = {
-    PURCHASE: quantity*sign > 0 && value*sign > 0 && !revenue && !cost && !expense && !adjustment,
+    PURCHASE: received, OPENING: received, OPENING_RECEIVABLE: owed, OPENING_PAYABLE: owed,
     SALE: sale,
     SERVICE: direct && !quantity && !value && revenue*sign > 0 && !cost && !expense && !adjustment,
     WITHDRAWAL: quantity*sign < 0 && expense*sign >= 0 && expense === -value && !revenue && !cost && !adjustment,
@@ -66,13 +72,14 @@ function entry(raw: unknown) {
     EXPENSE: direct && !quantity && !value && expense*sign > 0 && !revenue && !cost && !adjustment,
     CORRECTION: !!corrects && !direct && !revenue && !cost && !expense && (!!quantity || value !== adjustment),
   };
+  check(!opening || owed);
   if (corrects) check(shapes.CORRECTION);
-  else if (r.kind === 'REVERSAL') check(direct ? shapes.EXPENSE || shapes.SERVICE : Object.values(shapes).some(Boolean));
+  else if (r.kind === 'REVERSAL') check(direct ? shapes.EXPENSE || shapes.SERVICE || owed : Object.values(shapes).some(Boolean));
   else if (r.kind === 'RETURN') check(direct ? shapes.SERVICE : sale);
   else check(shapes[r.kind]);
   return { id: r.operation_id, kind: r.kind, original: r.original_id, at: r.recorded_at,
     corrected: r.corrected === true, draftModel, expenseCategory, corrects, acquired,
-    sku: r.sku as string, unit: r.unit as string, quantity, value, revenue, cost, expense, adjustment };
+    sku: r.sku as string, unit: r.unit as string, quantity, value, revenue, cost, expense, adjustment, opening };
 }
 export type FiscalEntry = ReturnType<typeof entry>;
 
@@ -142,7 +149,7 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
         check(!source.original && (e.kind === 'REVERSAL' || source.kind === 'SALE' || source.kind === 'SERVICE') &&
           source.sku === e.sku && source.unit === e.unit && source.quantity === -e.quantity &&
           source.value === -e.value && source.revenue === -e.revenue && source.cost === -e.cost &&
-          source.expense === -e.expense && source.adjustment === -e.adjustment);
+          source.expense === -e.expense && source.adjustment === -e.adjustment && source.opening === -e.opening);
         source.corrected = true;
       }
       corrected.add(e.original);
@@ -186,7 +193,7 @@ function currentItem(view: Overview, sku: string, lookup: StockLookup | null) {
 }
 
 // The server also requires every movement in the old unit to be reversed.
-export function unitOpen(item: StockItem, kind: string) { return kind === 'PURCHASE' && !item.quantity && !item.value; }
+export function unitOpen(item: StockItem, kind: string) { return (kind === 'PURCHASE' || kind === 'OPENING') && !item.quantity && !item.value; }
 
 export function entryInput(input: FiscalInput, view: Overview, lookup: StockLookup | null = null) {
   const {kind, sku, unit, expenseCategory} = input;
@@ -194,14 +201,14 @@ export function entryInput(input: FiscalInput, view: Overview, lookup: StockLook
   if (expenseCategory !== undefined && (kind !== 'EXPENSE' || !known(EXPENSE_CATEGORIES,expenseCategory))) throw new ApiError('invalid');
   const amount = input.amount?.trim() ? scaledStock(input.amount, 2) : undefined;
   if (amount === 0) throw new ApiError('invalid');
-  if (kind === 'EXPENSE' || kind === 'SERVICE') {
+  if (directKind(kind)) {
     if (!amount || sku || unit || input.quantity) throw new ApiError('invalid');
     return {kind, amount_centavos: amount, ...(expenseCategory ? {expense_category:expenseCategory} : {})};
   }
   if (!validCode(sku) || !known(UNITS, unit)) throw new ApiError('invalid');
   const quantity = scaledStock(input.quantity ?? '', 3);
   const current = currentItem(view, sku, lookup);
-  if (current && current.unit !== unit && !unitOpen(current, kind) || quantity === 0 && kind !== 'COUNT') throw new ApiError('invalid');
+  if (current && (current.unit !== unit || kind === 'OPENING') && !unitOpen(current, kind) || quantity === 0 && kind !== 'COUNT') throw new ApiError('invalid');
   if (kind === 'COUNT') {
     // Absence on a page never establishes a zero balance.
     if (current ? input.initial : input.initial !== true) throw new ApiError('invalid');
@@ -382,6 +389,18 @@ export class Fiscal extends CompanyPanel<State> {
     if (this.state.view?.drafts.some(d => d.sale === id && d.id === this.state.review?.draft)) this.discardReview();
     if (this.state.product?.draft?.sale === id) this.closeProduct();
     await this.write('entries/post', {kind, original_id:id}, operation);
+  }
+  // A null amount undoes the opening shown with the month.
+  async openingCash(amount: string | null, operation: string, confirm: (centavos: number) => boolean) {
+    const page = this.state.cash;
+    if (!this.writable || !this.cashAccess || !page || !page.balance === (amount === null)) return;
+    let centavos = page.balance?.opening ?? 0;
+    try {
+      if (amount !== null) centavos = scaledStock(amount, 2);
+      if (!centavos) throw new ApiError('invalid');
+    } catch { this.message('Confira o saldo. Use vírgula para os centavos e omita os pontos de milhar.'); return; }
+    if (confirm(centavos)) await this.write('entries/post', page.balance ? {kind:'REVERSAL',original_id:page.balance.id}
+      : {kind:'OPENING_CASH',amount_centavos:centavos}, operation);
   }
   async amend(input: CorrectionInput, operation: string, confirm: (fields: ReturnType<typeof correctionInput>) => boolean) {
     const source = this.state.view?.entries.find(e => e.id === input.id);

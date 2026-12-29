@@ -25,6 +25,11 @@ var (
 	ErrMissing      = errors.New("fiscal: record not found")
 	// ErrUnit is a conflict: the item has a live movement or a balance in another unit.
 	ErrUnit = fmt.Errorf("fiscal: item uses another unit: %w", ErrConflict)
+	// ErrCashDenied names the finance permission on a ledger command.
+	ErrCashDenied = errors.New("fiscal: cash authority required")
+	// ErrOpening is a conflict: an opening comes before every live movement of
+	// the item, and the company has one opening cash balance.
+	ErrOpening = fmt.Errorf("fiscal: opening already has records: %w", ErrConflict)
 	// ErrDraftReserved is a conflict: a numbered job already uses the draft.
 	ErrDraftReserved = fmt.Errorf("fiscal: draft already reserved: %w", ErrConflict)
 	code             = regexp.MustCompile("^[A-Z0-9][A-Z0-9_.-]{0,39}$")
@@ -73,7 +78,7 @@ func (i Input) Valid() bool {
 	stock := code.MatchString(i.SKU) && (i.Unit == "UN" || i.Unit == "KG" || i.Unit == "L" || i.Unit == "M") && i.Quantity != nil && i.OriginalID == ""
 	empty := i.SKU == "" && i.Unit == "" && i.Quantity == nil
 	switch i.Kind {
-	case ledger.Purchase, ledger.Sale:
+	case ledger.Purchase, ledger.Sale, ledger.Opening:
 		return stock && i.Amount != nil
 	case ledger.Withdrawal:
 		return stock && i.Amount == nil
@@ -81,7 +86,7 @@ func (i Input) Valid() bool {
 		return stock && i.ExpectedRevision != nil && *i.ExpectedRevision >= 0 && *i.ExpectedRevision < 1<<53
 	case ledger.Reversal, ledger.Return:
 		return empty && i.Amount == nil && audit.ValidID(i.OriginalID)
-	case ledger.Expense, ledger.Service:
+	case ledger.Expense, ledger.Service, ledger.OpeningReceivable, ledger.OpeningPayable, ledger.OpeningCash:
 		return empty && i.Amount != nil && i.OriginalID == ""
 	default:
 		return false
@@ -121,6 +126,7 @@ type Entry struct {
 	Cost            int64       `json:"cost_centavos"`
 	Expense         int64       `json:"expense_centavos"`
 	Adjustment      int64       `json:"adjustment_centavos"`
+	Opening         int64       `json:"opening_centavos,omitempty"`
 	At              time.Time   `json:"recorded_at"`
 	OriginalID      string      `json:"original_id"`
 	CorrectsID      string      `json:"corrects_id,omitempty"`

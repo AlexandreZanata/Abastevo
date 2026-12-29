@@ -18,8 +18,9 @@ def without_everyday(spec):
     schemas = result["components"]["schemas"]
     added = {
         "Post": {"corrects_id", "quantity_delta_milli", "value_delta_centavos"},
-        "Entry": {"corrects_id", "acquired_quantity_milli", "acquired_value_centavos"},
+        "Entry": {"corrects_id", "acquired_quantity_milli", "acquired_value_centavos", "opening_centavos"},
         "StockMovement": {"corrects_id", "unit"},
+        "CashOverview": {"balance"},
         "Prepare": {"replaces_id"},
         "CashRecord": {"transaction_centavos"},
         "CashEvent": {"transaction_centavos"},
@@ -37,7 +38,28 @@ def without_everyday(spec):
                     for branch in schema[rule]
                     if not fields & set(branch.get("required", ()))
                 ]
+    del schemas["EnterpriseFiscalCashBalance"]
+    for schema in schemas.values():
+        without_openings(schema)
     return result
+
+
+def without_openings(node):
+    """Drop the opening kinds, and each branch that only describes them."""
+    if isinstance(node, dict):
+        if isinstance(node.get("enum"), list):
+            node["enum"] = [v for v in node["enum"] if not str(v).startswith("OPENING")]
+        for value in node.values():
+            without_openings(value)
+        if "oneOf" in node:
+            node["oneOf"] = [
+                branch
+                for branch in node["oneOf"]
+                if branch.get("properties", {}).get("kind", {}).get("enum") != []
+            ]
+    elif isinstance(node, list):
+        for value in node:
+            without_openings(value)
 
 
 class FiscalSpec(unittest.TestCase):
@@ -853,7 +875,8 @@ class FiscalSpec(unittest.TestCase):
         self.assertEqual(page["oneOf"], overview["oneOf"])
         self.assertEqual(
             set(page["properties"]),
-            set(overview["properties"]) - {"receivable_centavos", "payable_centavos"},
+            set(overview["properties"])
+            - {"receivable_centavos", "payable_centavos", "balance"},
         )
         items = page["properties"]["items"]
         self.assertEqual(items["maxItems"], 50)

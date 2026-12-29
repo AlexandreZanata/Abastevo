@@ -105,11 +105,45 @@ transaction as its evidence, and still changes only that part. The reviewed
 line, so it returns `UNRESOLVED` for a divided transaction. Check each part in its
 own account.
 
+## Openings
+
+An opening records what the company already had before it started to use Fiscal.
+It has no revenue, cost, expense or adjustment, so it never changes the result.
+It counts as one entry of its month. Undo it with a `REVERSAL` and record it again.
+
+**B-BR-FIS-141 / BUC-FIS-141 — Opening stock.** `OPENING` takes an item, a unit, a
+positive quantity and a positive total value, and creates no payable. Accept it
+only before the first movement of the item, or when every earlier movement was
+reversed and the balance is zero. After any other movement use a `COUNT`, whose
+difference is a result. The value starts the average cost of the item.
+
+**B-BR-FIS-142 / BUC-FIS-142 — Opening accounts.** `OPENING_RECEIVABLE` is money that
+a customer already owed and `OPENING_PAYABLE` a debt that already existed. Both take
+only an amount. They behave as any other [account](cash.md): partial payments, due
+dates, refunds after a reversal and the company closing check. They are not a sale,
+so they accept no return and no tax document draft.
+
+**B-BR-FIS-143 / BUC-FIS-143 — Opening cash.** `OPENING_CASH` is the money held when
+it is recorded. Flows recorded before it are already inside the amount. A company
+has at most one active opening cash. It is not a payment, so the inflow and outflow
+of the month do not include it. `cash/read` returns `balance` from its month onward:
+the opening amount plus every later flow up to the end of the month asked. This is
+arithmetic over recorded payments, not a bank balance.
+
+Only direct finance authority (`fin.payment.record`) records, undoes or sees the
+opening cash. The overview of the ledger never shows it. Signed API clients can record
+the other three openings with `ledger.write`, but not this one.
+
+**B-BR-FIS-144 / BUC-FIS-144 — Openings in the panel.** Offer the stock, receivable
+and payable openings with the other operations, and the opening cash inside the cash
+section. Say in each form that the result does not change. Import from a spreadsheet
+is not available.
+
 ## Checks
 
 ```sh
 (cd backend && go test ./internal/modules/fiscalissuance/domain/... ./internal/modules/fiscalissuance/application ./internal/modules/fiscalissuance/adapters/http)
-(cd backend && go test -race -tags=integration -run '^TestFiscal(PurchaseCorrection|CorrectedPurchase|DraftReplacement|UnitChange|ReferenceAfterReversal|DividedTransaction)' ./internal/modules/organization/adapters)
+(cd backend && go test -race -tags=integration -run '^TestFiscal(PurchaseCorrection|CorrectedPurchase|DraftReplacement|UnitChange|ReferenceAfterReversal|DividedTransaction|Opening)' ./internal/modules/organization/adapters)
 (cd backend && go test -race -tags=integration -run '^TestFiscalEverydayUpgrade' ./internal/platform/migrate)
 (cd business-web && npm run build && EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_correction.py --chrome)
 ```

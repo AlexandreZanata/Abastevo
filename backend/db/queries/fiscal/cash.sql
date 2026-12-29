@@ -25,14 +25,15 @@ FROM (SELECT c.reference_use,c.amount_centavos,c.direction,c.method,COALESCE(c.s
 -- follow the original obligation's direction even on a refund reversal.
 WITH sources AS (
  SELECT e.org_id,e.operation_id,e.kind,e.sku,e.recorded_at,
-  CASE WHEN e.kind='PURCHASE' THEN e.value_after-e.value_before WHEN e.kind='EXPENSE' THEN e.expense ELSE e.revenue END::bigint AS face,
+  CASE WHEN e.kind='PURCHASE' THEN e.value_after-e.value_before WHEN e.kind='EXPENSE' THEN e.expense
+   WHEN e.kind IN ('OPENING_RECEIVABLE','OPENING_PAYABLE') THEN e.opening ELSE e.revenue END::bigint AS face,
   EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.recorded_at<=sqlc.arg(as_of)::timestamptz) AS corrected,
   (SELECT count(*) FROM org_fiscal_entries a WHERE a.org_id=e.org_id AND a.corrects_id=e.operation_id AND a.recorded_at<=sqlc.arg(as_of)::timestamptz)::bigint AS adjustments,
   COALESCE((SELECT a.acquired_value FROM org_fiscal_entries a WHERE a.org_id=e.org_id AND a.corrects_id=e.operation_id AND a.recorded_at<=sqlc.arg(as_of)::timestamptz
    ORDER BY a.sequence_no DESC LIMIT 1),0)::bigint AS current_face
  FROM org_fiscal_entries e
  WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.recorded_at<=sqlc.arg(as_of)::timestamptz
- AND e.kind IN ('PURCHASE','EXPENSE','SALE','SERVICE')
+ AND e.kind IN ('PURCHASE','EXPENSE','SALE','SERVICE','OPENING_RECEIVABLE','OPENING_PAYABLE')
  AND (e.operation_id=ANY(sqlc.arg(entry_ids)::text[]::uuid[])
     OR (sqlc.arg(entry_ids)::text[] IS NULL AND date_trunc('month',e.reporting_day::timestamp)=sqlc.arg(month_start)::date))
  AND (e.recorded_at,e.operation_id)<(sqlc.arg(before_at)::timestamptz,sqlc.arg(before_id)::text::uuid)
@@ -45,12 +46,12 @@ WITH sources AS (
     SELECT 1 FROM org_fiscal_cash f WHERE f.org_id=c.org_id AND f.original_id=c.operation_id AND f.recorded_at<=sqlc.arg(as_of)::timestamptz
   )) AS unmatched,
   COALESCE(sum(CASE WHEN c.kind='MATCH' THEN 0
-    WHEN (s.kind IN ('SALE','SERVICE'))=(c.direction='IN') THEN c.amount_centavos ELSE -c.amount_centavos END),0)::bigint AS paid
+    WHEN (s.kind IN ('SALE','SERVICE','OPENING_RECEIVABLE'))=(c.direction='IN') THEN c.amount_centavos ELSE -c.amount_centavos END),0)::bigint AS paid
  FROM sources s LEFT JOIN org_fiscal_cash c ON c.org_id=s.org_id AND c.entry_id=s.operation_id AND c.recorded_at<=sqlc.arg(as_of)::timestamptz
  GROUP BY s.operation_id,s.kind,s.sku,s.recorded_at,s.face,s.corrected,s.adjustments,s.current_face
 ), balances AS (
  SELECT *, (CASE WHEN corrected THEN 0 WHEN adjustments>0 THEN current_face ELSE face END-paid) *
-   (CASE WHEN kind IN ('SALE','SERVICE') THEN 1 ELSE -1 END) AS net
+   (CASE WHEN kind IN ('SALE','SERVICE','OPENING_RECEIVABLE') THEN 1 ELSE -1 END) AS net
  FROM amounts
 ), totals AS (
  SELECT *, (sum(greatest(net,0)) OVER ())::text AS receivable,
@@ -72,6 +73,23 @@ WITH flows AS (
   AND recorded_at<=sqlc.arg(as_of)::timestamptz
 )
 SELECT incoming::text AS inflow, outgoing::text AS outflow, (incoming-outgoing)::text AS net FROM flows;
+
+-- name: FiscalCashOpened :one
+SELECT EXISTS(SELECT 1 FROM org_fiscal_entries e WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.kind='OPENING_CASH'
+ AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id)) AS opened;
+
+-- name: FiscalCashBalance :one
+-- Earlier flows are already inside the opening amount. No row without an
+-- active opening on or before the last day of the month.
+SELECT o.operation_id::text AS entry_id,o.opening,to_char(o.reporting_day,'YYYY-MM-DD')::text AS opening_day,
+ (o.opening+COALESCE((SELECT sum(CASE WHEN c.direction='IN' THEN c.amount_centavos ELSE -c.amount_centavos END) FROM org_fiscal_cash c
+  WHERE c.org_id=o.org_id AND c.kind<>'MATCH' AND c.recorded_at<=sqlc.arg(as_of)::timestamptz
+  AND (c.reporting_day,c.recorded_at)>(o.reporting_day,o.recorded_at)
+  AND c.reporting_day<(sqlc.arg(month_start)::date+INTERVAL '1 month')::date),0))::text AS closing
+FROM org_fiscal_entries o WHERE o.org_id=sqlc.arg(org_id)::text::uuid AND o.kind='OPENING_CASH' AND o.recorded_at<=sqlc.arg(as_of)::timestamptz
+ AND o.reporting_day<(sqlc.arg(month_start)::date+INTERVAL '1 month')::date
+ AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=o.org_id AND r.original_id=o.operation_id AND r.recorded_at<=sqlc.arg(as_of)::timestamptz)
+ORDER BY o.sequence_no DESC LIMIT 1;
 
 -- name: FiscalCashEvents :many
 -- An exact event lookup and a paginated history share source and scope.
@@ -97,13 +115,13 @@ WITH adjusted AS (
  SELECT e.operation_id,
    CASE WHEN r.operation_id IS NOT NULL THEN 0
         WHEN e.kind='PURCHASE' THEN COALESCE(a.acquired_value,e.value_after-e.value_before)
-        WHEN e.kind='EXPENSE' THEN e.expense ELSE -e.revenue END
+        WHEN e.kind='EXPENSE' THEN e.expense WHEN e.kind='OPENING_PAYABLE' THEN e.opening ELSE -e.revenue-e.opening END
    + COALESCE(sum(CASE WHEN c.direction='IN' THEN c.amount_centavos ELSE -c.amount_centavos END),0) AS outgoing
  FROM org_fiscal_entries e
  LEFT JOIN adjusted a ON a.corrects_id=e.operation_id
  LEFT JOIN org_fiscal_entries r ON r.org_id=e.org_id AND r.original_id=e.operation_id
  LEFT JOIN org_fiscal_cash c ON c.org_id=e.org_id AND c.entry_id=e.operation_id AND c.kind<>'MATCH'
- WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.kind IN ('PURCHASE','EXPENSE','SALE','SERVICE')
+ WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.kind IN ('PURCHASE','EXPENSE','SALE','SERVICE','OPENING_RECEIVABLE','OPENING_PAYABLE')
  GROUP BY e.org_id,e.operation_id,r.operation_id,a.acquired_value
 )
 SELECT count(*)::bigint AS obligations FROM source_net WHERE outgoing>0;

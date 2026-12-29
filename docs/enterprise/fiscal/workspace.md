@@ -260,8 +260,9 @@ back to the customer into the UNDATED filter. See the
   [615](../../../backend/db/migrations/000615_fiscal_stock_lookup.sql),
   [616](../../../backend/db/migrations/000616_fiscal_expense_category.sql),
   [630](../../../backend/db/migrations/000630_fiscal_purchase_correction.sql),
-  [631](../../../backend/db/migrations/000631_fiscal_draft_replacement.sql) and
-  [632](../../../backend/db/migrations/000632_fiscal_bank_transactions.sql)
+  [631](../../../backend/db/migrations/000631_fiscal_draft_replacement.sql),
+  [632](../../../backend/db/migrations/000632_fiscal_bank_transactions.sql) and
+  [633](../../../backend/db/migrations/000633_fiscal_openings.sql)
   require regenerated least-privilege grants. The three DPS and four NF-e tables are
   reserved for a dedicated operator. The web login has no grants on them
   or on the [local permit table](restore-fence.md). Migration 614 adds an
@@ -280,7 +281,8 @@ back to the customer into the UNDATED filter. See the
   replaced draft as open, so do not roll the API back after the first replacement.
   Migration 632 replaces the unique bank reference index. An older API keeps
   refusing every repeated reference, but its statement check would compare a part
-  with its own amount.
+  with its own amount. An older API does not know the kinds of migration 633 and
+  would hide opening accounts, so do not roll it back after the first opening.
   Allow for index creation and constraint validation locks before
   upgrading a populated database. Deploy the schema and its runtime grants before enabling
   signed movements and stock lookup. Disable these routes on rollback and retain receipts.

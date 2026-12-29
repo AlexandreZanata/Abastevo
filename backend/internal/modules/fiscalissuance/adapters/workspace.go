@@ -14,6 +14,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/ledger"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	billing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgbilling/application"
 	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/application"
@@ -156,7 +157,7 @@ func original(ctx context.Context, q *db.Queries, org, id string) (db.FiscalOrig
 func originalPosting(r db.FiscalOriginalRow) ledger.Posting {
 	return withAcquired(ledger.Posting{Kind: ledger.Kind(r.Kind), Before: ledger.Balance{QuantityMilli: r.QuantityBefore, ValueCentavos: r.ValueBefore},
 		After: ledger.Balance{QuantityMilli: r.QuantityAfter, ValueCentavos: r.ValueAfter}, QuantityDeltaMilli: r.QuantityAfter - r.QuantityBefore,
-		ValueDeltaCentavos: r.ValueAfter - r.ValueBefore, RevenueCentavos: r.Revenue, CostCentavos: r.Cost, ExpenseCentavos: r.Expense, AdjustmentCentavos: r.Adjustment},
+		ValueDeltaCentavos: r.ValueAfter - r.ValueBefore, RevenueCentavos: r.Revenue, CostCentavos: r.Cost, ExpenseCentavos: r.Expense, AdjustmentCentavos: r.Adjustment, OpeningCentavos: r.Opening},
 		r.CorrectsID, r.AcquiredQuantity, r.AcquiredValue)
 }
 
@@ -188,6 +189,19 @@ func (s Store) postingTime(ctx context.Context, q *db.Queries, tx pgx.Tx, p app.
 	return at, period, nil
 }
 
+// openingCash guards the company cash balance with the finance authority. A
+// signed client can neither record nor see it.
+func (s Store) openingCash(ctx context.Context, tx pgx.Tx, p app.Principal) error {
+	if s.admitted != nil {
+		return app.ErrMissing
+	}
+	err := s.Authority.CheckFiscalTx(ctx, tx, p, app.CashPolicy(true))
+	if errors.Is(err, permissions.ErrPermissionDenied) {
+		return app.ErrCashDenied
+	}
+	return err
+}
+
 func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Input) (bool, error) {
 	if !in.Valid() {
 		return false, app.ErrInvalid
@@ -201,6 +215,16 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 		if !period.Writable() {
 			return app.ErrPeriodLocked
 		}
+		if in.Kind == ledger.OpeningCash {
+			if err := s.openingCash(ctx, tx, p); err != nil {
+				return err
+			}
+			if used, err := q.FiscalCashOpened(ctx, org); err != nil {
+				return err
+			} else if used {
+				return app.ErrOpening
+			}
+		}
 		cmd := ledger.Command{Kind: in.Kind}
 		if in.Quantity != nil {
 			cmd.QuantityMilli = *in.Quantity
@@ -212,6 +236,11 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 			r, err := original(ctx, q, org, in.OriginalID)
 			if err != nil {
 				return err
+			}
+			if ledger.Kind(r.Kind) == ledger.OpeningCash {
+				if err := s.openingCash(ctx, tx, p); err != nil {
+					return err
+				}
 			}
 			in.SKU, in.Unit, in.CorrectsID = r.Sku, r.Unit, r.CorrectsID
 			source := originalPosting(r)
@@ -239,17 +268,21 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 		if in.ExpectedRevision != nil && last.SequenceNo != *in.ExpectedRevision {
 			return app.ErrConflict
 		}
-		if last.SequenceNo > 0 && last.Unit != in.Unit {
-			// B-BR-FIS-135. Only an item that was fully undone can start again.
+		if last.SequenceNo > 0 && (last.Unit != in.Unit || in.Kind == ledger.Opening) {
+			// B-BR-FIS-135 and 141. Only a fully undone item can start again.
+			refusal := app.ErrUnit
+			if last.Unit == in.Unit {
+				refusal = app.ErrOpening
+			}
 			if last.QuantityAfter != 0 || last.ValueAfter != 0 {
-				return app.ErrUnit
+				return refusal
 			}
 			used, err := q.FiscalUnitInUse(ctx, db.FiscalUnitInUseParams{OrgID: org, Sku: in.SKU})
 			if err != nil {
 				return err
 			}
 			if used {
-				return app.ErrUnit
+				return refusal
 			}
 		}
 		post, err := ledger.Apply(ledger.Balance{QuantityMilli: last.QuantityAfter, ValueCentavos: last.ValueAfter}, cmd)
@@ -259,7 +292,7 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 		return q.FiscalPost(ctx, db.FiscalPostParams{OrgID: org, RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone,
 			OperationID: id, Member: p.Member, Sku: in.SKU, Unit: in.Unit, SequenceNo: last.SequenceNo + 1,
 			CorrectsID: in.CorrectsID, AcquiredQuantity: post.AcquiredAfter.QuantityMilli, AcquiredValue: post.AcquiredAfter.ValueCentavos,
-			ExpenseCategory: in.ExpenseCategory, Kind: string(in.Kind), OriginalID: in.OriginalID, QuantityBefore: post.Before.QuantityMilli, ValueBefore: post.Before.ValueCentavos, QuantityAfter: post.After.QuantityMilli, ValueAfter: post.After.ValueCentavos, Revenue: post.RevenueCentavos, Cost: post.CostCentavos, Expense: post.ExpenseCentavos, Adjustment: post.AdjustmentCentavos})
+			ExpenseCategory: in.ExpenseCategory, Kind: string(in.Kind), OriginalID: in.OriginalID, QuantityBefore: post.Before.QuantityMilli, ValueBefore: post.Before.ValueCentavos, QuantityAfter: post.After.QuantityMilli, ValueAfter: post.After.ValueCentavos, Revenue: post.RevenueCentavos, Cost: post.CostCentavos, Expense: post.ExpenseCentavos, Adjustment: post.AdjustmentCentavos, Opening: post.OpeningCentavos})
 	})
 }
 
@@ -367,7 +400,7 @@ func (s Store) Read(ctx context.Context, p app.Principal, position app.Position)
 			out.Items = append(out.Items, app.Item{Revision: r.SequenceNo, SKU: r.Sku, Unit: r.Unit, Quantity: r.QuantityAfter, Value: r.ValueAfter})
 		}
 		for _, r := range entries[:min(limit, len(entries))] {
-			entry := app.Entry{ID: r.OperationID, ExpenseCategory: r.ExpenseCategory, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID, Corrected: r.Corrected, DraftModel: r.DraftModel, CorrectsID: r.CorrectsID}
+			entry := app.Entry{ID: r.OperationID, ExpenseCategory: r.ExpenseCategory, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, Opening: r.Opening, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID, Corrected: r.Corrected, DraftModel: r.DraftModel, CorrectsID: r.CorrectsID}
 			if r.Adjusted {
 				entry.AcquiredQuantity, entry.AcquiredValue = &r.AcquiredQuantity, &r.AcquiredValue
 			}

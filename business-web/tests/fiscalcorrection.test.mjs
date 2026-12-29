@@ -6,7 +6,7 @@ const { load, cleanup } = compile();
 process.on('exit', cleanup);
 const { Fiscal, entryInput, otherModel, parseOverview } = await load('fiscal');
 const { correctionInput, correctable } = await load('fiscalcorrection');
-const { cashCommand, parseHistory, position } = await load('fiscalcash');
+const { cashCommand, parseCash, parseHistory, position } = await load('fiscalcash');
 const { parseTerms } = await load('fiscalschedule');
 const { StockTrace } = await load('fiscalstock');
 const { ApiError } = await load('api');
@@ -187,4 +187,36 @@ test('one bank transaction is divided with its declared total', () => {
   const match = amount => cashCommand({kind: 'MATCH', original: part.operation_id, amount, direction: 'OUT', reference}, h);
   assert.equal(match('90,00').amount_centavos, 9000);
   assert.throws(() => match('40,00'));
+});
+
+test('openings never count as a result and come before every live movement', () => {
+  const stock = {...buy, kind: 'OPENING'};
+  const owed = {...effects, operation_id: uuid(80), kind: 'OPENING_PAYABLE', sku: '', unit: '', original_id: '', recorded_at: '2026-12-21T15:00:00Z',
+    quantity_delta_milli: 0, value_delta_centavos: 0, opening_centavos: 700};
+  const undone = {...owed, operation_id: uuid(81), kind: 'REVERSAL', original_id: owed.operation_id, opening_centavos: -700};
+  const full = {...item, quantity_milli: 100000, value_centavos: 10000, revision: 1};
+  const open = entries => parseOverview({...view, items: [full], entries});
+  const v = open([undone, owed, stock]);
+  assert.deepEqual([v.totals.revenue, v.totals.expense, v.totals.adjustment, v.sales.length], [0, 0, 0, 0]);
+  assert.deepEqual(v.open.map(e => e.kind), ['OPENING']);
+  for (const bad of [{...owed, opening_centavos: 0}, {...owed, opening_centavos: -1}, {...owed, expense_centavos: 700}, {...stock, opening_centavos: 1},
+    {...stock, adjustment_centavos: 1}, {...owed, sku: 'FIX-1', unit: 'UN'}, {...owed, kind: 'OPENING_CASH'}]) assert.throws(() => open([bad]), JSON.stringify(bad));
+  assert.throws(() => open([{...undone, opening_centavos: -701}, owed]));
+  assert.deepEqual(entryInput({kind: 'OPENING_RECEIVABLE', amount: '12,50'}, v), {kind: 'OPENING_RECEIVABLE', amount_centavos: 1250});
+  const goods = {kind: 'OPENING', sku: 'FIX-1', unit: 'UN', quantity: '2', amount: '10'};
+  assert.throws(() => entryInput(goods, v));
+  assert.throws(() => entryInput({...goods, sku: 'NEW-1', amount: ''}, v));
+  assert.deepEqual(entryInput({...goods, sku: 'NEW-1'}, v), {kind: 'OPENING', sku: 'NEW-1', unit: 'UN', quantity_milli: 2000, amount_centavos: 1000});
+  const empty = parseOverview({...view, items: [{...item, quantity_milli: 0, value_centavos: 0}], entries: []});
+  assert.equal(entryInput({...goods, unit: 'KG'}, empty).unit, 'KG');
+});
+
+test('the cash balance needs an opening and finance access', async () => {
+  const zero = {receivable_centavos: '0', payable_centavos: '0', inflow_centavos: '0', outflow_centavos: '500', net_centavos: '-500', unmatched: 1};
+  const month = {...zero, month: '2026-12', items: [], more: false, next_cursor: ''};
+  const balance = {entry_id: uuid(82), opening_day: '2026-12-10', opening_centavos: 20000, closing_centavos: '-19500'};
+  assert.equal(parseCash(month, '2026-12').balance, null);
+  assert.deepEqual(parseCash({...month, balance}, '2026-12').balance, {id: uuid(82), day: '2026-12-10', opening: 20000, closing: -19500n});
+  for (const bad of [null, {}, {...balance, opening_day: '2027-01-01'}, {...balance, opening_centavos: 0}, {...balance, closing_centavos: 1}, {...balance, extra: 1}])
+    assert.throws(() => parseCash({...month, balance: bad}, '2026-12'));
 });

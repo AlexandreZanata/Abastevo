@@ -103,6 +103,33 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
     }
   }
 
+  function drawBalance({balance:held}: CashPage) {
+    const host = area(totals);
+    make(host, 'h4', '', 'Saldo de caixa');
+    const confirm = (action: string) => (centavos: number) => browser.confirm([c.state.authority?.organization.name,
+      'Saldo inicial de caixa · ' + money(centavos), action, 'Nenhum dinheiro será movimentado.'].join('\n'));
+    if (held) {
+      fields(make(host, 'dl', 'cash-balance', '', 'record-fields'), {
+        'Saldo no fim do período':exactMoney(held.closing), 'Saldo inicial':money(held.opening), 'Data do saldo inicial':held.day.split('-').reverse().join('/'),
+      });
+      make(host, 'p', '', 'Soma ao saldo inicial os movimentos posteriores, até o fim do mês consultado. Não é o saldo do banco.', 'field-help');
+      if (c.state.view?.write) button(host, 'cash-opening-undo', 'Estornar saldo inicial', () => {
+        void c.openingCash(null, browser.crypto.randomUUID(), confirm('Estornar este saldo?'));
+      });
+      return;
+    }
+    make(host, 'p', '', 'Sem saldo inicial até este mês. O saldo inicial não entra no resultado.', 'field-help');
+    if (!c.state.view?.write) return;
+    const opening = form(host, 'cash-opening', 'inline-form');
+    const value = input(opening, 'cash-opening-amount', 'Dinheiro em caixa e bancos agora (R$)');
+    value.inputMode = 'decimal';
+    button(opening, 'cash-opening-post', 'Registrar saldo inicial');
+    opening.onsubmit = e => {
+      e.preventDefault();
+      void c.openingCash(value.value, browser.crypto.randomUUID(), confirm('Registrar este saldo? Os movimentos já anotados contam como incluídos nele.'));
+    };
+  }
+
   function drawMonth(page: CashPage) {
     heading.textContent = 'Caixa de ' + page.month.slice(5) + '/' + page.month.slice(0, 4) + ' · mês da empresa';
     const position = area(totals), movements = area(totals);
@@ -114,6 +141,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
     fields(make(movements, 'dl', 'cash-flows', '', 'record-fields'), {
       'Entradas':exactMoney(page.inflow), 'Saídas':exactMoney(page.outflow), 'Fluxo líquido':exactMoney(page.net),
     });
+    drawBalance(page);
     make(position, 'p', '', 'Posição atual de todas as páginas, com devoluções pendentes.', 'field-help');
     make(movements, 'p', '', 'Inclui baixas de outros meses e estornos em sentido contrário.', 'field-help');
     listTitle.textContent = 'Contas do Fiscal · página ' + count(page.cursors.length + 1);

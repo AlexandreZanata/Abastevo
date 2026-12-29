@@ -100,11 +100,13 @@ cursor or omit it on first read. Every response below is a JSON object.
   and refunds on those entries. Inflow and outflow use the actual recording
   month of every cash event irrespective of origin month. A reversal adds
   to the opposite flow. Net is inflow less outflow. Return up to 50 items
-  for this origin month. Keep a stable snapshot across pages.
+  for this origin month. Keep a stable snapshot across pages. Add `balance`
+  when the company has an [opening cash](corrections.md#openings).
 - Each item is `{entry_id,kind,sku,recorded_at,face_centavos,due_centavos,
   paid_centavos,balance_centavos,direction,state,revision,unmatched}`.
-  Kind is SALE, SERVICE, PURCHASE or EXPENSE. SKU is empty for SERVICE and
-  EXPENSE. Direction is IN or OUT, the original direction unless overpaid,
+  Kind is SALE, SERVICE, PURCHASE, EXPENSE or an
+  [opening account](corrections.md#openings). Only SALE and PURCHASE have an
+  SKU. Direction is IN or OUT, the original direction unless overpaid,
   when it flips. Balance is the absolute difference of due and paid.
   States OPEN, PARTIAL, SETTLED, OVERPAID, CANCELLED. Unmatched is a count.
 - `cash/movements` accepts `{month,status?,method?,direction?,cursor?}`.

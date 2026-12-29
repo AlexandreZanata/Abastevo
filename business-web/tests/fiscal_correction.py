@@ -162,6 +162,47 @@ def exercise(page, origin, dsn, shots):
         field("cash-match").click()
     assert sent.value.status == 200 and sent.value.request.post_data_json["amount_centavos"] == 8000
 
+    print("Starting with stock, debts and cash that already existed", flush=True)
+    launch = field("create")
+
+    def start(kind, **values):
+        field("kind").select_option(kind)
+        for name, value in values.items():
+            control = field(name)
+            control.select_option(value) if name == "unit" else control.fill(value)
+        fits(launch)
+        with page.expect_response(base + "entries/post") as sent:
+            field("post").click()
+        assert sent.value.status == 200
+        expect(field("panel")).to_have_attribute("aria-busy", "false")
+        return sent.value.request.post_data_json
+
+    opened = start("OPENING", sku="JA-TINHA-01", unit="UN", quantity="10", amount="50")
+    assert opened["quantity_milli"] == 10000 and opened["amount_centavos"] == 5000
+    start("OPENING_PAYABLE", amount="12,34")
+    expect(field("entries").locator("li").first).to_contain_text("Saldo anterior ao uso")
+    if not field("cash").evaluate("host => host.open"):
+        field("cash").locator("summary").first.click()
+    field("cash-month").fill(datetime.now(ZoneInfo(ZONE)).strftime("%Y-%m"))
+    with page.expect_response(base + "cash/read"):
+        field("cash-load").click()
+    field("cash-opening-amount").fill("1500,00")
+    if shots:
+        capture(page, shots, "cash-opening", "saldo-inicial")
+    with page.expect_response(base + "entries/post") as sent:
+        field("cash-opening-post").click()
+    assert sent.value.status == 200 and sent.value.request.post_data_json["kind"] == "OPENING_CASH"
+    expect(field("panel")).to_have_attribute("aria-busy", "false")
+    if not field("cash").evaluate("host => host.open"):
+        field("cash").locator("summary").first.click()
+    with page.expect_response(base + "cash/read") as listed:
+        field("cash-load").click()
+    assert listed.value.json()["balance"]["closing_centavos"] == "150000"
+    expect(field("cash-balance")).to_contain_text("1.500,00")
+    fits(field("cash-balance"))
+    if shots:
+        capture(page, shots, "cash-balance", "saldo-caixa")
+
     print("Changing the model of a draft", flush=True)
     drafts = field("drafts")
     drafts_section = page.locator("details", has=drafts)

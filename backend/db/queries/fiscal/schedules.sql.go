@@ -31,8 +31,8 @@ WITH adjusted AS (
 ), accounts AS (
  SELECT e.operation_id,e.kind,e.sku,p.due_dates,p.amounts,p.cumulative,COALESCE(c.amount,0)::bigint AS net_paid,
   CASE WHEN r.operation_id IS NOT NULL THEN 0 WHEN e.kind='PURCHASE' THEN COALESCE(a.acquired_value,e.value_after-e.value_before)
-   WHEN e.kind='EXPENSE' THEN e.expense ELSE e.revenue END::bigint AS face,
-  CASE WHEN e.kind IN ('SALE','SERVICE') THEN 1 ELSE -1 END AS polarity
+   WHEN e.kind='EXPENSE' THEN e.expense WHEN e.kind IN ('OPENING_RECEIVABLE','OPENING_PAYABLE') THEN e.opening ELSE e.revenue END::bigint AS face,
+  CASE WHEN e.kind IN ('SALE','SERVICE','OPENING_RECEIVABLE') THEN 1 ELSE -1 END AS polarity
  FROM org_fiscal_entries e
  LEFT JOIN adjusted a ON a.corrects_id=e.operation_id
  LEFT JOIN latest p ON p.entry_id=e.operation_id
@@ -40,9 +40,9 @@ WITH adjusted AS (
  LEFT JOIN org_fiscal_entries r ON r.org_id=e.org_id AND r.original_id=e.operation_id
   AND r.recorded_at<=$2::timestamptz
  CROSS JOIN LATERAL (SELECT a.corrects_id IS NOT NULL AND COALESCE(p.cumulative[cardinality(p.cumulative)]<>a.acquired_value
-   OR (CASE WHEN e.kind IN ('SALE','SERVICE') THEN 1 ELSE -1 END)*COALESCE(c.amount,0)>a.acquired_value,false) AS superseded) v
+   OR (CASE WHEN e.kind IN ('SALE','SERVICE','OPENING_RECEIVABLE') THEN 1 ELSE -1 END)*COALESCE(c.amount,0)>a.acquired_value,false) AS superseded) v
  WHERE e.org_id=$1::text::uuid AND e.recorded_at<=$2::timestamptz
- AND e.kind IN ('SALE','SERVICE','PURCHASE','EXPENSE')
+ AND e.kind IN ('SALE','SERVICE','PURCHASE','EXPENSE','OPENING_RECEIVABLE','OPENING_PAYABLE')
  AND CASE WHEN $3::boolean THEN e.operation_id>$4::text::uuid
      AND (r.operation_id IS NOT NULL OR v.superseded OR COALESCE(cardinality(p.due_dates),0)=0)
   ELSE r.operation_id IS NULL AND NOT v.superseded AND p.due_dates[1]<$5::date

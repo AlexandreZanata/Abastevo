@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"time"
 
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
@@ -81,6 +82,13 @@ func (s Store) CashRead(ctx context.Context, p app.Principal, month string, pos 
 				return e
 			}
 			snapshot.Totals = app.CashTotals{Inflow: flow.Inflow, Outflow: flow.Outflow, Net: flow.Net, Receivable: "0", Payable: "0"}
+			opened, e := q.FiscalCashBalance(ctx, db.FiscalCashBalanceParams{OrgID: org, AsOf: at, MonthStart: day})
+			if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+				return e
+			}
+			if e == nil {
+				snapshot.Totals.Balance = &app.CashBalance{EntryID: opened.EntryID, Day: opened.OpeningDay, Opening: opened.Opening, Closing: opened.Closing}
+			}
 			if len(rows) > 0 {
 				snapshot.Totals.Receivable, snapshot.Totals.Payable, snapshot.Totals.Unmatched = rows[0].Receivable, rows[0].Payable, rows[0].AllUnmatched
 			}

@@ -1,6 +1,6 @@
 import { type CompanyTransport } from './api.js';
 import { ACTIONS, EXPENSE_BUCKETS, EXPENSE_CATEGORIES, type ExpenseAmounts, Fiscal, type FiscalEntry,
-  KINDS, MODELS, PLANS, STATES, UNITS, allowedModels, otherModel, unitOpen } from './fiscal.js';
+  KINDS, directKind, MODELS, PLANS, STATES, UNITS, allowedModels, otherModel, unitOpen } from './fiscal.js';
 import { count, dateTime, exactMoney, money, quantity } from './format.js';
 import { mountFiscalCash } from './fiscalcashpanel.js';
 import { mountFiscalClients } from './fiscalclientpanel.js';
@@ -25,6 +25,7 @@ function describe(e: FiscalEntry): string {
   if (e.cost) fields.push('Custo da venda ' + money(e.cost));
   if (e.expense) fields.push('Despesa ' + money(e.expense));
   if (e.adjustment) fields.push('Variação ' + money(e.adjustment));
+  if (e.opening) fields.push('Saldo anterior ao uso ' + money(e.opening));
   return fields.filter(Boolean).join(' · ');
 }
 
@@ -272,7 +273,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   }
 
   function adjust() {
-    const direct = kind.value === 'EXPENSE' || kind.value === 'SERVICE', counting = kind.value === 'COUNT', consumption = kind.value === 'WITHDRAWAL';
+    const direct = directKind(kind.value), before = kind.value.startsWith('OPENING'), counting = kind.value === 'COUNT', consumption = kind.value === 'WITHDRAWAL';
     category.parentElement!.hidden = kind.value !== 'EXPENSE';
     category.disabled = c.locked || kind.value !== 'EXPENSE';
     if (kind.value !== 'EXPENSE') category.value = '';
@@ -310,6 +311,8 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     volume.labels![0].textContent = counting ? 'Quantidade total contada' : 'Quantidade';
     amount.labels![0].textContent = counting ? 'Valor apenas do excedente (R$)' : 'Valor total (R$)';
     hint.textContent = kind.value === 'SERVICE' ? 'Informe o preço do serviço. O estoque não muda. Depois, você pode preparar um rascunho de NFS-e.'
+      : before && direct ? 'Registre um valor que já existia antes do uso do Fiscal. Ele não entra no resultado. Depois, registre a baixa em “Recebimentos e pagamentos”.'
+      : before ? 'Informe a quantidade e o custo total do que já estava em estoque. Use apenas antes do primeiro movimento do produto. O resultado e as contas a pagar não mudam.'
       : direct ? 'Inclua somente despesas ainda não registradas nas despesas da frota ou nas contas a pagar. A categoria é gerencial. Para corrigi-la, estorne a despesa e registre-a novamente.'
       : counting ? 'Informe o saldo medido, inclusive zero. Preencha o valor somente se o saldo aumentou.'
       : consumption ? 'O custo da retirada será calculado pelo custo médio do estoque.'

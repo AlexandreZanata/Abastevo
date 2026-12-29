@@ -287,6 +287,8 @@ func mapped(err error, permission string) error {
 		return orgapi.OperationReused
 	case errors.Is(err, app.ErrLegalDenied):
 		return orgapi.MissingPermission("org.legal_entity.manage")
+	case errors.Is(err, app.ErrCashDenied):
+		return orgapi.MissingPermission(string(app.CashPolicy(true).Permission))
 	case errors.Is(err, permissions.ErrPermissionDenied):
 		return orgapi.MissingPermission(permission)
 	case errors.Is(err, access.ErrUnauthenticated), errors.Is(err, org.ErrUnauthenticated):

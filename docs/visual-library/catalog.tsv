@@ -12792,3 +12792,4 @@ AV-012744	add	business-web	renderer	mountFiscalCorrection.close	business-web/src
 AV-012745	add	business-web	renderer	mountFiscalCorrection.offer	business-web/src/fiscalcorrectionpanel.ts
 AV-012746	add	business-web	renderer	mountFiscalCorrection.open	business-web/src/fiscalcorrectionpanel.ts
 AV-012747	add	business-web	renderer	mountFiscalCorrection.render	business-web/src/fiscalcorrectionpanel.ts
+AV-012748	add	business-web	renderer	mountFiscalCash.drawBalance	business-web/src/fiscalcashpanel.ts

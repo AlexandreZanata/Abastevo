@@ -54,6 +54,9 @@ substitute for the documents in the
   in the payment form and explain that it is only for a transaction that paid more
   than one account. Show each part with the total of its transaction. Compare the
   [statement](corrections.md#bank-transactions) with the total, not with the part.
+- **B-BR-FIS-144 / BUC-FIS-144** Offer [openings](corrections.md#openings) with the
+  other operations and the opening cash with the monthly cash position. Show the
+  closing balance only when the server sends one.
 - **B-BR-FIS-WEB-004** Billing actions additionally require company-wide
   `subs.plan.manage`. Offer a new checkout only when the server enables
   sales in `UNPAID` or `ENDED`. For a [pending reservation](stripe-operations.md#resume-a-pending-checkout)

@@ -163,6 +163,26 @@ func TestFiscalEverydayUpgrade(t *testing.T) {
 	refuse("23514", part, org, id(22), buy, member, 700, 700, 0)
 	run(part, org, id(22), buy, member, 700, 700, 2)
 
+	upgrade("000633_fiscal_openings.sql", column("org_fiscal_entries", "opening"))
+	const opening = `INSERT INTO org_fiscal_entries(org_id,operation_id,actor_membership_id,recorded_at,reporting_day,reporting_zone,
+		quantity_before,value_before,cost,expense,adjustment,sku,unit,sequence_no,kind,original_id,quantity_after,value_after,revenue,opening)
+		VALUES ($1,$2,$3,'2026-02-01T03:30:00Z','2026-01-31','America/Cuiaba',0,0,0,0,0,`
+	refuse("23514", opening+`'','',1,'OPENING_CASH',NULL,0,0,0,0)`, org, id(23), member)
+	refuse("23514", opening+`'','',1,'OPENING_PAYABLE',NULL,0,0,5,5)`, org, id(23), member)
+	refuse("23514", opening+`'ITEM','UN',1,'OPENING_PAYABLE',NULL,0,0,0,5)`, org, id(23), member)
+	refuse("23514", opening+`'','',1,'OPENING',NULL,0,0,0,0)`, org, id(23), member)
+	refuse("23514", opening+`'ITEM','UN',1,'OPENING',NULL,5,5,0,5)`, org, id(23), member)
+	refuse("23514", opening+`'ITEM','UN',1,'OPENING',NULL,5,5,5,0)`, org, id(23), member)
+	refuse("23514", opening+`'','',1,'SERVICE',NULL,0,0,5,5)`, org, id(23), member)
+	refuse("23514", opening+`'','UN',1,'SERVICE',NULL,0,0,5,0)`, org, id(23), member)
+	refuse("23514", opening+`'ITEM','UN',1,'PURCHASE',NULL,0,5,0,0)`, org, id(23), member) // Migration 600 checks remain.
+	refuse("23514", opening+`'','',1,'REVERSAL',NULL,0,0,0,-5)`, org, id(23), member)
+	run(opening+`'','',1,'OPENING_CASH',NULL,0,0,0,5)`, org, id(23), member)
+	refuse("23514", opening+`'','',2,'REVERSAL',$2,0,0,0,-5)`, org, id(24), member)
+	refuse("23514", opening+`'','',2,'REVERSAL','`+id(23)+`',0,0,0,5)`, org, id(24), member)
+	run(opening+`'','',2,'REVERSAL','`+id(23)+`',0,0,0,-5)`, org, id(24), member)
+	run(opening+`'ITEM','UN',1,'OPENING',NULL,5,5,0,0)`, org, id(25), member)
+
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal("later migrations", err)
 	}

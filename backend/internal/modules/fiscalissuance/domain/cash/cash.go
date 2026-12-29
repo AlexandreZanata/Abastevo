@@ -97,9 +97,9 @@ func (c Command) GoString() string { return c.String() }
 
 func (a Account) direction() string {
 	switch ledger.Kind(a.Kind) {
-	case ledger.Sale, ledger.Service:
+	case ledger.Sale, ledger.Service, ledger.OpeningReceivable:
 		return "IN"
-	case ledger.Purchase, ledger.Expense:
+	case ledger.Purchase, ledger.Expense, ledger.OpeningPayable:
 		return "OUT"
 	}
 	return ""

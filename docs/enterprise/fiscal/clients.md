@@ -207,6 +207,13 @@ optional `transaction_centavos` on `SETTLE` and `REFUND`. Send one command per
 account with the same reference, method and total. See the
 [rules](corrections.md#bank-transactions).
 
+### Openings
+
+**B-BR-FIS-141 / BUC-FIS-141.** With `ledger.write`, `entries/post` accepts
+`OPENING`, `OPENING_RECEIVABLE` and `OPENING_PAYABLE`. See the
+[rules](corrections.md#openings). `OPENING_CASH` returns `NOT_FOUND` to a client.
+`cash/read` includes `balance` when the company has an opening cash.
+
 ### Monthly operating expenses
 
 **B-BR-FIS-045 / BUC-FIS-EXPENSES.** Send an optional management

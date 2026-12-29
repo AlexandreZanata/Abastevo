@@ -8,7 +8,7 @@ export const METHODS = { PIX: 'Pix', CASH: 'Dinheiro', CARD: 'Cartão', TRANSFER
 export const DIRECTIONS = { IN: 'Entrada', OUT: 'Saída' };
 export const POSITIONS = { OPEN: 'Em aberto', PARTIAL: 'Parcial', SETTLED: 'Quitado', OVERPAID: 'Valor a devolver', CANCELLED: 'Cancelado' };
 export const EVENTS = { SETTLE: 'Baixa', REFUND: 'Devolução', REVERSE: 'Estorno', MATCH: 'Conferência manual' };
-export const origins = { SALE: 'IN', SERVICE: 'IN', PURCHASE: 'OUT', EXPENSE: 'OUT' } as const;
+export const origins = { SALE: 'IN', SERVICE: 'IN', PURCHASE: 'OUT', EXPENSE: 'OUT', OPENING_RECEIVABLE: 'IN', OPENING_PAYABLE: 'OUT' } as const;
 const opposite = (direction: string) => direction === 'IN' ? 'OUT' : 'IN';
 
 function moment(value: unknown): string {
@@ -44,6 +44,13 @@ export function page(r: Record<string, unknown>, size: number, cursors: readonly
   return {next, cursors};
 }
 
+// Present only from the month of an active opening cash.
+function cashBalance(raw: unknown, month: string) {
+  const r = record(raw), start = r.opening_day, opening = integer(r.opening_centavos);
+  check(Object.keys(r).length === 4 && isUuid(r.entry_id) && day(start) && start.slice(0,7) <= month && opening > 0);
+  return {id:r.entry_id, day:start, opening, closing:signedCents(r.closing_centavos)};
+}
+
 export function parseCash(raw: unknown, month: string, cursors: readonly string[] = []) {
   const r = record(raw);
   check(monthPattern.test(month) && r.month === month && Array.isArray(r.items) && r.items.length <= 50);
@@ -53,7 +60,8 @@ export function parseCash(raw: unknown, month: string, cursors: readonly string[
   const items = r.items.map(position);
   check(receivable >= 0n && payable >= 0n && inflow >= 0n && outflow >= 0n && net === inflow - outflow &&
     new Set(items.map(i => i.id)).size === items.length);
-  return {month, items, receivable, payable, inflow, outflow, net, unmatched, ...page(r, items.length, cursors)};
+  const balance = Object.hasOwn(r,'balance') ? cashBalance(r.balance,month) : null;
+  return {month, items, balance, receivable, payable, inflow, outflow, net, unmatched, ...page(r, items.length, cursors)};
 }
 
 function cashEvent(raw: unknown, item: Pick<Position,'id'|'kind'|'face'>) {

@@ -64,6 +64,8 @@ to issue or assign a tax classification.
 | `COUNT` | Absolute measurement | Positive surplus value for increases, otherwise zero | Adjust quantity and signed inventory variance |
 | `EXPENSE` | Zero | Positive company cost | Increase operating cost without changing stock |
 | `CORRECTION` | Signed difference | Signed difference | [Compensate a stored purchase](corrections.md#purchases) after later movements |
+| `OPENING` | Held, positive | Positive carrying value | [Start the stock of an item](corrections.md#openings) with no result |
+| `OPENING_RECEIVABLE`, `OPENING_PAYABLE`, `OPENING_CASH` | Zero | Positive amount | Record an earlier account or the cash held, with no result |
 | `RETURN` | Zero | Zero | Compensate a stored goods or service sale in full |
 | `REVERSAL` | Zero | Zero | Compensate an eligible stored original in full |
 

@@ -1496,6 +1496,7 @@ sql:
       - db/migrations/000630_fiscal_purchase_correction.sql
       - db/migrations/000631_fiscal_draft_replacement.sql
       - db/migrations/000632_fiscal_bank_transactions.sql
+      - db/migrations/000633_fiscal_openings.sql
     gen:
       go:
         package: fiscal

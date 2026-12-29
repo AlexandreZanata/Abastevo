@@ -29,6 +29,7 @@ SHARED = {
     "CashAgendaItem",
     "CashAgendaPeriod",
     "CashAmount",
+    "CashBalance",
     "CashDirection",
     "CashDueDate",
     "CashEvent",
