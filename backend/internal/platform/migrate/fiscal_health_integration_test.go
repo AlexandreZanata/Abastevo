@@ -147,8 +147,24 @@ func TestFiscalHealthCountsOnlyWhatWaits(t *testing.T) {
 	step("org_fiscal_dps_steps", "REJECTED", 0, sealed)
 	age("org_fiscal_dps_steps", "recorded_at", "2 days")
 	health("rejected does not wait", map[string]int64{"nfe_review": 1})
+	// An audited abandonment is final too. This one follows a fresh reservation;
+	// the replica role skips the audit reference of its command.
+	run("SET session_replication_role=replica")
+	for _, table := range []string{"org_fiscal_nfe", "org_fiscal_dps"} {
+		run("DELETE FROM public." + table + "_steps")
+		run(fmt.Sprintf(`INSERT INTO public.%[1]s_steps(org_id,operation_id,actor_membership_id,revision,stage,checks,recorded_at)
+			SELECT org_id,operation_id,$1,1,'RESERVED',0,now()-interval '3 days' FROM public.%[1]s_jobs`, table), member)
+		run(fmt.Sprintf(`INSERT INTO public.%[1]s_steps(org_id,operation_id,actor_membership_id,revision,stage,checks,
+			prior_revision,prior_stage,prior_checks,command_id,recorded_at)
+			SELECT org_id,operation_id,actor_membership_id,2,'ABANDONED',0,1,'RESERVED',0,gen_random_uuid(),now()-interval '2 days'
+			FROM public.%[1]s_steps`, table))
+	}
+	run("RESET session_replication_role")
+	health("abandoned does not wait", nil)
+	remove("org_fiscal_nfe_steps WHERE stage='ABANDONED'")
+	step("org_fiscal_nfe_steps", "SIGNING", 0, nil)
 	remove("org_fiscal_dps_steps")
-	health("a job without any step", map[string]int64{"nfe_review": 1, "dps_stuck": 1})
+	health("a job without any step", map[string]int64{"dps_stuck": 1})
 	remove("org_fiscal_dps_jobs")
 	remove("org_fiscal_nfe_steps")
 	remove("org_fiscal_nfe_jobs")
@@ -173,7 +189,7 @@ func TestFiscalHealthCountsOnlyWhatWaits(t *testing.T) {
 	event := func(kind, id string, minutes int, valid bool, end time.Time, status string) {
 		t.Helper()
 		link, session, invoice, subscription := "", "", digest("invoice"+id), digest("subscription"+id)
-		if kind == "checkout.session.completed" {
+		if strings.HasPrefix(kind, "checkout.session.") {
 			link, session = digest("link"+id), digest("session"+id)
 		}
 		if kind == "invoice_payment.paid" {
@@ -191,6 +207,15 @@ func TestFiscalHealthCountsOnlyWhatWaits(t *testing.T) {
 	health("reservation still usable", nil)
 	reserve("b", second, 70)
 	health("nobody finished one", map[string]int64{"billing_abandoned": 1})
+	event("checkout.session.expired", "b", 5, true, soon, "expired")
+	health("the provider ended it", nil)
+	remove("fiscal_stripe_events WHERE event_type='checkout.session.expired'")
+	run(`INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+		VALUES ($1,'00000000-0000-4000-8000-000000000303',$2,'fiscal.ledger','fiscal',$3,repeat('b',64))`, org, member, second)
+	run(`INSERT INTO fiscal_checkout_resolutions(org_id,checkout_id,operation_id,reason)
+		VALUES ($1,$2,'00000000-0000-4000-8000-000000000303','link.unused')`, org, second)
+	health("an operator freed it", nil)
+	remove("fiscal_checkout_resolutions")
 	event("checkout.session.completed", "b", 30, true, soon, "complete")
 	health("completed a moment ago", nil)
 	event("checkout.session.completed", "b", 61, true, soon, "complete")

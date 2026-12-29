@@ -65,6 +65,11 @@ of a stuck attempt. They never add a second submission.
 | **BUC-FIS-122 — Investigate a review** | Read the reasons. After the authority recovers, submit a command to `Reopen`. The result is `MATCHED` or `UNCERTAIN`. An uncertain result returns to `REVIEW` after the usual eight minutes. |
 | **BUC-FIS-126 — Account for the numbers** | Read `Numbers`. Handle each unused number with the accountant. This system does not send a voiding request. |
 
+An abandoned attempt has no successor, and its draft can no longer be
+[replaced](corrections.md#draft-model). The same holds when an approval expires before
+the attempt is sent. To obtain a document, return or reverse the sale and
+record it again. A successor after an abandonment would be a separate product decision.
+
 A repeated command with the same identifier returns the current progress and
 does no work. The same identifier with other content is refused.
 

@@ -54,6 +54,15 @@ test('open work explains itself and keeps the screen; a viewer sees no company s
   const { c } = fixture(Ownership, { 'lifecycle/open-items': status(), 'lifecycle/change': () => { throw new ApiError('conflict', 'ORG_HAS_OPEN_OPERATIONS'); } }, auth(), () => { refreshed++; });
   await c.load(); await c.change('ARCHIVE', '', 0, op);
   assert.match(c.state.message, /Encerre as viagens/); assert.equal(c.state.status.revision, 5); assert.equal(refreshed, 0); assert.equal(c.retryable, false);
+  for (const [fields, text] of [
+    [['trips'], 'Encerre as viagens em andamento e os acordos em vigor antes de arquivar ou encerrar a empresa.'],
+    [['fiscal_subscription'], 'Cancele a assinatura do Abastevo Fiscal antes de arquivar ou encerrar a empresa.'],
+    [['agreements', 'fiscal_subscription'], 'Encerre as viagens em andamento e os acordos em vigor e cancele a assinatura do Abastevo Fiscal antes de arquivar ou encerrar a empresa.'],
+  ]) {
+    const { c: one } = fixture(Ownership, { 'lifecycle/open-items': status(), 'lifecycle/change': () => { throw new ApiError('conflict', 'ORG_HAS_OPEN_OPERATIONS', fields); } }, auth(), () => {});
+    await one.load(); await one.change('ARCHIVE', '', 0, op);
+    assert.equal(one.state.message, text);
+  }
   const viewer = fixture(Ownership, {}, auth(['idn.employee.read']), () => {});
   await viewer.c.load(); await viewer.c.change('ARCHIVE', '', 0, op);
   assert.deepEqual(viewer.calls.map(([t]) => t), ['ownership-transfer/read']); assert.match(viewer.c.state.message, /Nenhuma transferência/);

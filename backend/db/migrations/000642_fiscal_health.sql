@@ -11,7 +11,8 @@ BEGIN
  -- turn this check green. Refuse instead.
  IF row_security_active('public.org_fiscal_nfe_jobs') OR row_security_active('public.org_fiscal_nfe_steps')
     OR row_security_active('public.org_fiscal_dps_jobs') OR row_security_active('public.org_fiscal_dps_steps')
-    OR row_security_active('public.fiscal_checkouts') OR row_security_active('public.fiscal_stripe_events') THEN
+    OR row_security_active('public.fiscal_checkouts') OR row_security_active('public.fiscal_checkout_resolutions')
+    OR row_security_active('public.fiscal_stripe_events') THEN
   RAISE EXCEPTION 'fiscal health cannot see every company' USING ERRCODE='insufficient_privilege';
  END IF;
  RETURN QUERY
@@ -47,7 +48,7 @@ BEGIN
   -- The longest planned wait between two steps is eight minutes. A job
   -- without a step, or in a stage that this release does not know, counts too.
   SELECT family||'_stuck',coalesce(recorded_at,to_timestamp(0)) FROM jobs
-   WHERE (stage IS NULL OR stage NOT IN ('MATCHED','REJECTED','REVIEW'))
+   WHERE (stage IS NULL OR stage NOT IN ('MATCHED','REJECTED','ABANDONED','REVIEW'))
     AND (recorded_at IS NULL OR recorded_at<now_at-interval '15 minutes')
   UNION ALL
   SELECT 'billing_unmatched',p.received_at FROM paid p
@@ -71,6 +72,11 @@ BEGIN
   SELECT 'billing_abandoned',c.created_at FROM public.fiscal_checkouts c
    WHERE c.created_at<now_at-interval '1 hour'
     AND NOT EXISTS (SELECT FROM completed d WHERE d.org_id=c.org_id AND d.operation_id=c.operation_id)
+    -- A signed expiry or an operator resolution already freed the company.
+    AND NOT EXISTS (SELECT FROM public.fiscal_checkout_resolutions r WHERE r.org_id=c.org_id AND r.checkout_id=c.operation_id)
+    AND NOT EXISTS (SELECT FROM public.fiscal_stripe_events e WHERE e.event_type='checkout.session.expired'
+     AND ((e.link_digest<>'' AND c.link_digest=e.link_digest)
+      OR (e.link_digest='' AND c.link_digest='' AND e.reference_digest<>'' AND c.reference_digest=e.reference_digest)))
  )
  SELECT n.signal,count(f.signal),coalesce(floor(extract(epoch FROM now_at-min(f.since))),0)::bigint
  FROM names n LEFT JOIN found f ON f.signal=n.signal GROUP BY n.signal,n.position ORDER BY n.position;

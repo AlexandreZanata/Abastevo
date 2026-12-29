@@ -215,6 +215,10 @@ func Text(s string, min, max int) bool {
 	return n >= min && n <= max
 }
 
+// authorityClock is the tolerance of MOC rule B09-10 between the issuer and
+// authority clocks (B-BR-FIS-103).
+const authorityClock = 5 * time.Minute
+
 // Admit applies one reviewed rule to confirmed facts at the server instant.
 func Admit(o Original, r Request, rule Rule, now time.Time) (Event, error) {
 	key, err := ParseKey(o.AccessKey)
@@ -227,7 +231,7 @@ func Admit(o Original, r Request, rule Rule, now time.Time) (Event, error) {
 	if !o.ready(r.Kind, key.Model) {
 		return Event{}, BadState
 	}
-	if !Local(r.At) || o.AuthorizedAt.Before(o.IssuedAt) || r.At.Before(o.AuthorizedAt) || r.At.After(now) {
+	if !Local(r.At) || o.AuthorizedAt.Before(o.IssuedAt.Add(-authorityClock)) || r.At.Before(o.IssuedAt) || r.At.Before(o.AuthorizedAt) || r.At.After(now) {
 		return Event{}, BadTime
 	}
 	if now.Sub(o.AuthorizedAt) > rule.Window {
@@ -284,6 +288,6 @@ func covers(o Original, key Key, r Request) bool {
 	previous := time.Date(original.Year(), original.Month()-1, 1, 0, 0, 0, 0, mt).Format("0601")
 	return key.Emission == "1" && other.Emission != "1" && other.Text != key.Text && other.Issuer == key.Issuer && other.Model == key.Model &&
 		(other.YearMonth == key.YearMonth || other.YearMonth == previous) && gap <= 2*time.Hour &&
-		s.Authorized == Yes && protocolPattern.MatchString(s.Protocol) && !s.AuthorizedAt.Before(s.IssuedAt) && !s.AuthorizedAt.After(r.At) &&
+		s.Authorized == Yes && protocolPattern.MatchString(s.Protocol) && !s.AuthorizedAt.Before(s.IssuedAt.Add(-authorityClock)) && !s.AuthorizedAt.After(r.At) &&
 		o.Substance.same(s.Substance)
 }

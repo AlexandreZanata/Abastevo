@@ -175,7 +175,10 @@ func TestAdmitFacts(t *testing.T) {
 		{"protocol", Cancel, "55", BadState, func(o *Original, _ *Request) { o.Protocol = "15126000000001" }},
 		{"key", Cancel, "55", BadKey, func(o *Original, _ *Request) { o.AccessKey = o.AccessKey[:43] + "x" }},
 		{"key month", Cancel, "55", BadKey, func(o *Original, _ *Request) { o.IssuedAt = o.IssuedAt.AddDate(0, -1, 0) }},
-		{"authorized before issue", Cancel, "55", BadTime, func(o *Original, _ *Request) { o.AuthorizedAt = o.IssuedAt.Add(-1) }},
+		{"authorized before the clock tolerance", Cancel, "55", BadTime, func(o *Original, _ *Request) { o.AuthorizedAt = o.IssuedAt.Add(-5*time.Minute - time.Second) }},
+		{"authorized early, event before issue", Cancel, "55", BadTime, func(o *Original, r *Request) {
+			o.AuthorizedAt, r.At = o.IssuedAt.Add(-2*time.Second), o.IssuedAt.Add(-time.Second)
+		}},
 		{"no authorization time", Cancel, "55", BadTime, func(o *Original, _ *Request) { o.AuthorizedAt = time.Time{} }},
 		{"before authorization", Cancel, "55", BadTime, func(o *Original, r *Request) { r.At = o.AuthorizedAt.Add(-time.Second) }},
 		{"future", Cancel, "55", BadTime, func(_ *Original, r *Request) { r.At = r.At.Add(2 * time.Second) }},
@@ -198,6 +201,16 @@ func TestAdmitFacts(t *testing.T) {
 		c.change(&o, &r)
 		_, err := Admit(o, r, rule, now)
 		refused(t, c.name, err, c.want)
+	}
+	// The authority clock may be up to five minutes behind the issuer clock.
+	for _, early := range []time.Duration{time.Second, 5 * time.Minute} {
+		o, r, rule, now := sample(t, Cancel, "55")
+		if o.AuthorizedAt = o.IssuedAt.Add(-early); r.At.Before(o.IssuedAt) {
+			t.Fatal("sample event precedes issue")
+		}
+		if _, err := Admit(o, r, rule, now); err != nil {
+			t.Errorf("authorization %s before issue refused: %v", early, err)
+		}
 	}
 	for _, size := range []int{15, 255} {
 		o, r, rule, now := sample(t, Cancel, "55")

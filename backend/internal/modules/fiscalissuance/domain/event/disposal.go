@@ -14,7 +14,8 @@ type DisposalRule struct {
 }
 
 // Gap is an unused range inside one series. Unused must come from the number
-// journal and covers reserved, sent, issued, cancelled and contingency numbers.
+// journal: the last stage of each number is ABANDONED, so it was never sent,
+// or REJECTED, so the authority proved that it did not store the document.
 type Gap struct {
 	private
 	Issuer, Model       string

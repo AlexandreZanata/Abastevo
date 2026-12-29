@@ -55,7 +55,10 @@ records a distinct case for 55 from 2027-05-05 that needs its own review.
 **B-BR-FIS-161. Cancellation.** Require an authorized original, its protocol,
 no circulation, no book-entry receivable (55) and no blocking event such as
 recipient confirmation, transport, passage or delivery proof. The event cannot
-precede issue or authorization, or be dated after the server clock.
+precede issue or authorization, or be dated after the server clock. The
+authority may stamp an authorization up to five minutes before the issue time
+([B-BR-FIS-103](nfe-integration.md)). The same tolerance applies to a
+substitute document (B-BR-FIS-163).
 
 **B-BR-FIS-162. Correction letter.** A letter lists layout paths with their new
 text. These paths and any parent or child of them are always refused: issuer,
@@ -74,9 +77,13 @@ one month earlier, following MOC rule P31-50. Issue instants differ by two
 hours at most. Total, ICMS, recipient and every ordered item match. An
 absent consumer is stated explicitly, never left blank.
 
-**B-BR-FIS-164 / BUC-FIS-161. Disposal.** Only for a range that was never
-reserved, sent, issued, cancelled or used in contingency. The caller must
-prove that from the number journal. Require an ordered range inside one
+**B-BR-FIS-164 / BUC-FIS-161. Disposal.** Only for a range of
+unused numbers. A number is unused when the final stage of its
+[journal job](journal-outcomes.md) is `ABANDONED` (never sent) or `REJECTED`
+(proven refusal, not stored). Refuse a range with any number in another
+stage, used in contingency or by another system, or outside the reservations
+of the journal. This definition is pending the fiscal reviewer. The caller must
+prove it from the number journal. Require an ordered range inside one
 series, year, issuer and model. Series 1 to 889 only. The term counts from the
 month of the gap in MT local time. Disposal is an act on numbers and never an
 event on an invoice.

@@ -190,8 +190,11 @@ under the [restore fence](restore-fence.md), whatever happens here.
    later list of revocations exists outside the copy, it can replace this step
    only when it is complete.
 4. **Bring the billing up to date.** In the test account of the provider, list
-   the ten events of the receiver since the snapshot and send them again to the
-   webhook, which records them while Fiscal is closed. Never insert a row by
+   every event type of the [receiver](stripe-operations.md#acceptance-and-shutdown)
+   since the snapshot, `checkout.session.expired` included, and send them again to
+   the webhook, which records them while Fiscal is closed. Without an expiry, an
+   abandoned reservation stays in review and blocks a new checkout and the
+   closure of the company. Never insert a row by
    hand. A payment link used after the snapshot looks free in the copy, so
    compare the [pool](stripe-operations.md#migration-recovery-and-capacity)
    before opening sales. A lost refund or dispute leaves paid access open.
