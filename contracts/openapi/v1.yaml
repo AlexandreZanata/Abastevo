@@ -69400,7 +69400,7 @@ components:
         description: Use zero only for an initial count. Otherwise send the observed item revision. A changed balance requires a fresh count. Supply an amount for surplus.
         properties:
           kind: {type: string, enum: [COUNT]}
-        not: {required: [original_id]}
+        not: {type: object, required: [original_id]}
       - required: [amount_centavos]
         properties:
           kind: {type: string, enum: [EXPENSE, SERVICE]}
@@ -69423,6 +69423,7 @@ components:
           - required: [quantity_milli]
           - required: [amount_centavos]
     EnterpriseFiscalReviewRequest:
+      description: Compare a saved service draft with explicit competence, tax profile and locations. Never transmit or reserve.
       type: object
       additionalProperties: false
       required: [draft_id, competence, regime, provider_city, service_city, service_code]
@@ -69506,7 +69507,7 @@ components:
           format: date
           description: From 2026-11-01 through 2099-12-31. The rehearsal requires the full RTC group from 2027.
           pattern: '^20([0-9]{2}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))|([02468][048]|[13579][26])-02-29)$'
-          not: {pattern: '^20([01][0-9]|2[0-5]|26-(0[1-9]|10))-'}
+          not: {type: string, pattern: '^20([01][0-9]|2[0-5]|26-(0[1-9]|10))-'}
         regime: {type: string, enum: [SIMPLES_ME_EPP]}
         provider_city: {type: string, enum: ['5107925']}
         service_city: {type: string, enum: ['5107925']}
@@ -69571,7 +69572,7 @@ components:
         xml:
           type: string
           pattern: '^<DPS xmlns="http://www[.]sped[.]fazenda[.]gov[.]br/nfse" versao="1[.]02"><infDPS Id="DPS51079252[A-Z0-9]{12}[0-9]{22}"><tpAmb>2</tpAmb>[^\r\n]*</infDPS></DPS>$'
-          not: {pattern: '<Signature'}
+          not: {type: string, pattern: '<Signature'}
         sha256:
           type: string
           pattern: '^[0-9a-f]{64}$'
