@@ -114,6 +114,11 @@ func (x splitFixture) archive(t *testing.T, want int) {
 		t.Fatal("archive refusal does not name the Fiscal subscription", got.Error)
 	}
 	if want == 200 {
+		// A refused transition must stay refused and leave the company as it was.
+		x.call(t, x.owner, "/lifecycle/change", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "action": "ARCHIVE", "revision": got.Revision}, 409, "CONFLICT", "")
+		if again := x.call(t, x.owner, "/lifecycle/open-items", map[string]any{}, 200, "", ""); again["state"] != "ARCHIVED" || again["revision"] != got.Revision {
+			t.Fatal("a refused second archive changed the company", again)
+		}
 		x.call(t, x.owner, "/lifecycle/change", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "action": "RESTORE", "revision": got.Revision}, 200, "", "")
 	}
 }

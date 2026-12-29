@@ -228,8 +228,9 @@ func (s LifecycleStore) change(ctx context.Context, tx pgx.Tx, scope kernel.OrgS
 		if s.Renewals == nil {
 			return app.LifecycleStatus{}, app.ErrUnavailable
 		}
-		renews, err := s.Renewals.RenewsTx(ctx, tx, scope)
-		if err != nil {
+		// Assign the outer err: the transition below must not be shadowed.
+		var renews bool
+		if renews, err = s.Renewals.RenewsTx(ctx, tx, scope); err != nil {
 			return app.LifecycleStatus{}, err
 		}
 		if status.Items.Trips > 0 || status.Items.Agreements > 0 || renews {
