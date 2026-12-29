@@ -6,7 +6,7 @@ This document lists open-source assets bundled with the ANP Fuel Prices app and 
 
 ### Source
 
-Custom fuel glyphs created for this project. Raster sources and traced SVG copies live under `docs/assets/fuel-icons/`. Android drawables are transparent PNGs in `app/src/main/res/drawable-nodpi/`.
+Original glyphs drawn for this project by `scripts/assets/build-app-icons.py`. The SVG masters live in [fuel-icons](fuel-icons/README.md) and [home-icons](home-icons/README.md); the Android vector drawables in `app/src/main/res/drawable/` are written from the same shapes.
 
 ### Trademark policy (BR-014 / Phase 14.1.2)
 
@@ -17,17 +17,18 @@ Icons are **generic** fuel-industry symbols only. The app does **not** include:
 
 ### Icon mapping (`FuelProduct` → drawable)
 
-| `FuelProduct` | Source file | Android drawable | Notes |
-|---------------|-------------|------------------|-------|
-| `ETHANOL` | `ETANOL.png` | `ic_fuel_ethanol.png` | Green droplet + leaf |
-| `GASOLINE_REGULAR` | `GASOLINA COMUN.png` | `ic_fuel_gasoline_regular.png` | Orange pump |
-| `GASOLINE_PREMIUM` | `GASOLINA ADTIVADA.png` | `ic_fuel_gasoline_premium.png` | Distinct premium pump |
-| `DIESEL_S500` | `DIESEL S500.png` | `ic_fuel_diesel_s500.png` | Purple pump, S500 label |
-| `DIESEL_S10` | `DIESEL S10.png` | `ic_fuel_diesel_s10.png` | Purple pump, S10 label |
-| `CNG` | `GNV.png` | `ic_fuel_cng.png` | CNG cylinder |
-| `LPG_P13` | `GLP.png` | `ic_fuel_lpg_p13.png` | LPG tank |
+| `FuelProduct` | Android drawable | Symbol |
+|---------------|------------------|--------|
+| `GASOLINE_REGULAR` | `ic_fuel_gasoline_regular` | Drop |
+| `GASOLINE_PREMIUM` | `ic_fuel_gasoline_premium` | Drop with a spark |
+| `GASOLINE_PREMIUM_GRADE` | `ic_fuel_gasoline_premium_grade` | Crown |
+| `ETHANOL` | `ic_fuel_ethanol` | Leaf |
+| `DIESEL_S10` | `ic_fuel_diesel_s10` | Lorry |
+| `DIESEL_S500` | `ic_fuel_diesel_s500` | Tractor |
+| `CNG` | `ic_fuel_cng` | Flame |
+| `LPG_P13` | `ic_fuel_lpg_p13` | Cylinder |
 
-Drawables are full-color PNGs; Compose renders them with `Color.Unspecified` tint.
+The drawables carry their own colours; Compose renders them with `Color.Unspecified` tint.
 
 ### Legacy MDI icons
 

@@ -2,7 +2,7 @@
 """Trace generated landing PNGs into real SVG contours; no runtime dependencies.
 
 Uses the same preinstalled Pillow/NumPy/VTracer/Inkscape asset toolchain as
-trace-fuel-icon.py. Raw generated PNGs are immutable inputs. Each icon is
+the former fuel icon tracer. Raw generated PNGs are immutable inputs. Each icon is
 flattened to one category ink plus white details before tracing both masks.
 """
 import gzip

@@ -47,7 +47,7 @@ class FuelProductIconScreenshotTest {
         }
         listOf(false, true).forEach { dark ->
             val image = composeTestRule.onNodeWithTag("ethanol_$dark").captureToImage()
-            val pixel = image.toPixelMap()[(image.width * 0.68f).toInt(), (image.height * 0.65f).toInt()]
+            val pixel = image.toPixelMap()[(image.width * 0.468f).toInt(), (image.height * 0.48f).toInt()]
             assertTrue("Ethanol leaf must be opaque white (dark=$dark)",
                 pixel.red > 0.98f && pixel.green > 0.98f && pixel.blue > 0.98f && pixel.alpha > 0.98f)
         }

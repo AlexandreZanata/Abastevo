@@ -379,11 +379,11 @@ private struct BenefitsCard: View {
         let columns = textSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
         columns {
-            benefit("ic_home_savings", String(localized: "android.home_benefit_savings"), Color(red: 0.125, green: 0.58, blue: 0.216))
+            benefit("ic_home_savings", String(localized: "android.home_benefit_savings"), Color(red: 0.106, green: 0.541, blue: 0.231))
             if !textSize.isAccessibilitySize { separator }
-            benefit("ic_home_community", String(localized: "android.home_benefit_community"), Color(red: 0.078, green: 0.471, blue: 0.867))
+            benefit("ic_home_community", String(localized: "android.home_benefit_community"), Color(red: 0.082, green: 0.396, blue: 0.847))
             if !textSize.isAccessibilitySize { separator }
-            benefit("ic_home_trust", String(localized: "android.home_benefit_trust"), Color(red: 0.961, green: 0.486, blue: 0))
+            benefit("ic_home_trust", String(localized: "android.home_benefit_trust"), Color(red: 0.91, green: 0.349, blue: 0.047))
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, 16)

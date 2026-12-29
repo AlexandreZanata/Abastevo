@@ -101,6 +101,9 @@ echo "== local visual library =="
 python3 -B -m unittest discover -s "$ROOT/scripts/visual_library" -p 'test_*.py'
 python3 -B "$ROOT/scripts/visual_library" check
 
+echo "== app icons =="
+python3 "$ROOT/scripts/assets/build-app-icons.py" --check
+
 echo "== documentation links =="
 python3 "$ROOT/scripts/check-doc-links.py" --self-test
 python3 "$ROOT/scripts/check-doc-links.py"
