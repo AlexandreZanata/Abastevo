@@ -14,6 +14,7 @@ const read = file => fs.readFileSync(path.join(dir, file), 'utf8');
 test('the public page hands off to Empresas without taking money or emitting documents', () => {
   const page = read('fiscal/index.html');
   for (const copy of ['Sorriso', 'SEM VALOR FISCAL', 'sem cobrança', 'href="/empresas/"',
+    'Conferir o caixa', 'pagamentos parciais', 'não movimenta dinheiro', 'conferência manual',
     'Starter', '299,90', 'Business', '599,90', 'Scale', '1.599,90']) {
     assert.ok(page.includes(copy), copy);
   }

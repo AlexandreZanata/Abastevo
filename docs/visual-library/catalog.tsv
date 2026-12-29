@@ -12485,3 +12485,33 @@ AV-012440	add	landing	renderer	enableSimulation	landing/src/fiscal.ts
 AV-012441	add	landing	renderer	enableSimulation.update	landing/src/fiscal.ts
 AV-012442	add	landing	token	--fi-space	landing/static/assets/fiscal.css
 AV-012443	add	business-web	renderer	mountFiscal.showReport	business-web/src/fiscalpanel.ts
+AV-012444	add	business-web	css	#fiscal-cash	business-web/static/assets/business.css
+AV-012445	add	business-web	css	#fiscal-cash .record-fields	business-web/static/assets/business.css
+AV-012446	add	business-web	css	#fiscal-cash .record-fields dd	business-web/static/assets/business.css
+AV-012447	add	business-web	css	#fiscal-cash > summary	business-web/static/assets/business.css
+AV-012448	add	business-web	css	#fiscal-cash-check	business-web/static/assets/business.css
+AV-012449	add	business-web	css	#fiscal-cash-items > li	business-web/static/assets/business.css
+AV-012450	add	business-web	css	#fiscal-cash-items button	business-web/static/assets/business.css
+AV-012451	add	business-web	css	#fiscal-cash-items li > div	business-web/static/assets/business.css
+AV-012452	add	business-web	css	#fiscal-cash-items p	business-web/static/assets/business.css
+AV-012453	add	business-web	css	#fiscal-cash-items strong	business-web/static/assets/business.css
+AV-012454	add	business-web	css	#fiscal-cash-payment	business-web/static/assets/business.css
+AV-012455	add	business-web	css	#fiscal-cash-status:empty	business-web/static/assets/business.css
+AV-012456	add	business-web	renderer	Fiscal.cashRecord	business-web/src/fiscal.ts
+AV-012457	add	business-web	renderer	cashCommand	business-web/src/fiscalcash.ts
+AV-012458	add	business-web	renderer	parseHistory	business-web/src/fiscalcash.ts
+AV-012459	add	business-web	renderer	parseHistory.links	business-web/src/fiscalcash.ts
+AV-012460	add	business-web	renderer	statementCandidates	business-web/src/fiscalcash.ts
+AV-012461	add	business-web	renderer	statementCandidates.used	business-web/src/fiscalcash.ts
+AV-012462	add	business-web	renderer	mountFiscalCash	business-web/src/fiscalcashpanel.ts
+AV-012463	add	business-web	renderer	mountFiscalCash.clearStatement	business-web/src/fiscalcashpanel.ts
+AV-012464	add	business-web	renderer	mountFiscalCash.drawHistory	business-web/src/fiscalcashpanel.ts
+AV-012465	add	business-web	renderer	mountFiscalCash.drawMonth	business-web/src/fiscalcashpanel.ts
+AV-012466	add	business-web	renderer	mountFiscalCash.fields	business-web/src/fiscalcashpanel.ts
+AV-012467	add	business-web	renderer	mountFiscalCash.record	business-web/src/fiscalcashpanel.ts
+AV-012468	add	business-web	renderer	mountFiscalCash.reference	business-web/src/fiscalcashpanel.ts
+AV-012469	add	business-web	renderer	mountFiscalCash.renderCash	business-web/src/fiscalcashpanel.ts
+AV-012470	add	business-web	renderer	mountFiscalCash.stopCheck	business-web/src/fiscalcashpanel.ts
+AV-012471	add	business-web	css	#fiscal-cash-check code	business-web/static/assets/business.css
+AV-012472	add	business-web	css	#fiscal-cash-check summary	business-web/static/assets/business.css
+AV-012473	add	business-web	css	#fiscal-cash-statement	business-web/static/assets/business.css

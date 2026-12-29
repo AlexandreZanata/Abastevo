@@ -2,6 +2,8 @@ import { ApiError, type CompanyTransport } from './api.js';
 import { type Authority, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, instant, known } from './reviewqueue.js';
+import { type CashHistory, type CashInput, type CashPage, cashCommand, parseCash, parseHistory } from './fiscalcash.js';
+import { integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
 import { scaledStock } from './stock.js';
 
 const ACCESS = 'fiscal.ledger.manage';
@@ -12,11 +14,6 @@ export const UNITS = { UN: 'Unidade', KG: 'Quilograma', L: 'Litro', M: 'Metro' }
 export const PLANS = { STARTER: 'Starter', BUSINESS: 'Business', SCALE: 'Scale' };
 export const STATES = { DISABLED: 'Beta sem cobrança', UNPAID: 'Sem assinatura ativa', ACTIVE: 'Assinatura ativa', REVIEW: 'Assinatura em análise', ENDED: 'Assinatura encerrada' };
 
-const validCode = (v: unknown): v is string => typeof v === 'string' && /^[A-Z0-9][A-Z0-9_.-]{0,39}$/.test(v);
-function integer(v: unknown, limit = 1_000_000_000_000) {
-  check(typeof v === 'number' && Number.isSafeInteger(v) && Math.abs(v) <= limit);
-  return v;
-}
 function item(raw: unknown) {
   const r = record(raw);
   const quantity = integer(r.quantity_milli, 1_000_000_000), value = integer(r.value_centavos);
@@ -155,19 +152,6 @@ export function entryInput(input: FiscalInput, view: Overview) {
     ...(kind === 'COUNT' ? {expected_revision: current?.revision ?? 0} : {})};
 }
 
-const monthPattern = /^20[0-9]{2}-(?:0[1-9]|1[0-2])$/;
-
-function tally(v: unknown): number {
-  check(typeof v === 'number' && Number.isSafeInteger(v) && v >= 0);
-  return v;
-}
-
-function signedCents(v: unknown): bigint {
-  // A safe-integer count times the per-entry limit needs at most 28 digits.
-  check(typeof v === 'string' && /^(?:0|-?[1-9][0-9]{0,27})$/.test(v));
-  return BigInt(v);
-}
-
 export function parseReport(raw: unknown, month: string) {
   const r = record(raw);
   check(monthPattern.test(month) && r.month === month);
@@ -179,11 +163,17 @@ export function parseReport(raw: unknown, month: string) {
   return { month, revenue, cost, expense, adjustment, result, entries, sales, drafts };
 }
 
-interface State { view: Overview | null; cursors: string[]; report: ReturnType<typeof parseReport> | null }
+export const CASH_AUTHORITY = 'Somente o titular ou quem tem o cargo Financeiro atribuído diretamente para toda a empresa pode acessar o caixa. Uma delegação temporária não dá esse acesso.';
+class CashForbidden extends ApiError {}
+
+interface State {
+  view: Overview | null; cursors: string[]; report: ReturnType<typeof parseReport> | null;
+  cash: CashPage | null; history: CashHistory | null; cashBlocked: boolean;
+}
 export class Fiscal extends CompanyPanel<State> {
   constructor(api: CompanyTransport, render: (state: Fiscal['state']) => void, lost: (message: string) => void,
     private readonly navigate: (link: string) => void) {
-    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null}));
+    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, history: null, cashBlocked: false}));
   }
   override select(authority?: Authority) {
     super.select(authority?.permissions?.includes(ACCESS) && (authority.organization.state ?? 'ACTIVE') === 'ACTIVE' ? authority : undefined);
@@ -195,7 +185,7 @@ export class Fiscal extends CompanyPanel<State> {
     const cursor = cursors.at(-1);
     const raw = await this.api.privatePost(base + 'fiscal/overview/read', cursor ? { cursor } : {}, signal);
     const view = parseOverview(raw, this.owner, cursors);
-    return { view, cursors };
+    return { view, cursors, cash: null, history: null };
   }
   async load() {
     await this.run(async (base, signal) => ({ ...await this.read(base, signal), report: null, message: 'Dados atualizados.' }));
@@ -223,11 +213,15 @@ export class Fiscal extends CompanyPanel<State> {
       return { report: parseReport(response, month), message: 'Relatório mensal do Fiscal atualizado.' };
     });
   }
+  protected override kept(error: ApiError): Partial<State> {
+    return {cashBlocked: this.state.cashBlocked || error instanceof CashForbidden};
+  }
   protected override refused(error: ApiError): string {
+    if (error instanceof CashForbidden) return 'Acesso ao caixa recusado. ' + CASH_AUTHORITY + ' Consulte os dados do Fiscal novamente ou reabra a empresa se seu cargo mudou.';
     if (error.code === 'STOCK_INSUFFICIENT') return 'Estoque insuficiente. Atualize e confira a quantidade disponível.';
     if (error.code === 'STOCK_PRODUCT_MISMATCH') return 'Confira a unidade já registrada para este produto.';
     if (error.kind === 'conflict' && error.code === 'CONFLICT') {
-      return 'Atualize os dados e confira o registro. Para contagens, verifique o saldo e a revisão antes de confirmar novamente.';
+      return 'Atualize os dados e confira o saldo, a revisão e os registros anteriores antes de confirmar novamente.';
     }
     return super.refused(error);
   }
@@ -260,6 +254,89 @@ export class Fiscal extends CompanyPanel<State> {
     const source = this.state.view?.sales.find(s => s.id === sale);
     if (!source || !known(allowedModels(source.kind), model)) return;
     await this.write('drafts/create', {sale_id:sale, model}, operation);
+  }
+  get cashAccess() { return !this.state.cashBlocked && this.active && this.whole(ACCESS) && this.whole('fin.payment.record') && !!this.state.view; }
+  cashClose() {
+    if (this.locked) return;
+    this.state.history = null;
+    this.message('');
+  }
+  clearCash() {
+    if (this.locked) return;
+    this.state.cash = this.state.history = null;
+    this.message('');
+  }
+  // Permission hints can include delegated rights. The cash endpoint
+  // requires both grants directly and can refuse an otherwise valid user.
+  private async cashRequest(base: string, action: 'read' | 'history' | 'record', body: object, signal: AbortSignal) {
+    try { return await this.api.privatePost(base + 'fiscal/cash/' + action, body, signal); }
+    catch (e) {
+      if (e instanceof ApiError && e.kind === 'denied' && e.code === 'FORBIDDEN') throw new CashForbidden('denied', e.code);
+      throw e;
+    }
+  }
+  private async positions(base: string, signal: AbortSignal, month: string, cursors: readonly string[] = []) {
+    const cursor = cursors.at(-1);
+    const raw = await this.cashRequest(base, 'read', {month, ...(cursor ? {cursor} : {})}, signal);
+    return parseCash(raw, month, cursors);
+  }
+  private async transactions(base: string, signal: AbortSignal, id: string, cash: CashPage, cursors: readonly string[] = []) {
+    const cursor = cursors.at(-1);
+    const raw = await this.cashRequest(base, 'history', {entry_id:id, ...(cursor ? {cursor} : {})}, signal);
+    const history = parseHistory(raw, id, cursors);
+    const listed = cash.items.find(i => i.id === id);
+    if (listed && (listed.revision !== history.item.revision || listed.balance !== history.item.balance ||
+      listed.paid !== history.item.paid || listed.kind !== history.item.kind || listed.sku !== history.item.sku ||
+      listed.face !== history.item.face || listed.unmatched !== history.item.unmatched)) throw new ApiError('conflict', 'CONFLICT');
+    return history;
+  }
+  async cashRead(month: string, next = false) {
+    if (this.locked || !this.cashAccess) return;
+    if (!monthPattern.test(month)) { this.message('Escolha um mês entre janeiro de 2000 e dezembro de 2099.'); return; }
+    const current = this.state.cash;
+    if (next && (!current?.next || current.month !== month)) return;
+    const cursors = next && current ? [...current.cursors, current.next] : [];
+    await this.run(async (base, signal) => {
+      const cash = await this.positions(base, signal, month, cursors);
+      if (next && current) check(current.receivable === cash.receivable && current.payable === cash.payable &&
+        current.inflow === cash.inflow && current.outflow === cash.outflow && current.unmatched === cash.unmatched);
+      return {cash, history:null, message:'Recebimentos e pagamentos atualizados.'};
+    });
+  }
+  async cashOpen(id: string, next = false) {
+    const {cash, history:current} = this.state;
+    if (this.locked || !this.cashAccess || !cash || !isUuid(id) ||
+      !cash.items.some(i => i.id === id) && current?.item.id !== id) return;
+    if (next && (!current?.next || current.item.id !== id)) return;
+    const cursors = next && current ? [...current.cursors, current.next] : [];
+    await this.run(async (base, signal) => {
+      const history = await this.transactions(base, signal, id, cash, cursors);
+      if (next && current?.item.revision !== history.item.revision) throw new ApiError('conflict', 'CONFLICT');
+      return {history, message:'Histórico atualizado.'};
+    });
+  }
+  async cashRecord(input: CashInput, operation: string, consent: (command: ReturnType<typeof cashCommand>) => boolean) {
+    const {cash, history} = this.state;
+    if (!this.writable || !this.cashAccess || !cash || !history || !isUuid(operation)) return;
+    let command;
+    try { command = cashCommand(input, history); }
+    catch {
+      this.message(input.kind === 'MATCH' ? 'Confira o valor, a referência e o sentido da linha do extrato.'
+        : 'Confira o saldo disponível, o valor, o meio de pagamento e a referência fictícia.');
+      return;
+    }
+    if (!consent(command) || this.state.history !== history || !this.cashAccess || !this.writable) return;
+    const body = {schema_version:1, operation_id:operation, ...command};
+    await this.run(async (base, signal, received) => {
+      const result = await this.cashRequest(base, 'record', body, signal);
+      check(result.operation_id === operation && typeof result.replayed === 'boolean');
+      received();
+      if (signal.aborted) return {message:''};
+      const refreshed = await this.positions(base, signal, cash.month);
+      if (signal.aborted) return {message:''};
+      const detail = await this.transactions(base, signal, history.item.id, refreshed);
+      return {cash:refreshed, history:detail, message:'Registro confirmado. Confira o saldo e o histórico atualizados.'};
+    }, true);
   }
   async checkout(plan: string, operation: string) {
     if (this.locked || !this.owner || !this.active || !this.state.view?.checkout || !isUuid(operation) || !known(PLANS, plan)) return;

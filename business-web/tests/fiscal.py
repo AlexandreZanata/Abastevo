@@ -1,14 +1,13 @@
-#!/usr/bin/env python3
 """Exercise the local company Fiscal beta with synthetic replies and no Stripe or tax authority traffic."""
 import argparse
+import re
 import threading
 from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from playwright.sync_api import expect, sync_playwright
-
 from checkpanel import AT, CSRF, DIST, Dist, error, session, uid
+from playwright.sync_api import expect, sync_playwright
 from tripreviews import BASE, SECOND, Reviews, viewport_checks
 
 SALE = uid(300)
@@ -19,26 +18,46 @@ class Ledger(Reviews):
         super().__init__()
         self.permissions = ["fiscal.ledger.manage", "subs.plan.manage", "fin.payment.record", "exp.expense.review"]
         self.sent, self.drafts = [], []
-        self.entries = [dict(operation_id=SALE, sku="OLEO-01", unit="L", kind="SALE", original_id="", recorded_at=AT,
-                             quantity_delta_milli=-1500, value_delta_centavos=-975, revenue_centavos=1200,
-                             expense_centavos=0, cost_centavos=975, adjustment_centavos=0)]
-        self.billing = dict(state="DISABLED", can_write=True, sales=False, plan="", portal_url="")
+        self.delegated = False
+        self.entries = [{"operation_id": SALE, "sku": "OLEO-01", "unit": "L", "kind": "SALE", "original_id": "", "recorded_at": AT,
+                             "quantity_delta_milli": -1500, "value_delta_centavos": -975, "revenue_centavos": 1200,
+                             "expense_centavos": 0, "cost_centavos": 975, "adjustment_centavos": 0}]
+        self.billing = {"state": "DISABLED", "can_write": True, "sales": False, "plan": "", "portal_url": ""}
 
     def answer(self, path, body, csrf):
         if not path.startswith(BASE + "fiscal/"):
             return super().answer(path, body, csrf)
         assert csrf == CSRF
+        if path in (BASE + "fiscal/cash/read", BASE + "fiscal/cash/history"):
+            assert "fin.payment.record" in self.permissions
+            if self.delegated:
+                return error(403, "FORBIDDEN")
+            # 23:30 in Cuiabá on Dec 31, 00:30 in São Paulo on Jan 1.
+            item = {"entry_id": SALE, "kind": "SALE", "sku": "OLEO-01", "recorded_at": "2027-01-01T03:30:00Z", "face_centavos": 1200, "due_centavos": 1200,
+                        "paid_centavos": 0, "balance_centavos": 1200, "direction": "IN", "state": "OPEN", "revision": 1, "unmatched": 0}
+            if path.endswith("history"):
+                assert body == {"entry_id": SALE}
+                return 200, {"item": item, "events": [], "more": False, "next_cursor": ""}
+            assert body == {"month": "2026-12"}
+            service = dict(item, entry_id=uid(301), kind="SERVICE", sku="", recorded_at="2026-12-19T14:20:00Z",
+                           face_centavos=165000, due_centavos=165000, paid_centavos=100000, balance_centavos=65000,
+                           state="PARTIAL", revision=2, unmatched=1)
+            purchase = dict(item, entry_id=uid(302), kind="PURCHASE", sku="FILTRO-01", recorded_at="2026-12-12T13:40:00Z",
+                            face_centavos=45000, due_centavos=45000, paid_centavos=15000, balance_centavos=30000,
+                            state="PARTIAL", revision=3, direction="OUT")
+            return 200, {"month": "2026-12", "items": [item, service, purchase], "more": False, "next_cursor": "", "receivable_centavos": "66200",
+                             "payable_centavos": "30000", "inflow_centavos": "100000", "outflow_centavos": "15000", "net_centavos": "85000", "unmatched": 1}
         if path == BASE + "fiscal/report/read":
             assert body == {"month": "2026-12"}
-            return 200, dict(month="2026-12", revenue_centavos="900719925474099312345",
-                             cost_centavos="900719925474099312343", expense_centavos="7",
-                             adjustment_centavos="-9", result_centavos="-14", entries=1000000000, sales=5, open_drafts=42)
+            return 200, {"month": "2026-12", "revenue_centavos": "900719925474099312345",
+                             "cost_centavos": "900719925474099312343", "expense_centavos": "7",
+                             "adjustment_centavos": "-9", "result_centavos": "-14", "entries": 1000000000, "sales": 5, "open_drafts": 42}
         if path == BASE + "fiscal/overview/read":
             if body:
                 assert body == {"cursor": "page-two"}
-                return 200, dict(items=[], entries=[], billing=self.billing, drafts=[], more=False, next_cursor="")
-            items = [dict(sku="OLEO-01", unit="L", quantity_milli=1875, value_centavos=985, revision=7)]
-            return 200, dict(items=items, entries=self.entries, billing=self.billing, drafts=self.drafts, more=True, next_cursor="page-two")
+                return 200, {"items": [], "entries": [], "billing": self.billing, "drafts": [], "more": False, "next_cursor": ""}
+            items = [{"sku": "OLEO-01", "unit": "L", "quantity_milli": 1875, "value_centavos": 985, "revision": 7}]
+            return 200, {"items": items, "entries": self.entries, "billing": self.billing, "drafts": self.drafts, "more": True, "next_cursor": "page-two"}
         self.sent.append(body)
         assert body["schema_version"] == 1 and body["operation_id"] not in self.operations
         op = body["operation_id"]
@@ -48,30 +67,30 @@ class Ledger(Reviews):
                 assert body["model"] == "55"
             else:
                 assert body["model"] == "NFSE" and self.entries[0]["operation_id"] == body["sale_id"]
-            self.drafts = [dict(operation_id=op, sale_id=body["sale_id"], model=body["model"], recorded_at=AT)]
+            self.drafts = [{"operation_id": op, "sale_id": body["sale_id"], "model": body["model"], "recorded_at": AT}]
         else:
             assert path == BASE + "fiscal/entries/post"
             if body["kind"] == "COUNT":
                 # Claiming an off-page SKU as new must still fail at the server.
-                assert body == dict(schema_version=1, operation_id=op, kind="COUNT", sku="OLEO-01", unit="L",
-                                    quantity_milli=2000, amount_centavos=1500, expected_revision=0)
+                assert body == {"schema_version": 1, "operation_id": op, "kind": "COUNT", "sku": "OLEO-01", "unit": "L",
+                                    "quantity_milli": 2000, "amount_centavos": 1500, "expected_revision": 0}
                 return error(409, "CONFLICT")
             if body["kind"] == "SERVICE":
-                assert body == dict(schema_version=1, operation_id=op, kind="SERVICE", amount_centavos=16500)
-                self.entries.insert(0, dict(operation_id=op, sku="", unit="", kind="SERVICE", original_id="", recorded_at=AT,
-                                            quantity_delta_milli=0, value_delta_centavos=0, revenue_centavos=16500,
-                                            expense_centavos=0, cost_centavos=0, adjustment_centavos=0))
+                assert body == {"schema_version": 1, "operation_id": op, "kind": "SERVICE", "amount_centavos": 16500}
+                self.entries.insert(0, {"operation_id": op, "sku": "", "unit": "", "kind": "SERVICE", "original_id": "", "recorded_at": AT,
+                                            "quantity_delta_milli": 0, "value_delta_centavos": 0, "revenue_centavos": 16500,
+                                            "expense_centavos": 0, "cost_centavos": 0, "adjustment_centavos": 0})
             elif body["kind"] == "EXPENSE":
-                assert body == dict(schema_version=1, operation_id=op, kind="EXPENSE", amount_centavos=1015)
-                self.entries.insert(0, dict(operation_id=op, sku="", unit="", kind="EXPENSE", original_id="", recorded_at=AT,
-                                            quantity_delta_milli=0, value_delta_centavos=0, revenue_centavos=0,
-                                            expense_centavos=1015, cost_centavos=0, adjustment_centavos=0))
+                assert body == {"schema_version": 1, "operation_id": op, "kind": "EXPENSE", "amount_centavos": 1015}
+                self.entries.insert(0, {"operation_id": op, "sku": "", "unit": "", "kind": "EXPENSE", "original_id": "", "recorded_at": AT,
+                                            "quantity_delta_milli": 0, "value_delta_centavos": 0, "revenue_centavos": 0,
+                                            "expense_centavos": 1015, "cost_centavos": 0, "adjustment_centavos": 0})
             else:
-                assert body == dict(schema_version=1, operation_id=op, kind="RETURN", original_id=SALE)
+                assert body == {"schema_version": 1, "operation_id": op, "kind": "RETURN", "original_id": SALE}
                 self.entries.insert(0, dict(self.entries[-1], operation_id=op, kind="RETURN", original_id=SALE,
                                             quantity_delta_milli=1500, value_delta_centavos=975, revenue_centavos=-1200, cost_centavos=-975))
                 self.drafts.clear()
-        return 200, dict(operation_id=op, replayed=False)
+        return 200, {"operation_id": op, "replayed": False}
 
 
 def exercise(browser, origin, screenshots):
@@ -187,9 +206,70 @@ def exercise(browser, origin, screenshots):
     context.close()
 
 
+def cash_capture(page, directory):
+    directory.mkdir(parents=True, exist_ok=True)
+    panel = page.locator("#fiscal-cash")
+    for width in (390, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        top = round(page.locator(".portal-bar").bounding_box()["height"]) + 24
+        page.set_viewport_size({"width": width, "height": panel.evaluate("p => p.offsetHeight") + top + 80})
+        panel.evaluate("(p, top) => scrollBy(0, p.getBoundingClientRect().top - top)", top)
+        box = panel.bounding_box()
+        assert box["x"] >= 10 and box["y"] >= top - 2 and box["x"] + box["width"] <= width - 10
+        page.screenshot(path=directory / f"empresas-fiscal-caixa-{width}.png", clip={
+            "x": box["x"] - 10, "y": box["y"] - 10, "width": box["width"] + 20, "height": box["height"] + 20})
+
+
+def cash_roles(browser, origin, captures):
+    # Catalog v11 grants the whole ledger to ADMIN and FINANCE. Only
+    # FINANCE holds the additional payment permission of these two roles.
+    for finance, delegated in ((False, False), (True, False), (True, True)):
+        errors, api = [], Ledger()
+        api.delegated = delegated
+        api.permissions = ["fiscal.ledger.manage"] + (["fin.payment.record"] if finance else [])
+        context, page = session(browser, origin, api, errors, section="fiscal", timezone_id="America/Sao_Paulo", locale="pt-BR")
+        page.locator("#fiscal-load").click()
+        expect(page.locator("#fiscal-create")).to_be_visible()
+        expect(page.locator("#fiscal-cash")).to_be_visible(visible=finance)
+        if finance:
+            page.locator("#fiscal-cash > summary").click()
+            expect(page.locator("#fiscal-cash-access")).to_contain_text("delegação temporária")
+            page.locator("#fiscal-cash-month").fill("2026-12")
+            page.locator("#fiscal-cash-load").click()
+        if delegated:
+            expect(page.locator("#fiscal-status")).to_contain_text("Acesso ao caixa recusado")
+            expect(page.locator("#fiscal-retry")).to_be_hidden()
+            expect(page.locator("#fiscal-cash-month")).to_have_value("")
+            page.locator("#fiscal-load").click()
+            expect(page.locator("#fiscal-create")).to_be_visible()
+            expect(page.locator("#fiscal-cash")).to_be_hidden()
+        elif finance:
+            expect(page.locator("#fiscal-cash-period")).to_contain_text("12/2026")
+            expect(page.locator("#fiscal-cash-zone")).to_contain_text("fuso deste dispositivo")
+            expect(page.locator("#fiscal-cash-zone")).to_contain_text("mês da empresa")
+            expect(page.locator("#fiscal-cash-items")).to_contain_text(re.compile(r"01/01/(?:20)?27.*00:30"))
+            expect(page.locator("#fiscal-cash-flows")).to_contain_text("Fluxo líquidoR$ 850,00")
+            viewport_checks(page, "fiscal", None)
+            if captures:
+                cash_capture(page, captures)
+            page.locator("#fiscal-cash-items button").first.click()
+            ref = page.locator("#fiscal-cash-reference")
+            ref.fill("SYNTHETIC")
+            page.locator("#organization-select").select_option(SECOND)
+            page.locator("#organization-open").click()
+            expect(page.locator("#selected-company")).to_have_text("Entregas Modelo")
+            expect(ref).to_have_value("")
+            expect(page.locator("#fiscal-cash-month")).to_have_value("")
+            expect(page.locator("#fiscal-cash-items")).to_have_text("")
+            expect(page.locator("#fiscal-cash-facts")).to_have_text("")
+        assert not api.sent and not errors
+        context.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screenshots", type=Path)
+    parser.add_argument("--cash-screenshots", type=Path)
     parser.add_argument("--chrome", action="store_true", help="Use an installed Chrome instead of Playwright Chromium")
     args = parser.parse_args()
     if args.screenshots:
@@ -200,10 +280,11 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel="chrome" if args.chrome else None)
             exercise(browser, f"http://127.0.0.1:{server.server_port}", args.screenshots)
+            cash_roles(browser, f"http://127.0.0.1:{server.server_port}", args.cash_screenshots)
             browser.close()
     finally:
         server.shutdown()
-    print("PASS: private beta, responsive ledger, initial count conflict, pagination, exact monthly report, draft, expense, return, test billing and access loss")
+    print("PASS: private beta, responsive ledger, initial count conflict, pagination, exact monthly report, draft, expense, return, test billing, cash permissions and access loss")
 
 
 if __name__ == "__main__":

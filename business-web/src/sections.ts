@@ -21,7 +21,7 @@ const FIND: Record<string, string> = {
   delegations: 'férias substituto', structure: 'filial unidade equipe centro de custo', fleet: 'carro caminhão máquina placa hodômetro', vehicles: 'agenda reserva bloqueio baixa',
   suppliers: 'oficina posto', imports: 'excel csv', approvals: 'aprovar revisar pendência', missions: 'viagem planejar rota entrega', fuels: 'combustível diesel gasolina nota cupom',
   expenses: 'gasto nota recibo pedágio', checks: 'vistoria inspeção incidente avaria', ops: 'mapa gps ao vivo cerca', gps: 'gps rastreamento privacidade', maintenance: 'oficina conserto ordem de serviço estoque',
-  fiscal: 'nota fiscal nf-e nfce nfs-e rascunho venda estoque despesa compra inventário stripe',
+  fiscal: 'nota fiscal nf-e nfce nfs-e rascunho venda estoque despesa compra inventário stripe caixa recebíveis pagamentos conciliação extrato baixa estorno',
   intel: 'relatório indicador alerta', audit: 'auditor registro alterações histórico quem mudou', consumption: 'km por litro média', budgets: 'limite saldo', exports: 'baixar planilha relatório agendar enviar', payables: 'pagar boleto fornecedor',
   connections: 'integração api chave', support: 'ajuda', subscription: 'plano assinatura cobrança', data: 'exportar excluir privacidade lgpd', agreements: 'posto convênio desconto autorização',
 };

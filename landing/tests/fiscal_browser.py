@@ -51,6 +51,8 @@ def verify(browser, width, script):
         expect(page.locator("#fi-total")).to_have_text("R$ 38,50")
     else:
         expect(slider).to_be_disabled()
+    page.get_by_text("O caixa faz pagamentos?").click()
+    expect(page.get_by_text("O caixa não movimenta dinheiro", exact=False)).to_be_visible()
     page.get_by_text("O rascunho vale como nota fiscal?").click()
     expect(page.get_by_text("Continue usando", exact=False)).to_be_visible()
     expect(page.get_by_role("link", name="Abrir o Empresas")).to_have_attribute(

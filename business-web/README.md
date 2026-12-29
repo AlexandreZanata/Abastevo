@@ -76,6 +76,13 @@ stock counts, cost summaries and draft requests have no fiscal value.
 development sandbox. Never configure a provider or a certificate for the
 local browser scenarios.
 
+**Recebimentos e pagamentos** requires both company-wide ledger and
+payment permissions through the owner's or finance officer's own role.
+Delegation alone cannot authorize a cash read or write. The [cash workflow](../docs/enterprise/fiscal/cash.md)
+records externally observed transactions and manual statement checks.
+Device times may display a date outside the company's reporting month.
+Use only synthetic references. Never enter bank details or credentials.
+
 ### Street maps for company operations
 
 The default build names one immutable national OpenStreetMap archive on
@@ -328,6 +335,7 @@ Local-only checks (never target staging, production or a user's browser):
 ```sh
 python3 -B business-web/tests/fiscal.py --chrome      # synthetic API and responsive panel
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_api.py --chrome  # same local requirements as browser.py
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_cash.py --chrome  # local receipts, matching, refund and conflict
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_billing.py --chrome  # local signed synthetic events only
 python3 business-web/tests/caddy.py           # pinned Caddy image; needs Docker and PyYAML
 python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playwright/Chromium,

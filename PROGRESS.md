@@ -1,6 +1,6 @@
 # Current delivery
 
-- **INTEGRATION_PENDING** on `codex/empresas-fiscal-erp` from dev `df8254e02`. The [Sorriso Fiscal beta](docs/enterprise/fiscal/workspace.md) backend at `d83b2be05` passed scoped race, PostGIS and local browser checks with synthetic events. Keep live issuance and sales closed. Confirm the dedicated Stripe sandbox grant and obtain accredited issuer evidence separately.
+- **INTEGRATION_PENDING** on `codex/empresas-fiscal-erp` from dev `df8254e02`, [draft PR #390](https://github.com/AlexandreZanata/Abastevo/pull/390). The [Sorriso beta](docs/enterprise/fiscal/workspace.md) passed full local verification at `bed9987f7`. The [cash extension](docs/enterprise/fiscal/cash.md) at backend `c2b1bf043` and the accompanying panel passed local Go and web gates, scoped race, migration recovery, PostGIS and Chrome checks with synthetic data. Keep official issuance and sales closed. Confirm the dedicated Stripe sandbox grant and obtain issuer clearance separately.
 
 - **INTEGRATION_PENDING** on dev from `244b2f1a9`. Isolated
   [empty-store recovery](docs/operations/recovery.md#empty-helpdesk-storage)

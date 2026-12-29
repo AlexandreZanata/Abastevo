@@ -477,3 +477,22 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
   #fiscal-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
   #fiscal-summary dd { font-size:1.125rem; }
 }
+
+/* Fiscal cash flows and outstanding positions share the existing company controls. */
+#fiscal-cash { margin-bottom:1.5rem; }
+#fiscal-cash > summary { font-weight:700; cursor:pointer; padding-block:.85rem; }
+#fiscal-cash .record-fields { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+#fiscal-cash .record-fields dd { font-weight:650; font-variant-numeric:tabular-nums; }
+#fiscal-cash-items > li { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.75rem; }
+#fiscal-cash-items li > div { min-width:0; }
+#fiscal-cash-items strong { display:block; font-variant-numeric:tabular-nums; }
+#fiscal-cash-items p { margin:.35rem 0; }
+#fiscal-cash-payment, #fiscal-cash-check { border-top:1px solid var(--portal-line); padding-block:1rem; }
+#fiscal-cash-check code { overflow-wrap:anywhere; }
+#fiscal-cash-check summary { font-weight:650; cursor:pointer; padding-block:.75rem; }
+#fiscal-cash-statement { max-width:100%; }
+#fiscal-cash-status:empty { display:none; }
+@media (max-width:600px) {
+  #fiscal-cash .record-fields { grid-template-columns:minmax(0,1fr); }
+  #fiscal-cash-items li > div, #fiscal-cash-items button { width:100%; }
+}

@@ -53,6 +53,18 @@ authorization. It cannot substitute for the documents in the
   Only an explicit initial count for a new SKU may send zero. No other
   operation may send this field. The server checks it atomically against
   the current SKU in the selected organization.
+- **B-BR-FIS-WEB-008** The [cash workspace](cash.md) requires both
+  `fiscal.ledger.manage` and `fin.payment.record` across the whole company.
+  Both grants must be direct. Generic context hints can include temporary
+  finance delegations. Explain this limit before loading any cash data.
+  On a forbidden cash request, discard the data and suppress further cash
+  requests until the company is reopened. The ledger remains available
+  through an independently authorized refresh.
+  Only users admitted for writes may record an event. Review the latest
+  revision and explicitly confirm each change. Keep synthetic transaction
+  references in memory only while entering or retrying a pending request.
+  Never put them in URLs, logs, confirmation messages, history or storage.
+  A company change or lost authority clears all private fields.
 
 ## BUC-FIS-WEB-01 — Consult and post
 
@@ -104,6 +116,32 @@ authorization. It cannot substitute for the documents in the
    refresh the revision on an old command. For a lost response retry only
    the same payload including operation ID and expected revision.
 
+## BUC-FIS-WEB-04 — Reconcile recorded transactions
+
+1. Consult Fiscal, open **Recebimentos e pagamentos** and request a month.
+   The position covers obligations originating in the selected month.
+   The flows include transactions recorded that month, even for earlier
+   obligations. Totals cover all pages. Each request returns up to 50 rows.
+   Show instants in the device time zone. The server fixes each reporting
+   day in the company's zone at posting time. A displayed date can fall
+   in the adjacent month. Never regroup rows by the browser clock.
+2. Select a source and check its history, direction, balance and revision.
+   Record only a payment already observed outside the application. Enter
+   the exact amount, payment method and a unique synthetic reference. A
+   corrected paid source may require a refund in the opposite direction.
+3. For a manual statement check, select an unmatched transaction. Type the
+   reference, direction and amount from independent evidence, or open
+   **Conferir com uma planilha CSV** and use the [synthetic statement
+   profile](cash.md#synthetic-statement-import). Select the matching line.
+   Only amount and direction are compared locally. Verify the reference
+   before confirming. A selection alone makes no network request. Matching moves no cash and does not certify bank settlement.
+   Reverse only an incorrectly recorded transaction. Its original reference
+   remains reserved and any previous match ceases to apply.
+4. A confirmed write refreshes both the month and the selected history.
+   On a revision conflict request a new overview and recheck the item. On
+   uncertain delivery repeat only the saved request before acknowledgement.
+   A locked period prevents changes. No action moves funds or issues a note.
+
 ## Private transport
 
 The shared [company API](../../../business-web/src/api.ts) handles session
@@ -116,6 +154,9 @@ are used by this panel.
 | `fiscal/report/read` | One `month` field in `YYYY-MM` format |
 | `fiscal/entries/post` | Operation ID, schema version 1 and [kind-specific fields](ledger.md) |
 | `fiscal/drafts/create` | Operation ID, schema version 1, sale ID and requested model |
+| `fiscal/cash/read` | Origin month and optional opaque cursor |
+| `fiscal/cash/history` | Selected entry ID and optional opaque cursor |
+| `fiscal/cash/record` | Schema version 1, operation ID, entry ID, revision and [event fields](cash.md) |
 | `fiscal/checkout/start` | Operation ID, schema version 1 and plan code |
 
 Run `npm run typecheck`, `node --test tests/fiscal.test.mjs`,
@@ -129,3 +170,7 @@ For a real local API check, run `python3 -B tests/fiscal_api.py --chrome`
 with the disposable loopback PostGIS settings from `tests/browser.py`.
 A second write between the read and the count must cause a conflict and
 preserve the updated balance until a newly reviewed count succeeds.
+
+Run `node --test tests/fiscalcash.test.mjs` for cash rules and
+`python3 -B tests/fiscal_cash.py --chrome` for the local API flow with
+disposable PostGIS and the same prerequisites.

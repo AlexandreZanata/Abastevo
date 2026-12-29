@@ -1,6 +1,7 @@
 import { type CompanyTransport } from './api.js';
 import { ACTIONS, Fiscal, type FiscalEntry, KINDS, MODELS, PLANS, STATES, UNITS, allowedModels } from './fiscal.js';
 import { count, dateTime, exactMoney, money, quantity } from './format.js';
+import { mountFiscalCash } from './fiscalcashpanel.js';
 import { controls } from './privatepanel.js';
 import { known } from './reviewqueue.js';
 
@@ -20,7 +21,8 @@ function describe(e: FiscalEntry): string {
 
 export function mountFiscal(doc: Document, browser: Window, api: CompanyTransport, lost: (message: string) => void,
   open: (target: 'payables' | 'expenses') => void) {
-  const { make, form, area, button, input, select, options, panel, title, heading, retry, update } = controls(doc, 'fiscal');
+  const ui = controls(doc, 'fiscal');
+  const { make, form, area, button, input, select, options, panel, title, heading, retry, update } = ui;
   title.textContent = 'Fiscal';
   const refresh = button(heading, 'load', 'Consultar dados', () => { void c.load(); });
   make(panel, 'p', 'beta', 'Beta em Sorriso (MT) · Use dados fictícios. A emissão de notas e a cobrança real estão desativadas.', 'field-help');
@@ -44,6 +46,8 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   const coverage = make(content, 'h3', 'coverage');
   const totals = make(content, 'dl', 'summary');
 
+  const c = new Fiscal(api, render, lost, url => browser.location.assign(url));
+  const renderCash = mountFiscalCash(ui, content, browser, c);
   const create = form(content, 'create');
   make(create, 'h3', '', 'Novo lançamento');
   const grid = area(create, 'field-grid');
@@ -109,7 +113,6 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   const expenses = button(related, 'expenses', 'Consultar despesas', () => open('expenses'));
   const payables = button(related, 'payables', 'Contas a pagar', () => open('payables'));
 
-  const c = new Fiscal(api, render, lost, url => browser.location.assign(url));
   const company = () => c.state.authority?.organization.name ?? '';
   const operation = () => browser.crypto.randomUUID();
   retry.onclick = () => { void c.retry(); };
@@ -290,6 +293,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       populate(s.view);
       previous = s.view;
     }
+    renderCash(s);
     update(s, c.retryable);
     model.disabled = c.locked || !sale.value;
     adjust();
