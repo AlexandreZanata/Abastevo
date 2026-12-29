@@ -185,6 +185,11 @@ func element(t xml.StartElement, parent *Node) (*Node, bool) {
 	return n, known || n.prefix == ""
 }
 
+// Compact reports that no whitespace was discarded inside this element.
+func (n *Node) Compact() bool {
+	return !n.spaced && !slices.ContainsFunc(n.Children, func(c *Node) bool { return !c.Compact() })
+}
+
 // Canonical returns the inclusive C14N 1.0 bytes of this element in place.
 // Inclusive canonicalization copies every prefix in scope, so a document
 // that declares one is refused instead of partially supported.

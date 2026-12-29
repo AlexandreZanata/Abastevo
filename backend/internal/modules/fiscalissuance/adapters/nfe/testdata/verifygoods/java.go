@@ -32,7 +32,7 @@ func (r *goodsVerifierReply) Write(p []byte) (int, error) {
 
 // Resolve only the checked-in Java source, from either Go test package.
 // Debug paths can be trimmed, and the launching environment is untrusted.
-func verifierSource(t *testing.T) string {
+func verifierSource(t *testing.T, name string) string {
 	t.Helper()
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -42,9 +42,9 @@ func verifierSource(t *testing.T) string {
 	if err != nil {
 		t.Fatal("invalid Goods verifier working directory")
 	}
-	for _, pkg := range []string{"/backend/internal/modules/fiscalissuance/adapters/nfe", "/backend/internal/modules/organization/adapters"} {
+	for _, pkg := range []string{"/backend/internal/modules/fiscalissuance/adapters/nfe", "/backend/internal/modules/fiscalissuance/adapters/trust", "/backend/internal/modules/organization/adapters"} {
 		if root, ok := strings.CutSuffix(filepath.ToSlash(cwd), pkg); ok {
-			source := filepath.Join(filepath.FromSlash(root), "scripts", "fiscal_schemas", "VerifyGoods.java")
+			source := filepath.Join(filepath.FromSlash(root), "scripts", "fiscal_schemas", name)
 			resolved, err := filepath.EvalSymlinks(source)
 			if err == nil && resolved == source {
 				return source
@@ -62,7 +62,17 @@ func Java(t *testing.T, der, document []byte, valid bool, mode ...string) {
 	if len(mode) > 1 || len(mode) == 1 && mode[0] != "--nfe-proc" && mode[0] != "--soap-batch" {
 		t.Fatal("invalid Goods verifier mode")
 	}
-	source := verifierSource(t)
+	run(t, verifierSource(t, "VerifyGoods.java"), der, document, valid, mode...)
+}
+
+// JavaEvent checks a signed synthetic event or number disposal.
+func JavaEvent(t *testing.T, der, document []byte, valid bool) {
+	t.Helper()
+	run(t, verifierSource(t, "VerifyEvent.java"), der, document, valid)
+}
+
+func run(t *testing.T, source string, der, document []byte, valid bool, mode ...string) {
+	t.Helper()
 	code, token := 0, "PASS\n"
 	if !valid {
 		code, token = 3, "INVALID\n"

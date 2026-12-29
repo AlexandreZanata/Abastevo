@@ -51,6 +51,9 @@ func TestParse(t *testing.T) {
 	if v, ok := r.Attr("v"); !ok || v != "1" || !r.Is("urn:r", "r") || r.Children[0].Text != "a&b" || doc[r.Start:r.End] != `<r xmlns="urn:r" v="1"><f>a&amp;b</f></r>` {
 		t.Fatal("unexpected tree")
 	}
+	if root.Compact() || !root.Children[0].Compact() {
+		t.Fatal("whitespace not reported")
+	}
 	for name, doc := range map[string]string{
 		"empty": "", "text": "x", "unclosed": "<r>", "mismatch": "<r></s>", "prefix mismatch": `<a:r xmlns:a="u" xmlns:b="u"></b:r>`,
 		"two roots": "<r/><r/>", "trailing text": "<r/>x", "mixed before": "<r>x<s/></r>", "mixed after": "<r><s/>x</r>", "nbsp mixed": "<r>\u00a0<s/></r>",
