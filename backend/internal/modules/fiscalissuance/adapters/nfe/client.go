@@ -174,16 +174,24 @@ func (c *Client) Status(ctx context.Context) error {
 // Reconcile checks the key against the authorized establishment and the
 // base64 DigestValue of the exact original XMLDSig reference.
 func (c *Client) Reconcile(ctx context.Context, key, digest string) (Protocol, error) {
+	s, request, err := c.inquiry(key, digest)
+	if err != nil {
+		return Protocol{}, err
+	}
+	return c.read(ctx, c.query, s, request)
+}
+
+func (c *Client) inquiry(key, digest string) (Scope, string, error) {
 	s := c.scope
 	if !keyPattern.MatchString(key) || key[6:20] != s.Issuer || key[20:22] != s.Model || !digitMatches(key) || len(digest) != 28 {
-		return Protocol{}, ErrInvalid
+		return Scope{}, "", ErrInvalid
 	}
 	d, err := base64.StdEncoding.Strict().DecodeString(digest)
 	if err != nil || len(d) != 20 {
-		return Protocol{}, ErrInvalid
+		return Scope{}, "", ErrInvalid
 	}
 	s.AccessKey, s.Digest = key, digest
-	return c.read(ctx, c.query, s, `<consSitNFe xmlns="`+nfeNS+`" versao="4.00"><tpAmb>2</tpAmb><xServ>CONSULTAR</xServ><chNFe>`+key+`</chNFe></consSitNFe>`)
+	return s, `<consSitNFe xmlns="` + nfeNS + `" versao="4.00"><tpAmb>2</tpAmb><xServ>CONSULTAR</xServ><chNFe>` + key + `</chNFe></consSitNFe>`, nil
 }
 
 func digitMatches(key string) bool {
@@ -204,6 +212,10 @@ func (c *Client) read(ctx context.Context, b binding, s Scope, request string) (
 	if err != nil {
 		return Protocol{}, err
 	}
+	return c.judge(ctx, b, s, raw)
+}
+
+func (c *Client) judge(ctx context.Context, b binding, s Scope, raw []byte) (Protocol, error) {
 	result, err := parse(raw, s, b.namespace)
 	if err == ErrUncertain || c.policy.Validate(ctx, s, bytes.Clone(raw)) != nil || ctx.Err() != nil {
 		return Protocol{}, ErrUncertain
