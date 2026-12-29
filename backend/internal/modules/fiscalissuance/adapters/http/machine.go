@@ -45,7 +45,7 @@ func RegisterMachine(r chi.Router, service app.ClientWorkspace, g orgapi.Gateway
 				machineError(w, err)
 				return
 			}
-			meterHeaders(w, result.Usage)
+			meterHeaders(w, result.Usage, result.KeyEnd)
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write(result.JSON)
 		})
@@ -83,10 +83,11 @@ func parseMachine(r *http.Request, origin, action string) (app.SignedRequest, er
 	return req, nil
 }
 
-func meterHeaders(w http.ResponseWriter, u app.Usage) {
+func meterHeaders(w http.ResponseWriter, u app.Usage, keyEnd int64) {
 	w.Header().Set("X-Fiscal-Limit", strconv.FormatInt(u.Limit, 10))
 	w.Header().Set("X-Fiscal-Used", strconv.FormatInt(u.Used, 10))
 	w.Header().Set("X-Fiscal-Term-End", strconv.FormatInt(u.TermEnd, 10))
+	w.Header().Set("X-Fiscal-Key-End", strconv.FormatInt(keyEnd, 10))
 }
 
 func machineError(w http.ResponseWriter, err error) {
@@ -99,7 +100,7 @@ func machineError(w http.ResponseWriter, err error) {
 		status, code = 403, "FORBIDDEN"
 	case errors.As(err, &quota):
 		status, code = 429, "QUOTA_EXCEEDED"
-		meterHeaders(w, quota.Usage)
+		meterHeaders(w, quota.Usage, quota.KeyEnd)
 		w.Header().Set("Retry-After", strconv.FormatInt(quota.RetryAfter(), 10))
 	case errors.Is(err, app.ErrRate):
 		status, code = 429, "RATE_LIMITED"

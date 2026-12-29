@@ -148,8 +148,8 @@ EXACT_JSON_BYTES
 Origin includes the scheme and has no trailing slash. Use the configured
 canonical service origin. Path starts with / and uses no escapes. Body is
 at most 8192 bytes. Return HTTP 200 on success with decimal response
-headers `X-Fiscal-Limit`, `X-Fiscal-Used` and `X-Fiscal-Term-End`
-(Unix seconds). Failure is `{"code":"..."}` with HTTP 400 MALFORMED,
+headers `X-Fiscal-Limit`, `X-Fiscal-Used`, `X-Fiscal-Term-End` and
+[`X-Fiscal-Key-End`](#expiry-notice) (the last two in Unix seconds). Failure is `{"code":"..."}` with HTTP 400 MALFORMED,
 401 UNAUTHORIZED, 403 FORBIDDEN, 404 NOT_FOUND, 409 CONFLICT,
 OPERATION_ID_REUSED, PERIOD_LOCKED, STOCK_INSUFFICIENT, STOCK_CHANGED,
 OPENING_UNAVAILABLE, DRAFT_RESERVED or BANK_REFERENCE_IN_USE,
@@ -157,9 +157,9 @@ OPENING_UNAVAILABLE, DRAFT_RESERVED or BANK_REFERENCE_IN_USE,
 429 RATE_LIMITED or QUOTA_EXCEEDED, or 503 UNAVAILABLE.
 See the [reason of each code](corrections.md#named-refusals). Treat an
 unknown code by its HTTP status.
-`QUOTA_EXCEEDED` also carries the three usage headers and `Retry-After`,
+`QUOTA_EXCEEDED` also carries the same four headers and `Retry-After`,
 the seconds left in the paid term and at least 60 (B-BR-FIS-115). No other
-failure discloses usage. During the [renewal grace](stripe-operations.md#renewal-grace)
+failure discloses usage or the end of the key. During the [renewal grace](stripe-operations.md#renewal-grace)
 calls continue on the ended term, and `X-Fiscal-Term-End` is in the past.
 Use a fresh signature after a failed request. Never retry a write with
 a different operation ID or a different body after uncertain delivery.
@@ -195,6 +195,28 @@ in request history. Short-lived reservations contain no body or signature.
 Each authenticated attempt prunes up to 32 expired reservations in its
 own organization. A pre-admission refusal or an aborted outer transaction
 may not reserve anything. Always generate a new request ID for a retry.
+
+### Expiry notice
+
+A key ends at most 90 days after its grant and then every call answers `401`.
+Two places say so in time.
+
+- **B-BR-FIS-237 / BUC-FIS-237 — Panel.** Whenever the owner consults the
+  clients, a notice lists each one whose key ends within the next 14 days,
+  earliest first, with the first eight characters of the client ID and the end.
+  It names no key, no fingerprint and no integration. The clock of the device
+  decides the 14 days; the server alone decides whether a key still works.
+- **B-BR-FIS-238 / BUC-FIS-238 — Signed answer.** Every success and
+  `QUOTA_EXCEEDED` carry `X-Fiscal-Key-End`, the second when the key that signed
+  that call ends. It describes no other client. A refused proof never learns it.
+  An [operation question](#confirm-an-operation) is free, so it can read the end
+  even with a full allowance.
+
+Warn the operator when fewer than 14 days remain, then
+[rotate the key](client-cli.md#1-create-a-local-key). The owner can revoke a key
+earlier, and a change of owner ends every key at once, so the second is the
+latest end and not a promise. No email or push notice exists. The
+[command-line client](client-cli.md) writes the warning to stderr.
 
 ### Confirm an operation
 

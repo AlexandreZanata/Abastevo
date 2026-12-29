@@ -12977,3 +12977,6 @@ AV-012932	add	business-web	renderer	mountFiscalParties.drawRecord	business-web/s
 AV-012933	add	business-web	renderer	mountFiscalParties.drawRow	business-web/src/fiscalpartypanel.ts
 AV-012934	add	business-web	renderer	mountFiscalParties.offer	business-web/src/fiscalpartypanel.ts
 AV-012935	add	business-web	renderer	mountFiscalParties.render	business-web/src/fiscalpartypanel.ts
+AV-012936	add	business-web	css	#fiscal-clients-ending	business-web/static/assets/business.css
+AV-012937	add	business-web	css	#fiscal-clients-ending :is(ul,p)	business-web/static/assets/business.css
+AV-012938	add	business-web	renderer	mountFiscalClients.drawEnding	business-web/src/fiscalclientpanel.ts

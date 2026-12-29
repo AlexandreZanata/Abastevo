@@ -7,6 +7,7 @@ See the [implemented workspace](../fiscal/workspace.md) and [cash controls](../f
 Mistakes found later follow [everyday corrections](../fiscal/corrections.md), B-BR-FIS-130 to 149.
 The people and companies on the other side of a document are in the
 [customer and supplier registry](../fiscal/parties.md), B-BR-FIS-230 to 236 and 239.
+The end of a signed-client key is [announced](../fiscal/clients.md#expiry-notice), B-BR-FIS-237 and 238.
 This is the entry point for an agent evaluating issuance. Read the
 [regulatory calendar](../fiscal/regulatory-calendar.md), [official sources and interfaces](../fiscal/official-sources.md)
 and [implementation and acceptance guide](../fiscal/implementation.md) in that order.

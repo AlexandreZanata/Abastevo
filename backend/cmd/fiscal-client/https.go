@@ -74,10 +74,10 @@ func authorization(key ed25519.PrivateKey, client, origin, path string, body []b
 	return "Fiscal-Ed25519 " + client + "." + at + "." + nonce + "." + base64.RawURLEncoding.EncodeToString(sig)
 }
 
-func call(roots *x509.CertPool, key ed25519.PrivateKey, origin, client, path string, body []byte) ([]byte, error) {
+func call(roots *x509.CertPool, key ed25519.PrivateKey, origin, client, path string, body []byte) ([]byte, int64, error) {
 	req, err := http.NewRequest(http.MethodPost, origin+path, bytes.NewReader(body))
 	if err != nil {
-		return nil, errUsage
+		return nil, 0, errUsage
 	}
 	req.GetBody = nil
 	req.Header.Set("Authorization", authorization(key, client, origin, path, body))
@@ -94,26 +94,27 @@ func call(roots *x509.CertPool, key ed25519.PrivateKey, origin, client, path str
 	}
 	res, err := c.Do(req)
 	if err != nil {
-		return nil, errUnconfirmed
+		return nil, 0, errUnconfirmed
 	}
 	defer res.Body.Close()
 	media, _, err := mime.ParseMediaType(res.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" || len(res.Header.Values("Content-Type")) != 1 || len(res.Header.Values("Content-Encoding")) != 0 {
-		return nil, errUnconfirmed
+		return nil, 0, errUnconfirmed
 	}
 	if res.StatusCode != http.StatusOK {
-		return nil, refusal(res.StatusCode, res.Body)
+		return nil, 0, refusal(res.StatusCode, res.Body)
 	}
 	limit, used, end := meter(res.Header, "X-Fiscal-Limit"), meter(res.Header, "X-Fiscal-Used"), meter(res.Header, "X-Fiscal-Term-End")
 	if limit <= 0 || used < 0 || used > limit || end <= 0 {
-		return nil, errUnconfirmed
+		return nil, 0, errUnconfirmed
 	}
 	const maxResponse = 4 << 20
 	raw, err := io.ReadAll(io.LimitReader(res.Body, maxResponse+1))
 	if err != nil || len(raw) > maxResponse || !object(raw) {
-		return nil, errUnconfirmed
+		return nil, 0, errUnconfirmed
 	}
-	return raw, nil
+	// An older server sends no such header. An unreadable one is only ignored.
+	return raw, meter(res.Header, "X-Fiscal-Key-End"), nil
 }
 
 func meter(h http.Header, name string) int64 {

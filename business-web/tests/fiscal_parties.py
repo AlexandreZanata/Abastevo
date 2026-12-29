@@ -136,7 +136,7 @@ def exercise(page, origin, dsn, screenshots):
     expect(field("draft-note")).to_have_text("")
     expect(use).to_be_hidden()
     if screenshots:
-        capture(page, screenshots, "parties", "clientes")
+        capture(page, screenshots, "parties", "cadastro")
     for width in (360, 1440):
         page.set_viewport_size({"width": width, "height": 900})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

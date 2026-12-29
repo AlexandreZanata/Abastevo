@@ -30,7 +30,7 @@ func generate(t *testing.T) (string, ed25519.PublicKey) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "synthetic-private-key")
 	var out bytes.Buffer
-	if err := run([]string{"keygen", path}, nil, &out, nil); err != nil {
+	if err := run([]string{"keygen", path}, nil, &out, io.Discard, nil); err != nil {
 		t.Fatal(err)
 	}
 	pub, err := base64.RawURLEncoding.Strict().DecodeString(strings.TrimSuffix(strings.TrimPrefix(out.String(), "ed25519:"), "\n"))
@@ -59,7 +59,7 @@ func TestKeygenExclusivePrivateFile(t *testing.T) {
 		t.Fatal("private key does not correspond to the public output")
 	}
 	var out bytes.Buffer
-	err = run([]string{"keygen", path}, nil, &out, nil)
+	err = run([]string{"keygen", path}, nil, &out, io.Discard, nil)
 	if err == nil || out.Len() != 0 || strings.Contains(err.Error(), path) {
 		t.Fatal("unsafe duplicate key generation")
 	}
@@ -82,7 +82,7 @@ func TestConcurrentKeygenEmitsOnePublicKey(t *testing.T) {
 		go func() {
 			<-start
 			var out bytes.Buffer
-			err := run([]string{"keygen", path}, nil, &out, nil)
+			err := run([]string{"keygen", path}, nil, &out, io.Discard, nil)
 			done <- attempt{out.String(), err}
 		}()
 	}
@@ -167,7 +167,7 @@ func TestCallSignsExactBytesOfEachAllowedOperationOverTLS(t *testing.T) {
 		op, body := tc.op, tc.body
 		var out bytes.Buffer
 		before := time.Now().Unix()
-		if err := run([]string{"call", key, origin, org, clientID, op}, strings.NewReader(body), &out, roots); err != nil {
+		if err := run([]string{"call", key, origin, org, clientID, op}, strings.NewReader(body), &out, io.Discard, roots); err != nil {
 			t.Fatal(err)
 		}
 		if out.String() != result {
@@ -202,6 +202,37 @@ func TestCallSignsExactBytesOfEachAllowedOperationOverTLS(t *testing.T) {
 	}
 }
 
+// B-BR-FIS-238. The notice never changes stdout, the exit or a refusal.
+func TestCallWarnsBeforeItsKeyEnds(t *testing.T) {
+	key, _ := generate(t)
+	now := time.Now().Unix()
+	for _, tc := range []struct {
+		name string
+		ends []string
+		warn bool
+	}{
+		{"older server", nil, false}, {"tomorrow", []string{strconv.FormatInt(now+86400, 10)}, true},
+		{"later", []string{strconv.FormatInt(now+20*86400, 10)}, false}, {"unreadable", []string{"private-text"}, false},
+		{"ambiguous", []string{strconv.FormatInt(now+86400, 10), "1"}, false}, {"not positive", []string{"0"}, false},
+	} {
+		origin, roots := localTLS(t, func(w http.ResponseWriter, _ *http.Request) {
+			successHeaders(w)
+			for _, end := range tc.ends {
+				w.Header().Add("X-Fiscal-Key-End", end)
+			}
+			io.WriteString(w, `{"items":[]}`)
+		})
+		var out, notice bytes.Buffer
+		if err := run([]string{"call", key, origin, org, clientID, "overview/read"}, strings.NewReader("{}"), &out, &notice, roots); err != nil || out.String() != `{"items":[]}` {
+			t.Fatal(tc.name, "changed the response")
+		}
+		if tc.warn != strings.Contains(notice.String(), time.Unix(now+86400, 0).UTC().Format(time.RFC3339)) || !tc.warn && notice.Len() != 0 ||
+			strings.Contains(notice.String(), "private-text") || strings.Contains(notice.String(), key) || strings.Contains(notice.String(), clientID) {
+			t.Errorf("%s: wrong notice", tc.name)
+		}
+	}
+}
+
 func TestCallRejectsUnsafeOrigin(t *testing.T) {
 	for _, v := range []string{"", "http://example.org", "https://", "https:///example.org", "HTTPS://example.org",
 		"https://user@example.org", "https://example.org@host", "https://example.org/", "https://example.org?",
@@ -229,7 +260,7 @@ func TestCallRejectsInvalidInputBeforeSending(t *testing.T) {
 	reject := func(argv []string, body string) {
 		t.Helper()
 		var out bytes.Buffer
-		err := run(argv, strings.NewReader(body), &out, roots)
+		err := run(argv, strings.NewReader(body), &out, io.Discard, roots)
 		if err == nil || out.Len() != 0 || hits.Load() != 0 || strings.Contains(err.Error(), key) || strings.Contains(err.Error(), org) || strings.Contains(err.Error(), "private-text") {
 			t.Fatal("invalid input sent or disclosed")
 		}
@@ -301,7 +332,7 @@ func TestCallNoRedirectOrDisclosureOnUntrustedResponse(t *testing.T) {
 				want = 0
 			}
 			var out bytes.Buffer
-			err := run([]string{"call", key, origin, org, clientID, "entries/post"}, strings.NewReader(`{"private-text":1}`), &out, roots)
+			err := run([]string{"call", key, origin, org, clientID, "entries/post"}, strings.NewReader(`{"private-text":1}`), &out, io.Discard, roots)
 			if err == nil || hits.Load() != want || out.Len() != 0 {
 				t.Fatal("expected a single safe refusal without stdout")
 			}

@@ -23,6 +23,8 @@ var (
 type QuotaRefusal struct {
 	Usage Usage
 	Now   int64
+	// KeyEnd is the second when the signing key ends (B-BR-FIS-238).
+	KeyEnd int64
 }
 
 func (QuotaRefusal) Error() string { return ErrQuota.Error() }
@@ -104,8 +106,9 @@ func (c SignedRequest) Path() string {
 }
 
 type MachineResult struct {
-	Usage Usage
-	JSON  []byte
+	Usage  Usage
+	KeyEnd int64
+	JSON   []byte
 }
 
 func (MachineResult) String() string     { return "[private fiscal machine result]" }

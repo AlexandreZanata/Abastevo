@@ -86,9 +86,9 @@ func TestFiscalMachineCursorBindings(t *testing.T) {
 	}
 }
 
-// B-BR-FIS-115. Only the quota refusal carries the meter.
+// B-BR-FIS-115 and 238. Only the quota refusal carries the meter and the end of the key.
 func TestFiscalMachineRefusals(t *testing.T) {
-	quota := app.QuotaRefusal{Usage: app.Usage{Limit: 25000, Used: 25000, TermEnd: 1_800_003_600}, Now: 1_800_000_000}
+	quota := app.QuotaRefusal{Usage: app.Usage{Limit: 25000, Used: 25000, TermEnd: 1_800_003_600}, Now: 1_800_000_000, KeyEnd: 1_800_100_000}
 	for _, test := range []struct {
 		err    error
 		status int
@@ -104,10 +104,10 @@ func TestFiscalMachineRefusals(t *testing.T) {
 		if w.Code != test.status || strings.TrimSpace(w.Body.String()) != `{"code":"`+test.code+`"}` || (w.Header().Get("Retry-After") == "60") != (test.err == app.ErrRate) {
 			t.Fatalf("unbounded refusal for %s", test.code)
 		}
-		meter := []string{w.Header().Get("X-Fiscal-Limit"), w.Header().Get("X-Fiscal-Used"), w.Header().Get("X-Fiscal-Term-End")}
-		want := []string{"", "", ""}
+		meter := []string{w.Header().Get("X-Fiscal-Limit"), w.Header().Get("X-Fiscal-Used"), w.Header().Get("X-Fiscal-Term-End"), w.Header().Get("X-Fiscal-Key-End")}
+		want := []string{"", "", "", ""}
 		if test.err == error(quota) {
-			want = []string{"25000", "25000", "1800003600"}
+			want = []string{"25000", "25000", "1800003600", "1800100000"}
 			if w.Header().Get("Retry-After") != "3600" {
 				t.Error("missing quota wait", w.Header().Get("Retry-After"))
 			}

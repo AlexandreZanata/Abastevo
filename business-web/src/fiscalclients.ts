@@ -70,6 +70,13 @@ function client(raw: unknown) {
 }
 export type Client = ReturnType<typeof client>;
 
+// B-BR-FIS-237. The device clock picks the 14 days. The server alone decides
+// whether a key still works. No key and no fingerprint belongs in the notice.
+export function endingSoon(clients: readonly Client[], now = Date.now()) {
+  return clients.filter(item => Date.parse(item.expires) <= now + 14 * 86400_000)
+    .sort((a,b) => Date.parse(a.expires) - Date.parse(b.expires)).map(item => ({id:item.id.slice(0,8), expires:item.expires}));
+}
+
 function parseActivity(raw: unknown, start: number, end: number) {
   const r = record(raw);
   check(Object.keys(r).length === 5);

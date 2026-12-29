@@ -383,7 +383,7 @@ class FiscalMachineSpec(unittest.TestCase):
                 self.spec["components"]["headers"]["FiscalNoStore"]["schema"]["enum"],
                 ["private, no-store"],
             )
-            for key in ("X-Fiscal-Limit", "X-Fiscal-Used", "X-Fiscal-Term-End"):
+            for key in ("X-Fiscal-Limit", "X-Fiscal-Used", "X-Fiscal-Term-End", "X-Fiscal-Key-End"):
                 header = self.spec["components"]["headers"][
                     headers[key]["$ref"].split("/")[-1]
                 ]
@@ -405,7 +405,7 @@ class FiscalMachineSpec(unittest.TestCase):
                         err["headers"]["Retry-After"]["schema"],
                         {"type": "integer", "minimum": 1},
                     )
-                for key in ("X-Fiscal-Limit", "X-Fiscal-Used", "X-Fiscal-Term-End"):
+                for key in ("X-Fiscal-Limit", "X-Fiscal-Used", "X-Fiscal-Term-End", "X-Fiscal-Key-End"):
                     self.assertEqual(key in err["headers"], status == "429")
                     if status == "429":
                         self.assertNotIn("required", err["headers"][key])
