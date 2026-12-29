@@ -72,7 +72,8 @@ func decodeNFSe(encoded string) ([]byte, bool) {
 	return data, z.Close() == nil && err == nil && buf.Len() == 0 && len(data) > 0 && len(data) <= maxXML
 }
 
-func (c *Client) exchange(ctx context.Context, path string, body []byte, id string) (reply, error) {
+// exchange notes each correlated reply in seen, whatever the outcome.
+func (c *Client) exchange(ctx context.Context, path string, body []byte, id string, seen *header) (reply, error) {
 	if !current(c.leaf) {
 		return reply{}, ErrInvalid
 	}
@@ -96,6 +97,7 @@ func (c *Client) exchange(ctx context.Context, path string, body []byte, id stri
 	}
 	defer res.Body.Close()
 	if method == http.MethodGet && res.StatusCode == http.StatusNotFound {
+		seen.missing(path)
 		return reply{}, ErrNotFound
 	}
 	media, params, err := mime.ParseMediaType(res.Header.Get("Content-Type"))
@@ -116,6 +118,9 @@ func (c *Client) exchange(ctx context.Context, path string, body []byte, id stri
 	}
 	if id != "" && r.ID != id {
 		return reply{}, ErrUncertain
+	}
+	if id != "" || r.Key != "" && path == "/nfse/"+r.Key {
+		seen.note(path, res.StatusCode, r)
 	}
 	if method == http.MethodPost && res.StatusCode == http.StatusBadRequest && r.definitive() {
 		denied := &Rejection{ProcessedAt: r.Processed}
