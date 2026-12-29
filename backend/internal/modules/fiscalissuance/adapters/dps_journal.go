@@ -228,6 +228,15 @@ func copyDPSInput(in app.DPSPreviewInput) app.DPSPreviewInput {
 }
 
 func (w DPSWorker) current(ctx context.Context, tx pgx.Tx, p app.Principal, a DPSApproval, in app.DPSPreviewInput) (dpsSource, dps.Snapshot, error) {
+	// Check the local grant even on replay, before consuming any quota
+	// or number. Restrictive INSERT policies repeat it at the durable intent.
+	permitted, err := db.New(tx).FiscalPrimaryPermit(ctx, "DPS")
+	if err != nil {
+		return dpsSource{}, dps.Snapshot{}, app.ErrUnavailable
+	}
+	if !permitted {
+		return dpsSource{}, dps.Snapshot{}, app.ErrLegalDenied
+	}
 	status, err := w.Store.status(ctx, tx, p)
 	if err != nil {
 		return dpsSource{}, dps.Snapshot{}, app.ErrUnavailable

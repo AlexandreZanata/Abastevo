@@ -92,8 +92,9 @@ acceptance from a schema match.
 ## Storage and recovery
 
 Apply [migration 533](../../../backend/db/migrations/000533_fiscal_dps_recovery.sql)
-and regenerate runtime grants. Keep the web role outside all three
-`org_fiscal_dps_` relations. In the lab a dedicated login has the baseline
+and [the local permit migration](restore-fence.md) before regenerating
+runtime grants. Keep the web role outside all three
+`org_fiscal_dps_` relations. In the lab a dedicated primary login has the baseline
 grants plus SELECT and INSERT on series, jobs and steps. Use forced RLS,
 organization scope, read committed isolation and the company lock with
 [the reviewed queries](../../../backend/db/queries/fiscal/dps.sql).
@@ -109,7 +110,7 @@ across all workers and rotate **before** the
 Retain prior keys in an independent managed store throughout the required
 recovery period. Fail closed if a version is missing. Never log inputs,
 identifiers, XML, keys, raw errors or authority text. On rollback stop the
-worker and roll back the application only. Preserve schema 533, grant
+worker and roll back the application only. Preserve migrations 533 and 536, grant
 exclusions, audit records, ciphertext and keys.
 
 Run the [PostGIS exercises](../../../backend/internal/modules/organization/adapters/fiscal_dps_integration_test.go)
@@ -122,11 +123,14 @@ go test -race -tags=integration -count=1 -run '^TestFiscalDPSJournal|^TestFiscal
 ```
 
 For the separate restore drill use two disposable clusters and synthetic
-keys. Stop at committed SENDING after a simulated lost reply. Keep the
-source idle. Stream a custom `pg_dump --no-owner --no-acl` into an empty
+keys. Stop at committed SENDING after a simulated lost reply. Revoke and verify all primary permits on the source. Keep the source idle.
+Stream a custom dump with `--no-owner --no-acl` and all [transient data
+exclusions](../../operations/backup.md), including
+`--exclude-table-data=public.fiscal_journal_permits`, into an empty
 database via `pg_restore --single-transaction --exit-on-error --no-owner --no-acl`.
 Check distinct cluster identities, forced RLS and the restored grant
-exclusions before creating the isolated operator. Reopen with the same
+exclusions before creating the isolated operator. Use [single-operation
+admission](restore-fence.md#recovery-admission). Reopen with the same
 key versions. Compare ciphertext and signed bytes, deny a different
 organization, advance once after the delay and replay. Expect one lookup,
 zero new submissions, one sale and one reservation receipt. Confirm the

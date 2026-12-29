@@ -102,13 +102,15 @@ operator review. No automated recovery override is installed.
 [Migration 535](../../../backend/db/migrations/000535_fiscal_nfe_recovery.sql)
 adds four forced-RLS relations for issuers, series, jobs and steps. It
 revokes direct default grants on those four new tables before commit.
-Apply the [runtime role script](../../../infra/db/runtime-role.sql) and
+Apply [migration 536 and the local permit rules](restore-fence.md)
+before starting any private worker. Apply the [runtime role script](../../../infra/db/runtime-role.sql) and
 verify effective table, inherited and column privileges independently,
 including on the three older [DPS tables](dps-recovery.md). The migration
 does not repair previous defaults on existing tables. The serving role
 must have no access to either journal. Use a separate non-owner operator
-without RLS bypass. On the four new relations it needs scoped SELECT and
-INSERT only. Deny UPDATE, DELETE and TRUNCATE. Keep database owners and
+without RLS bypass. On the four new relations a primary operator needs
+scoped SELECT and INSERT only. A recovery operator can append only the
+approved step columns and receives no numbering or job writes. Deny UPDATE, DELETE and TRUNCATE. Keep database owners and
 backup administrators outside the serving process.
 
 [GoodsVault](../../../backend/internal/modules/fiscalissuance/adapters/dpsvault/goods.go)
@@ -139,7 +141,7 @@ archive](nfe-validation.md) and install Java 21 and xmllint at
 
 ```sh
 go test -race -count=1 -tags=integration -run '^TestFiscalNFe' ./internal/modules/organization/adapters
-NFE_JAVA_VERIFY=1 go test -race -v -count=1 -tags=integration,fiscalrestore -run '^TestFiscalNFeJournalRestore$' ./internal/modules/organization/adapters
+NFE_JAVA_VERIFY=1 go test -race -v -count=1 -tags=integration,fiscalrestore -run '^TestFiscal(NFeJournalRestore|DPSRecoveryAdmission)$' ./internal/modules/organization/adapters
 ```
 
 The [restore test](../../../backend/internal/modules/organization/adapters/fiscal_nfe_restore_integration_test.go)
@@ -147,8 +149,13 @@ uses a synthetic lost reply, a custom-format dump with the transient-data
 exclusions in [backup.sh](../../../infra/scripts/backup.sh), a single
 transaction restore without owners or ACLs, and new grants. Require the
 source to stay in `SENDING` and the destination to reach `MATCHED` with
-identical sealed source and signature, one inquiry, one sale and zero
-resubmissions. The destination worker lacks signing and sending functions.
+identical sealed source and signature, one inquiry and zero resubmissions.
+Three sales, three reservations and their existing postings remain intact.
+The second signed lot is consumed by a synthetic receiver on the source
+only after the copy. Its restored SIGNED state cannot cause a second
+submission. A third RESERVED operation cannot reach the signer. Revoke
+primary authority on the source before admitting a single lookup in the
+target. See the [recovery procedure](restore-fence.md#recovery-admission). The destination worker lacks signing and sending functions.
 Both clusters share a host. The synthetic vault key stays in memory and
 the restored worker has a fresh connection pool. The test process still
 holds the ephemeral signing key. This cannot establish independent key

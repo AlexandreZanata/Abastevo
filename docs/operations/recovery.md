@@ -8,6 +8,11 @@ replay.
 With [two servers](two-servers.md#the-primary-died) and one of them alive, use
 its live copy instead: it lacks moments, a backup lacks up to a day.
 
+**Suspend private fiscal workers on both sides.** Before opening operator
+access, verify the [issuance restore fence](../enterprise/fiscal/restore-fence.md).
+Never transfer authority to reserve, sign or send to a restored database.
+An earlier backup can lack the final submission of a document.
+
 **Call the owner first.** The copies are encrypted, and only the owner has the
 private half of the key and its password. [Restore a copy](backup.md#restore-a-copy)
 has the commands, from choosing the copy to the two open files, `db.dump` and

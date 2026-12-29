@@ -61,6 +61,9 @@ func ReviewedExceptions() Exceptions {
 			Table:  "org_billing_charge_approvals",
 			Reason: "only the restricted billing operator reads independent charge approvals (EMP-SUBS-004)",
 		}, {
+			Table:  "fiscal_journal_permits",
+			Reason: "only the administrator may provision restricted journal access (B-BR-FIS-042)",
+		}, {
 			Table:  "org_fiscal_dps_series",
 			Reason: "only the restricted DPS operator may access the protected journal (B-BR-FIS-035)",
 		}, {

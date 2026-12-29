@@ -30,7 +30,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// B-BR-FIS-039 and B-BR-FIS-041. Explicit opt-in only, with two isolated local PostGIS
+// B-BR-FIS-039, B-BR-FIS-041 and B-BR-FIS-042. Explicit opt-in with two isolated local PostGIS
 // containers. The destination must be disposable and empty. Use a new
 // operator, session and connection pool, retaining only the synthetic key.
 func TestFiscalNFeJournalRestore(t *testing.T) {
@@ -114,7 +114,12 @@ func TestFiscalNFeJournalRestore(t *testing.T) {
 	}
 	nfeProgress(t, w, p, id, dispatch.Sending)
 	ageNFe(t, x, id)
+	stale, reserved := nfeBeforeSnapshot(t, x, w, observer, p, c)
 	nfeClone()
+	nfeSendAfterSnapshot(t, ctx, x, w, observer, p, stale)
+	for _, worker := range []fiscal.NFeWorker{w, observer} {
+		journalRevoke(t, x.f.Admin, worker.Store.Pool.Config().ConnConfig.User, "NFE")
+	}
 	restored := nfeRestoreOperator(t, ctx, admin, dsn)
 	catalog, err := audit.NewCatalog(fiscal.NFeDefinitions())
 	if err != nil {
@@ -132,40 +137,56 @@ func TestFiscalNFeJournalRestore(t *testing.T) {
 			}
 			return lookup(work, k, d)
 		}}
-	// The restored operator has neither signing nor submission ability.
+	// Try the stale jobs with a deliberately misconfigured copy. The positive
+	// recovery path still has neither a signing nor a submission callback.
+	nfeStaleRecovery(t, ctx, admin, r, p, leaf, stale, reserved)
+	login := restored.Config().ConnConfig.User
+	// Both temporary permits were revoked by nfeStaleRecovery. Only the
+	// administrator script may admit the original lost-response inquiry.
+	fiscalRecoveryAdmission(t, ctx, x.f.Admin, admin, targetID, login, "NFE", org, id, p.Member, stale.a.OperationID)
+	nfeRestoreHistory(t, ctx, restored, p, id, "SENDING", 4)
 	verify := func(pool *pgxpool.Pool, stage string) []byte {
 		var sealed []byte
 		var ok bool
-		e := database.WithOrgTx(ctx, pool, p.Scope, func(tx pgx.Tx) error {
-			return tx.QueryRow(ctx, `SELECT j.source_box || s.evidence_box,
-  (SELECT count(*)=1 FROM org_fiscal_nfe_steps WHERE stage='SENDING')
-  AND (SELECT stage=$2 FROM org_fiscal_nfe_steps ORDER BY revision DESC LIMIT 1)
-  AND (SELECT count(*)=1 FROM org_fiscal_nfe_jobs)
-  AND (SELECT count(*)=1 FROM org_fiscal_nfe_series)
-  AND (SELECT count(*)=1 FROM org_fiscal_nfe_issuers)
-  AND (SELECT count(*)=1 FROM org_audit_events WHERE action='fiscal.nfe.reserved')
-  AND (SELECT count(*)=2 AND sum(revenue)=2561 FROM org_fiscal_entries)
-  AND (SELECT count(*)=1 FROM org_fiscal_drafts)
-  AND NOT EXISTS (SELECT FROM org_fiscal_cash)
+		read := func(q database.OrgDBTX) error {
+			return q.QueryRow(ctx, `SELECT j.source_box || s.evidence_box,
+  (SELECT count(*)=1 FROM org_fiscal_nfe_steps WHERE org_id=$3 AND operation_id=$1 AND stage='SENDING')
+  AND (SELECT stage=$2 FROM org_fiscal_nfe_steps WHERE org_id=$3 AND operation_id=$1 ORDER BY revision DESC LIMIT 1)
+  AND (SELECT count(*)=1 FROM org_fiscal_nfe_jobs WHERE org_id=$3 AND operation_id=$1)
+  AND (SELECT count(*)=1 FROM org_fiscal_nfe_series WHERE org_id=$3)
+  AND (SELECT count(*)=1 FROM org_fiscal_nfe_issuers WHERE org_id=$3)
+  AND (SELECT count(*)=3 FROM org_audit_events WHERE org_id=$3 AND action='fiscal.nfe.reserved')
+  AND (SELECT count(*)=6 AND sum(revenue)=7683 FROM org_fiscal_entries WHERE org_id=$3)
+  AND (SELECT count(*)=3 AND count(DISTINCT sale_id)=3 FROM org_fiscal_drafts WHERE org_id=$3)
+  AND NOT EXISTS (SELECT FROM org_fiscal_cash WHERE org_id=$3)
   FROM org_fiscal_nfe_jobs j JOIN org_fiscal_nfe_steps s USING(org_id,operation_id)
-  WHERE j.operation_id=$1 AND s.stage='SIGNED'`, id, stage).Scan(&sealed, &ok)
-		})
+  WHERE j.org_id=$3 AND j.operation_id=$1 AND s.stage='SIGNED'`, id, stage, org).Scan(&sealed, &ok)
+		}
+		var e error
+		if pool == x.f.Admin {
+			e = read(pool) // Frozen source. Never reopen either operator.
+		} else {
+			e = database.WithOrgTx(ctx, pool, p.Scope, func(tx pgx.Tx) error { return read(tx) })
+		}
 		if e != nil || !ok || len(sealed) == 0 {
 			t.Fatal("unexpected restored journal, audit or ledger")
 		}
 		return sealed
 	}
-	original := verify(w.Store.Pool, "SENDING")
+	original := verify(x.f.Admin, "SENDING")
 	if !bytes.Equal(original, verify(restored, "SENDING")) {
 		t.Fatal("ciphertext drift")
 	}
 	progress := nfeProgress(t, r, p, id, dispatch.Matched)
 	if progress.Checks != 1 || progress.Revision != 6 || nfeProgress(t, r, p, id, dispatch.Matched) != progress ||
 		signs != 1 || sends != 1 || queries != 1 || !bytes.Equal(original, verify(restored, "MATCHED")) ||
-		!bytes.Equal(original, verify(w.Store.Pool, "SENDING")) {
+		!bytes.Equal(original, verify(x.f.Admin, "SENDING")) {
 		t.Fatal("repeated or missing work after recovery")
 	}
 	wire := verifyWire()
+	nfeRestoreHistory(t, ctx, restored, p, id, "MATCHED", 6)
+	nfeRestoreCounts(t, ctx, admin, org, stale.a.OperationID, reserved.a.OperationID, 10)
+	nfeJournalCounts(t, x, [5]int{1, 1, 3, 9, 3})
 	var signedBox, matchedBox []byte
 	if err = database.WithOrgTx(ctx, restored, p.Scope, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT s.evidence_box,m.evidence_box
@@ -174,6 +195,8 @@ func TestFiscalNFeJournalRestore(t *testing.T) {
 	}); err != nil {
 		t.Fatal("missing restored evidence")
 	}
+	journalRevoke(t, admin, login, "NFE")
+	nfeRestoreClosed(t, ctx, restored, p)
 	signed, err := vault.Open(org, id, "SIGNED", signedBox)
 	if err != nil || !bytes.Equal(signed, c.signed) {
 		t.Fatal("original changed during recovery")
@@ -195,7 +218,7 @@ func TestFiscalNFeJournalRestore(t *testing.T) {
 	// No database transaction or private key material is handed to the external validators.
 	checkRestored55(t, invoiceSchema, batchSchema, leaf, signed, transmitted, proc)
 	verifygoods.Java(t, leaf, wire, true, "--soap-batch")
-	t.Logf("Restored signed=%d batch=%d request=%d soap=%d processed=%d bytes. One signing, one complete mTLS submission, one inquiry, zero resubmissions. Source SENDING, destination MATCHED.", len(signed), len(transmitted), len(wire), len(soap), len(proc))
+	t.Logf("Restored signed=%d batch=%d request=%d soap=%d processed=%d bytes. First sale: one signing, one complete mTLS submission, one inquiry, zero resubmissions. Source SENDING, destination MATCHED. Second sale sent only on source after backup. Destination SIGNED and RESERVED jobs quarantined.", len(signed), len(transmitted), len(wire), len(soap), len(proc))
 }
 
 func checkRestored55(t *testing.T, invoiceSchema, batchSchema string, leaf, signed, batch, proc []byte) {
@@ -282,6 +305,7 @@ func checkNFeRestoreTarget(t *testing.T, ctx context.Context, source, target *pg
 		start := time.Now()
 		// Match the transient table exclusions in infra/scripts/backup.sh.
 		dump, err := docker(srcID, "pg_dump", "-U", "postgres", "-Fc", "--no-owner", "--no-acl",
+			"--exclude-table-data=public.fiscal_journal_permits",
 			"--exclude-table-data=public.account_export_chunks", "--exclude-table-data=public.identity_challenges",
 			"--exclude-table-data=public.identity_rate_windows", "--exclude-table-data=public.account_email_codes",
 			"--exclude-table-data=public.helpdesk_web_codes", source.Config().ConnConfig.Database).Output()
@@ -300,8 +324,15 @@ func checkNFeRestoreTarget(t *testing.T, ctx context.Context, source, target *pg
 	}
 }
 
+const nfeRestoreTables = "public.org_fiscal_nfe_issuers,public.org_fiscal_nfe_series,public.org_fiscal_nfe_jobs,public.org_fiscal_nfe_steps"
+const nfeRestoreAppend = "GRANT INSERT(org_id,operation_id,revision,actor_membership_id,stage,checks,prior_revision,prior_stage,prior_checks,evidence_box) ON public.org_fiscal_nfe_steps TO "
+
 func nfeRestoreOperator(t *testing.T, ctx context.Context, admin *pgxpool.Pool, dsn string) *pgxpool.Pool {
 	t.Helper()
+	var empty bool
+	if err := admin.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM public.fiscal_journal_permits)`).Scan(&empty); err != nil || !empty {
+		t.Fatal("backup restored an issuance permit")
+	}
 	var entropy [32]byte
 	rand.Read(entropy[:])
 	login, secret := "nfe_restore_"+hex.EncodeToString(entropy[:8]), hex.EncodeToString(entropy[8:])
@@ -325,14 +356,13 @@ func nfeRestoreOperator(t *testing.T, ctx context.Context, admin *pgxpool.Pool, 
 	if ok, err := migrate.GrantRuntime(ctx, dsn, roles.RuntimeGrants, login); err != nil || !ok {
 		t.Fatal("restore runtime grants")
 	}
-	const tables = "public.org_fiscal_nfe_issuers,public.org_fiscal_nfe_series,public.org_fiscal_nfe_jobs,public.org_fiscal_nfe_steps"
 	var excluded bool
-	err = admin.QueryRow(ctx, `SELECT bool_and(NOT has_table_privilege($1::name,rel,'SELECT,INSERT,UPDATE,DELETE') AND NOT has_any_column_privilege($1::name,rel,'SELECT,INSERT,UPDATE'))
- FROM unnest(string_to_array($2::text, ',')::regclass[]) AS t(rel)`, login, tables).Scan(&excluded)
+	err = admin.QueryRow(ctx, `SELECT bool_and(NOT has_table_privilege($1::name,rel,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') AND NOT has_any_column_privilege($1::name,rel,'SELECT,INSERT,UPDATE,REFERENCES'))
+ FROM unnest(string_to_array($2::text, ',')::regclass[]) AS t(rel)`, login, nfeRestoreTables+",public.fiscal_journal_permits").Scan(&excluded)
 	if err != nil || !excluded {
 		t.Fatal("restore exposed restricted relations")
 	}
-	if _, err = admin.Exec(ctx, "GRANT SELECT, INSERT ON "+tables+" TO "+role); err != nil {
+	if _, err = admin.Exec(ctx, "GRANT SELECT ON "+nfeRestoreTables+",public.fiscal_journal_permits TO "+role+"; "+nfeRestoreAppend+role); err != nil {
 		t.Fatal("grant private journal")
 	}
 	cfg := admin.Config()
@@ -344,7 +374,8 @@ func nfeRestoreOperator(t *testing.T, ctx context.Context, admin *pgxpool.Pool, 
 	t.Cleanup(pool.Close)
 	var isolated bool
 	err = pool.QueryRow(ctx, `SELECT bool_and(row_security_active(rel)) AND NOT EXISTS(SELECT FROM org_fiscal_nfe_jobs)
- FROM unnest(string_to_array($1::text, ',')::regclass[]) AS t(rel)`, tables).Scan(&isolated)
+ AND current_user=session_user AND current_user=$2::name AND NOT EXISTS(SELECT FROM pg_auth_members WHERE member=current_user::regrole)
+ FROM unnest(string_to_array($1::text, ',')::regclass[]) AS t(rel)`, nfeRestoreTables, login).Scan(&isolated)
 	if err != nil || !isolated {
 		t.Fatal("restored journal requires scoped access")
 	}

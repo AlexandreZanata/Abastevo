@@ -145,9 +145,14 @@ keep them for 35 days ([privacy plan](../security/security-privacy.md),
   A new prefix with an expiry needs its `--exclude` in the daily tar;
   `test-manifests.py` fails without it. `driver-photos/` never expires and stays.
 - **Rows:** the data of `account_export_chunks`, `identity_challenges`,
-  `identity_rate_windows`, `account_email_codes` and `helpdesk_web_codes`, in
+  `identity_rate_windows`, `account_email_codes`, `helpdesk_web_codes` and
+  `fiscal_journal_permits`, in
   the daily dump, the dump before a release and `backup.sh`. The empty tables are
   in the dump and no foreign key points to them.
+
+Keep both [fiscal journals](../enterprise/fiscal/restore-fence.md) and
+their audit events in every backup. Never copy authority to send. Verify
+the permit table is empty before allowing operator connections.
 
 Some short-lived rows stay in the dumps. The sessions of the panel, of companies
 and of help reports hold digests only, and an expired one opens nothing after a

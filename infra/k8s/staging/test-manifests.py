@@ -497,7 +497,8 @@ class StagingManifests(unittest.TestCase):
     def test_backups_leave_out_the_data_of_short_lived_tables(self):
         # B-BR-EXP-05 and security-privacy.md: export documents, challenges, codes
         # and IP rate windows live hours at most, so no dump keeps them.
-        tables=("account_export_chunks","identity_challenges","identity_rate_windows","account_email_codes","helpdesk_web_codes")
+        # B-BR-FIS-042: a restored journal must never inherit authority to send.
+        tables=("account_export_chunks","identity_challenges","identity_rate_windows","account_email_codes","helpdesk_web_codes","fiscal_journal_permits")
         infra=Path(__file__).resolve().parents[2]
         for name in ("k8s/staging/daily-backup-cronjob.yaml","scripts/backup.sh","deploy/agent/runtime/k8s.sh"):
             dumps=[line for line in (infra/name).read_text().replace("\\n","\n").splitlines()

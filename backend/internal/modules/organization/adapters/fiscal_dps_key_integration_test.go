@@ -92,6 +92,7 @@ func dpsOperatorPool(t *testing.T, x splitFixture) *pgxpool.Pool {
 		"; GRANT SELECT,INSERT ON public.org_fiscal_dps_series,public.org_fiscal_dps_jobs,public.org_fiscal_dps_steps TO "+quoted); err != nil {
 		t.Fatal("grant temporary DPS operator privileges")
 	}
+	journalPermit(t, x.f.Admin, login, "DPS", "", "", "")
 	checkIsolation()
 	pool := x.f.ScriptRuntimePool(t, login, password, 8)
 	var permitted bool

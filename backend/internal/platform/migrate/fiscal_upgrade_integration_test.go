@@ -279,6 +279,54 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		assertTrue(`SELECT count(*)=2 AND bool_or(polcmd='r') AND bool_or(polcmd='a')
 			FROM pg_policy WHERE polrelid=$1::text::regclass`, table)
 	}
+
+	// B-BR-FIS-042. Keep the previous release's default DML in force
+	// during the upgrade. Neither journal may bootstrap its own permits.
+	const permitTable = "fiscal_journal_permits"
+	const journalOrg = "00000000-0000-4000-8000-000000000536"
+	journalTables := append(dpsTables, nfeTables...)
+	seedFiscalJournalUpgrade(t, ctx, conn, journalOrg, member)
+	scope(journalOrg)
+	previousRows := make(map[string]string)
+	for _, table := range journalTables {
+		sql := "SELECT jsonb_agg(to_jsonb(j) ORDER BY to_jsonb(j))::text FROM " + pgx.Identifier{table}.Sanitize() + " j WHERE org_id=$1"
+		var record string
+		if err := conn.QueryRow(ctx, sql, journalOrg).Scan(&record); err != nil || record == "" {
+			t.Fatal("missing pre-upgrade journal", table, err)
+		}
+		previousRows[sql] = record
+	}
+	scope(org)
+	checkJournals := func(restricted bool) {
+		t.Helper()
+		checkDPSUpgrade()
+		assertTrue(ordinaryDML, role, "public.fiscal_acl_before")
+		assertTrue(ordinaryDML, role, "public.fiscal_acl_after")
+		scope(journalOrg)
+		for sql, record := range previousRows {
+			assertTrue("SELECT ("+sql+")=$2", journalOrg, record)
+		}
+		for _, table := range journalTables {
+			assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid=$1::text::regclass`, table)
+			assertTrue(`SELECT count(*)=2 AND bool_or(polcmd='r') AND bool_or(polcmd='a')
+				FROM pg_policy WHERE polrelid=$1::text::regclass AND polpermissive`, table)
+			assertTrue(`SELECT CASE WHEN $2::boolean THEN count(*)=2 AND bool_or(polcmd='r') AND bool_or(polcmd='a')
+				ELSE count(*)=0 END FROM pg_policy WHERE polrelid=$1::text::regclass AND NOT polpermissive`, table, restricted)
+		}
+		scope(org)
+	}
+	upgradeWithRecovery("000536_fiscal_journal_permits.sql", func() { checkJournals(false) }, permitTable)
+	checkJournals(true)
+	assertTrue(`SELECT relkind='r' AND relpersistence='u' AND relrowsecurity AND NOT relforcerowsecurity
+		AND relowner=current_user::regrole FROM pg_class WHERE oid='public.fiscal_journal_permits'::regclass`)
+	assertTrue(`SELECT NOT EXISTS (SELECT FROM public.fiscal_journal_permits)`)
+	assertTrue(`SELECT NOT EXISTS (SELECT FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a
+		WHERE c.oid='public.fiscal_journal_permits'::regclass AND a.grantee<>c.relowner)
+		AND NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid='public.fiscal_journal_permits'::regclass AND attacl IS NOT NULL)`)
+	assertTrue(noJournalAccess, role, permitTable)
+	run("CREATE TABLE public.fiscal_acl_after_permits (id integer)")
+	assertTrue(ordinaryDML, role, "public.fiscal_acl_after_permits")
+	run("DROP TABLE public.fiscal_acl_after_permits")
 	run("ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM " + quoted)
 	run("DROP TABLE public.fiscal_acl_before, public.fiscal_acl_after")
 	run("UPDATE org_fiscal_usage SET observed_from=0, replays=0, refusals=0, quota_exceeded=0, rate_limited=0 WHERE term_start=1")
@@ -294,7 +342,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	// A valid organization scope must never give the serving role access
 	// to ciphertext or allow it to reserve numbers or advance a job.
 	scope(org)
-	for _, table := range append(dpsTables, nfeTables...) {
+	for _, table := range append(journalTables, permitTable) {
 		assertTrue(noJournalAccess, role, table)
 		name := pgx.Identifier{table}.Sanitize()
 		for _, sql := range []string{

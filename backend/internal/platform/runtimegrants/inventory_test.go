@@ -100,6 +100,37 @@ func TestNFeJournalExcludedFromRuntime(t *testing.T) {
 	}
 }
 
+// B-BR-FIS-042. A journal policy can reference the permit table. No
+// reference, even an operator write, may imply a serving privilege.
+func TestFiscalJournalPermitsExcludedFromRuntime(t *testing.T) {
+	const table = "fiscal_journal_permits"
+	c := syntheticCatalog()
+	c.Relations = append(c.Relations, Relation{table, "r"})
+	c.Expressions = append(c.Expressions, "EXISTS (SELECT FROM public.fiscal_journal_permits)")
+	var x Exceptions
+	for _, limit := range ReviewedExceptions().Limits {
+		if limit.Table == table {
+			x.Limits = append(x.Limits, limit)
+		}
+	}
+	u := NewUsage()
+	u.AddSQL("INSERT INTO public.fiscal_journal_permits (family) VALUES ($1)")
+	u.AddSQL("UPDATE public.fiscal_journal_permits SET expires_at = now()")
+	u.AddSQL("DELETE FROM public.fiscal_journal_permits")
+	if !u.Insert[table] || !u.Update[table] || !u.Delete[table] {
+		t.Fatal("missing operator SQL references")
+	}
+	inv, err := Build(c, u, x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := Render(inv)
+	if !bytes.Contains(script, []byte("-- no access: public."+table+"\n")) ||
+		bytes.Contains(Grants(script, inv.SchemaVersion), []byte(table)) {
+		t.Fatal("journal permits must be excluded from runtime grants")
+	}
+}
+
 func TestBuildRefusesStaleOrUnsafeInputs(t *testing.T) {
 	base := ReviewedExceptions()
 	if _, err := Build(Catalog{}, NewUsage(), base); err == nil {

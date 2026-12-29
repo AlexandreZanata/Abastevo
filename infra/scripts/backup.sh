@@ -77,7 +77,7 @@ cmd_run() {
     # shellcheck disable=SC2064
     trap "rm -f '$dump' '$enc'" EXIT
     log "dumping $DB_NAME"
-    if ! db_exec pg_dump -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" -Fc --exclude-table-data=public.account_export_chunks --exclude-table-data=public.identity_challenges --exclude-table-data=public.identity_rate_windows --exclude-table-data=public.account_email_codes --exclude-table-data=public.helpdesk_web_codes >"$dump" 2>/dev/null; then
+    if ! db_exec pg_dump -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" -Fc --exclude-table-data=public.account_export_chunks --exclude-table-data=public.identity_challenges --exclude-table-data=public.identity_rate_windows --exclude-table-data=public.account_email_codes --exclude-table-data=public.helpdesk_web_codes --exclude-table-data=public.fiscal_journal_permits >"$dump" 2>/dev/null; then
         echo "REFUSED: pg_dump failed (check credentials and database)" >&2
         exit 1
     fi

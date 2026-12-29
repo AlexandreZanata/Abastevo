@@ -48,6 +48,15 @@ func (w NFeWorker) scoped(ctx context.Context, p app.Principal, work func(pgx.Tx
 }
 
 func (w NFeWorker) current(ctx context.Context, tx pgx.Tx, p app.Principal, a NFeApproval, in app.GoodsPreviewInput) (nfeSource, error) {
+	// Check the local grant even on replay, before consuming any quota
+	// or number. Restrictive INSERT policies repeat it at the durable intent.
+	permitted, err := db.New(tx).FiscalPrimaryPermit(ctx, "NFE")
+	if err != nil {
+		return nfeSource{}, app.ErrUnavailable
+	}
+	if !permitted {
+		return nfeSource{}, app.ErrLegalDenied
+	}
 	status, err := w.Store.status(ctx, tx, p)
 	if err != nil {
 		return nfeSource{}, app.ErrUnavailable

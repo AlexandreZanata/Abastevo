@@ -42,6 +42,7 @@ func nfeOperatorStore(t *testing.T, x splitFixture) fiscal.Store {
 		"; GRANT SELECT,INSERT ON "+tables+" TO "+role+"; ALTER ROLE "+role+" SET lock_timeout='8s'"); err != nil {
 		t.Fatal("grant append-only NF-e custody")
 	}
+	journalPermit(t, x.f.Admin, login, "NFE", "", "", "")
 	const relations = ` FROM unnest(string_to_array($2::text, ',')::regclass[]) AS t(rel)`
 	for _, name := range []string{x.f.RuntimeRole, server} {
 		var isolated bool
