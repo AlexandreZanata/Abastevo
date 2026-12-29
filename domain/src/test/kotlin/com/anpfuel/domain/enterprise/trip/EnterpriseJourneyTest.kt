@@ -99,6 +99,8 @@ class EnterpriseJourneyTest {
         assertTrue(lookup("00000000-0000").isEmpty())
         assertEquals(records.take(1), lookup("02012026"))
         assertEquals(records, lookup("01/2026"))
+        for (partial in listOf("02.01", "02-01", "02/01/")) assertEquals(records.take(1), lookup(partial), partial)
+        for (other in listOf("0-2", "1-2", "2/0")) assertTrue(lookup(other).isEmpty(), other)
         // The digits of a date are not a fleet number.
         for (number in listOf("20", "26", "02", "2026")) assertTrue(lookup(number).isEmpty(), number)
     }
