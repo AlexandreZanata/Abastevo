@@ -22986,6 +22986,72 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/codes/search:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalCodeSearch
+      summary: List candidates from a dated copy of a public code table
+      description: >-
+        Match the start of a code, or every typed word in any order without accents. Results come
+        in code order with no score or default. One match is still a candidate. The operator
+        chooses the code with a responsible professional. Nothing is stored, and a search never
+        changes a draft or a preview. The query travels only in the body.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 1024
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalCodeSearch'
+            example: {table: NATIONAL_SERVICE, query: conserto de motores}
+      responses:
+        '200':
+          description: At most 20 candidates. SEM VALOR FISCAL.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalCodeCandidates'
+              example:
+                table: NATIONAL_SERVICE
+                edition: '2025-10-03'
+                source_sha256: a588fea05010a037826d826dd74520e32651bee926f2faa1ffd2794fba55d424
+                currency: UNCONFIRMED
+                candidates:
+                - {code: '010201', label: Programação.}
+                more: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fiscal/products/save:
     post:
       tags:
@@ -70288,6 +70354,35 @@ components:
           description: An empty string omits the code without establishing an exemption.
           pattern: '^([0-9]{7})?$'
           not: {enum: ['0000000']}
+    EnterpriseFiscalCodeSearch:
+      type: object
+      additionalProperties: false
+      required: [table, query]
+      properties:
+        table: {type: string, enum: [NATIONAL_SERVICE, NBS, IBGE_CITY], example: NATIONAL_SERVICE}
+        query: {type: string, minLength: 2, maxLength: 80, pattern: '^\S(.*\S)?$', example: conserto}
+    EnterpriseFiscalCodeCandidates:
+      type: object
+      additionalProperties: false
+      description: The edition is the date of the stored copy. Nobody compared it with the list in force.
+      required: [table, edition, source_sha256, currency, candidates, more]
+      properties:
+        table: {type: string, enum: [NATIONAL_SERVICE, NBS, IBGE_CITY], example: NATIONAL_SERVICE}
+        edition: {type: string, format: date, example: '2025-10-03'}
+        source_sha256: {type: string, pattern: '^[0-9a-f]{64}$', example: a588fea05010a037826d826dd74520e32651bee926f2faa1ffd2794fba55d424}
+        currency: {type: string, enum: [UNCONFIRMED], example: UNCONFIRMED}
+        candidates:
+          type: array
+          maxItems: 20
+          description: Code order, never a ranking.
+          items:
+            type: object
+            additionalProperties: false
+            required: [code, label]
+            properties:
+              code: {type: string, pattern: '^([0-9]{6}|[0-9]{7}|[0-9]{9})$', example: '010201'}
+              label: {type: string, minLength: 1, maxLength: 512, example: Programação.}
+        more: {type: boolean, description: More candidates exist. Refine the search., example: false}
     EnterpriseFiscalProductSave:
       description: A versioned declaration for one company SKU with its observed profile revision.
       type: object

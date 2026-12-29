@@ -1,5 +1,6 @@
 import type { Fiscal } from './fiscal.js';
 import { FINDINGS, REGIMES } from './fiscalreview.js';
+import { mountFiscalCodes } from './fiscalcodes.js';
 import { mountFiscalPreview } from './fiscalpreviewpanel.js';
 import { dateTime, money } from './format.js';
 import type { controls } from './privatepanel.js';
@@ -44,6 +45,7 @@ export function mountFiscalReview(ui: ReturnType<typeof controls>, documents: HT
   const actions = area(fields, 'state-actions');
   button(actions, 'review-submit', 'Conferir dados');
   button(actions, 'review-close', 'Fechar e limpar', () => close(true));
+  const codes = mountFiscalCodes(ui, box, c);
   const result = make(box, 'div', 'review-result');
   const title = make(result, 'h4', 'review-outcome', 'Emissão bloqueada · SEM VALOR FISCAL');
   title.tabIndex = -1;
@@ -62,6 +64,7 @@ export function mountFiscalReview(ui: ReturnType<typeof controls>, documents: HT
     trigger?.setAttribute('aria-expanded', 'false');
     trigger = null;
     fields.reset();
+    codes.reset();
     for (const field of [provider, service, classification]) field.setCustomValidity('');
     previous = null;
     details.replaceChildren();
@@ -108,6 +111,7 @@ export function mountFiscalReview(ui: ReturnType<typeof controls>, documents: HT
   }
   function render(state: Fiscal['state']) {
     renderPreview(state);
+    codes.render();
     if (!state.authority || page !== state.view) {
       const refused = selected && state.authority && !state.view;
       reset();

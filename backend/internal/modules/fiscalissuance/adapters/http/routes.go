@@ -183,6 +183,9 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 	if err := registerProducts(router, service, gateway, auth); err != nil {
 		return err
 	}
+	if err := registerCodes(router, service, gateway, auth); err != nil {
+		return err
+	}
 	if err := registerClients(router, service, gateway, auth); err != nil {
 		return err
 	}

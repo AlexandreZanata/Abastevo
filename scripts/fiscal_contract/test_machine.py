@@ -78,6 +78,8 @@ class FiscalMachineSpec(unittest.TestCase):
             "SIMPLES_RESALE_CASH_2026",
             "issuer_ie",
             "products/",
+            "codes/",
+            "EnterpriseFiscalCode",
             "EnterpriseFiscalPreview",
             "drafts/preview",
             "org.legal_entity.manage",

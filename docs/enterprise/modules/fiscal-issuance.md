@@ -80,6 +80,8 @@ for the RTC group of the DPS. [B-BR-FIS-260 to 263](../fiscal/goods-document.md)
 hold the goods layouts with several items, discount, freight, cards and Pix.
 [B-BR-FIS-264 to 268](../fiscal/nfse-variants.md) hold the service previews with
 a CPF, a buyer in another city, withheld ISS or a discount.
+[B-BR-FIS-269](../fiscal/code-tables.md) holds the code tables whose search shows
+candidates and never selects one.
 None of them enables issuance.
 
 ## 5. Use cases

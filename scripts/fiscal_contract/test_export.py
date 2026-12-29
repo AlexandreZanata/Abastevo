@@ -102,7 +102,7 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 24)
+        self.assertEqual(len(spec["paths"]), 25)
         self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
@@ -119,10 +119,17 @@ class FiscalSpec(unittest.TestCase):
         self.assertIn("EnterpriseFiscalReport", spec["components"]["schemas"])
         # Budget each extension separately so growth in one cannot mask
         # regressions in the original 20 operations or statement review.
+        # B-BR-FIS-269: the candidate search is a block of its own.
+        everything = len(json.dumps(spec))
+        del spec["paths"][BASE + "codes/search"]
+        for name in ("Search", "Candidates"):
+            del spec["components"]["schemas"]["EnterpriseFiscalCode" + name]
+        before_codes = len(json.dumps(spec))
+        self.assertLess(everything - before_codes, 5 * 1024)
         existing = without_everyday(spec)
         before_everyday = len(json.dumps(existing))
         # The whole block of rules 130 to 149 shares this one.
-        self.assertLess(len(json.dumps(spec)) - before_everyday, 8 * 1024)
+        self.assertLess(before_codes - before_everyday, 8 * 1024)
         schemas = existing["components"]["schemas"]
         # B-BR-FIS-112: the short renewal grace of the subscription.
         state = schemas["EnterpriseFiscalBilling"]["properties"]["state"]

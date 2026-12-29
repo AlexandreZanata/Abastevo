@@ -102,6 +102,39 @@ def variants(page, base, field, archive, screenshots):
     expect(field("result")).to_be_hidden()
 
 
+def codes(page, base, screenshots):
+    print("Checking that a code search lists candidates and changes nothing else", flush=True)
+
+    def field(name):
+        return page.locator("#fiscal-codes" + name)
+
+    before = page.locator("#fiscal-review-code").input_value(), page.locator("#fiscal-review-summary").text_content()
+    page.locator("#fiscal-codes > summary").click()
+    for table, query, first, count in (("NATIONAL_SERVICE", "restauracao motores", "140101", "1 candidato."),
+                                       ("NBS", "1.2001.20", "120012000", "1 candidato."),
+                                       ("IBGE_CITY", "sorriso mt", "5107925", "1 candidato."),
+                                       ("NATIONAL_SERVICE", "zzzz", None, "Nenhum candidato"),
+                                       ("IBGE_CITY", "sao", None, "Primeiros 20 candidatos.")):
+        field("-table").select_option(table)
+        field("-query").fill(query)
+        expect(field("-list").locator("li")).to_have_count(0)
+        with page.expect_response(base + "codes/search") as seen:
+            field("-submit").click()
+        assert seen.value.status == 200 and seen.value.headers["cache-control"] == "no-store"
+        assert seen.value.request.post_data_json == {"table": table, "query": query} and query not in seen.value.url
+        expect(field("-found")).to_contain_text(count)
+        if first:
+            expect(field("-list").locator("li")).to_have_count(1)
+            expect(field("-list")).to_contain_text(first)
+            expect(field("-source")).to_contain_text("Ninguém conferiu")
+        # A candidate is text. Nothing in the list can fill in a field.
+        assert field("-list").locator("button, a, input").count() == 0
+        assert before == (page.locator("#fiscal-review-code").input_value(), page.locator("#fiscal-review-summary").text_content())
+        if screenshots and first == "140101":
+            capture(page, screenshots, "codes", "codigos")
+    page.locator("#fiscal-codes > summary").click()
+
+
 def preview(page, base, headers, draft, sale, archive, screenshots):
     print("Checking legal provider, declared profile and unsigned DPS after partial collection", flush=True)
     legal = base.removesuffix("fiscal/") + "legal-entities/"
@@ -267,6 +300,7 @@ def exercise(page, origin, dsn, screenshots, archive, goods_archive):
     expect(field("findings").locator("li")).to_have_count(4)
     if screenshots:
         capture(page, screenshots)
+    codes(page, base, screenshots)
     provider = None
     if first == "NATIONAL_REVIEW":
         provider, service = preview(page, base, headers, draft, sale, archive, screenshots)

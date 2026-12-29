@@ -60,8 +60,8 @@ func TestFiscalMachineRouteInventory(t *testing.T) {
 			count++
 		}
 	}
-	if count != 24 {
-		t.Fatalf("expected twenty-four private Fiscal operations, got %d", count)
+	if count != 25 {
+		t.Fatalf("expected twenty-five private Fiscal operations, got %d", count)
 	}
 	for _, path := range []string{"cash/compare", "cash/reconcile"} {
 		if grants.RequiredScope(path) != "" {
@@ -146,6 +146,7 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 		{"entries/post", "EnterpriseFiscalPost", "EnterpriseFiscalReceipt", true},
 		{"products/read", "EnterpriseFiscalProductRead", "EnterpriseFiscalProduct", false},
 		{"products/save", "EnterpriseFiscalProductSave", "EnterpriseFiscalReceipt", true},
+		{"codes/search", "EnterpriseFiscalCodeSearch", "EnterpriseFiscalCodeCandidates", false},
 		{"drafts/review", "EnterpriseFiscalReviewRequest", "EnterpriseFiscalReview", false},
 		{"drafts/preview", "EnterpriseFiscalPreviewRequest", "EnterpriseFiscalPreview", false},
 		{"drafts/goods-preview", "EnterpriseFiscalGoodsPreviewRequest", "EnterpriseFiscalGoodsPreview", false},

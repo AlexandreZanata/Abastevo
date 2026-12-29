@@ -313,6 +313,9 @@ substitute for the documents in the
    draft, loading another page, changing company or losing authority clears
    both inputs and results. Ignore late responses. A missing or corrected
    draft requires refreshing the overview. Never retry a review as a write.
+4. **Consultar códigos** opens the [candidate search](code-tables.md)
+   (B-BR-FIS-269) beside the review. It lists codes as text and fills in no
+   field. Closing the review clears the search.
 
 ## BUC-FIS-WEB-08 — Prepare an unsigned DPS for rehearsal
 
@@ -442,6 +445,7 @@ are used by this panel.
 | `legal-entities/{id}/establishments/list` | Page limit and optional cursor |
 | `fiscal/drafts/preview` | Exact [preview fields](nfse-preview.md#contract), including source revisions |
 | `fiscal/drafts/goods-preview` | Exact [goods fields](goods-preview.md#private-api) and source revisions |
+| `fiscal/codes/search` | Table name and typed words only |
 | `fiscal/products/read` | Exactly one stock code or goods draft ID |
 | `fiscal/products/save` | Version 1, operation ID, stock code, observed profile revision and five declared fields |
 | [`fiscal/cash/movements`](cash.md#movements-by-payment-month) | Payment month, optional pending, method and direction filters and opaque cursor |

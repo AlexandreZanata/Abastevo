@@ -12946,3 +12946,11 @@ AV-012901	add	landing	renderer	enableSimulation	landing/src/fiscal.ts
 AV-012902	add	landing	renderer	enableSimulation.update	landing/src/fiscal.ts
 AV-012903	add	landing	token	--fi-space	landing/static/assets/fiscal.css
 AV-012904	add	business-web	renderer	mountFiscalPreview.requirements	business-web/src/fiscalpreviewpanel.ts
+AV-012905	add	business-web	css	#fiscal-codes	business-web/static/assets/business.css
+AV-012906	add	business-web	css	#fiscal-codes button	business-web/static/assets/business.css
+AV-012907	add	business-web	css	#fiscal-codes-form .field-grid	business-web/static/assets/business.css
+AV-012908	add	business-web	css	#fiscal-codes-list	business-web/static/assets/business.css
+AV-012909	add	business-web	css	#fiscal-codes-list li	business-web/static/assets/business.css
+AV-012910	add	business-web	renderer	Fiscal.searchCodes	business-web/src/fiscal.ts
+AV-012911	add	business-web	renderer	mountFiscalCodes	business-web/src/fiscalcodes.ts
+AV-012912	add	business-web	renderer	mountFiscalCodes.render	business-web/src/fiscalcodes.ts
