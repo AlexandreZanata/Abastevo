@@ -61,6 +61,15 @@ func ReviewedExceptions() Exceptions {
 			Table:  "org_billing_charge_approvals",
 			Reason: "only the restricted billing operator reads independent charge approvals (EMP-SUBS-004)",
 		}, {
+			Table:  "org_fiscal_dps_series",
+			Reason: "only the restricted DPS operator may access the protected journal (B-BR-FIS-035)",
+		}, {
+			Table:  "org_fiscal_dps_jobs",
+			Reason: "only the restricted DPS operator may access the protected journal (B-BR-FIS-035)",
+		}, {
+			Table:  "org_fiscal_dps_steps",
+			Reason: "only the restricted DPS operator may access the protected journal (B-BR-FIS-035)",
+		}, {
 			Table:  "org_document_fiscal_consultations",
 			Reason: "serving login cannot read or record external fiscal results (EMP-INTEG-004)",
 		}},

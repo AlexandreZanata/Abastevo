@@ -207,6 +207,30 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	assertTrue(`SELECT convalidated FROM pg_constraint WHERE conrelid='org_fiscal_requests'::regclass
 		AND conname='org_fiscal_requests_action_check'`)
 
+	// B-BR-FIS-035. Reservation and recovery add empty, operator-only
+	// tables. Neither the aborted upgrade nor its retry can rewrite history.
+	dpsTables := []string{"org_fiscal_dps_series", "org_fiscal_dps_jobs", "org_fiscal_dps_steps"}
+	const preDPS = `SELECT jsonb_build_array(
+		(SELECT jsonb_agg(to_jsonb(e) ORDER BY operation_id) FROM org_fiscal_entries e WHERE org_id=$1),
+		(SELECT jsonb_agg(to_jsonb(a) ORDER BY operation_id) FROM org_audit_events a WHERE org_id=$1),
+		(SELECT jsonb_agg(to_jsonb(c) ORDER BY client_id) FROM org_fiscal_clients c WHERE org_id=$1),
+		(SELECT jsonb_agg(to_jsonb(u) ORDER BY term_start) FROM org_fiscal_usage u WHERE org_id=$1))::text`
+	var priorState string
+	if err := conn.QueryRow(ctx, preDPS, org).Scan(&priorState); err != nil {
+		t.Fatal(err)
+	}
+	checkDPSUpgrade := func() {
+		t.Helper()
+		assertTrue("SELECT ("+preDPS+")=$2", org, priorState)
+		assertTrue("SELECT ("+legacyRows+")=$2", org, originalRows)
+	}
+	upgradeWithRecovery("000533_fiscal_dps_recovery.sql", checkDPSUpgrade, dpsTables...)
+	checkDPSUpgrade()
+	for _, table := range dpsTables {
+		assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid=$1::text::regclass`, table)
+		assertTrue("SELECT NOT EXISTS (SELECT FROM " + pgx.Identifier{table}.Sanitize() + ")")
+	}
+
 	// Runtime grants always name the current head, including later migrations.
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal(err)
@@ -223,6 +247,24 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		t.Fatalf("runtime grants: %v %v", ok, err)
 	}
 	run("SET ROLE " + quoted)
+	// A valid organization scope must never give the serving role access
+	// to ciphertext or allow it to reserve numbers or advance a job.
+	scope(org)
+	for _, table := range dpsTables {
+		assertTrue(`SELECT NOT has_table_privilege(current_user,$1::text,
+			'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+			AND NOT has_any_column_privilege(current_user,$1::text,'SELECT,INSERT,UPDATE,REFERENCES')`, table)
+		name := pgx.Identifier{table}.Sanitize()
+		for _, sql := range []string{
+			"SELECT * FROM " + name + " LIMIT 0",
+			"INSERT INTO " + name + " DEFAULT VALUES",
+			"UPDATE " + name + " SET org_id=DEFAULT WHERE false",
+			"DELETE FROM " + name + " WHERE false",
+		} {
+			_, err := conn.Exec(ctx, sql)
+			wantState(err, "42501")
+		}
+	}
 	// The new action is only a charged read, under the existing RLS policy.
 	for _, wrong := range []string{"", other} {
 		scope(wrong)
@@ -558,6 +600,9 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 	run("ALTER TABLE org_fiscal_cash OWNER TO " + quoted)
 	run("ALTER TABLE org_fiscal_entries OWNER TO " + quoted)
 	run("ALTER TABLE org_fiscal_drafts OWNER TO " + quoted)
+	for _, name := range dpsTables {
+		run("ALTER TABLE " + pgx.Identifier{name}.Sanitize() + " OWNER TO " + quoted)
+	}
 	run("ALTER TABLE fiscal_checkouts OWNER TO " + quoted)
 	run("SET ROLE " + quoted)
 	scope(other)

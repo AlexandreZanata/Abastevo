@@ -101,6 +101,7 @@ The count of open drafts is a current view of records opened in the month.
 | What can a beta operator do? | [Private panel](panel.md), [public product page](../../../landing/static/fiscal/index.html), [operating rules](ledger.md) |
 | How does a client authenticate? | [Company gateway](../../../backend/internal/modules/fiscalissuance/adapters/http/routes.go), [versioned API](../../../contracts/openapi/v1.yaml), [role matrix](../permissions.md) |
 | Where is authority checked at commit? | [Fiscal authority](../../../backend/internal/modules/organization/adapters/fiscal_authority.go), [transaction adapter](../../../backend/internal/modules/fiscalissuance/adapters/workspace.go), [period gate](../../../backend/internal/modules/review/adapters/periods.go) |
+| How can an operator resume a restricted Sorriso DPS? | [Reservation and recovery](dps-recovery.md), [operator tests](../../../backend/internal/modules/organization/adapters/fiscal_dps_integration_test.go) |
 | How did a SKU reach its current value? | [Stock card](stock-card.md), [movement checks](../../../backend/internal/modules/fiscalissuance/domain/ledger/card.go), [indexed page](../../../backend/db/queries/fiscal/stock.sql) |
 | What has the company collected or paid? | [Cash rules](cash.md), [payment decisions](../../../backend/internal/modules/fiscalissuance/domain/cash/cash.go), [account and event queries](../../../backend/db/queries/fiscal/cash.sql) |
 | What is due across all posting months? | [Terms and agenda](schedules.md), [allocation rules](../../../backend/internal/modules/fiscalissuance/domain/schedule/schedule.go), [time-bounded queries](../../../backend/db/queries/fiscal/schedules.sql) |
@@ -234,9 +235,12 @@ back to the customer into the UNDATED filter. See the
   [528](../../../backend/db/migrations/000528_fiscal_schedules.sql),
   [529](../../../backend/db/migrations/000529_fiscal_replay_index.sql),
   [530](../../../backend/db/migrations/000530_fiscal_link_reservations.sql),
-  [531](../../../backend/db/migrations/000531_fiscal_products.sql) and
-  [532](../../../backend/db/migrations/000532_fiscal_stock_history.sql)
-  require regenerated least-privilege grants. The new operating rows and
+  [531](../../../backend/db/migrations/000531_fiscal_products.sql),
+  [532](../../../backend/db/migrations/000532_fiscal_stock_history.sql) and
+  [533](../../../backend/db/migrations/000533_fiscal_dps_recovery.sql)
+  require regenerated least-privilege grants. The three DPS tables are
+  reserved for a dedicated operator. The web login has no grants on them.
+  The new operating rows and
   checkouts use forced RLS. The provider inbox stores restricted test event
   facts and digests, separate from company rows. Digests remain sensitive.
 - User writes hold the existing organization root lock. This serializes

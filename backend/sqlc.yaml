@@ -1486,6 +1486,7 @@ sql:
       - db/migrations/000530_fiscal_link_reservations.sql
       - db/migrations/000531_fiscal_products.sql
       - db/migrations/000532_fiscal_stock_history.sql
+      - db/migrations/000533_fiscal_dps_recovery.sql
     gen:
       go:
         package: fiscal

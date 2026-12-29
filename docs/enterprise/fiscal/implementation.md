@@ -93,7 +93,7 @@ Synthetic oracles for review, **not** production rate configuration:
 
 ## Dispatch and recovery
 
-The beta lives in `backend/internal/modules/fiscalissuance/`. The proposed dispatch workflow follows the
+The [restricted DPS worker](dps-recovery.md) implements part of this workflow within the
 [existing modular monolith](../architecture.md). Pure Go domain owns route
 selection, exact values, validation and transitions. Application commands use
 explicit ports to organization, access, mandate, clock, supply, approved rules,
