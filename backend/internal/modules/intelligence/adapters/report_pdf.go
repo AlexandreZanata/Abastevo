@@ -14,6 +14,7 @@ import (
 	"sync"
 	"unicode"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/domain"
 	qr "github.com/skip2/go-qrcode"
@@ -160,11 +161,30 @@ func (p *sheet) name(s string) {
 		end := i + len(string(r))
 		if font.MeasureString(f, text[start:end]).Ceil() > 1044 {
 			p.label(72, 195, 1046, 16, bold, ink, text[:i])
-			p.label(72, 217, 1046, 16, bold, ink, text[i:])
+			p.label(72, 217, 1046, 16, bold, ink, p.shorten(text[i:]))
 			return
 		}
 	}
 	p.label(72, 211, 1046, 16, bold, ink, text)
+}
+
+// shorten ends a name in an ellipsis when the smallest letters do not hold it.
+// A character without a glyph takes the width of its whole code, so a valid
+// name can be ten times longer on the page.
+func (p *sheet) shorten(name string) string {
+	f := p.face(bold, 13)
+	if f == nil || font.MeasureString(f, name).Ceil() <= 1046 {
+		return name
+	}
+	end := 0
+	for i, r := range name {
+		next := i + utf8.RuneLen(r)
+		if font.MeasureString(f, name[:next]+"…").Ceil() > 1046 {
+			break
+		}
+		end = next
+	}
+	return name[:end] + "…"
 }
 func (p *sheet) footer(r reportPDF, serial string, page int) error {
 	p.box(72, 1380, 1046, 2, ink)
@@ -273,7 +293,7 @@ func (p *sheet) paint(r reportPDF, serial string, page, pages int) error {
 		p.label(72, 1357, 1046, 17, regular, muted, "¹ Código abreviado do veículo. A linha de apoio traz os identificadores completos.")
 		p.note("Operational record, not a time or journey record.")
 	case FuelingStatementPDFKind:
-		p.label(72, 1325, 1046, 19, bold, ink, "Valores e quantidades das revisões aprovadas, incluindo os abastecimentos internos.")
+		p.label(72, 1325, 1046, 19, bold, ink, "Valores e quantidades das revisões aprovadas. No tanque interno, o valor é o custo do combustível.")
 		p.label(72, 1357, 1046, 17, regular, muted, "Cada lançamento informa a origem, o veículo e o registro. As quantidades respeitam a unidade do produto.")
 	case PeriodSummaryPDFKind:
 		p.label(72, 1325, 1046, 19, bold, ink, "O período se aplica aos custos. Os valores pendentes ficam fora do total aprovado.")

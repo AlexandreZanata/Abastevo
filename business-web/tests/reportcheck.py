@@ -125,13 +125,20 @@ def verify(browser, origin, data, rows, capture):
         if body["serial"] != serial or body["page"] > len(rows):
             return route.fulfill(status=404, json=dict(error=dict(code="NOT_FOUND")), headers=headers)
         status = "REGISTERED" if "sha256" not in body else "VERIFIED" if body["sha256"] == sha(data) else "MISMATCH"
-        route.fulfill(json=dict(rows[body["page"]-1], status=status), headers=headers)
+        receipt = dict(rows[body["page"]-1], status=status)
+        if status != "VERIFIED":
+            del receipt["text_sha256"], receipt["image_sha256"]
+        route.fulfill(json=receipt, headers=headers)
 
     page.route("**/v1/**", proof)
     page.goto(origin+"/empresas/verificar/#"+serial+"/1")
     q = page.locator
     state = q("#proof-state")
     expect(state).to_have_text("Emissão localizada")
+    expect(q(".site-crumb")).to_have_text("Início / Abastevo Empresas / Verificar relatório", use_inner_text=True)
+    fields = q("#proof-fields")
+    expect(fields).to_contain_text(f"1 de {len(rows)}")
+    expect(q("#proof-digests")).to_be_hidden()
     assert requests == [dict(serial=serial,page=1)]
     capture(page, "registered", "#document")
     def attach(raw):
@@ -150,9 +157,20 @@ def verify(browser, origin, data, rows, capture):
     capture(page, "verified", "#proof-state")
     q("#proof-preview summary").click()
     capture(page, "reference", "#proof-preview summary")
+    # The skip link moves inside the page. It is not a QR Code and clears nothing.
+    before = len(requests)
+    q(".skip-link").press("Enter")
+    page.wait_for_function("location.hash === '#conteudo'")
+    page.wait_for_timeout(100)
+    expect(state).to_have_text("Arquivo íntegro")
+    expect(q("#serial")).to_have_value(serial)
+    assert q("#document").evaluate("e => e.files.length") == 1 and len(requests) == before
     attach(data + b" ")
     q("#verify").click()
     expect(state).to_have_text("Arquivo diferente")
+    expect(fields).to_contain_text("Arquivo completoDivergente")
+    expect(fields).to_contain_text("Pixels da páginaNão comparado")
+    expect(q("#proof-digests")).to_be_hidden()
     expect(q("#proof-preview")).to_be_hidden()
     capture(page, "mismatch", "#proof-state")
     for width in [320, 390, 768, 1440]:
@@ -160,6 +178,9 @@ def verify(browser, origin, data, rows, capture):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
     q("#clear").click()
     assert "#" not in page.url and not q("#serial").input_value()
+    page.goto(origin+"/empresas/verificar/#conteudo")
+    page.reload()
+    expect(state).to_have_text("Aguardando consulta")
     attach(data)
     q("#verify").click()
     expect(state).to_have_text("Arquivo íntegro")

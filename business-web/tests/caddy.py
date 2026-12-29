@@ -189,7 +189,7 @@ def run():
                 assert headers["Referrer-Policy"] == "no-referrer"
                 assert "connect-src 'self'" in headers["Content-Security-Policy"]
                 assert "accounts.google.com" not in headers["Content-Security-Policy"]
-            for path in ["/empresas/unknown/", "/empresas/assets/missing.js", "/empresas/organizacoes/foreign/", "/empresas/_headers",
+            for path in ["/empresas/unknown/", "/empresas/assets/missing.js", "/empresas/assets/guide-login.00000000.jpg", "/empresas/organizacoes/foreign/", "/empresas/_headers",
                          "/empresas/criar/unknown/", "/empresas/configuracao/", "/empresas/organizacoes/foreign/configuracao/",
                          "/empresas/organizacoes/7b0e2a54-0000-4000-8000-000000000002/configuracao/unknown/",
                          "/empresas/organizacoes/7b0e2a54-0000-4000-8000-000000000002/configuracao",
@@ -198,7 +198,8 @@ def run():
                 assert code == 404 and b'gina n' in raw and headers["Cache-Control"] == "no-store" and not headers.get("ETag"), "Unknown company path became a cacheable success"
                 assert not headers.get("Last-Modified"), "No-store company 404 exposes Last-Modified"
             assets = tree / "empresas/assets"
-            for asset in [next(assets.glob(pattern)) for pattern in ["main.*.js", "business.*.css", "favicon-mono.*.svg", "fonts/*.woff2"]]:
+            for asset in [next(assets.glob(pattern)) for pattern in ["main.*.js", "business.*.css", "favicon-mono.*.svg", "fonts/*.woff2",
+                                                                 "guide-login.*.jpg", "access.*.png", "lessons.*.json"]]:
                 code, headers, _ = request("/empresas/assets/" + asset.relative_to(assets).as_posix())
                 assert code == 200 and headers["Cache-Control"] == "public, max-age=31536000, immutable", "Fingerprinted asset lost immutable caching"
             # Unhashed licence texts can change in place, so they revalidate.

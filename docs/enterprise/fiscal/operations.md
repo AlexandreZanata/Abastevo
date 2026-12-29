@@ -31,8 +31,9 @@ Closed means:
 - Company closure still checks an open Fiscal subscription.
 
 The public page is a build choice, not a server one. `npm run build` leaves out
-`/fiscal/`, its files, its links and its sitemap entry. Add `-- --fiscal`, or
-set `ABASTEVO_FISCAL=1`, to publish them. The release workflow passes neither.
+`/fiscal/`, its files, its links and its sitemap entry. The company guide leaves
+out its Fiscal lesson. Set `ABASTEVO_FISCAL=1` for both builds to publish them.
+The release workflow does not set it.
 
 Close it: set `false` for the API on both servers and restart. Then send each
 server an empty `POST /v1/orgs/{org_id}/fiscal/overview/read` without signing

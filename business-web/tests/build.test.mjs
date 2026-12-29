@@ -7,13 +7,20 @@ import path from 'node:path';
 import {build,root} from '../scripts/build.mjs';
 import {checkDist,caddyfile} from '../scripts/check.mjs';
 import {companyShell} from '../scripts/portal.mjs';
+import {crumbErrors} from '../../landing/scripts/site-contract.mjs';
 const images = Object.keys(JSON.parse(fs.readFileSync(path.join(root,'guide/captures/index.json'),'utf8'))).length;
-const files = 185 + images;
+// The closed Fiscal beta keeps its lesson and three images out of a normal build.
+const files = 185 + images - 3;
 test('build is deterministic, self-contained under /empresas, content-hashed and rejects artifact drift',()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-artifact-'));
  try{
+  const lessons=dir=>fs.readFileSync(path.join(dir,'assets',fs.readdirSync(path.join(dir,'assets')).find(name=>/^lessons\./.test(name))),'utf8');
+  const beta=build({outDir:path.join(tmp,'beta'),fiscal:true}).outDir;
+  assert.equal(checkDist(beta),files+3);
+  assert.match(lessons(beta),/Testar o Fiscal/);
   const {outDir,assets}=build({outDir:path.join(tmp,'dist')});
   assert.equal(checkDist(outDir),files);
+  assert.doesNotMatch(lessons(outDir),/Fiscal \(beta\)/);
   const named=fs.readFileSync(path.join(outDir,'index.html'),'utf8').match(/<meta name="company-streets" content="brasil-([a-f0-9]{64})">/)?.[1];
   assert.ok(named);
   // A panel never names an archive without a recorded source, license and offer.
@@ -81,6 +88,16 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
   assert.equal(checkDist(outDir),files);
   assert.throws(()=>build({outDir:root}),/Unsafe output/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});
+test('the public pages use the breadcrumb of the site',()=>{
+ for(const [name,here]of [['ajuda.html','Como usar'],['verificar.html','Verificar relatório']]){
+  const page=fs.readFileSync(path.join(root,'static',name),'utf8');
+  const crumb=/<nav class="site-crumb" aria-label="Caminho da página">([\s\S]*?)<\/nav>/.exec(page)?.[1]??'';
+  assert.deepEqual(crumbErrors(page),[],name);
+  assert.match(crumb,/^\s*<a href="\/">Início<\/a> \/ <a href="\/empresas\/">Abastevo Empresas<\/a> \/ /,name);
+  assert.equal(/<strong aria-current="page"[^>]*>([^<]+)<\/strong>$/.exec(crumb)?.[1],here,name);
+  assert.doesNotMatch(page+fs.readFileSync(path.join(root,'static/assets/reference.css'),'utf8'),/route-trail/,name);
+ }
 });
 test('the first module names every other one, so none waits for the file that imports it',()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-graph-'));

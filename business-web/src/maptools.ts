@@ -256,11 +256,15 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
   }
   function draw() {
     const state = controller.state, live = state.authority?.permissions?.includes('gps.location.read_live');
-    if (owner !== state.authority || state.phase === 'failed') {
+    const switched = owner !== state.authority;
+    if (switched || state.phase === 'failed') {
       forget(); layer.open = false;
-      owner = state.authority; resetPosition(); resetForm();
-      search.value = status.value = '';
-      desk.clear();builder.clear();
+      owner = state.authority; resetPosition();
+      // A temporary failure keeps what was typed; a refusal does not.
+      if (switched || controller.refused) {
+        resetForm(); search.value = status.value = '';
+        desk.clear();builder.clear();
+      }
     }
     if (state.viewMode==='LIST') { pending=undefined;picking=false; }
     desk.update();

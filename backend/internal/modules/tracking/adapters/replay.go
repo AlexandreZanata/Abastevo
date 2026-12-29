@@ -236,6 +236,7 @@ func (s *ReplayStore) ReadReplay(ctx context.Context, scope kernel.OrgScope, act
 	if err != nil {
 		return app.ReplayView{}, err
 	}
+	view.Thin(app.MaxReplayPoints)
 	issued, err := s.NewID()
 	if err != nil {
 		return app.ReplayView{}, app.ErrAccessUnrecorded

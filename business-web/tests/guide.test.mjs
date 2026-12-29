@@ -7,11 +7,11 @@ import { guide } from '../scripts/guide.mjs';
 
 test('every panel has steps, outcomes, recovery and a real annotated capture, with no orphan files',()=>{
   const seen = new Map();
-  const catalog = guide(root, (name, bytes) => {seen.set(name,bytes); return name;});
+  const catalog = guide(root, (name, bytes) => {seen.set(name,bytes); return name;}, true);
   assert.equal(new Set(catalog.map(row => row.key)).size,catalog.length);
   const source=fs.readFileSync(path.join(root,'src/sections.ts'),'utf8').split('const GROUPS:')[1].split('};')[0];
   const menu = [...source.matchAll(/'([a-z]+)'/g)].map(m=>m[1]);
-  assert.equal(menu.length,45);
+  assert.equal(menu.length,46);
   for (const key of [...menu,'start','setup','verification','trackers','route']) {
     const lesson = catalog.find(l=>l.key===key);
     assert.ok(lesson && lesson.steps.length>=2,key);
@@ -21,7 +21,7 @@ test('every panel has steps, outcomes, recovery and a real annotated capture, wi
     }
   }
   const steps = catalog.filter(l=>!l.mobile).flatMap(l=>l.steps);
-  assert.equal(steps.length,222);
+  assert.equal(steps.length,225);
   for (const step of steps) {
     assert.match(step.image,/^\/empresas\/assets\/guide-.*\.jpg$/);
     assert.equal(step.focus.length,2);
@@ -32,8 +32,19 @@ test('every panel has steps, outcomes, recovery and a real annotated capture, wi
   for (const l of android) assert.ok(l.steps.every(s=>!s.image||s.image.endsWith('access.png')));
   const gallery = new Set(catalog.flatMap(l=>l.steps.flatMap(s=>s.image?[s.image.split('/').pop()]:[])));
   assert.deepEqual(gallery,new Set(seen.keys()));
-  assert.equal(gallery.size,220);
+  assert.equal(gallery.size,223);
   assert.doesNotMatch(JSON.stringify(catalog),/\.kt\b|\/home\/|data:|https?:|[?]key=/);
+});
+
+test('lessons about location say at the start that the free pilot does not have it',()=>{
+  const lessons = JSON.parse(fs.readFileSync(path.join(root,'guide/lessons.json'),'utf8'));
+  const step = (key,at) => lessons.find(l=>l.key===key).steps[at].recovery;
+  // The panel closes these functions to a PILOT company.
+  for (const [key,at] of [['ops',0],['route',0],['gps',0],['trackers',0],['connections',2],['people',3]]) {
+    assert.match(step(key,at),/indisponível no piloto\./,key);
+  }
+  // The server does not let a pilot read or change the rule, so no lesson may ask it to keep one.
+  assert.doesNotMatch(JSON.stringify(lessons.find(l=>l.key==='gps').steps),/durante o piloto/);
 });
 
 test('every Android company Compose source has a reviewed lesson reference',()=>{

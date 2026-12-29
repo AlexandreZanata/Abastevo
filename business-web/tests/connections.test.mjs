@@ -200,9 +200,14 @@ test('one scoped receipt probe never converts silence or a clock mismatch into a
  await c.probeTracker(c.state.board.items[0]);
  assert.deepEqual(calls.at(-1).body,{asset_id:tracker.asset_id,limit:1});
  const fix=c.state.board.items[0];
- assert.equal(reception(fix,Date.parse(at)+15000),'recent');
- assert.equal(reception(fix,Date.parse(at)+15001),'late');
- assert.equal(reception(fix,Date.parse(at)-1),'clock');
+ const after=(ms,row=fix)=>reception(row,Date.parse(at)+ms);
+ // The delivery, the answer and a computer clock a few seconds off are no fault of the device.
+ for(const [seconds,limit] of [[3,16000],[15,40000]]){
+  assert.equal(after(limit,{...fix,expected_seconds:seconds}),'recent');
+  assert.equal(after(limit+1,{...fix,expected_seconds:seconds}),'late');
+ }
+ assert.equal(after(-30000),'recent');
+ assert.equal(after(-30001),'clock');
  assert.equal(reception({...fix,connection:null},Date.parse(at)),'inactive');
  assert.equal(reception({...fix,connection:{...fix.connection,current:false}},Date.parse(at)),'inactive');
 });

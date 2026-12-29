@@ -30,7 +30,8 @@ function publicStreets(out,file,pin){
  return '<meta name="company-streets" content="'+pin+'">';
 }
 export function build({outDir=path.join(root,'dist'),googleClient=process.env.ANPFUEL_GOOGLE_COMPANY_AUDIENCE??'',
- streetFile=process.env.ANPFUEL_COMPANY_STREETS_FILE??'',streetPin=process.env.ANPFUEL_COMPANY_STREETS_SHA256??''}={}){
+ streetFile=process.env.ANPFUEL_COMPANY_STREETS_FILE??'',streetPin=process.env.ANPFUEL_COMPANY_STREETS_SHA256??'',
+ fiscal=process.env.ABASTEVO_FISCAL==='1'}={}){
  if(googleClient && (googleClient.length>255 || !/^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(googleClient)))throw new Error('Invalid Google Web client ID');
  const out=path.resolve(outDir);
  if(root.startsWith(out+path.sep)||out===root||out.startsWith(path.join(root,'src')+path.sep)||out===path.join(root,'src')||out===path.join(root,'static'))throw new Error('Unsafe output directory');
@@ -59,7 +60,7 @@ export function build({outDir=path.join(root,'dist'),googleClient=process.env.AN
   module('main.js');
   module('verify.js');
   module('guide.js');
-  write('lessons.json',JSON.stringify(guide(root,write)));
+  write('lessons.json',JSON.stringify(guide(root,write,fiscal)));
   if(googleClient){
    const script=module('googleidentity.js');
    fs.mkdirSync(path.join(out,'google'));

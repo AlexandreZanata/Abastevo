@@ -427,7 +427,7 @@
         "title": "Localize um veículo",
         "instruction": "Em Operação, abra Mapa operacional, trajetos e cercas. Selecione Atualizar mapa e alertas. Busque veículo, motorista ou unidade e filtre por sinal. Alterne entre o mapa e Ver como lista.",
         "expected": "A consulta indica quais posições estão atualizadas, defasadas ou sem sinal.",
-        "recovery": "Se faltar um veículo, confira o alcance do acesso, a viagem e o horário do último ponto.",
+        "recovery": "O recurso fica indisponível no piloto. Se faltar um veículo, confira o alcance do acesso, a viagem e o horário do último ponto.",
         "image": "ops"
       },
       {
@@ -497,7 +497,7 @@
         "title": "Confira a regra atual",
         "instruction": "Em Operação, abra Regra de localização das viagens. Selecione Consultar regra e confira qual versão está em vigor.",
         "expected": "O painel distingue a regra configurada daquela que já vale nas viagens.",
-        "recovery": "Se a seção estiver indisponível, confirme o acesso às configurações da empresa.",
+        "recovery": "O recurso fica indisponível no piloto. Se a seção não aparecer, confirme o acesso às configurações da empresa.",
         "image": "gps"
       },
       {
@@ -658,7 +658,7 @@
         "title": "Mantenha a CNH",
         "instruction": "No cadastro, escolha Ver CNH. Com permissão, marque as categorias, informe a validade e selecione Salvar CNH. Para excluir os dados, revise a pessoa antes de confirmar Apagar dados da CNH.",
         "expected": "O cadastro mostra a situação da habilitação, sem número nem foto do documento.",
-        "recovery": "Antes de ligar ou desligar o controle, confirme o impacto para toda a empresa. A validade não bloqueia viagens.",
+        "recovery": "O controle de CNH fica indisponível no piloto. Antes de ligar ou desligar o controle, confirme o impacto para toda a empresa. A validade não bloqueia viagens.",
         "image": "person-licence"
       },
       {
@@ -1435,6 +1435,34 @@
     "group": "Gestão e finanças"
   },
   {
+    "key": "fiscal",
+    "title": "Testar o Fiscal (beta)",
+    "steps": [
+      {
+        "title": "Abra o beta",
+        "instruction": "Em Gestão e finanças, abra Fiscal e selecione Consultar dados. O Fiscal é um beta e só aparece nas empresas em que foi liberado. Use dados fictícios.",
+        "expected": "O painel mostra o resumo, o estoque por produto e o histórico de lançamentos.",
+        "recovery": "Se Fiscal não aparecer, o beta não está liberado ou seu papel não inclui essa permissão. Fale com o titular da empresa.",
+        "image": "fiscal"
+      },
+      {
+        "title": "Registre um lançamento de teste",
+        "instruction": "Em Novo lançamento, escolha a operação, informe o código do produto, a quantidade e o valor e use Registrar lançamento. Confira o resumo antes de confirmar.",
+        "expected": "O estoque e o histórico são atualizados. Nenhum dinheiro é movimentado.",
+        "recovery": "Para corrigir, abra o Histórico de lançamentos e use Estornar lançamento. O registro original continua no histórico.",
+        "image": "fiscal-entry"
+      },
+      {
+        "title": "Guarde um rascunho sem valor fiscal",
+        "instruction": "Abra Rascunhos de notas, escolha a venda e o modelo e use Salvar rascunho.",
+        "expected": "O rascunho aparece como SEM VALOR FISCAL. Nenhum número é reservado e nada é enviado à prefeitura ou à Sefaz.",
+        "recovery": "Para documentar uma venda real, continue usando seu emissor autorizado.",
+        "image": "fiscal-draft"
+      }
+    ],
+    "group": "Gestão e finanças"
+  },
+  {
     "key": "exports",
     "title": "Solicitar, baixar e agendar relatórios",
     "steps": [
@@ -1617,7 +1645,7 @@
         "title": "Localize um rastreador",
         "instruction": "Em Rastreadores GPS, escolha Consultar rastreadores. Busque nos itens carregados e filtre por recepção. Confira Ver cobertura.",
         "expected": "A lista permite comparar a última transmissão aceita com o intervalo esperado.",
-        "recovery": "Se faltar um dispositivo, use Carregar mais rastreadores e confira o veículo em Abrir frota.",
+        "recovery": "O recurso fica indisponível no piloto. Se faltar um dispositivo, use Carregar mais rastreadores e confira o veículo em Abrir frota.",
         "image": "coverage"
       },
       {
@@ -1779,7 +1807,7 @@
         "title": "Veja ruas, veículos e cercas",
         "instruction": "Abra Mapa operacional, trajetos e cercas. Ative Ruas e Cercas e aproxime o mapa. Selecione um veículo para acompanhar o último ponto recebido.",
         "expected": "As vias são carregadas de acordo com a região visível. A posição mostra horário, origem e precisão disponíveis.",
-        "recovery": "Se faltar cobertura, confira a mensagem do mapa e use a lista. Um ponto antigo não informa a posição atual.",
+        "recovery": "O recurso fica indisponível no piloto. Se faltar cobertura, confira a mensagem do mapa e use a lista. Um ponto antigo não informa a posição atual.",
         "image": "streets"
       },
       {
@@ -1897,7 +1925,7 @@
       {
         "title": "Trate uma divergência",
         "instruction": "Se o resultado for Arquivo diferente, suspenda o uso da cópia. Peça o arquivo original diretamente à empresa e repita a conferência.",
-        "expected": "O resultado separa o arquivo inteiro, o texto e a imagem da página. Uma página preservada não valida o restante.",
+        "expected": "O resultado informa que o arquivo não é o emitido com essa série. O texto e a imagem da página só são comparados no arquivo original.",
         "recovery": "Salvar de novo, editar ou digitalizar pode mudar o arquivo. A conferência atesta a integridade digital e a emissão, sem comprovar cada fato informado pela empresa.",
         "image": "mismatch"
       }

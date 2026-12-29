@@ -306,3 +306,31 @@ or refuses the download when it was ready.
 Scheduling of `identity_rate_windows` cleanup (EMP-PLAT-014);
 measured production quota classes; EMP-REL-001 and the VAL-24 switch
 rehearsal; the M4 device matrix before any tracking (EDR-361/362).
+
+Phone tracking also waits for the removal of accepted `gps.track.batch` entries
+from the protected queue of the phone. Each live report is one entry, nothing is
+removed after its receipt, and the queue holds 10,000 entries for the whole
+enrollment: live sending stops after about 6.7 hours of movement, and later no
+trip, fueling, expense or checklist can be saved on that phone. The same write
+that removes an entry must take its id out of `batchOperationIds` of the
+session: with a listed entry missing, the phone can no longer read its tracking
+data. The trip screen counts the accepted batches from that list, so the removed
+ones need a counter, and a new field needs a new version of the
+`tracking-buffer` record that still reads version 1.
+
+Phone tracking also waits for a rule for a phone clock that is set back during a
+recording: until the clock passes the time of the last accepted position again,
+the phone records no new position and shows no gap to the driver or the company.
+
+Decide the live interval or the number of vehicles before phone tracking is
+enabled for a real company. A moving phone sends one signed batch for each fix,
+every 3 seconds. A probe on a workstation, not on the servers, stored about
+3.6 KB for each accepted batch of one fix: segment 846 bytes, acknowledgement
+737, operation 709, audit event 546, challenge 382, effect 245 and live position
+109. Nothing deletes the operations, acknowledgements, effects and audit events,
+about 2.2 KB of that. By this figure, one vehicle that moves 6 hours a day on 22
+days sends about 158,000 batches a month and adds about 560 MB, of which 350 MB
+stay for ever. Ten such vehicles add 3.5 GB of permanent rows a month, and the
+write-ahead log, the live follower and the backups grow with them. A live
+interval of 15 to 30 seconds with several fixes in each batch cuts these rows by
+5 to 10 times, but the marker on the live map then moves less often.

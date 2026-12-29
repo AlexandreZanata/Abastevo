@@ -4,7 +4,12 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
+
+	exporthttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters/http"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 )
 
 func TestSharedReadsNeverIncludePositionsOrStreams(t *testing.T) {
@@ -49,9 +54,28 @@ func TestOnlyWritesWithoutAReaderKeepTheSharedAnswers(t *testing.T) {
 		"/v1/observations": false, "/v1/forum/posts": false, "/v1/accounts": false, "/v1/accounts/deletion": false,
 		"/v1/community/drivers/me/photo": false, "/v1/admin/forum/posts": false, "/v1/usage/web/": false,
 		"/v1/accounts/exports/status": true, "/v1/accounts/exports/download": true, "/v1/accounts/exports/other": false,
+		"/v1/reports/verify": true, "/v1/reports/verify/": false,
+		"/v1/orgs/4a20a34c-f487-4d26-be84-73e8145175e5/sync/operations": true, "/v1/orgs/4a20a34c-f487-4d26-be84-73e8145175e5/sync/operations/": false,
+		"/v1/orgs/4a20a34c-f487-4d26-be84-73e8145175e5/trips/list": false,
 	} {
 		if got := unseenWrite(path); got != want {
 			t.Errorf("%s: unseen=%v", path, got)
+		}
+	}
+}
+
+// The panel waits as long (EXPORT_TIMEOUT in business-web/src/api.ts).
+func TestAnExportDownloadHasTwoMinutes(t *testing.T) {
+	deadline := transferDeadline(config.Config{})
+	path := strings.NewReplacer("{org_id}", "4a20a34c-f487-4d26-be84-73e8145175e5", "{export_id}", "7b0e2a54-0000-4000-8000-000000009201").Replace(exporthttp.ContentPath)
+	for target, want := range map[string]time.Duration{
+		"POST " + path: 2 * time.Minute, "GET " + path: 0, "POST " + path + "/": 0,
+		"POST " + strings.TrimSuffix(path, "content") + "access": 0, "POST " + strings.TrimSuffix(path, "content") + "read": 0,
+		"POST /v1/orgs/x/reports/exports/request": 0, "POST /v1/orgs/x/documents/y/content/read": 0, "POST /v1/orgs/x/y/reports/exports/z/content": 0,
+	} {
+		method, address, _ := strings.Cut(target, " ")
+		if got := deadline(httptest.NewRequest(method, address, nil)); got != want {
+			t.Errorf("%s: %v, want %v", target, got, want)
 		}
 	}
 }

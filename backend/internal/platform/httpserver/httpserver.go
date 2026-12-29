@@ -59,8 +59,8 @@ type Options struct {
 	// longer be written releases its resources. LongLived exempts streams.
 	RequestTimeout time.Duration
 	LongLived      func(*http.Request) bool
-	// Deadline optionally supplies a route-specific RequestTimeout.
-	// Nonpositive values preserve the default.
+	// Deadline optionally supplies a route-specific RequestTimeout. A longer
+	// one also moves the write deadline. Nonpositive values preserve the default.
 	Deadline func(*http.Request) time.Duration
 	Logger   *telemetry.Logger
 }
@@ -138,6 +138,12 @@ func New(opts Options, handler http.Handler) (*Server, error) {
 				if selected := opts.Deadline(r); selected > 0 {
 					timeout = selected
 				}
+			}
+			// The answer may take as long as its request, and the margin between
+			// the two defaults stays: late work still gets an answer. net/http
+			// sets WriteTimeout again for the next request of the connection.
+			if opts.WriteTimeout > 0 && timeout > opts.RequestTimeout {
+				_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(timeout + opts.WriteTimeout - opts.RequestTimeout))
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), timeout)
 			defer cancel()

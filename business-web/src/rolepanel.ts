@@ -2,7 +2,7 @@ import { type CompanyTransport } from './api.js';
 import { reviewBox } from './dispatchreview.js';
 import { mountGuide, PERMISSION_LABEL } from './rolehelp.js';
 import { ROLES } from './company.js';
-import { dateTime } from './format.js';
+import { counted, dateTime } from './format.js';
 import { DEVICE_STATES, endingRoles, roleImpact, REVOCATIONS, Roles, SCOPES, STATES, type Assignment, type Device, type RoleIntent } from './roles.js';
 
 type Action = RoleIntent['action'];
@@ -54,7 +54,7 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
     const s = controller.state;
     if (!terms.show(controller.roles && !s.memberId && s.items.length > 0)) return;
     const rows = endingRoles(s.items, Number(horizon.value));
-    terms.status.textContent = rows.length + ' a vencer entre ' + s.items.length + ' concessões consultadas.' +
+    terms.status.textContent = rows.length + ' a vencer entre ' + counted(s.items.length, 'concessão consultada', 'concessões consultadas') + '.' +
       (s.cursor ? ' Há mais páginas.' : '');
     for (const grant of rows) {
       const who = 'Vínculo ' + grant.memberId.slice(-8);
@@ -81,7 +81,7 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
     for (const [mode, title] of [['assigned', 'No alcance concedido'], ['own', 'Registros próprios e veículos atribuídos']] as const) {
       if (result[mode].length) simulation.append(node('p', title + ' · ' + result[mode].map(k => PERMISSION_LABEL[k] ?? k).join(', ')));
     }
-    simulation.append(node('p', result.overlap + ' atividades também aparecem em outros papéis consultados com o mesmo alcance.'));
+    simulation.append(node('p', counted(result.overlap, 'atividade também aparece', 'atividades também aparecem') + ' em outros papéis consultados com o mesmo alcance.'));
   }
   let action: Action | null = null, chosen: Assignment | undefined, phone: Device | undefined, member = '';
   let shown: typeof controller.state.handover = null;

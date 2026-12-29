@@ -1,5 +1,4 @@
 """Synthetic financial walkthroughs for the company guide, entirely on loopback."""
-import os
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -227,9 +226,7 @@ def bills(page, capture):
 def run(capture):
     errors = []
     with sync_playwright() as pw:
-        # Chromium uses the process language for native date inputs, independently of the page locale.
-        language = dict(os.environ, LANG="pt_BR.UTF-8", LANGUAGE="pt_BR:pt", LC_ALL="pt_BR.UTF-8")
-        browser = pw.chromium.launch(args=["--lang=pt-BR"], env=language)
+        browser = pw.chromium.launch()
         page = training_page(browser, Accounts(), errors, now="2026-12-20T15:00:00Z")
         page.set_default_timeout(15000)
         page.on("dialog", lambda dialog: dialog.accept())

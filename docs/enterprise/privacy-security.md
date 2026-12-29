@@ -60,7 +60,7 @@ Minimisation and purpose:
 Retention and deletion:
 
 - **BR-PRIV-009 — Every category has a period.** The schedule in §10.1 applies. Expiry deletes content and files, or reduces them to the stated minimal form. Expiry is checked at read time as well, so a stopped job cannot expose expired data.
-- **BR-PRIV-010 — Retention never becomes "keep forever".** Audit and approved records are kept for their period and then deleted or reduced. A legal hold is the only extension and has a review date.
+- **BR-PRIV-010 — Retention never becomes "keep forever".** Audit and approved records are kept for their period and then deleted or reduced. A legal hold is the only extension and has a review date. Report receipts are the one exception, because they hold no organization or personal data (§10.1).
 - **BR-PRIV-011 — Restores respect deletion.** After restoring a backup, expired and deleted organization data is purged again before the system serves traffic, using a deletion ledger kept outside the restored data (existing practice for personal data).
 - **BR-PRIV-012 — Closing an organization.** On closure the organization can export its data, then access ends; data is deleted at the end of the closure period unless a category has a longer stated period or a legal hold ([modules/organizations](modules/organizations.md)).
 
@@ -147,6 +147,7 @@ Produced: `priv.item.purged`, `priv.hold.created`, `priv.hold.released`, `priv.r
 | Review items | Decisions about held operations | Same as the resulting record; refused items 1 year | — | Deleted |
 | Audit events | Accountability | 5 years | 2 to 10 years | Deleted |
 | Export files | Delivery of a requested export | 7 days | 1 to 30 days | Deleted |
+| Report receipts | Public check that a PDF is the one that was issued. A receipt holds a hash of the serial, the file and page digests, the issue date and the page count, and no company, person or content (BR-RPT-016, BR-RPT-017) | While the service exists, also after the file, the organization or the account of the requester is gone; the exception to BR-PRIV-010 | fixed | Nothing is deleted; a receipt cannot be changed or withdrawn |
 | Support session records | Accountability of platform access | 5 years | fixed | Deleted |
 | Agreement transactions | Commercial settlement between two organizations | 5 years after the end of the calendar year | fixed | Deleted for both parties |
 | Station claim evidence | Representation review | Existing rule: while the grant is active plus 2 years; denied or withdrawn 90 days; scans 24 hours | fixed (STATION_PROFILE_CONTRACT_FREEZE) | Deleted |

@@ -34,6 +34,10 @@ const (
 	ContentPath  = ExportPrefix + "/{export_id}/content"
 )
 
+// ContentTimeout is for the request of ContentPath, answer included: a file of
+// domain.MaxBytes is 22 MB of JSON. The panel waits as long.
+const ContentTimeout = 2 * time.Minute
+
 // ExportRecords accepts only the export policies on the organization target;
 // requester binding is enforced by the repository (EDR-157).
 type ExportRecords struct{}

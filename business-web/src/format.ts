@@ -48,6 +48,7 @@ export function distance(metres: unknown): string {
 }
 export function speed(cmPerSecond: unknown): string { const n = finite(cmPerSecond); return n === null ? 'não informada' : `${DECIMAL.format(n * 0.036)} km/h`; }
 export function count(value: unknown): string { const n = finite(value); return n === null ? '—' : INTEGER.format(n); }
+export const counted = (n: number, one: string, many: string): string => `${count(n)} ${n === 1 ? one : many}`;
 // The API encodes monetary totals as decimal strings. Splitting cents
 // before formatting also preserves amounts above Number.MAX_SAFE_INTEGER.
 export function money(centavos: unknown): string {

@@ -39,7 +39,7 @@ FROM (
   ) h ON true WHERE f.org_id=$2::text::uuid AND f.occurred_at<=$1::timestamptz AND h.state='APPROVED'
   UNION ALL
   SELECT id, asset_id, product, unit, quantity_milli AS quantity, cost_centavos AS paid_centavos, occurred_at, 'INTERNAL_TANK' AS source_kind FROM org_internal_fuelings WHERE org_id=$2::text::uuid AND occurred_at<=$1::timestamptz AND review_state='APPROVED'
-) s ORDER BY occurred_at DESC, id LIMIT 200
+) s ORDER BY occurred_at DESC, id LIMIT 201
 `
 
 type ReportFuelingsParams struct {
@@ -91,7 +91,7 @@ const ReportTrips = `-- name: ReportTrips :many
 SELECT t.id::text AS id, t.asset_id::text AS asset_id, t.reporting_day::text AS reporting_day, t.occurred_at FROM org_trips t
 WHERE t.org_id=$1::text::uuid AND t.state='COMPLETED' AND EXISTS(SELECT 1 FROM org_trip_review_entries e
   WHERE (e.org_id,e.trip_id)=(t.org_id,t.id) AND e.kind='APPROVE' AND e.recorded_at<=$2::timestamptz)
-ORDER BY t.occurred_at DESC, t.id LIMIT 200
+ORDER BY t.occurred_at DESC, t.id LIMIT 201
 `
 
 type ReportTripsParams struct {
@@ -107,6 +107,7 @@ type ReportTripsRow struct {
 }
 
 // A pending amendment leaves the last approved revision in effect (BR-AMD-002).
+// The document prints 200 records; the last one tells that older ones exist.
 func (q *Queries) ReportTrips(ctx context.Context, arg ReportTripsParams) ([]ReportTripsRow, error) {
 	rows, err := q.db.Query(ctx, ReportTrips, arg.OrgID, arg.Cutoff)
 	if err != nil {

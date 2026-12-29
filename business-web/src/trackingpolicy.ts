@@ -1,6 +1,6 @@
 import { type CompanyTransport } from './api.js';
 import { dateTime, instant as local } from './format.js';
-import { isDataMode, record } from './model.js';
+import { type Authority, isDataMode, record } from './model.js';
 import { CompanyPanel, controls } from './privatepanel.js';
 import { check, instant, known } from './reviewqueue.js';
 
@@ -22,6 +22,8 @@ export class TrackingPolicy extends CompanyPanel<State> {
   constructor(api: CompanyTransport, render: (state: TrackingPolicy['state']) => void, lost: (message: string) => void) {
     super(api, render, lost, [MANAGE], () => ({ current: null }));
   }
+  // The server keeps trip location closed to a pilot company.
+  override select(authority?: Authority): void { super.select(authority?.organization.dataMode === 'PILOT' ? undefined : authority); }
   async #read(base: string, signal: AbortSignal): Promise<Policy> { return parsePolicy(await this.api.privatePost(base + 'tracking/policy/read', {}, signal)); }
   async load(): Promise<void> {
     if (!this.locked) await this.run(async (base, signal) => ({ current: await this.#read(base, signal), message: '' }));

@@ -63,8 +63,16 @@ func verifyReportPublication(t *testing.T, router http.Handler, serial string, r
 		}
 		if status != "" {
 			var result map[string]any
-			if json.Unmarshal(out.Body.Bytes(), &result) != nil || len(result) != 7 || result["status"] != status || result["serial"] != serial || result["page"] != 1.0 || result["pages"] == nil || result["issued_at"] == nil || result["text_sha256"] == nil || result["image_sha256"] == nil {
-				t.Fatal("private or incomplete receipt")
+			if json.Unmarshal(out.Body.Bytes(), &result) != nil || result["status"] != status || result["serial"] != serial || result["page"] != 1.0 || result["pages"] == nil || result["issued_at"] == nil {
+				t.Fatal("incomplete receipt")
+			}
+			// Only the holder of the whole file gets the two page digests.
+			fields := 5
+			if status == "VERIFIED" {
+				fields = 7
+			}
+			if len(result) != fields || (result["text_sha256"] != nil) != (status == "VERIFIED") || (result["image_sha256"] != nil) != (status == "VERIFIED") {
+				t.Fatal("private or incomplete receipt", status)
 			}
 		}
 	}

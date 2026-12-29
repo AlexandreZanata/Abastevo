@@ -88,12 +88,15 @@ export function coverage(board: Board) {
 }
 // A receipt says how long ago the server accepted a signed batch. It cannot
 // establish a location, device uptime or even that a trip is in progress.
+// The age joins two clocks and one request, so a healthy device can pass its
+// interval by some seconds, and a computer running behind gives a negative age.
+const SKEW = 30_000, DELIVERY = 10_000;
 export function reception(t: Tracker, now = t.checked) {
   if (!active(t)) return 'inactive';
   if (t.last_received_at === null) return 'never';
   const age = now - Date.parse(t.last_received_at);
-  if (age < 0) return 'clock';
-  return age <= t.expected_seconds * 1000 ? 'recent' : 'late';
+  if (age < -SKEW) return 'clock';
+  return age <= 2 * t.expected_seconds * 1000 + DELIVERY ? 'recent' : 'late';
 }
 export const normalize = (v: string) => v.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 const priority = (v: Connection) => !v.current ? 0 : v.state === 'DEGRADED' ? 1 : v.state === 'CONFIGURED' ? 2 : 3;

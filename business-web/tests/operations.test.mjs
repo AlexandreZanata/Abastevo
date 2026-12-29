@@ -203,6 +203,35 @@ test('a trip summary never reports positions that do not exist', () => {
   assert.match(trackSummary({ ...REPLAY, quality: 'INSUFFICIENT' }), /Dados insuficientes/);
 });
 
+test('a long trip says how many positions were left out, and an older answer needs no such count', async () => {
+  const tripId = '00000000-0000-4000-8000-000000000100';
+  const answer = extra => ({ trip_id: tripId, summary: { quality: 'PRECISE', distance_m: 12500 }, points: [activeFix, activeFix], ...extra });
+  const read = extra => new OperationsApi({ async privatePost() { return answer(extra); } }).readReplay('', tripId);
+  const long = await read({ omitted_count: 36003 });
+  assert.equal(long.omittedCount, 36003);
+  assert.match(trackSummary(long), /^Viagem longa: 2 de 36\.005 posições exibidas\..*velocidade.*12,5 km\.$/);
+  for (const extra of [{}, { omitted_count: 0 }, { omitted_count: -1 }, { omitted_count: '9' }]) {
+    const track = await read(extra);
+    assert.equal(track.omittedCount, 0);
+    assert.doesNotMatch(trackSummary(track), /longa/);
+  }
+});
+
+test('a review keeps its instant when a longer trip is answered with fewer points', async () => {
+  const tripId = '00000000-0000-4000-8000-000000000123';
+  let revision = 1, step = 3;
+  const controller = new OperationsController({
+    async listLive() { return { ...empty, items: [{ tripId, latE7: 1, lonE7: 1, revision }] }; },
+    async readReplay() { return { ...REPLAY, tripId, points: Array.from({ length: 60 / step }, (_, i) => ({ collectedAt: new Date(i * step * 1000).toISOString(), latE7: i, lonE7: 0 })) }; },
+  }, () => {});
+  controller.select(authority(['gps.location.read_live', 'gps.track.read']));
+  await controller.refresh(); await controller.openReplay(tripId);
+  controller.setReplayCursor(9);
+  revision++; step = 6; await controller.refresh(true);
+  // 27 s is no longer in the answer: the point before it stays selected.
+  assert.equal(controller.state.replay.points[controller.state.replayCursorIndex].collectedAt, new Date(24_000).toISOString());
+});
+
 test('live scope never grants replay, expired positions vanish and a refusal clears precise locations', async () => {
   let history = 0, pass = 0;
   const tripId = '00000000-0000-4000-8000-000000000100';

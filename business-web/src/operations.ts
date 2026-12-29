@@ -67,6 +67,8 @@ export interface ReplayData {
   tripState: string;
   rawExpired: boolean;
   trimmedCount: number;
+  // Points of a very long trip that the server left out of this answer.
+  omittedCount?: number;
   quality: string;
   distanceM: number | null;
   points: ReplayPointItem[];
@@ -268,6 +270,7 @@ export class OperationsApi implements OperationsSource {
     return {
       tripId: asStr(raw.trip_id), tripState: asStr(raw.trip_state),
       rawExpired: raw.raw_expired === true, trimmedCount: asNum(raw.trimmed_count) ?? 0,
+      omittedCount: measurement(raw.omitted_count, Number.MAX_SAFE_INTEGER) ?? 0,
       quality: asStr(sm.quality), distanceM: asNum(sm.distance_m),
       points, interruptions, simplifiedLines: lines, gaps, logbook,
     };
@@ -344,6 +347,8 @@ export class OperationsController {
   private snapshotAt = 0;
   private retryAt = 0;
   private paused = false;
+  /** The server refused this person: nothing is asked again until the company is chosen anew. */
+  get refused() { return this.paused; }
   private mapAdapter: PanelMapPort;
   private readonly fallbackAdapter = new ListFallbackMapAdapter();
 
@@ -533,8 +538,10 @@ export class OperationsController {
       }
       const cursor = this.state.replayCursorIndex, end = Math.max(0, (replay?.points.length ?? 0) - 1);
       const previousTime = this.state.replay?.points[cursor]?.collectedAt;
+      // A growing trip can be answered with fewer points. The review then stays
+      // on the last one at or before its instant.
       const retained = previousTime && this.state.reviewing && replay ?
-        replay.points.findIndex(point=>point.collectedAt===previousTime) : -1;
+        replay.points.filter(point=>elapsedMs(point.collectedAt,previousTime) <= 0).length-1 : -1;
       if (!changes) this.snapshotAt = started;
       this.state = { ...this.state, phase: 'ready', liveItems, alerts, geofences, geofenceEvents, maxRevision,
         selectedTripId: withdrawn ? '' : trip, replay, updated: Date.now(), partial,

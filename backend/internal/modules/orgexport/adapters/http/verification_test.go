@@ -55,7 +55,7 @@ func TestVerifyReportRefusesFilesAndAmbiguityBeforeLookup(t *testing.T) {
 		}
 	}
 }
-func TestVerifyReportReturnsOnePageAndNeverEchoesTheFileDigest(t *testing.T) {
+func TestVerifyReportGivesPageDigestsOnlyForTheVerifiedFile(t *testing.T) {
 	serial := "0123456789abcdef0123456789abcdef"
 	file := strings.Repeat("a", 64)
 	a, b := strings.Repeat("b", 64), strings.Repeat("c", 64)
@@ -84,14 +84,19 @@ func TestVerifyReportReturnsOnePageAndNeverEchoesTheFileDigest(t *testing.T) {
 		}
 		return out
 	}
-	if out := request("", 200); len(out) != 7 || out["page"] != float64(1) || out["pages"] != float64(2) || out["text_sha256"] != a || out["image_sha256"] != b || out["status"] != "REGISTERED" || out["issued_at"] != "2026-12-12T15:30:15Z" {
-		t.Fatal("invalid receipt")
+	// Page digests given for a serial alone would confirm a guess of a value
+	// that somebody covered on a printed page.
+	receipt := func(out map[string]any, page float64, status string) bool {
+		return out["serial"] == serial && out["page"] == page && out["pages"] == float64(2) && out["status"] == status && out["issued_at"] == "2026-12-12T15:30:15Z"
 	}
-	if out := request(`,"page":2,"sha256":"`+file+`"`, 200); out["text_sha256"] != b || out["image_sha256"] != a || out["status"] != "VERIFIED" {
-		t.Fatal("wrong page or verdict")
+	if out := request("", 200); len(out) != 5 || !receipt(out, 1, "REGISTERED") {
+		t.Fatal("invalid receipt", out)
 	}
-	if out := request(`,"sha256":"`+a+`"`, 200); out["status"] != "MISMATCH" {
-		t.Fatal("matching a page does not authenticate a file")
+	if out := request(`,"page":2,"sha256":"`+file+`"`, 200); len(out) != 7 || !receipt(out, 2, "VERIFIED") || out["text_sha256"] != b || out["image_sha256"] != a {
+		t.Fatal("wrong page or verdict", out)
+	}
+	if out := request(`,"sha256":"`+a+`"`, 200); len(out) != 5 || !receipt(out, 1, "MISMATCH") {
+		t.Fatal("matching a page does not authenticate a file", out)
 	}
 	request(`,"page":3`, 404)
 	lookupErr = app.ErrNotFound

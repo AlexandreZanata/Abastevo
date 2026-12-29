@@ -63,6 +63,7 @@ type ReplayView struct {
 	TripState       string
 	RawExpired      bool
 	TrimmedCount    int
+	OmittedCount    int
 	Session         *TrackSession
 	Summary         *ReplaySummary
 	Points          []ReplayPoint

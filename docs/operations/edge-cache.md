@@ -186,7 +186,8 @@ stations and city lists stay cheap even when the edge does not cache.
   `/v1/forum/categories` say `no-store` to every client and still live here
   for at most 5 s, because their answer depends on the query only. Any write
   that this process accepts drops them all before its own answer leaves, except
-  a counted page view, a challenge and a renewed session (`unseenWrite`). So an
+  the requests that change no shared answer, such as a counted page view, a
+  challenge, a renewed session or the check of a report (`unseenWrite`). So an
   erased account, a hidden photo or the reader's own post is right in the next
   read; a change by the worker shows within 5 s. Behind the monthly ranking and
   the own place stands one count of the whole month for each process
@@ -210,6 +211,7 @@ allowance, so none of them refuses the station screens:
 | City summary, map assertions, driver profile, forum, feedback, contributors, vote tally | 20 | 200 |
 | Account requests before any proof: recovery, key login, provider login, session refresh, email code | 10 | 100 |
 | Website counts: page views and Play link activations | 10 | 100 |
+| Public check of a company report | 5 | 50 |
 | Native map manifest and packages, in whole or in parts | 10 | 200 |
 | Files of help reports, in parts | 10 | 200 |
 | Data interface of the companies | 10 | 100 |
@@ -248,8 +250,10 @@ room or a written reason there, and a test checks it.
 
 A request ends after 12 seconds, before the 15 seconds in which its answer can
 still be written: a handler that gives up in silence answers `503`
-`request.timeout`. Requests that carry a file keep 30 seconds and the forum
-stream has its own life.
+`request.timeout`. Requests that carry a file keep 30 seconds, the download of a
+company export two minutes and the files of help reports as long as their size
+needs, and the time to write the answer grows with them (`transferDeadline`).
+The forum stream has its own life.
 
 ## Purge procedure
 

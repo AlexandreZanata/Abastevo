@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import BrowserType, expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
@@ -56,6 +56,40 @@ class Studio(Company):
         elif path.endswith("/kpis/overview"):
             data["overview"] = dict(dimension="ORG", include_pending=False, values=[])
         return route.fulfill(headers={"Cache-Control": "no-store"}, json=data)
+
+
+class FiscalStudio(Studio):
+    """The same account in a company that has the Fiscal beta. The other captures show a menu without it."""
+    def route(self, route):
+        path = urlparse(route.request.url).path
+        if path.endswith("/contexts/read"):
+            data = dict(account_id=ACCOUNT, organization=self.directory[0], permissions=self.permissions, features=["fiscal"],
+                        time_zone="America/Sao_Paulo", invitation_validity_days=7, invitation_grants=[])
+        elif path.endswith("/fiscal/overview/read"):
+            when = "2026-11-20T13:05:00Z"
+            zero = dict(original_id="", recorded_at=when, revenue_centavos=0, expense_centavos=0, cost_centavos=0, adjustment_centavos=0)
+            data = dict(more=False, next_cursor="", drafts=[],
+                billing=dict(state="DISABLED", can_write=True, sales=False, plan="", portal_url=""),
+                items=[dict(sku="FILTRO-01", unit="UN", quantity_milli=18000, value_centavos=45000, revision=2)],
+                entries=[
+                    dict(zero, operation_id=f"{2:08x}-0000-4000-8000-000000000000", sku="FILTRO-01", unit="UN", kind="SALE",
+                         quantity_delta_milli=-2000, value_delta_centavos=-5000, revenue_centavos=9000, cost_centavos=5000),
+                    dict(zero, operation_id=f"{1:08x}-0000-4000-8000-000000000000", sku="FILTRO-01", unit="UN", kind="PURCHASE",
+                         quantity_delta_milli=20000, value_delta_centavos=50000)])
+        else:
+            return super().route(route)
+        return route.fulfill(headers={"Cache-Control": "no-store"}, json=data)
+
+
+def speak_portuguese():
+    """Date and file fields follow the language of the browser, not of the page.
+
+    The areas start their own browsers, so this sets it for all of them. It
+    needs the full Chromium: the headless shell writes these fields in English.
+    """
+    os.environ.update(LANG="pt_BR.UTF-8", LANGUAGE="pt_BR:pt", LC_ALL="pt_BR.UTF-8")
+    launch = BrowserType.launch
+    BrowserType.launch = lambda self, **options: launch(self, **{"channel": "chromium", "args": ["--lang=pt-BR"], **options})
 
 
 def photograph(page, name, selector, folder):
@@ -147,6 +181,34 @@ EXTRA = {
 }
 
 
+def fiscal(browser, capture):
+    page = browser.new_page(viewport={"width":1360,"height":830}, locale="pt-BR",
+                            timezone_id="America/Sao_Paulo", reduced_motion="reduce")
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.route("**/*", FiscalStudio().route)
+    page.clock.set_fixed_time("2026-11-21T12:00:00Z")
+    page.goto(ORIGIN+"/empresas/")
+    q = page.locator
+    q("#account-key").fill("a"*32)
+    q("#account-key").press("Enter")
+    q("#company-choices button").press("Enter")
+    open_section(page, "fiscal")
+    capture(page, "fiscal", "#fiscal-load")
+    q("#fiscal-load").click()
+    q("#fiscal-kind").select_option("SALE")
+    q("#fiscal-sku").fill("FILTRO-01")
+    q("#fiscal-quantity").fill("1")
+    q("#fiscal-amount").fill("45,00")
+    capture(page, "fiscal-entry", "#fiscal-post")
+    q("#fiscal-documents summary").click()
+    q("#fiscal-sale").select_option(index=1)
+    q("#fiscal-model").select_option(index=1)
+    capture(page, "fiscal-draft", "#fiscal-prepare button")
+    assert not errors, errors
+    page.close()
+
+
 def onboarding(capture):
     import formstates
     with sync_playwright() as pw:
@@ -192,9 +254,9 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--atlas", type=Path)
     parser.add_argument("--reports", type=Path)
-    parser.add_argument("areas", nargs="*", help="panels, onboarding, company, operations, dispatch, finance, accounts, maps, trackers, reports")
+    parser.add_argument("areas", nargs="*", help="panels, fiscal, onboarding, company, operations, dispatch, finance, accounts, maps, trackers, reports")
     args = parser.parse_args()
-    os.environ.update(LANG="pt_BR.UTF-8", LANGUAGE="pt_BR:pt", LC_ALL="pt_BR.UTF-8")
+    speak_portuguese()
     args.out.mkdir(parents=True, exist_ok=True)
     manifest = {}
     def capture(page, name, selector):
@@ -204,7 +266,7 @@ def main():
         manifest[name] = dict(sha256=digest, focus=focus)
 
     expect.set_options(timeout=15000)
-    areas = args.areas or ["panels","onboarding","company","operations","dispatch","finance","accounts","maps","trackers","reports"]
+    areas = args.areas or ["panels","fiscal","onboarding","company","operations","dispatch","finance","accounts","maps","trackers","reports"]
     for area in areas:
         if area == "company":
             guide_company.run(Studio, capture)
@@ -226,11 +288,13 @@ def main():
             import reportcheck
             assert args.reports
             reportcheck.run(args.reports, capture)
-        elif area in ("trackers","panels"):
+        elif area in ("trackers","panels","fiscal"):
             with sync_playwright() as pw:
                 browser = pw.chromium.launch()
                 if area == "panels":
                     panels(browser, capture)
+                elif area == "fiscal":
+                    fiscal(browser, capture)
                 else:
                     server = ThreadingHTTPServer(("127.0.0.1",0), partial(Dist, directory=str(DIST)))
                     threading.Thread(target=server.serve_forever,daemon=True).start()

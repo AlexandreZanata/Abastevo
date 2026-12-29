@@ -1,5 +1,6 @@
 import { type CompanyTransport } from './api.js';
 import { reviewBox } from './dispatchreview.js';
+import { counted } from './format.js';
 import { controls } from './privatepanel.js';
 import { ACCESS, LICENCE, licenceText, People, renewalList, PERSON, type PersonState, type Profile } from './people.js';
 
@@ -87,7 +88,7 @@ export function mountPeople(doc: Document, browser: Window, api: CompanyTranspor
       return;
     }
     const pending = renewalList(renewals, Number(windowDays.value));
-    campaign.status.textContent = renewals.length + ' consultados · ' + pending.length + ' com pendência ou no prazo de renovação.';
+    campaign.status.textContent = counted(renewals.length, 'consultado', 'consultados') + ' · ' + pending.length + ' com pendência ou no prazo de renovação.';
     for (const entry of pending) {
       const who = items.find(item => item.id === entry.id)!;
       const due = entry.days === null ? 'Dados incompletos ou não informados' :

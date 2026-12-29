@@ -131,31 +131,34 @@ export function budgetReview(before: HTMLElement) {
   const limits = review(before, 'budget-pressure', 'Conferir o impacto das pendências');
   const model = review(before, 'budget-scenario', 'Simular uma despesa nos limites escolhidos');
   const amountDue = (n: bigint) => n < 0n ? 'Faltam ' + money(-n) : 'Restam ' + money(n);
-  return (state: Budgets['state']) => {
-    const label = (v: BudgetLine) => [DIMENSION[v.dimension], v.target ?
-      state.choices.find(item => v.dimension === state.dimension && item.id === v.target)?.name ?? 'Destino ' + String(v.target).slice(-8) :
-      state.authority?.organization.name, CATEGORY[v.category], date(v.start) + ' até antes de ' + date(v.end), 'Limite ' + money(v.limit)].join(' · ');
-    limits(state.lines, state.cursor, root => {
-      const rows = pressure(state.lines), { info, list } = results(root);
+  let state: Budgets['state'] | undefined, named: Budgets['state']['choices'] | undefined;
+  const label = (v: BudgetLine) => [DIMENSION[v.dimension], v.target ?
+    state?.choices.find(item => v.dimension === state?.dimension && item.id === v.target)?.name ?? 'Destino ' + String(v.target).slice(-8) :
+    state?.authority?.organization.name, CATEGORY[v.category], date(v.start) + ' até antes de ' + date(v.end), 'Limite ' + money(v.limit)].join(' · ');
+  const titled = (parent: HTMLElement, tag: 'strong' | 'span', v: BudgetLine) => { node(parent, tag, label(v)).dataset.line = v.id; };
+  return (next: Budgets['state']) => {
+    state = next;
+    limits(next.lines, next.cursor, root => {
+      const rows = pressure(next.lines), { info, list } = results(root);
       info.textContent = rows.length ? 'Limites para revisar · ' + rows.length + '. A simulação considera a aprovação de todas as pendências.' :
         'Nenhum dos limites consultados fica negativo com as pendências atuais.';
       for (const { line, after } of rows) {
         const row = node(list, 'li');
-        node(row, 'strong', label(line));
+        titled(row, 'strong', line);
         node(row, 'p', (line.over ? 'Já excedido' : 'Em risco') + ' · Saldo ' + money(line.available) + ' · Pendente ' + money(line.pending));
         node(row, 'p', 'Com as pendências aprovadas · ' + amountDue(after));
       }
     });
-    model(state.lines, state.cursor, root => {
+    model(next.lines, next.cursor, root => {
       node(root, 'p', 'Marque os limites que deseja testar. O valor integral será aplicado a cada um, sem somar saldos. A simulação não confirma o enquadramento da despesa nem reserva orçamento.');
       const choices = node(root, 'fieldset');
       node(choices, 'legend', 'Limites da simulação');
       const selected = new Set<string>();
-      for (const line of state.lines) {
+      for (const line of next.lines) {
         const wrap = node(choices, 'label', '', 'check-label');
         const box = node(wrap, 'input');
         box.type = 'checkbox';
-        node(wrap, 'span', label(line));
+        titled(wrap, 'span', line);
         box.onchange = () => { if (box.checked) selected.add(line.id); else selected.delete(line.id); update(); };
       }
       const amount = field(root, 'Despesa proposta (R$)', 'text');
@@ -163,17 +166,23 @@ export function budgetReview(before: HTMLElement) {
       const { info, list } = results(root);
       function update() {
         list.replaceChildren();
-        const rows = simulate(state.lines, selected, amount.value);
+        const rows = simulate(next.lines, selected, amount.value);
         info.textContent = rows ? 'Após a nova despesa' : !selected.size ? 'Marque pelo menos um limite.' : 'Informe um valor positivo em reais, com até duas casas decimais.';
         for (const { line, after, withPending } of rows ?? []) {
           const row = node(list, 'li');
-          node(row, 'strong', label(line));
+          titled(row, 'strong', line);
           node(row, 'p', amountDue(after) + ' · Saldo anterior ' + money(line.available));
           node(row, 'p', 'Incluindo as pendências · ' + amountDue(withPending));
         }
       }
       amount.oninput = update; update();
     });
+    // The names arrive after the balances. Only the texts change, so the marked limits and the typed value stay.
+    if (named === next.choices) return;
+    named = next.choices;
+    for (const line of next.lines) {
+      for (const el of before.parentElement!.querySelectorAll(`.money-review [data-line="${line.id}"]`)) el.textContent = label(line);
+    }
   };
 }
 

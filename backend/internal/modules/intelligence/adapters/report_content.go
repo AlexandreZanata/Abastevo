@@ -12,6 +12,10 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/domain"
 )
 
+// reportRows is how many records the logbook and the statement print. Their
+// queries read one more, which only tells that older records exist.
+const reportRows = 200
+
 // A document holds only the fields the admitted export already reads. Fleet
 // labels, plates, personnel, receipts and coordinates require other rights.
 type reportPDF struct {
@@ -25,7 +29,7 @@ type reportPDF struct {
 	sourceNotes                              []string
 	internal                                 int
 	paid                                     int64
-	invalid                                  bool
+	older, invalid                           bool
 }
 type reportEntry struct {
 	columns               [4]string
@@ -51,7 +55,7 @@ func newReport(kind, name, zone, id, requester string, asOf time.Time) reportPDF
 		r.title = "Extrato de abastecimentos"
 		r.basis = "Até 200 abastecimentos recentes aprovados"
 		r.empty = "Nenhum abastecimento aprovado."
-		r.columns = [4]string{"Data e hora local", "Produto", "Quantidade", "Valor pago"}
+		r.columns = [4]string{"Data e hora local", "Produto", "Quantidade", "Valor"}
 	case PeriodSummaryPDFKind:
 		r.title = "Resumo do período"
 		r.empty = "Nenhum custo aprovado no período."
@@ -91,9 +95,21 @@ func displayNumber(value int64, digits int) string {
 }
 func amountBRL(value int64) string { return "R$ " + displayNumber(value, 2) }
 
+// full notes a record that the document has no place for.
+func (r *reportPDF) full() bool {
+	if len(r.rows) < reportRows {
+		return false
+	}
+	r.older = true
+	return true
+}
+
 func (r *reportPDF) trip(id, asset, day string, at time.Time) {
 	if !domain.ValidID(id) || !domain.ValidID(asset) || at.IsZero() {
 		r.invalid = true
+		return
+	}
+	if r.full() {
 		return
 	}
 	r.rows = append(r.rows, reportEntry{asset: asset,
@@ -103,17 +119,23 @@ func (r *reportPDF) trip(id, asset, day string, at time.Time) {
 	})
 }
 
+// reportProducts repeats the names of the company panel
+// (business-web/src/format.ts).
 var reportProducts = map[string]string{
 	"DIESEL_S10": "Diesel S10", "DIESEL_S500": "Diesel S500",
-	"ETHANOL": "Etanol", "CNG": "GNV",
+	"ETHANOL": "Etanol", "CNG": "GNV", "ARLA_32": "ARLA 32",
 	"GASOLINE_REGULAR": "Gasolina comum", "GASOLINE_ADDITIVED": "Gasolina aditivada",
-	"GASOLINE_PREMIUM_GRADE": "Gasolina premium",
-	"ELECTRIC_AC":            "Recarga CA", "ELECTRIC_DC": "Recarga CC",
+	"GASOLINE_PREMIUM_GRADE": "Gasolina Podium",
+	"ELECTRICITY":            "Energia elétrica",
+	"ELECTRIC_AC":            "Energia elétrica (AC)", "ELECTRIC_DC": "Energia elétrica (DC)",
 }
 
 func (r *reportPDF) fueling(id, asset, product, unit string, quantity, cents int64, at time.Time, source string) {
 	if !domain.ValidID(id) || !domain.ValidID(asset) || at.IsZero() || cents < 0 || quantity < 1 || math.MaxInt64-r.paid < cents {
 		r.invalid = true
+		return
+	}
+	if r.full() {
 		return
 	}
 	r.paid += cents
@@ -200,9 +222,15 @@ func (r reportPDF) prepare() reportPDF {
 		for _, v := range r.rows {
 			assets[v.asset] = true
 		}
-		r.cards = [3]reportMetric{{"Viagens", strconv.Itoa(len(r.rows))}, {"Veículos", strconv.Itoa(len(assets))}, {"Situação", "Aprovadas"}}
+		r.cards = [3]reportMetric{{"Viagens exibidas", strconv.Itoa(len(r.rows))}, {"Veículos nestas viagens", strconv.Itoa(len(assets))}, {"Situação", "Aprovadas"}}
+		if r.older {
+			r.basis += "   /   Há viagens anteriores fora deste diário"
+		}
 	case FuelingStatementPDFKind:
-		r.cards = [3]reportMetric{{"Total pago", amountBRL(r.paid)}, {"Tanque interno", strconv.Itoa(r.internal)}, {"Externos", strconv.Itoa(len(r.rows) - r.internal)}}
+		r.cards = [3]reportMetric{{"Total dos registros exibidos", amountBRL(r.paid)}, {"Tanque interno", strconv.Itoa(r.internal)}, {"Externos", strconv.Itoa(len(r.rows) - r.internal)}}
+		if r.older {
+			r.basis += "   /   Há registros anteriores fora deste extrato"
+		}
 	}
 	return r
 }

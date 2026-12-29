@@ -15,6 +15,8 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/intelligence"
+	fueling "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/domain"
 )
 
@@ -172,7 +174,7 @@ func TestReportPagesHoldEveryLineInsideTheMargins(t *testing.T) {
 	}
 }
 
-// BR-RPT-007/015.// BR-RPT-007/015. Every row and its identifying fields must fit the page once,
+// BR-RPT-007/015. Every row and its identifying fields must fit the page once,
 // even for a report spanning many pages. No silent substitution or truncation.
 func TestReportPagesPreserveMaximumRowsAndNotices(t *testing.T) {
 	r := demoReport(TripLogbookPDFKind, 200)
@@ -203,15 +205,84 @@ func TestReportPagesPreserveMaximumRowsAndNotices(t *testing.T) {
 	}
 }
 
+// A company name never stops its own reports: a name that two lines cannot hold
+// ends in an ellipsis.
+func TestReportCutsAnOverlongCompanyName(t *testing.T) {
+	for name, cut := range map[string]bool{
+		strings.Repeat("🚚", 30): true, strings.Repeat("🚚", 120): true, strings.Repeat("運", 40): true,
+		strings.Repeat("🚚", 5): false, strings.Repeat("TRANSPORTES W ", 8): false, strings.Repeat("Ã", 120): false,
+	} {
+		r := demoReport(TripLogbookPDFKind, 1)
+		r.orgName = name
+		raw, err := r.render(t.Context())
+		if err != nil {
+			t.Errorf("%q: %v", name[:8], err)
+			continue
+		}
+		if got := bytes.Contains(raw, []byte("2026> >> BDC")); got != cut {
+			t.Errorf("%q: cut %v, want %v", name[:8], got, cut)
+		}
+	}
+}
+
+// The query reads one record more than the page prints, so the document says
+// when it is not the whole list and never presents a partial sum as a total.
+func TestReportSaysWhenOlderRecordsAreLeftOut(t *testing.T) {
+	limit := fmt.Sprintf("LIMIT %d", reportRows+1)
+	if !strings.HasSuffix(strings.TrimRight(intelligence.ReportTrips, "\n"), limit) || !strings.HasSuffix(strings.TrimRight(intelligence.ReportFuelings, "\n"), limit) {
+		t.Error("the queries cannot tell a full list from a cut one")
+	}
+	for kind, want := range map[string]struct{ notice, card, value string }{
+		FuelingStatementPDFKind: {"Há registros anteriores fora deste extrato", "Total dos registros exibidos", "R$ 200,00"},
+		TripLogbookPDFKind:      {"Há viagens anteriores fora deste diário", "Viagens exibidas", "200"},
+	} {
+		for _, count := range []int{reportRows, reportRows + 1} {
+			r := demoReport(kind, 0)
+			for range count {
+				if kind == TripLogbookPDFKind {
+					r.trip(demoExport, demoExport, "2026-12-20", r.asOf)
+				} else {
+					r.fueling(demoExport, demoExport, "DIESEL_S10", "L", 1000, 100, r.asOf, "EXTERNAL")
+				}
+			}
+			p := r.prepare()
+			if len(p.rows) != reportRows || p.cards[0] != (reportMetric{want.card, want.value}) || strings.Contains(p.basis, want.notice) != (count > reportRows) {
+				t.Errorf("%s with %d records: %d rows, %v, %s", kind, count, len(p.rows), p.cards[0], p.basis)
+			}
+			r.rows = r.rows[:1]
+			raw, err := r.render(t.Context())
+			if err != nil || !bytes.Contains(raw, pdfLabel(want.card)) || !bytes.Contains(raw, pdfLabel(p.basis)) {
+				t.Error("the notice is not on the page", kind, err)
+			}
+		}
+	}
+}
+
 // All commercial products and operating cost categories have a human label.
 // The exact code and milli-units remain in the audited source fields.
 func TestReportLabelsCoverFuelAndCostVocabulary(t *testing.T) {
 	r := demoReport(FuelingStatementPDFKind, 0)
+	// A recorded fueling uses the fueling catalogue, a tank the products of
+	// productUnit.
+	units := map[string]string{}
+	for _, product := range fueling.Products() {
+		units[string(product.Code())] = string(product.Unit())
+	}
 	for _, product := range []string{"GASOLINE_REGULAR", "GASOLINE_ADDITIVED", "GASOLINE_PREMIUM_GRADE", "ETHANOL", "DIESEL_S10", "DIESEL_S500", "CNG", "ELECTRIC_AC", "ELECTRIC_DC"} {
 		unit, ok := productUnit(product)
 		if !ok {
 			t.Fatal("unadmitted fixture", product)
 		}
+		units[product] = unit
+	}
+	// The names of the company panel (business-web/src/format.ts).
+	for product, name := range map[string]string{"GASOLINE_PREMIUM_GRADE": "Gasolina Podium", "ELECTRICITY": "Energia elétrica", "ARLA_32": "ARLA 32",
+		"ELECTRIC_AC": "Energia elétrica (AC)", "ELECTRIC_DC": "Energia elétrica (DC)"} {
+		if units[product] == "" || reportProducts[product] != name {
+			t.Errorf("%s is %q, want %q", product, reportProducts[product], name)
+		}
+	}
+	for product, unit := range units {
 		r.fueling(demoExport, demoExport, product, unit, 1234, 12501, r.asOf, "EXTERNAL")
 		row := r.rows[len(r.rows)-1]
 		if row.columns[1] == product || !strings.HasPrefix(row.columns[2], "1,234 ") || row.columns[3] != "R$ 125,01" || !strings.Contains(row.source, "prod="+product) {

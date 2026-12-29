@@ -77,11 +77,14 @@ func RegisterVerification(router chi.Router, src app.Issuances) {
 			orgapi.WriteError(w, r, orgapi.Unavailable)
 		default:
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			receipt := map[string]any{
 				"serial": result.Serial, "page": result.Page, "pages": result.Pages,
 				"issued_at": result.IssuedAt.Format(time.RFC3339), "status": result.Status,
-				"text_sha256": result.Reference.Text, "image_sha256": result.Reference.Image,
-			})
+			}
+			if result.Reference != (domain.PageProof{}) {
+				receipt["text_sha256"], receipt["image_sha256"] = result.Reference.Text, result.Reference.Image
+			}
+			_ = json.NewEncoder(w).Encode(receipt)
 		}
 	})
 }

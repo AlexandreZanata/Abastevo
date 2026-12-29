@@ -22,16 +22,19 @@ function pair(name: string, value: string) {
   const dt = document.createElement('dt'), dd = document.createElement('dd');
   dt.textContent = name; dd.textContent = value; fields.append(dt,dd);
 }
+// The skip link also writes to the address. It is not a QR Code.
+const skipped = () => location.hash === '#conteudo';
 function reference() {
   invalidate(); form.reset(); derived = '';
   const ref = parseReference(location.hash);
   if (ref) { serial.value = ref.serial; page.value = String(ref.page); void check(); }
-  else if (location.hash) announce('Link incompleto','Leia o QR Code novamente ou informe os 32 caracteres do número de série.','warn');
+  else if (location.hash && !skipped()) announce('Link incompleto','Leia o QR Code novamente ou informe os 32 caracteres do número de série.','warn');
 }
 function receipt(r: Receipt) {
   pair('Emissão', new Date(r.issued_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' · Brasília');
   pair('Número de série', r.serial);
   pair('Página', r.page + ' de ' + r.pages);
+  if (!r.text_sha256 || !r.image_sha256) return;
   get('proof-text').textContent = r.text_sha256; get('proof-image').textContent = r.image_sha256;
   digests.hidden = false;
 }
@@ -66,7 +69,7 @@ async function check() {
     const proof = await requestProof(ref,bytes,signal);
     signal.throwIfAborted();
     let pixels: Uint8Array | undefined;
-    const match = bytes ? await inspectPage(bytes,ref,rgb=>{pixels=rgb;}) : null;
+    const match = bytes && proof.text_sha256 ? await inspectPage(bytes,ref,rgb=>{pixels=rgb;}) : null;
     signal.throwIfAborted();
     receipt(proof);
     if (proof.status === 'REGISTERED') {
@@ -75,15 +78,15 @@ async function check() {
       const correct = proof.status === 'VERIFIED';
       const text = match?.text === proof.text_sha256, image = match?.image === proof.image_sha256;
       pair('Arquivo completo',correct ? 'Idêntico ao emitido' : 'Divergente');
-      const label = (same: boolean) => !match ? 'Sem comparação local' : same ? 'Coincide com a referência' : 'Divergente';
+      const label = (same: boolean) => !match ? 'Não comparado' : same ? 'Coincide com a referência' : 'Divergente';
       pair('Texto da página',label(text)); pair('Pixels da página',label(image));
       if (!correct) {
-        announce('Arquivo diferente','Este PDF não coincide com a emissão consultada. Mesmo que os dados desta página coincidam, peça o arquivo original ao emissor.','warn');
+        announce('Arquivo diferente','Este PDF não é o arquivo emitido com este número de série. Peça o arquivo original ao emissor. O texto e a imagem da página só são comparados no arquivo original.','warn');
       } else if (match && (!text || !image)) {
         announce('Conferência inconclusiva','As referências da página e do arquivo não são consistentes. Consulte o suporte.','warn');
       } else {
         announce('Arquivo íntegro',match ? 'O arquivo é idêntico ao emitido pelo Abastevo. O texto e cada pixel da página conferida coincidem com a referência.' :
-          'O arquivo é idêntico ao emitido pelo Abastevo. Este navegador não conseguiu separar o texto e a imagem para a análise da página.','ok');
+          'O arquivo é idêntico ao emitido pelo Abastevo. A análise separada do texto e da imagem da página não foi possível.','ok');
         if (pixels) show(pixels);
       }
     }
@@ -110,6 +113,6 @@ get('clear').onclick = () => {
   history.replaceState(null,'',location.pathname);
   reference(); file.focus();
 };
-window.addEventListener('hashchange',reference);
+window.addEventListener('hashchange',() => { if (!skipped()) reference(); });
 window.addEventListener('pagehide',()=>{invalidate(); form.reset(); derived='';});
 reference();

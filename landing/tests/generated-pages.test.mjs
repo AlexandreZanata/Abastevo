@@ -171,6 +171,16 @@ test('AI guide has local navigation, reviewed translations and the bounded chat 
       assert.ok(main.includes(phrase), route + phrase);
     }
     assert.doesNotMatch(main, /conexões com contas reais ainda não foram verificadas|connections with real accounts have not been verified|conexiones con cuentas reales aún no se han verificado/i);
+    // No connection was shown to work outside a test account, so the reader learns that before any step.
+    const intro = main.slice(0, main.indexOf('id="ai-guide"'));
+    const [status, limits] = [
+      ['Em teste', /conexões estão em teste\. Só a consulta de preços da ANP no ChatGPT foi verificada, com uma conta de teste\. Gemini e Claude ainda não estão abertos ao público/],
+      ['In testing', /connections are in testing\. Only the ANP price lookup in ChatGPT was verified, with a test account\. Gemini and Claude are not open to the public yet/],
+      ['En prueba', /Conexiones en prueba\. Solo se verificó la consulta de precios de la ANP en ChatGPT, con una cuenta de prueba\. Gemini y Claude aún no están abiertos al público/],
+    ][i];
+    assert.ok(intro.includes(`<span class="ai-status">${status}</span>`), route + status);
+    assert.match(intro, limits, route);
+    assert.match(main, [/orçamentos pelo ChatGPT ainda não foi verificado/, /budgets through ChatGPT has not been verified yet/, /presupuestos desde ChatGPT aún no se ha verificado/][i], route);
     for (const label of ['Plugins', 'Connect', 'Reconnect', 'Google', 'Gerenciar conta', 'prepare_fleet_budget', 'DIESEL_S10']) {
       assert.ok(main.includes(label), route + label);
     }
@@ -222,5 +232,12 @@ test('AI guide has local navigation, reviewed translations and the bounded chat 
     for (const [,id] of anchors) assert.ok(main.includes('id="' + id + '"'));
     assert.equal(site.hreflangMembers(route).length, 3);
     if (i) assert.equal(site.registry.get(route).stale, false);
+  }
+});
+
+test('the chat notice carries the day of its last change in every policy locale', () => {
+  for (const [route, day] of [['/privacidade/', '29 de dezembro de 2026'], ['/en/privacy/', 'December 29, 2026'], ['/es/privacidad/', '29 de diciembre de 2026']]) {
+    const notice = read(route).match(/<aside id="conexao-chat"[\s\S]*?<\/aside>/)[0];
+    assert.ok(notice.includes(`<p class="article-meta">${day} · `), route);
   }
 });

@@ -86,6 +86,7 @@ func projectReplay(v app.ReplayView) map[string]any {
 		"trip_state":       v.TripState,
 		"raw_expired":      v.RawExpired,
 		"trimmed_count":    v.TrimmedCount,
+		"omitted_count":    v.OmittedCount,
 		"session":          session,
 		"summary":          summary,
 		"points":           points,

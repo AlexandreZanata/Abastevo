@@ -57,7 +57,8 @@ function successLimit(path: string): number {
   // includes polygons and recipients plus up to 100 events and 100 alerts.
   if (path.endsWith('/tracking/live/list')) return 512 * 1024;
   if (path.endsWith('/tracking/geofences/list')) return 2 * 1024 * 1024;
-  // Replay returns the whole retained track, including its gaps and logbook.
+  // Replay returns the track with its gaps and logbook. The server leaves out
+  // points of a very long trip to stay below this limit.
   if (path.endsWith('/track/replay')) return 4 * 1024 * 1024;
   if (path.endsWith('/fiscal/stock/read')) return 8192;
   // At most 100 items, 100 postings and 100 draft references.
@@ -69,6 +70,8 @@ function successLimit(path: string): number {
 // EMP-CHECK-004 (EDR-329): one audited JPEG of at most 5 MiB, base64 in JSON.
 const CONTENT_LIMIT = 8 * 1024 * 1024;
 const TIMEOUT = 10_000;
+// A report of 200 rows is 10 MB of JSON. The API waits as long for its content.
+const EXPORT_TIMEOUT = 120_000;
 // The three requests of one sign-in share this limit.
 const SIGN_IN_TIMEOUT = 15_000;
 
@@ -99,12 +102,12 @@ export class CompanyApi implements SessionPort {
   get authenticated(): boolean { return this.#csrf !== '' && this.now() < this.deadline; }
   get deadline(): number { return Math.min(this.#expires, this.#seen + IDLE); }
   forget(): void { this.#epoch++; this.#csrf = ''; this.#accountId = ''; this.#expires = 0; this.#seen = 0; }
-  #request(path: string, body: unknown, csrf: string, signal?: AbortSignal, keepalive = false): Promise<Response> {
+  #request(path: string, body: unknown, csrf: string, signal?: AbortSignal, keepalive = false, timeout = TIMEOUT): Promise<Response> {
     const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
     if (csrf !== '') headers['X-CSRF'] = csrf;
     return this.send(path, {
       method: 'POST', headers, body: JSON.stringify(body), credentials: 'same-origin',
-      cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', keepalive, signal: bounded(signal),
+      cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', keepalive, signal: bounded(signal, timeout),
     });
   }
   // The company plane answers a credential-free read with 401/403 when it is
@@ -146,10 +149,10 @@ export class CompanyApi implements SessionPort {
     const error = await this.#businessError(response, 'unauthenticated');
     return error.code === 'FRESH_AUTH_REQUIRED' ? new ApiError('fresh', error.code) : error;
   }
-  async #post(path: string, body: unknown, csrf: string, signal?: AbortSignal, keepalive = false, limit = JSON_LIMIT): Promise<Record<string, unknown>> {
+  async #post(path: string, body: unknown, csrf: string, signal?: AbortSignal, keepalive = false, limit = JSON_LIMIT, timeout = TIMEOUT): Promise<Record<string, unknown>> {
     let answered = false;
     try {
-      const response = await this.#request(path, body, csrf, signal, keepalive);
+      const response = await this.#request(path, body, csrf, signal, keepalive, timeout);
       answered = true;
       if (!response.ok) {
         if (response.status === 401) throw await this.#refusal(response);
@@ -334,18 +337,18 @@ export class CompanyApi implements SessionPort {
         !/^[A-Za-z0-9_-]{1,2048}$/.test(grant.capability) || typeof grant.expires_at !== 'string' ||
         !(Date.parse(grant.expires_at) > this.now())) throw new ApiError('unavailable');
     const limit = 4 * Math.ceil(16 * 1024 * 1024 / 3) + 1024;
-    const file = await this.#private(base + 'content', { capability: grant.capability }, signal, limit);
+    const file = await this.#private(base + 'content', { capability: grant.capability }, signal, limit, EXPORT_TIMEOUT);
     this.#current(epoch);
     if (signal.aborted) throw new ApiError('cancelled');
     if (file.export_id !== id || !Object.keys(file).every(k =>
       ['export_id','media_type','sha256','row_count','byte_count','content_base64'].includes(k))) throw new ApiError('unavailable');
     return file;
   }
-  async #private(path: string, body: unknown, signal: AbortSignal | undefined, limit: number): Promise<Record<string, unknown>> {
+  async #private(path: string, body: unknown, signal: AbortSignal | undefined, limit: number, timeout = TIMEOUT): Promise<Record<string, unknown>> {
     if (!this.authenticated) { this.forget(); throw new ApiError('unauthenticated'); }
     const epoch = this.#epoch;
     try {
-      const raw = await this.#post(path, body, this.#csrf, signal, false, limit);
+      const raw = await this.#post(path, body, this.#csrf, signal, false, limit, timeout);
       this.#current(epoch);
       if (!this.authenticated) { this.forget(); throw new ApiError('unauthenticated'); }
       this.#seen = this.now();

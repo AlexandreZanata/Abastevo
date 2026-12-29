@@ -232,7 +232,8 @@ outlines and indicators.
   white); dislike is a thumb that turns black; counts roll up or down. Live
   replies wait behind a black "N novas respostas" pill at the top.
 - **Map**: controls float over the map with a shadow instead of sitting in a
-  card: a search pill, then city and price-source chips; details and status
+  card: a search pill, then the city chip and the "fuel · source" chip, which moves
+  below the city when both do not fit; details and status
   open in a panel below them. Round map buttons use the screen color with ink
   icons. The bottom sheet uses the screen color with pill actions. The station
   panel switches its details with one outlined pill segmented control: the

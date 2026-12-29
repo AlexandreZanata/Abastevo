@@ -229,7 +229,10 @@ Proof failure returns 401 and consumed or unavailable decisions return 409.
 
 A pending fleet snapshot includes the same aggregate `fleet` object. On
 confirmation, the first ten CSV columns retain their order. Fleet rows
-use `monthly_litres` with three decimal places, then the exact total
-`monthly_brl_cents`, and append `trip_km`, `trips_per_month`,
+write a whole `monthly_litres` without decimals (`36000`) and any other with
+three decimal places after a comma (`6666,667`), because a spreadsheet in
+Brazilian Portuguese reads a dot as a thousands separator. The tool answer
+keeps the dot and the three places. The exact total
+`monthly_brl_cents` follows, and the rows append `trip_km`, `trips_per_month`,
 `km_per_litre_tenths`, `monthly_km`, `litres_numerator` and
 `litres_denominator`. The individual CSV and the status result are unchanged.

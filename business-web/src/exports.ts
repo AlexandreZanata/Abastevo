@@ -293,9 +293,12 @@ export class Reports {
       return { job: detail, jobs: [], cursor: '', message: res.replayed ? 'Pedido anterior confirmado.' : 'Pedido recebido. Atualize para acompanhar o preparo.' };
     }, body);
   }
+  /** The file is on its way: on a slow connection this takes up to two minutes. */
+  downloading = false;
   async download(): Promise<void> {
     const selected = this.state.job;
     if (!selected || !this.downloadable) return;
+    this.downloading = true;
     await this.#run('exports', async (org, signal) => {
       const data = await this.api.privateExport(org, selected.id, signal);
       check(!signal.aborted);
@@ -304,6 +307,7 @@ export class Reports {
       this.save(blob, 'abastevo-' + selected.requested.slice(0, 10) + '-' + FORMATS[selected.kind][3]);
       return { message: 'Arquivo verificado e enviado para download.' };
     });
+    this.downloading = false;
   }
   async audit(input: Fields): Promise<void> {
     const fields = { ...input };

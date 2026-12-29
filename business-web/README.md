@@ -62,7 +62,9 @@ After a build, `python3 -B tests/workfleet.py` exercises job lookup, a
 paginated synthetic fleet, automatic replay updates, a local reference
 map, fence configuration and loss of permission. Use `--screenshots DIR`
 for local captures. The [web guide](../docs/enterprise/ux-web.md#5-data-and-freshness)
-defines the visible refresh interval and map limits. The signed
+defines the visible refresh interval and map limits. A temporary failure
+removes the positions and keeps the filters, fence and route being typed. A
+refusal or a company change clears both. The signed
 [vehicle adapter](../docs/enterprise/modules/imports-notifications-integrations.md#company-connection-registry)
 is separate from the phone recording flow.
 
@@ -78,7 +80,8 @@ Android are local operations. Only the open lesson loads its images.
 
 The full panel inventory is in `guide/lessons.json` and the Android inventory
 and source paths in `guide/mobile.json`. The build publishes only the fields
-needed for the lessons. The guest profile picture comes directly from the
+needed for the lessons. It leaves out the lesson of the closed Fiscal beta
+unless `ABASTEVO_FISCAL=1`. The guest profile picture comes directly from the
 mobile tutorial. Keep protected company windows out of all image captures.
 The Android steps for those windows must remain text-only. Confirm the
 guest entry point and marker position when its source capture changes.
@@ -98,10 +101,13 @@ python3 -B business-web/scripts/capture_guide.py --out "$work/shots" \
   --reports "$work" --atlas "$PACK"
 ```
 
-Chromium uses test responses on loopback. A red border surrounds a measured
+Chromium uses test responses on loopback. The script starts the full Chromium
+in Portuguese, because date and file fields follow the language of the browser.
+Install it with `playwright install chromium`. A red border surrounds a measured
 control just for the screenshot. Capture the interface at its native size.
 Check each image for legibility, the intended target, synthetic records and
 the absence of personal data, document contents, secrets or active invitations.
+Date fields must show day, month and year.
 Copy reviewed JPEGs and the corresponding entries in `index.json` to
 `guide/captures/`. The index binds each image to a SHA-256 digest and the
 control's center for keyboard and small-screen zoom. A partial run accepts
@@ -378,7 +384,7 @@ approved fueling cost and BRL 321.52 of approved operating costs.
 | Path | Contents |
 |------|----------|
 | `src/main.ts`, `src/app.ts` | Entry point and shell (routing, session guard, idle expiry). |
-| `src/api.ts` | Transport: same-origin, memory-only CSRF, no-store, redirect refusal, 10 s deadline, bounded JSON. |
+| `src/api.ts` | Transport: same-origin, memory-only CSRF, no-store, redirect refusal, 10 s deadline (120 s for the content of an export), bounded JSON. |
 | `src/controller.ts`, `src/company.ts`, `src/model.ts` | Membership source port, current memberships and role catalog, identity-carrying values. |
 | `src/employees.ts` + `panel.ts`, `src/setup.ts` + `setuppanel.ts`, `src/missions.ts` + `missionpanel.ts`, `src/checks.ts` + `checkpanel.ts` | Feature parsers/controllers (employees and invitations, onboarding and settings, missions, checklists and incidents) and their DOM panels. |
 | `src/overview.ts`, `roles.ts`, `fleet.ts` and their panels | Bounded first-operation summary, role assignments and fleet preparation. |
