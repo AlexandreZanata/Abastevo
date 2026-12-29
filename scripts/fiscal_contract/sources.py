@@ -14,6 +14,7 @@ DOCUMENTS = (
     "nfe-validation",
     "nfe-integration",
     "nfse-integration",
+    "nfse-cancellation",
     "implementation",
     "../modules/fiscal-issuance",
 )
@@ -121,14 +122,15 @@ def index():
                 "Taxpayer API manual",
                 "Restricted XSD",
                 "Restricted Annex I",
+                "Restricted Annex II",
             ):
                 digest = SHA.search(text[match.end() :].splitlines()[0])
             if name == "nfe-validation" and label == "official ZIP":
                 digest = SHA.search(text[match.end() :].split("\n\n", 1)[0])
             if digest:
                 row["sha256"] = digest.group(1)
-    if not review or sum("sha256" in row for row in rows.values()) != 4:
-        raise ValueError("review the four public archive and documentation pins")
+    if not review or sum("sha256" in row for row in rows.values()) != 5:
+        raise ValueError("review the five public archive and documentation pins")
     return {
         "format_version": 1,
         "review_date": review.group(1),

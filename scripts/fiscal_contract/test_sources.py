@@ -14,8 +14,8 @@ class SourceIndexTests(unittest.TestCase):
         rows = result["sources"]
         urls = [r["url"] for r in rows]
         self.assertEqual(urls, sorted(set(urls)))
-        self.assertGreaterEqual(len(rows), 119)
-        self.assertEqual(sum("sha256" in r for r in rows), 4)
+        self.assertGreaterEqual(len(rows), 120)
+        self.assertEqual(sum("sha256" in r for r in rows), 5)
         for row in rows:
             self.assertTrue(row["references"])
             self.assertTrue(row["url"].startswith("https://" + row["host"] + "/"))

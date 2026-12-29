@@ -165,7 +165,7 @@ page load alone proves neither the binary version nor service availability.
 
 Use the reviewed links as discovery evidence. Run the following at the
 repository root to export source URLs, publisher hosts, documentation
-references and the four public document checksums used during validation.
+references and the five public document checksums used during validation.
 
 ```sh
 python3 -B scripts/fiscal_contract/sources.py > /tmp/abastevo-fiscal-sources.json

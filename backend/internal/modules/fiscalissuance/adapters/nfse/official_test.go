@@ -3,6 +3,7 @@ package nfse
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/json/v2"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func resource(t *testing.T, variable string) []byte {
@@ -34,9 +36,9 @@ func resource(t *testing.T, variable string) []byte {
 	return b
 }
 
-// This opt-in test verifies the exact pinned government archive offline. Only
-// the synthetic fixture strings are ever passed to the local XSD processor.
-func TestOfficialRestrictedXSD(t *testing.T) {
+// Only unpack the reviewed dependency closure after pinning the entire ZIP.
+func restrictedSchemas(t *testing.T) string {
+	t.Helper()
 	archive := resource(t, "NFSE_XSD_ZIP")
 	if fmt.Sprintf("%x", sha256.Sum256(archive)) != "1674752917cda3f7d7ba318c4550e2dd9a1c5af93009680f24f42616db4529e3" {
 		t.Fatal("review restricted XSD drift")
@@ -46,7 +48,10 @@ func TestOfficialRestrictedXSD(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	for _, name := range []string{"DPS_v1.02.xsd", "NFSe_v1.02.xsd", "tiposComplexos_v1.02.xsd", "tiposSimples_v1.02.xsd", "xmldsig-core-schema.xsd"} {
+	for _, name := range []string{
+		"DPS_v1.02.xsd", "NFSe_v1.02.xsd", "pedRegEvento_v1.02.xsd", "evento_v1.02.xsd",
+		"tiposEventos_v1.02.xsd", "tiposComplexos_v1.02.xsd", "tiposSimples_v1.02.xsd", "xmldsig-core-schema.xsd",
+	} {
 		b, err := fs.ReadFile(z, "1.02/"+name)
 		if err != nil {
 			t.Fatal(err)
@@ -55,22 +60,35 @@ func TestOfficialRestrictedXSD(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	return dir
+}
+
+// xmllint reports a schema-invalid document with exit status 3. A broken
+// schema, malformed XML or unavailable tool must never pass a negative test.
+func checkRestrictedXSD(t *testing.T, dir, kind, fixture string, valid bool) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "xmllint", "--nonet", "--nocatalogs", "--noout", "--schema", filepath.Join(dir, kind+"_v1.02.xsd"), "-")
+	cmd.Stdin = strings.NewReader(fixture)
+	err := cmd.Run()
+	if ctx.Err() != nil || cmd.ProcessState == nil {
+		t.Fatalf("%s validator unavailable: %v", kind, err)
+	}
+	want := 0
+	if !valid {
+		want = 3
+	}
+	if got := cmd.ProcessState.ExitCode(); got != want || (err != nil && valid) {
+		t.Fatalf("synthetic %s: xmllint exit %d, want %d", kind, got, want)
+	}
+}
+
+func TestOfficialRestrictedXSD(t *testing.T) {
+	dir := restrictedSchemas(t)
 	for kind, fixture := range map[string]string{"DPS": fixtureDPS(), "NFSe": fixtureNFSe()} {
-		validate := func(xml string) error {
-			cmd := exec.CommandContext(t.Context(), "xmllint", "--nonet", "--nocatalogs", "--noout", "--schema", filepath.Join(dir, kind+"_v1.02.xsd"), "-")
-			cmd.Stdin = strings.NewReader(xml)
-			out, err := cmd.CombinedOutput()
-			if err != nil {
-				t.Logf("%s: %s", kind, out)
-			}
-			return err
-		}
-		if validate(fixture) != nil {
-			t.Fatalf("synthetic %s did not validate", kind)
-		}
-		if validate(strings.Replace(fixture, `versao="1.02"`, `versao="1.01"`, 1)) == nil {
-			t.Fatal("unexpected layout accepted")
-		}
+		checkRestrictedXSD(t, dir, kind, fixture, true)
+		checkRestrictedXSD(t, dir, kind, strings.Replace(fixture, `versao="1.02"`, `versao="1.01"`, 1), false)
 	}
 }
 
