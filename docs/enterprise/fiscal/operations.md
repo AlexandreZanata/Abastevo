@@ -162,6 +162,55 @@ tell about it:
 Every table behind it forces row security. An owner that cannot bypass it would
 see no company, so the function refuses to answer instead of answering zero.
 
+## After a restore
+
+**B-BR-FIS-196 / BUC-FIS-196.** A restored copy is an older truth. It accepts
+an integration key that its company already revoked, and it does not know the
+last writes, payments and refunds. Fiscal therefore opens after the rest of the
+platform, and only when each step below has a result. The general steps are in
+the [recovery runbook](../../operations/recovery.md). Issuance stays closed
+under the [restore fence](restore-fence.md), whatever happens here.
+
+1. **Keep it closed.** Set `ANPFUEL_FISCAL_ENABLED=false` on every API that can
+   reach the copy, and confirm the 404 of [the switch](#switch). Keep the sales
+   switch of the [test billing](stripe-operations.md#receiver-configuration)
+   off too. The old side must not answer: a write accepted there is lost.
+2. **Write down the instant of the snapshot.** It is the start of the dump, not
+   its end nor the date of the file. Everything after it is in question.
+3. **End every integration grant.** The copy cannot say which grants were
+   revoked later, so end all of them. As the owner of the schema, with a UUID
+   that identifies you in the audit:
+
+   ```sh
+   psql -X -v operator_id="$OPERATOR_ID" -v fiscal_closed=confirmed -f infra/db/fiscal-revoke-clients.sql
+   ```
+
+   It prints how many it ended; a second run prints 0. The history stays. Tell
+   each company to grant a new key in the panel after step 6. If a trusted
+   later list of revocations exists outside the copy, it can replace this step
+   only when it is complete.
+4. **Bring the billing up to date.** In the test account of the provider, list
+   the ten events of the receiver since the snapshot and send them again to the
+   webhook, which records them while Fiscal is closed. Never insert a row by
+   hand. A payment link used after the snapshot looks free in the copy, so
+   compare the [pool](stripe-operations.md#migration-recovery-and-capacity)
+   before opening sales. A lost refund or dispute leaves paid access open.
+5. **Read [the health](#health).** `billing_unmatched`, `billing_unsettled` and
+   `billing_rejected` must be zero or explained. `nfe_*` and `dps_*` cases stay
+   for the fence; never send again from here.
+6. **Open and find the lost writes.** Set the switch to `true`, let the
+   companies grant new keys, and ask each integration to confirm the operations
+   it sent since shortly before the snapshot with
+   [`operations/read`](clients.md#confirm-an-operation). `NOT_RECORDED` means
+   that the backup lost the write: send it again **with the same operation
+   identifier**. `RECORDED` needs nothing. For what a person typed, the company
+   compares the last entries on the panel with its own papers.
+7. **Record** the instant of the snapshot, the last write known of the old side,
+   how long each step took and what each company had to repeat.
+
+Used request proofs that the copy lacks do not reopen a door: a signed request
+is valid for one minute around its timestamp, and step 3 ended its key.
+
 ## Continuous checks
 
 **B-BR-FIS-194 / BUC-FIS-194.** A Fiscal check that stops running is a failure.
