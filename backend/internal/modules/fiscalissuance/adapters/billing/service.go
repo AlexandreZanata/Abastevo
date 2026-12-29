@@ -8,7 +8,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"net/http"
 
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
@@ -26,7 +25,7 @@ type Service struct {
 	pool   *pgxpool.Pool
 	sales  bool
 	portal string
-	links  map[string]string
+	links  map[string][]hostedLink
 	offers map[string]hook.Offer
 }
 
@@ -38,19 +37,31 @@ func Register(pool *pgxpool.Pool, c config.FiscalConfig) (app.Billing, http.Hand
 	if c.Mode == "" && !c.Sales {
 		return nil, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) }), nil
 	}
-	if pool == nil || c.Mode != "test" || len(c.Offers) != 3 {
+	if pool == nil || c.Mode != "test" || len(c.Offers) != 3 || (c.Sales && c.LinkPolicy != config.FiscalSingleUse) {
 		return nil, nil, app.ErrUnavailable
 	}
-	s := &Service{pool: pool, portal: c.Portal, sales: c.Sales, offers: map[string]hook.Offer{}, links: map[string]string{}}
+	s := &Service{pool: pool, portal: c.Portal, sales: c.Sales, offers: map[string]hook.Offer{}, links: map[string][]hostedLink{}}
 	for code, price := range map[string]int64{"STARTER": 29990, "BUSINESS": 59990, "SCALE": 159990} {
 		o, ok := c.Offers[code]
 		if !ok {
 			return nil, nil, app.ErrUnavailable
 		}
-		s.offers[code] = hook.Offer{PriceID: o.PriceID, LinkID: o.PaymentLinkID, Amount: price}
-		s.links[code] = o.PaymentLinkURL
+		offer := hook.Offer{PriceID: o.PriceID, LinkID: o.PaymentLinkID, Amount: price}
+		slots := []hostedLink{{id: o.PaymentLinkID, url: o.PaymentLinkURL}}
+		if len(c.ExtraLinks[code]) > 15 {
+			return nil, nil, app.ErrUnavailable
+		}
+		for _, extra := range c.ExtraLinks[code] {
+			if extra.PriceID != o.PriceID {
+				return nil, nil, app.ErrUnavailable
+			}
+			offer.ExtraLinkIDs = append(offer.ExtraLinkIDs, extra.PaymentLinkID)
+			slots = append(slots, hostedLink{id: extra.PaymentLinkID, url: extra.PaymentLinkURL})
+		}
+		s.offers[code] = offer
+		s.links[code] = slots
 	}
-	return s, hook.Handler{Secret: c.Secret, Offers: s.offers, Sink: s.record}, nil
+	return s, hook.Handler{RequireSingleUse: true, Secret: c.Secret, Offers: s.offers, Sink: s.record}, nil
 }
 func digest(v string) string {
 	if v == "" {
@@ -64,7 +75,7 @@ func (s *Service) record(ctx context.Context, e hook.Observation) error {
 		return hook.ErrConflict
 	}
 	params := db.AddStripeFactParams{EventDigest: digest(e.EventID), PayloadHash: e.PayloadHash, EventType: e.Type,
-		ReferenceDigest: digest(e.ClientReference), SessionDigest: digest(e.Session), SubscriptionDigest: digest(e.Subscription),
+		LinkDigest: digest(e.PaymentLink), ReferenceDigest: digest(e.ClientReference), SessionDigest: digest(e.Session), SubscriptionDigest: digest(e.Subscription),
 		CustomerDigest: digest(e.Customer), InvoiceDigest: digest(e.Invoice), IntentDigest: digest(e.PaymentIntent), ChargeDigest: digest(e.Charge),
 		DisputeDigest: digest(e.Dispute), Plan: e.Plan, Status: e.Status, CreatedUnix: e.CreatedUnix, StartUnix: e.StartUnix, EndUnix: e.EndUnix, PaidUnix: e.PaidUnix,
 		Amount: e.Amount, Refunded: e.Refunded, Valid: e.Valid, Initial: e.Initial, Cancelling: e.Cancelling, Disputed: e.Disputed}
@@ -129,11 +140,11 @@ func (s *Service) access(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) 
 	var pending *db.CheckoutAttemptsRow
 	for i := range rows {
 		r := &rows[i]
-		history, err := q.StripeHistory(ctx, r.ReferenceDigest)
+		history, err := q.StripeHistory(ctx, db.StripeHistoryParams{LinkDigest: r.LinkDigest, Reference: r.ReferenceDigest})
 		if err != nil {
 			return app.Status{}, nil, err
 		}
-		if len(history) > 1024 {
+		if len(history) > 1024 || !boundHistory(*r, history) {
 			return review, nil, nil
 		}
 		v, start, end := settlement.ResolveTerm(now, r.CreatedAt.Time.Unix(), r.ReferenceDigest, r.Plan, s.offers[r.Plan].Amount, facts(history))
@@ -167,7 +178,7 @@ func (s *Service) access(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) 
 }
 
 func (s *Service) CheckoutTx(ctx context.Context, tx pgx.Tx, p app.Principal, id, plan string, replay bool) (string, error) {
-	if !s.sales || s.links[plan] == "" {
+	if !s.sales || len(s.links[plan]) == 0 {
 		return "", app.ErrUnavailable
 	}
 	state, pending, err := s.access(ctx, tx, p.Scope)
@@ -177,26 +188,63 @@ func (s *Service) CheckoutTx(ctx context.Context, tx pgx.Tx, p app.Principal, id
 	if state.State != "UNPAID" && state.State != "ENDED" {
 		return "", app.ErrConflict
 	}
-	var nonce []byte
 	if replay {
 		if pending == nil || pending.OperationID != id || pending.Plan != plan || pending.Member != p.Member {
 			return "", app.ErrConflict
 		}
-		nonce = pending.Nonce
-	} else {
-		if !state.Sales || pending != nil {
-			return "", app.ErrConflict
+		for _, link := range s.links[plan] {
+			if link.matches(*pending) {
+				return link.checkout(pending.Nonce), nil
+			}
 		}
-		nonce = make([]byte, 32)
-		rand.Read(nonce)
-		r := db.AddCheckoutParams{OrgID: p.Scope.OrgID().String(), OperationID: id, Member: p.Member, Plan: plan, ReferenceDigest: digest(reference(nonce)), Nonce: nonce}
-		if err := db.New(tx).AddCheckout(ctx, r); err != nil {
+		return "", app.ErrUnavailable
+	}
+	if !state.Sales || pending != nil {
+		return "", app.ErrConflict
+	}
+	nonce := make([]byte, 32)
+	rand.Read(nonce)
+	r := db.AddCheckoutParams{OrgID: p.Scope.OrgID().String(), OperationID: id, Member: p.Member, Plan: plan, ReferenceDigest: digest(reference(nonce)), Nonce: nonce}
+	q := db.New(tx)
+	for _, link := range s.links[plan] {
+		r.LinkDigest, r.LinkUrlDigest = digest(link.id), digest(link.url)
+		n, err := q.AddCheckout(ctx, r)
+		if err != nil {
 			return "", err
 		}
+		if n == 1 {
+			return link.checkout(nonce), nil
+		}
 	}
-	if len(nonce) != 32 {
-		return "", errors.New("fiscal: invalid checkout binding")
-	}
-	return s.links[plan] + "?client_reference_id=" + reference(nonce), nil
+	// The outer audit transaction rolls back on exhaustion. Disclose
+	// neither the holder nor the reason a slot was unavailable.
+	return "", app.ErrUnavailable
 }
+
+type hostedLink struct{ id, url string }
+
+func (hostedLink) String() string     { return "[private fiscal link]" }
+func (h hostedLink) GoString() string { return h.String() }
+
+func (h hostedLink) matches(r db.CheckoutAttemptsRow) bool {
+	return len(r.Nonce) == 32 && h.id != "" && h.url != "" && digest(h.id) == r.LinkDigest &&
+		digest(h.url) == r.LinkUrlDigest && digest(reference(r.Nonce)) == r.ReferenceDigest
+}
+
+func (h hostedLink) checkout(nonce []byte) string {
+	return h.url + "?client_reference_id=" + reference(nonce)
+}
+
+// The signed link is authoritative for routing. A reference alone is
+// browser input. Any inconsistency must stop settlement and checkout replay.
+func boundHistory(r db.CheckoutAttemptsRow, history []db.StripeHistoryRow) bool {
+	for _, e := range history {
+		if e.EventType == "checkout.session.completed" &&
+			(e.LinkDigest != r.LinkDigest || e.ReferenceDigest != r.ReferenceDigest) {
+			return false
+		}
+	}
+	return true
+}
+
 func reference(nonce []byte) string { return "fiscal_" + hex.EncodeToString(nonce) }

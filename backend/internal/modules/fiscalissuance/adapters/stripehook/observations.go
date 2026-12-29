@@ -2,6 +2,9 @@ package stripehook
 
 import (
 	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/stripe/stripe-go/v87"
 )
@@ -51,13 +54,16 @@ func (h Handler) observe(event stripe.Event) (Observation, bool) {
 			return Observation{}, false
 		}
 		f.Session = m.id("id", "cs_test_")
+		f.PaymentLink = m.id("payment_link", "plink_")
 		f.Subscription = m.id("subscription", "sub_")
 		f.Customer = m.id("customer", "cus_")
 		f.Invoice = m.id("invoice", "in_")
 		if v, ok := m["client_reference_id"].(string); ok && reference.MatchString(v) {
 			f.ClientReference = v
 		}
-		f.Valid = h.checkout(raw, &f)
+		// An expanded link may supply its own metadata. Contradictory
+		// evidence belongs in review under the signed session's scope.
+		f.Valid = !m.child("payment_link").foreign() && h.checkout(raw, &f)
 	case "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted":
 		if !scoped {
 			return Observation{}, false
@@ -111,22 +117,37 @@ func (h Handler) observe(event stripe.Event) (Observation, bool) {
 		f.StartUnix, f.EndUnix, f.PaidUnix, f.Amount, f.Refunded = 0, 0, 0, 0, 0
 		f.Cancelling, f.Initial, f.Disputed = false, false, false
 	}
-	return f, f.Subscription != "" || f.Invoice != "" || f.PaymentIntent != ""
+	return f, f.PaymentLink != "" || f.Subscription != "" || f.Invoice != "" || f.PaymentIntent != ""
 }
 
 func (h Handler) checkout(raw []byte, f *Observation) bool {
 	var v stripe.CheckoutSession
 	if json.Unmarshal(raw, &v) != nil || v.Object != "checkout.session" || v.Livemode || v.Mode != "subscription" || v.Status != "complete" || v.PaymentStatus != "paid" ||
 		v.Currency != "brl" || v.PaymentLink == nil || v.PaymentLink.Livemode || len(v.PaymentMethodTypes) != 1 || v.PaymentMethodTypes[0] != "card" ||
+		v.PaymentLink.Object != "" && v.PaymentLink.Object != "payment_link" ||
 		v.AllowPromotionCodes || len(v.Discounts) != 0 || v.AutomaticTax != nil && v.AutomaticTax.Enabled ||
-		f.ClientReference == "" || f.Session == "" || f.Customer == "" || f.Subscription == "" || f.Invoice == "" {
+		f.PaymentLink == "" || v.PaymentLink.ID != f.PaymentLink || f.ClientReference == "" || v.ClientReferenceID != f.ClientReference ||
+		f.Session == "" || f.Customer == "" || f.Subscription == "" || f.Invoice == "" {
 		return false
 	}
 	for plan, o := range h.Offers {
-		if o.LinkID == v.PaymentLink.ID && o.Amount == v.AmountTotal {
-			f.Plan, f.Amount, f.Status = plan, o.Amount, string(v.Status)
-			return true
+		if o.Amount != v.AmountTotal {
+			continue
 		}
+		slot := 1
+		if o.LinkID != f.PaymentLink {
+			pos := slices.Index(o.ExtraLinkIDs, f.PaymentLink)
+			if pos < 0 {
+				continue
+			}
+			slot = pos + 2
+		}
+		if h.RequireSingleUse && (v.Metadata["abastevo_fiscal_link_policy"] != "single_use_v1" ||
+			v.Metadata["abastevo_fiscal_slot"] != fmt.Sprintf("%s_%02d", strings.ToLower(plan), slot)) {
+			return false
+		}
+		f.Plan, f.Amount, f.Status = plan, o.Amount, string(v.Status)
+		return true
 	}
 	return false
 }

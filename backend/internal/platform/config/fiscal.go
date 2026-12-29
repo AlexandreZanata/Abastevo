@@ -6,22 +6,34 @@ import (
 	"strings"
 )
 
+// FiscalSingleUse identifies a pool verified by the sandbox provisioner.
+// Configuration alone cannot establish Stripe's completed-session limit.
+const FiscalSingleUse = "single_use_v1"
+
 // FiscalConfig uses Payment Links on a dedicated Stripe sandbox. No merchant
 // key belongs on this API. Sales and maintenance have independent switches.
 type FiscalConfig struct {
-	Mode   string
-	Sales  bool
-	Portal string
-	Secret string `json:"-"`
-	Offers map[string]CommercialStripeOffer
+	Mode       string
+	Sales      bool
+	LinkPolicy string
+	Portal     string                             `json:"-"`
+	Secret     string                             `json:"-"`
+	Offers     map[string]CommercialStripeOffer   `json:"-"`
+	ExtraLinks map[string][]CommercialStripeOffer `json:"-"`
 }
 
 func (FiscalConfig) String() string     { return "[fiscal configuration]" }
 func (v FiscalConfig) GoString() string { return v.String() }
+
 func loadFiscal(getenv func(string) (string, bool), cfg Config) (FiscalConfig, error) {
 	read := func(s string) string { v, _ := getenv("ANPFUEL_FISCAL_" + s); return strings.TrimSpace(v) }
-	bad := errors.New("fiscal beta needs isolated development, dedicated test links and webhook")
-	c := FiscalConfig{Mode: read("MODE"), Portal: read("PORTAL_URL"), Secret: read("WEBHOOK_SECRET"), Offers: make(map[string]CommercialStripeOffer)}
+	bad := errors.New("ANPFUEL_FISCAL_* requires isolated development, unique sandbox links, portal and webhook")
+	badPolicy := errors.New("ANPFUEL_FISCAL_LINK_POLICY must be single_use_v1 for sales or extra links")
+	c := FiscalConfig{
+		Mode: read("MODE"), LinkPolicy: read("LINK_POLICY"),
+		Portal: read("PORTAL_URL"), Secret: read("WEBHOOK_SECRET"),
+		Offers: make(map[string]CommercialStripeOffer), ExtraLinks: make(map[string][]CommercialStripeOffer),
+	}
 	switch read("SALES") {
 	case "true":
 		c.Sales = true
@@ -29,13 +41,35 @@ func loadFiscal(getenv func(string) (string, bool), cfg Config) (FiscalConfig, e
 	default:
 		return FiscalConfig{}, bad
 	}
+	if c.LinkPolicy != FiscalSingleUse && (c.Sales || c.LinkPolicy != "") {
+		return FiscalConfig{}, badPolicy
+	}
 	for _, p := range []string{"STARTER", "BUSINESS", "SCALE"} {
 		o := CommercialStripeOffer{PriceID: read(p + "_PRICE_ID"), PaymentLinkID: read(p + "_LINK_ID"), PaymentLinkURL: read(p + "_LINK_URL")}
 		if !o.empty() {
 			c.Offers[p] = o
 		}
+		raw := read(p + "_EXTRA_LINKS")
+		if raw == "" {
+			continue
+		}
+		if c.LinkPolicy != FiscalSingleUse {
+			return FiscalConfig{}, badPolicy
+		}
+		if !o.complete() {
+			return FiscalConfig{}, bad
+		}
+		for pair := range strings.SplitSeq(raw, ",") {
+			id, url, ok := strings.Cut(pair, "=")
+			if !ok || len(c.ExtraLinks[p]) >= 15 {
+				return FiscalConfig{}, bad
+			}
+			c.ExtraLinks[p] = append(c.ExtraLinks[p], CommercialStripeOffer{
+				PriceID: o.PriceID, PaymentLinkID: id, PaymentLinkURL: url,
+			})
+		}
 	}
-	if c.Mode == "" && !c.Sales && c.Portal == "" && c.Secret == "" && len(c.Offers) == 0 {
+	if c.Mode == "" && !c.Sales && c.LinkPolicy == "" && c.Portal == "" && c.Secret == "" && len(c.Offers) == 0 {
 		return FiscalConfig{}, nil
 	}
 	token := regexp.MustCompile("^[A-Za-z0-9_]+$")
@@ -44,6 +78,7 @@ func loadFiscal(getenv func(string) (string, bool), cfg Config) (FiscalConfig, e
 	}
 	if c.Mode != "test" || cfg.Env != EnvDevelopment || !cfg.EnterpriseEnabled || len(c.Offers) != 3 ||
 		!valid(c.Portal, "https://billing.stripe.com/p/login/test_") || !valid(c.Secret, "whsec_") || len(c.Secret) < 20 ||
+		c.Portal == cfg.Revendas.PortalURL || c.Portal == cfg.Pauta.PortalURL || c.Portal == cfg.CommercialAPI.StripePortalURL ||
 		c.Secret == cfg.Revendas.WebhookSecret || c.Secret == cfg.Pauta.WebhookSecret || c.Secret == cfg.CommercialAPI.StripeWebhookSecret {
 		return FiscalConfig{}, bad
 	}
@@ -53,11 +88,24 @@ func loadFiscal(getenv func(string) (string, bool), cfg Config) (FiscalConfig, e
 		{PriceID: cfg.Revendas.PriceID, PaymentLinkID: cfg.Revendas.PaymentLinkID, PaymentLinkURL: cfg.Revendas.PaymentLinkURL}} {
 		seen[original.PriceID], seen[original.PaymentLinkID], seen[original.PaymentLinkURL] = true, true, true
 	}
-	for _, o := range c.Offers {
-		if !valid(o.PriceID, "price_") || !valid(o.PaymentLinkID, "plink_") || !valid(o.PaymentLinkURL, "https://buy.stripe.com/test_") || seen[o.PriceID] || seen[o.PaymentLinkID] || seen[o.PaymentLinkURL] {
+	claimLink := func(o CommercialStripeOffer) bool {
+		if !valid(o.PaymentLinkID, "plink_") || !valid(o.PaymentLinkURL, "https://buy.stripe.com/test_") ||
+			seen[o.PaymentLinkID] || seen[o.PaymentLinkURL] {
+			return false
+		}
+		seen[o.PaymentLinkID], seen[o.PaymentLinkURL] = true, true
+		return true
+	}
+	for p, o := range c.Offers {
+		if !valid(o.PriceID, "price_") || seen[o.PriceID] || !claimLink(o) {
 			return FiscalConfig{}, bad
 		}
-		seen[o.PriceID], seen[o.PaymentLinkID], seen[o.PaymentLinkURL] = true, true, true
+		seen[o.PriceID] = true
+		for _, extra := range c.ExtraLinks[p] {
+			if !claimLink(extra) {
+				return FiscalConfig{}, bad
+			}
+		}
 	}
 	return c, nil
 }

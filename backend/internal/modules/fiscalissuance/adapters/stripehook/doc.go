@@ -12,8 +12,13 @@
 // count, key order and whitespace while preserving the event's contents.
 // Signed events for other products are acknowledged without recording them.
 //
-// Checkout supplies Session, ClientReference, Customer, Subscription, Invoice,
-// Plan and Amount. Subscription changes supply Customer, Subscription, latest
+// Checkout supplies Session, PaymentLink, ClientReference, Customer,
+// Subscription, Invoice, Plan and Amount. Under B-BR-FIS-026 the sink must
+// bind the signed provider link to its reservation and independently verify
+// the browser-controlled reference. Keep even a link-only invalid checkout
+// for scoped quarantine. Never use the reference to select a different owner.
+//
+// Subscription changes supply Customer, Subscription, latest
 // Invoice when present, Plan, Amount, period, native Status and Cancelling.
 // Invoice facts supply Customer, Subscription, Invoice, Plan, Amount, Initial,
 // period, native Status and PaidUnix for paid invoices. Unix times are seconds

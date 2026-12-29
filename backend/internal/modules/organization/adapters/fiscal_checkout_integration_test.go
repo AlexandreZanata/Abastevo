@@ -5,7 +5,6 @@ package adapters_test
 import (
 	"bytes"
 	"fmt"
-	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -13,10 +12,6 @@ import (
 	"testing"
 	"time"
 
-	billing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/billing"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/enterprisesuite"
-	"github.com/go-chi/chi/v5"
 	"github.com/stripe/stripe-go/v87"
 	"github.com/stripe/stripe-go/v87/webhook"
 )
@@ -29,21 +24,62 @@ func TestFiscalStripeCompanyActivation(t *testing.T) {
 	}
 }
 
+func TestFiscalStripeLinkBinding(t *testing.T) {
+	for _, cause := range []string{"extra_link", "wrong_reference", "missing_reference"} {
+		t.Run(cause, func(t *testing.T) { runFiscalBilling(t, cause) })
+	}
+}
+
+const fiscalStripeMetadata = `{"app":"abastevo","abastevo_billing_scope":"fiscal"}`
+
+func fiscalCompletedSession(linkID, ref string) string {
+	reference := ""
+	if ref != "" {
+		reference = fmt.Sprintf(`"client_reference_id":%q,`, ref)
+	}
+	slot := "starter_01"
+	if linkID == "plink_STARTER_EXTRA" {
+		slot = "starter_02"
+	}
+	meta := strings.TrimSuffix(fiscalStripeMetadata, "}") + fmt.Sprintf(`,"abastevo_fiscal_link_policy":"single_use_v1","abastevo_fiscal_slot":%q}`, slot)
+	return fmt.Sprintf(`{"object":"checkout.session","id":"cs_test_one","livemode":false,"status":"complete","mode":"subscription","payment_status":"paid","payment_method_types":["card"],"payment_link":%q,"amount_total":29990,"currency":"brl",%s"subscription":"sub_one","invoice":"in_one","customer":"cus_one","metadata":%s}`, linkID, reference, meta)
+}
+
+func fiscalSignedDelivery(x splitFixture, secret string, created int64, id, kind, object string, pending int) int {
+	body := []byte(fmt.Sprintf(`{"id":"evt_%s","type":%q,"object":"event","api_version":%q,"created":%d,"livemode":false,"pending_webhooks":%d,"data":{"object":%s}}`, id, kind, stripe.APIVersion, created, pending, object))
+	req := httptest.NewRequest("POST", "/v1/fiscal/webhook", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Stripe-Signature", webhook.GenerateTestSignedPayload(&webhook.UnsignedPayload{Payload: body, Secret: secret, Timestamp: time.Now()}).Header)
+	w := httptest.NewRecorder()
+	x.router.ServeHTTP(w, req)
+	return w.Code
+}
+
 func runFiscalBilling(t *testing.T, cause string) {
 	x := expenseSplitFixture(t)
 	pool := x.f.RuntimePool(t, 8)
-	cfg := config.FiscalConfig{Mode: "test", Sales: true, Secret: "whsec_" + strings.Repeat("t", 32), Portal: "https://billing.stripe.com/p/login/test_portal", Offers: map[string]config.CommercialStripeOffer{}}
-	for _, plan := range []string{"STARTER", "BUSINESS", "SCALE"} {
-		cfg.Offers[plan] = config.CommercialStripeOffer{PriceID: "price_" + plan, PaymentLinkID: "plink_" + plan, PaymentLinkURL: "https://buy.stripe.com/test_" + plan}
-	}
-	service, hook, err := billing.Register(pool, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	x.router = chi.NewRouter()
-	x.router.Method(http.MethodPost, "/v1/fiscal/webhook", hook)
-	if err = enterprisesuite.Register(x.router, enterprisesuite.Options{Enabled: true, FiscalBilling: service, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{49}, 32), Pool: pool, Accounts: x.accounts}); err != nil {
-		t.Fatal(err)
+	misdirected := cause == "wrong_reference" || cause == "missing_reference"
+	extra := misdirected || cause == "extra_link"
+	cfg := fiscalCheckoutConfig(extra)
+	x.router, _ = checkoutRouter(t, x, pool, cfg)
+	linkPath, linkID := "/test_STARTER", "plink_STARTER"
+	var otherRef string
+	var checkUnaffected func()
+	if extra {
+		other := secondCheckoutCompany(t, x)
+		first := map[string]any{"operation_id": onboardingID(t), "schema_version": 1, "plan": "STARTER"}
+		reserved := pendingCheckout(t, other, first, linkPath)
+		_, otherRef, _ = strings.Cut(reserved, "?client_reference_id=")
+		checkUnaffected = func() {
+			t.Helper()
+			status := other.call(t, other.owner, "/fiscal/overview/read", map[string]any{}, 200, "", "")["billing"].(map[string]any)
+			if status["state"] != "UNPAID" || status["can_write"] != false || status["sales"] != false ||
+				pendingCheckout(t, other, first, "/test_STARTER") != reserved {
+				t.Fatal("a different organization's payment affected this pending checkout")
+			}
+			checkCheckoutRecords(t, other, first, 1)
+		}
+		linkPath, linkID = "/test_STARTER_EXTRA", "plink_STARTER_EXTRA"
 	}
 	const checkout = "/fiscal/checkout/start"
 	const post = "/fiscal/entries/post"
@@ -52,7 +88,7 @@ func runFiscalBilling(t *testing.T, cause string) {
 		m := x.valid(t, "EnterpriseFiscalOverview", x.call(t, x.owner, "/fiscal/overview/read", map[string]any{}, 200, "", ""))
 		b := m["billing"].(map[string]any)
 		if b["state"] != want || b["can_write"] != (want == "ACTIVE") {
-			t.Fatalf("want %s access, got %v", want, b)
+			t.Fatalf("expected %s billing access", want)
 		}
 	}
 	checkBilling := func(state string) {
@@ -86,11 +122,11 @@ func runFiscalBilling(t *testing.T, cause string) {
 		t.Fatal("retry failed to recover checkout")
 	}
 	u, err := url.Parse(link)
-	if err != nil || u.Host != "buy.stripe.com" || u.Path != "/test_STARTER" {
+	if err != nil || u.Host != "buy.stripe.com" || u.Path != linkPath {
 		t.Fatal("wrong hosted test link")
 	}
 	ref := u.Query().Get("client_reference_id")
-	if !strings.HasPrefix(ref, "fiscal_") || len(ref) != 71 || strings.Contains(ref, x.owner.member) {
+	if !strings.HasPrefix(ref, "fiscal_") || len(ref) != 71 || strings.Contains(ref, x.owner.member) || ref == otherRef {
 		t.Fatal("unguarded reference")
 	}
 	original := map[string]any{"operation_id": cmd["operation_id"], "schema_version": 1, "plan": "STARTER"}
@@ -124,17 +160,11 @@ func runFiscalBilling(t *testing.T, cause string) {
 		}
 	}
 	end := now + 30*86400
-	meta := `{"app":"abastevo","abastevo_billing_scope":"fiscal"}`
+	meta := fiscalStripeMetadata
 	deliverAttempt := func(id, kind, object string, pending, want int) {
 		t.Helper()
-		body := []byte(fmt.Sprintf(`{"id":"evt_%s","type":%q,"object":"event","api_version":%q,"created":%d,"livemode":false,"pending_webhooks":%d,"data":{"object":%s}}`, id, kind, stripe.APIVersion, now, pending, object))
-		req := httptest.NewRequest("POST", "/v1/fiscal/webhook", bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Stripe-Signature", webhook.GenerateTestSignedPayload(&webhook.UnsignedPayload{Payload: body, Secret: cfg.Secret, Timestamp: time.Now()}).Header)
-		w := httptest.NewRecorder()
-		x.router.ServeHTTP(w, req)
-		if w.Code != want {
-			t.Errorf("signed %s got %d want %d", kind, w.Code, want)
+		if got := fiscalSignedDelivery(x, cfg.Secret, now, id, kind, object, pending); got != want {
+			t.Errorf("signed %s got %d want %d", kind, got, want)
 		}
 	}
 	deliver := func(id, kind, object string, want int) {
@@ -154,13 +184,38 @@ func runFiscalBilling(t *testing.T, cause string) {
 	}
 	deliver("sub", "customer.subscription.created", subscription(), 200)
 	view(beforeCheckout)
-	checkoutBody := fmt.Sprintf(`{"object":"checkout.session","id":"cs_test_one","livemode":false,"status":"complete","mode":"subscription","payment_status":"paid","payment_method_types":["card"],"payment_link":"plink_STARTER","amount_total":29990,"currency":"brl","client_reference_id":%q,"subscription":"sub_one","invoice":"in_one","customer":"cus_one","metadata":%s}`, ref, meta)
+	reference := ref
+	if cause == "wrong_reference" {
+		reference = otherRef
+	} else if cause == "missing_reference" {
+		reference = ""
+	}
+	checkoutBody := fiscalCompletedSession(linkID, reference)
 	deliver("checkout", "checkout.session.completed", checkoutBody, 200)
 	view("REVIEW")
 	invoice := func() string {
 		return fmt.Sprintf(`{"object":"invoice","id":"in_one","customer":"cus_one","livemode":false,"currency":"brl","amount_due":29990,"amount_paid":29990,"amount_remaining":0,"amount_paid_off_stripe":0,"status":"paid","status_transitions":{"paid_at":%d},"collection_method":"charge_automatically","billing_reason":"subscription_create","parent":{"type":"subscription_details","subscription_details":{"subscription":"sub_one","metadata":%s}},"lines":{"has_more":false,"data":[{"currency":"brl","quantity":1,"amount":29990,"pricing":{"type":"price_details","price_details":{"price":"price_STARTER"}},"parent":{"type":"subscription_item_details","subscription_item_details":{"subscription":"sub_one","proration":false}},"period":{"start":%d,"end":%d}}]}}`, now, meta, now, end)
 	}
 	deliver("invoice", "invoice.paid", invoice(), 200)
+	if extra {
+		checkUnaffected()
+		var linked int
+		if err := x.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM fiscal_stripe_events e
+			JOIN fiscal_checkouts c ON c.link_digest=e.link_digest
+			WHERE e.event_type='checkout.session.completed' AND c.org_id=$1 AND e.link_digest<>''
+			AND to_jsonb(e)::text !~ 'plink_|buy[.]stripe[.]com'`, x.scope.OrgID().String()).Scan(&linked); err != nil || linked != 1 {
+			t.Fatal("signed checkout evidence missing its unique private link binding")
+		}
+	}
+	if misdirected {
+		// The other signed events form a complete paid subscription. A missing
+		// or substituted browser reference must still prevent this grant.
+		view("REVIEW")
+		x.call(t, x.owner, checkout, original, 409, "CONFLICT", "")
+		x.call(t, x.owner, post, map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "kind": "SERVICE", "amount_centavos": 100}, 403, "ENTITLEMENT_REQUIRED", "")
+		checkCheckoutRecords(t, x, original, 1)
+		return
+	}
 	view("ACTIVE")
 	if cause == "refund" {
 		checkBilling("ACTIVE")

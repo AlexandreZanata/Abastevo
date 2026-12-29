@@ -143,6 +143,14 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		AND (SELECT count(*) FROM org_audit_events WHERE org_id=$1)=4
 		AND (SELECT count(*) FROM org_fiscal_entries WHERE org_id=$1 AND operation_id=$2 AND value_after=1000)=1`, org, buy)
 
+	// Upgrade a populated prior checkout. Unbound legacy records cannot
+	// acquire new links or block the global uniqueness constraints.
+	run(`INSERT INTO fiscal_checkouts(org_id,operation_id,actor_membership_id,plan,reference_digest,nonce)
+        VALUES ($1,$2,$3,'STARTER',repeat('d',64),decode(repeat('1',64),'hex'))`, org, buy, member)
+	upgrade("000530_fiscal_link_reservations.sql", "fiscal_unique_link", "fiscal_unique_url", "fiscal_signed_link")
+	assertTrue(`SELECT link_digest='' AND link_url_digest='' AND reference_digest=repeat('d',64)
+        FROM fiscal_checkouts WHERE org_id=$1 AND operation_id=$2`, org, buy)
+	run("DELETE FROM fiscal_checkouts WHERE org_id=$1 AND operation_id=$2", org, buy)
 	assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='org_fiscal_schedules'::regclass`)
 	run(`INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
  VALUES($1,$2,$3,'fiscal.schedule.recorded','fiscal.schedule',$2,repeat('b',64))`, org, plan, member)
@@ -270,8 +278,8 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 	const insertSale = entry + `2,'SALE',2000,1000,1000,500,750,500,0,0)`
 	const insertDraft = `INSERT INTO org_fiscal_drafts(org_id,operation_id,actor_membership_id,sale_id,model,recorded_at,reporting_day,reporting_zone)
 		VALUES ($1,$2,$3,$4,'55','2026-02-01T03:31:00Z','2026-01-31','America/Cuiaba')`
-	const insertCheckout = `INSERT INTO fiscal_checkouts(org_id,operation_id,actor_membership_id,plan,reference_digest,nonce)
-		VALUES ($1,$2,$3,'STARTER',repeat('b',64),decode(repeat('a',64),'hex'))`
+	const insertCheckout = `INSERT INTO fiscal_checkouts(org_id,operation_id,actor_membership_id,plan,reference_digest,nonce,link_digest,link_url_digest)
+		VALUES ($1,$2,$3,'STARTER',repeat('b',64),decode(repeat('a',64),'hex'),repeat('d',64),repeat('e',64))`
 	for _, wrong := range []string{"", other} {
 		scope(wrong)
 		assertTrue("SELECT NOT EXISTS (SELECT FROM org_fiscal_entries)")
@@ -342,6 +350,16 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 	}
 	scope(org)
 	run(insertDraft, org, draft, member, sale)
+	// Old binaries, an explicit legacy marker, half a reservation or a
+	// recoverable URL must fail even under the ordinary runtime role.
+	_, err = conn.Exec(ctx, `INSERT INTO fiscal_checkouts(org_id,operation_id,actor_membership_id,plan,reference_digest,nonce)
+        VALUES ($1,$2,$3,'STARTER',repeat('b',64),decode(repeat('a',64),'hex'))`, org, checkout, member)
+	wantState(err, "23502")
+	for _, invalid := range [][2]string{{"", ""}, {"", "abc"}, {"plink_wrong", "https://buy.stripe.com/test_wrong"}} {
+		_, err = conn.Exec(ctx, `INSERT INTO fiscal_checkouts(org_id,operation_id,actor_membership_id,plan,reference_digest,nonce,link_digest,link_url_digest)
+        VALUES ($1,$2,$3,'STARTER',repeat('b',64),decode(repeat('a',64),'hex'),$4,$5)`, org, checkout, member, invalid[0], invalid[1])
+		wantState(err, "23514")
+	}
 	run(insertCheckout, org, checkout, member)
 	// The company is now in UTC. A 03:30Z sale originally made in Cuiabá
 	// still belongs to January even though UTC already counted February.

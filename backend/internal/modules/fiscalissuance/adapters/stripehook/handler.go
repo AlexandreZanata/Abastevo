@@ -28,14 +28,19 @@ var (
 )
 
 type Offer struct {
-	PriceID, LinkID string
-	Amount          int64
+	PriceID      string
+	LinkID       string   `json:"-"`
+	ExtraLinkIDs []string `json:"-"`
+	Amount       int64
 }
+
+func (Offer) String() string     { return "[private fiscal billing offer]" }
+func (o Offer) GoString() string { return o.String() }
 
 type Observation struct {
 	Type                                                               string
 	EventID, ClientReference, Session, Subscription, Customer, Invoice string `json:"-"`
-	PaymentIntent, Charge, Dispute                                     string `json:"-"`
+	PaymentLink, PaymentIntent, Charge, Dispute                        string `json:"-"`
 	Plan, Status                                                       string
 	CreatedUnix, StartUnix, EndUnix, PaidUnix, Amount, Refunded        int64
 	Valid, Initial, Cancelling, Disputed                               bool
@@ -48,9 +53,10 @@ func (v Observation) GoString() string { return v.String() }
 // Handler uses the existing Stripe Go binding. Configure an independent
 // restricted webhook secret and an immutable offer map before serving.
 type Handler struct {
-	Secret string `json:"-"`
-	Offers map[string]Offer
-	Sink   func(context.Context, Observation) error `json:"-"`
+	RequireSingleUse bool
+	Secret           string `json:"-"`
+	Offers           map[string]Offer
+	Sink             func(context.Context, Observation) error `json:"-"`
 }
 
 func (Handler) String() string     { return "[private fiscal webhook]" }
@@ -67,10 +73,17 @@ func (h Handler) configured() bool {
 	seen := map[string]bool{}
 	for plan, o := range h.Offers {
 		amount := map[string]int64{"STARTER": 29990, "BUSINESS": 59990, "SCALE": 159990}[plan]
-		if amount == 0 || o.Amount != amount || !ref(o.PriceID, "price_") || !ref(o.LinkID, "plink_") || seen[o.PriceID] || seen[o.LinkID] {
+		if amount == 0 || o.Amount != amount || !ref(o.PriceID, "price_") || !ref(o.LinkID, "plink_") ||
+			seen[o.PriceID] || seen[o.LinkID] || len(o.ExtraLinkIDs) > 15 {
 			return false
 		}
 		seen[o.PriceID], seen[o.LinkID] = true, true
+		for _, id := range o.ExtraLinkIDs {
+			if !ref(id, "plink_") || seen[id] {
+				return false
+			}
+			seen[id] = true
+		}
 	}
 	return true
 }

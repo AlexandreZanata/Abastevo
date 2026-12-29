@@ -11,9 +11,12 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const addCheckout = `-- name: AddCheckout :exec
-INSERT INTO fiscal_checkouts(org_id,operation_id,actor_membership_id,plan,reference_digest,nonce)
-VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,$4,$5,$6)
+const addCheckout = `-- name: AddCheckout :execrows
+INSERT INTO fiscal_checkouts(org_id,operation_id,actor_membership_id,plan,reference_digest,nonce,link_digest,link_url_digest)
+SELECT $1::text::uuid,$2::text::uuid,$3::text::uuid,
+ $4::text,$5::text,$6::bytea,$7::text,$8::text
+WHERE NOT EXISTS (SELECT FROM fiscal_stripe_events e WHERE e.link_digest<>'' AND e.link_digest=$7::text)
+ON CONFLICT DO NOTHING
 `
 
 type AddCheckoutParams struct {
@@ -23,25 +26,34 @@ type AddCheckoutParams struct {
 	Plan            string `json:"plan"`
 	ReferenceDigest string `json:"reference_digest"`
 	Nonce           []byte `json:"nonce"`
+	LinkDigest      string `json:"link_digest"`
+	LinkUrlDigest   string `json:"link_url_digest"`
 }
 
-func (q *Queries) AddCheckout(ctx context.Context, arg AddCheckoutParams) error {
-	_, err := q.db.Exec(ctx, addCheckout,
+// RLS hides other companies. Partial unique indexes arbitrate competing
+// reservations globally without returning the holder or a provider URL.
+func (q *Queries) AddCheckout(ctx context.Context, arg AddCheckoutParams) (int64, error) {
+	result, err := q.db.Exec(ctx, addCheckout,
 		arg.OrgID,
 		arg.OperationID,
 		arg.Member,
 		arg.Plan,
 		arg.ReferenceDigest,
 		arg.Nonce,
+		arg.LinkDigest,
+		arg.LinkUrlDigest,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const addStripeFact = `-- name: AddStripeFact :execrows
 INSERT INTO fiscal_stripe_events(event_digest,payload_hash,event_type,reference_digest,session_digest,
  subscription_digest,customer_digest,invoice_digest,intent_digest,charge_digest,dispute_digest,plan,status,
- created_unix,start_unix,end_unix,paid_unix,amount,refunded,valid,initial,cancelling,disputed)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
+ created_unix,start_unix,end_unix,paid_unix,amount,refunded,valid,initial,cancelling,disputed,link_digest)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
 ON CONFLICT (event_digest) DO NOTHING
 `
 
@@ -69,6 +81,7 @@ type AddStripeFactParams struct {
 	Initial            bool   `json:"initial"`
 	Cancelling         bool   `json:"cancelling"`
 	Disputed           bool   `json:"disputed"`
+	LinkDigest         string `json:"link_digest"`
 }
 
 func (q *Queries) AddStripeFact(ctx context.Context, arg AddStripeFactParams) (int64, error) {
@@ -96,6 +109,7 @@ func (q *Queries) AddStripeFact(ctx context.Context, arg AddStripeFactParams) (i
 		arg.Initial,
 		arg.Cancelling,
 		arg.Disputed,
+		arg.LinkDigest,
 	)
 	if err != nil {
 		return 0, err
@@ -105,7 +119,7 @@ func (q *Queries) AddStripeFact(ctx context.Context, arg AddStripeFactParams) (i
 
 const checkoutAttempts = `-- name: CheckoutAttempts :many
 SELECT c.operation_id::text AS operation_id,c.actor_membership_id::text AS member,c.plan,c.reference_digest,
- c.nonce,c.created_at FROM fiscal_checkouts c WHERE c.org_id=$1::text::uuid
+ c.nonce,c.created_at,c.link_digest,c.link_url_digest FROM fiscal_checkouts c WHERE c.org_id=$1::text::uuid
 ORDER BY c.created_at DESC LIMIT 33
 `
 
@@ -116,6 +130,8 @@ type CheckoutAttemptsRow struct {
 	ReferenceDigest string             `json:"reference_digest"`
 	Nonce           []byte             `json:"nonce"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	LinkDigest      string             `json:"link_digest"`
+	LinkUrlDigest   string             `json:"link_url_digest"`
 }
 
 // Include unresolved attempts even after expiry. A delayed completion can
@@ -136,6 +152,8 @@ func (q *Queries) CheckoutAttempts(ctx context.Context, orgID string) ([]Checkou
 			&i.ReferenceDigest,
 			&i.Nonce,
 			&i.CreatedAt,
+			&i.LinkDigest,
+			&i.LinkUrlDigest,
 		); err != nil {
 			return nil, err
 		}
@@ -171,23 +189,33 @@ func (q *Queries) StripeEvidence(ctx context.Context, eventDigest string) ([]byt
 
 const stripeHistory = `-- name: StripeHistory :many
 WITH bindings AS (
- SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at FROM fiscal_stripe_events WHERE reference_digest=$1::text AND reference_digest<>''
+ -- New checkouts are located by signed provider link alone. Only the
+ -- historical branch may use the original reference for discovery.
+ SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at, link_digest FROM fiscal_stripe_events WHERE link_digest=$1::text AND link_digest<>''
+ UNION ALL
+ SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at, link_digest FROM fiscal_stripe_events WHERE $1::text='' AND link_digest=''
+  AND reference_digest=$2::text AND reference_digest<>''
 ), sessions AS (
- SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at FROM fiscal_stripe_events WHERE session_digest<>''
+ SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at, link_digest FROM fiscal_stripe_events WHERE session_digest<>''
   AND session_digest IN (SELECT session_digest FROM bindings)
 ), contracts AS (
- SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at FROM fiscal_stripe_events WHERE subscription_digest<>''
+ SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at, link_digest FROM fiscal_stripe_events WHERE subscription_digest<>''
   AND subscription_digest IN (SELECT subscription_digest FROM bindings)
 ), invoices AS (
- SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at FROM fiscal_stripe_events WHERE invoice_digest<>''
+ SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at, link_digest FROM fiscal_stripe_events WHERE invoice_digest<>''
   AND invoice_digest IN (SELECT invoice_digest FROM contracts)
 ), intents AS (
- SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at FROM fiscal_stripe_events WHERE intent_digest<>''
+ SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at, link_digest FROM fiscal_stripe_events WHERE intent_digest<>''
   AND intent_digest IN (SELECT intent_digest FROM invoices)
 )
-SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at FROM bindings UNION SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at FROM sessions UNION SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at FROM contracts
-UNION SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at FROM invoices UNION SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at FROM intents LIMIT 1025
+SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at, link_digest FROM bindings UNION SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at, link_digest FROM sessions UNION SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at, link_digest FROM contracts
+UNION SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at, link_digest FROM invoices UNION SELECT event_digest, payload_hash, event_type, reference_digest, session_digest, subscription_digest, customer_digest, invoice_digest, intent_digest, charge_digest, dispute_digest, plan, status, created_unix, start_unix, end_unix, paid_unix, amount, refunded, valid, initial, cancelling, disputed, received_at, link_digest FROM intents LIMIT 1025
 `
+
+type StripeHistoryParams struct {
+	LinkDigest string `json:"link_digest"`
+	Reference  string `json:"reference"`
+}
 
 type StripeHistoryRow struct {
 	EventDigest        string             `json:"event_digest"`
@@ -214,11 +242,12 @@ type StripeHistoryRow struct {
 	Cancelling         bool               `json:"cancelling"`
 	Disputed           bool               `json:"disputed"`
 	ReceivedAt         pgtype.Timestamptz `json:"received_at"`
+	LinkDigest         string             `json:"link_digest"`
 }
 
 // Follow provider keys, never a client-supplied account, plan or org.
-func (q *Queries) StripeHistory(ctx context.Context, reference string) ([]StripeHistoryRow, error) {
-	rows, err := q.db.Query(ctx, stripeHistory, reference)
+func (q *Queries) StripeHistory(ctx context.Context, arg StripeHistoryParams) ([]StripeHistoryRow, error) {
+	rows, err := q.db.Query(ctx, stripeHistory, arg.LinkDigest, arg.Reference)
 	if err != nil {
 		return nil, err
 	}
@@ -251,6 +280,7 @@ func (q *Queries) StripeHistory(ctx context.Context, reference string) ([]Stripe
 			&i.Cancelling,
 			&i.Disputed,
 			&i.ReceivedAt,
+			&i.LinkDigest,
 		); err != nil {
 			return nil, err
 		}

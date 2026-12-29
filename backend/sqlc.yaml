@@ -1483,6 +1483,7 @@ sql:
       - db/migrations/000527_fiscal_clients.sql
       - db/migrations/000528_fiscal_schedules.sql
       - db/migrations/000529_fiscal_replay_index.sql
+      - db/migrations/000530_fiscal_link_reservations.sql
     gen:
       go:
         package: fiscal

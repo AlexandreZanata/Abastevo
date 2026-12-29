@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """B-BR-FIS-005 / BUC-FIS-SUBSCRIBE through the local company browser and Go API.
 
 Build business-web and supply browser.py's disposable loopback PostgreSQL
@@ -14,16 +13,16 @@ import json
 import os
 import re
 import secrets
+import sys
 import time
 import uuid
 
+from browser import EXPORT_STORAGE, disposable_database, run
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from playwright.sync_api import expect, sync_playwright
-
-from browser import EXPORT_STORAGE, disposable_database, run
 from fiscal_api import setup
 from panels import open_section
+from playwright.sync_api import expect, sync_playwright
 
 # Match the pinned Go SDK and the endpoint version in infra/stripe/revendas.py.
 API_VERSION = "2026-09-30.endive"
@@ -44,7 +43,7 @@ def token(prefix):
 
 
 def catalog():
-    settings = {"MODE": "test", "SALES": "true", "WEBHOOK_SECRET": token("whsec_"),
+    settings = {"MODE": "test", "SALES": "true", "LINK_POLICY": "single_use_v1", "WEBHOOK_SECRET": token("whsec_"),
                 "PORTAL_URL": token("https://billing.stripe.com/p/login/test_")}
     for plan in ("STARTER", "BUSINESS", "SCALE"):
         settings[plan + "_PRICE_ID"] = token("price_")
@@ -59,34 +58,35 @@ def evidence(config, reference):
     end = now + 30 * 86400
     customer, subscription, invoice, intent = token("cus_"), token("sub_"), token("in_"), token("pi_")
     price = config[PREFIX + "STARTER_PRICE_ID"]
-    meta = dict(app="abastevo", abastevo_billing_scope="fiscal")
+    meta = {"app": "abastevo", "abastevo_billing_scope": "fiscal"}
 
     def event(kind, **obj):
-        return dict(id=token("evt_"), object="event", api_version=API_VERSION, type=kind, created=now,
-                    pending_webhooks=1, livemode=False, data=dict(object=dict(obj, livemode=False, currency="brl")))
+        return {"id": token("evt_"), "object": "event", "api_version": API_VERSION, "type": kind, "created": now,
+                    "pending_webhooks": 1, "livemode": False, "data": {"object": dict(obj, livemode=False, currency="brl")}}
 
     checkout = event("checkout.session.completed", object="checkout.session", id=token("cs_test_"),
                      customer=customer, subscription=subscription, invoice=invoice, client_reference_id=reference,
                      status="complete", mode="subscription", payment_status="paid", payment_method_types=["card"],
-                     payment_link=config[PREFIX + "STARTER_LINK_ID"], amount_total=AMOUNT, metadata=meta)
-    item = dict(subscription=subscription, current_period_start=now, current_period_end=end, quantity=1,
-                price=dict(id=price, unit_amount=AMOUNT, currency="brl",
-                           recurring=dict(interval="month", interval_count=1, usage_type="licensed")))
+                     payment_link=config[PREFIX + "STARTER_LINK_ID"], amount_total=AMOUNT,
+                     metadata=dict(meta, abastevo_fiscal_link_policy="single_use_v1", abastevo_fiscal_slot="starter_01"))
+    item = {"subscription": subscription, "current_period_start": now, "current_period_end": end, "quantity": 1,
+                "price": {"id": price, "unit_amount": AMOUNT, "currency": "brl",
+                           "recurring": {"interval": "month", "interval_count": 1, "usage_type": "licensed"}}}
     sub = event("customer.subscription.created", object="subscription", id=subscription, customer=customer,
                 collection_method="charge_automatically", status="active", latest_invoice=invoice,
-                metadata=meta, items=dict(has_more=False, data=[item]))
-    line = dict(currency="brl", quantity=1, amount=AMOUNT, period=dict(start=now, end=end),
-                pricing=dict(type="price_details", price_details=dict(price=price)),
-                parent=dict(type="subscription_item_details",
-                            subscription_item_details=dict(subscription=subscription, proration=False)))
+                metadata=meta, items={"has_more": False, "data": [item]})
+    line = {"currency": "brl", "quantity": 1, "amount": AMOUNT, "period": {"start": now, "end": end},
+                "pricing": {"type": "price_details", "price_details": {"price": price}},
+                "parent": {"type": "subscription_item_details",
+                            "subscription_item_details": {"subscription": subscription, "proration": False}}}
     paid = event("invoice.paid", object="invoice", id=invoice, customer=customer,
                  collection_method="charge_automatically", billing_reason="subscription_create",
                  amount_due=AMOUNT, amount_paid=AMOUNT, amount_remaining=0, amount_paid_off_stripe=0,
-                 status="paid", status_transitions=dict(paid_at=now), lines=dict(has_more=False, data=[line]),
-                 parent=dict(type="subscription_details",
-                             subscription_details=dict(subscription=subscription, metadata=meta)))
+                 status="paid", status_transitions={"paid_at": now}, lines={"has_more": False, "data": [line]},
+                 parent={"type": "subscription_details",
+                             "subscription_details": {"subscription": subscription, "metadata": meta}})
     payment = event("invoice_payment.paid", object="invoice_payment", id=token("inpay_"), invoice=invoice,
-                    payment=dict(type="payment_intent", payment_intent=intent), amount_paid=AMOUNT,
+                    payment={"type": "payment_intent", "payment_intent": intent}, amount_paid=AMOUNT,
                     amount_requested=AMOUNT, is_default=True, status="paid")
     refund = event("charge.refunded", object="charge", id=token("ch_"), payment_intent=intent,
                    amount=AMOUNT, amount_refunded=500)
@@ -110,7 +110,7 @@ def schedule_scopes(grant, refresh, entry_id):
 
     def plan():
         return dict(reference, schema_version=1, operation_id=str(uuid.uuid4()), revision=1, schedule_revision=0,
-                    installments=[dict(due_date="2028-02-29", amount_centavos=2300)])
+                    installments=[{"due_date": "2028-02-29", "amount_centavos": 2300}])
 
     def forbidden(machine, action, payload):
         result = machine("cash/" + action, payload)
@@ -181,7 +181,7 @@ def machine_access(page, origin, base, client, saved):
         body = json.dumps(payload, separators=(",", ":")).encode()
         path = f"/v1/fiscal/organizations/{org}/{action}"
         stamp, request_id = str(int(time.time())), str(uuid.uuid4())
-        preamble = "\n".join(["abastevo-fiscal-v1", client_id, stamp, request_id, "POST", origin, path, ""])
+        preamble = f"abastevo-fiscal-v1\n{client_id}\n{stamp}\n{request_id}\nPOST\n{origin}\n{path}\n"
         signature = encode(private.sign(preamble.encode() + body))
         proof = f"Fiscal-Ed25519 {client_id}.{stamp}.{request_id}.{signature}"
         result = client.post(path, max_redirects=0, data=body,
@@ -280,12 +280,14 @@ def exercise(page, origin, dsn, webhook, config, attempts):
     print("Checking owner checkout and blocked navigation", flush=True)
     base, owner_key = setup(page, origin, dsn, return_key=True)
     overview("UNPAID", "Sem assinatura ativa", sales=True)
-    with page.expect_event("requestfailed", predicate=lambda r: not r.url.startswith(origin + "/")):
-        with page.expect_response(base + "checkout/start") as checkout:
-            field("checkout-STARTER").click()
+    with (
+        page.expect_event("requestfailed", predicate=lambda r: not r.url.startswith(origin + "/")),
+        page.expect_response(base + "checkout/start") as checkout,
+    ):
+        field("checkout-STARTER").click()
     assert checkout.value.status == 200 and checkout.value.headers.get("cache-control") == "no-store"
     payload = checkout.value.request.post_data_json
-    assert payload == dict(schema_version=1, operation_id=str(uuid.UUID(payload["operation_id"])), plan="STARTER")
+    assert payload == {"schema_version": 1, "operation_id": str(uuid.UUID(payload["operation_id"])), "plan": "STARTER"}
     assert len(attempts) == 1 and attempts[0] == checkout.value.json()["url"]
     match = re.fullmatch(re.escape(config[PREFIX + "STARTER_LINK_URL"]) + r"\?client_reference_id=(fiscal_[a-f0-9]{64})",
                          attempts[0])
@@ -325,9 +327,11 @@ def exercise(page, origin, dsn, webhook, config, attempts):
     print("Checking a service entry before refund and read-only history after refund", flush=True)
     field("kind").select_option("SERVICE")
     field("amount").fill("23,00")
-    with page.expect_response(base + "overview/read") as refreshed:
-        with page.expect_response(base + "entries/post") as posted:
-            field("post").click()
+    with (
+        page.expect_response(base + "overview/read") as refreshed,
+        page.expect_response(base + "entries/post") as posted,
+    ):
+        field("post").click()
     assert posted.value.status == 200 and posted.value.json()["replayed"] is False
     saved = refreshed.value.json()["entries"]
     assert len(saved) == 1 and saved[0]["operation_id"] == posted.value.json()["operation_id"]
@@ -390,15 +394,17 @@ def main():
     print("PASS: local checkout, unpaid return, signed activation, service, API grants, schedule scopes, allowance, revocation and refund lock")
 
 
+def private_failure(kind, _value, trace):
+    # A browser error may contain a URL, credential or private company data.
+    # Let the process fail, displaying only the class and our own line numbers.
+    lines = []
+    while trace:
+        if trace.tb_frame.f_code.co_filename == __file__:
+            lines.append(str(trace.tb_lineno))
+        trace = trace.tb_next
+    print(f"Fiscal billing check failed ({kind.__name__}, local lines {', '.join(lines)})", file=sys.stderr)
+
+
 if __name__ == "__main__":
-    try:
-        main()
-    except Exception as exc:
-        # Browser exceptions can contain a URL, a credential or a rendered company name.
-        trace = exc.__traceback__
-        lines = []
-        while trace:
-            if trace.tb_frame.f_code.co_filename == __file__:
-                lines.append(str(trace.tb_lineno))
-            trace = trace.tb_next
-        raise SystemExit(f"Fiscal billing check failed ({type(exc).__name__}, local lines {', '.join(lines)})") from None
+    sys.excepthook = private_failure
+    main()

@@ -32,7 +32,11 @@ const (
 )
 
 func example(sink func(context.Context, Observation) error) Handler {
-	return Handler{Secret: secret, Offers: map[string]Offer{"STARTER": {"price_a", "plink_a", 29990}, "BUSINESS": {"price_b", "plink_b", 59990}, "SCALE": {"price_c", "plink_c", 159990}}, Sink: sink}
+	return Handler{Secret: secret, Offers: map[string]Offer{
+		"STARTER":  {PriceID: "price_a", LinkID: "plink_a", Amount: 29990},
+		"BUSINESS": {PriceID: "price_b", LinkID: "plink_b", Amount: 59990},
+		"SCALE":    {PriceID: "price_c", LinkID: "plink_c", Amount: 159990},
+	}, Sink: sink}
 }
 
 func payload(kind, obj string) []byte {
@@ -95,7 +99,7 @@ func TestTenSandboxEvents(t *testing.T) {
 			}
 			switch tc.kind {
 			case "checkout.session.completed":
-				if got.ClientReference != token || got.Session != "cs_test_one" {
+				if got.ClientReference != token || got.Session != "cs_test_one" || got.PaymentLink != "plink_a" {
 					t.Error("missing checkout reference")
 				}
 			case "customer.subscription.updated":
@@ -116,6 +120,9 @@ func TestTenSandboxEvents(t *testing.T) {
 				}
 			}
 			encoded, _ := json.Marshal(got)
+			if tc.kind != "checkout.session.completed" && got.PaymentLink != "" {
+				t.Error("link from a non-checkout event")
+			}
 			if strings.Contains(string(encoded), "private-marker") || strings.Contains(string(encoded), token) || strings.Contains(string(encoded), "cus_one") || strings.Contains(fmt.Sprintf("%+v", got), token) {
 				t.Error("leaked checkout data")
 			}

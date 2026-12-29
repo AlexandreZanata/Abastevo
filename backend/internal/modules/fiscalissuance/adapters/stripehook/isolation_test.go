@@ -31,10 +31,12 @@ func TestConfiguredOfferIsolation(t *testing.T) {
 	for _, mutate := range []func(*Handler){
 		func(h *Handler) { h.Offers = nil },
 		func(h *Handler) { h.Sink = nil },
-		func(h *Handler) { h.Offers["SCALE"] = Offer{"price_c", "plink_a", 159990} },
-		func(h *Handler) { h.Offers["STARTER"] = Offer{"price_b", "plink_a", 29990} },
-		func(h *Handler) { h.Offers["STARTER"] = Offer{"price_a", "plink_a", 999} },
-		func(h *Handler) { h.Offers["OTHER"] = Offer{"price_other", "plink_other", 123} },
+		func(h *Handler) { h.Offers["SCALE"] = Offer{PriceID: "price_c", LinkID: "plink_a", Amount: 159990} },
+		func(h *Handler) { h.Offers["STARTER"] = Offer{PriceID: "price_b", LinkID: "plink_a", Amount: 29990} },
+		func(h *Handler) { h.Offers["STARTER"] = Offer{PriceID: "price_a", LinkID: "plink_a", Amount: 999} },
+		func(h *Handler) {
+			h.Offers["OTHER"] = Offer{PriceID: "price_other", LinkID: "plink_other", Amount: 123}
+		},
 	} {
 		h := example(func(context.Context, Observation) error { t.Error("misconfigured handler reached sink"); return nil })
 		mutate(&h)

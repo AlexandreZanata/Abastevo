@@ -42,7 +42,8 @@ class StripeDouble:
         assert method == "post" and "--confirm" in args
         key = args[args.index("-i") + 1]
         mode = "live" if "--live" in args else "test"
-        assert key.startswith(f"abastevo-fiscal-{mode}-v1-")
+        version = "v2" if endpoint == "/v1/payment_links" else "v1"
+        assert key.startswith(f"abastevo-fiscal-{mode}-{version}-")
         assert key not in self.posts
         self.posts.append(key)
         data = {}
@@ -71,6 +72,10 @@ class StripeDouble:
             data["recurring"].update(interval_count=1, usage_type="licensed")
             data["billing_scheme"] = "per_unit"
         if prefix == "plink":
+            # Stripe counts completed sessions. This field is response-only.
+            policy = data["restrictions"]["completed_sessions"]
+            assert policy == {"limit": "1"}
+            policy.update(limit=1, count=0)
             item = data.pop("line_items")["0"]
             assert item["quantity"] == "1"
             data["items"] = [{"quantity": 1, "price": {"id": item["price"]}}]
@@ -104,8 +109,10 @@ class Provisioning(unittest.TestCase):
         )
         self.enterContext(patch.object(fiscal, "cli", side_effect=self.provider))
 
-    def run_plan(self, mode="test", webhook=True, verify_only=False):
-        fiscal.provision(self.root, mode, "acct_Example", webhook, verify_only)
+    def run_plan(self, mode="test", webhook=True, verify_only=False, **options):
+        fiscal.provision(
+            self.root, mode, "acct_Example", webhook, verify_only, **options
+        )
 
     def test_reuses_exact_fiscal_offers_and_redacts_state(self):
         self.run_plan(webhook=False)
@@ -126,7 +133,8 @@ class Provisioning(unittest.TestCase):
             self.assertEqual(price["lookup_key"], f"abastevo_fiscal_{plan}_monthly_v1")
             self.assertEqual(price["currency"], "brl")
             self.assertEqual(price["recurring"]["interval"], "month")
-            self.assertIn("test_", data["link_" + plan]["url"])
+            self.assertIn("test_", data[f"link_{plan}_01"]["url"])
+            self.assertNotIn("link_" + plan, data)
         endpoint = self.provider.resources[
             "/v1/webhook_endpoints/" + data["webhook"]["id"]
         ]
@@ -241,13 +249,13 @@ class Provisioning(unittest.TestCase):
             ("price_business", {"unit_amount": 100}),
             ("price_scale", {"recurring": {"interval": "year"}}),
             ("portal", {"features": {"subscription_update": {"enabled": True}}}),
-            ("link_starter", {"url": "https://example.org/test_plink"}),
-            ("link_starter", {"payment_method_types": ["pix"]}),
-            ("link_business", {"items": []}),
-            ("link_scale", {"allow_promotion_codes": True}),
-            ("link_scale", {"automatic_tax": {"enabled": True}}),
-            ("link_scale", {"optional_items": [{}]}),
-            ("link_scale", {"subscription_data": {"trial_period_days": 3}}),
+            ("link_starter_01", {"url": "https://example.org/test_plink"}),
+            ("link_starter_01", {"payment_method_types": ["pix"]}),
+            ("link_business_01", {"items": []}),
+            ("link_scale_01", {"allow_promotion_codes": True}),
+            ("link_scale_01", {"automatic_tax": {"enabled": True}}),
+            ("link_scale_01", {"optional_items": [{}]}),
+            ("link_scale_01", {"subscription_data": {"trial_period_days": 3}}),
             ("webhook", {"enabled_events": ["*"]}),
             ("webhook", {"api_version": "other"}),
         ):
@@ -261,3 +269,212 @@ class Provisioning(unittest.TestCase):
             ):
                 self.run_plan()
         self.assertEqual(len(self.provider.posts), 9)
+
+    # B-BR-FIS-026. Each verified slot funds at most one completed checkout.
+    def test_slot_inventory_can_expand_but_never_shrink(self):
+        self.run_plan()
+        saved = json.loads(self.state.read_text())
+        self.assertEqual(saved["links_per_plan"], 1)
+        before = self.state.read_bytes()
+        with self.assertRaises(SystemExit):
+            self.run_plan(verify_only=True, links_per_plan=2)
+        self.assertEqual(before, self.state.read_bytes())
+        self.assertEqual(len(self.provider.posts), 9)
+        self.run_plan(links_per_plan=16)
+        self.run_plan(links_per_plan=16, verify_only=True)
+        self.run_plan(links_per_plan=16)
+        before = self.state.read_bytes()
+        expanded = json.loads(before)
+        self.assertEqual(expanded["links_per_plan"], 16)
+        for key in saved.keys() - {"links_per_plan"}:
+            self.assertEqual(saved[key], expanded[key])
+        urls = set()
+        for code in fiscal.PLANS:
+            for number in range(1, 17):
+                slot = f"{code}_{number:02}"
+                key = "link_" + slot
+                saved_link = expanded[key]
+                self.assertIn("abastevo-fiscal-test-v2-" + key, self.provider.posts)
+                obj = self.provider.resources["/v1/payment_links/" + saved_link["id"]]
+                self.assertEqual(obj["url"], saved_link["url"])
+                urls.add(obj["url"])
+                self.assertEqual(obj["metadata"]["abastevo_fiscal_slot"], slot)
+                self.assertEqual(
+                    obj["metadata"]["abastevo_fiscal_link_policy"], "single_use_v1"
+                )
+                self.assertEqual(obj["subscription_data"]["metadata"], fiscal.META)
+                self.assertEqual(obj["items"][0]["price"], expanded["price_" + code])
+        self.assertEqual(len(urls), 48)
+        for verify in (True, False):
+            with self.assertRaises(SystemExit):
+                self.run_plan(verify_only=verify)
+        self.assertEqual(len(self.provider.posts), 54)
+        self.assertEqual(before, self.state.read_bytes())
+
+    def test_rejects_bad_capacity_before_creating_anything(self):
+        for count in (0, 17, -1, "1", True, 1.0, None):
+            with self.subTest(count=count), self.assertRaises(SystemExit):
+                self.run_plan(links_per_plan=count)
+        self.assertFalse(self.state.exists())
+        self.assertEqual(self.provider.posts, [])
+
+    def test_cli_count_applies_to_provisioning_and_verification(self):
+        args = ["test", "--account", "acct_Example", "--state-dir", str(self.root)]
+        fiscal.main(args + ["--links-per-plan", "2"])
+        fiscal.main(args + ["--links-per-plan", "2", "--verify-only"])
+        self.assertEqual(len(self.provider.posts), 11)
+        with self.assertRaises(SystemExit):
+            fiscal.main(args)
+        self.assertEqual(len(self.provider.posts), 11)
+
+    def test_legacy_links_must_be_retired_before_any_new_post(self):
+        self.run_plan()
+        saved = json.loads(self.state.read_text())
+        del saved["links_per_plan"]
+        for code in fiscal.PLANS:
+            legacy = saved.pop(f"link_{code}_01")
+            saved["link_" + code] = legacy
+            item = self.provider.resources["/v1/payment_links/" + legacy["id"]]
+            item.pop("restrictions")
+            item.update(active=code == "scale", metadata=fiscal.META)
+        self.state.write_text(json.dumps(saved))
+        self.provider.posts = [
+            k.replace("v2-link_", "v1-link_").removesuffix("_01")
+            for k in self.provider.posts
+        ]
+        before = self.state.read_bytes()
+        with self.assertRaises(SystemExit):
+            self.run_plan()
+        self.assertEqual(before, self.state.read_bytes())
+        self.assertEqual(len(self.provider.posts), 9)
+        self.provider.resources["/v1/payment_links/" + saved["link_scale"]["id"]][
+            "active"
+        ] = False
+        self.run_plan()
+        self.run_plan(verify_only=True)
+        now = json.loads(self.state.read_text())
+        self.assertEqual(len(self.provider.posts), 12)
+        for key, value in saved.items():
+            self.assertEqual(value, now[key])
+        for code in fiscal.PLANS:
+            self.assertNotEqual(now["link_" + code], now[f"link_{code}_01"])
+
+    def test_rejects_used_or_unverified_slot_before_expansion(self):
+        self.run_plan(links_per_plan=2)
+        before = self.state.read_bytes()
+        last = json.loads(before)["link_scale_02"]
+        link = self.provider.resources["/v1/payment_links/" + last["id"]]
+        for policy in (
+            {"limit": 2, "count": 0},
+            {"limit": 1},
+            {"limit": True, "count": 0},
+            {"limit": 1, "count": 1},
+            {"limit": 1, "count": False},
+            {"limit": 1, "count": "0"},
+            {},
+            None,
+        ):
+            with (
+                self.subTest(policy=policy),
+                patch.dict(link, restrictions={"completed_sessions": policy}),
+                self.assertRaises(SystemExit),
+            ):
+                self.run_plan(links_per_plan=3)
+        for drift in (
+            {"active": False},
+            {"restrictions": None},
+            {"metadata": fiscal.META},
+        ):
+            with patch.dict(link, drift), self.assertRaises(SystemExit):
+                self.run_plan(links_per_plan=3)
+        self.assertEqual(len(self.provider.posts), 12)
+        self.assertEqual(before, self.state.read_bytes())
+
+    def test_resume_honors_the_original_requested_capacity(self):
+        self.run_plan()
+
+        def switching(method, *args):
+            reply = self.provider(method, *args)
+            if method == "post":
+                self.provider.identity["mode"] = "live"
+            return reply
+
+        with (
+            patch.object(fiscal, "cli", side_effect=switching),
+            self.assertRaises(SystemExit),
+        ):
+            self.run_plan(links_per_plan=3)
+        self.provider.identity["mode"] = "test"
+        partial = json.loads(self.state.read_text())
+        self.assertEqual(partial["links_per_plan"], 3)
+        with self.assertRaises(SystemExit):
+            self.run_plan(links_per_plan=2)
+        self.run_plan(links_per_plan=3)
+        self.assertEqual(len(self.provider.posts), 15)
+        self.assertEqual(
+            partial["link_starter_02"],
+            json.loads(self.state.read_text())["link_starter_02"],
+        )
+
+    def test_first_resource_checkpoint_prevents_silent_shrink(self):
+        def interrupt(method, *args):
+            result = self.provider(method, *args)
+            if method == "post":
+                self.provider.identity["mode"] = "live"
+            return result
+
+        with (
+            patch.object(fiscal, "cli", side_effect=interrupt),
+            self.assertRaises(SystemExit),
+        ):
+            self.run_plan(links_per_plan=3)
+        self.provider.identity["mode"] = "test"
+        with self.assertRaises(SystemExit):
+            self.run_plan()
+        self.assertEqual(len(self.provider.posts), 1)
+
+    def test_cached_creation_response_cannot_resurrect_a_spent_link(self):
+        def spent(method, endpoint, *args):
+            result = self.provider(method, endpoint, *args)
+            if method == "post" and endpoint == "/v1/payment_links":
+                current = self.provider.resources[endpoint + "/" + result["id"]]
+                current["restrictions"]["completed_sessions"]["count"] = 1
+            return result
+
+        with (
+            patch.object(fiscal, "cli", side_effect=spent),
+            self.assertRaises(SystemExit),
+        ):
+            self.run_plan()
+        self.assertNotIn("link_starter_01", json.loads(self.state.read_text()))
+
+    def test_creation_without_an_unused_counter_cannot_be_saved(self):
+        def missing(method, endpoint, *args):
+            result = self.provider(method, endpoint, *args)
+            if method == "post" and endpoint == "/v1/payment_links":
+                del result["restrictions"]["completed_sessions"]["count"]
+            return result
+
+        with (
+            patch.object(fiscal, "cli", side_effect=missing),
+            self.assertRaises(SystemExit),
+        ):
+            self.run_plan()
+        self.assertNotIn("link_starter_01", json.loads(self.state.read_text()))
+
+    def test_refuses_duplicate_urls_and_partial_or_malformed_inventory(self):
+        self.run_plan(links_per_plan=2)
+        saved = json.loads(self.state.read_text())
+        for key in ("link_starter_01", "price_business"):
+            corrupt = deepcopy(saved)
+            del corrupt[key]
+            self.state.write_text(json.dumps(corrupt))
+            with self.assertRaises(SystemExit):
+                self.run_plan(links_per_plan=2)
+        link = saved["link_scale_02"]
+        link["url"] = saved["link_business_01"]["url"]
+        self.provider.resources["/v1/payment_links/" + link["id"]]["url"] = link["url"]
+        self.state.write_text(json.dumps(saved))
+        with self.assertRaisesRegex(SystemExit, "Duplicate Fiscal link"):
+            self.run_plan(links_per_plan=2)
+        self.assertEqual(len(self.provider.posts), 12)

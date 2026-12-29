@@ -1,6 +1,8 @@
 package config
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -14,6 +16,7 @@ func TestFiscalBetaOnlyIsolatedTestLinks(t *testing.T) {
 	}
 	e["MODE"] = "test"
 	e["SALES"] = "true"
+	e["LINK_POLICY"] = "single_use_v1"
 	e["WEBHOOK_SECRET"] = "whsec_" + strings.Repeat("s", 32)
 	e["PORTAL_URL"] = "https://billing.stripe.com/p/login/test_Test"
 	for _, p := range []string{"STARTER", "BUSINESS", "SCALE"} {
@@ -41,4 +44,109 @@ func TestFiscalBetaOnlyIsolatedTestLinks(t *testing.T) {
 	if strings.Contains((Config{Fiscal: c}).LogValue().String(), c.Secret) {
 		t.Fatal("disclosed secret")
 	}
+}
+
+// B-BR-FIS-026. Legacy links may receive delayed events while sales are off.
+func TestFiscalLinkPolicy(t *testing.T) {
+	const prefix = "ANPFUEL_FISCAL_"
+	active := Config{Env: EnvDevelopment, EnterpriseEnabled: true}
+	for _, key := range []string{"LINK_POLICY", "STARTER_EXTRA_LINKS"} {
+		if _, err := loadFiscal(envFunc(map[string]string{prefix + key: "single_use_v1"}), active); err == nil {
+			t.Fatal("ignored partial fiscal settings")
+		}
+	}
+	e := map[string]string{
+		prefix + "MODE": "test", prefix + "WEBHOOK_SECRET": "whsec_" + strings.Repeat("s", 32),
+		prefix + "PORTAL_URL": "https://billing.stripe.com/p/login/test_portal",
+	}
+	for _, plan := range []string{"STARTER", "BUSINESS", "SCALE"} {
+		e[prefix+plan+"_PRICE_ID"] = "price_" + plan
+		e[prefix+plan+"_LINK_ID"] = "plink_" + plan
+		e[prefix+plan+"_LINK_URL"] = "https://buy.stripe.com/test_" + plan
+	}
+	const policy, sales, extra = prefix + "LINK_POLICY", prefix + "SALES", prefix + "STARTER_EXTRA_LINKS"
+	check := func(want bool) FiscalConfig {
+		t.Helper()
+		c, err := loadFiscal(envFunc(e), active)
+		if (err == nil) != want {
+			t.Fatalf("fiscal admission = %t, want %t", err == nil, want)
+		}
+		if err != nil && (c.Sales || c.Secret != "" || len(c.Offers) > 0 || len(c.ExtraLinks) > 0 || strings.Contains(err.Error(), "plink_") || strings.Contains(err.Error(), "stripe.com")) {
+			t.Fatal("partial or disclosed invalid settings")
+		}
+		return c
+	}
+	if c := check(true); c.LinkPolicy != "" || c.Sales || len(c.ExtraLinks) > 0 || len(c.Offers) != 3 {
+		t.Fatal("expected legacy reception only")
+	}
+	e[policy] = "unknown"
+	check(false)
+	delete(e, policy)
+	e[sales] = "true"
+	check(false)
+	e[sales] = "false"
+	const pair = "plink_x=https://buy.stripe.com/test_x"
+	e[extra] = pair
+	check(false)
+	e[policy] = "single_use_v1"
+	if c := check(true); c.LinkPolicy != FiscalSingleUse || c.Sales || len(c.ExtraLinks["STARTER"]) != 1 {
+		t.Fatal("expected single-use reception with sales stopped")
+	}
+	e[sales] = "true"
+	delete(e, extra)
+	if c := check(true); c.LinkPolicy != FiscalSingleUse || !c.Sales || len(c.ExtraLinks["STARTER"]) != 0 {
+		t.Fatal("one slot per plan should be allowed")
+	}
+	for _, raw := range []string{
+		"plink_x", "=https://buy.stripe.com/test_x", "plink_x=", "plink_x==https://buy.stripe.com/test_x",
+		"price_x=https://buy.stripe.com/test_x", "plink_@x=https://buy.stripe.com/test_x",
+		"plink_x=https://buy.stripe.com.evil.invalid/test_x", "plink_x=https://buy.stripe.com/x",
+		"plink_x=http://buy.stripe.com/test_x", pair + "?client_reference_id=x", pair + "#x", pair + "/x",
+		pair + ",", "," + pair, pair + ", " + pair, pair + ",," + pair, pair + strings.Repeat("x", 256),
+		"plink_STARTER=https://buy.stripe.com/test_x", "plink_x=https://buy.stripe.com/test_BUSINESS",
+		pair + ",plink_x=https://buy.stripe.com/test_y", pair + ",plink_y=https://buy.stripe.com/test_x",
+	} {
+		e[extra] = raw
+		check(false)
+	}
+	e[extra] = pair
+	for _, raw := range []string{"plink_x=https://buy.stripe.com/test_y", "plink_y=https://buy.stripe.com/test_x"} {
+		e[prefix+"SCALE_EXTRA_LINKS"] = raw
+		check(false)
+	}
+	delete(e, prefix+"SCALE_EXTRA_LINKS")
+	for _, other := range []Config{
+		{Revendas: RevendasConfig{PaymentLinkID: "plink_x"}},
+		{Pauta: PautaConfig{PaymentLinkURL: "https://buy.stripe.com/test_x"}},
+		{CommercialAPI: CommercialAPIConfig{Business: CommercialStripeOffer{PaymentLinkID: "plink_x"}}},
+		{CommercialAPI: CommercialAPIConfig{Starter: CommercialStripeOffer{PaymentLinkURL: "https://buy.stripe.com/test_x"}}},
+		{CommercialAPI: CommercialAPIConfig{Scale: CommercialStripeOffer{PriceID: "price_SCALE"}}},
+		{Revendas: RevendasConfig{PortalURL: e[prefix+"PORTAL_URL"]}},
+	} {
+		other.Env, other.EnterpriseEnabled = EnvDevelopment, true
+		if _, err := loadFiscal(envFunc(e), other); err == nil {
+			t.Fatal("reused another product's checkout configuration")
+		}
+	}
+	var slots []string
+	for i := range 15 {
+		slots = append(slots, fmt.Sprintf("plink_%d=https://buy.stripe.com/test_%d", i, i))
+	}
+	e[extra] = strings.Join(slots, ",")
+	c := check(true)
+	if len(c.ExtraLinks["STARTER"]) != 15 || c.Offers["STARTER"].PaymentLinkID != "plink_STARTER" {
+		t.Fatal("miscounted primary or extra links")
+	}
+	for i, offer := range c.ExtraLinks["STARTER"] {
+		if offer.PriceID != "price_STARTER" || offer.PaymentLinkID+"="+offer.PaymentLinkURL != slots[i] {
+			t.Fatal("changed extra link order, price or identity")
+		}
+	}
+	encoded, err := json.Marshal(c)
+	out := string(encoded) + fmt.Sprintf("%+v %#v", c, c) + (Config{Fiscal: c}).LogValue().String()
+	if err != nil || strings.Contains(out, "plink_") || strings.Contains(out, "stripe.com") || strings.Contains(out, c.Secret) {
+		t.Fatal("private checkout configuration escaped")
+	}
+	e[extra] += "," + pair
+	check(false)
 }

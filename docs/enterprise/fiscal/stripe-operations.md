@@ -54,10 +54,10 @@ checks. On change stop, reselect and verify saved state before resuming.
 [The script](../../../infra/stripe/fiscal.py) uses the existing
 [Revendas CLI adapter](../../../infra/stripe/revendas.py), Brazilian merchant
 check and API version. It creates a separate sandbox product, portal, three
-monthly BRL prices and three corresponding card-only links. The optional
+monthly BRL prices and one to sixteen card-only links per price. The optional
 endpoint is dedicated to Fiscal. Every resource uses metadata
 `app=abastevo` and `abastevo_billing_scope=fiscal`. Subscription metadata
-carries the same values. The script refuses live mode. No configuration of
+carries the same scope. Each link also declares its policy and slot. The script refuses live mode. No configuration of
 Revendas, Pauta or the commercial data API changes.
 
 1. Run the offline tests from the repository root. They mock the provider,
@@ -75,9 +75,21 @@ Revendas, Pauta or the commercial data API changes.
 
 ```sh
 python3 -B -m unittest discover -s infra/stripe
-python3 -B infra/stripe/fiscal.py test --account "$ACCOUNT" --state-dir "$STATE"
-python3 -B infra/stripe/fiscal.py test --account "$ACCOUNT" --state-dir "$STATE" --verify-only
+python3 -B infra/stripe/fiscal.py test --account "$ACCOUNT" --state-dir "$STATE" --links-per-plan 2
+python3 -B infra/stripe/fiscal.py test --account "$ACCOUNT" --state-dir "$STATE" --links-per-plan 2 --verify-only
 ```
+
+Both commands specify two links per plan for a six-link rehearsal.
+The default is one. Use the same integer in the range 1–16 for every
+retry and verification. The provisioner persists `links_per_plan` and
+appends slots in rounds across all three plans. An explicit increase
+is possible before first use. Never shrink a pool. A link creation uses
+the v2 idempotency namespace. A fresh GET must verify active test mode,
+the metadata, one permitted completion and an integer completion count
+of zero. A previously used slot blocks this pre-sale check even if
+creation returned cached data. Reconcile consumed or abandoned attempts
+separately. This command cannot discover resources outside its saved
+state. Reconcile and deactivate legacy links in that account first.
 
 The last command only reads provider resources. Preserve `fiscal-test.json`
 as secret material with permissions 0600. Each successful step stores the
@@ -112,11 +124,13 @@ stripe listen --events checkout.session.completed,customer.subscription.created,
 | --- | --- |
 | `ANPFUEL_FISCAL_MODE` | `test` |
 | `ANPFUEL_FISCAL_SALES` | `false` outside a controlled sandbox checkout test |
+| `ANPFUEL_FISCAL_LINK_POLICY` | `single_use_v1` required for sales or additional slots. |
 | `ANPFUEL_FISCAL_WEBHOOK_SECRET` | Dedicated listener secret for local forwarding. Use `webhook.secret` only for the corresponding registered endpoint. |
 | `ANPFUEL_FISCAL_PORTAL_URL` | `portal.url` |
 | `ANPFUEL_FISCAL_{PLAN}_PRICE_ID` | `price_{plan}.id` |
-| `ANPFUEL_FISCAL_{PLAN}_LINK_ID` | `link_{plan}.id` |
-| `ANPFUEL_FISCAL_{PLAN}_LINK_URL` | `link_{plan}.url` |
+| `ANPFUEL_FISCAL_{PLAN}_LINK_ID` | `link_{plan}_01.id` |
+| `ANPFUEL_FISCAL_{PLAN}_LINK_URL` | `link_{plan}_01.url` |
+| `ANPFUEL_FISCAL_{PLAN}_EXTRA_LINKS` | Optional ordered pairs `link_{plan}_02.id=link_{plan}_02.url` through slot 16. Substitute verified values and join pairs with commas, without spaces. |
 
 Substitute STARTER, BUSINESS and SCALE for PLAN, lowercase for plan.
 Verify the [prices](https://docs.stripe.com/api/prices/create) of 29990,
@@ -158,9 +172,9 @@ sign into the public site with test identities.
   grant access from a screenshot. An abandoned attempt without authoritative
   evidence stays blocked. The beta has no manual override. For another drill
   use separate synthetic fixtures after reconciling the existing attempt.
-- The reusable hosted link remains available at Stripe until deactivated.
-  A local sales stop or reference timeout cannot invalidate a previously
-  shared URL or prevent a second external payment. Keep links private.
+- The provider should deactivate a link on its first completed session.
+  A local sales stop or reference timeout cannot invalidate an already
+  opened page. Test two simultaneous tabs with the provider. Keep links private.
   Reconcile duplicates and disable the affected sandbox link. Before any
   commercial release, require one provider session per reservation with
   idempotent creation, confirmed expiry and a tested recovery process.
@@ -192,3 +206,88 @@ To stop, close new checkouts and deactivate the specific Fiscal links in
 the sandbox. Preserve the endpoint, portal, records and existing evidence
 during reconciliation. Recheck the purpose and ownership of each resource
 before any provider action. Never test by charging a customer.
+
+## Single-completion link reservations
+
+**B-BR-FIS-026 / BUC-FIS-LINK.** In a dedicated, empty development
+sandbox, a verified company owner can reserve one previously unused
+Fiscal link per checkout attempt. Preserve the existing hosted billing
+pattern, test prices, webhook isolation, private provisioner and API
+without merchant credentials. Keep live billing closed.
+
+- Pre-provision new, private, card-only test links with
+  [restrictions.completed_sessions.limit set to one](https://docs.stripe.com/payment-links/customize)
+  and check the returned policy and active state. Create one to sixteen
+  slots per plan. Never apply this shared limit to legacy links. A link
+  can create multiple sessions. Verify provider behavior with simultaneous
+  tabs before relying on it for a customer. This limit is separate from
+  the local reservation window and provider expiration.
+- Require ANPFUEL_FISCAL_LINK_POLICY=single_use_v1 when sales are on.
+  Keep the existing primary link pair per plan. Additional slots may be
+  configured via ANPFUEL_FISCAL_{PLAN}_EXTRA_LINKS as comma-separated
+  ID=URL pairs. Reject duplicates, cross-product overlap, unapproved
+  origins, incomplete pairs and excess capacity. A setting cannot prove
+  the remote restriction. Use verified provisioner output only.
+- Reserve the provider link once across organizations in the same
+  transaction as the original owner command, audit and random reference.
+  Do not reuse a link after local expiry, payment, cancellation or
+  rollback of a deployment. Only a replay of the original pending command
+  by the same authorized owner can recover the exact assigned link.
+  Never expose another reservation or silently move to a new URL.
+  Capacity exhaustion fails closed with no audit or checkout committed.
+- A [client reference](https://docs.stripe.com/payment-links/url-parameters)
+  is browser-controlled. Bind completion to the signed provider link and
+  require the independent random reference and all settlement evidence.
+  A substituted or missing reference cannot activate an organization.
+  Keep legacy records readable under their original policy. Do not
+  initiate or reissue legacy checkouts. Preserve the old and new event
+  trail through migration, recovery and replay. No raw provider link ID
+  or URL in business tables, analytics or logs.
+
+Use the [metadata copied to Checkout Sessions](https://docs.stripe.com/api/payment-link/create)
+to check the signed policy marker `abastevo_fiscal_link_policy=single_use_v1`
+and exact slot `abastevo_fiscal_slot` such as `starter_02`. Treat a missing
+or different value as invalid evidence. This extra configuration check
+cannot replace verifying the actual restriction and current provider count.
+
+
+### Migration, recovery and capacity
+
+[Migration 530](../../../backend/db/migrations/000530_fiscal_link_reservations.sql)
+adds separate unique indexes on the digests of the provider ID and its URL.
+The [reservation query](../../../backend/db/queries/fiscal/billing.sql)
+also refuses a link with an existing signed completion in the inbox.
+No lookup of another company's row is needed. The original reference
+remains random. The link ID, URL and reference must never appear in an
+operational report. The application returns 503 for exhausted capacity or
+a changed replay target. The sales switch only indicates whether sales are
+allowed. It cannot guarantee a slot remains available during a race.
+Additional links require separately verified unused capacity. Preserve
+slot ordering and the existing price, link ID and URL on every reload.
+
+A legacy row has empty link fields. Its historical checkout is read
+only from previously stored evidence without a link digest. A new attempt
+must have both digests. The unvalidated check constraint protects new
+inserts while allowing old rows to survive. Do not validate it over
+historical rows until there is a reviewed archival or migration decision.
+Reconcile old pending checkouts separately. No legacy attempt can be
+redirected to a new link. For rollback keep sales disabled and preserve
+the migrated database. Never run an older writer or webhook handler
+against this schema. Replay only original, authentic provider events.
+
+Keep a pool confined to one database and one test merchant. A new
+database, stale restore or rotation does not reset a Stripe limit or
+prove an old URL unused. Before resuming, compare each provider count,
+lost or delayed confirmation, unresolved session and local reservation
+with the operator's private state. Quarantine discrepancies. Retain
+already assigned slots when restoring access for settlement. Before
+allowing a different rollout, recheck both the old and new inventory.
+The current script prepares a bounded rehearsal. It cannot automatically
+replenish a running commercial catalog.
+
+For local verification use the [PostGIS and Chrome instructions](workspace.md#reproduce-the-beta-checks).
+Run all `TestFiscalStripe` cases, including the two-owner race, signed
+orphan completion, rotation, wrong or missing client reference and
+extra slot. Verify JSON redaction and independent source signatures.
+Test the same scenarios in the dedicated authorized sandbox before
+claiming provider acceptance.

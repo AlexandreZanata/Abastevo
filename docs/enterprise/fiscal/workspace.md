@@ -29,7 +29,7 @@ corrections, statement matching and organization lifecycle reporting.
   Display **SEM VALOR FISCAL**. Never reuse an incoming document as a draft.
 - **B-BR-FIS-005 / BUC-FIS-SUBSCRIBE.** Only the current owner with fresh
   `subs.plan.manage` authority can start checkout. Use a dedicated Stripe
-  Payment Link with an opaque single-use reference. Verify signatures,
+  [single-completion Payment Link](stripe-operations.md#single-completion-link-reservations) with a random reference. Verify signatures,
   environment, subscription, scope, price, period and settlement server-side.
   Only a current direct OWNER receives the checkout availability flag
   or test portal URL. For every other member return `sales=false` and an
@@ -208,8 +208,9 @@ back to the customer into the UNDATED filter. See the
   [525](../../../backend/db/migrations/000525_fiscal_access_indexes.sql),
   [526](../../../backend/db/migrations/000526_fiscal_cash.sql),
   [527](../../../backend/db/migrations/000527_fiscal_clients.sql),
-  [528](../../../backend/db/migrations/000528_fiscal_schedules.sql) and
-  [529](../../../backend/db/migrations/000529_fiscal_replay_index.sql)
+  [528](../../../backend/db/migrations/000528_fiscal_schedules.sql),
+  [529](../../../backend/db/migrations/000529_fiscal_replay_index.sql) and
+  [530](../../../backend/db/migrations/000530_fiscal_link_reservations.sql)
   require regenerated least-privilege grants. The new operating rows and
   checkouts use forced RLS. The provider inbox stores restricted test event
   facts and digests, separate from company rows. Digests remain sensitive.
