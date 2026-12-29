@@ -45,9 +45,7 @@ func RegisterMachine(r chi.Router, service app.ClientWorkspace, g orgapi.Gateway
 				machineError(w, err)
 				return
 			}
-			w.Header().Set("X-Fiscal-Limit", strconv.FormatInt(result.Usage.Limit, 10))
-			w.Header().Set("X-Fiscal-Used", strconv.FormatInt(result.Usage.Used, 10))
-			w.Header().Set("X-Fiscal-Term-End", strconv.FormatInt(result.Usage.TermEnd, 10))
+			meterHeaders(w, result.Usage)
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write(result.JSON)
 		})
@@ -85,15 +83,24 @@ func parseMachine(r *http.Request, origin, action string) (app.SignedRequest, er
 	return req, nil
 }
 
+func meterHeaders(w http.ResponseWriter, u app.Usage) {
+	w.Header().Set("X-Fiscal-Limit", strconv.FormatInt(u.Limit, 10))
+	w.Header().Set("X-Fiscal-Used", strconv.FormatInt(u.Used, 10))
+	w.Header().Set("X-Fiscal-Term-End", strconv.FormatInt(u.TermEnd, 10))
+}
+
 func machineError(w http.ResponseWriter, err error) {
+	var quota app.QuotaRefusal
 	status, code := 503, "UNAVAILABLE"
 	switch {
 	case errors.Is(err, app.ErrUnauthorized):
 		status, code = 401, "UNAUTHORIZED"
 	case errors.Is(err, app.ErrForbidden):
 		status, code = 403, "FORBIDDEN"
-	case errors.Is(err, app.ErrQuota):
+	case errors.As(err, &quota):
 		status, code = 429, "QUOTA_EXCEEDED"
+		meterHeaders(w, quota.Usage)
+		w.Header().Set("Retry-After", strconv.FormatInt(quota.RetryAfter(), 10))
 	case errors.Is(err, app.ErrRate):
 		status, code = 429, "RATE_LIMITED"
 		w.Header().Set("Retry-After", "60")

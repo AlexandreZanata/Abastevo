@@ -104,8 +104,12 @@ Keep cursors private to the same client and scope. After a failure, sign
 again with a new request ID. When retrying an uncertain write, preserve the
 operation ID and the complete original body. The server limits uncharged
 command replays to 120 per client and two per organization and operation ID
-in a rolling minute. Respect Retry-After on RATE_LIMITED. At full quota an
-admitted read can return QUOTA_EXCEEDED before business validation.
+in a rolling minute. Respect Retry-After on both 429 codes. At full quota an
+admitted read can return QUOTA_EXCEEDED before business validation. That
+refusal alone also carries the three X-Fiscal headers. Its Retry-After ends
+with the paid term, and a delayed renewal can take longer. For a short time
+after a paid term, calls may continue on its remaining allowance while the
+renewal is confirmed. X-Fiscal-Term-End is then in the past.
 A new write stops before journal access. A write can still recover a prior
 command subject to both replay limits using the original client."""
 
@@ -153,9 +157,14 @@ def failures():
         for status, codes in ERRORS.items()
     }
     responses["FiscalFailure429"]["headers"]["Retry-After"] = {
-        "description": "Wait this many seconds after RATE_LIMITED. QUOTA_EXCEEDED lasts until a new paid term.",
-        "schema": {"type": "integer", "enum": [1, 60]},
+        "description": "Wait this many seconds, 1 or 60 after RATE_LIMITED. After QUOTA_EXCEEDED, the time to the end of the paid term and at least 60.",
+        "schema": {"type": "integer", "minimum": 1},
     }
+    for name, description in METERS.items():
+        responses["FiscalFailure429"]["headers"]["X-Fiscal-" + name] = {
+            "description": description + " Sent only with QUOTA_EXCEEDED.",
+            "schema": {"type": "integer", "format": "int64", "minimum": 1},
+        }
     return responses
 
 

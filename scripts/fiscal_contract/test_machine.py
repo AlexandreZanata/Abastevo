@@ -367,8 +367,16 @@ class FiscalMachineSpec(unittest.TestCase):
                 self.assertEqual("Retry-After" in err["headers"], status == "429")
                 if status == "429":
                     self.assertEqual(
-                        err["headers"]["Retry-After"]["schema"]["enum"], [1, 60]
+                        err["headers"]["Retry-After"]["schema"],
+                        {"type": "integer", "minimum": 1},
                     )
+                for key in ("X-Fiscal-Limit", "X-Fiscal-Used", "X-Fiscal-Term-End"):
+                    self.assertEqual(key in err["headers"], status == "429")
+                    if status == "429":
+                        self.assertNotIn("required", err["headers"][key])
+                        self.assertIn(
+                            "only with QUOTA_EXCEEDED", err["headers"][key]["description"]
+                        )
                 schema = err["content"]["application/json"]["schema"]
                 self.assertEqual(schema["required"], ["code"])
                 self.assertEqual(set(schema["properties"]), {"code"})

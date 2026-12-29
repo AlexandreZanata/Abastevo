@@ -11731,7 +11731,14 @@ paths:
         '400': {description: Invalid event or signature.}
         '409': {description: Conflicting payment evidence.}
         '413': {description: Event exceeds one MiB.}
-        '503': {description: Intake unavailable.}
+        '429':
+          description: Too many deliveries from one network address. The body was not read. Deliver again later.
+          headers:
+            Retry-After:
+              description: Seconds until this address may deliver again.
+              required: true
+              schema: {type: integer, minimum: 1}
+        '503': {description: Intake unavailable or busy. A busy intake sends Retry-After and did not read the body. Deliver again later.}
   /v1/premium/catalog:
     get:
       tags:
@@ -70715,7 +70722,10 @@ components:
       additionalProperties: false
       required: [state, plan, sales, portal_url, can_write]
       properties:
-        state: {type: string, enum: [DISABLED, UNPAID, ACTIVE, REVIEW, ENDED]}
+        state:
+          type: string
+          description: GRACE briefly keeps an ended paid term during renewal.
+          enum: [DISABLED, UNPAID, ACTIVE, GRACE, REVIEW, ENDED]
         plan: {type: string, enum: ['', STARTER, BUSINESS, SCALE]}
         sales: {type: boolean}
         portal_url: {type: string, maxLength: 255, pattern: '^($|https://billing[.]stripe[.]com/p/login/test_[A-Za-z0-9_]+$)'}
