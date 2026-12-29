@@ -26,6 +26,7 @@ import (
 )
 
 const (
+	cashAction  = "fiscal.cash.recorded"
 	entryAction = "fiscal.entry.posted"
 	draftAction = "fiscal.draft.prepared"
 )
@@ -34,6 +35,7 @@ func Definitions() []audit.Definition {
 	return []audit.Definition{
 		{Action: "fiscal.checkout.started", TargetType: "fiscal.checkout"},
 		{Action: entryAction, TargetType: "fiscal.entry"},
+		{Action: cashAction, TargetType: "fiscal.cash"},
 		{Action: draftAction, TargetType: "fiscal.draft"},
 	}
 }
@@ -78,13 +80,16 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 		return false, app.ErrUnavailable
 	}
 	digest := sha256.Sum256(raw)
+	policy := app.Policy(true)
 	target := "fiscal.entry"
 	if action == draftAction {
 		target = "fiscal.draft"
+	} else if action == cashAction {
+		policy, target = app.CashPolicy(true), "fiscal.cash"
 	}
 	event := audit.Event{OperationID: id, ActorID: p.Actor.AccountID, Action: action, TargetID: id, TargetType: target, RequestHash: hex.EncodeToString(digest[:])}
 	var replay bool
-	err = s.transaction(ctx, p, app.Policy(true), func(tx pgx.Tx) error {
+	err = s.transaction(ctx, p, policy, func(tx pgx.Tx) error {
 		var e error
 		replay, e = s.Audit.RecordChangeTx(ctx, tx, p.Scope, event, func(ctx context.Context, tx pgx.Tx) error {
 			state, err := s.status(ctx, tx, p)
@@ -99,7 +104,7 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 		return e
 	})
 	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "23505" && (pg.TableName == "org_fiscal_entries" || pg.TableName == "org_fiscal_drafts") {
+	if errors.As(err, &pg) && pg.Code == "23505" && (pg.TableName == "org_fiscal_entries" || pg.TableName == "org_fiscal_drafts" || pg.TableName == "org_fiscal_cash") {
 		return false, app.ErrConflict
 	}
 	return replay, err
@@ -122,8 +127,9 @@ func (s Store) postingTime(ctx context.Context, q *db.Queries, tx pgx.Tx, p app.
 	if s.Periods == nil {
 		return pgtype.Timestamptz{}, review.PeriodFact{}, app.ErrUnavailable
 	}
-	at, err := q.FiscalWatermark(ctx)
-	if err != nil || !at.Valid {
+	mark, err := q.FiscalWatermark(ctx, p.Scope.OrgID().String())
+	at := mark.AtTime
+	if err != nil || !at.Valid || !mark.LastPost.Valid || !at.Time.After(mark.LastPost.Time) {
 		return at, review.PeriodFact{}, app.ErrUnavailable
 	}
 	period, err := s.Periods.StateForOccurrenceTx(ctx, tx, p.Scope, at.Time, "")
@@ -216,11 +222,11 @@ func (s Store) Read(ctx context.Context, p app.Principal, position app.Position)
 		}
 		out.Billing = state
 		if position.AsOf.IsZero() {
-			at, err := q.FiscalWatermark(ctx)
-			if err != nil {
-				return err
+			mark, err := q.FiscalWatermark(ctx, org)
+			if err != nil || !mark.LastPost.Valid {
+				return app.ErrUnavailable
 			}
-			position.AsOf = at.Time.UTC()
+			position.AsOf = mark.LastPost.Time.UTC()
 			position.BeforeEntry, position.BeforeDraft = position.AsOf.Add(time.Microsecond), position.AsOf.Add(time.Microsecond)
 			const zeroID = "00000000-0000-0000-0000-000000000000"
 			position.EntryID, position.DraftID = zeroID, zeroID

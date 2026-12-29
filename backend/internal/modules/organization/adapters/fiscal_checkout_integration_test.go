@@ -132,6 +132,8 @@ func runFiscalBilling(t *testing.T, cause string) {
 	x.call(t, x.owner, "/fiscal/drafts/create", d, 422, "VALIDATION_FAILED", "")
 	d["model"] = "NFSE"
 	x.call(t, x.owner, "/fiscal/drafts/create", d, 200, "", "")
+	settle := map[string]any{"operation_id": onboardingID(t), "schema_version": 1, "kind": "SETTLE", "amount_centavos": 300, "entry_id": sale["operation_id"], "revision": 1, "reference": "SYNTHETIC-BILLING", "method": "CASH"}
+	x.call(t, x.finance, fiscalCashRecord, settle, 200, "", "")
 	if cause == "duplicate_session" {
 		other := strings.NewReplacer(ref, "fiscal_"+strings.Repeat("b", 64), "sub_one", "sub_other", "in_one", "in_other", "cus_one", "cus_other").Replace(checkoutBody)
 		deliver("other", "checkout.session.completed", other, 200)
@@ -139,6 +141,15 @@ func runFiscalBilling(t *testing.T, cause string) {
 		deliver("refund", "charge.refunded", `{"object":"charge","id":"ch_one","livemode":false,"payment_intent":"pi_one","currency":"brl","amount":29990,"amount_refunded":500}`, 200)
 	}
 	view("REVIEW")
+	if x.call(t, x.finance, fiscalCashRecord, settle, 200, "", "")["replayed"] != true {
+		t.Fatal("lost pre-suspension cash receipt")
+	}
+	settle["operation_id"], settle["revision"], settle["reference"] = onboardingID(t), 2, "SYNTHETIC-BILLING2"
+	x.call(t, x.finance, fiscalCashRecord, settle, 403, "ENTITLEMENT_REQUIRED", "")
+	history := x.call(t, x.finance, fiscalCashHistory, map[string]any{"entry_id": sale["operation_id"]}, 200, "", "")
+	if len(history["events"].([]any)) != 1 || history["item"].(map[string]any)["paid_centavos"] != float64(300) {
+		t.Fatal("review status altered cash position")
+	}
 	sale["operation_id"] = onboardingID(t)
 	x.call(t, x.owner, post, sale, 403, "ENTITLEMENT_REQUIRED", "")
 }

@@ -104,6 +104,8 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	const sale = "00000000-0000-4000-8000-000000000103"
 	const draft = "00000000-0000-4000-8000-000000000104"
 	const checkout = "00000000-0000-4000-8000-000000000105"
+	const receipt = "00000000-0000-4000-8000-000000000106"
+	const evidence = "00000000-0000-4000-8000-000000000107"
 	scope := func(id string) { run("SELECT set_config('anpfuel.org_id',$1,false)", id) }
 	scope(org)
 	run(`INSERT INTO organizations(org_id,has_snapshot,display_name,time_zone,kind_tags,state,suspension_reason)
@@ -126,11 +128,18 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 
 	upgrade(billing, "fiscal_checkouts", "fiscal_stripe_events")
 	upgrade("000525_fiscal_access_indexes.sql", "fiscal_session_events", "org_fiscal_item_sequence", "org_fiscal_entry_day", "org_fiscal_draft_day")
+	upgrade("000526_fiscal_cash.sql", "org_fiscal_cash", "org_fiscal_cash_reference", "org_fiscal_cash_followup", "org_fiscal_cash_day", "org_fiscal_cash_recent", "org_fiscal_cash_month")
+	assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='org_fiscal_cash'::regclass`)
 	assertTrue(`SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='fiscal_checkouts'::regclass`)
 	assertTrue(`SELECT NOT EXISTS (SELECT FROM fiscal_checkouts)
 		AND NOT EXISTS (SELECT FROM fiscal_stripe_events)
 		AND (SELECT count(*) FROM org_audit_events WHERE org_id=$1)=4
 		AND (SELECT count(*) FROM org_fiscal_entries WHERE org_id=$1 AND operation_id=$2 AND value_after=1000)=1`, org, buy)
+
+	for _, id := range []string{receipt, evidence} {
+		run(`INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+			VALUES($1,$2,$3,'fiscal.cash.recorded','fiscal.cash',$2,repeat('b',64))`, org, id, member)
+	}
 
 	// Runtime grants always name the current head, including later migrations.
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
@@ -161,6 +170,34 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	}
 	scope(org)
 	run(insertSale, org, sale, member)
+	const insertCash = `INSERT INTO org_fiscal_cash(org_id,operation_id,entry_id,actor_membership_id,source_revision,
+		kind,original_id,method,direction,amount_centavos,reference_digest,recorded_at,reporting_day,reporting_zone)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,'PIX','IN',750,$8,'2026-02-01T04:15:00Z','2026-02-01','America/Cuiaba')`
+	ref := "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+	for _, wrong := range []string{"", other} {
+		scope(wrong)
+		_, err := conn.Exec(ctx, insertCash, org, receipt, sale, member, 1, "SETTLE", nil, ref)
+		wantState(err, "42501")
+	}
+	scope(org)
+	_, err = conn.Exec(ctx, insertCash, org, receipt, sale, member, 1, "SETTLE", nil, "synthetic-clear-reference")
+	wantState(err, "23514")
+	run(insertCash, org, receipt, sale, member, 1, "SETTLE", nil, ref)
+	_, err = conn.Exec(ctx, insertCash, org, evidence, buy, member, 1, "SETTLE", nil, ref)
+	wantState(err, "23505")
+	_, err = conn.Exec(ctx, insertCash, org, evidence, buy, member, 1, "MATCH", receipt, "")
+	wantState(err, "23503")
+	run(insertCash, org, evidence, sale, member, 2, "MATCH", receipt, "")
+	// The prior month's receivable was collected in February. Its match
+	// must not be counted as a second receipt.
+	for month, want := range map[time.Month]string{time.January: "0", time.February: "750"} {
+		start := pgtype.Date{Time: time.Date(2026, month, 1, 0, 0, 0, 0, time.UTC), Valid: true}
+		end := pgtype.Timestamptz{Time: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), Valid: true}
+		flows, err := fiscal.New(conn).FiscalCashFlows(ctx, fiscal.FiscalCashFlowsParams{OrgID: org, MonthStart: start, AsOf: end})
+		if err != nil || flows.Inflow != want || flows.Net != want || flows.Outflow != "0" {
+			t.Fatal("receipt moved across periods", flows, err)
+		}
+	}
 	for _, wrong := range []string{"", other} {
 		scope(wrong)
 		_, err := conn.Exec(ctx, insertDraft, org, draft, member, sale)
@@ -196,6 +233,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	wantState(err, "23505")
 	scope(org)
 	for _, sql := range []string{
+		"UPDATE org_fiscal_cash SET amount_centavos=1", "DELETE FROM org_fiscal_cash", "TRUNCATE org_fiscal_cash",
 		"UPDATE org_fiscal_entries SET cost=0", "DELETE FROM org_fiscal_entries", "TRUNCATE org_fiscal_entries",
 		"UPDATE org_fiscal_drafts SET model='65'", "DELETE FROM org_fiscal_drafts", "TRUNCATE org_fiscal_drafts",
 		"UPDATE fiscal_checkouts SET plan='SCALE'", "DELETE FROM fiscal_checkouts", "TRUNCATE fiscal_checkouts",
@@ -208,7 +246,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		AND (SELECT count(*) FROM fiscal_stripe_events WHERE NOT valid)=1
 		AND (SELECT count(*) FROM org_fiscal_entries)=2
 		AND (SELECT count(*) FROM org_fiscal_drafts WHERE sale_id=$1 AND model='55')=1`, sale)
-	const empty = `SELECT NOT EXISTS (SELECT FROM org_fiscal_entries)
+	const empty = `SELECT NOT EXISTS (SELECT FROM org_fiscal_cash) AND NOT EXISTS (SELECT FROM org_fiscal_entries)
 		AND NOT EXISTS (SELECT FROM org_fiscal_drafts) AND NOT EXISTS (SELECT FROM fiscal_checkouts)`
 	for _, wrong := range []string{"", other} {
 		scope(wrong)
@@ -218,6 +256,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	// FORCE also applies to a non-superuser owner. Change ownership only after
 	// checking the production privileges, on the disposable database.
 	run("RESET ROLE")
+	run("ALTER TABLE org_fiscal_cash OWNER TO " + quoted)
 	run("ALTER TABLE org_fiscal_entries OWNER TO " + quoted)
 	run("ALTER TABLE org_fiscal_drafts OWNER TO " + quoted)
 	run("ALTER TABLE fiscal_checkouts OWNER TO " + quoted)
@@ -225,6 +264,6 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	scope(other)
 	assertTrue(empty)
 	scope(org)
-	assertTrue(`SELECT (SELECT count(*) FROM org_fiscal_entries)=2
+	assertTrue(`SELECT (SELECT count(*) FROM org_fiscal_cash)=2 AND (SELECT count(*) FROM org_fiscal_entries)=2
 		AND (SELECT count(*) FROM org_fiscal_drafts)=1 AND (SELECT count(*) FROM fiscal_checkouts)=1`)
 }

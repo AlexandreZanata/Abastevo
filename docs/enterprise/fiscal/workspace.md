@@ -1,7 +1,9 @@
 # Fiscal workspace in Empresas
 
 **Construction contract.** [Ledger rules](ledger.md) govern this operational
-subledger. [Issuance](../modules/fiscal-issuance.md) has its own release gates.
+subledger. [Cash rules](cash.md) cover balances, external payments, refunds,
+corrections, statement matching and organization lifecycle reporting.
+[Issuance](../modules/fiscal-issuance.md) has its own release gates.
 
 - **B-BR-FIS-002 / BUC-FIS-LEDGER.** A current, organization-wide owner,
   administrator or finance officer with `fiscal.ledger.manage` may read the
@@ -60,7 +62,7 @@ pilot. A server-side lookup of the pilot declaration, the organizations
 capability and the current role are mandatory on the pilot route. Use invented
 data only. Outside these conditions preserve read access for authorized
 members. With isolated test billing configured, require verified active
-settlement for new ledger and draft operations. Existing receipts remain
+settlement for new ledger, cash and draft operations. Existing receipts remain
 readable. There is no signing role or live sales switch in this beta.
 
 ## Concurrent stock and reporting dates
@@ -85,6 +87,7 @@ The count of open drafts is a current view of records opened in the month.
 | What can a beta operator do? | [Private panel](panel.md), [public product page](../../../landing/static/fiscal/index.html), [operating rules](ledger.md) |
 | How does a client authenticate? | [Company gateway](../../../backend/internal/modules/fiscalissuance/adapters/http/routes.go), [versioned API](../../../contracts/openapi/v1.yaml), [role matrix](../permissions.md) |
 | Where is authority checked at commit? | [Fiscal authority](../../../backend/internal/modules/organization/adapters/fiscal_authority.go), [transaction adapter](../../../backend/internal/modules/fiscalissuance/adapters/workspace.go), [period gate](../../../backend/internal/modules/review/adapters/periods.go) |
+| What has the company collected or paid? | [Cash rules](cash.md), [payment decisions](../../../backend/internal/modules/fiscalissuance/domain/cash/cash.go), [account and event queries](../../../backend/db/queries/fiscal/cash.sql) |
 | How do payments affect access? | [Sandbox operations](stripe-operations.md), [event intake](../../../backend/internal/modules/fiscalissuance/adapters/stripehook/doc.go), [settlement reducer](../../../backend/internal/modules/fiscalissuance/domain/settlement/doc.go), [estimates](economics.md) |
 | When may the product issue? | [Admission in Sorriso](sorriso-mt.md), [issuance workflow](implementation.md), [calendar](regulatory-calendar.md), [source directory](official-sources.md) |
 | What has been validated against official files? | [National restricted schema](nfse-integration.md), [55 and 65 verification](nfe-validation.md), [MT status and protocol](nfe-integration.md) |
@@ -134,11 +137,37 @@ The draft request for the example sale is a separate command.
 {"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000005204","sale_id":"7b0e2a54-0000-4000-8000-000000005202","model":"55"}
 ```
 
+### Recording an external receipt and checking its statement
+
+Before closing the period, use an owner or finance member with direct
+whole-company rights. Read `cash/read` for the posting month. The three
+entries above create 1,500 receivable and 2,200 payable centavos. Check
+`cash/history` for the sale. Starting at revision 1, post each object to
+`cash/record` separately. Use MATCH only after comparing the corresponding
+statement, including its amount, direction and reference. The example
+assumes a synthetic receipt already reflected in a synthetic statement.
+
+```json
+[
+  {"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000005205","entry_id":"7b0e2a54-0000-4000-8000-000000005202","revision":1,"kind":"SETTLE","amount_centavos":500,"method":"PIX","reference":"SYNTHETIC-5205"},
+  {"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000005206","entry_id":"7b0e2a54-0000-4000-8000-000000005202","revision":2,"kind":"MATCH","original_id":"7b0e2a54-0000-4000-8000-000000005205","direction":"IN","amount_centavos":500,"reference":"SYNTHETIC-5205"}
+]
+```
+
+Expect 1,000 remaining receivable centavos, a PARTIAL sale at revision 3
+and no unmatched cash events. The month of the receipt has one 500-centavo
+inflow. The operating result stays 300. Read the current revision again
+after every conflict or correction. If this sale is subsequently returned,
+the 500 becomes payable until the customer receives a refund. Follow the
+[cash contract](cash.md) to record that refund. None of these actions
+transfers funds or creates a legal invoice.
+
 ## Persistence, capacity and recovery
 
 - Migrations [523](../../../backend/db/migrations/000523_fiscal_workspace.sql),
-  [524](../../../backend/db/migrations/000524_fiscal_billing.sql) and
-  [525](../../../backend/db/migrations/000525_fiscal_access_indexes.sql)
+  [524](../../../backend/db/migrations/000524_fiscal_billing.sql),
+  [525](../../../backend/db/migrations/000525_fiscal_access_indexes.sql) and
+  [526](../../../backend/db/migrations/000526_fiscal_cash.sql)
   require regenerated least-privilege grants. The new operating rows and
   checkouts use forced RLS. The provider inbox stores restricted test event
   facts and digests, separate from company rows. Digests remain sensitive.
@@ -184,6 +213,9 @@ The draft request for the example sale is a separate command.
    the real HTTP receiver. It checks unpaid return, invalid signatures,
    duplicate delivery, activation and suspension after a refund. It does not
    open Stripe, authorize payment, use an issuer or confirm sandbox delivery.
+   The [cash test](../../../business-web/tests/fiscal_cash.py) records
+   payments, handles a competing write, checks a match with a local
+   synthetic CSV and compensates a payment and sale. No bank credentials or payment instructions are used.
 4. The [national](nfse-integration.md) and [state](nfe-validation.md) schema
    exercises require separate public files. Run the external checks with
    their documented digest pins. Never infer approval from XSD validation.
@@ -200,9 +232,9 @@ go test -race -count=1 -timeout=45m -tags=integration \
 Run the following from `backend/` with the explicit disposable loopback
 PostGIS test DSN configured as in the [test instructions](../../../backend/README.md).
 The benchmark creates and drops its own database. It seeds 20,000 journal
-entries over 1,000 SKUs, then runs the actual sqlc reads under the runtime
-role. Each iteration checks the newest page, item balances and exact monthly
-sums. It excludes gateway costs, provider activity, concurrent writers,
+entries over 1,000 SKUs and 20,000 partial payments. Under the ordinary
+runtime role, sub-benchmarks check stock and journal reads, the opening
+cash page with exact totals, page 201 and the lifecycle payable count. It excludes gateway costs, provider activity, concurrent writers,
 storage growth over time and network latency beyond loopback. Use a
 dedicated host and production-shaped workloads before setting any SLA.
 
@@ -222,7 +254,7 @@ key or a duplicated key is always malformed, even if values agree.
 
 Generate a narrow OpenAPI 3.1 JSON document for offline tooling with Python
 and the existing PyYAML tooling. The [generator](../../../scripts/fiscal_contract/export.py)
-accepts the five documented same-origin operations only. It follows local
+accepts the eight documented same-origin operations only. It follows local
 references from the canonical contract. It refuses missing guards, changes to
 proof or permission requirements, unreviewed paths and external references.
 The output contains no active server, login key, issuer, client token or

@@ -118,6 +118,7 @@ type Principal struct {
 	Member string
 }
 type Workspace interface {
+	CashWorkspace
 	Read(context.Context, Principal, Position) (Overview, error)
 	Report(context.Context, Principal, string) (Report, error)
 	Post(context.Context, Principal, string, Input) (bool, error)

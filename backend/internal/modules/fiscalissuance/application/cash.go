@@ -1,0 +1,129 @@
+package application
+
+import (
+	"context"
+	"regexp"
+	"time"
+
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
+)
+
+// CashPolicy is the finance authority applied to supplier payments and
+// reimbursements. The transaction also checks the Fiscal permission.
+func CashPolicy(write bool) access.Policy {
+	p := access.Policy{Permission: "fin.payment.record", Capability: "organizations", Effect: access.Read}
+	if write {
+		p.Fresh, p.Effect = true, access.ConfigurationWrite
+	}
+	return p
+}
+
+type CashInput struct {
+	EntryID    string `json:"entry_id"`
+	Kind       string `json:"kind"`
+	OriginalID string `json:"original_id,omitempty"`
+	Method     string `json:"method,omitempty"`
+	Reference  string `json:"reference,omitempty"`
+	Direction  string `json:"direction,omitempty"`
+	Amount     *int64 `json:"amount_centavos,omitempty"`
+}
+
+func (CashInput) String() string     { return "[private fiscal cash entry]" }
+func (c CashInput) GoString() string { return c.String() }
+
+var cashReference = regexp.MustCompile(`^[A-Z0-9][A-Z0-9_-]{5,63}$`)
+
+func (c CashInput) Valid() bool {
+	if !audit.ValidID(c.EntryID) {
+		return false
+	}
+	if c.Kind == "REVERSE" {
+		return audit.ValidID(c.OriginalID) && c.Method == "" && c.Direction == "" && c.Reference == "" && c.Amount == nil
+	}
+	if c.Amount == nil || *c.Amount <= 0 || *c.Amount > 1000000000000 || !cashReference.MatchString(c.Reference) {
+		return false
+	}
+	if c.Kind == "MATCH" {
+		return audit.ValidID(c.OriginalID) && c.Method == "" && (c.Direction == "IN" || c.Direction == "OUT")
+	}
+	if c.Kind != "SETTLE" && c.Kind != "REFUND" || c.OriginalID != "" || c.Direction != "" {
+		return false
+	}
+	switch c.Method {
+	case "PIX", "CARD", "CASH", "TRANSFER", "OTHER":
+		return true
+	default:
+		return false
+	}
+}
+
+type CashItem struct {
+	EntryID   string    `json:"entry_id"`
+	Kind      string    `json:"kind"`
+	SKU       string    `json:"sku"`
+	At        time.Time `json:"recorded_at"`
+	Face      int64     `json:"face_centavos"`
+	Due       int64     `json:"due_centavos"`
+	Paid      int64     `json:"paid_centavos"`
+	Balance   int64     `json:"balance_centavos"`
+	Direction string    `json:"direction"`
+	State     string    `json:"state"`
+	Revision  int64     `json:"revision"`
+	Unmatched int64     `json:"unmatched"`
+}
+
+type CashEvent struct {
+	ID         string    `json:"operation_id"`
+	Kind       string    `json:"kind"`
+	OriginalID string    `json:"original_id"`
+	Amount     int64     `json:"amount_centavos"`
+	Direction  string    `json:"direction"`
+	Method     string    `json:"method"`
+	At         time.Time `json:"recorded_at"`
+	Matched    bool      `json:"matched"`
+	Reversed   bool      `json:"reversed"`
+}
+
+// CashTotals is carried in the authenticated position so page two and
+// later do not rescan all transaction history under the company lock.
+type CashTotals struct {
+	Receivable string `json:"receivable_centavos"`
+	Payable    string `json:"payable_centavos"`
+	Inflow     string `json:"inflow_centavos"`
+	Outflow    string `json:"outflow_centavos"`
+	Net        string `json:"net_centavos"`
+	Unmatched  int64  `json:"unmatched"`
+}
+
+type CashPosition struct {
+	Totals       CashTotals
+	AsOf, Before time.Time
+	ID           string
+	Revision     int64
+}
+
+type CashPage struct {
+	Cursor string       `json:"next_cursor"`
+	More   bool         `json:"more"`
+	Next   CashPosition `json:"-"`
+}
+
+type CashOverview struct {
+	CashPage
+	Month string     `json:"month"`
+	Items []CashItem `json:"items"`
+	CashTotals
+}
+
+type CashHistory struct {
+	CashPage
+	Item   CashItem    `json:"item"`
+	Events []CashEvent `json:"events"`
+}
+
+type CashWorkspace interface {
+	CashRead(context.Context, Principal, string, CashPosition) (CashOverview, error)
+	CashHistory(context.Context, Principal, string, CashPosition) (CashHistory, error)
+	RecordCash(context.Context, Principal, string, int64, CashInput) (bool, error)
+}

@@ -4,6 +4,12 @@
 
 Give each economic cost one source, one review history and an exact company amount. Managers track obligations and settlement without recognizing the same expense again.
 
+The [Fiscal beta](../fiscal/cash.md) tracks separate operating obligations.
+A cash observation records a payment already made. It cannot approve,
+reimburse, post or settle a fleet expense. Do not enter the same amount in
+both modules. The company lifecycle preview adds remaining outgoing Fiscal
+obligations to the existing payable count without copying records.
+
 ### EMP-BUDG-002. Scoped budget lines and consumption
 
 B-BR-EMP-198 through B-BR-EMP-201 apply to each immutable line independently. The administrative list and creation require organization-wide `budg.budget.manage`. Creation also requires fresh proof and a unique operation. The standalone `budg.budget.read` key has no role grant in this catalog. A line names a half-open period of reporting days, a required integer limit in centavos, an optional expense category and exactly one dimension. Organization lines have no target. Unit, cost centre, asset and employee targets must belong to the organization. For a purchase the employee is the recorded responsible employee. A direct expense uses the submitting employee. Stored tags survive reassignment.

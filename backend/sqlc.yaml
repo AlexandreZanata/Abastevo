@@ -1478,6 +1478,7 @@ sql:
       - db/migrations/000523_fiscal_workspace.sql
       - db/migrations/000524_fiscal_billing.sql
       - db/migrations/000525_fiscal_access_indexes.sql
+      - db/migrations/000526_fiscal_cash.sql
     gen:
       go:
         package: fiscal

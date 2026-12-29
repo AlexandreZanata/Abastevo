@@ -21863,6 +21863,241 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/cash/read:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalCashOverview
+      summary: Read monthly Fiscal receivables, payables and cash flow
+      description: >-
+        Positions and unmatched counts cover entries recorded in the selected month. Overpayments reverse
+        the remaining direction. Inflows and outflows cover cash events actually recorded in that month,
+        including reversals and events on earlier entries. All pages share one snapshot.
+        The transaction also requires fiscal.ledger.manage for the same company.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Start with the local reporting month. Continue only with the cursor returned for that snapshot.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalCashOverviewRequest'
+            example: {month: '2027-01'}
+      responses:
+        '200':
+          description: Read monthly Fiscal receivables, payables and cash flow.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalCashOverview'
+              example:
+                month: '2027-01'
+                items:
+                - entry_id: 7b0e2a54-0000-4000-8000-000000002301
+                  kind: PURCHASE
+                  sku: TEST-01
+                  recorded_at: '2027-01-04T12:00:00-04:00'
+                  face_centavos: 900
+                  due_centavos: 900
+                  paid_centavos: 450
+                  balance_centavos: 450
+                  direction: OUT
+                  state: PARTIAL
+                  revision: 2
+                  unmatched: 1
+                more: false
+                next_cursor: ''
+                receivable_centavos: '0'
+                payable_centavos: '450'
+                inflow_centavos: '0'
+                outflow_centavos: '450'
+                net_centavos: '-450'
+                unmatched: 1
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/cash/history:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalCashHistory
+      summary: Read the cash history of one Fiscal entry
+      description: >-
+        Return the current position and up to 50 events, newest first. MATCH repeats the original amount for
+        display only. REVERSE compensates a prior event and invalidates its match. The API returns no statement
+        reference or reference digest.
+        The transaction also requires fiscal.ledger.manage for the same company.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Supply the original journal operation ID and the optional private continuation cursor.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalCashHistoryRequest'
+            example: {entry_id: 7b0e2a54-0000-4000-8000-000000002301}
+      responses:
+        '200':
+          description: Read the cash history of one Fiscal entry.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalCashHistory'
+              example:
+                item:
+                  entry_id: 7b0e2a54-0000-4000-8000-000000002301
+                  kind: PURCHASE
+                  sku: TEST-01
+                  recorded_at: '2027-01-04T12:00:00-04:00'
+                  face_centavos: 900
+                  due_centavos: 900
+                  paid_centavos: 450
+                  balance_centavos: 450
+                  direction: OUT
+                  state: PARTIAL
+                  revision: 2
+                  unmatched: 1
+                events:
+                - operation_id: 7b0e2a54-0000-4000-8000-000000002310
+                  kind: SETTLE
+                  original_id: ''
+                  amount_centavos: 450
+                  direction: OUT
+                  method: PIX
+                  recorded_at: '2027-01-05T12:00:00-04:00'
+                  matched: false
+                  reversed: false
+                more: false
+                next_cursor: ''
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/cash/record:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalCashRecord
+      summary: Record a settlement, refund, reversal or statement match
+      description: >-
+        Record an external payment or a manual review against an open reporting period. This command never
+        transfers funds or issues an invoice. The company calendar fixes the recording date. Reversal keeps
+        the reference reserved. Refresh after success and review the current position after a 409 response.
+        The transaction also requires fiscal.ledger.manage for the same company.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Send the observed position revision. Keep the same operation ID and identical body when retrying an uncertain delivery.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalCashRecord'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002311
+              entry_id: 7b0e2a54-0000-4000-8000-000000002301
+              revision: 2
+              kind: MATCH
+              original_id: 7b0e2a54-0000-4000-8000-000000002310
+              amount_centavos: 450
+              direction: OUT
+              reference: SYNTHETIC-02310
+      responses:
+        '200':
+          description: Record a settlement, refund, reversal or statement match.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalReceipt'
+              example:
+                operation_id: 7b0e2a54-0000-4000-8000-000000002311
+                replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fiscal/entries/post:
     post:
       tags:
@@ -68665,6 +68900,224 @@ components:
       type: string
       description: Exact signed integer centavos with no leading zeros.
       pattern: '^(0|-?[1-9][0-9]*)$'
+    EnterpriseFiscalCashOverviewRequest:
+      description: Select a local reporting month. Omit the cursor or use an empty string for the first page.
+      type: object
+      additionalProperties: false
+      required: [month]
+      properties:
+        month: {$ref: '#/components/schemas/EnterpriseFiscalMonth'}
+        cursor: {type: string, maxLength: 2048}
+    EnterpriseFiscalCashHistoryRequest:
+      description: Select one original posting. Keep the optional continuation cursor private.
+      type: object
+      additionalProperties: false
+      required: [entry_id]
+      properties:
+        entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        cursor: {type: string, maxLength: 2048}
+    EnterpriseFiscalCashRevision:
+      description: One plus the number of cash events and source corrections.
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 9007199254740991
+    EnterpriseFiscalCashAmount:
+      description: Positive face or event amount in integer BRL centavos.
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 1000000000000
+    EnterpriseFiscalCashTotal:
+      description: Exact nonnegative integer BRL centavos with no leading zeros.
+      type: string
+      pattern: '^(0|[1-9][0-9]*)$'
+    EnterpriseFiscalCashDirection:
+      type: string
+      enum: [IN, OUT]
+      description: IN means cash received by the company. OUT means cash paid by the company.
+    EnterpriseFiscalCashMethod:
+      description: Payment method observed on the original settlement or refund.
+      type: string
+      enum: [PIX, CASH, CARD, TRANSFER, OTHER]
+    EnterpriseFiscalCashRecord:
+      description: >-
+        SETTLE and REFUND record an observed payment with a unique reference. MATCH binds one active
+        payment to its exact reference, direction and amount. REVERSE compensates the referenced event
+        using its stored values. Only SETTLE and REFUND can be reversed or matched.
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, entry_id, revision, kind]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        revision: {$ref: '#/components/schemas/EnterpriseFiscalCashRevision'}
+        kind: {type: string, enum: [SETTLE, REFUND, MATCH, REVERSE]}
+        amount_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
+        method: {$ref: '#/components/schemas/EnterpriseFiscalCashMethod'}
+        reference:
+          type: string
+          writeOnly: true
+          description: Case-sensitive synthetic token. Never include account details or personal data. The server retains only a company-scoped digest.
+          pattern: '^[A-Z0-9][A-Z0-9_-]{5,63}$'
+        original_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        direction: {$ref: '#/components/schemas/EnterpriseFiscalCashDirection'}
+      oneOf:
+      - required: [amount_centavos, method, reference]
+        properties:
+          kind: {type: string, enum: [SETTLE, REFUND]}
+        not:
+          anyOf:
+          - required: [original_id]
+          - required: [direction]
+      - required: [original_id, amount_centavos, direction, reference]
+        properties:
+          kind: {type: string, enum: [MATCH]}
+        not: {type: object, required: [method]}
+      - required: [original_id]
+        properties:
+          kind: {type: string, enum: [REVERSE]}
+        not:
+          anyOf:
+          - required: [amount_centavos]
+          - required: [direction]
+          - required: [method]
+          - required: [reference]
+    EnterpriseFiscalCashItem:
+      description: >-
+        Current position of an original journal posting. The face is unchanged. A corrected posting
+        has zero due. Paid is net of refunds and reversals. Balance is the absolute difference
+        between due and paid. The cash direction flips only on overpayment.
+      type: object
+      additionalProperties: false
+      required: [entry_id, kind, sku, recorded_at, face_centavos, due_centavos, paid_centavos, balance_centavos, direction, state, revision, unmatched]
+      properties:
+        entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        kind: {type: string, enum: [SALE, SERVICE, PURCHASE, EXPENSE]}
+        sku: {type: string, maxLength: 40}
+        recorded_at: {type: string, format: date-time}
+        face_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
+        due_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+        paid_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+        balance_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+        direction: {$ref: '#/components/schemas/EnterpriseFiscalCashDirection'}
+        state: {type: string, enum: [OPEN, PARTIAL, SETTLED, OVERPAID, CANCELLED]}
+        revision: {$ref: '#/components/schemas/EnterpriseFiscalCashRevision'}
+        unmatched: {type: integer, format: int64, minimum: 0}
+      allOf:
+      - oneOf:
+        - properties:
+            kind: {type: string, enum: [SALE, PURCHASE]}
+            sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$'}
+        - properties:
+            kind: {type: string, enum: [SERVICE, EXPENSE]}
+            sku: {type: string, maxLength: 0}
+      - oneOf:
+        - properties:
+            kind: {type: string, enum: [SALE, SERVICE]}
+            direction: {type: string, enum: [IN]}
+            state: {type: string, enum: [OPEN, PARTIAL, SETTLED, CANCELLED]}
+        - properties:
+            kind: {type: string, enum: [PURCHASE, EXPENSE]}
+            direction: {type: string, enum: [OUT]}
+            state: {type: string, enum: [OPEN, PARTIAL, SETTLED, CANCELLED]}
+        - properties:
+            kind: {type: string, enum: [SALE, SERVICE]}
+            direction: {type: string, enum: [OUT]}
+            state: {type: string, enum: [OVERPAID]}
+        - properties:
+            kind: {type: string, enum: [PURCHASE, EXPENSE]}
+            direction: {type: string, enum: [IN]}
+            state: {type: string, enum: [OVERPAID]}
+      - oneOf:
+        - properties:
+            state: {type: string, enum: [OPEN]}
+            due_centavos: {type: integer, minimum: 1}
+            paid_centavos: {type: integer, maximum: 0}
+            balance_centavos: {type: integer, minimum: 1}
+        - properties:
+            state: {type: string, enum: [PARTIAL]}
+            due_centavos: {type: integer, minimum: 1}
+            paid_centavos: {type: integer, minimum: 1}
+            balance_centavos: {type: integer, minimum: 1}
+        - properties:
+            state: {type: string, enum: [SETTLED]}
+            due_centavos: {type: integer, minimum: 1}
+            paid_centavos: {type: integer, minimum: 1}
+            balance_centavos: {type: integer, maximum: 0}
+        - properties:
+            state: {type: string, enum: [OVERPAID]}
+            due_centavos: {type: integer, maximum: 0}
+            paid_centavos: {type: integer, minimum: 1}
+            balance_centavos: {type: integer, minimum: 1}
+        - properties:
+            state: {type: string, enum: [CANCELLED]}
+            due_centavos: {type: integer, maximum: 0}
+            paid_centavos: {type: integer, maximum: 0}
+            balance_centavos: {type: integer, maximum: 0}
+    EnterpriseFiscalCashEvent:
+      description: >-
+        MATCH and REVERSE link to an original SETTLE or REFUND. Only active payments and refunds
+        can carry a match. A reversed payment or refund always reports matched as false.
+      type: object
+      additionalProperties: false
+      required: [operation_id, kind, original_id, amount_centavos, direction, method, recorded_at, matched, reversed]
+      properties:
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        kind: {type: string, enum: [SETTLE, REFUND, REVERSE, MATCH]}
+        original_id: {type: string, maxLength: 36}
+        amount_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
+        direction: {$ref: '#/components/schemas/EnterpriseFiscalCashDirection'}
+        method: {$ref: '#/components/schemas/EnterpriseFiscalCashMethod'}
+        recorded_at: {type: string, format: date-time}
+        matched: {type: boolean}
+        reversed: {type: boolean}
+      oneOf:
+      - properties:
+          kind: {type: string, enum: [SETTLE, REFUND]}
+          original_id: {type: string, maxLength: 0}
+        not:
+          properties:
+            matched: {type: boolean, enum: [true]}
+            reversed: {type: boolean, enum: [true]}
+      - properties:
+          kind: {type: string, enum: [REVERSE, MATCH]}
+          original_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+          matched: {type: boolean, enum: [false]}
+          reversed: {type: boolean, enum: [false]}
+    EnterpriseFiscalCashOverview:
+      description: Monthly position and cash totals for all pages, with a stable snapshot for this continuation.
+      type: object
+      additionalProperties: false
+      required: [month, items, more, next_cursor, receivable_centavos, payable_centavos, inflow_centavos, outflow_centavos, net_centavos, unmatched]
+      properties:
+        month: {$ref: '#/components/schemas/EnterpriseFiscalMonth'}
+        items: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/EnterpriseFiscalCashItem'}}
+        more: {type: boolean}
+        next_cursor: {type: string, maxLength: 2048, description: Private monthly snapshot continuation. Empty on the final page.}
+        receivable_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashTotal'}
+        payable_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashTotal'}
+        inflow_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashTotal'}
+        outflow_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashTotal'}
+        net_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        unmatched: {type: integer, format: int64, minimum: 0}
+      oneOf:
+      - properties: {more: {type: boolean, enum: [false]}, next_cursor: {type: string, maxLength: 0}}
+      - properties: {more: {type: boolean, enum: [true]}, next_cursor: {type: string, minLength: 1}}
+    EnterpriseFiscalCashHistory:
+      description: Current position followed by a bounded, newest-first page of cash events.
+      type: object
+      additionalProperties: false
+      required: [item, events, more, next_cursor]
+      properties:
+        item: {$ref: '#/components/schemas/EnterpriseFiscalCashItem'}
+        events: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/EnterpriseFiscalCashEvent'}}
+        more: {type: boolean}
+        next_cursor: {type: string, maxLength: 2048, description: Private continuation. Empty only on the last page.}
+      oneOf:
+      - properties: {more: {type: boolean, enum: [false]}, next_cursor: {type: string, maxLength: 0}}
+      - properties: {more: {type: boolean, enum: [true]}, next_cursor: {type: string, minLength: 1}}
     EnterpriseFiscalReportRequest:
       description: Read the whole fiscal journal for one calendar month.
       type: object

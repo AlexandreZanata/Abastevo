@@ -395,12 +395,23 @@ func (q *Queries) FiscalReport(ctx context.Context, arg FiscalReportParams) (Fis
 }
 
 const fiscalWatermark = `-- name: FiscalWatermark :one
-SELECT clock_timestamp()::timestamptz AS at_time
+SELECT clock_timestamp()::timestamptz AS at_time, greatest('epoch'::timestamptz,
+ (SELECT max(recorded_at) FROM org_fiscal_entries WHERE org_id=$1::text::uuid),
+ (SELECT max(recorded_at) FROM org_fiscal_drafts WHERE org_id=$1::text::uuid),
+ (SELECT max(recorded_at) FROM org_fiscal_cash WHERE org_id=$1::text::uuid)
+)::timestamptz AS last_post
 `
 
-func (q *Queries) FiscalWatermark(ctx context.Context) (pgtype.Timestamptz, error) {
-	row := q.db.QueryRow(ctx, fiscalWatermark)
-	var at_time pgtype.Timestamptz
-	err := row.Scan(&at_time)
-	return at_time, err
+type FiscalWatermarkRow struct {
+	AtTime   pgtype.Timestamptz `json:"at_time"`
+	LastPost pgtype.Timestamptz `json:"last_post"`
+}
+
+// The organization lock serializes all postings. Carry the last committed
+// instant across pages, even during a clock regression. Epoch marks an empty ledger.
+func (q *Queries) FiscalWatermark(ctx context.Context, orgID string) (FiscalWatermarkRow, error) {
+	row := q.db.QueryRow(ctx, fiscalWatermark, orgID)
+	var i FiscalWatermarkRow
+	err := row.Scan(&i.AtTime, &i.LastPost)
+	return i, err
 }

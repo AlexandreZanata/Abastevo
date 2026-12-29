@@ -81,6 +81,7 @@ destination
 device_offset_seconds
 dimension
 direct_limit_cents
+direction
 discount_cents
 display_name
 disposed_at
@@ -250,6 +251,7 @@ receiver_membership_id
 recipient_membership_ids
 recipients
 recurrence_key
+reference
 reference_code
 reference_source
 registration_number

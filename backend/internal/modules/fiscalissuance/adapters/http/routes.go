@@ -10,6 +10,7 @@ import (
 
 	company "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/adapters/http"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/cash"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/ledger"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	guarded "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters/http"
@@ -113,6 +114,9 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 	if err != nil {
 		return err
 	}
+	if err := registerCash(router, service, gateway, auth); err != nil {
+		return err
+	}
 	if err := register(router, "overview/read", gateway, auth, app.Policy(false), func(ctx context.Context, p app.Principal, in overview) (any, error) {
 		principal := orgapi.Principal{Scope: p.Scope, MembershipID: p.Member, Actor: orgapi.Actor{AccountID: p.Actor.AccountID}}
 		const route = prefix + "overview/read"
@@ -172,7 +176,7 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 func register[T orgapi.Request](router chi.Router, path string, gateway orgapi.Gateway, auth access.Authorization, policy access.Policy, run func(context.Context, app.Principal, T) (any, error)) error {
 	resource := records{policy}
 	auth.Records = resource
-	return guarded.Register(router, prefix+path, gateway, orgapi.Rule{Permission: string(policy.Permission), Write: policy.Effect.Write(), Fresh: policy.Fresh, CompanyOnly: true, Success: http.StatusOK}, auth, policy, resource, func(ctx context.Context, p orgapi.Principal, _ access.Decision, v T) (any, error) {
+	return guarded.Register(router, prefix+path, gateway, orgapi.Rule{Permission: string(policy.Permission), Write: policy.Effect.Write(), Fresh: policy.Fresh, RequireRevision: policy == app.CashPolicy(true), CompanyOnly: true, Success: http.StatusOK}, auth, policy, resource, func(ctx context.Context, p orgapi.Principal, _ access.Decision, v T) (any, error) {
 		actor, err := organization.CurrentCompanyActor(ctx)
 		if err != nil {
 			return nil, orgapi.Unauthenticated
@@ -190,9 +194,9 @@ func mapped(err error, permission string) error {
 		return orgapi.Malformed
 	case errors.Is(err, app.ErrPeriodLocked):
 		return orgapi.PeriodLocked
-	case errors.Is(err, app.ErrInvalid), errors.Is(err, ledger.ErrInvalid):
+	case errors.Is(err, app.ErrInvalid), errors.Is(err, ledger.ErrInvalid), errors.Is(err, cash.ErrInvalid):
 		return orgapi.ValidationFailed
-	case errors.Is(err, app.ErrConflict), errors.Is(err, ledger.ErrInsufficientStock), errors.Is(err, ledger.ErrStale):
+	case errors.Is(err, app.ErrConflict), errors.Is(err, ledger.ErrInsufficientStock), errors.Is(err, ledger.ErrStale), errors.Is(err, cash.ErrConflict):
 		return orgapi.Conflict
 	case errors.Is(err, app.ErrMissing), errors.Is(err, org.ErrNotFound), errors.Is(err, access.ErrNoMembership):
 		return orgapi.NotFound

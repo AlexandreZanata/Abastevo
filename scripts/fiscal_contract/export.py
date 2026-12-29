@@ -1,8 +1,9 @@
 """Build the offline Fiscal beta API view from the canonical OpenAPI source."""
+
 import json
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 
 import yaml
 
@@ -11,11 +12,16 @@ BASE = "/v1/orgs/{org_id}/fiscal/"
 ROUTES = {
     "overview/read": False,
     "report/read": False,
+    "cash/read": False,
+    "cash/history": False,
+    "cash/record": True,
     "entries/post": True,
     "drafts/create": True,
     "checkout/start": True,
 }
-LOCAL = re.compile(r"#/components/(headers|responses|parameters|schemas)/([A-Za-z0-9_.-]+)")
+LOCAL = re.compile(
+    r"#/components/(headers|responses|parameters|schemas)/([A-Za-z0-9_.-]+)"
+)
 
 
 def load():
@@ -24,25 +30,47 @@ def load():
 
 
 def project(source):
-    paths = {key: value for key, value in source["paths"].items() if key.startswith(BASE)}
+    paths = {
+        key: value for key, value in source["paths"].items() if key.startswith(BASE)
+    }
     if source["openapi"] != "3.1.0" or set(paths) != {BASE + name for name in ROUTES}:
         raise ValueError("review the set of Fiscal operations")
     for name, write in ROUTES.items():
         item = paths[BASE + name]
         op = item.get("post", {})
         auth = op.get("x-abastevo-organization", {})
-        role = "subs.plan.manage" if name == "checkout/start" else "fiscal.ledger.manage"
-        if (set(item) != {"post"} or auth.get("permission") != role
-                or auth.get("write") is not write or auth.get("fresh") is not write
-                or auth.get("company_only") is not True
-                or op.get("security") != [{"CompanySessionCookie": []}]
-                or op.get("parameters") != [
-                    {"$ref": "#/components/parameters/" + ref}
-                    for ref in ("CompanySessionOrigin", "CompanySessionCSRF", "EnterpriseOrgID")
-                ]):
+        role = "fiscal.ledger.manage"
+        if name == "checkout/start":
+            role = "subs.plan.manage"
+        elif name.startswith("cash/"):
+            role = "fin.payment.record"
+        if (
+            set(item) != {"post"}
+            or auth.get("permission") != role
+            or auth.get("write") is not write
+            or auth.get("fresh") is not write
+            or auth.get("company_only") is not True
+            or auth.get("require_revision") is not (name == "cash/record")
+            or auth.get("success") != 200
+            or op.get("requestBody", {}).get("required") is not True
+            or op.get("security") != [{"CompanySessionCookie": []}]
+            or op.get("parameters")
+            != [
+                {"$ref": "#/components/parameters/" + ref}
+                for ref in (
+                    "CompanySessionOrigin",
+                    "CompanySessionCSRF",
+                    "EnterpriseOrgID",
+                )
+            ]
+        ):
             raise ValueError("review the company's access controls")
     scheme = source["components"]["securitySchemes"]["CompanySessionCookie"]
-    if scheme.get("type") != "apiKey" or scheme.get("in") != "cookie" or scheme.get("name") != "__Host-empresas-session":
+    if (
+        scheme.get("type") != "apiKey"
+        or scheme.get("in") != "cookie"
+        or scheme.get("name") != "__Host-empresas-session"
+    ):
         raise ValueError("review the company session")
     components = {"securitySchemes": {"CompanySessionCookie": scheme}}
 
@@ -51,7 +79,13 @@ def project(source):
             for value in node:
                 visit(value)
         elif isinstance(node, dict):
-            if set(node) & {"servers", "callbacks", "externalValue", "$id", "$dynamicRef"}:
+            if set(node) & {
+                "servers",
+                "callbacks",
+                "externalValue",
+                "$id",
+                "$dynamicRef",
+            }:
                 raise ValueError("review external bindings")
             if "$ref" in node:
                 match = LOCAL.fullmatch(node["$ref"])
@@ -79,8 +113,8 @@ def project(source):
             key = media["schema"]["$ref"].split("/")[-1]
             schema = components["schemas"][key]
             example = media["example"]
-            # Posting and preparing a draft share a receipt schema but
-            # use different operation IDs. Retain both per-path examples.
+            # Commands share a receipt schema but use distinct operation IDs.
+            # Preserve the individual example on every path.
             if "example" not in schema:
                 components["schemas"][key] = {**schema, "example": example}
     return {

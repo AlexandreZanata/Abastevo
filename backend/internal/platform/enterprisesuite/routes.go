@@ -786,7 +786,7 @@ func Register(router chi.Router, o Options) error {
 	if err := expenseweb.RegisterPayables(router, reimbursed, cookies, gateway, budgetAuthorization); err != nil {
 		return err
 	}
-	lifecycle := orgpg.LifecycleStore{Pool: o.Pool, Roots: roots, Memberships: memberStore, Roles: roles, Capabilities: flags, Audit: auditStore, Notices: noticeStore}
+	lifecycle := orgpg.LifecycleStore{Fiscal: workspace, Pool: o.Pool, Roots: roots, Memberships: memberStore, Roles: roles, Capabilities: flags, Audit: auditStore, Notices: noticeStore}
 	lifecycleAuth := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: orgweb.LifecycleRecords{}, Now: time.Now}
 	if err := orgweb.RegisterLifecycle(router, lifecycle, cookies, gateway, lifecycleAuth, roots); err != nil {
 		return err

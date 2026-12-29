@@ -24,7 +24,13 @@ VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(operation_id)::text::uuid,sqlc.arg(
  sqlc.arg(sale_id)::text::uuid,sqlc.arg(model),sqlc.arg(recorded_at),sqlc.arg(reporting_day)::text::date,sqlc.arg(reporting_zone));
 
 -- name: FiscalWatermark :one
-SELECT clock_timestamp()::timestamptz AS at_time;
+-- The organization lock serializes all postings. Carry the last committed
+-- instant across pages, even during a clock regression. Epoch marks an empty ledger.
+SELECT clock_timestamp()::timestamptz AS at_time, greatest('epoch'::timestamptz,
+ (SELECT max(recorded_at) FROM org_fiscal_entries WHERE org_id=sqlc.arg(org_id)::text::uuid),
+ (SELECT max(recorded_at) FROM org_fiscal_drafts WHERE org_id=sqlc.arg(org_id)::text::uuid),
+ (SELECT max(recorded_at) FROM org_fiscal_cash WHERE org_id=sqlc.arg(org_id)::text::uuid)
+)::timestamptz AS last_post;
 
 -- name: FiscalItems :many
 SELECT DISTINCT ON (sku) sku,unit,sequence_no,quantity_after,value_after FROM org_fiscal_entries

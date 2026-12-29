@@ -1,0 +1,218 @@
+package adapters
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"time"
+
+	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
+	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/cash"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+const (
+	cashPageSize      = 50
+	afterLastRevision = int64(1 << 53)
+	zeroUUID          = "00000000-0000-0000-0000-000000000000"
+)
+
+func cashSnapshot(ctx context.Context, q *db.Queries, org string, pos app.CashPosition) (app.CashPosition, error) {
+	if !pos.AsOf.IsZero() {
+		return pos, nil
+	}
+	mark, err := q.FiscalWatermark(ctx, org)
+	if err != nil || !mark.LastPost.Valid {
+		return pos, app.ErrUnavailable
+	}
+	pos.AsOf = mark.LastPost.Time.UTC()
+	pos.Before = pos.AsOf.Add(time.Microsecond)
+	pos.ID = zeroUUID
+	pos.Revision = afterLastRevision
+	return pos, nil
+}
+
+func cashAt(t time.Time) pgtype.Timestamptz {
+	return pgtype.Timestamptz{Time: t, Valid: true}
+}
+
+func cashAccount(row db.FiscalCashAccountsRow) cash.Account {
+	return cash.Account{Kind: row.Kind, Face: row.Face, Paid: row.Paid, Revision: row.Revision, Unmatched: row.Unmatched, Corrected: row.Corrected}
+}
+
+func cashItem(row db.FiscalCashAccountsRow) (app.CashItem, error) {
+	state, err := cashAccount(row).Position()
+	if err != nil {
+		return app.CashItem{}, err
+	}
+	return app.CashItem{EntryID: row.EntryID, Kind: row.Kind, SKU: row.Sku, At: row.RecordedAt.Time.UTC(),
+		Face: row.Face, Due: state.Due, Paid: row.Paid, Balance: state.Balance, Direction: state.Direction,
+		State: state.State, Revision: row.Revision, Unmatched: row.Unmatched}, nil
+}
+
+func (s Store) CashRead(ctx context.Context, p app.Principal, month string, pos app.CashPosition) (app.CashOverview, error) {
+	start, err := time.Parse("2006-01", month)
+	if err != nil || start.Year() < 2000 || start.Year() > 2099 {
+		return app.CashOverview{}, app.ErrInvalid
+	}
+	out := app.CashOverview{Month: month, Items: []app.CashItem{}}
+	org := p.Scope.OrgID().String()
+	err = s.transaction(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
+		q := db.New(tx)
+		snapshot, e := cashSnapshot(ctx, q, org, pos)
+		if e != nil {
+			return e
+		}
+		at := cashAt(snapshot.AsOf)
+		day := pgtype.Date{Time: start, Valid: true}
+		rows, e := q.FiscalCashAccounts(ctx, db.FiscalCashAccountsParams{OrgID: org, AsOf: at, MonthStart: day, BeforeAt: cashAt(snapshot.Before), BeforeID: snapshot.ID, Continuation: !pos.AsOf.IsZero()})
+		if e != nil {
+			return e
+		}
+		if pos.AsOf.IsZero() {
+			flow, e := q.FiscalCashFlows(ctx, db.FiscalCashFlowsParams{OrgID: org, AsOf: at, MonthStart: day})
+			if e != nil {
+				return e
+			}
+			snapshot.Totals = app.CashTotals{Inflow: flow.Inflow, Outflow: flow.Outflow, Net: flow.Net, Receivable: "0", Payable: "0"}
+			if len(rows) > 0 {
+				snapshot.Totals.Receivable, snapshot.Totals.Payable, snapshot.Totals.Unmatched = rows[0].Receivable, rows[0].Payable, rows[0].AllUnmatched
+			}
+		}
+		out.CashTotals = snapshot.Totals
+		for _, row := range rows[:min(len(rows), cashPageSize)] {
+			item, err := cashItem(row)
+			if err != nil {
+				return err
+			}
+			out.Items = append(out.Items, item)
+		}
+		if len(rows) > cashPageSize {
+			last := rows[cashPageSize-1]
+			snapshot.Before, snapshot.ID = last.RecordedAt.Time.UTC(), last.EntryID
+			out.More, out.Next = true, snapshot
+		}
+		return nil
+	})
+	if err != nil {
+		return app.CashOverview{}, err
+	}
+	return out, nil
+}
+
+// The same query resolves single entries for commit and history. A
+// correction can reduce an obligation to zero without removing the source.
+func cashSource(ctx context.Context, q *db.Queries, org, entryID string, asOf time.Time) (db.FiscalCashAccountsRow, error) {
+	rows, err := q.FiscalCashAccounts(ctx, db.FiscalCashAccountsParams{OrgID: org, EntryID: entryID,
+		AsOf: cashAt(asOf), BeforeAt: cashAt(asOf.Add(time.Microsecond)), BeforeID: zeroUUID})
+	if err != nil {
+		return db.FiscalCashAccountsRow{}, err
+	}
+	if len(rows) != 1 {
+		return db.FiscalCashAccountsRow{}, app.ErrMissing
+	}
+	return rows[0], nil
+}
+
+func (s Store) CashHistory(ctx context.Context, p app.Principal, entryID string, pos app.CashPosition) (app.CashHistory, error) {
+	if !audit.ValidID(entryID) {
+		return app.CashHistory{}, app.ErrInvalid
+	}
+	out := app.CashHistory{Events: []app.CashEvent{}}
+	org := p.Scope.OrgID().String()
+	err := s.transaction(ctx, p, app.CashPolicy(false), func(tx pgx.Tx) error {
+		q := db.New(tx)
+		snapshot, e := cashSnapshot(ctx, q, org, pos)
+		if e != nil {
+			return e
+		}
+		source, e := cashSource(ctx, q, org, entryID, snapshot.AsOf)
+		if e != nil {
+			return e
+		}
+		out.Item, e = cashItem(source)
+		if e != nil {
+			return e
+		}
+		rows, e := q.FiscalCashEvents(ctx, db.FiscalCashEventsParams{OrgID: org, EntryID: entryID, AsOf: cashAt(snapshot.AsOf), BeforeRevision: snapshot.Revision})
+		if e != nil {
+			return e
+		}
+		for _, r := range rows[:min(len(rows), cashPageSize)] {
+			out.Events = append(out.Events, app.CashEvent{ID: r.OperationID, Kind: r.Kind, OriginalID: r.OriginalID, Method: r.Method,
+				Direction: r.Direction, Amount: r.AmountCentavos, At: r.RecordedAt.Time.UTC(), Matched: r.Matched, Reversed: r.Reversed})
+		}
+		if len(rows) > cashPageSize {
+			snapshot.Revision = rows[cashPageSize-1].SourceRevision
+			out.More, out.Next = true, snapshot
+		}
+		return nil
+	})
+	if err != nil {
+		return app.CashHistory{}, err
+	}
+	return out, nil
+}
+
+func (s Store) RecordCash(ctx context.Context, p app.Principal, id string, revision int64, in app.CashInput) (bool, error) {
+	if !in.Valid() || revision < 1 || revision >= afterLastRevision {
+		return false, app.ErrInvalid
+	}
+	org := p.Scope.OrgID().String()
+	cmd := cash.Command{Kind: in.Kind, Method: in.Method, Direction: in.Direction, Revision: revision}
+	if in.Amount != nil {
+		cmd.Amount = *in.Amount
+	}
+	if in.Reference != "" {
+		h := sha256.Sum256([]byte("fiscal.statement.v1:" + org + ":" + in.Reference))
+		cmd.Digest = hex.EncodeToString(h[:])
+	}
+	// Bind every caller-controlled field to the receipt without passing the
+	// raw reference to the audit or database layer.
+	binding := []any{in.EntryID, in.OriginalID, cmd.Kind, cmd.Method, cmd.Direction, cmd.Amount, cmd.Revision, cmd.Digest}
+	return s.change(ctx, p, id, cashAction, binding, func(q *db.Queries, tx pgx.Tx) error {
+		at, period, err := s.postingTime(ctx, q, tx, p)
+		if err != nil {
+			return err
+		}
+		if !period.Writable() {
+			return app.ErrPeriodLocked
+		}
+		source, err := cashSource(ctx, q, org, in.EntryID, at.Time)
+		if err != nil {
+			return err
+		}
+		if in.OriginalID != "" {
+			rows, err := q.FiscalCashEvents(ctx, db.FiscalCashEventsParams{OrgID: org, EntryID: in.EntryID, AsOf: at, BeforeRevision: afterLastRevision, EventID: in.OriginalID})
+			if err != nil {
+				return err
+			}
+			if len(rows) != 1 {
+				return app.ErrMissing
+			}
+			r := rows[0]
+			cmd.Original = &cash.Event{Kind: r.Kind, Method: r.Method, Amount: r.AmountCentavos, Direction: r.Direction, Digest: r.ReferenceDigest, Matched: r.Matched, Reversed: r.Reversed}
+		}
+		event, err := cash.Apply(cashAccount(source), cmd)
+		if err != nil {
+			return err
+		}
+		return q.FiscalCashRecord(ctx, db.FiscalCashRecordParams{OrgID: org, EntryID: in.EntryID, OperationID: id, Member: p.Member,
+			SourceRevision: revision, Kind: event.Kind, OriginalID: in.OriginalID, AmountCentavos: event.Amount,
+			Direction: event.Direction, Method: event.Method, ReferenceDigest: event.Digest, RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone})
+	})
+}
+
+// OpenPayablesTx provides only an aggregate for the existing authorized
+// organization lifecycle report. It shares the caller's scoped transaction.
+func (Store) OpenPayablesTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) (int64, error) {
+	if err := database.ValidateOrgTx(ctx, tx, scope); err != nil {
+		return 0, err
+	}
+	return db.New(tx).FiscalOpenPayables(ctx, scope.OrgID().String())
+}

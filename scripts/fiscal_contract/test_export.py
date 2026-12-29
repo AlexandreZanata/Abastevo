@@ -1,9 +1,10 @@
 """The generated client view must retain the reviewed private boundary."""
-from copy import deepcopy
+
 import json
 import unittest
+from copy import deepcopy
 
-from export import ROUTES, BASE, load, project
+from export import BASE, ROUTES, load, project
 
 
 class FiscalSpec(unittest.TestCase):
@@ -15,22 +16,99 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
+        self.assertEqual(len(spec["paths"]), 8)
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
-        self.assertEqual(set(spec["components"]["securitySchemes"]), {"CompanySessionCookie"})
+        self.assertEqual(
+            set(spec["components"]["securitySchemes"]), {"CompanySessionCookie"}
+        )
         self.assertIn("EnterpriseFiscalPost", spec["components"]["schemas"])
-        self.assertEqual(spec["components"]["schemas"]["EnterpriseFiscalOverviewRequest"]["example"], {})
+        self.assertEqual(
+            spec["components"]["schemas"]["EnterpriseFiscalOverviewRequest"]["example"],
+            {},
+        )
         self.assertNotIn("servers", spec["paths"][BASE + "overview/read"]["post"])
         self.assertIn("EnterprisePrivateError", spec["components"]["responses"])
         self.assertIn("EnterpriseFiscalReport", spec["components"]["schemas"])
         self.assertLess(len(json.dumps(spec)), 128 * 1024)
 
+    def test_cash_bindings_and_examples(self):
+        spec = project(self.source)
+        schemas = spec["components"]["schemas"]
+        for path, request, response in (
+            (
+                "cash/read",
+                "EnterpriseFiscalCashOverviewRequest",
+                "EnterpriseFiscalCashOverview",
+            ),
+            (
+                "cash/history",
+                "EnterpriseFiscalCashHistoryRequest",
+                "EnterpriseFiscalCashHistory",
+            ),
+            ("cash/record", "EnterpriseFiscalCashRecord", "EnterpriseFiscalReceipt"),
+        ):
+            op = spec["paths"][BASE + path]["post"]
+            command = path == "cash/record"
+            self.assertEqual(
+                op["x-abastevo-organization"],
+                {
+                    "permission": "fin.payment.record",
+                    "company_only": True,
+                    "write": command,
+                    "fresh": command,
+                    "require_revision": command,
+                    "success": 200,
+                },
+            )
+            self.assertTrue(op["requestBody"]["required"])
+            examples = {}
+            for key, body in (
+                (request, op["requestBody"]),
+                (response, op["responses"]["200"]),
+            ):
+                media = body["content"]["application/json"]
+                self.assertEqual(media["schema"]["$ref"], "#/components/schemas/" + key)
+                self.assertIsInstance(media["example"], dict)
+                examples[key] = media["example"]
+                self.assertIsInstance(schemas[key]["example"], dict)
+            if command:
+                self.assertEqual(
+                    examples[response]["operation_id"],
+                    examples[request]["operation_id"],
+                )
+        self.assertTrue(schemas["EnterpriseFiscalCashRecord"]["oneOf"])
+        self.assertNotIn(
+            "reference", schemas["EnterpriseFiscalCashEvent"]["properties"]
+        )
+
+    def test_cash_guards_cannot_be_relaxed(self):
+        for suffix in ("cash/history", "cash/read", "cash/record"):
+            path = BASE + suffix
+            command = suffix == "cash/record"
+            for field, wrong in (
+                ("company_only", False),
+                ("permission", "fiscal.ledger.manage"),
+                ("write", not command),
+                ("fresh", not command),
+                ("success", 201),
+                ("require_revision", not command),
+            ):
+                spec = {**self.source, "paths": dict(self.source["paths"])}
+                spec["paths"][path] = deepcopy(self.source["paths"][path])
+                spec["paths"][path]["post"]["x-abastevo-organization"][field] = wrong
+                with self.assertRaises(ValueError):
+                    project(spec)
+
     def test_unreviewed(self):
         path = BASE + "checkout/start"
         for change in (
-            {"security": []}, {"servers": [{"url": "https://invalid.example"}]},
-            {"x-abastevo-organization": {}}, {"requestBody": {"$ref": "file:///private"}},
-            {"requestBody": {"$ref": "#/components/schemas/Missing"}},
+            {"security": []},
+            {"servers": [{"url": "https://invalid.example"}]},
+            {"x-abastevo-organization": {}},
+            {"requestBody": {"required": True, "$ref": "file:///private"}},
+            {"requestBody": {"required": True, "$ref": "#/components/schemas/Missing"}},
+            {"requestBody": {"required": False}},
         ):
             spec = {**self.source, "paths": dict(self.source["paths"])}
             spec["paths"][path] = deepcopy(self.source["paths"][path])
@@ -39,4 +117,6 @@ class FiscalSpec(unittest.TestCase):
                 project(spec)
         for unexpected in ({BASE + "issue": {}}, {path: {"get": {}}}):
             with self.assertRaises(ValueError):
-                project({**self.source, "paths": {**self.source["paths"], **unexpected}})
+                project(
+                    {**self.source, "paths": {**self.source["paths"], **unexpected}}
+                )
