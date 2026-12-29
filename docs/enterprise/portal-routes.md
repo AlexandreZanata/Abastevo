@@ -255,8 +255,8 @@ as follows; tests in `portalgen` prove each rule on fixtures.
     one, author (“Equipe abastevo” with the mark, linking `/sobre/` when the
     landing shares the build; any other source by its own name), written
     publication date and, when the day differs, update date (America/Sao_Paulo);
-    then the body beside “Outras publicações”. The breadcrumb stays for
-    assistive technology and shows on keyboard focus.
+    then the body beside “Outras publicações”. The breadcrumb is the shared
+    one and stays visible (B-BR-SEO-77).
     - *Call to action and related links.* The post's `landing_route` tool or
       guide (when allowlisted in `LandingRoutes` and the build shares the
       landing origin), else its city prices, else its state prices, is the one

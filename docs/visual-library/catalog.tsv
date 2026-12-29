@@ -12412,3 +12412,121 @@ AV-012367	add	landing	renderer	setupFuelBudget	landing/src/search.ts
 AV-012368	add	landing	renderer	setupFuelBudget.update	landing/src/search.ts
 AV-012369	add	landing	renderer	setupFuelBudget.update.show	landing/src/search.ts
 AV-012370	add	portal	template	fuelBudget	backend/internal/modules/enterpriseexport/portalgen/templates.go
+AV-002995	retire	business-web	css	.company-crumb	business-web/static/assets/business.css
+AV-002996	retire	business-web	css	.company-crumb a	business-web/static/assets/business.css
+AV-003798	move	business-web	element	nav.site-crumb	business-web/static/index.html
+AV-004286	retire	developer-web	css	.landing-home .topnav a[aria-current]	developer-web/static/assets/developers.css
+AV-004287	retire	developer-web	css	.landing-home .topnav a[aria-current]::after	developer-web/static/assets/developers.css
+AV-006967	retire	landing	css	.ch .ch-crumb	landing/static/assets/chamados.css
+AV-006968	retire	landing	css	.ch .ch-crumb a	landing/static/assets/chamados.css
+AV-007337	retire	landing	css	.pauta .pa-crumb	landing/static/assets/pauta.css
+AV-007404	retire	landing	css	.rv .rv-breadcrumb	landing/static/assets/revendas.css
+AV-007405	retire	landing	css	.rv .rv-breadcrumb nav	landing/static/assets/revendas.css
+AV-007573	retire	landing	css	.road-page .breadcrumb-nav	landing/static/assets/roads.css
+AV-007574	retire	landing	css	.road-page .legal-page	landing/static/assets/roads.css
+AV-007634	move	landing	css	body:has(.road-facts) :is(.topbar, .footer, .site-crumb, .calc-form, .calc-sections, .browse-side, .browse-head, .road-print, .page-share, .app-invite, .back-to-top, .tool-privacy)	landing/static/assets/roads.css
+AV-007674	retire	landing	css	.breadcrumb-list	landing/static/assets/styles.css
+AV-007675	retire	landing	css	.breadcrumb-list [aria-current="page"]	landing/static/assets/styles.css
+AV-007676	retire	landing	css	.breadcrumb-list [aria-current]	landing/static/assets/styles.css
+AV-007677	move	landing	css	.site-crumb a	landing/static/assets/styles.css
+AV-007678	retire	landing	css	.breadcrumb-list a:hover	landing/static/assets/styles.css
+AV-007679	retire	landing	css	.breadcrumb-list li	landing/static/assets/styles.css
+AV-007680	retire	landing	css	.breadcrumb-list li + li::before	landing/static/assets/styles.css
+AV-007681	move	landing	css	.site-crumb	landing/static/assets/styles.css
+AV-007965	move	landing	css	.landing-home .nav-toggle .site-nav a[aria-current]	landing/static/assets/styles.css
+AV-008008	retire	landing	css	.landing-home .topnav a[aria-current="page"]	landing/static/assets/styles.css
+AV-008009	retire	landing	css	.landing-home .topnav a[aria-current="page"]::after	landing/static/assets/styles.css
+AV-008068	retire	landing	css	.learning-page .legal-page:has(.browse)	landing/static/assets/styles.css
+AV-008069	retire	landing	css	.learning-page .legal-page:has(.browse) .breadcrumb-list	landing/static/assets/styles.css
+AV-008070	retire	landing	css	.learning-page .legal-page:has(.browse) .breadcrumb-list li	landing/static/assets/styles.css
+AV-008071	retire	landing	css	.learning-page .legal-page:has(.browse) .breadcrumb-list li:last-child	landing/static/assets/styles.css
+AV-008072	retire	landing	css	.learning-page .legal-page:has(.browse) .breadcrumb-nav	landing/static/assets/styles.css
+AV-008127	retire	landing	css	.learning-page:has(.lesson-reader) .breadcrumb-nav	landing/static/assets/styles.css
+AV-008128	retire	landing	css	.learning-page:has(.lesson-reader) .legal-page	landing/static/assets/styles.css
+AV-008277	retire	landing	css	.site-nav a.active	landing/static/assets/styles.css
+AV-008392	retire	landing	css	:is(.learning-page, .legal-document) .breadcrumb-list a	landing/static/assets/styles.css
+AV-008393	retire	landing	css	:is(.learning-page, .legal-document) .breadcrumb-nav	landing/static/assets/styles.css
+AV-008560	move	landing	element	nav.site-crumb	landing/static/chamados/index.html
+AV-008568	move	landing	element	nav.site-crumb	landing/static/como-usar/ajuda-e-regras/index.html
+AV-008578	move	landing	element	nav.site-crumb	landing/static/como-usar/alertas/index.html
+AV-008589	move	landing	element	nav.site-crumb	landing/static/como-usar/buscar/index.html
+AV-008599	move	landing	element	nav.site-crumb	landing/static/como-usar/central-do-motorista/index.html
+AV-008610	move	landing	element	nav.site-crumb	landing/static/como-usar/chave-e-backup/index.html
+AV-008623	move	landing	element	nav.site-crumb	landing/static/como-usar/comunidade/index.html
+AV-008632	move	landing	element	nav.site-crumb	landing/static/como-usar/configuracoes/index.html
+AV-008641	move	landing	element	nav.site-crumb	landing/static/como-usar/confirmar-ou-contestar/index.html
+AV-008654	move	landing	element	nav.site-crumb	landing/static/como-usar/conta-e-privacidade/index.html
+AV-008664	move	landing	element	nav.site-crumb	landing/static/como-usar/criar-conta/index.html
+AV-008673	move	landing	element	nav.site-crumb	landing/static/como-usar/denunciar-abuso/index.html
+AV-008683	move	landing	element	nav.site-crumb	landing/static/como-usar/envio-e-fila/index.html
+AV-008694	move	landing	element	nav.site-crumb	landing/static/como-usar/escolher-cidade/index.html
+AV-008705	move	landing	element	nav.site-crumb	landing/static/como-usar/explorar/index.html
+AV-008717	move	landing	element	nav.site-crumb	landing/static/como-usar/fotografar-preco/index.html
+AV-008726	move	landing	element	nav.site-crumb	landing/static/como-usar/historico/index.html
+AV-008729	move	landing	element	nav.site-crumb	landing/static/como-usar/index.html
+AV-008737	move	landing	element	nav.site-crumb	landing/static/como-usar/jogos/index.html
+AV-008748	move	landing	element	nav.site-crumb	landing/static/como-usar/mapa-offline-e-navegacao/index.html
+AV-008755	move	landing	element	nav.site-crumb	landing/static/como-usar/minhas-contribuicoes/index.html
+AV-008769	move	landing	element	nav.site-crumb	landing/static/como-usar/offline-e-recuperacao/index.html
+AV-008779	move	landing	element	nav.site-crumb	landing/static/como-usar/perfil-do-posto/index.html
+AV-008791	move	landing	element	nav.site-crumb	landing/static/como-usar/postos/index.html
+AV-008801	move	landing	element	nav.site-crumb	landing/static/como-usar/precos-anp/index.html
+AV-008810	move	landing	element	nav.site-crumb	landing/static/como-usar/precos-do-posto/index.html
+AV-008818	move	landing	element	nav.site-crumb	landing/static/como-usar/premium/index.html
+AV-008829	move	landing	element	nav.site-crumb	landing/static/como-usar/primeiros-passos/index.html
+AV-008837	move	landing	element	nav.site-crumb	landing/static/como-usar/recarga-eletrica/index.html
+AV-008848	move	landing	element	nav.site-crumb	landing/static/como-usar/revisar-precos/index.html
+AV-008859	move	landing	element	nav.site-crumb	landing/static/como-usar/semanas-anp/index.html
+AV-008868	move	landing	element	nav.site-crumb	landing/static/como-usar/sugerir-posto/index.html
+AV-008876	move	landing	element	nav.site-crumb	landing/static/como-usar/utilidade-da-contribuicao/index.html
+AV-008889	move	landing	element	nav.site-crumb	landing/static/como-usar/veiculos/index.html
+AV-008894	move	landing	element	nav.site-crumb	landing/static/contribuidores/index.html
+AV-008902	move	landing	element	nav.site-crumb	landing/static/excluir-conta/index.html
+AV-008907	move	landing	element	nav.site-crumb	landing/static/guias/como-ler-precos/index.html
+AV-008910	move	landing	element	nav.site-crumb	landing/static/guias/etanol-ou-gasolina/index.html
+AV-008913	move	landing	element	nav.site-crumb	landing/static/guias/pesquisa-anp/index.html
+AV-009019	move	landing	element	nav.site-crumb	landing/static/pauta/index.html
+AV-009059	move	landing	element	nav.site-crumb	landing/static/privacidade/index.html
+AV-009077	move	landing	element	nav.site-crumb	landing/static/regulamento-abastevo-coins/index.html
+AV-009200	retire	landing	element	nav	landing/static/revendas/index.html
+AV-009209	move	landing	element	nav.site-crumb	landing/static/termos/index.html
+AV-009325	retire	landing	renderer	breadcrumbNav.parts	landing/scripts/content/layouts.mjs
+AV-009594	retire	landing	renderer	setupSectionMark	landing/src/main.ts
+AV-009843	retire	portal	css	.breadcrumbs	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-009844	retire	portal	css	.breadcrumbs + main	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-009845	retire	portal	css	.breadcrumbs + main.post-page	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-009846	retire	portal	css	.breadcrumbs [aria-current="page"]	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-009847	retire	portal	css	.breadcrumbs a	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-009848	retire	portal	css	.breadcrumbs a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-009849	retire	portal	css	.breadcrumbs:has(+ .post-page):not(:focus-within)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-010317	retire	portal	css	body.hub .breadcrumbs + main	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-010318	retire	portal	css	body.hub .breadcrumbs:not(:focus-within)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-010321	retire	portal	css	body.hub main	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-010389	retire	portal	template	localizedLinks	backend/internal/modules/enterpriseexport/portalgen/localized_templates.go
+AV-012371	add	business-web	css	.login-layout > .site-crumb	business-web/static/assets/business.css
+AV-012372	add	landing	css	.landing-home .topnav a[aria-current]	landing/static/assets/styles.css
+AV-012373	add	landing	css	.landing-home .topnav a[aria-current]::after	landing/static/assets/styles.css
+AV-012374	add	landing	css	.legal-page .site-crumb	landing/static/assets/styles.css
+AV-012375	add	landing	css	.site-crumb strong	landing/static/assets/styles.css
+AV-012376	add	landing	css	html:lang(es) .landing-home .topbar-actions > .topbar-link	landing/static/assets/styles.css
+AV-012377	add	landing	css	html:lang(es) .landing-home .topnav a	landing/static/assets/styles.css
+AV-012378	add	landing	element	nav.site-crumb	landing/static/revendas/index.html
+AV-012379	add	landing	renderer	breadcrumbNav.links	landing/scripts/content/layouts.mjs
+AV-012380	add	landing	renderer	renderLocalizedHeader.menu	landing/scripts/content/layouts.mjs
+AV-012381	add	landing	renderer	links	landing/scripts/site-contract.mjs
+AV-012382	add	landing	renderer	links.nav	landing/scripts/site-contract.mjs
+AV-012383	add	portal	css	.crumb-row	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012384	add	portal	css	.crumb-row + main	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012385	add	portal	css	.crumb-row + main.post-page	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012386	add	portal	css	.site-crumb	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012387	add	portal	css	.site-crumb a	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012388	add	portal	css	.site-crumb strong	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012389	add	portal	css	.site-nav a[aria-current]	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012390	add	portal	css	.topnav a[aria-current]	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012391	add	portal	css	.topnav a[aria-current]::after	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012392	add	portal	css	:lang(es)) .topbar-inner	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012393	add	portal	css	body.hub > main:not(.crumb-row + main)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012394	add	portal	css	html:lang(es) .topbar-actions > .topbar-link	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012395	add	portal	css	html:lang(es) .topnav a	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012396	add	portal	template	crumbTrail	backend/internal/modules/enterpriseexport/portalgen/templates.go
+AV-012397	add	portal	template	navLinks	backend/internal/modules/enterpriseexport/portalgen/templates.go
