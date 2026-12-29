@@ -2,6 +2,7 @@
 // stdin contains one base64 DER leaf line, then the synthetic XML to EOF.
 // No certificate trust, fiscal authorization, user credentials or URI lookups.
 import java.io.*;
+import java.math.*;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.security.cert.*;
@@ -20,7 +21,7 @@ import org.xml.sax.helpers.DefaultHandler;
 
 class VerifyGoods {
     static final String NFE = "http://www.portalfiscal.inf.br/nfe", DS = XMLSignature.XMLNS;
-    static final int MAX_DER = 4096, MAX_PIN = 4 * ((MAX_DER + 2) / 3), MAX_XML = 16384;
+    static final int MAX_DER = 4096, MAX_PIN = 4 * ((MAX_DER + 2) / 3), MAX_SINGLE = 16384, MAX_XML = 40960;
     static final String ISSUED = "2026-12-22T11:00:00-04:00", ISSUER = "ZZTEST00000101";
 
     static void require(boolean ok) {
@@ -49,7 +50,7 @@ class VerifyGoods {
 
     // The fixture is compact and unprefixed. Only the outer roots bind a
     // namespace. No alternative IDs, xml:base, comments or extension nodes.
-    static void inspect(Element e, String ns) {
+    static void inspect(Element e, String ns, boolean items) {
         require(ns.equals(e.getNamespaceURI()) && e.getPrefix() == null);
         var attrs = switch (e.getTagName()) {
             case "infNFe" -> List.of("versao", "Id");
@@ -63,8 +64,9 @@ class VerifyGoods {
         var seen = new HashSet<String>();
         for (var n = e.getFirstChild(); n != null; n = n.getNextSibling()) {
             if (n instanceof Element child) {
-                require(seen.add(child.getTagName()) || DS.equals(ns) && "Transform".equals(child.getTagName()));
-                inspect(child, ns);
+                String tag = child.getTagName();
+                require(seen.add(tag) || DS.equals(ns) && "Transform".equals(tag) || items && List.of("det", "detPag").contains(tag));
+                inspect(child, ns, items);
             } else require(n.getNodeType() == Node.TEXT_NODE && n.getNextSibling() == null && n.getPreviousSibling() == null);
         }
     }
@@ -91,11 +93,92 @@ class VerifyGoods {
         return text((Element) nodes.item(0));
     }
 
-    static String checkGoods(Element info) {
+    static List<Element> named(Element parent, String tag) {
+        var list = new ArrayList<Element>();
+        for (var n = parent.getFirstChild(); n != null; n = n.getNextSibling())
+            if (n instanceof Element child && tag.equals(child.getTagName())) list.add(child);
+        return list;
+    }
+
+    // Zero when the optional amount is absent. Never a binary float.
+    static BigDecimal amount(Element parent, String tag) {
+        var list = named(parent, tag);
+        require(list.size() <= 1);
+        if (list.isEmpty()) return new BigDecimal("0.00");
+        var value = new BigDecimal(text(list.get(0)));
+        require(value.scale() == 2 && value.signum() >= 0);
+        return value;
+    }
+
+    static BigDecimal rounded(BigDecimal base, String percent) {
+        return base.multiply(new BigDecimal(percent)).movePointLeft(2).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    // B-BR-FIS-260 to 263. Recompute every sum of a document with several
+    // items from its lines, apart from the serializer and the tax engine.
+    static void checkDocument(Element info) {
+        var rows = named(info, "det");
+        var icms = named(named(info, "total").get(0), "ICMSTot").get(0);
+        boolean invoice = "55".equals(field(named(info, "ide").get(0), "mod"));
+        boolean assessed = "3".equals(field(named(info, "emit").get(0), "CRT"));
+        require(!rows.isEmpty() && rows.size() <= 20);
+        BigDecimal zero = new BigDecimal("0.00"), products = zero, freight = zero, discount = zero, ibs = zero, cbs = zero;
+        for (int i = 0; i < rows.size(); i++) {
+            var row = rows.get(i);
+            require(String.valueOf(i + 1).equals(row.getAttribute("nItem")));
+            var parts = children(row, "prod", "imposto");
+            BigDecimal value = amount(parts[0], "vProd"), carried = amount(parts[0], "vFrete"), less = amount(parts[0], "vDesc");
+            require(value.signum() > 0 && less.compareTo(value) <= 0 && "5102".equals(field(parts[0], "CFOP")));
+            require(new BigDecimal(field(parts[0], "qCom")).multiply(new BigDecimal(field(parts[0], "vUnCom")))
+                    .subtract(value).abs().compareTo(new BigDecimal("0.005")) < 0);
+            products = products.add(value);
+            freight = freight.add(carried);
+            discount = discount.add(less);
+            if (!assessed) {
+                children(parts[1], "ICMS", "PIS", "COFINS");
+                require("102".equals(field(parts[1], "CSOSN")));
+                continue;
+            }
+            var group = children(parts[1], "ICMS", "PIS", "COFINS", "IBSCBS")[3];
+            var net = value.add(carried).subtract(less);
+            require("000".equals(field(group, "CST")) && "000001".equals(field(group, "cClassTrib")));
+            require("0.1000".equals(field(group, "pIBSUF")) && "0.0000".equals(field(group, "pIBSMun")) && "0.9000".equals(field(group, "pCBS")));
+            require(net.equals(new BigDecimal(field(group, "vBC"))) && rounded(net, "0.1").equals(new BigDecimal(field(group, "vIBS"))));
+            require(rounded(net, "0.9").equals(new BigDecimal(field(group, "vCBS"))));
+            ibs = ibs.add(rounded(net, "0.1"));
+            cbs = cbs.add(rounded(net, "0.9"));
+        }
+        var total = products.add(freight).subtract(discount);
+        require(products.equals(amount(icms, "vProd")) && freight.equals(amount(icms, "vFrete")) && discount.equals(amount(icms, "vDesc")));
+        require(total.equals(amount(icms, "vNF")) && total.signum() > 0);
+        var sums = named(named(info, "total").get(0), "IBSCBSTot");
+        require(sums.size() == (assessed ? 1 : 0));
+        if (assessed) require(total.equals(amount(sums.get(0), "vBCIBSCBS")) && cbs.equals(new BigDecimal(field(sums.get(0), "vCBS")))
+                && ibs.equals(new BigDecimal(field(sums.get(0), "vIBS"))));
+        require((freight.signum() > 0 ? "0" : "9").equals(field(named(info, "transp").get(0), "modFrete")) && (invoice || freight.signum() == 0));
+        var payments = named(named(info, "pag").get(0), "detPag");
+        var paid = zero;
+        for (int i = 0; i < payments.size(); i++) {
+            var p = payments.get(i);
+            String method = field(p, "tPag");
+            require(List.of("01", "03", "04", "17").contains(method));
+            paid = paid.add(amount(p, "vPag"));
+            if ("01".equals(method)) { children(p, "indPag", "tPag", "vPag"); continue; }
+            var card = children(p, "indPag", "tPag", "vPag", "card")[3];
+            children(card, ("17".equals(method) ? "tpIntegra CNPJ cAut" : "tpIntegra CNPJ tBand cAut").split(" "));
+            require("1".equals(field(card, "tpIntegra")) && "ZZADQUIRENTE04".equals(field(card, "CNPJ"))
+                    && ("SIMULADO-" + (i + 1)).equals(field(card, "cAut")));
+        }
+        require(paid.equals(total));
+    }
+
+    static String checkGoods(Element info, boolean items) {
         String model = field(info, "mod");
         boolean invoice = "55".equals(model);
         require(invoice || "65".equals(model));
-        var parts = children(info, (invoice ? "ide emit dest det total transp pag" : "ide emit det total transp pag").split(" "));
+        int rows = items ? named(info, "det").size() : 1;
+        require(rows > 0);
+        var parts = children(info, ((invoice ? "ide emit dest" : "ide emit") + " det".repeat(rows) + " total transp pag").split(" "));
         var ide = parts[0];
         String digit = invoice ? "7" : "0";
         String id = "NFe512612" + ISSUER + model + "001000000007148261537" + digit;
@@ -106,12 +189,13 @@ class VerifyGoods {
         require("1".equals(field(ide, "serie")) && "7".equals(field(ide, "nNF")));
         require("48261537".equals(field(ide, "cNF")) && digit.equals(field(ide, "cDV")));
         require((invoice ? "1" : "4").equals(field(ide, "tpImp")) && "1".equals(field(ide, "finNFe")));
-        require(ISSUER.equals(field(parts[1], "CNPJ")) && "1".equals(field(parts[1], "CRT")));
+        require(ISSUER.equals(field(parts[1], "CNPJ")) && (items || "1".equals(field(parts[1], "CRT"))));
         if (invoice) require("ZZBUYER0000140".equals(field(parts[2], "CNPJ")));
         for (int i = 1; i <= (invoice ? 2 : 1); i++)
             require("5107925".equals(field(parts[i], "cMun")) && "MT".equals(field(parts[i], "UF")));
-        for (var tag : List.of("infNFeSupl", "qrCode", "urlChave", "IBSCBS", "CEST"))
+        for (var tag : List.of("infNFeSupl", "qrCode", "urlChave", items ? "vTroco" : "IBSCBS", "CEST"))
             require(info.getElementsByTagName(tag).getLength() == 0);
+        if (items) checkDocument(info);
         return id;
     }
 
@@ -181,7 +265,7 @@ class VerifyGoods {
     // B-BR-FIS-048. The reference does not cover this sibling. Pin both the
     // parsed values and the exact fixture bytes, including entity spelling.
     static void checkSupplement(Element group, String id, byte[] raw, int offset) {
-        inspect(group, NFE);
+        inspect(group, NFE, false);
         var fields = children(group, "qrCode", "urlChave");
         String qr = "https://example.invalid/qr?p=" + id.substring(3) + "|3|2";
         String lookup = "https://example.invalid/consulta";
@@ -194,7 +278,7 @@ class VerifyGoods {
         require(start >= 0 && xml.startsWith(boundary, start) && start == xml.lastIndexOf("</infNFe>"));
     }
 
-    static void verify(Document doc, X509Certificate leaf, String pin, boolean processed, boolean soap,
+    static void verify(Document doc, X509Certificate leaf, String pin, boolean processed, boolean soap, boolean items,
             byte[] raw, int offset) throws Exception {
         var root = doc.getDocumentElement();
         require(doc.getChildNodes().getLength() == 1);
@@ -212,11 +296,11 @@ class VerifyGoods {
         var parts = withQR ? children(invoice, "infNFe", "infNFeSupl", "Signature")
                 : children(invoice, "infNFe", "Signature");
         var signature = parts[parts.length - 1];
-        inspect(parts[0], NFE);
-        inspect(signature, DS);
+        inspect(parts[0], NFE, items);
+        inspect(signature, DS, false);
         for (var tag : List.of("NFe", "infNFe", "Signature", "SignedInfo", "Reference", "KeyInfo", "X509Certificate"))
             require(doc.getElementsByTagNameNS("*", tag).getLength() == 1);
-        String id = checkGoods(parts[0]);
+        String id = checkGoods(parts[0], items);
         require(withQR == "65".equals(field(parts[0], "mod")));
         if (processed || soap) require(!withQR);
         if (withQR) checkSupplement(parts[1], id, raw, offset);
@@ -257,7 +341,9 @@ class VerifyGoods {
                 while (lf < raw.length && raw[lf] != '\n') lf++;
                 boolean processed = args.length == 1 && "--nfe-proc".equals(args[0]);
                 boolean soap = args.length == 1 && "--soap-batch".equals(args[0]);
-                require(args.length == 0 || processed || soap);
+                boolean items = args.length == 1 && "--document".equals(args[0]);
+                require(args.length == 0 || processed || soap || items);
+                require(items || raw.length - lf - 1 <= MAX_SINGLE);
                 require(lf > 0 && lf <= MAX_PIN && lf + 1 < raw.length && raw.length - lf - 1 <= MAX_XML);
                 var pin = new String(raw, 0, lf, StandardCharsets.US_ASCII);
                 var der = Base64.getDecoder().decode(pin);
@@ -279,7 +365,7 @@ class VerifyGoods {
                 leaf.checkValidity(Date.from(java.time.OffsetDateTime.parse(ISSUED).toInstant()));
                 leaf.verify(leaf.getPublicKey());
                 verify(builder.parse(new ByteArrayInputStream(raw, lf + 1, raw.length - lf - 1)),
-                        leaf, pin, processed, soap, raw, lf + 1);
+                        leaf, pin, processed, soap, items, raw, lf + 1);
                 System.out.println("PASS");
             } catch (IllegalArgumentException | CertificateException | SAXException | IOException | InvalidKeyException | SignatureException invalid) {
                 System.out.println("INVALID");
