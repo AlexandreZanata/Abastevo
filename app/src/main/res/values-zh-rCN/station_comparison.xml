@@ -1,4 +1,6 @@
 <resources>
+    <string name="anp_history_web">在网站上查看 ANP 历史价格</string>
+    <string name="anp_history_copy">无法打开浏览器。请复制链接：%1$s</string>
     <string name="anp_comparison_compare">与全市比较</string>
     <string name="anp_comparison_source">来源：ANP</string>
     <string name="anp_comparison_missing">过去一年此站没有该燃料的 ANP 调查数据。</string>

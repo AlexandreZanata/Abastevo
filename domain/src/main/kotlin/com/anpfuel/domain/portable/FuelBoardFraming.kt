@@ -40,6 +40,8 @@ object FuelBoardFraming {
 
     /** Digit height the framed reading aims for; small digits are the main cause of missed rows. */
     const val TARGET_PRICE_HEIGHT = 64
+    /** When digits are clear but their small captions are not, double the normal crop target. */
+    const val LABEL_PRICE_HEIGHT = TARGET_PRICE_HEIGHT * 2
     /** Digit height of the compact framed reading; it may shrink a board whose digits are larger. */
     const val COMPACT_PRICE_HEIGHT = 40
     const val MAX_ZOOM = 6.0
@@ -48,6 +50,25 @@ object FuelBoardFraming {
     const val MIN_SKEW_DEGREES = 2.5
     /** Beyond this the reported angle is not trusted as a board tilt. */
     const val MAX_SKEW_DEGREES = 35.0
+
+    /** A stack can extend several rows past the first legible price on a worn display. */
+    fun clipsFuelColumn(tokens: List<FuelBoardOcr.Token>, frame: Frame): Boolean {
+        val names = FuelBoardOcr.priceBoardTokens(tokens).filter { token ->
+            token.text.length in 3..12 && token.height > 0 &&
+                FuelBoardOcr.normalize(token.text.trim()) in fullFuelNames
+        }
+        val visible = names.filter {
+            it.left in frame.left until frame.right && it.cy in frame.top.toDouble()..frame.bottom.toDouble()
+        }
+        return names.any { outside ->
+            (outside.bottom < frame.top || outside.top > frame.bottom) && visible.any { inside ->
+                abs(outside.left - inside.left) <= frame.priceHeight &&
+                    min(outside.height, inside.height) >= max(outside.height, inside.height) * 0.45
+            }
+        }
+    }
+
+    private val fullFuelNames = setOf("ETANOL", "ALCOOL", "GASOLINA", "DIESEL", "GNV")
 
     private val separatedPrice = Regex("^(?:R\\$ ?)?[0-9]{1,2}[.,] ?[0-9]{2,3}$")
     private val barePrice = Regex("^[0-9]{3}$")

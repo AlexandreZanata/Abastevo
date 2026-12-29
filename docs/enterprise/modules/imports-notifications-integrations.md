@@ -83,10 +83,60 @@ current. It omits the credential and review references.
 The vendor-neutral telematics port accepts signed quality observations for
 the reviewed vehicle while its company trip and driver recording are
 current. It keeps one scoped receipt with provider-attributed counts and
-uses the existing company trip lock. The adapter accepts quality categories
-and observation times. Phone fixes and live positions continue through the
-existing device intake. Vendor transport and credential provisioning need
-their recorded external approvals.
+uses the existing company trip lock. Version 1 accepts only quality categories
+and observation times. Its key never authorizes coordinates.
+
+Version 2 requires a separate `VehicleGPSKey` resolver bound to the approved
+company, resource, purpose and approval revision. The default absent resolver
+denies intake. A provider adapter calls `Telematics.Accept` with the approved
+scope, connection ID, untouched JSON bytes and a hexadecimal HMAC-SHA256
+signature over `abastevo.telematics.v2\n<org_id>\n<connection_id>\n` followed
+by those bytes. The signed envelope contains `schema_version` (2), `batch_id`,
+`trip_id`, `asset_id` and `observations`. Each observation supplies
+`observed_at`, `quality` (`PRECISE`), integer `lat_e7`, `lon_e7` and
+`accuracy_m` (at most 50 m). Times must strictly increase within the
+current recording and cannot be in the future. Both approval limits and
+the 200-observation intake limit apply.
+
+The same transaction checks the active driver and trip, records the
+idempotent receipt and projects the latest fix and geofence events.
+Identical retries do not reapply effects. The phone retains its own device
+proof and track history. There is no public receiver or default vendor key.
+Vendor transport and credential provisioning need their recorded external
+approvals.
+
+### Local delivery of vehicle GPS batches
+
+A reviewed provider bridge can feed one already signed version 2 batch to
+`vehicle-gps --config /absolute/path/to/binding.json`. Build the command
+from `backend` with `go build ./cmd/vehicle-gps`. Run it under a dedicated
+local account with a trusted private directory outside the checkout.
+The bridge supplies only stdin. The operator controls the command and path.
+There is no listener or automatic activation.
+
+The binding is one regular JSON file, mode `0400` or `0600`, up to 16 KiB.
+Use a separate file per approved connection and asset. Its fields are
+
+| Field | Meaning |
+|---|---|
+| `purpose` | Exactly `vehicle-gps-v2` |
+| `organization_id`, `connection_id`, `asset_id` | Canonical lowercase UUIDs of the authorized company, connection and vehicle |
+| `approval_id`, `approval_revision`, `provider_code`, `credential_ref` | Current approval UUID, positive integer revision, provider code and credential UUID |
+| `key_hex` | 32 random bytes in hexadecimal, dedicated to this approved purpose |
+| `database` | Object with `name`, `user`, `password` and integer `port` for an ordinary restricted PostgreSQL login on the same host at `127.0.0.1` |
+
+Leave `PGSERVICE`, `PGOPTIONS` and `PGPASSWORD` unset. Keep credentials,
+signatures and locations out of command arguments, environment and logs.
+Write the 64 hexadecimal characters of the signature to stdin, then a
+single LF, then the exact JSON bytes covered by the signature, and close
+the pipe. A trailing newline in the body is significant. The body is
+limited to 64 KiB before application of the approval limits.
+
+The command rechecks the current entitlement and binding for every delivery.
+Exit zero prints `accepted` or `replayed`. A nonzero exit does not confirm
+delivery. For a retry, preserve the exact message and batch ID. Disable
+the connection to revoke delivery, then withdraw the binding file. This
+command does not provision a key or grant an approval.
 
 ### Fuel card statement reconciliation
 

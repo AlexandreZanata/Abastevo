@@ -22,6 +22,18 @@ critical issues are returned from the answers. A run with no visible answers,
 more than 40 answers or a gap in positions starting at 1 makes the page
 unavailable.
 
+### Service planning from a vehicle
+
+A fleet shortcut loads the active asset, existing plans, orders and
+available meter readings before offering a new plan. Oil changes,
+periodic inspections, filters and tire rotation are editable names.
+The manager supplies the service interval, warning threshold, service
+baseline and blocking policy. A current reading is separate from the
+last service reading. The preview uses decimal kilometer or hour inputs.
+The server remains responsible for due state and holds. The departure
+checklist shortcut reads applicability without publishing a template
+or completing an inspection for the driver.
+
 ### Work order review and invoice evidence
 
 BR-MAINT-022 through BR-MAINT-027 and UC-MAINT-04/05 apply to each server revision. The direct limit defaults to disabled. No browser field can enable it. Approval requires a current selected quote, an independent reviewer and the exact selected amount. The immutable quote command identifies the selector for that revision. Returning a quote preserves the reason and requires a new selection. The same applies to older quotes with no recorded selector. `quote_required` and `selector_membership_id` distinguish these cases. Rejection with a reason is possible only while requested or quoted. An expired selection requires a new quote for approval. Decision retries are bound to the reviewer.

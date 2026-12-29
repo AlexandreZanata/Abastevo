@@ -80,6 +80,19 @@ def check_layout(page, selector):
     page.emulate_media(color_scheme="light")
 
 
+def check_active_icon(page):
+    """The selected entry keeps a visible black icon on the portal's white highlight."""
+    link = page.locator("#workspace-nav a[aria-current=page]")
+    icon = link.locator(":scope > svg.portal-icon")
+    for scheme in ("light", "dark"):
+        page.emulate_media(color_scheme=scheme)
+        expect(link).to_have_css("background-color", "rgb(255, 255, 255)")
+        expect(icon).to_be_visible()
+        expect(icon).to_have_attribute("aria-hidden", "true")
+        expect(icon.locator("path")).to_have_css("stroke", "rgb(0, 0, 0)")
+    page.emulate_media(color_scheme="light")
+
+
 def navigation(page):
     """One section per screen, the search over all functions and the address (B-BR-PORTAL-03 to 05)."""
     search, results = page.locator("#portal-query"), page.locator("#portal-results li")
@@ -94,6 +107,7 @@ def navigation(page):
     expect(results.first).to_contain_text("Planejamento e atribuição de missões")
     search.press("Enter")
     expect(page.locator("#missions-title")).to_be_focused()
+    check_active_icon(page)
     expect(search).to_have_value("")
     # A function inside a section opens the section and the closed part.
     search.fill("adicionar funcionario")
@@ -105,6 +119,7 @@ def navigation(page):
     expect(page.locator("#fleet-load")).to_be_focused()
     expect(page.locator("#mission-board")).to_be_hidden()
     expect(here).to_have_text("Veículos e condutores")
+    check_active_icon(page)
     assert page.url.endswith("/#fleet"), page.url
     # One group of the menu is open at a time: the one of this section.
     assert page.locator("#workspace-nav details[open]").count() == 1
@@ -128,6 +143,7 @@ def navigation(page):
     expect(nav).to_be_hidden()
     menu.click()
     expect(menu).to_have_attribute("aria-expanded", "true")
+    check_active_icon(page)
     issues = nav.evaluate(AUDIT.replace("if (!heading?.textContent.trim()) found.push('panel without a heading');", ""))
     assert not issues, issues
     page.keyboard.press("Escape")
@@ -139,6 +155,7 @@ def navigation(page):
     expect(page.locator("#page-title")).to_be_focused()
     expect(page.locator("#overview-quick")).to_be_visible()
     page.set_viewport_size({"width": 1440, "height": 900})
+    check_active_icon(page)
 
 
 def exercise(browser, screenshots=None):

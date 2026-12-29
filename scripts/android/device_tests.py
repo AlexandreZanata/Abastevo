@@ -194,6 +194,7 @@ DATA_EXCLUDED = {
     'com.anpfuel.data.local.importing.MunicipalityCatalogPocTest': TIME,
     'com.anpfuel.data.map.MapOfflineDistributionInstrumentedTest': 'needs a local map server',
     'com.anpfuel.data.ocr.BoardDecisionDeviceTest': RECOGNITION,
+    'com.anpfuel.data.ocr.FuelLabelTypefaceDeviceTest': RECOGNITION,
     'com.anpfuel.data.ocr.LiveBoardLocatorDeviceTest': RECOGNITION,
     'com.anpfuel.data.ocr.OcrFormatMatrixDeviceTest': RECOGNITION,
     'com.anpfuel.data.ocr.OcrFramingDeviceTest': RECOGNITION,

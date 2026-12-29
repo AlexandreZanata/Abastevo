@@ -97,6 +97,7 @@ import com.anpfuel.application.enterprise.expense.OwnReimbursementViewState
 import com.anpfuel.application.enterprise.notice.CompanyNoticeViewState
 import com.anpfuel.application.enterprise.checklist.ChecklistViewState
 import com.anpfuel.application.enterprise.fleet.MeterReadingViewState
+import com.anpfuel.domain.enterprise.fleet.AssetKind
 import com.anpfuel.domain.enterprise.EnterpriseOrganizationState
 import com.anpfuel.domain.enterprise.EnterpriseOrganizationStatus
 import com.anpfuel.domain.enterprise.EnterpriseSuspensionReason
@@ -138,6 +139,7 @@ fun EnterpriseContextScreen(
     val syncState by syncViewModel.state.collectAsState()
     val assetsState by assetsViewModel.state.collectAsState()
     val readingState by readingViewModel.state.collectAsState()
+    var workAssetId by remember { mutableStateOf<String?>(null) }
     var showAssets by remember { mutableStateOf(false) }
     var assetsFor by remember { mutableStateOf<EnterpriseContextSummary?>(null) }
     val tripState by tripViewModel.state.collectAsState()
@@ -210,6 +212,7 @@ fun EnterpriseContextScreen(
     }
     // SCR-TRIP-01 (EMP-TRIP-005): withdrawn with the same gestures and lifecycle as "Meus ativos".
     fun closeTrips(keepEditor: Boolean = false) {
+        if (showTrips) workAssetId = null
         tripViewModel.withdraw()
         // An unsaved photo never survives its context (B-BR-EMP-453).
         if (!keepEditor) discardReceipt()
@@ -244,6 +247,7 @@ fun EnterpriseContextScreen(
     }
     // Checklists (EMP-CHECK-002): withdrawn with the same gestures and lifecycle as the trips.
     fun closeChecklists() {
+        if (showChecklists) workAssetId = null
         checklistViewModel.withdraw()
         showChecklists = false
         checklistsFor = null
@@ -458,6 +462,7 @@ fun EnterpriseContextScreen(
             state = renderedChecklist,
             connected = connected,
             actions = checklistActions(renderedSelected),
+            initialAssetId = workAssetId,
             onOpenRun = { asset, moment -> checklistViewModel.open(renderedSelected, asset, moment, renderedEpoch) },
             onBack = { closeChecklists() },
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -543,6 +548,7 @@ fun EnterpriseContextScreen(
             onBack = { closeTrips() },
             onRetry = { tripViewModel.open(renderedSelected, renderedEpoch) },
             onOpenTrip = { id -> if (tripsMatch) tripViewModel.openTrip(id, renderedEpoch, tripState.generation) },
+            initialAssetId = workAssetId,
             onPick = { if (currentGesture()) assetsViewModel.open(renderedSelected, renderedEpoch) },
             onChoose = { id, warning -> if (assetsMatches) assetsViewModel.choose(id, warning, renderedEpoch, assetsState.generation) else null },
             // EMP-TRIP-019: the start names the chosen vehicle's latest valid, non-blocking departure run shown on the form.
@@ -615,6 +621,42 @@ fun EnterpriseContextScreen(
             onOpen = { id -> if (assetsMatches) assetsViewModel.detail(id, renderedEpoch, assetsState.generation) },
             modifier = Modifier.fillMaxSize().padding(padding),
             record = { row ->
+                val vehicle = row.asset
+                val enabled = !assetsState.busy && !state.busy && !assetsState.unlockRequired && !assetsState.unrecoverable
+                fun launch(trip: Boolean) {
+                    if (!currentGesture() || !showAssets || viewModel.state.value.busy ||
+                        !assetsViewModel.canLaunchFromDetail(renderedSelected, vehicle.id, renderedEpoch, assetsState.generation)) return
+                    // Keep the protected picker. A shortcut never accepts its warning or starts GPS.
+                    workAssetId = vehicle.id
+                    assetsViewModel.backToList(renderedEpoch, assetsState.generation)
+                    readingViewModel.withdraw()
+                    showAssets = false
+                    assetsFor = null
+                    if (trip) {
+                        tripViewModel.open(renderedSelected, renderedEpoch)
+                        tripsFor = renderedSelected
+                        showTrips = true
+                    } else {
+                        checklistsFor = renderedSelected
+                        showChecklists = true
+                    }
+                }
+                if (renderedSelected.offersNewWork && assetsMatches && assetsState.snapshot?.forbidden == false) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (BuildConfig.ENTERPRISE_TRIP_UI_ENABLED && vehicle.kind != AssetKind.IMPLEMENT) {
+                            Button(onClick = { launch(true) }, enabled = enabled,
+                                modifier = Modifier.fillMaxWidth().testTag("enterprise-asset-trip")) {
+                                Text(stringResource(R.string.enterprise_trips_start))
+                            }
+                        }
+                        if (BuildConfig.ENTERPRISE_CHECKLIST_UI_ENABLED) {
+                            OutlinedButton(onClick = { launch(false) }, enabled = enabled,
+                                modifier = Modifier.fillMaxWidth().testTag("enterprise-asset-checklist")) {
+                                Text(stringResource(R.string.enterprise_checklists_start))
+                            }
+                        }
+                    }
+                }
                 val readingsMatch = assetsMatches && readingState.epoch == renderedEpoch && readingState.context == renderedSelected
                 // A source loss withholds every kept reading, like the vehicle itself.
                 MeterReadingCard(if (readingsMatch) readingState else MeterReadingViewState(error = readingState.error), row.asset, row.reviewWarning, connected,

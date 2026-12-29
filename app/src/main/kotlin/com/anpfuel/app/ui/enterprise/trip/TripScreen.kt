@@ -180,6 +180,7 @@ internal fun TripPanel(
     onNavigate: ((String) -> Unit)? = null,
     onIncident: ((tripId: String, report: IncidentReport) -> Unit)? = null,
     onNote: ((tripId: String, text: String) -> Unit)? = null,
+    initialAssetId: String? = null,
 ) {
     var mode by remember { mutableStateOf<TripMode>(TripMode.Home) }
     // A durable save closes the form it came from; a refusal or failure keeps the entered values.
@@ -196,7 +197,9 @@ internal fun TripPanel(
     LaunchedEffect(state.context?.partition, state.epoch) {
         val restored = capture?.returning as? TripMode
         if (restored == null) capture?.reset?.invoke()
-        mode = restored ?: TripMode.Home
+        mode = restored ?: if (initialAssetId != null && state.context?.offersNewWork == true) {
+            TripMode.Picker(assetId = initialAssetId)
+        } else TripMode.Home
     }
     val photo: (String, AttachmentTarget) -> Unit = { owner, target -> capture?.reset?.invoke(); mode = TripMode.Photo(owner, target) }
     when (val current = mode) {

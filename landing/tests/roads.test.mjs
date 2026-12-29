@@ -447,9 +447,17 @@ test('B-BR-ROAD-07 the car picker prepares only complete versions once and retri
     ? new Response(null, { status: 503 })
     : { ok: true, json: () => [incomplete, row] });
   const input = roadElement(), list = roadElement();
-  const elements = { 'input[role="combobox"]': input, '[role="listbox"]': list, select: roadElement(), '[data-road-result]': roadElement() };
+  const ethanol = roadElement(), gasoline = roadElement(), range = roadElement(), split = roadElement();
+  const form = Object.assign(roadElement(), {
+    querySelector: selector => ({ '[name="consumo_etanol"]': ethanol, '[name="consumo_gasolina"]': gasoline })[selector],
+  });
+  const share = Object.assign(roadElement(), { querySelector: selector => ({ input: range, output: split })[selector] });
+  const elements = {
+    'input[role="combobox"]': input, '[role="listbox"]': list, select: roadElement(),
+    '[data-road-result]': roadElement(), '[data-road-share]': share,
+  };
   const picker = {
-    closest: () => ({ querySelector: selector => selector.startsWith('form') ? {} : null }),
+    closest: () => ({ querySelector: selector => selector.startsWith('form') ? form : null }),
     ownerDocument: { createElement: roadElement }, querySelector: selector => elements[selector],
   };
   rules.setupRoadTools({
@@ -466,6 +474,24 @@ test('B-BR-ROAD-07 the car picker prepares only complete versions once and retri
   }
   assert.equal(attempts, 2);
   assert.equal(preparations, 1);
+
+  // The cached choice still drives the mixed trip. Editing a field must detach it.
+  elements.select.value = 'city';
+  input.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Enter' }));
+  assert.deepEqual([ethanol.value, gasoline.value, share.hidden], ['9,3', '13,4', true]);
+  elements.select.value = 'mixed';
+  range.valueAsNumber = 50;
+  elements.select.dispatchEvent(new Event('change'));
+  assert.deepEqual([ethanol.value, gasoline.value, share.hidden], ['10,08', '14,15', false]);
+  range.valueAsNumber = 0;
+  range.dispatchEvent(new Event('input'));
+  assert.deepEqual([ethanol.value, gasoline.value], ['11,00', '15,00']);
+  ethanol.value = '8,7';
+  ethanol.dispatchEvent(new Event('input'));
+  assert.equal(input.value, '');
+  assert.equal(share.hidden, true);
+  assert.equal(ethanol.value, '8,7');
+  assert.equal(attempts, 2);
 });
 
 test('B-BR-ROAD-03 city search prepares the list once and shares only the pending outbound leg', async t => {
@@ -550,4 +576,14 @@ test('B-BR-ROAD-03 city search prepares the list once and shares only the pendin
     assert.equal(fields.pedagio.value, '20,00', 'completed legs can still be repriced locally');
     assert.equal(calls.length, 3);
   });
+});
+
+test('mixed fuel economy adds litres over distance and preserves both endpoints', () => {
+  assert.equal(rules.tripEconomy(8, 12, 100), 8);
+  assert.equal(rules.tripEconomy(8, 12, 0), 12);
+  assert.ok(Math.abs(rules.tripEconomy(8, 12, 50) - 9.6) < 1e-12);
+  for (let share = 0; share <= 100; share++) {
+    const litres = share / 8.9 + (100 - share) / 10.7;
+    assert.ok(Math.abs(100 / rules.tripEconomy(8.9, 10.7, share) - litres) < 1e-12);
+  }
 });

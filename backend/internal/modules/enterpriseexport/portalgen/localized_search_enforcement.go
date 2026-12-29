@@ -41,6 +41,9 @@ func (p localizedPortal) searchCopy(prefix string) string {
 	for _, key := range []string{"area", "country", "state", "city", "remove", "station", "stations"} {
 		copy[key] = p.catalog.Messages["explorer."+key]
 	}
+	if prefix == "search.runtime" {
+		copy["frequency"] = p.catalog.Messages["explorer.frequency"]
+	}
 	for key, value := range p.catalog.Messages {
 		if name, ok := strings.CutPrefix(key, prefix+"."); ok {
 			copy[name] = value

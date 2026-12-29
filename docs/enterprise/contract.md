@@ -2,6 +2,18 @@
 
 [ADR-025](../decisions/025-private-abastevo-empresas-organization-boundary.md) records the maintainer's decision. This contract governs the planned Abastevo Empresas private fleet context.
 
+## Proposed fiscal boundary (CX-13)
+
+- **B-BR-FIS-001 — Separate issuer authority (PROPOSED).** Only an admitted
+  supplier or a legally designated and authorized party may initiate the
+  [issuance lifecycle](modules/fiscal-issuance.md). A receipt, station claim,
+  fiscal lookup, settlement or subscription grants no such authority.
+- **BUC-FIS-01 — Identify the seller before issuance (PROPOSED).** A fleet
+  operator selects a third-party purchase. Route it to existing receipt
+  intake. For the company's own supply, require a separately admitted
+  issuer and the [applicable fiscal route](fiscal/regulatory-calendar.md)
+  before any number, signature or transmission. No route is admitted here.
+
 ## Business rules
 
 - **B-BR-EMP-01 — Organization ownership.** Each private Empresas record

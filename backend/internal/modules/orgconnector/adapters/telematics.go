@@ -33,7 +33,16 @@ type trackingEvidence interface {
 	SessionOfTripTx(context.Context, syncapp.DBTX, kernel.OrgScope, string) (tracking.SessionRecord, error)
 }
 
+// VehicleGPSKey is explicitly scoped to a separately reviewed purpose and
+// approval revision. A quality-only integration must leave this port nil.
+type VehicleGPSKey func(context.Context, kernel.OrgScope, domain.Approval) ([]byte, error)
+
+type vehicleProjection interface {
+	ProjectVehicleGPSTx(context.Context, syncapp.DBTX, kernel.OrgScope, string, string, string, []tracking.StoredFix) error
+}
+
 type Telematics struct {
+	VehicleGPS  VehicleGPSKey
 	Access      Access
 	Credentials TelematicsCredentials
 	Tracking    trackingEvidence
@@ -41,8 +50,11 @@ type Telematics struct {
 }
 
 type observation struct {
-	At      time.Time       `json:"observed_at"`
-	Quality quality.Quality `json:"quality"`
+	Lat      *int32          `json:"lat_e7,omitempty"`
+	Lon      *int32          `json:"lon_e7,omitempty"`
+	Accuracy *int32          `json:"accuracy_m,omitempty"`
+	At       time.Time       `json:"observed_at"`
+	Quality  quality.Quality `json:"quality"`
 }
 
 type evidenceBatch struct {
@@ -64,14 +76,20 @@ type TelematicsReceipt struct {
 // supplies only the scoped signing key. The normal phone recording pipeline
 // keeps its separate device proof and raw track ownership.
 func (s Telematics) Accept(ctx context.Context, scope kernel.OrgScope, connectionID string, raw []byte, signature string) (TelematicsReceipt, error) {
-	if s.Credentials == nil || s.Tracking == nil || s.Trips == nil {
+	if s.Tracking == nil || s.Trips == nil {
 		return TelematicsReceipt{}, app.ErrUnavailable
 	}
 	var batch evidenceBatch
-	if len(raw) > orgapi.MaxBodyBytes || httpapi.DecodeJSON(raw, &batch) != nil || batch.Version != 1 ||
+	if len(raw) > orgapi.MaxBodyBytes || httpapi.DecodeJSON(raw, &batch) != nil || (batch.Version != 1 && batch.Version != 2) ||
 		!audit.ValidID(batch.ID) || !audit.ValidID(batch.Trip) || !audit.ValidID(batch.Asset) ||
 		len(batch.Samples) == 0 || len(batch.Samples) > tracking.MaxFixes || len(signature) != 64 {
 		return TelematicsReceipt{}, domain.ErrInvalid
+	}
+	if batch.Version == 2 && s.VehicleGPS == nil {
+		return TelematicsReceipt{}, domain.ErrDenied
+	}
+	if batch.Version == 1 && s.Credentials == nil {
+		return TelematicsReceipt{}, app.ErrUnavailable
 	}
 	tag, err := hex.DecodeString(signature)
 	if err != nil {
@@ -83,7 +101,15 @@ func (s Telematics) Accept(ctx context.Context, scope kernel.OrgScope, connectio
 		if int64(len(raw)) > approved.MaxBytes || len(batch.Samples) > int(approved.MaxItems) {
 			return domain.ErrInvalid
 		}
-		secret, err := s.Credentials.SecretFor(ctx, scope, approved.Credential)
+		var secret []byte
+		var err error
+		prefix := "abastevo.telematics.v1"
+		if batch.Version == 2 {
+			prefix = "abastevo.telematics.v2"
+			secret, err = s.VehicleGPS(ctx, scope, approved)
+		} else {
+			secret, err = s.Credentials.SecretFor(ctx, scope, approved.Credential)
+		}
 		if err != nil {
 			return app.ErrUnavailable
 		}
@@ -91,7 +117,7 @@ func (s Telematics) Accept(ctx context.Context, scope kernel.OrgScope, connectio
 			return domain.ErrDenied
 		}
 		mac := hmac.New(sha256.New, secret)
-		mac.Write([]byte("abastevo.telematics.v1\n" + scope.OrgID().String() + "\n" + connectionID + "\n"))
+		mac.Write([]byte(prefix + "\n" + scope.OrgID().String() + "\n" + connectionID + "\n"))
 		mac.Write(raw)
 		if !hmac.Equal(tag, mac.Sum(nil)) {
 			return domain.ErrDenied
@@ -105,9 +131,20 @@ func (s Telematics) Accept(ctx context.Context, scope kernel.OrgScope, connectio
 		if err != nil {
 			return err
 		}
+		fixes, err := batch.positions(at.Time)
+		if err != nil {
+			return err
+		}
 		receipt, err = persistEvidence(ctx, q, scope.OrgID().String(), connectionID, approved.Provider,
 			batch, session, hex.EncodeToString(digest[:]), evidence, at)
-		return err
+		if err != nil || receipt.Replayed || batch.Version == 1 {
+			return err
+		}
+		projection, ok := s.Tracking.(vehicleProjection)
+		if !ok {
+			return app.ErrUnavailable
+		}
+		return projection.ProjectVehicleGPSTx(ctx, tx, scope, batch.Trip, session, batch.ID, fixes)
 	})
 	if err != nil {
 		return TelematicsReceipt{}, err
@@ -144,6 +181,15 @@ func (s Telematics) tripEvidence(ctx context.Context, tx pgx.Tx, scope kernel.Or
 		current.AuthorMembershipID != session.OwnerMembershipID || len(session.Transitions) == 0 {
 		return "", TelematicsReceipt{}, domain.ErrDenied
 	}
+	if batch.Version == 2 {
+		_, err := db.New(tx).LockVehicleGPSDriver(ctx, db.LockVehicleGPSDriverParams{OrgID: scope.OrgID().String(), MembershipID: session.OwnerMembershipID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", TelematicsReceipt{}, domain.ErrDenied
+		}
+		if err != nil {
+			return "", TelematicsReceipt{}, app.ErrUnavailable
+		}
+	}
 	latest := session.Transitions[len(session.Transitions)-1]
 	if latest.State != quality.Recording {
 		return "", TelematicsReceipt{}, domain.ErrDenied
@@ -171,6 +217,28 @@ func (s Telematics) tripEvidence(ctx context.Context, tx pgx.Tx, scope kernel.Or
 		}
 	}
 	return session.ID, counts, nil
+}
+
+// Version 2 accepts only precise, in-range samples under a precise recording.
+func (batch evidenceBatch) positions(received time.Time) ([]tracking.StoredFix, error) {
+	var fixes []tracking.StoredFix
+	for _, sample := range batch.Samples {
+		if batch.Version == 1 {
+			if sample.Lat != nil || sample.Lon != nil || sample.Accuracy != nil {
+				return nil, domain.ErrInvalid
+			}
+			continue
+		}
+		if sample.Quality != quality.QualityPrecise || sample.Lat == nil || sample.Lon == nil || sample.Accuracy == nil || *sample.Accuracy > quality.MaxPreciseAccuracyMetres {
+			return nil, domain.ErrInvalid
+		}
+		fix := quality.LiveFix{CollectedAt: sample.At, ReceivedAt: received, Lat: *sample.Lat, Lon: *sample.Lon, Accuracy: *sample.Accuracy, Source: "VEHICLE_GPS", OperationID: batch.ID}
+		if fix.Validate() != nil {
+			return nil, domain.ErrInvalid
+		}
+		fixes = append(fixes, tracking.StoredFix{At: fix.CollectedAt, Lat: fix.Lat, Lon: fix.Lon, Accuracy: fix.Accuracy})
+	}
+	return fixes, nil
 }
 
 func persistEvidence(ctx context.Context, q *db.Queries, org, connection, provider string, batch evidenceBatch, session, digest string,

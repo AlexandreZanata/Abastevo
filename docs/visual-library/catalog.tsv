@@ -12246,57 +12246,223 @@ AV-012201	add	landing	renderer	setupConsultar.setAddressCity	landing/src/search.
 AV-012202	add	landing	renderer	addChatNotice	landing/scripts/build.mjs
 AV-012203	add	landing	renderer	addChatNotice.end	landing/scripts/build.mjs
 AV-012204	add	landing	renderer	addChatNotice.paragraphs	landing/scripts/build.mjs
-AV-012205	add	android	compose	AssistantConnectionsCard	app/src/main/kotlin/com/anpfuel/app/ui/account/AssistantConnectionsCard.kt
-AV-012206	add	developer-web	css	#docs-index nav	developer-web/static/assets/developers.css
-AV-012207	add	developer-web	css	#pg-command	developer-web/static/assets/developers.css
-AV-012208	add	developer-web	css	#pg-controls	developer-web/static/assets/developers.css
-AV-012209	add	developer-web	css	#pg-copy-wrap	developer-web/static/assets/developers.css
-AV-012210	add	developer-web	css	#pg-request	developer-web/static/assets/developers.css
-AV-012211	add	developer-web	css	#pg-result	developer-web/static/assets/developers.css
-AV-012212	add	developer-web	css	#quickstart pre code	developer-web/static/assets/developers.css
-AV-012213	add	developer-web	css	.hero .card-dark h2	developer-web/static/assets/developers.css
-AV-012214	add	developer-web	css	.hero .cta-row + p	developer-web/static/assets/developers.css
-AV-012215	add	developer-web	css	.hero pre code	developer-web/static/assets/developers.css
-AV-012216	add	developer-web	renderer	firstCall	developer-web/scripts/first-call.mjs
-AV-012217	add	developer-web	renderer	execute	developer-web/static/assets/playground.js
-AV-012218	add	developer-web	renderer	get	developer-web/static/assets/playground.js
-AV-012219	add	developer-web	renderer	preview	developer-web/static/assets/playground.js
-AV-012220	add	landing	asset	01	landing/static/assets/ia/abastevo/01.webp
-AV-012221	add	landing	asset	01	landing/static/assets/ia/chatgpt/01.webp
-AV-012222	add	landing	asset	02	landing/static/assets/ia/chatgpt/02.webp
-AV-012223	add	landing	asset	01	landing/static/assets/ia/claude/01.webp
-AV-012224	add	landing	asset	01	landing/static/assets/ia/gemini/01.webp
-AV-012225	add	landing	asset	02	landing/static/assets/ia/gemini/02.webp
-AV-012226	add	landing	css	.ai-account	landing/static/assets/styles.css
-AV-012227	add	landing	css	.ai-account .btn-dark	landing/static/assets/styles.css
-AV-012228	add	landing	css	.ai-account a	landing/static/assets/styles.css
-AV-012229	add	landing	css	.ai-clients	landing/static/assets/styles.css
-AV-012230	add	landing	css	.ai-clients a	landing/static/assets/styles.css
-AV-012231	add	landing	css	.ai-clients a:focus-visible	landing/static/assets/styles.css
-AV-012232	add	landing	css	.ai-clients a:hover	landing/static/assets/styles.css
-AV-012233	add	landing	css	.ai-next	landing/static/assets/styles.css
-AV-012234	add	landing	css	.ai-next a	landing/static/assets/styles.css
-AV-012235	add	landing	css	.ai-progress	landing/static/assets/styles.css
-AV-012236	add	landing	css	.ai-provider + .ai-provider	landing/static/assets/styles.css
-AV-012237	add	landing	css	.ai-provider .ai-steps	landing/static/assets/styles.css
-AV-012238	add	landing	css	.ai-provider h3	landing/static/assets/styles.css
-AV-012239	add	landing	css	.ai-provider h3 span	landing/static/assets/styles.css
-AV-012240	add	landing	css	.ai-shot	landing/static/assets/styles.css
-AV-012241	add	landing	css	.ai-shot .tutorial-frame	landing/static/assets/styles.css
-AV-012242	add	landing	css	.ai-shot .tutorial-overlay rect	landing/static/assets/styles.css
-AV-012243	add	landing	css	.ai-steps h4	landing/static/assets/styles.css
-AV-012244	add	landing	css	.ai-steps li	landing/static/assets/styles.css
-AV-012245	add	landing	css	.ai-walkthrough > p	landing/static/assets/styles.css
-AV-012246	add	landing	css	.ai-walkthrough h2	landing/static/assets/styles.css
-AV-012247	add	landing	css	.ai-walkthrough ol	landing/static/assets/styles.css
-AV-012248	add	landing	css	.ai-walkthrough p	landing/static/assets/styles.css
-AV-012249	add	landing	css	.landing-home .ai-walkthrough	landing/static/assets/styles.css
-AV-012250	add	landing	renderer	chatGuide	landing/scripts/content/ai-guide.mjs
-AV-012251	add	landing	renderer	chatGuide.links	landing/scripts/content/ai-guide.mjs
-AV-012252	add	landing	renderer	chatGuide.providers	landing/scripts/content/ai-guide.mjs
-AV-012253	add	landing	renderer	chatGuide.providers.steps	landing/scripts/content/ai-guide.mjs
-AV-012254	add	landing	renderer	chatGuide.providers.steps.boxes	landing/scripts/content/ai-guide.mjs
-AV-012255	add	landing	asset	02	landing/static/assets/ia/abastevo/02.webp
-AV-012256	add	landing	asset	03	landing/static/assets/ia/abastevo/03.webp
-AV-012257	add	landing	asset	02	landing/static/assets/ia/claude/02.webp
-AV-012258	add	landing	asset	03	landing/static/assets/ia/gemini/03.webp
+AV-012205	add	business-web	css	#employee-job-summary button	business-web/static/assets/business.css
+AV-012206	add	business-web	css	#employee-list .portal-chip	business-web/static/assets/business.css
+AV-012207	add	business-web	css	#employee-list li	business-web/static/assets/business.css
+AV-012208	add	business-web	css	#employee-list li>div	business-web/static/assets/business.css
+AV-012209	add	business-web	css	#employee-list p	business-web/static/assets/business.css
+AV-012210	add	business-web	css	#invitation-guide ul	business-web/static/assets/business.css
+AV-012211	add	business-web	css	#ops-alert-list li:has(button)	business-web/static/assets/business.css
+AV-012212	add	business-web	css	#ops-geofence-list .ops-event	business-web/static/assets/business.css
+AV-012213	add	business-web	css	#ops-geofence-list .state-actions	business-web/static/assets/business.css
+AV-012214	add	business-web	css	#ops-live-card	business-web/static/assets/business.css
+AV-012215	add	business-web	css	#ops-live-card span	business-web/static/assets/business.css
+AV-012216	add	business-web	css	#ops-map-host	business-web/static/assets/business.css
+AV-012217	add	business-web	css	#ops-mode	business-web/static/assets/business.css
+AV-012218	add	business-web	css	#ops-mode::before	business-web/static/assets/business.css
+AV-012219	add	business-web	css	#ops-mode[data-phase=history]	business-web/static/assets/business.css
+AV-012220	add	business-web	css	#ops-mode[data-phase=old]	business-web/static/assets/business.css
+AV-012221	add	business-web	css	#ops-panel #ops-playback button	business-web/static/assets/business.css
+AV-012222	add	business-web	css	#ops-panel #ops-playback input	business-web/static/assets/business.css
+AV-012223	add	business-web	css	#ops-panel .field-grid	business-web/static/assets/business.css
+AV-012224	add	business-web	css	#ops-panel .ops-board	business-web/static/assets/business.css
+AV-012225	add	business-web	css	#ops-panel .ops-expanded	business-web/static/assets/business.css
+AV-012226	add	business-web	css	#ops-panel .ops-layer	business-web/static/assets/business.css
+AV-012227	add	business-web	css	#ops-panel .ops-layers	business-web/static/assets/business.css
+AV-012228	add	business-web	css	#ops-panel .ops-layers button	business-web/static/assets/business.css
+AV-012229	add	business-web	css	#ops-panel .ops-layers button:before	business-web/static/assets/business.css
+AV-012230	add	business-web	css	#ops-panel .ops-layers button[aria-pressed=true]	business-web/static/assets/business.css
+AV-012231	add	business-web	css	#ops-panel .ops-map .state-actions	business-web/static/assets/business.css
+AV-012232	add	business-web	css	#ops-panel .ops-map .state-actions button	business-web/static/assets/business.css
+AV-012233	add	business-web	css	#ops-panel .ops-side .ops-filters	business-web/static/assets/business.css
+AV-012234	add	business-web	css	#ops-panel .ops-stats	business-web/static/assets/business.css
+AV-012235	add	business-web	css	#ops-panel .ops-stats div	business-web/static/assets/business.css
+AV-012236	add	business-web	css	#ops-panel .ops-stats strong	business-web/static/assets/business.css
+AV-012237	add	business-web	css	#ops-panel .ops-zoom button	business-web/static/assets/business.css
+AV-012238	add	business-web	css	#ops-panel .section-heading	business-web/static/assets/business.css
+AV-012239	add	business-web	css	#ops-panel .section-heading + .field-help	business-web/static/assets/business.css
+AV-012240	add	business-web	css	#ops-panel .section-heading .state-actions	business-web/static/assets/business.css
+AV-012241	add	business-web	css	#ops-panel .section-heading .state-actions button	business-web/static/assets/business.css
+AV-012242	add	business-web	css	#ops-panel .section-heading h2	business-web/static/assets/business.css
+AV-012243	add	business-web	css	#ops-panel details.ops-filters	business-web/static/assets/business.css
+AV-012244	add	business-web	css	#ops-playback	business-web/static/assets/business.css
+AV-012245	add	business-web	css	#ops-playback input	business-web/static/assets/business.css
+AV-012246	add	business-web	css	#ops-status	business-web/static/assets/business.css
+AV-012247	add	business-web	css	#ops-zone-card	business-web/static/assets/business.css
+AV-012248	add	business-web	css	#ops-zone-card span	business-web/static/assets/business.css
+AV-012249	add	business-web	css	#roles-guide ul	business-web/static/assets/business.css
+AV-012250	add	business-web	css	#workspace-nav details a:not([aria-current="page"]) > .portal-icon	business-web/static/assets/business.css
+AV-012251	add	business-web	css	#workspace-nav details a[aria-current="page"]	business-web/static/assets/business.css
+AV-012252	add	business-web	css	.ops-attribution	business-web/static/assets/business.css
+AV-012253	add	business-web	css	.ops-board	business-web/static/assets/business.css
+AV-012254	add	business-web	css	.ops-board.ops-wide	business-web/static/assets/business.css
+AV-012255	add	business-web	css	.ops-canvas[tabindex]	business-web/static/assets/business.css
+AV-012256	add	business-web	css	.ops-canvas[tabindex]:active	business-web/static/assets/business.css
+AV-012257	add	business-web	css	.ops-dash::before	business-web/static/assets/business.css
+AV-012258	add	business-web	css	.ops-expanded .ops-fleet	business-web/static/assets/business.css
+AV-012259	add	business-web	css	.ops-filters summary	business-web/static/assets/business.css
+AV-012260	add	business-web	css	.ops-filters[open] summary	business-web/static/assets/business.css
+AV-012261	add	business-web	css	.ops-filters[open] summary:focus	business-web/static/assets/business.css
+AV-012262	add	business-web	css	.ops-fleet	business-web/static/assets/business.css
+AV-012263	add	business-web	css	.ops-fleet .button-quiet	business-web/static/assets/business.css
+AV-012264	add	business-web	css	.ops-fleet button[aria-pressed=true]	business-web/static/assets/business.css
+AV-012265	add	business-web	css	.ops-fleet small	business-web/static/assets/business.css
+AV-012266	add	business-web	css	.ops-key	business-web/static/assets/business.css
+AV-012267	add	business-web	css	.ops-layer input	business-web/static/assets/business.css
+AV-012268	add	business-web	css	.ops-layer label	business-web/static/assets/business.css
+AV-012269	add	business-web	css	.ops-layer summary	business-web/static/assets/business.css
+AV-012270	add	business-web	css	.ops-layers	business-web/static/assets/business.css
+AV-012271	add	business-web	css	.ops-layers button[aria-pressed=true]:is(#ops-streets,#ops-zones,#ops-path)::before	business-web/static/assets/business.css
+AV-012272	add	business-web	css	.ops-line	business-web/static/assets/business.css
+AV-012273	add	business-web	css	.ops-line::before	business-web/static/assets/business.css
+AV-012274	add	business-web	css	.ops-map	business-web/static/assets/business.css
+AV-012275	add	business-web	css	.ops-map .state-actions	business-web/static/assets/business.css
+AV-012276	add	business-web	css	.ops-map > *	business-web/static/assets/business.css
+AV-012277	add	business-web	css	.ops-overview	business-web/static/assets/business.css
+AV-012278	add	business-web	css	.ops-overview .field-help	business-web/static/assets/business.css
+AV-012279	add	business-web	css	.ops-overview .ops-stats	business-web/static/assets/business.css
+AV-012280	add	business-web	css	.ops-overview .ops-stats strong	business-web/static/assets/business.css
+AV-012281	add	business-web	css	.ops-pick-hint	business-web/static/assets/business.css
+AV-012282	add	business-web	css	.ops-picking canvas	business-web/static/assets/business.css
+AV-012283	add	business-web	css	.ops-ring::before	business-web/static/assets/business.css
+AV-012284	add	business-web	css	.ops-side	business-web/static/assets/business.css
+AV-012285	add	business-web	css	.ops-side .field-grid	business-web/static/assets/business.css
+AV-012286	add	business-web	css	.ops-side h3	business-web/static/assets/business.css
+AV-012287	add	business-web	css	.ops-signal	business-web/static/assets/business.css
+AV-012288	add	business-web	css	.ops-signal::before	business-web/static/assets/business.css
+AV-012289	add	business-web	css	.ops-stats	business-web/static/assets/business.css
+AV-012290	add	business-web	css	.ops-stats [data-fresh=CURRENT]::before	business-web/static/assets/business.css
+AV-012291	add	business-web	css	.ops-stats [data-fresh=STALE]::before	business-web/static/assets/business.css
+AV-012292	add	business-web	css	.ops-stats div	business-web/static/assets/business.css
+AV-012293	add	business-web	css	.ops-stats div::before	business-web/static/assets/business.css
+AV-012294	add	business-web	css	.ops-stats strong	business-web/static/assets/business.css
+AV-012295	add	business-web	css	.ops-stats:not(:has(div))	business-web/static/assets/business.css
+AV-012296	add	business-web	css	.ops-zoom	business-web/static/assets/business.css
+AV-012297	add	business-web	css	[data-fresh=CURRENT] .ops-signal::before	business-web/static/assets/business.css
+AV-012298	add	business-web	css	[data-fresh=STALE] .ops-signal::before	business-web/static/assets/business.css
+AV-012299	add	business-web	element	#roles-terminate	business-web/static/index.html
+AV-012300	add	business-web	renderer	publicStreets	business-web/scripts/build.mjs
+AV-012301	add	business-web	renderer	mountFleet.open.n	business-web/src/fleetpanel.ts
+AV-012302	add	business-web	renderer	mountFleet.options	business-web/src/fleetpanel.ts
+AV-012303	add	business-web	renderer	readReference	business-web/src/geolayer.ts
+AV-012304	add	business-web	renderer	mountMaintenance.project	business-web/src/maintenancepanel.ts
+AV-012305	add	business-web	renderer	mountMaintenance.resetForms	business-web/src/maintenancepanel.ts
+AV-012306	add	business-web	renderer	mapDeck	business-web/src/mapdeck.ts
+AV-012307	add	business-web	renderer	mapDeck.draw	business-web/src/mapdeck.ts
+AV-012308	add	business-web	renderer	mapDeck.node	business-web/src/mapdeck.ts
+AV-012309	add	business-web	renderer	mapDeck.node.n	business-web/src/mapdeck.ts
+AV-012310	add	business-web	renderer	mapDeck.sourceReady	business-web/src/mapdeck.ts
+AV-012311	add	business-web	renderer	CanvasPanelMapAdapter.render.base	business-web/src/mapport.ts
+AV-012312	add	business-web	renderer	mapTools	business-web/src/maptools.ts
+AV-012313	add	business-web	renderer	mapTools.button	business-web/src/maptools.ts
+AV-012314	add	business-web	renderer	mapTools.check	business-web/src/maptools.ts
+AV-012315	add	business-web	renderer	mapTools.draft	business-web/src/maptools.ts
+AV-012316	add	business-web	renderer	mapTools.draw	business-web/src/maptools.ts
+AV-012317	add	business-web	renderer	mapTools.drawMap	business-web/src/maptools.ts
+AV-012318	add	business-web	renderer	mapTools.edit	business-web/src/maptools.ts
+AV-012319	add	business-web	renderer	mapTools.find	business-web/src/maptools.ts
+AV-012320	add	business-web	renderer	mapTools.forget	business-web/src/maptools.ts
+AV-012321	add	business-web	renderer	mapTools.make	business-web/src/maptools.ts
+AV-012322	add	business-web	renderer	mapTools.make.n	business-web/src/maptools.ts
+AV-012323	add	business-web	renderer	mapTools.resetForm	business-web/src/maptools.ts
+AV-012324	add	business-web	renderer	mountOperationsPanel.locate	business-web/src/operationspanel.ts
+AV-012325	add	business-web	renderer	mountOperationsPanel.render.linkTrip	business-web/src/operationspanel.ts
+AV-012326	add	business-web	renderer	mountOperationsPanel.render.title	business-web/src/operationspanel.ts
+AV-012327	add	business-web	renderer	mountEmployeeAccess.choice	business-web/src/panel.ts
+AV-012328	add	business-web	renderer	mountEmployeeAccess.directories	business-web/src/panel.ts
+AV-012329	add	business-web	renderer	mountGuide	business-web/src/rolehelp.ts
+AV-012330	add	business-web	renderer	mountGuide.area	business-web/src/rolehelp.ts
+AV-012331	add	business-web	renderer	mountGuide.draw	business-web/src/rolehelp.ts
+AV-012332	add	business-web	renderer	mountGuide.draw.empty	business-web/src/rolehelp.ts
+AV-012333	add	business-web	renderer	mountGuide.draw.line	business-web/src/rolehelp.ts
+AV-012334	add	business-web	renderer	mountGuide.draw.row	business-web/src/rolehelp.ts
+AV-012335	add	business-web	renderer	mountGuide.field	business-web/src/rolehelp.ts
+AV-012336	add	business-web	renderer	paintStreets	business-web/src/streetpaint.ts
+AV-012337	add	business-web	renderer	paintStreets.used	business-web/src/streetpaint.ts
+AV-012338	add	business-web	renderer	parseTile	business-web/src/streets.ts
+AV-012339	add	business-web	renderer	streetLayer	business-web/src/streets.ts
+AV-012340	add	business-web	renderer	streetLayer.at	business-web/src/streets.ts
+AV-012341	add	business-web	renderer	streetLayer.change	business-web/src/streets.ts
+AV-012342	add	business-web	renderer	streetLayer.load	business-web/src/streets.ts
+AV-012343	add	business-web	renderer	streetLayer.reset	business-web/src/streets.ts
+AV-012344	add	business-web	renderer	visibleRoads	business-web/src/streets.ts
+AV-012345	add	business-web	renderer	visibleRoads.seen	business-web/src/streets.ts
+AV-012346	add	business-web	token	--ops-route	business-web/static/assets/business.css
+AV-012347	add	business-web	token	--ops-stale	business-web/static/assets/business.css
+AV-012348	add	business-web	token	--ops-zone	business-web/static/assets/business.css
+AV-012349	add	android	compose	StationHistoryButton	app/src/main/kotlin/com/anpfuel/app/ui/stations/StationComparisonSheet.kt
+AV-012350	add	landing	renderer	appendFrequency	landing/src/search.ts
+AV-012351	add	landing	renderer	appendFrequency.line	landing/src/search.ts
+AV-012352	add	landing	renderer	appendFrequency.link	landing/src/search.ts
+AV-012353	add	portal	css	#anp-history	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012354	add	portal	css	.frequency-link	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012355	add	portal	css	.frequency-link a	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012356	add	portal	css	[data-prices-table] .frequency-link	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012357	add	portal	css	[data-prices-table]:has(.frequency-link) :is(th, td)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012358	add	portal	css	[data-prices-table]:has(.frequency-link) :is(th, td):first-child	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012359	add	portal	css	[data-prices-table]:has(.frequency-link) td:nth-child(2)	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012360	add	portal	css	td .frequency-link	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-012361	add	portal	template	gasolineFrequency	backend/internal/modules/enterpriseexport/portalgen/templates.go
+AV-012362	add	landing	css	.road-share	landing/static/assets/roads.css
+AV-012363	add	landing	css	.road-share [data-drive-preview]:not(:empty)	landing/static/assets/roads.css
+AV-012364	add	landing	css	.road-share input	landing/static/assets/roads.css
+AV-012365	add	landing	css	.road-share output	landing/static/assets/roads.css
+AV-012366	add	landing	renderer	setupCarPicker.notify	landing/src/road-tools.ts
+AV-012367	add	landing	renderer	setupFuelBudget	landing/src/search.ts
+AV-012368	add	landing	renderer	setupFuelBudget.update	landing/src/search.ts
+AV-012369	add	landing	renderer	setupFuelBudget.update.show	landing/src/search.ts
+AV-012370	add	portal	template	fuelBudget	backend/internal/modules/enterpriseexport/portalgen/templates.go
+AV-012371	add	android	compose	AssistantConnectionsCard	app/src/main/kotlin/com/anpfuel/app/ui/account/AssistantConnectionsCard.kt
+AV-012372	add	developer-web	css	#docs-index nav	developer-web/static/assets/developers.css
+AV-012373	add	developer-web	css	#pg-command	developer-web/static/assets/developers.css
+AV-012374	add	developer-web	css	#pg-controls	developer-web/static/assets/developers.css
+AV-012375	add	developer-web	css	#pg-copy-wrap	developer-web/static/assets/developers.css
+AV-012376	add	developer-web	css	#pg-request	developer-web/static/assets/developers.css
+AV-012377	add	developer-web	css	#pg-result	developer-web/static/assets/developers.css
+AV-012378	add	developer-web	css	#quickstart pre code	developer-web/static/assets/developers.css
+AV-012379	add	developer-web	css	.hero .card-dark h2	developer-web/static/assets/developers.css
+AV-012380	add	developer-web	css	.hero .cta-row + p	developer-web/static/assets/developers.css
+AV-012381	add	developer-web	css	.hero pre code	developer-web/static/assets/developers.css
+AV-012382	add	developer-web	renderer	firstCall	developer-web/scripts/first-call.mjs
+AV-012383	add	developer-web	renderer	execute	developer-web/static/assets/playground.js
+AV-012384	add	developer-web	renderer	get	developer-web/static/assets/playground.js
+AV-012385	add	developer-web	renderer	preview	developer-web/static/assets/playground.js
+AV-012386	add	landing	asset	01	landing/static/assets/ia/abastevo/01.webp
+AV-012387	add	landing	asset	02	landing/static/assets/ia/abastevo/02.webp
+AV-012388	add	landing	asset	03	landing/static/assets/ia/abastevo/03.webp
+AV-012389	add	landing	asset	01	landing/static/assets/ia/chatgpt/01.webp
+AV-012390	add	landing	asset	02	landing/static/assets/ia/chatgpt/02.webp
+AV-012391	add	landing	asset	01	landing/static/assets/ia/claude/01.webp
+AV-012392	add	landing	asset	02	landing/static/assets/ia/claude/02.webp
+AV-012393	add	landing	asset	01	landing/static/assets/ia/gemini/01.webp
+AV-012394	add	landing	asset	02	landing/static/assets/ia/gemini/02.webp
+AV-012395	add	landing	asset	03	landing/static/assets/ia/gemini/03.webp
+AV-012396	add	landing	css	.ai-account	landing/static/assets/styles.css
+AV-012397	add	landing	css	.ai-account .btn-dark	landing/static/assets/styles.css
+AV-012398	add	landing	css	.ai-account a	landing/static/assets/styles.css
+AV-012399	add	landing	css	.ai-clients	landing/static/assets/styles.css
+AV-012400	add	landing	css	.ai-clients a	landing/static/assets/styles.css
+AV-012401	add	landing	css	.ai-clients a:focus-visible	landing/static/assets/styles.css
+AV-012402	add	landing	css	.ai-clients a:hover	landing/static/assets/styles.css
+AV-012403	add	landing	css	.ai-next	landing/static/assets/styles.css
+AV-012404	add	landing	css	.ai-next a	landing/static/assets/styles.css
+AV-012405	add	landing	css	.ai-progress	landing/static/assets/styles.css
+AV-012406	add	landing	css	.ai-provider + .ai-provider	landing/static/assets/styles.css
+AV-012407	add	landing	css	.ai-provider .ai-steps	landing/static/assets/styles.css
+AV-012408	add	landing	css	.ai-provider h3	landing/static/assets/styles.css
+AV-012409	add	landing	css	.ai-provider h3 span	landing/static/assets/styles.css
+AV-012410	add	landing	css	.ai-shot	landing/static/assets/styles.css
+AV-012411	add	landing	css	.ai-shot .tutorial-frame	landing/static/assets/styles.css
+AV-012412	add	landing	css	.ai-shot .tutorial-overlay rect	landing/static/assets/styles.css
+AV-012413	add	landing	css	.ai-steps h4	landing/static/assets/styles.css
+AV-012414	add	landing	css	.ai-steps li	landing/static/assets/styles.css
+AV-012415	add	landing	css	.ai-walkthrough > p	landing/static/assets/styles.css
+AV-012416	add	landing	css	.ai-walkthrough h2	landing/static/assets/styles.css
+AV-012417	add	landing	css	.ai-walkthrough ol	landing/static/assets/styles.css
+AV-012418	add	landing	css	.ai-walkthrough p	landing/static/assets/styles.css
+AV-012419	add	landing	css	.landing-home .ai-walkthrough	landing/static/assets/styles.css
+AV-012420	add	landing	renderer	chatGuide	landing/scripts/content/ai-guide.mjs
+AV-012421	add	landing	renderer	chatGuide.links	landing/scripts/content/ai-guide.mjs
+AV-012422	add	landing	renderer	chatGuide.providers	landing/scripts/content/ai-guide.mjs
+AV-012423	add	landing	renderer	chatGuide.providers.steps	landing/scripts/content/ai-guide.mjs
+AV-012424	add	landing	renderer	chatGuide.providers.steps.boxes	landing/scripts/content/ai-guide.mjs

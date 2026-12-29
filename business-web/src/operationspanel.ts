@@ -1,3 +1,4 @@
+import { mapTools } from './maptools.js';
 import { type Authority } from './model.js';
 import { OperationsController, type OperationsSource, type ReplayData, type OperationsState } from './operations.js';
 import { dateTime, degreesToE7, distance, duration, moment, speed } from './format.js';
@@ -25,7 +26,7 @@ export function alertLine(a: { kind: string; tripId: string; eventKind: string; 
   return `${kind}${event} · viagem ${a.tripId.slice(0, 8)} · observado em ${dateTime(a.observedAt)} · duração ${duration(a.durationSeconds)} (limite ${duration(a.thresholdSeconds)})`;
 }
 
-export function mountOperationsPanel(doc: Document, browser: Window, source: OperationsSource, sessionLost?: (message: string) => void): { select(authority?: Authority): void; clear(): void; showTrack(trip: string): Promise<void> } {
+export function mountOperationsPanel(doc: Document, browser: Window, source: OperationsSource, sessionLost?: (message: string) => void): { select(authority?: Authority): void; clear(): void; locate(owner: Authority, asset: string): Promise<void>; showTrack(trip: string): Promise<void> } {
   const el = <T extends HTMLElement>(id: string): T => {
     const node = doc.getElementById(id);
     if (!node) throw new Error('Operations panel is incomplete');
@@ -33,26 +34,40 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
   };
   let pollTimer = 0;
   const controller = new OperationsController(source, render, sessionLost);
+  const tools = mapTools(doc, browser, controller);
   const txt = (tag: 'li' | 'p' | 'button', value: string): HTMLElement => { const n = doc.createElement(tag); n.textContent = value; return n; };
 
   function stopPolling(): void { browser.clearInterval(pollTimer); pollTimer = 0; }
+  function visible() { return !doc.hidden && el('ops-panel').getClientRects().length > 0; }
   function startPolling(): void {
     stopPolling();
     pollTimer = browser.setInterval(() => {
-      if (controller.state.authority && controller.state.phase !== 'closed' && controller.state.authority.permissions?.includes('gps.location.read_live')) {
-        void controller.refresh(true);
-      }
-    }, 15_000);
+      if (visible()) void controller.poll();
+    }, 3_000);
   }
+  let wasVisible = false;
+  function resume() {
+    const active = visible() && controller.state.phase !== 'closed';
+    if (active && !wasVisible) void controller.poll(true);
+    wasVisible = active;
+  }
+  doc.addEventListener('visibilitychange',resume);
 
   function render(state: OperationsState): void {
     const root = el('ops-panel');
     root.hidden = state.phase === 'closed';
-    if (state.phase === 'closed') { stopPolling(); controller.activeAdapter().clear(el('ops-map-host')); return; }
+    tools.draw();
+    // A refresh can move the selected vehicle out of the active filter.
+    if (controller.state !== state) return;
+    if (state.phase === 'closed') {
+      stopPolling(); controller.activeAdapter().clear(el('ops-map-host'));
+      for (const id of ['status','geofence-list','alert-list','replay-logbook','replay-title','replay-summary','replay-cursor-readout']) el('ops-' + id).replaceChildren();
+      return;
+    }
     root.setAttribute('aria-busy', String(state.phase === 'loading'));
     el('ops-status').textContent = state.message;
     el('ops-toggle-view').textContent = state.viewMode === 'MAP' ? 'Ver como lista' : 'Ver no mapa';
-    controller.activeAdapter().render(el('ops-map-host'), controller.scene(), tripId => { void controller.openReplay(tripId); });
+    el<HTMLButtonElement>('ops-load').disabled = state.phase === 'loading';
 
     const alertList = el('ops-alert-list'); alertList.replaceChildren();
     // "Nothing active" is only said after the server answered.
@@ -61,19 +76,46 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
     el('ops-alerts').hidden = !can('gps.location.read_live') && !can('gps.geofence.manage');
     el('ops-geofences').hidden = !can('gps.geofence.manage');
     el('ops-route-plan').hidden = !can('route.plan.manage');
+    const trips = new Map(state.liveItems.map(v => [v.tripId, v]));
+    function linkTrip(row: HTMLElement, id: string) {
+      const trip = trips.get(id);
+      if (!trip) return;
+      const label = [trip.assetLabel, trip.driverName].filter(Boolean).join(' · ') || 'Viagem ' + id.slice(-8);
+      tools.button(row, 'Localizar ' + label, () => tools.locateTrip(id)).disabled = state.phase === 'loading';
+    }
     if (state.alerts.length === 0) alertList.append(txt('li', pending || 'Nenhum alerta operacional ativo.'));
     for (const a of state.alerts) {
-      alertList.append(txt('li', alertLine(a)));
+      const row = txt('li', alertLine(a)); linkTrip(row, a.tripId); alertList.append(row);
     }
 
     const fenceList = el('ops-geofence-list'); fenceList.replaceChildren();
     if (state.geofences.length === 0) fenceList.append(txt('li', pending || 'Nenhuma cerca cadastrada.'));
     for (const g of state.geofences) {
-      fenceList.append(txt('li', `${g.name} · ${FENCE_KINDS[g.kind] ?? 'Cerca'} · ${g.enabled ? 'Ativa' : 'Inativa'}`));
+      const row = txt('li', ''), actions = doc.createElement('div'); actions.className = 'state-actions';
+      const title = doc.createElement('strong'); title.textContent = g.name;
+      row.append(title, txt('p', [FENCE_KINDS[g.kind], g.enabled ? 'Ativa' : 'Inativa', g.radiusM ? g.radiusM + ' m' : '',
+        g.onEnter ? 'Entrada' : '', g.onExit ? 'Saída' : '', g.dwell ? 'Permanência de ' + duration(g.dwell) : ''].filter(Boolean).join(' · ')), actions);
+      tools.button(actions, 'Ver cerca no mapa', () => tools.focusFence(g));
+      if (g.kind === 'CIRCLE') tools.button(actions, 'Editar cerca', () => tools.edit(g)).disabled = state.phase === 'loading';
+      const action = g.enabled ? 'Pausar cerca' : 'Reativar cerca';
+      tools.button(actions, action, () => {
+        if (browser.confirm(action + ' “' + g.name + '”?')) void controller.toggleFence(browser.crypto.randomUUID(), g);
+      }).disabled = state.phase === 'loading';
+      fenceList.append(row);
+    }
+    for (const event of state.geofenceEvents) {
+      const row = txt('li', [event.geofenceName, FENCE_EVENTS[event.eventKind] ?? 'Evento', moment(event.fixAt),
+        event.lateSuppressed ? 'Recebido com atraso, sem alerta' : ''].filter(Boolean).join(' · '));
+      row.className = 'ops-event';
+      linkTrip(row, event.tripId);
+      fenceList.append(row);
     }
 
     const replayCard = el('ops-replay-detail');
     replayCard.hidden = state.replay === null;
+    if (!state.replay) {
+      for (const id of ['logbook','title','summary','cursor-readout']) el('ops-replay-' + id).replaceChildren();
+    }
     if (state.replay) {
       el('ops-replay-title').textContent = 'Trajeto e diário da viagem ' + state.replay.tripId.slice(0, 8);
       el('ops-replay-summary').textContent = trackSummary(state.replay);
@@ -97,9 +139,14 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
     if (resizeFrame !== 0 || controller.state.phase === 'closed' || controller.state.viewMode !== 'MAP') return;
     resizeFrame = browser.requestAnimationFrame(() => {
       resizeFrame = 0;
-      if (controller.state.phase !== 'closed' && controller.state.viewMode === 'MAP') controller.activeAdapter().render(el('ops-map-host'), controller.scene(), tripId => { void controller.openReplay(tripId); });
+      if (controller.state.phase !== 'closed' && controller.state.viewMode === 'MAP') tools.drawMap();
     });
   });
+  const visibility = new ResizeObserver(() => {
+    resume();
+    if (controller.state.phase !== 'closed' && el('ops-panel').getClientRects().length) tools.drawMap();
+  });
+  visibility.observe(el('ops-panel'));
   el('ops-load').addEventListener('click', () => { void controller.refresh(false); });
   el('ops-toggle-view').addEventListener('click', () => { controller.toggleViewMode(); });
   el('ops-replay-cursor').addEventListener('input', () => { controller.setReplayCursor(Number(el<HTMLInputElement>('ops-replay-cursor').value) || 0); });
@@ -108,7 +155,15 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
     const id = browser.crypto.randomUUID();
     const lat = degreesToE7(el<HTMLInputElement>('ops-fence-lat').value), lon = degreesToE7(el<HTMLInputElement>('ops-fence-lon').value);
     if (!Number.isSafeInteger(lat) || !Number.isSafeInteger(lon)) { el<HTMLInputElement>('ops-fence-lat').focus(); return; }
-    void controller.createCircleGeofence(id, el<HTMLInputElement>('ops-fence-name').value.trim(), lat, lon, Number(el<HTMLInputElement>('ops-fence-radius').value));
+    const events = tools.events(), owner = controller.state.authority;
+    if (!events || !owner || controller.state.phase === 'loading') return;
+    const editing = tools.editing();
+    if (editing && !controller.state.geofences.some(g => g.id === editing.id && g.revision === editing.revision)) {
+      el('ops-status').textContent = 'A cerca mudou. Abra a versão atual antes de editar.'; return;
+    }
+    void controller.saveCircle(id, el<HTMLInputElement>('ops-fence-name').value.trim(), lat, lon, Number(el<HTMLInputElement>('ops-fence-radius').value), ...events, editing).then(() => {
+      if (controller.state.authority === owner && controller.state.phase === 'ready') tools.reset();
+    });
   });
   el('ops-route-form').addEventListener('submit', ev => {
     ev.preventDefault();
@@ -125,8 +180,21 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
   });
 
   return {
-    select(authority?: Authority): void { controller.select(authority); if (authority) startPolling(); else stopPolling(); },
+    select(authority?: Authority): void {
+      wasVisible=false; controller.select(authority);
+      if (controller.state.authority) { startPolling(); resume(); } else stopPolling();
+    },
     clear(): void { stopPolling(); controller.clear(); },
+    async locate(owner: Authority, asset: string) {
+      if (owner !== controller.state.authority || !owner.permissions?.includes('gps.location.read_live')) return;
+      controller.unfollow();
+      tools.resetFilters();
+      await controller.refresh();
+      if (owner !== controller.state.authority || !controller.state.confirmed) return;
+      const row = controller.state.liveItems.filter(v => v.assetId === asset).sort((a,b) => b.revision - a.revision)[0];
+      if (row) await controller.openReplay(row.tripId);
+      else el('ops-status').textContent = 'Sem posição deste veículo nas páginas consultadas. O motorista precisa iniciar a viagem e o rastreamento.';
+    },
     // Any trip can be opened here, also a finished one that left the live list.
     async showTrack(trip: string): Promise<void> {
       const owner = controller.state.authority;

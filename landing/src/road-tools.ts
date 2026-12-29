@@ -6,7 +6,7 @@
  */
 
 import { decimalText, fill, loadList, make, moneyText, plain, readRoadStrings, setupCombobox, within, type Combobox, type Dict, type Option, type RoadStrings } from './road-lib.js';
-import { parseDecimal } from './tools.js';
+import { forgetVehicleEconomy, parseDecimal, setVehicleEconomy } from './tools.js';
 
 export interface Toll {
   name: string;
@@ -380,40 +380,75 @@ function setupTrip(form: HTMLFormElement, strings: RoadStrings): void {
 type VehicleRow = [string, string, string, string, number | null, number | null, number | null, number | null, string];
 interface Car extends Option { row: VehicleRow }
 
+/** Distance-weighted economy. Litres add across legs, km per litre does not. */
+export function tripEconomy(city: number, highway: number, urbanKm: number): number {
+  if (urbanKm === 100) return city;
+  if (urbanKm === 0) return highway;
+  return 100 / (urbanKm / city + (100 - urbanKm) / highway);
+}
+
 /** Official consumption of one exact version, copied into the two km/l fields. */
 function setupCarPicker(root: HTMLElement, strings: RoadStrings): void {
   const panel = root.closest<HTMLElement>('[data-tool-panel]');
   const form = panel?.querySelector<HTMLFormElement>('form[data-tool="etanol-ou-gasolina"]');
   const use = root.querySelector<HTMLSelectElement>('select');
   const note = root.querySelector<HTMLElement>('[data-road-result]');
-  if (!form || !use || !note) return;
+  const share = root.querySelector<HTMLElement>('[data-road-share]');
+  const range = share?.querySelector<HTMLInputElement>('input');
+  const split = share?.querySelector<HTMLOutputElement>('output');
+  const ethanol = form?.querySelector<HTMLInputElement>('[name="consumo_etanol"]');
+  const gasoline = form?.querySelector<HTMLInputElement>('[name="consumo_gasolina"]');
+  if (!form || !use || !note || !share || !range || !split || !ethanol || !gasoline) return;
   const say = speaker(strings, 'car');
   const load = prepareOptions(async (): Promise<Car[]> => (await loadList<VehicleRow[]>(strings.data['vehicles'] ?? ''))
     .filter((row) => [row[4], row[5], row[6], row[7]].every((value) => value))
     .map((row) => ({ row, label: `${row[0]} ${row[1]}`, detail: row[2], text: plain(row.slice(0, 3).join(' ')) })));
-  let car: Car | null = null;
+  const notify = (): void => { form.dispatchEvent(new Event('input', { bubbles: true })); };
   const apply = (): void => {
+    const mixed = use.value === 'mixed';
+    const urban = mixed ? range.valueAsNumber : use.value === 'city' ? 100 : 0;
+    const car = combo?.value();
+    share.hidden = !mixed || !car;
+    if (mixed && car) {
+      split.value = say('split', { city: urban, road: 100 - urban });
+      range.setAttribute('aria-valuetext', split.value);
+    }
     if (!car) {
-      note.textContent = '';
+      note.textContent = mixed ? say('choose') : '';
       return;
     }
-    const highway = use.value === 'highway' ? 1 : 0;
-    const value = (index: number): string => decimalText(Number(car?.row[index]) / 10, 1, strings.decimal);
-    setField(form, 'consumo_etanol', value(4 + highway));
-    setField(form, 'consumo_gasolina', value(6 + highway));
-    note.textContent = say('applied', { edition: String(strings['edition'] ?? '') });
+    const economy = (index: number): number => tripEconomy(Number(car.row[index]) / 10, Number(car.row[index + 1]) / 10, urban);
+    setVehicleEconomy(ethanol, economy(4), mixed ? 2 : 1, strings.decimal);
+    setVehicleEconomy(gasoline, economy(6), mixed ? 2 : 1, strings.decimal);
+    note.textContent = say(mixed ? 'estimate' : 'applied', { edition: String(strings['edition'] ?? '') });
+    notify();
+  };
+  const forget = (): void => {
+    forgetVehicleEconomy(ethanol);
+    forgetVehicleEconomy(gasoline);
   };
   const combo = setupCombobox(root, load, (value) => {
-    car = value;
+    if (!value) {
+      forget();
+      ethanol.value = gasoline.value = '';
+      notify();
+    }
     apply();
   }, () => { note.textContent = say('failed'); });
   if (!combo) return;
   use.addEventListener('change', apply);
-  panel?.querySelector('[data-tool-clear]')?.addEventListener('click', () => {
+  range.addEventListener('input', apply);
+  const detach = (): void => {
+    forget();
     combo.clear();
-    car = null;
+    use.value = 'city';
+    range.value = '50';
     apply();
-  });
+  };
+  for (const field of [ethanol, gasoline]) {
+    field.addEventListener('input', () => { if (combo.value()) detach(); });
+  }
+  panel?.querySelector('[data-tool-clear]')?.addEventListener('click', detach);
   root.hidden = false;
 }
 

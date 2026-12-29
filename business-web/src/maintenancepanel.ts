@@ -1,5 +1,5 @@
 import { type CompanyTransport } from './api.js';
-import { money } from './format.js';
+import { dateTime, money } from './format.js';
 import { controls } from './privatepanel.js';
 import { Maintenance, ACTIONS, DUE, KINDS, LINES, OCCURRENCES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
 import { KIND, supplierLabel } from './suppliers.js';
@@ -19,10 +19,16 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
   const more = button(tools, 'more', 'Mais veículos', () => { void c.vehicles(true); });
   const add = area(panel);
   const asset = select(add, 'asset', 'Veículo, máquina ou implemento', {});
+  const hints = make(add, 'p', 'next', '', 'field-help');
   const plan = make(add, 'details', 'new-plan');
   make(plan, 'summary', '', 'Criar plano preventivo');
   const createPlan = form(plan, 'plan-form'), main = area(createPlan, 'field-grid');
   const name = input(main, 'name', 'Nome do plano'); name.maxLength = 160;
+  const presets = area(createPlan, 'state-actions');
+  for (const title of ['Troca de óleo', 'Revisão periódica', 'Troca de filtros', 'Rodízio de pneus']) {
+    button(presets, '', title, () => { name.value = title; baseline.focus(); });
+  }
+  main.before(presets);
   const baseline = input(main, 'baseline', 'Data de referência', 'date');
   const dateAt = input(main, 'date', 'Data da avaliação', 'date');
   const rebase = select(main, 'rebase', 'Próximo intervalo do medidor', { ACTUAL: 'A partir da leitura realizada', SCHEDULED: 'A partir da leitura prevista' });
@@ -40,6 +46,20 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
       const field = input(grid, id, text, 'text', false); field.inputMode = 'decimal'; criteria[id] = field;
     }
   }
+  const preview = make(createPlan, 'p', 'forecast', '', 'field-help');
+  preview.setAttribute('role', 'status');
+  const project = () => {
+    preview.textContent = '';
+    if (!criteria.baseKm.value || !criteria.distance.value) return;
+    const values = [criteria.baseKm.value, criteria.distance.value, criteria.km.value].map(v =>
+      /^\d{1,9}([.,]\d{1,3})?$/.test(v) ? Math.round(Number(v.replace(',', '.')) * 1000) : NaN);
+    const due = values[0] + values[1], left = due - values[2];
+    if (!Number.isFinite(due) || values[1] <= 0) return;
+    const km = (n: number) => (n / 1000).toLocaleString('pt-BR') + ' km';
+    preview.textContent = 'Previsão pelo hodômetro · ' + km(due) + (Number.isFinite(left) ? left > 0 ? ' · Faltam ' + km(left) :
+      left === 0 ? ' · Leitura atingida' : ' · Ultrapassada em ' + km(-left) : '') + '. O calendário ou o horímetro podem antecipar o serviço.';
+  };
+  createPlan.oninput = project;
   button(createPlan, 'save', 'Salvar plano preventivo');
   const order = make(add, 'details', 'new-order');
   make(order, 'summary', '', 'Abrir ordem de serviço');
@@ -71,7 +91,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     plan.hidden = !asset.value || !c.has(TABS.plans);
     order.hidden = !asset.value || !c.has(TABS.orders);
   }
-  function resetForms() { createPlan.reset(); create.reset(); plan.open = order.open = false; }
+  function resetForms() { createPlan.reset(); create.reset(); hints.textContent = preview.textContent = ''; plan.open = order.open = false; }
   asset.onchange = () => { resetForms(); newItem(); };
   create.onsubmit = e => {
     e.preventDefault();
@@ -202,6 +222,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
       void c.change(v, action.value as keyof typeof ACTIONS, collect(), browser.crypto.randomUUID());
     };
   }
+  let priorFocus: State['focus'];
   let priorOrders: State['orders'] = [], priorVehicles: State['vehicles'] = [], priorSuppliers: unknown = null;
   function draw(state: State) {
     for (const { key, control } of menu) control.hidden = !c.has(TABS[key]);
@@ -221,13 +242,37 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
       options(supplier, names); supplier.value = Object.hasOwn(names, chosen) ? chosen : '';
     }
     add.hidden = !state.vehicles.length || !c.active || !(c.has(TABS.plans) || c.has(TABS.orders)); newItem();
-    if (!state.authority || priorOrders !== state.orders) {
+    const focus = state.focus;
+    if (!state.authority || priorOrders !== state.orders || priorFocus !== focus) {
       resetForms(); records.replaceChildren(); detail.replaceChildren(); detail.hidden = true;
       caption.hidden = !state.tab; caption.textContent = state.tab ? tabs[state.tab] : '';
       hint.hidden = !state.orders.length; hint.textContent = hint.hidden ? '' : state.tab === 'review' ? 'Até 200 ordens em aberto para conferência.' : 'Até 200 ordens mais recentes, incluindo o histórico.';
-      for (const v of state.plans) button(make(records, 'li'), '', v.name + ' · ' + DUE[v.state] + ' · ' + assetName(v.asset), () => editPlan(v));
-      for (const v of state.orders) button(make(records, 'li'), '', 'OS nº ' + v.number + ' · ' + STATES[v.state] + ' · ' + v.description, () => editOrder(v));
+      const relevant = (v: { asset: string }) => !focus || v.asset === focus.asset;
+      const plans = state.plans.filter(relevant);
+      for (const v of plans) {
+        const row = make(records, 'li');
+        button(row, '', v.name + ' · ' + DUE[v.state] + ' · ' + assetName(v.asset), () => editPlan(v));
+        const facts = [v.due ? date(v.due) : '', v.metres === undefined ? '' : (v.metres / 1000).toLocaleString('pt-BR') + ' km',
+          v.seconds === undefined ? '' : (v.seconds / 3600).toLocaleString('pt-BR') + ' h', v.blocking ? 'Bloqueia o uso quando vencida' : ''].filter(Boolean);
+        if (facts.length) make(row, 'p', '', facts.join(' · '), 'field-help');
+      }
+      for (const v of state.orders.filter(relevant)) button(make(records, 'li'), '', 'OS nº ' + v.number + ' · ' + STATES[v.state] + ' · ' + v.description, () => editOrder(v));
       records.hidden = !records.childElementCount; priorOrders = state.orders;
+      if (focus) {
+        asset.value = focus.asset; newItem();
+        hints.textContent = [focus.odometer ? 'Última leitura válida · ' + focus.odometer.km + ' km em ' + dateTime(focus.odometer.at) : '',
+          state.tab === 'plans' ? plans.length + ' plano(s) para este veículo. ' + plans.filter(v => v.active && ['OVERDUE','DUE'].includes(v.state)).length +
+            ' vencendo ou em atraso. Confira o plano de manutenção do fabricante para definir o intervalo.' :
+            records.childElementCount + ' ordem(ns) deste veículo entre as últimas consultadas.'].filter(Boolean).join(' · ');
+        if (priorFocus !== focus) {
+          plan.open = focus.service !== 'orders'; order.open = !plan.open;
+          if (plan.open) {
+            name.value = focus.service === 'oil' ? 'Troca de óleo' : 'Revisão periódica';
+            criteria.km.value = focus.odometer?.km ?? '';
+          }
+        }
+      }
+      priorFocus = focus;
     }
     update(state, c.retryable);
   }

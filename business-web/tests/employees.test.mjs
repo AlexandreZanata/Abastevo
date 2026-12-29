@@ -62,3 +62,37 @@ test('a refused invitation says why and keeps the records; only a lost access cl
  const f=fixture({create:async()=>{throw new ApiError('invalid','VALIDATION_FAILED',['registration_number'],null,{reasons:{registration_number:'DUPLICATE'}});}});await f.c.open(authority);
  await f.c.create({display_name:'Synthetic employee',registration_number:'SYN-4',work_email:'',work_phone:'',job_title:'',home_unit_id:''},false);assert.match(f.c.state.message,/matrícula já está em outro cadastro/);
 });
+
+test('employee directory uses the same search and job on continuation and validates the exact requested grant set',async()=>{
+ const calls=[];
+ const opts={search:'base',job_title:'Operação',access_state:'NONE'};
+ const f=fixture({async employees(_org,state,cursor,_signal,query){calls.push({state,cursor,query});return {items:[employee],nextCursor:'second'};}});
+ await f.c.open(authority);await f.c.list('ACTIVE','',opts);await f.c.list('ACTIVE','second');
+ assert.deepEqual(calls.at(-1),{state:'ACTIVE',cursor:'second',query:opts});
+ await f.c.openEmployee(employee.id);
+ await f.c.issue([authority.invitationGrants[0],authority.invitationGrants[0]]);
+ assert.equal(f.c.state.delivery,null);
+ const supervisor={role:'SUPERVISOR',scope:'ORG'};
+ const g=fixture();await g.c.open({...authority,invitationGrants:[...authority.invitationGrants,supervisor]});
+ await g.c.openEmployee(employee.id);
+ await g.c.issue([supervisor,authority.invitationGrants[0]]);
+ assert.equal(g.c.state.delivery,null,'a response missing a grant cannot release a code');
+});
+test('employee directory preserves include_jobs for the cursor that requested it, even after a new search',async()=>{
+ const {EmployeeAccessApi}=await load('employees');
+ const calls=[];
+ const source=new EmployeeAccessApi({async privatePost(_path,body){
+  calls.push(body);
+  return {items:[],next_cursor:body.cursor?'':body.include_jobs?'with-jobs':'plain',
+   ...(body.include_jobs && {jobs:[{title:'Motorista',employees:60}],jobs_partial:false})};
+ }});
+ const c=new EmployeeAccessController(source,()=>{});
+ await c.open(authority);
+ await c.list('ACTIVE','',{search:'base'},true);
+ await c.list(c.state.filter,c.state.nextCursor);
+ assert.deepEqual(calls.at(-1),{limit:50,state:'ACTIVE',search:'base',include_jobs:true,cursor:'with-jobs'});
+ await c.list('ACTIVE','',{job_title:'Motorista'});
+ assert.equal(c.state.jobs[0].title,'Motorista');
+ await c.list(c.state.filter,c.state.nextCursor);
+ assert.deepEqual(calls.at(-1),{limit:50,state:'ACTIVE',job_title:'Motorista',cursor:'plain'});
+});

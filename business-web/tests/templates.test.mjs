@@ -118,3 +118,28 @@ test('Paths for templates and applicability are distinct from runs and cannot be
     await assert.rejects(api.privatePost(prefix + 'checklists/' + path, {}), e => e.kind === 'denied');
   }
 });
+
+test('a fleet shortcut verifies the vehicle and asks the server for its departure checklist',async()=>{
+  const owner=authority(['fleet.asset.read']);
+  const {c,calls}=client((tail,body)=>tail.endsWith('/read')?assetData:{...data,asset_id:asset,context:body.context,required:false,match:'NONE',evaluated_at:at},owner);
+  await c.fromFleet({...owner},asset); assert.equal(calls.length,0);
+  await c.fromFleet(owner,asset);
+  assert.equal(calls[1].tail,'checklists/assets/'+asset+'/applicable');
+  assert.equal(c.state.match.context,'DEPARTURE');assert.equal(c.state.match.asset,asset);
+});
+
+test('a vehicle pinned from the fleet can also occur on the next directory page', async () => {
+  const owner = authority();
+  let pages = 0;
+  const { c } = client(tail => {
+    if (tail === 'fleet/assets/list') return ++pages === 1 ? page([{...assetData,id:uuid(19)}], 'more') : page([assetData]);
+    if (tail.endsWith('/read')) return assetData;
+    return {...data, asset_id:asset, context, required:false, match:'NONE', evaluated_at:at};
+  }, owner);
+  await c.directory();
+  await c.fromFleet(owner, asset);
+  await c.directory(true);
+  assert.equal(c.state.phase, 'ready');
+  assert.equal(c.state.nextAsset, '');
+  assert.equal(c.state.assets.length, 2);
+});

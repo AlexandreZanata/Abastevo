@@ -4,6 +4,21 @@ Module codes `FLEET` and `METER`.
 
 Evidence updated2026-11-14. The accepted private Fleet/Meter pure Go and Kotlin domains, actual asset persistence/routes (migration197) and current meter persistence/intake construction (migration198) now exist. F2 execution, asset acceptance and meter evidence distinguish tested source from unfinished whole-task/integration/runtime gates; none certifies live deployment. Maintained meter projections and their dependent screens remain owning backlog tasks. Personal data is not reused as organization data. The Android table `vehicle` (`data/src/main/kotlin/com/anpfuel/data/local/entity/VehicleEntity.kt`) is device-global, has no owner column and is bounded at three vehicles by `docs/product/vehicle-registration.md`; the server keeps personal vehicles as the `vehicles` dataset of the cloud protocol (`backend/internal/modules/cloudsync/domain/datasets.go`) (`IMPLEMENTED`). The personal ledger stores odometer values in metres and opens an append-only segment when an odometer is reset or replaced (`backend/db/migrations/000086_ledger_odometer.sql`, `IMPLEMENTED`); this module adopts the same idea for organization meters and shares no table with it. The driver-suite contract separates odometer readings from GPS estimates (B-BR-DRV-08 in `docs/product/driver-suite/README.md`; the module `backend/internal/modules/driver/` is `PARTIAL`, disabled by flag). Exact integer metres are an existing convention with shared vectors in `contracts/testdata/premium/` (`IMPLEMENTED`); seconds for hour meters follow BR-MONEY-002 (`PROPOSED`). Private source now lives in `backend/internal/modules/fleet/` and `com.anpfuel.domain.enterprise.fleet`/`meter`; the company panel in `business-web/src/fleetpanel.ts` covers the vehicle register, tank setup, odometer installation, activation, assignment history and handoff to mission planning. The meter detail shows the latest reading, its segment and paged reading history. The server supplies the segment count and opening reading identifier. Reviewers can inspect suspect readings and submit decisions on eligible evidence. The opening reading and superseded evidence remain protected. Meter replacement and reset use the current segment count for concurrency control. A manager can also inspect held reading submissions in their own review queue, independently of corrections to accepted readings. These controls do not enroll a personal vehicle.
 
+### From assignment to departure
+
+A manager registers and activates the company asset, installs the relevant
+meters and assigns its driver. The web asset detail links to the applicable
+departure checklist, a preventive plan and live operations according to
+current permissions. Each destination resolves the selected company and
+asset again. A missing position is scoped to the loaded pages.
+
+In Android, an eligible assigned vehicle opens the trip or checklist flow
+with that vehicle selected. The shortcut checks the current company,
+assignment snapshot and selection again. The destination still checks
+eligibility, availability and departure requirements. It never accepts a
+warning, starts a recording or creates a trip by itself. The ordinary
+vehicle pickers remain available.
+
 ## 1. Purpose
 
 A company must know which vehicles, machines and implements it works with, how it holds each one, who is responsible for each at any moment, whether an asset can start an operation now, and what its odometer or hour meter said over time. Today that knowledge lives in spreadsheets and in the memory of whoever handed over the keys, and a meter value is whatever was typed last.

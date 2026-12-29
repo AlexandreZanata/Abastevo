@@ -630,7 +630,7 @@ func (p localizedPortal) downloads(data *localizedPage, page dadosPage) ldNode {
 	data.Lead = p.text("data.lead")
 	labels := map[string]string{
 		"estacoes.csv": "data.stations", "precos.csv": "data.prices",
-		"resumos.csv": "data.summaries", "manifest.json": "data.manifest",
+		"resumos.csv": "data.summaries", frequencyFile: "data.frequency", "manifest.json": "data.manifest",
 	}
 	table := p.table("section.files", "file", "rows", "bytes")
 	distribution := []ldNode{}

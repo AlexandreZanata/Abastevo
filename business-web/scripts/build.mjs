@@ -10,7 +10,26 @@ import { companyShell } from './portal.mjs';
 export const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const mount='/empresas';
 export const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex').slice(0,8);
-export function build({outDir=path.join(root,'dist'),googleClient=process.env.ANPFUEL_GOOGLE_COMPANY_AUDIENCE??''}={}){
+function publicStreets(out,file,pin){
+ if(!file&&!pin)return '<meta name="company-streets" content="brasil-12fdb3bbbb594e03011569d35d1a1b5d8e56c393928f5932dadaec02a73734bb">';
+ if(!file||!file.endsWith('.abmap')||!/^[a-f0-9]{64}$/.test(pin)||!fs.lstatSync(file).isFile())throw new Error('Invalid street pack configuration');
+ const dest=path.join(out,'assets','streets-'+pin+'.abmap');
+ fs.copyFileSync(file,dest,fs.constants.COPYFILE_EXCL);
+ const digest=crypto.createHash('sha256'),buf=Buffer.alloc(256*1024),fd=fs.openSync(dest,'r');
+ let valid=false;
+ try{
+  let n,first=true;
+  while((n=fs.readSync(fd,buf,0,buf.length,null))>0){
+   if(first&&!['ABMAP1\n','ABMAP2\n'].includes(buf.toString('ascii',0,7)))throw new Error('Invalid street pack format');
+   first=false;digest.update(buf.subarray(0,n));
+  }
+  if(first||digest.digest('hex')!==pin)throw new Error('Unexpected street pack digest');
+  valid=true;
+ }finally{fs.closeSync(fd);if(!valid)fs.unlinkSync(dest);}
+ return '<meta name="company-streets" content="'+pin+'">';
+}
+export function build({outDir=path.join(root,'dist'),googleClient=process.env.ANPFUEL_GOOGLE_COMPANY_AUDIENCE??'',
+ streetFile=process.env.ANPFUEL_COMPANY_STREETS_FILE??'',streetPin=process.env.ANPFUEL_COMPANY_STREETS_SHA256??''}={}){
  if(googleClient && (googleClient.length>255 || !/^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(googleClient)))throw new Error('Invalid Google Web client ID');
  const out=path.resolve(outDir);
  if(root.startsWith(out+path.sep)||out===root||out.startsWith(path.join(root,'src')+path.sep)||out===path.join(root,'src')||out===path.join(root,'static'))throw new Error('Unsafe output directory');
@@ -18,6 +37,7 @@ export function build({outDir=path.join(root,'dist'),googleClient=process.env.AN
  try{
   execFileSync(path.join(root,'node_modules','.bin','tsc'),['--project',path.join(root,'tsconfig.json'),'--outDir',tmp],{stdio:'pipe'});
   fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(path.join(out,'assets'),{recursive:true});
+  const pack=publicStreets(out,streetFile,streetPin);
   const assets=new Map(),visiting=new Set();
   const write=(name,bytes)=>{
    const parsed=path.parse(name),dest=`${parsed.name}.${hash(bytes)}${parsed.ext}`;
@@ -52,6 +72,7 @@ export function build({outDir=path.join(root,'dist'),googleClient=process.env.AN
   for(const [source,dest]of [['index.html','index.html'],['index.html','entrar/index.html'],['index.html','criar/index.html'],['404.html','404.html']]){
    // Indentation serves the source only; the page has no preformatted text.
    let html=fs.readFileSync(path.join(root,'static',source),'utf8').replace(/^[ \t]+/gm,'');
+   html=html.replace('<!-- STREET_PACK -->',pack);
    if(googleClient)html=html.replace('<!-- GOOGLE_LOGIN -->','<button type="button" hidden id="google-login" class="button-quiet">Entrar com Google</button>');
    for(const [slot,value]of Object.entries({'<!-- SITE_HEADER -->':header.replace(/^[ \t]+/gm,''),'<!-- FONT_HINTS -->':hints,...source==='index.html'?shell:{}})){
     if(!html.includes(slot))throw new Error('Missing '+slot+' in '+source);

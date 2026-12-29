@@ -105,6 +105,22 @@ class ProtectedTrackingStoreTest {
         assertArrayEquals("not a book".toByteArray(), f.store.record(partition(), EnterpriseTrackingProducers.BOOK_RECORD_ID)!!.envelope)
     }
 
+    @Test fun `live tracking sees pressure from the whole protected partition including unrelated records`(): Unit = runBlocking {
+        val f = VaultFixture(root); f.confirm(partition())
+        val d = Device(f)
+        val captured = attempt(f)
+        assertFalse(d.store.read(captured).storagePressure)
+        f.store.queueAccess(captured) { vault ->
+            repeat(8_000) { i ->
+                val key = id(10_000 + i)
+                vault.entries["RECORD:$key"] = VaultEntry(VaultKind.RECORD, key, "", byteArrayOf(1))
+            }
+            VaultQueueChange(Unit, changed = true)
+        }
+        assertTrue(d.queue.stats(captured).pressure)
+        assertTrue(d.store.read(captured).storagePressure)
+    }
+
     @Test fun `after a restart the recording session is interrupted at its checkpoint and only the driver resumes it`(): Unit = runBlocking {
         val vault = root.resolve("vault"); val provider = root.resolve("provider")
         val first = VaultFixture(vault, FileTestVaultKeys(provider)); first.confirm(partition())

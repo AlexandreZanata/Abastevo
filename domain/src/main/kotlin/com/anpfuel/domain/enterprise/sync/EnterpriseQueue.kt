@@ -48,8 +48,13 @@ class EnterpriseQueueEntry(val operation: EnterpriseOperation, val retry: QueueR
 class EnterpriseQueueStats(val queuedCount: Int, val queuedBytes: Long, val legacyCount: Int,
     val totalEntries: Int, val totalBytes: Long) {
     init { require(queuedCount >= 0 && queuedBytes >= 0 && legacyCount >= 0 && totalEntries >= 0 && totalBytes >= 0) }
-    val pressure: Boolean get() = totalEntries >= 8000 || totalBytes >= (32L * 1024 * 1024 * 4 + 4) / 5
+    val pressure: Boolean get() = underPressure(totalEntries, totalBytes)
     override fun toString(): String = "EnterpriseQueueStats(redacted)"
+
+    companion object {
+        fun underPressure(totalEntries: Int, totalBytes: Long): Boolean =
+            totalEntries >= 8000 || totalBytes >= (32L * 1024 * 1024 * 4 + 4) / 5
+    }
 }
 
 class QueueRetryPolicy(val baseMillis: Long = 30_000, val capMillis: Long = 21_600_000) {

@@ -1,7 +1,7 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { knownZone } from './companyday.js';
 import { type MembershipSource } from './controller.js';
-import { type Authority, type InvitationGrant, type MembershipSnapshot, type Organization, type OrganizationState, isDataMode, isUuid, record, validOrganization } from './model.js';
+import { type Authority, type RoleGuide, type InvitationGrant, type MembershipSnapshot, type Organization, type OrganizationState, isDataMode, isUuid, record, validOrganization } from './model.js';
 
 export const ROLES: Record<string, string> = {
   OWNER: 'Proprietário — administração e responsabilidade pela empresa',
@@ -109,6 +109,15 @@ export class CurrentMemberships implements MembershipSource {
     // The company API rechecks every private read and command independently.
     const usable = (key: string) => selected.dataMode !== 'PILOT' || !/^(gps|route|doc)\./.test(key);
     const permissions = (raw.permissions as string[]).filter(usable), scoped = ((raw.scoped_permissions ?? []) as string[]).filter(usable);
-    return { accountId, organization: selected, permissions, ...(scoped.length ? { scoped } : {}), ...(knownZone(raw.time_zone) ? { timeZone: raw.time_zone } : {}), invitationGrants: raw.invitation_grants.map(g => ({ ...g })), invitationValidityDays: Number(raw.invitation_validity_days) };
+    const roleGuide: RoleGuide = {};
+    if (permissions.includes('auth.role.assign') && raw.role_guide !== undefined) {
+      for (const [role, rule] of Object.entries(record(raw.role_guide))) {
+        const v = record(rule);
+        if (!Object.hasOwn(ROLES, role) || !Array.isArray(v.assigned) || !Array.isArray(v.own) ||
+          !scopedKeys([...v.assigned, ...v.own])) throw new ApiError('denied');
+        roleGuide[role] = { assigned: v.assigned.filter(usable), own: v.own.filter(usable) };
+      }
+    }
+    return { accountId, organization: selected, permissions, ...(Object.keys(roleGuide).length && { roleGuide }), ...(scoped.length ? { scoped } : {}), ...(knownZone(raw.time_zone) ? { timeZone: raw.time_zone } : {}), invitationGrants: raw.invitation_grants.map(g => ({ ...g })), invitationValidityDays: Number(raw.invitation_validity_days) };
   }
 }

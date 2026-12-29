@@ -9,6 +9,9 @@ import com.anpfuel.application.port.NetworkConnectivityGateway
 import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.fleet.AssetKind
 import com.anpfuel.domain.enterprise.fleet.EnterpriseAssetChoice
+import com.anpfuel.domain.enterprise.fleet.MyAsset
+import com.anpfuel.domain.enterprise.fleet.MyAssetsSnapshot
+import com.anpfuel.domain.enterprise.fleet.ReferenceAsset
 import com.anpfuel.domain.enterprise.fleet.UsageBasis
 import io.mockk.*
 import java.time.Instant
@@ -56,6 +59,23 @@ class MyAssetsViewModelTest {
         model.open(context, 0); model.refresh(0, 7); advanceUntilIdle()
         coVerify(exactly = 1) { flow.open(context, 0, true) }
         coVerify(exactly = 1) { flow.refresh(0, 7) }
+    }
+
+    @Test fun `a vehicle shortcut is bound to the open detail and cannot grant a choice`(): Unit = runTest(dispatcher) {
+        val model = model()
+        advanceUntilIdle()
+        assertFalse(model.canLaunchFromDetail(context, asset, 0, 7))
+        val vehicle = mockk<ReferenceAsset> { every { id } returns asset }
+        val row = MyAsset(vehicle, available = true, assignmentEnded = false, confirmed = false)
+        val snapshot = MyAssetsSnapshot(Instant.EPOCH, listConfirmed = false, forbidden = false, assets = listOf(row))
+        states.value = states.value.copy(detailAssetId = asset, snapshot = snapshot)
+        assertTrue(model.canLaunchFromDetail(context, asset, 0, 7))
+        assertFalse(model.canLaunchFromDetail(context, asset, 1, 7))
+        assertFalse(model.canLaunchFromDetail(context, asset, 0, 8))
+        assertFalse(model.canLaunchFromDetail(context, "another", 0, 7))
+        states.value = states.value.copy(busy = true)
+        assertFalse(model.canLaunchFromDetail(context, asset, 0, 7))
+        verify(exactly = 0) { flow.choose(any(), any(), any(), any()) }
     }
 
     @Test fun `the picker returns the choice synchronously without any network`(): Unit = runTest(dispatcher) {

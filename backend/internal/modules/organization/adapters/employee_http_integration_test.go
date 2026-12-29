@@ -145,7 +145,7 @@ func TestEmployeeRegisterThroughComposedCompanyHTTP(t *testing.T) {
 	if second["employee_id"] == id {
 		t.Fatal("automatic merge")
 	}
-	change := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 1, "display_name": "Synthetic Corrected Worker", "job_title": "Synthetic job"}
+	change := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 1, "display_name": "Synthetic Corrected Worker", "job_title": "Operação 100%_A", "home_unit_id": organization["unit_id"]}
 	changed := call(path+"/change", change, 200, nil)
 	if changed["profile_revision"] != float64(2) || changed["identity_revision"] != float64(1) {
 		t.Fatal("profile changed access identity")
@@ -176,6 +176,48 @@ func TestEmployeeRegisterThroughComposedCompanyHTTP(t *testing.T) {
 	call(base+"/list", map[string]any{"limit": 1, "cursor": cursor}, 200, nil)
 	call(otherBase+"/list", map[string]any{"limit": 1, "cursor": cursor}, 400, nil)
 	call(base+"/list", map[string]any{"limit": 2, "cursor": cursor}, 400, nil)
+	// Directory searches must run before pagination, never on private contacts.
+	lookup := func(body map[string]any, want int) []any {
+		t.Helper()
+		rows := call(base+"/list", body, 200, nil)["items"].([]any)
+		if len(rows) != want {
+			t.Fatalf("directory size %d, want %d", len(rows), want)
+		}
+		for _, raw := range rows {
+			if _, found := raw.(map[string]any)["membership_id"]; found {
+				t.Fatal("membership exposed in a list")
+			}
+		}
+		return rows
+	}
+	lookup(map[string]any{"search": "worker@example.invalid"}, 0)
+	lookup(map[string]any{"search": "%_"}, 1)
+	lookup(map[string]any{"search": "operacao", "access_state": "NONE", "home_unit_id": organization["unit_id"], "job_title": "Operação 100%_A"}, 1)
+	lookup(map[string]any{"search": "operacao", "home_unit_id": other["unit_id"]}, 0)
+	lookup(map[string]any{"without_job": true}, 2)
+	lookup(map[string]any{"access_state": "ACTIVE"}, 1)
+	for key, value := range map[string]any{"search": "worker", "job_title": "Operação 100%_A", "access_state": "ACTIVE", "home_unit_id": organization["unit_id"], "without_job": true} {
+		call(base+"/list", map[string]any{"limit": 1, "cursor": cursor, key: value}, 400, nil)
+	}
+	for _, bad := range []map[string]any{{"access_state": "UNKNOWN"}, {"search": "invalid\ntext"}, {"job_title": "A", "without_job": true}, {"home_unit_id": "other"}, {"search": strings.Repeat("x", 201)}, {"include_jobs": nil}} {
+		call(base+"/list", bad, 400, nil)
+	}
+	grouped := call(base+"/list", map[string]any{"limit": 1, "include_jobs": true}, 200, nil)
+	jobs := grouped["jobs"].([]any)
+	if len(jobs) != 2 || grouped["jobs_partial"] != false || jobs[0].(map[string]any)["employees"] != float64(2) || jobs[1].(map[string]any)["title"] != change["job_title"] {
+		t.Fatal("job counts must cover active staff beyond the first page")
+	}
+	link := map[string]any{"include_membership": true}
+	if _, ok := call(creatorPath+"/read", empty, 200, nil)["membership_id"]; ok {
+		t.Fatal("membership leaked by default")
+	}
+	if call(creatorPath+"/read", link, 200, nil)["membership_id"] != organization["membership_id"] {
+		t.Fatal("wrong employee membership")
+	}
+	if _, ok := call(path+"/read", link, 200, nil)["membership_id"]; ok {
+		t.Fatal("invented link")
+	}
+	call(otherBase+"/"+creator+"/read", link, 404, nil)
 	// Every currently persistable fixed role uses genuine proof and membership.
 	// STATION roles still require their later authority-scoped admission task.
 	ownerCookie, ownerCSRF := cookie, csrf
@@ -218,6 +260,12 @@ func TestEmployeeRegisterThroughComposedCompanyHTTP(t *testing.T) {
 		}
 		call(path+"/read", empty, readStatus, nil)
 		call(base+"/list", empty, readStatus, nil)
+		call(base+"/list", map[string]any{"include_jobs": true}, readStatus, nil)
+		if role.manage {
+			call(creatorPath+"/read", link, 200, nil)
+		} else {
+			call(creatorPath+"/read", link, 403, nil)
+		}
 		command := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "display_name": "Synthetic role " + role.name}
 		call(base+"/create", command, manageStatus, nil)
 		matchStatus := 403
@@ -251,5 +299,6 @@ func TestEmployeeRegisterThroughComposedCompanyHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	call(path+"/read", empty, 401, nil)
+	call(creatorPath+"/read", link, 401, nil)
 	call(base+"/create", create, 401, nil)
 }

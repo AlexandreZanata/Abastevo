@@ -324,7 +324,7 @@ func (g *generator) generateMunicipalities(summaries []analytics.Summary, observ
 		if !city.HasData {
 			limit = noDataStationsCap
 		}
-		stationList, total := stationRows(city, g.observed, limit)
+		stationList, total := g.stationRows(city, limit)
 		base.Modules = append(g.cityModules(city),
 			g.fuelStateModule(uf, fuels),
 			g.fuelModule("Preço por combustível no Brasil", fuels),
@@ -607,13 +607,15 @@ func (g *generator) generateStations(snapshot enterpriseexport.Snapshot, station
 		lastMod := entry.facts.LastObserved
 		officialRecords, officialCount := officialStationViews(official, station.StationID, stations)
 		data := stationPage{
+			Frequency: g.frequencies[station.StationID],
 			pageBase: g.newBase(pageSpec{
 				Route: "/postos/" + station.StationID + "/",
 				Facts: entry.facts.index(),
 				Title: entry.name, HeadTitle: entry.headTitle, Description: entry.description,
 				Active: "consultar", Crumbs: crumbs, LastMod: lastMod,
 			}),
-			Station: view, City: entry.city, UF: station.State, Observations: obsView, Histories: historyViews, Source: source,
+			FlexCalculator: g.stationCalculator(obsView),
+			Station:        view, City: entry.city, UF: station.State, Observations: obsView, Histories: historyViews, Source: source,
 			OfficialRecords: officialRecords, OfficialCount: officialCount, OfficialMore: officialCount > len(officialRecords),
 		}
 		data.Modules = modules

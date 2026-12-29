@@ -9,6 +9,38 @@ import (
 	"context"
 )
 
+const activeEmployeeJobs = `-- name: ActiveEmployeeJobs :many
+SELECT COALESCE(p.job_title,'')::text AS title, count(*)::bigint AS employees
+FROM org_employee_identities e LEFT JOIN org_employee_profiles p ON (p.org_id,p.employee_id)=(e.org_id,e.id)
+WHERE e.org_id=CAST($1::text AS uuid) AND e.state='ACTIVE'
+GROUP BY COALESCE(p.job_title,'') ORDER BY count(*) DESC,COALESCE(p.job_title,'') LIMIT 101
+`
+
+type ActiveEmployeeJobsRow struct {
+	Title     string `json:"title"`
+	Employees int64  `json:"employees"`
+}
+
+func (q *Queries) ActiveEmployeeJobs(ctx context.Context, orgID string) ([]ActiveEmployeeJobsRow, error) {
+	rows, err := q.db.Query(ctx, activeEmployeeJobs, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ActiveEmployeeJobsRow
+	for rows.Next() {
+		var i ActiveEmployeeJobsRow
+		if err := rows.Scan(&i.Title, &i.Employees); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const changeEmployeeProfile = `-- name: ChangeEmployeeProfile :execrows
 UPDATE org_employee_profiles SET display_name= $1::text,registration_number= $2::text,
  work_email= $3::text,work_phone= $4::text,job_title= $5::text,home_unit_id=NULLIF($6::text,'')::uuid,revision=revision+1
@@ -220,18 +252,31 @@ SELECT e.id::text AS id,e.state,e.revision AS identity_revision,COALESCE(e.merge
  COALESCE(p.revision,0)::bigint AS profile_revision,COALESCE(p.display_name,'')::text AS display_name,
  COALESCE(p.registration_number,'')::text AS registration_number,COALESCE(p.work_email,'')::text AS work_email,
  COALESCE(p.work_phone,'')::text AS work_phone,COALESCE(p.job_title,'')::text AS job_title,COALESCE(p.home_unit_id::text,'')::text AS home_unit_id,
- COALESCE((SELECT m.state FROM org_memberships m WHERE (m.org_id,m.employee_id)=(e.org_id,e.id) AND m.state<>'ENDED'),'NONE')::text AS access_state
+ COALESCE(m.state,'NONE')::text AS access_state
 FROM org_employee_identities e LEFT JOIN org_employee_profiles p ON (p.org_id,p.employee_id)=(e.org_id,e.id)
+LEFT JOIN org_memberships m ON (m.org_id,m.employee_id)=(e.org_id,e.id) AND m.state<>'ENDED'
 WHERE e.org_id=CAST($1::text AS uuid) AND ($2::text='' OR e.state= $2::text)
- AND ($3::text='' OR e.id>NULLIF($3::text,'')::uuid)
-ORDER BY e.id LIMIT $4::int
+ AND ($3::text='' OR COALESCE(m.state,'NONE')= $3::text)
+ AND ($4::text='' OR p.home_unit_id=NULLIF($4::text,'')::uuid)
+ AND ($5::text='' OR p.job_title= $5::text)
+ AND (NOT $6::boolean OR COALESCE(p.job_title,'')='')
+ AND ($7::text='' OR strpos(
+   translate(lower(concat_ws(chr(10),p.display_name,p.registration_number,p.job_title)),'áàâãäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc'),
+   translate(lower($7::text),'áàâãäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc'))>0)
+ AND ($8::text='' OR e.id>NULLIF($8::text,'')::uuid)
+ORDER BY e.id LIMIT $9::int
 `
 
 type ListEmployeeRecordsParams struct {
-	OrgID       string `json:"org_id"`
-	StateFilter string `json:"state_filter"`
-	AfterID     string `json:"after_id"`
-	RowLimit    int32  `json:"row_limit"`
+	OrgID        string `json:"org_id"`
+	StateFilter  string `json:"state_filter"`
+	AccessFilter string `json:"access_filter"`
+	UnitFilter   string `json:"unit_filter"`
+	JobFilter    string `json:"job_filter"`
+	WithoutJob   bool   `json:"without_job"`
+	Search       string `json:"search"`
+	AfterID      string `json:"after_id"`
+	RowLimit     int32  `json:"row_limit"`
 }
 
 type ListEmployeeRecordsRow struct {
@@ -253,6 +298,11 @@ func (q *Queries) ListEmployeeRecords(ctx context.Context, arg ListEmployeeRecor
 	rows, err := q.db.Query(ctx, listEmployeeRecords,
 		arg.OrgID,
 		arg.StateFilter,
+		arg.AccessFilter,
+		arg.UnitFilter,
+		arg.JobFilter,
+		arg.WithoutJob,
+		arg.Search,
 		arg.AfterID,
 		arg.RowLimit,
 	)

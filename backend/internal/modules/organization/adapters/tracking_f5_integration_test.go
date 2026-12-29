@@ -58,7 +58,7 @@ func TestF5LivePositionFreshnessExpiryAndAuditVAL16(t *testing.T) {
 
 	// Supervisor reads live position and live list.
 	liveView := matrixCall(t, fx, router, supervisor, "/v1/orgs/"+org+"/trips/"+x.trip+"/location/live/read", map[string]any{}, 200, "", "", nil)
-	if liveView["trip_id"] != x.trip || liveView["session_id"] != session || liveView["lat_e7"] == nil || liveView["freshness"] == nil {
+	if liveView["trip_id"] != x.trip || liveView["session_id"] != session || liveView["lat_e7"] == nil || liveView["source"] != "PHONE" || liveView["freshness"] == nil {
 		t.Fatal("unexpected live position projection", liveView)
 	}
 

@@ -1,6 +1,8 @@
 package application_test
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
@@ -61,5 +63,20 @@ func TestEmployeeRegisterPortsFailClosedAndRequireCurrentDecision(t *testing.T) 
 	ack, e := app.NewEmployeeWrite(v)
 	if e != nil || ack.Digest(scope) == c.Digest(scope) {
 		t.Fatal("explicit review acknowledgement omitted from intent")
+	}
+}
+
+func TestDirectoryFiltersDoNotBecomeAuthorityOrPrivateLogFields(t *testing.T) {
+	valid := app.EmployeeFilter{Limit: 1, Search: "Equipe interna", JobTitle: "Encarregado", AccessState: "SUSPENDED"}
+	if valid.Validate() != nil || strings.Contains(fmt.Sprintf("%#v", valid), "Equipe interna") {
+		t.Fatal("valid private filter")
+	}
+	for _, bad := range []app.EmployeeFilter{
+		{Limit: 10, Search: "a\nb"}, {Limit: 10, Search: " teste"}, {Limit: 10, HomeUnitID: "alien"}, {Limit: 10, AccessState: "ENDED"},
+		{Limit: 10, JobTitle: strings.Repeat("ç", 61)}, {Limit: 10, WithoutJob: true, JobTitle: "X"},
+	} {
+		if bad.Validate() == nil {
+			t.Fatal("invalid employee filter")
+		}
 	}
 }

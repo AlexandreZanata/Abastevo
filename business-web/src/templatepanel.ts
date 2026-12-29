@@ -246,6 +246,7 @@ export function mountTemplatePanel(doc: Document, browser: Window, api: CompanyT
     }
     const match = s.match, result = el('match'); result.replaceChildren();
     if (match) {
+      select('asset').value = match.asset; select('when').value = match.context;
       result.append(node('p', [directory.find(a => a.id === match.asset)?.name, CONTEXTS[match.context], MATCHES[match.match], dateTime(match.evaluated)].join(' · ')));
       if (match.required) {
         const list = node('ol', ''); list.className = 'record-list'; showItems(list, match.items);

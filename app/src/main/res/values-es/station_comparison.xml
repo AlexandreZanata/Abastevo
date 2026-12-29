@@ -1,4 +1,6 @@
 <resources>
+    <string name="anp_history_web">Ver historial de la ANP en la web</string>
+    <string name="anp_history_copy">No se pudo abrir el navegador. Copia el enlace: %1$s</string>
     <string name="anp_comparison_compare">Comparar con la ciudad</string>
     <string name="anp_comparison_source">Fuente: ANP</string>
     <string name="anp_comparison_missing">Sin encuesta de ANP para este combustible aquí en el último año.</string>

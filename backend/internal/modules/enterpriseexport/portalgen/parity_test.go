@@ -244,6 +244,9 @@ func TestRatioPageWithoutALandingHasNoLandingLinks(t *testing.T) {
 	if strings.Contains(readPortal(t, out, "precos/mt/cuiaba/index.html"), "#medias=") {
 		t.Error("standalone exports cannot assume a calculator exists")
 	}
+	if strings.Contains(readPortal(t, out, "postos/"+ppID(1)+"/index.html"), "#posto=") {
+		t.Error("standalone stations cannot assume a calculator exists")
+	}
 	if strings.Contains(page, "calculadora de etanol ou gasolina") || strings.Contains(page, "/guias/") || strings.Contains(page, "/ferramentas/") {
 		t.Error("a build without a landing links landing pages from the ratio page")
 	}
@@ -265,6 +268,40 @@ func TestCityDetourIncludesOnlyValidPricePairs(t *testing.T) {
 	for _, route := range []string{"precos/mt/", "precos/mt/varzea-grande/"} {
 		if strings.Contains(pages[route+"index.html"], "#desvio=") {
 			t.Errorf("unverified city prices on %s", route)
+		}
+	}
+}
+
+func TestStationCalculatorUsesDisplayedPairFromOneDay(t *testing.T) {
+	t.Parallel()
+	out := generatePricePortal(t, func(_ *[]enterpriseexport.Station, rows *[]enterpriseexport.Price) {
+		for i := range *rows {
+			price := &(*rows)[i]
+			if price.FuelProduct != parityEthanol || price.CollectedOn != "2026-10-13" {
+				continue
+			}
+			switch price.StationID {
+			case ppID(2):
+				price.CollectedOn = "2026-10-14"
+			case ppID(3):
+				price.AmountMilliBRL = 30001
+			}
+		}
+	})
+	for _, locale := range []struct{ stations, tool string }{
+		{"postos/", "/ferramentas/etanol-ou-gasolina/"},
+		{"en/stations/", "/en/tools/ethanol-or-gasoline-calculator/"},
+		{"es/estaciones/", "/es/herramientas/calculadora-etanol-o-gasolina/"},
+	} {
+		body := readPortal(t, out, locale.stations+ppID(1)+"/index.html")
+		want := `class="sample-link" href="` + locale.tool + `#posto=4000,6000,2026-10-13"`
+		if strings.Count(body, "#posto=") != 1 || !strings.Contains(body, want) {
+			t.Errorf("%s needs exactly one %s", locale.stations, want)
+		}
+		for _, n := range []int{2, 3} {
+			if strings.Contains(readPortal(t, out, locale.stations+ppID(n)+"/index.html"), "#posto=") {
+				t.Errorf("%s station %d has incompatible prices", locale.stations, n)
+			}
 		}
 	}
 }

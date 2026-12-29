@@ -114,8 +114,14 @@ that the servers do not mark as public is not stored even when a rule matches it
  or starts_with(http.request.uri.path, "/v1/contributors")
  or starts_with(http.request.uri.path, "/abastevo-dev-photos")
  or starts_with(http.request.uri.path, "/health")
+ or starts_with(http.request.uri.path, "/dados/mapa-dist/empresas/")
  or (starts_with(http.request.uri.path, "/revendas") and http.request.uri.query contains "p="))
 ```
+
+`/dados/mapa-dist/empresas/` is in rule 3 since 2026-12-29. It holds the street
+archive of the company map, 1.6 GB read in small ranges. The Free plan stores
+files up to 512 MB, so the edge must pass each range to the servers and never
+ask for the whole file.
 
 A new public route that should be stored needs three things: the header from the
 server, its path in rule 2, and a line in the table of

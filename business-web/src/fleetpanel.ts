@@ -1,7 +1,7 @@
 import {ApiError, type CompanyTransport} from './api.js';
 import {EmployeeAccessApi, type Employee, type Page} from './employees.js';
 import {FleetApi, FleetCommands, STATES, KINDS, PERIODS, ROLES, thousandths, nextStep, meterOf,
-  type Asset, type Assignment, type Unit, type Action} from './fleet.js';
+  type Asset, type Assignment, type Unit, type Action, type Meter} from './fleet.js';
 import {AVAILABILITY, PRODUCTS, dateTime, instant, product, quantity} from './format.js';
 import {mountHeldReadings} from './heldpanel.js';
 import {mountMeterPanel} from './meterpanel.js';
@@ -23,8 +23,11 @@ async function directory<T>(read:(cursor:string)=>Promise<Page<T>>, signal:Abort
   throw new ApiError('unavailable');
 }
 
-export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, lost:(message:string)=>void, plan:(id:string)=>void, agenda:(owner:Authority,id:string)=>void) {
+export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, lost:(message:string)=>void, plan:(id:string)=>void,
+  agenda:(owner:Authority,id:string)=>void, service?:(owner:Authority,id:string,kind:'checklist'|'oil'|'inspection'|'orders'|'map',meter?:Meter)=>void) {
   const el = <T extends HTMLElement = HTMLElement>(id:string) => doc.getElementById('fleet-'+id) as T;
+  const options = doc.createElement('div');
+  options.className = 'state-actions'; options.id = 'fleet-services'; el('mission').after(options);
   const input = (id:string) => el<HTMLInputElement>(id);
   const select = (id:string) => el<HTMLSelectElement>(id);
   const form = (id:string) => el<HTMLFormElement>(id);
@@ -320,6 +323,24 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
         ' A leitura será registrada com a hora e o fuso deste dispositivo.';
       el('activate').hidden = step !== 'activate' || !manage;
       el('mission').hidden = step !== 'mission' || !whole('trip.mission.manage');
+      options.replaceChildren();
+      if (service && asset.state === 'ACTIVE' && authority) {
+        const owner = authority, meter = meters.find(v => v.kind === 'ODOMETER' && !v.removed_at);
+        const actions = [
+          ['checklist','Checklist de saída',true],
+          ['inspection','Programar revisão',can('maint.plan.manage')],
+          ['oil','Troca de óleo',asset.kind !== 'IMPLEMENT' && can('maint.plan.manage')],
+          ['orders','Ordens de serviço',can('maint.workorder.manage')],
+          ['map','Ver no mapa',whole('gps.location.read_live')],
+        ] as const;
+        for (const [kind,title,visible] of actions) if (visible) {
+          const n = doc.createElement('button'); n.type = 'button'; n.id = 'fleet-service-' + kind;
+          n.className = 'button-quiet'; n.textContent = title;
+          n.onclick = () => { if (owner === authority && asset === current) service(owner, id, kind, meter); };
+          options.append(n);
+        }
+      }
+      options.hidden = !options.childElementCount;
       history.open(authority!,asset,meters);
       displayAssignments(asset,assigned);
       el('next').hidden = !step || (!manage && ['edit','meter','activate'].includes(step)) ||

@@ -359,21 +359,30 @@ func (g *generator) hubModule(self string) linkModule {
 	return linkModule{Title: "Mais dados do abastevo", Links: links}
 }
 
+type cityStationLink struct {
+	moduleLink
+	Frequency *gasolineFrequency
+}
+
 // stationRows lists a city's stations for its page: every indexable station
 // plus every station observed in the current survey (data cities), or the
 // registry stations (no-data cities), bounded.
-func stationRows(city *cityInfo, observed map[string][]observation, limit int) ([]moduleLink, int) {
-	rows := []moduleLink{}
+func (g *generator) stationRows(city *cityInfo, limit int) ([]cityStationLink, int) {
+	rows := []cityStationLink{}
 	total := 0
 	for _, entry := range city.Stations {
-		if city.HasData && !entry.indexable && len(observed[entry.station.StationID]) == 0 {
+		if city.HasData && !entry.indexable && len(g.observed[entry.station.StationID]) == 0 {
 			continue
 		}
 		total++
 		if len(rows) == limit {
 			continue
 		}
-		rows = append(rows, moduleLink{Label: entry.name, Href: "/postos/" + entry.station.StationID + "/", Note: stationDisplayTitle(stationStreet(entry.station))})
+		id := entry.station.StationID
+		rows = append(rows, cityStationLink{
+			moduleLink: moduleLink{Label: entry.name, Href: "/postos/" + id + "/", Note: stationDisplayTitle(stationStreet(entry.station))},
+			Frequency:  g.frequencies[id],
+		})
 	}
 	return rows, total
 }
