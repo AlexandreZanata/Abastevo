@@ -74,11 +74,31 @@ class FiscalChecks(unittest.TestCase):
             for test in tests:
                 self.assertRegex(text, rf"(?m)^func {test}\(t \*testing\.T\)")
 
+    def test_every_test_that_opens_an_official_package_is_declared(self):
+        # An undeclared one is skipped in the workflow and fails the whole gate.
+        for package in checks.SCHEMAS:
+            folder = ROOT / "backend/internal/modules/fiscalissuance/adapters" / package.removeprefix(checks.MODULE)
+            text = "\n".join(path.read_text() for path in folder.glob("*_test.go"))
+            functions = dict(re.findall(r"(?ms)^func (\w+)\(t \*testing\.T.*?\{\n(.*?)^\}$", text))
+            opening = {name for name, body in functions.items()
+                       if re.search(r'verifygoods\.\w*Schema\(t\)|t\.Skipf?\("set (?!NFS?E_JAVA_VERIFY)', body)}
+            before = None
+            while opening != before:
+                before = set(opening)
+                calls = re.compile(rf"\b(?:{'|'.join(before)})\(t\b")
+                opening |= {name for name, body in functions.items() if calls.search(body)}
+            self.assertEqual({name for name in opening if name.startswith("Test")},
+                             checks.SCHEMAS[package] | checks.CONTRACTS[package])
+
     def test_the_workflow_runs_the_whole_gate_without_secrets(self):
         workflow = (ROOT / ".github/workflows/fiscal.yml").read_text()
         self.assertIn("        run: python3 scripts/fiscal-checks.py\n", workflow)
         self.assertIn("permissions:\n  contents: read\n", workflow)
         self.assertIn("github.event.pull_request.draft == false", workflow)
+        # Suites of this gate read these files, and no other workflow runs them.
+        for path in ("docs/enterprise/fiscal/**", "docs/enterprise/modules/fiscal-issuance.md",
+                     "contracts/testdata/enterprise/fiscal/**", "contracts/openapi/**", "scripts/fiscal_*/**"):
+            self.assertIn(f"      - {path}\n", workflow)
         for word in ("secrets.", "continue-on-error", "pull_request_target", "curl ", "wget "):
             self.assertNotIn(word, workflow)
         makefile = (ROOT / "Makefile").read_text()

@@ -21,6 +21,9 @@ on:
       - backend/internal/platform/config/**
       - backend/internal/platform/migrate/**
       - contracts/openapi/**
+      - contracts/testdata/enterprise/fiscal/**
+      - docs/enterprise/fiscal/**
+      - docs/enterprise/modules/fiscal-issuance.md
       - infra/stripe/**
       - scripts/fiscal_*/**
       - scripts/fiscal-checks.py
@@ -67,6 +70,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      # The goods verifier runs Java by its full path.
+      - run: sudo ln -sf "$JAVA_HOME/bin/java" /usr/bin/java
       - name: Ensure the distribution packages of the schema and contract checks
         run: |
           command -v xmllint >/dev/null && python3 -c 'import yaml' 2>/dev/null || {

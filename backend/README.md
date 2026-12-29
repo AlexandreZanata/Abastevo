@@ -136,7 +136,8 @@ go test -race -count=1 -tags=integration ./internal/modules/<module>/...   # or 
 - `.github/workflows/panels.yml` runs the browser tests of a pull request: every
   section of the company panel with synthetic data
   (`scripts/panel-browser-tests.py`), and against the real API the walk of the
-  panel, the backoffice and the approved support access. The test tools are pinned by hash in
+  panel, the backoffice, the approved support access and the Fiscal tests
+  (`scripts/panel-browser-tests.py fiscal`). The test tools are pinned by hash in
   `business-web/tests/requirements.txt`.
 - `.github/workflows/sites.yml` does the same for the public site and the
   developer portal: `scripts/panel-browser-tests.py sites` after their builds,

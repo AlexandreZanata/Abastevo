@@ -60,9 +60,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { leg: walk, test: browser.py }
-          - { leg: backoffice, test: backoffice.py }
-          - { leg: support, test: supportaccess.py }
+          - { leg: walk, run: business-web/tests/browser.py }
+          - { leg: backoffice, run: business-web/tests/backoffice.py }
+          - { leg: support, run: business-web/tests/supportaccess.py }
+          - { leg: fiscal, run: scripts/panel-browser-tests.py fiscal --jobs 2 }
     services:
       # Same images and settings as backend.yml: nothing outlives the job.
       postgres:
@@ -117,6 +118,14 @@ jobs:
           restore-keys: |
             go-plain-${{ env.GO_VERSION }}-${{ hashFiles('backend/go.sum') }}-
             go-plain-${{ env.GO_VERSION }}-
+      # The Fiscal tests build the API with the module proxy off. The cache may
+      # be older than go.sum, so the missing modules are downloaded here.
+      - name: API modules of the Fiscal tests
+        if: matrix.leg == 'fiscal'
+        run: cd backend && go build ./cmd/migrate ./cmd/api
       - uses: ./.github/actions/panel-browser
+      - name: PDF tools for the printed Fiscal preview
+        if: matrix.leg == 'fiscal'
+        run: sudo apt-get install --yes --no-install-recommends poppler-utils
       - name: The real API behind the panel
-        run: '"$PANEL_PYTHON" -B business-web/tests/${{ matrix.test }}'
+        run: '"$PANEL_PYTHON" -B ${{ matrix.run }}'

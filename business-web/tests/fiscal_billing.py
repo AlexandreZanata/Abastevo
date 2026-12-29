@@ -13,14 +13,14 @@ import json
 import os
 import re
 import secrets
+import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from pathlib import Path
 
 from browser import EXPORT_STORAGE, disposable_database, run
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fiscal_api import setup
 from panels import open_section
 from playwright.sync_api import expect, sync_playwright
@@ -38,6 +38,24 @@ SCOPE_LABELS = {
     "schedule.read": "Consultar agenda, parcelas e saldos das contas",
     "schedule.write": "Criar, substituir e remover planos de vencimento",
 }
+
+
+def openssl(*command, **options):
+    return subprocess.run(["openssl", *command], check=True, capture_output=True, timeout=30, **options).stdout
+
+
+def key_pair():
+    """An Ed25519 private key and its 32 public bytes, which end the DER form."""
+    private = openssl("genpkey", "-algorithm", "ed25519")
+    return private, openssl("pkey", "-pubout", "-outform", "DER", input=private)[-32:]
+
+
+def sign(private, message):
+    # OpenSSL signs a whole file. The key goes through the pipe, never to a file.
+    with tempfile.NamedTemporaryFile() as file:
+        file.write(message)
+        file.flush()
+        return openssl("pkeyutl", "-sign", "-rawin", "-inkey", "/dev/stdin", "-in", file.name, input=private)
 
 
 def token(prefix):
@@ -209,7 +227,7 @@ def machine_access(page, origin, base, client, saved):
         path = f"/v1/fiscal/organizations/{org}/{action}"
         stamp, request_id = str(int(time.time())), str(uuid.uuid4())
         preamble = f"abastevo-fiscal-v1\n{client_id}\n{stamp}\n{request_id}\nPOST\n{origin}\n{path}\n"
-        signature = encode(private.sign(preamble.encode() + body))
+        signature = encode(sign(private, preamble.encode() + body))
         proof = f"Fiscal-Ed25519 {client_id}.{stamp}.{request_id}.{signature}"
         result = client.post(path, max_redirects=0, data=body,
                              headers={"Content-Type": "application/json", "Authorization": proof})
@@ -218,8 +236,7 @@ def machine_access(page, origin, base, client, saved):
         return result
 
     def grant(scopes, used):
-        private = Ed25519PrivateKey.generate()
-        public = private.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+        private, public = key_pair()
         fingerprint = hashlib.sha256(public).hexdigest()
         field("key").fill("ed25519:" + encode(public))
         field("days").fill("30")

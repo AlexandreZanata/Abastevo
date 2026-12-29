@@ -31,6 +31,7 @@ CONTRACTS = {
 }
 SCHEMAS = {
     MODULE + "nfe": {
+        "TestEventOfficialBaseTypes",
         "TestGoodsSignatureBatchSchema",
         "TestGoodsSignatureInquirySchema",
         "TestGoodsSignatureSchema",

@@ -419,7 +419,7 @@ EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_stock.py --chrome  # s
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_correction.py --chrome  # everyday corrections
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_review.py --chrome  # transient review and stale service draft
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_cash.py --chrome  # local receipts, matching, refund and conflict
-EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_billing.py --chrome  # local signed events and API proofs using Python cryptography
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_billing.py --chrome  # local signed events and API proofs
 python3 business-web/tests/caddy.py           # pinned Caddy image; needs Docker and PyYAML
 python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playwright/Chromium,
                                               # psycopg, Go, openssl, disposable loopback
