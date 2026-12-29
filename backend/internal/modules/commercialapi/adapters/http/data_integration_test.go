@@ -642,3 +642,47 @@ func TestCursorsWithoutTheWholeSortKeyAreRefused(t *testing.T) {
 		}
 	}
 }
+
+// BR-API-007: an authenticated revalidation stays free, while both a fresh
+// answer and a cached full answer each consume one query.
+func TestCachedStationQueriesKeepTheirCallCost(t *testing.T) {
+	a := newDataAPI(t, domain.PlanScale)
+	a.station(1, "Posto de teste", "3550308", "SP", a.now.Add(-time.Hour))
+	get := func(auth bool, condition string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		a.now = a.now.Add(time.Second)
+		req := httptest.NewRequest(http.MethodGet, "/v1/data/stations", nil)
+		if auth {
+			req.Header.Set("Authorization", "Bearer "+a.bearer)
+		}
+		if condition != "" {
+			req.Header.Set("If-None-Match", condition)
+		}
+		rec := httptest.NewRecorder()
+		a.router.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Fatalf("status %d, want %d", rec.Code, want)
+		}
+		return rec
+	}
+	first := get(true, "", 200)
+	tag := first.Header().Get("ETag")
+	if tag == "" || !strings.Contains(first.Body.String(), "Posto de teste") {
+		t.Fatal("missing station or ETag")
+	}
+	get(false, tag, 401)
+	same := get(true, tag, 304)
+	if same.Body.Len() != 0 || same.Header().Get("ETag") != tag {
+		t.Fatal("conditional response changed")
+	}
+	if used := a.ok("/v1/data/usage")["calls_used"]; used != float64(1) {
+		t.Fatalf("usage after revalidation: %v", used)
+	}
+	full := get(true, `"other"`, 200)
+	if full.Header().Get("ETag") != tag || full.Body.String() != first.Body.String() {
+		t.Fatal("different cached response")
+	}
+	if used := a.ok("/v1/data/usage")["calls_used"]; used != float64(2) {
+		t.Fatalf("usage after full hit: %v", used)
+	}
+}
