@@ -67,6 +67,12 @@ export const line = (v: string, limit: number, address = false) => v && v === v.
 export const code = (v: string, width: number) => v.length === width && /^[0-9]+$/.test(v) && Number(v) > 0;
 export const validLocalTime = (v: string) => /^20\d\d-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(v) && day(v.slice(0,10));
 
+// B-BR-FIS-104. Joint Act 27/2026 starts the RTC duty of Simples outside the
+// regular regime on 1 March 2027. The older restricted Annex I disagrees for
+// the first two months of the year.
+export const RTC_REQUIRED = '2027-03-01';
+export const rtcConflict = (competence: string) => competence >= '2027-01-01' && competence < RTC_REQUIRED;
+
 export function previewRequest(input: PreviewInput, source: ReviewInput, sale: string, review: Review, entity: Company, place: Place) {
   check(Object.keys(input).length === fields.length + 1 && fields.every(k => Object.hasOwn(input,k) && typeof input[k] === 'string') &&
     Object.hasOwn(input,'confirmed') && input.confirmed === true);
@@ -79,7 +85,7 @@ export function previewRequest(input: PreviewInput, source: ReviewInput, sale: s
   check(cnpj(v.buyer_cnpj) && v.buyer_cnpj !== place.cnpj && line(v.buyer_name,300) && code(v.buyer_postal_code,8) &&
     line(v.buyer_street,255,true) && line(v.buyer_number,60,true) && line(v.buyer_district,60,true));
   if (v.nbs) check(code(v.nbs,9));
-  if (source.competence >= '2027-01-01' || v.operation || v.cst || v.classification) {
+  if (source.competence >= RTC_REQUIRED || v.operation || v.cst || v.classification) {
     check(v.nbs && code(v.operation,6) && code(v.classification,6) && v.cst === v.classification.slice(0,3));
   }
   const body = {...v, ...source, sale_id:sale, legal_entity_id:entity.id, entity_revision:entity.revision,

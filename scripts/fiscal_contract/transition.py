@@ -8,7 +8,7 @@ import sources
 
 CALENDAR = sources.DIRECTORY / "regulatory-calendar.md"
 # Review edits to the underlying duties and evidence as well as row headers.
-REVIEWED_SHA256 = "eb28b58c542d3ee1b2e7228652f6598a2ce5e4faa88f0efd65abc50dab55c0ca"
+REVIEWED_SHA256 = "30ab71f534117af2403216de710a3b2046fd8663c94bdc49e7cdbb2b8192122c"
 LAW = ("EC 132/2023, ADCT arts. 125–130", "updated LC 214/2025", "LC 227/2026")
 SCHEDULE = ("Act 4", "7", "27", "official schedule")
 COURT = (
@@ -45,7 +45,7 @@ CHANGE = (
         "1 Mar 2027",
         "guidance",
         ("2027-03-01",),
-        (*COURT, *LAW, "Senate Resolution 61/2026"),
+        (*COURT, *LAW, "Senate Resolution 61/2026", "Law 15,588/2026"),
     ),
     ("prior-credits", "1 Mar 2027", "guidance", ("2027-03-01",), COURT),
     ("later-scope", "1 Mar 2027", "schedule", ("2027-03-01",), SCHEDULE),

@@ -1,5 +1,5 @@
 import type { Fiscal } from './fiscal.js';
-import { SORRISO, validLocalTime } from './fiscalpreview.js';
+import { RTC_REQUIRED, SORRISO, rtcConflict, validLocalTime } from './fiscalpreview.js';
 import { money } from './format.js';
 import type { controls } from './privatepanel.js';
 
@@ -139,7 +139,9 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
   const house = text(buyer, 'buyer-number', 'Número', 60);
   const district = text(buyer, 'buyer-district', 'Bairro', 60);
 
-  const codes = group('Classificação e tributos', 'A partir da competência de janeiro de 2027, o ensaio exige os quatro códigos. Em 2026, eles são opcionais. Ao indicar a operação, o CST ou a classificação, informe os quatro.');
+  const codes = group('Classificação e tributos', 'A partir da competência de 1º de março de 2027, o ensaio exige os quatro códigos. Antes disso, eles são opcionais. Ao indicar a operação, o CST ou a classificação, informe os quatro.');
+  const conflict = make(codes.parentElement!, 'p', 'preview-rtc-conflict', 'Atenção: as fontes oficiais divergem para janeiro e fevereiro de 2027. O Ato Conjunto RFB/CGIBS 27/2026 começa a exigir o grupo de IBS e CBS em 1º de março para o Simples fora do regime regular. O Anexo I de teste da NFS-e, mais antigo, ainda indica datas anteriores. O serviço pode recusar uma declaração real sem o grupo. Confirme com a contabilidade.', 'setup-notice');
+  conflict.setAttribute('role','note');
   const nbs = digits(codes, 'nbs', 'NBS do serviço', 9);
   const operation = digits(codes, 'operation', 'Indicador da operação', 6);
   const cst = digits(codes, 'cst', 'Código de situação tributária (CST)', 3);
@@ -148,7 +150,7 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
   const confirm = make(profile, 'input', 'preview-confirm');
   confirm.type = 'checkbox';
   confirm.required = true;
-  make(profile, 'span', '', 'Confirmo que os dados são fictícios e que o cenário é de ME ou EPP do Simples Nacional, com ISS incluído, serviço tributável sem regime especial nem retenções e tomador pessoa jurídica como destinatário.');
+  make(profile, 'span', '', 'Confirmo que os dados são fictícios e que o cenário é de ME ou EPP do Simples Nacional que não optou pelo regime regular de IBS e CBS, com ISS incluído, serviço tributável sem regime especial nem retenções e tomador pessoa jurídica como destinatário.');
   const error = make(form, 'p', 'preview-error', '', 'form-error');
   error.setAttribute('role', 'alert');
   button(area(form,'state-actions'), 'preview-submit', 'Gerar prévia sem assinatura');
@@ -156,7 +158,7 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
     validatePreviewText(im,15);
     validatePreviewText(name,300);
     validatePreviewText(description,2000);
-    const full = (c.state.reviewInput?.competence ?? '') >= '2027-01-01' || !!(operation.value || cst.value || classification.value);
+    const full = (c.state.reviewInput?.competence ?? '') >= RTC_REQUIRED || !!(operation.value || cst.value || classification.value);
     for (const field of [operation,cst,classification,nbs]) field.required = full;
     for (const code of [municipal,postal,nbs,operation,classification]) {
       code.setCustomValidity(/^0+$/.test(code.value) ? 'O código não pode conter apenas zeros.' : '');
@@ -201,6 +203,7 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
     const selected = preview?.place ?? null, value = preview?.result ?? null;
     close.disabled = false;
     form.hidden = !selected;
+    conflict.hidden = !rtcConflict(state.reviewInput?.competence ?? '');
     if (previousPlace !== selected || !preview) {
       form.reset();
       dateHelp.textContent = '';

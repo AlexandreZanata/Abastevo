@@ -47,6 +47,47 @@ synchronous changes, 2026.004 for CNPJ, and the payment, net-value and
 Simples notes. Check [local implementation notices](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/HistoricoDeImpla.html) against the national
 edition. These observed versions are starting points for a diff.
 
+### Version status of 2026-12-29
+
+This check covers only the items below. It does not change the general review
+date. **Confirmed** means that the publisher's own page or file was read on
+that day. **UNCONFIRMED** means that no official text was read for the fact.
+Never code an UNCONFIRMED item as a rule.
+
+| Item | Status | What was read and what is missing |
+|---|---|---|
+| NT 2026.013 | **UNCONFIRMED** | The SVRS list does not contain it. Only secondary pages mention a v1.00 with IS fields and dates in 2027. No official text or date. |
+| NT 2026.012 v1.00 | Publication confirmed, dates **UNCONFIRMED** | SVRS lists it on 24 December, with the final product value. The dates come only from secondary pages. |
+| NT 2026.010 | Publication confirmed, version **UNCONFIRMED** | SVRS lists v1.00 of 1 October. The Paraná history lists v1.10 for the DANFE layout, in production by January 2027. |
+| NT 2026.007 | Publication confirmed, v1.12 dates **UNCONFIRMED** | SVRS lists v1.12 of 24 December. The Paraná history stops at v1.11, in production on 16 November 2026. |
+| NT 2026.005 v1.01 | Confirmed | SVRS lists it on 2 December. The Paraná history gives production on 14 December 2026 for the Simples fields. |
+| NT 2026.002 | Dates confirmed, text **UNCONFIRMED** | SVRS lists v1.10a and v1.11. The Paraná history gives 1 September for tests and 5 October 2026 for production of the alerts. The wording and the MT value of the W16-40 table came from no official file. |
+| NT 2023.002 v1.02 | Confirmed | SVRS lists it on 26 October. The Paraná history ends asynchronous batches on 1 February 2027 in tests and 5 April 2027 in production. |
+| Schema package 010i | v1.02 confirmed, v1.03 **UNCONFIRMED** | SVRS lists v1.02 of 7 December as the only 010i. Keep the local pin on v1.02. |
+| Law 15,588/2026 | Confirmed, with a conflict | Art. 40 III starts the IS chapter on 2 February 2027. The joint guidance says 1 March. See the [calendar](regulatory-calendar.md). |
+| Joint Act RFB/CGIBS 27/2026 | Confirmed | Its § 1 sets 1 March 2027 for Simples taxpayers outside the regular CBS/IBS regime. |
+| Ajuste SINIEF 32/25 | Confirmed | From 14 December 2026 an outgoing NF-e cannot refer to an NFC-e, except a complementary one. |
+| Portaria SEFAZ-MT 177/2021 | Confirmed | Art. 8 requires CPF or CNPJ of the NFC-e consumer from BRL 1,000. |
+| MT QR and consultation addresses | **UNCONFIRMED** | The MT service page does not publish them. Secondary pages disagree on the scheme. The rehearsal keeps its inert `example.invalid` address. |
+
+The lists read were the [SVRS NF-e documents](https://dfe-portal.svrs.rs.gov.br/Nfe/Documentos) and the
+[local implementation notices](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/HistoricoDeImpla.html). The national NF-e portal and the ENCAT page
+failed the certificate check and were not read.
+
+On the same day the 26 cases of the [transition export](#transition-checklist-for-agents)
+were compared again with the calendar. These official texts were read for it:
+
+- Joint Acts 4, 7, 8, 12 and 27, and the December joint guidance.
+- PGFN statement of 23 December, CGSN 191 guidance and ITI committee guidance.
+- ADCT arts. 125 to 128, and LC 214 arts. 172 to 180 and 344.
+- Clause 7 of Convênios ICMS 15/23 and 199/22, and Ajustes SINIEF 07/05 and 19/16.
+
+No date or category changed. The collection case gained the IS conflict and the
+technical case gained the asynchronous batch dates. The Senate resolution, the
+STF dockets, LC 227, Joint Act 26, the two joint fuel instruments, ICP-Brasil
+Resolution 211 and the other LC 214 articles were not opened again. They keep
+the review of 28 December.
+
 ## NF-e and NFC-e service discovery
 
 - [NF-e production and homologation by authorizer](https://dfe-portal.svrs.rs.gov.br/Nfe/Servicos) and

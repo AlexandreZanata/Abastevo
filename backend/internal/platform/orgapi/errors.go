@@ -188,6 +188,16 @@ func EntryDayValidation(field, reason string) error {
 	return Unavailable
 }
 
+// GoodsPreviewValidation exposes the closed refusals of the merchandise
+// rehearsal (B-BR-FIS-100/101), never a date, a document or an amount.
+func GoodsPreviewValidation(field, reason string) error {
+	switch field + ":" + reason {
+	case "issued_at:OUTSIDE_SCENARIO_PERIOD", "consumer_document:REQUIRED_FROM_BRL_1000", "consumer_document:INVALID_DOCUMENT":
+		return fieldFailure{field, reason}
+	}
+	return Unavailable
+}
+
 // UnitDuplicate accepts only the source-owned active uniqueness fields.
 func UnitDuplicate(field string) error {
 	if field != "name" && field != "code" {

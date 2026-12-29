@@ -124,12 +124,27 @@ func TestBatch55RejectsContradictions(t *testing.T) {
 		{"duplicate-status", "<cStat>100", "<cStat>204"},
 		{"inherited-prefix", sampleProtocol55(d), strings.NewReplacer("<protNFe ", `<x:protNFe xmlns:x="`+nfeNS+`" `, "</protNFe>", "</x:protNFe>").Replace(sampleProtocol55(d))},
 		{"extra-protocol-namespace", "<protNFe ", `<protNFe xmlns:x="urn:other" `},
-		{"inner-late", "<cStat>100", "<cStat>150"},
+		{"denied", "<cStat>100", "<cStat>110"},
+		{"cancelled", "<cStat>100", "<cStat>101"},
+		{"near-authorized", "<cStat>100", "<cStat>1500"},
+		{"padded-status", "<cStat>100", "<cStat> 100"},
 		{"outer-before-receipt", receiptTime, "2026-12-22T11:00:58-04:00"},
-		{"before-issue", receiptTime + "</dhRecbto><nProt>", "2026-12-22T10:59:59-04:00</dhRecbto><nProt>"},
+		{"before-issue", receiptTime + "</dhRecbto><nProt>", "2026-12-22T10:54:59-04:00</dhRecbto><nProt>"},
 		{"offset", receiptTime, "2026-12-22T15:01:00Z"},
 		{"subsecond", receiptTime, strings.Replace(receiptTime, "00-04", "00.0-04", 1)},
-		{"extra-protocol-field", "</infProt>", "<cMsg>1</cMsg></infProt>"},
+		{"lone-code", "</infProt>", "<cMsg>1</cMsg></infProt>"},
+		{"lone-message", "</infProt>", "<xMsg>Teste</xMsg></infProt>"},
+		{"reversed-message", "</infProt>", "<xMsg>Teste</xMsg><cMsg>1</cMsg></infProt>"},
+		{"paired-codes", "</infProt>", "<cMsg>1</cMsg><cMsg>2</cMsg><xMsg>A</xMsg><xMsg>B</xMsg></infProt>"},
+		{"six-messages", "</infProt>", strings.Repeat("<cMsg>1</cMsg><xMsg>Teste</xMsg>", 6) + "</infProt>"},
+		{"message-before-status", "<cStat>100", "<cMsg>1</cMsg><xMsg>Teste</xMsg><cStat>100"},
+		{"message-code", "</infProt>", "<cMsg>1A</cMsg><xMsg>Teste</xMsg></infProt>"},
+		{"long-message-code", "</infProt>", "<cMsg>12345</cMsg><xMsg>Teste</xMsg></infProt>"},
+		{"long-message", "</infProt>", "<cMsg>1</cMsg><xMsg>" + strings.Repeat("é", 256) + "</xMsg></infProt>"},
+		{"padded-message", "</infProt>", "<cMsg>1</cMsg><xMsg> Teste</xMsg></infProt>"},
+		{"empty-message", "</infProt>", "<cMsg>1</cMsg><xMsg></xMsg></infProt>"},
+		{"message-on-batch", "<protNFe", "<cMsg>1</cMsg><xMsg>Teste</xMsg><protNFe"},
+		{"unknown-after-message", "</infProt>", "<cMsg>1</cMsg><xMsg>Teste</xMsg><xObs>Teste</xObs></infProt>"},
 		{"duplicate-id", "<infProt ", `<infProt Id="ID` + protocol + `" `},
 		{"out-of-order", "<cStat>100</cStat><xMotivo>Teste</xMotivo>", "<xMotivo>Teste</xMotivo><cStat>100</cStat>"},
 		{"wrong-order-top", "<cStat>104</cStat><xMotivo>Teste</xMotivo>", "<xMotivo>Teste</xMotivo><cStat>104</cStat>"},
@@ -147,6 +162,81 @@ func TestBatch55RejectsContradictions(t *testing.T) {
 				t.Fatal("returned ambiguous evidence")
 			}
 		})
+	}
+}
+
+// B-BR-FIS-102. Three codes authorize the document. The exact code and up to
+// five ordered alerts stay in the evidence on send and on lookup.
+func TestBatch55AuthorizedSet(t *testing.T) {
+	b, p, d := newSample55(t)
+	key := p.sale.AccessKey()
+	pair := func(code, text string) string { return "<cMsg>" + code + "</cMsg><xMsg>" + text + "</xMsg>" }
+	alerts := pair("0001", "Alerta &amp; teste") + pair("2", strings.Repeat("é", 255)) + pair("30", "C") + pair("4", "D") + pair("5", "E")
+	for _, status := range []string{"100", "120", "150"} {
+		for _, group := range []string{"", pair("7", "Teste"), alerts} {
+			edit := strings.NewReplacer("<cStat>100</cStat>", "<cStat>"+status+"</cStat>", "</infProt>", group+"</infProt>")
+			protocol55 := edit.Replace(sampleProtocol55(d))
+			template := response("55", key)
+			head, tail := template[:strings.Index(template, "<protNFe")], template[strings.Index(template, "</retConsSitNFe>"):]
+			replies := map[string]string{"send": strings.Replace(string(soap55(sampleResponse55(d))), sampleProtocol55(d), protocol55, 1),
+				"lookup": head + protocol55 + tail, "lookup same code": strings.Replace(head, "<cStat>100", "<cStat>"+status, 1) + protocol55 + tail}
+			for name, raw := range replies {
+				var got Archive55
+				var err error
+				if name == "send" {
+					got, err = b.Match(t.Context(), []byte(raw))
+				} else {
+					got, err = b.MatchLookup(t.Context(), []byte(raw), [32]byte{1})
+				}
+				if err != nil || got.Protocol.Status != status || string(got.Protocol.XML) != raw || !bytes.Contains(got.Processed, []byte(protocol55)) ||
+					len(got.Protocol.Messages) != strings.Count(group, "<cMsg>") {
+					t.Fatal("authorized reply lost or changed", name, status, len(group))
+				}
+				if group == alerts && (got.Protocol.Messages[0] != (Message{Code: "0001", Text: "Alerta & teste"}) || got.Protocol.Messages[4] != (Message{Code: "5", Text: "E"})) {
+					t.Fatal("alerts out of order")
+				}
+				if strings.Contains(fmt.Sprintf("%+v %#v", got.Protocol, got.Protocol.Messages), "Alerta") {
+					t.Fatal("authority message disclosed")
+				}
+			}
+		}
+	}
+	// The two levels of a lookup never disagree beyond the plain found code.
+	template := response("55", key)
+	for _, pair := range [][2]string{{"150", "100"}, {"120", "150"}, {"101", "100"}, {"104", "100"}, {"101", "101"}} {
+		raw := strings.Replace(template[:strings.Index(template, "<protNFe")], "<cStat>100", "<cStat>"+pair[0], 1) +
+			strings.Replace(sampleProtocol55(d), "<cStat>100", "<cStat>"+pair[1], 1) + template[strings.Index(template, "</retConsSitNFe>"):]
+		if got, err := b.MatchLookup(t.Context(), []byte(raw), [32]byte{1}); err != ErrUncertain || got.Processed != nil {
+			t.Fatal("contradictory lookup accepted", pair)
+		}
+	}
+}
+
+// B-BR-FIS-103. MOC B09-10 refuses a document issued more than five minutes
+// after its reception, so an accepted one can carry up to that difference.
+func TestBatch55ClockTolerance(t *testing.T) {
+	b, p, d := newSample55(t)
+	const stamp = receiptTime + "</dhRecbto><nProt>"
+	template := response("55", p.sale.AccessKey())
+	lookup := template[:strings.Index(template, "<protNFe")] + sampleProtocol55(d) + template[strings.Index(template, "</retConsSitNFe>"):]
+	for _, tc := range []struct {
+		at string
+		ok bool
+	}{
+		{"2026-12-22T11:00:00-04:00", true},
+		{"2026-12-22T10:59:59-04:00", true},
+		{"2026-12-22T10:55:00-04:00", true},
+		{"2026-12-22T09:55:00-05:00", true},
+		{"2026-12-22T10:54:59-04:00", false},
+		{"2026-12-22T09:54:59-05:00", false},
+		{"2025-12-22T11:00:00-04:00", false},
+	} {
+		edit := strings.NewReplacer(stamp, tc.at+"</dhRecbto><nProt>")
+		_, send := b.Match(t.Context(), []byte(edit.Replace(string(soap55(sampleResponse55(d))))))
+		_, query := b.MatchLookup(t.Context(), []byte(edit.Replace(lookup)), [32]byte{1})
+		if (send == nil) != tc.ok || (query == nil) != tc.ok {
+			t.Fatal(tc.at, send, query)
+		}
 	}
 }
 

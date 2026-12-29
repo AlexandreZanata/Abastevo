@@ -8,6 +8,7 @@ process.on('exit', cleanup);
 const {Fiscal} = await load('fiscal');
 const {localDateCaption, validatePreviewText} = await load('fiscalpreviewpanel');
 const {ApiError} = await load('api');
+const {rtcConflict} = await load('fiscalpreview');
 const base = '/v1/orgs/' + uuid(2) + '/';
 const access = 'fiscal.ledger.manage', manage = 'org.legal_entity.manage';
 const actor = {accountId:uuid(1), organization:{id:uuid(2), membershipId:uuid(3), name:'Teste', dataMode:'SYNTHETIC'}, permissions:[access,manage]};
@@ -121,14 +122,23 @@ test('invalid inputs never submit or infer fields, including registration, profi
     await c.preparePreview({...form,...patch});
     assert.equal(calls.some(v=>v.path===preview),false, Object.keys(patch).join(','));
   }
-  const future = {...facts,competence:'2027-01-01'};
-  const xml2027 = xml.replace('2026-11-01','2027-01-01').replace('2026-12-01T12:10:00','2027-01-10T12:30:45');
-  const next = await prepared({[preview]:{...answer,xml:xml2027,sha256:digest(xml2027)}},future);
-  const later={...form,issued_at:'2027-01-10T12:30:45'};
+  // B-BR-FIS-104. Optional in January and February, required from 1 March.
+  for (const competence of ['2027-01-01','2027-02-28']) {
+    const plain = xml.replace('2026-11-01',competence).replace('2026-12-01T12:10:00','2027-02-28T12:30:45');
+    const early = await prepared({[preview]:{...answer,xml:plain,sha256:digest(plain)}},{...facts,competence});
+    await early.c.preparePreview({...form,issued_at:'2027-02-28T12:30:45'});
+    assert.equal(early.c.state.preview.result.xml,plain);
+  }
+  assert.deepEqual(['2026-12-31','2027-01-01','2027-02-28','2027-03-01',''].map(rtcConflict),[false,true,true,false,false]);
+  const future = {...facts,competence:'2027-03-01'};
+  const xml2027 = xml.replace('2026-11-01','2027-03-01').replace('2026-12-01T12:10:00','2027-03-01T12:30:45');
+  const next = await prepared({'fiscal/drafts/review':{...result,review_day:'2027-03-02'},
+    [preview]:{...answer,review_day:'2027-03-02',xml:xml2027,sha256:digest(xml2027)}},future);
+  const later={...form,issued_at:'2027-03-01T12:30:45'};
   await next.c.preparePreview(later);
   assert.equal(next.calls.some(v=>v.path===preview),false);
   await next.c.preparePreview({...later,nbs:'123456789',operation:'010101',cst:'000',classification:'000001'});
-  assert.equal(next.calls.at(-1).body.issued_at,'2027-01-10T12:30:45-04:00');
+  assert.equal(next.calls.at(-1).body.issued_at,'2027-03-01T12:30:45-04:00');
   assert.equal(next.c.state.preview.result.xml,xml2027);
 });
 

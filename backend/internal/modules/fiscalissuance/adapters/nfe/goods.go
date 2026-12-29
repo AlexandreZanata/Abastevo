@@ -10,6 +10,8 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/goods"
 )
 
+const testRecipient = "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL"
+
 // PrepareGoods renders sensitive, unsigned 4.00 review bytes (B-BR-FIS-031).
 // No protocol, signature, QR code, reservation or transmission is involved.
 // The caller checks authority, source revisions, date and NCM membership.
@@ -48,8 +50,19 @@ func prepareGoods(s goods.Snapshot, includeQR bool) ([]byte, error) {
 	if s.Model == "55" {
 		b.WriteString("<dest>")
 		b.field("CNPJ", s.BuyerCNPJ)
-		b.field("xNome", "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL")
+		b.field("xNome", testRecipient)
 		b.address("enderDest", s.BuyerAddress)
+		b.WriteString("<indIEDest>9</indIEDest></dest>")
+	} else if s.BuyerCPF != "" || s.BuyerCNPJ != "" {
+		// MT needs the document alone (B-BR-FIS-101). MOC E04-20 fixes the
+		// name in homologation and E05-20 keeps the address for delivery.
+		b.WriteString("<dest>")
+		if s.BuyerCPF != "" {
+			b.field("CPF", s.BuyerCPF)
+		} else {
+			b.field("CNPJ", s.BuyerCNPJ)
+		}
+		b.field("xNome", testRecipient)
 		b.WriteString("<indIEDest>9</indIEDest></dest>")
 	}
 	b.item(s, amount)

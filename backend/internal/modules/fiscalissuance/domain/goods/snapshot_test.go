@@ -27,13 +27,13 @@ func TestGoodsKeyAndPrice(t *testing.T) {
 	}
 	s.Model = "65"
 	if s.Valid() {
-		t.Fatal("identified 65 in anonymous scenario")
+		t.Fatal("65 with the address of a company buyer")
 	}
 	s.BuyerCNPJ, s.BuyerAddress = "", Address{}
 	if !s.Valid() || s.AccessKey() != "512612ZZTEST00000101650010000000071482615370" {
 		t.Fatal("65 or digit")
 	}
-	s.AmountCentavos = 999999
+	s.AmountCentavos = 99_999
 	if !s.Valid() {
 		t.Fatal("below boundary")
 	}

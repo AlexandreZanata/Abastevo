@@ -1,0 +1,24 @@
+package orgapi
+
+import (
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+// B-BR-FIS-100/101: closed reasons, never the refused value.
+func TestGoodsPreviewRefusalIsRegistered(t *testing.T) {
+	for _, pair := range [][2]string{{"issued_at", "OUTSIDE_SCENARIO_PERIOD"},
+		{"consumer_document", "REQUIRED_FROM_BRL_1000"}, {"consumer_document", "INVALID_DOCUMENT"}} {
+		w := httptest.NewRecorder()
+		WriteError(w, httptest.NewRequest("POST", "/", nil), GoodsPreviewValidation(pair[0], pair[1]))
+		if want := `"details":[{"field":"` + pair[0] + `","code":"` + pair[1] + `"}]`; w.Code != 422 || !strings.Contains(w.Body.String(), want) {
+			t.Fatal(pair, w.Code, w.Body.String())
+		}
+	}
+	for _, pair := range [][2]string{{"consumer_document", "52998224725"}, {"issued_at", "2027-03-01"}, {"issued_at", "INVALID_DOCUMENT"}, {"", ""}} {
+		if GoodsPreviewValidation(pair[0], pair[1]) != Unavailable {
+			t.Fatal("an unregistered refusal was accepted")
+		}
+	}
+}

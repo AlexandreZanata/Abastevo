@@ -38,6 +38,13 @@ func (v *goodsPreview) UnmarshalJSON(raw []byte) error {
 		}
 		delete(obj, "include_qr_preview")
 	}
+	if document, ok := obj["consumer_document"]; ok {
+		// Present means identified. An anonymous sale omits the key.
+		if bytes.Equal(document, []byte("null")) || input.ConsumerDocument == "" {
+			return orgapi.Malformed
+		}
+		delete(obj, "consumer_document")
+	}
 	if len(obj) != len(keys) {
 		return orgapi.Malformed
 	}

@@ -70,6 +70,12 @@ The private journals add B-BR-FIS-120 to 127 and BUC-FIS-120 to 126 for
 abandoned, rejected, reopened and succeeded attempts. See
 [journal outcomes](../fiscal/journal-outcomes.md).
 
+The rehearsal rules with dates or limits live beside their feature. Read
+[B-BR-FIS-100 and 101](../fiscal/goods-preview.md) for the goods scenario
+periods and the consumer on model 65, [B-BR-FIS-102 and 103](../fiscal/nfe-integration.md)
+for the accepted NF-e replies and clock tolerance, and [B-BR-FIS-104](../fiscal/nfse-preview.md)
+for the RTC group of the DPS. None of them enables issuance.
+
 ## 5. Use cases
 
 | Case | Preconditions and main path | Alternative and observable result |

@@ -86,8 +86,21 @@ func (v Client) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, v.String(
 type Protocol struct {
 	Number     string    `json:"-"`
 	ReceivedAt time.Time `json:"-"`
+	Status     string    `json:"-"` // Exact authorized cStat: 100, 120 or 150.
+	Messages   []Message `json:"-"`
 	XML        []byte    `json:"-"`
 }
+
+// Message is one authority alert (cMsg and xMsg). Free text can carry
+// taxpayer data, so diagnostics never show it.
+type Message struct {
+	Code string `json:"-"`
+	Text string `json:"-"`
+}
+
+func (Message) String() string               { return "[private MT alert]" }
+func (m Message) GoString() string           { return m.String() }
+func (v Message) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, v.String()) }
 
 func (Protocol) String() string               { return "[private MT protocol]" }
 func (p Protocol) GoString() string           { return p.String() }

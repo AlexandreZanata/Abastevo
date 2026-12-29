@@ -237,6 +237,12 @@ func mapped(err error, permission string) error {
 		return orgapi.Malformed
 	case errors.Is(err, app.ErrPeriodLocked):
 		return orgapi.PeriodLocked
+	case errors.Is(err, app.ErrScenarioPeriod):
+		return orgapi.GoodsPreviewValidation("issued_at", "OUTSIDE_SCENARIO_PERIOD")
+	case errors.Is(err, app.ErrConsumerRequired):
+		return orgapi.GoodsPreviewValidation("consumer_document", "REQUIRED_FROM_BRL_1000")
+	case errors.Is(err, app.ErrConsumerDocument):
+		return orgapi.GoodsPreviewValidation("consumer_document", "INVALID_DOCUMENT")
 	case errors.Is(err, app.ErrInvalid), errors.Is(err, ledger.ErrInvalid), errors.Is(err, cash.ErrInvalid):
 		return orgapi.ValidationFailed
 	case errors.Is(err, app.ErrConflict), errors.Is(err, ledger.ErrInsufficientStock), errors.Is(err, ledger.ErrStale), errors.Is(err, cash.ErrConflict):

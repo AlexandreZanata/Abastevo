@@ -6,17 +6,33 @@ import (
 	"io"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
-var protocolNumber = regexp.MustCompile(`^[0-9]{15}([0-9]{2})?$`)
+var (
+	protocolNumber = regexp.MustCompile(`^[0-9]{15}([0-9]{2})?$`)
+	messageCode    = regexp.MustCompile(`^[0-9]{1,4}$`)
+)
+
+// Bounds of the optional alert group in TProtNFe of PL_010i v1.02.
+const (
+	maxMessages    = 5
+	maxMessageText = 255
+)
+
+// authorized is the closed set of NT 2026.002 §2 (B-BR-FIS-102). 120 carries
+// alerts and 150 was received late. Both authorize exactly like 100. A denial,
+// a cancellation or any new code stays unresolved.
+func authorized(status string) bool { return status == "100" || status == "120" || status == "150" }
 
 // The small profile supports no asynchronous receipts, SOAP extensions, event
 // history or mixed content. Names are checked by ancestry AND namespace.
 type reply struct {
 	top, protocol           map[string]string
-	id                      string
+	root, id                string
 	topOrder, protocolOrder []string
 	fragment                []byte
 }
@@ -45,7 +61,7 @@ func parse(raw []byte, s Scope, namespace string) (Protocol, error) {
 	if v.top["cStat"] == "217" && v.protocol == nil {
 		return Protocol{}, ErrNotFound
 	}
-	return v.match(raw, s, "100")
+	return v.match(raw, s)
 }
 
 func (v reply) validHeader() bool {
@@ -62,31 +78,71 @@ func receiptInstant(value string) (time.Time, bool) {
 		offset%3600 == 0 && at.Format(layout) == value
 }
 
-func (v reply) match(raw []byte, s Scope, outerStatus string) (Protocol, error) {
+func (v reply) match(raw []byte, s Scope) (Protocol, error) {
 	// A map preserves values but loses the XSD sequence. Use the same
 	// narrow success profile on inquiry and archival paths. A 217 without
 	// a protocol and service status responses never reach this predicate.
 	header := []string{"tpAmb", "verAplic", "cStat", "xMotivo", "cUF", "dhRecbto"}
-	if outerStatus == "100" {
+	if v.root == "retConsSitNFe" {
 		header = append(header, "chNFe")
 	}
-	if !slices.Equal(v.topOrder, append(header, "protNFe")) ||
-		!slices.Equal(v.protocolOrder, []string{"tpAmb", "verAplic", "chNFe", "dhRecbto", "nProt", "digVal", "cStat", "xMotivo"}) {
+	fixed := []string{"tpAmb", "verAplic", "chNFe", "dhRecbto", "nProt", "digVal", "cStat", "xMotivo"}
+	if !slices.Equal(v.topOrder, append(header, "protNFe")) || len(v.protocolOrder) < len(fixed) ||
+		!slices.Equal(v.protocolOrder[:len(fixed)], fixed) {
+		return Protocol{}, ErrUncertain
+	}
+	messages, ok := v.messages(len(fixed))
+	if !ok || !v.outcome() {
 		return Protocol{}, ErrUncertain
 	}
 	p := v.protocol
 	number := p["nProt"]
 	when, ok := receiptInstant(p["dhRecbto"])
 	processed, valid := receiptInstant(v.top["dhRecbto"])
-	if !ok || !valid || when.After(processed) || v.top["cStat"] != outerStatus || p["cStat"] != "100" || p["tpAmb"] != "2" || p["verAplic"] == "" || p["xMotivo"] == "" ||
+	if !ok || !valid || when.After(processed) || p["tpAmb"] != "2" || p["verAplic"] == "" || p["xMotivo"] == "" ||
 		p["chNFe"] != s.AccessKey || p["digVal"] != s.Digest || !protocolNumber.MatchString(number) || v.id != "" && v.id != "ID"+number {
 		return Protocol{}, ErrUncertain
 	}
-	return Protocol{Number: number, ReceivedAt: when, XML: raw}, nil
+	return Protocol{Number: number, ReceivedAt: when, Status: p["cStat"], Messages: messages, XML: raw}, nil
 }
 
+// outcome joins the two levels. A synchronous batch is processed (104). A
+// lookup reports the document as found (100) or repeats its own exact code.
+// The public tables do not settle which one MT sends for 120 and 150.
+func (v reply) outcome() bool {
+	outer, inner := v.top["cStat"], v.protocol["cStat"]
+	if v.root == "retEnviNFe" {
+		return outer == "104" && authorized(inner)
+	}
+	return authorized(inner) && (outer == "100" || outer == inner)
+}
+
+// messages reads zero to five complete pairs after the fixed fields.
+func (v reply) messages(from int) ([]Message, bool) {
+	rest := v.protocolOrder[from:]
+	if len(rest)%2 != 0 || len(rest) > 2*maxMessages {
+		return nil, false
+	}
+	var out []Message
+	for i := 0; i < len(rest); i += 2 {
+		if rest[i] != "cMsg" || rest[i+1] != "xMsg" {
+			return nil, false
+		}
+		m := Message{Code: v.protocol[alertKey("cMsg", from+i)], Text: v.protocol[alertKey("xMsg", from+i+1)]}
+		if !messageCode.MatchString(m.Code) || strings.TrimSpace(m.Text) != m.Text || utf8.RuneCountInString(m.Text) > maxMessageText {
+			return nil, false
+		}
+		out = append(out, m)
+	}
+	return out, true
+}
+
+// alertKey separates the only repeatable names by position. An XML name can
+// never contain the separator.
+func alertKey(name string, position int) string { return name + "#" + strconv.Itoa(position) }
+
 func decode(raw []byte, namespace, root string) (reply, bool) {
-	v := reply{top: map[string]string{}}
+	v := reply{root: root, top: map[string]string{}}
 	d := xml.NewDecoder(bytes.NewReader(raw))
 	depth, count := 0, 0
 	var field string
@@ -148,6 +204,9 @@ func decode(raw []byte, namespace, root string) (reply, bool) {
 				target = v.top
 				if depth == 6 {
 					target = v.protocol
+					if name == "cMsg" || name == "xMsg" {
+						name = alertKey(name, len(v.protocolOrder)-1)
+					}
 				}
 				if _, exists := target[name]; exists {
 					return reply{}, false

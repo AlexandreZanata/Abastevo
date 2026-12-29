@@ -212,6 +212,34 @@ def exercise(page, origin, dsn, screenshots, archive, goods_archive):
     elif archive:
         raise AssertionError("A post-cutover clock is required to exercise the restricted XSD")
 
+    # B-BR-FIS-104. The clock of this database is still before 2027. Replace
+    # only the review answer in this browser to show the later competences.
+    if provider:
+        def later(route):
+            answer = dict(result, review_day="2027-03-31", findings=["NATIONAL_REVIEW", *result["findings"][1:]])
+            route.fulfill(status=200, json=answer, headers={"Cache-Control": "no-store"})
+        page.route(endpoint, later)
+        for competence, conflict, required in (("2026-12-31", False, False), ("2027-01-01", True, False),
+                                               ("2027-02-28", True, False), ("2027-03-01", False, True)):
+            field("competence").fill(competence)
+            with page.expect_response(endpoint):
+                field("submit").click()
+            page.locator("#fiscal-preview-open").click()
+            page.locator("#fiscal-preview-entity").select_option(provider[0])
+            page.locator("#fiscal-preview-place").select_option(provider[1])
+            warning = page.locator("#fiscal-preview-rtc-conflict")
+            if conflict:
+                expect(warning).to_be_visible()
+                expect(warning).to_contain_text("Ato Conjunto RFB/CGIBS 27/2026")
+                if screenshots and competence == "2027-01-01":
+                    capture(page, screenshots, "preview", "previa-2027")
+            else:
+                expect(warning).to_be_hidden()
+            assert page.locator("#fiscal-preview-operation").evaluate("el => el.required") == required
+            page.locator("#fiscal-preview-close").click()
+        page.unroute(endpoint, later)
+        fill()
+
     print("Checking edits, switching drafts and an independent concurrent correction", flush=True)
     field("service").fill("5103403")
     expect(field("result")).to_be_hidden()

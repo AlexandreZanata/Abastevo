@@ -60,6 +60,8 @@ type Snapshot struct {
 	RTC                                 *RTC
 }
 
+const rtcRequiredFrom = "2027-03-01"
+
 // Valid checks local representation and profile consistency only. Registry
 // status, a valid tax election and classifications require separate evidence.
 func (s Snapshot) Valid() bool {
@@ -85,10 +87,11 @@ func (s Snapshot) Valid() bool {
 		(s.NBS != "" && !code(s.NBS, 9)) {
 		return false
 	}
-	// Restricted Annex I, layout I367 and RN E0855 differ on transition
-	// timing. Only the narrow 2026 exercise permits an absent RTC group.
+	// This profile is Simples outside the regular CBS/IBS regime. Joint Act
+	// 27/2026, art. 1 §1, starts its duty on 2027-03-01 (B-BR-FIS-104). The
+	// restricted Annex I (I367, E0855) still points to earlier dates.
 	if s.RTC == nil {
-		return s.Facts.Competence < "2027-01-01"
+		return s.Facts.Competence < rtcRequiredFrom
 	}
 	return s.NBS != "" && code(s.RTC.Operation, 6) && code(s.RTC.Classification, 6) &&
 		s.RTC.CST == s.RTC.Classification[:3]

@@ -70,9 +70,15 @@ func TestPreviewBinding(t *testing.T) {
 
 func TestPreviewTransition(t *testing.T) {
 	in, p, row, at := previewFixture()
-	in.Competence, row.Day = "2027-01-01", "2027-01-01"
-	in.IssuedAt = "2027-01-01T22:00:00-04:00"
-	at = at.AddDate(0, 2, 0)
+	at = at.AddDate(0, 5, 0)
+	// B-BR-FIS-104. Pure Simples may omit the group until 2027-02-28.
+	for _, day := range []string{"2027-01-01", "2027-02-28"} {
+		in.Competence, row.Day, in.IssuedAt = day, day, day+"T22:00:00-04:00"
+		if s, e := in.Snapshot(p, row, at); e != nil || s.RTC != nil {
+			t.Fatal("optional RTC refused", day, e)
+		}
+	}
+	in.Competence, row.Day, in.IssuedAt = "2027-03-01", "2027-03-01", "2027-03-01T22:00:00-04:00"
 	if _, e := in.Snapshot(p, row, at); !errors.Is(e, ErrInvalid) {
 		t.Fatal("missing RTC")
 	}

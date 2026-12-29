@@ -1,5 +1,5 @@
 import type { Fiscal } from './fiscal.js';
-import { SCENARIO, validNumericCode } from './fiscalgoods.js';
+import { SCENARIOS, consumerDocument, consumerRequired, scenarioAt, validNumericCode } from './fiscalgoods.js';
 import { type Preview, cnpj, line } from './fiscalpreview.js';
 import { localDateCaption, mountProvider } from './fiscalpreviewpanel.js';
 import { money, quantity } from './format.js';
@@ -16,7 +16,7 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
   const form = ui.form(body,'goods-form');
   form.spellcheck = false;
   const source = make(form,'p','goods-source');
-  const scenario = select(form,'goods-scenario','Cenário de teste',{'':'Escolha um cenário',[SCENARIO]:'Revenda à vista · Simples Nacional · 2026'});
+  const scenario = select(form,'goods-scenario','Cenário de teste',{'':'Escolha um cenário',...Object.fromEntries(SCENARIOS.map(row => [row.id,row.label]))});
   make(form,'p','','Venda presencial de mercadoria nacional comum a consumidor final não contribuinte. Sem entrega, frete, desconto, crédito, retenção, substituição tributária ou outros ajustes. Combustíveis e setores especiais ficam fora do teste.','field-help');
   make(form,'p','','O ensaio simula o valor integral em dinheiro, sem movimentar o caixa. Usa CRT 1, CFOP 5102, CSOSN 102 e CST 49 para PIS e Cofins com valores zerados. Não inclui detalhes de IBS e CBS nem determina a tributação aplicável.','field-help');
   function group(label: string, hint: string, id = '') {
@@ -32,10 +32,8 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
     field.pattern = '[0-9]{' + size + '}';
     return field;
   }
-  const {grid} = group('Data e numeração simuladas','Use o horário de Sorriso (UTC−4), em 2026, até o momento atual. Nenhum número será gerado ou reservado.');
+  const {grid} = group('Data e numeração simuladas','Use o horário de Sorriso (UTC−4), dentro do período do cenário e até o momento atual. Nenhum número será gerado ou reservado.');
   const issued = input(grid,'goods-issued-at','Data e hora simuladas','datetime-local');
-  issued.min = '2026-01-01T00:00:00';
-  issued.max = '2026-12-31T23:59:59';
   issued.step = '1';
   const dateHelp = make(issued.parentElement!,'p','goods-date-help','','field-help');
   dateHelp.setAttribute('role','status');
@@ -63,7 +61,11 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
   const buyerCnpj = input(buyer.grid,'goods-buyer-cnpj','CNPJ de teste');
   buyerCnpj.pattern = '[0-9A-Z]{12}[0-9]{2}';
   const to = address(buyer.grid,'buyer');
-  const anonymous = make(form,'p','goods-anonymous','Modelo 65 · Simulação abaixo de R$ 10.000 para consumidor sem pedido de identificação, sem entrega nem crédito. O primeiro item usa a descrição de teste.','field-help');
+  const anonymous = make(form,'p','goods-anonymous','Modelo 65 · Simulação abaixo de R$ 10.000, sem entrega nem crédito. O primeiro item usa a descrição de teste.','field-help');
+  const consumer = group('Consumidor fictício','Em Mato Grosso, a NFC-e a partir de R$ 1.000,00 exige o CPF ou o CNPJ do consumidor (Portaria SEFAZ-MT 177/2021). Abaixo desse valor, informe só se o consumidor pedir.','goods-consumer');
+  const consumerId = input(consumer.grid,'goods-consumer-document','CPF ou CNPJ de teste, sem pontuação','text',false);
+  consumerId.pattern = '[0-9]{11}|[0-9A-Z]{12}[0-9]{2}';
+  consumerId.placeholder = 'Só números no CPF';
   const confirmation = make(form,'label','goods-profile');
   const confirm = make(confirmation,'input','goods-confirm');
   confirm.type = 'checkbox';
@@ -75,8 +77,13 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
 
   function validate() {
     dateHelp.textContent = localDateCaption(issued.value);
+    const chosen = SCENARIOS.find(row => row.id === scenario.value), dated = scenarioAt(issued.value.slice(0,10));
+    issued.min = (chosen ?? SCENARIOS[0]).from + 'T00:00:00';
+    issued.max = (chosen ?? SCENARIOS[SCENARIOS.length-1]).until + 'T23:59:59';
     const local = issued.value + (issued.value.length === 16 ? ':00' : '') + '-04:00';
-    issued.setCustomValidity(Date.parse(local) > Date.now() ? 'Escolha um horário que não esteja no futuro.' : '');
+    issued.setCustomValidity(!issued.value ? '' : !dated ? 'Nenhum cenário revisado cobre esta data. O último vai até 28/02/2027. A partir de 01/03/2027, IBS e CBS exigem um novo cenário.' :
+      chosen && dated !== chosen ? 'Esta data pertence a outro cenário de teste.' :
+      Date.parse(local) > Date.now() ? 'Escolha um horário que não esteja no futuro.' : '');
     series.setCustomValidity(Number(series.value) > 889 ? 'Use uma série de 1 a 889.' : '');
     numeric.setCustomValidity(numeric.value && !validNumericCode(numeric.value,number.value) ?
       'Informe oito dígitos diferentes do número do documento. Evite sequências crescentes ou um único dígito repetido.' : '');
@@ -90,6 +97,8 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
     }
     buyerCnpj.setCustomValidity(buyerCnpj.value && (!cnpj(buyerCnpj.value) || buyerCnpj.value === c.state.goods?.place?.cnpj) ?
       'Confira os dígitos do CNPJ de teste. Ele deve ser diferente do emitente.' : '');
+    consumerId.setCustomValidity(consumerId.value && !consumerDocument(consumerId.value,c.state.goods?.place?.cnpj ?? '') ?
+      'Confira os dígitos do CPF ou CNPJ de teste. O CNPJ deve ser diferente do emitente.' : '');
   }
   form.oninput = form.onchange = event => {
     if (event.target !== confirm) confirm.checked = false;
@@ -103,7 +112,8 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
       confirmed:confirm.checked, scenario:scenario.value, issued_at:issued.value, series:series.value, number:number.value,
       numeric_code:numeric.value, issuer_ie:ie.value, issuer_postal_code:from.postal.value, issuer_street:from.street.value,
       issuer_number:from.house.value, issuer_district:from.district.value, buyer_cnpj:buyerCnpj.value,
-      buyer_postal_code:to.postal.value, buyer_street:to.street.value, buyer_number:to.house.value, buyer_district:to.district.value
+      buyer_postal_code:to.postal.value, buyer_street:to.street.value, buyer_number:to.house.value, buyer_district:to.district.value,
+      consumer_document:consumerId.value
     });
   };
 
@@ -134,6 +144,8 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
     form.hidden = !place;
     buyer.box.hidden = buyer.box.disabled = !identified;
     anonymous.hidden = identified;
+    consumer.box.hidden = consumer.box.disabled = identified;
+    consumerId.required = !identified && !!draft && consumerRequired(draft.amount);
     if (!current || previousPlace !== place) {
       form.reset();
       validate();
