@@ -11,6 +11,7 @@ import {
   TOOL_ICONS, bottomSheet, browseHead, collapsible, collapsibleSections, guideGroup, sheetButton, sideList,
 } from './browse.mjs';
 import { renderTutorialContent } from './tutorials.mjs';
+import { chatGuide } from './ai-guide.mjs';
 import { carPicker, freightForm, FREIGHT_TOOL, toolStrings, tripSearch } from './road-tools.mjs';
 
 const NATIVE_NAMES = { 'pt-BR': 'Português', en: 'English', es: 'Español' };
@@ -816,7 +817,7 @@ export function renderTutorial(site, entry, origin, locale) {
 // ---------------------------------------------------------------------------
 // E-E-A-T pages (/sobre/, /politica-editorial/).
 
-export function renderPage(site, page, origin, locale) {
+export function renderPage(site, page, origin, locale, chatGuides) {
   const url = `${origin}${page.route}`;
   const contributors = page.translationOf === '/contribuidores/';
   const ai = (page.translationOf || page.route) === '/ia/';
@@ -851,7 +852,7 @@ export function renderPage(site, page, origin, locale) {
   const legalNotice = page.legal
     ? `<p class="callout">${esc(t(locale, 'chrome.legalTranslation'))} <a href="${esc(page.translationOf)}" hreflang="pt-BR" lang="pt-BR">Português</a></p>`
     : '';
-  const main = ai ? renderAI(page, locale, crumbs, updated) : `${breadcrumbNav(crumbs, locale)}
+  const main = ai ? renderAI(page, locale, crumbs, updated, chatGuides) : `${breadcrumbNav(crumbs, locale)}
       <article class="legal-article">
         <h1>${esc(page.headline)}</h1>
         <p class="article-lead">${esc(page.description)}</p>
@@ -1259,8 +1260,8 @@ export function renderHeaderLanguagePicker(members, locale) {
 }
 
 // A self-contained example. Only the signed portal can create a real file.
-function renderAI(page, locale, crumbs, updated) {
-  const label = key => esc(t(locale, 'ai.' + key));
+function renderAI(page, locale, crumbs, updated, chatGuides) {
+  const label = (key, vars) => esc(t(locale, 'ai.' + key, vars));
   const headings = page.headings.filter(h => h.level === 2);
   const volumes = [40, 80, 120];
   const brl = cents => 'R$ ' + (cents / 100).toFixed(2).replace('.', locale.code === 'en' ? '.' : ',');
@@ -1272,7 +1273,7 @@ function renderAI(page, locale, crumbs, updated) {
         <span class="ai-status">${label('status')}</span>
         <h1>${esc(page.headline)}</h1>
         <p>${esc(page.description)}</p>
-        <a href="#${headings[0].id}" class="btn-dark">${label('cta')}</a>
+        <a href="#ai-guide" class="btn-dark">${label('cta')}</a>
       </div>
       <figure class="ai-sample">
         <figcaption>${label('example')}</figcaption>
@@ -1286,9 +1287,11 @@ function renderAI(page, locale, crumbs, updated) {
         <small>${label('pending')}</small>
       </figure>
     </div>
+    ${chatGuide(chatGuides, locale.code, label, headings)}
     <div class="ai-body">
       <nav class="ai-index" aria-label="${esc(t(locale, 'chrome.toc'))}">
         <strong>${esc(t(locale, 'chrome.toc'))}</strong>
+        <a href="#ai-guide">${label('guide')}</a>
         ${headings.map(h => `<a href="#${h.id}">${h.html}</a>`).join('')}
       </nav>
       <article class="legal-article">

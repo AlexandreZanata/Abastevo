@@ -1,7 +1,7 @@
 ---
 title: Cómo conectar tu chat de IA con Abastevo
-headline: Precios de combustible en tu chat de IA
-description: Consulta el promedio de la ANP por estado de Brasil y prepara un presupuesto en litros. Conoce los permisos y revisa el archivo antes de descargarlo.
+headline: Precios de la ANP en tu chat
+description: Aprende a conectar Abastevo con ChatGPT, Gemini o Claude, consultar el precio promedio en tu estado de Brasil y estimar el gasto en combustible.
 slug: ia
 schemaType: WebPage
 datePublished: 2026-12-28
@@ -15,17 +15,18 @@ reviewedAt: 2026-12-28
 
 ## Antes de conectar
 
-**Las conexiones con cuentas reales aún no se han verificado.** Probamos el flujo en un entorno local con cuentas y precios ficticios. La demostración de arriba funciona en este navegador y no envía mensajes. Antes de empezar, pide al responsable de la instalación la dirección del panel y comprueba si tu chat está registrado.
+**¿Ya ingresas con Google?** El panel sigue pidiendo tu clave de Abastevo. En Android, abre **Perfil**, toca **Gerenciar conta** (Gestionar cuenta) y busca **Chave da sua conta** (Tu clave de la cuenta). Toca el icono del ojo (**Mostrar**) y desbloquea el dispositivo cuando te lo pida. Si la clave no está guardada en este dispositivo, usa la copia que guardaste para esa misma cuenta.
 
-En una instalación configurada necesitas una cuenta de Abastevo con clave, un navegador actualizado y un chat que admita servidores MCP remotos con OAuth. MCP permite al chat usar herramientas. OAuth permite conceder acceso temporal. Abastevo no pide una clave de API de IA. El chat puede requerir un plan o la autorización de un administrador.
+La ventana de autorización pide la clave de tu cuenta Abastevo. Escríbela solo en **https://www.abastevo.com.br**. Nunca la envíes por el chat. No necesitas proporcionar tu contraseña de Google ni una clave de API del proveedor de IA.
 
 ## Cómo autorizar
 
-1. Abre el panel de asistentes en una pestaña aparte. Ingresa la clave de tu cuenta **solo en Abastevo**. En **Conectar um chat**, comprueba que el cliente esté en la lista y copia la dirección del servidor que termina en `/mcp` y el identificador público.
-2. En el chat, añade una integración MCP por HTTP con esa dirección. Elige OAuth. Si se exige un secreto o el cliente no aparece, detente. El responsable de la instalación debe configurar ese acceso por separado.
-3. En la ventana de Abastevo, verifica el nombre del cliente y la dirección de retorno. Si no iniciaste la solicitud, elige **Recusar**.
-4. Para consultar, autoriza solo `prices.read`. Para preparar también un archivo, solicita `budget.prepare` junto con la consulta y marca la opción adicional. Al principio está desmarcada.
-5. Elige **Autorizar** y vuelve a la conversación. El acceso termina en un máximo de 10 minutos desde el inicio de sesión en Abastevo.
+1. En ChatGPT, abre **Plugins**, selecciona **Abastevo** y pulsa **Connect** en la ficha de la aplicación. Si no ves esa opción, comprueba si tu cuenta tiene acceso a la integración. Para Gemini y Claude, sigue los pasos específicos de arriba.
+2. En la ventana de Abastevo, comprueba el dominio e inicia sesión. Verifica el nombre del chat y la dirección de retorno. Si no iniciaste la solicitud, selecciona **Recusar** (Rechazar).
+3. Para consultar precios, mantén solo `prices.read`. Si también quieres preparar un presupuesto, marca el permiso adicional `budget.prepare` si el chat lo solicita. Por defecto está desmarcado.
+4. Selecciona **Autorizar** y vuelve a la conversación. El acceso termina en un máximo de 10 minutos desde el inicio de sesión en Abastevo.
+
+**¿Solo ves la consulta de precios?** En nuestra prueba con ChatGPT, al pulsar **Reconnect** desde una pregunta se solicitó solo la consulta. Para pedir también el presupuesto, empieza en la ficha de Abastevo en **Plugins** y revisa los permisos antes de autorizar.
 
 ## Qué preguntar
 
@@ -41,9 +42,15 @@ La herramienta `anp_weekly_price` consulta un estado de Brasil o el Distrito Fed
 
 La herramienta `prepare_fuel_budget` admite de 1 a 1000 litros enteros. Con un promedio ficticio de R$ 6,29 por litro, 80 litros costarían R$ 503,20. El cálculo usa el promedio sin redondear y solo redondea el total a centavos.
 
+**Estimar el gasto en combustible de una flota**
+
+> Mi flota realiza 900 viajes al mes en SP, de 120 km cada uno, con un rendimiento medio de 3 km/L. Estima el gasto en diésel S10.
+
+Cuando está disponible en tu conexión, la herramienta `prepare_fleet_budget` usa el promedio semanal de la ANP para el estado y el combustible (`DIESEL_S10` en este ejemplo). Indica la distancia total de cada viaje, incluida la vuelta cuando corresponda, y el número de viajes de toda la flota. El ejemplo suma 108.000 km y 36.000 litros al mes. La estimación excluye peajes, salarios, flete y tasas. Evita enviar matrículas o recorridos.
+
 ## Revisar y descargar
 
-Abre **Orçamentos** en el panel de Abastevo. Si es necesario, vuelve a entrar con la misma cuenta y elige **Atualizar**. Revisa el chat, la semana, el estado, el combustible, los litros y el total.
+Abre **Orçamentos** en el panel de Abastevo. Si es necesario, vuelve a entrar con la misma cuenta y elige **Atualizar**. Revisa el chat, la semana, el estado, el combustible, los litros y el total. Para una flota, revisa también la distancia, el número de viajes y el rendimiento.
 
 - **Confirmar e baixar CSV** genera la hoja de cálculo una sola vez con la muestra, el promedio, el volumen y el total en centavos. Solo tú recibes el archivo. Para obtener el promedio en reales por litro, divide el numerador por el denominador y después por 1000.
 - **Recusar** descarta la solicitud. Responder «sí» en el chat no confirma nada. El presupuesto no realiza compras, pagos ni publicaciones.
@@ -56,13 +63,15 @@ Con el recibo de la solicitud, el mismo chat puede usar `fuel_budget_status` par
 
 ## Compatibilidad por cliente
 
-**Qué probamos con software oficial.** En un entorno aislado, los adaptadores de [OpenAI Agents](https://openai.github.io/openai-agents-js/guides/mcp/), [Anthropic](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) y [Google Gen AI](https://googleapis.github.io/js-genai/) consultaron precios ficticios, prepararon presupuestos y verificaron decisiones. Usamos clientes MCP de 2025 y 2026. No se envió ningún mensaje a un modelo.
+**Prueba técnica por separado.** En un entorno aislado, los adaptadores de [OpenAI Agents](https://openai.github.io/openai-agents-js/guides/mcp/), [Anthropic](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) y [Google Gen AI](https://googleapis.github.io/js-genai/) consultaron precios ficticios, prepararon presupuestos y verificaron decisiones. Esta prueba utilizó clientes MCP de 2025 y 2026 sin enviar mensajes a un modelo.
 
-El panel está en portugués. Comprueba las opciones de tu cuenta antes de intentar conectarte.
+El panel está en portugués. MCP permite al chat usar herramientas. OAuth concede acceso temporal. La disponibilidad depende de tu cuenta y organización.
 
-- **[ChatGPT](https://developers.openai.com/plugins/build/auth)**. Si la configuración ofrece OAuth con un cliente público predefinido, elige esa opción. Comprueba que la dirección de retorno que muestra ChatGPT coincida exactamente con la de **Conectar um chat**. Puede variar según la integración.
-- **[Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)**. En un conector personalizado, elige OAuth y **Your own OAuth client**. Usa el identificador registrado. Si el cliente es público, deja vacío el campo del secreto. Si tu organización gestiona los conectores, pide autorización al administrador.
-- **[Gemini Apps](https://support.google.com/gemini/answer/17209137)**. Google describe aplicaciones personalizadas para adultos en Estados Unidos que usan el inglés, una cuenta personal y el historial activado. La disponibilidad en Brasil sigue sin confirmarse. Si aparece la opción, el responsable debe comprobar el retorno y el método de autenticación en [Google Connected Apps](https://developers.google.com/connected-apps/mcp/oauth) antes de registrar el cliente.
+- **[ChatGPT](https://developers.openai.com/plugins/build/auth)**. Con una cuenta de prueba funcionaron la conexión, la consulta de precios y la revocación del acceso. La presencia del complemento en otras cuentas depende de su configuración.
+- **[Gemini Apps](https://support.google.com/gemini/answer/17209137)**. La aplicación personalizada con OAuth es privada del titular. La configuración en [Google Connected Apps](https://developers.google.com/connected-apps/mcp/oauth) requiere comprobar la dirección de retorno. El registro privado no da acceso a otras personas.
+- **[Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)**. En la organización que revisamos, solo el propietario podía añadir el conector. Si configura **Your own OAuth client**, debe usar el identificador registrado y dejar el secreto en blanco para un cliente público.
+
+Para configurar un cliente compartido, consulta **Conectar um chat** (Conectar un chat) en el panel. Usa la dirección que termina en `/mcp` y el identificador público solo si el cliente está registrado. Los clientes privados reciben instrucciones por separado.
 
 **En la terminal.** [Claude Code](https://code.claude.com/docs/en/mcp) y [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) son clientes distintos de las aplicaciones anteriores. Comprueba la dirección de retorno registrada para cada uno. Si el retorno es local, usa el puerto fijo del registro.
 

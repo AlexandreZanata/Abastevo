@@ -1,7 +1,7 @@
 ---
 title: How to connect your AI chat to Abastevo
-headline: Fuel prices in your AI chat
-description: Look up ANP averages by Brazilian state and plan your monthly fuel budget in litres. Learn how permissions work and review the file before downloading.
+headline: ANP prices in your chat
+description: Learn how to connect Abastevo to ChatGPT, Gemini or Claude, check the average fuel price in your Brazilian state and estimate fuel costs.
 slug: ai
 schemaType: WebPage
 datePublished: 2026-12-28
@@ -15,17 +15,18 @@ reviewedAt: 2026-12-28
 
 ## Before you connect
 
-**Connections with real accounts have not been verified.** We tested the flow locally with fictitious accounts and prices. The demo above runs in this browser and sends no messages. Before you start, ask the operator for the dashboard address and check whether your chat is registered.
+**Already sign in with Google?** The dashboard still requires your Abastevo key. On Android, open **Perfil** (Profile), tap **Gerenciar conta** (Manage account) and look for **Chave da sua conta** (Your account key). Tap the eye icon (**Show**) and unlock your device when prompted. If the key is missing from this device, use the copy you saved for the same account.
 
-On a configured installation you need an Abastevo account with an account key, a current browser and a chat that accepts remote MCP servers with OAuth. MCP lets the chat call tools. OAuth lets you grant temporary access. Abastevo does not ask for an AI API key. Your chat provider may require a plan or administrator approval.
+The authorization window asks for your Abastevo account key. Enter it only at **https://www.abastevo.com.br**. Never send it in a chat. You do not need to provide your Google password or an AI provider API key.
 
 ## Authorize access
 
-1. Open the assistant dashboard in a separate tab. Enter your account key **only on Abastevo**. Under **Conectar um chat**, check that the client is listed and copy the server address ending in `/mcp` and the public client ID.
-2. In your chat, add an HTTP MCP integration using that address. Choose OAuth. If it requires a secret or the client is missing, stop. The operator needs to configure that access separately.
-3. In the Abastevo window, verify the client name and redirect address. If you did not start the request, select **Recusar**.
-4. For price lookups, grant only `prices.read`. To prepare a file too, request `budget.prepare` alongside the read permission and tick the additional option. It starts unchecked.
-5. Select **Autorizar** and return to your chat. Access ends within 10 minutes of signing in to Abastevo.
+1. In ChatGPT, open **Plugins**, select **Abastevo** and choose **Connect** on the app page. If you cannot see this option, check whether your account has access to the integration. For Gemini and Claude, follow the instructions above.
+2. In the Abastevo window, check the domain and sign in. Verify the chat name and return address. If you did not start this request, select **Recusar** (Decline).
+3. To check prices, keep only `prices.read`. To prepare a budget as well, tick the additional permission `budget.prepare` if the chat requests it. It starts unchecked.
+4. Select **Autorizar** (Authorize) and return to your chat. Access ends within 10 minutes of signing in to Abastevo.
+
+**Only seeing the price lookup?** In our ChatGPT test, choosing **Reconnect** from a question requested only the lookup. To request the budget permission too, start on the Abastevo page under **Plugins** and check the permissions before granting access.
 
 ## What to ask
 
@@ -41,9 +42,15 @@ The `anp_weekly_price` tool checks one Brazilian state or federal district and o
 
 The `prepare_fuel_budget` tool accepts 1 to 1000 whole litres. At a fictitious mean of R$ 6.29 per litre, 80 litres would cost R$ 503.20. Only the total is rounded to cents, using the unrounded mean.
 
+**Estimate fuel costs for a fleet**
+
+> My fleet makes 900 trips per month in SP, each covering 120 km, with an average fuel economy of 3 km/L. Estimate the cost of S10 diesel.
+
+When available on your connection, the `prepare_fleet_budget` tool uses the ANP weekly average for the state and fuel (`DIESEL_S10` here). Give the total distance per trip, including the return leg if applicable, and the number of trips across the fleet. This example totals 108,000 km and 36,000 litres per month. The estimate excludes tolls, wages, freight charges and fees. Keep licence plates and routes out of your message.
+
 ## Review and download
 
-Open **Orçamentos** in the Abastevo dashboard. Sign back into the same account if needed and select **Atualizar**. Check the chat, week, state, fuel, litres and total.
+Open **Orçamentos** in the Abastevo dashboard. Sign back into the same account if needed and select **Atualizar**. Check the chat, week, state, fuel, litres and total. For a fleet, also check the distance, number of trips and fuel economy.
 
 - **Confirmar e baixar CSV** generates the spreadsheet once with the sample, mean, volume and total in cents. Only you receive the file. For the mean in reais per litre, divide the numerator by the denominator and then by 1000.
 - **Recusar** discards the request. Saying “yes” in chat has no effect. A budget makes no purchase, payment or publication.
@@ -56,13 +63,15 @@ With the receipt from the request, the same chat can use `fuel_budget_status` to
 
 ## Client compatibility
 
-**What we tested with official software.** In an isolated environment the [OpenAI Agents](https://openai.github.io/openai-agents-js/guides/mcp/), [Anthropic](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) and [Google Gen AI](https://googleapis.github.io/js-genai/) adapters read fictitious prices, prepared budgets and checked decisions. We used 2025 and 2026 MCP clients. No messages were sent to a model.
+**Separate technical test.** In an isolated environment the [OpenAI Agents](https://openai.github.io/openai-agents-js/guides/mcp/), [Anthropic](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) and [Google Gen AI](https://googleapis.github.io/js-genai/) adapters read fictitious prices, prepared budgets and checked decisions. This test used 2025 and 2026 MCP clients without sending messages to a model.
 
-The dashboard is in Portuguese. Check the options available on your account before trying to connect.
+The dashboard is in Portuguese. MCP lets the chat use tools. OAuth grants temporary access. Availability depends on your account and organization.
 
-- **[ChatGPT](https://developers.openai.com/plugins/build/auth)**. If the settings offer OAuth with a predefined public client, select that option. Verify that the redirect address shown in ChatGPT matches the one under **Conectar um chat** exactly. It may vary by integration.
-- **[Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)**. In a custom connector, select OAuth and **Your own OAuth client**. Use the registered ID. For a public client, leave the secret field empty. If your organization manages connectors, ask the administrator for approval.
-- **[Gemini Apps](https://support.google.com/gemini/answer/17209137)**. Google describes custom apps for adults in the United States using English, a personal account and enabled history. Availability in Brazil remains unconfirmed. If the option appears, the operator should check the redirect and authentication method in [Google Connected Apps](https://developers.google.com/connected-apps/mcp/oauth) before registering the client.
+- **[ChatGPT](https://developers.openai.com/plugins/build/auth)**. We connected, checked prices and revoked access with a test account. Whether other accounts see the plugin depends on their settings.
+- **[Gemini Apps](https://support.google.com/gemini/answer/17209137)**. The custom OAuth app is private to the account holder. Setup in [Google Connected Apps](https://developers.google.com/connected-apps/mcp/oauth) requires checking the return address. Private registration does not grant access to others.
+- **[Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)**. In the organization we checked, only the owner could add the connector. If the owner sets up **Your own OAuth client**, they should use the registered ID and leave the secret blank for a public client.
+
+For shared client setup, see **Conectar um chat** (Connect a chat) on the dashboard. Use the address ending in `/mcp` and the public ID only if the client is registered. Private clients receive instructions separately.
 
 **In a terminal.** [Claude Code](https://code.claude.com/docs/en/mcp) and [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) are separate clients from the apps above. Check each client's registered redirect. For a local redirect, use the fixed port in the registration.
 

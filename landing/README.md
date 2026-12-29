@@ -51,6 +51,24 @@ translationsDir, messagesDir })` overrides the `enabled` flags of
 Production reads the registry flags. A locale is emitted only when its flag is
 on, its dictionary is `reviewed` and the page is `reviewed`.
 
+## AI chat walkthroughs
+
+The guide at `/ia/`, `/en/ai/` and `/es/ia/` works without scripts. It links
+to the separate [chat portal](../docs/product/chat-connect.md). Guide pages
+do not handle sign-in, collect credentials or make provider requests.
+Only approved WebP crops of real screens, with any private details removed
+before export, belong under `static/assets/ia/<client>/`. Keep raw captures
+out of the repository. Each step in `content/tutorials/ai-clients.json`
+names a file, dimensions, SHA-256 digest, one or more highlight rectangles
+and reviewed title, instruction and alternative text for all three locales.
+Shared sign-in and consent steps use `shared: true` and the `abastevo/`
+directory. Each rectangle lists left, top, width and height as image percentages.
+The build checks the declared images, gives each one a content-addressed
+URL and overlays the highlights in the page. To verify the guide, run
+`node --test tests/ai-guide.test.mjs tests/generated-pages.test.mjs` and,
+after building, `python3 tests/ai_browser.py` with Playwright and Chromium.
+Use `CHAT_CHROMIUM` for a locally installed Chromium.
+
 ## Pauta editor
 
 The Portuguese page at `/pauta/` includes a free, dated price preview and

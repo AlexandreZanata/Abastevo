@@ -5,14 +5,27 @@
     "reviewedAt": "2026-12-28"
   },
   "ai": {
-    "status": "Local testing",
-    "cta": "See how to connect",
+    "status": "Connection guide",
+    "cta": "Choose my chat",
+    "guide": "How to connect your chat",
+    "intro": "Choose the service you use. These screenshots show options from test accounts. Your choices may vary by plan and organization.",
+    "account": "Enter your account key only at www.abastevo.com.br. Never send the key in chat.",
+    "portal": "Open the Abastevo dashboard",
+    "google": "I sign in with Google. Where can I find my key?",
+    "ask": "See example questions",
+    "newTab": "new tab",
+    "more": "View full-size image",
+    "step": "Step {current} of {total}",
+    "chatgpt": "Price lookup verified on a test account",
+    "gemini": "Private app for the account holder",
+    "claude": "Setup by the organization owner",
+    "back": "Choose a different chat",
     "example": "Simulation with fictitious data",
     "question": "How much will I spend on regular gasoline in SP?",
     "litres": "Litres per month",
     "estimate": "Monthly estimate",
     "price": "Example price",
-    "pending": "Awaiting your confirmation",
+    "pending": "This example sends nothing to your chat.",
     "disclosure": "Translated and reviewed with AI. The Portuguese original prevails."
   },
   "share": {
@@ -310,9 +323,9 @@
     "title": "Optional connection to an AI chat",
     "choice": "If a connector is available, enter your account key only on Abastevo. Check the chat name and return address before granting access. If you decline, the chat gets no access. The connection does not share your key, profile or company data with the chat.",
     "prices": "The chat sends the Brazilian state and fuel type. It receives the ANP weekly average, survey dates and number of observations. Access lasts up to 10 minutes from sign-in, with a limit of 120 calls per connection.",
-    "budget": "With your additional permission, the chat sends the number of litres per month and receives an estimate and a receipt. The same chat can use the receipt to check whether the request is pending, confirmed or rejected. Each connection allows up to 10 distinct estimates, with one pending at a time. Only you can confirm and download the CSV in the portal.",
+    "budget": "With your additional permission, the chat sends the number of litres per month or, for a fleet, the distance per trip, total trips per month and average fuel economy in km/L. It receives an estimate and a receipt. The same chat can use the receipt to check whether the request is pending, confirmed or rejected. Each connection allows up to 10 distinct estimates, with one pending at a time. Only you can confirm and download the CSV in the portal.",
     "access": "Abastevo keeps the authorization, requests and decisions in the connector’s memory. They expire with access and are removed during subsequent checks. Account session records follow the policy above.",
-    "revoke": "Under Connections, select Revoke access (Revogar acesso) to end the connection and discard pending requests. Closing the tab does not revoke access. Deleting your account prevents further queries. Neither action deletes downloaded files or conversations kept by the chat provider. To delete those conversations, use the provider’s privacy controls."
+    "revoke": "Under Connections (Conexões), select Revoke access (Revogar acesso) to end the connection and discard pending requests. Closing the tab does not revoke access. Deleting your account prevents further queries. Neither action deletes downloaded files or conversations kept by the chat provider. To delete those conversations, use the provider’s privacy controls."
   },
   "chrome": {
     "guidesHeading": "Fuel guides",

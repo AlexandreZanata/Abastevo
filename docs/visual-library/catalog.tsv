@@ -12261,3 +12261,38 @@ AV-012216	add	developer-web	renderer	firstCall	developer-web/scripts/first-call.
 AV-012217	add	developer-web	renderer	execute	developer-web/static/assets/playground.js
 AV-012218	add	developer-web	renderer	get	developer-web/static/assets/playground.js
 AV-012219	add	developer-web	renderer	preview	developer-web/static/assets/playground.js
+AV-012220	add	landing	asset	01	landing/static/assets/ia/abastevo/01.webp
+AV-012221	add	landing	asset	01	landing/static/assets/ia/chatgpt/01.webp
+AV-012222	add	landing	asset	02	landing/static/assets/ia/chatgpt/02.webp
+AV-012223	add	landing	asset	01	landing/static/assets/ia/claude/01.webp
+AV-012224	add	landing	asset	01	landing/static/assets/ia/gemini/01.webp
+AV-012225	add	landing	asset	02	landing/static/assets/ia/gemini/02.webp
+AV-012226	add	landing	css	.ai-account	landing/static/assets/styles.css
+AV-012227	add	landing	css	.ai-account .btn-dark	landing/static/assets/styles.css
+AV-012228	add	landing	css	.ai-account a	landing/static/assets/styles.css
+AV-012229	add	landing	css	.ai-clients	landing/static/assets/styles.css
+AV-012230	add	landing	css	.ai-clients a	landing/static/assets/styles.css
+AV-012231	add	landing	css	.ai-clients a:focus-visible	landing/static/assets/styles.css
+AV-012232	add	landing	css	.ai-clients a:hover	landing/static/assets/styles.css
+AV-012233	add	landing	css	.ai-next	landing/static/assets/styles.css
+AV-012234	add	landing	css	.ai-next a	landing/static/assets/styles.css
+AV-012235	add	landing	css	.ai-progress	landing/static/assets/styles.css
+AV-012236	add	landing	css	.ai-provider + .ai-provider	landing/static/assets/styles.css
+AV-012237	add	landing	css	.ai-provider .ai-steps	landing/static/assets/styles.css
+AV-012238	add	landing	css	.ai-provider h3	landing/static/assets/styles.css
+AV-012239	add	landing	css	.ai-provider h3 span	landing/static/assets/styles.css
+AV-012240	add	landing	css	.ai-shot	landing/static/assets/styles.css
+AV-012241	add	landing	css	.ai-shot .tutorial-frame	landing/static/assets/styles.css
+AV-012242	add	landing	css	.ai-shot .tutorial-overlay rect	landing/static/assets/styles.css
+AV-012243	add	landing	css	.ai-steps h4	landing/static/assets/styles.css
+AV-012244	add	landing	css	.ai-steps li	landing/static/assets/styles.css
+AV-012245	add	landing	css	.ai-walkthrough > p	landing/static/assets/styles.css
+AV-012246	add	landing	css	.ai-walkthrough h2	landing/static/assets/styles.css
+AV-012247	add	landing	css	.ai-walkthrough ol	landing/static/assets/styles.css
+AV-012248	add	landing	css	.ai-walkthrough p	landing/static/assets/styles.css
+AV-012249	add	landing	css	.landing-home .ai-walkthrough	landing/static/assets/styles.css
+AV-012250	add	landing	renderer	chatGuide	landing/scripts/content/ai-guide.mjs
+AV-012251	add	landing	renderer	chatGuide.links	landing/scripts/content/ai-guide.mjs
+AV-012252	add	landing	renderer	chatGuide.providers	landing/scripts/content/ai-guide.mjs
+AV-012253	add	landing	renderer	chatGuide.providers.steps	landing/scripts/content/ai-guide.mjs
+AV-012254	add	landing	renderer	chatGuide.providers.steps.boxes	landing/scripts/content/ai-guide.mjs

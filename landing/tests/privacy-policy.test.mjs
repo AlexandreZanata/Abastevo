@@ -72,9 +72,9 @@ test('company pilot describes approval, company data, personal separation and li
 
 test('the separate chat notice covers grants, external copies and revocation in every policy locale', () => {
  const pages = {
-  'privacidade': ['chave', 'estado', 'combustível', 'litros', 'recibo', 'Revogar acesso', 'provedor', 'arquivos', 'memória'],
-  'en/privacy': ['account key', 'state', 'fuel', 'litres', 'receipt', 'Revoke access', 'provider', 'files', 'memory'],
-  'es/privacidad': ['clave', 'estado', 'combustible', 'litros', 'recibo', 'Revocar acceso', 'proveedor', 'archivos', 'memoria'],
+  'privacidade': ['chave', 'estado', 'combustível', 'litros', 'recibo', 'Revogar acesso', 'provedor', 'arquivos', 'memória', 'distância', 'viagens', 'km/L'],
+  'en/privacy': ['account key', 'state', 'fuel', 'litres', 'receipt', 'Revoke access', 'provider', 'files', 'memory', 'distance', 'trips', 'km/L'],
+  'es/privacidad': ['clave', 'estado', 'combustible', 'litros', 'recibo', 'Revocar acceso', 'proveedor', 'archivos', 'memoria', 'distancia', 'viajes', 'km/L'],
  };
  for (const [route, topics] of Object.entries(pages)) {
   const body = main(read(route));

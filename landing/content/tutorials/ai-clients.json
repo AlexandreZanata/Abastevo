@@ -1,0 +1,201 @@
+{
+  "chatgpt": [
+    {
+      "file": "01.webp",
+      "width": 378,
+      "height": 105,
+      "sha256": "de8434aa4ef9b1b742ef028546bf3ef748443d41c99c212389db1f2e1038a3d0",
+      "boxes": [
+        [
+          64.286,
+          26.667,
+          30.159,
+          47.619
+        ]
+      ],
+      "pt-BR": {
+        "title": "Abra a ficha do Abastevo",
+        "instruction": "No ChatGPT, abra Plugins e escolha Abastevo. Se a opção aparecer na sua conta, selecione Connect para iniciar a conexão.",
+        "alt": "Botão Connect na ficha do Abastevo no ChatGPT."
+      },
+      "en": {
+        "title": "Open the Abastevo app page",
+        "instruction": "In ChatGPT, open Plugins and choose Abastevo. If your account offers the option, select Connect to start.",
+        "alt": "Connect button on the Abastevo page in ChatGPT."
+      },
+      "es": {
+        "title": "Abre la ficha de Abastevo",
+        "instruction": "En ChatGPT, abre Plugins y elige Abastevo. Si aparece la opción en tu cuenta, pulsa Connect para iniciar la conexión.",
+        "alt": "Botón Connect en la ficha de Abastevo en ChatGPT."
+      }
+    },
+    {
+      "file": "01.webp",
+      "width": 600,
+      "height": 226,
+      "sha256": "81849131320cdd0143e566afccf8a95838d83ed19ecb2fd9351f61ccd3f187a1",
+      "shared": true,
+      "boxes": [
+        [
+          2.333,
+          20.354,
+          95.333,
+          28.319
+        ],
+        [
+          2.333,
+          68.142,
+          17.333,
+          26.549
+        ]
+      ],
+      "pt-BR": {
+        "title": "Entre no Abastevo",
+        "instruction": "Confira se o endereço começa com https://www.abastevo.com.br/. Digite a chave da conta nesse campo e selecione Entrar. A entrada abre o pedido de autorização. Confira o chat e as permissões antes de autorizar.",
+        "alt": "Campo vazio Chave da conta Abastevo e botão Entrar na página do Abastevo."
+      },
+      "en": {
+        "title": "Sign in to Abastevo",
+        "instruction": "Check that the address starts with https://www.abastevo.com.br/. Enter your account key in this field and select Entrar (Sign in). Signing in opens the access request. Check the chat and permissions before approving.",
+        "alt": "Empty Abastevo account key field and Entrar button on the Abastevo page."
+      },
+      "es": {
+        "title": "Ingresa en Abastevo",
+        "instruction": "Comprueba que la dirección comience con https://www.abastevo.com.br/. Escribe la clave de tu cuenta en este campo y pulsa Entrar. Al ingresar se abre la solicitud de acceso. Revisa el chat y los permisos antes de autorizar.",
+        "alt": "Campo vacío para la clave de la cuenta Abastevo y botón Entrar en la página de Abastevo."
+      }
+    },
+    {
+      "file": "02.webp",
+      "width": 376,
+      "height": 75,
+      "sha256": "4154cd3b2893c455d77b8c46dceba4bd7b3d00626b6cd026d58882682f978ca3",
+      "boxes": [
+        [
+          61.17,
+          28.0,
+          33.245,
+          64.0
+        ]
+      ],
+      "pt-BR": {
+        "title": "Faça a primeira consulta",
+        "instruction": "Depois de autorizar, volte ao ChatGPT e selecione Try in chat. Pergunte pela média da gasolina comum em SP na última pesquisa da ANP. Peça também a semana e o tamanho da amostra.",
+        "alt": "Botão Try in chat ao lado de Settings após a conexão."
+      },
+      "en": {
+        "title": "Ask your first question",
+        "instruction": "After granting access, return to ChatGPT and select Try in chat. Ask for the average regular gasoline price in SP in the latest ANP survey. Include the survey week and sample size in your request.",
+        "alt": "Try in chat button next to Settings after connecting."
+      },
+      "es": {
+        "title": "Haz la primera consulta",
+        "instruction": "Después de autorizar, vuelve a ChatGPT y pulsa Try in chat. Pregunta por el precio promedio de la gasolina común en SP en la última encuesta de la ANP. Pide también la semana y el tamaño de la muestra.",
+        "alt": "Botón Try in chat junto a Settings después de la conexión."
+      }
+    }
+  ],
+  "gemini": [
+    {
+      "file": "01.webp",
+      "width": 535,
+      "height": 150,
+      "sha256": "30bd0ed3033308720b011e4a61165c1d996a51b2f62178db38de7741d096f01c",
+      "boxes": [
+        [
+          3.551,
+          60.0,
+          95.888,
+          37.333
+        ]
+      ],
+      "pt-BR": {
+        "title": "Confira o endereço do servidor",
+        "instruction": "Se a sua conta oferecer um app personalizado, confira o endereço https://www.abastevo.com.br/mcp no campo URL do servidor MCP. Esse endereço é público. O app do teste é privado do titular.",
+        "alt": "Janela Conectar-se a um servidor MCP com o endereço público do Abastevo."
+      },
+      "en": {
+        "title": "Check the server address",
+        "instruction": "If your account offers a custom app, check that the MCP server URL is https://www.abastevo.com.br/mcp. This address is public. The app in this test is private to its owner.",
+        "alt": "MCP server setup window showing Abastevo’s public address."
+      },
+      "es": {
+        "title": "Comprueba la dirección del servidor",
+        "instruction": "Si tu cuenta ofrece una aplicación personalizada, comprueba que la URL del servidor MCP sea https://www.abastevo.com.br/mcp. Esta dirección es pública. La aplicación de la prueba es privada del titular.",
+        "alt": "Ventana de configuración del servidor MCP con la dirección pública de Abastevo."
+      }
+    },
+    {
+      "file": "02.webp",
+      "width": 529,
+      "height": 172,
+      "sha256": "5f395cda9faad2371d11104be3b3d36fdf51db6b7bdae3f2c47043be96ab943c",
+      "boxes": [
+        [
+          1.701,
+          18.023,
+          96.786,
+          32.558
+        ],
+        [
+          1.701,
+          67.442,
+          96.786,
+          30.814
+        ]
+      ],
+      "pt-BR": {
+        "title": "Identifique o cadastro manual",
+        "instruction": "Se o Gemini pedir o ID e a chave secreta do cliente OAuth, pare aqui. Esses campos exigem configuração privada pelo responsável. Nunca preencha nenhum deles com a chave da sua conta Abastevo.",
+        "alt": "Campos vazios para ID do cliente OAuth e chave secreta do cliente OAuth."
+      },
+      "en": {
+        "title": "Recognize manual setup",
+        "instruction": "If Gemini asks for an OAuth client ID and secret, stop here. These fields require private setup by the operator. Never put your Abastevo account key in either field.",
+        "alt": "Empty OAuth client ID and OAuth client secret fields."
+      },
+      "es": {
+        "title": "Identifica la configuración manual",
+        "instruction": "Si Gemini pide el ID y la clave secreta del cliente OAuth, detente aquí. Estos campos requieren configuración privada por parte del responsable. Nunca escribas la clave de tu cuenta Abastevo en ellos.",
+        "alt": "Campos vacíos para el ID y la clave secreta del cliente OAuth."
+      }
+    }
+  ],
+  "claude": [
+    {
+      "file": "01.webp",
+      "width": 363,
+      "height": 262,
+      "sha256": "a01092bcfc8119a7be9d933c0f1fefc70796845efa78cf51595a38c2705f3b2a",
+      "boxes": [
+        [
+          76.033,
+          9.16,
+          19.835,
+          14.504
+        ],
+        [
+          39.945,
+          36.641,
+          52.617,
+          11.45
+        ]
+      ],
+      "pt-BR": {
+        "title": "Confira quem pode adicionar o conector",
+        "instruction": "Em Connectors, abra Add. Nesta organização, Add custom connector estava desativado para a conta de teste. Solicite a configuração ao proprietário da organização. A conexão ainda depende dessa liberação.",
+        "alt": "Menu Add do Claude com a opção Add custom connector desativada."
+      },
+      "en": {
+        "title": "Check who can add a connector",
+        "instruction": "Under Connectors, open Add. In this organization, Add custom connector was disabled for the test account. Ask the organization owner to set it up. Connecting still requires that approval.",
+        "alt": "Claude’s Add menu with Add custom connector disabled."
+      },
+      "es": {
+        "title": "Comprueba quién puede añadir el conector",
+        "instruction": "En Connectors, abre Add. En esta organización, Add custom connector estaba desactivado para la cuenta de prueba. Pide al propietario de la organización que lo configure. La conexión aún depende de esa autorización.",
+        "alt": "Menú Add de Claude con la opción Add custom connector desactivada."
+      }
+    }
+  ]
+}

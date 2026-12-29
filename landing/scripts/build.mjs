@@ -27,6 +27,7 @@ import {
   renderHeaderLanguagePicker,
 } from './content/layouts.mjs';
 import { renderPortugueseHub } from './content/tutorials.mjs';
+import { copyChatCaptures } from './content/ai-guide.mjs';
 import { renderPortugueseLesson } from './content/reader.mjs';
 import { searchIndexes, tollsCsv } from './content/road-data.mjs';
 import { OPEN_DATA_DIR } from './content/road-routes.mjs';
@@ -432,6 +433,7 @@ export function build(options = {}) {
       path.join(staticDir, 'assets', 'app'),
       path.join(outDir, 'assets', 'app'),
     );
+    const chatGuides = copyChatCaptures(root, outDir);
 
     // LH01 generated decoration: declared, immutable WebP and traced SVG derivatives only.
     const artDir = path.join(staticDir, 'assets', 'art');
@@ -560,7 +562,7 @@ export function build(options = {}) {
       } else if (entry.kind === 'tool') {
         html = renderTool(site, entry, origin, locale);
       } else if (['page', 'term', 'reading-hub'].includes(entry.kind)) {
-        html = renderPage(site, entry, origin, locale);
+        html = renderPage(site, entry, origin, locale, chatGuides);
       } else if (entry.kind === 'road' || entry.kind === 'road-area') {
         html = renderRoad(site, entry, origin, locale);
       } else if (entry.kind === 'tutorial' || entry.kind === 'tutorial-hub') {
