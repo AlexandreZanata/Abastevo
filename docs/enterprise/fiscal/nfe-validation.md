@@ -144,6 +144,31 @@ is unresolved. A different inquiry digest or changed archive must stop
 before any HTTP call. The DTOs, browser previews and issuer gates remain
 unchanged. No key, taxpayer file or signed XML belongs in a test report.
 
+### Inquiry protocol controls for 55 and 65
+
+For [B-BR-FIS-046](nfe-integration.md#correlate-an-inquiry-before-retaining-proof)
+the command above runs `TestGoodsSignatureInquirySchema` and
+`TestGoodsSignatureReconciliation`. Require both models in both tests.
+The [layout check](../../../backend/internal/modules/fiscalissuance/adapters/nfe/inquiry_official_test.go)
+uses the local `nfeProc` declaration below, preserving the original signed
+document bytes and the protocol bytes from the corresponding synthetic
+reply. The mutual TLS exercise separately checks the read client with
+the same three reply variants. Compare the exit status and the returned
+evidence independently.
+
+| Variant | xmllint exit for `TNfeProc` | Synthetic inquiry result |
+|---|---:|---|
+| Ordered, correlated protocol | 0 | Original number, receipt instant and evidence |
+| Exchange only `nProt` and `digVal` | 3 | Uncertain, empty evidence |
+| Replace only `digVal` with another digest of the right size | 0 | Uncertain, empty evidence |
+
+Two additional client controls exchange the first two outer fields or
+add a message group beyond the local success profile. Both must remain
+uncertain. The local container cannot attest to the outer SOAP fields.
+Neither model gains a submission route from these checks. Until reviewed
+MT exports exist, report `TestRestrictedMTContracts` and
+`TestRestrictedMTBatchContract` separately as unverified.
+
 ## Synchronous batch and processed document
 
 **B-BR-FIS-038 / BUC-FIS-MT-02.** Apply the [model 55 protocol

@@ -33,6 +33,18 @@ func (a testArchive) Approve(_ context.Context, scope Scope, endpoint string, ws
 	return nil
 }
 
+// Use the same wire images in the mTLS inquiry and the offline layout
+// checks. Only the order changes in the second response. The third
+// carries a different, structurally valid reference digest.
+func inquiryReplies(model, key, ref string) (valid, reordered, mismatched string) {
+	mismatched = response(model, key)
+	valid = strings.Replace(mismatched, dg, ref, 1)
+	const number = "<nProt>" + protocol + "</nProt>"
+	value := "<digVal>" + ref + "</digVal>"
+	reordered = strings.Replace(valid, number+value, value+number, 1)
+	return valid, reordered, mismatched
+}
+
 func TestGoodsSignatureReconciliation(t *testing.T) {
 	for _, model := range []string{"55", "65"} {
 		t.Run(model, func(t *testing.T) {
@@ -45,29 +57,42 @@ func TestGoodsSignatureReconciliation(t *testing.T) {
 			original := testArchive{sale: s, pin: der, original: bytes.Clone(doc), frozen: sha256.Sum256(doc)}
 			var calls atomic.Int32
 			key := s.AccessKey()
+			valid, reordered, mismatched := inquiryReplies(model, key, ref)
+			if valid == reordered || valid == mismatched {
+				t.Fatal("missing inquiry control")
+			}
+			const application = "<verAplic>TEST</verAplic>"
+			const environment = "<tpAmb>2</tpAmb>"
+			replies := []string{valid, reordered, mismatched,
+				strings.Replace(valid, environment+application, application+environment, 1),
+				strings.Replace(valid, "</infProt>", "<cMsg>1</cMsg><xMsg>Teste</xMsg></infProt>", 1)}
 			c := testClientFor(t, s.IssuerCNPJ, model, original, func(w http.ResponseWriter, r *http.Request) {
 				body, err := io.ReadAll(r.Body)
 				if err != nil || !bytes.Contains(body, []byte("<xServ>CONSULTAR</xServ><chNFe>"+key+"</chNFe>")) || bytes.Contains(body, []byte("Signature")) {
 					t.Error("unexpected request")
 				}
-				resp := response(model, key)
-				if calls.Add(1) == 1 {
-					resp = strings.Replace(resp, dg, ref, 1)
+				i := int(calls.Add(1)) - 1
+				if i >= len(replies) {
+					t.Error("unexpected additional inquiry")
+					return
 				}
-				_, _ = io.WriteString(w, resp)
+				_, _ = io.WriteString(w, replies[i])
 			})
 			got, err := c.Reconcile(t.Context(), key, ref)
-			if err != nil || got.Number != protocol || !bytes.Contains(got.XML, []byte("<digVal>"+ref+"</digVal>")) {
+			if err != nil || got.Number != protocol || got.ReceivedAt.IsZero() || string(got.XML) != valid || !bytes.Contains(got.XML, []byte("<digVal>"+ref+"</digVal>")) {
 				t.Fatal("missing signed reference correlation")
 			}
-			if got, err := c.Reconcile(t.Context(), key, ref); err != ErrUncertain || len(got.XML) != 0 {
-				t.Fatal("accepted mismatched response")
+			for _, name := range []string{"reordered", "mismatched digest", "reordered outer", "outside success profile"} {
+				got, err := c.Reconcile(t.Context(), key, ref)
+				if err != ErrUncertain || got.Number != "" || !got.ReceivedAt.IsZero() || len(got.XML) != 0 {
+					t.Errorf("accepted %s protocol or returned partial evidence", name)
+				}
 			}
 			if _, err := c.Reconcile(t.Context(), key, dg); err != ErrInvalid {
 				t.Fatal("unbound reference")
 			}
 			original.original[0] ^= 1
-			if _, err := c.Reconcile(t.Context(), key, ref); err != ErrInvalid || calls.Load() != 2 {
+			if _, err := c.Reconcile(t.Context(), key, ref); err != ErrInvalid || int(calls.Load()) != len(replies) {
 				t.Fatal("archive edit did not block inquiry")
 			}
 		})

@@ -7,7 +7,6 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
-	"slices"
 	"strconv"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/goods"
@@ -157,15 +156,11 @@ func (b *Batch55) archive(ctx context.Context, soap []byte, lookup bool, certifi
 	s.CertificateDigest = certificate
 	raw := bytes.Clone(soap)
 	root, ns, status := "retEnviNFe", authorizationNS, "104"
-	fields := []string{"tpAmb", "verAplic", "cStat", "xMotivo", "cUF", "dhRecbto"}
 	if lookup {
 		root, ns, status = "retConsSitNFe", nfeNS+"/wsdl/NFeConsultaProtocolo4", "100"
-		fields = append(fields, "chNFe")
 	}
 	v, ok := decode(raw, ns, root)
 	if !ok || !v.validHeader() || lookup && v.top["chNFe"] != s.AccessKey ||
-		!slices.Equal(v.topOrder, append(fields, "protNFe")) ||
-		!slices.Equal(v.protocolOrder, []string{"tpAmb", "verAplic", "chNFe", "dhRecbto", "nProt", "digVal", "cStat", "xMotivo"}) ||
 		!portableProtocol(v.fragment) {
 		return Archive55{}, ErrUncertain
 	}

@@ -75,6 +75,38 @@ failed validation leave the result uncertain. Never automatically reissue
 from either outcome. Never log raw XML, key, digest, certificate details or
 authority messages.
 
+## Correlate an inquiry before retaining proof
+
+**B-BR-FIS-046 / BUC-FIS-MT-PROTOCOL.** On a synthetic restricted
+inquiry, require the same ordered `infProt` success profile in the
+model 55 and 65 readers and the model 55 archive. Check `tpAmb`,
+`verAplic`, `chNFe`, `dhRecbto`, `nProt`, `digVal`, `cStat` and
+`xMotivo` in sequence. Enforce the outer success order already required
+by the archive, including the queried key immediately before `protNFe`
+for inquiries. Reject misplaced, missing or additional protocol
+fields before returning evidence. A mismatch gives `ErrUncertain`
+with no retained bytes, timestamp or number. Never dispatch a replacement
+from that result. Preserve status handling and a 217 without a protocol.
+
+This local profile is intentionally narrow. In the
+[reviewed 010i package](nfe-validation.md#official-snapshot),
+`TProtNFe` uses a sequence and allows omission of some fields for other
+outcomes. An additional message group is outside our success profile.
+Passing these checks still requires the independent response validator.
+The [MOC inquiry table](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/NFeConsultaProtocolo.html)
+describes the enclosing reply. The tests below make no claim that a
+document schema validates the SOAP envelope or the full inquiry response.
+
+For both synthetic models, sign the sample in memory and use the exact
+`protNFe` bytes extracted from the local SOAP response in a temporary
+`TNfeProc` validation fixture. The original must validate. Interchanging
+only `nProt` and `digVal` must fail the layout check. A different
+well-formed digest must pass the layout and fail correlation. Exercise
+both refusals through the local mutual TLS client. See the
+[offline schema tests](nfe-validation.md#official-snapshot). No key,
+private XML, real WSDL, transmission or authorization is produced by
+these fixtures for use outside the test process.
+
 ## Restricted acceptance gates
 
 1. Follow [Sorriso admission](sorriso-mt.md). Obtain explicit authorization

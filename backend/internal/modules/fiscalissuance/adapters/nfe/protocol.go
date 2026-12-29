@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -62,6 +63,17 @@ func receiptInstant(value string) (time.Time, bool) {
 }
 
 func (v reply) match(raw []byte, s Scope, outerStatus string) (Protocol, error) {
+	// A map preserves values but loses the XSD sequence. Use the same
+	// narrow success profile on inquiry and archival paths. A 217 without
+	// a protocol and service status responses never reach this predicate.
+	header := []string{"tpAmb", "verAplic", "cStat", "xMotivo", "cUF", "dhRecbto"}
+	if outerStatus == "100" {
+		header = append(header, "chNFe")
+	}
+	if !slices.Equal(v.topOrder, append(header, "protNFe")) ||
+		!slices.Equal(v.protocolOrder, []string{"tpAmb", "verAplic", "chNFe", "dhRecbto", "nProt", "digVal", "cStat", "xMotivo"}) {
+		return Protocol{}, ErrUncertain
+	}
 	p := v.protocol
 	number := p["nProt"]
 	when, ok := receiptInstant(p["dhRecbto"])
