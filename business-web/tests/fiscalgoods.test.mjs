@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { compile, deferred, uuid } from './support.mjs';
 
@@ -8,6 +9,7 @@ process.on('exit',cleanup);
 const {Fiscal}=await load('fiscal');
 const {ApiError}=await load('api');
 const {companies}=await load('fiscalpreview');
+const {SCENARIOS,scenarioAt,cpf,consumerRequired}=await load('fiscalgoods');
 const access='fiscal.ledger.manage', legal='org.legal_entity.manage';
 const actor={accountId:uuid(1),organization:{id:uuid(2),membershipId:uuid(3),name:'Beta',dataMode:'SYNTHETIC'},permissions:[access,legal]};
 const base='/v1/orgs/'+uuid(2)+'/';
@@ -21,7 +23,7 @@ const entry={operation_id:sale,recorded_at:at,original_id:'',kind:'SALE',unit:'U
   cost_centavos:1000,revenue_centavos:2500,expense_centavos:0,adjustment_centavos:0};
 const form={scenario:'SIMPLES_RESALE_CASH_2026',issued_at:'2026-11-02T08:00',series:'12',number:'51',numeric_code:'48261537',
   issuer_ie:'001234567',issuer_postal_code:'78890000',issuer_street:'Rua do Teste',issuer_number:'1',issuer_district:'Bairro Teste',
-  buyer_cnpj:'ZZBUYER0000140',buyer_postal_code:'78890001',buyer_street:'Rua Teste',buyer_number:'S/N',buyer_district:'Ficção',confirmed:true};
+  buyer_cnpj:'ZZBUYER0000140',buyer_postal_code:'78890001',buyer_street:'Rua Teste',buyer_number:'S/N',buyer_district:'Ficção',consumer_document:'',confirmed:true};
 const anonymous={...form,buyer_cnpj:'',buyer_postal_code:'',buyer_street:'',buyer_number:'',buyer_district:''};
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const pis='<PIS><PISOutr><CST>49</CST><vBC>0.00</vBC><pPIS>0.00</pPIS><vPIS>0.00</vPIS></PISOutr></PIS>';
@@ -128,7 +130,7 @@ test('B-BR-FIS-048 adds the QR rehearsal flag only to the 24 model 65 fields, wi
     assert.equal(c.goodsAccess,true);
     const values=model==='55'?form:anonymous;
     await c.prepareGoods(values);
-    const {confirmed,...fields}=values;
+    const {confirmed,consumer_document,...fields}=values;
     assert.equal(calls.at(-1).path,path);
     assert.equal(Object.keys(calls.at(-1).body).length,model==='65'?25:24);
     assert.deepEqual(calls.at(-1).body,{...refs(model),...fields,issued_at:'2026-11-02T08:00:00-04:00',series:12,number:51,
@@ -161,6 +163,80 @@ test('QR mode and URLs cannot be supplied by the form and no fallback follows an
   assert.equal(calls.at(-1).body.include_qr_preview,true);
   assert.equal(c.state.goods,null);
   assert.equal(c.retryable,false);
+});
+
+const label='<xNome>NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL</xNome><indIEDest>9</indIEDest></dest>';
+const withDest=(xml,dest)=>xml.replace('</emit><det ','</emit>'+dest+'<det ');
+// Keep one unit at the changed amount, so that the price stays exact.
+const priced=(xml,cents)=>{
+  const total=(cents/100).toFixed(2), unit=(cents/125).toFixed(10);
+  return xml.replaceAll('20.0000000000',unit).replaceAll('25.00',total);
+};
+
+test('B-BR-FIS-100 keeps the server scenario periods and names one scenario per date',()=>{
+  const source=readFileSync(new URL('../../backend/internal/modules/fiscalissuance/domain/goods/scenario.go',import.meta.url),'utf8');
+  const ids=Object.fromEntries([...source.matchAll(/(Scenario\w*)\s+= "([A-Z0-9_]+)"/g)].map(v=>[v[1],v[2]]));
+  const rows=[...source.matchAll(/\{(Scenario\w*), "([\d-]+)", "([\d-]+)"\}/g)].map(v=>({id:ids[v[1]],from:v[2],until:v[3]}));
+  assert.equal(rows.length,2);
+  assert.deepEqual(SCENARIOS.map(({id,from,until})=>({id,from,until})),rows);
+  for(const [date,id] of [['2025-12-31',''],['2026-01-01','SIMPLES_RESALE_CASH_2026'],['2026-12-31','SIMPLES_RESALE_CASH_2026'],
+    ['2027-01-01','SIMPLES_RESALE_CASH_2027_PRE_RTC'],['2027-02-28','SIMPLES_RESALE_CASH_2027_PRE_RTC'],['2027-03-01',''],['','']]){
+    assert.equal(scenarioAt(date)?.id??'',id,date);
+  }
+});
+
+test('B-BR-FIS-100 sends the 2027 period once its date arrives and never beyond it',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2027-03-10T12:00:00Z')});
+  const scenario='SIMPLES_RESALE_CASH_2027_PRE_RTC';
+  const prefix='512702'+place.cnpj+'55'+'0120000000511'+'48261537';
+  let sum=0;
+  for(let i=0;i<prefix.length;i++)sum+=(prefix.charCodeAt(prefix.length-1-i)-48)*(2+i%8);
+  const digit=String(11-sum%11>=10?0:11-sum%11);
+  const old=/Id="NFe([0-9A-Z]{44})"/.exec(fixtureXML('55'))[1];
+  const xml=fixtureXML('55').replace(old,prefix+digit).replace('<cDV>3','<cDV>'+digit).replace('2026-11-02T08:00:00','2027-02-28T23:59:59');
+  const {c,calls}=await ready({routes:{[path]:result('55',xml)}});
+  for(const patch of [{issued_at:'2027-03-01T00:00',scenario},{issued_at:'2027-02-28T23:59:59'},{scenario},{issued_at:'2025-12-31T23:59:59'}]){
+    await c.prepareGoods({...form,...patch});
+    assert.ok(!calls.some(row=>row.path===path),Object.values(patch).join(' '));
+  }
+  await c.prepareGoods({...form,issued_at:'2027-02-28T23:59:59',scenario});
+  assert.equal(calls.at(-1).body.scenario,scenario);
+  assert.equal(c.state.goods.result.xml,xml);
+});
+
+test('B-BR-FIS-101 checks CPF digits and the MT limit at the exact centavo',async()=>{
+  for(const [value,valid] of [['52998224725',true],['00000000191',true],['52998224724',false],['52998224735',false],['11111111111',false],
+    ['00000000000',false],['5299822472',false],['529.982.247-25',false],['５２９９８２２４７２５',false],['',false]])assert.equal(cpf(value),valid,value);
+  assert.deepEqual([99999,100000].map(consumerRequired),[false,true]);
+  for(const [amount,document,sent] of [[99999,'',true],[99999,'52998224725',true],[100000,'',false],[100000,'52998224725',true],
+    [100000,'ZZBUYER0000140',true],[999999,'52998224725',true],[100000,'52998224724',false],[100000,place.cnpj,false],[2500,'529.982.247-25',false]]){
+    const dest=document?'<dest>'+(document.length===11?'<CPF>'+document+'</CPF>':'<CNPJ>'+document+'</CNPJ>')+label:'';
+    const xml=withDest(priced(fixtureXML('65'),amount),dest);
+    const {c,calls}=await ready({model:'65',amount,routes:{[path]:{...result('65',xml),amount_centavos:amount}}});
+    await c.prepareGoods({...anonymous,consumer_document:document});
+    const requests=calls.filter(row=>row.path===path);
+    assert.equal(requests.length,sent?1:0,amount+' '+document);
+    if(!sent)continue;
+    assert.equal(Object.hasOwn(requests[0].body,'consumer_document'),!!document);
+    assert.equal(requests[0].body.consumer_document,document||undefined);
+    assert.equal(c.state.goods?.result?.xml,xml,amount+' '+document);
+  }
+  const invoice=await ready();
+  await invoice.c.prepareGoods({...form,consumer_document:'52998224725'});
+  assert.ok(!invoice.calls.some(row=>row.path===path));
+});
+
+test('B-BR-FIS-101 refuses a response that drops, swaps or adds consumer data',async()=>{
+  const dest='<dest><CPF>52998224725</CPF>'+label, plain=fixtureXML('65');
+  for(const [document,altered] of [['',withDest(plain,dest)],['52998224725',plain],
+    ...[dest.replace('52998224725','00000000191'),dest.replaceAll('CPF','CNPJ'),dest.replace('NF-E EMITIDA','PRIVATE EMITIDA'),
+      dest.replace('</CPF>','</CPF><IE>1</IE>'),dest.replace('indIEDest>9','indIEDest>1'),dest+dest,
+      dest.replace('<indIEDest>','<enderDest></enderDest><indIEDest>')].map(value=>['52998224725',withDest(plain,value)])]){
+    const {c}=await ready({model:'65',routes:{[path]:result('65',altered)}});
+    await c.prepareGoods({...anonymous,consumer_document:document});
+    assert.ok(c.state.goods===null);
+    assert.doesNotMatch(c.state.message,/PRIVATE|52998224725|<NFe/);
+  }
 });
 
 test('model 65 requires the single inert sibling, independently of an otherwise correct digest',async()=>{

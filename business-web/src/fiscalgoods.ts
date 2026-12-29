@@ -3,11 +3,33 @@ import type { Product } from './fiscalproducts.js';
 import { record } from './model.js';
 import { check } from './reviewqueue.js';
 
-export const SCENARIO = 'SIMPLES_RESALE_CASH_2026';
+// B-BR-FIS-100. The same reviewed periods as the server, by local civil date.
+// A test compares both tables. No scenario covers 2027-03-01 or later.
+export const SCENARIOS = [
+  {id:'SIMPLES_RESALE_CASH_2026', from:'2026-01-01', until:'2026-12-31', label:'Revenda à vista · Simples Nacional · 2026'},
+  {id:'SIMPLES_RESALE_CASH_2027_PRE_RTC', from:'2027-01-01', until:'2027-02-28',
+    label:'Revenda à vista · Simples sem IBS e CBS regular · janeiro e fevereiro de 2027'}
+] as const;
+export const scenarioAt = (date: string) => SCENARIOS.find(row => row.from <= date && date <= row.until);
+// B-BR-FIS-101. Portaria SEFAZ-MT 177/2021, art. 8, II, "a", in centavos.
+export const consumerRequired = (amount: number) => amount >= 100_000;
+export function cpf(value: string) {
+  if (!/^[0-9]{11}$/.test(value) || /^(.)\1{10}$/.test(value)) return false;
+  for (const end of [9,10]) {
+    let sum = 0;
+    for (let i = 0; i < end; i++) sum += Number(value[i]) * (end + 1 - i);
+    const rest = sum % 11;
+    if (Number(value[end]) !== (rest < 2 ? 0 : 11 - rest)) return false;
+  }
+  return true;
+}
+export const consumerDocument = (value: string, issuer: string) => value !== issuer && (cpf(value) || cnpj(value));
+
+const recipient = 'NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL';
 const anonymousLabel = 'NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL';
 const buyerFields = ['buyer_cnpj','buyer_postal_code','buyer_street','buyer_number','buyer_district'] as const;
 const fields = ['scenario','issued_at','series','number','numeric_code','issuer_ie','issuer_postal_code',
-  'issuer_street','issuer_number','issuer_district',...buyerFields] as const;
+  'issuer_street','issuer_number','issuer_district','consumer_document',...buyerFields] as const;
 export type GoodsInput = Record<typeof fields[number],string> & {confirmed:boolean};
 type Entity = NonNullable<Preview['entity']>;
 type Place = NonNullable<Preview['place']>;
@@ -39,19 +61,21 @@ const address = (postal: string, street: string, number: string, district: strin
 export function goodsRequest(input: GoodsInput, product: Product, entity: Entity, place: Place) {
   check(eligible(product) && validIssuer(entity) && Object.keys(input).length === fields.length + 1 && fields.every(key =>
     Object.hasOwn(input,key) && typeof input[key] === 'string') && Object.hasOwn(input,'confirmed') && input.confirmed === true);
-  const {confirmed,...v} = input;
-  check(v.scenario === SCENARIO && validLocalTime(v.issued_at) && v.issued_at.startsWith('2026-') &&
+  const {confirmed,consumer_document:document,...v} = input;
+  check(validLocalTime(v.issued_at) && scenarioAt(v.issued_at.slice(0,10))?.id === v.scenario &&
     /^[1-9]\d{0,2}$/.test(v.series) && Number(v.series) <= 889 && /^[1-9]\d{0,8}$/.test(v.number) &&
     validNumericCode(v.numeric_code,v.number) && code(v.issuer_ie,9) &&
     address(v.issuer_postal_code,v.issuer_street,v.issuer_number,v.issuer_district));
   if (product.draft.model === '55') {
-    check(cnpj(v.buyer_cnpj) && v.buyer_cnpj !== place.cnpj &&
+    check(!document && cnpj(v.buyer_cnpj) && v.buyer_cnpj !== place.cnpj &&
       address(v.buyer_postal_code,v.buyer_street,v.buyer_number,v.buyer_district));
   } else {
-    check(buyerFields.every(key => v[key] === ''));
+    check(buyerFields.every(key => v[key] === '') &&
+      (document ? consumerDocument(document,place.cnpj) : !consumerRequired(product.draft.amount)));
   }
   const body = {...v, draft_id:product.draft.id, sale_id:product.draft.sale, sku:product.sku, model:product.draft.model,
     ...(product.draft.model === '65' ? {include_qr_preview:true} : {}),
+    ...(document ? {consumer_document:document} : {}),
     product_revision:product.revision, legal_entity_id:entity.id, entity_revision:entity.revision,
     establishment_id:place.id, establishment_revision:place.revision, series:Number(v.series), number:Number(v.number),
     issued_at:v.issued_at + (v.issued_at.length === 16 ? ':00' : '') + '-04:00'};
@@ -92,7 +116,7 @@ const consumerEnd = /<\/infNFe><infNFeSupl><qrCode>https:\/\/example\.invalid\/q
 export async function parseGoods(raw: unknown, body: Request, product: Product, entity: Entity, place: Place) {
   const r = record(raw);
   const {xml,sha256} = r;
-  check(eligible(product) && body.scenario === SCENARIO && body.model === product.draft.model &&
+  check(eligible(product) && body.model === product.draft.model &&
     (body.model === '65' ? body.include_qr_preview === true : !Object.hasOwn(body,'include_qr_preview')) &&
     Object.keys(r).length === 19 && identifiers.every(key => r[key] === body[key]) &&
     r.unit === product.unit && r.quantity_milli === product.draft.quantity && r.amount_centavos === product.draft.amount &&
@@ -101,7 +125,7 @@ export async function parseGoods(raw: unknown, body: Request, product: Product, 
   const envelope = /^<NFe xmlns="http:\/\/www\.portalfiscal\.inf\.br\/nfe"><infNFe (?:versao="4\.00" Id="NFe([0-9A-Z]{44})"|Id="NFe([0-9A-Z]{44})" versao="4\.00")>/.exec(xml);
   check(envelope && !/\p{Cs}/u.test(xml));
   const key = envelope[1] || envelope[2];
-  const prefix = '5126' + body.issued_at.slice(5,7) + place.cnpj + body.model + String(body.series).padStart(3,'0') +
+  const prefix = '51' + body.issued_at.slice(2,4) + body.issued_at.slice(5,7) + place.cnpj + body.model + String(body.series).padStart(3,'0') +
     String(body.number).padStart(9,'0') + '1' + body.numeric_code;
   // Verify the access key embedded by the server, including alphanumeric
   // CNPJ characters. This is a consistency check, never a reservation.
@@ -123,9 +147,14 @@ export async function parseGoods(raw: unknown, body: Request, product: Product, 
   localAddress(single(issuer,'enderEmit'),body.issuer_street,body.issuer_number,body.issuer_district,body.issuer_postal_code);
   if (body.model === '55') {
     const buyer = single(data,'dest');
-    matches(buyer,{CNPJ:body.buyer_cnpj,indIEDest:'9',xNome:'NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL'});
+    matches(buyer,{CNPJ:body.buyer_cnpj,indIEDest:'9',xNome:recipient});
     localAddress(single(buyer,'enderDest'),body.buyer_street,body.buyer_number,body.buyer_district,body.buyer_postal_code);
-  } else check(!/<dest\b/.test(data));
+  } else {
+    // The consumer group is fixed apart from the document. Compare it whole.
+    const document = body.consumer_document, tag = document?.length === 11 ? 'CPF' : 'CNPJ';
+    const dest = document ? '<dest><' + tag + '>' + document + '</' + tag + '><xNome>' + recipient + '</xNome><indIEDest>9</indIEDest></dest>' : '';
+    check(data.includes('</emit>' + dest + '<det ') && data.split(/<dest\b/).length === (dest ? 2 : 1));
+  }
   check(data.includes('<det nItem="1">') && data.split('<det ').length === 2);
   const {profile,draft} = product;
   const qty = decimal(draft.quantity,3), total = decimal(draft.amount,2), price = decimal(scaledPrice(draft),10);

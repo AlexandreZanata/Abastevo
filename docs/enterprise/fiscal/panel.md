@@ -294,6 +294,9 @@ substitute for the documents in the
 2. Check the simulated time in Cuiabá, the service, buyer and Simples
    declaration. Never suggest sequence availability or infer the tax
    profile. Only enter fabricated values. Confirm the scope explicitly.
+   The four RTC codes are required from the competence of 1 March 2027. For
+   January and February 2027, show the [source conflict](nfse-preview.md)
+   beside them (B-BR-FIS-104).
 3. Check the blocked issuance flags, identifiers, revisions, service value
    and digest before displaying the unsigned XML as text. Invalidate the
    result on changes and clear private inputs on close or context loss.
@@ -321,9 +324,11 @@ substitute for the documents in the
    Review the original sale, draft model, product revision and current
    establishment. Missing or unsaved classifications cannot start a preview.
 2. Select the simulation explicitly. Review the scenario and required
-   local address, recipient and simulated numbering. For an anonymous
-   65 buyer, do not collect any recipient fields. Confirm only after
-   checking the payment and tax assumptions.
+   local address, recipient and simulated numbering. The date limits follow
+   the [scenario table](goods-preview.md) (B-BR-FIS-100). On model 65 collect
+   only the CPF or CNPJ of the consumer. It is required from R$ 1.000,00 and
+   optional below (B-BR-FIS-101). Never collect a name or address. Confirm
+   only after checking the payment and tax assumptions.
 3. Request the private preview. Verify all source IDs, body hash and
    quantity, monetary and environment fields before rendering. Keep the
    document as inert text. Require the [inert QR supplement](goods-preview.md#nfc-e-online-qr-rehearsal)

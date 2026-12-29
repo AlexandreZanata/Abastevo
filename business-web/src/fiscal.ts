@@ -633,7 +633,7 @@ export class Fiscal extends CompanyPanel<State> {
     let body;
     try { body = goodsRequest(input,product,entity,place); }
     catch {
-      this.message('Confira o cenário, o horário de Sorriso, a numeração, a inscrição e os endereços fictícios.');
+      this.message('Confira o cenário, o horário de Sorriso, a numeração, a inscrição, os endereços e o documento do consumidor fictícios.');
       return;
     }
     await this.previewRead('goods',async (base,signal) => {

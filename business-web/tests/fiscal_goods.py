@@ -9,6 +9,9 @@ from xml.etree import ElementTree as ET
 from playwright.sync_api import expect
 
 
+TEST_CPF = "52998224725"  # Published example number, not a person.
+
+
 def check_envelope(archive, text, model):
     # Never load uploaded or real documents. Keep the exact bytes returned
     # to this synthetic local browser and isolate the fixture in the test.
@@ -55,7 +58,7 @@ def exercise_goods(page, base, command, provider, archive, capture):
     entity, place = provider
     profile = {"description": "Mesa <teste> & apoio", "ncm": "94033000", "origin": "0", "cest": "", "gtin": "SEM GTIN"}
     code = "MESA-01"
-    command("entries/post", kind="PURCHASE", amount_centavos=1100, sku=code, unit="M", quantity_milli=4250)
+    command("entries/post", kind="PURCHASE", amount_centavos=1100, sku=code, unit="M", quantity_milli=5250)
     command("products/save", sku=code, expected_revision=0, profile=profile)
 
     def field(key):
@@ -68,9 +71,10 @@ def exercise_goods(page, base, command, provider, archive, capture):
         assert answer.request.method == "POST" and answer.headers.get("cache-control") == "no-store"
         return answer
 
-    for model, quantity, amount, line, price, total in (
-            ("55", 1250, 2561, "1.250", "20.4880000000", "25.61"),
-            ("65", 3000, 1000, "3.000", "3.3333333333", "10.00")):
+    for model, quantity, amount, line, price, total, consumer in (
+            ("55", 1250, 2561, "1.250", "20.4880000000", "25.61", ""),
+            ("65", 1000, 100000, "1.000", "1000.0000000000", "1000.00", TEST_CPF),
+            ("65", 3000, 1000, "3.000", "3.3333333333", "10.00", "")):
         print(f"Checking merchandise preview {model} with a synthetic Sorriso establishment", flush=True)
         sale = command("entries/post", kind="SALE", amount_centavos=amount, quantity_milli=quantity, sku=code, unit="M")
         draft = command("drafts/create", sale_id=sale, model=model)
@@ -87,7 +91,15 @@ def exercise_goods(page, base, command, provider, archive, capture):
         field("place").select_option(place)
         expect(field("scenario")).to_have_value("")
         expect(field("confirm")).not_to_be_checked()
-        field("scenario").select_option("SIMPLES_RESALE_CASH_2026")
+        # B-BR-FIS-100. The limits follow the chosen scenario.
+        assert [field("issued-at").get_attribute(key) for key in ("min", "max")] == ["2026-01-01T00:00:00", "2027-02-28T23:59:59"]
+        for scenario, day, reason in (("", "2027-03-01T00:00", "Nenhum cenário revisado"),
+                                      ("SIMPLES_RESALE_CASH_2027_PRE_RTC", "2026-12-22T11:00", "outro cenário"),
+                                      ("SIMPLES_RESALE_CASH_2026", "2025-12-31T23:59", "Nenhum cenário revisado")):
+            field("scenario").select_option(scenario)
+            field("issued-at").fill(day)
+            assert reason in field("issued-at").evaluate("el => el.validationMessage")
+        assert field("issued-at").get_attribute("max") == "2026-12-31T23:59:59"
         field("numeric-code").fill("12345678")
         assert not field("numeric-code").evaluate("el => el.validity.valid")
         for name, value in {"issued-at": "2026-12-22T11:00", "series": "1", "number": "7", "numeric-code": "48261537",
@@ -103,14 +115,23 @@ def exercise_goods(page, base, command, provider, archive, capture):
         else:
             expect(field("buyer")).to_be_hidden()
             expect(field("buyer-cnpj")).to_have_value("")
-            if capture:
+            document = field("consumer-document")
+            expect(document).to_be_visible()
+            assert document.evaluate("el => el.required") == bool(consumer)
+            if consumer:
+                assert not document.evaluate("el => el.validity.valid")
+                document.fill("52998224724")
+                assert "dígitos" in document.evaluate("el => el.validationMessage")
+                document.fill(consumer)
+            if capture and not consumer:
                 capture(page)
         field("confirm").check()
         response = submit()
         assert response.status == 200
         sent = response.request.post_data_json
         if model == "65":
-            assert len(sent) == 25 and sent["include_qr_preview"] is True
+            assert len(sent) == (26 if consumer else 25) and sent["include_qr_preview"] is True
+            assert sent.get("consumer_document", "") == consumer
         else:
             assert len(sent) == 24 and "include_qr_preview" not in sent
         assert sent["issued_at"] == "2026-12-22T11:00:00-04:00"
@@ -131,7 +152,10 @@ def exercise_goods(page, base, command, provider, archive, capture):
                      "<xLgr>Rua &lt;teste&gt; &amp; apoio</xLgr>", f"<qCom>{line}</qCom>", f"<vUnCom>{price}</vUnCom>",
                      f"<vNF>{total}</vNF>", f"<vPag>{total}</vPag>", "<CSOSN>102</CSOSN>", "<NCM>94033000</NCM>"):
             assert xml.count(part) == 1
-        assert ("<dest>" in xml) == (model == "55")
+        assert ("<dest>" in xml) == (model == "55" or bool(consumer))
+        if consumer:
+            assert ("</emit><dest><CPF>" + consumer + "</CPF><xNome>NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL"
+                    "</xNome><indIEDest>9</indIEDest></dest><det ") in xml
         expect(field("result")).to_be_visible()
         assert field("xml").locator("*").count() == 0 and field("xml").text_content() == xml
         expect(field("sha")).to_contain_text(answer["sha256"])
@@ -140,7 +164,7 @@ def exercise_goods(page, base, command, provider, archive, capture):
             expect(field("qr")).to_be_visible()
             expect(field("qr")).to_contain_text("QR Code v3 simulado")
             expect(field("qr")).to_contain_text("não permitem consulta à SEFAZ")
-            if capture:
+            if capture and not consumer:
                 capture(page, notice=True)
         else:
             expect(field("qr")).to_be_hidden()
@@ -159,7 +183,7 @@ def exercise_goods(page, base, command, provider, archive, capture):
         expect(field("result")).to_be_hidden()
         expect(field("qr")).to_have_text("")
         expect(field("sha")).to_have_text("")
-        if model == "65":
+        if model == "65" and not consumer:
             command("products/save", sku=code, profile=dict(profile, description="Nova proposta"), expected_revision=1)
             field("confirm").check()
             stale = submit()
@@ -170,5 +194,6 @@ def exercise_goods(page, base, command, provider, archive, capture):
         expect(field("form")).to_be_hidden()
         expect(field("issuer-street")).to_have_value("")
         expect(field("buyer-cnpj")).to_have_value("")
+        expect(field("consumer-document")).to_have_value("")
         assert page.evaluate("localStorage.length + sessionStorage.length") == 0
     print("PASS: committed sale, current declaration, fractional prices, no issuance or stale XML", flush=True)
