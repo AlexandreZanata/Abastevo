@@ -30,6 +30,7 @@ ROUTES = {
     "drafts/review": False,
     "drafts/preview": False,
     "drafts/goods-preview": False,
+    "journal/read": False,
     "checkout/start": True,
     "clients/list": False,
     "clients/grant": True,

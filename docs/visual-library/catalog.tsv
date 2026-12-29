@@ -12945,3 +12945,12 @@ AV-012900	add	landing	page	static/fiscal/index.html	landing/static/fiscal/index.
 AV-012901	add	landing	renderer	enableSimulation	landing/src/fiscal.ts
 AV-012902	add	landing	renderer	enableSimulation.update	landing/src/fiscal.ts
 AV-012903	add	landing	token	--fi-space	landing/static/assets/fiscal.css
+AV-012904	add	business-web	css	#fiscal-journal	business-web/static/assets/business.css
+AV-012905	add	business-web	css	#fiscal-journal .record-fields	business-web/static/assets/business.css
+AV-012906	add	business-web	css	#fiscal-journal dd	business-web/static/assets/business.css
+AV-012907	add	business-web	css	#fiscal-journal dt	business-web/static/assets/business.css
+AV-012908	add	business-web	css	#fiscal-journal h3	business-web/static/assets/business.css
+AV-012909	add	business-web	renderer	mountFiscalJournal	business-web/src/fiscaljournalpanel.ts
+AV-012910	add	business-web	renderer	mountFiscalJournal.draw	business-web/src/fiscaljournalpanel.ts
+AV-012911	add	business-web	renderer	mountFiscalJournal.kind	business-web/src/fiscaljournalpanel.ts
+AV-012912	add	business-web	renderer	mountFiscalJournal.render	business-web/src/fiscaljournalpanel.ts

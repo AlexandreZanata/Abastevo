@@ -362,6 +362,7 @@
     "POST /v1/orgs/{org_id}/fiscal/drafts/preview",
     "POST /v1/orgs/{org_id}/fiscal/drafts/review",
     "POST /v1/orgs/{org_id}/fiscal/entries/post",
+    "POST /v1/orgs/{org_id}/fiscal/journal/read",
     "POST /v1/orgs/{org_id}/fiscal/overview/read",
     "POST /v1/orgs/{org_id}/fiscal/products/read",
     "POST /v1/orgs/{org_id}/fiscal/products/save",

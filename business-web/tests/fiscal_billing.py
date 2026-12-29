@@ -429,6 +429,13 @@ def exercise(page, origin, dsn, webhook, config, attempts, screenshots):
     assert len(saved) == 1 and saved[0]["operation_id"] == posted.value.json()["operation_id"]
     assert saved[0]["kind"] == "SERVICE" and saved[0]["revenue_centavos"] == 2300
     expect(field("summary")).to_contain_text("Receita de serviçosR$ 23,00")
+    # B-BR-FIS-246: the paid test term with no document yet.
+    field("documents").locator("summary").first.click()
+    with page.expect_response(base + "journal/read") as counted:
+        field("journal-load").click()
+    assert counted.value.status == 200 and counted.value.headers.get("cache-control") == "no-store"
+    assert counted.value.json()["term"]["limit"] == 100 and counted.value.json()["goods"]["matched"] == 0
+    expect(field("journal")).to_contain_text("0 de 100 documentos de teste")
     machine_access(page, origin, base, webhook, saved)
     legacy = page.context.request.post(base + "clients/list", headers=headers, data={}, max_redirects=0)
     assert legacy.status == 200 and set(legacy.json()) == {"enabled", "plan", "term_start", "term_end", "limit", "used", "clients"}

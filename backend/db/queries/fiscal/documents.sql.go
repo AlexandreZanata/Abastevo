@@ -7,6 +7,8 @@ package fiscal
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const fiscalDocumentUse = `-- name: FiscalDocumentUse :one
@@ -35,6 +37,46 @@ func (q *Queries) FiscalDocumentUse(ctx context.Context, arg FiscalDocumentUsePa
 	var i FiscalDocumentUseRow
 	err := row.Scan(&i.Confirmed, &i.Pending)
 	return i, err
+}
+
+const fiscalJournalStatus = `-- name: FiscalJournalStatus :many
+SELECT l.kind,l.state,count(*)::bigint AS attempts,min(l.recorded_at)::timestamptz AS oldest
+FROM (SELECT DISTINCT ON (s.operation_id) s.kind,s.state,s.recorded_at FROM org_fiscal_document_states s
+ WHERE s.org_id=$1::text::uuid ORDER BY s.operation_id,s.revision DESC) l
+GROUP BY l.kind,l.state
+`
+
+type FiscalJournalStatusRow struct {
+	Kind     string             `json:"kind"`
+	State    string             `json:"state"`
+	Attempts int64              `json:"attempts"`
+	Oldest   pgtype.Timestamptz `json:"oldest"`
+}
+
+// B-BR-FIS-246. Counts of the redacted copy. No row names an attempt.
+func (q *Queries) FiscalJournalStatus(ctx context.Context, orgID string) ([]FiscalJournalStatusRow, error) {
+	rows, err := q.db.Query(ctx, fiscalJournalStatus, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FiscalJournalStatusRow
+	for rows.Next() {
+		var i FiscalJournalStatusRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.State,
+			&i.Attempts,
+			&i.Oldest,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const reserveFiscalDocument = `-- name: ReserveFiscalDocument :exec

@@ -6,6 +6,7 @@ import { count, dateTime, exactMoney, money, quantity } from './format.js';
 import { mountFiscalCash } from './fiscalcashpanel.js';
 import { mountFiscalClients } from './fiscalclientpanel.js';
 import { DOCUMENTS, LIMITS } from './fiscalclients.js';
+import { mountFiscalJournal } from './fiscaljournalpanel.js';
 import { mountFiscalReview } from './fiscalreviewpanel.js';
 import { mountFiscalStock } from './fiscalstockpanel.js';
 import { correctable, adjusted } from './fiscalcorrection.js';
@@ -141,6 +142,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   button(prepare, 'draft', 'Salvar rascunho');
   const noSale = make(documents, 'p', 'no-sale', 'Nenhuma venda disponível para um novo rascunho nesta consulta.');
   const drafts = make(documents, 'ul', 'drafts', '', 'record-list');
+  const renderJournal = mountFiscalJournal(ui, documents, c);
   const review = mountFiscalReview(ui, documents, c);
   const card = mountFiscalStock(ui, c, stock, review.discard);
   const product = mountFiscalProduct(ui, c, stock, documents, () => browser.crypto.randomUUID(), review.discard);
@@ -501,6 +503,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       previous = s.view;
     }
     renderClients(s);
+    renderJournal(s);
     const cancelMovements = renderCash(s);
     showLookup(s.lookup);
     update(s, c.retryable);

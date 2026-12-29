@@ -195,6 +195,9 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 	if err := registerCash(router, service, gateway, auth); err != nil {
 		return err
 	}
+	if err := registerJournal(router, service, gateway, auth); err != nil {
+		return err
+	}
 	if err := register(router, "overview/read", gateway, auth, app.Policy(false), func(ctx context.Context, p app.Principal, in overview) (any, error) {
 		principal := orgapi.Principal{Scope: p.Scope, MembershipID: p.Member, Actor: orgapi.Actor{AccountID: p.Actor.AccountID}}
 		const route = prefix + "overview/read"

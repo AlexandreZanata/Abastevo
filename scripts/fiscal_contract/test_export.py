@@ -102,7 +102,7 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 24)
+        self.assertEqual(len(spec["paths"]), 25)
         self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
@@ -124,6 +124,14 @@ class FiscalSpec(unittest.TestCase):
         # The whole block of rules 130 to 149 shares this one.
         self.assertLess(len(json.dumps(spec)) - before_everyday, 8 * 1024)
         schemas = existing["components"]["schemas"]
+        # B-BR-FIS-246: the redacted state of the private journals.
+        del existing["paths"][BASE + "journal/read"]
+        for suffix in ("JournalRequest", "JournalStatus", "JournalCounts"):
+            del schemas["EnterpriseFiscal" + suffix]
+        del schemas["EnterpriseFiscalDocumentUse"]
+        before_journal = before_everyday
+        before_everyday = len(json.dumps(existing))
+        self.assertLess(before_journal - before_everyday, 6 * 1024)
         # B-BR-FIS-112: the short renewal grace of the subscription.
         state = schemas["EnterpriseFiscalBilling"]["properties"]["state"]
         del state["description"]

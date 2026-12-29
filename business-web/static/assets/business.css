@@ -696,6 +696,11 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
   #fiscal-agenda-items > li, #fiscal-terms-lines > li { grid-template-columns:minmax(0,1fr); gap:.45rem; }
   #fiscal-cash input[type=date], #fiscal-cash input[type=month] { min-width:0; max-width:100%; }
 }
+#fiscal-journal { border-block:1px solid var(--portal-line); margin-block:1rem; padding-block:1rem; }
+#fiscal-journal h3 { margin-top:0; }
+#fiscal-journal .record-fields { grid-template-columns:minmax(0,1fr) minmax(2ch,max-content); gap:.35rem .75rem; max-width:32rem; }
+#fiscal-journal dt { font-weight:400; }
+#fiscal-journal dd { margin:0; text-align:end; font-variant-numeric:tabular-nums; font-weight:650; }
 #fiscal-clients { margin-bottom:1.5rem; }
 #fiscal-clients > summary { font-weight:700; cursor:pointer; padding-block:.85rem; }
 #fiscal-clients-status:empty { display:none; }

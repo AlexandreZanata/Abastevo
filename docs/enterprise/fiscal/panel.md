@@ -420,6 +420,20 @@ substitute for the documents in the
    Return to the list or refresh to see newly committed changes.
    [Movement rules](cash.md#movements-by-payment-month) govern the cutoff.
 
+## BUC-FIS-WEB-14 — Follow the test documents
+
+1. Open **Rascunhos de notas** and choose **Consultar situação**. Nothing is
+   read before that.
+2. The list counts goods and services by state, under
+   [B-BR-FIS-246](../modules/fiscal-issuance.md#13-subscription-recovery-renewal-and-quota-rules),
+   and says since when the oldest open one waits. With a valid test term it also
+   shows how many documents of the period are in use.
+3. No row opens a document. Loading the Fiscal data again, a failure or another
+   company removes the counts.
+
+Every count is zero outside a test database: the product has no screen or
+command that reserves a document.
+
 ## Private transport
 
 The shared [company API](../../../business-web/src/api.ts) handles session
@@ -431,6 +445,7 @@ are used by this panel.
 | `fiscal/overview/read` | Empty object for the first page, then the unchanged `cursor` field |
 | `fiscal/stock/read` | One exact merchandise SKU, outside overview pagination |
 | `fiscal/stock/history` | Stock code, ledger revision and optional opaque history cursor |
+| `fiscal/journal/read` | Empty object, without any filter |
 | `fiscal/report/read` | One `month` field in `YYYY-MM` format |
 | `fiscal/entries/post` | Operation ID, schema version 1 and [kind-specific fields](ledger.md) |
 | `fiscal/drafts/create` | Operation ID, schema version 1, sale ID and requested model |
@@ -467,6 +482,7 @@ with the disposable loopback PostGIS settings from `tests/browser.py`.
 A second write between the read and the count must cause a conflict and
 preserve the updated balance until a newly reviewed count succeeds.
 
+Run `node --test tests/fiscaljournal.test.mjs` for the document counts.
 Run `node --test tests/fiscalreview.test.mjs tests/fiscalpreview.test.mjs` to verify the strict NFS-e
 review contract. With the same local database settings, run
 `EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_review.py --chrome`.

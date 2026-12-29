@@ -62,6 +62,12 @@ class Ledger(Reviews):
                  "reversed_centavos": "900719925474099312338", "net_centavos": "7"}], "revenue_centavos": "900719925474099312345",
                              "cost_centavos": "900719925474099312343", "expense_centavos": "7",
                              "adjustment_centavos": "-9", "result_centavos": "-14", "entries": 1000000000, "sales": 5, "open_drafts": 42}
+        if path == BASE + "fiscal/journal/read":
+            assert body == {}
+            none = {"preparing": 0, "sent": 0, "review": 0, "matched": 0, "rejected": 0, "abandoned": 0}
+            return 200, {"goods": dict(none, sent=1, review=1, matched=1200, waiting_since="2027-01-01T03:30:00Z"), "service": none,
+                             "term": {"enabled": True, "plan": "BUSINESS", "term_start": 1798761600, "term_end": 1801440000,
+                                      "limit": 1000, "confirmed": 998, "pending": 2}}
         if path == BASE + "fiscal/overview/read":
             if body:
                 assert body == {"cursor": "page-two"}
@@ -104,6 +110,23 @@ class Ledger(Reviews):
                                             quantity_delta_milli=1500, value_delta_centavos=975, revenue_centavos=-1200, cost_centavos=-975))
                 self.drafts.clear()
         return 200, {"operation_id": op, "replayed": False}
+
+
+def journal_status(page, field):
+    """B-BR-FIS-246: counts on request, no identifier, and nothing kept after a new overview."""
+    results = field("journal").locator("[role=status]")
+    expect(results).to_be_hidden()
+    field("journal-load").click()
+    expect(results).to_contain_text("Enviados, aguardando resposta1")
+    expect(results).to_contain_text("Confirmados no ensaio1.200")
+    expect(results).to_contain_text("Nenhum documento de teste.")
+    expect(results).to_contain_text("1.000 de 1.000 documentos de teste")
+    expect(results).to_contain_text(re.compile(r"espera desde 01/01/(?:20)?27|espera desde 31/12/(?:20)?26"))
+    assert not re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-", results.inner_text())
+    field("load").click()
+    expect(results).to_be_hidden()
+    field("journal-load").click()
+    expect(results).to_be_visible()
 
 
 def exercise(browser, origin, screenshots):
@@ -180,6 +203,7 @@ def exercise(browser, origin, screenshots):
     expect(field("items")).to_contain_text("1,875 L")
     expect(field("items")).to_contain_text("revisão 7")
     field("documents").locator("summary").click()
+    journal_status(page, field)
     field("history").locator("summary").click()
     viewport_checks(page, "fiscal", screenshots)
     field("sale").select_option(SALE)

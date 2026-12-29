@@ -23597,6 +23597,67 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/journal/read:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalJournalStatus
+      summary: Count the test documents of the private Fiscal journals
+      description: >-
+        Counts by kind and state, the start of the longest wait and the document allowance of the paid test
+        term. It never names a document, number, person or amount. No counted document has fiscal value.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Send {}. There is no filter.
+        required: true
+        x-max-bytes: 8192
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalJournalRequest'
+            example: {}
+      responses:
+        '200':
+          description: Counts of the private journals.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalJournalStatus'
+              example:
+                goods: {preparing: 1, sent: 1, review: 0, matched: 12, rejected: 2, abandoned: 1, waiting_since: '2027-01-04T15:00:00Z'}
+                service: {preparing: 0, sent: 0, review: 0, matched: 3, rejected: 0, abandoned: 0}
+                term: {enabled: true, plan: STARTER, term_start: 1798761600, term_end: 1801440000, limit: 100, confirmed: 15, pending: 2}
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fiscal/checkout/start:
     post:
       tags:
@@ -70685,6 +70746,48 @@ components:
       - anyOf:
         - not: {type: object, required: [replaces_id]}
         - properties: {model: {type: string, enum: ['55', '65']}}
+    EnterpriseFiscalJournalRequest:
+      type: object
+      example: {}
+      additionalProperties: false
+    EnterpriseFiscalJournalCounts:
+      type: object
+      description: >-
+        Preparing was not sent. Sent waits for an answer. Review waits for a person. Matched, rejected and
+        abandoned are final. The wait is present only while an attempt is open.
+      additionalProperties: false
+      required: [preparing, sent, review, matched, rejected, abandoned]
+      properties:
+        preparing: {type: integer, minimum: 0, maximum: 9007199254740991}
+        sent: {type: integer, minimum: 0, maximum: 9007199254740991}
+        review: {type: integer, minimum: 0, maximum: 9007199254740991}
+        matched: {type: integer, minimum: 0, maximum: 9007199254740991}
+        rejected: {type: integer, minimum: 0, maximum: 9007199254740991}
+        abandoned: {type: integer, minimum: 0, maximum: 9007199254740991}
+        waiting_since: {type: string, format: date-time}
+    EnterpriseFiscalDocumentUse:
+      type: object
+      description: >-
+        The document allowance of the paid test term, in Unix seconds. Confirmed plus pending never pass the
+        limit. A disabled term has an empty plan and zero counters.
+      additionalProperties: false
+      required: [enabled, plan, term_start, term_end, limit, confirmed, pending]
+      properties:
+        enabled: {type: boolean}
+        plan: {type: string, enum: ['', STARTER, BUSINESS, SCALE]}
+        term_start: {type: integer, format: int64, minimum: 0}
+        term_end: {type: integer, format: int64, minimum: 0}
+        limit: {type: integer, enum: [0, 100, 1000, 5000]}
+        confirmed: {type: integer, minimum: 0, maximum: 5000}
+        pending: {type: integer, minimum: 0, maximum: 5000}
+    EnterpriseFiscalJournalStatus:
+      type: object
+      additionalProperties: false
+      required: [goods, service, term]
+      properties:
+        goods: {$ref: '#/components/schemas/EnterpriseFiscalJournalCounts'}
+        service: {$ref: '#/components/schemas/EnterpriseFiscalJournalCounts'}
+        term: {$ref: '#/components/schemas/EnterpriseFiscalDocumentUse'}
     EnterpriseFiscalClientListRequest:
       type: object
       description: Read the current owner's grants and allowance without client filters.

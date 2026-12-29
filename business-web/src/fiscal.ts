@@ -7,6 +7,7 @@ import { type CashHistory, type CashInput, type CashPage, type Comparison, type 
   cashCommand, parseCash, parseComparison, parseHistory, selectedLines } from './fiscalcash.js';
 import { type Agenda, type Proposal, type Terms, parseAgenda, parseTerms, scheduleCommand, validPeriod, verifyAgenda } from './fiscalschedule.js';
 import { CLIENT_LIMIT, type Client, type ClientList, type ClientReview, type GrantInput, grantInput, parseClients, publicFingerprint } from './fiscalclients.js';
+import { type Journal, parseJournal } from './fiscaljournal.js';
 import { occurredInput, occurrence, integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
 import { type ReviewInput, parseReview, reviewRequest } from './fiscalreview.js';
 import { type Preview, type PreviewInput, companies, establishments, parsePreview, previewRequest } from './fiscalpreview.js';
@@ -269,7 +270,7 @@ interface State {
   lookup: StockLookup | null; stockItem: StockItem | null; stock: StockPage | null;
   view: Overview | null; cursors: string[]; report: ReturnType<typeof parseReport> | null;
   cash: CashPage | null; movements: MovementPage | null; history: CashHistory | null; cashBlocked: boolean; comparison: Comparison | null;
-  agenda: Agenda | null; terms: Terms | null; clients: ClientList | null;
+  agenda: Agenda | null; terms: Terms | null; clients: ClientList | null; journal: Journal | null;
   review: ReturnType<typeof parseReview> | null;
   reviewInput: ReviewInput | null; preview: Preview | null;
   productSelection: ProductSelection | null; product: Product | null;
@@ -291,7 +292,7 @@ export class Fiscal extends CompanyPanel<State> {
   private readonly previewGeneration = {preview:0,goods:0};
   constructor(api: CompanyTransport, render: (state: Fiscal['state']) => void, lost: (message: string) => void,
     private readonly navigate: (link: string) => void) {
-    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, movements:null, history: null, agenda: null, terms: null, comparison:null, cashBlocked: false, clients: null,
+    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, movements:null, history: null, agenda: null, terms: null, comparison:null, cashBlocked: false, clients: null, journal: null,
       review: null, reviewInput: null, preview: null, productSelection: null, product: null, productEdited:false, goods:null, lookup:null, stockItem:null, stock:null}));
   }
   override select(authority?: Authority) {
@@ -306,7 +307,7 @@ export class Fiscal extends CompanyPanel<State> {
     const view = parseOverview(raw, this.owner, cursors);
     // An overview can reflect a refund or a new term without exposing the
     // term identity. Require a fresh owner read before showing counters again.
-    return { view, cursors, clients:null, cash: null, movements:null, history: null, agenda: null, terms: null, comparison:null, review: null, reviewInput: null, preview: null,
+    return { view, cursors, clients:null, journal:null, cash: null, movements:null, history: null, agenda: null, terms: null, comparison:null, review: null, reviewInput: null, preview: null,
       productSelection: null, product: null, productEdited:false, goods:null, lookup:null, stockItem:null, stock:null };
   }
   async load() {
@@ -919,6 +920,15 @@ export class Fiscal extends CompanyPanel<State> {
         : 'Registro confirmado. Confira o saldo e o histórico atualizados.';
       return {cash:refreshed,agenda:updated,movements:flows,history:detail,terms,message};
     },true);
+  }
+  // Counts of the private journals (B-BR-FIS-246). A read never changes a document.
+  async journalRead() {
+    if (this.locked || !this.state.view || !this.active || !this.whole(ACCESS)) return;
+    this.state.journal = null;
+    await this.run(async (base, signal) => {
+      const journal = parseJournal(await this.api.privatePost(base + 'fiscal/journal/read', {}, signal));
+      return {journal, message:'Situação dos documentos de teste atualizada.'};
+    });
   }
   get clientAccess() { return this.active && this.owner && this.whole(ACCESS); }
   private async clientPage(base: string, signal: AbortSignal) {

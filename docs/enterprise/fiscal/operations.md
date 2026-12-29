@@ -103,7 +103,7 @@ whole, cannot take the database connections that every other product shares.
 
 Limited reads: `overview/read`, `report/read`, `stock/history`, `cash/read`,
 `cash/movements`, `cash/history`, `cash/agenda` and `cash/compare`, by the panel
-or signed. Writes, `stock/read`, `cash/terms`, drafts and the operation status
+or signed, and `journal/read`, by the panel only. Writes, `stock/read`, `cash/terms`, drafts and the operation status
 take no place. A write of the same company still waits for its reads in
 progress, because both lock the company record.
 
@@ -280,6 +280,12 @@ SELECT operation_id,stage,state FROM journal FULL JOIN copy USING(org_id,operati
 WHERE state IS DISTINCT FROM CASE WHEN stage IN ('RESERVED','SIGNING','SIGNED') THEN 'PREPARING'
  WHEN stage IN ('SENDING','CHECKING','UNCERTAIN') THEN 'SENT' ELSE stage END;
 ```
+
+The panel shows the same copy as counts, under
+[B-BR-FIS-246](../modules/fiscal-issuance.md#13-subscription-recovery-renewal-and-quota-rules):
+the state of each kind, the start of the longest wait and the use of the term.
+It names no document. To find the attempt behind a count, the owner of the
+schema uses the query above without its last condition.
 
 ### Stop and incident
 

@@ -12,3 +12,10 @@ FROM org_fiscal_documents d
 LEFT JOIN LATERAL (SELECT e.state FROM org_fiscal_document_states e
  WHERE e.org_id=d.org_id AND e.operation_id=d.operation_id ORDER BY e.revision DESC LIMIT 1) s ON true
 WHERE d.org_id=sqlc.arg(org_id)::text::uuid AND d.term_start=sqlc.arg(term_start);
+
+-- name: FiscalJournalStatus :many
+-- B-BR-FIS-246. Counts of the redacted copy. No row names an attempt.
+SELECT l.kind,l.state,count(*)::bigint AS attempts,min(l.recorded_at)::timestamptz AS oldest
+FROM (SELECT DISTINCT ON (s.operation_id) s.kind,s.state,s.recorded_at FROM org_fiscal_document_states s
+ WHERE s.org_id=sqlc.arg(org_id)::text::uuid ORDER BY s.operation_id,s.revision DESC) l
+GROUP BY l.kind,l.state;

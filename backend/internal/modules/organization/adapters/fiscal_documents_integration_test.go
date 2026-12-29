@@ -4,8 +4,10 @@ package adapters_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -157,6 +159,58 @@ func TestFiscalDocumentsFollowTheJournal(t *testing.T) {
 		t.Fatal("expected a review", got)
 	}
 	c.reconcile(t)
+	c.checkStatus(t, goods.a.OperationID)
+}
+
+// checkStatus reads the panel summary of the history above (B-BR-FIS-246).
+func (c documentCase) checkStatus(t *testing.T, review string) {
+	t.Helper()
+	const path = "/fiscal/journal/read"
+	x, ctx := c.x, t.Context()
+	var since time.Time
+	if err := x.f.Admin.QueryRow(ctx, `SELECT recorded_at FROM org_fiscal_document_states WHERE operation_id=$1 AND state='REVIEW'`, review).Scan(&since); err != nil {
+		t.Fatal("read the review", err)
+	}
+	counts := func(matched, rejected, abandoned, review int64) app.JournalCounts {
+		out := app.JournalCounts{Matched: matched, Rejected: rejected, Abandoned: abandoned, Review: review}
+		if at := since.UTC(); review > 0 {
+			out.WaitingSince = &at
+		}
+		return out
+	}
+	want := app.JournalStatus{Goods: counts(1, 1, 0, 1), Service: counts(1, 1, 1, 0)}
+	// The open beta has no term, and the answer has nothing else to say.
+	raw := x.valid(t, "EnterpriseFiscalJournalStatus", x.call(t, x.finance, path, map[string]any{}, 200, "", ""))
+	encoded, err := json.Marshal(want)
+	var plain map[string]any
+	if err != nil || json.Unmarshal(encoded, &plain) != nil || !reflect.DeepEqual(raw, plain) {
+		t.Fatal("unexpected status", raw)
+	}
+	for _, body := range []map[string]any{{"operation_id": review}, {"org_id": onboardingID(t)}, nil} {
+		x.call(t, x.finance, path, body, 400, "MALFORMED", "")
+	}
+	x.call(t, x.as(t, "DRIVER", "ORG"), path, map[string]any{}, 403, "FORBIDDEN", "fiscal.ledger.manage")
+
+	// With a term, the serving login adds the allowance and still sees counts only.
+	authority, p := previewAuthority(x)
+	viewer := c.goods.Store
+	viewer.Pool, viewer.Authority = x.f.Runtime, authority
+	s := c.term.status
+	want.Term = app.DocumentUse{Enabled: true, Plan: "STARTER", TermStart: s.TermStart, TermEnd: s.TermEnd, Limit: 100, Confirmed: 2, Pending: 1}
+	if got, err := viewer.JournalStatus(ctx, p); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("unexpected term %+v %v", got, err)
+	}
+	c.term.status.CanWrite = false
+	want.Term = app.DocumentUse{}
+	if got, err := viewer.JournalStatus(ctx, p); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("a read-only company lost its status %+v %v", got, err)
+	}
+	c.term.status.CanWrite = true
+	// Another company has its own empty answer, never this one.
+	other := expenseSplitFixture(t)
+	if got := other.call(t, other.finance, path, map[string]any{}, 200, "", ""); got["goods"].(map[string]any)["matched"] != float64(0) {
+		t.Fatal("another company reads the status", got)
+	}
 }
 
 // renew starts the next term of the same plan.

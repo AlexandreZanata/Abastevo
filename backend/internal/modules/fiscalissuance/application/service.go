@@ -228,6 +228,7 @@ type Workspace interface {
 	ProductWorkspace
 	DraftReviewer
 	ClientWorkspace
+	JournalViewer
 	Operations
 	Checkout(context.Context, Principal, string, string) (string, error)
 }
