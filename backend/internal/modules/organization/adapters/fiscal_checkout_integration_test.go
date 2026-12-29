@@ -344,6 +344,10 @@ func runFiscalBilling(t *testing.T, cause string) {
 		x.testStockHistory(t)
 		return
 	}
+	if cause == "mandate" {
+		x.testFiscalMandate(t)
+		return
+	}
 	if cause == "activity_volume" {
 		x.testFiscalVolume(t)
 		return

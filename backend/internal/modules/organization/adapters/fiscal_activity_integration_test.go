@@ -18,11 +18,20 @@ func TestFiscalMachineCost(t *testing.T) { runFiscalBilling(t, "activity") }
 
 // Observe the database calls, never SQL, arguments, identifiers or responses.
 type fiscalCallCounter struct {
-	queries, ledger atomic.Int64
+	queries, ledger            atomic.Int64
+	proof, confirmation, owner atomic.Int64
 }
 
 func (c *fiscalCallCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, q pgx.TraceQueryStartData) context.Context {
 	c.queries.Add(1)
+	switch {
+	case strings.HasPrefix(q.SQL, "-- name: FiscalClientProof "):
+		c.proof.Add(1)
+	case strings.HasPrefix(q.SQL, "-- name: ConfirmFiscalMandate "):
+		c.confirmation.Add(1)
+	case strings.HasPrefix(q.SQL, "-- name: FiscalOwnerMandate "):
+		c.owner.Add(1)
+	}
 	for _, name := range []string{"FiscalBalance", "FiscalWatermark", "FiscalPost", "FiscalOriginal", "FiscalDraft"} {
 		if strings.HasPrefix(q.SQL, "-- name: "+name+" ") {
 			c.ledger.Add(1)
@@ -31,6 +40,21 @@ func (c *fiscalCallCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, q 
 	return ctx
 }
 func (*fiscalCallCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func (c *fiscalCallCounter) resetAdmission() {
+	c.proof.Store(0)
+	c.confirmation.Store(0)
+	c.owner.Store(0)
+}
+
+// One key lookup before the authority locks and one confirmation after.
+// Count only this decision, independently of subscription history lookups.
+func (c *fiscalCallCounter) requireAdmission(t *testing.T) {
+	t.Helper()
+	if c.proof.Load() != 1 || c.confirmation.Load() != 1 || c.owner.Load() != 0 {
+		t.Fatalf("unexpected signed admission work: proofs=%d confirmations=%d owner-only=%d", c.proof.Load(), c.confirmation.Load(), c.owner.Load())
+	}
+}
 
 func (x splitFixture) measuredClient(t *testing.T, count *fiscalCallCounter) fiscalIntegration {
 	t.Helper()
@@ -60,7 +84,9 @@ func (x splitFixture) testFiscalActivity(t *testing.T) {
 		r := c.sign(t, action, v, 0)
 		count.queries.Store(0)
 		count.ledger.Store(0)
+		count.resetAdmission()
 		c.check(t, r, status, code, used)
+		count.requireAdmission(t)
 		t.Logf("activity outcome=%s queries=%d ledger=%d", group, count.queries.Load(), count.ledger.Load())
 		return count.ledger.Load()
 	}
@@ -94,7 +120,9 @@ func (x splitFixture) testFiscalActivity(t *testing.T) {
 	repeated.Header.Set("Authorization", read.Header.Get("Authorization"))
 	count.queries.Store(0)
 	count.ledger.Store(0)
+	count.resetAdmission()
 	c.check(t, read, 200, "", 2)
+	count.requireAdmission(t)
 	t.Logf("activity outcome=read queries=%d ledger=%d", count.queries.Load(), count.ledger.Load())
 	expired, err := x.f.Admin.Exec(ctx, "UPDATE org_fiscal_attempts SET expires_at=statement_timestamp()-interval '1 second' WHERE org_id=$1", c.org)
 	if err != nil || expired.RowsAffected() != 2 {

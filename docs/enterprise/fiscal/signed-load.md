@@ -133,6 +133,52 @@ must produce one charged response and eleven quota refusals. At full quota
 an 8,192-byte request is refused after admission and its 8,193-byte neighbor
 is rejected before admission. The final readout must show twelve refusals.
 
+### Confirm the mandate after acquiring locks
+
+**B-BR-FIS-047 / BUC-FIS-CONFIRM-MANDATE.** Preserve the
+[signed admission rules](clients.md) while removing two database calls.
+The first read still supplies the key and scopes. After the existing
+authority checks and locks, `ConfirmFiscalMandate` validates the same
+grant and active assignment and returns the database instant. Billing
+keeps its own term lookup. The [interruption test](../../../backend/internal/modules/organization/adapters/fiscal_mandate_integration_test.go)
+pauses the request after the first proof lookup, just before acquiring
+the account lock. Another connection commits a revocation, expiry or
+replacement of the original owner assignment. Expect 401, 401 and 403
+respectively, with no billing query, proof reservation, journal entry,
+receipt, audit posting or counter change.
+
+Run the race-enabled signed tests above and compare query starts without
+instrumentation from the race detector. Use the same disposable database
+server for the two revisions, with a fresh database for each case.
+
+```sh
+GOMAXPROCS=3 go test -count=2 -v -tags=integration -run '^TestFiscal(MachineCost|MachineVolume|SignedBurst)$' ./internal/modules/organization/adapters
+```
+
+On 2026-12-29 in MT the comparison used schema 539 at `996a58467` and
+the new query on the same host. Run order was control twice, candidate
+four times, control twice. The repeat control used a Go overlay restoring
+the earlier machine store, generated client queries and cost tracer.
+Per-request counts agreed in every repetition.
+
+| Outcome | Control | Single confirmation |
+|---|---:|---:|
+| New purchase | 41 | 39 |
+| Overview | 34 | 32 |
+| First or second recovery | 35 | 33 |
+| Replay rate limit | 34 | 32 |
+| Invalid month | 29 | 27 |
+| Full quota read | 27 | 25 |
+| Full quota purchase | 32 | 30 |
+
+One 240-attempt mix below used 7,530 query starts instead of 8,010.
+The same 60 charges, 60 free recoveries, 120 refusals and 30 ledger
+entries remained. For the separate 84-request TLS burst, the median of
+four per-run p95 readings for the busy company's overview was 79.71 ms
+in the control and 76.72 ms in the candidate. Each group has only
+twelve samples per run. These local observations cannot price an attempt,
+establish a sustained capacity or predict customer latency.
+
 ### Logging volume under repeated calls
 
 **BUC-FIS-ACTIVITY.** Reconcile 240 independently signed attempts in the

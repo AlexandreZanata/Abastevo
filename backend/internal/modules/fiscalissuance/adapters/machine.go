@@ -73,22 +73,20 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 		}
 		// The immutable grant may have expired or been revoked while acquiring
 		// the organization lock. A later OWNER assignment is a different mandate.
-		if _, err = q.FiscalClientProof(ctx, key); errors.Is(err, pgx.ErrNoRows) {
+		confirmed, err := q.ConfirmFiscalMandate(ctx, db.ConfirmFiscalMandateParams{
+			OrgID: org, ClientID: key.ClientID, OwnerID: row.OwnerID, AccountID: row.AccountID,
+			AssignmentID: row.AssignmentID,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
 			return app.ErrUnauthorized
 		}
 		if err != nil {
 			return err
 		}
-		if _, err = q.FiscalOwnerMandate(ctx, db.FiscalOwnerMandateParams{OrgID: org, OwnerID: row.OwnerID, AssignmentID: row.AssignmentID}); errors.Is(err, pgx.ErrNoRows) {
+		if !confirmed.ActiveOwner {
 			return app.ErrForbidden
 		}
-		if err != nil {
-			return err
-		}
-		now, err := q.FiscalClock(ctx)
-		if err != nil {
-			return err
-		}
+		now := confirmed.Epoch
 		if !req.Proof.Current(now) {
 			return app.ErrUnauthorized
 		}

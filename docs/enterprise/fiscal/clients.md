@@ -26,6 +26,19 @@ proof. Bind requests to the exact body, path, account scope and a short
 validity window. Reject duplicate signed requests. Preserve the original
 operation ID on business retries with a new signed request ID.
 
+**B-BR-FIS-047 / BUC-FIS-CONFIRM-MANDATE.** Verify the signed body and
+requested scope against the immutable client grant before acquiring
+company locks. After the account, entitlement, organization and direct
+authority checks, reconfirm the exact organization, grant, account,
+owner membership and original assignment in one statement. Use the
+same database statement instant for the grant interval, assignment
+interval and signed timestamp. A grant revoked or expired during the
+wait is unauthorized. An ended or superseded owner assignment is
+forbidden, even after reappointment of the same member. Reject stale
+proofs before billing, proof reservation, observation or any ledger
+effect. Keep the term check, locks, rollback and replay rules intact.
+Never cache this decision across requests.
+
 **B-BR-FIS-019 / BUC-FIS-METER.** All clients of the organization share
 one allowance per verified paid term. Charge one accepted application call
 per page or mutation, atomically with the result. Do not consume units for

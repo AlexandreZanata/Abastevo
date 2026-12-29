@@ -11,6 +11,50 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const confirmFiscalMandate = `-- name: ConfirmFiscalMandate :one
+SELECT floor(extract(epoch FROM statement_timestamp()))::bigint AS epoch,
+ EXISTS(SELECT 1 FROM org_role_assignments a
+   WHERE a.org_id=c.org_id AND a.membership_id=c.owner_id AND a.id=c.assignment_id
+    AND a.role='OWNER' AND a.scope_type='ORG' AND a.scope_target=a.org_id AND a.ended_at IS NULL
+    AND a.valid_from<=statement_timestamp() AND (a.valid_to IS NULL OR a.valid_to>statement_timestamp())
+ ) AS active_owner
+FROM org_fiscal_clients c
+WHERE c.org_id=$1::text::uuid AND c.client_id=$2::text::uuid
+ AND c.owner_id=$3::text::uuid AND c.account_id=$4::text::uuid
+ AND c.assignment_id=$5::text::uuid
+ AND c.created_at<=statement_timestamp() AND c.expires_at>statement_timestamp()
+ AND NOT EXISTS(SELECT 1 FROM org_fiscal_client_revocations r WHERE (r.org_id,r.client_id)=(c.org_id,c.client_id))
+`
+
+type ConfirmFiscalMandateParams struct {
+	OrgID        string `json:"org_id"`
+	ClientID     string `json:"client_id"`
+	OwnerID      string `json:"owner_id"`
+	AccountID    string `json:"account_id"`
+	AssignmentID string `json:"assignment_id"`
+}
+
+type ConfirmFiscalMandateRow struct {
+	Epoch       int64 `json:"epoch"`
+	ActiveOwner bool  `json:"active_owner"`
+}
+
+// After acquiring the authority locks, check the original immutable
+// grant and the exact OWNER assignment at the same database instant.
+// No row means the grant is gone. A false flag means lost authority.
+func (q *Queries) ConfirmFiscalMandate(ctx context.Context, arg ConfirmFiscalMandateParams) (ConfirmFiscalMandateRow, error) {
+	row := q.db.QueryRow(ctx, confirmFiscalMandate,
+		arg.OrgID,
+		arg.ClientID,
+		arg.OwnerID,
+		arg.AccountID,
+		arg.AssignmentID,
+	)
+	var i ConfirmFiscalMandateRow
+	err := row.Scan(&i.Epoch, &i.ActiveOwner)
+	return i, err
+}
+
 const expireFiscalAttempts = `-- name: ExpireFiscalAttempts :exec
 DELETE FROM org_fiscal_attempts a USING (
  SELECT org_id,client_id,request_id FROM org_fiscal_attempts
