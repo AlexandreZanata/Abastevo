@@ -4,6 +4,7 @@ import { ACTIONS, EXPENSE_BUCKETS, EXPENSE_CATEGORIES, type ExpenseAmounts, Fisc
 import { count, dateTime, exactMoney, money, quantity } from './format.js';
 import { mountFiscalCash } from './fiscalcashpanel.js';
 import { mountFiscalClients } from './fiscalclientpanel.js';
+import { LIMITS } from './fiscalclients.js';
 import { mountFiscalReview } from './fiscalreviewpanel.js';
 import { mountFiscalStock } from './fiscalstockpanel.js';
 import type { StockItem } from './fiscalstock.js';
@@ -415,13 +416,17 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     plans.hidden = !v.checkout && !v.resume;
     if (v.checkout || v.resume) {
       const offers = { STARTER: ['100', '299,90'], BUSINESS: ['1.000', '599,90'], SCALE: ['5.000', '1.599,90'] };
-      for (const [plan, [limit, price]] of Object.entries(offers)) {
+      for (const [plan, [documents, price]] of Object.entries(offers)) {
         if (!known(PLANS, plan) || v.resume && plan !== v.plan) continue;
         const box = area(plans);
         const description = area(box);
-        const offer = limit + ' documentos · R$ ' + price + '/mês';
+        // Only signed calls are metered. Document volume is a plan, not a limit.
+        const calls = count(LIMITS[plan]) + ' chamadas assinadas da API por mês';
+        const planned = 'Volume previsto de ' + documents + ' documentos, ainda não medido';
+        const offer = calls + ' · R$ ' + price + '/mês\n' + planned;
         make(description, 'strong', '', PLANS[plan]);
-        make(description, 'span', '', limit + ' documentos');
+        make(description, 'span', '', calls);
+        make(description, 'span', '', planned);
         const monthlyPrice = make(box, 'p', '', 'R$ ' + price);
         make(monthlyPrice, 'span', '', '/mês');
         if (v.resume) {

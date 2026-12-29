@@ -12,7 +12,8 @@ export const SCOPE_LABELS = {
   'schedule.write': 'Criar, substituir e remover planos de vencimento',
 };
 const SCOPE_COUNT = Object.keys(SCOPE_LABELS).length;
-const LIMITS = {STARTER:25_000, BUSINESS:150_000, SCALE:1_000_000};
+// Signed calls that the server enforces per paid term. Offers must show these.
+export const LIMITS = {STARTER:25_000, BUSINESS:150_000, SCALE:1_000_000};
 export const CLIENT_LIMIT = 20;
 type Scope = keyof typeof SCOPE_LABELS;
 export interface GrantInput { key: string; scopes: string[]; days: string }

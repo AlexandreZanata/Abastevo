@@ -26,7 +26,7 @@ export const EXPENSE_BUCKETS = {...EXPENSE_CATEGORIES, UNCLASSIFIED:'Sem categor
 export const MODELS = { '55': 'NF-e · modelo 55', '65': 'NFC-e · modelo 65', NFSE: 'NFS-e · serviços' };
 export const UNITS = { UN: 'Unidade', KG: 'Quilograma', L: 'Litro', M: 'Metro' };
 export const PLANS = { STARTER: 'Starter', BUSINESS: 'Business', SCALE: 'Scale' };
-export const STATES = { DISABLED: 'Beta sem cobrança', UNPAID: 'Sem assinatura ativa', ACTIVE: 'Assinatura ativa', REVIEW: 'Assinatura em análise', ENDED: 'Assinatura encerrada' };
+export const STATES = { DISABLED: 'Beta sem cobrança', UNPAID: 'Sem assinatura ativa', ACTIVE: 'Assinatura ativa', GRACE: 'Renovação em confirmação', REVIEW: 'Assinatura em análise', ENDED: 'Assinatura encerrada' };
 
 function item(raw: unknown) {
   const r = record(raw);
@@ -155,7 +155,7 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
   const open = entries.filter(e => !e.original && !e.corrected);
   const sales = open.filter(e => (e.kind === 'SALE' || e.kind === 'SERVICE') && !e.draftModel);
   return { items, entries, drafts, more: v.more, next, partial: v.more || cursors.length > 0, totals, open, sales,
-    state: b.state, plan: b.plan, write: b.can_write && (b.state === 'ACTIVE' || b.state === 'DISABLED'),
+    state: b.state, plan: b.plan, write: b.can_write && (b.state === 'ACTIVE' || b.state === 'GRACE' || b.state === 'DISABLED'),
     resume, checkout: owner && b.sales && (b.state === 'UNPAID' || b.state === 'ENDED'),
     portal: owner ? stripeLink(b.portal_url, 'portal') : '' };
 }

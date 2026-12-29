@@ -26,6 +26,21 @@ test('the public page hands off to Empresas without taking money or emitting doc
   assert.ok(!fs.existsSync(path.join(dir, 'empresas')));
 });
 
+// B-BR-FIS-117. The limits come from the server policy that enforces them.
+test('plans state the enforced signed-call allowance and mark document volume as planned', () => {
+  const plans = read('fiscal/index.html').match(/<section id="planos"[\s\S]*?<\/section>/)[0];
+  const policy = fs.readFileSync(path.resolve(import.meta.dirname, '../../backend/internal/modules/fiscalissuance/domain/client/client.go'), 'utf8');
+  const cards = [...plans.matchAll(/<article>([\s\S]*?)<\/article>/g)].map(card => card[1]);
+  assert.equal(cards.length, 3);
+  for (const [i, [plan, calls, text]] of [['STARTER', '25000', '25 mil'], ['BUSINESS', '150000', '150 mil'], ['SCALE', '1000000', '1 milhão de']].entries()) {
+    assert.ok(new RegExp('case "' + plan + '":\\s*return ' + calls + '\\b').test(policy), plan + ' allowance');
+    assert.ok(cards[i].includes('<p>' + text + ' chamadas assinadas da API</p>'));
+    assert.match(cards[i], /<p>Previsto: [\d.]+ documentos<\/p>/);
+  }
+  assert.equal((plans.match(/\d documentos/g) || []).length, 3);
+  assert.ok(plans.includes('O volume de documentos é uma previsão, ainda não medida.'));
+});
+
 test('the static demo and interactive sale share the same bounded quantity and exact cents', async () => {
   const html = read('fiscal/index.html');
   assert.match(html, /id="fiscal-quantity"[^>]*value="6"[^>]*disabled/);

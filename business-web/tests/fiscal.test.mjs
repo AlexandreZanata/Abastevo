@@ -300,6 +300,17 @@ test('owner-only checkout cannot navigate after an organization switch, an inval
   }
 });
 
+// B-BR-FIS-112. The server decides the grace. The panel never infers it.
+test('renewal grace keeps the write flag of the server and offers no checkout', () => {
+  const grace = {...view,billing:{...view.billing,state:'GRACE',plan:'STARTER',can_write:true,sales:false}};
+  assert.equal(parseOverview(grace,true).write,true);
+  assert.equal(parseOverview(grace,true).checkout,false);
+  assert.equal(parseOverview({...grace,billing:{...grace.billing,can_write:false}},true).write,false);
+  assert.equal(parseOverview({...grace,billing:{...grace.billing,sales:true}},true).checkout,false);
+  assert.throws(()=>parseOverview({...grace,billing:{...grace.billing,resume_operation_id:operation}},true),{kind:'unavailable'});
+  assert.throws(()=>parseOverview({...grace,billing:{...grace.billing,state:'ABANDONED'}},true),{kind:'unavailable'});
+});
+
 test('checkout resume accepts only a pending plan and keeps the operation private to the owner', () => {
   for (const state of ['UNPAID','ENDED']) {
     const data = {...pending,billing:{...pending.billing,state}};
