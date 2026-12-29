@@ -76,6 +76,10 @@ Every movement has exactly the following fields.
   `reporting_day`. Use a canonical UUID for the operation and its
   correction source, empty original otherwise. Time is RFC3339 and
   the reporting day is the immutable local YYYY-MM-DD at posting.
+- `unit` only on an undone movement in an [earlier unit](corrections.md#item-unit)
+  of the item.
+- `corrects_id` only on a `CORRECTION` and on its reversal, with the
+  UUID of the [corrected purchase](corrections.md#purchases).
 - `quantity_delta_milli`, `value_delta_centavos`,
   `quantity_after_milli`, `value_after_centavos`.
 - `revenue_centavos`, `cost_centavos`, `expense_centavos`,

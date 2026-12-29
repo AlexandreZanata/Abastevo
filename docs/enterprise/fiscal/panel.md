@@ -35,6 +35,31 @@ substitute for the documents in the
   draft may still be corrected. When both fields are present the draft
   is historical and has no fiscal value. Recheck eligibility on the server
   under lock before accepting a command.
+- **B-BR-FIS-132 / BUC-FIS-132** Offer `Corrigir compra` beside each listed
+  purchase that is not reversed, not only while it can be reversed. Start the
+  form from the state in force and take the correct quantity and total, never
+  signed differences. Compute both exact differences in the browser, show them
+  with the item before confirmation and send the reviewed stock revision. Explain
+  that old sales keep their cost and that the rest appears as an inventory
+  adjustment. The [correction rules](corrections.md#purchases) stay on the server.
+- **B-BR-FIS-134 / BUC-FIS-134** Offer `Trocar para` the other model on each open
+  merchandise draft. Confirm the sale and both models, and say that the old draft
+  stays in the history without fiscal value. The [server](corrections.md#draft-model)
+  decides whether a numbered job already uses it.
+- **B-BR-FIS-136 / BUC-FIS-136** Let the operator pick a unit in a purchase of an
+  item with a zero balance and explain the [condition](corrections.md#item-unit) beside the
+  field. Lock the unit again in a count or while the item has a balance. Show each movement of
+  the stock card in the unit it was recorded in.
+- **B-BR-FIS-140 / BUC-FIS-140** Offer the optional total of the bank transaction
+  in the payment form and explain that it is only for a transaction that paid more
+  than one account. Show each part with the total of its transaction. Compare the
+  [statement](corrections.md#bank-transactions) with the total, not with the part.
+- **B-BR-FIS-144 / BUC-FIS-144** Offer [openings](corrections.md#openings) with the
+  other operations and the opening cash with the monthly cash position. Show the
+  closing balance only when the server sends one.
+- **B-BR-FIS-147 / BUC-FIS-147** Offer an optional
+  [day of the fact](corrections.md#day-of-the-fact) in the posting and payment forms and
+  show it on the records that have one.
 - **B-BR-FIS-WEB-004** Billing actions additionally require company-wide
   `subs.plan.manage`. Offer a new checkout only when the server enables
   sales in `UNPAID` or `ENDED`. For a [pending reservation](stripe-operations.md#resume-a-pending-checkout)
@@ -191,7 +216,7 @@ substitute for the documents in the
    Changing the SKU or action clears this consent. The server must reject
    a claimed initial count for an existing SKU, including one on another
    page.
-3. On HTTP 409 `CONFLICT`, discard the stale overview. Request updated
+3. On HTTP 409 `STOCK_CHANGED`, discard the stale overview. Request updated
    data and confirm a new count against the current revision. Never
    refresh the revision on an old command. For a lost response retry only
    the same payload including operation ID and expected revision.

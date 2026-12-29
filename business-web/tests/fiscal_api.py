@@ -185,7 +185,7 @@ def exercise(page, base, headers, screenshots):
     with page.expect_response(base + "entries/post") as stale, page.expect_event("dialog") as prompt:
         field("post").click()
     assert "revisão 2" in prompt.value.message and "Saldo consultado" in prompt.value.message
-    assert response(stale, 409)["error"]["code"] == "CONFLICT"
+    assert response(stale, 409)["error"]["code"] == "STOCK_CHANGED"
     assert stale.value.request.post_data_json["expected_revision"] == 2
     expect(field("status")).to_contain_text("Atualize")
     expect(field("retry")).to_be_hidden()

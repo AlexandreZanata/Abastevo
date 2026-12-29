@@ -12,6 +12,82 @@ from copy import deepcopy
 from export import BASE, ROUTES, load, project
 
 
+REFUSALS = {
+    "STOCK_INSUFFICIENT",
+    "STOCK_CHANGED",
+    "STOCK_PRODUCT_MISMATCH",
+    "OPENING_UNAVAILABLE",
+    "DRAFT_RESERVED",
+    "BANK_REFERENCE_IN_USE",
+}
+
+
+def without_everyday(spec):
+    """Drop the everyday corrections, B-BR-FIS-130 to 149, from a copy."""
+    result = deepcopy(spec)
+    schemas = result["components"]["schemas"]
+    added = {
+        "Post": {
+            "corrects_id",
+            "quantity_delta_milli",
+            "value_delta_centavos",
+            "occurred_on",
+        },
+        "Entry": {
+            "corrects_id",
+            "acquired_quantity_milli",
+            "acquired_value_centavos",
+            "opening_centavos",
+            "occurred_on",
+        },
+        "StockMovement": {"corrects_id", "unit"},
+        "CashOverview": {"balance"},
+        "Prepare": {"replaces_id"},
+        "CashRecord": {"transaction_centavos", "occurred_on"},
+        "CashEvent": {"transaction_centavos", "occurred_on"},
+        "CashItem": {"occurred_on"},
+    }
+    for suffix, fields in added.items():
+        schema = schemas["EnterpriseFiscal" + suffix]
+        for field in fields & schema["properties"].keys():
+            del schema["properties"][field]
+        # These rules only relate the fields removed above.
+        if suffix != "CashItem":
+            schema.pop("allOf", None)
+        for rule in ("oneOf", "anyOf"):
+            if rule in schema:
+                schema[rule] = [
+                    branch
+                    for branch in schema[rule]
+                    if not fields & set(branch.get("required", ()))
+                ]
+    del schemas["EnterpriseFiscalCashBalance"]
+    error = schemas["EnterpriseError"]["allOf"][1]["properties"]["error"]
+    codes = error["properties"]["code"]
+    codes["enum"] = [code for code in codes["enum"] if code not in REFUSALS]
+    for schema in schemas.values():
+        without_openings(schema)
+    return result
+
+
+def without_openings(node):
+    """Drop the opening kinds, and each branch that only describes them."""
+    if isinstance(node, dict):
+        if isinstance(node.get("enum"), list):
+            node["enum"] = [v for v in node["enum"] if not str(v).startswith("OPENING")]
+        for value in node.values():
+            without_openings(value)
+        if "oneOf" in node:
+            node["oneOf"] = [
+                branch
+                for branch in node["oneOf"]
+                if branch.get("properties", {}).get("kind", {}).get("enum") != []
+            ]
+    elif isinstance(node, list):
+        for value in node:
+            without_openings(value)
+
+
 class FiscalSpec(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -38,7 +114,10 @@ class FiscalSpec(unittest.TestCase):
         self.assertIn("EnterpriseFiscalReport", spec["components"]["schemas"])
         # Budget each extension separately so growth in one cannot mask
         # regressions in the original 20 operations or statement review.
-        existing = deepcopy(spec)
+        existing = without_everyday(spec)
+        before_everyday = len(json.dumps(existing))
+        # The whole block of rules 130 to 149 shares this one.
+        self.assertLess(len(json.dumps(spec)) - before_everyday, 8 * 1024)
         schemas = existing["components"]["schemas"]
         # B-BR-FIS-100/101: the scenario periods and the consumer on model 65.
         goods = schemas["EnterpriseFiscalGoodsPreviewRequest"]
@@ -46,7 +125,7 @@ class FiscalSpec(unittest.TestCase):
         del goods["oneOf"][0]["not"], goods["properties"]["scenario"]["description"]
         del schemas["EnterpriseFiscalGoodsPreview"]["oneOf"][2]
         before_goods = len(json.dumps(existing))
-        self.assertLess(len(json.dumps(spec)) - before_goods, 2 * 1024)
+        self.assertLess(before_everyday - before_goods, 2 * 1024)
         for suffix in ("ExpenseCategory", "ExpenseBreakdownRow"):
             del schemas["EnterpriseFiscal" + suffix]
         for suffix, field in (
@@ -278,7 +357,10 @@ class FiscalSpec(unittest.TestCase):
         for suffix in ("StockHistoryRequest", "StockHistory", "StockMovement"):
             shape = schemas["EnterpriseFiscal" + suffix]
             self.assertFalse(shape["additionalProperties"])
-            optional = {"cursor"} if suffix == "StockHistoryRequest" else set()
+            optional = {
+                "StockHistoryRequest": {"cursor"},
+                "StockMovement": {"corrects_id", "unit"},
+            }.get(suffix, set())
             self.assertCountEqual(
                 shape["required"], shape["properties"].keys() - optional
             )
@@ -862,7 +944,8 @@ class FiscalSpec(unittest.TestCase):
         self.assertEqual(page["oneOf"], overview["oneOf"])
         self.assertEqual(
             set(page["properties"]),
-            set(overview["properties"]) - {"receivable_centavos", "payable_centavos"},
+            set(overview["properties"])
+            - {"receivable_centavos", "payable_centavos", "balance"},
         )
         items = page["properties"]["items"]
         self.assertEqual(items["maxItems"], 50)

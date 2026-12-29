@@ -41,7 +41,8 @@ A reversal corrects one original posting using the recorded amounts.
 Require the original closing balance for an inventory reversal. Do not
 undo another correction, accept a partial return or guess a replacement
 value. Never cancel a tax document, move money or alter the original as
-a side effect.
+a side effect. After later movements use the
+[compensating purchase correction](corrections.md#purchases) instead.
 
 **B-BR-FIS-LED-005 — Services.** A service sale contributes only the
 agreed service price to revenue. No inventory, COGS, settlement or tax
@@ -62,6 +63,9 @@ to issue or assign a tax classification.
 | `WITHDRAWAL` | Consumed, positive | Zero | Decrease stock and recognize operating cost |
 | `COUNT` | Absolute measurement | Positive surplus value for increases, otherwise zero | Adjust quantity and signed inventory variance |
 | `EXPENSE` | Zero | Positive company cost | Increase operating cost without changing stock |
+| `CORRECTION` | Signed difference | Signed difference | [Compensate a stored purchase](corrections.md#purchases) after later movements |
+| `OPENING` | Held, positive | Positive carrying value | [Start the stock of an item](corrections.md#openings) with no result |
+| `OPENING_RECEIVABLE`, `OPENING_PAYABLE`, `OPENING_CASH` | Zero | Positive amount | Record an earlier account or the cash held, with no result |
 | `RETURN` | Zero | Zero | Compensate a stored goods or service sale in full |
 | `REVERSAL` | Zero | Zero | Compensate an eligible stored original in full |
 

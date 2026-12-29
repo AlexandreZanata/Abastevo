@@ -1,5 +1,5 @@
 import { ApiError } from './api.js';
-import { integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
+import { keyCount, occurredInput, occurrence, integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
 import { isUuid, record } from './model.js';
 import { check, day, known } from './reviewqueue.js';
 import { scaledStock } from './stock.js';
@@ -8,7 +8,7 @@ export const METHODS = { PIX: 'Pix', CASH: 'Dinheiro', CARD: 'Cartão', TRANSFER
 export const DIRECTIONS = { IN: 'Entrada', OUT: 'Saída' };
 export const POSITIONS = { OPEN: 'Em aberto', PARTIAL: 'Parcial', SETTLED: 'Quitado', OVERPAID: 'Valor a devolver', CANCELLED: 'Cancelado' };
 export const EVENTS = { SETTLE: 'Baixa', REFUND: 'Devolução', REVERSE: 'Estorno', MATCH: 'Conferência manual' };
-export const origins = { SALE: 'IN', SERVICE: 'IN', PURCHASE: 'OUT', EXPENSE: 'OUT' } as const;
+export const origins = { SALE: 'IN', SERVICE: 'IN', PURCHASE: 'OUT', EXPENSE: 'OUT', OPENING_RECEIVABLE: 'IN', OPENING_PAYABLE: 'OUT' } as const;
 const opposite = (direction: string) => direction === 'IN' ? 'OUT' : 'IN';
 
 function moment(value: unknown): string {
@@ -18,6 +18,9 @@ function moment(value: unknown): string {
   return value;
 }
 
+// Only a purchase can be corrected after payments, above or below its face.
+const limit = (kind: unknown, face: number) => kind === 'PURCHASE' ? 1_000_000_000_000 : face;
+
 export function position(raw: unknown) {
   const r = record(raw);
   check(isUuid(r.entry_id) && known(origins, r.kind) && known(POSITIONS, r.state) && known(DIRECTIONS, r.direction));
@@ -25,11 +28,11 @@ export function position(raw: unknown) {
   const face = integer(r.face_centavos), due = integer(r.due_centavos), paid = integer(r.paid_centavos);
   const balance = integer(r.balance_centavos), revision = tally(r.revision), unmatched = tally(r.unmatched);
   const normal = origins[r.kind];
-  const state = !due ? paid ? 'OVERPAID' : 'CANCELLED' : !paid ? 'OPEN' : paid === due ? 'SETTLED' : 'PARTIAL';
-  check(face > 0 && (due === 0 || due === face) && paid >= 0 && paid <= face && revision > 0 &&
+  const state = paid > due ? 'OVERPAID' : !due ? 'CANCELLED' : !paid ? 'OPEN' : paid === due ? 'SETTLED' : 'PARTIAL';
+  check(face > 0 && due >= 0 && (due === 0 || due === face || r.kind === 'PURCHASE') && paid >= 0 && paid <= limit(r.kind,face) && revision > 0 &&
     balance === Math.abs(due - paid) && r.state === state && unmatched < revision &&
     r.direction === (paid > due ? opposite(normal) : normal));
-  return { id:r.entry_id, kind:r.kind, sku:r.sku as string, at:moment(r.recorded_at), state:r.state, direction:r.direction,
+  return { id:r.entry_id, kind:r.kind, sku:r.sku as string, at:moment(r.recorded_at), occurred:occurrence(r), state:r.state, direction:r.direction,
     face, due, paid, balance, revision, unmatched };
 }
 export type Position = ReturnType<typeof position>;
@@ -41,6 +44,13 @@ export function page(r: Record<string, unknown>, size: number, cursors: readonly
   return {next, cursors};
 }
 
+// Present only from the month of an active opening cash.
+function cashBalance(raw: unknown, month: string) {
+  const r = record(raw), start = r.opening_day, opening = integer(r.opening_centavos);
+  check(Object.keys(r).length === 4 && isUuid(r.entry_id) && day(start) && start.slice(0,7) <= month && opening > 0);
+  return {id:r.entry_id, day:start, opening, closing:signedCents(r.closing_centavos)};
+}
+
 export function parseCash(raw: unknown, month: string, cursors: readonly string[] = []) {
   const r = record(raw);
   check(monthPattern.test(month) && r.month === month && Array.isArray(r.items) && r.items.length <= 50);
@@ -50,7 +60,8 @@ export function parseCash(raw: unknown, month: string, cursors: readonly string[
   const items = r.items.map(position);
   check(receivable >= 0n && payable >= 0n && inflow >= 0n && outflow >= 0n && net === inflow - outflow &&
     new Set(items.map(i => i.id)).size === items.length);
-  return {month, items, receivable, payable, inflow, outflow, net, unmatched, ...page(r, items.length, cursors)};
+  const balance = Object.hasOwn(r,'balance') ? cashBalance(r.balance,month) : null;
+  return {month, items, balance, receivable, payable, inflow, outflow, net, unmatched, ...page(r, items.length, cursors)};
 }
 
 function cashEvent(raw: unknown, item: Pick<Position,'id'|'kind'|'face'>) {
@@ -59,7 +70,10 @@ function cashEvent(raw: unknown, item: Pick<Position,'id'|'kind'|'face'>) {
     known(METHODS, r.method) && typeof r.matched === 'boolean' && typeof r.reversed === 'boolean' &&
     typeof r.original_id === 'string' && !('reference' in r || 'reference_digest' in r));
   const amount = integer(r.amount_centavos);
-  check(amount > 0 && amount <= item.face);
+  check(amount > 0 && amount <= limit(item.kind,item.face));
+  // Present only when this payment is a part of a larger bank transaction.
+  const divided = Object.hasOwn(r,'transaction_centavos'), whole = divided ? integer(r.transaction_centavos) : amount;
+  check(!divided || whole > amount && !r.original_id);
   if (r.kind === 'SETTLE' || r.kind === 'REFUND') {
     const original = origins[item.kind];
     check(r.original_id === '' && !(r.reversed && r.matched) &&
@@ -67,7 +81,7 @@ function cashEvent(raw: unknown, item: Pick<Position,'id'|'kind'|'face'>) {
   } else {
     check(!r.reversed && !r.matched && isUuid(r.original_id) && r.original_id !== r.operation_id && r.original_id !== item.id);
   }
-  return {id:r.operation_id, kind:r.kind, original:r.original_id, at:moment(r.recorded_at), amount, direction:r.direction,
+  return {id:r.operation_id, kind:r.kind, original:r.original_id, at:moment(r.recorded_at), occurred:occurrence(r), amount, whole, direction:r.direction,
     method:r.method, matched:r.matched, reversed:r.reversed};
 }
 
@@ -95,12 +109,12 @@ export type CashPage = ReturnType<typeof parseCash>;
 export type CashHistory = ReturnType<typeof parseHistory>;
 export type CashEvent = CashHistory['events'][number];
 export interface CashInput {
-  kind: keyof typeof EVENTS; amount?: string; method?: string; reference?: string; direction?: string; original?: string;
+  kind: keyof typeof EVENTS; amount?: string; method?: string; reference?: string; direction?: string; original?: string; whole?: string; occurred?: string;
 }
 
 export function canReverse(item: Position, event: CashEvent) {
   if (event.reversed || event.original) return false;
-  return event.kind === 'SETTLE' ? item.paid >= event.amount : item.paid + event.amount <= item.face;
+  return event.kind === 'SETTLE' ? item.paid >= event.amount : item.paid + event.amount <= limit(item.kind,item.face);
 }
 
 function requireInput(condition: unknown): asserts condition {
@@ -135,7 +149,7 @@ export function statementLines(bytes: Uint8Array) {
 
 export function statementCandidates(bytes: Uint8Array, event: CashEvent) {
   requireInput(!event.original && !event.matched && !event.reversed);
-  return statementLines(bytes).filter(row => row.direction === event.direction && row.amount_centavos === event.amount)
+  return statementLines(bytes).filter(row => row.direction === event.direction && row.amount_centavos === event.whole)
     .map(({line,reference}) => ({line,reference}));
 }
 
@@ -164,7 +178,7 @@ export function parseComparison(raw: unknown, rows: StatementLine[]) {
       return Object.freeze({line,direction,amount,status:'UNRESOLVED' as const});
     }
     check(r.status === 'READY' && Object.keys(r).length === 3 &&
-      Object.keys(record(r.item)).length === 12 && Object.keys(record(r.event)).length === 9);
+      keyCount(r.item,12,'occurred_on') && keyCount(r.event,9,'occurred_on'));
     const item = Object.freeze(position(r.item)), event = Object.freeze(cashEvent(r.event,item));
     check(!event.original && !event.matched && !event.reversed && event.direction === direction && event.amount === amount &&
       !events.has(event.id) && !entries.has(event.id) && !events.has(item.id));
@@ -205,12 +219,14 @@ export function cashCommand(input: CashInput, history: CashHistory) {
   requireInput(amount > 0);
   if (kind === 'MATCH') {
     requireInput(source && !source.original && !source.matched && !source.reversed &&
-      amount === source.amount && direction === source.direction);
+      amount === source.whole && direction === source.direction);
     return {...common, kind, original_id:source.id, amount_centavos:amount, direction, reference};
   }
   requireInput(kind === (item.state === 'OVERPAID' ? 'REFUND' : 'SETTLE') && amount <= item.balance &&
     known(METHODS, method));
-  return {...common, kind, amount_centavos:amount, method, reference};
+  const whole = input.whole?.trim() ? scaledStock(input.whole, 2) : amount;
+  requireInput(whole >= amount);
+  return {...common, kind, amount_centavos:amount, method, reference, ...(whole > amount && {transaction_centavos:whole}), ...occurredInput(input.occurred)};
 }
 
 // B-BR-FIS-043. The payment month and the month of the originating
@@ -232,7 +248,7 @@ function movementLine(raw: unknown, filters: MovementFilters) {
   const r = record(raw);
   check(Object.keys(r).length === 6 && isUuid(r.entry_id) && known(origins,r.entry_kind) &&
     day(r.origin_day) && day(r.reporting_day) && r.reporting_day.slice(0,7) === filters.month &&
-    Object.keys(record(r.event)).length === 9);
+    keyCount(r.event,9,'transaction_centavos'));
   check(r.entry_kind === 'SALE' || r.entry_kind === 'PURCHASE' ? validCode(r.sku) : r.sku === '');
   const event = cashEvent(r.event,{id:r.entry_id,kind:r.entry_kind,face:1_000_000_000_000});
   const status: keyof typeof MOVEMENT_STATES = event.kind === 'REVERSE' ? 'REVERSAL' :

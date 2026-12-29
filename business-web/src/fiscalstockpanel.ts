@@ -80,7 +80,7 @@ export function mountFiscalStock(ui:ReturnType<typeof controls>, c:Fiscal, host:
     if (m.adjustment || m.kind === 'COUNT') effects.push('Variação de inventário '+signed(m.adjustment,money(m.adjustment)));
     if (effects.length) make(li,'p','',effects.join(' · '),'stock-effects');
     make(li,'p','','Registro em '+moment(m.at)+' (horário do dispositivo) · Operação '+m.id+
-      (m.original ? ' · Operação original '+m.original : ''),'stock-reference field-help');
+      (m.original ? ' · Operação original '+m.original : '')+(m.corrects ? ' · Compra corrigida '+m.corrects : ''),'stock-reference field-help');
   }
   function render(state:Fiscal['state']) {
     const {stock,stockItem} = state;

@@ -151,8 +151,12 @@ at most 8192 bytes. Return HTTP 200 on success with decimal response
 headers `X-Fiscal-Limit`, `X-Fiscal-Used` and `X-Fiscal-Term-End`
 (Unix seconds). Failure is `{"code":"..."}` with HTTP 400 MALFORMED,
 401 UNAUTHORIZED, 403 FORBIDDEN, 404 NOT_FOUND, 409 CONFLICT,
-OPERATION_ID_REUSED or PERIOD_LOCKED, 422 VALIDATION_FAILED,
+OPERATION_ID_REUSED, PERIOD_LOCKED, STOCK_INSUFFICIENT, STOCK_CHANGED,
+OPENING_UNAVAILABLE, DRAFT_RESERVED or BANK_REFERENCE_IN_USE,
+422 VALIDATION_FAILED or STOCK_PRODUCT_MISMATCH,
 429 RATE_LIMITED or QUOTA_EXCEEDED, or 503 UNAVAILABLE.
+See the [reason of each code](corrections.md#named-refusals). Treat an
+unknown code by its HTTP status.
 `QUOTA_EXCEEDED` also carries the three usage headers and `Retry-After`,
 the seconds left in the paid term and at least 60 (B-BR-FIS-115). No other
 failure discloses usage. During the [renewal grace](stripe-operations.md#renewal-grace)
@@ -214,6 +218,43 @@ paid term as every other call. It costs nothing, counts as a free recovery in
 limit of 120 free calls per client in a rolling minute. A grant learns about
 its own area only: `ledger`, `cash` or `schedule`, by reading or by writing.
 The receipt of the question does not keep the identifier.
+
+### Purchase corrections
+
+**B-BR-FIS-130 / BUC-FIS-130.** With `ledger.write`, `entries/post` accepts a
+`CORRECTION` with exactly `corrects_id`, `quantity_delta_milli`,
+`value_delta_centavos` and `expected_revision`, all required. Read the
+[rules](corrections.md#purchases) before retrying a conflict.
+
+```json
+{"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000002397","kind":"CORRECTION","corrects_id":"7b0e2a54-0000-4000-8000-000000002390","quantity_delta_milli":0,"value_delta_centavos":-9000,"expected_revision":2}
+```
+
+### Draft replacement
+
+**B-BR-FIS-133 / BUC-FIS-133.** `drafts/create` accepts an optional
+`replaces_id` with the current draft of the same merchandise sale. The
+[rules](corrections.md#draft-model) are the same as in the workspace.
+
+### Divided bank transactions
+
+**B-BR-FIS-138 / BUC-FIS-138.** With `cash.write`, `cash/record` accepts an
+optional `transaction_centavos` on `SETTLE` and `REFUND`. Send one command per
+account with the same reference, method and total. See the
+[rules](corrections.md#bank-transactions).
+
+### Openings
+
+**B-BR-FIS-141 / BUC-FIS-141.** With `ledger.write`, `entries/post` accepts
+`OPENING`, `OPENING_RECEIVABLE` and `OPENING_PAYABLE`. See the
+[rules](corrections.md#openings). `OPENING_CASH` returns `NOT_FOUND` to a client.
+`cash/read` includes `balance` when the company has an opening cash.
+
+### Day of the fact
+
+**B-BR-FIS-145 / BUC-FIS-145.** `entries/post` and `cash/record` accept an optional
+`occurred_on`. See the [rules](corrections.md#day-of-the-fact). A refused day returns
+`VALIDATION_FAILED`. Reads include it only on a record that declared one.
 
 ### Monthly operating expenses
 

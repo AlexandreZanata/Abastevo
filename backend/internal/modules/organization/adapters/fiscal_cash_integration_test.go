@@ -118,7 +118,7 @@ func TestFiscalCashCompanyHTTP(t *testing.T) {
 	position("SETTLED", 4, 0)
 	pay := maps.Clone(first)
 	pay["operation_id"], pay["entry_id"] = onboardingID(t), expense["operation_id"]
-	x.call(t, x.finance, fiscalCashRecord, pay, 409, "CONFLICT", "")
+	x.call(t, x.finance, fiscalCashRecord, pay, 409, "BANK_REFERENCE_IN_USE", "")
 	pay["reference"], pay["amount_centavos"] = "SYNTHETIC-3003", 4000
 	book(pay)
 	openPayables(0)

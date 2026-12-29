@@ -7,17 +7,21 @@ import { type CashHistory, type CashInput, type CashPage, type Comparison, type 
   cashCommand, parseCash, parseComparison, parseHistory, selectedLines } from './fiscalcash.js';
 import { type Agenda, type Proposal, type Terms, parseAgenda, parseTerms, scheduleCommand, validPeriod, verifyAgenda } from './fiscalschedule.js';
 import { CLIENT_LIMIT, type Client, type ClientList, type ClientReview, type GrantInput, grantInput, parseClients, publicFingerprint } from './fiscalclients.js';
-import { integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
+import { occurredInput, occurrence, integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
 import { type ReviewInput, parseReview, reviewRequest } from './fiscalreview.js';
 import { type Preview, type PreviewInput, companies, establishments, parsePreview, previewRequest } from './fiscalpreview.js';
 import { type Product, type ProductInput, type ProductSelection, parseProduct, productProfile, productSelection, verifySavedProduct } from './fiscalproducts.js';
 import { type GoodsInput, eligible, goodsRequest, parseGoods, validIssuer } from './fiscalgoods.js';
 import { type StockItem, type StockPage, StockTrace } from './fiscalstock.js';
+import { type CorrectionInput, adjusted, correctable, correctionFacts, correctionInput } from './fiscalcorrection.js';
 import { scaledStock } from './stock.js';
 
 const ACCESS = 'fiscal.ledger.manage';
-export const ACTIONS = { PURCHASE: 'Compra', SALE: 'Venda de mercadoria', SERVICE: 'Prestação de serviço', WITHDRAWAL: 'Retirada para consumo', COUNT: 'Contagem física', EXPENSE: 'Despesa avulsa' };
-export const KINDS = { ...ACTIONS, RETURN: 'Devolução de venda', REVERSAL: 'Estorno' };
+export const ACTIONS = { PURCHASE: 'Compra', SALE: 'Venda de mercadoria', SERVICE: 'Prestação de serviço', WITHDRAWAL: 'Retirada para consumo', COUNT: 'Contagem física', EXPENSE: 'Despesa avulsa',
+  OPENING: 'Saldo inicial de estoque', OPENING_RECEIVABLE: 'Conta a receber anterior', OPENING_PAYABLE: 'Conta a pagar anterior' };
+// An amount with no merchandise.
+export const directKind = (kind: unknown) => kind === 'EXPENSE' || kind === 'SERVICE' || kind === 'OPENING_RECEIVABLE' || kind === 'OPENING_PAYABLE';
+export const KINDS = { ...ACTIONS, RETURN: 'Devolução de venda', REVERSAL: 'Estorno', CORRECTION: 'Correção de compra' };
 export const EXPENSE_CATEGORIES = {
   RENT:'Aluguel', UTILITIES:'Água, luz e outros serviços essenciais', PAYROLL:'Folha de pagamento', TAXES:'Tributos',
   SERVICES:'Serviços contratados', MAINTENANCE:'Manutenção', TRANSPORT:'Transporte', OTHER:'Outras despesas',
@@ -41,34 +45,41 @@ function entry(raw: unknown) {
   const quantity = integer(r.quantity_delta_milli, 1_000_000_000), value = integer(r.value_delta_centavos);
   const cost = integer(r.cost_centavos), revenue = integer(r.revenue_centavos);
   const expense = integer(r.expense_centavos), adjustment = integer(r.adjustment_centavos);
+  const opening = Object.hasOwn(r,'opening_centavos') ? integer(r.opening_centavos) : 0;
   check(isUuid(r.operation_id) && known(KINDS, r.kind) && instant(r.recorded_at) && typeof r.original_id === 'string' &&
     (r.kind === 'REVERSAL' || r.kind === 'RETURN'
       ? isUuid(r.original_id) && r.original_id !== r.operation_id : r.original_id === ''));
+  const {corrects, acquired} = correctionFacts(r);
   const draftModel = r.draft_model;
   const expenseCategory = r.expense_category;
   check(expenseCategory === undefined || r.kind === 'EXPENSE' && known(EXPENSE_CATEGORIES,expenseCategory));
   check(r.corrected === undefined || r.corrected === true && !r.original_id);
   check(draftModel === undefined || known(MODELS, draftModel) && known(allowedModels(r.kind), draftModel));
-  const direct = r.kind === 'EXPENSE' || r.kind === 'SERVICE' || !!r.original_id && r.sku === '';
+  const direct = directKind(r.kind) || !!r.original_id && r.sku === '';
   check(direct ? r.sku === '' && r.unit === '' : validCode(r.sku) && known(UNITS, r.unit));
   // A reversal negates exactly one original shape. Its source may be on a different page.
   const sign = r.original_id ? -1 : 1;
   const sale = quantity*sign < 0 && revenue*sign > 0 && cost*sign >= 0 && cost === -value && !expense && !adjustment;
+  const received = quantity*sign > 0 && value*sign > 0 && !revenue && !cost && !expense && !adjustment;
+  const owed = direct && !quantity && !value && opening*sign > 0 && !revenue && !cost && !expense && !adjustment;
   const shapes = {
-    PURCHASE: quantity*sign > 0 && value*sign > 0 && !revenue && !cost && !expense && !adjustment,
+    PURCHASE: received, OPENING: received, OPENING_RECEIVABLE: owed, OPENING_PAYABLE: owed,
     SALE: sale,
     SERVICE: direct && !quantity && !value && revenue*sign > 0 && !cost && !expense && !adjustment,
     WITHDRAWAL: quantity*sign < 0 && expense*sign >= 0 && expense === -value && !revenue && !cost && !adjustment,
     COUNT: value === adjustment && !expense && !cost && !revenue &&
       (quantity*sign > 0 ? value*sign > 0 : quantity === 0 ? value === 0 : value*sign <= 0),
     EXPENSE: direct && !quantity && !value && expense*sign > 0 && !revenue && !cost && !adjustment,
+    CORRECTION: !!corrects && !direct && !revenue && !cost && !expense && (!!quantity || value !== adjustment),
   };
-  if (r.kind === 'REVERSAL') check(direct ? shapes.EXPENSE || shapes.SERVICE : Object.values(shapes).some(Boolean));
+  check(!opening || owed);
+  if (corrects) check(shapes.CORRECTION);
+  else if (r.kind === 'REVERSAL') check(direct ? shapes.EXPENSE || shapes.SERVICE || owed : Object.values(shapes).some(Boolean));
   else if (r.kind === 'RETURN') check(direct ? shapes.SERVICE : sale);
   else check(shapes[r.kind]);
   return { id: r.operation_id, kind: r.kind, original: r.original_id, at: r.recorded_at,
-    corrected: r.corrected === true, draftModel, expenseCategory,
-    sku: r.sku as string, unit: r.unit as string, quantity, value, revenue, cost, expense, adjustment };
+    corrected: r.corrected === true, occurred: occurrence(r), draftModel, expenseCategory, corrects, acquired,
+    sku: r.sku as string, unit: r.unit as string, quantity, value, revenue, cost, expense, adjustment, opening };
 }
 export type FiscalEntry = ReturnType<typeof entry>;
 
@@ -76,6 +87,11 @@ export function allowedModels(kind: keyof typeof KINDS): Record<string, string> 
   if (kind === 'SERVICE') return { NFSE: MODELS.NFSE };
   if (kind === 'SALE') return { '55': MODELS['55'], '65': MODELS['65'] };
   return {};
+}
+
+// Only goods have two models. A service draft has nothing to change to.
+export function otherModel(model: keyof typeof MODELS) {
+  return model === '55' ? '65' : model === '65' ? '55' : null;
 }
 
 function draft(raw: unknown) {
@@ -124,7 +140,8 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
   // At most 100 values of 10^12 centavos each, below Number.MAX_SAFE_INTEGER.
   const totals = { stock: items.reduce((sum, i) => sum + i.value, 0), revenue: 0, service: 0, cost: 0, expense: 0, adjustment: 0 };
   for (const e of entries) {
-    check(!units.has(e.sku) || units.get(e.sku) === e.unit);
+    // Movements in an earlier unit are only history: undone, or the undoing.
+    check(!units.has(e.sku) || units.get(e.sku) === e.unit || e.corrected || e.kind === 'REVERSAL');
     if (e.original) {
       check(!corrected.has(e.original) && !prepared.has(e.original));
       const source = originals.get(e.original);
@@ -132,10 +149,14 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
         check(!source.original && (e.kind === 'REVERSAL' || source.kind === 'SALE' || source.kind === 'SERVICE') &&
           source.sku === e.sku && source.unit === e.unit && source.quantity === -e.quantity &&
           source.value === -e.value && source.revenue === -e.revenue && source.cost === -e.cost &&
-          source.expense === -e.expense && source.adjustment === -e.adjustment);
+          source.expense === -e.expense && source.adjustment === -e.adjustment && source.opening === -e.opening);
         source.corrected = true;
       }
       corrected.add(e.original);
+    }
+    if (e.corrects) {
+      const purchase = originals.get(e.corrects);
+      if (purchase) check(purchase.kind === 'PURCHASE' && purchase.sku === e.sku && purchase.unit === e.unit && purchase.acquired);
     }
     totals.revenue += e.revenue;
     if (!e.sku) totals.service += e.revenue;
@@ -152,7 +173,7 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
       source.draftModel = d.model;
     }
   }
-  const open = entries.filter(e => !e.original && !e.corrected);
+  const open = entries.filter(e => !e.original && !e.corrected && !adjusted(e));
   const sales = open.filter(e => (e.kind === 'SALE' || e.kind === 'SERVICE') && !e.draftModel);
   return { items, entries, drafts, more: v.more, next, partial: v.more || cursors.length > 0, totals, open, sales,
     state: b.state, plan: b.plan, write: b.can_write && (b.state === 'ACTIVE' || b.state === 'GRACE' || b.state === 'DISABLED'),
@@ -163,7 +184,7 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
 type Overview = ReturnType<typeof parseOverview>;
 type StockLookup = {sku:string; item:StockItem | null};
 export interface FiscalInput {
-  kind: string; sku?: string; unit?: string; quantity?: string; amount?: string; initial?: boolean; expenseCategory?: string;
+  kind: string; sku?: string; unit?: string; quantity?: string; amount?: string; initial?: boolean; expenseCategory?: string; occurred?: string;
 }
 
 // The exact result supplements one overview page without changing its totals or cursor.
@@ -171,27 +192,31 @@ function currentItem(view: Overview, sku: string, lookup: StockLookup | null) {
   return view.items.find(i => i.sku === sku) ?? (lookup?.sku === sku ? lookup.item ?? undefined : undefined);
 }
 
+// The server also requires every movement in the old unit to be reversed.
+export function unitOpen(item: StockItem, kind: string) { return (kind === 'PURCHASE' || kind === 'OPENING') && !item.quantity && !item.value; }
+
 export function entryInput(input: FiscalInput, view: Overview, lookup: StockLookup | null = null) {
   const {kind, sku, unit, expenseCategory} = input;
   if (!known(ACTIONS, kind) || input.initial && kind !== 'COUNT') throw new ApiError('invalid');
   if (expenseCategory !== undefined && (kind !== 'EXPENSE' || !known(EXPENSE_CATEGORIES,expenseCategory))) throw new ApiError('invalid');
+  const when = occurredInput(input.occurred);
   const amount = input.amount?.trim() ? scaledStock(input.amount, 2) : undefined;
   if (amount === 0) throw new ApiError('invalid');
-  if (kind === 'EXPENSE' || kind === 'SERVICE') {
+  if (directKind(kind)) {
     if (!amount || sku || unit || input.quantity) throw new ApiError('invalid');
-    return {kind, amount_centavos: amount, ...(expenseCategory ? {expense_category:expenseCategory} : {})};
+    return {kind, amount_centavos: amount, ...(expenseCategory ? {expense_category:expenseCategory} : {}), ...when};
   }
   if (!validCode(sku) || !known(UNITS, unit)) throw new ApiError('invalid');
   const quantity = scaledStock(input.quantity ?? '', 3);
   const current = currentItem(view, sku, lookup);
-  if (current && current.unit !== unit || quantity === 0 && kind !== 'COUNT') throw new ApiError('invalid');
+  if (current && (current.unit !== unit || kind === 'OPENING') && !unitOpen(current, kind) || quantity === 0 && kind !== 'COUNT') throw new ApiError('invalid');
   if (kind === 'COUNT') {
     // Absence on a page never establishes a zero balance.
     if (current ? input.initial : input.initial !== true) throw new ApiError('invalid');
     if ((quantity > (current?.quantity ?? 0)) !== !!amount) throw new ApiError('invalid');
   } else if ((kind === 'WITHDRAWAL') === !!amount) throw new ApiError('invalid');
   return {kind, sku, unit, quantity_milli: quantity, ...(amount ? {amount_centavos: amount} : {}),
-    ...(kind === 'COUNT' ? {expected_revision: current?.revision ?? 0} : {})};
+    ...(kind === 'COUNT' ? {expected_revision: current?.revision ?? 0} : {}), ...when};
 }
 
 export type ExpenseAmounts = {charges:bigint; reversed:bigint; net:bigint};
@@ -250,6 +275,14 @@ interface State {
   productSelection: ProductSelection | null; product: Product | null;
   goods: Preview | null; productEdited: boolean;
 }
+const REFUSALS: Record<string, string> = {
+  STOCK_INSUFFICIENT: 'Estoque insuficiente. Atualize e confira a quantidade disponível.',
+  STOCK_PRODUCT_MISMATCH: 'Este produto está em outra unidade. Ela só muda com o saldo zerado e todos os lançamentos estornados.',
+  STOCK_CHANGED: 'Este produto teve outro lançamento. Atualize os dados e confira a ordem dos registros.',
+  OPENING_UNAVAILABLE: 'O saldo inicial vem antes dos outros lançamentos. Atualize os dados e confira o que já foi registrado.',
+  DRAFT_RESERVED: 'Este rascunho já está em uso por um documento e não pode ser trocado.',
+  BANK_REFERENCE_IN_USE: 'Esta referência já está em outro movimento. Confira a referência, o meio e o total da transação.',
+};
 export class Fiscal extends CompanyPanel<State> {
   private lookupGeneration = 0;
   private batchGeneration = 0;
@@ -324,8 +357,9 @@ export class Fiscal extends CompanyPanel<State> {
     }
     if (error instanceof ClientConflict) return 'Atualize a lista de clientes e confira o limite de acessos e a chave pública antes de continuar.';
     if (error instanceof CashForbidden) return 'Acesso ao caixa recusado. ' + CASH_AUTHORITY + ' Consulte os dados do Fiscal novamente ou reabra a empresa se seu cargo mudou.';
-    if (error.code === 'STOCK_INSUFFICIENT') return 'Estoque insuficiente. Atualize e confira a quantidade disponível.';
-    if (error.code === 'STOCK_PRODUCT_MISMATCH') return 'Confira a unidade já registrada para este produto.';
+    if (error.fields.includes('occurred_on')) return error.reasons.occurred_on === 'TOO_EARLY'
+      ? 'A data não pode ser anterior ao registro de origem.' : 'Na empresa ainda não chegou esse dia. Confira a data deste aparelho.';
+    if (REFUSALS[error.code]) return REFUSALS[error.code];
     if (error.kind === 'conflict' && error.code === 'CONFLICT') {
       return 'Atualize os dados e confira o saldo, a revisão e os registros anteriores antes de confirmar novamente.';
     }
@@ -366,10 +400,41 @@ export class Fiscal extends CompanyPanel<State> {
     if (this.state.product?.draft?.sale === id) this.closeProduct();
     await this.write('entries/post', {kind, original_id:id}, operation);
   }
+  // A null amount undoes the opening shown with the month.
+  async openingCash(amount: string | null, operation: string, confirm: (centavos: number) => boolean) {
+    const page = this.state.cash;
+    if (!this.writable || !this.cashAccess || !page || !page.balance === (amount === null)) return;
+    let centavos = page.balance?.opening ?? 0;
+    try {
+      if (amount !== null) centavos = scaledStock(amount, 2);
+      if (!centavos) throw new ApiError('invalid');
+    } catch { this.message('Confira o saldo. Use vírgula para os centavos e omita os pontos de milhar.'); return; }
+    if (confirm(centavos)) await this.write('entries/post', page.balance ? {kind:'REVERSAL',original_id:page.balance.id}
+      : {kind:'OPENING_CASH',amount_centavos:centavos}, operation);
+  }
+  async amend(input: CorrectionInput, operation: string, confirm: (fields: ReturnType<typeof correctionInput>) => boolean) {
+    const source = this.state.view?.entries.find(e => e.id === input.id);
+    const item = source && this.stockCurrent(source.sku);
+    if (!this.writable || !source || !item || !correctable(source)) return;
+    let fields;
+    try { fields = correctionInput(source, item, input); }
+    catch (error) {
+      this.message(error instanceof ApiError && error.code ? this.refused(error)
+        : 'Confira a quantidade e o valor corretos da compra. Use zero nos dois campos somente se ela não aconteceu.');
+      return;
+    }
+    if (confirm(fields)) await this.write('entries/post', fields, operation);
+  }
   async draft(sale: string, model: string, operation: string) {
     const source = this.state.view?.sales.find(s => s.id === sale);
     if (!source || !known(allowedModels(source.kind), model)) return;
     await this.write('drafts/create', {sale_id:sale, model}, operation);
+  }
+  async replaceDraft(id: string, operation: string) {
+    const draft = this.state.view?.drafts.find(d => d.id === id), model = draft && otherModel(draft.model);
+    if (!draft || !model || !this.writable || !isUuid(operation)) return;
+    if (this.state.product?.draft?.id === id) this.closeProduct();
+    await this.write('drafts/create', {sale_id:draft.sale, model, replaces_id:id}, operation);
   }
   stockCurrent(sku: string) {
     return this.state.view ? currentItem(this.state.view,sku,this.state.lookup) : undefined;

@@ -14,6 +14,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/ledger"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	billing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgbilling/application"
 	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/application"
@@ -154,6 +155,55 @@ func original(ctx context.Context, q *db.Queries, org, id string) (db.FiscalOrig
 	return row, err
 }
 
+// writableDay applies the period gate to the declared day of the fact, or to
+// today without one. The zone always comes from the organization.
+func (s Store) writableDay(ctx context.Context, q *db.Queries, tx pgx.Tx, p app.Principal, occurred string) (pgtype.Timestamptz, review.PeriodFact, error) {
+	at, period, err := s.postingTime(ctx, q, tx, p)
+	if err != nil {
+		return at, period, err
+	}
+	if occurred != "" {
+		if err := app.CheckOccurrence(occurred, "", period.Day); err != nil {
+			return at, period, err
+		}
+		zone, source := period.Zone, period.ZoneSource
+		period, err = s.Periods.StateForDayTx(ctx, tx, p.Scope, occurred)
+		if err != nil || period.Validate() != nil || period.Day != occurred {
+			return at, review.PeriodFact{}, app.ErrUnavailable
+		}
+		period.Zone, period.ZoneSource = zone, source
+	}
+	if !period.Writable() {
+		return at, period, app.ErrPeriodLocked
+	}
+	return at, period, nil
+}
+
+// afterSource refuses a declared day before the record it depends on.
+func afterSource(occurred, source string) error {
+	if occurred == "" {
+		return nil
+	}
+	return app.CheckOccurrence(occurred, source, occurred)
+}
+
+func originalPosting(r db.FiscalOriginalRow) ledger.Posting {
+	return withAcquired(ledger.Posting{Kind: ledger.Kind(r.Kind), Before: ledger.Balance{QuantityMilli: r.QuantityBefore, ValueCentavos: r.ValueBefore},
+		After: ledger.Balance{QuantityMilli: r.QuantityAfter, ValueCentavos: r.ValueAfter}, QuantityDeltaMilli: r.QuantityAfter - r.QuantityBefore,
+		ValueDeltaCentavos: r.ValueAfter - r.ValueBefore, RevenueCentavos: r.Revenue, CostCentavos: r.Cost, ExpenseCentavos: r.Expense, AdjustmentCentavos: r.Adjustment, OpeningCentavos: r.Opening},
+		r.CorrectsID, r.AcquiredQuantity, r.AcquiredValue)
+}
+
+// The journal stores the purchase state after each correction. The state
+// before it follows from the declared difference in the same row.
+func withAcquired(p ledger.Posting, correctsID string, quantity, value int64) ledger.Posting {
+	if correctsID != "" {
+		p.AcquiredAfter = ledger.Balance{QuantityMilli: quantity, ValueCentavos: value}
+		p.AcquiredBefore = ledger.Balance{QuantityMilli: quantity - p.QuantityDeltaMilli, ValueCentavos: value - p.ValueDeltaCentavos + p.AdjustmentCentavos}
+	}
+	return p
+}
+
 // postingTime freezes the calendar attribution checked by the period gate.
 // An organization time zone change must not reclassify older journal rows.
 func (s Store) postingTime(ctx context.Context, q *db.Queries, tx pgx.Tx, p app.Principal) (pgtype.Timestamptz, review.PeriodFact, error) {
@@ -172,18 +222,38 @@ func (s Store) postingTime(ctx context.Context, q *db.Queries, tx pgx.Tx, p app.
 	return at, period, nil
 }
 
+// openingCash guards the company cash balance with the finance authority. A
+// signed client can neither record nor see it.
+func (s Store) openingCash(ctx context.Context, tx pgx.Tx, p app.Principal) error {
+	if s.admitted != nil {
+		return app.ErrMissing
+	}
+	err := s.Authority.CheckFiscalTx(ctx, tx, p, app.CashPolicy(true))
+	if errors.Is(err, permissions.ErrPermissionDenied) {
+		return app.ErrCashDenied
+	}
+	return err
+}
+
 func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Input) (bool, error) {
 	if !in.Valid() {
 		return false, app.ErrInvalid
 	}
 	org := p.Scope.OrgID().String()
 	return s.change(ctx, p, id, entryAction, in, func(q *db.Queries, tx pgx.Tx) error {
-		at, period, err := s.postingTime(ctx, q, tx, p)
+		at, period, err := s.writableDay(ctx, q, tx, p, in.OccurredOn)
 		if err != nil {
 			return err
 		}
-		if !period.Writable() {
-			return app.ErrPeriodLocked
+		if in.Kind == ledger.OpeningCash {
+			if err := s.openingCash(ctx, tx, p); err != nil {
+				return err
+			}
+			if used, err := q.FiscalCashOpened(ctx, org); err != nil {
+				return err
+			} else if used {
+				return app.ErrOpening
+			}
 		}
 		cmd := ledger.Command{Kind: in.Kind}
 		if in.Quantity != nil {
@@ -197,20 +267,59 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 			if err != nil {
 				return err
 			}
+			if ledger.Kind(r.Kind) == ledger.OpeningCash {
+				if err := s.openingCash(ctx, tx, p); err != nil {
+					return err
+				}
+			}
+			if err := afterSource(in.OccurredOn, r.ReportingDay); err != nil {
+				return err
+			}
+			in.SKU, in.Unit, in.CorrectsID = r.Sku, r.Unit, r.CorrectsID
+			source := originalPosting(r)
+			cmd.Original = &source
+			if r.CorrectsID != "" || r.ActiveCorrections > 0 {
+				cmd.Acquired = &ledger.Balance{QuantityMilli: r.CurrentQuantity, ValueCentavos: r.CurrentValue}
+			}
+		}
+		if in.Kind == ledger.Correction {
+			r, err := original(ctx, q, org, in.CorrectsID)
+			if err != nil {
+				return err
+			}
+			if ledger.Kind(r.Kind) != ledger.Purchase {
+				return app.ErrInvalid
+			}
+			if err := afterSource(in.OccurredOn, r.ReportingDay); err != nil {
+				return err
+			}
 			in.SKU, in.Unit = r.Sku, r.Unit
-			cmd.Original = &ledger.Posting{Kind: ledger.Kind(r.Kind), Before: ledger.Balance{QuantityMilli: r.QuantityBefore, ValueCentavos: r.ValueBefore},
-				After: ledger.Balance{QuantityMilli: r.QuantityAfter, ValueCentavos: r.ValueAfter}, QuantityDeltaMilli: r.QuantityAfter - r.QuantityBefore,
-				ValueDeltaCentavos: r.ValueAfter - r.ValueBefore, RevenueCentavos: r.Revenue, CostCentavos: r.Cost, ExpenseCentavos: r.Expense, AdjustmentCentavos: r.Adjustment}
+			cmd.QuantityMilli, cmd.AmountCentavos = *in.QuantityDelta, *in.ValueDelta
+			cmd.Acquired = &ledger.Balance{QuantityMilli: r.CurrentQuantity, ValueCentavos: r.CurrentValue}
 		}
 		last, err := q.FiscalBalance(ctx, db.FiscalBalanceParams{OrgID: org, Sku: in.SKU})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 		if in.ExpectedRevision != nil && last.SequenceNo != *in.ExpectedRevision {
-			return app.ErrConflict
+			return ledger.ErrStale
 		}
-		if last.SequenceNo > 0 && last.Unit != in.Unit {
-			return app.ErrConflict
+		if last.SequenceNo > 0 && (last.Unit != in.Unit || in.Kind == ledger.Opening) {
+			// B-BR-FIS-135 and 141. Only a fully undone item can start again.
+			refusal := app.ErrUnit
+			if last.Unit == in.Unit {
+				refusal = app.ErrOpening
+			}
+			if last.QuantityAfter != 0 || last.ValueAfter != 0 {
+				return refusal
+			}
+			used, err := q.FiscalUnitInUse(ctx, db.FiscalUnitInUseParams{OrgID: org, Sku: in.SKU})
+			if err != nil {
+				return err
+			}
+			if used {
+				return refusal
+			}
 		}
 		post, err := ledger.Apply(ledger.Balance{QuantityMilli: last.QuantityAfter, ValueCentavos: last.ValueAfter}, cmd)
 		if err != nil {
@@ -218,12 +327,13 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 		}
 		return q.FiscalPost(ctx, db.FiscalPostParams{OrgID: org, RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone,
 			OperationID: id, Member: p.Member, Sku: in.SKU, Unit: in.Unit, SequenceNo: last.SequenceNo + 1,
-			ExpenseCategory: in.ExpenseCategory, Kind: string(in.Kind), OriginalID: in.OriginalID, QuantityBefore: post.Before.QuantityMilli, ValueBefore: post.Before.ValueCentavos, QuantityAfter: post.After.QuantityMilli, ValueAfter: post.After.ValueCentavos, Revenue: post.RevenueCentavos, Cost: post.CostCentavos, Expense: post.ExpenseCentavos, Adjustment: post.AdjustmentCentavos})
+			CorrectsID: in.CorrectsID, AcquiredQuantity: post.AcquiredAfter.QuantityMilli, AcquiredValue: post.AcquiredAfter.ValueCentavos,
+			ExpenseCategory: in.ExpenseCategory, Kind: string(in.Kind), OriginalID: in.OriginalID, QuantityBefore: post.Before.QuantityMilli, ValueBefore: post.Before.ValueCentavos, QuantityAfter: post.After.QuantityMilli, ValueAfter: post.After.ValueCentavos, Revenue: post.RevenueCentavos, Cost: post.CostCentavos, Expense: post.ExpenseCentavos, Adjustment: post.AdjustmentCentavos, Opening: post.OpeningCentavos, OccurredOn: in.OccurredOn})
 	})
 }
 
 func (s Store) PrepareDraft(ctx context.Context, p app.Principal, id string, in app.Prepare) (bool, error) {
-	if !audit.ValidID(in.SaleID) || (in.Model != "55" && in.Model != "65" && in.Model != "NFSE") {
+	if !in.Valid() {
 		return false, app.ErrInvalid
 	}
 	org := p.Scope.OrgID().String()
@@ -235,11 +345,26 @@ func (s Store) PrepareDraft(ctx context.Context, p app.Principal, id string, in 
 		if (in.Model == "NFSE" && ledger.Kind(r.Kind) != ledger.Service) || (in.Model != "NFSE" && ledger.Kind(r.Kind) != ledger.Sale) {
 			return app.ErrInvalid
 		}
+		if in.ReplacesID != "" {
+			current, err := q.FiscalDraftCurrent(ctx, db.FiscalDraftCurrentParams{OrgID: org, SaleID: in.SaleID})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return app.ErrMissing
+			}
+			if err != nil {
+				return err
+			}
+			if current.Reserved {
+				return app.ErrDraftReserved
+			}
+			if current.OperationID != in.ReplacesID || current.Model == in.Model {
+				return app.ErrConflict
+			}
+		}
 		at, period, err := s.postingTime(ctx, q, tx, p)
 		if err != nil {
 			return err
 		}
-		return q.FiscalDraft(ctx, db.FiscalDraftParams{OrgID: org, OperationID: id, Member: p.Member, SaleID: in.SaleID, Model: in.Model,
+		return q.FiscalDraft(ctx, db.FiscalDraftParams{OrgID: org, ReplacesID: in.ReplacesID, OperationID: id, Member: p.Member, SaleID: in.SaleID, Model: in.Model,
 			RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone})
 	})
 }
@@ -311,7 +436,11 @@ func (s Store) Read(ctx context.Context, p app.Principal, position app.Position)
 			out.Items = append(out.Items, app.Item{Revision: r.SequenceNo, SKU: r.Sku, Unit: r.Unit, Quantity: r.QuantityAfter, Value: r.ValueAfter})
 		}
 		for _, r := range entries[:min(limit, len(entries))] {
-			out.Entries = append(out.Entries, app.Entry{ID: r.OperationID, ExpenseCategory: r.ExpenseCategory, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID, Corrected: r.Corrected, DraftModel: r.DraftModel})
+			entry := app.Entry{ID: r.OperationID, ExpenseCategory: r.ExpenseCategory, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, Opening: r.Opening, OccurredOn: r.OccurredOn, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID, Corrected: r.Corrected, DraftModel: r.DraftModel, CorrectsID: r.CorrectsID}
+			if r.Adjusted {
+				entry.AcquiredQuantity, entry.AcquiredValue = &r.AcquiredQuantity, &r.AcquiredValue
+			}
+			out.Entries = append(out.Entries, entry)
 		}
 		for _, r := range drafts[:min(limit, len(drafts))] {
 			out.Drafts = append(out.Drafts, app.Draft{ID: r.OperationID, Prepare: app.Prepare{SaleID: r.SaleID, Model: r.Model}, At: r.RecordedAt.Time.UTC()})

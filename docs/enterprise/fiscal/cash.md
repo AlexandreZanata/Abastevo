@@ -15,8 +15,9 @@ organization target cannot enforce separation from the source actor
 (B-BR-EMP-725).
 Require fresh company proof, pilot or development admission or verified
 beta access for writes, idempotent command receipts, organization isolation
-and an open reporting period. Derive the reporting date at recording time
-under the organization lock. Never backdate cash. A later correction
+and an open reporting period. Derive the reporting date under the organization
+lock from the recording time or from the declared
+[day of the fact](corrections.md#day-of-the-fact). Never backdate the record. A later correction
 changes the current position of its origin without rewriting prior flows.
 Authorized reads remain available after settlement admission ends.
 
@@ -28,14 +29,16 @@ zero. Any net paid amount then becomes an overpayment. REFUND records
 its partial or full return. REVERSE compensates one SETTLE or REFUND
 exactly once using stored values. It corrects a mistaken record and
 invalidates its match. Never allow negative net payments, payment above
-the original face, or a new settlement on a corrected source. Revision is
-one plus the number of cash events and the number of source corrections.
+the amount due, or a new settlement on a reversed source. A
+[corrected purchase](corrections.md#purchases) owes its corrected value.
+Revision is one plus the number of cash events and the number of source corrections.
 A stale revision conflicts even if the original amount comes back.
 
 **B-BR-FIS-013 / BUC-FIS-MATCH.** Record an opaque, synthetic external
 reference per transaction. Persist only its company-scoped digest. Never
 store bank credentials, names, account details or the clear reference.
-A reference stays reserved once, even after reversal. MATCH means a
+An active payment holds its reference. A reversal frees it, and several
+accounts can share [one divided transaction](corrections.md#bank-transactions). MATCH means a
 finance member independently checked a statement line against an active
 unmatched SETTLE or REFUND of this origin. Require an exact reference,
 amount and cash direction. Bind the match to that operation once. It
@@ -95,14 +98,16 @@ cursor or omit it on first read. Every response below is a JSON object.
   Receivable and payable include the current outstanding amount of entries
   originally recorded in this month, flipping direction for overpayments.
   Unmatched is the nonnegative integer count of active unmatched payments
-  and refunds on those entries. Inflow and outflow use the actual recording
+  and refunds on those entries. Inflow and outflow use the reporting
   month of every cash event irrespective of origin month. A reversal adds
   to the opposite flow. Net is inflow less outflow. Return up to 50 items
-  for this origin month. Keep a stable snapshot across pages.
+  for this origin month. Keep a stable snapshot across pages. Add `balance`
+  when the company has an [opening cash](corrections.md#openings).
 - Each item is `{entry_id,kind,sku,recorded_at,face_centavos,due_centavos,
   paid_centavos,balance_centavos,direction,state,revision,unmatched}`.
-  Kind is SALE, SERVICE, PURCHASE or EXPENSE. SKU is empty for SERVICE and
-  EXPENSE. Direction is IN or OUT, the original direction unless overpaid,
+  Kind is SALE, SERVICE, PURCHASE, EXPENSE or an
+  [opening account](corrections.md#openings). Only SALE and PURCHASE have an
+  SKU. Direction is IN or OUT, the original direction unless overpaid,
   when it flips. Balance is the absolute difference of due and paid.
   States OPEN, PARTIAL, SETTLED, OVERPAID, CANCELLED. Unmatched is a count.
 - `cash/movements` accepts `{month,status?,method?,direction?,cursor?}`.
@@ -126,9 +131,11 @@ cursor or omit it on first read. Every response below is a JSON object.
   OTHER. Only SETTLE and REFUND can be matched or reversed. A reversed
   transaction shows matched=false. Never send a reference or digest back.
   All cursors are private, up to 2048 characters. Empty iff no more pages.
+  A part of a larger bank transaction also has `transaction_centavos`.
 - `cash/record` accepts `{schema_version:1,operation_id,entry_id,revision,kind}`
   plus the following exclusive fields. SETTLE and REFUND require
-  `amount_centavos,method,reference`. MATCH requires
+  `amount_centavos,method,reference` and accept `transaction_centavos` with
+  the total of a [divided transaction](corrections.md#bank-transactions). MATCH requires
   `original_id,amount_centavos,direction,reference`. REVERSE requires only
   `original_id`. Reference is a case-sensitive token matching
   `^[A-Z0-9][A-Z0-9_-]{5,63}$`. Use fictitious codes only, never PII.

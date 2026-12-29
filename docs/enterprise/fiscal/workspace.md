@@ -263,8 +263,17 @@ back to the customer into the UNDATED filter. See the
   [613](../../../backend/db/migrations/000613_fiscal_journal_permits.sql),
   [614](../../../backend/db/migrations/000614_fiscal_cash_movements.sql),
   [615](../../../backend/db/migrations/000615_fiscal_stock_lookup.sql),
-  [616](../../../backend/db/migrations/000616_fiscal_expense_category.sql) and
-  [625](../../../backend/db/migrations/000625_fiscal_journal_outcomes.sql)
+  [616](../../../backend/db/migrations/000616_fiscal_expense_category.sql),
+  [620](../../../backend/db/migrations/000620_fiscal_checkout_resolution.sql),
+  [625](../../../backend/db/migrations/000625_fiscal_journal_outcomes.sql),
+  [630](../../../backend/db/migrations/000630_fiscal_purchase_correction.sql),
+  [631](../../../backend/db/migrations/000631_fiscal_draft_replacement.sql),
+  [632](../../../backend/db/migrations/000632_fiscal_bank_transactions.sql),
+  [633](../../../backend/db/migrations/000633_fiscal_openings.sql),
+  [634](../../../backend/db/migrations/000634_fiscal_occurrence_day.sql),
+  [640](../../../backend/db/migrations/000640_fiscal_append_only.sql),
+  [641](../../../backend/db/migrations/000641_fiscal_operation_status.sql) and
+  [642](../../../backend/db/migrations/000642_fiscal_health.sql)
   require regenerated least-privilege grants. The three DPS and four NF-e tables are
   reserved for a dedicated operator. The web login has no grants on them
   or on the [local permit table](restore-fence.md). Migration 614 adds an
@@ -275,6 +284,16 @@ back to the customer into the UNDATED filter. See the
   On rollback, withdraw the new controls first. Preserve the column, the
   original receipts and their category-aware replay path. Older API
   versions cannot replay a categorized write or display its label.
+  Migration 630 adds nullable [correction](corrections.md) columns and revalidates
+  the movement checks. An API older than it cannot read a corrected purchase,
+  so do not roll the API back after the first correction.
+  Migration 631 lets a sale keep earlier drafts and indexes organization audit
+  events, which scans that table under a lock. An older API would show a
+  replaced draft as open, so do not roll the API back after the first replacement.
+  Migration 632 replaces the unique bank reference index. An older API keeps
+  refusing every repeated reference, but its statement check would compare a part
+  with its own amount. An older API does not know the kinds of migration 633 and
+  would hide opening accounts, so do not roll it back after the first opening.
   Allow for index creation and constraint validation locks before
   upgrading a populated database. Deploy the schema and its runtime grants before enabling
   signed movements and stock lookup. Disable these routes on rollback and retain receipts.

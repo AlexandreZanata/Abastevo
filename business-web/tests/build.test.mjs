@@ -11,7 +11,7 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-artifact-'));
  try{
   const {outDir,assets}=build({outDir:path.join(tmp,'dist')});
-  assert.equal(checkDist(outDir),166);
+  assert.equal(checkDist(outDir),168);
   const named=fs.readFileSync(path.join(outDir,'index.html'),'utf8').match(/<meta name="company-streets" content="brasil-([a-f0-9]{64})">/)?.[1];
   assert.ok(named);
   // A panel never names an archive without a recorded source, license and offer.
@@ -34,6 +34,8 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
   assert.ok(assets['fiscalproductpanel.js']);
   assert.ok(assets['fiscalgoods.js']);
   assert.ok(assets['fiscalgoodspanel.js']);
+  assert.ok(assets['fiscalcorrection.js']);
+  assert.ok(assets['fiscalcorrectionpanel.js']);
   assert.ok(assets['fiscalcash.js']);
   assert.ok(assets['fiscalcashpanel.js']);
   assert.ok(assets['fiscalbatchpanel.js']);
@@ -73,7 +75,7 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
    assert.ok(served.includes(from),from);fs.writeFileSync(drifted,served.replace(from,to));
    assert.throws(()=>checkDist(outDir,drifted),/Served company policy/,from);
   }
-  assert.equal(checkDist(outDir),166);
+  assert.equal(checkDist(outDir),168);
   assert.throws(()=>build({outDir:root}),/Unsafe output/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
@@ -115,7 +117,7 @@ test('street publication requires a pinned public regional archive and exposes o
   const entry=fs.readFileSync(path.join(outDir,'index.html'),'utf8');
   assert.ok(entry.includes('<meta name="company-streets" content="'+streetPin+'">'));
   assert.ok(!entry.includes(streetFile));
-  assert.equal(checkDist(outDir),167);
+  assert.equal(checkDist(outDir),169);
   assert.ok(fs.readFileSync(path.join(outDir,'assets','streets-'+streetPin+'.abmap')).equals(fs.readFileSync(streetFile)));
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });

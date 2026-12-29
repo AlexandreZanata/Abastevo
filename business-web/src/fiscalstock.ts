@@ -8,7 +8,7 @@ type Overview = NonNullable<Fiscal['state']['view']>;
 export type StockItem = Overview['items'][number];
 type Balance = {quantity:number; value:number};
 type Movement = FiscalEntry & {revision:number; day:string; after:Balance};
-type Position = {cursor:string; revision:number; closing:Balance; digest?:string};
+type Position = {cursor:string; revision:number; closing:Balance; newer?:Movement; digest?:string};
 export interface StockPage {
   index:number; opening:Balance; closing:Balance; movements:Movement[]; more:boolean; trace:StockTrace;
 }
@@ -26,27 +26,32 @@ const same = (a:Balance,b:Balance) => a.quantity === b.quantity && a.value === b
 
 function movement(raw:unknown, item:StockItem, decode:(row:unknown)=>FiscalEntry): Movement {
   const r = record(raw), at = r.recorded_at;
-  check(Object.keys(r).length === fields.length && fields.every(k => Object.hasOwn(r,k)) &&
+  const linked = Object.hasOwn(r,'corrects_id'), old = Object.hasOwn(r,'unit');
+  check(Object.keys(r).length === fields.length + Number(linked) + Number(old) && (!old || r.unit !== item.unit) && fields.every(k => Object.hasOwn(r,k)) &&
     r.kind !== 'EXPENSE' && r.kind !== 'SERVICE' && day(r.reporting_day) && typeof at === 'string' && day(at.slice(0,10)) &&
     /^.{10}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(at) &&
     Number.isFinite(Date.parse(at)));
   // Reuse the overview's operation shapes, including return and reversal signs.
-  const e = decode({...r,sku:item.sku,unit:item.unit,recorded_at:new Date(at).toISOString()});
+  const e = decode({...r,sku:item.sku,unit:old ? r.unit : item.unit,recorded_at:new Date(at).toISOString()});
   const after = balance(r.quantity_after_milli,r.value_after_centavos);
   return {...e,at,revision:tally(r.revision),day:r.reporting_day,after};
 }
 
 function before(m:Movement): Balance {
   const b = balance(m.after.quantity - m.quantity,m.after.value - m.value);
-  if (!m.original && m.quantity < 0) {
+  if (!m.original && !m.corrects && m.quantity < 0) {
     // Half up at the centavo. A product of the two bounds exceeds 2^53.
     const q = BigInt(b.quantity);
     check(BigInt(-m.value) === (BigInt(b.value) * BigInt(-m.quantity) + q / 2n) / q);
   }
   return b;
 }
+// An item can only change unit from zero, with a new original movement.
+function starts(m:Movement) {
+  return !m.original && !m.corrects && m.after.quantity === m.quantity && m.after.value === m.value;
+}
 function correction(source:FiscalEntry, undo:Movement) {
-  check(!source.original && source.sku === undo.sku && source.unit === undo.unit &&
+  check(!source.original && source.sku === undo.sku && source.unit === undo.unit && source.corrects === undo.corrects &&
     (undo.kind === 'REVERSAL' || source.kind === 'SALE') && effects.every(k => source[k] === -undo[k]));
 }
 
@@ -67,7 +72,7 @@ export class StockTrace {
     const visible = this.#entries.get(m.id), undo = this.#pending.get(m.id);
     check(!this.#seen.has(m.id) && !this.#drafts.some(d => d.id === m.id ||
       d.sale === m.id && (d.model === 'NFSE' || m.kind !== 'SALE' || undo)));
-    if (visible) check(visible.kind === m.kind && visible.original === m.original &&
+    if (visible) check(visible.kind === m.kind && visible.original === m.original && visible.corrects === m.corrects &&
       visible.sku === m.sku && visible.unit === m.unit && visible.at === m.at &&
       visible.corrected === !!undo && effects.every(k => visible[k] === m[k]));
     if (undo) {
@@ -100,9 +105,10 @@ export class StockTrace {
     const opening = balance(r.opening_quantity_milli,r.opening_value_centavos);
     check(same(closing,position.closing));
     const movements = r.movements.map(v => movement(v,this.item,decode));
-    let expected = closing, high = position.revision;
+    let expected = closing, high = position.revision, newer = position.newer;
     for (const m of movements) {
-      check(high > 0 && m.revision === high && same(m.after,expected));
+      check(high > 0 && m.revision === high && same(m.after,expected) && (newer ? newer.unit === m.unit || starts(newer) : m.unit === unit));
+      newer = m;
       expected = before(m);
       high--;
     }
@@ -124,7 +130,7 @@ export class StockTrace {
     if (more) {
       const older = this.#positions[index+1];
       if (older) older.cursor = next;
-      else this.#positions.push({cursor:next,revision:high,closing:opening});
+      else this.#positions.push({cursor:next,revision:high,closing:opening,newer});
     }
     return {index,opening,closing,movements,more,trace:this};
   }

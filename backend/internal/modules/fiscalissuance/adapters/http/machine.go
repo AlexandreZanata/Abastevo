@@ -108,16 +108,18 @@ func machineError(w http.ResponseWriter, err error) {
 		status, code = 429, "RATE_LIMITED"
 		w.Header().Set("Retry-After", strconv.Itoa(int(busyRetry/time.Second)))
 	default:
-		e := mapped(err, "")
-		switch e {
+		// B-BR-FIS-148. Portal states stay private behind one FORBIDDEN.
+		reported, _ := orgapi.Registered(mapped(err, ""))
+		switch reported {
 		case orgapi.Malformed:
-			status, code = 400, e.Error()
+			status, code = 400, string(reported)
 		case orgapi.NotFound:
-			status, code = 404, e.Error()
-		case orgapi.Conflict, orgapi.OperationReused, orgapi.PeriodLocked:
-			status, code = 409, e.Error()
-		case orgapi.ValidationFailed:
-			status, code = 422, e.Error()
+			status, code = 404, string(reported)
+		case orgapi.Conflict, orgapi.OperationReused, orgapi.PeriodLocked, orgapi.StockInsufficient, orgapi.StockChanged,
+			orgapi.OpeningUnavailable, orgapi.DraftReserved, orgapi.BankReferenceInUse:
+			status, code = 409, string(reported)
+		case orgapi.ValidationFailed, orgapi.StockProductMismatch:
+			status, code = 422, string(reported)
 		case orgapi.EntitlementRequired, orgapi.OrgArchived, orgapi.OrgSuspended, orgapi.OrgSetupIncomplete:
 			status, code = 403, "FORBIDDEN"
 		}
@@ -220,7 +222,14 @@ func invoke(ctx context.Context, ops app.Operations, p app.Principal, req app.Si
 		return receipt{in.OperationID, replay}, err
 	case "drafts/create":
 		var in draft
-		if httpapi.DecodeJSON(raw, &in) != nil || !valid(in.Command) || checkFields(raw, false, "schema_version", "operation_id", "sale_id", "model") != nil {
+		if httpapi.DecodeJSON(raw, &in) != nil || !valid(in.Command) {
+			return nil, orgapi.Malformed
+		}
+		keys := []string{"schema_version", "operation_id", "sale_id", "model"}
+		if in.ReplacesID != "" {
+			keys = append(keys, "replaces_id")
+		}
+		if checkFields(raw, false, keys...) != nil {
 			return nil, orgapi.Malformed
 		}
 		replay, err := ops.PrepareDraft(ctx, p, in.OperationID, in.Prepare)
@@ -322,7 +331,8 @@ func machinePostingFields(raw []byte) bool {
 	}
 	for key := range fields {
 		switch key {
-		case "schema_version", "operation_id", "kind", "sku", "unit", "quantity_milli", "amount_centavos", "original_id", "expected_revision", "expense_category":
+		case "schema_version", "operation_id", "kind", "sku", "unit", "quantity_milli", "amount_centavos", "original_id", "expected_revision", "expense_category",
+			"corrects_id", "quantity_delta_milli", "value_delta_centavos", "occurred_on":
 		default:
 			return false
 		}

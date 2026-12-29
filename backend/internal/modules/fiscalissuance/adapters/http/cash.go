@@ -68,12 +68,18 @@ func (v *cashRecord) UnmarshalJSON(raw []byte) error {
 	switch parsed.Kind {
 	case "SETTLE", "REFUND":
 		required = append(required, "amount_centavos", "method", "reference")
+		if parsed.Transaction != nil {
+			required = append(required, "transaction_centavos")
+		}
 	case "MATCH":
 		required = append(required, "original_id", "amount_centavos", "direction", "reference")
 	case "REVERSE":
 		required = append(required, "original_id")
 	default:
 		return orgapi.Malformed
+	}
+	if parsed.OccurredOn != "" {
+		required = append(required, "occurred_on")
 	}
 	if err := checkFields(raw, false, required...); err != nil {
 		return err

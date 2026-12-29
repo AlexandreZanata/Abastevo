@@ -17,8 +17,8 @@ paid, post ledger entries or alter actual cash flow here.
 
 A plan has 1 to 60 installments with strictly increasing valid calendar
 dates from 2000-01-01 to 2099-12-31 and positive integer BRL centavos.
-The sum must exactly equal the original face, including any amount already
-paid. Past due dates are allowed. Never backdate the plan recording itself.
+The sum must exactly equal the amount due, including any amount already
+paid. That is the original face unless the [purchase was corrected](corrections.md#purchases). Past due dates are allowed. Never backdate the plan recording itself.
 Only OPEN and PARTIAL accounts can be scheduled or rescheduled. An empty
 array clears an existing plan. Never clear an absent or already cleared
 plan. Reject a replacement identical to the active plan. Use both the

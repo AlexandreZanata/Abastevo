@@ -13,16 +13,19 @@ import (
 
 const fiscalStockWindow = `-- name: FiscalStockWindow :many
 WITH movements AS MATERIALIZED (
- SELECT r.org_id, r.operation_id, r.actor_membership_id, r.sku, r.unit, r.sequence_no, r.kind, r.original_id, r.quantity_before, r.value_before, r.quantity_after, r.value_after, r.revenue, r.cost, r.expense, r.adjustment, r.recorded_at, r.reporting_day, r.reporting_zone, r.expense_category FROM org_fiscal_entries r
- WHERE r.org_id=$1::text::uuid AND r.sku=$2
- AND r.sequence_no BETWEEN $3::bigint AND $4::bigint
+ SELECT r.org_id, r.operation_id, r.actor_membership_id, r.sku, r.unit, r.sequence_no, r.kind, r.original_id, r.quantity_before, r.value_before, r.quantity_after, r.value_after, r.revenue, r.cost, r.expense, r.adjustment, r.recorded_at, r.reporting_day, r.reporting_zone, r.expense_category, r.corrects_id, r.acquired_quantity, r.acquired_value, r.opening, r.occurred_on FROM org_fiscal_entries r
+ WHERE r.org_id=$2::text::uuid AND r.sku=$3
+ AND r.sequence_no BETWEEN $4::bigint AND $5::bigint
  ORDER BY r.sequence_no DESC LIMIT 51
 )
 SELECT e.sequence_no,e.operation_id::text AS operation_id,e.unit,e.kind,
+ COALESCE((SELECT c.unit FROM org_fiscal_entries c WHERE c.org_id=e.org_id AND c.sku=e.sku AND c.sequence_no=$1::bigint),'')::text AS card_unit,
  COALESCE(e.original_id::text,'')::text AS original_id,
  e.quantity_before,e.value_before,e.quantity_after,e.value_after,
  e.revenue,e.cost,e.expense,e.adjustment,e.recorded_at,
  to_char(e.reporting_day,'YYYY-MM-DD')::text AS reporting_day,
+ COALESCE(e.corrects_id::text,'')::text AS corrects_id,
+ COALESCE(e.acquired_quantity,0)::bigint AS acquired_quantity,COALESCE(e.acquired_value,0)::bigint AS acquired_value,
  COALESCE(o.kind,'')::text AS source_kind,
  COALESCE(o.quantity_before,0)::bigint AS source_quantity_before,
  COALESCE(o.value_before,0)::bigint AS source_value_before,
@@ -31,7 +34,8 @@ SELECT e.sequence_no,e.operation_id::text AS operation_id,e.unit,e.kind,
  COALESCE(o.revenue,0)::bigint AS source_revenue,
  COALESCE(o.cost,0)::bigint AS source_cost,
  COALESCE(o.expense,0)::bigint AS source_expense,
- COALESCE(o.adjustment,0)::bigint AS source_adjustment
+ COALESCE(o.adjustment,0)::bigint AS source_adjustment,
+ COALESCE(o.acquired_quantity,0)::bigint AS source_acquired_quantity,COALESCE(o.acquired_value,0)::bigint AS source_acquired_value
 FROM movements e LEFT JOIN org_fiscal_entries o
  ON o.org_id=e.org_id AND o.operation_id=e.original_id AND o.sku=e.sku AND o.unit=e.unit
  AND o.sequence_no<e.sequence_no
@@ -39,43 +43,51 @@ ORDER BY e.sequence_no DESC
 `
 
 type FiscalStockWindowParams struct {
-	OrgID  string `json:"org_id"`
-	Sku    string `json:"sku"`
-	Oldest int64  `json:"oldest"`
-	Newest int64  `json:"newest"`
+	Revision int64  `json:"revision"`
+	OrgID    string `json:"org_id"`
+	Sku      string `json:"sku"`
+	Oldest   int64  `json:"oldest"`
+	Newest   int64  `json:"newest"`
 }
 
 type FiscalStockWindowRow struct {
-	SequenceNo           int64              `json:"sequence_no"`
-	OperationID          string             `json:"operation_id"`
-	Unit                 string             `json:"unit"`
-	Kind                 string             `json:"kind"`
-	OriginalID           string             `json:"original_id"`
-	QuantityBefore       int64              `json:"quantity_before"`
-	ValueBefore          int64              `json:"value_before"`
-	QuantityAfter        int64              `json:"quantity_after"`
-	ValueAfter           int64              `json:"value_after"`
-	Revenue              int64              `json:"revenue"`
-	Cost                 int64              `json:"cost"`
-	Expense              int64              `json:"expense"`
-	Adjustment           int64              `json:"adjustment"`
-	RecordedAt           pgtype.Timestamptz `json:"recorded_at"`
-	ReportingDay         string             `json:"reporting_day"`
-	SourceKind           string             `json:"source_kind"`
-	SourceQuantityBefore int64              `json:"source_quantity_before"`
-	SourceValueBefore    int64              `json:"source_value_before"`
-	SourceQuantityAfter  int64              `json:"source_quantity_after"`
-	SourceValueAfter     int64              `json:"source_value_after"`
-	SourceRevenue        int64              `json:"source_revenue"`
-	SourceCost           int64              `json:"source_cost"`
-	SourceExpense        int64              `json:"source_expense"`
-	SourceAdjustment     int64              `json:"source_adjustment"`
+	SequenceNo             int64              `json:"sequence_no"`
+	OperationID            string             `json:"operation_id"`
+	Unit                   string             `json:"unit"`
+	Kind                   string             `json:"kind"`
+	CardUnit               string             `json:"card_unit"`
+	OriginalID             string             `json:"original_id"`
+	QuantityBefore         int64              `json:"quantity_before"`
+	ValueBefore            int64              `json:"value_before"`
+	QuantityAfter          int64              `json:"quantity_after"`
+	ValueAfter             int64              `json:"value_after"`
+	Revenue                int64              `json:"revenue"`
+	Cost                   int64              `json:"cost"`
+	Expense                int64              `json:"expense"`
+	Adjustment             int64              `json:"adjustment"`
+	RecordedAt             pgtype.Timestamptz `json:"recorded_at"`
+	ReportingDay           string             `json:"reporting_day"`
+	CorrectsID             string             `json:"corrects_id"`
+	AcquiredQuantity       int64              `json:"acquired_quantity"`
+	AcquiredValue          int64              `json:"acquired_value"`
+	SourceKind             string             `json:"source_kind"`
+	SourceQuantityBefore   int64              `json:"source_quantity_before"`
+	SourceValueBefore      int64              `json:"source_value_before"`
+	SourceQuantityAfter    int64              `json:"source_quantity_after"`
+	SourceValueAfter       int64              `json:"source_value_after"`
+	SourceRevenue          int64              `json:"source_revenue"`
+	SourceCost             int64              `json:"source_cost"`
+	SourceExpense          int64              `json:"source_expense"`
+	SourceAdjustment       int64              `json:"source_adjustment"`
+	SourceAcquiredQuantity int64              `json:"source_acquired_quantity"`
+	SourceAcquiredValue    int64              `json:"source_acquired_value"`
 }
 
 // The unique organization, SKU, sequence index bounds the input before
 // the correction join. The extra older row proves the opening balance.
 func (q *Queries) FiscalStockWindow(ctx context.Context, arg FiscalStockWindowParams) ([]FiscalStockWindowRow, error) {
 	rows, err := q.db.Query(ctx, fiscalStockWindow,
+		arg.Revision,
 		arg.OrgID,
 		arg.Sku,
 		arg.Oldest,
@@ -93,6 +105,7 @@ func (q *Queries) FiscalStockWindow(ctx context.Context, arg FiscalStockWindowPa
 			&i.OperationID,
 			&i.Unit,
 			&i.Kind,
+			&i.CardUnit,
 			&i.OriginalID,
 			&i.QuantityBefore,
 			&i.ValueBefore,
@@ -104,6 +117,9 @@ func (q *Queries) FiscalStockWindow(ctx context.Context, arg FiscalStockWindowPa
 			&i.Adjustment,
 			&i.RecordedAt,
 			&i.ReportingDay,
+			&i.CorrectsID,
+			&i.AcquiredQuantity,
+			&i.AcquiredValue,
 			&i.SourceKind,
 			&i.SourceQuantityBefore,
 			&i.SourceValueBefore,
@@ -113,6 +129,8 @@ func (q *Queries) FiscalStockWindow(ctx context.Context, arg FiscalStockWindowPa
 			&i.SourceCost,
 			&i.SourceExpense,
 			&i.SourceAdjustment,
+			&i.SourceAcquiredQuantity,
+			&i.SourceAcquiredValue,
 		); err != nil {
 			return nil, err
 		}

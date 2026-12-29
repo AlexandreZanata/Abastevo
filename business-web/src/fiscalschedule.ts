@@ -1,6 +1,6 @@
 import { ApiError } from './api.js';
 import { DIRECTIONS, origins, page, position, type Position } from './fiscalcash.js';
-import { integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
+import { integer, keyCount, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
 import { isUuid, record } from './model.js';
 import { check, day, known } from './reviewqueue.js';
 import { scaledStock } from './stock.js';
@@ -38,7 +38,7 @@ export function monthlySchedule(face: number, first: string, quantity: string): 
 
 export function parseTerms(raw: unknown, item: Position) {
   const r = record(raw), pos = position(r.item), today = r.today;
-  check(Object.keys(r).length === 4 && Object.keys(record(r.item)).length === 12 &&
+  check(Object.keys(r).length === 4 && keyCount(r.item,12,'occurred_on') &&
     date(today) && Array.isArray(r.installments) && r.installments.length <= MAX_LINES);
   current((Object.keys(pos) as (keyof Position)[]).every(k => pos[k] === item[k]));
   const revision = tally(r.schedule_revision);
@@ -56,7 +56,7 @@ export function parseTerms(raw: unknown, item: Position) {
     sum += amount;
     return {number:index+1,date:last,amount,paid,balance,state};
   });
-  check(!lines.length || revision > 0 && sum === item.face);
+  check(!lines.length || revision > 0 && (item.due ? sum === item.due : item.kind === 'PURCHASE' || sum === item.face));
   return {item, today, revision, lines};
 }
 export type Terms = ReturnType<typeof parseTerms>;
@@ -78,7 +78,7 @@ export function scheduleCommand(proposal: readonly Proposal[] | null, terms: Ter
     previous = row.date;
     return {due_date:row.date,amount_centavos:amount};
   });
-  requireInput(proposal === null || changed && sum === item.face);
+  requireInput(proposal === null || changed && sum === item.due);
   return {entry_id:item.id,revision:item.revision,schedule_revision:revision,installments};
 }
 

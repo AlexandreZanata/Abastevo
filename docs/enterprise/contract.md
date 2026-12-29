@@ -4,7 +4,7 @@
 
 ## Fiscal beta and proposed issuance boundary (CX-13)
 
-The [workspace contract](fiscal/workspace.md), [cash contract](fiscal/cash.md),
+The [workspace contract](fiscal/workspace.md), [cash contract](fiscal/cash.md), [corrections](fiscal/corrections.md),
 [payment terms](fiscal/schedules.md), [sandbox controls](fiscal/stripe-operations.md) and
 [integration clients](fiscal/clients.md) own B-BR-FIS-002 through 022
 and the associated use cases. These rules authorize the management beta.

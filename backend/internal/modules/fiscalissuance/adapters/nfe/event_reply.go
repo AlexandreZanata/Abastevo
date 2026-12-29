@@ -15,8 +15,6 @@ import (
 const (
 	eventService    = nfeNS + "/wsdl/NFeRecepcaoEvento4"
 	disposalService = nfeNS + "/wsdl/NFeInutilizacao4"
-	// MOC rules P13-10 and 2P13-14 tolerate five minutes between clocks.
-	clockTolerance = 5 * time.Minute
 )
 
 // EventOutcome is the correlated meaning of one reply (B-BR-FIS-166).

@@ -387,19 +387,18 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	}
 	_, err = conn.Exec(ctx, "UPDATE org_fiscal_entries SET expense_category='RENT' WHERE org_id=$1 AND operation_id=$2", org, buy)
 	wantState(err, "23514")
+	checkCheckoutResolution(t, ctx, conn, org, other, member, quoted, upgradeWithRecovery)
+	// Runtime grants always name the current head, including later migrations.
+	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
+		t.Fatal(err)
+	}
+	// The current report reads the current schema, so check it at the head.
 	month := fiscal.FiscalReportParams{OrgID: org, MonthStart: pgtype.Date{Time: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Valid: true}, IncludeExpenses: true}
 	legacy, err := fiscal.New(conn).FiscalReport(ctx, month)
 	if err != nil || legacy.Expense != "925" || !strings.Contains(legacy.ExpenseBreakdown, "UNCLASSIFIED") {
 		t.Fatal("lost legacy expense", legacy, err)
 	}
 	run("DELETE FROM org_fiscal_entries WHERE org_id=$1 AND operation_id=$2", org, checkout)
-
-	checkCheckoutResolution(t, ctx, conn, org, other, member, quoted, upgradeWithRecovery)
-
-	// Runtime grants always name the current head, including later migrations.
-	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
-		t.Fatal(err)
-	}
 	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
 		t.Fatalf("runtime grants: %v %v", ok, err)
 	}

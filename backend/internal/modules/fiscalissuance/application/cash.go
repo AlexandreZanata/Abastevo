@@ -28,6 +28,9 @@ type CashInput struct {
 	Reference  string `json:"reference,omitempty"`
 	Direction  string `json:"direction,omitempty"`
 	Amount     *int64 `json:"amount_centavos,omitempty"`
+	// Transaction is the full bank amount when this event is only a part of it.
+	Transaction *int64 `json:"transaction_centavos,omitempty"`
+	OccurredOn  string `json:"occurred_on,omitempty"`
 }
 
 func (CashInput) String() string     { return "[private fiscal cash entry]" }
@@ -36,7 +39,10 @@ func (c CashInput) GoString() string { return c.String() }
 var cashReference = regexp.MustCompile(`^[A-Z0-9][A-Z0-9_-]{5,63}$`)
 
 func (c CashInput) Valid() bool {
-	if !audit.ValidID(c.EntryID) {
+	if !audit.ValidID(c.EntryID) || !validDay(c.OccurredOn) || c.Kind == "MATCH" && c.OccurredOn != "" {
+		return false
+	}
+	if c.Transaction != nil && (c.Kind != "SETTLE" && c.Kind != "REFUND" || c.Amount == nil || *c.Transaction < *c.Amount || *c.Transaction > 1000000000000) {
 		return false
 	}
 	if c.Kind == "REVERSE" {
@@ -67,6 +73,8 @@ type CashItem struct {
 	State     string    `json:"state"`
 	Revision  int64     `json:"revision"`
 	Unmatched int64     `json:"unmatched"`
+	// OccurredOn is the declared day of the source, when it has one.
+	OccurredOn string `json:"occurred_on,omitempty"`
 }
 
 type CashEvent struct {
@@ -79,6 +87,9 @@ type CashEvent struct {
 	At         time.Time `json:"recorded_at"`
 	Matched    bool      `json:"matched"`
 	Reversed   bool      `json:"reversed"`
+	// Transaction is set only on a part of a larger bank transaction.
+	Transaction int64  `json:"transaction_centavos,omitempty"`
+	OccurredOn  string `json:"occurred_on,omitempty"`
 }
 
 // CashTotals is carried in the authenticated position so page two and
@@ -90,6 +101,16 @@ type CashTotals struct {
 	Outflow    string `json:"outflow_centavos"`
 	Net        string `json:"net_centavos"`
 	Unmatched  int64  `json:"unmatched"`
+	// Balance needs an opening cash, so it is absent without one.
+	Balance *CashBalance `json:"balance,omitempty"`
+}
+
+// CashBalance adds the flows after the opening, up to the end of the month.
+type CashBalance struct {
+	EntryID string `json:"entry_id"`
+	Day     string `json:"opening_day"`
+	Opening int64  `json:"opening_centavos"`
+	Closing string `json:"closing_centavos"`
 }
 
 type CashPosition struct {

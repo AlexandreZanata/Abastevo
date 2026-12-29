@@ -16,7 +16,8 @@ import (
 const authorizationNS = nfeNS + "/wsdl/NFeAutorizacao4"
 
 // clockTolerance is the figure of MOC rule B09-10 (rejection 703): an issue
-// time up to five minutes after the reception is still accepted there.
+// time up to five minutes after the reception is still accepted there. Rules
+// P13-10 and 2P13-14 give events and number disposal the same tolerance.
 const clockTolerance = 5 * time.Minute
 
 // BatchPolicy is the independent trust boundary for B-BR-FIS-038.

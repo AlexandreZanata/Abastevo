@@ -18,7 +18,12 @@ WHERE org_id=sqlc.arg(org_id)::text::uuid AND entry_id=sqlc.arg(entry_id)::text:
 -- Resolve supersession before applying date filters. A clear, an out-of-range
 -- replacement and a correction each invalidate an otherwise matching version.
 -- Aggregate payments once per source, including those in other posting months.
-WITH latest AS (
+-- A plan only holds while it adds up to the amount owed after corrections.
+WITH adjusted AS (
+ SELECT DISTINCT ON (a.corrects_id) a.corrects_id,a.acquired_value FROM org_fiscal_entries a
+ WHERE a.org_id=sqlc.arg(org_id)::text::uuid AND a.corrects_id IS NOT NULL AND a.recorded_at<=sqlc.arg(as_of)::timestamptz
+ ORDER BY a.corrects_id,a.sequence_no DESC
+), latest AS (
  SELECT DISTINCT ON (s.entry_id) s.entry_id,s.due_dates,s.amounts,s.cumulative
  FROM org_fiscal_schedules s
  WHERE s.org_id=sqlc.arg(org_id)::text::uuid AND s.recorded_at<=sqlc.arg(as_of)::timestamptz
@@ -32,19 +37,22 @@ WITH latest AS (
  GROUP BY c.entry_id
 ), accounts AS (
  SELECT e.operation_id,e.kind,e.sku,p.due_dates,p.amounts,p.cumulative,COALESCE(c.amount,0)::bigint AS net_paid,
-  CASE WHEN r.operation_id IS NOT NULL THEN 0 WHEN e.kind='PURCHASE' THEN e.value_after-e.value_before
-   WHEN e.kind='EXPENSE' THEN e.expense ELSE e.revenue END::bigint AS face,
-  CASE WHEN e.kind IN ('SALE','SERVICE') THEN 1 ELSE -1 END AS polarity
+  CASE WHEN r.operation_id IS NOT NULL THEN 0 WHEN e.kind='PURCHASE' THEN COALESCE(a.acquired_value,e.value_after-e.value_before)
+   WHEN e.kind='EXPENSE' THEN e.expense WHEN e.kind IN ('OPENING_RECEIVABLE','OPENING_PAYABLE') THEN e.opening ELSE e.revenue END::bigint AS face,
+  CASE WHEN e.kind IN ('SALE','SERVICE','OPENING_RECEIVABLE') THEN 1 ELSE -1 END AS polarity
  FROM org_fiscal_entries e
+ LEFT JOIN adjusted a ON a.corrects_id=e.operation_id
  LEFT JOIN latest p ON p.entry_id=e.operation_id
  LEFT JOIN paid c ON c.entry_id=e.operation_id
  LEFT JOIN org_fiscal_entries r ON r.org_id=e.org_id AND r.original_id=e.operation_id
   AND r.recorded_at<=sqlc.arg(as_of)::timestamptz
+ CROSS JOIN LATERAL (SELECT a.corrects_id IS NOT NULL AND COALESCE(p.cumulative[cardinality(p.cumulative)]<>a.acquired_value
+   OR (CASE WHEN e.kind IN ('SALE','SERVICE','OPENING_RECEIVABLE') THEN 1 ELSE -1 END)*COALESCE(c.amount,0)>a.acquired_value,false) AS superseded) v
  WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.recorded_at<=sqlc.arg(as_of)::timestamptz
- AND e.kind IN ('SALE','SERVICE','PURCHASE','EXPENSE')
+ AND e.kind IN ('SALE','SERVICE','PURCHASE','EXPENSE','OPENING_RECEIVABLE','OPENING_PAYABLE')
  AND CASE WHEN sqlc.arg(undated)::boolean THEN e.operation_id>sqlc.arg(after_id)::text::uuid
-     AND (r.operation_id IS NOT NULL OR COALESCE(cardinality(p.due_dates),0)=0)
-  ELSE r.operation_id IS NULL AND p.due_dates[1]<sqlc.arg(end_day)::date
+     AND (r.operation_id IS NOT NULL OR v.superseded OR COALESCE(cardinality(p.due_dates),0)=0)
+  ELSE r.operation_id IS NULL AND NOT v.superseded AND p.due_dates[1]<sqlc.arg(end_day)::date
     AND p.due_dates[cardinality(p.due_dates)]>=greatest(sqlc.arg(start_day)::date,sqlc.arg(after_day)::date)
   END
 ), remaining AS (

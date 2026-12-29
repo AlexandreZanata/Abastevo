@@ -59013,7 +59013,7 @@ components:
               properties:
                 code:
                   type: string
-                  enum: [MALFORMED, UNAUTHENTICATED, NOT_FOUND, FORBIDDEN, MEMBERSHIP_SUSPENDED, MEMBERSHIP_ENDED, ORG_SUSPENDED, ORG_ARCHIVED, ORG_HAS_OPEN_OPERATIONS, ORG_SETUP_INCOMPLETE, FRESH_AUTH_REQUIRED, ENTITLEMENT_REQUIRED, LIMIT_REACHED, CONFLICT, OPERATION_ID_REUSED, VALIDATION_FAILED, SELF_APPROVAL, PERIOD_LOCKED, BUDGET_EXCEEDED, LAST_OWNER, MERGE_CONFLICT, DEVICE_REVOKED, OPEN_RESPONSIBILITIES, LAST_UNIT, STRUCTURE_IN_USE, ASSET_IDENTIFIER_TAKEN, SUPPLIER_DOCUMENT_TAKEN, ASSET_HAS_OPEN_OPERATIONS, ASSIGNMENT_OVERLAP, RESERVATION_CONFLICT, METER_ALREADY_IN_SERVICE, DUPLICATE_REVIEW_REQUIRED, OWNER_REQUIRES_PERSONAL_ACCOUNT, TRANSFER_PENDING, EMPLOYEE_HAS_ACCESS, TOKEN_INVALID, ALREADY_MEMBER, MANAGED_ACCOUNT_RESTRICTED, RATE_LIMITED, UNAVAILABLE, EXPORT_QUEUE_FULL, EXPORT_NOT_READY, EXPORT_EXPIRED, EXPORT_FORMAT_UNAVAILABLE, READING_ALREADY_SUPERSEDED, AMENDMENT_REQUIRED, ROUTE_POINT_LIMIT, GEOFENCE_INVALID_GEOMETRY]
+                  enum: [MALFORMED, UNAUTHENTICATED, NOT_FOUND, FORBIDDEN, MEMBERSHIP_SUSPENDED, MEMBERSHIP_ENDED, ORG_SUSPENDED, ORG_ARCHIVED, ORG_HAS_OPEN_OPERATIONS, ORG_SETUP_INCOMPLETE, FRESH_AUTH_REQUIRED, ENTITLEMENT_REQUIRED, LIMIT_REACHED, CONFLICT, OPERATION_ID_REUSED, VALIDATION_FAILED, SELF_APPROVAL, PERIOD_LOCKED, BUDGET_EXCEEDED, LAST_OWNER, MERGE_CONFLICT, DEVICE_REVOKED, OPEN_RESPONSIBILITIES, LAST_UNIT, STRUCTURE_IN_USE, ASSET_IDENTIFIER_TAKEN, SUPPLIER_DOCUMENT_TAKEN, ASSET_HAS_OPEN_OPERATIONS, ASSIGNMENT_OVERLAP, RESERVATION_CONFLICT, METER_ALREADY_IN_SERVICE, DUPLICATE_REVIEW_REQUIRED, OWNER_REQUIRES_PERSONAL_ACCOUNT, TRANSFER_PENDING, EMPLOYEE_HAS_ACCESS, TOKEN_INVALID, ALREADY_MEMBER, MANAGED_ACCOUNT_RESTRICTED, RATE_LIMITED, UNAVAILABLE, EXPORT_QUEUE_FULL, EXPORT_NOT_READY, EXPORT_EXPIRED, EXPORT_FORMAT_UNAVAILABLE, READING_ALREADY_SUPERSEDED, AMENDMENT_REQUIRED, ROUTE_POINT_LIMIT, GEOFENCE_INVALID_GEOMETRY, STOCK_INSUFFICIENT, STOCK_CHANGED, OPENING_UNAVAILABLE, DRAFT_RESERVED, BANK_REFERENCE_IN_USE, STOCK_PRODUCT_MISMATCH]
     DriverCommandRequest:
       type: object
       additionalProperties: false
@@ -70121,7 +70121,7 @@ components:
       properties:
         schema_version: {type: integer, enum: [1]}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL]}
+        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL, CORRECTION, OPENING, OPENING_RECEIVABLE, OPENING_PAYABLE, OPENING_CASH]}
         sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$'}
         unit: {type: string, enum: [UN, KG, L, M]}
         quantity_milli: {type: integer, format: int64, minimum: 0, maximum: 1000000000}
@@ -70129,6 +70129,22 @@ components:
         expected_revision: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
         original_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         expense_category: {$ref: '#/components/schemas/EnterpriseFiscalExpenseCategory'}
+        occurred_on:
+          allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
+          description: >-
+            Company-local day of the fact, from the source record day to today. It selects the reporting month and the
+            period that must be open. Omit it for today. Another day returns 422 with AFTER_TODAY or TOO_EARLY.
+        corrects_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        quantity_delta_milli: {type: integer, format: int64, minimum: -1000000000, maximum: 1000000000}
+        value_delta_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
+      allOf:
+      - anyOf:
+        - properties: {kind: {type: string, enum: [CORRECTION]}}
+        - not:
+            anyOf:
+            - {type: object, required: [corrects_id]}
+            - {type: object, required: [quantity_delta_milli]}
+            - {type: object, required: [value_delta_centavos]}
       anyOf:
       - not: {type: object, required: [expense_category]}
       - properties: {kind: {type: string, enum: [EXPENSE]}}
@@ -70168,6 +70184,52 @@ components:
           - required: [unit]
           - required: [quantity_milli]
           - required: [original_id]
+      - type: object
+        required: [sku, unit, quantity_milli, amount_centavos]
+        description: Stock held before the first use. Only for an item with no active movement, with no effect on the result.
+        properties:
+          kind: {type: string, enum: [OPENING]}
+          quantity_milli: {type: integer, minimum: 1}
+          amount_centavos: {type: integer, minimum: 1}
+        not:
+          anyOf:
+          - required: [expected_revision]
+          - required: [original_id]
+      - type: object
+        required: [amount_centavos]
+        description: >-
+          Money already receivable, payable or in cash before the first use, with no effect on the result. OPENING_CASH
+          needs fin.payment.record, has one active record per company and is not available to API clients.
+        properties:
+          kind: {type: string, enum: [OPENING_RECEIVABLE, OPENING_PAYABLE, OPENING_CASH]}
+          amount_centavos: {type: integer, minimum: 1}
+        not:
+          anyOf:
+          - required: [expected_revision]
+          - required: [sku]
+          - required: [unit]
+          - required: [quantity_milli]
+          - required: [original_id]
+      - type: object
+        required: [corrects_id, quantity_delta_milli, value_delta_centavos, expected_revision]
+        description: >-
+          Correct a purchase after later movements. Send both signed differences, with zero for the one
+          that does not change, and the observed item revision. The purchase stays in the journal.
+          Units still held absorb their share, the rest is a separate adjustment.
+        properties:
+          kind: {type: string, enum: [CORRECTION]}
+          expected_revision: {type: integer, minimum: 1}
+        not:
+          anyOf:
+          - required: [sku]
+          - required: [unit]
+          - required: [quantity_milli]
+          - required: [amount_centavos]
+          - required: [original_id]
+          - type: object
+            properties:
+              quantity_delta_milli: {type: integer, enum: [0]}
+              value_delta_centavos: {type: integer, enum: [0]}
       - required: [original_id]
         properties:
           kind: {type: string, enum: [RETURN, REVERSAL]}
@@ -70603,6 +70665,15 @@ components:
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         model: {type: string, enum: ['55', '65', NFSE]}
+        replaces_id:
+          allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
+          description: >-
+            Current draft of the same merchandise sale, to change its model between 55 and 65. Refused with
+            409 once a numbered job uses that draft. The replaced draft stays in the journal and leaves the open list.
+      allOf:
+      - anyOf:
+        - not: {type: object, required: [replaces_id]}
+        - properties: {model: {type: string, enum: ['55', '65']}}
     EnterpriseFiscalClientListRequest:
       type: object
       description: Read the current owner's grants and allowance without client filters.
@@ -70828,7 +70899,14 @@ components:
         revision: {type: integer, minimum: 1, maximum: 9007199254740991, example: 1}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         original_id: {type: string, example: ''}
-        kind: {type: string, enum: [PURCHASE, SALE, WITHDRAWAL, COUNT, RETURN, REVERSAL], example: PURCHASE}
+        unit:
+          type: string
+          enum: [UN, KG, L, M]
+          description: Present only on an undone movement recorded in an earlier unit of the item.
+        corrects_id:
+          allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
+          description: Purchase changed by this correction or by the reversal of one.
+        kind: {type: string, enum: [PURCHASE, SALE, WITHDRAWAL, COUNT, RETURN, REVERSAL, CORRECTION, OPENING], example: PURCHASE}
         recorded_at: {type: string, format: date-time, example: '2026-12-22T02:30:00Z'}
         reporting_day: {type: string, format: date, example: '2026-12-21'}
         quantity_delta_milli: {type: integer, minimum: -1000000000, maximum: 1000000000, example: 2000}
@@ -70841,7 +70919,9 @@ components:
         adjustment_centavos: {type: integer, minimum: -1000000000000, maximum: 1000000000000, example: 0}
       oneOf:
       - properties: {kind: {enum: [RETURN, REVERSAL]}, original_id: {$ref: '#/components/schemas/EnterpriseUUID'}}
-      - properties: {kind: {enum: [PURCHASE, SALE, WITHDRAWAL, COUNT]}, original_id: {enum: ['']}}
+      - properties: {kind: {enum: [PURCHASE, SALE, WITHDRAWAL, COUNT, OPENING]}, original_id: {enum: ['']}}
+      - required: [corrects_id]
+        properties: {kind: {enum: [CORRECTION]}, original_id: {enum: ['']}}
       not:
         properties: {quantity_after_milli: {type: integer, maximum: 0}, value_after_centavos: {type: integer, minimum: 1}}
     EnterpriseFiscalStockHistory:
@@ -70889,7 +70969,7 @@ components:
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         sku: {type: string, maxLength: 40}
         unit: {type: string, enum: ['', UN, KG, L, M]}
-        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL]}
+        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL, CORRECTION, OPENING, OPENING_RECEIVABLE, OPENING_PAYABLE]}
         quantity_delta_milli: {type: integer, format: int64, minimum: -1000000000, maximum: 1000000000}
         value_delta_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
         revenue_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
@@ -70898,6 +70978,26 @@ components:
         adjustment_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
         recorded_at: {type: string, format: date-time}
         original_id: {type: string, maxLength: 36}
+        corrects_id:
+          allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
+          description: Purchase changed by this CORRECTION, or by the REVERSAL of one. Absent on every other entry.
+        acquired_quantity_milli:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000
+          description: Present on a PURCHASE that was ever corrected, with acquired_value_centavos. Both are zero for an undone purchase.
+        acquired_value_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+        opening_centavos:
+          type: integer
+          format: int64
+          minimum: -1000000000000
+          maximum: 1000000000000
+          description: Present only on an opening receivable or payable and, negative, on its reversal. Never part of the result.
+        occurred_on:
+          allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
+          description: >-
+            Declared day, if any.
         corrected:
           type: boolean
           enum: [true]
@@ -70909,6 +71009,19 @@ components:
             Model requested for this sale by the first page cutoff. Absence means no draft at that time.
             A corrected sale retains its historical model even though the draft is no longer open.
         expense_category: {$ref: '#/components/schemas/EnterpriseFiscalExpenseCategory'}
+      allOf:
+      - oneOf:
+        - not:
+            anyOf:
+            - {type: object, required: [acquired_quantity_milli]}
+            - {type: object, required: [acquired_value_centavos]}
+        - required: [acquired_quantity_milli, acquired_value_centavos]
+          properties: {kind: {type: string, enum: [PURCHASE]}}
+      - oneOf:
+        - not: {type: object, required: [corrects_id]}
+          properties: {kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL, OPENING, OPENING_RECEIVABLE, OPENING_PAYABLE]}}
+        - required: [corrects_id]
+          properties: {kind: {type: string, enum: [CORRECTION, REVERSAL]}}
       anyOf:
       - not: {type: object, required: [expense_category]}
       - properties: {kind: {type: string, enum: [EXPENSE]}}
@@ -70996,7 +71109,7 @@ components:
       enum: [PIX, CASH, CARD, TRANSFER, OTHER]
     EnterpriseFiscalCashRecord:
       description: >-
-        SETTLE and REFUND record an observed payment with a unique reference. MATCH binds one active
+        SETTLE and REFUND record an observed payment with its bank reference. MATCH binds one active
         payment to its exact reference, direction and amount. REVERSE compensates the referenced event
         using its stored values. Only SETTLE and REFUND can be reversed or matched.
       type: object
@@ -71017,6 +71130,23 @@ components:
           pattern: '^[A-Z0-9][A-Z0-9_-]{5,63}$'
         original_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         direction: {$ref: '#/components/schemas/EnterpriseFiscalCashDirection'}
+        occurred_on:
+          allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
+          description: >-
+            Day of the payment, refund or reversal, with the limits of entries/post. A MATCH has none.
+        transaction_centavos:
+          allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}]
+          description: >-
+            Total of a bank transaction divided among accounts, never below amount_centavos. Omit it when this
+            payment is the whole transaction. Active parts of one reference share the total, method and direction
+            and never exceed it. A MATCH of a part takes this total in amount_centavos.
+      allOf:
+      - anyOf:
+        - not: {type: object, required: [transaction_centavos]}
+        - properties: {kind: {type: string, enum: [SETTLE, REFUND]}}
+      - anyOf:
+        - not: {type: object, required: [occurred_on]}
+        - properties: {kind: {type: string, enum: [SETTLE, REFUND, REVERSE]}}
       oneOf:
       - required: [amount_centavos, method, reference]
         properties:
@@ -71040,15 +71170,15 @@ components:
           - required: [reference]
     EnterpriseFiscalCashItem:
       description: >-
-        Current position of an original journal posting. The face is unchanged. A corrected posting
-        has zero due. Paid is net of refunds and reversals. Balance is the absolute difference
+        Current position of an original journal posting. The face is unchanged. A reversed
+        posting owes zero, a corrected purchase its new value. Paid is net of refunds and reversals. Balance is the absolute difference
         between due and paid. The cash direction flips only on overpayment.
       type: object
       additionalProperties: false
       required: [entry_id, kind, sku, recorded_at, face_centavos, due_centavos, paid_centavos, balance_centavos, direction, state, revision, unmatched]
       properties:
         entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-        kind: {type: string, enum: [SALE, SERVICE, PURCHASE, EXPENSE]}
+        kind: {type: string, enum: [SALE, SERVICE, PURCHASE, EXPENSE, OPENING_RECEIVABLE, OPENING_PAYABLE]}
         sku: {type: string, maxLength: 40}
         recorded_at: {type: string, format: date-time}
         face_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
@@ -71059,29 +71189,33 @@ components:
         state: {type: string, enum: [OPEN, PARTIAL, SETTLED, OVERPAID, CANCELLED]}
         revision: {$ref: '#/components/schemas/EnterpriseFiscalCashRevision'}
         unmatched: {type: integer, format: int64, minimum: 0}
+        occurred_on:
+          allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
+          description: >-
+            Declared day, if any.
       allOf:
       - oneOf:
         - properties:
             kind: {type: string, enum: [SALE, PURCHASE]}
             sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$'}
         - properties:
-            kind: {type: string, enum: [SERVICE, EXPENSE]}
+            kind: {type: string, enum: [SERVICE, EXPENSE, OPENING_RECEIVABLE, OPENING_PAYABLE]}
             sku: {type: string, maxLength: 0}
       - oneOf:
         - properties:
-            kind: {type: string, enum: [SALE, SERVICE]}
+            kind: {type: string, enum: [SALE, SERVICE, OPENING_RECEIVABLE]}
             direction: {type: string, enum: [IN]}
             state: {type: string, enum: [OPEN, PARTIAL, SETTLED, CANCELLED]}
         - properties:
-            kind: {type: string, enum: [PURCHASE, EXPENSE]}
+            kind: {type: string, enum: [PURCHASE, EXPENSE, OPENING_PAYABLE]}
             direction: {type: string, enum: [OUT]}
             state: {type: string, enum: [OPEN, PARTIAL, SETTLED, CANCELLED]}
         - properties:
-            kind: {type: string, enum: [SALE, SERVICE]}
+            kind: {type: string, enum: [SALE, SERVICE, OPENING_RECEIVABLE]}
             direction: {type: string, enum: [OUT]}
             state: {type: string, enum: [OVERPAID]}
         - properties:
-            kind: {type: string, enum: [PURCHASE, EXPENSE]}
+            kind: {type: string, enum: [PURCHASE, EXPENSE, OPENING_PAYABLE]}
             direction: {type: string, enum: [IN]}
             state: {type: string, enum: [OVERPAID]}
       - oneOf:
@@ -71102,7 +71236,7 @@ components:
             balance_centavos: {type: integer, maximum: 0}
         - properties:
             state: {type: string, enum: [OVERPAID]}
-            due_centavos: {type: integer, maximum: 0}
+            due_centavos: {type: integer, minimum: 0}
             paid_centavos: {type: integer, minimum: 1}
             balance_centavos: {type: integer, minimum: 1}
         - properties:
@@ -71127,6 +71261,17 @@ components:
         recorded_at: {type: string, format: date-time}
         matched: {type: boolean}
         reversed: {type: boolean}
+        occurred_on:
+          allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
+          description: >-
+            Declared day, if any.
+        transaction_centavos:
+          allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}]
+          description: Total of the bank transaction, present only on a payment that is a smaller part of it.
+      allOf:
+      - anyOf:
+        - not: {type: object, required: [transaction_centavos]}
+        - properties: {kind: {type: string, enum: [SETTLE, REFUND]}}
       oneOf:
       - properties:
           kind: {type: string, enum: [SETTLE, REFUND]}
@@ -71156,9 +71301,22 @@ components:
         outflow_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashTotal'}
         net_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
         unmatched: {type: integer, format: int64, minimum: 0}
+        balance: {$ref: '#/components/schemas/EnterpriseFiscalCashBalance'}
       oneOf:
       - properties: {more: {type: boolean, enum: [false]}, next_cursor: {type: string, maxLength: 0}}
       - properties: {more: {type: boolean, enum: [true]}, next_cursor: {type: string, minLength: 1}}
+    EnterpriseFiscalCashBalance:
+      description: >-
+        Present from the month of an active OPENING_CASH. Closing adds every flow after the opening up to the last day
+        of the month. It is not a bank balance.
+      type: object
+      additionalProperties: false
+      required: [entry_id, opening_day, opening_centavos, closing_centavos]
+      properties:
+        entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        opening_day: {$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}
+        opening_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
+        closing_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
     EnterpriseFiscalCashHistory:
       description: Current position followed by a bounded, newest-first page of cash events.
       type: object
@@ -71187,7 +71345,7 @@ components:
       required: [entry_id, entry_kind, sku, origin_day, reporting_day, event]
       properties:
         entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-        entry_kind: {type: string, enum: [SALE, SERVICE, PURCHASE, EXPENSE]}
+        entry_kind: {type: string, enum: [SALE, SERVICE, PURCHASE, EXPENSE, OPENING_RECEIVABLE, OPENING_PAYABLE]}
         sku: {type: string, maxLength: 40}
         origin_day: {$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}
         reporting_day: {$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}
@@ -71197,7 +71355,7 @@ components:
           entry_kind: {type: string, enum: [SALE, PURCHASE]}
           sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$'}
       - properties:
-          entry_kind: {type: string, enum: [SERVICE, EXPENSE]}
+          entry_kind: {type: string, enum: [SERVICE, EXPENSE, OPENING_RECEIVABLE, OPENING_PAYABLE]}
           sku: {type: string, maxLength: 0}
     EnterpriseFiscalCashMovements:
       description: >-
@@ -71340,7 +71498,7 @@ components:
         amount_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
     EnterpriseFiscalCashSchedule:
       description: >-
-        Record a full schedule for the original face amount or clear the active schedule.
+        Record a full schedule for the current due amount or clear the active schedule.
         The server checks date order, total, current account eligibility and both revisions.
       type: object
       additionalProperties: false
@@ -71464,7 +71622,7 @@ components:
       required: [entry_id, kind, sku, direction, number, due_date, balance_centavos, state]
       properties:
         entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-        kind: {type: string, enum: [SALE, SERVICE, PURCHASE, EXPENSE]}
+        kind: {type: string, enum: [SALE, SERVICE, PURCHASE, EXPENSE, OPENING_RECEIVABLE, OPENING_PAYABLE]}
         sku: {type: string, maxLength: 40}
         direction: {$ref: '#/components/schemas/EnterpriseFiscalCashDirection'}
         number: {type: integer, minimum: 0, maximum: 60}
@@ -71477,7 +71635,7 @@ components:
             kind: {type: string, enum: [SALE, PURCHASE]}
             sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$'}
         - properties:
-            kind: {type: string, enum: [SERVICE, EXPENSE]}
+            kind: {type: string, enum: [SERVICE, EXPENSE, OPENING_RECEIVABLE, OPENING_PAYABLE]}
             sku: {type: string, maxLength: 0}
       - oneOf:
         - properties:
@@ -71490,10 +71648,10 @@ components:
             due_date: {$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}
           oneOf:
           - properties:
-              kind: {type: string, enum: [SALE, SERVICE]}
+              kind: {type: string, enum: [SALE, SERVICE, OPENING_RECEIVABLE]}
               direction: {type: string, enum: [IN]}
           - properties:
-              kind: {type: string, enum: [PURCHASE, EXPENSE]}
+              kind: {type: string, enum: [PURCHASE, EXPENSE, OPENING_PAYABLE]}
               direction: {type: string, enum: [OUT]}
     EnterpriseFiscalCashAgenda:
       description: Due-date forecast with full matching totals for money expected in and out, including rows beyond this page.

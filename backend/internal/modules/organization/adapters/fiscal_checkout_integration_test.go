@@ -339,6 +339,10 @@ func runFiscalBilling(t *testing.T, cause string) {
 		x.testExpenses(t)
 		return
 	}
+	if cause == "everyday" {
+		x.testEverydayClients(t)
+		return
+	}
 	if cause == "stock_lookup" {
 		x.testStockLookup(t)
 		return

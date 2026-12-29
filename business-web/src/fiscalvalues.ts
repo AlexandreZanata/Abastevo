@@ -1,4 +1,6 @@
-import { check } from './reviewqueue.js';
+import { ApiError } from './api.js';
+import { record } from './model.js';
+import { check, day } from './reviewqueue.js';
 
 export const validCode = (v: unknown): v is string => typeof v === 'string' && /^[A-Z0-9][A-Z0-9_.-]{0,39}$/.test(v);
 export function integer(v: unknown, limit = 1_000_000_000_000) {
@@ -17,3 +19,18 @@ export function signedCents(v: unknown): bigint {
   check(typeof v === 'string' && /^(?:0|-?[1-9][0-9]{0,27})$/.test(v));
   return BigInt(v);
 }
+
+// The declared day of a fact. Absent when it is the day of the record.
+export function occurrence(r: Record<string, unknown>): string | undefined {
+  if (!Object.hasOwn(r,'occurred_on')) return undefined;
+  check(day(r.occurred_on) && r.occurred_on >= '2000-01-01');
+  return r.occurred_on;
+}
+export function occurredInput(value = '') {
+  if (value && !(day(value) && value >= '2000-01-01')) throw new ApiError('invalid');
+  return value ? {occurred_on:value} : {};
+}
+export const keyCount = (value: unknown, fixed: number, ...optional: string[]) => {
+  const r = record(value);
+  return Object.keys(r).length === fixed + optional.filter(k => Object.hasOwn(r,k)).length;
+};

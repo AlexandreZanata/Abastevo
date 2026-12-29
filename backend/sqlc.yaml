@@ -1495,6 +1495,11 @@ sql:
       - db/migrations/000616_fiscal_expense_category.sql
       - db/migrations/000620_fiscal_checkout_resolution.sql
       - db/migrations/000625_fiscal_journal_outcomes.sql
+      - db/migrations/000630_fiscal_purchase_correction.sql
+      - db/migrations/000631_fiscal_draft_replacement.sql
+      - db/migrations/000632_fiscal_bank_transactions.sql
+      - db/migrations/000633_fiscal_openings.sql
+      - db/migrations/000634_fiscal_occurrence_day.sql
       - db/migrations/000640_fiscal_append_only.sql
       - db/migrations/000641_fiscal_operation_status.sql
       - db/migrations/000642_fiscal_health.sql

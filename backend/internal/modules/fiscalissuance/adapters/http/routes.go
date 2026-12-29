@@ -75,6 +75,17 @@ type posting struct {
 	app.Input
 }
 
+// Go matches JSON names without regard to case. Refuse aliases of every
+// field added after the first contract.
+func postingAlias(key string) bool {
+	for _, name := range []string{"expense_category", "corrects_id", "quantity_delta_milli", "value_delta_centavos", "occurred_on"} {
+		if key != name && strings.EqualFold(key, name) {
+			return true
+		}
+	}
+	return false
+}
+
 // A nil pointer must mean an omitted field. Treating explicit null or
 // empty product links as omission would collapse distinct request bodies
 // into the same audit receipt.
@@ -88,8 +99,17 @@ func (v *posting) UnmarshalJSON(raw []byte) error {
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		return err
 	}
+	if parsed.Kind == ledger.Correction {
+		required := []string{"schema_version", "operation_id", "kind", "corrects_id", "quantity_delta_milli", "value_delta_centavos", "expected_revision"}
+		if parsed.OccurredOn != "" {
+			required = append(required, "occurred_on")
+		}
+		if checkFields(raw, false, required...) != nil {
+			return orgapi.Malformed
+		}
+	}
 	for key, value := range fields {
-		if bytes.Equal(value, []byte("null")) || key != "expense_category" && strings.EqualFold(key, "expense_category") {
+		if bytes.Equal(value, []byte("null")) || postingAlias(key) {
 			return orgapi.Malformed
 		}
 		switch key {
@@ -97,7 +117,11 @@ func (v *posting) UnmarshalJSON(raw []byte) error {
 			if parsed.Kind != ledger.Expense || parsed.ExpenseCategory == "" {
 				return orgapi.Malformed
 			}
-		case "sku", "unit", "original_id":
+		case "corrects_id", "quantity_delta_milli", "value_delta_centavos":
+			if parsed.Kind != ledger.Correction {
+				return orgapi.Malformed
+			}
+		case "sku", "unit", "original_id", "occurred_on":
 			if bytes.Equal(value, []byte(`""`)) {
 				return orgapi.Malformed
 			}
@@ -111,6 +135,27 @@ type draft struct {
 	orgapi.Command
 	app.Prepare
 }
+
+func (v *draft) UnmarshalJSON(raw []byte) error {
+	type wire draft
+	var parsed wire
+	if err := httpapi.DecodeJSON(raw, &parsed); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return err
+	}
+	for key := range fields {
+		// Null and empty would otherwise share a receipt with an omission.
+		if strings.EqualFold(key, "replaces_id") && (key != "replaces_id" || parsed.ReplacesID == "") {
+			return orgapi.Malformed
+		}
+	}
+	*v = draft(parsed)
+	return nil
+}
+
 type checkout struct {
 	orgapi.Command
 	Plan string `json:"plan"`
@@ -241,6 +286,10 @@ func mapped(err error, permission string) error {
 		return orgapi.Malformed
 	case errors.Is(err, app.ErrBusy):
 		return &orgapi.RateLimitError{RetryAfter: busyRetry}
+	case errors.Is(err, app.ErrAfterToday):
+		return orgapi.EntryDayValidation("occurred_on", "AFTER_TODAY")
+	case errors.Is(err, app.ErrTooEarly):
+		return orgapi.EntryDayValidation("occurred_on", "TOO_EARLY")
 	case errors.Is(err, app.ErrPeriodLocked):
 		return orgapi.PeriodLocked
 	case errors.Is(err, app.ErrScenarioPeriod):
@@ -251,7 +300,20 @@ func mapped(err error, permission string) error {
 		return orgapi.GoodsPreviewValidation("consumer_document", "INVALID_DOCUMENT")
 	case errors.Is(err, app.ErrInvalid), errors.Is(err, ledger.ErrInvalid), errors.Is(err, cash.ErrInvalid):
 		return orgapi.ValidationFailed
-	case errors.Is(err, app.ErrConflict), errors.Is(err, ledger.ErrInsufficientStock), errors.Is(err, ledger.ErrStale), errors.Is(err, cash.ErrConflict):
+	// These come first because most of them are also conflicts (B-BR-FIS-148).
+	case errors.Is(err, ledger.ErrInsufficientStock):
+		return orgapi.StockInsufficient
+	case errors.Is(err, ledger.ErrStale):
+		return orgapi.StockChanged
+	case errors.Is(err, app.ErrUnit):
+		return orgapi.StockProductMismatch
+	case errors.Is(err, app.ErrOpening):
+		return orgapi.OpeningUnavailable
+	case errors.Is(err, app.ErrDraftReserved):
+		return orgapi.DraftReserved
+	case errors.Is(err, cash.ErrReference):
+		return orgapi.BankReferenceInUse
+	case errors.Is(err, app.ErrConflict), errors.Is(err, cash.ErrConflict):
 		return orgapi.Conflict
 	case errors.Is(err, app.ErrMissing), errors.Is(err, org.ErrNotFound), errors.Is(err, access.ErrNoMembership):
 		return orgapi.NotFound
@@ -259,6 +321,8 @@ func mapped(err error, permission string) error {
 		return orgapi.OperationReused
 	case errors.Is(err, app.ErrLegalDenied):
 		return orgapi.MissingPermission("org.legal_entity.manage")
+	case errors.Is(err, app.ErrCashDenied):
+		return orgapi.MissingPermission(string(app.CashPolicy(true).Permission))
 	case errors.Is(err, permissions.ErrPermissionDenied):
 		return orgapi.MissingPermission(permission)
 	case errors.Is(err, access.ErrUnauthenticated), errors.Is(err, org.ErrUnauthenticated):

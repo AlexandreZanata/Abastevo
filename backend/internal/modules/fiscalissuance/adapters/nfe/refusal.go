@@ -54,7 +54,7 @@ func (b *Batch55) Refused(ctx context.Context, soap []byte) (Refusal55, error) {
 	if !ok {
 		return Refusal55{}, ErrUncertain
 	}
-	root := replyRoot(false)
+	root := replyPath(false)
 	const protocol = "protNFe/infProt/"
 	order := []string{"@versao", "tpAmb", "verAplic", "cStat", "xMotivo", "cUF", "dhRecbto", "protNFe/@versao",
 		protocol + "tpAmb", protocol + "verAplic", protocol + "chNFe", protocol + "dhRecbto"}
@@ -110,7 +110,7 @@ func Observe55(soap []byte, key string, lookup bool) (Reply55, bool) {
 	if !ok {
 		return Reply55{}, false
 	}
-	root, v := replyRoot(lookup), make(map[string]string)
+	root, v := replyPath(lookup), make(map[string]string)
 	protocol := false
 	for _, item := range items {
 		name, inside := strings.CutPrefix(item.path, root)
@@ -163,7 +163,7 @@ func (c *Client) Inquire55(ctx context.Context, key, digest string) ([]byte, [32
 	return raw, c.scope.CertificateDigest, err
 }
 
-func replyRoot(lookup bool) string {
+func replyPath(lookup bool) string {
 	service, root := authorizationNS, "retEnviNFe"
 	if lookup {
 		service, root = nfeNS+"/wsdl/NFeConsultaProtocolo4", "retConsSitNFe"

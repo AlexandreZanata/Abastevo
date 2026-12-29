@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"time"
 
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
@@ -42,7 +43,8 @@ func cashAt(t time.Time) pgtype.Timestamptz {
 }
 
 func cashAccount(row db.FiscalCashAccountsRow) cash.Account {
-	return cash.Account{Kind: row.Kind, Face: row.Face, Paid: row.Paid, Revision: row.Revision, Unmatched: row.Unmatched, Corrected: row.Corrected}
+	return cash.Account{Kind: row.Kind, Face: row.Face, Paid: row.Paid, Revision: row.Revision, Unmatched: row.Unmatched, Corrected: row.Corrected,
+		Adjustments: row.Adjustments, Current: row.CurrentFace}
 }
 
 func cashItem(row db.FiscalCashAccountsRow) (app.CashItem, error) {
@@ -50,7 +52,7 @@ func cashItem(row db.FiscalCashAccountsRow) (app.CashItem, error) {
 	if err != nil {
 		return app.CashItem{}, err
 	}
-	return app.CashItem{EntryID: row.EntryID, Kind: row.Kind, SKU: row.Sku, At: row.RecordedAt.Time.UTC(),
+	return app.CashItem{OccurredOn: row.OccurredOn, EntryID: row.EntryID, Kind: row.Kind, SKU: row.Sku, At: row.RecordedAt.Time.UTC(),
 		Face: row.Face, Due: state.Due, Paid: row.Paid, Balance: state.Balance, Direction: state.Direction,
 		State: state.State, Revision: row.Revision, Unmatched: row.Unmatched}, nil
 }
@@ -80,6 +82,13 @@ func (s Store) CashRead(ctx context.Context, p app.Principal, month string, pos 
 				return e
 			}
 			snapshot.Totals = app.CashTotals{Inflow: flow.Inflow, Outflow: flow.Outflow, Net: flow.Net, Receivable: "0", Payable: "0"}
+			opened, e := q.FiscalCashBalance(ctx, db.FiscalCashBalanceParams{OrgID: org, AsOf: at, MonthStart: day})
+			if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+				return e
+			}
+			if e == nil {
+				snapshot.Totals.Balance = &app.CashBalance{EntryID: opened.EntryID, Day: opened.OpeningDay, Opening: opened.Opening, Closing: opened.Closing}
+			}
 			if len(rows) > 0 {
 				snapshot.Totals.Receivable, snapshot.Totals.Payable, snapshot.Totals.Unmatched = rows[0].Receivable, rows[0].Payable, rows[0].AllUnmatched
 			}
@@ -145,7 +154,8 @@ func (s Store) CashHistory(ctx context.Context, p app.Principal, entryID string,
 		}
 		for _, r := range rows[:min(len(rows), cashPageSize)] {
 			out.Events = append(out.Events, app.CashEvent{ID: r.OperationID, Kind: r.Kind, OriginalID: r.OriginalID, Method: r.Method,
-				Direction: r.Direction, Amount: r.AmountCentavos, At: r.RecordedAt.Time.UTC(), Matched: r.Matched, Reversed: r.Reversed})
+				Direction: r.Direction, Amount: r.AmountCentavos, At: r.RecordedAt.Time.UTC(), Matched: r.Matched, Reversed: r.Reversed,
+				OccurredOn: r.OccurredOn, Transaction: partOf(r.StatementCentavos, r.AmountCentavos)})
 		}
 		if len(rows) > cashPageSize {
 			snapshot.Revision = rows[cashPageSize-1].SourceRevision
@@ -173,22 +183,31 @@ func (s Store) RecordCash(ctx context.Context, p app.Principal, id string, revis
 	if in.Amount != nil {
 		cmd.Amount = *in.Amount
 	}
+	if in.Transaction != nil {
+		cmd.Total = *in.Transaction
+	}
 	if in.Reference != "" {
 		cmd.Digest = statementDigest(org, in.Reference)
 	}
 	// Bind every caller-controlled field to the receipt without passing the
 	// raw reference to the audit or database layer.
 	binding := []any{in.EntryID, in.OriginalID, cmd.Kind, cmd.Method, cmd.Direction, cmd.Amount, cmd.Revision, cmd.Digest}
+	if in.Transaction != nil { // Absent from the first receipts.
+		binding = append(binding, cmd.Total)
+	}
+	if in.OccurredOn != "" {
+		binding = append(binding, in.OccurredOn)
+	}
 	return s.change(ctx, p, id, cashAction, binding, func(q *db.Queries, tx pgx.Tx) error {
-		at, period, err := s.postingTime(ctx, q, tx, p)
+		at, period, err := s.writableDay(ctx, q, tx, p, in.OccurredOn)
 		if err != nil {
 			return err
 		}
-		if !period.Writable() {
-			return app.ErrPeriodLocked
-		}
 		source, err := cashSource(ctx, q, org, in.EntryID, at.Time)
 		if err != nil {
+			return err
+		}
+		if err := afterSource(in.OccurredOn, source.SourceDay); err != nil {
 			return err
 		}
 		if in.OriginalID != "" {
@@ -200,16 +219,52 @@ func (s Store) RecordCash(ctx context.Context, p app.Principal, id string, revis
 				return app.ErrMissing
 			}
 			r := rows[0]
-			cmd.Original = &cash.Event{Kind: r.Kind, Method: r.Method, Amount: r.AmountCentavos, Direction: r.Direction, Digest: r.ReferenceDigest, Matched: r.Matched, Reversed: r.Reversed}
+			if err := afterSource(in.OccurredOn, r.MovementDay); err != nil {
+				return err
+			}
+			cmd.Original = &cash.Event{Kind: r.Kind, Method: r.Method, Amount: r.AmountCentavos, Total: r.StatementCentavos, Direction: r.Direction, Digest: r.ReferenceDigest, Matched: r.Matched, Reversed: r.Reversed}
 		}
 		event, err := cash.Apply(cashAccount(source), cmd)
 		if err != nil {
 			return err
 		}
+		whole := event.Whole()
+		if event.Digest == "" {
+			whole = 0 // A follow-up points to its payment instead.
+		}
+		use, allocated, err := allocate(ctx, q, org, event)
+		if err != nil {
+			return err
+		}
 		return q.FiscalCashRecord(ctx, db.FiscalCashRecordParams{OrgID: org, EntryID: in.EntryID, OperationID: id, Member: p.Member,
+			OccurredOn: in.OccurredOn, StatementCentavos: whole, AllocatedCentavos: allocated, ReferenceUse: use,
 			SourceRevision: revision, Kind: event.Kind, OriginalID: in.OriginalID, AmountCentavos: event.Amount,
 			Direction: event.Direction, Method: event.Method, ReferenceDigest: event.Digest, RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone})
 	})
+}
+
+// allocate numbers each use of a bank reference. The unique number and the
+// stored running sum also stop a writer that skipped the organization lock.
+func allocate(ctx context.Context, q *db.Queries, org string, e cash.Event) (use, allocated int64, err error) {
+	if e.Digest == "" {
+		return 1, 0, nil
+	}
+	r, err := q.FiscalCashTransfer(ctx, db.FiscalCashTransferParams{OrgID: org, ReferenceDigest: e.Digest})
+	if err != nil {
+		return 0, 0, err
+	}
+	if r.Variants > 1 {
+		return 0, 0, app.ErrUnavailable
+	}
+	allocated, err = cash.Transfer{Total: r.Total, Allocated: r.Allocated, Direction: r.Direction, Method: r.Method}.Allocate(e)
+	return r.Uses + 1, allocated, err
+}
+
+func partOf(total, amount int64) int64 {
+	if total > amount {
+		return total
+	}
+	return 0
 }
 
 // OpenPayablesTx provides only an aggregate for the existing authorized

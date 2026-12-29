@@ -5,6 +5,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"time"
 
@@ -22,7 +23,19 @@ var (
 	ErrConflict     = errors.New("fiscal: conflicting operation")
 	ErrUnavailable  = errors.New("fiscal: unavailable")
 	ErrMissing      = errors.New("fiscal: record not found")
-	code            = regexp.MustCompile("^[A-Z0-9][A-Z0-9_.-]{0,39}$")
+	// ErrUnit is a conflict: the item has a live movement or a balance in another unit.
+	ErrUnit = fmt.Errorf("fiscal: item uses another unit: %w", ErrConflict)
+	// ErrAfterToday and ErrTooEarly refuse the day of a fact.
+	ErrAfterToday = errors.New("fiscal: day after today in the company")
+	ErrTooEarly   = errors.New("fiscal: day before its source record")
+	// ErrCashDenied names the finance permission on a ledger command.
+	ErrCashDenied = errors.New("fiscal: cash authority required")
+	// ErrOpening is a conflict: an opening comes before every live movement of
+	// the item, and the company has one opening cash balance.
+	ErrOpening = fmt.Errorf("fiscal: opening already has records: %w", ErrConflict)
+	// ErrDraftReserved is a conflict: a numbered job already uses the draft.
+	ErrDraftReserved = fmt.Errorf("fiscal: draft already reserved: %w", ErrConflict)
+	code             = regexp.MustCompile("^[A-Z0-9][A-Z0-9_.-]{0,39}$")
 )
 
 func Policy(write bool) access.Policy {
@@ -42,9 +55,48 @@ type Input struct {
 	OriginalID       string      `json:"original_id,omitempty"`
 	ExpectedRevision *int64      `json:"expected_revision,omitempty"`
 	ExpenseCategory  string      `json:"expense_category,omitempty"`
+	CorrectsID       string      `json:"corrects_id,omitempty"`
+	QuantityDelta    *int64      `json:"quantity_delta_milli,omitempty"`
+	ValueDelta       *int64      `json:"value_delta_centavos,omitempty"`
+	OccurredOn       string      `json:"occurred_on,omitempty"`
+}
+
+// validDay accepts an omitted day or one real calendar day (B-BR-FIS-145).
+func validDay(day string) bool {
+	if day == "" {
+		return true
+	}
+	parsed, err := time.Parse(time.DateOnly, day)
+	return err == nil && parsed.Format(time.DateOnly) == day
+}
+
+// CheckOccurrence bounds a declared day by the record it depends on and by
+// today in the company. All three are written as YYYY-MM-DD.
+func CheckOccurrence(occurred, floor, today string) error {
+	if occurred > today {
+		return ErrAfterToday
+	}
+	if occurred < max(floor, "2000-01-01") {
+		return ErrTooEarly
+	}
+	return nil
+}
+
+// A correction names its purchase and both signed differences, even when one
+// is zero, and the stock revision they were reviewed against (B-BR-FIS-130).
+func (i Input) validCorrection() bool {
+	return i.Kind == ledger.Correction && audit.ValidID(i.CorrectsID) && i.QuantityDelta != nil && i.ValueDelta != nil &&
+		i.ExpectedRevision != nil && *i.ExpectedRevision > 0 && *i.ExpectedRevision < 1<<53 &&
+		i.SKU == "" && i.Unit == "" && i.Quantity == nil && i.Amount == nil && i.OriginalID == "" && i.ExpenseCategory == ""
 }
 
 func (i Input) Valid() bool {
+	if !validDay(i.OccurredOn) {
+		return false
+	}
+	if i.Kind == ledger.Correction || i.CorrectsID != "" || i.QuantityDelta != nil || i.ValueDelta != nil {
+		return i.validCorrection()
+	}
 	if i.ExpenseCategory != "" && (i.Kind != ledger.Expense || !expenseCategory(i.ExpenseCategory)) {
 		return false
 	}
@@ -54,7 +106,7 @@ func (i Input) Valid() bool {
 	stock := code.MatchString(i.SKU) && (i.Unit == "UN" || i.Unit == "KG" || i.Unit == "L" || i.Unit == "M") && i.Quantity != nil && i.OriginalID == ""
 	empty := i.SKU == "" && i.Unit == "" && i.Quantity == nil
 	switch i.Kind {
-	case ledger.Purchase, ledger.Sale:
+	case ledger.Purchase, ledger.Sale, ledger.Opening:
 		return stock && i.Amount != nil
 	case ledger.Withdrawal:
 		return stock && i.Amount == nil
@@ -62,7 +114,7 @@ func (i Input) Valid() bool {
 		return stock && i.ExpectedRevision != nil && *i.ExpectedRevision >= 0 && *i.ExpectedRevision < 1<<53
 	case ledger.Reversal, ledger.Return:
 		return empty && i.Amount == nil && audit.ValidID(i.OriginalID)
-	case ledger.Expense, ledger.Service:
+	case ledger.Expense, ledger.Service, ledger.OpeningReceivable, ledger.OpeningPayable, ledger.OpeningCash:
 		return empty && i.Amount != nil && i.OriginalID == ""
 	default:
 		return false
@@ -72,6 +124,13 @@ func (i Input) Valid() bool {
 type Prepare struct {
 	SaleID string `json:"sale_id"`
 	Model  string `json:"model"`
+	// ReplacesID names the current draft of the sale (B-BR-FIS-133).
+	ReplacesID string `json:"replaces_id,omitempty"`
+}
+
+func (in Prepare) Valid() bool {
+	return audit.ValidID(in.SaleID) && (in.Model == "55" || in.Model == "65" || in.Model == "NFSE" && in.ReplacesID == "") &&
+		(in.ReplacesID == "" || audit.ValidID(in.ReplacesID))
 }
 
 type Item struct {
@@ -95,8 +154,14 @@ type Entry struct {
 	Cost            int64       `json:"cost_centavos"`
 	Expense         int64       `json:"expense_centavos"`
 	Adjustment      int64       `json:"adjustment_centavos"`
+	Opening         int64       `json:"opening_centavos,omitempty"`
 	At              time.Time   `json:"recorded_at"`
+	OccurredOn      string      `json:"occurred_on,omitempty"`
 	OriginalID      string      `json:"original_id"`
+	CorrectsID      string      `json:"corrects_id,omitempty"`
+	// Purchases only, once corrected: what the company really acquired.
+	AcquiredQuantity *int64 `json:"acquired_quantity_milli,omitempty"`
+	AcquiredValue    *int64 `json:"acquired_value_centavos,omitempty"`
 }
 type Draft struct {
 	ID string `json:"operation_id"`
