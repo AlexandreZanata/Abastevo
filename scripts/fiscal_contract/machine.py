@@ -257,7 +257,7 @@ def project(source):
             "description": PROOF,
         }
     }
-    return {
+    result = {
         "openapi": private["openapi"],
         "info": {
             "title": "Abastevo Fiscal integration API",
@@ -273,6 +273,11 @@ def project(source):
         "paths": paths,
         "components": export.collect({"components": catalog}, paths, auth),
     }
+    # B-BR-FIS-040. Also guard shared schemas, examples and operation text
+    # against a private checkout field appearing outside the removed billing object.
+    if "resume_operation_id" in json.dumps(result):
+        raise ValueError("private checkout identity in machine contract")
+    return result
 
 
 if __name__ == "__main__":

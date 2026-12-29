@@ -16,6 +16,7 @@ import secrets
 import sys
 import time
 import uuid
+from pathlib import Path
 
 from browser import EXPORT_STORAGE, disposable_database, run
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -279,7 +280,25 @@ def machine_access(page, origin, base, client, saved):
     schedule_scopes(grant, refresh, saved[0]["operation_id"])
 
 
-def exercise(page, origin, dsn, webhook, config, attempts):
+def inspect_resume(page, screenshots):
+    """Check only the synthetic subscription panel. Keep session and company details out of captures."""
+    panel = page.locator("#fiscal-billing").locator("..")
+    original = page.viewport_size
+    for width in (390, 1440):
+        page.set_viewport_size({"width": width, "height": 920})
+        panel.evaluate("p => p.scrollIntoView({block: 'center'})")
+        box = panel.bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= width
+        assert panel.evaluate("p => p.scrollWidth <= p.clientWidth")
+        expect(panel.get_by_role("button", name="Retomar pagamento de teste")).to_be_visible()
+        assert not panel.locator("a, input, textarea").count()
+        if screenshots:
+            screenshots.mkdir(parents=True, exist_ok=True)
+            panel.screenshot(path=screenshots / f"empresas-fiscal-pagamento-{width}.png", animations="disabled")
+    page.set_viewport_size(original)
+
+
+def exercise(page, origin, dsn, webhook, config, attempts, screenshots):
     def field(name):
         return page.locator("#fiscal-" + name)
 
@@ -296,6 +315,9 @@ def exercise(page, origin, dsn, webhook, config, attempts):
         expect(field("billing")).to_contain_text(label)
         expect(field("create")).to_be_visible(visible=state == "ACTIVE")
         expect(field("checkout-STARTER")).to_have_count(1 if sales else 0)
+        if sales or state != "UNPAID":
+            assert "resume_operation_id" not in billing
+            expect(field("checkout-resume")).to_have_count(0)
         return data
 
     def denied():
@@ -319,27 +341,65 @@ def exercise(page, origin, dsn, webhook, config, attempts):
                          attempts[0])
     assert match
 
-    # A fresh navigation to the company after the blocked checkout discards
-    # the in-memory CSRF. The same owner must sign in and open the company again.
-    print("Checking unpaid return after fresh login", flush=True)
-    page.goto(origin + "/empresas/")
-    expect(page.locator("#login-button")).to_be_enabled()
-    page.locator("#account-key").fill(owner_key)
-    with page.expect_response(origin + "/v1/org-access/session/login") as login:
-        page.locator("#login-button").click()
-    assert login.value.status == 200
-    headers = {"Origin": origin, "X-CSRF": login.value.json()["csrf_token"]}
-    expect(page.locator("#page-title")).to_have_text("Escolha sua empresa")
-    page.locator("#organization-select").select_option(base.split("/")[-3])
-    page.locator("#organization-open").click()
-    open_section(page, "fiscal")
-    assert not overview("UNPAID", "Somente consulta")["entries"]
+    # B-BR-FIS-040. Browser navigation discards the in-memory CSRF.
+    # Only the initial owner may confirm the interrupted checkout again.
+    def return_to_company():
+        page.goto(origin + "/empresas/")
+        expect(page.locator("#login-button")).to_be_enabled()
+        page.locator("#account-key").fill(owner_key)
+        with page.expect_response(origin + "/v1/org-access/session/login") as login:
+            page.locator("#login-button").click()
+        assert login.value.status == 200
+        headers = {"Origin": origin, "X-CSRF": login.value.json()["csrf_token"]}
+        expect(page.locator("#page-title")).to_have_text("Escolha sua empresa")
+        page.locator("#organization-select").select_option(base.split("/")[-3])
+        page.locator("#organization-open").click()
+        open_section(page, "fiscal")
+        data = overview("UNPAID", "Somente consulta")
+        assert not data["entries"] and data["billing"]["resume_operation_id"] == payload["operation_id"]
+        assert "buy.stripe.com" not in json.dumps(data) and match[1] not in json.dumps(data)
+        expect(field("checkout-resume")).to_be_visible()
+        expect(field("checkout-BUSINESS")).to_have_count(0)
+        expect(field("checkout-SCALE")).to_have_count(0)
+        assert payload["operation_id"] not in page.locator("body").inner_text()
+        return headers
+
+    print("Checking an unpaid return and exact checkout recovery after fresh login", flush=True)
+    headers = return_to_company()
+    denied()
+    assert len(attempts) == 1
+    inspect_resume(page, screenshots)
+    with (
+        page.expect_event("requestfailed", predicate=lambda r: not r.url.startswith(origin + "/")),
+        page.expect_response(base + "checkout/start") as resumed,
+        page.expect_event("dialog") as confirmation,
+    ):
+        field("checkout-resume").click()
+    assert "Starter" in confirmation.value.message and "299,90" in confirmation.value.message
+    assert resumed.value.status == 200 and resumed.value.headers.get("cache-control") == "no-store"
+    assert resumed.value.request.post_data_json == payload and resumed.value.json()["url"] == attempts[0]
+    assert attempts == [attempts[0], attempts[0]]
+    headers = return_to_company()
     denied()
 
     print("Checking signed events, incomplete evidence and duplicate delivery", flush=True)
     secret = config[PREFIX + "WEBHOOK_SECRET"]
     session, sub, invoice, payment, refund = evidence(config, match[1])
     deliver(webhook, secret, session)
+    # The owner is still looking at the old button in a second tab. The
+    # authenticated checkout fact wins even before the invoice arrives.
+    with (
+        page.expect_response(base + "overview/read") as updated,
+        page.expect_response(base + "checkout/start") as stale,
+    ):
+        field("checkout-resume").click()
+    assert stale.value.status == 409 and stale.value.json()["error"]["code"] == "CONFLICT"
+    assert stale.value.request.post_data_json == payload
+    assert updated.value.status == 200 and updated.value.json()["billing"]["state"] == "REVIEW"
+    expect(field("checkout-resume")).to_have_count(0)
+    expect(field("billing")).to_contain_text("Assinatura em análise")
+    assert len(attempts) == 2
+    print("Stale recovery refused after signed completion. No third navigation.", flush=True)
     deliver(webhook, secret, sub)
     deliver(webhook, secret, invoice)
     deliver(webhook, token("whsec_"), payment, expected=400)
@@ -382,7 +442,7 @@ def exercise(page, origin, dsn, webhook, config, attempts):
     expect(field("clients-activity")).to_be_empty()
 
 
-def checks(origin, dsn, channel, config):
+def checks(origin, dsn, channel, config, screenshots):
     assert re.fullmatch(r"https://localhost:[0-9]+", origin)
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=channel, headless=True, args=[
@@ -409,8 +469,8 @@ def checks(origin, dsn, channel, config):
             page.on("pageerror", lambda _: errors.append("page script error"))
             page.on("dialog", lambda dialog: dialog.accept())
             expect.set_options(timeout=20_000)
-            exercise(page, origin, dsn, webhook, config, attempts)
-            assert len(attempts) == 1 and not errors
+            exercise(page, origin, dsn, webhook, config, attempts, screenshots)
+            assert len(attempts) == 2 and attempts[0] == attempts[1] and not errors
             context.close()
             webhook.dispose()
         finally:
@@ -420,6 +480,7 @@ def checks(origin, dsn, channel, config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chrome", action="store_true")
+    parser.add_argument("--screenshots", type=Path)
     args = parser.parse_args()
     if (not __debug__ or EXPORT_STORAGE or any(
             key.startswith(("ANPFUEL_", "STRIPE_", "FISCAL_")) and key != "ANPFUEL_TEST_DATABASE_URL"
@@ -428,8 +489,8 @@ def main():
     os.environ.update(GOPROXY="off", GOFLAGS="-p=2", GOMAXPROCS="2", NO_PROXY="localhost,127.0.0.1")
     config = catalog()
     with disposable_database() as dsn:
-        run(dsn, lambda host, db: checks(host, db, "chrome" if args.chrome else None, config), settings=config)
-    print("PASS: local checkout, unpaid return, signed activation, service, API grants, scopes, metering, recoveries, refusal, revocation and refund lock")
+        run(dsn, lambda host, db: checks(host, db, "chrome" if args.chrome else None, config, args.screenshots), settings=config)
+    print("PASS: local checkout, same owner recovery, unpaid return, signed activation, service, API grants, scopes, metering, recoveries, refusal, revocation and refund lock")
 
 
 def private_failure(kind, _value, trace):

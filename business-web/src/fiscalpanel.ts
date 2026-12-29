@@ -109,10 +109,10 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   const historyTitle = make(history, 'summary');
   const entries = make(history, 'ol', 'entries', '', 'record-list');
 
-  const billing = area(content);
+  const billing = area(content, 'fiscal-subscription');
   make(billing, 'h3', '', 'Assinatura do Fiscal');
   const state = make(billing, 'p', 'billing');
-  const plans = area(billing, 'field-grid');
+  const plans = area(billing, 'fiscal-offers');
   const portal = button(billing, 'portal', 'Gerenciar assinatura de teste na Stripe', () => {
     const link = c.state.view?.portal;
     if (c.owner && !c.locked && link) browser.location.assign(link);
@@ -273,18 +273,39 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       }
     }
     if (!v.entries.length) make(entries, 'li', '', v.partial ? 'Nenhum lançamento nesta página.' : 'Nenhum lançamento registrado.');
-    state.textContent = [STATES[v.state], known(PLANS, v.plan) && PLANS[v.plan], !v.write && 'Somente consulta'].filter(Boolean).join(' · ');
+    if (v.resume) {
+      make(state, 'span', '', 'Pagamento de teste pendente', 'portal-chip').dataset.tone = 'wait';
+      state.append('Somente consulta');
+    } else {
+      state.textContent = [STATES[v.state], known(PLANS, v.plan) && PLANS[v.plan], !v.write && 'Somente consulta'].filter(Boolean).join(' · ');
+    }
     portal.hidden = !v.portal;
-    plans.hidden = !v.checkout;
-    if (v.checkout) {
-      const offers = { STARTER: '100 documentos · R$ 299,90/mês', BUSINESS: '1.000 documentos · R$ 599,90/mês', SCALE: '5.000 documentos · R$ 1.599,90/mês' };
-      for (const [plan, offer] of Object.entries(offers)) {
-        if (!known(PLANS, plan)) continue;
+    plans.hidden = !v.checkout && !v.resume;
+    if (v.checkout || v.resume) {
+      const offers = { STARTER: ['100', '299,90'], BUSINESS: ['1.000', '599,90'], SCALE: ['5.000', '1.599,90'] };
+      for (const [plan, [limit, price]] of Object.entries(offers)) {
+        if (!known(PLANS, plan) || v.resume && plan !== v.plan) continue;
         const box = area(plans);
-        make(box, 'strong', '', PLANS[plan]);
-        make(box, 'p', '', offer);
+        const description = area(box);
+        const offer = limit + ' documentos · R$ ' + price + '/mês';
+        make(description, 'strong', '', PLANS[plan]);
+        make(description, 'span', '', limit + ' documentos');
+        const monthlyPrice = make(box, 'p', '', 'R$ ' + price);
+        make(monthlyPrice, 'span', '', '/mês');
+        if (v.resume) {
+          const resume = button(box, 'checkout-resume', 'Retomar pagamento de teste', () => {
+            if (c.state.view !== v) return;
+            void c.resumeCheckout(selected => selected === plan && browser.confirm(company() + '\n' + PLANS[plan] +
+              ' · ' + offer + '\nRetomar o mesmo pagamento na Stripe, sem cobrança real?'));
+          });
+          resume.className = 'button-primary';
+          make(box, 'small', '', 'Se já concluiu o teste, use “Consultar dados” para conferir a assinatura.');
+          continue;
+        }
         button(box, 'checkout-' + plan, 'Simular ' + PLANS[plan] + ' na Stripe', () => {
-          if (browser.confirm(company() + '\n' + PLANS[plan] + ' · ' + offer + '\nAbrir o teste da Stripe sem cobrança real?')) void c.checkout(plan, operation());
+          if (c.state.view !== v || c.locked || !c.owner) return;
+          const confirmed = browser.confirm(company() + '\n' + PLANS[plan] + ' · ' + offer + '\nAbrir o teste da Stripe sem cobrança real?');
+          if (confirmed && c.state.view === v) void c.checkout(plan, operation());
         });
       }
     }

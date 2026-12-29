@@ -36,8 +36,13 @@ substitute for the documents in the
   is historical and has no fiscal value. Recheck eligibility on the server
   under lock before accepting a command.
 - **B-BR-FIS-WEB-004** Billing actions additionally require company-wide
-  `subs.plan.manage`. Offer checkout only when the server enables sales in
-  `UNPAID` or `ENDED`. Use the server-provided Stripe test payment link or
+  `subs.plan.manage`. Offer a new checkout only when the server enables
+  sales in `UNPAID` or `ENDED`. For a [pending reservation](stripe-operations.md#resume-a-pending-checkout)
+  show only the original plan. Require an explicit confirmation of the
+  company, plan and price before sending the original operation again.
+  Refresh the overview after a stale resume response. Keep checkout
+  identifiers out of rendered text, storage, URLs and the machine API.
+  Use the server-provided Stripe test payment link or
   billing login link only after validating its destination and shape.
   Never attach account keys, company identifiers or amounts to a link.
   No payment outcome comes from the browser redirect. Read the server
@@ -381,7 +386,7 @@ are used by this panel.
 | `fiscal/clients/list` | Empty object |
 | `fiscal/clients/grant` | Version 1, operation ID, canonical public key, independent scopes and days |
 | `fiscal/clients/revoke` | Version 1, new operation ID and selected client ID |
-| `fiscal/checkout/start` | Operation ID, schema version 1 and plan code |
+| `fiscal/checkout/start` | Operation ID, schema version 1 and plan code. On resume reuse both the ID and the plan. |
 
 Run `npm run typecheck`, `node --test tests/fiscal.test.mjs`,
 `npm run build` and `npm run check` in `business-web`. After the build, use

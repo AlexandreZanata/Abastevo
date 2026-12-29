@@ -106,6 +106,13 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
   const originals = new Map(entries.map(e => [e.id, e]));
   const corrected = new Set<string>(), prepared = new Set(drafts.map(d => d.sale));
   check(units.size === items.length && ids.size === entries.length + drafts.length && prepared.size === drafts.length);
+  let resume = '';
+  if (Object.hasOwn(b, 'resume_operation_id')) {
+    const id = b.resume_operation_id;
+    check(isUuid(id) && !ids.has(id) && !prepared.has(id) && !entries.some(e => e.original === id) && known(PLANS, b.plan) &&
+      !b.sales && !b.can_write && (b.state === 'UNPAID' || b.state === 'ENDED'));
+    if (owner) resume = id;
+  }
   // At most 100 values of 10^12 centavos each, below Number.MAX_SAFE_INTEGER.
   const totals = { stock: items.reduce((sum, i) => sum + i.value, 0), revenue: 0, service: 0, cost: 0, expense: 0, adjustment: 0 };
   for (const e of entries) {
@@ -141,7 +148,7 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
   const sales = open.filter(e => (e.kind === 'SALE' || e.kind === 'SERVICE') && !e.draftModel);
   return { items, entries, drafts, more: v.more, next, partial: v.more || cursors.length > 0, totals, open, sales,
     state: b.state, plan: b.plan, write: b.can_write && (b.state === 'ACTIVE' || b.state === 'DISABLED'),
-    checkout: owner && b.sales && (b.state === 'UNPAID' || b.state === 'ENDED'),
+    resume, checkout: owner && b.sales && (b.state === 'UNPAID' || b.state === 'ENDED'),
     portal: owner ? stripeLink(b.portal_url, 'portal') : '' };
 }
 
@@ -786,15 +793,36 @@ export class Fiscal extends CompanyPanel<State> {
     }, true);
   }
   async checkout(plan: string, operation: string) {
-    if (this.locked || !this.owner || !this.active || !this.state.view?.checkout || !isUuid(operation) || !known(PLANS, plan)) return;
+    const view = this.state.view;
+    if (!view?.checkout || !isUuid(operation) || !known(PLANS, plan)) return;
+    await this.openCheckout(view, plan, operation);
+  }
+  async resumeCheckout(confirm: (plan: keyof typeof PLANS) => boolean) {
+    const view = this.state.view;
+    if (this.locked || !this.owner || !this.active || !view?.resume || !known(PLANS, view.plan)) return;
+    const { plan, resume } = view;
+    if (confirm(plan)) await this.openCheckout(view, plan, resume);
+  }
+  private async openCheckout(view: Overview, plan: keyof typeof PLANS, operation: string) {
+    if (this.locked || !this.owner || !this.active || this.state.view !== view) return;
     const body = {schema_version:1, operation_id:operation, plan};
     await this.run(async (base, signal, received) => {
-      const result = await this.api.privatePost(base + 'fiscal/checkout/start', body, signal);
-      received();
-      const url = stripeLink(result.url, 'checkout');
-      if (!url || signal.aborted || !this.owner) return {message: 'Link de teste indisponível. Atualize e tente novamente.'};
+      let url = '';
+      try {
+        const result = await this.api.privatePost(base + 'fiscal/checkout/start', body, signal);
+        received();
+        url = stripeLink(result.url, 'checkout');
+      } catch (error) {
+        if (!view.resume || !(error instanceof ApiError) || (error.kind !== 'conflict' && error.kind !== 'unavailable')) throw error;
+      }
+      if (signal.aborted || !this.owner || !this.active || this.state.view !== view) return {message:''};
+      // A reservation already exists. Re-read it instead of pinning the
+      // panel to a retry if the link changed, expired or was paid elsewhere.
+      if (!url && view.resume) return { ...await this.read(base, signal), report:null,
+        message:'Não foi possível retomar o pagamento de teste. Confira a situação atual da assinatura.' };
+      if (!url) return {view:null, message:'Link de teste indisponível. Consulte os dados novamente.'};
       this.navigate(url);
-      return {message: 'Abrindo o ambiente de testes da Stripe.'};
-    }, true);
+      return {view:null, message:'Abrindo o ambiente de testes da Stripe.'};
+    }, !view.resume);
   }
 }

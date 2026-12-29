@@ -248,19 +248,15 @@ func (s Store) Read(ctx context.Context, p app.Principal, position app.Position)
 	org := p.Scope.OrgID().String()
 	err := s.transaction(ctx, p, app.Policy(false), func(tx pgx.Tx) error {
 		q := db.New(tx)
-		state, err := s.status(ctx, tx, p)
+		var state app.Status
+		var err error
+		if s.admitted == nil && s.Billing != nil {
+			state, err = s.Billing.OverviewTx(ctx, tx, p)
+		} else {
+			state, err = s.status(ctx, tx, p)
+		}
 		if err != nil {
 			return err
-		}
-		// Membership grants visibility into operating status. Checkout and
-		// portal controls additionally require a current direct owner assignment.
-		if s.admitted == nil && (state.Sales || state.Portal != "") {
-			_, ownerErr := q.FiscalOwnerMandate(ctx, db.FiscalOwnerMandateParams{OrgID: org, OwnerID: p.Member})
-			if errors.Is(ownerErr, pgx.ErrNoRows) {
-				state.Portal, state.Sales = "", false
-			} else if ownerErr != nil {
-				return ownerErr
-			}
 		}
 		out.Billing = state
 		if position.AsOf.IsZero() {

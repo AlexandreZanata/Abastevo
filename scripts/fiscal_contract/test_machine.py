@@ -79,6 +79,7 @@ class FiscalMachineSpec(unittest.TestCase):
             "EnterpriseFiscalCheckout",
             "EnterpriseFiscalBilling",
             "portal_url",
+            "resume_operation_id",
             "stripe.com",
             "fiscal.ledger.manage",
             "EnterprisePrivateError",
@@ -138,6 +139,31 @@ class FiscalMachineSpec(unittest.TestCase):
         )
         self.assertIn("billing", canonical["EnterpriseFiscalOverview"]["properties"])
         self.assertEqual(self.spec, machine.project(self.source))
+
+    def test_owner_resume_never_reaches_machine_clients(self):
+        path = export.BASE + "overview/read"
+        source = {**self.source, "paths": dict(self.source["paths"])}
+        source["paths"][path] = deepcopy(self.source["paths"][path])
+        response = source["paths"][path]["post"]["responses"]["200"]
+        billing = response["content"]["application/json"]["example"]["billing"]
+        billing.update(
+            state="UNPAID",
+            plan="STARTER",
+            can_write=False,
+            resume_operation_id="7b0e2a54-0000-4000-8000-000000002399",
+        )
+        self.assertEqual(machine.project(source), self.spec)
+        # A new path to a private field through a shared schema must stop
+        # the export, even when the top-level overview shape has not changed.
+        components = self.source["components"]
+        key = "EnterpriseFiscalEntry"
+        schema = deepcopy(components["schemas"][key])
+        schema["properties"]["resume_operation_id"] = {
+            "$ref": "#/components/schemas/EnterpriseUUID"
+        }
+        changed = {**components, "schemas": {**components["schemas"], key: schema}}
+        with self.assertRaises(ValueError):
+            machine.project({**self.source, "components": changed})
 
     def test_scheduled_cash_examples(self):
         def example(name, request=False):

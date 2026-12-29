@@ -19,6 +19,7 @@ const draft = { operation_id: uuid(11), sale_id: sale, model: '55', recorded_at:
 const view = { items: [{ sku, unit: 'L', quantity_milli: 1875, value_centavos: 986, revision: 7 }], entries: [line],
   billing: { state: 'DISABLED', can_write: true, sales: false, plan: '', portal_url: '' }, drafts: [], more: false, next_cursor: '' };
 const offered = { ...view, billing: { ...view.billing, state: 'UNPAID', can_write: false, sales: true } };
+const pending = { ...view, billing: { ...offered.billing, sales: false, plan: 'BUSINESS', resume_operation_id: operation } };
 const checkout = 'https://buy.stripe.com/test_ABC123?client_reference_id=test_opaque-23';
 const portal = 'https://billing.stripe.com/p/login/test_XYZ123';
 const purchase = { kind: 'PURCHASE', sku, unit: 'L', quantity: '1,234', amount: '90,01' };
@@ -268,6 +269,131 @@ test('owner-only checkout cannot navigate after an organization switch, an inval
     assert.equal(c.retryable,false);
     if(lost.length) assert.equal(c.state.authority,null);
   }
+});
+
+test('checkout resume accepts only a pending plan and keeps the operation private to the owner', () => {
+  for (const state of ['UNPAID','ENDED']) {
+    const data = {...pending,billing:{...pending.billing,state}};
+    const owner = parseOverview(data,true);
+    assert.equal(owner.checkout,false);
+    assert.equal(owner.resume,operation);
+    assert.equal(owner.write,false);
+    assert.equal(owner.plan,'BUSINESS');
+    assert.equal(JSON.stringify(parseOverview(data)).includes(operation),false);
+  }
+  for (const patch of [
+    {state:'ACTIVE'}, {state:'REVIEW'}, {state:'DISABLED'}, {sales:true}, {can_write:true}, {plan:''},
+    ...[null,'',false,42,operation.toUpperCase(),'00000000-0000-0000-0000-000000000000',sale,checkout]
+      .map(resume_operation_id => ({resume_operation_id})),
+  ]) assert.throws(()=>parseOverview({...pending,billing:{...pending.billing,...patch}},true),{kind:'unavailable'});
+  assert.throws(()=>parseOverview({...pending,entries:[{...correction,original_id:operation}]},true),{kind:'unavailable'});
+});
+
+test('checkout resume after a reload confirms the original plan and never allocates another operation', async () => {
+  const owner = who(access,billing);
+  const {c,calls,redirects} = fixture(pending,()=>({url:checkout}),owner);
+  await c.load();
+  c.clear();
+  c.select(owner);
+  await c.load();
+  await c.checkout('SCALE',uuid(42));
+  await c.checkout('BUSINESS',operation);
+  await c.resumeCheckout(()=>false);
+  assert.equal(calls.length,2);
+  assert.deepEqual(redirects,[]);
+  await c.resumeCheckout(plan=>plan === 'BUSINESS');
+  assert.equal(calls[2].path,base+'checkout/start');
+  assert.deepEqual(calls[2].body,{schema_version:1,operation_id:operation,plan:'BUSINESS'});
+  assert.deepEqual(redirects,[checkout]);
+  assert.equal(JSON.stringify(c.state).includes(operation),false);
+  await c.resumeCheckout(()=>true);
+  assert.equal(calls.length,3);
+  for (const [data,user] of [[pending,who(access)],[offered,owner],[view,owner]]) {
+    const other = fixture(data,()=>({url:checkout}),user);
+    await other.c.load();
+    await other.c.resumeCheckout(()=>assert.fail('unexpected confirmation'));
+    assert.equal(other.calls.length,1);
+  }
+});
+
+test('checkout resume fences stale confirmations, double clicks and late replies after session changes', async () => {
+  const owner = who(access,billing);
+  const changed = fixture(pending,()=>({url:checkout}),owner);
+  await changed.c.load();
+  await changed.c.resumeCheckout(()=>{ changed.c.select(owner); return true; });
+  assert.equal(changed.calls.length,1);
+  for (const next of [owner, who(access), {...owner,organization:{...owner.organization,id:uuid(88)}}]) {
+    const late = deferred();
+    const {c,calls,redirects} = fixture(pending,()=>late.promise,owner);
+    await c.load();
+    const work = c.resumeCheckout(()=>true);
+    await c.resumeCheckout(()=>assert.fail('duplicate confirmation'));
+    c.select(next);
+    late.resolve({url:checkout});
+    await work;
+    assert.equal(calls.length,2);
+    assert.equal(calls[1].signal.aborted,true);
+    assert.deepEqual(redirects,[]);
+    assert.equal(c.state.view,null);
+  }
+});
+
+test('checkout resume refreshes after conflict or unavailable link and never navigates on stale proof', async () => {
+  const owner = who(access,billing);
+  const active = {...view,billing:{...view.billing,state:'ACTIVE',plan:'BUSINESS'}};
+  for (const answer of [()=>{throw new ApiError('conflict','CONFLICT');},
+    ()=>{throw new ApiError('unavailable');},()=>({url:'https://example.org/'})]) {
+    let reads = 0;
+    const {c,calls,redirects} = fixture(()=>++reads === 1 ? pending : active,answer,owner);
+    await c.load();
+    await c.resumeCheckout(()=>true);
+    assert.deepEqual(calls.map(v=>v.path),[base+'overview/read',base+'checkout/start',base+'overview/read']);
+    assert.equal(c.state.view.state,'ACTIVE');
+    assert.equal(c.retryable,false);
+    assert.equal(JSON.stringify(c.state).includes(operation),false);
+    await c.resumeCheckout(()=>assert.fail('attempt after activation'));
+    assert.deepEqual(redirects,[]);
+  }
+  const expired = fixture(pending,()=>{throw new ApiError('fresh');},owner);
+  await expired.c.load();
+  await expired.c.resumeCheckout(()=>true);
+  assert.equal(expired.c.state.authority,null);
+  assert.equal(expired.c.state.view,null);
+  assert.equal(expired.lost.length,1);
+  assert.deepEqual(expired.redirects,[]);
+});
+
+test('an interrupted checkout resume requires another confirmation and discards an unsuccessful refresh', async () => {
+  const owner = who(access,billing);
+  const data = {...pending,billing:{...pending.billing,state:'ENDED',portal_url:portal}};
+  let attempts = 0;
+  const {c,calls,redirects} = fixture(data,()=>{
+    if (++attempts === 1) throw new ApiError('unavailable');
+    return {url:checkout};
+  },owner);
+  await c.load();
+  await c.resumeCheckout(()=>true);
+  await c.retry();
+  await c.resumeCheckout(()=>false);
+  assert.equal(attempts,1);
+  assert.equal(c.state.view.checkout,false);
+  assert.equal(c.state.view.resume,operation);
+  assert.equal(c.state.view.portal,portal);
+  assert.deepEqual(redirects,[]);
+  await c.resumeCheckout(()=>true);
+  assert.deepEqual(calls[1].body,calls[3].body);
+  assert.deepEqual(redirects,[checkout]);
+
+  let reads = 0;
+  const failed = fixture(()=>{
+    if (++reads > 1) throw new ApiError('unavailable');
+    return pending;
+  },()=>{throw new ApiError('conflict','CONFLICT');},owner);
+  await failed.c.load();
+  await failed.c.resumeCheckout(()=>true);
+  assert.equal(failed.c.retryable,false);
+  assert.equal(failed.c.state.view,null);
+  assert.deepEqual(failed.redirects,[]);
 });
 
 test('cancelled confirmation and wrong receipt never create a second operation', async () => {

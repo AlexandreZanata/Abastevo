@@ -12717,3 +12717,16 @@ AV-012670	add	business-web	css	#fiscal-clients-activity h4	business-web/static/a
 AV-012671	add	business-web	css	#fiscal-clients-activity p:last-child	business-web/static/assets/business.css
 AV-012672	add	business-web	renderer	mountFiscalClients.drawActivity	business-web/src/fiscalclientpanel.ts
 AV-012673	add	business-web	renderer	mountFiscalClients.drawActivity.counter	business-web/src/fiscalclientpanel.ts
+AV-012674	add	business-web	css	#fiscal-billing	business-web/static/assets/business.css
+AV-012675	add	business-web	css	#fiscal-billing .portal-chip	business-web/static/assets/business.css
+AV-012676	add	business-web	css	#fiscal-portal	business-web/static/assets/business.css
+AV-012677	add	business-web	css	.fiscal-offers	business-web/static/assets/business.css
+AV-012678	add	business-web	css	.fiscal-offers :is(p,strong)	business-web/static/assets/business.css
+AV-012679	add	business-web	css	.fiscal-offers :is(small,span)	business-web/static/assets/business.css
+AV-012680	add	business-web	css	.fiscal-offers > div	business-web/static/assets/business.css
+AV-012681	add	business-web	css	.fiscal-offers > div + div	business-web/static/assets/business.css
+AV-012682	add	business-web	css	.fiscal-offers button	business-web/static/assets/business.css
+AV-012683	add	business-web	css	.fiscal-offers p	business-web/static/assets/business.css
+AV-012684	add	business-web	css	.fiscal-offers small	business-web/static/assets/business.css
+AV-012685	add	business-web	css	.fiscal-subscription	business-web/static/assets/business.css
+AV-012686	add	business-web	css	.fiscal-subscription h3	business-web/static/assets/business.css

@@ -188,6 +188,47 @@ sign into the public site with test identities.
 
 ## Delayed confirmations and retries
 
+### Resume a pending checkout
+
+**B-BR-FIS-040 / BUC-FIS-CHECKOUT-RESUME.** If an owner closes the page, loses a reply or signs in again during a
+pending reservation, allow that same member to reopen the identical
+sandbox checkout. The private company overview may include an optional
+`billing.resume_operation_id` only for the current direct owner who
+started that attempt, when the original link and reference still match,
+the same plan is available, sales are enabled and the 1,800-second
+window remains open. Never include a checkout URL, nonce or reference in
+the overview. Exclude this control entirely from signed client responses.
+
+1. Offer a single explicit resume action with the original plan and price.
+   Keep new purchases closed while a reservation is pending. Do not open
+   Stripe on page load, store the command in browser storage, generate a
+   second operation or recover another member's checkout.
+2. Require confirmation for this company. Reuse the original plan and
+   operation through `checkout/start` with current session proof. Recheck
+   authority, sales, provider evidence, expiration and link identity on
+   every attempt. A stale, switched or interrupted view must not navigate.
+3. Concurrent retries can only recover the original address. They must
+   not consume another slot, extend the window, create another audit row
+   or grant access. After an authoritative completion, disappearance of
+   the link, sales stop, expiry or revocation, refresh the overview and
+   reconcile any payment before further action. The provider remains
+   responsible for enforcing one completed session across open tabs.
+
+Run the [HTTP checks](../../../backend/internal/modules/organization/adapters/fiscal_checkout_resume_integration_test.go)
+against a disposable PostGIS fixture, with race detection enabled. They
+exercise concurrent sessions, changed authority, interrupted sales, altered
+link and nonce, expiration and a signed completion before the next click.
+After building `business-web`, run [the browser exercise](../../../business-web/tests/fiscal_billing.py)
+with `python3 -B tests/fiscal_billing.py --chrome` from that directory.
+Use `--screenshots DIR` to capture only the synthetic subscription section.
+The browser blocks provider navigation. The two identical attempts must
+use the same operation, plan, address and reference. A third click after
+a signed completion must return HTTP 409, remove the stale control and
+refresh the pending review without another navigation. Repeat with an
+authorized hosted sandbox before acceptance.
+
+### Expiration and delivery
+
 - One owner command reserves a reference for 1,800 seconds. Only a retry
   with the same organization, member, operation ID and plan can retrieve
   that link while pending and sales remain open. Reuse the original request

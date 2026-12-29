@@ -70487,7 +70487,11 @@ components:
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         replayed: {type: boolean}
     EnterpriseFiscalBilling:
-      description: Server decision about test sales and operational posting access. It grants no signing rights.
+      description: >-
+        Server decision about test sales and operational posting access. It grants no signing rights.
+        Only the direct owner who started a pending test checkout may receive resume_operation_id.
+        With new purchases closed, confirm the same plan and reuse this operation ID at checkout/start
+        within the original 1,800-second window. The server rechecks eligibility on every attempt.
       type: object
       additionalProperties: false
       required: [state, plan, sales, portal_url, can_write]
@@ -70497,6 +70501,15 @@ components:
         sales: {type: boolean}
         portal_url: {type: string, maxLength: 255, pattern: '^($|https://billing[.]stripe[.]com/p/login/test_[A-Za-z0-9_]+$)'}
         can_write: {type: boolean}
+        resume_operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+      oneOf:
+      - not: {type: object, required: [resume_operation_id]}
+      - required: [resume_operation_id]
+        properties:
+          state: {type: string, enum: [UNPAID, ENDED]}
+          plan: {type: string, enum: [STARTER, BUSINESS, SCALE]}
+          sales: {type: boolean, enum: [false]}
+          can_write: {type: boolean, enum: [false]}
     EnterpriseFiscalDraft:
       description: Internal record of an open request. A sale correction removes it from the projection.
       type: object

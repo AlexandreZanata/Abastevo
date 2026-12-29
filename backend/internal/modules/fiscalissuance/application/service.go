@@ -99,13 +99,14 @@ type Draft struct {
 	At time.Time `json:"recorded_at"`
 }
 type Status struct {
-	TermStart int64  `json:"-"`
-	TermEnd   int64  `json:"-"`
-	State     string `json:"state"`
-	Plan      string `json:"plan"`
-	Sales     bool   `json:"sales"`
-	Portal    string `json:"portal_url"`
-	CanWrite  bool   `json:"can_write"`
+	TermStart         int64  `json:"-"`
+	TermEnd           int64  `json:"-"`
+	State             string `json:"state"`
+	Plan              string `json:"plan"`
+	Sales             bool   `json:"sales"`
+	Portal            string `json:"portal_url"`
+	ResumeOperationID string `json:"resume_operation_id,omitempty"`
+	CanWrite          bool   `json:"can_write"`
 }
 type Overview struct {
 	Next    Position `json:"-"`
@@ -147,6 +148,7 @@ type Audit interface {
 	RecordChangeTx(context.Context, pgx.Tx, kernel.OrgScope, audit.Event, func(context.Context, pgx.Tx) error) (bool, error)
 }
 type Billing interface {
+	OverviewTx(context.Context, pgx.Tx, Principal) (Status, error)
 	StatusTx(context.Context, pgx.Tx, kernel.OrgScope) (Status, error)
 	CheckoutTx(context.Context, pgx.Tx, Principal, string, string, bool) (string, error)
 }

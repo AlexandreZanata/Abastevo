@@ -34,7 +34,9 @@ corrections, statement matching and organization lifecycle reporting.
   environment, subscription, scope, price, period and settlement server-side.
   Only a current direct OWNER receives the checkout availability flag
   or test portal URL. For every other member return `sales=false` and an
-  empty `portal_url`. The signed API omits billing entirely.
+  empty `portal_url`. Only the original owner may receive the
+  [resume operation](stripe-operations.md#resume-a-pending-checkout)
+  for an unexpired, still eligible reservation. The signed API omits billing entirely.
   A return URL never confers access. Keep sales closed until acceptance.
   Reconciliation and access to existing evidence must survive a sales stop.
 
@@ -131,7 +133,9 @@ per independent write. Retain the same operation ID and original body on
 an ambiguous retry. An unknown write result does not justify a second sale.
 
 1. Read `overview/read` with `{}`. Check `billing.can_write` and the current
-   permission. A sales flag only controls new subscription checkout.
+   permission. The `sales` flag permits a new checkout. With `sales=false`,
+   only an explicit `resume_operation_id` allows the owner to confirm a
+   pending attempt. Use the original plan and operation with fresh proof.
 2. Post the three synthetic bodies below to `entries/post`, in order.
    Use a clean organization. A repeated first command returns its receipt
    with `replayed=true`. A changed amount with the same ID returns
@@ -289,7 +293,8 @@ back to the customer into the UNDATED filter. See the
    The [journal test](../../../business-web/tests/fiscal_api.py) uses a
    synthetic owner. The [billing test](../../../business-web/tests/fiscal_billing.py)
    intercepts the hosted checkout navigation, signs local events and exercises
-   the real HTTP receiver. It checks unpaid return, invalid signatures,
+   the real HTTP receiver. It checks resuming the same reservation after
+   a new login, a stale click after confirmation, invalid signatures,
    duplicate delivery, activation, isolated client grants, scope refusals,
    six metered calls, revocation and suspension after a refund. It does not
    open Stripe, authorize payment, use an issuer or confirm sandbox delivery.

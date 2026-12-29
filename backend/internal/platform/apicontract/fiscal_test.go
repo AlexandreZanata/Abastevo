@@ -70,6 +70,60 @@ func TestFiscalMachineRouteInventory(t *testing.T) {
 	}
 }
 
+// B-BR-FIS-040. The private owner can resume only the original pending
+// operation. The overview cannot deliver a checkout URL or a reference.
+func TestFiscalCheckoutResumeContract(t *testing.T) {
+	type obj = map[string]any
+	const field = "resume_operation_id"
+	const id = "7b0e2a54-0000-4000-8000-000000002399"
+	op := loadSpec(t).Paths.Value("/v1/orgs/{org_id}/fiscal/overview/read").Post
+	request := op.RequestBody.Value.Content.Get("application/json").Schema.Value
+	response := op.Responses.Value("200").Value.Content.Get("application/json").Schema.Value
+	page := obj{"items": []any{}, "entries": []any{}, "drafts": []any{}, "more": false, "next_cursor": ""}
+	check := func(billing obj, valid bool) {
+		t.Helper()
+		page["billing"] = billing
+		if (response.VisitJSON(page) == nil) != valid {
+			t.Fatalf("unexpected checkout resume contract, expected valid=%v", valid)
+		}
+	}
+	check(obj{"state": "DISABLED", "plan": "", "sales": false, "can_write": true, "portal_url": ""}, true)
+	check(obj{"state": "UNPAID", "plan": "", "sales": true, "can_write": false, "portal_url": ""}, true)
+	check(obj{"state": "ACTIVE", "plan": "STARTER", "sales": false, "can_write": true, "portal_url": ""}, true)
+	pending := obj{"state": "UNPAID", "plan": "STARTER", "sales": false, "can_write": false, "portal_url": "", field: id}
+	for _, state := range []string{"UNPAID", "ENDED"} {
+		for _, plan := range []string{"STARTER", "BUSINESS", "SCALE"} {
+			sample := maps.Clone(pending)
+			sample["state"], sample["plan"] = state, plan
+			check(sample, true)
+			delete(sample, field)
+			check(sample, true)
+		}
+	}
+	for name, values := range map[string][]any{
+		field:   {nil, "", "invalid", strings.ToUpper(id), "00000000-0000-0000-0000-000000000000", true},
+		"state": {"ACTIVE", "REVIEW", "DISABLED"}, "plan": {"", "FREE"},
+		"sales": {true}, "can_write": {true}, "client_reference_id": {"synthetic"},
+		"checkout_url": {"https://example.invalid"}, "nonce": {"synthetic"},
+	} {
+		for _, value := range values {
+			changed := maps.Clone(pending)
+			changed[name] = value
+			check(changed, false)
+		}
+	}
+	for name := range pending {
+		missing := maps.Clone(pending)
+		delete(missing, name)
+		check(missing, name == field)
+	}
+	page[field] = id
+	check(pending, false)
+	if request.VisitJSON(obj{field: id}) == nil {
+		t.Fatal("client supplied a checkout identity on overview")
+	}
+}
+
 func TestFiscalContractExamplesAndGuards(t *testing.T) {
 	doc := loadSpec(t)
 	for _, route := range []struct {

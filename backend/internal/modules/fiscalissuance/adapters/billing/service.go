@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
 
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
@@ -15,6 +16,8 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/settlement"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
+	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
@@ -110,6 +113,42 @@ func (s *Service) StatusTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope
 	return state, err
 }
 
+// Only a private overview can carry an operation hint. The common status
+// path for metering and ledger writes never resolves it. Neither path
+// constructs the provider URL.
+func (s *Service) OverviewTx(ctx context.Context, tx pgx.Tx, p app.Principal) (app.Status, error) {
+	state, pending, err := s.access(ctx, tx, p.Scope)
+	if err != nil {
+		return app.Status{}, err
+	}
+	if !state.Sales && state.Portal == "" && pending == nil {
+		return state, nil
+	}
+	if err := checkoutOwner(ctx, tx, p); errors.Is(err, permissions.ErrPermissionDenied) {
+		state.Portal, state.Sales = "", false
+		return state, nil
+	} else if err != nil {
+		return app.Status{}, err
+	}
+	if pending != nil {
+		if _, err := s.replayLink(state, pending, p.Member, pending.OperationID, state.Plan); err == nil {
+			state.ResumeOperationID = pending.OperationID
+		}
+	}
+	return state, nil
+}
+
+// The caller has already checked the principal under the organization
+// lock. Require the current direct, organization-wide owner assignment
+// before showing controls or disclosing even a previously issued URL.
+func checkoutOwner(ctx context.Context, tx pgx.Tx, p app.Principal) error {
+	_, err := db.New(tx).FiscalOwnerMandate(ctx, db.FiscalOwnerMandateParams{OrgID: p.Scope.OrgID().String(), OwnerID: p.Member})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return permissions.ErrPermissionDenied
+	}
+	return err
+}
+
 // CheckoutAttempts reads one sentinel beyond this limit. Do not sell
 // the next slot when our bounded query could no longer verify it.
 const maxCheckouts = 32
@@ -188,16 +227,15 @@ func (s *Service) CheckoutTx(ctx context.Context, tx pgx.Tx, p app.Principal, id
 	if state.State != "UNPAID" && state.State != "ENDED" {
 		return "", app.ErrConflict
 	}
+	if err := checkoutOwner(ctx, tx, p); err != nil {
+		return "", err
+	}
 	if replay {
-		if pending == nil || pending.OperationID != id || pending.Plan != plan || pending.Member != p.Member {
-			return "", app.ErrConflict
+		slot, err := s.replayLink(state, pending, p.Member, id, plan)
+		if err != nil {
+			return "", err
 		}
-		for _, link := range s.links[plan] {
-			if link.matches(*pending) {
-				return link.checkout(pending.Nonce), nil
-			}
-		}
-		return "", app.ErrUnavailable
+		return slot.checkout(pending.Nonce), nil
 	}
 	if !state.Sales || pending != nil {
 		return "", app.ErrConflict
@@ -219,6 +257,25 @@ func (s *Service) CheckoutTx(ctx context.Context, tx pgx.Tx, p app.Principal, id
 	// The outer audit transaction rolls back on exhaustion. Disclose
 	// neither the holder nor the reason a slot was unavailable.
 	return "", app.ErrUnavailable
+}
+
+// Use the same eligibility checks for showing and following the hint.
+// access has already reconciled expiry and the signed event history.
+func (s *Service) replayLink(state app.Status, pending *db.CheckoutAttemptsRow, member, id, plan string) (hostedLink, error) {
+	if !s.sales {
+		return hostedLink{}, app.ErrUnavailable
+	}
+	if (state.State != settlement.Unpaid && state.State != settlement.Ended) || state.Sales || state.CanWrite ||
+		state.Plan != plan || pending == nil || pending.OperationID != id || pending.Member != member ||
+		pending.Plan != plan || !audit.ValidID(id) || !audit.ValidID(member) {
+		return hostedLink{}, app.ErrConflict
+	}
+	for _, link := range s.links[plan] {
+		if link.matches(*pending) {
+			return link, nil
+		}
+	}
+	return hostedLink{}, app.ErrUnavailable
 }
 
 type hostedLink struct{ id, url string }

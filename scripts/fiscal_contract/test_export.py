@@ -64,6 +64,39 @@ class FiscalSpec(unittest.TestCase):
             )
             self.assertNotIn("example", schemas[name]["properties"]["xml"])
 
+    def test_checkout_resume_is_optional_and_local_to_billing(self):
+        schemas = project(self.source)["components"]["schemas"]
+        name = "EnterpriseFiscalBilling"
+        self.assertEqual(
+            schemas["EnterpriseFiscalOverview"]["properties"]["billing"],
+            {"$ref": "#/components/schemas/" + name},
+        )
+        billing = schemas[name]
+        field = "resume_operation_id"
+        self.assertFalse(billing["additionalProperties"])
+        self.assertEqual(set(billing["properties"]) - set(billing["required"]), {field})
+        self.assertEqual(
+            billing["properties"][field],
+            schemas["EnterpriseFiscalCheckout"]["properties"]["operation_id"],
+        )
+        self.assertEqual(
+            billing["oneOf"], self.source["components"]["schemas"][name]["oneOf"]
+        )
+        absent, pending = billing["oneOf"]
+        self.assertEqual(absent, {"not": {"type": "object", "required": [field]}})
+        self.assertEqual(pending["required"], [field])
+        conditions = pending["properties"]
+        self.assertEqual(conditions["state"]["enum"], ["UNPAID", "ENDED"])
+        self.assertEqual(
+            conditions["plan"]["enum"],
+            schemas["EnterpriseFiscalCheckout"]["properties"]["plan"]["enum"],
+        )
+        for flag in ("sales", "can_write"):
+            self.assertEqual(conditions[flag], {"type": "boolean", "enum": [False]})
+        for key, schema in schemas.items():
+            if key != name:
+                self.assertNotIn(field, json.dumps(schema))
+
     def test_stock_history(self):
         path = BASE + "stock/history"
         spec = project(self.source)
