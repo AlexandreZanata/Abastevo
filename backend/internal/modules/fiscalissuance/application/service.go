@@ -59,6 +59,10 @@ type Input struct {
 	QuantityDelta    *int64      `json:"quantity_delta_milli,omitempty"`
 	ValueDelta       *int64      `json:"value_delta_centavos,omitempty"`
 	OccurredOn       string      `json:"occurred_on,omitempty"`
+	// The purchase state the differences of a correction start from. Older
+	// clients omit both, and their receipts keep the same digest.
+	AcquiredQuantity *int64 `json:"expected_acquired_quantity_milli,omitempty"`
+	AcquiredValue    *int64 `json:"expected_acquired_value_centavos,omitempty"`
 }
 
 // validDay accepts an omitted day or one real calendar day (B-BR-FIS-145).
@@ -82,10 +86,24 @@ func CheckOccurrence(occurred, floor, today string) error {
 	return nil
 }
 
+// A purchase that accepts a correction has a positive quantity and value.
+func (i Input) validReviewed() bool {
+	if i.AcquiredQuantity == nil || i.AcquiredValue == nil {
+		return i.AcquiredQuantity == nil && i.AcquiredValue == nil
+	}
+	return *i.AcquiredQuantity > 0 && *i.AcquiredQuantity <= ledger.MaxQuantityMilli && *i.AcquiredValue > 0 && *i.AcquiredValue <= ledger.MaxValueCentavos
+}
+
+// Reviewed reports whether the purchase is still in the state the operator
+// saw. A client that sent no state is only bound by the stock revision.
+func (i Input) Reviewed(quantity, value int64) bool {
+	return i.AcquiredQuantity == nil || i.AcquiredValue == nil || *i.AcquiredQuantity == quantity && *i.AcquiredValue == value
+}
+
 // A correction names its purchase and both signed differences, even when one
 // is zero, and the stock revision they were reviewed against (B-BR-FIS-130).
 func (i Input) validCorrection() bool {
-	return i.Kind == ledger.Correction && audit.ValidID(i.CorrectsID) && i.QuantityDelta != nil && i.ValueDelta != nil &&
+	return i.validReviewed() && i.Kind == ledger.Correction && audit.ValidID(i.CorrectsID) && i.QuantityDelta != nil && i.ValueDelta != nil &&
 		i.ExpectedRevision != nil && *i.ExpectedRevision > 0 && *i.ExpectedRevision < 1<<53 &&
 		i.SKU == "" && i.Unit == "" && i.Quantity == nil && i.Amount == nil && i.OriginalID == "" && i.ExpenseCategory == ""
 }
@@ -94,7 +112,7 @@ func (i Input) Valid() bool {
 	if !validDay(i.OccurredOn) {
 		return false
 	}
-	if i.Kind == ledger.Correction || i.CorrectsID != "" || i.QuantityDelta != nil || i.ValueDelta != nil {
+	if i.Kind == ledger.Correction || i.CorrectsID != "" || i.QuantityDelta != nil || i.ValueDelta != nil || i.AcquiredQuantity != nil || i.AcquiredValue != nil {
 		return i.validCorrection()
 	}
 	if i.ExpenseCategory != "" && (i.Kind != ledger.Expense || !expenseCategory(i.ExpenseCategory)) {

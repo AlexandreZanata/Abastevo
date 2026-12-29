@@ -47,6 +47,9 @@ func (x splitFixture) testEverydayClients(t *testing.T) {
 	fix := fiscalBody{"kind": "CORRECTION", "corrects_id": buy, "quantity_delta_milli": 0, "value_delta_centavos": 100, "expected_revision": 2}
 	refuse(posting, fix, 409, "STOCK_CHANGED")
 	fix["expected_revision"] = 3
+	fix["expected_acquired_quantity_milli"], fix["expected_acquired_value_centavos"] = 1000, 299
+	refuse(posting, fix, 409, "STOCK_CHANGED")
+	fix["expected_acquired_value_centavos"] = 300
 	post(fix)
 	wantFields(t, x.fiscalAccount(t, buy), fiscalBody{"due_centavos": 400.0})
 	refuse(posting, fiscalBody{"kind": "SALE", "sku": sku, "unit": "UN", "quantity_milli": 9000, "amount_centavos": 1}, 409, "STOCK_INSUFFICIENT")

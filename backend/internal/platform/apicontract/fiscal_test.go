@@ -426,6 +426,22 @@ func TestFiscalLedgerShapesAndReports(t *testing.T) {
 			}
 		}
 	}
+	fix := obj{"operation_id": "7b0e2a54-0000-4000-8000-000000002303", "schema_version": float64(1), "kind": "CORRECTION", "corrects_id": id,
+		"quantity_delta_milli": float64(0), "value_delta_centavos": float64(-9000), "expected_revision": float64(2)}
+	check("Post", true, fix) // An older client sends no reviewed state.
+	fix["expected_acquired_quantity_milli"] = float64(100000)
+	check("Post", false, fix)
+	fix["expected_acquired_value_centavos"] = float64(10000)
+	check("Post", true, fix)
+	for _, field := range []string{"expected_acquired_quantity_milli", "expected_acquired_value_centavos"} {
+		for _, v := range []any{nil, float64(0), float64(-1), 1.5, "1", float64(1e12 + 1)} {
+			bad := maps.Clone(fix)
+			bad[field] = v
+			check("Post", false, bad)
+		}
+	}
+	check("Post", false, obj{"operation_id": "7b0e2a54-0000-4000-8000-000000002304", "schema_version": float64(1), "kind": "EXPENSE", "amount_centavos": float64(1),
+		"expected_acquired_quantity_milli": float64(1), "expected_acquired_value_centavos": float64(1)})
 	check("Item", true, obj{"revision": float64(1), "sku": "X", "unit": "UN", "quantity_milli": float64(1e9), "value_centavos": float64(1e12)})
 	for _, n := range []float64{-1, 0, 1e9 + 1} {
 		check("Item", false, obj{"revision": float64(1), "sku": "X", "unit": "UN", "quantity_milli": n, "value_centavos": float64(1)})

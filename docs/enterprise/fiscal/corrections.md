@@ -39,6 +39,14 @@ one can be reversed while its closing balance is still the current balance. The
 purchase itself can be reversed only when no correction remains active. Two people
 correcting the same revision produce one row and one conflict.
 
+A signed difference is only right for the purchase state it was computed from. Send that
+state in `expected_acquired_quantity_milli` and `expected_acquired_value_centavos`: the
+quantity and value in force that the operator reviewed. Both are positive, and one never
+comes without the other. When either differs from the state in force, refuse with
+`STOCK_CHANGED`, even if the stock revision is the latest one. The panel always sends
+them. They stay optional for older clients, whose commands and receipts do not change.
+Such a client must read the purchase and the item at the same moment.
+
 **B-BR-FIS-131 / BUC-FIS-131 — Adjusted payable.** The face of the payable stays
 the original value. The amount due becomes the corrected value, or zero for a
 purchase that never happened. Payments already recorded stay as they are. When
@@ -174,7 +182,7 @@ API return the same code. A command refused with one of them records nothing.
 | Code | Status | Reason |
 |---|---|---|
 | `STOCK_INSUFFICIENT` | 409 | The item has less than the command takes out |
-| `STOCK_CHANGED` | 409 | The item has a movement later than the reviewed revision, or later than the record to undo |
+| `STOCK_CHANGED` | 409 | The item has a movement later than the reviewed revision, or later than the record to undo, or the purchase left the reviewed state |
 | `STOCK_PRODUCT_MISMATCH` | 422 | The item is held in another [unit](#item-unit) |
 | `OPENING_UNAVAILABLE` | 409 | The item, or the cash of the company, already has active records |
 | `DRAFT_RESERVED` | 409 | A numbered job uses the draft |

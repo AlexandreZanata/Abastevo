@@ -293,6 +293,9 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 			if err := afterSource(in.OccurredOn, r.ReportingDay); err != nil {
 				return err
 			}
+			if !in.Reviewed(r.CurrentQuantity, r.CurrentValue) {
+				return ledger.ErrStale
+			}
 			in.SKU, in.Unit = r.Sku, r.Unit
 			cmd.QuantityMilli, cmd.AmountCentavos = *in.QuantityDelta, *in.ValueDelta
 			cmd.Acquired = &ledger.Balance{QuantityMilli: r.CurrentQuantity, ValueCentavos: r.CurrentValue}

@@ -71,6 +71,7 @@ def exercise(page, origin, dsn, shots):
     body = sent.value.request.post_data_json
     assert body["corrects_id"] == buy and body["quantity_delta_milli"] == 0
     assert body["value_delta_centavos"] == -9000 and body["expected_revision"] == 2
+    assert body["expected_acquired_quantity_milli"] == 100000 and body["expected_acquired_value_centavos"] == 10000
     expect(field("status")).to_contain_text("Lançamento registrado")
     expect(form).to_be_hidden()
     refresh()

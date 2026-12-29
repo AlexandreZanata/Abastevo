@@ -33,7 +33,8 @@ export function correctionInput(source: FiscalEntry, item: StockItem, input: Cor
   const now = acquiredNow(source);
   const quantity = scaledStock(input.quantity, 3), value = scaledStock(input.amount, 2);
   const fields = {kind:'CORRECTION' as const, corrects_id:source.id, quantity_delta_milli:quantity - now.quantity,
-    value_delta_centavos:value - now.value, expected_revision:item.revision};
+    value_delta_centavos:value - now.value, expected_revision:item.revision,
+    expected_acquired_quantity_milli:now.quantity, expected_acquired_value_centavos:now.value};
   if (!correctable(source) || source.id !== input.id || item.sku !== source.sku || item.unit !== source.unit ||
     !quantity !== !value || !fields.quantity_delta_milli && !fields.value_delta_centavos) throw new ApiError('invalid');
   if (item.quantity + fields.quantity_delta_milli < 0) throw new ApiError('conflict', 'STOCK_INSUFFICIENT');

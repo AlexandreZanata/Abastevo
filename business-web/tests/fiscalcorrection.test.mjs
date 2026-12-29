@@ -51,11 +51,12 @@ test('inconsistent corrections never reach the screen', () => {
   ]) assert.throws(() => parseOverview({...view, ...change}), JSON.stringify(change));
 });
 
+const reviewed = {expected_acquired_quantity_milli: 100000, expected_acquired_value_centavos: 1000};
 test('correction input sends exact signed differences', () => {
   const v = parseOverview(view), source = v.entries[2], stock = v.items[0];
   const fields = (quantity, amount) => correctionInput(source, stock, {id: source.id, quantity, amount});
-  assert.deepEqual(fields('100,000', '12,34'), {kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: 0, value_delta_centavos: 234, expected_revision: 3});
-  assert.deepEqual(fields('80', '10'), {kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: -20000, value_delta_centavos: 0, expected_revision: 3});
+  assert.deepEqual(fields('100,000', '12,34'), {kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: 0, value_delta_centavos: 234, expected_revision: 3, ...reviewed});
+  assert.deepEqual(fields('80', '10'), {kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: -20000, value_delta_centavos: 0, expected_revision: 3, ...reviewed});
   for (const [q, a] of [['100', '10,00'], ['0', '1'], ['1', '0'], ['-1', '1'], ['', ''], ['1.000,5', '1'], ['100', '1,234']]) {
     assert.throws(() => fields(q, a), error => error.kind === 'invalid', q + ' ' + a);
   }
@@ -88,8 +89,26 @@ test('a correction is sent once after an explicit confirmation', async () => {
   await c.amend(input, uuid(30), fields => { proof = fields; return true; });
   assert.equal(proof.value_delta_centavos, 1000);
   assert.deepEqual(calls[1], {path: base + 'entries/post', body: {schema_version: 1, operation_id: uuid(30), kind: 'CORRECTION',
-    corrects_id: buy.operation_id, quantity_delta_milli: 0, value_delta_centavos: 1000, expected_revision: 3}});
+    corrects_id: buy.operation_id, quantity_delta_milli: 0, value_delta_centavos: 1000, expected_revision: 3, ...reviewed}});
   assert.equal(calls[2].path, base + 'overview/read');
+});
+
+// B-BR-FIS-130. The item comes from a fresh lookup, the purchase from an older page.
+test('a correction carries the purchase state it was reviewed against', async () => {
+  let post;
+  const c = new Fiscal({ async privatePost(path, body) {
+    if (path.endsWith('/overview/read')) return {...view, items: [], entries: [buy]};
+    if (path.endsWith('/stock/read')) return {...item, quantity_milli: 100000, value_centavos: 9000, revision: 2};
+    post = body;
+    throw new ApiError('conflict', 'STOCK_CHANGED');
+  } }, () => {}, () => {}, () => {});
+  c.select(who);
+  await c.load();
+  await c.stockFind('FIX-1');
+  await c.amend({id: buy.operation_id, quantity: '100', amount: '80,00'}, uuid(31), () => true);
+  assert.deepEqual(post, {schema_version: 1, operation_id: uuid(31), kind: 'CORRECTION', corrects_id: buy.operation_id, quantity_delta_milli: 0,
+    value_delta_centavos: -2000, expected_revision: 2, expected_acquired_quantity_milli: 100000, expected_acquired_value_centavos: 10000});
+  assert.match(c.state.message, /outro lançamento/);
 });
 
 test('a draft changes model by naming the one it replaces', async () => {
