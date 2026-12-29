@@ -36,9 +36,6 @@ type definitions struct {
 }
 
 func contract(model string, query bool, doc []byte) (binding, bool) {
-	if len(doc) == 0 || len(doc) > 256<<10 {
-		return binding{}, false
-	}
 	base := origin + "/nfews/v2/services/"
 	if model == "65" {
 		base = origin + "/nfcews/services/"
@@ -48,7 +45,14 @@ func contract(model string, query bool, doc []byte) (binding, bool) {
 		service, method, path = "NFeConsultaProtocolo4", "nfeConsultaNF", "NfeConsulta4"
 	}
 	ns := nfeNS + "/wsdl/" + service
-	result := binding{endpoint: base + path, namespace: ns, action: ns + "/" + method, hash: sha256.Sum256(doc)}
+	return checkBinding(doc, base+path, ns, method)
+}
+
+func checkBinding(doc []byte, endpoint, ns, method string) (binding, bool) {
+	if len(doc) == 0 || len(doc) > 256<<10 {
+		return binding{}, false
+	}
+	result := binding{endpoint: endpoint, namespace: ns, action: ns + "/" + method, hash: sha256.Sum256(doc)}
 	var w definitions
 	d := xml.NewDecoder(bytes.NewReader(doc))
 	if d.Decode(&w) != nil || w.Namespace != ns {
@@ -88,5 +92,8 @@ func contract(model string, query bool, doc []byte) (binding, bool) {
 			}
 		}
 	}
-	return result, actions == 1 && addresses == 1
+	if actions != 1 || addresses != 1 {
+		return binding{}, false
+	}
+	return result, true
 }

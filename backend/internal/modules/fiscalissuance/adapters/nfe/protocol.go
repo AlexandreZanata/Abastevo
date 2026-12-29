@@ -11,11 +11,13 @@ import (
 
 var protocolNumber = regexp.MustCompile(`^[0-9]{15}([0-9]{2})?$`)
 
-// The deliberately small profile supports no batch, SOAP extensions, event
+// The small profile supports no asynchronous receipts, SOAP extensions, event
 // history or mixed content. Names are checked by ancestry AND namespace.
 type reply struct {
-	top, protocol map[string]string
-	id            string
+	top, protocol           map[string]string
+	id                      string
+	topOrder, protocolOrder []string
+	fragment                []byte
 }
 
 func parse(raw []byte, s Scope, namespace string) (Protocol, error) {
@@ -24,10 +26,7 @@ func parse(raw []byte, s Scope, namespace string) (Protocol, error) {
 		root = "retConsSitNFe"
 	}
 	v, ok := decode(raw, namespace, root)
-	if !ok || v.top["tpAmb"] != "2" || v.top["cUF"] != "51" || v.top["verAplic"] == "" || v.top["xMotivo"] == "" {
-		return Protocol{}, ErrUncertain
-	}
-	if _, err := time.Parse(time.RFC3339, v.top["dhRecbto"]); err != nil {
+	if !ok || !v.validHeader() {
 		return Protocol{}, ErrUncertain
 	}
 	if s.AccessKey == "" {
@@ -45,10 +44,29 @@ func parse(raw []byte, s Scope, namespace string) (Protocol, error) {
 	if v.top["cStat"] == "217" && v.protocol == nil {
 		return Protocol{}, ErrNotFound
 	}
+	return v.match(raw, s, "100")
+}
+
+func (v reply) validHeader() bool {
+	_, ok := receiptInstant(v.top["dhRecbto"])
+	return ok && v.top["tpAmb"] == "2" && v.top["cUF"] == "51" && v.top["verAplic"] != "" && v.top["xMotivo"] != ""
+}
+
+// TDateTimeUTC requires seconds and an explicit whole-hour offset.
+func receiptInstant(value string) (time.Time, bool) {
+	const layout = "2006-01-02T15:04:05-07:00"
+	at, err := time.Parse(layout, value)
+	_, offset := at.Zone()
+	return at, err == nil && at.Year() >= 2000 && at.Year() < 2100 && offset >= -11*3600 && offset <= 12*3600 &&
+		offset%3600 == 0 && at.Format(layout) == value
+}
+
+func (v reply) match(raw []byte, s Scope, outerStatus string) (Protocol, error) {
 	p := v.protocol
 	number := p["nProt"]
-	when, err := time.Parse(time.RFC3339, p["dhRecbto"])
-	if err != nil || v.top["cStat"] != "100" || p["cStat"] != "100" || p["tpAmb"] != "2" || p["verAplic"] == "" || p["xMotivo"] == "" ||
+	when, ok := receiptInstant(p["dhRecbto"])
+	processed, valid := receiptInstant(v.top["dhRecbto"])
+	if !ok || !valid || when.After(processed) || v.top["cStat"] != outerStatus || p["cStat"] != "100" || p["tpAmb"] != "2" || p["verAplic"] == "" || p["xMotivo"] == "" ||
 		p["chNFe"] != s.AccessKey || p["digVal"] != s.Digest || !protocolNumber.MatchString(number) || v.id != "" && v.id != "ID"+number {
 		return Protocol{}, ErrUncertain
 	}
@@ -64,6 +82,7 @@ func decode(raw []byte, namespace, root string) (reply, bool) {
 	wrappers := []xml.Name{{Space: soapNS, Local: "Envelope"}, {Space: soapNS, Local: "Body"}, {Space: namespace, Local: "nfeResultMsg"}, {Space: nfeNS, Local: root}}
 	var seen [4]bool
 	hasInfo := false
+	var start int64
 	for {
 		before := d.InputOffset()
 		tok, err := d.Token()
@@ -87,6 +106,12 @@ func decode(raw []byte, namespace, root string) (reply, bool) {
 			if depth >= 4 && t.Name.Space != nfeNS {
 				return reply{}, false
 			}
+			switch depth {
+			case 4:
+				v.topOrder = append(v.topOrder, name)
+			case 6:
+				v.protocolOrder = append(v.protocolOrder, name)
+			}
 			switch {
 			case depth < 4:
 				if seen[depth] || t.Name != wrappers[depth] {
@@ -94,9 +119,10 @@ func decode(raw []byte, namespace, root string) (reply, bool) {
 				}
 				seen[depth] = true
 			case depth == 4 && name == "protNFe":
-				if root != "retConsSitNFe" || v.protocol != nil {
+				if (root != "retConsSitNFe" && root != "retEnviNFe") || v.protocol != nil {
 					return reply{}, false
 				}
+				start = before
 				v.protocol = make(map[string]string)
 			case depth == 5:
 				if name != "infProt" || hasInfo {
@@ -151,6 +177,9 @@ func decode(raw []byte, namespace, root string) (reply, bool) {
 			if field != "" && strings.TrimSpace(target[field]) == "" {
 				return reply{}, false
 			}
+			if depth == 5 && t.Name.Local == "protNFe" {
+				v.fragment = raw[start:d.InputOffset()]
+			}
 			field = ""
 			depth--
 		default:
@@ -165,7 +194,7 @@ func allowed(name, root string, depth int) bool {
 	case "tpAmb", "verAplic", "cStat", "xMotivo", "dhRecbto":
 		return true
 	case "chNFe":
-		return root == "retConsSitNFe"
+		return root == "retConsSitNFe" || root == "retEnviNFe" && depth == 6
 	case "cUF":
 		return depth == 4
 	case "tMed", "dhRetorno", "xObs":

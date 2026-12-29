@@ -30,7 +30,7 @@ func (r *goodsVerifierReply) Write(p []byte) (int, error) {
 
 // B-BR-FIS-032. Java receives only the pinned public leaf and the synthetic
 // document on stdin. A missing JDK, timeout or other error is never a refusal.
-func checkJavaGoods(t *testing.T, der, document []byte, valid bool) {
+func checkJavaGoods(t *testing.T, der, document []byte, valid bool, mode ...string) {
 	t.Helper()
 	source, err := filepath.Abs("../../../../../../scripts/fiscal_schemas/VerifyGoods.java")
 	if err != nil {
@@ -44,7 +44,8 @@ func checkJavaGoods(t *testing.T, der, document []byte, valid bool) {
 	defer cancel()
 	// Use source-file mode directly. Some Java 21 installations provide
 	// jdk.compiler but omit the release archive needed by --source 21.
-	cmd := exec.CommandContext(ctx, "java", "-Xmx96m", "-XX:ActiveProcessorCount=2", "-XX:-UsePerfData", source)
+	args := []string{"-Xmx96m", "-XX:ActiveProcessorCount=2", "-XX:-UsePerfData", source}
+	cmd := exec.CommandContext(ctx, "java", append(args, mode...)...)
 	cmd.Dir = t.TempDir()
 	cmd.Env = []string{"LC_ALL=C.UTF-8"}
 	cmd.WaitDelay = time.Second
@@ -60,7 +61,8 @@ func checkJavaGoods(t *testing.T, der, document []byte, valid bool) {
 	}
 }
 
-func TestGoodsSignatureJava(t *testing.T) {
+func requireJavaGoods(t *testing.T) {
+	t.Helper()
 	switch os.Getenv("NFE_JAVA_VERIFY") {
 	case "":
 		t.Skip("set NFE_JAVA_VERIFY=1 to run independent verification with Java 21")
@@ -68,6 +70,10 @@ func TestGoodsSignatureJava(t *testing.T) {
 	default:
 		t.Fatal("NFE_JAVA_VERIFY must be empty or 1")
 	}
+}
+
+func TestGoodsSignatureJava(t *testing.T) {
+	requireJavaGoods(t)
 	for _, model := range []string{"55", "65"} {
 		t.Run(model, func(t *testing.T) {
 			der, doc := signedSample(t, model)

@@ -137,16 +137,44 @@ class VerifyGoods {
         return data.getOctetStream().readAllBytes();
     }
 
-    static void verify(Document doc, X509Certificate leaf, String pin) throws Exception {
+    // B-BR-FIS-038. Pin the entire synthetic receipt. The protocol is a
+    // sibling outside the signed target and cannot be trusted via XMLDSig.
+    static void checkProtocol(Element protocol, String id, String digest) {
+        final String number = "151260000000001";
+        require(NFE.equals(protocol.getNamespaceURI()) && protocol.getAttributes().getLength() == 1
+                && "4.00".equals(protocol.getAttribute("versao")));
+        var info = children(protocol, "infProt")[0];
+        require(NFE.equals(info.getNamespaceURI()) && info.getAttributes().getLength() == 1
+                && ("ID" + number).equals(info.getAttribute("Id")));
+        var fields = children(info, "tpAmb", "verAplic", "chNFe", "dhRecbto", "nProt", "digVal", "cStat", "xMotivo");
+        var expected = List.of("2", "MTTEST", id.substring(3), "2026-12-22T11:01:00-04:00",
+                number, digest, "100", "Teste");
+        for (int i = 0; i < fields.length; i++) {
+            var e = fields[i];
+            require(NFE.equals(e.getNamespaceURI()) && !e.hasAttributes() && expected.get(i).equals(text(e)));
+        }
+    }
+
+    static void verify(Document doc, X509Certificate leaf, String pin, boolean processed) throws Exception {
         var root = doc.getDocumentElement();
-        require(doc.getChildNodes().getLength() == 1 && "NFe".equals(root.getTagName()));
-        require(NFE.equals(root.getAttribute("xmlns")) && root.getAttributes().getLength() == 1);
-        var parts = children(root, "infNFe", "Signature");
+        require(doc.getChildNodes().getLength() == 1);
+        var invoice = root;
+        if (processed) {
+            require("nfeProc".equals(root.getTagName()) && NFE.equals(root.getNamespaceURI()));
+            require(NFE.equals(root.getAttribute("xmlns")) && "4.00".equals(root.getAttribute("versao"))
+                    && root.getAttributes().getLength() == 2);
+            // Keep the subtree attached. Inclusive C14N sees the actual ancestors.
+            invoice = children(root, "NFe", "protNFe")[0];
+        }
+        require("NFe".equals(invoice.getTagName()) && NFE.equals(invoice.getNamespaceURI()));
+        require(NFE.equals(invoice.getAttribute("xmlns")) && invoice.getAttributes().getLength() == 1);
+        var parts = children(invoice, "infNFe", "Signature");
         inspect(parts[0], NFE);
         inspect(parts[1], DS);
         for (var tag : List.of("NFe", "infNFe", "Signature", "SignedInfo", "Reference", "KeyInfo", "X509Certificate"))
             require(doc.getElementsByTagNameNS("*", tag).getLength() == 1);
         String id = checkGoods(parts[0]);
+        if (processed) require("55".equals(field(parts[0], "mod")));
         var sig = children(parts[1], "SignedInfo", "SignatureValue", "KeyInfo");
         var signed = children(sig[0], "CanonicalizationMethod", "SignatureMethod", "Reference");
         algorithm(signed[0], CanonicalizationMethod.INCLUSIVE);
@@ -164,13 +192,14 @@ class VerifyGoods {
         var ctx = new DOMValidateContext(leaf.getPublicKey(), parts[1]);
         ctx.setProperty("org.jcp.xml.dsig.secureValidation", Boolean.TRUE);
         ctx.setURIDereferencer((uri, context) -> { throw new URIReferenceException(); });
-        var digest = MessageDigest.getInstance("SHA-1").digest(canonical(parts[0], ctx));
-        require(Base64.getEncoder().encodeToString(digest).equals(text(ref[2])));
+        var digest = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest(canonical(parts[0], ctx)));
+        require(digest.equals(text(ref[2])));
         var verifier = Signature.getInstance("SHA1withRSA");
         verifier.initVerify(leaf.getPublicKey());
         verifier.update(canonical(sig[0], ctx));
         var value = Base64.getDecoder().decode(text(sig[1]));
         require(Base64.getEncoder().encodeToString(value).equals(text(sig[1])) && verifier.verify(value));
+        if (processed) checkProtocol((Element) root.getLastChild(), id, digest);
     }
 
     public static void main(String[] args) {
@@ -181,7 +210,9 @@ class VerifyGoods {
             try {
                 int lf = 0;
                 while (lf < raw.length && raw[lf] != '\n') lf++;
-                require(args.length == 0 && lf > 0 && lf <= MAX_PIN && lf + 1 < raw.length && raw.length - lf - 1 <= MAX_XML);
+                boolean processed = args.length == 1 && "--nfe-proc".equals(args[0]);
+                require(args.length == 0 || processed);
+                require(lf > 0 && lf <= MAX_PIN && lf + 1 < raw.length && raw.length - lf - 1 <= MAX_XML);
                 var pin = new String(raw, 0, lf, StandardCharsets.US_ASCII);
                 var der = Base64.getDecoder().decode(pin);
                 require(der.length <= MAX_DER && Base64.getEncoder().encodeToString(der).equals(pin));
@@ -201,7 +232,7 @@ class VerifyGoods {
                 require(Arrays.equals(san, leaf.getExtensionValue("2.5.29.17")));
                 leaf.checkValidity(Date.from(java.time.OffsetDateTime.parse(ISSUED).toInstant()));
                 leaf.verify(leaf.getPublicKey());
-                verify(builder.parse(new ByteArrayInputStream(raw, lf + 1, raw.length - lf - 1)), leaf, pin);
+                verify(builder.parse(new ByteArrayInputStream(raw, lf + 1, raw.length - lf - 1)), leaf, pin, processed);
                 System.out.println("PASS");
             } catch (IllegalArgumentException | CertificateException | SAXException | IOException | InvalidKeyException | SignatureException invalid) {
                 System.out.println("INVALID");

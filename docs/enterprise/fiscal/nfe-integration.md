@@ -113,3 +113,103 @@ MT_NFE_WSDL_DIR=/private/mt-wsdl go test -count=1 -v -run '^TestRestrictedMTCont
 The local tests use ephemeral TLS keys and synthetic WSDL and SOAP data.
 The optional state export check was unavailable. No submission, active MT
 issuer, live credential, private key file or production order was used.
+
+## Synchronous model 55 evidence
+
+**B-BR-FIS-038 / BUC-FIS-MT-02.** Rehearse a single signed [model 55
+sale](goods-preview.md) in one 4.00 batch for Sorriso, environment 2.
+Require a trusted independent check of the frozen signed original against
+the approved sale, reference digest, signing identity, batch number and
+current grant. A private adapter may prepare the message and process
+approved evidence. Only an isolated loopback test may post the batch.
+Keep real authorization, reservation, taxpayer signing, distribution and
+all public or machine access disabled. No invoicing, ledger change, payment,
+stock movement, new numbering or reissue can follow a rehearsal.
+
+After an ambiguous exchange, use only an independently approved read for
+the same key and digest. Require both the operation and document outcomes,
+original bytes, receipt chronology and trusted response validation before
+assembling a private nfeProc. A lookup can be later than the receipt.
+An unsupported event, conflicting, malformed, missing or untrusted result
+remains unresolved. Never treat a processed batch as a successful invoice.
+Retain SOAP evidence separately. Exercise independent [XSD and signature
+controls](nfe-validation.md) on the synthetic wrappers. No key, personal
+data, original, protocol or authority message belongs in logs or reports.
+
+### Protocol decision
+
+Reviewed on 2026-12-29 in Mato Grosso against the [MOC batch
+service](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/NFeAutorizacao.html),
+[status table](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/RegrasDeValida%C3%A7%C3%A3o.html),
+[protocol lookup](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/NFeConsultaProtocolo.html)
+and [distribution layout](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/VisaoGeral.html).
+Use the [MT 55 homologation entry](sorriso-mt.md) in the SVRS directory
+above. Confirm the effective WSDL and rollout separately.
+
+| Evidence | Decision in this beta |
+|---|---|
+| Frozen sale, 55, signed NFe and independent approval | Prepare one `enviNFe`, positive lot ID of up to 15 digits, `indSinc=1`. No allocation or deduplication occurs here. |
+| `retEnviNFe` after `nfeAutorizacaoLote` | Require outer 104 and exactly one `protNFe` with 100. The lot outcome alone establishes no individual authorization. |
+| `retConsSitNFe` after a separate `nfeConsultaNF` | Require 100 at both levels and identical outer and inner keys. A 217 without a protocol means unresolved. |
+| Either successful shape | Verify environment 2, UF 51, receipt no earlier than issue, processing no earlier than receipt, exact key, digest, number, optional matching Id, order and policy. Archive only after verification. |
+| 103, 150, 204, 217, async receipt, additional messages, events, authority signature, contradictory or unsupported facts | Stop for reconciliation. Do not infer rejection, cancellation or eligibility to resubmit. Preserve original evidence under the approved retention policy. |
+
+Restrict the adapter to the compact signed serializer used by the synthetic
+test, up to 16 KiB per signed original and 1 MiB per SOAP response. These
+are local bounds. For both reads and offline results, parse 2000–2099
+timestamps to seconds with explicit integer-hour offsets from −11 to +12.
+Reject fractional seconds or Z notation in this narrow profile. Match the
+expanded XML names, cardinality and order before copying the exact unprefixed
+protocol fragment. Preserve the original signed bytes unchanged under the
+same default namespace. No prefix from the SOAP ancestors may be required
+to interpret the detached fragment. Keep the original envelope separately.
+
+### Private adapter and release boundary
+
+1. Construct [Batch55](../../../backend/internal/modules/fiscalissuance/adapters/nfe/batch.go)
+   with an independently frozen SHA-256 and a trusted `BatchPolicy`.
+   `VerifyOriginal` must match the authenticated organization, establishment,
+   approved range and lot, source revision, exact bytes, credential, mandate,
+   signature and current tax and layout rules on each action. It returns the
+   verified reference digest for that NFe. The local shape checks do not
+   verify XMLDSig. The beta provisions only a synthetic implementation.
+2. `Prepare` returns the sensitive batch bytes for private examination.
+   `Match` consumes a complete synchronous SOAP response offline. It has no
+   transport identity, so its certificate digest is empty. Require an
+   independently authenticated capture for the exact attempt. Do not expose
+   this method as an upload or accept caller-supplied trust decisions.
+3. `Recover55` uses only the separately admitted read client. It rechecks
+   the frozen original after the query and binds the mTLS leaf fingerprint
+   to the evidence review. `VerifyEvidence` must authenticate the specific
+   original attempt and SOAP response, compare existing history, validate
+   effective schemas, signatures and times, and check the assembled XML.
+   The wire response carries no echoed lot ID. Never infer a match by lot
+   alone. On policy failure no processed document is returned.
+4. Protect both artifacts as private taxpayer data. Before connecting a real
+   worker, implement durable exclusive series, lot, draft and attempt
+   reservation, encrypted immutable history, crash recovery and a single
+   committed send intent. Exercise ambiguous results across processes.
+   The [DPS journal](dps-recovery.md) handles a different number space,
+   artifact type and authority. No such goods journal, legal archive,
+   tax calculation or live authorization is established here.
+
+The [loopback test](../../../backend/internal/modules/fiscalissuance/adapters/nfe/batch_loopback_test.go)
+alone joins the prepared message to a TLS transport. It uses independent
+ephemeral client and server keys, and resolves every connection to a test
+listener. Check a synchronous result, socket loss, redirect, gateway error,
+partial reply, missing protocol, digest mismatch, revoked grant and reordered
+fields. Each ambiguous case has one simulated submission and one explicit
+read. No automatic resubmission. The separate concurrent test mutates
+returned buffers while other readers use the same batch.
+
+When all five reviewed exports are privately available, add
+`55-authorization.wsdl` alongside the four read files. Run from `backend/`.
+
+```sh
+MT_NFE_WSDL_DIR=/private/mt-wsdl go test -count=1 -v -run '^TestRestrictedMT(BatchContract|Contracts)$' ./internal/modules/fiscalissuance/adapters/nfe
+```
+
+Both WSDL checks skip when the directory is unset. A skip leaves the
+release gate open. The authorization binding check and simulated POST
+are excluded from deployable code. Never infer service acceptance from
+the [offline controls](nfe-validation.md#synchronous-batch-and-processed-document).

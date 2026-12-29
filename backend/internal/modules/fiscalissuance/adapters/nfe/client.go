@@ -1,5 +1,5 @@
-// Package nfe implements private, read-only restricted MT status and
-// protocol inquiries. No authorization submission method is provided.
+// Package nfe implements restricted MT status, protocol inquiries and
+// offline model 55 evidence checks. It exposes no authorization submission.
 package nfe
 
 import (
@@ -195,35 +195,46 @@ func digitMatches(key string) bool {
 }
 
 func (c *Client) read(ctx context.Context, b binding, s Scope, request string) (Protocol, error) {
-	if !current(c.leaf) || c.policy.Approve(ctx, s, b.endpoint, b.hash) != nil {
-		return Protocol{}, ErrInvalid
-	}
-	msg := `<s:Envelope xmlns:s="` + soapNS + `"><s:Body><nfeDadosMsg xmlns="` + b.namespace + `">` + request + `</nfeDadosMsg></s:Body></s:Envelope>`
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, b.endpoint, strings.NewReader(msg))
+	raw, err := c.exchange(ctx, b, s, request)
 	if err != nil {
-		return Protocol{}, ErrInvalid
-	}
-	req.GetBody = nil
-	req.Header.Set("Content-Type", `application/soap+xml; charset=utf-8; action="`+b.action+`"`)
-	req.Header.Set("Accept", "application/soap+xml")
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return Protocol{}, ErrUncertain
-	}
-	defer resp.Body.Close()
-	media, params, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
-	if err != nil || resp.StatusCode != http.StatusOK || media != "application/soap+xml" || resp.ContentLength > maxReply ||
-		len(resp.Header.Values("Content-Type")) != 1 || resp.Header.Get("Content-Encoding") != "" ||
-		params["charset"] != "" && !strings.EqualFold(params["charset"], "utf-8") {
-		return Protocol{}, ErrUncertain
-	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxReply+1))
-	if err != nil || len(raw) > maxReply {
-		return Protocol{}, ErrUncertain
+		return Protocol{}, err
 	}
 	result, err := parse(raw, s, b.namespace)
 	if err == ErrUncertain || c.policy.Validate(ctx, s, bytes.Clone(raw)) != nil {
 		return Protocol{}, ErrUncertain
 	}
 	return result, err
+}
+
+// Only the two approved read operations call this from deployable code.
+// The private loopback exercise also checks the submission framing.
+func (c *Client) exchange(ctx context.Context, b binding, s Scope, request string) ([]byte, error) {
+	if !current(c.leaf) || s.CertificateDigest != c.scope.CertificateDigest || s.Issuer != c.scope.Issuer ||
+		s.Municipality != c.scope.Municipality || s.Model != c.scope.Model || c.policy.Approve(ctx, s, b.endpoint, b.hash) != nil {
+		return nil, ErrInvalid
+	}
+	msg := `<s:Envelope xmlns:s="` + soapNS + `"><s:Body><nfeDadosMsg xmlns="` + b.namespace + `">` + request + `</nfeDadosMsg></s:Body></s:Envelope>`
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, b.endpoint, strings.NewReader(msg))
+	if err != nil {
+		return nil, ErrInvalid
+	}
+	req.GetBody = nil
+	req.Header.Set("Content-Type", `application/soap+xml; charset=utf-8; action="`+b.action+`"`)
+	req.Header.Set("Accept", "application/soap+xml")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, ErrUncertain
+	}
+	defer resp.Body.Close()
+	media, params, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if err != nil || resp.StatusCode != http.StatusOK || media != "application/soap+xml" || resp.ContentLength > maxReply ||
+		len(resp.Header.Values("Content-Type")) != 1 || resp.Header.Get("Content-Encoding") != "" ||
+		params["charset"] != "" && !strings.EqualFold(params["charset"], "utf-8") {
+		return nil, ErrUncertain
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxReply+1))
+	if err != nil || len(raw) > maxReply {
+		return nil, ErrUncertain
+	}
+	return raw, nil
 }

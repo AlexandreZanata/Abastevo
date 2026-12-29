@@ -143,3 +143,45 @@ requires the same value in the simulated protocol. A mismatched reply
 is unresolved. A different inquiry digest or changed archive must stop
 before any HTTP call. The DTOs, browser previews and issuer gates remain
 unchanged. No key, taxpayer file or signed XML belongs in a test report.
+
+## Synchronous batch and processed document
+
+**B-BR-FIS-038 / BUC-FIS-MT-02.** Apply the [model 55 protocol
+decision](nfe-integration.md#protocol-decision) to the exact signed sample.
+Package 010i v1.02 has no standalone root declarations for these three
+messages. The [offline schema test](../../../backend/internal/modules/fiscalissuance/adapters/nfe/batch_official_test.go)
+declares only the roots in a temporary XSD, including the pinned
+`leiauteNFe_v4.00.xsd`. This tests the published types under local
+declarations. It does not certify an effective MT schema set.
+
+| Local root | Official type | Required negative control |
+|---|---|---|
+| `enviNFe` | `TEnviNFe` | Reject `indSinc=2`. |
+| `retEnviNFe` | `TRetEnviNFe` | Reject one-digit `nProt`. |
+| `nfeProc` | `TNfeProc` | Reject one-digit `nProt`. |
+
+Require all three unmodified examples to pass. Demonstrate a further seven
+schema-valid edits. In both response and processed document substitute a
+different digest, omit the protocol number or change 100 to 204. Also
+replace batch status 104 with 103 in the response. The Go adapter refuses
+the altered incoming results. It never accepts an uploaded nfeProc.
+
+The [independent Java test](../../../backend/internal/modules/fiscalissuance/adapters/nfe/batch_java_test.go)
+selects `--nfe-proc` explicitly. Verify the signed subtrees in place with
+their actual ancestors. Pin the simulated protocol separately because
+it is outside the signed target. Refuse swapped roots, unexpected namespace
+bindings, wrong model, credential, reference, amount, signature and
+protocol edits. The standalone verifier continues to require an NFe root.
+
+From the repository root with the pinned ZIP available outside Git, run
+the local controls. Confirm that the Java and schema cases both executed.
+
+```sh
+export NFE_XSD_ZIP
+test -s "$NFE_XSD_ZIP" && cd backend &&
+  NFE_JAVA_VERIFY=1 go test -race -count=1 -v -run '^TestGoodsSignatureBatch|^TestBatch55' ./internal/modules/fiscalissuance/adapters/nfe
+```
+
+These controls exercise the private adapter without credentials or network
+access outside loopback. Neither a test receipt nor a matching signature
+establishes legal authorization, sale eligibility or model 65 readiness.
