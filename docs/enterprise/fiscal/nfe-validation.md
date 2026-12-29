@@ -135,6 +135,7 @@ status and exit code and rejects unexpected output. Both models require
 rejection of a second leaf and eleven edits, including a changed total,
 external reference, duplicate target, supplemental group and modified proof.
 A one-cent edit still passes the XSD and fails the signature check.
+A consumer of model 65 is absent or the one pinned document of the fixture.
 The [model 65 supplement](goods-preview.md#nfc-e-online-qr-rehearsal)
 adds ten independent edits outside the signed target. Both verifiers
 reject them even without a change to the original signature. The pinned

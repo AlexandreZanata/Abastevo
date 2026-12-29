@@ -1,6 +1,7 @@
 package nfe
 
 import (
+	"crypto/sha1"
 	"os"
 	"testing"
 
@@ -21,6 +22,19 @@ func requireJavaGoods(t *testing.T) {
 	default:
 		t.Fatal("NFE_JAVA_VERIFY must be empty or 1")
 	}
+}
+
+// The journal numbers an identified consumer too (B-BR-FIS-211).
+func TestGoodsSignatureConsumerJava(t *testing.T) {
+	requireJavaGoods(t)
+	s := syntheticGoods("65")
+	parts := func(der []byte) (string, string, string, [sha1.Size]byte, error) { return sampleParts(s, der) }
+	s.BuyerCNPJ = syntheticGoods("55").BuyerCNPJ
+	der, doc := signSynthetic(t, s, parts)
+	checkJavaGoods(t, der, doc, true)
+	s.BuyerCNPJ, s.BuyerCPF = "", "52998224725"
+	der, doc = signSynthetic(t, s, parts)
+	checkJavaGoods(t, der, doc, false) // The fixture pins one consumer.
 }
 
 func TestGoodsSignatureJava(t *testing.T) {

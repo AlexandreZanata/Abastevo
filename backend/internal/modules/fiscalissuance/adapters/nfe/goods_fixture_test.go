@@ -31,6 +31,11 @@ func sampleSAN() pkix.Extension {
 func signedSample(t *testing.T, model string) ([]byte, []byte) {
 	t.Helper()
 	s := syntheticGoods(model)
+	return signSynthetic(t, s, func(der []byte) (string, string, string, [sha1.Size]byte, error) { return sampleParts(s, der) })
+}
+
+func signSynthetic(t *testing.T, s goods.Snapshot, parts func([]byte) (string, string, string, [sha1.Size]byte, error)) ([]byte, []byte) {
+	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal("synthetic key unavailable")
@@ -45,7 +50,7 @@ func signedSample(t *testing.T, model string) ([]byte, []byte) {
 	if err != nil {
 		t.Fatal("synthetic leaf unavailable")
 	}
-	before, after, _, sum, err := sampleParts(s, der)
+	before, after, _, sum, err := parts(der)
 	if err != nil {
 		t.Fatal("unexpected goods shape")
 	}
