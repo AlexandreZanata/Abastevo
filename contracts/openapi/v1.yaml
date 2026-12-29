@@ -35953,6 +35953,38 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/reports/verify:
+    post:
+      tags: [enterprise-reports]
+      operationId: verifyPublishedReport
+      security: []
+      summary: Verify a published Abastevo report without uploading the PDF
+      description: >-
+        Anonymous, read-only lookup of a server-issued serial. The JSON body is limited to 512 bytes.
+        No query parameters or credentials are required. Send the SHA-256 of the entire original
+        file to check integrity. Serial-only REGISTERED never attests a file. MISMATCH means that
+        the supplied file digest differs, even when one or more page layers match. No job, file
+        hash, organization, owner or private report data is returned. The receipt remains available
+        when the private download expires. An unknown issuance or page returns 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportVerificationRequest'
+      responses:
+        '200':
+          description: Issuance receipt with the two reference fingerprints for the requested page.
+          headers:
+            Cache-Control: {$ref: '#/components/headers/EnterpriseNoStore'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportVerificationReceipt'
+        '400': {$ref: '#/components/responses/EnterprisePrivateError'}
+        '404': {$ref: '#/components/responses/EnterprisePrivateError'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/EnterprisePrivateError'}
   /v1/orgs/{org_id}/reports/exports/request:
     post:
       tags:
@@ -47929,6 +47961,32 @@ components:
       - EXPIRED
       - FAILED
       example: READY
+    ReportVerificationRequest:
+      type: object
+      additionalProperties: false
+      required: [serial]
+      properties:
+        serial: {type: string, pattern: '^[0-9a-f]{32}$'}
+        page: {type: integer, minimum: 1, maximum: 32, default: 1}
+        sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+    ReportVerificationReceipt:
+      type: object
+      additionalProperties: false
+      required: [status, serial, issued_at, page, pages, text_sha256, image_sha256]
+      properties:
+        status: {type: string, enum: [REGISTERED, VERIFIED, MISMATCH]}
+        serial: {type: string, pattern: '^[0-9a-f]{32}$'}
+        issued_at: {type: string, format: date-time}
+        page: {type: integer, minimum: 1, maximum: 32}
+        pages: {type: integer, minimum: 1, maximum: 32}
+        text_sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 of the exact uncompressed page content stream, including Unicode text and positions.
+        image_sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 of the full 1190 by 1684 reference image, row-major RGB, 8 bits per channel.
     EnterpriseExportView:
       description: One export job of the calling member. File facts are present from READY on; nothing here is content, a storage address or a capability.
       type: object
@@ -47936,6 +47994,10 @@ components:
       properties:
         export_id:
           $ref: '#/components/schemas/EnterpriseUUID'
+        report_serial:
+          type: string
+          description: Public serial only for a registered PDF. Absent for legacy PDFs and other exports.
+          pattern: '^[0-9a-f]{32}$'
         kind:
           $ref: '#/components/schemas/EnterpriseExportKind'
         parameters:

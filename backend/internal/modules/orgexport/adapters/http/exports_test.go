@@ -109,6 +109,30 @@ func TestExportProjectionsAreExactAndFailClosed(t *testing.T) {
 		out["sha256"] != strings.Repeat("b", 64) || out["requested_at"] != "2026-11-14T12:00:00.123456789Z" || out["failure_code"] != nil || out["expired_at"] != nil || out["data_mode"] != "SYNTHETIC" {
 		t.Fatal("ready projection", out, err)
 	}
+	legacy := ready
+	legacy.Kind = "rpt.period_summary.pdf"
+	legacy.MediaType = "application/pdf"
+	if projected, err := projectView(legacy); err != nil || projected["report_serial"] != nil {
+		t.Fatal("legacy file received an issuance", err)
+	}
+	legacy.ReportSerial = domain.ReportSerial(legacy.ExportID)
+	if projected, err := projectView(legacy); err != nil || projected["report_serial"] != legacy.ReportSerial {
+		t.Fatal("missing registered serial", err)
+	}
+	legacy.State = domain.Expired
+	legacy.ExpiredAt = legacy.ExpiresAt
+	if projected, err := projectView(legacy); err != nil || projected["report_serial"] != legacy.ReportSerial {
+		t.Fatal("expired receipt lost", err)
+	}
+	legacy.ReportSerial = domain.ReportSerial(exportID(1))
+	if _, err := projectView(legacy); !errors.Is(err, orgapi.Unavailable) {
+		t.Fatal("foreign serial accepted")
+	}
+	csv := ready
+	csv.ReportSerial = domain.ReportSerial(csv.ExportID)
+	if _, err := projectView(csv); !errors.Is(err, orgapi.Unavailable) {
+		t.Fatal("serial attached to CSV")
+	}
 	for _, forbidden := range []string{"key", "url", "org/", "lease", "requester_account_id", "requester_membership_id"} {
 		for field := range out {
 			if strings.Contains(field, forbidden) {

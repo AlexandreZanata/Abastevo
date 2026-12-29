@@ -278,9 +278,16 @@ func (s *Store) readTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, me
 	if err != nil {
 		return app.View{}, err
 	}
-	return viewOf(viewRow{ID: row.ID, Kind: row.Kind, Parameters: row.Parameters, ParametersDigest: row.ParametersDigest, State: row.State, FailureCode: row.FailureCode,
+	v, err := viewOf(viewRow{ID: row.ID, Kind: row.Kind, Parameters: row.Parameters, ParametersDigest: row.ParametersDigest, State: row.State, FailureCode: row.FailureCode,
 		ObjectSha256: row.ObjectSha256, MediaType: row.MediaType, Attempts: row.Attempts, MaxAttempts: row.MaxAttempts, ObjectBytes: row.ObjectBytes, RowCount: row.RowCount,
 		RequestedAt: row.RequestedAt, AsOf: row.AsOf, ReadyAt: row.ReadyAt, ExpiresAt: row.ExpiresAt, FailedAt: row.FailedAt, ExpiredAt: row.ExpiredAt})
+	if err != nil {
+		return app.View{}, err
+	}
+	if err = attachSerials(ctx, tx, []*app.View{&v}); err != nil {
+		return app.View{}, err
+	}
+	return v, nil
 }
 
 func (s *Store) Read(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member, exportID string) (app.View, error) {
@@ -345,7 +352,11 @@ func (s *Store) List(ctx context.Context, scope kernel.OrgScope, actor app.Actor
 			}
 			page.Exports = append(page.Exports, v)
 		}
-		return nil
+		views := make([]*app.View, len(page.Exports))
+		for i := range page.Exports {
+			views[i] = &page.Exports[i]
+		}
+		return attachSerials(ctx, tx, views)
 	})
 	if err != nil {
 		return app.Page{}, storeError(ctx, err)
@@ -559,6 +570,9 @@ func (s *Store) Publish(ctx context.Context, scope kernel.OrgScope, c app.Claim,
 			return app.ErrBusy
 		}
 		if err != nil {
+			return err
+		}
+		if err := issueReport(ctx, tx, o, c.Report); err != nil {
 			return err
 		}
 		at := instant(expires)

@@ -877,6 +877,7 @@ sql:
       - db/migrations/000169_organization_roots.sql
       - db/migrations/000170_membership_periods.sql
       - db/migrations/000207_org_export_jobs.sql
+      - db/migrations/000525_public_report_issuances.sql
     gen:
       go:
         package: orgexport
@@ -1137,6 +1138,7 @@ sql:
       - db/migrations/000206_organization_asset_allocation_history.sql
       - db/migrations/000215_organization_fuelings.sql
       - db/migrations/000216_organization_meter_reading_states.sql
+      - db/migrations/000220_organization_trips.sql
       - db/migrations/000226_organization_trip_reviews.sql
       - db/migrations/000227_organization_trip_missions.sql
       - db/migrations/000244_organization_expenses.sql

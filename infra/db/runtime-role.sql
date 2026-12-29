@@ -10,7 +10,7 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000524. Relations: 563 granted, 7 without access.
+-- Schema version: 000525. Relations: 564 granted, 7 without access.
 -- Sequences: 9. Explicit functions: 14.
 
 BEGIN;
@@ -29,8 +29,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000524' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000524 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000525' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000525 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -604,6 +604,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.quality_watermarks TO :"runtime_rol
 GRANT SELECT, INSERT, UPDATE ON TABLE public.registry_assertions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.registry_run_assertions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.registry_source_runs TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.report_issuances TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.representation_grants TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.revendas_brands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.revendas_checkouts TO :"runtime_role";

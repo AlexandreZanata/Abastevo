@@ -123,7 +123,7 @@ type View struct {
 	Attempts, MaxAttempts            int
 	FailureCode                      domain.FailureCode
 	Rows, Bytes                      int64
-	SHA256, MediaType                string
+	SHA256, MediaType, ReportSerial  string
 	RequestedAt, AsOf                time.Time
 	ReadyAt, ExpiresAt               time.Time
 	FailedAt, ExpiredAt              time.Time
@@ -149,6 +149,9 @@ func (v View) Validate() error {
 		return ErrUnavailable
 	}
 	published := v.State == domain.Ready || v.State == domain.Expired
+	if v.ReportSerial != "" && (!published || v.MediaType != "application/pdf" || v.ReportSerial != domain.ReportSerial(v.ExportID)) {
+		return ErrUnavailable
+	}
 	if published != validInstant(v.ReadyAt) || published != validInstant(v.ExpiresAt) || published && (!hasFile || !v.ExpiresAt.After(v.ReadyAt) || v.ReadyAt.Before(v.RequestedAt)) ||
 		!published && (!v.ReadyAt.IsZero() || !v.ExpiresAt.IsZero()) {
 		return ErrUnavailable

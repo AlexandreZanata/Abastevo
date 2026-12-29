@@ -206,6 +206,9 @@ func projectView(v app.View) (map[string]any, error) {
 		out["failure_code"] = v.FailureCode
 	}
 	if v.SHA256 != "" {
+		if v.ReportSerial != "" {
+			out["report_serial"] = v.ReportSerial
+		}
 		out["row_count"], out["byte_count"], out["sha256"], out["media_type"] = v.Rows, v.Bytes, v.SHA256, v.MediaType
 	}
 	return out, nil

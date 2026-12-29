@@ -109,3 +109,17 @@ WHERE org_id=sqlc.arg('org_id')::text::uuid AND id=sqlc.arg('id')::text::uuid
   AND parameters::jsonb->'layout_version'='1'::jsonb
   AND jsonb_typeof(parameters::jsonb->'period_start')='string'
   AND jsonb_typeof(parameters::jsonb->'period_end')='string';
+
+-- name: IssueReport :execrows
+INSERT INTO report_issuances (serial_hash, file_sha256, issued_at, text_sha256, image_sha256)
+SELECT sqlc.arg(serial_hash)::text, j.object_sha256, j.ready_at, sqlc.arg(text_sha256)::text[], sqlc.arg(image_sha256)::text[]
+FROM org_export_jobs j
+WHERE j.org_id=sqlc.arg(org_id)::text::uuid AND j.id=sqlc.arg(id)::text::uuid
+  AND j.state='READY' AND j.object_sha256=sqlc.arg(file_sha256)::text;
+
+-- name: RegisteredFiles :many
+SELECT file_sha256 FROM report_issuances WHERE file_sha256=ANY(sqlc.arg(files)::text[]);
+
+-- name: ReportProof :one
+SELECT file_sha256, issued_at, text_sha256, image_sha256
+FROM report_issuances WHERE serial_hash=sqlc.arg(serial_hash)::text;
