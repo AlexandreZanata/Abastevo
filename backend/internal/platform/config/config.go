@@ -864,7 +864,7 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	}
 
 	digest, _ := getenv(keyTrainingTermsDigest)
-	if digest == "" {
+	if digest == "" || digest == legal.PreviousDigest {
 		digest = defaultTrainingTermsDigest
 	}
 	if !validTermsDigest(digest) || digest != legal.Digest {

@@ -101,8 +101,10 @@ enables no automatic reader, exporter, training job or derivative storage.
 The original 24-hour cap from first receipt applies even after a retry.
 The legacy training path rejects this grant.
 
-Before deploying, replace any explicitly pinned `ANPFUEL_TRAINING_TERMS_DIGEST`
-with the SHA-256 of the canonical v2 file, including its final newline.
+A server that still pins `ANPFUEL_TRAINING_TERMS_DIGEST` to the v1 text starts
+with the v2 text, and grants need the v2 digest. Any other value stops the
+start. Afterwards replace the pinned value with the SHA-256 of the canonical v2
+file, including its final newline.
 Roll out the accepting server before the new client. Before enabling any
 evaluation worker, require a fresh gate at use time with revocation and
 expiry enforced through the operation, owner-scoped access and aggregate
