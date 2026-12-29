@@ -1,0 +1,132 @@
+# Abastevo Fiscal pricing and unit economics
+
+**Planning assumptions reviewed on 2026-12-28.** The Sorriso (MT) beta is
+test-only. Consider Starter at BRL 299.90
+per month only after [issuance approval](implementation.md), commercial
+review, metering and [Stripe validation](stripe-operations.md). At the
+assumed full use, each Starter customer contributes BRL 129.50 toward
+overhead. The first 46 customers together still lose money. Actual bills,
+merchant terms, tax treatment and willingness to pay remain unverified.
+
+## What the customer would buy
+
+One organization, one issuing establishment (one CNPJ), one recurring BRL
+charge per paid month. The web module and its API would share a budget.
+These are sizing assumptions until the reviewed catalog and transactional
+meters enforce them. Business and Scale need separate load and price review.
+
+| Candidate | Gross BRL/month | Fiscal documents | External API calls |
+| --- | ---: | ---: | ---: |
+| Starter | 299.90 | 100 | 25,000 |
+| Business | 599.90 | 1,000 | 150,000 |
+| Scale | 1,599.90 | 5,000 | 1,000,000 |
+
+- Count one distinct authorized production document, including a new
+  replacement. If receiving is sold, count each distinct inbound document
+  once too. Do not count drafts, test runs, refusals, duplicate webhooks,
+  status checks, retries or cancellation events as more documents. A
+  cancellation does not erase the original. Reconcile provider units against
+  this definition before enabling an adapter.
+- Budget external authenticated API calls separately from documents. Count
+  successful application requests per page. Exclude internal workers, webhooks,
+  rejected calls and idempotent replays. Protect all traffic with independent
+  rate limits. Track processing cost even on unmetered operations.
+- Tie reservations to the verified paid term and issuer. Deduplicate before
+  consumption. Reserve atomically before submission, keep unknown results
+  pending and reconcile them after timeouts. Alert before exhaustion. Require
+  explicit approval for more volume. No automatic overage, interruption of
+  in-flight submissions, required events or historical access. Review lawful
+  continuity and contingency for each operation before selling a hard cap.
+- Follow [organization billing](../modules/subscriptions.md). A payment
+  confers no right to sign, file, access another company or influence trust.
+  Issuer certificates, local accreditation, printers, POS rollout, custom
+  integration and accounting advice are outside these price estimates.
+
+## Evidence and assumptions
+
+| Input | Basis used for one paid term |
+| --- | --- |
+| [Stripe Brazil cards](https://stripe.com/br/payments/pricing) and [Subscriptions](https://stripe.com/br/billing/subscriptions/pricing) | One successful domestic card charge at 3.99% plus BRL 0.39 and 0.7% of subscription volume. Reconcile against the merchant's actual statement, negotiated rates, taxes and rounding. No standalone invoicing fee assumed. |
+| Loss reserve | Assumed 2% of revenue. Stripe lists an additional 2% for international cards, BRL 55 per dispute received and a further BRL 55 for manual evidence, returned on a win. Original processing fees can remain after a [refund](https://stripe.com/br/pricing). Reprice on observed exposure. |
+| [Focus NFe Solo](https://focusnfe.com.br/precos/) | Cost proxy per CNPJ of BRL 94.90 for up to 100 issued or received documents plus BRL 0.11 for each extra unit. The default model multiplies by 1.0638 using the supplier's [illustrative 2027 invoice](https://focusnfe.com.br/precos/precos-2027-reforma-tributaria/), before any credits. No contract, resale right, integration or final tax rate assumed. Obtain a written multi-issuer quote. A direct authority route needs its own cost study. |
+| Tax reserve on Abastevo revenue | Assumed 10% of gross, with no input credits. Replace with an accountant's assessment of the seller, regime, place, billing date and [transition rules](regulatory-calendar.md) for each year. Never use this reserve or a supplier simulation to calculate a customer's tax. |
+| Processing | Reserve BRL 0.0001 per request, BRL 0.01 per document for workers, signing and delivery, and BRL 0.005 per document for long-term storage. Benchmark successful and failed traffic separately. |
+| Support | BRL 60/hour loaded, with 15, 30 or 60 minutes per term respectively. Validate onboarding and exceptional support separately. |
+| Monthly overhead | BRL 6,000 comprising 500 for the [shared server pair](../../operations/two-servers.md), 500 for backups and monitoring, 36 maintenance hours at 125 and 500 for compliance review. These are allocations, with no VPS invoice or isolated capacity measurement. |
+| Initial investment | BRL 60,000 scenario equivalent to 480 hours at 125. Replace with actual engineering, review, acquisition and launch costs. |
+
+Storage cross-check at the announced 2027 [R2 Standard rates](https://developers.cloudflare.com/r2/pricing/)
+uses USD 0.0185 per GB-month, USD 4.50 per million writes and USD 0.36 per
+million reads. Assume 250 kB per document bundle, two copies, 72 months,
+six writes, 12 reads and BRL 5.50 per USD. The blended reserve check is
+`5.50 × (0.00025 × 2 × 72 × 0.0185 + (6 × 4.50 + 12 × 0.36) / 1,000,000)`
+or BRL 0.00384 per document before any allowances or invoice rounding.
+This is a cost comparison only. The retention schedule requires legal review.
+Do not put fiscal evidence in the [photo store](../../operations/photo-storage.md).
+Recheck storage location, access, retention after churn, legal holds, versioning
+and recovery costs before selecting a provider.
+
+## Return and price test
+
+The [offline calculator](../../../scripts/fiscal_pricing/model.py) rounds each
+fee or reserve to centavos, ties up. Variable cost is the sum across each row.
+Contribution is gross price less variable cost. The break-even column
+uses only that tier and rounds fixed costs divided by contribution
+up to a whole subscriber. The target price covers an assumed 20% operating
+margin at equal overhead allocation across 100 paid subscriptions. Add the
+gateway, processing, support, overhead share, BRL 0.39 and BRL 0.02 for
+four rounding increases. Divide by `1 − 0.0399 − 0.007 − 0.10 − 0.02 − 0.20`
+and round up to whole BRL.
+
+| Plan | Paid | BRL | Stripe | Gateway | Processing | Support | Tax | Loss | Variable | Contribution | Break-even | Target BRL |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Starter | 60 | 299.90 | 14.46 | 100.95 | 4.00 | 15.00 | 29.99 | 6.00 | 170.40 | 129.50 | 47 | 285 |
+| Business | 30 | 599.90 | 28.53 | 206.27 | 30.00 | 30.00 | 59.99 | 12.00 | 366.79 | 233.11 | 26 | 517 |
+| Scale | 10 | 1599.90 | 75.43 | 674.34 | 175.00 | 60.00 | 159.99 | 32.00 | 1176.76 | 423.14 | 15 | 1532 |
+
+Monthly revenue 51990.00. Variable 32995.30. Fixed 6000.00. Monthly result 12994.70. Margin 24.99%.
+Break-even 32 at the average contribution. Payback 5 months.
+
+The illustrative 60/30/10 mix breaks even at about 32 subscriptions using
+the weighted average. If buying in exact batches of 6/3/1, four batches
+are needed. **100 Starter customers alone** generate BRL 29,990 monthly,
+BRL 17,040 variable cost and BRL 6,950 after overhead (23.17%). At a stable
+base that gives nine months to recover BRL 60,000 and a simple first-year
+return of `(12 × 6,950 − 60,000) / 60,000 = 39%`. This excludes ramp time,
+churn, financing, new sales expense and other unmodeled costs. A 10-customer
+Starter pilot loses BRL 4,705 monthly.
+
+| Sensitivity at 100 paid accounts | Monthly result BRL | Margin | Break-even accounts |
+| --- | ---: | ---: | ---: |
+| Starter, published gateway price without 2027 simulation | 7,555 | 25.19% | 45 |
+| Starter, half usage of both budgets | 7,150 | 23.84% | 46 |
+| Starter, high costs | −2,191 | −7.31% | 133 |
+| Scale, high costs and supplier usage at 150% of both budgets | −44,958 | −28.10% | None |
+
+High costs assume BRL 9,000 overhead, 16% tax reserve, 4% losses, 130% of
+the gateway list price and double support. The last row models unmetered
+traffic and provider charges at unchanged revenue. Stop expansion if the
+cost of serving each new customer exceeds revenue.
+
+[Bling](https://www.bling.com.br/planos-e-precos) lists Cobalto at BRL 60
+monthly with unlimited invoices and separate order import limits. Its
+package differs materially. Our proposed Starter price is about five times
+that reference. Test actual conversion, support time and renewal with
+companies that value an integrated API and controls. If demand is weak,
+negotiate lower supplier commitments before discounting. Review realized
+margin by cohort before making an annual promise.
+
+## Reproduction
+
+Run from the repository root. Inputs are integers. A value of 10,000 basis
+points means 100%. No credentials, provider calls or writes are involved.
+
+```sh
+python3 -B -m unittest discover -s scripts/fiscal_pricing
+python3 -B scripts/fiscal_pricing/model.py
+python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0
+python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0 --gateway-bps 10000
+python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0 --documents-pct 50 --requests-pct 50
+python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0 --fixed-brl 9000 --tax-bps 1600 --loss-bps 400 --gateway-bps 13000 --support-pct 200
+python3 -B scripts/fiscal_pricing/model.py --mix 0 0 100 --fixed-brl 9000 --tax-bps 1600 --loss-bps 400 --gateway-bps 13000 --support-pct 200 --documents-pct 150 --requests-pct 150
+```
