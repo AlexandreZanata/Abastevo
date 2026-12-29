@@ -310,6 +310,8 @@ back to the customer into the UNDATED filter. See the
    adapters, pricing, schema guards, CLI orchestration, configuration and
    contract projection. It uses synthetic events and no merchant account.
    The Go SDK and other repository dependencies must be available.
+   `python3 scripts/fiscal-checks.py` runs the same suites as the
+   [continuous gate](operations.md#continuous-checks) and refuses a silent skip.
 2. With a dedicated disposable loopback PostGIS DSN, run the integration
    checks below from `backend/`. They create temporary databases and
    ordinary runtime roles. Do not use a database shared with any deployment.

@@ -118,3 +118,30 @@ Change them only with a new measurement. `TestFiscalReadSaturation` keeps two
 reads stuck and checks the third, an exact lookup and the recovery.
 No sustained load test through the proxy was run yet, so 2, 6 and 4 s are
 starting values and not measured capacity.
+
+## Continuous checks
+
+**B-BR-FIS-194 / BUC-FIS-194.** A Fiscal check that stops running is a failure.
+The suites skip a check when its verifier or official package is absent, so a
+green result alone proves little. [The gate](../../../scripts/fiscal-checks.py)
+asks for `go`, `xmllint` and Java 21 first, runs `make test-fiscal`, and
+compares every skipped test with a declared list. One more, or one less, fails.
+It also compiles the code behind the `integration` and `fiscalrestore` tags.
+
+| Where | Command | Leaves out |
+| --- | --- | --- |
+| Pull request, [fiscal.yml](../../../.github/workflows/fiscal.yml) | `python3 scripts/fiscal-checks.py` | The 8 schema tests and the workbook comparison, which need official packages, and the 3 service contract tests |
+| Reviewed machine, before a release | `python3 scripts/fiscal-checks.py --packages` with `NFE_XSD_ZIP`, `NFSE_XSD_ZIP` and `NFSE_ANNEX_DIR` | The 3 service contract tests, which need `MT_NFE_WSDL_DIR` and `NFSE_SWAGGER_JSON` |
+
+The independent signature verification in Java runs in both. The official
+packages stay outside the workflow. Their licence to redistribute was not
+confirmed, and nobody verified that the government sites answer a runner outside
+Brazil. Do not add a download that is allowed to fail. The addresses and the
+digests that were observed are in the
+[goods](nfe-validation.md#official-snapshot) and
+[service](nfse-integration.md) contracts.
+
+The integration tests with PostGIS run in `backend.yml`. The restore drills
+need two database clusters and run by hand. The workflow is not one of the
+required checks of the protected branch. Making it required is a decision of
+the owner of the repository.
