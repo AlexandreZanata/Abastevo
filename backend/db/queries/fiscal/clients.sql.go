@@ -186,6 +186,42 @@ func (q *Queries) FiscalClientUsed(ctx context.Context, arg FiscalClientUsedPara
 	return i, err
 }
 
+const fiscalOperationStatus = `-- name: FiscalOperationStatus :one
+SELECT statement_timestamp()::timestamptz AS checked_at,coalesce(e.action,'')::text AS action,
+ coalesce(e.recorded_at,statement_timestamp())::timestamptz AS recorded_at,
+ EXISTS(SELECT 1 FROM org_fiscal_requests r WHERE r.org_id=e.org_id AND r.operation_id=e.operation_id
+  AND r.client_id=$1::text::uuid)::boolean AS same_client
+FROM (SELECT) asked LEFT JOIN org_audit_events e
+ ON e.org_id=$2::text::uuid AND e.operation_id=$3::text::uuid
+`
+
+type FiscalOperationStatusParams struct {
+	ClientID    string `json:"client_id"`
+	OrgID       string `json:"org_id"`
+	OperationID string `json:"operation_id"`
+}
+
+type FiscalOperationStatusRow struct {
+	CheckedAt  pgtype.Timestamptz `json:"checked_at"`
+	Action     string             `json:"action"`
+	RecordedAt pgtype.Timestamptz `json:"recorded_at"`
+	SameClient bool               `json:"same_client"`
+}
+
+// The caller holds the organization lock, so a write in progress has either
+// committed before this statement or has not started.
+func (q *Queries) FiscalOperationStatus(ctx context.Context, arg FiscalOperationStatusParams) (FiscalOperationStatusRow, error) {
+	row := q.db.QueryRow(ctx, fiscalOperationStatus, arg.ClientID, arg.OrgID, arg.OperationID)
+	var i FiscalOperationStatusRow
+	err := row.Scan(
+		&i.CheckedAt,
+		&i.Action,
+		&i.RecordedAt,
+		&i.SameClient,
+	)
+	return i, err
+}
+
 const fiscalOwnerMandate = `-- name: FiscalOwnerMandate :one
 SELECT id::text AS assignment_id FROM org_role_assignments
 WHERE org_id=$1::text::uuid AND membership_id=$2::text::uuid AND role='OWNER'

@@ -77,6 +77,15 @@ a recorded reason, after the legal retention of the record was confirmed. The
 retention period of Fiscal records is an open decision for the owner and an
 accountant. Do not grant `DELETE` to the serving login to implement it.
 
+## Confirming an uncertain write
+
+**B-BR-FIS-193** is in the [client contract](clients.md#confirm-an-operation).
+[Migration 641](../../../backend/db/migrations/000641_fiscal_operation_status.sql)
+adds the action to the receipt vocabulary by extending the current constraint.
+A later migration that replaces `org_fiscal_requests_action_check` must keep
+`operations/read`. After a restore, use this read to learn which writes the
+backup lost.
+
 ## Bounded journal reads
 
 **B-BR-FIS-192 / BUC-FIS-192.** A read that walks the journal of a company has

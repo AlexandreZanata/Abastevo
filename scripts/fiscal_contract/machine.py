@@ -23,6 +23,47 @@ OPERATIONS = {
     "cash/schedule": ("schedule.write", "CashSchedule", "Receipt"),
     "cash/agenda": ("schedule.read", "CashAgendaRequest", "CashAgenda"),
 }
+STATUS = "operations/read"
+UUID = {"$ref": "#/components/schemas/EnterpriseUUID"}
+WRITES = ["entries/post", "drafts/create", "cash/record", "cash/schedule"]
+# B-BR-FIS-193. This operation has no company session counterpart.
+STATUS_SCHEMAS = {
+    "FiscalMachineOperationRequest": {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["operation_id"],
+        "properties": {"operation_id": UUID},
+    },
+    "FiscalMachineOperationStatus": {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["operation_id", "state", "checked_at"],
+        "properties": {
+            "operation_id": UUID,
+            "state": {
+                "type": "string",
+                "enum": ["RECORDED", "USED_ELSEWHERE", "NOT_RECORDED"],
+            },
+            "action": {"type": "string", "enum": WRITES},
+            "recorded_at": {"type": "string", "format": "date-time"},
+            "same_client": {
+                "type": "boolean",
+                "description": "This client recorded it and can replay the original command.",
+            },
+            "checked_at": {"type": "string", "format": "date-time"},
+        },
+        "if": {"properties": {"state": {"const": "RECORDED"}}},
+        "then": {"required": ["action", "recorded_at", "same_client"]},
+        "else": {
+            "not": {
+                "anyOf": [
+                    {"required": [name]}
+                    for name in ("action", "recorded_at", "same_client")
+                ]
+            }
+        },
+    },
+}
 # Refuse new transitive dependencies until their exposure has been reviewed.
 SHARED = {
     "Amount",
@@ -102,7 +143,8 @@ Each accepted page or command counts once against the company's shared term
 allowance. Failed calls and identical command replays consume no units.
 Keep cursors private to the same client and scope. After a failure, sign
 again with a new request ID. When retrying an uncertain write, preserve the
-operation ID and the complete original body. The server limits uncharged
+operation ID and the complete original body, or ask operations/read first.
+Another client of the company can ask too. The server limits uncharged
 command replays to 120 per client and two per organization and operation ID
 in a rolling minute. Respect Retry-After on RATE_LIMITED. At full quota an
 admitted read can return QUOTA_EXCEEDED before business validation.
@@ -174,6 +216,74 @@ def overview(schema):
     return result
 
 
+def bounds(success):
+    success["headers"] = {
+        "Cache-Control": {"$ref": "#/components/headers/FiscalNoStore"},
+        **{
+            "X-Fiscal-" + meter: {
+                "$ref": "#/components/headers/Fiscal" + meter.replace("-", "")
+            }
+            for meter in METERS
+        },
+    }
+    return {
+        "200": success,
+        **{
+            status: {"$ref": "#/components/responses/FiscalFailure" + status}
+            for status in ERRORS
+        },
+    }
+
+
+def status_operation():
+    asked = "7b0e2a54-0000-4000-8000-000000002301"
+    ref = "#/components/schemas/FiscalMachineOperation"
+    return {
+        "tags": ["fiscal"],
+        "operationId": "fiscalMachineOperationRead",
+        "summary": "Confirm one operation without sending it again",
+        "description": "Accepts any current grant and spends no unit. RECORDED means that "
+        "the company committed the operation, by this client or another one. "
+        "USED_ELSEWHERE means that the identifier is taken by something outside "
+        "the areas of this grant. NOT_RECORDED is final only when checked_at is "
+        "more than 61 seconds after the timestamp of the last signed attempt. "
+        "Before that, a delayed request can still arrive. Status reads share the "
+        "limit of 120 uncharged calls per client in a rolling minute.",
+        "x-fiscal-scope": "any",
+        "security": [{"FiscalEd25519": []}],
+        "parameters": [{"$ref": "#/components/parameters/EnterpriseOrgID"}],
+        "requestBody": {
+            "x-max-bytes": 8192,
+            "required": True,
+            "description": "The operation identifier of the original command.",
+            "content": {
+                "application/json": {
+                    "schema": {"$ref": ref + "Request"},
+                    "example": {"operation_id": asked},
+                }
+            },
+        },
+        "responses": bounds(
+            {
+                "description": "What the company recorded under this identifier.",
+                "content": {
+                    "application/json": {
+                        "schema": {"$ref": ref + "Status"},
+                        "example": {
+                            "operation_id": asked,
+                            "state": "RECORDED",
+                            "action": "entries/post",
+                            "recorded_at": "2027-01-15T12:00:00Z",
+                            "same_client": False,
+                            "checked_at": "2027-01-15T12:01:30Z",
+                        },
+                    }
+                },
+            }
+        ),
+    }
+
+
 def operation(private, name, scope, request, response):
     source = private["paths"][export.BASE + name]["post"]
     body = source["requestBody"]
@@ -194,11 +304,6 @@ def operation(private, name, scope, request, response):
         media = success["content"]["application/json"]
         media["schema"] = {"$ref": "#/components/schemas/FiscalMachineOverview"}
         del media["example"]["billing"]
-    success["headers"]["Cache-Control"] = {"$ref": "#/components/headers/FiscalNoStore"}
-    for meter in METERS:
-        success["headers"]["X-Fiscal-" + meter] = {
-            "$ref": "#/components/headers/Fiscal" + meter.replace("-", "")
-        }
     # The private company permission is separate from the grant scope.
     description = source["description"].removesuffix(
         " The transaction also requires fiscal.ledger.manage for the same company."
@@ -214,13 +319,7 @@ def operation(private, name, scope, request, response):
         "security": [{"FiscalEd25519": []}],
         "parameters": [{"$ref": "#/components/parameters/EnterpriseOrgID"}],
         "requestBody": {**body, "x-max-bytes": 8192},
-        "responses": {
-            "200": success,
-            **{
-                status: {"$ref": "#/components/responses/FiscalFailure" + status}
-                for status in ERRORS
-            },
-        },
+        "responses": bounds(success),
     }
 
 
@@ -230,6 +329,7 @@ def project(source):
         BASE + name: {"post": operation(private, name, *contract)}
         for name, contract in OPERATIONS.items()
     }
+    paths[BASE + STATUS] = {"post": status_operation()}
     components = private["components"]
     schemas = components["schemas"]
     catalog = {
@@ -244,7 +344,8 @@ def project(source):
         "parameters": {"EnterpriseOrgID": components["parameters"]["EnterpriseOrgID"]},
         "responses": failures(),
         "schemas": {
-            "FiscalMachineOverview": overview(schemas["EnterpriseFiscalOverview"])
+            "FiscalMachineOverview": overview(schemas["EnterpriseFiscalOverview"]),
+            **deepcopy(STATUS_SCHEMAS),
         },
     }
     allowed = SHARED | {

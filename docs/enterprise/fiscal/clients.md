@@ -20,7 +20,7 @@ signed proof, current direct owner mandate, active organization and verified
 Fiscal test subscription for every call. Recheck under the same locks as
 the corresponding ledger operation. No company cookie, Data API key,
 station proof or web entitlement can invoke a machine route. Only the
-thirteen listed operating routes are available. No Stripe administration,
+fourteen listed operating routes are available. No Stripe administration,
 legal emission, plan, credential or organization management via machine
 proof. Bind requests to the exact body, path, account scope and a short
 validity window. Reject duplicate signed requests. Preserve the original
@@ -113,7 +113,7 @@ except `overview/read` omits billing. Use `ledger.read` for `report/read`,
 `cash.read` for `cash/read`, `cash/history` and `cash/movements`,
 `cash.write` for `cash/record`,
 `schedule.read` for `cash/terms` and `cash/agenda`, and `schedule.write` for
-`cash/schedule`. A grant created with only the older four scopes keeps
+`cash/schedule`. Every grant may call `operations/read`. A grant created with only the older four scopes keeps
 its original scope names after upgrade. Existing `ledger.read` grants
 can read the current balance and full history of a selected SKU.
 Existing `cash.read` grants
@@ -155,6 +155,7 @@ OPERATION_ID_REUSED or PERIOD_LOCKED, 422 VALIDATION_FAILED,
 429 RATE_LIMITED or QUOTA_EXCEEDED, or 503 UNAVAILABLE.
 Use a fresh signature after a failed request. Never retry a write with
 a different operation ID or a different body after uncertain delivery.
+[Confirm the operation](#confirm-an-operation) instead.
 
 The proof format is specific to Abastevo, using the [Go Ed25519
 implementation](https://pkg.go.dev/crypto/ed25519). Keep transport and
@@ -186,6 +187,29 @@ in request history. Short-lived reservations contain no body or signature.
 Each authenticated attempt prunes up to 32 expired reservations in its
 own organization. A pre-admission refusal or an aborted outer transaction
 may not reserve anything. Always generate a new request ID for a retry.
+
+### Confirm an operation
+
+**B-BR-FIS-193 / BUC-FIS-193.** After a lost reply, ask before posting again.
+Sign a POST to `/v1/fiscal/organizations/{org_id}/operations/read` with only
+the original identifier, for example
+`{"operation_id":"7b0e2a54-0000-4000-8000-000000002396"}`. Any current grant of
+the company may ask, so a new client can confirm what the previous one sent,
+also after its revocation.
+
+| `state` | Meaning | What to do |
+| --- | --- | --- |
+| `RECORDED` | The company committed it. The answer adds `action`, `recorded_at` and `same_client`. | Do not post it again. Only with `same_client` true does an identical command return its receipt. From another client it answers `OPERATION_ID_REUSED`. |
+| `USED_ELSEWHERE` | Something outside the areas of this grant has the identifier: another scope, or an action of the panel. | Do not post. Ask with a grant for that area or check the panel. |
+| `NOT_RECORDED` | Nothing was committed until `checked_at`. | Final only if `checked_at` is more than 61 seconds after the timestamp of the last signed attempt. Then post the same command. |
+
+The question waits for a write of the company that is in progress, so it never
+answers too early. It needs the same proof, current owner mandate and active
+paid term as every other call. It costs nothing, counts as a free recovery in
+`replays`, and works with a full allowance. Status reads and replays share the
+limit of 120 free calls per client in a rolling minute. A grant learns about
+its own area only: `ledger`, `cash` or `schedule`, by reading or by writing.
+The receipt of the question does not keep the identifier.
 
 ### Monthly operating expenses
 
@@ -279,9 +303,10 @@ Use the [workspace checks](workspace.md#reproduce-the-beta-checks) with
 a disposable database only. The [HTTP test](../../../backend/internal/modules/organization/adapters/fiscal_machine_integration_test.go)
 uses an independent signer. Together with the
 [stock card](../../../backend/internal/modules/organization/adapters/fiscal_stock_integration_test.go),
-[SKU lookup](../../../backend/internal/modules/organization/adapters/fiscal_stock_lookup_integration_test.go)
+[SKU lookup](../../../backend/internal/modules/organization/adapters/fiscal_stock_lookup_integration_test.go),
+[operation status](../../../backend/internal/modules/organization/adapters/fiscal_status_integration_test.go)
 and [cash movement](../../../backend/internal/modules/organization/adapters/fiscal_machine_movements_integration_test.go)
-tests it covers thirteen operations. Check the failure cases below.
+tests it covers fourteen operations. Check the failure cases below.
 
 | Risk | Required outcome |
 |---|---|

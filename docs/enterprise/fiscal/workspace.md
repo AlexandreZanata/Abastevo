@@ -125,7 +125,7 @@ Use the [isolated company setup](../../operations/enterprise-activation.md)
 and a synthetic active company. The beta uses the private Empresas API.
 It does not accept Commercial Data keys or disclose organization data through
 the developer site. For a server integration, follow the [signed API](clients.md)
-and [CLI setup](client-cli.md). That interface has thirteen operational routes
+and [CLI setup](client-cli.md). That interface has fourteen operational routes
 on a separate prefix. It never receives the owner's cookie, a company
 session token or access to checkout. It requires the isolated Fiscal
 billing service. The web gateway has twenty-four routes including the three
@@ -385,7 +385,7 @@ Stripe endpoint. Inspect it offline in a trusted tool. Do not publish the
 private API as a service for third-party keys.
 
 The [second generator](../../../scripts/fiscal_contract/machine.py) exports
-the thirteen server integration operations separately. Its authentication
+the fourteen server integration operations separately. Its authentication
 scheme, refusal format, usage headers and cursor scope are specific to this
 transport. The external overview excludes all billing fields. Run both
 projections after changing the canonical contract or operating vocabulary.

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -148,6 +149,32 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 		if got := answer(`SELECT relrowsecurity::text||relforcerowsecurity||(SELECT string_agg(DISTINCT polcmd::text,'' ORDER BY polcmd::text)
 			FROM pg_policy WHERE polrelid=c.oid) FROM pg_class c WHERE oid=$1::text::regclass`, table); got != "truetruear" {
 			t.Errorf("%s is not limited to reading and appending: %s", table, got)
+		}
+	}
+
+	// B-BR-FIS-193. The action list grows from its current definition, so an
+	// action that another release added first survives.
+	const status = "000641_fiscal_operation_status.sql"
+	through(status)
+	rules := `SELECT string_agg(conname||pg_get_constraintdef(oid),' ' ORDER BY conname) FROM pg_constraint
+		WHERE conrelid='org_fiscal_requests'::regclass AND contype='c'`
+	run(`ALTER TABLE org_fiscal_requests DROP CONSTRAINT org_fiscal_requests_action_check,
+		ADD CONSTRAINT org_fiscal_requests_action_check CHECK (action IN ('report/read','another/release'))`)
+	earlier := answer(rules)
+	if body, err = fs.ReadFile(dbmigrations.Files, status); err != nil {
+		t.Fatal(err)
+	}
+	chain[status] = &fstest.MapFile{Data: append(slices.Clone(body), "\nSELECT 1/0;"...)}
+	if _, err := Apply(ctx, dsn, chain); err == nil || answer(rules) != earlier {
+		t.Fatal("an interrupted status migration changed the receipts", err)
+	}
+	chain[status] = &fstest.MapFile{Data: body}
+	if ids, err := Apply(ctx, dsn, chain); err != nil || !slices.Equal(ids, []string{"000641"}) {
+		t.Fatal(ids, err)
+	}
+	for _, action := range []string{"another/release", "report/read", "operations/read"} {
+		if !strings.Contains(answer(rules), "'"+action+"'") {
+			t.Fatal("the status migration lost an action", action)
 		}
 	}
 
