@@ -84,11 +84,15 @@ struct MapControlsCard<Pills: View>: View {
         .accessibilityIdentifier("map.city")
     }
 
+    private var fuelAndSource: String {
+        viewModel.snapshot.selectedFuel.localizedName + " · " + source.title
+    }
+
     private var sourceToggle: some View {
         Button {
             withAnimation(.easeOut(duration: 0.2)) { expanded.toggle() }
         } label: {
-            MapPillLabel(title: source.title, trailing: expanded ? "expand_less" : "expand_more") {
+            MapPillLabel(title: fuelAndSource, trailing: expanded ? "expand_less" : "expand_more", lines: 2) {
                 FuelIcon(viewModel.snapshot.selectedFuel, size: 20)
             }
         }
@@ -96,7 +100,7 @@ struct MapControlsCard<Pills: View>: View {
         .accessibilityLabel(
             expanded ? String(localized: "android.map_controls_collapse") : String(localized: "android.map_controls_expand")
         )
-        .accessibilityValue(source.title)
+        .accessibilityValue(fuelAndSource)
         .accessibilityIdentifier("map.controls")
     }
 
@@ -264,12 +268,13 @@ struct MapPillLabel<Icon: View>: View {
     @Environment(\.colorScheme) private var scheme
     let title: String
     var trailing: String?
+    var lines = 1
     @ViewBuilder let icon: () -> Icon
 
     var body: some View {
         HStack(spacing: 8) {
             icon()
-            Text(title).font(.titleSmall).lineLimit(1)
+            Text(title).font(.titleSmall).lineLimit(lines)
             if let trailing { AbIcon(trailing, size: 20) }
         }
         .foregroundStyle(AbastevoTheme.primary(scheme))
