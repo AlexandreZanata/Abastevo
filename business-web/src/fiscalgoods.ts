@@ -75,7 +75,7 @@ function single(xml: string, tag: string) {
   check(i >= 0 && j >= i + start.length && i === xml.lastIndexOf(start) && j === xml.lastIndexOf(end));
   return xml.slice(i + start.length,j);
 }
-const escapes: Record<string,string> = {amp:'&',lt:'<',gt:'>',apos:"'",quot:'"','#39':"'",'#34':'"','#x27':"'",'#x22':'"'};
+export const escapes: Record<string,string> = {amp:'&',lt:'<',gt:'>',apos:"'",quot:'"','#39':"'",'#34':'"','#x27':"'",'#x22':'"'};
 function matches(xml: string, expected: Record<string,string>) {
   for (const [tag,value] of Object.entries(expected)) {
     const text = single(xml,tag);

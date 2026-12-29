@@ -2,6 +2,7 @@ import type { Fiscal } from './fiscal.js';
 import { SCENARIO, validNumericCode } from './fiscalgoods.js';
 import { type Preview, cnpj, line } from './fiscalpreview.js';
 import { localDateCaption, mountProvider } from './fiscalpreviewpanel.js';
+import { mountFiscalPrint } from './fiscalprintpanel.js';
 import { money, quantity } from './format.js';
 import type { controls } from './privatepanel.js';
 
@@ -114,6 +115,7 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
   make(result,'p','','Ambiente de teste · Emissão bloqueada. Sem assinatura, reserva ou envio ao fisco. A comparação do SHA-256 verifica somente a integridade dos dados recebidos.','field-help');
   const qr = make(result,'p','goods-qr');
   outcome.setAttribute('aria-describedby',summary.id + ' ' + qr.id);
+  const print = mountFiscalPrint(ui,result,'goods');
   make(result,'p','','SHA-256 conferido');
   const sha = make(result,'code','goods-sha');
   const xml = make(result,'pre','goods-xml');
@@ -148,6 +150,7 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
     qr.textContent = qr.hidden ? '' : 'QR Code v3 simulado. Os endereços de teste são fictícios e não permitem consulta à SEFAZ.';
     if (value !== previousResult) {
       previousResult = value;
+      print(value?.xml ?? null);
       xml.textContent = value?.xml ?? '';
       sha.textContent = value?.sha256 ?? '';
       summary.textContent = value && draft && product ? quantity(draft.quantity,product.unit) + ' · ' + money(draft.amount) +

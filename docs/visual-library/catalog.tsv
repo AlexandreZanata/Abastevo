@@ -12783,3 +12783,103 @@ AV-012736	add	business-web	css	#fiscal-expense-title	business-web/static/assets/
 AV-012737	add	business-web	css	#fiscal-expense-totals	business-web/static/assets/business.css
 AV-012738	add	business-web	renderer	mountFiscal.expenseAmounts	business-web/src/fiscalpanel.ts
 AV-012615	retire	business-web	renderer	parseGoods.end	business-web/src/fiscalgoods.ts
+AV-012739	add	business-web	css	#fiscal-goods-print	business-web/static/assets/business.css
+AV-012740	add	business-web	css	#fiscal-goods-print-body > div:has(select)	business-web/static/assets/business.css
+AV-012741	add	business-web	css	#fiscal-preview-print	business-web/static/assets/business.css
+AV-012742	add	business-web	css	#fiscal-preview-print-body > div:has(select)	business-web/static/assets/business.css
+AV-012743	add	business-web	css	#fiscal-print-root	business-web/static/assets/business.css
+AV-012744	add	business-web	css	#fiscal-print-root .fiscal-sheet	business-web/static/assets/business.css
+AV-012745	add	business-web	css	#fiscal-print-root .fiscal-sheet + .fiscal-sheet	business-web/static/assets/business.css
+AV-012746	add	business-web	css	#fiscal-print-root .fiscal-sheet :is(th,td)	business-web/static/assets/business.css
+AV-012747	add	business-web	css	#fiscal-print-root .fiscal-sheet table	business-web/static/assets/business.css
+AV-012748	add	business-web	css	#fiscal-print-root .fiscal-sheet th	business-web/static/assets/business.css
+AV-012749	add	business-web	css	#fiscal-print-root .sheet-a4	business-web/static/assets/business.css
+AV-012750	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-part	business-web/static/assets/business.css
+AV-012751	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :first-child p	business-web/static/assets/business.css
+AV-012752	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :first-child p:nth-child(2)	business-web/static/assets/business.css
+AV-012753	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(-n+3)	business-web/static/assets/business.css
+AV-012754	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2)	business-web/static/assets/business.css
+AV-012755	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2) h6	business-web/static/assets/business.css
+AV-012756	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2) p	business-web/static/assets/business.css
+AV-012757	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2) p:nth-child(2)	business-web/static/assets/business.css
+AV-012758	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(3) p	business-web/static/assets/business.css
+AV-012759	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-text:nth-last-child(-n+2)	business-web/static/assets/business.css
+AV-012760	add	business-web	css	#fiscal-print-root .sheet-a4 dl	business-web/static/assets/business.css
+AV-012761	add	business-web	css	#fiscal-print-root .sheet-a4 dl > div	business-web/static/assets/business.css
+AV-012762	add	business-web	css	#fiscal-print-root .sheet-a4 dt	business-web/static/assets/business.css
+AV-012763	add	business-web	css	#fiscal-print-root .sheet-a4 h6	business-web/static/assets/business.css
+AV-012764	add	business-web	css	#fiscal-print-root .sheet-bar	business-web/static/assets/business.css
+AV-012765	add	business-web	css	#fiscal-print-root .sheet-danfse	business-web/static/assets/business.css
+AV-012766	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-cells	business-web/static/assets/business.css
+AV-012767	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-code	business-web/static/assets/business.css
+AV-012768	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-code p	business-web/static/assets/business.css
+AV-012769	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-mark	business-web/static/assets/business.css
+AV-012770	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-mark:last-child	business-web/static/assets/business.css
+AV-012771	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-part	business-web/static/assets/business.css
+AV-012772	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-parts	business-web/static/assets/business.css
+AV-012773	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-square	business-web/static/assets/business.css
+AV-012774	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-text:nth-child(-n+3)	business-web/static/assets/business.css
+AV-012775	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-text:nth-child(2) :is(h6,p)	business-web/static/assets/business.css
+AV-012776	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-text:nth-child(2) p:last-child	business-web/static/assets/business.css
+AV-012777	add	business-web	css	#fiscal-print-root .sheet-danfse dl > div	business-web/static/assets/business.css
+AV-012778	add	business-web	css	#fiscal-print-root .sheet-danfse dt	business-web/static/assets/business.css
+AV-012779	add	business-web	css	#fiscal-print-root .sheet-danfse h6	business-web/static/assets/business.css
+AV-012780	add	business-web	css	#fiscal-print-root .sheet-mark	business-web/static/assets/business.css
+AV-012781	add	business-web	css	#fiscal-print-root .sheet-pairs dl > div	business-web/static/assets/business.css
+AV-012782	add	business-web	css	#fiscal-print-root .sheet-part	business-web/static/assets/business.css
+AV-012783	add	business-web	css	#fiscal-print-root .sheet-roll58	business-web/static/assets/business.css
+AV-012784	add	business-web	css	#fiscal-print-root .sheet-roll80	business-web/static/assets/business.css
+AV-012785	add	business-web	css	#fiscal-print-root .sheet-scroll	business-web/static/assets/business.css
+AV-012786	add	business-web	css	#fiscal-print-root :is(.sheet-a4,.sheet-danfse)::before	business-web/static/assets/business.css
+AV-012787	add	business-web	css	#fiscal-print-root :is(.sheet-roll80,.sheet-roll58)	business-web/static/assets/business.css
+AV-012788	add	business-web	css	#fiscal-print-root :is(.sheet-roll80,.sheet-roll58) .sheet-part	business-web/static/assets/business.css
+AV-012789	add	business-web	css	#fiscal-print-root :is(.sheet-roll80,.sheet-roll58) .sheet-square	business-web/static/assets/business.css
+AV-012790	add	business-web	css	#fiscal-print-root :is(.sheet-roll80,.sheet-roll58) :is(h6,dt)	business-web/static/assets/business.css
+AV-012791	add	business-web	css	#fiscal-print-root :is(.sheet-roll80,.sheet-roll58) h6	business-web/static/assets/business.css
+AV-012792	add	business-web	css	.fiscal-sheet	business-web/static/assets/business.css
+AV-012793	add	business-web	css	.fiscal-sheet :is(p,dl,dd,h6)	business-web/static/assets/business.css
+AV-012794	add	business-web	css	.fiscal-sheet :is(th,td)	business-web/static/assets/business.css
+AV-012795	add	business-web	css	.fiscal-sheet dd	business-web/static/assets/business.css
+AV-012796	add	business-web	css	.fiscal-sheet dt	business-web/static/assets/business.css
+AV-012797	add	business-web	css	.fiscal-sheet h6	business-web/static/assets/business.css
+AV-012798	add	business-web	css	.fiscal-sheet table	business-web/static/assets/business.css
+AV-012799	add	business-web	css	.fiscal-sheet td:nth-child(n+7)	business-web/static/assets/business.css
+AV-012800	add	business-web	css	.fiscal-sheet th	business-web/static/assets/business.css
+AV-012801	add	business-web	css	.fiscal-sheets	business-web/static/assets/business.css
+AV-012802	add	business-web	css	.sheet-a4::before	business-web/static/assets/business.css
+AV-012803	add	business-web	css	.sheet-bar	business-web/static/assets/business.css
+AV-012804	add	business-web	css	.sheet-cells dl	business-web/static/assets/business.css
+AV-012805	add	business-web	css	.sheet-cells dl > .sheet-wide	business-web/static/assets/business.css
+AV-012806	add	business-web	css	.sheet-cells dl > div	business-web/static/assets/business.css
+AV-012807	add	business-web	css	.sheet-code	business-web/static/assets/business.css
+AV-012808	add	business-web	css	.sheet-danfse .sheet-cells	business-web/static/assets/business.css
+AV-012809	add	business-web	css	.sheet-danfse .sheet-cells dl	business-web/static/assets/business.css
+AV-012810	add	business-web	css	.sheet-danfse .sheet-cells h6	business-web/static/assets/business.css
+AV-012811	add	business-web	css	.sheet-danfse .sheet-text:nth-child(2)	business-web/static/assets/business.css
+AV-012812	add	business-web	css	.sheet-danfse .sheet-text:nth-child(2) p:last-child	business-web/static/assets/business.css
+AV-012813	add	business-web	css	.sheet-danfse::before	business-web/static/assets/business.css
+AV-012814	add	business-web	css	.sheet-mark	business-web/static/assets/business.css
+AV-012815	add	business-web	css	.sheet-omitted	business-web/static/assets/business.css
+AV-012816	add	business-web	css	.sheet-pairs dd	business-web/static/assets/business.css
+AV-012817	add	business-web	css	.sheet-pairs dl > div	business-web/static/assets/business.css
+AV-012818	add	business-web	css	.sheet-pairs dt	business-web/static/assets/business.css
+AV-012819	add	business-web	css	.sheet-part	business-web/static/assets/business.css
+AV-012820	add	business-web	css	.sheet-parts	business-web/static/assets/business.css
+AV-012821	add	business-web	css	.sheet-roll58	business-web/static/assets/business.css
+AV-012822	add	business-web	css	.sheet-roll80	business-web/static/assets/business.css
+AV-012823	add	business-web	css	.sheet-scroll	business-web/static/assets/business.css
+AV-012824	add	business-web	css	.sheet-square	business-web/static/assets/business.css
+AV-012825	add	business-web	css	:is(.sheet-roll80,.sheet-roll58) .sheet-pairs	business-web/static/assets/business.css
+AV-012826	add	business-web	css	:is(.sheet-roll80,.sheet-roll58) .sheet-part	business-web/static/assets/business.css
+AV-012827	add	business-web	css	@page fiscal-a4	business-web/static/assets/business.css
+AV-012828	add	business-web	css	@page fiscal-roll58	business-web/static/assets/business.css
+AV-012829	add	business-web	css	@page fiscal-roll80	business-web/static/assets/business.css
+AV-012830	add	business-web	css	body:has(> #fiscal-print-root)	business-web/static/assets/business.css
+AV-012831	add	business-web	css	body:has(> #fiscal-print-root) > :not(#fiscal-print-root)	business-web/static/assets/business.css
+AV-012832	add	business-web	renderer	draw	business-web/src/fiscalprintpanel.ts
+AV-012833	add	business-web	renderer	drawPart	business-web/src/fiscalprintpanel.ts
+AV-012834	add	business-web	renderer	mountFiscalPrint	business-web/src/fiscalprintpanel.ts
+AV-012835	add	business-web	renderer	mountFiscalPrint.close	business-web/src/fiscalprintpanel.ts
+AV-012836	add	business-web	renderer	mountFiscalPrint.render	business-web/src/fiscalprintpanel.ts
+AV-012837	add	business-web	renderer	mountFiscalPrint.root	business-web/src/fiscalprintpanel.ts
+AV-012838	add	business-web	renderer	mountFiscalPrint.show	business-web/src/fiscalprintpanel.ts
