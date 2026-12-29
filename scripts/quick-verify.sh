@@ -82,6 +82,9 @@ echo "== release workflow guard =="
 bash "$ROOT/scripts/check-release-workflow.sh"
 python3 "$ROOT/scripts/tests/test-release-gate.py"
 
+echo "== public OCR evaluation data and scoring contracts =="
+python3 -B -m unittest scripts.tests.test_public_ocr_corpus scripts.tests.test_score_ocr
+
 echo "== Android release guards =="
 python3 -m unittest discover -s "$ROOT/scripts/android" -p 'test_*.py'
 
