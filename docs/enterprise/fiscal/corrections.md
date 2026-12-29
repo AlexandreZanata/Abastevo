@@ -49,11 +49,25 @@ revision. A payment plan holds only while its total equals the amount due. An
 older plan stops applying, the balance appears without a due date, and a new plan
 must add up to the amount due.
 
+## Draft model
+
+**B-BR-FIS-133 / BUC-FIS-133 — Replace a draft.** A merchandise sale prepared
+with the wrong model takes a new draft that names the current one in
+`replaces_id` and asks for the other model, 55 or 65. A service has a single
+model, so it has nothing to replace. The old draft stays in the journal and
+leaves the open list, the monthly count, the product view and the preview. Each
+sale has exactly one current draft. Refuse a draft that is not current, the same
+model, and a returned or reversed sale.
+
+Once a numbered job uses the draft, its model is fixed, whatever the state of the
+job. The job audits the draft as its target, and the reservation and the
+replacement hold the same organization lock. Any such event blocks the change.
+
 ## Checks
 
 ```sh
 (cd backend && go test ./internal/modules/fiscalissuance/domain/... ./internal/modules/fiscalissuance/application ./internal/modules/fiscalissuance/adapters/http)
-(cd backend && go test -race -tags=integration -run '^TestFiscal(PurchaseCorrection|CorrectedPurchase)' ./internal/modules/organization/adapters)
+(cd backend && go test -race -tags=integration -run '^TestFiscal(PurchaseCorrection|CorrectedPurchase|DraftReplacement)' ./internal/modules/organization/adapters)
 (cd backend && go test -race -tags=integration -run '^TestFiscalEverydayUpgrade' ./internal/platform/migrate)
 (cd business-web && npm run build && EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_correction.py --chrome)
 ```

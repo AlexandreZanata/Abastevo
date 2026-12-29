@@ -19,6 +19,7 @@ FROM org_fiscal_drafts d
 JOIN org_fiscal_entries e ON e.org_id=d.org_id AND e.operation_id=d.sale_id
 WHERE d.org_id=$1::text::uuid AND d.operation_id=$2::text::uuid
  AND d.model IN ('55','65') AND e.kind='SALE'
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_drafts n WHERE n.org_id=d.org_id AND n.replaces_id=d.operation_id)
  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=d.org_id AND r.original_id=d.sale_id)
 `
 

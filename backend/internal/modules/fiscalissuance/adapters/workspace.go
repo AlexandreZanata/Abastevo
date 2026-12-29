@@ -254,7 +254,7 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 }
 
 func (s Store) PrepareDraft(ctx context.Context, p app.Principal, id string, in app.Prepare) (bool, error) {
-	if !audit.ValidID(in.SaleID) || (in.Model != "55" && in.Model != "65" && in.Model != "NFSE") {
+	if !in.Valid() {
 		return false, app.ErrInvalid
 	}
 	org := p.Scope.OrgID().String()
@@ -266,11 +266,26 @@ func (s Store) PrepareDraft(ctx context.Context, p app.Principal, id string, in 
 		if (in.Model == "NFSE" && ledger.Kind(r.Kind) != ledger.Service) || (in.Model != "NFSE" && ledger.Kind(r.Kind) != ledger.Sale) {
 			return app.ErrInvalid
 		}
+		if in.ReplacesID != "" {
+			current, err := q.FiscalDraftCurrent(ctx, db.FiscalDraftCurrentParams{OrgID: org, SaleID: in.SaleID})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return app.ErrMissing
+			}
+			if err != nil {
+				return err
+			}
+			if current.Reserved {
+				return app.ErrDraftReserved
+			}
+			if current.OperationID != in.ReplacesID || current.Model == in.Model {
+				return app.ErrConflict
+			}
+		}
 		at, period, err := s.postingTime(ctx, q, tx, p)
 		if err != nil {
 			return err
 		}
-		return q.FiscalDraft(ctx, db.FiscalDraftParams{OrgID: org, OperationID: id, Member: p.Member, SaleID: in.SaleID, Model: in.Model,
+		return q.FiscalDraft(ctx, db.FiscalDraftParams{OrgID: org, ReplacesID: in.ReplacesID, OperationID: id, Member: p.Member, SaleID: in.SaleID, Model: in.Model,
 			RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone})
 	})
 }

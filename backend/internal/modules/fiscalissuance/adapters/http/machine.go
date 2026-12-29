@@ -204,7 +204,14 @@ func invoke(ctx context.Context, ops app.Operations, p app.Principal, req app.Si
 		return receipt{in.OperationID, replay}, err
 	case "drafts/create":
 		var in draft
-		if httpapi.DecodeJSON(raw, &in) != nil || !valid(in.Command) || checkFields(raw, false, "schema_version", "operation_id", "sale_id", "model") != nil {
+		if httpapi.DecodeJSON(raw, &in) != nil || !valid(in.Command) {
+			return nil, orgapi.Malformed
+		}
+		keys := []string{"schema_version", "operation_id", "sale_id", "model"}
+		if in.ReplacesID != "" {
+			keys = append(keys, "replaces_id")
+		}
+		if checkFields(raw, false, keys...) != nil {
 			return nil, orgapi.Malformed
 		}
 		replay, err := ops.PrepareDraft(ctx, p, in.OperationID, in.Prepare)

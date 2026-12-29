@@ -43,9 +43,10 @@ func (q *Queries) FiscalBalance(ctx context.Context, arg FiscalBalanceParams) (F
 }
 
 const fiscalDraft = `-- name: FiscalDraft :exec
-INSERT INTO org_fiscal_drafts(org_id,operation_id,actor_membership_id,sale_id,model,recorded_at,reporting_day,reporting_zone)
+INSERT INTO org_fiscal_drafts(org_id,operation_id,actor_membership_id,sale_id,model,recorded_at,reporting_day,reporting_zone,replaces_id)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,
- $4::text::uuid,$5,$6,$7::text::date,$8)
+ $4::text::uuid,$5,$6,$7::text::date,$8,
+ NULLIF($9::text,'')::uuid)
 `
 
 type FiscalDraftParams struct {
@@ -57,6 +58,7 @@ type FiscalDraftParams struct {
 	RecordedAt    pgtype.Timestamptz `json:"recorded_at"`
 	ReportingDay  string             `json:"reporting_day"`
 	ReportingZone string             `json:"reporting_zone"`
+	ReplacesID    string             `json:"replaces_id"`
 }
 
 func (q *Queries) FiscalDraft(ctx context.Context, arg FiscalDraftParams) error {
@@ -69,8 +71,37 @@ func (q *Queries) FiscalDraft(ctx context.Context, arg FiscalDraftParams) error 
 		arg.RecordedAt,
 		arg.ReportingDay,
 		arg.ReportingZone,
+		arg.ReplacesID,
 	)
 	return err
+}
+
+const fiscalDraftCurrent = `-- name: FiscalDraftCurrent :one
+SELECT d.operation_id::text AS operation_id,d.model,
+ EXISTS(SELECT 1 FROM org_audit_events a WHERE a.org_id=d.org_id AND a.target_id=d.operation_id
+  AND a.target_type IN ('fiscal.nfe','fiscal.dps')) AS reserved
+FROM org_fiscal_drafts d WHERE d.org_id=$1::text::uuid AND d.sale_id=$2::text::uuid
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_drafts n WHERE n.org_id=d.org_id AND n.replaces_id=d.operation_id)
+`
+
+type FiscalDraftCurrentParams struct {
+	OrgID  string `json:"org_id"`
+	SaleID string `json:"sale_id"`
+}
+
+type FiscalDraftCurrentRow struct {
+	OperationID string `json:"operation_id"`
+	Model       string `json:"model"`
+	Reserved    bool   `json:"reserved"`
+}
+
+// The draft a replacement must name, and whether a numbered job already used
+// it. The organization lock also serializes the reservation of a job.
+func (q *Queries) FiscalDraftCurrent(ctx context.Context, arg FiscalDraftCurrentParams) (FiscalDraftCurrentRow, error) {
+	row := q.db.QueryRow(ctx, fiscalDraftCurrent, arg.OrgID, arg.SaleID)
+	var i FiscalDraftCurrentRow
+	err := row.Scan(&i.OperationID, &i.Model, &i.Reserved)
+	return i, err
 }
 
 const fiscalDrafts = `-- name: FiscalDrafts :many
@@ -79,6 +110,7 @@ FROM org_fiscal_drafts d WHERE d.org_id=$1::text::uuid
  AND (d.recorded_at,d.operation_id)<($2::timestamptz,$3::text::uuid)
  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id
   AND c.recorded_at<=$4::timestamptz)
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_drafts n WHERE n.org_id=d.org_id AND n.replaces_id=d.operation_id AND n.recorded_at<=$4::timestamptz)
 ORDER BY d.recorded_at DESC,d.operation_id DESC LIMIT 101
 `
 
@@ -317,7 +349,7 @@ SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,e.expense_catego
  (a.operation_id IS NOT NULL)::boolean AS adjusted,
  COALESCE(a.acquired_quantity,0)::bigint AS acquired_quantity,COALESCE(a.acquired_value,0)::bigint AS acquired_value,
  COALESCE((SELECT d.model FROM org_fiscal_drafts d WHERE d.org_id=e.org_id AND d.sale_id=e.operation_id
-   AND d.recorded_at<=$1::timestamptz),'')::text AS draft_model
+   AND d.recorded_at<=$1::timestamptz ORDER BY d.recorded_at DESC LIMIT 1),'')::text AS draft_model
 FROM org_fiscal_entries e
 LEFT JOIN LATERAL (SELECT x.operation_id,x.acquired_quantity,x.acquired_value FROM org_fiscal_entries x
   WHERE x.org_id=e.org_id AND x.corrects_id=e.operation_id AND x.recorded_at<=$1::timestamptz
@@ -433,7 +465,8 @@ WITH bounds AS (
 SELECT t.entries,t.sales,t.revenue::text AS revenue,t.cost::text AS cost,t.expense::text AS expense,t.adjustment::text AS adjustment,
  (t.revenue-t.cost-t.expense+t.adjustment)::text AS result,
  (SELECT count(*) FROM org_fiscal_drafts d WHERE d.org_id=b.org_id AND d.reporting_day>=b.since AND d.reporting_day<b.until_at
-  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id))::bigint AS open_drafts,
+  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id)
+  AND NOT EXISTS (SELECT 1 FROM org_fiscal_drafts n WHERE n.org_id=d.org_id AND n.replaces_id=d.operation_id))::bigint AS open_drafts,
  (SELECT COALESCE(json_agg(json_build_object(
     'category',category,'charges_centavos',charges::text,'reversed_centavos',reversed::text,
     'net_centavos',(charges-reversed)::text) ORDER BY category COLLATE "C"),'[]'::json)
@@ -485,6 +518,7 @@ FROM org_fiscal_drafts d
 JOIN org_fiscal_entries e ON e.org_id=d.org_id AND e.operation_id=d.sale_id
 WHERE d.org_id=$1::text::uuid AND d.operation_id=$2::text::uuid
  AND d.model='NFSE' AND e.kind='SERVICE'
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_drafts n WHERE n.org_id=d.org_id AND n.replaces_id=d.operation_id)
  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=d.org_id AND r.original_id=d.sale_id)
 `
 

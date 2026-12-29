@@ -1,6 +1,6 @@
 import { type CompanyTransport } from './api.js';
 import { ACTIONS, EXPENSE_BUCKETS, EXPENSE_CATEGORIES, type ExpenseAmounts, Fiscal, type FiscalEntry,
-  KINDS, MODELS, PLANS, STATES, UNITS, allowedModels } from './fiscal.js';
+  KINDS, MODELS, PLANS, STATES, UNITS, allowedModels, otherModel } from './fiscal.js';
 import { count, dateTime, exactMoney, money, quantity } from './format.js';
 import { mountFiscalCash } from './fiscalcashpanel.js';
 import { mountFiscalClients } from './fiscalclientpanel.js';
@@ -387,6 +387,11 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       make(li, 'p', '', dateTime(d.at) + ' · Venda ' + d.sale);
       review.offer(li, d);
       product.offer(li,d);
+      const model = v.write && otherModel(d.model);
+      if (model) button(li, '', 'Trocar para ' + MODELS[model], () => {
+        if (browser.confirm(company() + '\n' + dateTime(d.at) + ' · Venda ' + d.sale + '\nTrocar o rascunho de ' + MODELS[d.model] + ' para ' + MODELS[model] +
+          '?\nO rascunho atual sai da lista e continua no histórico. SEM VALOR FISCAL.')) void c.replaceDraft(d.id, operation());
+      });
     }
     historyTitle.textContent = 'Histórico de lançamentos (' + v.entries.length + ')';
     const openIDs = new Set(v.open.map(e => e.id));

@@ -4,7 +4,7 @@ import { compile, uuid } from './support.mjs';
 
 const { load, cleanup } = compile();
 process.on('exit', cleanup);
-const { Fiscal, parseOverview } = await load('fiscal');
+const { Fiscal, otherModel, parseOverview } = await load('fiscal');
 const { correctionInput, correctable } = await load('fiscalcorrection');
 const { parseHistory, position } = await load('fiscalcash');
 const { parseTerms } = await load('fiscalschedule');
@@ -90,6 +90,24 @@ test('a correction is sent once after an explicit confirmation', async () => {
   assert.deepEqual(calls[1], {path: base + 'entries/post', body: {schema_version: 1, operation_id: uuid(30), kind: 'CORRECTION',
     corrects_id: buy.operation_id, quantity_delta_milli: 0, value_delta_centavos: 1000, expected_revision: 3}});
   assert.equal(calls[2].path, base + 'overview/read');
+});
+
+test('a draft changes model by naming the one it replaces', async () => {
+  const draft = {operation_id: uuid(50), sale_id: sale.operation_id, model: '55', recorded_at: '2026-12-22T16:00:00Z'};
+  const calls = [];
+  const c = new Fiscal({ async privatePost(path, body) {
+    calls.push({path, body});
+    return path.endsWith('/overview/read') ? {...view, drafts: [draft]} : {operation_id: body.operation_id, replayed: false};
+  } }, () => {}, () => {}, () => {});
+  c.select(who);
+  await c.load();
+  await c.replaceDraft(uuid(51), uuid(52));
+  await c.replaceDraft(draft.operation_id, 'x');
+  assert.equal(calls.length, 1);
+  await c.replaceDraft(draft.operation_id, uuid(52));
+  assert.deepEqual(calls[1], {path: base + 'drafts/create', body: {schema_version: 1, operation_id: uuid(52), sale_id: sale.operation_id,
+    model: '65', replaces_id: draft.operation_id}});
+  assert.deepEqual(['55', '65', 'NFSE'].map(otherModel), ['65', '55', null]);
 });
 
 const account = {entry_id: buy.operation_id, kind: 'PURCHASE', sku: 'FIX-1', recorded_at: buy.recorded_at, face_centavos: 10000, due_centavos: 1000,

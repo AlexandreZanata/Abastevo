@@ -129,6 +129,27 @@ type draft struct {
 	orgapi.Command
 	app.Prepare
 }
+
+func (v *draft) UnmarshalJSON(raw []byte) error {
+	type wire draft
+	var parsed wire
+	if err := httpapi.DecodeJSON(raw, &parsed); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return err
+	}
+	for key := range fields {
+		// Null and empty would otherwise share a receipt with an omission.
+		if strings.EqualFold(key, "replaces_id") && (key != "replaces_id" || parsed.ReplacesID == "") {
+			return orgapi.Malformed
+		}
+	}
+	*v = draft(parsed)
+	return nil
+}
+
 type checkout struct {
 	orgapi.Command
 	Plan string `json:"plan"`

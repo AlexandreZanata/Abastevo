@@ -258,8 +258,9 @@ back to the customer into the UNDATED filter. See the
   [613](../../../backend/db/migrations/000613_fiscal_journal_permits.sql),
   [614](../../../backend/db/migrations/000614_fiscal_cash_movements.sql),
   [615](../../../backend/db/migrations/000615_fiscal_stock_lookup.sql),
-  [616](../../../backend/db/migrations/000616_fiscal_expense_category.sql) and
-  [630](../../../backend/db/migrations/000630_fiscal_purchase_correction.sql)
+  [616](../../../backend/db/migrations/000616_fiscal_expense_category.sql),
+  [630](../../../backend/db/migrations/000630_fiscal_purchase_correction.sql) and
+  [631](../../../backend/db/migrations/000631_fiscal_draft_replacement.sql)
   require regenerated least-privilege grants. The three DPS and four NF-e tables are
   reserved for a dedicated operator. The web login has no grants on them
   or on the [local permit table](restore-fence.md). Migration 614 adds an
@@ -273,6 +274,9 @@ back to the customer into the UNDATED filter. See the
   Migration 630 adds nullable [correction](corrections.md) columns and revalidates
   the movement checks. An API older than it cannot read a corrected purchase,
   so do not roll the API back after the first correction.
+  Migration 631 lets a sale keep earlier drafts and indexes organization audit
+  events, which scans that table under a lock. An older API would show a
+  replaced draft as open, so do not roll the API back after the first replacement.
   Allow for index creation and constraint validation locks before
   upgrading a populated database. Deploy the schema and its runtime grants before enabling
   signed movements and stock lookup. Disable these routes on rollback and retain receipts.

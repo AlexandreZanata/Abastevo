@@ -79,6 +79,33 @@ def exercise(page, origin, dsn, shots):
     expect(field("entries").locator("li").first).to_contain_text("36,00")
     fits(field("entries"))
 
+    print("Changing the model of a draft", flush=True)
+    drafts = field("drafts")
+    drafts_section = page.locator("details", has=drafts)
+    sold = post("SALE", sku=sku, unit="UN", quantity_milli=1000, amount_centavos=500)
+    first = str(uuid.uuid4())
+    r = page.context.request.post(base + "drafts/create", headers=headers, max_redirects=0,
+                                  data={"schema_version": 1, "operation_id": first, "sale_id": sold, "model": "55"})
+    assert r.status == 200
+    refresh()
+    if not drafts_section.evaluate("host => host.open"):
+        drafts_section.locator("summary").first.click()
+    expect(drafts.locator("li")).to_contain_text("NF-e")
+    fits(drafts)
+    if shots:
+        drafts.screenshot(path=shots / "empresas-fiscal-rascunho-troca.png")
+    with page.expect_response(base + "drafts/create") as sent:
+        drafts.get_by_role("button", name="Trocar para NFC-e").click()
+    assert sent.value.status == 200
+    body = sent.value.request.post_data_json
+    assert body["replaces_id"] == first and body["model"] == "65" and body["sale_id"] == sold
+    expect(field("panel")).to_have_attribute("aria-busy", "false")
+    if not drafts_section.evaluate("host => host.open"):
+        drafts_section.locator("summary").first.click()
+    expect(drafts.locator("li")).to_have_count(1)
+    expect(drafts.locator("li")).to_contain_text("NFC-e")
+    expect(drafts.get_by_role("button", name="Trocar para NF-e")).to_be_visible()
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

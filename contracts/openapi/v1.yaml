@@ -70589,6 +70589,15 @@ components:
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         model: {type: string, enum: ['55', '65', NFSE]}
+        replaces_id:
+          allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
+          description: >-
+            Current draft of the same merchandise sale, to change its model between 55 and 65. Refused with
+            409 once a numbered job uses that draft. The replaced draft stays in the journal and leaves the open list.
+      allOf:
+      - anyOf:
+        - not: {type: object, required: [replaces_id]}
+        - properties: {model: {type: string, enum: ['55', '65']}}
     EnterpriseFiscalClientListRequest:
       type: object
       description: Read the current owner's grants and allowance without client filters.

@@ -82,6 +82,11 @@ export function allowedModels(kind: keyof typeof KINDS): Record<string, string> 
   return {};
 }
 
+// Only goods have two models. A service draft has nothing to change to.
+export function otherModel(model: keyof typeof MODELS) {
+  return model === '55' ? '65' : model === '65' ? '55' : null;
+}
+
 function draft(raw: unknown) {
   const r = record(raw);
   check(isUuid(r.operation_id) && isUuid(r.sale_id) && known(MODELS, r.model) && instant(r.recorded_at));
@@ -391,6 +396,12 @@ export class Fiscal extends CompanyPanel<State> {
     const source = this.state.view?.sales.find(s => s.id === sale);
     if (!source || !known(allowedModels(source.kind), model)) return;
     await this.write('drafts/create', {sale_id:sale, model}, operation);
+  }
+  async replaceDraft(id: string, operation: string) {
+    const draft = this.state.view?.drafts.find(d => d.id === id), model = draft && otherModel(draft.model);
+    if (!draft || !model || !this.writable || !isUuid(operation)) return;
+    if (this.state.product?.draft?.id === id) this.closeProduct();
+    await this.write('drafts/create', {sale_id:draft.sale, model, replaces_id:id}, operation);
   }
   stockCurrent(sku: string) {
     return this.state.view ? currentItem(this.state.view,sku,this.state.lookup) : undefined;

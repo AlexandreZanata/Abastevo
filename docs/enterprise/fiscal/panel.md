@@ -42,6 +42,10 @@ substitute for the documents in the
   with the item before confirmation and send the reviewed stock revision. Explain
   that old sales keep their cost and that the rest appears as an inventory
   adjustment. The [correction rules](corrections.md#purchases) stay on the server.
+- **B-BR-FIS-134 / BUC-FIS-134** Offer `Trocar para` the other model on each open
+  merchandise draft. Confirm the sale and both models, and say that the old draft
+  stays in the history without fiscal value. The [server](corrections.md#draft-model)
+  decides whether a numbered job already uses it.
 - **B-BR-FIS-WEB-004** Billing actions additionally require company-wide
   `subs.plan.manage`. Offer a new checkout only when the server enables
   sales in `UNPAID` or `ENDED`. For a [pending reservation](stripe-operations.md#resume-a-pending-checkout)

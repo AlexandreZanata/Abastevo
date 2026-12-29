@@ -79,6 +79,9 @@ func TestFiscalEverydayUpgrade(t *testing.T) {
 		VALUES ($1,$2,$3,'FILTER','UN','2026-02-01T03:30:00Z','2026-01-31','America/Cuiaba',`
 	run(entry+`1,'PURCHASE',0,0,2000,1000,0,0,0,0)`, org, buy, member)
 	run(entry+`2,'SALE',2000,1000,1000,500,900,500,0,0)`, org, sale, member)
+	const draft = `INSERT INTO org_fiscal_drafts(org_id,operation_id,actor_membership_id,sale_id,model,recorded_at,reporting_day,reporting_zone)
+		VALUES ($1,$2,$3,$4,$5,'2026-02-01T03:30:00Z','2026-01-31','America/Cuiaba')`
+	run(draft, org, id(30), member, sale, "55")
 	var before string
 	const legacy = `SELECT jsonb_agg(jsonb_build_array(operation_id,kind,sku,sequence_no,value_after,revenue,cost,reporting_day,recorded_at) ORDER BY operation_id)::text
 		FROM org_fiscal_entries WHERE operation_id IN ($1,$2)`
@@ -131,6 +134,17 @@ func TestFiscalEverydayUpgrade(t *testing.T) {
 	refuse("23503", correction+`4,'CORRECTION',2000,1100,2000,1050,0,0,0,50,$4,2000,900)`, org, id(5), member, id(60))
 	run(correction+`4,'CORRECTION',2000,1100,2000,1050,0,0,0,50,$4,2000,900)`, org, id(5), member, buy)
 	run(correction+`5,'CORRECTION',2000,1050,2000,1000,0,0,0,50,$4,2000,800)`, org, id(6), member, buy)
+
+	upgrade("000631_fiscal_draft_replacement.sql", column("org_fiscal_drafts", "replaces_id"))
+	refuse("23505", draft, org, id(31), member, sale, "65") // Previous release.
+	const replacement = `INSERT INTO org_fiscal_drafts(org_id,operation_id,actor_membership_id,sale_id,model,recorded_at,reporting_day,reporting_zone,replaces_id)
+		VALUES ($1,$2,$3,$4,$5,'2026-02-01T03:30:00Z','2026-01-31','America/Cuiaba',$6)`
+	refuse("23503", replacement, org, id(31), member, buy, "65", id(30))
+	refuse("23514", replacement, org, id(31), member, sale, "NFSE", id(30))
+	refuse("23514", replacement, org, id(31), member, sale, "65", id(31))
+	run(replacement, org, id(31), member, sale, "65", id(30))
+	refuse("23505", replacement, org, id(32), member, sale, "65", id(30))
+	run(replacement, org, id(32), member, sale, "55", id(31))
 
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal("later migrations", err)

@@ -5,6 +5,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"time"
 
@@ -22,7 +23,9 @@ var (
 	ErrConflict     = errors.New("fiscal: conflicting operation")
 	ErrUnavailable  = errors.New("fiscal: unavailable")
 	ErrMissing      = errors.New("fiscal: record not found")
-	code            = regexp.MustCompile("^[A-Z0-9][A-Z0-9_.-]{0,39}$")
+	// ErrDraftReserved is a conflict: a numbered job already uses the draft.
+	ErrDraftReserved = fmt.Errorf("fiscal: draft already reserved: %w", ErrConflict)
+	code             = regexp.MustCompile("^[A-Z0-9][A-Z0-9_.-]{0,39}$")
 )
 
 func Policy(write bool) access.Policy {
@@ -86,6 +89,13 @@ func (i Input) Valid() bool {
 type Prepare struct {
 	SaleID string `json:"sale_id"`
 	Model  string `json:"model"`
+	// ReplacesID names the current draft of the sale (B-BR-FIS-133).
+	ReplacesID string `json:"replaces_id,omitempty"`
+}
+
+func (in Prepare) Valid() bool {
+	return audit.ValidID(in.SaleID) && (in.Model == "55" || in.Model == "65" || in.Model == "NFSE" && in.ReplacesID == "") &&
+		(in.ReplacesID == "" || audit.ValidID(in.ReplacesID))
 }
 
 type Item struct {

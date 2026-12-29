@@ -194,6 +194,12 @@ may not reserve anything. Always generate a new request ID for a retry.
 {"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000002397","kind":"CORRECTION","corrects_id":"7b0e2a54-0000-4000-8000-000000002390","quantity_delta_milli":0,"value_delta_centavos":-9000,"expected_revision":2}
 ```
 
+### Draft replacement
+
+**B-BR-FIS-133 / BUC-FIS-133.** `drafts/create` accepts an optional
+`replaces_id` with the current draft of the same merchandise sale. The
+[rules](corrections.md#draft-model) are the same as in the workspace.
+
 ### Monthly operating expenses
 
 **B-BR-FIS-045 / BUC-FIS-EXPENSES.** Send an optional management

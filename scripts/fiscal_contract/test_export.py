@@ -12,23 +12,15 @@ from copy import deepcopy
 from export import BASE, ROUTES, load, project
 
 
-EVERYDAY = {
-    "corrects_id",
-    "quantity_delta_milli",
-    "value_delta_centavos",
-    "acquired_quantity_milli",
-    "acquired_value_centavos",
-}
-
-
 def without_everyday(spec):
     """Drop the everyday corrections, B-BR-FIS-130 to 149, from a copy."""
     result = deepcopy(spec)
     schemas = result["components"]["schemas"]
     added = {
-        "Post": EVERYDAY,
-        "Entry": EVERYDAY - {"quantity_delta_milli", "value_delta_centavos"},
+        "Post": {"corrects_id", "quantity_delta_milli", "value_delta_centavos"},
+        "Entry": {"corrects_id", "acquired_quantity_milli", "acquired_value_centavos"},
         "StockMovement": {"corrects_id"},
+        "Prepare": {"replaces_id"},
     }
     for suffix, fields in added.items():
         schema = schemas["EnterpriseFiscal" + suffix]

@@ -36,3 +36,27 @@ func TestCorrectionCommand(t *testing.T) {
 		}
 	}
 }
+
+// B-BR-FIS-133. An omitted link keeps the first contract and its receipt.
+func TestDraftReplacementCommand(t *testing.T) {
+	const head = `{"schema_version":1,"operation_id":"` + everydayID + `","sale_id":"` + everydayID + `","model":"65"`
+	var in draft
+	if err := httpapi.DecodeJSON([]byte(head+"}"), &in); err != nil || !in.Prepare.Valid() {
+		t.Fatal(err)
+	}
+	if raw, err := json.Marshal(in.Prepare); err != nil || string(raw) != `{"sale_id":"`+everydayID+`","model":"65"}` {
+		t.Fatalf("changed prior receipt %s", raw)
+	}
+	if err := httpapi.DecodeJSON([]byte(head+`,"replaces_id":"`+everydayID+`"}`), &in); err != nil || !in.Prepare.Valid() || in.ReplacesID != everydayID {
+		t.Fatal("replacement refused", err)
+	}
+	in.Model = "NFSE"
+	if in.Prepare.Valid() {
+		t.Fatal("a service draft has no second model")
+	}
+	for _, tail := range []string{`"replaces_id":null`, `"replaces_id":""`, `"Replaces_id":"` + everydayID + `"`, `"replaces":"x"`} {
+		if httpapi.DecodeJSON([]byte(head+","+tail+"}"), &draft{}) == nil {
+			t.Errorf("accepted %s", tail)
+		}
+	}
+}
