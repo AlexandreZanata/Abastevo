@@ -104,11 +104,19 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
     }
   }
 
-  function drawBalance({balance:held}: CashPage) {
+  function drawBalance({balance:held, balances:sum}: CashPage) {
     const host = area(totals);
     make(host, 'h4', '', 'Saldo de caixa');
-    const confirm = (action: string) => (centavos: number) => browser.confirm([c.state.authority?.organization.name,
+    const confirm = (action: string) => (centavos: number) => browser.confirm([c.place,
       'Saldo inicial de caixa · ' + money(centavos), action, 'Nenhum dinheiro será movimentado.'].join('\n'));
+    if (c.state.range) {
+      if (sum) fields(make(host, 'dl', 'cash-balance', '', 'record-fields'), {
+        ...Object.fromEntries(sum.items.map(i => [c.state.sites?.items.find(s => s.id === i.site)?.label ?? i.site, exactMoney(i.closing)])),
+        'Soma no fim do período':exactMoney(sum.closing),
+      });
+      make(host, 'p', '', 'Soma só os estabelecimentos com saldo inicial até este mês. Escolha um estabelecimento para registrar ou estornar o saldo dele.', 'field-help');
+      return;
+    }
     if (held) {
       fields(make(host, 'dl', 'cash-balance', '', 'record-fields'), {
         'Saldo no fim do período':exactMoney(held.closing), 'Saldo inicial':money(held.opening), 'Data do saldo inicial':dayText(held.day),
@@ -132,7 +140,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   }
 
   function drawMonth(page: CashPage) {
-    heading.textContent = 'Caixa de ' + page.month.slice(5) + '/' + page.month.slice(0, 4) + ' · mês da empresa';
+    heading.textContent = 'Caixa de ' + page.month.slice(5) + '/' + page.month.slice(0, 4) + ' · mês da empresa' + (c.rangeName && ' · ' + c.rangeName);
     const position = area(totals), movements = area(totals);
     make(position, 'h4', '', 'Saldos dos lançamentos do mês');
     fields(make(position, 'dl', 'cash-summary', '', 'record-fields'), {

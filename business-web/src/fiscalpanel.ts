@@ -1,5 +1,5 @@
 import { type CompanyTransport } from './api.js';
-import { ACTIONS, EXPENSE_BUCKETS, EXPENSE_CATEGORIES, type ExpenseAmounts, Fiscal, type FiscalEntry,
+import { ACTIONS, COMMANDS, EXPENSE_BUCKETS, EXPENSE_CATEGORIES, type ExpenseAmounts, Fiscal, type FiscalEntry,
   KINDS, directKind, MODELS, PLANS, STATES, UNITS, allowedModels, otherModel, unitOpen } from './fiscal.js';
 import { companyDay, dayField, dayText } from './companyday.js';
 import { count, dateTime, exactMoney, money, quantity } from './format.js';
@@ -7,6 +7,7 @@ import { mountFiscalCash } from './fiscalcashpanel.js';
 import { mountFiscalClients } from './fiscalclientpanel.js';
 import { LIMITS } from './fiscalclients.js';
 import { mountFiscalReview } from './fiscalreviewpanel.js';
+import { mountFiscalSites } from './fiscalsitepanel.js';
 import { mountFiscalStock } from './fiscalstockpanel.js';
 import { correctable, adjusted } from './fiscalcorrection.js';
 import { mountFiscalCorrection } from './fiscalcorrectionpanel.js';
@@ -20,7 +21,7 @@ function balance(item: StockItem): string {
 }
 
 function describe(e: FiscalEntry): string {
-  const fields = [KINDS[e.kind], e.sku, e.unit && quantity(e.quantity, e.unit)];
+  const fields = [KINDS[e.kind], e.transfer && (e.quantity > 0 ? 'Entrada' : 'Saída'), e.sku, e.unit && quantity(e.quantity, e.unit)];
   if (e.kind === 'EXPENSE') fields.push(EXPENSE_BUCKETS[e.expenseCategory ?? 'UNCLASSIFIED']);
   if (e.value) fields.push('Estoque ' + money(e.value));
   if (e.revenue) fields.push('Receita ' + money(e.revenue));
@@ -39,6 +40,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   title.textContent = 'Fiscal';
   const refresh = button(heading, 'load', 'Consultar dados', () => { void c.load(); });
   make(panel, 'p', 'beta', 'Beta em Sorriso (MT) · Use dados fictícios. A emissão de notas e a cobrança real estão desativadas.', 'field-help');
+  const sites = make(panel, 'div', 'sites');
   const monthly = make(panel, 'details', 'monthly');
   make(monthly, 'summary', '', 'Relatório mensal do Fiscal');
   make(monthly, 'p', '', 'Considera apenas este módulo, no mês da empresa. Inclui todas as páginas. O resultado gerencial não apura impostos nem representa o saldo em caixa.', 'field-help');
@@ -59,6 +61,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   const expenseEmpty = make(breakdown, 'p', 'expense-empty', 'Nenhuma despesa, retirada ou estorno de despesa neste mês.');
   const expenseTotals = make(breakdown, 'div', 'expense-totals');
   const c = new Fiscal(api, render, lost, url => browser.location.assign(url));
+  const renderSites = mountFiscalSites(ui, sites, browser, c);
   const renderClients = mountFiscalClients(ui, browser, c);
   const content = area(panel);
   const pagination = area(content, 'state-actions');
@@ -75,6 +78,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   const kind = select(grid, 'kind', 'Operação', ACTIONS);
   const category = select(grid, 'expense-category', 'Categoria da despesa (opcional)',
     {'':EXPENSE_BUCKETS.UNCLASSIFIED,...EXPENSE_CATEGORIES}, false);
+  const destination = select(grid, 'destination', 'Estabelecimento de destino', {});
   const sku = input(grid, 'sku', 'Código do produto (SKU)');
   sku.maxLength = 40;
   sku.pattern = '[A-Z0-9][A-Z0-9_.\\-]{0,39}';
@@ -186,7 +190,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     };
   }
   sku.onkeydown = event => {
-    if (kind.value !== 'COUNT' || event.key !== 'Enter') return;
+    if (kind.value !== 'COUNT' && kind.value !== 'TRANSFER' || event.key !== 'Enter') return;
     event.preventDefault();
     if (!event.isComposing && !event.repeat) void locate(sku);
   };
@@ -209,7 +213,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     if (!c.writable || c.stockCurrent(item.sku) !== item) return;
     if (kind.value !== 'COUNT' || sku.value !== item.sku) {
       if ((sku.value || volume.value || amount.value || initial.checked) &&
-        !browser.confirm(company() + '\nDescartar os dados do lançamento em edição e iniciar a contagem de ' + item.sku + '?')) return;
+        !browser.confirm(c.place + '\nDescartar os dados do lançamento em edição e iniciar a contagem de ' + item.sku + '?')) return;
       create.reset();
       kind.value = 'COUNT';
       sku.value = item.sku;
@@ -224,7 +228,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     found.replaceChildren();
     const match = result?.sku === code.value ? result : null;
     found.hidden = !match?.item;
-    status.textContent = !match ? '' : match.item ? 'Produto localizado' : 'Produto não encontrado nesta empresa. Confira o SKU.';
+    status.textContent = !match ? '' : match.item ? 'Produto localizado' : c.state.sites ? 'Produto não encontrado neste estabelecimento. Confira o SKU.' : 'Produto não encontrado nesta empresa. Confira o SKU.';
     if (!match?.item) return;
     const item = match.item;
     make(found, 'strong', '', item.sku);
@@ -253,7 +257,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     expenseRows.replaceChildren();
     expenseTotals.replaceChildren();
     if (!report || monthResults.hidden) return;
-    monthHeading.textContent = 'Mês completo · ' + report.month.slice(5) + '/' + report.month.slice(0, 4);
+    monthHeading.textContent = 'Mês completo · ' + report.month.slice(5) + '/' + report.month.slice(0, 4) + (c.rangeName && ' · ' + c.rangeName);
     const values = {
       'Receita de mercadorias e serviços': exactMoney(report.revenue),
       'Custo das mercadorias vendidas': exactMoney(report.cost),
@@ -280,7 +284,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   }
 
   function adjust() {
-    const direct = directKind(kind.value), before = kind.value.startsWith('OPENING'), counting = kind.value === 'COUNT', consumption = kind.value === 'WITHDRAWAL';
+    const direct = directKind(kind.value), before = kind.value.startsWith('OPENING'), counting = kind.value === 'COUNT', moving = kind.value === 'TRANSFER', consumption = kind.value === 'WITHDRAWAL' || moving;
     category.parentElement!.hidden = kind.value !== 'EXPENSE';
     category.disabled = c.locked || kind.value !== 'EXPENSE';
     if (kind.value !== 'EXPENSE') category.value = '';
@@ -288,7 +292,10 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       field.parentElement!.hidden = direct;
       field.disabled = c.locked || direct;
     }
+    destination.parentElement!.hidden = !moving;
+    destination.disabled = c.locked || !moving;
     const current = c.stockCurrent(sku.value);
+    const absent = (counting || moving) && !!sku.value && !current;
     const missing = counting && !!sku.value && !current;
     const free = !!current && unitOpen(current, kind.value);
     if (current && (current !== measured || !free)) unit.value = current.unit;
@@ -299,18 +306,19 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       countCard.replaceChildren();
       if (offered) card.offer(countCard,offered,true);
     }
-    countTools.hidden = direct || !counting && !current;
-    find.hidden = !counting;
-    find.disabled = c.locked || !counting;
+    countTools.hidden = direct || !counting && !moving && !current;
+    find.hidden = !counting && !moving;
+    find.disabled = c.locked || find.hidden;
     initialLabel.hidden = !missing;
     initial.required = missing;
     initial.disabled = c.locked || !missing;
     if (!missing) initial.checked = false;
-    available.hidden = direct || !current && !missing;
+    available.hidden = direct || !current && !absent;
     available.textContent = current ? 'Saldo consultado · ' + balance(current)
-      : !missing ? '' : c.state.lookup?.sku === sku.value ? 'Produto não encontrado nesta empresa. Confira o SKU antes da contagem inicial.'
+      : !absent ? '' : moving ? c.state.lookup?.sku === sku.value ? 'Este estabelecimento não tem este produto. Confira o SKU.' : 'Produto ausente nesta página. Use “Buscar saldo” antes de transferir.'
+      : c.state.lookup?.sku === sku.value ? 'Produto não encontrado nesta empresa. Confira o SKU antes da contagem inicial.'
       : 'Produto ausente nesta página. Antes de confirmar um cadastro novo, localize o produto com “Buscar saldo”.';
-    unit.disabled = c.locked || direct || !!current && !free;
+    unit.disabled = c.locked || direct || moving || !!current && !free;
     unitHelp.hidden = !free;
     amount.parentElement!.hidden = consumption;
     amount.disabled = c.locked || consumption;
@@ -322,6 +330,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       : before ? 'Informe a quantidade e o custo total do que já estava em estoque. Use apenas antes do primeiro movimento do produto. O resultado e as contas a pagar não mudam.'
       : direct ? 'Inclua somente despesas ainda não registradas nas despesas da frota ou nas contas a pagar. A categoria é gerencial. Para corrigi-la, estorne a despesa e registre-a novamente.'
       : counting ? 'Informe o saldo medido, inclusive zero. Preencha o valor somente se o saldo aumentou. A contagem é comparada com o saldo atual, por isso a data não pode ser anterior ao último lançamento do produto.'
+      : moving ? 'O produto sai pelo custo médio deste estabelecimento e entra no destino com o mesmo valor. O resultado e o caixa não mudam. Este registro não emite nota. Confirme com o contador qual documento acompanha a mercadoria.'
       : consumption ? 'O custo da retirada será calculado pelo custo médio do estoque.'
       : kind.value === 'SALE' ? 'Informe o total da venda. O custo dos itens sai do estoque pelo custo médio.'
       : 'Use o custo total de aquisição. A compra aumenta o estoque sem duplicar a despesa.';
@@ -330,30 +339,33 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   create.onsubmit = event => {
     event.preventDefault();
     const view = c.state.view;
-    if (!view || !c.writable || !known(ACTIONS, kind.value)) return;
+    if (!view || !c.writable || !known(COMMANDS, kind.value)) return;
+    const measure = unit.value;
     const fields = { kind: kind.value, ...(sku.disabled ? {} : { sku: sku.value, unit: unit.value, quantity: volume.value }),
-      ...(!category.disabled && category.value ? {expenseCategory:category.value} : {}),
+      ...(!category.disabled && category.value ? {expenseCategory:category.value} : {}), ...(destination.disabled ? {} : {destination:destination.value}),
       ...(amount.disabled ? {} : { amount: amount.value }), occurred: occurred.value, ...(initial.checked && !initial.disabled ? {initial: true} : {}) };
     void c.post(fields, operation(), parsed => {
-      const facts = [ACTIONS[parsed.kind], parsed.kind === 'EXPENSE' && EXPENSE_BUCKETS[parsed.expense_category ?? 'UNCLASSIFIED'],
-        fields.sku, 'quantity_milli' in parsed && quantity(parsed.quantity_milli, parsed.unit),
-        parsed.amount_centavos && money(parsed.amount_centavos), parsed.occurred_on && 'aconteceu em ' + dayText(parsed.occurred_on)].filter(Boolean).join(' · ');
-      const basis = parsed.kind !== 'COUNT' ? '' : 'expected_revision' in parsed && parsed.expected_revision === 0
+      const receiver = 'destination_id' in parsed && c.destinations.find(i => i.id === parsed.destination_id);
+      const facts = [COMMANDS[parsed.kind], receiver && 'para ' + receiver.label, parsed.kind === 'EXPENSE' && EXPENSE_BUCKETS[parsed.expense_category ?? 'UNCLASSIFIED'],
+        fields.sku, 'quantity_milli' in parsed && quantity(parsed.quantity_milli, measure),
+        'amount_centavos' in parsed && parsed.amount_centavos && money(parsed.amount_centavos), parsed.occurred_on && 'aconteceu em ' + dayText(parsed.occurred_on)].filter(Boolean).join(' · ');
+      const basis = parsed.kind !== 'COUNT' && parsed.kind !== 'TRANSFER' ? '' : 'expected_revision' in parsed && parsed.expected_revision === 0
         ? 'Contagem inicial · revisão 0\n' : available.textContent + '\n';
-      return browser.confirm(company() + '\n' + basis + facts + '\nConfirmar este lançamento?');
+      return browser.confirm(c.place + '\n' + basis + facts + '\nConfirmar este lançamento?');
     });
   };
   prepare.onsubmit = event => {
     event.preventDefault();
     const chosen = c.state.view?.sales.find(e => e.id === sale.value);
-    if (chosen && known(MODELS, model.value) && browser.confirm(company() + '\n' + describe(chosen) +
+    if (chosen && known(MODELS, model.value) && browser.confirm(c.place + '\n' + describe(chosen) +
       '\nSalvar rascunho de ' + MODELS[model.value] + ' SEM VALOR FISCAL?')) void c.draft(chosen.id, model.value, operation());
   };
 
   function correct(e: FiscalEntry, action: 'REVERSAL' | 'RETURN') {
-    const warning = action === 'REVERSAL' ? 'Estornar todo o lançamento?' : e.kind === 'SERVICE'
+    const warning = e.transfer ? 'Estornar a transferência nos dois estabelecimentos? Se algum deles já movimentou o produto, registre uma transferência de volta.'
+      : action === 'REVERSAL' ? 'Estornar todo o lançamento?' : e.kind === 'SERVICE'
       ? 'Registrar a devolução integral do serviço? Nenhum dinheiro será transferido.' : 'Devolver toda a venda e repor o estoque?';
-    if (browser.confirm(company() + '\n' + dateTime(e.at) + ' · ' + describe(e) + '\n' + warning +
+    if (browser.confirm(c.place + '\n' + dateTime(e.at) + ' · ' + describe(e) + '\n' + warning +
         '\nO histórico será preservado. Um rascunho ligado à venda deixará de valer.')) void c.correct(action, e.id, operation());
   }
   function populate(v: Fiscal['state']['view']) {
@@ -363,6 +375,9 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     drafts.replaceChildren();
     plans.replaceChildren();
     sale.replaceChildren();
+    const receivers = c.destinations;
+    options(kind, receivers.length ? COMMANDS : ACTIONS);
+    options(destination, {'':'Selecione o destino', ...Object.fromEntries(receivers.map(i => [i.id,i.label]))});
     create.reset();
     search.reset();
     model.replaceChildren();
@@ -405,7 +420,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       product.offer(li,d);
       const model = v.write && otherModel(d.model);
       if (model) button(li, '', 'Trocar para ' + MODELS[model], () => {
-        if (browser.confirm(company() + '\n' + dateTime(d.at) + ' · Venda ' + d.sale + '\nTrocar o rascunho de ' + MODELS[d.model] + ' para ' + MODELS[model] +
+        if (browser.confirm(c.place + '\n' + dateTime(d.at) + ' · Venda ' + d.sale + '\nTrocar o rascunho de ' + MODELS[d.model] + ' para ' + MODELS[model] +
           '?\nO rascunho atual sai da lista e continua no histórico. SEM VALOR FISCAL.')) void c.replaceDraft(d.id, operation());
       });
     }
@@ -414,7 +429,8 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     for (const e of v.entries) {
       const li = make(entries, 'li');
       make(li, 'strong', '', describe(e));
-      make(li, 'p', '', dateTime(e.at) + ' · ' + e.id + (e.original ? ' · Origem ' + e.original : '') + (e.corrects ? ' · Compra corrigida ' + e.corrects : ''), 'field-help');
+      make(li, 'p', '', dateTime(e.at) + ' · ' + e.id + (e.original ? ' · Origem ' + e.original : '') + (e.corrects ? ' · Compra corrigida ' + e.corrects : '') +
+        (e.transfer ? ' · Transferência ' + e.transfer : ''), 'field-help');
       if (e.corrected) make(li, 'p', '', 'Lançamento já corrigido.', 'field-help');
       if (e.acquired && !e.corrected) make(li, 'p', '', (adjusted(e) ? 'Compra corrigida para ' : 'Correções desfeitas. Compra em ') +
         quantity(e.acquired.quantity, e.unit) + ' · ' + money(e.acquired.value), 'field-help');
@@ -500,6 +516,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       populate(s.view);
       previous = s.view;
     }
+    renderSites(s);
     renderClients(s);
     const cancelMovements = renderCash(s);
     showLookup(s.lookup);

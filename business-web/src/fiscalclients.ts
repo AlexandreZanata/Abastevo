@@ -1,5 +1,6 @@
 import { ApiError } from './api.js';
-import { tally } from './fiscalvalues.js';
+import { parseGrantSites } from './fiscalsites.js';
+import { keyCount, tally } from './fiscalvalues.js';
 import { isUuid, record } from './model.js';
 import { check, day, known } from './reviewqueue.js';
 
@@ -16,8 +17,8 @@ const SCOPE_COUNT = Object.keys(SCOPE_LABELS).length;
 export const LIMITS = {STARTER:25_000, BUSINESS:150_000, SCALE:1_000_000};
 export const CLIENT_LIMIT = 20;
 type Scope = keyof typeof SCOPE_LABELS;
-export interface GrantInput { key: string; scopes: string[]; days: string }
-export interface ClientReview { fingerprint: string; scopes: Scope[]; days: number }
+export interface GrantInput { key: string; scopes: string[]; days: string; sites?: string[] }
+export interface ClientReview { fingerprint: string; scopes: Scope[]; days: number; sites?: string[] }
 
 function scopes(values: unknown): values is Scope[] {
   return Array.isArray(values) && values.length > 0 && values.length <= SCOPE_COUNT && values.every(v => known(SCOPE_LABELS, v)) &&
@@ -61,12 +62,12 @@ function timestamp(value: unknown): string {
 
 function client(raw: unknown) {
   const r = record(raw);
-  check(Object.keys(r).length === 5 && isUuid(r.client_id) && typeof r.fingerprint === 'string' &&
+  check(keyCount(r,5,'establishment_ids') && isUuid(r.client_id) && typeof r.fingerprint === 'string' &&
     /^[0-9a-f]{64}$/.test(r.fingerprint) && scopes(r.scopes));
   const created = timestamp(r.created_at), expires = timestamp(r.expires_at);
   const lifetime = Date.parse(expires) - Date.parse(created);
   check(lifetime > 0 && lifetime <= 90 * 86400_000);
-  return {id:r.client_id, fingerprint:r.fingerprint, scopes:[...r.scopes], created, expires};
+  return {id:r.client_id, fingerprint:r.fingerprint, scopes:[...r.scopes], created, expires, sites:parseGrantSites(r.establishment_ids)};
 }
 export type Client = ReturnType<typeof client>;
 

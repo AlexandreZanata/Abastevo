@@ -12945,3 +12945,15 @@ AV-012900	add	landing	page	static/fiscal/index.html	landing/static/fiscal/index.
 AV-012901	add	landing	renderer	enableSimulation	landing/src/fiscal.ts
 AV-012902	add	landing	renderer	enableSimulation.update	landing/src/fiscal.ts
 AV-012903	add	landing	token	--fi-space	landing/static/assets/fiscal.css
+AV-012734	move	business-web	renderer	entryInput	business-web/src/fiscalledger.ts
+AV-012735	move	business-web	renderer	parseOverview	business-web/src/fiscalledger.ts
+AV-012736	move	business-web	renderer	parseOverview.corrected	business-web/src/fiscalledger.ts
+AV-012904	add	business-web	css	#fiscal-clients-sites	business-web/static/assets/business.css
+AV-012905	add	business-web	css	#fiscal-clients-sites legend	business-web/static/assets/business.css
+AV-012906	add	business-web	css	#fiscal-site-default .inline-form	business-web/static/assets/business.css
+AV-012907	add	business-web	css	#fiscal-site-home	business-web/static/assets/business.css
+AV-012908	add	business-web	css	#fiscal-sites .field-grid	business-web/static/assets/business.css
+AV-012909	add	business-web	renderer	mountFiscalClients.chosenSites	business-web/src/fiscalclientpanel.ts
+AV-012910	add	business-web	renderer	mountFiscalClients.drawSites	business-web/src/fiscalclientpanel.ts
+AV-012911	add	business-web	renderer	mountFiscalSites	business-web/src/fiscalsitepanel.ts
+AV-012912	add	business-web	renderer	mountFiscalSites.renderSites	business-web/src/fiscalsitepanel.ts

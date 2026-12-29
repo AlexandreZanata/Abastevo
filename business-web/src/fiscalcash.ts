@@ -51,6 +51,20 @@ function cashBalance(raw: unknown, month: string) {
   return {id:r.entry_id, day:start, opening, closing:signedCents(r.closing_centavos)};
 }
 
+// One row per establishment with an opening, only in the sum of the company.
+function cashBalances(raw: unknown, month: string) {
+  const r = record(raw);
+  check(Object.keys(r).length === 2 && Array.isArray(r.items) && r.items.length > 0);
+  const items = r.items.map(value => {
+    const {establishment_id:site, ...rest} = record(value);
+    check(isUuid(site));
+    return {site, ...cashBalance(rest,month)};
+  });
+  const closing = signedCents(r.closing_centavos);
+  check(new Set(items.map(i => i.site)).size === items.length && closing === items.reduce((sum,i) => sum + i.closing, 0n));
+  return {items, closing};
+}
+
 export function parseCash(raw: unknown, month: string, cursors: readonly string[] = []) {
   const r = record(raw);
   check(monthPattern.test(month) && r.month === month && Array.isArray(r.items) && r.items.length <= 50);
@@ -61,7 +75,9 @@ export function parseCash(raw: unknown, month: string, cursors: readonly string[
   check(receivable >= 0n && payable >= 0n && inflow >= 0n && outflow >= 0n && net === inflow - outflow &&
     new Set(items.map(i => i.id)).size === items.length);
   const balance = Object.hasOwn(r,'balance') ? cashBalance(r.balance,month) : null;
-  return {month, items, balance, receivable, payable, inflow, outflow, net, unmatched, ...page(r, items.length, cursors)};
+  const balances = Object.hasOwn(r,'balances') ? cashBalances(r.balances,month) : null;
+  check(!balance || !balances);
+  return {month, items, balance, balances, receivable, payable, inflow, outflow, net, unmatched, ...page(r, items.length, cursors)};
 }
 
 function cashEvent(raw: unknown, item: Pick<Position,'id'|'kind'|'face'>) {
