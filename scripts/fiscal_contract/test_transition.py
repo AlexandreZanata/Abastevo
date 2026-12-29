@@ -64,8 +64,28 @@ class TransitionIndex(unittest.TestCase):
         self.assertIn("168-hour", self.events["substitution"]["text"])
         self.assertNotIn("168-hour", self.events["cancel-goods"]["text"])
 
+    def test_unresolved_and_dated_findings(self):
+        # The law and the guidance disagree on IS. Keep both dates in the case,
+        # never as a boundary that a reader could take for a decision.
+        selective = self.events["collection"]
+        for text in ("Unresolved conflict", "2 Feb 2027", "1 Mar", "blocked"):
+            self.assertIn(text, selective["text"])
+        self.assertEqual(selective["dates"], ["2027-03-01"])
+        self.assertTrue(any("l15588" in url for url in selective["sources"]))
+        self.assertIn("5 Apr 2027", self.events["technical"]["text"])
+        # An unopened note stays out of the calendar.
+        self.assertNotIn("2026.013", self.text)
+        status = (sources.DIRECTORY / "official-sources.md").read_text()
+        row = next(v for v in status.splitlines() if v.startswith("| NT 2026.013 |"))
+        self.assertIn("**UNCONFIRMED**", row)
+
     def test_review_required_on_drift(self):
         for old, new in [
+            (
+                "starts its IS chapter on 2 Feb 2027",
+                "starts its IS chapter on 1 Mar 2027",
+            ),
+            ("**Unresolved conflict.** ", ""),
             ("1 Jan–28 Feb 2027", "1 Jan–27 Feb 2027"),
             ("No automatic offset", "Automatic offset"),
             ("**Guidance.** Begin CBS", "**Law.** Begin CBS"),
