@@ -94,8 +94,9 @@ export function mapDeck(doc: Document, browser: Window, controller: OperationsCo
   }
   return {
     disengage() {following=false;},
+    review() { stop();following=false;route=true; },
     showZone() {following=false;fences=true;},
-    draw(scene:PanelMapScene) {
+    draw(scene:PanelMapScene, hasContent:boolean) {
       const s=controller.state;
       if (s.authority!==owner || s.phase==='closed' || s.phase==='failed') { reset(); owner=s.authority; }
       if (selected!==s.selectedTripId) {
@@ -112,9 +113,10 @@ export function mapDeck(doc: Document, browser: Window, controller: OperationsCo
       if (current?.latE7!=null && current.lonE7!=null && following) {
         scene.focus={latE7:current.latE7,lonE7:current.lonE7};
       }
-      const visible=!!(s.confirmed || s.replay || scene.draft) && s.viewMode==='MAP';
+      const visible=hasContent && s.viewMode==='MAP';
       bar.hidden=footer.hidden=!visible;
       hint.hidden=!visible || !scene.pick;
+      hint.textContent=scene.pickHint??'Toque no mapa para marcar o centro da cerca.';
       zones.hidden=keyZone.hidden=!s.authority?.permissions?.includes('gps.geofence.manage');
       path.hidden=!s.replay || !scene.trackParts.length;
       follow.hidden=!current || current.latE7==null;

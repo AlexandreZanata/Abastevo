@@ -44938,7 +44938,7 @@ components:
       properties:
         schema_version: {type: integer, enum: [1]}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-        revision: {type: ['integer', 'null'], minimum: 0}
+        revision: {type: integer, minimum: 1, description: Omit on creation. Supply the current revision on updates.}
         owner_kind: {type: string, enum: [MISSION, TRIP]}
         owner_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         waypoints:

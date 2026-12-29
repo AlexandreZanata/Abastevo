@@ -96,7 +96,7 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
       row.append(title, txt('p', [FENCE_KINDS[g.kind], g.enabled ? 'Ativa' : 'Inativa', g.radiusM ? g.radiusM + ' m' : '',
         g.onEnter ? 'Entrada' : '', g.onExit ? 'Saída' : '', g.dwell ? 'Permanência de ' + duration(g.dwell) : ''].filter(Boolean).join(' · ')), actions);
       tools.button(actions, 'Ver cerca no mapa', () => tools.focusFence(g));
-      if (g.kind === 'CIRCLE') tools.button(actions, 'Editar cerca', () => tools.edit(g)).disabled = state.phase === 'loading';
+      tools.button(actions, 'Editar cerca', () => tools.edit(g)).disabled = state.phase === 'loading';
       const action = g.enabled ? 'Pausar cerca' : 'Reativar cerca';
       tools.button(actions, action, () => {
         if (browser.confirm(action + ' “' + g.name + '”?')) void controller.toggleFence(browser.crypto.randomUUID(), g);
@@ -154,31 +154,22 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
     ev.preventDefault();
     const id = browser.crypto.randomUUID();
     const lat = degreesToE7(el<HTMLInputElement>('ops-fence-lat').value), lon = degreesToE7(el<HTMLInputElement>('ops-fence-lon').value);
-    if (!Number.isSafeInteger(lat) || !Number.isSafeInteger(lon)) { el<HTMLInputElement>('ops-fence-lat').focus(); return; }
+    const poly=el<HTMLSelectElement>('ops-fence-kind').value==='POLYGON', points=tools.polygon();
+    if (poly && !points) return;
+    if (!poly && (!Number.isSafeInteger(lat) || !Number.isSafeInteger(lon))) { el<HTMLInputElement>('ops-fence-lat').focus(); return; }
     const events = tools.events(), owner = controller.state.authority;
     if (!events || !owner || controller.state.phase === 'loading') return;
     const editing = tools.editing();
     if (editing && !controller.state.geofences.some(g => g.id === editing.id && g.revision === editing.revision)) {
       el('ops-status').textContent = 'A cerca mudou. Abra a versão atual antes de editar.'; return;
     }
-    void controller.saveCircle(id, el<HTMLInputElement>('ops-fence-name').value.trim(), lat, lon, Number(el<HTMLInputElement>('ops-fence-radius').value), ...events, editing).then(() => {
+    const name=el<HTMLInputElement>('ops-fence-name').value.trim();
+    const save=poly ? controller.savePolygon(id,name,points!,...events,editing) :
+      controller.saveCircle(id,name,lat,lon,Number(el<HTMLInputElement>('ops-fence-radius').value),...events,editing);
+    void save.then(() => {
       if (controller.state.authority === owner && controller.state.phase === 'ready') tools.reset();
     });
   });
-  el('ops-route-form').addEventListener('submit', ev => {
-    ev.preventDefault();
-    const id = browser.crypto.randomUUID();
-    const dist = el<HTMLInputElement>('ops-route-distance').value.trim();
-    const rev = el<HTMLInputElement>('ops-route-revision').value.trim();
-    const [olat, olon, dlat, dlon] = ['ops-route-olat', 'ops-route-olon', 'ops-route-dlat', 'ops-route-dlon'].map(field => degreesToE7(el<HTMLInputElement>(field).value));
-    if (![olat, olon, dlat, dlon].every(Number.isSafeInteger)) { el<HTMLInputElement>('ops-route-olat').focus(); return; }
-    void controller.saveManualRoute(id, el<HTMLSelectElement>('ops-route-kind').value === 'MISSION' ? 'MISSION' : 'TRIP',
-      el<HTMLInputElement>('ops-route-owner').value.trim(),
-      el<HTMLInputElement>('ops-route-origin').value.trim(), olat, olon,
-      el<HTMLInputElement>('ops-route-dest').value.trim(), dlat, dlon,
-      dist ? Number(dist) : null, rev ? Number(rev) : null);
-  });
-
   return {
     select(authority?: Authority): void {
       wasVisible=false; controller.select(authority);

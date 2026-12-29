@@ -55,6 +55,8 @@ export interface PanelMapScene {
   focus?: { latE7: number; lonE7: number };
   pick?: (lat: number, lon: number) => void;
   draft?: MapGeofenceShape;
+  pickHint?: string;
+  pins?: Array<{latE7:number;lonE7:number;label:string}>;
   canReplay?: boolean;
   geofences: MapGeofenceShape[];
   trackParts: MapTrackPart[];
@@ -178,6 +180,7 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
       if (g.centerLatE7 !== null && g.centerLonE7 !== null) include(g.centerLatE7, g.centerLonE7, g.radiusM ?? 0);
       for (const v of g.vertices) include(v.latE7, v.lonE7);
     }
+    if (!points.length) for(const p of scene.pins??[]) include(p.latE7,p.lonE7);
     if (!points.length) for (const feature of scene.reference ?? []) {
       for (const ring of feature.rings) for (const p of ring) include(p.latE7, p.lonE7);
     }
@@ -339,6 +342,13 @@ export class CanvasPanelMapAdapter implements PanelMapPort {
     }
 
     ctx.setLineDash([]);
+    for (const p of scene.pins??[]) {
+      const [x,y]=proj(p.latE7,p.lonE7);
+      ctx.save();ctx.fillStyle=blue;ctx.strokeStyle=page;ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(x,y,13,0,2*Math.PI);ctx.fill();ctx.stroke();
+      ctx.font='700 12px '+family;ctx.textAlign='center';ctx.fillStyle=page;
+      ctx.fillText(p.label,x,y+4,23);ctx.restore();
+    }
     this.hitBoxes.length = 0;
     for (const {m, x, y} of vehicles) {
       this.hitBoxes.push({ tripId: m.tripId, x, y });

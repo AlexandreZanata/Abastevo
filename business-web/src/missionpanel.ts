@@ -1,7 +1,7 @@
 import { type Authority, may, partial } from './model.js';
 import { missionChip } from './overview.js';
 import { AVAILABILITY, dateTime } from './format.js';
-import { type BoardState, type Mission, type MissionSource, type MissionState, type LoadKind, MissionBoardController, visibleMissions, bookedWindow, missionStateLabel } from './missions.js';
+import { type BoardState, type Mission, type MissionSource, type MissionState, type LoadKind, MissionBoardController, MAX_COMPARED, visibleMissions, bookedWindow, missionStateLabel } from './missions.js';
 
 // EMP-TRIP-022 DOM for the mission board (SCR-TRIP-03) and the vehicle agenda
 // list view (SCR-FLEET-06, EDR-306). Every label is fixed pt-BR copy over the
@@ -122,6 +122,86 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
     const missing = value.availability.missing.map(s => MISSING[s] ?? 'outra fonte');
     el('agenda-note').textContent = [missing.length ? `Fontes ainda não consultadas pelo servidor: ${missing.join(', ')}.` : '', value.more ? 'Há mais registros do que os exibidos aqui.' : ''].filter(Boolean).join(' ');
   }
+  const capacity = el<HTMLDetailsElement>('mission-capacity'), picks = el('capacity-assets');
+  const filter = input('capacity-search'), picked = new Set<string>();
+  const results = el('capacity-result'), status = el('capacity-status');
+  let offered: BoardState['assets'] = null;
+  el('capacity-help').textContent = `Marque até ${MAX_COMPARED} veículos da lista consultada. Horários em ${zone}. Comparar agendas não faz reservas.`;
+  function filterAssets() {
+    const term = filter.value.trim().toLocaleLowerCase('pt-BR');
+    let visible = 0;
+    for (const item of picks.querySelectorAll('label')) {
+      const field = item.querySelector('input')!;
+      item.hidden = !field.checked && !assetLabel(field.value).toLocaleLowerCase('pt-BR').includes(term);
+      if (!item.hidden) visible++;
+    }
+    el('capacity-total').textContent = picked.size + ' de ' + MAX_COMPARED + ' selecionados · ' + visible + ' de ' + (offered?.length ?? 0) + ' na lista';
+  }
+  function dropComparison() { results.replaceChildren(); status.textContent = ''; }
+  function resetPicks() {
+    picked.clear(); filter.value = '';
+    for (const field of picks.querySelectorAll('input')) field.checked = false;
+    filterAssets(); dropComparison();
+  }
+  filter.oninput = filterAssets;
+  el('capacity-reset').onclick = resetPicks;
+  input('capacity-from').oninput = input('capacity-to').oninput = dropComparison;
+  el('capacity-form').onsubmit = event => {
+    event.preventDefault();
+    if (!picked.size) { status.textContent = 'Marque pelo menos um veículo para comparar.'; return; }
+    void controller.compare([...picked], local(input('capacity-from').value), local(input('capacity-to').value));
+  };
+  function showComparison(state: BoardState) {
+    capacity.hidden = !state.assets?.length;
+    if (state.assets !== offered) {
+      offered = state.assets; picks.replaceChildren(); resetPicks();
+      if (!offered) {
+        capacity.open = false;
+        input('capacity-from').value = input('capacity-to').value = '';
+      }
+      for (const { id } of offered ?? []) {
+        const label = node('label', ''), field = node('input', '');
+        field.type = 'checkbox'; field.value = id;
+        label.append(field, node('span', assetLabel(id))); picks.append(label);
+        field.onchange = () => {
+          if (field.checked && picked.size >= MAX_COMPARED) {
+            field.checked = false; status.textContent = 'Desmarque um veículo antes de escolher outro.'; return;
+          }
+          if (field.checked) picked.add(id); else picked.delete(id);
+          dropComparison(); filterAssets();
+        };
+      }
+      filterAssets();
+    }
+    dropComparison();
+    const compare = state.comparison;
+    if (!compare || compare.from !== local(input('capacity-from').value) || compare.to !== local(input('capacity-to').value) ||
+        compare.rows.length !== picked.size || compare.rows.some(row => !picked.has(row.asset))) return;
+    status.textContent = when(compare.from) + ' até ' + when(compare.to) + ' · Consulta em ' + when(compare.at);
+    for (const { asset, agenda, counts } of compare.rows) {
+      const row = node('li', ''), info = node('div', '');
+      info.append(node('strong', assetLabel(asset))); row.append(info); results.append(row);
+      if (!agenda || !counts) { info.append(node('p', 'Agenda indisponível. Consulte novamente.')); continue; }
+      const { reservations, blocks, requests, partial } = counts;
+      const facts = [reservations ? reservations === 1 ? '1 reserva confirmada' : reservations + ' reservas confirmadas' : '', blocks ? blocks === 1 ? '1 bloqueio' : blocks + ' bloqueios' : '',
+        requests ? requests === 1 ? '1 pedido pendente' : requests + ' pedidos pendentes' : ''].filter(Boolean);
+      info.append(node('p', (facts.join(' · ') || (partial ? 'Sem confirmação' : 'Sem conflito nas agendas consultadas')) +
+        (partial ? ' · Consulta parcial' : '')));
+      const availability = agenda.availability;
+      info.append(node('small', 'Agora · ' + (AVAILABILITY[availability.availability] ?? 'Não confirmado') + ' · ' + when(availability.evaluatedAt)));
+      if (availability.missing.length) info.append(node('small', 'Sem confirmação de ' + availability.missing.map(m => MISSING[m] ?? 'outra fonte').join(', ')));
+      if (agenda.more) info.append(node('small', 'Há registros além da primeira página.'));
+      const detail = node('details', ''), open = node('summary', 'Ver agenda');
+      open.setAttribute('aria-label', 'Ver agenda · ' + assetLabel(asset));
+      detail.append(open); row.append(detail);
+      const items = node('ul', '');
+      for (const r of agenda.reservations) items.append(node('li', 'Reserva · ' + (RESERVATIONS[r.state] ?? 'Situação registrada') + ' · ' + when(r.startsAt) + ' até ' + when(r.endsAt)));
+      for (const b of agenda.blocks) items.append(node('li', (BLOCKS[b.reasonKind] ?? 'Bloqueio') + ' · ' + when(b.validFrom) +
+        (b.validTo ? ' até ' + when(b.validTo) : ' sem data de fim') + (b.removedAt ? ' · removido em ' + when(b.removedAt) : '')));
+      if (!items.childElementCount) items.append(node('li', 'Nenhuma reserva ou bloqueio nesta consulta.'));
+      detail.append(items);
+    }
+  }
   function render(state: BoardState): void {
     const root = el('mission-board'), busy = state.phase === 'loading', detail = state.selected;
     root.hidden = state.phase === 'closed';
@@ -132,6 +212,7 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
     el('mission-listed-at').textContent = state.listedAt ? `Lista consultada em ${when(state.listedAt)}. Horários no fuso deste navegador (${zone}).` : '';
     vehiclesById = new Map(state.assets?.map(a => [a.id, [a.name, a.fleetNumber, a.plate].filter(Boolean).join(' · ')]));
     displayList(state);
+    showComparison(state);
     el('missions-next').hidden = state.cursor === '';
     el('mission-create').hidden = !state.listedAt || state.assets === null || partial(state.authority, 'trip.mission.manage');
     el('mission-zone').textContent = `Informe os horários no fuso deste navegador (${zone}).`;
@@ -194,6 +275,7 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
     }
     agenda(state);
     for (const control of root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button,input,select')) control.disabled = busy || state.authority === null;
+    capacity.inert = controller.pendingWrite;
     if (state.phase === 'denied' && lastPhase !== 'denied') el('missions-title').focus({ preventScroll: true });
     lastPhase = state.phase;
   }

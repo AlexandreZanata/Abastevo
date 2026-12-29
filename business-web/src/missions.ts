@@ -20,6 +20,27 @@ export interface Reservation { id: string; state: string; startsAt: string; ends
 export interface Block { id: string; reasonKind: string; validFrom: string; validTo: string; removedAt: string }
 export interface Page<T> { items: T[]; nextCursor: string }
 export interface Agenda { assetId: string; availability: Availability; reservations: Reservation[]; blocks: Block[]; more: boolean }
+interface Comparison {
+  from: string; to: string; at: string;
+  rows: Array<{ asset: string; agenda: Agenda | null; counts: ReturnType<typeof conflicts> | null }>;
+}
+export const MAX_COMPARED = 10;
+function conflicts(agenda: Agenda, from: string, to: string) {
+  const start = Date.parse(from), end = Date.parse(to);
+  const overlaps = (a: string, b: string) => Date.parse(a) < end && (!b || Date.parse(b) > start);
+  const matching = agenda.reservations.filter(r => overlaps(r.startsAt, r.endsAt));
+  const blocked = agenda.blocks.filter(b => {
+    const until = [b.validTo, b.removedAt].filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? '';
+    return (!until || Date.parse(until) > Date.parse(b.validFrom)) && overlaps(b.validFrom, until);
+  });
+  return {
+    reservations: matching.filter(r => r.state === 'CONFIRMED').length,
+    requests: matching.filter(r => r.state === 'REQUESTED').length,
+    blocks: blocked.length,
+    partial: agenda.more || agenda.availability.missing.length > 0 ||
+      matching.some(r => !['REQUESTED','CONFIRMED','CANCELLED','EXPIRED','FULFILLED','NO_SHOW'].includes(r.state)),
+  };
+}
 export type CommandKind = 'create' | 'plan' | 'assign' | 'vehicle' | 'reserve' | 'cancel';
 export interface MissionCommandBody { schema_version: 1; operation_id: string; revision?: number; [field: string]: unknown }
 export interface MissionSource {
@@ -172,10 +193,10 @@ export interface BoardState {
   phase: BoardPhase; authority: Authority | null; missions: Mission[]; cursor: string; listedAt: string;
   assets: BoardAsset[] | null; costCentres: CostCentre[] | null;
   selected: Mission | null; readAt: string; stale: boolean;
-  assignees: Assignee[]; assigneeCursor: string; agenda: Agenda | null;
+  assignees: Assignee[]; assigneeCursor: string; agenda: Agenda | null; comparison: Comparison | null;
   warning: Warning | null; conflict: boolean; message: string;
 }
-export const initialBoard = (): BoardState => ({ phase: 'closed', authority: null, missions: [], cursor: '', listedAt: '', assets: null, costCentres: null, selected: null, readAt: '', stale: false, assignees: [], assigneeCursor: '', agenda: null, warning: null, conflict: false, message: '' });
+export const initialBoard = (): BoardState => ({ phase: 'closed', authority: null, missions: [], cursor: '', listedAt: '', assets: null, costCentres: null, selected: null, readAt: '', stale: false, assignees: [], assigneeCursor: '', agenda: null, comparison: null, warning: null, conflict: false, message: '' });
 // The mission's exact window already asked for or confirmed on its vehicle: a
 // second request would only repeat it (B-BR-EMP-840).
 export function bookedWindow(mission: Mission, agenda: Agenda | null): Reservation | null {
@@ -258,7 +279,7 @@ export class MissionBoardController {
     this.#pending.abort(); this.#pending = new AbortController();
     const epoch = ++this.#epoch;
     this.#retry = retry ? () => this.#run(work, true) : null;
-    this.#show({ phase: 'loading', message: '' });
+    this.#show({ phase: 'loading', message: '', comparison: null });
     try { await work(epoch, this.#pending.signal); } catch (error) { this.#fail(error, epoch); }
   }
   #upsert(mission: Mission): Mission[] { const found = this.state.missions.some(m => m.id === mission.id); return found ? this.state.missions.map(m => m.id === mission.id ? mission : m) : [mission, ...this.state.missions]; }
@@ -287,7 +308,7 @@ export class MissionBoardController {
     await this.#run(async (epoch, signal) => {
       const first = await this.source.missions(org, '', signal);
       if (!this.#current(epoch)) return;
-      this.#show({ missions: first.items, cursor: first.nextCursor, listedAt: this.#stamp(), selected: null, readAt: '', assignees: [], assigneeCursor: '', agenda: null, warning: null, conflict: false, stale: false });
+      this.#show({ missions: first.items, cursor: first.nextCursor, listedAt: this.#stamp(), selected: null, readAt: '', assignees: [], assigneeCursor: '', agenda: null, comparison: null, warning: null, conflict: false, stale: false });
       let capped = false;
       const assets = await this.#all(epoch, cursor => this.source.assets(org, cursor, signal), () => { capped = true; });
       if (!this.#current(epoch)) return;
@@ -333,12 +354,48 @@ export class MissionBoardController {
     this.#show({ assignees, assigneeCursor: cursor });
     if (mission.assetId) await this.#agenda(org, mission.assetId, epoch, signal);
   }
+  async #readAgenda(org: string, asset: string, signal: AbortSignal): Promise<Agenda> {
+    const availability = await this.source.availability(org, asset, signal);
+    signal.throwIfAborted();
+    const reservations = await this.source.reservations(org, asset, signal);
+    signal.throwIfAborted();
+    const blocks = await this.source.blocks(org, asset, signal);
+    return { assetId: asset, availability, reservations: reservations.items, blocks: blocks.items,
+      more: reservations.nextCursor !== '' || blocks.nextCursor !== '' };
+  }
+  // Only on demand. Keep mission selection and its booking state independent.
+  async compare(ids: string[], from: string, to: string): Promise<void> {
+    if (this.pendingWrite || this.state.phase === 'loading' || !this.state.authority) return;
+    if (!instant(from) || !instant(to) || Date.parse(from) >= Date.parse(to)) {
+      this.#refuse('Informe o início e o fim do período, nessa ordem.'); return;
+    }
+    const assets = [...new Set(ids)];
+    if (!assets.length || assets.length > MAX_COMPARED || assets.length !== ids.length ||
+        assets.some(id => !this.state.assets?.some(a => a.id === id))) {
+      this.#refuse('Escolha de 1 a ' + MAX_COMPARED + ' veículos distintos da lista.'); return;
+    }
+    const org = this.#org();
+    await this.#run(async (epoch, signal) => {
+      const rows: Comparison['rows'] = [];
+      for (const asset of assets) {
+        if (!this.#current(epoch)) return;
+        try {
+          const agenda = await this.#readAgenda(org, asset, signal);
+          rows.push({ asset, agenda, counts: conflicts(agenda, from, to) });
+        } catch (error) {
+          if (!(error instanceof ApiError) || error.kind !== 'unavailable') throw error;
+          rows.push({ asset, agenda: null, counts: null });
+        }
+      }
+      if (!this.#current(epoch)) return;
+      this.#retry = null;
+      this.#show({ phase: 'ready', comparison: { rows, from, to, at: this.#stamp() } });
+    }, true);
+  }
   async #agenda(org: string, asset: string, epoch: number, signal: AbortSignal): Promise<void> {
     try {
-      const availability = await this.source.availability(org, asset, signal);
-      const reservations = await this.source.reservations(org, asset, signal);
-      const blocks = await this.source.blocks(org, asset, signal);
-      if (this.#current(epoch)) this.#show({ agenda: { assetId: asset, availability, reservations: reservations.items, blocks: blocks.items, more: reservations.nextCursor !== '' || blocks.nextCursor !== '' } });
+      const agenda = await this.#readAgenda(org, asset, signal);
+      if (this.#current(epoch)) this.#show({ agenda });
     } catch (error) {
       if (!(error instanceof ApiError) || error.kind !== 'denied' && error.kind !== 'unavailable') throw error;
       if (this.#current(epoch)) this.#show({ agenda: null, message: 'A agenda do veículo não pôde ser consultada.' });

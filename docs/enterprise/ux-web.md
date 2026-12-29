@@ -64,6 +64,26 @@ If the active vehicle picker reaches its ten-page bound, a vehicle chosen
 in the fleet can still be selected after an individual server read verifies
 the ID, active state, kind and unit. It must never silently select a substitute.
 
+Before assigning a mission a dispatcher can select up to ten active assets
+from that picker. An explicit comparison reads current availability,
+reservations and blocks for each selection in sequence. The requested
+interval is half-open. A removal ends a block at the earlier of its removal
+and expiry. Pending requests, confirmed reservations and blocks are separate.
+Current availability carries its own evaluation time. A missing source,
+an unknown reservation state or another page makes the result partial.
+An unavailable read leaves the asset unconfirmed. Denial clears the set.
+A result applies only to its exact interval and set of vehicles. Editing
+either hides the old result, including when the next request is invalid.
+Opening a row exposes its schedule without copying free text or changing
+the selected mission. Only the server can grant a reservation.
+
+Preventive maintenance groups open occurrences on active plans by company
+calendar day. A meter estimate is distinct from a due date even when they
+fall on the same day. The month and priority filters count distinct plans.
+Plans with no date keep their own filter. Opening an entry retains the
+existing reading, recompute and completion checks. A vehicle shortcut keeps
+the schedule scoped to that vehicle. The browser never advances a due state.
+
 Operators can hide confirmed empty approval queues. A failed or partial
 queue stays visible even if no actionable count could be read.
 
@@ -140,9 +160,11 @@ on the next successful read. A failed read clears private results.
 
 Operators can pan, zoom, frame a trip or return to the fleet. The list is
 usable without canvas. Gaps split the track. Dashed lines indicate reduced
-precision. A manager can pick a circle center, preview its radius, choose
+precision. A manager can pick a circle center and preview its radius, or edit a
+simple polygon of 3 to 100 ordered vertices. Map taps and numeric fields
+edit the same coordinates. Both shapes let a manager choose
 entry, exit and dwell events, and pause or resume a saved fence at its
-current revision. Editing a circle retains its recipients, activation
+current revision. Editing either shape retains its recipients, activation
 state and unit. Alerts and crossings link only to trips already authorized
 in the roster. An older observation cannot reverse a newer fence state.
 Keyboard users can enter coordinates directly. Selecting a fence on
@@ -176,6 +198,48 @@ latest fix. Pauses, changes of precision, explicit gaps and intervals
 over 180 seconds split the line even before a summary is ready.
 A successful live list, fence list and replay are respectively bounded
 to 512 KiB, 2 MiB and 4 MiB. Error responses keep the 64 KiB ceiling.
+
+### Dispatch evidence
+
+The analysis desk uses the loaded pages and the selected authorized trip.
+A precise live observation requires current, non-coarse recording during
+a trip in progress, with valid coordinates, collection time and reported
+accuracy of at most 50 m. The nearest-vehicle list uses straight-line
+distance from a pin or typed point. A yard count respects the fence unit.
+A missing or uncertain observation, including an accuracy radius touching
+the boundary, cannot establish whether the vehicle is inside.
+
+Speed review uses a reference entered for that consultation. It makes no
+legal classification. Stationary periods require successive zero-speed
+measurements within 50 m of the first point for the requested duration.
+Missing speed, unreliable measurements, pauses, gaps, reversed timestamps
+and intervals over 180 seconds split observations. A review link moves to
+an actual sample. These readings cannot establish engine or working hours.
+
+The route editor reads and saves the current mission or trip revision.
+A planner can mark and frame stops on the map without live location access.
+Switching to another trip clears the old revision even if the new read fails.
+Removing an app-calculated distance requires confirmation against the
+loaded plan, independently of the route consulted for visit analysis.
+It accepts endpoints and up to 100 intermediate stops, with ordered pins,
+direction preferences and the heavy-vehicle notice. The app calculates the
+road route. With plan and track access, a dispatcher can compare the trip
+plan with its raw replay. A match needs a separate precise observation
+inside the search radius including its uncertainty. An earlier visit,
+ambiguous overlap or absent evidence stays distinct. This action creates
+no delivery, arrival or driver declaration.
+
+### Vehicle equipment
+
+The [tracker registry](modules/imports-notifications-integrations.md)
+requires both company-wide integration management and fleet read access.
+Pilot workspaces cannot register devices or inspect reception. An unlisted tracker remains unknown until the registry
+pages are complete. The device diagnostic uses its own last accepted batch
+and the configured reporting interval. It never reads driver coordinates.
+The provider queue prioritizes expired approvals and degraded connections.
+A replacement rechecks both revisions while disabled, preserves the previous
+device history and requires explicit activation. Provisioning, provider
+approval and device firmware remain outside the company panel.
 
 ## 6. Action and failure boundaries
 
@@ -249,6 +313,7 @@ The indexes below are generated from the canonical module screen rows.
 | SCR-IDN-13 | See my access, devices and data in this company | [modules/identity.md](modules/identity.md) |
 | SCR-IMPORT-01 | Preview and confirm mapped rows | [modules/imports-notifications-integrations.md](modules/imports-notifications-integrations.md) |
 | SCR-INTEG-01 | Manage an admitted connection | [modules/imports-notifications-integrations.md](modules/imports-notifications-integrations.md) |
+| SCR-INTEG-02 | Register, link, inspect and replace vehicle trackers | [modules/imports-notifications-integrations.md](modules/imports-notifications-integrations.md#company-tracker-registry) |
 | SCR-KPI-01 | See the state of the fleet for a period | [modules/intelligence.md](modules/intelligence.md) |
 | SCR-KPI-02 | Break a figure down by a dimension | [modules/intelligence.md](modules/intelligence.md) |
 | SCR-KPI-03 | Understand how a figure was computed | [modules/intelligence.md](modules/intelligence.md) |

@@ -307,7 +307,7 @@ def capture_panel_response(page, suffix, trigger, expected=200):
     try:
         with page.expect_response(lambda response: response.url.endswith(suffix)) as observed:
             trigger()
-        assert observed.value.status == expected and "body" in result, "Actual panel request failed: " + suffix
+        assert observed.value.status == expected and "body" in result, f"Actual panel request failed: {suffix} ({observed.value.status}, expected {expected})"
         return result["body"]
     finally:
         page.unroute(url, capture)
@@ -315,6 +315,60 @@ def capture_panel_response(page, suffix, trigger, expected=200):
 
 def capture_panel_login(page, trigger):
     return capture_panel_response(page, "/v1/org-access/session/login", trigger)["csrf_token"]
+
+
+def tracker_inventory_checks(page, context, origin, headers, dsn, org, foreign, asset):
+    """A pending installation may be saved before an operator approves the hardware."""
+    open_section(page, "connections")
+    page.locator("#trackers-load").click()
+    page.locator("#trackers-add").click()
+    page.locator("#trackers-asset").select_option(asset)
+    page.locator("#trackers-label").fill("Rastreador de teste")
+    page.locator("#trackers-provider").fill("tracker-operator")
+    page.locator("#trackers-device").fill("TRK-TEST")
+    page.locator("#trackers-seconds").fill("3")
+    first = capture_panel_response(page, "/trackers/save", lambda: page.locator("#trackers-save").click())
+    assert not first["replayed"] and first["tracker"]["connection"] is None and first["tracker"]["revision"] == 1
+    tracker = first["tracker"]["id"]
+    roster = page.locator("#trackers-list")
+    expect(roster).to_contain_text("Aguardando aprovação")
+    denied = context.request.post(origin + "/v1/orgs/" + foreign + "/integrations/trackers/list",
+                                  headers=headers, data={"asset_id": asset})
+    assert denied.status in (403, 404, 200) and tracker not in denied.text() and "TRK-TEST" not in denied.text()
+    if denied.status == 200:
+        assert denied.json()["trackers"] == []
+    approval, credential = str(uuid.uuid4()), str(uuid.uuid4())
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        db.execute("""
+            INSERT INTO org_connector_approvals
+                (org_id,id,revision,kind,provider_code,resource_id,credential_ref,maximum_bytes,maximum_items,decision,decision_ref,ready_at)
+            VALUES (%s,%s,1,'TELEMATICS','tracker-operator',%s,%s,8192,4,'APPROVED','synthetic-tracker',clock_timestamp())
+        """, (org, approval, asset, credential))
+    roster.get_by_role("button", name="Editar Rastreador de teste").click()
+    second = capture_panel_response(page, "/trackers/save", lambda: page.locator("#trackers-save").click())
+    registered = second["tracker"]
+    assert registered["id"] == tracker and registered["revision"] == 2 and registered["connection"]["state"] == "CONFIGURED"
+    assert all(ref not in json.dumps(second) and ref not in page.content() for ref in [approval, credential])
+    roster.get_by_role("button", name="Ativar Rastreador de teste", exact=True).click()
+    expect(roster).to_contain_text("Sem recepção")
+    reload = capture_panel_response(page, "/trackers/list", lambda: roster.get_by_role(
+        "button", name="Conferir sinal de Rastreador de teste").click())
+    assert reload["trackers"][0]["id"] == tracker and reload["trackers"][0]["last_received_at"] is None
+    roster.get_by_role("button", name="Desativar Rastreador de teste").click()
+    expect(roster).to_contain_text("Desativado")
+    roster.get_by_role("button", name="Substituir aparelho de Rastreador de teste").click()
+    page.locator("#trackers-device").fill("TRK-NEXT")
+    replacement = capture_panel_response(page, "/trackers/save", lambda: page.locator("#trackers-save").click())
+    new = replacement["tracker"]
+    assert new["id"] != tracker and new["revision"] == 1 and new["connection"]["id"] == registered["connection"]["id"]
+    assert new["connection"]["state"] == "DISABLED" and new["last_received_at"] is None
+    inventory = capture_panel_response(page, "/trackers/list", lambda: page.locator("#trackers-load").click())
+    assert [x["id"] for x in inventory["trackers"]] == [new["id"]]
+    expect(roster).to_contain_text("TRK-NEXT")
+    expect(roster).not_to_contain_text("TRK-TEST")
+    open_section(page, "fleet")
+    print("PASS: tracker registration, late approval, activation, empty receipt, replacement and company isolation")
 
 
 def connector_checks(page, context, origin, headers, dsn, org, foreign):
@@ -892,6 +946,17 @@ def setup_checks(browser, origin, dsn):
     expect(page.locator("#selected-company")).to_have_text(name_a)
     expect(page.locator("#scope-note")).to_contain_text("Piloto gratuito")
     assert not offered(page, "ops")
+    tracks = "/v1/orgs/" + org_a + "/integrations/trackers/"
+    expect(page.locator("#trackers-panel")).to_be_hidden()
+    post(tracks + "list", status=404)
+    # Write entitlement is checked before the pilot-specific route guard.
+    denied = post(tracks + "save", {
+        "schema_version": 1, "operation_id": str(uuid.uuid4()), "provider": "test-only",
+        "asset_id": str(uuid.uuid4()), "label": "Test", "device_code": "TEST-1", "expected_seconds": 3,
+    }, status=403)
+    assert denied["error"]["code"] == "ENTITLEMENT_REQUIRED"
+    assert database_value("SELECT count(*) FROM org_vehicle_trackers WHERE org_id=%s", (org_a,)) == 0
+    print("PASS: pilot owner cannot read receipt times or register equipment via the panel or direct company API")
     open_section(page, "employees")
     page.locator("#employee-create > summary").click()
     expect(page.locator("#employee-email")).to_be_hidden()
@@ -1884,6 +1949,41 @@ def company_checks(page, dsn, org):
     print("PASS: declared company and branch, trip location rule with its notice, ownership proposed and cancelled, closure refused without the exact name")
 
 
+def field_planning_checks(page, mission):
+    """Round-trip keyboard-entered coordinates against the signed-in company API."""
+    open_section(page, "ops")
+    q = page.locator
+    q("#ops-geofences details summary").click()
+    q("#ops-fence-kind").select_option("POLYGON")
+    q("#ops-fence-name").fill("Pátio sintético")
+    for i, (lat, lon) in enumerate([("-23.561", "-46.655"), ("-23.562", "-46.652"), ("-23.565", "-46.654")], 1):
+        q("#ops-vertex-add").click()
+        q(f"#ops-vertex-{i}-lat").fill(lat)
+        q(f"#ops-vertex-{i}-lon").fill(lon)
+    expect(q("#ops-geofence-form")).to_contain_text("Contorno válido")
+    capture_panel_response(page, "/tracking/geofences/create", lambda: q("#ops-geofence-form button[type=submit]").click())
+    expect(q("#ops-geofence-list")).to_contain_text("Pátio sintético")
+    q("#ops-route-plan summary").click()
+    q("#ops-route-kind").select_option("MISSION")
+    q("#ops-route-owner").fill(mission)
+    capture_panel_response(page, "/routes/plans/read", lambda: q("#ops-route-read").click())
+    expect(q("#ops-route-form")).to_contain_text("Nenhum roteiro")
+    for name, value in dict(origin="Base", olat="-23.562", olon="-46.6547", dest="Entrega", dlat="-23.5638", dlon="-46.6563").items():
+        q("#ops-route-"+name).fill(value)
+    q("#ops-stop-add").click()
+    q("#ops-stop-1-name").fill("Coleta")
+    q("#ops-stop-1-lat").fill("-23.5629")
+    q("#ops-stop-1-lon").fill("-46.6555")
+    q("#ops-route-form").get_by_label("Evitar pedágios").check()
+    saved = capture_panel_response(page, "/routes/plans/save", lambda: q("#ops-route-form button[type=submit]").click())
+    expect(q("#ops-route-revision")).to_have_value("1")
+    current = capture_panel_response(page, "/routes/plans/read", lambda: q("#ops-route-read").click())
+    assert current["plan"] == saved["plan"] and current["plan"]["owner_id"] == mission
+    assert current["plan"]["options"]["avoid_toll"] and current["plan"]["waypoints"][1]["label"] == "Coleta"
+    expect(q("#ops-route-form")).to_contain_text("revisão 1 carregada")
+    print("PASS: polygon geofence and ordered mission route round-trip through the company API")
+
+
 def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver, supplier):
     """Use ordinary sessions for a requester and a different, admitted reviewer."""
     def field(key, current=page):
@@ -2792,6 +2892,7 @@ def employee_checks(browser, origin, dsn):
     expect(page.locator("#fleet-status")).to_have_text("Leitura inicial registrada.")
     page.locator("#fleet-activate").click()
     expect(page.locator("#fleet-status")).to_have_text("Veículo ativado.")
+    tracker_inventory_checks(page, context, origin, headers, dsn, other_org, org_id, asset)
     page.locator("#fleet-driver").select_option(created_employees[-1])
     page.locator("#fleet-assign-submit").click()
     expect(page.locator("#fleet-assigned")).to_contain_text(driver)
@@ -2819,6 +2920,9 @@ def employee_checks(browser, origin, dsn):
         page.set_viewport_size(size)
     capture_panel_response(page, "/maintenance/plans/save", lambda: page.locator("#maintenance-save").click())
     expect(page.locator("#maintenance-list")).to_contain_text("Troca de óleo")
+    page.locator("#maintenance-calendar > summary").click()
+    expect(page.locator("#maintenance-calendar .workshop-days")).to_contain_text("Troca de óleo")
+    page.locator("#maintenance-calendar > summary").click()
     open_section(page, "fleet")
     page.locator("#fleet-service-inspection").click()
     expect(page.locator("#maintenance-name")).to_have_value("Revisão periódica")
@@ -2834,7 +2938,9 @@ def employee_checks(browser, origin, dsn):
             return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)
         }""", hours)
         page.locator("#mission-" + name).fill(local)
-    page.locator("#mission-create-submit").click()
+        if name == "start":
+            start_local = local
+    mission = capture_panel_response(page, "/missions/create", lambda: page.locator("#mission-create-submit").click(), 201)["mission_id"]
     expect(page.locator("#mission-detail-title")).to_have_text("Entrega sintética")
     page.locator("#plan-destination").fill("Depósito sintético")
     page.locator("#plan-reason").fill("Retirada")
@@ -2850,6 +2956,15 @@ def employee_checks(browser, origin, dsn):
     page.locator("#mission-filter-state").select_option("CANCELLED")
     expect(page.locator("#mission-count")).to_contain_text("0 de")
     page.locator("#mission-clear").click()
+    page.locator("#mission-capacity > summary").click()
+    page.locator("#capacity-from").fill(start_local)
+    page.locator("#capacity-to").fill(local)
+    page.locator(f'#capacity-assets input[value="{asset}"]').check()
+    page.locator("#capacity-form button[type=submit]").click()
+    expect(page.locator("#capacity-result")).to_contain_text("Caminhão sintético")
+    page.locator("#capacity-result summary").click()
+    expect(page.locator("#capacity-result details")).to_contain_text("Nenhuma reserva")
+    field_planning_checks(page, mission)
     open_section(page, "overview")
     page.locator("#overview-load").click()
     expect(page.locator("#overview-next")).to_have_text("Acompanhar missões em aberto")

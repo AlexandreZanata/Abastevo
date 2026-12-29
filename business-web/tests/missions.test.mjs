@@ -275,3 +275,39 @@ test('a fleet selection beyond the active picker cap is re-read, never trusted o
   await ordinary.c.load(spare);
   assert.equal(ordinary.calls.some(call => call.path.endsWith('/read')), false);
 });
+
+test('dispatch compares only selected vehicles, with half-open intervals, incomplete sources and requested reservations distinct',async()=>{
+ const from='2026-11-17T11:00:00Z',to='2026-11-17T12:00:00Z';
+ const s=board({
+  [`fleet/assets/${spare}/availability/read`]:()=>({asset_id:spare,availability:'AVAILABLE',causes:[],missing_sources:[],evaluated_at:at}),
+  [`fleet/assets/${spare}/reservations/list`]:()=>({items:['REQUESTED','CANCELLED','CONFIRMED'].map((state,i)=>({state,asset_id:spare,reservation_id:uuid(200+i),starts_at:i===2?to:from,ends_at:'2026-11-17T13:00:00Z'})),next_cursor:'more'}),
+  [`fleet/assets/${spare}/blocks/list`]:()=>({items:[{block_id:uuid(81),asset_id:spare,reason_kind:'SAFETY',valid_from:at,removed_at:from},{block_id:uuid(82),asset_id:spare,reason_kind:'SAFETY',valid_from:from}],next_cursor:''})
+ });
+ const {c}=s;c.open(authority);await c.load(); const count=s.calls.length;
+ for(const list of [[stranger],[vehicle,vehicle],[],Array(11).fill(vehicle)]) await c.compare(list,from,to);
+ await c.compare([vehicle],to,from);
+ assert.equal(s.calls.length,count);
+ await c.compare([vehicle,spare],from,to);
+ const [first,next]=c.state.comparison.rows;
+ assert.deepEqual(first.counts,{reservations:1,requests:0,blocks:0,partial:true});
+ assert.deepEqual(next.counts,{reservations:0,requests:1,blocks:1,partial:true});
+ assert.equal(s.calls.length,count+6);
+ assert.doesNotMatch(JSON.stringify(c.state),/PRIVATE-/);
+ assert.equal(c.state.agenda,null);
+ await c.load();assert.equal(c.state.comparison,null);
+});
+test('dispatch treats unavailable as unknown and discards partial results on denial or company switch',async()=>{
+ const range=['2026-11-17T12:00:00Z','2026-11-17T13:00:00Z'];
+ const {c,routes}=board({[`fleet/assets/${spare}/availability/read`]:()=>{throw new ApiError('unavailable');}});
+ c.open(authority);await c.load();
+ await c.compare([vehicle,spare],...range);
+ assert.equal(c.state.comparison.rows[0].counts.reservations,0);
+ assert.equal(c.state.comparison.rows[1].counts,null);
+ const path=`fleet/assets/${spare}/availability/read`;
+ routes[path]=()=>{throw new ApiError('denied');};
+ await c.compare([vehicle,spare],...range);
+ assert.equal(c.state.phase,'denied');assert.equal(c.state.comparison,null);assert.equal(c.state.assets,null);
+ c.open(authority);await c.load();const wait=deferred();routes[path]=()=>wait.promise;
+ const late=c.compare([spare],...range); c.open(otherAuthority);wait.reject(new ApiError('denied'));await late;
+ assert.equal(c.state.authority,otherAuthority);assert.equal(c.state.comparison,null);
+});

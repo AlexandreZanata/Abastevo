@@ -422,6 +422,25 @@
           <p class="field-help">Consulte as missões para conferir horários, designar condutores e verificar reservas.</p>
           <p id="mission-status" role="status" aria-live="polite" aria-atomic="true"></p>
           <button id="mission-retry" class="button-quiet" type="button" hidden>Tentar novamente</button>
+          <details id="mission-capacity" hidden>
+            <summary>Comparar agendas da frota</summary>
+            <form id="capacity-form" autocomplete="off">
+              <p class="field-help" id="capacity-help"></p>
+              <div class="field-grid">
+                <div><label for="capacity-from">Saída prevista</label><input type="datetime-local" id="capacity-from" required></div>
+                <div><label for="capacity-to">Retorno previsto</label><input type="datetime-local" id="capacity-to" required></div>
+                <div><label for="capacity-search">Localizar veículo</label><input type="search" id="capacity-search" maxlength="100" placeholder="Nome, placa ou frota"></div>
+              </div>
+              <p id="capacity-total" class="field-help" role="status"></p>
+              <div class="capacity-select" id="capacity-assets" role="group" aria-label="Veículos a comparar"></div>
+              <div class="state-actions">
+                <button type="submit" class="button-primary">Comparar agendas</button>
+                <button type="button" id="capacity-reset" class="button-quiet">Limpar seleção</button>
+              </div>
+            </form>
+            <p id="capacity-status" class="ops-result" role="status"></p>
+            <ul id="capacity-result" class="capacity-list"></ul>
+          </details>
           <details id="mission-create" data-needs="trip.mission.manage" hidden><summary>Nova missão</summary>
             <form id="mission-create-form" autocomplete="off">
               <div class="field-grid"><div><label for="mission-title">Título da missão</label><input id="mission-title" maxlength="280" required></div><div><label for="mission-vehicle">Veículo</label><select id="mission-vehicle" required aria-describedby="mission-vehicle-help"></select></div><div><label for="mission-start">Início planejado</label><input id="mission-start" type="datetime-local" required aria-describedby="mission-zone"></div><div><label for="mission-end">Fim planejado</label><input id="mission-end" type="datetime-local" required aria-describedby="mission-zone"></div></div>
@@ -714,7 +733,7 @@
           <div id="ops-map-host"></div>
           <section id="ops-alerts" aria-labelledby="ops-alerts-title"><h3 id="ops-alerts-title">Alertas operacionais</h3><ul id="ops-alert-list" class="record-list" aria-labelledby="ops-alerts-title"></ul></section>
           <section id="ops-geofences" data-needs="gps.geofence.manage" aria-labelledby="ops-geofences-title"><h3 id="ops-geofences-title">Cercas geográficas</h3><ul id="ops-geofence-list" class="record-list" aria-labelledby="ops-geofences-title"></ul>
-            <details><summary>Nova cerca circular</summary>
+            <details><summary>Nova cerca</summary>
               <form id="ops-geofence-form" autocomplete="off">
                 <div class="field-grid"><div><label for="ops-fence-name">Nome da cerca</label><input id="ops-fence-name" maxlength="160" required></div><div><label for="ops-fence-lat">Latitude do centro (graus decimais)</label><input id="ops-fence-lat" type="number" step="any" min="-90" max="90" placeholder="-23.5505" required></div><div><label for="ops-fence-lon">Longitude do centro (graus decimais)</label><input id="ops-fence-lon" type="number" step="any" min="-180" max="180" placeholder="-46.6333" required></div><div><label for="ops-fence-radius">Raio em metros (50 a 50000)</label><input id="ops-fence-radius" type="number" min="50" max="50000" value="300" required></div></div>
                 <button class="button-primary" type="submit">Criar cerca</button>

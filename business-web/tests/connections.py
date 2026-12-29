@@ -65,6 +65,7 @@ def exercise(browser, origin, screenshots):
     context, page = session(browser, origin, api, errors, section="connections")
     panel = page.locator("#connections-panel")
     expect(panel).to_be_visible()
+    expect(page.locator("#trackers-panel")).to_be_hidden()
     assert not any(p.startswith(ROOT) for p in api.calls)
     page.locator("#connections-load").focus()
     page.keyboard.press("Enter")
@@ -114,6 +115,209 @@ def exercise(browser, origin, screenshots):
     context.close()
 
 
+class TrackerFleet(Cards):
+    def __init__(self):
+        super().__init__()
+        self.permissions.extend(["fleet.asset.read", "gps.location.read_live"])
+        self.gps = dict(id=uid(928), provider="frota-sul", kind="TELEMATICS", label="Expresso",
+                        state="ACTIVE", approval_current=True, revision=2, changed_at=AT)
+        self.device = dict(id=uid(929), label="Expresso", provider="frota-sul", device_code="EZ-01",
+                           expected_seconds=15, revision=1, changed_at=AT, last_received_at="2026-11-16T09:30:00Z",
+                           asset_id=uid(920), asset_label="Caminhão Sul", connection=self.gps)
+        self.added = None
+        self.revoked = False
+
+    def answer(self, path, body, csrf):
+        if path == BASE + "fleet/assets/list":
+            assert body == {"kind": "VEHICLE", "limit": 20, "state": "ACTIVE"} and csrf
+            return 200, dict(items=[dict(id=uid(920 + n), name=name, kind="VEHICLE", state="ACTIVE", revision=1,
+                                         data_mode="SYNTHETIC", unit_id=uid(942), category=dict(id=uid(944), label="Caminhão"),
+                                         fleet_number=f"F-{n}", plate="", serial_number="", usage_basis="KM", tanks=[],
+                                         expected_consumption=[]) for n, name in enumerate(("Caminhão Sul", "Baú Centro"))],
+                             next_cursor="")
+        if path == BASE + "integrations/trackers/list":
+            assert csrf
+            self.calls.append(path)
+            if self.revoked:
+                return 403, {"error": {"code": "FORBIDDEN"}}
+            if "asset_id" in body:
+                assert body == {"asset_id": uid(920), "limit": 1}
+                self.device["last_received_at"] = AT
+                return 200, dict(trackers=[self.device], next_cursor="")
+            return 200, dict(trackers=[self.device] + ([self.added] if self.added else []), next_cursor="")
+        if path == BASE + "integrations/trackers/save":
+            assert csrf and body["asset_id"] == uid(921) and body["expected_seconds"] == 3
+            assert body["label"] == "Central 02" and body["provider"] == "frota-sul"
+            if "replace_connection_revision" in body:
+                assert body["replace_connection_revision"] == 3 and self.added["connection"]["state"] == "DISABLED"
+                assert body["revision"] == self.added["revision"] and body["tracker_id"] == self.added["id"]
+                assert body["device_code"] == "EZ-03"
+                self.added.update(id=body["operation_id"], revision=1, device_code="EZ-03", last_received_at=None)
+                return 200, dict(tracker=self.added, replayed=False)
+            assert body["device_code"] == "EZ-02"
+            revision, link = 1, None
+            if self.added:
+                assert body["tracker_id"] == self.added["id"] and body["revision"] == 1
+                revision, link = 2, {**self.gps, "id": uid(931), "label": "Central 02", "state": "CONFIGURED", "revision": 1}
+            self.added = dict(id=body.get("tracker_id", body["operation_id"]), asset_id=uid(921), asset_label="Baú Centro",
+                              provider=body["provider"], device_code=body["device_code"], label=body["label"],
+                              revision=revision, changed_at=AT, expected_seconds=3, last_received_at=None, connection=link)
+            return 200, dict(tracker=self.added, replayed=False)
+        if path == ROOT + uid(931) + "/activate":
+            assert csrf and body["revision"] == 1
+            self.added["connection"].update(revision=2, state="ACTIVE")
+            return 200, dict(connection=self.added["connection"], replayed=False)
+        if path == ROOT + uid(931) + "/disable":
+            assert csrf and body["revision"] == 2
+            self.added["connection"].update(revision=3, state="DISABLED")
+            return 200, dict(connection=self.added["connection"], replayed=False)
+        return super().answer(path, body, csrf)
+
+
+def tracker_checks(browser, origin, screenshots):
+    api, errors = TrackerFleet(), []
+    context, page = session(browser, origin, api, errors, now=AT, section="connections")
+    assert not any("integrations/trackers" in p for p in api.calls)
+    panel = page.locator("#trackers-panel")
+    expect(panel).to_be_visible()
+    assert "rastreador" in page.locator('#workspace-nav a[href="#connections"]').get_attribute("data-find")
+    page.locator("#trackers-load").focus()
+    page.keyboard.press("Enter")
+    roster = page.locator("#trackers-list")
+    expect(roster).to_contain_text("Acima do intervalo")
+    roster.get_by_role("button", name="Conferir sinal de Expresso").click()
+    expect(roster).to_contain_text("No intervalo")
+    page.locator("#trackers-coverage").click()
+    page.locator("#trackers-filter").select_option("missing")
+    expect(roster).to_contain_text("Baú Centro")
+    expect(roster).not_to_contain_text("Caminhão Sul")
+    roster.get_by_role("button", name="Cadastrar para Baú Centro").click()
+    expect(page.locator("#trackers-asset")).to_have_value(uid(921))
+    page.locator("#trackers-label").fill("Central 02")
+    page.locator("#trackers-device").fill("EZ-02")
+    page.locator("#trackers-provider").fill("frota-sul")
+    page.locator("#trackers-seconds").fill("3")
+    viewport_checks(page, "connections", screenshots and screenshots / "cadastro")
+    page.locator("#trackers-save").click()
+    expect(roster).to_contain_text("Aguardando aprovação")
+    roster.get_by_role("button", name="Editar Central 02").click()
+    page.locator("#trackers-save").click()
+    roster.get_by_role("button", name="Ativar Central 02", exact=True).click()
+    expect(roster).to_contain_text("Sem recepção")
+    roster.get_by_role("button", name="Editar Central 02").click()
+    expect(page.locator("#trackers-asset")).to_be_disabled()
+    assert page.locator("#trackers-device").evaluate("e=>e.readOnly")
+    page.locator("#trackers-cancel").click()
+    page.locator("#trackers-search").fill("bau")
+    expect(roster.locator("li")).to_have_count(1)
+    page.locator("#trackers-search").fill("")
+    page.locator("#connections-load").click()
+    expect(page.locator("#connections-list")).to_contain_text("A aprovação perdeu a validade")
+    page.locator("#connections-filter").select_option("attention")
+    expect(page.locator("#connections-list li")).to_have_count(1)
+    page.locator("#connections-provider").select_option("synthetic-card")
+    expect(page.locator("#connections-match")).to_contain_text("Nenhuma")
+    page.locator("#connections-filter").select_option("")
+    expect(page.locator("#connections-list")).to_contain_text("Abastecimento da frota")
+    page.locator("#connections-provider").select_option("")
+    viewport_checks(page, "connections", screenshots and screenshots / "cobertura")
+    replace = roster.get_by_role("button", name="Substituir aparelho de Central 02")
+    expect(replace).to_have_count(0)
+    roster.get_by_role("button", name="Desativar Central 02").click()
+    replace.click()
+    expect(page.locator("#trackers-asset")).to_be_disabled()
+    assert page.locator("#trackers-provider").evaluate("e=>e.readOnly")
+    page.locator("#trackers-device").fill("EZ-03")
+    page.locator("#trackers-save").click()
+    expect(roster).to_contain_text("EZ-03")
+    expect(roster).not_to_contain_text("EZ-02")
+    expect(roster).to_contain_text("Desativado")
+    api.revoked = True
+    page.locator("#trackers-load").click()
+    expect(page.locator("#connections-status")).to_contain_text("Acesso negado")
+    assert not any(v in page.content() for v in ("EZ-02", "EZ-03", "frota-sul", "Central 02", "synthetic-card"))
+    assert not errors and page.evaluate("localStorage.length + sessionStorage.length") == 0
+    context.close()
+
+
+class DenseInventory(TrackerFleet):
+    """Each pager describes a different collection, with no common ordering."""
+    def __init__(self):
+        super().__init__()
+        self.empty = False
+
+    def answer(self, path, body, csrf):
+        if path == BASE + "fleet/assets/list":
+            assert csrf and body["limit"] == 20 and body.get("cursor") in (None, "nextAssets")
+            _, result = super().answer(path, {k: v for k, v in body.items() if k != "cursor"}, csrf)
+            first = 20 if "cursor" in body else 0
+            items = [] if self.empty else [
+                {**result["items"][0], "id": uid(3000 + n), "name": f"Caminhão {n}", "fleet_number": f"N-{n}"}
+                for n in range(first, first + 20)]
+            return 200, dict(items=items, next_cursor="nextAssets" if items and not first else "")
+        if path == BASE + "integrations/trackers/list":
+            assert csrf and body["limit"] == 50 and body.get("cursor") in (None, "nextDevices")
+            first = "cursor" not in body
+            indexes = list(range(10, 60)) if first else list(range(5))
+            items = [] if self.empty else [
+                {**self.device, "id": uid(4000 + n), "asset_id": uid(3000 + n), "asset_label": f"Caminhão {n}",
+                 "label": f"GPS {n}", "connection": {**self.gps, "id": uid(5000 + n)}, "device_code": f"TEST-{n}"}
+                for n in indexes]
+            return 200, dict(trackers=items, next_cursor="nextDevices" if items and first else "")
+        return super().answer(path, body, csrf)
+
+
+def dense_checks(browser, origin):
+    api, errors = DenseInventory(), []
+    context, page = session(browser, origin, api, errors, now=AT, section="connections")
+    page.set_viewport_size({"width": 360, "height": 800})
+    roster = page.locator("#trackers-list")
+    page.locator("#trackers-load").click()
+    expect(roster.locator("li")).to_have_count(50)
+    title = page.locator("#trackers-title").bounding_box()
+    update = page.locator("#trackers-load").bounding_box()
+    assert update["y"] - title["y"] - title["height"] <= 24 and title["height"] < 80, "Oversized mobile header"
+    page.locator("#trackers-coverage").click()
+    page.locator("#trackers-filter").select_option("missing")
+    expect(roster.locator("li")).to_have_count(0)
+    expect(page.locator("#trackers-scope")).to_contain_text("Carregue os demais rastreadores")
+    page.locator("#trackers-next").click()
+    page.locator("#trackers-more").click()
+    expect(roster.locator("li")).to_have_count(5)
+    expect(roster).to_contain_text("Caminhão 9")
+    page.locator("#trackers-filter").select_option("covered")
+    expect(roster.locator("li")).to_have_count(35)
+    fold = page.locator("#trackers-fold")
+    fold.click()
+    expect(roster).to_be_hidden()
+    expect(fold).to_have_attribute("aria-expanded", "false")
+    fold.click()
+    expect(roster.locator("li")).to_have_count(35)
+    api.empty = True
+    page.locator("#trackers-load").click()
+    expect(page.locator("#trackers-add")).to_be_hidden()
+    expect(page.locator("#trackers-fleet")).to_be_visible()
+    page.locator("#trackers-fleet").click()
+    expect(page.locator("#fleet-title")).to_be_visible()
+    assert not errors
+    context.close()
+
+
+def pilot_checks(browser, origin):
+    api, errors = TrackerFleet(), []
+    api.companies[0].update(state="ACTIVE", data_mode="PILOT")
+    context, page = session(browser, origin, api, errors, section="connections")
+    expect(page.locator("#session-mode")).to_have_text("Piloto gratuito")
+    expect(page.locator("#trackers-panel")).to_be_hidden()
+    assert "rastreador" not in page.locator('#workspace-nav a[href="#connections"]').get_attribute("data-find")
+    page.locator("#trackers-load").evaluate("button => button.click()")
+    page.locator("#connections-load").click()
+    expect(page.locator("#connections-list")).to_contain_text("Abastecimento da frota")
+    assert not any("integrations/trackers" in path for path in api.calls)
+    assert not errors
+    context.close()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dist", type=Path, default=DIST)
@@ -124,7 +328,10 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
+            pilot_checks(browser, f"http://127.0.0.1:{server.server_address[1]}")
             exercise(browser, f"http://127.0.0.1:{server.server_address[1]}", args.screenshots)
+            tracker_checks(browser, f"http://127.0.0.1:{server.server_address[1]}", args.screenshots)
+            dense_checks(browser, f"http://127.0.0.1:{server.server_address[1]}")
             browser.close()
     finally:
         server.shutdown()

@@ -12391,3 +12391,129 @@ AV-012346	add	business-web	token	--ops-route	business-web/static/assets/business
 AV-012347	add	business-web	token	--ops-stale	business-web/static/assets/business.css
 AV-012348	add	business-web	token	--ops-zone	business-web/static/assets/business.css
 AV-012349	add	android	compose	TrackingHealthPanel	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/tracking/TrackingCard.kt
+AV-012350	add	business-web	css	#connections-health	business-web/static/assets/business.css
+AV-012351	add	business-web	css	#connections-health .field-grid	business-web/static/assets/business.css
+AV-012352	add	business-web	css	#connections-health h3	business-web/static/assets/business.css
+AV-012353	add	business-web	css	#maintenance-calendar	business-web/static/assets/business.css
+AV-012354	add	business-web	css	#mission-capacity	business-web/static/assets/business.css
+AV-012355	add	business-web	css	#ops-desk	business-web/static/assets/business.css
+AV-012356	add	business-web	css	#ops-panel #ops-analyze	business-web/static/assets/business.css
+AV-012357	add	business-web	css	#ops-panel .ops-desk	business-web/static/assets/business.css
+AV-012358	add	business-web	css	#ops-panel .ops-desk button	business-web/static/assets/business.css
+AV-012359	add	business-web	css	#ops-panel .ops-desk summary	business-web/static/assets/business.css
+AV-012360	add	business-web	css	#ops-panel .ops-desk[open] summary	business-web/static/assets/business.css
+AV-012361	add	business-web	css	#ops-panel .ops-matches button	business-web/static/assets/business.css
+AV-012362	add	business-web	css	#ops-panel .ops-sequence .state-actions button	business-web/static/assets/business.css
+AV-012363	add	business-web	css	#ops-panel button[aria-pressed=true]#ops-pick	business-web/static/assets/business.css
+AV-012364	add	business-web	css	#ops-route-form .field-grid	business-web/static/assets/business.css
+AV-012365	add	business-web	css	#ops-route-plan	business-web/static/assets/business.css
+AV-012366	add	business-web	css	#trackers-fleet	business-web/static/assets/business.css
+AV-012367	add	business-web	css	#trackers-form .field-grid	business-web/static/assets/business.css
+AV-012368	add	business-web	css	#trackers-form h4	business-web/static/assets/business.css
+AV-012369	add	business-web	css	#trackers-form input[readonly]	business-web/static/assets/business.css
+AV-012370	add	business-web	css	#trackers-form label	business-web/static/assets/business.css
+AV-012371	add	business-web	css	#trackers-list .state-actions	business-web/static/assets/business.css
+AV-012372	add	business-web	css	#trackers-list .state-actions button	business-web/static/assets/business.css
+AV-012373	add	business-web	css	#trackers-list .tracker-head	business-web/static/assets/business.css
+AV-012374	add	business-web	css	#trackers-list .tracker-state	business-web/static/assets/business.css
+AV-012375	add	business-web	css	#trackers-list .tracker-state[data-state="recent"]	business-web/static/assets/business.css
+AV-012376	add	business-web	css	#trackers-map	business-web/static/assets/business.css
+AV-012377	add	business-web	css	#trackers-panel	business-web/static/assets/business.css
+AV-012378	add	business-web	css	#trackers-panel .section-heading	business-web/static/assets/business.css
+AV-012379	add	business-web	css	#trackers-panel .state-actions	business-web/static/assets/business.css
+AV-012380	add	business-web	css	#trackers-panel .state-actions > *	business-web/static/assets/business.css
+AV-012381	add	business-web	css	#trackers-panel .state-actions > .button-primary	business-web/static/assets/business.css
+AV-012382	add	business-web	css	#trackers-panel h3	business-web/static/assets/business.css
+AV-012383	add	business-web	css	#trackers-results > .field-grid	business-web/static/assets/business.css
+AV-012384	add	business-web	css	#trackers-summary	business-web/static/assets/business.css
+AV-012385	add	business-web	css	#trackers-summary > div	business-web/static/assets/business.css
+AV-012386	add	business-web	css	#trackers-summary dd	business-web/static/assets/business.css
+AV-012387	add	business-web	css	#trackers-summary dt	business-web/static/assets/business.css
+AV-012388	add	business-web	css	.capacity-list	business-web/static/assets/business.css
+AV-012389	add	business-web	css	.capacity-list > li	business-web/static/assets/business.css
+AV-012390	add	business-web	css	.capacity-list > li > details	business-web/static/assets/business.css
+AV-012391	add	business-web	css	.capacity-list > li > details[open]	business-web/static/assets/business.css
+AV-012392	add	business-web	css	.capacity-list > li > div	business-web/static/assets/business.css
+AV-012393	add	business-web	css	.capacity-list > li p	business-web/static/assets/business.css
+AV-012394	add	business-web	css	.capacity-list > li small	business-web/static/assets/business.css
+AV-012395	add	business-web	css	.capacity-select	business-web/static/assets/business.css
+AV-012396	add	business-web	css	.capacity-select input[type=checkbox]	business-web/static/assets/business.css
+AV-012397	add	business-web	css	.capacity-select label	business-web/static/assets/business.css
+AV-012398	add	business-web	css	.capacity-select label:has(:checked)	business-web/static/assets/business.css
+AV-012399	add	business-web	css	.ops-matches	business-web/static/assets/business.css
+AV-012400	add	business-web	css	.ops-matches li	business-web/static/assets/business.css
+AV-012401	add	business-web	css	.ops-matches li > div	business-web/static/assets/business.css
+AV-012402	add	business-web	css	.ops-matches small	business-web/static/assets/business.css
+AV-012403	add	business-web	css	.ops-points	business-web/static/assets/business.css
+AV-012404	add	business-web	css	.ops-points .state-actions	business-web/static/assets/business.css
+AV-012405	add	business-web	css	.ops-points .state-actions strong	business-web/static/assets/business.css
+AV-012406	add	business-web	css	.ops-result	business-web/static/assets/business.css
+AV-012407	add	business-web	css	.ops-sequence	business-web/static/assets/business.css
+AV-012408	add	business-web	css	.ops-sequence .field-grid	business-web/static/assets/business.css
+AV-012409	add	business-web	css	.ops-sequence li	business-web/static/assets/business.css
+AV-012410	add	business-web	css	.workshop-days	business-web/static/assets/business.css
+AV-012411	add	business-web	css	.workshop-days > section	business-web/static/assets/business.css
+AV-012412	add	business-web	css	.workshop-days h4	business-web/static/assets/business.css
+AV-012413	add	business-web	element	#capacity-assets	business-web/static/index.html
+AV-012414	add	business-web	element	#capacity-form	business-web/static/index.html
+AV-012415	add	business-web	element	#capacity-from	business-web/static/index.html
+AV-012416	add	business-web	element	#capacity-help	business-web/static/index.html
+AV-012417	add	business-web	element	#capacity-reset	business-web/static/index.html
+AV-012418	add	business-web	element	#capacity-result	business-web/static/index.html
+AV-012419	add	business-web	element	#capacity-search	business-web/static/index.html
+AV-012420	add	business-web	element	#capacity-status	business-web/static/index.html
+AV-012421	add	business-web	element	#capacity-to	business-web/static/index.html
+AV-012422	add	business-web	element	#capacity-total	business-web/static/index.html
+AV-012423	add	business-web	element	#mission-capacity	business-web/static/index.html
+AV-012424	add	business-web	renderer	mountConnections.filterItems	business-web/src/connectionpanel.ts
+AV-012425	add	business-web	renderer	dispatchDesk	business-web/src/dispatch.ts
+AV-012426	add	business-web	renderer	dispatchDesk.clear	business-web/src/dispatch.ts
+AV-012427	add	business-web	renderer	dispatchDesk.section	business-web/src/dispatch.ts
+AV-012428	add	business-web	renderer	dispatchDesk.update	business-web/src/dispatch.ts
+AV-012429	add	business-web	renderer	dispatchDesk.update.count	business-web/src/dispatch.ts
+AV-012430	add	business-web	renderer	dispatchDesk.update.entry	business-web/src/dispatch.ts
+AV-012431	add	business-web	renderer	dispatchDesk.update.vehicle	business-web/src/dispatch.ts
+AV-012432	add	business-web	renderer	routeBuilder	business-web/src/itinerary.ts
+AV-012433	add	business-web	renderer	routeBuilder.check	business-web/src/itinerary.ts
+AV-012434	add	business-web	renderer	routeBuilder.choose	business-web/src/itinerary.ts
+AV-012435	add	business-web	renderer	routeBuilder.clear	business-web/src/itinerary.ts
+AV-012436	add	business-web	renderer	routeBuilder.input	business-web/src/itinerary.ts
+AV-012437	add	business-web	renderer	routeBuilder.linked	business-web/src/itinerary.ts
+AV-012438	add	business-web	renderer	routeBuilder.load	business-web/src/itinerary.ts
+AV-012439	add	business-web	renderer	routeBuilder.populate	business-web/src/itinerary.ts
+AV-012440	add	business-web	renderer	routeBuilder.update	business-web/src/itinerary.ts
+AV-012441	add	business-web	renderer	mountMaintenance.schedule	business-web/src/maintenancepanel.ts
+AV-012442	add	business-web	renderer	controls	business-web/src/mappoints.ts
+AV-012443	add	business-web	renderer	controls.button	business-web/src/mappoints.ts
+AV-012444	add	business-web	renderer	controls.field	business-web/src/mappoints.ts
+AV-012445	add	business-web	renderer	controls.make	business-web/src/mappoints.ts
+AV-012446	add	business-web	renderer	controls.make.el	business-web/src/mappoints.ts
+AV-012447	add	business-web	renderer	pointsEditor	business-web/src/mappoints.ts
+AV-012448	add	business-web	renderer	pointsEditor.append	business-web/src/mappoints.ts
+AV-012449	add	business-web	renderer	pointsEditor.append.move	business-web/src/mappoints.ts
+AV-012450	add	business-web	renderer	pointsEditor.clear	business-web/src/mappoints.ts
+AV-012451	add	business-web	renderer	pointsEditor.refresh	business-web/src/mappoints.ts
+AV-012452	add	business-web	renderer	mapTools.geometry	business-web/src/maptools.ts
+AV-012453	add	business-web	renderer	mountMissionBoard.dropComparison	business-web/src/missionpanel.ts
+AV-012454	add	business-web	renderer	mountMissionBoard.filter	business-web/src/missionpanel.ts
+AV-012455	add	business-web	renderer	mountMissionBoard.filterAssets	business-web/src/missionpanel.ts
+AV-012456	add	business-web	renderer	mountMissionBoard.resetPicks	business-web/src/missionpanel.ts
+AV-012457	add	business-web	renderer	mountMissionBoard.showComparison	business-web/src/missionpanel.ts
+AV-012458	add	business-web	renderer	mountTrackers	business-web/src/trackerpanel.ts
+AV-012459	add	business-web	renderer	mountTrackers.action	business-web/src/trackerpanel.ts
+AV-012460	add	business-web	renderer	mountTrackers.card	business-web/src/trackerpanel.ts
+AV-012461	add	business-web	renderer	mountTrackers.changeView	business-web/src/trackerpanel.ts
+AV-012462	add	business-web	renderer	mountTrackers.close	business-web/src/trackerpanel.ts
+AV-012463	add	business-web	renderer	mountTrackers.expand	business-web/src/trackerpanel.ts
+AV-012464	add	business-web	renderer	mountTrackers.field	business-web/src/trackerpanel.ts
+AV-012465	add	business-web	renderer	mountTrackers.make	business-web/src/trackerpanel.ts
+AV-012466	add	business-web	renderer	mountTrackers.make.el	business-web/src/trackerpanel.ts
+AV-012467	add	business-web	renderer	mountTrackers.open	business-web/src/trackerpanel.ts
+AV-012468	add	business-web	renderer	mountTrackers.option	business-web/src/trackerpanel.ts
+AV-012469	add	business-web	renderer	mountTrackers.renderRows	business-web/src/trackerpanel.ts
+AV-012470	add	business-web	renderer	mountTrackers.vehicles	business-web/src/trackerpanel.ts
+AV-012442	move	business-web	renderer	mapControls	business-web/src/mappoints.ts
+AV-012443	move	business-web	renderer	mapControls.button	business-web/src/mappoints.ts
+AV-012444	move	business-web	renderer	mapControls.field	business-web/src/mappoints.ts
+AV-012445	move	business-web	renderer	mapControls.make	business-web/src/mappoints.ts
+AV-012446	move	business-web	renderer	mapControls.make.el	business-web/src/mappoints.ts

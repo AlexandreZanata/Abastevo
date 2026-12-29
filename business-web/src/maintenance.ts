@@ -103,6 +103,22 @@ function parseOrder(raw: unknown) {
 }
 type Order = ReturnType<typeof parseOrder>;
 type Plan = ReturnType<typeof parsePlan>;
+type Slot = { plan: Plan; kind: 'estimate' | 'due' | 'undated'; day: string };
+// Calendar days already belong to the company. Do not shift them through the
+// browser timezone or treat a meter projection as a contractual due date.
+export function serviceCalendar(plans: Plan[], period = ''): Slot[] {
+  const slots: Slot[] = [];
+  for (const plan of plans) {
+    if (!plan.active || plan.state === 'DONE' || plan.state === 'SKIPPED') continue;
+    if (plan.due) slots.push({ plan, day: plan.due, kind: 'due' });
+    if (plan.projected) slots.push({ plan, day: plan.projected, kind: 'estimate' });
+    if (!plan.due && !plan.projected) slots.push({ plan, day: '', kind: 'undated' });
+  }
+  const priority = (p: Plan) => (p.blocking ? 0 : 3) + (p.state === 'OVERDUE' ? 0 : p.state === 'DUE' ? 1 : 2);
+  return slots.filter(s => !period || (s.day.slice(0, 7) || 'undated') === period)
+    .sort((a, b) => Number(!a.day) - Number(!b.day) || a.day.localeCompare(b.day) ||
+      priority(a.plan) - priority(b.plan) || a.kind.localeCompare(b.kind) || a.plan.name.localeCompare(b.plan.name, 'pt-BR'));
+}
 export type Service = 'oil' | 'inspection' | 'orders';
 interface State {
   focus?: { asset: string; service: Service; odometer?: { km: string; at: string } };
