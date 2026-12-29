@@ -7,7 +7,8 @@
 // No migration waits long for a table: every reader that arrives meanwhile
 // queues behind it. It gives up after three seconds, lets the readers pass and tries
 // again; the release fails, and the running version goes on, when the table
-// never comes free.
+// never comes free. It also tries again when it and a request waited for each
+// other and PostgreSQL ended the migration.
 //
 // Constraints: one file holds plain sequential statements executed as a
 // single batch in one transaction; prefer one change per numbered file.
@@ -173,7 +174,7 @@ func apply(ctx context.Context, dsn string, files fs.FS, patience lockPatience) 
 				break
 			}
 			var refused *pgconn.PgError
-			if !errors.As(err, &refused) || refused.Code != "55P03" { // lock_not_available
+			if !errors.As(err, &refused) || refused.Code != "55P03" && refused.Code != "40P01" { // lock_not_available, deadlock_detected
 				return nil, err
 			}
 			blocked += time.Since(started) + patience.pause

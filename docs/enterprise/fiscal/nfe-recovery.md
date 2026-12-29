@@ -109,9 +109,10 @@ revokes direct default grants on those four new tables before commit.
 Apply [migration 613 and the local permit rules](restore-fence.md)
 before starting any private worker. Apply the [runtime role script](../../../infra/db/runtime-role.sql) and
 verify effective table, inherited and column privileges independently,
-including on the three older [DPS tables](dps-recovery.md). The migration
-does not repair previous defaults on existing tables. The serving role
-must have no access to either journal. Use a separate non-owner operator
+including on the three older [DPS tables](dps-recovery.md). Migration 612
+does not repair previous defaults on existing tables;
+[migration 640](operations.md#append-only-history) does it for both journals.
+The serving role must have no access to either journal. Use a separate non-owner operator
 without RLS bypass. On the four new relations a primary operator needs
 scoped SELECT and INSERT only. A recovery operator can append only the
 approved step columns and receives no numbering or job writes. Deny UPDATE, DELETE and TRUNCATE. Keep database owners and

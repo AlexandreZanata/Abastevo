@@ -14,6 +14,7 @@ import (
 	"time"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
+	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/roles"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -26,8 +27,9 @@ var (
 		"fiscal_checkouts", "fiscal_stripe_events", "org_fiscal_cash", "org_fiscal_client_revocations", "org_fiscal_clients",
 		"org_fiscal_drafts", "org_fiscal_entries", "org_fiscal_products", "org_fiscal_requests", "org_fiscal_schedules",
 	}
-	fiscalClosed = []string{ // their own migration already removed inherited grants
-		"fiscal_checkout_resolutions",
+	// Migration 620 removed the inherited grants; only a release gives back reading and appending.
+	fiscalResolutions = []string{"fiscal_checkout_resolutions"}
+	fiscalClosed      = []string{ // the private journals, B-BR-FIS-035 and 039: nothing for the serving role
 		"org_fiscal_dps_jobs", "org_fiscal_dps_series", "org_fiscal_dps_steps",
 		"org_fiscal_nfe_issuers", "org_fiscal_nfe_jobs", "org_fiscal_nfe_series", "org_fiscal_nfe_steps",
 	}
@@ -105,15 +107,28 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	run("GRANT USAGE ON SCHEMA public TO " + quoted)
 	run("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO " + quoted)
 	through(protection)
-	const rights = `SELECT concat_ws(',',CASE WHEN has_table_privilege($1::name,$2::text,'SELECT') THEN 'r' END,
-		CASE WHEN has_table_privilege($1::name,$2::text,'INSERT') THEN 'a' END,
-		CASE WHEN has_table_privilege($1::name,$2::text,'UPDATE') OR has_any_column_privilege($1::name,$2::text,'UPDATE') THEN 'w' END,
-		CASE WHEN has_table_privilege($1::name,$2::text,'DELETE') THEN 'd' END)`
-	for _, table := range fiscalHistory {
-		if got := answer(rights, role, table); got != "r,a,w,d" {
-			t.Fatalf("the fixture does not reproduce the inherited grants of %s: %s", table, got)
+	const rights = `SELECT concat_ws(',',CASE WHEN has_any_column_privilege($1::name,$2::text,'SELECT') THEN 'r' END,
+		CASE WHEN has_any_column_privilege($1::name,$2::text,'INSERT') THEN 'a' END,
+		CASE WHEN has_any_column_privilege($1::name,$2::text,'UPDATE') THEN 'w' END,
+		CASE WHEN has_table_privilege($1::name,$2::text,'DELETE') THEN 'd' END,
+		CASE WHEN has_table_privilege($1::name,$2::text,'TRUNCATE') THEN 't' END)`
+	holds := func(when, want string, tables ...string) {
+		t.Helper()
+		for _, table := range tables {
+			if got := answer(rights, role, table); got != want {
+				t.Errorf("%s the serving role holds %q on %s, want %q", when, got, table, want)
+			}
 		}
 	}
+	journals := []string{"org_fiscal_dps_jobs", "org_fiscal_dps_series", "org_fiscal_dps_steps"}
+	holds("before the protection", "r,a,w,d", slices.Concat(fiscalHistory, journals, []string{"org_fiscal_usage"})...)
+	if t.Failed() {
+		t.Fatal("the fixture does not reproduce the inherited grants")
+	}
+	// Grants that a person made by hand: to PUBLIC, on one column and TRUNCATE.
+	run("GRANT TRUNCATE ON org_fiscal_usage, org_fiscal_dps_steps, org_fiscal_entries TO " + quoted)
+	run("GRANT DELETE ON org_fiscal_usage, org_fiscal_dps_jobs TO PUBLIC")
+	run("GRANT SELECT (source_box) ON org_fiscal_dps_jobs TO PUBLIC")
 
 	// A failure at the end of the migration leaves the previous state whole.
 	body, err := fs.ReadFile(dbmigrations.Files, protection)
@@ -126,27 +141,20 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	if _, err := Apply(ctx, dsn, chain); err == nil {
 		t.Fatal("the interrupted migration was recorded")
 	}
-	if answer(policies) != before || answer(rights, role, "org_fiscal_entries") != "r,a,w,d" {
+	if answer(policies) != before {
 		t.Fatal("an interrupted migration left partial protection")
 	}
+	holds("after the interrupted migration", "r,a,w,d,t", "org_fiscal_entries", "org_fiscal_dps_steps", "org_fiscal_usage")
 	// Right after the migration, before any role script runs again.
 	chain[protection] = &fstest.MapFile{Data: body}
 	if ids, err := Apply(ctx, dsn, chain); err != nil || !slices.Equal(ids, []string{"000640"}) {
 		t.Fatal(ids, err)
 	}
-	for _, table := range fiscalHistory {
-		if got := answer(rights, role, table); got != "r,a" {
-			t.Errorf("%s keeps %s", table, got)
-		}
-	}
-	for _, table := range fiscalClosed {
-		if got := answer(rights, role, table); got == "" || got == "r,a" {
-			continue
-		} else {
-			t.Errorf("%s keeps %s", table, got)
-		}
-	}
-	for _, table := range slices.Concat(fiscalHistory, fiscalClosed) {
+	const migrated = "right after the migration"
+	holds(migrated, "r,a", fiscalHistory...)
+	holds(migrated, "", slices.Concat(fiscalResolutions, fiscalClosed)...)
+	holds(migrated, "r,a,w", "org_fiscal_usage")
+	for _, table := range slices.Concat(fiscalHistory, fiscalResolutions, fiscalClosed) {
 		if got := answer(`SELECT relrowsecurity::text||relforcerowsecurity||(SELECT string_agg(DISTINCT polcmd::text,'' ORDER BY polcmd::text)
 			FROM pg_policy WHERE polrelid=c.oid) FROM pg_class c WHERE oid=$1::text::regclass`, table); got != "truetruear" {
 			t.Errorf("%s is not limited to reading and appending: %s", table, got)
@@ -186,7 +194,7 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	known := slices.Sorted(slices.Values(slices.Concat(fiscalHistory, fiscalClosed, fiscalState)))
+	known := slices.Sorted(slices.Values(slices.Concat(fiscalHistory, fiscalResolutions, fiscalClosed, fiscalState)))
 	rows, err := conn.Query(ctx, `SELECT relname::text FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind IN ('r','p')
 		AND relname ~ '^(org_)?fiscal_' ORDER BY relname`)
 	if err != nil {
@@ -200,11 +208,11 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	if !slices.Equal(found, known) {
 		t.Errorf("classify every Fiscal relation as history or state: have %v, know %v", found, known)
 	}
-	for _, table := range fiscalHistory {
-		if got := answer(rights, role, table); got != "r,a" {
-			t.Errorf("a later release gave %s back to %s", got, table)
-		}
-	}
+	const released = "after the grants of a release"
+	holds(released, "r,a", slices.Concat(fiscalHistory, fiscalResolutions)...)
+	holds(released, "", slices.Concat(fiscalClosed, []string{"fiscal_journal_permits"})...)
+	holds(released, "r,a,w", "org_fiscal_usage")
+	holds(released, "r,a,w,d", "org_fiscal_attempts")
 
 	const org, other = "00000000-0000-4000-8000-000000000640", "00000000-0000-4000-8000-000000000641"
 	const member, first, second = "00000000-0000-4000-8000-000000000642", "00000000-0000-4000-8000-000000000643", "00000000-0000-4000-8000-000000000644"
@@ -249,6 +257,18 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 			if got := state(sql); got != "42501" {
 				t.Errorf("%s answered %q", sql, got)
 			}
+		}
+	}
+	// The program counts a term by inserting and updating; it never deletes one.
+	counted := fiscal.RecordFiscalOutcomeParams{OrgID: org, TermStart: 1, TermEnd: 10, Plan: "STARTER", ObservedFrom: 1, Outcome: "charged", Allowance: 25000}
+	for want := range int64(2) {
+		if used, err := fiscal.New(conn).RecordFiscalOutcome(ctx, counted); err != nil || used != want+1 {
+			t.Fatal("the serving role cannot count a request", used, err)
+		}
+	}
+	for _, sql := range []string{"DELETE FROM org_fiscal_usage", "TRUNCATE org_fiscal_usage"} {
+		if got := state(sql); got != "42501" {
+			t.Errorf("%s answered %q", sql, got)
 		}
 	}
 	// A mistaken manual grant still changes nothing: no policy allows it.
