@@ -49,7 +49,7 @@ func (s Store) CashMovements(ctx context.Context, p app.Principal, filter app.Mo
 		for _, r := range rows[:min(len(rows), cashPageSize)] {
 			out.Items = append(out.Items, app.CashMovement{
 				EntryID: r.EntryID, EntryKind: r.EntryKind, SKU: r.Sku, OriginDay: r.OriginDay, ReportingDay: r.MovementDay,
-				Event: app.CashEvent{ID: r.OperationID, Kind: r.Kind, OriginalID: r.OriginalID, Amount: r.AmountCentavos,
+				Event: app.CashEvent{Transaction: partOf(r.StatementCentavos, r.AmountCentavos), ID: r.OperationID, Kind: r.Kind, OriginalID: r.OriginalID, Amount: r.AmountCentavos,
 					Direction: r.Direction, Method: r.Method, At: r.RecordedAt.Time.UTC(), Matched: r.Matched, Reversed: r.Reversed},
 			})
 		}

@@ -36,7 +36,8 @@ A stale revision conflicts even if the original amount comes back.
 **B-BR-FIS-013 / BUC-FIS-MATCH.** Record an opaque, synthetic external
 reference per transaction. Persist only its company-scoped digest. Never
 store bank credentials, names, account details or the clear reference.
-A reference stays reserved once, even after reversal. MATCH means a
+An active payment holds its reference. A reversal frees it, and several
+accounts can share [one divided transaction](corrections.md#bank-transactions). MATCH means a
 finance member independently checked a statement line against an active
 unmatched SETTLE or REFUND of this origin. Require an exact reference,
 amount and cash direction. Bind the match to that operation once. It
@@ -127,9 +128,11 @@ cursor or omit it on first read. Every response below is a JSON object.
   OTHER. Only SETTLE and REFUND can be matched or reversed. A reversed
   transaction shows matched=false. Never send a reference or digest back.
   All cursors are private, up to 2048 characters. Empty iff no more pages.
+  A part of a larger bank transaction also has `transaction_centavos`.
 - `cash/record` accepts `{schema_version:1,operation_id,entry_id,revision,kind}`
   plus the following exclusive fields. SETTLE and REFUND require
-  `amount_centavos,method,reference`. MATCH requires
+  `amount_centavos,method,reference` and accept `transaction_centavos` with
+  the total of a [divided transaction](corrections.md#bank-transactions). MATCH requires
   `original_id,amount_centavos,direction,reference`. REVERSE requires only
   `original_id`. Reference is a case-sensitive token matching
   `^[A-Z0-9][A-Z0-9_-]{5,63}$`. Use fictitious codes only, never PII.

@@ -2,10 +2,12 @@
 import argparse
 import os
 import uuid
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from browser import EXPORT_STORAGE, disposable_database, run
-from fiscal_api import setup
+from fiscal_api import ZONE, setup
 from fiscal_cash import checks
 from fiscal_review import capture
 from playwright.sync_api import expect
@@ -112,6 +114,53 @@ def exercise(page, origin, dsn, shots):
     expect(rows).to_have_count(3)
     expect(rows.first).to_contain_text("20 L")
     expect(rows.last).to_contain_text("20 un")
+
+    print("Dividing one bank transaction between two accounts", flush=True)
+    freight = post("EXPENSE", amount_centavos=3000)
+    parts = post("EXPENSE", amount_centavos=5000)
+    refresh()
+    if not field("cash").evaluate("host => host.open"):
+        field("cash").locator("summary").first.click()
+    field("cash-month").fill(datetime.now(ZoneInfo(ZONE)).strftime("%Y-%m"))
+
+    def account(entry):
+        with page.expect_response(base + "cash/read") as listed:
+            field("cash-load").click()
+        assert listed.value.status == 200
+        page.wait_for_function("document.querySelector('#fiscal-panel').getAttribute('aria-busy') === 'false'")
+        row = next(i for i, item in enumerate(listed.value.json()["items"]) if item["entry_id"] == entry)
+        with page.expect_response(base + "cash/history") as opened:
+            field("cash-items").locator("li").nth(row).get_by_role("button").click()
+        assert opened.value.status == 200
+        expect(field("panel")).to_have_attribute("aria-busy", "false")
+
+    def settle(amount, whole, status=200):
+        field("cash-amount").fill(amount)
+        field("cash-method").select_option("TRANSFER")
+        field("cash-reference").fill("SYNTHETIC-5001")
+        field("cash-whole").fill(whole)
+        with page.expect_response(base + "cash/record") as sent:
+            field("cash-post").click()
+        assert sent.value.status == status
+        expect(field("panel")).to_have_attribute("aria-busy", "false")
+        return sent.value.request.post_data_json
+
+    account(freight)
+    fits(field("cash-payment"))
+    if shots:
+        capture(page, shots, "cash-payment", "transacao-dividida")
+    assert settle("30,00", "80,00")["transaction_centavos"] == 8000
+    expect(field("cash-events").locator("li")).to_contain_text("de uma transação de")
+    fits(field("cash-events"))
+    account(parts)
+    settle("50,00", "80,00")
+    field("cash-events").get_by_role("button", name="Conferir no extrato").click()
+    field("cash-check-amount").fill("80,00")
+    field("cash-direction").select_option("OUT")
+    field("cash-check-reference").fill("SYNTHETIC-5001")
+    with page.expect_response(base + "cash/record") as sent:
+        field("cash-match").click()
+    assert sent.value.status == 200 and sent.value.request.post_data_json["amount_centavos"] == 8000
 
     print("Changing the model of a draft", flush=True)
     drafts = field("drafts")

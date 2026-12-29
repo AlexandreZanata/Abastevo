@@ -50,6 +50,10 @@ substitute for the documents in the
   item with a zero balance and explain the [condition](corrections.md#item-unit) beside the
   field. Lock the unit again in a count or while the item has a balance. Show each movement of
   the stock card in the unit it was recorded in.
+- **B-BR-FIS-140 / BUC-FIS-140** Offer the optional total of the bank transaction
+  in the payment form and explain that it is only for a transaction that paid more
+  than one account. Show each part with the total of its transaction. Compare the
+  [statement](corrections.md#bank-transactions) with the total, not with the part.
 - **B-BR-FIS-WEB-004** Billing actions additionally require company-wide
   `subs.plan.manage`. Offer a new checkout only when the server enables
   sales in `UNPAID` or `ENDED`. For a [pending reservation](stripe-operations.md#resume-a-pending-checkout)

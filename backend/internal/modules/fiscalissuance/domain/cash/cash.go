@@ -4,6 +4,7 @@ package cash
 
 import (
 	"errors"
+	"fmt"
 	"regexp"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/ledger"
@@ -13,7 +14,9 @@ var (
 	ErrInvalid     = errors.New("fiscal cash: invalid command")
 	ErrConflict    = errors.New("fiscal cash: conflicting evidence or position")
 	ErrUnavailable = errors.New("fiscal cash: inconsistent records")
-	digest         = regexp.MustCompile("^[0-9a-f]{64}$")
+	// ErrReference is a conflict: the bank transaction has no room for this event.
+	ErrReference = fmt.Errorf("fiscal cash: bank transaction already used: %w", ErrConflict)
+	digest       = regexp.MustCompile("^[0-9a-f]{64}$")
 )
 
 const maxRevision = 1<<53 - 1
@@ -40,7 +43,42 @@ type Event struct {
 	Kind, Method, Direction string
 	Digest                  string `json:"-"`
 	Amount                  int64
+	Total                   int64 // Of the bank transaction. Set only when larger than the amount.
 	Matched, Reversed       bool
+}
+
+// Whole is the full bank transaction behind this event.
+func (e Event) Whole() int64 {
+	if e.Total == 0 {
+		return e.Amount
+	}
+	return e.Total
+}
+
+// Transfer sums the active events that share one bank transaction. The zero
+// value is a reference never used or with every event reversed.
+type Transfer struct {
+	Total, Allocated  int64
+	Direction, Method string
+}
+
+// Allocate returns the active sum after one more payment or refund. Parts of
+// the same transaction agree on its total, method and direction and never
+// exceed it (B-BR-FIS-138).
+func (t Transfer) Allocate(e Event) (int64, error) {
+	if e.Kind != "SETTLE" && e.Kind != "REFUND" || !amountValid(e.Amount) || !amountValid(e.Whole()) || e.Amount > e.Whole() {
+		return 0, ErrInvalid
+	}
+	if t == (Transfer{}) {
+		return e.Amount, nil
+	}
+	if !amountValid(t.Total) || t.Allocated < 1 || t.Allocated > t.Total {
+		return 0, ErrUnavailable
+	}
+	if t.Total != e.Whole() || t.Direction != e.Direction || t.Method != e.Method || e.Amount > t.Total-t.Allocated {
+		return 0, ErrReference
+	}
+	return t.Allocated + e.Amount, nil
 }
 
 // Command carries a scoped digest in place of the external reference.
@@ -48,6 +86,7 @@ type Event struct {
 type Command struct {
 	Kind, Method, Direction, Digest string
 	Amount, Revision                int64
+	Total                           int64 // Optional, only when the transaction is larger.
 	Original                        *Event
 }
 
@@ -160,13 +199,20 @@ func Apply(a Account, c Command) (Event, error) {
 		if (c.Kind == "REFUND") != (p.State == "OVERPAID") || c.Amount > p.Balance {
 			return Event{}, ErrConflict
 		}
-		return Event{Kind: c.Kind, Method: c.Method, Amount: c.Amount, Direction: p.Direction, Digest: c.Digest}, nil
+		event := Event{Kind: c.Kind, Method: c.Method, Amount: c.Amount, Total: c.Total, Direction: p.Direction, Digest: c.Digest}
+		if !amountValid(event.Whole()) || event.Whole() < event.Amount {
+			return Event{}, ErrInvalid
+		}
+		if event.Total == event.Amount {
+			event.Total = 0
+		}
+		return event, nil
 	case "MATCH":
-		if c.Method != "" || !amountValid(c.Amount) || (c.Direction != "IN" && c.Direction != "OUT") || !digest.MatchString(c.Digest) {
+		if c.Total != 0 || c.Method != "" || !amountValid(c.Amount) || (c.Direction != "IN" && c.Direction != "OUT") || !digest.MatchString(c.Digest) {
 			return Event{}, ErrInvalid
 		}
 	case "REVERSE":
-		if c.Amount != 0 || c.Direction != "" || c.Method != "" || c.Digest != "" {
+		if c.Amount != 0 || c.Total != 0 || c.Direction != "" || c.Method != "" || c.Digest != "" {
 			return Event{}, ErrInvalid
 		}
 	default:
@@ -182,8 +228,9 @@ func (a Account) link(c Command) (Event, error) {
 	if o == nil || o.Reversed || (o.Kind != "SETTLE" && o.Kind != "REFUND") {
 		return Event{}, ErrConflict
 	}
+	total := o.Whole()
 	if !amountValid(o.Amount) || o.Amount > a.ceiling() || !ValidMethod(o.Method) || !digest.MatchString(o.Digest) ||
-		(o.Direction != "IN" && o.Direction != "OUT") {
+		!amountValid(total) || total < o.Amount || (o.Direction != "IN" && o.Direction != "OUT") {
 		return Event{}, ErrUnavailable
 	}
 	dir := a.direction()
@@ -197,7 +244,8 @@ func (a Account) link(c Command) (Event, error) {
 		return Event{}, ErrConflict
 	}
 	if c.Kind == "MATCH" {
-		if o.Matched || c.Amount != o.Amount || c.Direction != dir || c.Digest != o.Digest {
+		// The statement line shows the whole transaction, not this part.
+		if o.Matched || c.Amount != total || c.Direction != dir || c.Digest != o.Digest {
 			return Event{}, ErrConflict
 		}
 	} else {

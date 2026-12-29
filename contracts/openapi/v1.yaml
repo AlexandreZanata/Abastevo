@@ -71020,7 +71020,7 @@ components:
       enum: [PIX, CASH, CARD, TRANSFER, OTHER]
     EnterpriseFiscalCashRecord:
       description: >-
-        SETTLE and REFUND record an observed payment with a unique reference. MATCH binds one active
+        SETTLE and REFUND record an observed payment with its bank reference. MATCH binds one active
         payment to its exact reference, direction and amount. REVERSE compensates the referenced event
         using its stored values. Only SETTLE and REFUND can be reversed or matched.
       type: object
@@ -71041,6 +71041,16 @@ components:
           pattern: '^[A-Z0-9][A-Z0-9_-]{5,63}$'
         original_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         direction: {$ref: '#/components/schemas/EnterpriseFiscalCashDirection'}
+        transaction_centavos:
+          allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}]
+          description: >-
+            Total of a bank transaction divided among accounts, never below amount_centavos. Omit it when this
+            payment is the whole transaction. Active parts of one reference share the total, method and direction
+            and never add up to more. A MATCH of a part takes this total in amount_centavos.
+      allOf:
+      - anyOf:
+        - not: {type: object, required: [transaction_centavos]}
+        - properties: {kind: {type: string, enum: [SETTLE, REFUND]}}
       oneOf:
       - required: [amount_centavos, method, reference]
         properties:
@@ -71151,6 +71161,13 @@ components:
         recorded_at: {type: string, format: date-time}
         matched: {type: boolean}
         reversed: {type: boolean}
+        transaction_centavos:
+          allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}]
+          description: Total of the bank transaction, present only on a payment that is a smaller part of it.
+      allOf:
+      - anyOf:
+        - not: {type: object, required: [transaction_centavos]}
+        - properties: {kind: {type: string, enum: [SETTLE, REFUND]}}
       oneOf:
       - properties:
           kind: {type: string, enum: [SETTLE, REFUND]}

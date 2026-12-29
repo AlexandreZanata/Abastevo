@@ -146,7 +146,8 @@ func (s Store) CashHistory(ctx context.Context, p app.Principal, entryID string,
 		}
 		for _, r := range rows[:min(len(rows), cashPageSize)] {
 			out.Events = append(out.Events, app.CashEvent{ID: r.OperationID, Kind: r.Kind, OriginalID: r.OriginalID, Method: r.Method,
-				Direction: r.Direction, Amount: r.AmountCentavos, At: r.RecordedAt.Time.UTC(), Matched: r.Matched, Reversed: r.Reversed})
+				Direction: r.Direction, Amount: r.AmountCentavos, At: r.RecordedAt.Time.UTC(), Matched: r.Matched, Reversed: r.Reversed,
+				Transaction: partOf(r.StatementCentavos, r.AmountCentavos)})
 		}
 		if len(rows) > cashPageSize {
 			snapshot.Revision = rows[cashPageSize-1].SourceRevision
@@ -174,12 +175,18 @@ func (s Store) RecordCash(ctx context.Context, p app.Principal, id string, revis
 	if in.Amount != nil {
 		cmd.Amount = *in.Amount
 	}
+	if in.Transaction != nil {
+		cmd.Total = *in.Transaction
+	}
 	if in.Reference != "" {
 		cmd.Digest = statementDigest(org, in.Reference)
 	}
 	// Bind every caller-controlled field to the receipt without passing the
 	// raw reference to the audit or database layer.
 	binding := []any{in.EntryID, in.OriginalID, cmd.Kind, cmd.Method, cmd.Direction, cmd.Amount, cmd.Revision, cmd.Digest}
+	if in.Transaction != nil { // Absent from the first receipts.
+		binding = append(binding, cmd.Total)
+	}
 	return s.change(ctx, p, id, cashAction, binding, func(q *db.Queries, tx pgx.Tx) error {
 		at, period, err := s.postingTime(ctx, q, tx, p)
 		if err != nil {
@@ -201,16 +208,49 @@ func (s Store) RecordCash(ctx context.Context, p app.Principal, id string, revis
 				return app.ErrMissing
 			}
 			r := rows[0]
-			cmd.Original = &cash.Event{Kind: r.Kind, Method: r.Method, Amount: r.AmountCentavos, Direction: r.Direction, Digest: r.ReferenceDigest, Matched: r.Matched, Reversed: r.Reversed}
+			cmd.Original = &cash.Event{Kind: r.Kind, Method: r.Method, Amount: r.AmountCentavos, Total: r.StatementCentavos, Direction: r.Direction, Digest: r.ReferenceDigest, Matched: r.Matched, Reversed: r.Reversed}
 		}
 		event, err := cash.Apply(cashAccount(source), cmd)
 		if err != nil {
 			return err
 		}
+		whole := event.Whole()
+		if event.Digest == "" {
+			whole = 0 // A follow-up points to its payment instead.
+		}
+		use, allocated, err := allocate(ctx, q, org, event)
+		if err != nil {
+			return err
+		}
 		return q.FiscalCashRecord(ctx, db.FiscalCashRecordParams{OrgID: org, EntryID: in.EntryID, OperationID: id, Member: p.Member,
+			StatementCentavos: whole, AllocatedCentavos: allocated, ReferenceUse: use,
 			SourceRevision: revision, Kind: event.Kind, OriginalID: in.OriginalID, AmountCentavos: event.Amount,
 			Direction: event.Direction, Method: event.Method, ReferenceDigest: event.Digest, RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone})
 	})
+}
+
+// allocate numbers each use of a bank reference. The unique number and the
+// stored running sum also stop a writer that skipped the organization lock.
+func allocate(ctx context.Context, q *db.Queries, org string, e cash.Event) (use, allocated int64, err error) {
+	if e.Digest == "" {
+		return 1, 0, nil
+	}
+	r, err := q.FiscalCashTransfer(ctx, db.FiscalCashTransferParams{OrgID: org, ReferenceDigest: e.Digest})
+	if err != nil {
+		return 0, 0, err
+	}
+	if r.Variants > 1 {
+		return 0, 0, app.ErrUnavailable
+	}
+	allocated, err = cash.Transfer{Total: r.Total, Allocated: r.Allocated, Direction: r.Direction, Method: r.Method}.Allocate(e)
+	return r.Uses + 1, allocated, err
+}
+
+func partOf(total, amount int64) int64 {
+	if total > amount {
+		return total
+	}
+	return 0
 }
 
 // OpenPayablesTx provides only an aggregate for the existing authorized

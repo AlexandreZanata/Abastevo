@@ -79,6 +79,9 @@ func TestFiscalEverydayUpgrade(t *testing.T) {
 		VALUES ($1,$2,$3,'FILTER','UN','2026-02-01T03:30:00Z','2026-01-31','America/Cuiaba',`
 	run(entry+`1,'PURCHASE',0,0,2000,1000,0,0,0,0)`, org, buy, member)
 	run(entry+`2,'SALE',2000,1000,1000,500,900,500,0,0)`, org, sale, member)
+	const cash = `INSERT INTO org_fiscal_cash(org_id,operation_id,entry_id,actor_membership_id,source_revision,kind,method,direction,amount_centavos,
+		reference_digest,recorded_at,reporting_day,reporting_zone) VALUES ($1,$2,$3,$4,$5,'SETTLE','PIX','OUT',400,repeat($6,64),'2026-02-01T03:30:00Z','2026-01-31','America/Cuiaba')`
+	run(cash, org, id(20), buy, member, 1, "a")
 	const draft = `INSERT INTO org_fiscal_drafts(org_id,operation_id,actor_membership_id,sale_id,model,recorded_at,reporting_day,reporting_zone)
 		VALUES ($1,$2,$3,$4,$5,'2026-02-01T03:30:00Z','2026-01-31','America/Cuiaba')`
 	run(draft, org, id(30), member, sale, "55")
@@ -145,6 +148,20 @@ func TestFiscalEverydayUpgrade(t *testing.T) {
 	run(replacement, org, id(31), member, sale, "65", id(30))
 	refuse("23505", replacement, org, id(32), member, sale, "65", id(30))
 	run(replacement, org, id(32), member, sale, "55", id(31))
+
+	upgrade("000632_fiscal_bank_transactions.sql", column("org_fiscal_cash", "statement_centavos"))
+	refuse("23505", cash, org, id(21), buy, member, 2, "a") // Previous release never reuses a reference.
+	run(cash, org, id(21), buy, member, 2, "b")
+	const part = `INSERT INTO org_fiscal_cash(org_id,operation_id,entry_id,actor_membership_id,source_revision,kind,method,direction,amount_centavos,
+		reference_digest,recorded_at,reporting_day,reporting_zone,statement_centavos,allocated_centavos,reference_use)
+		VALUES ($1,$2,$3,$4,3,'SETTLE','PIX','OUT',400,repeat('a',64),'2026-02-01T03:30:00Z','2026-01-31','America/Cuiaba',$5,$6,$7)`
+	refuse("23505", part, org, id(22), buy, member, 400, 400, 1)
+	refuse("23514", part, org, id(22), buy, member, 700, 800, 2)
+	refuse("23514", part, org, id(22), buy, member, 700, 300, 2)
+	refuse("23514", part, org, id(22), buy, member, 700, nil, 2)
+	refuse("23514", part, org, id(22), buy, member, nil, 400, 2)
+	refuse("23514", part, org, id(22), buy, member, 700, 700, 0)
+	run(part, org, id(22), buy, member, 700, 700, 2)
 
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal("later migrations", err)

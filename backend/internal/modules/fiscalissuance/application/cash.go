@@ -28,6 +28,8 @@ type CashInput struct {
 	Reference  string `json:"reference,omitempty"`
 	Direction  string `json:"direction,omitempty"`
 	Amount     *int64 `json:"amount_centavos,omitempty"`
+	// Transaction is the full bank amount when this event is only a part of it.
+	Transaction *int64 `json:"transaction_centavos,omitempty"`
 }
 
 func (CashInput) String() string     { return "[private fiscal cash entry]" }
@@ -37,6 +39,9 @@ var cashReference = regexp.MustCompile(`^[A-Z0-9][A-Z0-9_-]{5,63}$`)
 
 func (c CashInput) Valid() bool {
 	if !audit.ValidID(c.EntryID) {
+		return false
+	}
+	if c.Transaction != nil && (c.Kind != "SETTLE" && c.Kind != "REFUND" || c.Amount == nil || *c.Transaction < *c.Amount || *c.Transaction > 1000000000000) {
 		return false
 	}
 	if c.Kind == "REVERSE" {
@@ -79,6 +84,8 @@ type CashEvent struct {
 	At         time.Time `json:"recorded_at"`
 	Matched    bool      `json:"matched"`
 	Reversed   bool      `json:"reversed"`
+	// Transaction is set only on a part of a larger bank transaction.
+	Transaction int64 `json:"transaction_centavos,omitempty"`
 }
 
 // CashTotals is carried in the authenticated position so page two and

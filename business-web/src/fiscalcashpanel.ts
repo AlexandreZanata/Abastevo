@@ -18,7 +18,7 @@ function balance(i: Position) {
 }
 
 function transaction(e: CashEvent) {
-  return [EVENTS[e.kind], DIRECTIONS[e.direction], money(e.amount), METHODS[e.method], dateTime(e.at), e.id.slice(-8)].join(' · ');
+  return [EVENTS[e.kind], DIRECTIONS[e.direction], money(e.amount) + (e.whole > e.amount ? ' de uma transação de ' + money(e.whole) : ''), METHODS[e.method], dateTime(e.at), e.id.slice(-8)].join(' · ');
 }
 
 // Use the parent panel's existing authority, abort signal, busy state and
@@ -147,7 +147,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   const scheduleHost = area(detail);
   const movements = area(detail);
   const renderTerms = mountFiscalTerms(ui,scheduleHost,browser,c,source,editing => { movements.hidden = editing; });
-  const privacy = make(movements, 'p', 'cash-privacy', 'Use apenas códigos fictícios com 6 a 64 caracteres. Comece com uma letra maiúscula ou um número. Use A a Z, números, traço ou sublinhado. Não informe nomes, chaves Pix nem dados bancários. Cada baixa ou devolução exige um código único, mesmo após estorno.', 'field-help');
+  const privacy = make(movements, 'p', 'cash-privacy', 'Use apenas códigos fictícios com 6 a 64 caracteres. Comece com uma letra maiúscula ou um número. Use A a Z, números, traço ou sublinhado. Não informe nomes, chaves Pix nem dados bancários. Repita um código somente para dividir a mesma transação do banco entre contas. O código fica livre quando todas as baixas dele são estornadas.', 'field-help');
   const payment = form(movements, 'cash-payment');
   const paymentTitle = make(payment, 'h4');
   const grid = area(payment, 'field-grid');
@@ -155,6 +155,11 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   amount.inputMode = 'decimal';
   const method = select(grid, 'cash-method', 'Meio de pagamento', {'':'Selecione o meio', ...METHODS});
   const ref = reference(grid, 'cash-reference');
+  const whole = input(grid, 'cash-whole', 'Valor total da transação (opcional)', 'text', false);
+  whole.inputMode = 'decimal';
+  const wholeHelp = make(payment, 'p', 'cash-whole-help', 'Preencha o total somente se uma única transação do banco pagou mais de uma conta. ' +
+    'Registre a parte de cada conta com a mesma referência, o mesmo meio e o mesmo total. A soma das partes não passa do total.', 'field-help');
+  whole.setAttribute('aria-describedby', wholeHelp.id);
   const submit = button(payment, 'cash-post', 'Confirmar baixa');
 
   const historyTitle = make(movements, 'h4', 'cash-history-title');
@@ -206,8 +211,8 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   function setEvidence(reference = '') {
     checkRef.value = reference;
     direction.value = selected && reference ? selected.direction : '';
-    checkAmount.value = selected && reference ? String(Math.floor(selected.amount / 100)) + ',' +
-      String(selected.amount % 100).padStart(2,'0') : '';
+    checkAmount.value = selected && reference ? String(Math.floor(selected.whole / 100)) + ',' +
+      String(selected.whole % 100).padStart(2,'0') : '';
   }
   statement.onchange = async () => {
     const file = statement.files?.[0], event = selected;
@@ -252,13 +257,14 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
         : input.kind === 'MATCH' ? 'Confirmar que conferiu esta linha no extrato?'
         : 'Confirmar que o movimento já ocorreu fora do Abastevo?';
       const summary = 'method' in command ?
-        [EVENTS[input.kind], DIRECTIONS[item.direction], money(command.amount_centavos), METHODS[command.method]].join(' · ')
+        [EVENTS[input.kind], DIRECTIONS[item.direction], money(command.amount_centavos),
+          command.transaction_centavos && 'Parte de uma transação de ' + money(command.transaction_centavos), METHODS[command.method]].filter(Boolean).join(' · ')
         : event && transaction(event);
       if (!summary) return false;
       const accepted = browser.confirm([c.state.authority?.organization.name, source(item),
         balance(item) + ' · revisão ' + item.revision, summary, action, 'Nenhum dinheiro será movimentado.'].join('\n'));
       if (accepted) {
-        ref.value = '';
+        ref.value = whole.value = '';
         stopCheck();
       }
       return accepted;
@@ -269,7 +275,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
     e.preventDefault();
     const item = c.state.history?.item;
     if (!item?.balance || payment.hidden) return;
-    record({kind:item.state === 'OVERPAID' ? 'REFUND' : 'SETTLE', amount:amount.value, method:method.value, reference:ref.value});
+    record({kind:item.state === 'OVERPAID' ? 'REFUND' : 'SETTLE', amount:amount.value, method:method.value, reference:ref.value, whole:whole.value});
   };
   check.onsubmit = e => {
     e.preventDefault();

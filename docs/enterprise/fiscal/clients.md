@@ -200,6 +200,13 @@ may not reserve anything. Always generate a new request ID for a retry.
 `replaces_id` with the current draft of the same merchandise sale. The
 [rules](corrections.md#draft-model) are the same as in the workspace.
 
+### Divided bank transactions
+
+**B-BR-FIS-138 / BUC-FIS-138.** With `cash.write`, `cash/record` accepts an
+optional `transaction_centavos` on `SETTLE` and `REFUND`. Send one command per
+account with the same reference, method and total. See the
+[rules](corrections.md#bank-transactions).
+
 ### Monthly operating expenses
 
 **B-BR-FIS-045 / BUC-FIS-EXPENSES.** Send an optional management

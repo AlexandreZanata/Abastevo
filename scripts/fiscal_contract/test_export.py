@@ -21,6 +21,8 @@ def without_everyday(spec):
         "Entry": {"corrects_id", "acquired_quantity_milli", "acquired_value_centavos"},
         "StockMovement": {"corrects_id", "unit"},
         "Prepare": {"replaces_id"},
+        "CashRecord": {"transaction_centavos"},
+        "CashEvent": {"transaction_centavos"},
     }
     for suffix, fields in added.items():
         schema = schemas["EnterpriseFiscal" + suffix]
@@ -66,7 +68,8 @@ class FiscalSpec(unittest.TestCase):
         # regressions in the original 20 operations or statement review.
         existing = without_everyday(spec)
         before_everyday = len(json.dumps(existing))
-        self.assertLess(len(json.dumps(spec)) - before_everyday, 4 * 1024)
+        # The whole block of rules 130 to 149 shares this one.
+        self.assertLess(len(json.dumps(spec)) - before_everyday, 8 * 1024)
         schemas = existing["components"]["schemas"]
         for suffix in ("ExpenseCategory", "ExpenseBreakdownRow"):
             del schemas["EnterpriseFiscal" + suffix]

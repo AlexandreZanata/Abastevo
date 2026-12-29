@@ -78,11 +78,38 @@ revision, and a movement in an earlier unit carries its own `unit`. The unit can
 only differ between two movements when the newer one is an original movement that
 starts from zero.
 
+## Bank transactions
+
+**B-BR-FIS-137 / BUC-FIS-137 — Use a reference again.** A `SETTLE` or `REFUND`
+holds its bank reference while it is active. After a `REVERSE` the reference is
+free, so a payment recorded on the wrong account can be recorded on the right
+one. The reversed payment, its earlier match and their digest stay in the
+journal. An old match never moves to the new payment.
+
+**B-BR-FIS-138 / BUC-FIS-138 — Divide one transaction.** One bank transaction can
+pay several accounts. Record one event per account with the same reference and the
+same optional `transaction_centavos`, the full amount in the statement. Without
+the field the payment is the whole transaction, as before. Active parts of one
+reference must agree on total, method and direction. Their sum never exceeds the
+total. A reversal frees exactly its part. The same account can hold more than one
+part. The remaining amount of a transaction is not income, an expense or a debt.
+
+Every use takes the next number of its reference and stores the running sum. The
+organization lock decides the order, and the unique number and the bound on the
+stored sum refuse a writer that skipped it.
+
+**B-BR-FIS-139 / BUC-FIS-139 — Check a divided transaction.** The statement has a
+single line for all parts. A `MATCH` of one part therefore takes the total of the
+transaction as its evidence, and still changes only that part. The reviewed
+[statement batch](cash.md#reviewed-statement-batches) proposes one account per
+line, so it returns `UNRESOLVED` for a divided transaction. Check each part in its
+own account.
+
 ## Checks
 
 ```sh
 (cd backend && go test ./internal/modules/fiscalissuance/domain/... ./internal/modules/fiscalissuance/application ./internal/modules/fiscalissuance/adapters/http)
-(cd backend && go test -race -tags=integration -run '^TestFiscal(PurchaseCorrection|CorrectedPurchase|DraftReplacement|UnitChange)' ./internal/modules/organization/adapters)
+(cd backend && go test -race -tags=integration -run '^TestFiscal(PurchaseCorrection|CorrectedPurchase|DraftReplacement|UnitChange|ReferenceAfterReversal|DividedTransaction)' ./internal/modules/organization/adapters)
 (cd backend && go test -race -tags=integration -run '^TestFiscalEverydayUpgrade' ./internal/platform/migrate)
 (cd business-web && npm run build && EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_correction.py --chrome)
 ```

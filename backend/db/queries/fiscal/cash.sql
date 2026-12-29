@@ -1,9 +1,22 @@
 -- name: FiscalCashRecord :exec
 INSERT INTO org_fiscal_cash(org_id,operation_id,entry_id,actor_membership_id,source_revision,kind,original_id,method,direction,
- amount_centavos,reference_digest,recorded_at,reporting_day,reporting_zone)
+ amount_centavos,reference_digest,recorded_at,reporting_day,reporting_zone,statement_centavos,allocated_centavos,reference_use)
 VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(operation_id)::text::uuid,sqlc.arg(entry_id)::text::uuid,sqlc.arg(member)::text::uuid,
  sqlc.arg(source_revision),sqlc.arg(kind),NULLIF(sqlc.arg(original_id)::text,'')::uuid,sqlc.arg(method),sqlc.arg(direction),
- sqlc.arg(amount_centavos),sqlc.arg(reference_digest),sqlc.arg(recorded_at),sqlc.arg(reporting_day)::text::date,sqlc.arg(reporting_zone));
+ sqlc.arg(amount_centavos),sqlc.arg(reference_digest),sqlc.arg(recorded_at),sqlc.arg(reporting_day)::text::date,sqlc.arg(reporting_zone),
+ NULLIF(sqlc.arg(statement_centavos)::bigint,0),NULLIF(sqlc.arg(allocated_centavos)::bigint,0),sqlc.arg(reference_use)::bigint);
+
+-- name: FiscalCashTransfer :one
+-- Active payments that share one bank reference. A reversed one frees its part.
+SELECT COALESCE(max(u.reference_use),0)::bigint AS uses,
+ COALESCE(sum(u.amount_centavos) FILTER(WHERE u.active),0)::bigint AS allocated,
+ COALESCE(max(u.total) FILTER(WHERE u.active),0)::bigint AS total,
+ COALESCE(max(u.direction) FILTER(WHERE u.active),'')::text AS direction,
+ COALESCE(max(u.method) FILTER(WHERE u.active),'')::text AS method,
+ (count(DISTINCT (u.total,u.direction,u.method)) FILTER(WHERE u.active))::bigint AS variants
+FROM (SELECT c.reference_use,c.amount_centavos,c.direction,c.method,COALESCE(c.statement_centavos,c.amount_centavos) AS total,
+  NOT EXISTS(SELECT 1 FROM org_fiscal_cash r WHERE r.org_id=c.org_id AND r.original_id=c.operation_id AND r.kind='REVERSE') AS active
+ FROM org_fiscal_cash c WHERE c.org_id=sqlc.arg(org_id)::text::uuid AND c.reference_digest<>'' AND c.reference_digest=sqlc.arg(reference_digest)::text) u;
 
 -- name: FiscalCashAccounts :many
 -- Resolve selected sources or a full origin month under the same watermark.
@@ -64,6 +77,7 @@ SELECT incoming::text AS inflow, outgoing::text AS outflow, (incoming-outgoing):
 -- An exact event lookup and a paginated history share source and scope.
 SELECT e.operation_id::text AS operation_id,e.kind,COALESCE(e.original_id::text,'')::text AS original_id,
  e.source_revision,e.amount_centavos,e.direction,e.method,e.reference_digest,e.recorded_at,
+ COALESCE(e.statement_centavos,CASE WHEN e.reference_digest<>'' THEN e.amount_centavos ELSE 0 END)::bigint AS statement_centavos,
  (m.operation_id IS NOT NULL AND r.operation_id IS NULL)::boolean AS matched,(r.operation_id IS NOT NULL)::boolean AS reversed
 FROM org_fiscal_cash e
 LEFT JOIN org_fiscal_cash m ON m.org_id=e.org_id AND m.original_id=e.operation_id AND m.kind='MATCH' AND m.recorded_at<=sqlc.arg(as_of)::timestamptz
@@ -98,7 +112,7 @@ SELECT count(*)::bigint AS obligations FROM source_net WHERE outgoing>0;
 -- B-BR-FIS-036. Only the company digest crosses the storage boundary.
 -- Any later MATCH or REVERSE removes this payment from consideration.
 SELECT e.reference_digest,e.entry_id::text AS entry_id,e.operation_id::text AS operation_id,
- e.kind,e.method,e.direction,e.amount_centavos,e.recorded_at
+ e.kind,e.method,e.direction,e.amount_centavos,COALESCE(e.statement_centavos,e.amount_centavos)::bigint AS statement_centavos,e.recorded_at
 FROM org_fiscal_cash e
 WHERE e.org_id=sqlc.arg(org_id)::text::uuid
  AND e.reference_digest<>'' AND e.reference_digest=ANY(sqlc.arg(digests)::text[])

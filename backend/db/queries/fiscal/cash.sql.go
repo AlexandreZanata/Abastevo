@@ -129,6 +129,7 @@ func (q *Queries) FiscalCashAccounts(ctx context.Context, arg FiscalCashAccounts
 const fiscalCashEvents = `-- name: FiscalCashEvents :many
 SELECT e.operation_id::text AS operation_id,e.kind,COALESCE(e.original_id::text,'')::text AS original_id,
  e.source_revision,e.amount_centavos,e.direction,e.method,e.reference_digest,e.recorded_at,
+ COALESCE(e.statement_centavos,CASE WHEN e.reference_digest<>'' THEN e.amount_centavos ELSE 0 END)::bigint AS statement_centavos,
  (m.operation_id IS NOT NULL AND r.operation_id IS NULL)::boolean AS matched,(r.operation_id IS NOT NULL)::boolean AS reversed
 FROM org_fiscal_cash e
 LEFT JOIN org_fiscal_cash m ON m.org_id=e.org_id AND m.original_id=e.operation_id AND m.kind='MATCH' AND m.recorded_at<=$1::timestamptz
@@ -148,17 +149,18 @@ type FiscalCashEventsParams struct {
 }
 
 type FiscalCashEventsRow struct {
-	OperationID     string             `json:"operation_id"`
-	Kind            string             `json:"kind"`
-	OriginalID      string             `json:"original_id"`
-	SourceRevision  int64              `json:"source_revision"`
-	AmountCentavos  int64              `json:"amount_centavos"`
-	Direction       string             `json:"direction"`
-	Method          string             `json:"method"`
-	ReferenceDigest string             `json:"reference_digest"`
-	RecordedAt      pgtype.Timestamptz `json:"recorded_at"`
-	Matched         bool               `json:"matched"`
-	Reversed        bool               `json:"reversed"`
+	OperationID       string             `json:"operation_id"`
+	Kind              string             `json:"kind"`
+	OriginalID        string             `json:"original_id"`
+	SourceRevision    int64              `json:"source_revision"`
+	AmountCentavos    int64              `json:"amount_centavos"`
+	Direction         string             `json:"direction"`
+	Method            string             `json:"method"`
+	ReferenceDigest   string             `json:"reference_digest"`
+	RecordedAt        pgtype.Timestamptz `json:"recorded_at"`
+	StatementCentavos int64              `json:"statement_centavos"`
+	Matched           bool               `json:"matched"`
+	Reversed          bool               `json:"reversed"`
 }
 
 // An exact event lookup and a paginated history share source and scope.
@@ -187,6 +189,7 @@ func (q *Queries) FiscalCashEvents(ctx context.Context, arg FiscalCashEventsPara
 			&i.Method,
 			&i.ReferenceDigest,
 			&i.RecordedAt,
+			&i.StatementCentavos,
 			&i.Matched,
 			&i.Reversed,
 		); err != nil {
@@ -233,27 +236,31 @@ func (q *Queries) FiscalCashFlows(ctx context.Context, arg FiscalCashFlowsParams
 
 const fiscalCashRecord = `-- name: FiscalCashRecord :exec
 INSERT INTO org_fiscal_cash(org_id,operation_id,entry_id,actor_membership_id,source_revision,kind,original_id,method,direction,
- amount_centavos,reference_digest,recorded_at,reporting_day,reporting_zone)
+ amount_centavos,reference_digest,recorded_at,reporting_day,reporting_zone,statement_centavos,allocated_centavos,reference_use)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,$4::text::uuid,
  $5,$6,NULLIF($7::text,'')::uuid,$8,$9,
- $10,$11,$12,$13::text::date,$14)
+ $10,$11,$12,$13::text::date,$14,
+ NULLIF($15::bigint,0),NULLIF($16::bigint,0),$17::bigint)
 `
 
 type FiscalCashRecordParams struct {
-	OrgID           string             `json:"org_id"`
-	OperationID     string             `json:"operation_id"`
-	EntryID         string             `json:"entry_id"`
-	Member          string             `json:"member"`
-	SourceRevision  int64              `json:"source_revision"`
-	Kind            string             `json:"kind"`
-	OriginalID      string             `json:"original_id"`
-	Method          string             `json:"method"`
-	Direction       string             `json:"direction"`
-	AmountCentavos  int64              `json:"amount_centavos"`
-	ReferenceDigest string             `json:"reference_digest"`
-	RecordedAt      pgtype.Timestamptz `json:"recorded_at"`
-	ReportingDay    string             `json:"reporting_day"`
-	ReportingZone   string             `json:"reporting_zone"`
+	OrgID             string             `json:"org_id"`
+	OperationID       string             `json:"operation_id"`
+	EntryID           string             `json:"entry_id"`
+	Member            string             `json:"member"`
+	SourceRevision    int64              `json:"source_revision"`
+	Kind              string             `json:"kind"`
+	OriginalID        string             `json:"original_id"`
+	Method            string             `json:"method"`
+	Direction         string             `json:"direction"`
+	AmountCentavos    int64              `json:"amount_centavos"`
+	ReferenceDigest   string             `json:"reference_digest"`
+	RecordedAt        pgtype.Timestamptz `json:"recorded_at"`
+	ReportingDay      string             `json:"reporting_day"`
+	ReportingZone     string             `json:"reporting_zone"`
+	StatementCentavos int64              `json:"statement_centavos"`
+	AllocatedCentavos int64              `json:"allocated_centavos"`
+	ReferenceUse      int64              `json:"reference_use"`
 }
 
 func (q *Queries) FiscalCashRecord(ctx context.Context, arg FiscalCashRecordParams) error {
@@ -272,8 +279,52 @@ func (q *Queries) FiscalCashRecord(ctx context.Context, arg FiscalCashRecordPara
 		arg.RecordedAt,
 		arg.ReportingDay,
 		arg.ReportingZone,
+		arg.StatementCentavos,
+		arg.AllocatedCentavos,
+		arg.ReferenceUse,
 	)
 	return err
+}
+
+const fiscalCashTransfer = `-- name: FiscalCashTransfer :one
+SELECT COALESCE(max(u.reference_use),0)::bigint AS uses,
+ COALESCE(sum(u.amount_centavos) FILTER(WHERE u.active),0)::bigint AS allocated,
+ COALESCE(max(u.total) FILTER(WHERE u.active),0)::bigint AS total,
+ COALESCE(max(u.direction) FILTER(WHERE u.active),'')::text AS direction,
+ COALESCE(max(u.method) FILTER(WHERE u.active),'')::text AS method,
+ (count(DISTINCT (u.total,u.direction,u.method)) FILTER(WHERE u.active))::bigint AS variants
+FROM (SELECT c.reference_use,c.amount_centavos,c.direction,c.method,COALESCE(c.statement_centavos,c.amount_centavos) AS total,
+  NOT EXISTS(SELECT 1 FROM org_fiscal_cash r WHERE r.org_id=c.org_id AND r.original_id=c.operation_id AND r.kind='REVERSE') AS active
+ FROM org_fiscal_cash c WHERE c.org_id=$1::text::uuid AND c.reference_digest<>'' AND c.reference_digest=$2::text) u
+`
+
+type FiscalCashTransferParams struct {
+	OrgID           string `json:"org_id"`
+	ReferenceDigest string `json:"reference_digest"`
+}
+
+type FiscalCashTransferRow struct {
+	Uses      int64  `json:"uses"`
+	Allocated int64  `json:"allocated"`
+	Total     int64  `json:"total"`
+	Direction string `json:"direction"`
+	Method    string `json:"method"`
+	Variants  int64  `json:"variants"`
+}
+
+// Active payments that share one bank reference. A reversed one frees its part.
+func (q *Queries) FiscalCashTransfer(ctx context.Context, arg FiscalCashTransferParams) (FiscalCashTransferRow, error) {
+	row := q.db.QueryRow(ctx, fiscalCashTransfer, arg.OrgID, arg.ReferenceDigest)
+	var i FiscalCashTransferRow
+	err := row.Scan(
+		&i.Uses,
+		&i.Allocated,
+		&i.Total,
+		&i.Direction,
+		&i.Method,
+		&i.Variants,
+	)
+	return i, err
 }
 
 const fiscalOpenPayables = `-- name: FiscalOpenPayables :one
@@ -307,7 +358,7 @@ func (q *Queries) FiscalOpenPayables(ctx context.Context, orgID string) (int64, 
 
 const fiscalStatementCandidates = `-- name: FiscalStatementCandidates :many
 SELECT e.reference_digest,e.entry_id::text AS entry_id,e.operation_id::text AS operation_id,
- e.kind,e.method,e.direction,e.amount_centavos,e.recorded_at
+ e.kind,e.method,e.direction,e.amount_centavos,COALESCE(e.statement_centavos,e.amount_centavos)::bigint AS statement_centavos,e.recorded_at
 FROM org_fiscal_cash e
 WHERE e.org_id=$1::text::uuid
  AND e.reference_digest<>'' AND e.reference_digest=ANY($2::text[])
@@ -325,14 +376,15 @@ type FiscalStatementCandidatesParams struct {
 }
 
 type FiscalStatementCandidatesRow struct {
-	ReferenceDigest string             `json:"reference_digest"`
-	EntryID         string             `json:"entry_id"`
-	OperationID     string             `json:"operation_id"`
-	Kind            string             `json:"kind"`
-	Method          string             `json:"method"`
-	Direction       string             `json:"direction"`
-	AmountCentavos  int64              `json:"amount_centavos"`
-	RecordedAt      pgtype.Timestamptz `json:"recorded_at"`
+	ReferenceDigest   string             `json:"reference_digest"`
+	EntryID           string             `json:"entry_id"`
+	OperationID       string             `json:"operation_id"`
+	Kind              string             `json:"kind"`
+	Method            string             `json:"method"`
+	Direction         string             `json:"direction"`
+	AmountCentavos    int64              `json:"amount_centavos"`
+	StatementCentavos int64              `json:"statement_centavos"`
+	RecordedAt        pgtype.Timestamptz `json:"recorded_at"`
 }
 
 // B-BR-FIS-036. Only the company digest crosses the storage boundary.
@@ -354,6 +406,7 @@ func (q *Queries) FiscalStatementCandidates(ctx context.Context, arg FiscalState
 			&i.Method,
 			&i.Direction,
 			&i.AmountCentavos,
+			&i.StatementCentavos,
 			&i.RecordedAt,
 		); err != nil {
 			return nil, err

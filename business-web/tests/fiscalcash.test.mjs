@@ -214,11 +214,17 @@ const sample='TEST-123;ENTRADA;2500';
 const csv=(body)=>new TextEncoder().encode(body);
 const source=parseHistory(history,id).events[0];
 
+test('a part of a divided transaction is checked against the whole transaction',()=>{
+  const part={...source,amount:1000};
+  assert.deepEqual(statementCandidates(csv(header+'\n'+sample),part),[{line:2,reference:'TEST-123'}]);
+  assert.deepEqual(statementCandidates(csv(header+'\nTEST-123;ENTRADA;1000'),part),[]);
+});
+
 test('local statement preview filters by exact cents and direction and preserves distinct candidate lines',()=>{
   const bytes=csv(['\ufeff'+header,'TEST-222;SAIDA;2500',sample,'MATCH2;ENTRADA;2499','TEST-777;ENTRADA;2500',''].join('\r\n'));
   assert.deepEqual(statementCandidates(bytes,source),[{line:3,reference:'TEST-123'},{line:5,reference:'TEST-777'}]);
   assert.deepEqual(statementCandidates(bytes,{...source,direction:'OUT'}),[{line:2,reference:'TEST-222'}]);
-  assert.deepEqual(statementCandidates(bytes,{...source,amount:1}),[]);
+  assert.deepEqual(statementCandidates(bytes,{...source,whole:1}),[]);
   const max=csv(header+'\n'+Array.from({length:500},(_,i)=>'TEST-'+(i+1000)+';ENTRADA;2500').join('\n'));
   assert.equal(statementCandidates(max,source).length,500);
 });

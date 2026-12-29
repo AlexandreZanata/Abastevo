@@ -6,7 +6,7 @@ const { load, cleanup } = compile();
 process.on('exit', cleanup);
 const { Fiscal, entryInput, otherModel, parseOverview } = await load('fiscal');
 const { correctionInput, correctable } = await load('fiscalcorrection');
-const { parseHistory, position } = await load('fiscalcash');
+const { cashCommand, parseHistory, position } = await load('fiscalcash');
 const { parseTerms } = await load('fiscalschedule');
 const { StockTrace } = await load('fiscalstock');
 const { ApiError } = await load('api');
@@ -169,4 +169,22 @@ test('an item starts again in another unit only from zero', async () => {
     units.forEach((unit, i) => { delete bad.movements[i].unit; if (unit) bad.movements[i].unit = unit; });
     await assert.rejects(read(bad), JSON.stringify(units));
   }
+});
+
+test('one bank transaction is divided with its declared total', () => {
+  const item = {...account, due_centavos: 10000, paid_centavos: 4000, balance_centavos: 6000, direction: 'OUT', state: 'PARTIAL', revision: 2};
+  const part = {operation_id: uuid(70), kind: 'SETTLE', original_id: '', amount_centavos: 4000, transaction_centavos: 9000, direction: 'OUT', method: 'PIX',
+    recorded_at: '2026-12-22T15:00:00Z', matched: false, reversed: false};
+  const history = event => parseHistory({item, events: [{...part, ...event}], more: false, next_cursor: ''}, buy.operation_id);
+  const h = history({}), reference = 'TESTE-0001';
+  assert.equal(h.events[0].whole, 9000);
+  for (const bad of [{transaction_centavos: 4000}, {transaction_centavos: 3999}, {transaction_centavos: null}, {transaction_centavos: 1_000_000_000_001},
+    {kind: 'MATCH', original_id: uuid(71)}]) assert.throws(() => history(bad));
+  const settle = (amount, whole) => cashCommand({kind: 'SETTLE', amount, whole, method: 'PIX', reference}, h);
+  assert.deepEqual(settle('50', '90,00'), {entry_id: buy.operation_id, revision: 2, kind: 'SETTLE', amount_centavos: 5000, method: 'PIX', reference, transaction_centavos: 9000});
+  for (const whole of ['', undefined, '50,00']) assert.equal('transaction_centavos' in settle('50', whole), false);
+  assert.throws(() => settle('50', '49,99'));
+  const match = amount => cashCommand({kind: 'MATCH', original: part.operation_id, amount, direction: 'OUT', reference}, h);
+  assert.equal(match('90,00').amount_centavos, 9000);
+  assert.throws(() => match('40,00'));
 });

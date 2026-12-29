@@ -27,6 +27,10 @@ func resolveStatement(ctx context.Context, q *db.Queries, org string, at time.Ti
 	byDigest := make(map[string]db.FiscalStatementCandidatesRow, len(rows))
 	entries := make([]string, 0, len(rows))
 	for _, r := range rows {
+		// A divided transaction needs one check per account, so leave it for review.
+		if r.StatementCentavos != r.AmountCentavos {
+			continue
+		}
 		if _, exists := byDigest[r.ReferenceDigest]; exists {
 			return empty, nil, app.ErrUnavailable
 		}
@@ -59,7 +63,7 @@ func resolveStatement(ctx context.Context, q *db.Queries, org string, at time.Ti
 		if err != nil {
 			return empty, nil, err
 		}
-		original := cash.Event{Kind: r.Kind, Amount: r.AmountCentavos, Method: r.Method, Direction: r.Direction, Digest: r.ReferenceDigest}
+		original := cash.Event{Kind: r.Kind, Amount: r.AmountCentavos, Total: r.StatementCentavos, Method: r.Method, Direction: r.Direction, Digest: r.ReferenceDigest}
 		cmd := cash.Command{Kind: "MATCH", Amount: line.Amount, Direction: line.Direction, Digest: digests[i], Revision: item.Revision, Original: &original}
 		account := cashAccount(source)
 		if _, err := cash.Apply(account, cmd); err != nil {
@@ -152,7 +156,7 @@ func (s Store) ReconcileStatement(ctx context.Context, p app.Principal, id strin
 				return db.New(tx).FiscalCashRecord(ctx, db.FiscalCashRecordParams{
 					OrgID: org, EntryID: facts[i].EntryID, OperationID: child, Member: p.Member, SourceRevision: post.Revision,
 					Kind: post.Event.Kind, OriginalID: facts[i].OriginalID, AmountCentavos: post.Event.Amount, Direction: post.Event.Direction, Method: post.Event.Method,
-					RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone,
+					RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone, ReferenceUse: 1,
 				})
 			})
 			if err != nil {
