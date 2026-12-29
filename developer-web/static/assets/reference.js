@@ -18,43 +18,76 @@
     return node;
   }
 
-  function snippet(lang, method, path, authed) {
-    const url = 'https://api.abastevo.com.br' + path.replace(/\{([^}]+)\}/g, '<$1>');
-    const authHeader = authed ? 'Authorization: Bearer $ABASTEVO_API_KEY' : '';
+  function snippet(lang, url, authed) {
     switch (lang) {
       case 'ts':
         return [
-          `const res = await fetch('${url}'${authed ? ", {\n  headers: { Authorization: `Bearer ${process.env.ABASTEVO_API_KEY}` }\n}" : ''});`,
-          `if (!res.ok) throw new Error(\`HTTP \${res.status}\`);`,
-          'const data = await res.json();',
-          'console.log(data);',
+          ...(authed ? [
+            'const key = process.env.ABASTEVO_API_KEY;',
+            "if (!key) throw new Error('Defina ABASTEVO_API_KEY');",
+          ] : []),
+          "const res = await fetch('" + url + "', {",
+          "  signal: AbortSignal.timeout(10000), redirect: 'error',",
+          ...(authed ? ["  headers: { Authorization: 'Bearer ' + key }"] : []),
+          '});',
+          'if (!res.ok) throw new Error("HTTP " + res.status);',
+          'console.log(await res.json());',
         ].join('\n');
       case 'py':
         return [
-          'import os, httpx',
-          `r = httpx.${method.toLowerCase()}("${url}"${authed ? ', headers={"Authorization": f"Bearer {os.environ[\'ABASTEVO_API_KEY\']}"}' : ''}, timeout=10)`,
+          ...(authed ? ['import os'] : []),
+          'import httpx',
+          ...(authed ? [
+            'key = os.environ["ABASTEVO_API_KEY"]',
+            'if not key: raise ValueError("Defina ABASTEVO_API_KEY")',
+          ] : []),
+          'r = httpx.get("' + url + '", timeout=10, follow_redirects=False' +
+            (authed ? ', headers={"Authorization": "Bearer " + key}' : '') + ')',
           'r.raise_for_status()',
           'print(r.json())',
         ].join('\n');
       case 'go':
         return [
-          `req, _ := http.NewRequest("${method}", "${url}", nil)`,
-          authed ? 'req.Header.Set("Authorization", "Bearer "+os.Getenv("ABASTEVO_API_KEY"))' : '// Sandbox endpoint requires no key',
-          'resp, err := http.DefaultClient.Do(req)',
-          'if err != nil { log.Fatal(err) }',
-          'defer resp.Body.Close()',
+          'package main', '', 'import (', '    "io"', '    "log"', '    "net/http"', '    "os"', '    "time"', ')', '',
+          'func main() {',
+          '    req, err := http.NewRequest("GET", "' + url + '", nil)',
+          '    if err != nil { log.Fatal(err) }',
+          ...(authed ? [
+            '    key := os.Getenv("ABASTEVO_API_KEY")',
+            '    if key == "" { log.Fatal("Defina ABASTEVO_API_KEY") }',
+            '    req.Header.Set("Authorization", "Bearer "+key)',
+          ] : []),
+          '    client := &http.Client{',
+          '        Timeout: 10 * time.Second,',
+          '        CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },',
+          '    }',
+          '    resp, err := client.Do(req)',
+          '    if err != nil { log.Fatal(err) }',
+          '    defer resp.Body.Close()',
+          '    if resp.StatusCode != http.StatusOK { log.Fatal(resp.Status) }',
+          '    if _, err := io.Copy(os.Stdout, resp.Body); err != nil { log.Fatal(err) }',
+          '}',
         ].join('\n');
       case 'cs':
         return [
-          'using var client = new HttpClient();',
-          authed ? 'client.DefaultRequestHeaders.Authorization = new("Bearer", Environment.GetEnvironmentVariable("ABASTEVO_API_KEY"));' : '// Sandbox endpoint requires no key',
-          `var body = await client.GetStringAsync("${url}");`,
-          'Console.WriteLine(body);',
+          'using System;', 'using System.Net.Http;', '',
+          'using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });',
+          'client.Timeout = TimeSpan.FromSeconds(10);',
+          ...(authed ? [
+            'var key = Environment.GetEnvironmentVariable("ABASTEVO_API_KEY");',
+            'if (string.IsNullOrEmpty(key)) throw new InvalidOperationException("Defina ABASTEVO_API_KEY");',
+            'client.DefaultRequestHeaders.Authorization = new("Bearer", key);',
+          ] : []),
+          'Console.WriteLine(await client.GetStringAsync("' + url + '"));',
         ].join('\n');
-      default:
-        return authed
-          ? `curl -sS "${url}" \\\n  -H "${authHeader}"`
-          : `curl -sS "${url}"`;
+      default: {
+        const command = "curl -q -fsS --max-time 10 " + (authed ? "--header @- " : "") + "'" + url + "'";
+        if (!authed) return command;
+        return [
+          ': "${ABASTEVO_API_KEY:?Defina ABASTEVO_API_KEY}"',
+          "printf 'Authorization: Bearer %s\\n' \"$ABASTEVO_API_KEY\" | " + command,
+        ].join('\n');
+      }
     }
   }
 
@@ -111,7 +144,7 @@
           det.appendChild(table);
         }
 
-        const code = snippet(lang, method.toUpperCase(), path, authed);
+        const code = snippet(lang, op.exampleUrl, authed);
         det.appendChild(el('h3', {}, 'Exemplo'));
         const pre = el('pre');
         pre.appendChild(el('code', {}, code));

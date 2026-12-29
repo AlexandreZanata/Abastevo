@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_assistants_title">ИИ-ассистенты</string>
+    <string name="account_assistants_guide">Как подключить ChatGPT, Gemini или Claude</string>
+    <string name="account_assistants_access">Если сервис поддерживает подключение, вы можете разрешить просмотр средних цен ANP за неделю по штатам и видам топлива на срок до 10 минут. Для расчёта бюджета нужно отдельное разрешение. Доступ можно отозвать в панели управления.</string>
+    <string name="account_assistants_key_path">Чтобы увидеть ключ Abastevo, откройте %1$s → %2$s → %3$s → %4$s.</string>
+    <string name="account_assistants_key_missing">На этом устройстве нет сохранённого ключа. Если у вас есть копия ключа этой учётной записи, используйте её, не меняя ключ.</string>
+    <string name="account_assistants_key_warning">Даже если вы вошли через Google, для входа в панель нужен ключ Abastevo. В браузере вводите его только на сайте %1$s. Никогда не отправляйте его в чат.</string>
+    <string name="account_assistants_manage">Управление подключениями в браузере</string>
+</resources>

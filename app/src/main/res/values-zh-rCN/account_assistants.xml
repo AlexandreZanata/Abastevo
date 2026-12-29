@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_assistants_title">AI 助手</string>
+    <string name="account_assistants_guide">如何连接 ChatGPT、Gemini 或 Claude</string>
+    <string name="account_assistants_access">如果服务支持连接，你可以授权助手按州和燃料类型查询 ANP 每周平均价格，授权最长为 10 分钟。编制预算需要额外授权。你可以在管理面板中撤销访问权限。</string>
+    <string name="account_assistants_key_path">要查看 Abastevo 密钥，请依次打开 %1$s → %2$s → %3$s → %4$s。</string>
+    <string name="account_assistants_key_missing">此设备上未保存密钥。如果有此账号的密钥备份，可以直接使用，无需更换密钥。</string>
+    <string name="account_assistants_key_warning">即便使用 Google 登录，打开管理面板仍需 Abastevo 密钥。在浏览器中，请仅在 %1$s 输入密钥。切勿将密钥发送到聊天中。</string>
+    <string name="account_assistants_manage">在浏览器中管理连接</string>
+</resources>

@@ -159,3 +159,20 @@ All screens implement the five shared states (`loading`, `empty`, `error`, `unav
   5. External gates before GA: formal legal review, ANP Fala.BR response (recommended), real merchant Stripe/Asaas verification, NFS-e workflow and beta design-partner validation (3–10 real companies).
 - **Dependencies:** `accounts`, `directory`, `official`, `orgdata/domain`, `enterpriseexport/analytics`, `infra/deploy/agent`, `abastevo_runtime` role script (`infra/db/runtime-role.sql`).
 - **Risks:** VPS 4 vCPU/16 GB contention (mitigated by lock-free sharded counters, cache + `304`, optional separate deployment); EDR-394 legal scope (mitigated by official-only MVP + `WITHDRAWN` + legal review); low B2B checkout conversion without Pix/Boleto/NFS-e (mitigated by Asaas phase right after beta validation).
+
+## Partner onboarding contract
+
+A partner can try the synthetic sandbox without a key and import the same requests
+shown by the reference at `/developers/abastevo.postman_collection.json`. Generate
+both views from each operation's `x-abastevo-example` in commercial-v1. Reject
+missing required arguments, unsafe URL substitutions and ambiguous authorization
+at build time. Keep the API origin fixed, disable redirects and send bearer tokens
+only on protected requests. Never include credentials, executable Postman scripts
+or user data in downloads.
+
+Start with the Sandbox folder. For protected calls, set `ABASTEVO_API_KEY` in a
+private local environment, select a key with the required scopes and run one
+request at a time. Running protected folders can consume quota. Replace sample
+station IDs, CNPJ and toll IDs with results from authorized list calls. A sample
+identifier may have no production record. Keep local secrets out of exports and
+shared workspaces. Use the API key, never the account key or a chat token.

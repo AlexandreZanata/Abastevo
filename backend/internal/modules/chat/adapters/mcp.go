@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 const statusTool = "fuel_budget_status"
 const readTool = "anp_weekly_price"
 const budgetTool = "prepare_fuel_budget"
+const fleetTool = "prepare_fleet_budget"
 
 func tool(name, description string) object {
 	props := object{
@@ -26,6 +28,12 @@ func tool(name, description string) object {
 		props["litres"] = object{"type": "integer", "minimum": 1, "maximum": 1000}
 		required = append(required, "litres")
 	}
+	if name == fleetTool {
+		props["trip_km"] = object{"type": "integer", "minimum": 1, "maximum": domain.MaxTripKM, "description": "Total kilometres per trip, including any return leg."}
+		props["trips_per_month"] = object{"type": "integer", "minimum": 1, "maximum": domain.MaxTripsPerMonth, "description": "Monthly trip count across all vehicles combined."}
+		props["km_per_litre_tenths"] = object{"type": "integer", "minimum": domain.MinEconomyTenths, "maximum": domain.MaxEconomyTenths, "description": "Combined fuel economy in tenths of km/L. For 3.2 km/L enter 32."}
+		required = append(required, "trip_km", "trips_per_month", "km_per_litre_tenths")
+	}
 	if name == statusTool {
 		props = object{"receipt": object{"type": "string", "minLength": 26, "maxLength": 26}}
 		required = []string{"receipt"}
@@ -33,19 +41,34 @@ func tool(name, description string) object {
 	if name != readTool {
 		scopes = append(scopes, domain.Prepare)
 	}
+	preparing := name == budgetTool || name == fleetTool
 	schemes := []object{{"type": "oauth2", "scopes": scopes}}
 	return object{"name": name, "description": description,
 		"inputSchema":     object{"type": "object", "properties": props, "required": required, "additionalProperties": false},
-		"annotations":     object{"readOnlyHint": name != budgetTool, "destructiveHint": false, "openWorldHint": false, "idempotentHint": name != budgetTool},
+		"annotations":     object{"readOnlyHint": !preparing, "destructiveHint": false, "openWorldHint": false, "idempotentHint": !preparing},
 		"securitySchemes": schemes, "_meta": object{"securitySchemes": schemes}}
 }
 func tools(a app.Access) []object {
 	list := []object{tool(readTool, "Latest published ANP weekly sample mean per litre in one Brazilian state. Report mean_brl_per_litre with dates and observation count. Not a live price.")}
 	if a.PrepareAllowed {
 		list = append(list, tool(budgetTool, "Queue a monthly fuel budget for the signed-in user to review and download in Abastevo. Use the receipt to check progress. No payment or publication."),
-			tool(statusTool, "Check a monthly budget receipt from this connection. Only Abastevo can confirm or reject it. No file is returned."))
+			tool(statusTool, "Check a monthly budget receipt from this connection. Only Abastevo can confirm or reject it. No file is returned."),
+			tool(fleetTool, "Queue monthly fuel costs for one fleet scenario at the latest statewide ANP weekly mean. Use only aggregate distance, trip count and fuel economy. Excludes tolls and other costs. Report assumptions and survey dates. Only the owner can review and download in Abastevo."))
 	}
 	return list
+}
+
+// Brand assets live on the canonical public site. Never build their URLs
+// from the caller's Host, forwarding headers or registration.
+func serverInfo() object {
+	const site = "https://abastevo.com.br/"
+	return object{
+		"name": "abastevo", "version": "1.1.0", "title": "Abastevo", "websiteUrl": site,
+		"icons": []object{
+			{"src": site + "assets/brand/icon-512.png", "mimeType": "image/png", "sizes": []string{"512x512"}},
+			{"src": site + "assets/brand/icon-192.png", "mimeType": "image/png", "sizes": []string{"192x192"}},
+		},
+	}
 }
 
 type rpc struct {
@@ -105,7 +128,6 @@ func (s *server) mcp(w http.ResponseWriter, r *http.Request) {
 	fail := func(code int, text string) {
 		write(w, 200, object{"jsonrpc": "2.0", "id": msg.ID, "error": object{"code": code, "message": text}})
 	}
-	info := object{"name": "abastevo", "version": "1.1.0"}
 	caps := object{"tools": object{}}
 	switch msg.Method {
 	case "server/discover":
@@ -113,13 +135,13 @@ func (s *server) mcp(w http.ResponseWriter, r *http.Request) {
 			fail(-32601, "Method not found")
 			return
 		}
-		respond(object{"supportedVersions": supportedVersions(), "capabilities": caps, "_meta": object{metaServer: info}})
+		respond(object{"supportedVersions": supportedVersions(), "capabilities": caps, "_meta": object{metaServer: serverInfo()}})
 	case "initialize":
 		if modernRequest {
 			fail(-32601, "Method not found")
 			return
 		}
-		respond(object{"protocolVersion": protocol, "capabilities": caps, "serverInfo": info})
+		respond(object{"protocolVersion": protocol, "capabilities": caps, "serverInfo": serverInfo()})
 	case "ping":
 		respond(object{})
 	case "tools/list":
@@ -136,7 +158,7 @@ func (s *server) mcp(w http.ResponseWriter, r *http.Request) {
 			Arguments json.RawMessage `json:"arguments"`
 			Meta      json.RawMessage `json:"_meta"`
 		}
-		if httpapi.DecodeJSON(msg.Params, &params) != nil || params.Name != readTool && params.Name != budgetTool && params.Name != statusTool {
+		if httpapi.DecodeJSON(msg.Params, &params) != nil || params.Name != readTool && params.Name != budgetTool && params.Name != fleetTool && params.Name != statusTool {
 			fail(-32602, "Unknown or unavailable tool")
 			return
 		}
@@ -164,27 +186,49 @@ func (s *server) mcp(w http.ResponseWriter, r *http.Request) {
 			respond(toolResult(object{"status": status}))
 			return
 		}
-		var args struct {
+		var regular struct {
 			domain.Query
 			Litres int `json:"litres"`
 		}
-		preparing := params.Name == budgetTool
-		dest := any(&args.Query)
-		if preparing {
-			dest = &args
+		var fleet struct {
+			domain.Query
+			domain.FleetPlan
 		}
-		if httpapi.DecodeJSON(params.Arguments, dest) != nil || !args.Valid() || preparing && (args.Litres < 1 || args.Litres > 1000) {
+		// Decode into separate types so fields from another tool cannot be
+		// silently combined with the assumptions the owner will review.
+		var query domain.Query
+		var valid bool
+		switch params.Name {
+		case budgetTool:
+			valid = httpapi.DecodeJSON(params.Arguments, &regular) == nil && regular.Litres >= 1 && regular.Litres <= 1000
+			query = regular.Query
+		case fleetTool:
+			valid = httpapi.DecodeJSON(params.Arguments, &fleet) == nil && fleet.FleetPlan.Valid()
+			query = fleet.Query
+		default:
+			valid = httpapi.DecodeJSON(params.Arguments, &query) == nil
+		}
+		if !valid || !query.Valid() {
 			fail(-32602, "Invalid arguments")
 			return
 		}
-		quote, err := s.Price(r.Context(), args.Query)
-		budget, validation := quote.Budget(max(1, args.Litres))
-		if err != nil || validation != nil || quote.State != args.State || quote.Fuel != args.Fuel {
+		quote, err := s.Price(r.Context(), query)
+		if err != nil || !quote.Valid() || quote.State != query.State || quote.Fuel != query.Fuel {
 			respond(toolError("No verified survey sample available."))
 			return
 		}
 		result := object{"source": "ANP_WEEKLY", "sampled": true, "unit": "L", "quote": quote, "mean_brl_per_litre": quote.DisplayMean()}
-		if preparing {
+		if params.Name != readTool {
+			var budget domain.Budget
+			if params.Name == fleetTool {
+				budget, err = quote.FleetBudget(fleet.FleetPlan)
+			} else {
+				budget, err = quote.Budget(regular.Litres)
+			}
+			if err != nil {
+				fail(-32602, "Invalid arguments")
+				return
+			}
 			id := string(msg.ID)
 			if msg.ID[0] == '"' {
 				var value string
@@ -201,7 +245,13 @@ func (s *server) mcp(w http.ResponseWriter, r *http.Request) {
 			result["status"] = "pending_confirmation"
 			result["receipt"] = receipt
 			result["monthly_brl_cents"] = budget.Cents
-			result["litres"] = budget.Litres
+			if params.Name == fleetTool {
+				result["fleet"] = budget.Fleet
+				result["fuel_only"] = true
+				result["monthly_brl"] = fmt.Sprintf("%d.%02d", budget.Cents/100, budget.Cents%100)
+			} else {
+				result["litres"] = budget.Litres
+			}
 			result["review_url"] = s.Origin + "/conectar/#budgets"
 		} else {
 			s.Audit.Info("chat", "event", "price")

@@ -12412,486 +12412,536 @@ AV-012367	add	landing	renderer	setupFuelBudget	landing/src/search.ts
 AV-012368	add	landing	renderer	setupFuelBudget.update	landing/src/search.ts
 AV-012369	add	landing	renderer	setupFuelBudget.update.show	landing/src/search.ts
 AV-012370	add	portal	template	fuelBudget	backend/internal/modules/enterpriseexport/portalgen/templates.go
-AV-012371	add	business-web	css	#fiscal-items li	business-web/static/assets/business.css
-AV-012372	add	business-web	css	#fiscal-panel :is(select,input)	business-web/static/assets/business.css
-AV-012373	add	business-web	css	#fiscal-summary	business-web/static/assets/business.css
-AV-012374	add	business-web	css	#fiscal-summary dd	business-web/static/assets/business.css
-AV-012375	add	business-web	css	#fiscal-summary div	business-web/static/assets/business.css
-AV-012376	add	business-web	css	#fiscal-summary dt	business-web/static/assets/business.css
-AV-012377	add	business-web	dom-class	Fiscal	business-web/src/fiscal.ts
-AV-012378	add	business-web	renderer	Fiscal.post	business-web/src/fiscal.ts
-AV-012379	add	business-web	renderer	Fiscal.select	business-web/src/fiscal.ts
-AV-012380	add	business-web	renderer	entryInput	business-web/src/fiscal.ts
-AV-012381	add	business-web	renderer	parseOverview	business-web/src/fiscal.ts
-AV-012382	add	business-web	renderer	parseOverview.corrected	business-web/src/fiscal.ts
-AV-012383	add	business-web	renderer	mountFiscal	business-web/src/fiscalpanel.ts
-AV-012384	add	business-web	renderer	mountFiscal.adjust	business-web/src/fiscalpanel.ts
-AV-012385	add	business-web	renderer	mountFiscal.populate	business-web/src/fiscalpanel.ts
-AV-012386	add	business-web	renderer	mountFiscal.render	business-web/src/fiscalpanel.ts
-AV-012387	add	landing	css	.fi-card	landing/static/assets/fiscal.css
-AV-012388	add	landing	css	.fi-card input	landing/static/assets/fiscal.css
-AV-012389	add	landing	css	.fi-card input:disabled	landing/static/assets/fiscal.css
-AV-012390	add	landing	css	.fi-card meter	landing/static/assets/fiscal.css
-AV-012391	add	landing	css	.fi-card meter::-moz-meter-bar	landing/static/assets/fiscal.css
-AV-012392	add	landing	css	.fi-card meter::-webkit-meter-bar	landing/static/assets/fiscal.css
-AV-012393	add	landing	css	.fi-card meter::-webkit-meter-optimum-value	landing/static/assets/fiscal.css
-AV-012394	add	landing	css	.fi-card strong	landing/static/assets/fiscal.css
-AV-012395	add	landing	css	.fi-columns	landing/static/assets/fiscal.css
-AV-012396	add	landing	css	.fi-columns p:not(.fi-price)	landing/static/assets/fiscal.css
-AV-012397	add	landing	css	.fi-crumb	landing/static/assets/fiscal.css
-AV-012398	add	landing	css	.fi-demo > p	landing/static/assets/fiscal.css
-AV-012399	add	landing	css	.fi-demo h2	landing/static/assets/fiscal.css
-AV-012400	add	landing	css	.fi-ends	landing/static/assets/fiscal.css
-AV-012401	add	landing	css	.fi-example	landing/static/assets/fiscal.css
-AV-012402	add	landing	css	.fi-intro	landing/static/assets/fiscal.css
-AV-012403	add	landing	css	.fi-intro .lp-actions > a	landing/static/assets/fiscal.css
-AV-012404	add	landing	css	.fi-number	landing/static/assets/fiscal.css
-AV-012405	add	landing	css	.fi-operations .fi-columns	landing/static/assets/fiscal.css
-AV-012406	add	landing	css	.fi-price	landing/static/assets/fiscal.css
-AV-012407	add	landing	css	.fi-pricing .lp-lead	landing/static/assets/fiscal.css
-AV-012408	add	landing	css	.fi-pricing article	landing/static/assets/fiscal.css
-AV-012409	add	landing	css	.fi-receipt	landing/static/assets/fiscal.css
-AV-012410	add	landing	css	.fi-receipt output	landing/static/assets/fiscal.css
-AV-012411	add	landing	css	.fi-receipt p	landing/static/assets/fiscal.css
-AV-012412	add	landing	css	.fi-remaining	landing/static/assets/fiscal.css
-AV-012413	add	landing	css	.fi-row	landing/static/assets/fiscal.css
-AV-012414	add	landing	css	.fiscal	landing/static/assets/fiscal.css
-AV-012415	add	landing	css	.fiscal .fi-disclaimer	landing/static/assets/fiscal.css
-AV-012416	add	landing	css	.fiscal .lp-title	landing/static/assets/fiscal.css
-AV-012417	add	landing	css	.fiscal :is(h2, h3)	landing/static/assets/fiscal.css
-AV-012418	add	landing	css	.fiscal h3	landing/static/assets/fiscal.css
-AV-012419	add	landing	css	.fiscal section.fi-demo	landing/static/assets/fiscal.css
-AV-012420	add	landing	css	.fiscal section.fi-operations	landing/static/assets/fiscal.css
-AV-012421	add	landing	css	.fiscal section.fi-pricing	landing/static/assets/fiscal.css
-AV-012422	add	landing	element	#conteudo	landing/static/fiscal/index.html
-AV-012423	add	landing	element	#fi-faq-title	landing/static/fiscal/index.html
-AV-012424	add	landing	element	#fi-level	landing/static/fiscal/index.html
-AV-012425	add	landing	element	#fi-operations-title	landing/static/fiscal/index.html
-AV-012426	add	landing	element	#fi-prices-title	landing/static/fiscal/index.html
-AV-012427	add	landing	element	#fi-sold	landing/static/fiscal/index.html
-AV-012428	add	landing	element	#fi-stock	landing/static/fiscal/index.html
-AV-012429	add	landing	element	#fi-title	landing/static/fiscal/index.html
-AV-012430	add	landing	element	#fi-total	landing/static/fiscal/index.html
-AV-012431	add	landing	element	#fiscal-quantity	landing/static/fiscal/index.html
-AV-012432	add	landing	element	#planos	landing/static/fiscal/index.html
-AV-012433	add	landing	element	article	landing/static/fiscal/index.html
-AV-012434	add	landing	element	header	landing/static/fiscal/index.html
-AV-012435	add	landing	element	nav.fi-crumb	landing/static/fiscal/index.html
-AV-012436	add	landing	element	section.fi-demo	landing/static/fiscal/index.html
-AV-012437	add	landing	element	section.fi-faq.faq-split	landing/static/fiscal/index.html
-AV-012438	add	landing	element	section.fi-operations	landing/static/fiscal/index.html
-AV-012439	add	landing	page	static/fiscal/index.html	landing/static/fiscal/index.html
-AV-012440	add	landing	renderer	enableSimulation	landing/src/fiscal.ts
-AV-012441	add	landing	renderer	enableSimulation.update	landing/src/fiscal.ts
-AV-012442	add	landing	token	--fi-space	landing/static/assets/fiscal.css
-AV-012443	add	business-web	renderer	mountFiscal.showReport	business-web/src/fiscalpanel.ts
-AV-012444	add	business-web	css	#fiscal-cash	business-web/static/assets/business.css
-AV-012445	add	business-web	css	#fiscal-cash .record-fields	business-web/static/assets/business.css
-AV-012446	add	business-web	css	#fiscal-cash .record-fields dd	business-web/static/assets/business.css
-AV-012447	add	business-web	css	#fiscal-cash > summary	business-web/static/assets/business.css
-AV-012448	add	business-web	css	#fiscal-cash-check	business-web/static/assets/business.css
-AV-012449	add	business-web	css	#fiscal-cash-items > li	business-web/static/assets/business.css
-AV-012450	add	business-web	css	#fiscal-cash-items button	business-web/static/assets/business.css
-AV-012451	add	business-web	css	#fiscal-cash-items li > div	business-web/static/assets/business.css
-AV-012452	add	business-web	css	#fiscal-cash-items p	business-web/static/assets/business.css
-AV-012453	add	business-web	css	#fiscal-cash-items strong	business-web/static/assets/business.css
-AV-012454	add	business-web	css	#fiscal-cash-payment	business-web/static/assets/business.css
-AV-012455	add	business-web	css	#fiscal-cash-status:empty	business-web/static/assets/business.css
-AV-012456	add	business-web	renderer	Fiscal.cashRecord	business-web/src/fiscal.ts
-AV-012457	add	business-web	renderer	cashCommand	business-web/src/fiscalcash.ts
-AV-012458	add	business-web	renderer	parseHistory	business-web/src/fiscalcash.ts
-AV-012459	add	business-web	renderer	parseHistory.links	business-web/src/fiscalcash.ts
-AV-012460	add	business-web	renderer	statementCandidates	business-web/src/fiscalcash.ts
-AV-012461	add	business-web	renderer	statementCandidates.used	business-web/src/fiscalcash.ts
-AV-012462	add	business-web	renderer	mountFiscalCash	business-web/src/fiscalcashpanel.ts
-AV-012463	add	business-web	renderer	mountFiscalCash.clearStatement	business-web/src/fiscalcashpanel.ts
-AV-012464	add	business-web	renderer	mountFiscalCash.drawHistory	business-web/src/fiscalcashpanel.ts
-AV-012465	add	business-web	renderer	mountFiscalCash.drawMonth	business-web/src/fiscalcashpanel.ts
-AV-012466	add	business-web	renderer	mountFiscalCash.fields	business-web/src/fiscalcashpanel.ts
-AV-012467	add	business-web	renderer	mountFiscalCash.record	business-web/src/fiscalcashpanel.ts
-AV-012468	add	business-web	renderer	mountFiscalCash.reference	business-web/src/fiscalcashpanel.ts
-AV-012469	add	business-web	renderer	mountFiscalCash.renderCash	business-web/src/fiscalcashpanel.ts
-AV-012470	add	business-web	renderer	mountFiscalCash.stopCheck	business-web/src/fiscalcashpanel.ts
-AV-012471	add	business-web	css	#fiscal-cash-check code	business-web/static/assets/business.css
-AV-012472	add	business-web	css	#fiscal-cash-check summary	business-web/static/assets/business.css
-AV-012473	add	business-web	css	#fiscal-cash-statement	business-web/static/assets/business.css
-AV-012474	add	business-web	css	#fiscal-clients	business-web/static/assets/business.css
-AV-012475	add	business-web	css	#fiscal-clients > summary	business-web/static/assets/business.css
-AV-012476	add	business-web	css	#fiscal-clients-alert	business-web/static/assets/business.css
-AV-012477	add	business-web	css	#fiscal-clients-count	business-web/static/assets/business.css
-AV-012478	add	business-web	css	#fiscal-clients-create h3	business-web/static/assets/business.css
-AV-012479	add	business-web	css	#fiscal-clients-list code	business-web/static/assets/business.css
-AV-012480	add	business-web	css	#fiscal-clients-list input	business-web/static/assets/business.css
-AV-012481	add	business-web	css	#fiscal-clients-meter	business-web/static/assets/business.css
-AV-012482	add	business-web	css	#fiscal-clients-meter h3	business-web/static/assets/business.css
-AV-012483	add	business-web	css	#fiscal-clients-scopes	business-web/static/assets/business.css
-AV-012484	add	business-web	css	#fiscal-clients-scopes legend	business-web/static/assets/business.css
-AV-012485	add	business-web	css	#fiscal-clients-status:empty	business-web/static/assets/business.css
-AV-012486	add	business-web	css	#fiscal-clients-usage	business-web/static/assets/business.css
-AV-012487	add	business-web	renderer	Fiscal.grantClient	business-web/src/fiscal.ts
-AV-012488	add	business-web	renderer	mountFiscalClients	business-web/src/fiscalclientpanel.ts
-AV-012489	add	business-web	renderer	mountFiscalClients.copy	business-web/src/fiscalclientpanel.ts
-AV-012490	add	business-web	renderer	mountFiscalClients.draw	business-web/src/fiscalclientpanel.ts
-AV-012491	add	business-web	renderer	mountFiscalClients.drawClient	business-web/src/fiscalclientpanel.ts
-AV-012492	add	business-web	renderer	mountFiscalClients.renderClients	business-web/src/fiscalclientpanel.ts
-AV-012493	add	business-web	renderer	grantInput	business-web/src/fiscalclients.ts
-AV-012494	add	business-web	css	#fiscal-agenda-items > li	business-web/static/assets/business.css
-AV-012495	add	business-web	css	#fiscal-agenda-items button	business-web/static/assets/business.css
-AV-012496	add	business-web	css	#fiscal-agenda-items li:only-child:not(:has(button))	business-web/static/assets/business.css
-AV-012497	add	business-web	css	#fiscal-agenda-items p	business-web/static/assets/business.css
-AV-012498	add	business-web	css	#fiscal-agenda-summary	business-web/static/assets/business.css
-AV-012499	add	business-web	css	#fiscal-agenda-summary strong	business-web/static/assets/business.css
-AV-012500	add	business-web	css	#fiscal-cash .fiscal-past-due	business-web/static/assets/business.css
-AV-012501	add	business-web	css	#fiscal-cash input[type=date]	business-web/static/assets/business.css
-AV-012502	add	business-web	css	#fiscal-cash input[type=month]	business-web/static/assets/business.css
-AV-012503	add	business-web	css	#fiscal-cash-filter	business-web/static/assets/business.css
-AV-012504	add	business-web	css	#fiscal-cash-filter > *	business-web/static/assets/business.css
-AV-012505	add	business-web	css	#fiscal-cash-filter > div	business-web/static/assets/business.css
-AV-012506	add	business-web	css	#fiscal-cash-view	business-web/static/assets/business.css
-AV-012507	add	business-web	css	#fiscal-schedule-cancel	business-web/static/assets/business.css
-AV-012508	add	business-web	css	#fiscal-schedule-difference	business-web/static/assets/business.css
-AV-012509	add	business-web	css	#fiscal-schedule-editor button	business-web/static/assets/business.css
-AV-012510	add	business-web	css	#fiscal-schedule-generator	business-web/static/assets/business.css
-AV-012511	add	business-web	css	#fiscal-schedule-generator > *	business-web/static/assets/business.css
-AV-012512	add	business-web	css	#fiscal-schedule-lines > div	business-web/static/assets/business.css
-AV-012513	add	business-web	css	#fiscal-terms	business-web/static/assets/business.css
-AV-012514	add	business-web	css	#fiscal-terms-lines > li	business-web/static/assets/business.css
-AV-012515	add	business-web	css	#fiscal-terms-lines p	business-web/static/assets/business.css
-AV-012516	add	business-web	renderer	mountFiscalCash.filterType	business-web/src/fiscalcashpanel.ts
-AV-012517	add	business-web	renderer	parseAgenda	business-web/src/fiscalschedule.ts
-AV-012518	add	business-web	renderer	parseAgenda.keys	business-web/src/fiscalschedule.ts
-AV-012519	add	business-web	renderer	mountFiscalAgenda	business-web/src/fiscalschedulepanel.ts
-AV-012520	add	business-web	renderer	mountFiscalAgenda.draw	business-web/src/fiscalschedulepanel.ts
-AV-012521	add	business-web	renderer	mountFiscalAgenda.render	business-web/src/fiscalschedulepanel.ts
-AV-012522	add	business-web	renderer	mountFiscalTerms	business-web/src/fiscalschedulepanel.ts
-AV-012523	add	business-web	renderer	mountFiscalTerms.build	business-web/src/fiscalschedulepanel.ts
-AV-012524	add	business-web	renderer	mountFiscalTerms.draw	business-web/src/fiscalschedulepanel.ts
-AV-012525	add	business-web	renderer	mountFiscalTerms.editing	business-web/src/fiscalschedulepanel.ts
-AV-012526	add	business-web	renderer	mountFiscalTerms.preview	business-web/src/fiscalschedulepanel.ts
-AV-012527	add	business-web	renderer	mountFiscalTerms.renderTerms	business-web/src/fiscalschedulepanel.ts
-AV-012528	add	business-web	renderer	mountFiscalTerms.ready	business-web/src/fiscalschedulepanel.ts
-AV-012529	add	business-web	css	#fiscal-drafts button	business-web/static/assets/business.css
-AV-012530	add	business-web	css	#fiscal-review	business-web/static/assets/business.css
-AV-012531	add	business-web	css	#fiscal-review .eyebrow	business-web/static/assets/business.css
-AV-012532	add	business-web	css	#fiscal-review :is(h3,h4)	business-web/static/assets/business.css
-AV-012533	add	business-web	css	#fiscal-review-findings	business-web/static/assets/business.css
-AV-012534	add	business-web	css	#fiscal-review-findings li	business-web/static/assets/business.css
-AV-012535	add	business-web	css	#fiscal-review-findings li::marker	business-web/static/assets/business.css
-AV-012536	add	business-web	css	#fiscal-review-form	business-web/static/assets/business.css
-AV-012537	add	business-web	css	#fiscal-review-form #fiscal-review-day	business-web/static/assets/business.css
-AV-012538	add	business-web	css	#fiscal-review-form .field-grid	business-web/static/assets/business.css
-AV-012539	add	business-web	css	#fiscal-review-form .field-help	business-web/static/assets/business.css
-AV-012540	add	business-web	css	#fiscal-review-form button	business-web/static/assets/business.css
-AV-012541	add	business-web	css	#fiscal-review-outcome	business-web/static/assets/business.css
-AV-012542	add	business-web	css	#fiscal-review-result	business-web/static/assets/business.css
-AV-012543	add	business-web	css	#fiscal-review-summary	business-web/static/assets/business.css
-AV-012544	add	business-web	css	#fiscal-review-summary dd	business-web/static/assets/business.css
-AV-012545	add	business-web	css	#fiscal-review-summary dt	business-web/static/assets/business.css
-AV-012546	add	business-web	renderer	Fiscal.review	business-web/src/fiscal.ts
-AV-012547	add	business-web	renderer	parseReview	business-web/src/fiscalreview.ts
-AV-012548	add	business-web	renderer	reviewRequest	business-web/src/fiscalreview.ts
-AV-012549	add	business-web	renderer	mountFiscalReview	business-web/src/fiscalreviewpanel.ts
-AV-012550	add	business-web	renderer	mountFiscalReview.code	business-web/src/fiscalreviewpanel.ts
-AV-012551	add	business-web	renderer	mountFiscalReview.offer	business-web/src/fiscalreviewpanel.ts
-AV-012552	add	business-web	renderer	mountFiscalReview.render	business-web/src/fiscalreviewpanel.ts
-AV-012553	add	business-web	renderer	mountFiscalReview.reset	business-web/src/fiscalreviewpanel.ts
-AV-012554	add	business-web	renderer	Fiscal.preparePreview	business-web/src/fiscal.ts
-AV-012555	add	business-web	renderer	parsePreview	business-web/src/fiscalpreview.ts
-AV-012556	add	business-web	renderer	previewRequest	business-web/src/fiscalpreview.ts
-AV-012557	add	business-web	renderer	mountFiscalPreview	business-web/src/fiscalpreviewpanel.ts
-AV-012558	add	business-web	renderer	mountFiscalPreview.city	business-web/src/fiscalpreviewpanel.ts
-AV-012559	add	business-web	renderer	mountFiscalPreview.group	business-web/src/fiscalpreviewpanel.ts
-AV-012560	add	business-web	renderer	mountFiscalPreview.render	business-web/src/fiscalpreviewpanel.ts
-AV-012561	add	business-web	renderer	mountFiscalPreview.text	business-web/src/fiscalpreviewpanel.ts
-AV-012562	add	business-web	css	#fiscal-preview	business-web/static/assets/business.css
-AV-012563	add	business-web	css	#fiscal-preview .field-grid	business-web/static/assets/business.css
-AV-012564	add	business-web	css	#fiscal-preview .field-grid button	business-web/static/assets/business.css
-AV-012565	add	business-web	css	#fiscal-preview .preview-wide	business-web/static/assets/business.css
-AV-012566	add	business-web	css	#fiscal-preview button	business-web/static/assets/business.css
-AV-012567	add	business-web	css	#fiscal-preview h5	business-web/static/assets/business.css
-AV-012568	add	business-web	css	#fiscal-preview input[readonly]	business-web/static/assets/business.css
-AV-012569	add	business-web	css	#fiscal-preview legend	business-web/static/assets/business.css
-AV-012570	add	business-web	css	#fiscal-preview-confirm	business-web/static/assets/business.css
-AV-012571	add	business-web	css	#fiscal-preview-outcome	business-web/static/assets/business.css
-AV-012572	add	business-web	css	#fiscal-preview-profile	business-web/static/assets/business.css
-AV-012573	add	business-web	css	#fiscal-preview-result	business-web/static/assets/business.css
-AV-012574	add	business-web	css	#fiscal-preview-sha	business-web/static/assets/business.css
-AV-012575	add	business-web	css	#fiscal-preview-xml	business-web/static/assets/business.css
-AV-012576	add	business-web	css	#fiscal-items button	business-web/static/assets/business.css
-AV-012577	add	business-web	css	#fiscal-product	business-web/static/assets/business.css
-AV-012578	add	business-web	css	#fiscal-product :is(h3,h4)	business-web/static/assets/business.css
-AV-012579	add	business-web	css	#fiscal-product button	business-web/static/assets/business.css
-AV-012580	add	business-web	css	#fiscal-product-fields	business-web/static/assets/business.css
-AV-012581	add	business-web	css	#fiscal-product-fields dd	business-web/static/assets/business.css
-AV-012582	add	business-web	css	#fiscal-product-form	business-web/static/assets/business.css
-AV-012583	add	business-web	css	#fiscal-product-form .check-label	business-web/static/assets/business.css
-AV-012584	add	business-web	css	#fiscal-product-form .field-grid	business-web/static/assets/business.css
-AV-012585	add	business-web	css	#fiscal-product-form .field-grid .check-label	business-web/static/assets/business.css
-AV-012586	add	business-web	css	#fiscal-product-form .product-wide	business-web/static/assets/business.css
-AV-012587	add	business-web	css	#fiscal-product-origin-help	business-web/static/assets/business.css
-AV-012588	add	business-web	css	#fiscal-product-source	business-web/static/assets/business.css
-AV-012589	add	business-web	css	#fiscal-product-status	business-web/static/assets/business.css
-AV-012590	add	business-web	css	#fiscal-product-summary:empty	business-web/static/assets/business.css
-AV-012591	add	business-web	renderer	Fiscal.productRead	business-web/src/fiscal.ts
-AV-012592	add	business-web	renderer	Fiscal.productSave	business-web/src/fiscal.ts
-AV-012593	add	business-web	renderer	mountFiscalProduct	business-web/src/fiscalproductpanel.ts
-AV-012594	add	business-web	renderer	mountFiscalProduct.clear	business-web/src/fiscalproductpanel.ts
-AV-012595	add	business-web	renderer	mountFiscalProduct.edits	business-web/src/fiscalproductpanel.ts
-AV-012596	add	business-web	renderer	mountFiscalProduct.offer	business-web/src/fiscalproductpanel.ts
-AV-012597	add	business-web	renderer	mountFiscalProduct.render	business-web/src/fiscalproductpanel.ts
-AV-012598	add	business-web	renderer	mountFiscalProduct.row	business-web/src/fiscalproductpanel.ts
-AV-012599	add	business-web	renderer	productProfile	business-web/src/fiscalproducts.ts
-AV-012600	add	business-web	css	#fiscal-goods	business-web/static/assets/business.css
-AV-012601	add	business-web	css	#fiscal-goods .field-grid	business-web/static/assets/business.css
-AV-012602	add	business-web	css	#fiscal-goods .field-grid button	business-web/static/assets/business.css
-AV-012603	add	business-web	css	#fiscal-goods h5	business-web/static/assets/business.css
-AV-012604	add	business-web	css	#fiscal-goods legend	business-web/static/assets/business.css
-AV-012605	add	business-web	css	#fiscal-goods-confirm	business-web/static/assets/business.css
-AV-012606	add	business-web	css	#fiscal-goods-outcome	business-web/static/assets/business.css
-AV-012607	add	business-web	css	#fiscal-goods-profile	business-web/static/assets/business.css
-AV-012608	add	business-web	css	#fiscal-goods-result	business-web/static/assets/business.css
-AV-012609	add	business-web	css	#fiscal-goods-sha	business-web/static/assets/business.css
-AV-012610	add	business-web	css	#fiscal-goods-source	business-web/static/assets/business.css
-AV-012611	add	business-web	css	#fiscal-goods-xml	business-web/static/assets/business.css
-AV-012612	add	business-web	renderer	Fiscal.prepareGoods	business-web/src/fiscal.ts
-AV-012613	add	business-web	renderer	goodsRequest	business-web/src/fiscalgoods.ts
-AV-012614	add	business-web	renderer	parseGoods	business-web/src/fiscalgoods.ts
-AV-012615	add	business-web	renderer	parseGoods.end	business-web/src/fiscalgoods.ts
-AV-012616	add	business-web	renderer	mountFiscalGoods	business-web/src/fiscalgoodspanel.ts
-AV-012617	add	business-web	renderer	mountFiscalGoods.address	business-web/src/fiscalgoodspanel.ts
-AV-012618	add	business-web	renderer	mountFiscalGoods.digits	business-web/src/fiscalgoodspanel.ts
-AV-012619	add	business-web	renderer	mountFiscalGoods.group	business-web/src/fiscalgoodspanel.ts
-AV-012620	add	business-web	renderer	mountFiscalGoods.render	business-web/src/fiscalgoodspanel.ts
-AV-012621	add	business-web	renderer	mountFiscalGoods.validate	business-web/src/fiscalgoodspanel.ts
-AV-012622	add	business-web	renderer	mountProvider	business-web/src/fiscalpreviewpanel.ts
-AV-012623	add	business-web	renderer	mountProvider.render	business-web/src/fiscalpreviewpanel.ts
-AV-012624	add	business-web	css	#fiscal-items li > span	business-web/static/assets/business.css
-AV-012625	add	business-web	css	#fiscal-stock-card	business-web/static/assets/business.css
-AV-012626	add	business-web	css	#fiscal-stock-movements .stock-reference	business-web/static/assets/business.css
-AV-012627	add	business-web	css	#fiscal-stock-movements :is(.stock-effects,.stock-reference)	business-web/static/assets/business.css
-AV-012628	add	business-web	css	#fiscal-stock-movements :is(p,h4)	business-web/static/assets/business.css
-AV-012629	add	business-web	css	#fiscal-stock-movements > li	business-web/static/assets/business.css
-AV-012630	add	business-web	css	#fiscal-stock-movements > li > div:first-child	business-web/static/assets/business.css
-AV-012631	add	business-web	css	#fiscal-stock-movements strong	business-web/static/assets/business.css
-AV-012632	add	business-web	css	#fiscal-stock-page	business-web/static/assets/business.css
-AV-012633	add	business-web	css	#fiscal-stock-summary	business-web/static/assets/business.css
-AV-012634	add	business-web	css	#fiscal-stock-summary dd	business-web/static/assets/business.css
-AV-012635	add	business-web	css	#fiscal-stock-summary dt	business-web/static/assets/business.css
-AV-012636	add	business-web	css	#fiscal-stock-title	business-web/static/assets/business.css
-AV-012637	add	business-web	renderer	mountFiscalStock	business-web/src/fiscalstockpanel.ts
-AV-012638	add	business-web	renderer	mountFiscalStock.metric	business-web/src/fiscalstockpanel.ts
-AV-012639	add	business-web	renderer	mountFiscalStock.offer	business-web/src/fiscalstockpanel.ts
-AV-012640	add	business-web	renderer	mountFiscalStock.render	business-web/src/fiscalstockpanel.ts
-AV-012641	add	business-web	renderer	mountFiscalStock.row	business-web/src/fiscalstockpanel.ts
-AV-012642	add	business-web	renderer	mountFiscalStock.row.column	business-web/src/fiscalstockpanel.ts
-AV-012460	move	business-web	renderer	statementLines	business-web/src/fiscalcash.ts
-AV-012461	move	business-web	renderer	statementLines.used	business-web/src/fiscalcash.ts
-AV-012643	add	business-web	css	#fiscal-cash-batch	business-web/static/assets/business.css
-AV-012644	add	business-web	css	#fiscal-cash-batch > summary	business-web/static/assets/business.css
-AV-012645	add	business-web	css	#fiscal-cash-batch code	business-web/static/assets/business.css
-AV-012646	add	business-web	css	#fiscal-cash-batch-lines :is(label,p)	business-web/static/assets/business.css
-AV-012647	add	business-web	css	#fiscal-cash-batch-lines :is(label,strong)	business-web/static/assets/business.css
-AV-012648	add	business-web	css	#fiscal-cash-batch-lines > li	business-web/static/assets/business.css
-AV-012649	add	business-web	css	#fiscal-cash-batch-lines > li:has(p)	business-web/static/assets/business.css
-AV-012650	add	business-web	css	#fiscal-cash-batch-lines label	business-web/static/assets/business.css
-AV-012651	add	business-web	css	#fiscal-cash-batch-lines li:has(:checked)	business-web/static/assets/business.css
-AV-012652	add	business-web	css	#fiscal-cash-batch-lines p	business-web/static/assets/business.css
-AV-012653	add	business-web	css	#fiscal-cash-batch-step	business-web/static/assets/business.css
-AV-012654	add	business-web	css	#fiscal-cash-batch-totals	business-web/static/assets/business.css
-AV-012655	add	business-web	css	#fiscal-cash-batch[open]	business-web/static/assets/business.css
-AV-012656	add	business-web	renderer	mountFiscalBatch	business-web/src/fiscalbatchpanel.ts
-AV-012657	add	business-web	renderer	mountFiscalBatch.choice	business-web/src/fiscalbatchpanel.ts
-AV-012658	add	business-web	renderer	mountFiscalBatch.chosen	business-web/src/fiscalbatchpanel.ts
-AV-012659	add	business-web	renderer	mountFiscalBatch.draw	business-web/src/fiscalbatchpanel.ts
-AV-012660	add	business-web	renderer	mountFiscalBatch.render	business-web/src/fiscalbatchpanel.ts
-AV-012661	add	business-web	renderer	mountFiscalBatch.reset	business-web/src/fiscalbatchpanel.ts
-AV-012662	add	business-web	renderer	mountFiscalBatch.updateSelection	business-web/src/fiscalbatchpanel.ts
-AV-012663	add	business-web	renderer	parseComparison	business-web/src/fiscalcash.ts
-AV-012664	add	business-web	renderer	parseComparison.events	business-web/src/fiscalcash.ts
-AV-012665	add	business-web	css	#fiscal-clients-activity	business-web/static/assets/business.css
-AV-012666	add	business-web	css	#fiscal-clients-activity .field-grid	business-web/static/assets/business.css
-AV-012667	add	business-web	css	#fiscal-clients-activity .record-fields	business-web/static/assets/business.css
-AV-012668	add	business-web	css	#fiscal-clients-activity dd	business-web/static/assets/business.css
-AV-012669	add	business-web	css	#fiscal-clients-activity dt	business-web/static/assets/business.css
-AV-012670	add	business-web	css	#fiscal-clients-activity h4	business-web/static/assets/business.css
-AV-012671	add	business-web	css	#fiscal-clients-activity p:last-child	business-web/static/assets/business.css
-AV-012672	add	business-web	renderer	mountFiscalClients.drawActivity	business-web/src/fiscalclientpanel.ts
-AV-012673	add	business-web	renderer	mountFiscalClients.drawActivity.counter	business-web/src/fiscalclientpanel.ts
-AV-012674	add	business-web	css	#fiscal-billing	business-web/static/assets/business.css
-AV-012675	add	business-web	css	#fiscal-billing .portal-chip	business-web/static/assets/business.css
-AV-012676	add	business-web	css	#fiscal-portal	business-web/static/assets/business.css
-AV-012677	add	business-web	css	.fiscal-offers	business-web/static/assets/business.css
-AV-012678	add	business-web	css	.fiscal-offers :is(p,strong)	business-web/static/assets/business.css
-AV-012679	add	business-web	css	.fiscal-offers :is(small,span)	business-web/static/assets/business.css
-AV-012680	add	business-web	css	.fiscal-offers > div	business-web/static/assets/business.css
-AV-012681	add	business-web	css	.fiscal-offers > div + div	business-web/static/assets/business.css
-AV-012682	add	business-web	css	.fiscal-offers button	business-web/static/assets/business.css
-AV-012683	add	business-web	css	.fiscal-offers p	business-web/static/assets/business.css
-AV-012684	add	business-web	css	.fiscal-offers small	business-web/static/assets/business.css
-AV-012685	add	business-web	css	.fiscal-subscription	business-web/static/assets/business.css
-AV-012686	add	business-web	css	.fiscal-subscription h3	business-web/static/assets/business.css
-AV-012687	add	business-web	renderer	Fiscal.cashMovements	business-web/src/fiscal.ts
-AV-012688	add	business-web	renderer	movementFilters	business-web/src/fiscalcash.ts
-AV-012689	add	business-web	renderer	parseMovements	business-web/src/fiscalcash.ts
-AV-012690	add	business-web	renderer	parseMovements.reversed	business-web/src/fiscalcash.ts
-AV-012691	add	business-web	renderer	mountFiscalMovements	business-web/src/fiscalcashpanel.ts
-AV-012692	add	business-web	renderer	mountFiscalMovements.draw	business-web/src/fiscalcashpanel.ts
-AV-012693	add	business-web	renderer	mountFiscalMovements.draw.metric	business-web/src/fiscalcashpanel.ts
-AV-012694	add	business-web	renderer	mountFiscalMovements.render	business-web/src/fiscalcashpanel.ts
-AV-012695	add	business-web	css	#fiscal-cash-filter[data-view="MOVEMENTS"]	business-web/static/assets/business.css
-AV-012696	add	business-web	css	#fiscal-cash-filter[data-view="MOVEMENTS"] :is(input,select,button)	business-web/static/assets/business.css
-AV-012697	add	business-web	css	#fiscal-movements	business-web/static/assets/business.css
-AV-012698	add	business-web	css	#fiscal-movements-items .section-heading	business-web/static/assets/business.css
-AV-012699	add	business-web	css	#fiscal-movements-items .section-heading > div	business-web/static/assets/business.css
-AV-012700	add	business-web	css	#fiscal-movements-items .section-heading:first-child	business-web/static/assets/business.css
-AV-012701	add	business-web	css	#fiscal-movements-items button	business-web/static/assets/business.css
-AV-012702	add	business-web	css	#fiscal-movements-items li:has(button)	business-web/static/assets/business.css
-AV-012703	add	business-web	css	#fiscal-movements-items p	business-web/static/assets/business.css
-AV-012704	add	business-web	css	#fiscal-movements-refresh	business-web/static/assets/business.css
-AV-012705	add	business-web	css	#fiscal-movements-summary dd	business-web/static/assets/business.css
-AV-012706	add	business-web	css	#fiscal-movements-summary dl	business-web/static/assets/business.css
-AV-012707	add	business-web	css	#fiscal-movements-summary dl > div	business-web/static/assets/business.css
-AV-012708	add	business-web	css	#fiscal-movements-summary dt	business-web/static/assets/business.css
-AV-012709	add	business-web	css	#fiscal-movements-title	business-web/static/assets/business.css
-AV-012710	add	business-web	css	#fiscal-count-lookup	business-web/static/assets/business.css
-AV-012711	add	business-web	css	#fiscal-count-lookup :is(button,div)	business-web/static/assets/business.css
-AV-012712	add	business-web	css	#fiscal-count-lookup > *	business-web/static/assets/business.css
-AV-012713	add	business-web	css	#fiscal-count-lookup > div:empty	business-web/static/assets/business.css
-AV-012714	add	business-web	css	#fiscal-count-lookup > p	business-web/static/assets/business.css
-AV-012715	add	business-web	css	#fiscal-create .check-label	business-web/static/assets/business.css
-AV-012716	add	business-web	css	#fiscal-quantity	business-web/static/assets/business.css
-AV-012717	add	business-web	css	#fiscal-stock-found	business-web/static/assets/business.css
-AV-012718	add	business-web	css	#fiscal-stock-found > *	business-web/static/assets/business.css
-AV-012719	add	business-web	css	#fiscal-stock-found > span	business-web/static/assets/business.css
-AV-012720	add	business-web	css	#fiscal-stock-search	business-web/static/assets/business.css
-AV-012721	add	business-web	css	#fiscal-stock-search > div	business-web/static/assets/business.css
-AV-012722	add	business-web	css	#fiscal-stock-search button	business-web/static/assets/business.css
-AV-012723	add	business-web	css	#fiscal-stock-search label	business-web/static/assets/business.css
-AV-012724	add	business-web	css	#fiscal-stock-status	business-web/static/assets/business.css
-AV-012725	add	business-web	css	#fiscal-stock-status:empty	business-web/static/assets/business.css
-AV-012726	add	business-web	renderer	mountFiscal.locate	business-web/src/fiscalpanel.ts
-AV-012727	add	business-web	renderer	mountFiscal.showLookup	business-web/src/fiscalpanel.ts
-AV-012728	add	business-web	css	#fiscal-expense-breakdown	business-web/static/assets/business.css
-AV-012729	add	business-web	css	#fiscal-expense-breakdown dd	business-web/static/assets/business.css
-AV-012730	add	business-web	css	#fiscal-expense-breakdown dl	business-web/static/assets/business.css
-AV-012731	add	business-web	css	#fiscal-expense-breakdown dl > div	business-web/static/assets/business.css
-AV-012732	add	business-web	css	#fiscal-expense-breakdown dl > div:last-child dd	business-web/static/assets/business.css
-AV-012733	add	business-web	css	#fiscal-expense-breakdown dt	business-web/static/assets/business.css
-AV-012734	add	business-web	css	#fiscal-expense-rows	business-web/static/assets/business.css
-AV-012735	add	business-web	css	#fiscal-expense-rows li	business-web/static/assets/business.css
-AV-012736	add	business-web	css	#fiscal-expense-title	business-web/static/assets/business.css
-AV-012737	add	business-web	css	#fiscal-expense-totals	business-web/static/assets/business.css
-AV-012738	add	business-web	renderer	mountFiscal.expenseAmounts	business-web/src/fiscalpanel.ts
-AV-012615	retire	business-web	renderer	parseGoods.end	business-web/src/fiscalgoods.ts
-AV-012739	add	business-web	css	.fiscal-offers strong ~ span	business-web/static/assets/business.css
-AV-012740	add	business-web	css	#fiscal-correction	business-web/static/assets/business.css
-AV-012741	add	business-web	css	#fiscal-correction h3	business-web/static/assets/business.css
-AV-012742	add	business-web	css	#fiscal-goods-print	business-web/static/assets/business.css
-AV-012743	add	business-web	css	#fiscal-goods-print-body > div:has(select)	business-web/static/assets/business.css
-AV-012744	add	business-web	css	#fiscal-preview-print	business-web/static/assets/business.css
-AV-012745	add	business-web	css	#fiscal-preview-print-body > div:has(select)	business-web/static/assets/business.css
-AV-012746	add	business-web	css	#fiscal-print-root	business-web/static/assets/business.css
-AV-012747	add	business-web	css	#fiscal-print-root .fiscal-sheet	business-web/static/assets/business.css
-AV-012748	add	business-web	css	#fiscal-print-root .fiscal-sheet + .fiscal-sheet	business-web/static/assets/business.css
-AV-012749	add	business-web	css	#fiscal-print-root .fiscal-sheet :is(th,td)	business-web/static/assets/business.css
-AV-012750	add	business-web	css	#fiscal-print-root .fiscal-sheet table	business-web/static/assets/business.css
-AV-012751	add	business-web	css	#fiscal-print-root .fiscal-sheet th	business-web/static/assets/business.css
-AV-012752	add	business-web	css	#fiscal-print-root .sheet-a4	business-web/static/assets/business.css
-AV-012753	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-part	business-web/static/assets/business.css
-AV-012754	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :first-child p	business-web/static/assets/business.css
-AV-012755	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :first-child p:nth-child(2)	business-web/static/assets/business.css
-AV-012756	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(-n+3)	business-web/static/assets/business.css
-AV-012757	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2)	business-web/static/assets/business.css
-AV-012758	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2) h6	business-web/static/assets/business.css
-AV-012759	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2) p	business-web/static/assets/business.css
-AV-012760	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2) p:nth-child(2)	business-web/static/assets/business.css
-AV-012761	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(3) p	business-web/static/assets/business.css
-AV-012762	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-text:nth-last-child(-n+2)	business-web/static/assets/business.css
-AV-012763	add	business-web	css	#fiscal-print-root .sheet-a4 dl	business-web/static/assets/business.css
-AV-012764	add	business-web	css	#fiscal-print-root .sheet-a4 dl > div	business-web/static/assets/business.css
-AV-012765	add	business-web	css	#fiscal-print-root .sheet-a4 dt	business-web/static/assets/business.css
-AV-012766	add	business-web	css	#fiscal-print-root .sheet-a4 h6	business-web/static/assets/business.css
-AV-012767	add	business-web	css	#fiscal-print-root .sheet-bar	business-web/static/assets/business.css
-AV-012768	add	business-web	css	#fiscal-print-root .sheet-danfse	business-web/static/assets/business.css
-AV-012769	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-cells	business-web/static/assets/business.css
-AV-012770	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-code	business-web/static/assets/business.css
-AV-012771	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-code p	business-web/static/assets/business.css
-AV-012772	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-mark	business-web/static/assets/business.css
-AV-012773	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-mark:last-child	business-web/static/assets/business.css
-AV-012774	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-part	business-web/static/assets/business.css
-AV-012775	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-parts	business-web/static/assets/business.css
-AV-012776	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-square	business-web/static/assets/business.css
-AV-012777	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-text:nth-child(-n+3)	business-web/static/assets/business.css
-AV-012778	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-text:nth-child(2) :is(h6,p)	business-web/static/assets/business.css
-AV-012779	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-text:nth-child(2) p:last-child	business-web/static/assets/business.css
-AV-012780	add	business-web	css	#fiscal-print-root .sheet-danfse dl > div	business-web/static/assets/business.css
-AV-012781	add	business-web	css	#fiscal-print-root .sheet-danfse dt	business-web/static/assets/business.css
-AV-012782	add	business-web	css	#fiscal-print-root .sheet-danfse h6	business-web/static/assets/business.css
-AV-012783	add	business-web	css	#fiscal-print-root .sheet-mark	business-web/static/assets/business.css
-AV-012784	add	business-web	css	#fiscal-print-root .sheet-pairs dl > div	business-web/static/assets/business.css
-AV-012785	add	business-web	css	#fiscal-print-root .sheet-part	business-web/static/assets/business.css
-AV-012786	add	business-web	css	#fiscal-print-root .sheet-roll58	business-web/static/assets/business.css
-AV-012787	add	business-web	css	#fiscal-print-root .sheet-roll80	business-web/static/assets/business.css
-AV-012788	add	business-web	css	#fiscal-print-root .sheet-scroll	business-web/static/assets/business.css
-AV-012789	add	business-web	css	#fiscal-print-root :is(.sheet-a4,.sheet-danfse)::before	business-web/static/assets/business.css
-AV-012790	add	business-web	css	#fiscal-print-root :is(.sheet-roll80,.sheet-roll58)	business-web/static/assets/business.css
-AV-012791	add	business-web	css	#fiscal-print-root :is(.sheet-roll80,.sheet-roll58) .sheet-part	business-web/static/assets/business.css
-AV-012792	add	business-web	css	#fiscal-print-root :is(.sheet-roll80,.sheet-roll58) .sheet-square	business-web/static/assets/business.css
-AV-012793	add	business-web	css	#fiscal-print-root :is(.sheet-roll80,.sheet-roll58) :is(h6,dt)	business-web/static/assets/business.css
-AV-012794	add	business-web	css	#fiscal-print-root :is(.sheet-roll80,.sheet-roll58) h6	business-web/static/assets/business.css
-AV-012795	add	business-web	css	.fiscal-sheet	business-web/static/assets/business.css
-AV-012796	add	business-web	css	.fiscal-sheet :is(p,dl,dd,h6)	business-web/static/assets/business.css
-AV-012797	add	business-web	css	.fiscal-sheet :is(th,td)	business-web/static/assets/business.css
-AV-012798	add	business-web	css	.fiscal-sheet dd	business-web/static/assets/business.css
-AV-012799	add	business-web	css	.fiscal-sheet dt	business-web/static/assets/business.css
-AV-012800	add	business-web	css	.fiscal-sheet h6	business-web/static/assets/business.css
-AV-012801	add	business-web	css	.fiscal-sheet table	business-web/static/assets/business.css
-AV-012802	add	business-web	css	.fiscal-sheet td:nth-child(n+7)	business-web/static/assets/business.css
-AV-012803	add	business-web	css	.fiscal-sheet th	business-web/static/assets/business.css
-AV-012804	add	business-web	css	.fiscal-sheets	business-web/static/assets/business.css
-AV-012805	add	business-web	css	.sheet-a4::before	business-web/static/assets/business.css
-AV-012806	add	business-web	css	.sheet-bar	business-web/static/assets/business.css
-AV-012807	add	business-web	css	.sheet-cells dl	business-web/static/assets/business.css
-AV-012808	add	business-web	css	.sheet-cells dl > .sheet-wide	business-web/static/assets/business.css
-AV-012809	add	business-web	css	.sheet-cells dl > div	business-web/static/assets/business.css
-AV-012810	add	business-web	css	.sheet-code	business-web/static/assets/business.css
-AV-012811	add	business-web	css	.sheet-danfse .sheet-cells	business-web/static/assets/business.css
-AV-012812	add	business-web	css	.sheet-danfse .sheet-cells dl	business-web/static/assets/business.css
-AV-012813	add	business-web	css	.sheet-danfse .sheet-cells h6	business-web/static/assets/business.css
-AV-012814	add	business-web	css	.sheet-danfse .sheet-text:nth-child(2)	business-web/static/assets/business.css
-AV-012815	add	business-web	css	.sheet-danfse .sheet-text:nth-child(2) p:last-child	business-web/static/assets/business.css
-AV-012816	add	business-web	css	.sheet-danfse::before	business-web/static/assets/business.css
-AV-012817	add	business-web	css	.sheet-mark	business-web/static/assets/business.css
-AV-012818	add	business-web	css	.sheet-omitted	business-web/static/assets/business.css
-AV-012819	add	business-web	css	.sheet-pairs dd	business-web/static/assets/business.css
-AV-012820	add	business-web	css	.sheet-pairs dl > div	business-web/static/assets/business.css
-AV-012821	add	business-web	css	.sheet-pairs dt	business-web/static/assets/business.css
-AV-012822	add	business-web	css	.sheet-part	business-web/static/assets/business.css
-AV-012823	add	business-web	css	.sheet-parts	business-web/static/assets/business.css
-AV-012824	add	business-web	css	.sheet-roll58	business-web/static/assets/business.css
-AV-012825	add	business-web	css	.sheet-roll80	business-web/static/assets/business.css
-AV-012826	add	business-web	css	.sheet-scroll	business-web/static/assets/business.css
-AV-012827	add	business-web	css	.sheet-square	business-web/static/assets/business.css
-AV-012828	add	business-web	css	:is(.sheet-roll80,.sheet-roll58) .sheet-pairs	business-web/static/assets/business.css
-AV-012829	add	business-web	css	:is(.sheet-roll80,.sheet-roll58) .sheet-part	business-web/static/assets/business.css
-AV-012830	add	business-web	css	@page fiscal-a4	business-web/static/assets/business.css
-AV-012831	add	business-web	css	@page fiscal-roll58	business-web/static/assets/business.css
-AV-012832	add	business-web	css	@page fiscal-roll80	business-web/static/assets/business.css
-AV-012833	add	business-web	css	body:has(> #fiscal-print-root)	business-web/static/assets/business.css
-AV-012834	add	business-web	css	body:has(> #fiscal-print-root) > :not(#fiscal-print-root)	business-web/static/assets/business.css
-AV-012835	add	business-web	renderer	Fiscal.amend	business-web/src/fiscal.ts
-AV-012836	add	business-web	renderer	mountFiscalCash.drawBalance	business-web/src/fiscalcashpanel.ts
-AV-012837	add	business-web	renderer	correctionInput	business-web/src/fiscalcorrection.ts
-AV-012838	add	business-web	renderer	mountFiscalCorrection	business-web/src/fiscalcorrectionpanel.ts
-AV-012839	add	business-web	renderer	mountFiscalCorrection.close	business-web/src/fiscalcorrectionpanel.ts
-AV-012840	add	business-web	renderer	mountFiscalCorrection.offer	business-web/src/fiscalcorrectionpanel.ts
-AV-012841	add	business-web	renderer	mountFiscalCorrection.open	business-web/src/fiscalcorrectionpanel.ts
-AV-012842	add	business-web	renderer	mountFiscalCorrection.render	business-web/src/fiscalcorrectionpanel.ts
-AV-012843	add	business-web	renderer	parseGoods.dest	business-web/src/fiscalgoods.ts
-AV-012844	add	business-web	renderer	draw	business-web/src/fiscalprintpanel.ts
-AV-012845	add	business-web	renderer	drawPart	business-web/src/fiscalprintpanel.ts
-AV-012846	add	business-web	renderer	mountFiscalPrint	business-web/src/fiscalprintpanel.ts
-AV-012847	add	business-web	renderer	mountFiscalPrint.close	business-web/src/fiscalprintpanel.ts
-AV-012848	add	business-web	renderer	mountFiscalPrint.render	business-web/src/fiscalprintpanel.ts
-AV-012849	add	business-web	renderer	mountFiscalPrint.root	business-web/src/fiscalprintpanel.ts
-AV-012850	add	business-web	renderer	mountFiscalPrint.show	business-web/src/fiscalprintpanel.ts
+AV-012371	add	android	compose	AssistantConnectionsCard	app/src/main/kotlin/com/anpfuel/app/ui/account/AssistantConnectionsCard.kt
+AV-012372	add	developer-web	css	#docs-index nav	developer-web/static/assets/developers.css
+AV-012373	add	developer-web	css	#pg-command	developer-web/static/assets/developers.css
+AV-012374	add	developer-web	css	#pg-controls	developer-web/static/assets/developers.css
+AV-012375	add	developer-web	css	#pg-copy-wrap	developer-web/static/assets/developers.css
+AV-012376	add	developer-web	css	#pg-request	developer-web/static/assets/developers.css
+AV-012377	add	developer-web	css	#pg-result	developer-web/static/assets/developers.css
+AV-012378	add	developer-web	css	#quickstart pre code	developer-web/static/assets/developers.css
+AV-012379	add	developer-web	css	.hero .card-dark h2	developer-web/static/assets/developers.css
+AV-012380	add	developer-web	css	.hero .cta-row + p	developer-web/static/assets/developers.css
+AV-012381	add	developer-web	css	.hero pre code	developer-web/static/assets/developers.css
+AV-012382	add	developer-web	renderer	firstCall	developer-web/scripts/first-call.mjs
+AV-012383	add	developer-web	renderer	execute	developer-web/static/assets/playground.js
+AV-012384	add	developer-web	renderer	get	developer-web/static/assets/playground.js
+AV-012385	add	developer-web	renderer	preview	developer-web/static/assets/playground.js
+AV-012386	add	landing	asset	01	landing/static/assets/ia/abastevo/01.webp
+AV-012387	add	landing	asset	02	landing/static/assets/ia/abastevo/02.webp
+AV-012388	add	landing	asset	03	landing/static/assets/ia/abastevo/03.webp
+AV-012389	add	landing	asset	01	landing/static/assets/ia/chatgpt/01.webp
+AV-012390	add	landing	asset	02	landing/static/assets/ia/chatgpt/02.webp
+AV-012391	add	landing	asset	01	landing/static/assets/ia/claude/01.webp
+AV-012392	add	landing	asset	02	landing/static/assets/ia/claude/02.webp
+AV-012393	add	landing	asset	01	landing/static/assets/ia/gemini/01.webp
+AV-012394	add	landing	asset	02	landing/static/assets/ia/gemini/02.webp
+AV-012395	add	landing	asset	03	landing/static/assets/ia/gemini/03.webp
+AV-012396	add	landing	css	.ai-account	landing/static/assets/styles.css
+AV-012397	add	landing	css	.ai-account .btn-dark	landing/static/assets/styles.css
+AV-012398	add	landing	css	.ai-account a	landing/static/assets/styles.css
+AV-012399	add	landing	css	.ai-clients	landing/static/assets/styles.css
+AV-012400	add	landing	css	.ai-clients a	landing/static/assets/styles.css
+AV-012401	add	landing	css	.ai-clients a:focus-visible	landing/static/assets/styles.css
+AV-012402	add	landing	css	.ai-clients a:hover	landing/static/assets/styles.css
+AV-012403	add	landing	css	.ai-next	landing/static/assets/styles.css
+AV-012404	add	landing	css	.ai-next a	landing/static/assets/styles.css
+AV-012405	add	landing	css	.ai-progress	landing/static/assets/styles.css
+AV-012406	add	landing	css	.ai-provider + .ai-provider	landing/static/assets/styles.css
+AV-012407	add	landing	css	.ai-provider .ai-steps	landing/static/assets/styles.css
+AV-012408	add	landing	css	.ai-provider h3	landing/static/assets/styles.css
+AV-012409	add	landing	css	.ai-provider h3 span	landing/static/assets/styles.css
+AV-012410	add	landing	css	.ai-shot	landing/static/assets/styles.css
+AV-012411	add	landing	css	.ai-shot .tutorial-frame	landing/static/assets/styles.css
+AV-012412	add	landing	css	.ai-shot .tutorial-overlay rect	landing/static/assets/styles.css
+AV-012413	add	landing	css	.ai-steps h4	landing/static/assets/styles.css
+AV-012414	add	landing	css	.ai-steps li	landing/static/assets/styles.css
+AV-012415	add	landing	css	.ai-walkthrough > p	landing/static/assets/styles.css
+AV-012416	add	landing	css	.ai-walkthrough h2	landing/static/assets/styles.css
+AV-012417	add	landing	css	.ai-walkthrough ol	landing/static/assets/styles.css
+AV-012418	add	landing	css	.ai-walkthrough p	landing/static/assets/styles.css
+AV-012419	add	landing	css	.landing-home .ai-walkthrough	landing/static/assets/styles.css
+AV-012420	add	landing	renderer	chatGuide	landing/scripts/content/ai-guide.mjs
+AV-012421	add	landing	renderer	chatGuide.links	landing/scripts/content/ai-guide.mjs
+AV-012422	add	landing	renderer	chatGuide.providers	landing/scripts/content/ai-guide.mjs
+AV-012423	add	landing	renderer	chatGuide.providers.steps	landing/scripts/content/ai-guide.mjs
+AV-012424	add	landing	renderer	chatGuide.providers.steps.boxes	landing/scripts/content/ai-guide.mjs
+AV-012425	add	business-web	css	#fiscal-agenda-items > li	business-web/static/assets/business.css
+AV-012426	add	business-web	css	#fiscal-agenda-items button	business-web/static/assets/business.css
+AV-012427	add	business-web	css	#fiscal-agenda-items li:only-child:not(:has(button))	business-web/static/assets/business.css
+AV-012428	add	business-web	css	#fiscal-agenda-items p	business-web/static/assets/business.css
+AV-012429	add	business-web	css	#fiscal-agenda-summary	business-web/static/assets/business.css
+AV-012430	add	business-web	css	#fiscal-agenda-summary strong	business-web/static/assets/business.css
+AV-012431	add	business-web	css	#fiscal-billing	business-web/static/assets/business.css
+AV-012432	add	business-web	css	#fiscal-billing .portal-chip	business-web/static/assets/business.css
+AV-012433	add	business-web	css	#fiscal-cash	business-web/static/assets/business.css
+AV-012434	add	business-web	css	#fiscal-cash .fiscal-past-due	business-web/static/assets/business.css
+AV-012435	add	business-web	css	#fiscal-cash .record-fields	business-web/static/assets/business.css
+AV-012436	add	business-web	css	#fiscal-cash .record-fields dd	business-web/static/assets/business.css
+AV-012437	add	business-web	css	#fiscal-cash > summary	business-web/static/assets/business.css
+AV-012438	add	business-web	css	#fiscal-cash input[type=date]	business-web/static/assets/business.css
+AV-012439	add	business-web	css	#fiscal-cash input[type=month]	business-web/static/assets/business.css
+AV-012440	add	business-web	css	#fiscal-cash-batch	business-web/static/assets/business.css
+AV-012441	add	business-web	css	#fiscal-cash-batch > summary	business-web/static/assets/business.css
+AV-012442	add	business-web	css	#fiscal-cash-batch code	business-web/static/assets/business.css
+AV-012443	add	business-web	css	#fiscal-cash-batch-lines :is(label,p)	business-web/static/assets/business.css
+AV-012444	add	business-web	css	#fiscal-cash-batch-lines :is(label,strong)	business-web/static/assets/business.css
+AV-012445	add	business-web	css	#fiscal-cash-batch-lines > li	business-web/static/assets/business.css
+AV-012446	add	business-web	css	#fiscal-cash-batch-lines > li:has(p)	business-web/static/assets/business.css
+AV-012447	add	business-web	css	#fiscal-cash-batch-lines label	business-web/static/assets/business.css
+AV-012448	add	business-web	css	#fiscal-cash-batch-lines li:has(:checked)	business-web/static/assets/business.css
+AV-012449	add	business-web	css	#fiscal-cash-batch-lines p	business-web/static/assets/business.css
+AV-012450	add	business-web	css	#fiscal-cash-batch-step	business-web/static/assets/business.css
+AV-012451	add	business-web	css	#fiscal-cash-batch-totals	business-web/static/assets/business.css
+AV-012452	add	business-web	css	#fiscal-cash-batch[open]	business-web/static/assets/business.css
+AV-012453	add	business-web	css	#fiscal-cash-check	business-web/static/assets/business.css
+AV-012454	add	business-web	css	#fiscal-cash-check code	business-web/static/assets/business.css
+AV-012455	add	business-web	css	#fiscal-cash-check summary	business-web/static/assets/business.css
+AV-012456	add	business-web	css	#fiscal-cash-filter	business-web/static/assets/business.css
+AV-012457	add	business-web	css	#fiscal-cash-filter > *	business-web/static/assets/business.css
+AV-012458	add	business-web	css	#fiscal-cash-filter > div	business-web/static/assets/business.css
+AV-012459	add	business-web	css	#fiscal-cash-filter[data-view="MOVEMENTS"]	business-web/static/assets/business.css
+AV-012460	add	business-web	css	#fiscal-cash-filter[data-view="MOVEMENTS"] :is(input,select,button)	business-web/static/assets/business.css
+AV-012461	add	business-web	css	#fiscal-cash-items > li	business-web/static/assets/business.css
+AV-012462	add	business-web	css	#fiscal-cash-items button	business-web/static/assets/business.css
+AV-012463	add	business-web	css	#fiscal-cash-items li > div	business-web/static/assets/business.css
+AV-012464	add	business-web	css	#fiscal-cash-items p	business-web/static/assets/business.css
+AV-012465	add	business-web	css	#fiscal-cash-items strong	business-web/static/assets/business.css
+AV-012466	add	business-web	css	#fiscal-cash-payment	business-web/static/assets/business.css
+AV-012467	add	business-web	css	#fiscal-cash-statement	business-web/static/assets/business.css
+AV-012468	add	business-web	css	#fiscal-cash-status:empty	business-web/static/assets/business.css
+AV-012469	add	business-web	css	#fiscal-cash-view	business-web/static/assets/business.css
+AV-012470	add	business-web	css	#fiscal-clients	business-web/static/assets/business.css
+AV-012471	add	business-web	css	#fiscal-clients > summary	business-web/static/assets/business.css
+AV-012472	add	business-web	css	#fiscal-clients-activity	business-web/static/assets/business.css
+AV-012473	add	business-web	css	#fiscal-clients-activity .field-grid	business-web/static/assets/business.css
+AV-012474	add	business-web	css	#fiscal-clients-activity .record-fields	business-web/static/assets/business.css
+AV-012475	add	business-web	css	#fiscal-clients-activity dd	business-web/static/assets/business.css
+AV-012476	add	business-web	css	#fiscal-clients-activity dt	business-web/static/assets/business.css
+AV-012477	add	business-web	css	#fiscal-clients-activity h4	business-web/static/assets/business.css
+AV-012478	add	business-web	css	#fiscal-clients-activity p:last-child	business-web/static/assets/business.css
+AV-012479	add	business-web	css	#fiscal-clients-alert	business-web/static/assets/business.css
+AV-012480	add	business-web	css	#fiscal-clients-count	business-web/static/assets/business.css
+AV-012481	add	business-web	css	#fiscal-clients-create h3	business-web/static/assets/business.css
+AV-012482	add	business-web	css	#fiscal-clients-list code	business-web/static/assets/business.css
+AV-012483	add	business-web	css	#fiscal-clients-list input	business-web/static/assets/business.css
+AV-012484	add	business-web	css	#fiscal-clients-meter	business-web/static/assets/business.css
+AV-012485	add	business-web	css	#fiscal-clients-meter h3	business-web/static/assets/business.css
+AV-012486	add	business-web	css	#fiscal-clients-scopes	business-web/static/assets/business.css
+AV-012487	add	business-web	css	#fiscal-clients-scopes legend	business-web/static/assets/business.css
+AV-012488	add	business-web	css	#fiscal-clients-status:empty	business-web/static/assets/business.css
+AV-012489	add	business-web	css	#fiscal-clients-usage	business-web/static/assets/business.css
+AV-012490	add	business-web	css	#fiscal-correction	business-web/static/assets/business.css
+AV-012491	add	business-web	css	#fiscal-correction h3	business-web/static/assets/business.css
+AV-012492	add	business-web	css	#fiscal-count-lookup	business-web/static/assets/business.css
+AV-012493	add	business-web	css	#fiscal-count-lookup :is(button,div)	business-web/static/assets/business.css
+AV-012494	add	business-web	css	#fiscal-count-lookup > *	business-web/static/assets/business.css
+AV-012495	add	business-web	css	#fiscal-count-lookup > div:empty	business-web/static/assets/business.css
+AV-012496	add	business-web	css	#fiscal-count-lookup > p	business-web/static/assets/business.css
+AV-012497	add	business-web	css	#fiscal-create .check-label	business-web/static/assets/business.css
+AV-012498	add	business-web	css	#fiscal-drafts button	business-web/static/assets/business.css
+AV-012499	add	business-web	css	#fiscal-expense-breakdown	business-web/static/assets/business.css
+AV-012500	add	business-web	css	#fiscal-expense-breakdown dd	business-web/static/assets/business.css
+AV-012501	add	business-web	css	#fiscal-expense-breakdown dl	business-web/static/assets/business.css
+AV-012502	add	business-web	css	#fiscal-expense-breakdown dl > div	business-web/static/assets/business.css
+AV-012503	add	business-web	css	#fiscal-expense-breakdown dl > div:last-child dd	business-web/static/assets/business.css
+AV-012504	add	business-web	css	#fiscal-expense-breakdown dt	business-web/static/assets/business.css
+AV-012505	add	business-web	css	#fiscal-expense-rows	business-web/static/assets/business.css
+AV-012506	add	business-web	css	#fiscal-expense-rows li	business-web/static/assets/business.css
+AV-012507	add	business-web	css	#fiscal-expense-title	business-web/static/assets/business.css
+AV-012508	add	business-web	css	#fiscal-expense-totals	business-web/static/assets/business.css
+AV-012509	add	business-web	css	#fiscal-goods	business-web/static/assets/business.css
+AV-012510	add	business-web	css	#fiscal-goods .field-grid	business-web/static/assets/business.css
+AV-012511	add	business-web	css	#fiscal-goods .field-grid button	business-web/static/assets/business.css
+AV-012512	add	business-web	css	#fiscal-goods h5	business-web/static/assets/business.css
+AV-012513	add	business-web	css	#fiscal-goods legend	business-web/static/assets/business.css
+AV-012514	add	business-web	css	#fiscal-goods-confirm	business-web/static/assets/business.css
+AV-012515	add	business-web	css	#fiscal-goods-outcome	business-web/static/assets/business.css
+AV-012516	add	business-web	css	#fiscal-goods-print	business-web/static/assets/business.css
+AV-012517	add	business-web	css	#fiscal-goods-print-body > div:has(select)	business-web/static/assets/business.css
+AV-012518	add	business-web	css	#fiscal-goods-profile	business-web/static/assets/business.css
+AV-012519	add	business-web	css	#fiscal-goods-result	business-web/static/assets/business.css
+AV-012520	add	business-web	css	#fiscal-goods-sha	business-web/static/assets/business.css
+AV-012521	add	business-web	css	#fiscal-goods-source	business-web/static/assets/business.css
+AV-012522	add	business-web	css	#fiscal-goods-xml	business-web/static/assets/business.css
+AV-012523	add	business-web	css	#fiscal-items button	business-web/static/assets/business.css
+AV-012524	add	business-web	css	#fiscal-items li	business-web/static/assets/business.css
+AV-012525	add	business-web	css	#fiscal-items li > span	business-web/static/assets/business.css
+AV-012526	add	business-web	css	#fiscal-movements	business-web/static/assets/business.css
+AV-012527	add	business-web	css	#fiscal-movements-items .section-heading	business-web/static/assets/business.css
+AV-012528	add	business-web	css	#fiscal-movements-items .section-heading > div	business-web/static/assets/business.css
+AV-012529	add	business-web	css	#fiscal-movements-items .section-heading:first-child	business-web/static/assets/business.css
+AV-012530	add	business-web	css	#fiscal-movements-items button	business-web/static/assets/business.css
+AV-012531	add	business-web	css	#fiscal-movements-items li:has(button)	business-web/static/assets/business.css
+AV-012532	add	business-web	css	#fiscal-movements-items p	business-web/static/assets/business.css
+AV-012533	add	business-web	css	#fiscal-movements-refresh	business-web/static/assets/business.css
+AV-012534	add	business-web	css	#fiscal-movements-summary dd	business-web/static/assets/business.css
+AV-012535	add	business-web	css	#fiscal-movements-summary dl	business-web/static/assets/business.css
+AV-012536	add	business-web	css	#fiscal-movements-summary dl > div	business-web/static/assets/business.css
+AV-012537	add	business-web	css	#fiscal-movements-summary dt	business-web/static/assets/business.css
+AV-012538	add	business-web	css	#fiscal-movements-title	business-web/static/assets/business.css
+AV-012539	add	business-web	css	#fiscal-panel :is(select,input)	business-web/static/assets/business.css
+AV-012540	add	business-web	css	#fiscal-portal	business-web/static/assets/business.css
+AV-012541	add	business-web	css	#fiscal-preview	business-web/static/assets/business.css
+AV-012542	add	business-web	css	#fiscal-preview .field-grid	business-web/static/assets/business.css
+AV-012543	add	business-web	css	#fiscal-preview .field-grid button	business-web/static/assets/business.css
+AV-012544	add	business-web	css	#fiscal-preview .preview-wide	business-web/static/assets/business.css
+AV-012545	add	business-web	css	#fiscal-preview button	business-web/static/assets/business.css
+AV-012546	add	business-web	css	#fiscal-preview h5	business-web/static/assets/business.css
+AV-012547	add	business-web	css	#fiscal-preview input[readonly]	business-web/static/assets/business.css
+AV-012548	add	business-web	css	#fiscal-preview legend	business-web/static/assets/business.css
+AV-012549	add	business-web	css	#fiscal-preview-confirm	business-web/static/assets/business.css
+AV-012550	add	business-web	css	#fiscal-preview-outcome	business-web/static/assets/business.css
+AV-012551	add	business-web	css	#fiscal-preview-print	business-web/static/assets/business.css
+AV-012552	add	business-web	css	#fiscal-preview-print-body > div:has(select)	business-web/static/assets/business.css
+AV-012553	add	business-web	css	#fiscal-preview-profile	business-web/static/assets/business.css
+AV-012554	add	business-web	css	#fiscal-preview-result	business-web/static/assets/business.css
+AV-012555	add	business-web	css	#fiscal-preview-sha	business-web/static/assets/business.css
+AV-012556	add	business-web	css	#fiscal-preview-xml	business-web/static/assets/business.css
+AV-012557	add	business-web	css	#fiscal-print-root	business-web/static/assets/business.css
+AV-012558	add	business-web	css	#fiscal-print-root .fiscal-sheet	business-web/static/assets/business.css
+AV-012559	add	business-web	css	#fiscal-print-root .fiscal-sheet + .fiscal-sheet	business-web/static/assets/business.css
+AV-012560	add	business-web	css	#fiscal-print-root .fiscal-sheet :is(th,td)	business-web/static/assets/business.css
+AV-012561	add	business-web	css	#fiscal-print-root .fiscal-sheet table	business-web/static/assets/business.css
+AV-012562	add	business-web	css	#fiscal-print-root .fiscal-sheet th	business-web/static/assets/business.css
+AV-012563	add	business-web	css	#fiscal-print-root .sheet-a4	business-web/static/assets/business.css
+AV-012564	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-part	business-web/static/assets/business.css
+AV-012565	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :first-child p	business-web/static/assets/business.css
+AV-012566	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :first-child p:nth-child(2)	business-web/static/assets/business.css
+AV-012567	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(-n+3)	business-web/static/assets/business.css
+AV-012568	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2)	business-web/static/assets/business.css
+AV-012569	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2) h6	business-web/static/assets/business.css
+AV-012570	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2) p	business-web/static/assets/business.css
+AV-012571	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(2) p:nth-child(2)	business-web/static/assets/business.css
+AV-012572	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-parts > :nth-child(3) p	business-web/static/assets/business.css
+AV-012573	add	business-web	css	#fiscal-print-root .sheet-a4 .sheet-text:nth-last-child(-n+2)	business-web/static/assets/business.css
+AV-012574	add	business-web	css	#fiscal-print-root .sheet-a4 dl	business-web/static/assets/business.css
+AV-012575	add	business-web	css	#fiscal-print-root .sheet-a4 dl > div	business-web/static/assets/business.css
+AV-012576	add	business-web	css	#fiscal-print-root .sheet-a4 dt	business-web/static/assets/business.css
+AV-012577	add	business-web	css	#fiscal-print-root .sheet-a4 h6	business-web/static/assets/business.css
+AV-012578	add	business-web	css	#fiscal-print-root .sheet-bar	business-web/static/assets/business.css
+AV-012579	add	business-web	css	#fiscal-print-root .sheet-danfse	business-web/static/assets/business.css
+AV-012580	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-cells	business-web/static/assets/business.css
+AV-012581	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-code	business-web/static/assets/business.css
+AV-012582	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-code p	business-web/static/assets/business.css
+AV-012583	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-mark	business-web/static/assets/business.css
+AV-012584	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-mark:last-child	business-web/static/assets/business.css
+AV-012585	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-part	business-web/static/assets/business.css
+AV-012586	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-parts	business-web/static/assets/business.css
+AV-012587	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-square	business-web/static/assets/business.css
+AV-012588	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-text:nth-child(-n+3)	business-web/static/assets/business.css
+AV-012589	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-text:nth-child(2) :is(h6,p)	business-web/static/assets/business.css
+AV-012590	add	business-web	css	#fiscal-print-root .sheet-danfse .sheet-text:nth-child(2) p:last-child	business-web/static/assets/business.css
+AV-012591	add	business-web	css	#fiscal-print-root .sheet-danfse dl > div	business-web/static/assets/business.css
+AV-012592	add	business-web	css	#fiscal-print-root .sheet-danfse dt	business-web/static/assets/business.css
+AV-012593	add	business-web	css	#fiscal-print-root .sheet-danfse h6	business-web/static/assets/business.css
+AV-012594	add	business-web	css	#fiscal-print-root .sheet-mark	business-web/static/assets/business.css
+AV-012595	add	business-web	css	#fiscal-print-root .sheet-pairs dl > div	business-web/static/assets/business.css
+AV-012596	add	business-web	css	#fiscal-print-root .sheet-part	business-web/static/assets/business.css
+AV-012597	add	business-web	css	#fiscal-print-root .sheet-roll58	business-web/static/assets/business.css
+AV-012598	add	business-web	css	#fiscal-print-root .sheet-roll80	business-web/static/assets/business.css
+AV-012599	add	business-web	css	#fiscal-print-root .sheet-scroll	business-web/static/assets/business.css
+AV-012600	add	business-web	css	#fiscal-print-root :is(.sheet-a4,.sheet-danfse)::before	business-web/static/assets/business.css
+AV-012601	add	business-web	css	#fiscal-print-root :is(.sheet-roll80,.sheet-roll58)	business-web/static/assets/business.css
+AV-012602	add	business-web	css	#fiscal-print-root :is(.sheet-roll80,.sheet-roll58) .sheet-part	business-web/static/assets/business.css
+AV-012603	add	business-web	css	#fiscal-print-root :is(.sheet-roll80,.sheet-roll58) .sheet-square	business-web/static/assets/business.css
+AV-012604	add	business-web	css	#fiscal-print-root :is(.sheet-roll80,.sheet-roll58) :is(h6,dt)	business-web/static/assets/business.css
+AV-012605	add	business-web	css	#fiscal-print-root :is(.sheet-roll80,.sheet-roll58) h6	business-web/static/assets/business.css
+AV-012606	add	business-web	css	#fiscal-product	business-web/static/assets/business.css
+AV-012607	add	business-web	css	#fiscal-product :is(h3,h4)	business-web/static/assets/business.css
+AV-012608	add	business-web	css	#fiscal-product button	business-web/static/assets/business.css
+AV-012609	add	business-web	css	#fiscal-product-fields	business-web/static/assets/business.css
+AV-012610	add	business-web	css	#fiscal-product-fields dd	business-web/static/assets/business.css
+AV-012611	add	business-web	css	#fiscal-product-form	business-web/static/assets/business.css
+AV-012612	add	business-web	css	#fiscal-product-form .check-label	business-web/static/assets/business.css
+AV-012613	add	business-web	css	#fiscal-product-form .field-grid	business-web/static/assets/business.css
+AV-012614	add	business-web	css	#fiscal-product-form .field-grid .check-label	business-web/static/assets/business.css
+AV-012615	add	business-web	css	#fiscal-product-form .product-wide	business-web/static/assets/business.css
+AV-012616	add	business-web	css	#fiscal-product-origin-help	business-web/static/assets/business.css
+AV-012617	add	business-web	css	#fiscal-product-source	business-web/static/assets/business.css
+AV-012618	add	business-web	css	#fiscal-product-status	business-web/static/assets/business.css
+AV-012619	add	business-web	css	#fiscal-product-summary:empty	business-web/static/assets/business.css
+AV-012620	add	business-web	css	#fiscal-quantity	business-web/static/assets/business.css
+AV-012621	add	business-web	css	#fiscal-review	business-web/static/assets/business.css
+AV-012622	add	business-web	css	#fiscal-review .eyebrow	business-web/static/assets/business.css
+AV-012623	add	business-web	css	#fiscal-review :is(h3,h4)	business-web/static/assets/business.css
+AV-012624	add	business-web	css	#fiscal-review-findings	business-web/static/assets/business.css
+AV-012625	add	business-web	css	#fiscal-review-findings li	business-web/static/assets/business.css
+AV-012626	add	business-web	css	#fiscal-review-findings li::marker	business-web/static/assets/business.css
+AV-012627	add	business-web	css	#fiscal-review-form	business-web/static/assets/business.css
+AV-012628	add	business-web	css	#fiscal-review-form #fiscal-review-day	business-web/static/assets/business.css
+AV-012629	add	business-web	css	#fiscal-review-form .field-grid	business-web/static/assets/business.css
+AV-012630	add	business-web	css	#fiscal-review-form .field-help	business-web/static/assets/business.css
+AV-012631	add	business-web	css	#fiscal-review-form button	business-web/static/assets/business.css
+AV-012632	add	business-web	css	#fiscal-review-outcome	business-web/static/assets/business.css
+AV-012633	add	business-web	css	#fiscal-review-result	business-web/static/assets/business.css
+AV-012634	add	business-web	css	#fiscal-review-summary	business-web/static/assets/business.css
+AV-012635	add	business-web	css	#fiscal-review-summary dd	business-web/static/assets/business.css
+AV-012636	add	business-web	css	#fiscal-review-summary dt	business-web/static/assets/business.css
+AV-012637	add	business-web	css	#fiscal-schedule-cancel	business-web/static/assets/business.css
+AV-012638	add	business-web	css	#fiscal-schedule-difference	business-web/static/assets/business.css
+AV-012639	add	business-web	css	#fiscal-schedule-editor button	business-web/static/assets/business.css
+AV-012640	add	business-web	css	#fiscal-schedule-generator	business-web/static/assets/business.css
+AV-012641	add	business-web	css	#fiscal-schedule-generator > *	business-web/static/assets/business.css
+AV-012642	add	business-web	css	#fiscal-schedule-lines > div	business-web/static/assets/business.css
+AV-012643	add	business-web	css	#fiscal-stock-card	business-web/static/assets/business.css
+AV-012644	add	business-web	css	#fiscal-stock-found	business-web/static/assets/business.css
+AV-012645	add	business-web	css	#fiscal-stock-found > *	business-web/static/assets/business.css
+AV-012646	add	business-web	css	#fiscal-stock-found > span	business-web/static/assets/business.css
+AV-012647	add	business-web	css	#fiscal-stock-movements .stock-reference	business-web/static/assets/business.css
+AV-012648	add	business-web	css	#fiscal-stock-movements :is(.stock-effects,.stock-reference)	business-web/static/assets/business.css
+AV-012649	add	business-web	css	#fiscal-stock-movements :is(p,h4)	business-web/static/assets/business.css
+AV-012650	add	business-web	css	#fiscal-stock-movements > li	business-web/static/assets/business.css
+AV-012651	add	business-web	css	#fiscal-stock-movements > li > div:first-child	business-web/static/assets/business.css
+AV-012652	add	business-web	css	#fiscal-stock-movements strong	business-web/static/assets/business.css
+AV-012653	add	business-web	css	#fiscal-stock-page	business-web/static/assets/business.css
+AV-012654	add	business-web	css	#fiscal-stock-search	business-web/static/assets/business.css
+AV-012655	add	business-web	css	#fiscal-stock-search > div	business-web/static/assets/business.css
+AV-012656	add	business-web	css	#fiscal-stock-search button	business-web/static/assets/business.css
+AV-012657	add	business-web	css	#fiscal-stock-search label	business-web/static/assets/business.css
+AV-012658	add	business-web	css	#fiscal-stock-status	business-web/static/assets/business.css
+AV-012659	add	business-web	css	#fiscal-stock-status:empty	business-web/static/assets/business.css
+AV-012660	add	business-web	css	#fiscal-stock-summary	business-web/static/assets/business.css
+AV-012661	add	business-web	css	#fiscal-stock-summary dd	business-web/static/assets/business.css
+AV-012662	add	business-web	css	#fiscal-stock-summary dt	business-web/static/assets/business.css
+AV-012663	add	business-web	css	#fiscal-stock-title	business-web/static/assets/business.css
+AV-012664	add	business-web	css	#fiscal-summary	business-web/static/assets/business.css
+AV-012665	add	business-web	css	#fiscal-summary dd	business-web/static/assets/business.css
+AV-012666	add	business-web	css	#fiscal-summary div	business-web/static/assets/business.css
+AV-012667	add	business-web	css	#fiscal-summary dt	business-web/static/assets/business.css
+AV-012668	add	business-web	css	#fiscal-terms	business-web/static/assets/business.css
+AV-012669	add	business-web	css	#fiscal-terms-lines > li	business-web/static/assets/business.css
+AV-012670	add	business-web	css	#fiscal-terms-lines p	business-web/static/assets/business.css
+AV-012671	add	business-web	css	.fiscal-offers	business-web/static/assets/business.css
+AV-012672	add	business-web	css	.fiscal-offers :is(p,strong)	business-web/static/assets/business.css
+AV-012673	add	business-web	css	.fiscal-offers :is(small,span)	business-web/static/assets/business.css
+AV-012674	add	business-web	css	.fiscal-offers > div	business-web/static/assets/business.css
+AV-012675	add	business-web	css	.fiscal-offers > div + div	business-web/static/assets/business.css
+AV-012676	add	business-web	css	.fiscal-offers button	business-web/static/assets/business.css
+AV-012677	add	business-web	css	.fiscal-offers p	business-web/static/assets/business.css
+AV-012678	add	business-web	css	.fiscal-offers small	business-web/static/assets/business.css
+AV-012679	add	business-web	css	.fiscal-offers strong ~ span	business-web/static/assets/business.css
+AV-012680	add	business-web	css	.fiscal-sheet	business-web/static/assets/business.css
+AV-012681	add	business-web	css	.fiscal-sheet :is(p,dl,dd,h6)	business-web/static/assets/business.css
+AV-012682	add	business-web	css	.fiscal-sheet :is(th,td)	business-web/static/assets/business.css
+AV-012683	add	business-web	css	.fiscal-sheet dd	business-web/static/assets/business.css
+AV-012684	add	business-web	css	.fiscal-sheet dt	business-web/static/assets/business.css
+AV-012685	add	business-web	css	.fiscal-sheet h6	business-web/static/assets/business.css
+AV-012686	add	business-web	css	.fiscal-sheet table	business-web/static/assets/business.css
+AV-012687	add	business-web	css	.fiscal-sheet td:nth-child(n+7)	business-web/static/assets/business.css
+AV-012688	add	business-web	css	.fiscal-sheet th	business-web/static/assets/business.css
+AV-012689	add	business-web	css	.fiscal-sheets	business-web/static/assets/business.css
+AV-012690	add	business-web	css	.fiscal-subscription	business-web/static/assets/business.css
+AV-012691	add	business-web	css	.fiscal-subscription h3	business-web/static/assets/business.css
+AV-012692	add	business-web	css	.sheet-a4::before	business-web/static/assets/business.css
+AV-012693	add	business-web	css	.sheet-bar	business-web/static/assets/business.css
+AV-012694	add	business-web	css	.sheet-cells dl	business-web/static/assets/business.css
+AV-012695	add	business-web	css	.sheet-cells dl > .sheet-wide	business-web/static/assets/business.css
+AV-012696	add	business-web	css	.sheet-cells dl > div	business-web/static/assets/business.css
+AV-012697	add	business-web	css	.sheet-code	business-web/static/assets/business.css
+AV-012698	add	business-web	css	.sheet-danfse .sheet-cells	business-web/static/assets/business.css
+AV-012699	add	business-web	css	.sheet-danfse .sheet-cells dl	business-web/static/assets/business.css
+AV-012700	add	business-web	css	.sheet-danfse .sheet-cells h6	business-web/static/assets/business.css
+AV-012701	add	business-web	css	.sheet-danfse .sheet-text:nth-child(2)	business-web/static/assets/business.css
+AV-012702	add	business-web	css	.sheet-danfse .sheet-text:nth-child(2) p:last-child	business-web/static/assets/business.css
+AV-012703	add	business-web	css	.sheet-danfse::before	business-web/static/assets/business.css
+AV-012704	add	business-web	css	.sheet-mark	business-web/static/assets/business.css
+AV-012705	add	business-web	css	.sheet-omitted	business-web/static/assets/business.css
+AV-012706	add	business-web	css	.sheet-pairs dd	business-web/static/assets/business.css
+AV-012707	add	business-web	css	.sheet-pairs dl > div	business-web/static/assets/business.css
+AV-012708	add	business-web	css	.sheet-pairs dt	business-web/static/assets/business.css
+AV-012709	add	business-web	css	.sheet-part	business-web/static/assets/business.css
+AV-012710	add	business-web	css	.sheet-parts	business-web/static/assets/business.css
+AV-012711	add	business-web	css	.sheet-roll58	business-web/static/assets/business.css
+AV-012712	add	business-web	css	.sheet-roll80	business-web/static/assets/business.css
+AV-012713	add	business-web	css	.sheet-scroll	business-web/static/assets/business.css
+AV-012714	add	business-web	css	.sheet-square	business-web/static/assets/business.css
+AV-012715	add	business-web	css	:is(.sheet-roll80,.sheet-roll58) .sheet-pairs	business-web/static/assets/business.css
+AV-012716	add	business-web	css	:is(.sheet-roll80,.sheet-roll58) .sheet-part	business-web/static/assets/business.css
+AV-012717	add	business-web	css	@page fiscal-a4	business-web/static/assets/business.css
+AV-012718	add	business-web	css	@page fiscal-roll58	business-web/static/assets/business.css
+AV-012719	add	business-web	css	@page fiscal-roll80	business-web/static/assets/business.css
+AV-012720	add	business-web	css	body:has(> #fiscal-print-root)	business-web/static/assets/business.css
+AV-012721	add	business-web	css	body:has(> #fiscal-print-root) > :not(#fiscal-print-root)	business-web/static/assets/business.css
+AV-012722	add	business-web	dom-class	Fiscal	business-web/src/fiscal.ts
+AV-012723	add	business-web	renderer	Fiscal.amend	business-web/src/fiscal.ts
+AV-012724	add	business-web	renderer	Fiscal.cashMovements	business-web/src/fiscal.ts
+AV-012725	add	business-web	renderer	Fiscal.cashRecord	business-web/src/fiscal.ts
+AV-012726	add	business-web	renderer	Fiscal.grantClient	business-web/src/fiscal.ts
+AV-012727	add	business-web	renderer	Fiscal.post	business-web/src/fiscal.ts
+AV-012728	add	business-web	renderer	Fiscal.prepareGoods	business-web/src/fiscal.ts
+AV-012729	add	business-web	renderer	Fiscal.preparePreview	business-web/src/fiscal.ts
+AV-012730	add	business-web	renderer	Fiscal.productRead	business-web/src/fiscal.ts
+AV-012731	add	business-web	renderer	Fiscal.productSave	business-web/src/fiscal.ts
+AV-012732	add	business-web	renderer	Fiscal.review	business-web/src/fiscal.ts
+AV-012733	add	business-web	renderer	Fiscal.select	business-web/src/fiscal.ts
+AV-012734	add	business-web	renderer	entryInput	business-web/src/fiscal.ts
+AV-012735	add	business-web	renderer	parseOverview	business-web/src/fiscal.ts
+AV-012736	add	business-web	renderer	parseOverview.corrected	business-web/src/fiscal.ts
+AV-012737	add	business-web	renderer	mountFiscalBatch	business-web/src/fiscalbatchpanel.ts
+AV-012738	add	business-web	renderer	mountFiscalBatch.choice	business-web/src/fiscalbatchpanel.ts
+AV-012739	add	business-web	renderer	mountFiscalBatch.chosen	business-web/src/fiscalbatchpanel.ts
+AV-012740	add	business-web	renderer	mountFiscalBatch.draw	business-web/src/fiscalbatchpanel.ts
+AV-012741	add	business-web	renderer	mountFiscalBatch.render	business-web/src/fiscalbatchpanel.ts
+AV-012742	add	business-web	renderer	mountFiscalBatch.reset	business-web/src/fiscalbatchpanel.ts
+AV-012743	add	business-web	renderer	mountFiscalBatch.updateSelection	business-web/src/fiscalbatchpanel.ts
+AV-012744	add	business-web	renderer	cashCommand	business-web/src/fiscalcash.ts
+AV-012745	add	business-web	renderer	movementFilters	business-web/src/fiscalcash.ts
+AV-012746	add	business-web	renderer	parseComparison	business-web/src/fiscalcash.ts
+AV-012747	add	business-web	renderer	parseComparison.events	business-web/src/fiscalcash.ts
+AV-012748	add	business-web	renderer	parseHistory	business-web/src/fiscalcash.ts
+AV-012749	add	business-web	renderer	parseHistory.links	business-web/src/fiscalcash.ts
+AV-012750	add	business-web	renderer	parseMovements	business-web/src/fiscalcash.ts
+AV-012751	add	business-web	renderer	parseMovements.reversed	business-web/src/fiscalcash.ts
+AV-012752	add	business-web	renderer	statementLines	business-web/src/fiscalcash.ts
+AV-012753	add	business-web	renderer	statementLines.used	business-web/src/fiscalcash.ts
+AV-012754	add	business-web	renderer	mountFiscalCash	business-web/src/fiscalcashpanel.ts
+AV-012755	add	business-web	renderer	mountFiscalCash.clearStatement	business-web/src/fiscalcashpanel.ts
+AV-012756	add	business-web	renderer	mountFiscalCash.drawBalance	business-web/src/fiscalcashpanel.ts
+AV-012757	add	business-web	renderer	mountFiscalCash.drawHistory	business-web/src/fiscalcashpanel.ts
+AV-012758	add	business-web	renderer	mountFiscalCash.drawMonth	business-web/src/fiscalcashpanel.ts
+AV-012759	add	business-web	renderer	mountFiscalCash.fields	business-web/src/fiscalcashpanel.ts
+AV-012760	add	business-web	renderer	mountFiscalCash.filterType	business-web/src/fiscalcashpanel.ts
+AV-012761	add	business-web	renderer	mountFiscalCash.record	business-web/src/fiscalcashpanel.ts
+AV-012762	add	business-web	renderer	mountFiscalCash.reference	business-web/src/fiscalcashpanel.ts
+AV-012763	add	business-web	renderer	mountFiscalCash.renderCash	business-web/src/fiscalcashpanel.ts
+AV-012764	add	business-web	renderer	mountFiscalCash.stopCheck	business-web/src/fiscalcashpanel.ts
+AV-012765	add	business-web	renderer	mountFiscalMovements	business-web/src/fiscalcashpanel.ts
+AV-012766	add	business-web	renderer	mountFiscalMovements.draw	business-web/src/fiscalcashpanel.ts
+AV-012767	add	business-web	renderer	mountFiscalMovements.draw.metric	business-web/src/fiscalcashpanel.ts
+AV-012768	add	business-web	renderer	mountFiscalMovements.render	business-web/src/fiscalcashpanel.ts
+AV-012769	add	business-web	renderer	mountFiscalClients	business-web/src/fiscalclientpanel.ts
+AV-012770	add	business-web	renderer	mountFiscalClients.copy	business-web/src/fiscalclientpanel.ts
+AV-012771	add	business-web	renderer	mountFiscalClients.draw	business-web/src/fiscalclientpanel.ts
+AV-012772	add	business-web	renderer	mountFiscalClients.drawActivity	business-web/src/fiscalclientpanel.ts
+AV-012773	add	business-web	renderer	mountFiscalClients.drawActivity.counter	business-web/src/fiscalclientpanel.ts
+AV-012774	add	business-web	renderer	mountFiscalClients.drawClient	business-web/src/fiscalclientpanel.ts
+AV-012775	add	business-web	renderer	mountFiscalClients.renderClients	business-web/src/fiscalclientpanel.ts
+AV-012776	add	business-web	renderer	grantInput	business-web/src/fiscalclients.ts
+AV-012777	add	business-web	renderer	correctionInput	business-web/src/fiscalcorrection.ts
+AV-012778	add	business-web	renderer	mountFiscalCorrection	business-web/src/fiscalcorrectionpanel.ts
+AV-012779	add	business-web	renderer	mountFiscalCorrection.close	business-web/src/fiscalcorrectionpanel.ts
+AV-012780	add	business-web	renderer	mountFiscalCorrection.offer	business-web/src/fiscalcorrectionpanel.ts
+AV-012781	add	business-web	renderer	mountFiscalCorrection.open	business-web/src/fiscalcorrectionpanel.ts
+AV-012782	add	business-web	renderer	mountFiscalCorrection.render	business-web/src/fiscalcorrectionpanel.ts
+AV-012783	add	business-web	renderer	goodsRequest	business-web/src/fiscalgoods.ts
+AV-012784	add	business-web	renderer	parseGoods	business-web/src/fiscalgoods.ts
+AV-012785	add	business-web	renderer	parseGoods.dest	business-web/src/fiscalgoods.ts
+AV-012786	add	business-web	renderer	mountFiscalGoods	business-web/src/fiscalgoodspanel.ts
+AV-012787	add	business-web	renderer	mountFiscalGoods.address	business-web/src/fiscalgoodspanel.ts
+AV-012788	add	business-web	renderer	mountFiscalGoods.digits	business-web/src/fiscalgoodspanel.ts
+AV-012789	add	business-web	renderer	mountFiscalGoods.group	business-web/src/fiscalgoodspanel.ts
+AV-012790	add	business-web	renderer	mountFiscalGoods.render	business-web/src/fiscalgoodspanel.ts
+AV-012791	add	business-web	renderer	mountFiscalGoods.validate	business-web/src/fiscalgoodspanel.ts
+AV-012792	add	business-web	renderer	mountFiscal	business-web/src/fiscalpanel.ts
+AV-012793	add	business-web	renderer	mountFiscal.adjust	business-web/src/fiscalpanel.ts
+AV-012794	add	business-web	renderer	mountFiscal.expenseAmounts	business-web/src/fiscalpanel.ts
+AV-012795	add	business-web	renderer	mountFiscal.locate	business-web/src/fiscalpanel.ts
+AV-012796	add	business-web	renderer	mountFiscal.populate	business-web/src/fiscalpanel.ts
+AV-012797	add	business-web	renderer	mountFiscal.render	business-web/src/fiscalpanel.ts
+AV-012798	add	business-web	renderer	mountFiscal.showLookup	business-web/src/fiscalpanel.ts
+AV-012799	add	business-web	renderer	mountFiscal.showReport	business-web/src/fiscalpanel.ts
+AV-012800	add	business-web	renderer	parsePreview	business-web/src/fiscalpreview.ts
+AV-012801	add	business-web	renderer	previewRequest	business-web/src/fiscalpreview.ts
+AV-012802	add	business-web	renderer	mountFiscalPreview	business-web/src/fiscalpreviewpanel.ts
+AV-012803	add	business-web	renderer	mountFiscalPreview.city	business-web/src/fiscalpreviewpanel.ts
+AV-012804	add	business-web	renderer	mountFiscalPreview.group	business-web/src/fiscalpreviewpanel.ts
+AV-012805	add	business-web	renderer	mountFiscalPreview.render	business-web/src/fiscalpreviewpanel.ts
+AV-012806	add	business-web	renderer	mountFiscalPreview.text	business-web/src/fiscalpreviewpanel.ts
+AV-012807	add	business-web	renderer	mountProvider	business-web/src/fiscalpreviewpanel.ts
+AV-012808	add	business-web	renderer	mountProvider.render	business-web/src/fiscalpreviewpanel.ts
+AV-012809	add	business-web	renderer	draw	business-web/src/fiscalprintpanel.ts
+AV-012810	add	business-web	renderer	drawPart	business-web/src/fiscalprintpanel.ts
+AV-012811	add	business-web	renderer	mountFiscalPrint	business-web/src/fiscalprintpanel.ts
+AV-012812	add	business-web	renderer	mountFiscalPrint.close	business-web/src/fiscalprintpanel.ts
+AV-012813	add	business-web	renderer	mountFiscalPrint.render	business-web/src/fiscalprintpanel.ts
+AV-012814	add	business-web	renderer	mountFiscalPrint.root	business-web/src/fiscalprintpanel.ts
+AV-012815	add	business-web	renderer	mountFiscalPrint.show	business-web/src/fiscalprintpanel.ts
+AV-012816	add	business-web	renderer	mountFiscalProduct	business-web/src/fiscalproductpanel.ts
+AV-012817	add	business-web	renderer	mountFiscalProduct.clear	business-web/src/fiscalproductpanel.ts
+AV-012818	add	business-web	renderer	mountFiscalProduct.edits	business-web/src/fiscalproductpanel.ts
+AV-012819	add	business-web	renderer	mountFiscalProduct.offer	business-web/src/fiscalproductpanel.ts
+AV-012820	add	business-web	renderer	mountFiscalProduct.render	business-web/src/fiscalproductpanel.ts
+AV-012821	add	business-web	renderer	mountFiscalProduct.row	business-web/src/fiscalproductpanel.ts
+AV-012822	add	business-web	renderer	productProfile	business-web/src/fiscalproducts.ts
+AV-012823	add	business-web	renderer	parseReview	business-web/src/fiscalreview.ts
+AV-012824	add	business-web	renderer	reviewRequest	business-web/src/fiscalreview.ts
+AV-012825	add	business-web	renderer	mountFiscalReview	business-web/src/fiscalreviewpanel.ts
+AV-012826	add	business-web	renderer	mountFiscalReview.code	business-web/src/fiscalreviewpanel.ts
+AV-012827	add	business-web	renderer	mountFiscalReview.offer	business-web/src/fiscalreviewpanel.ts
+AV-012828	add	business-web	renderer	mountFiscalReview.render	business-web/src/fiscalreviewpanel.ts
+AV-012829	add	business-web	renderer	mountFiscalReview.reset	business-web/src/fiscalreviewpanel.ts
+AV-012830	add	business-web	renderer	parseAgenda	business-web/src/fiscalschedule.ts
+AV-012831	add	business-web	renderer	parseAgenda.keys	business-web/src/fiscalschedule.ts
+AV-012832	add	business-web	renderer	mountFiscalAgenda	business-web/src/fiscalschedulepanel.ts
+AV-012833	add	business-web	renderer	mountFiscalAgenda.draw	business-web/src/fiscalschedulepanel.ts
+AV-012834	add	business-web	renderer	mountFiscalAgenda.render	business-web/src/fiscalschedulepanel.ts
+AV-012835	add	business-web	renderer	mountFiscalTerms	business-web/src/fiscalschedulepanel.ts
+AV-012836	add	business-web	renderer	mountFiscalTerms.build	business-web/src/fiscalschedulepanel.ts
+AV-012837	add	business-web	renderer	mountFiscalTerms.draw	business-web/src/fiscalschedulepanel.ts
+AV-012838	add	business-web	renderer	mountFiscalTerms.editing	business-web/src/fiscalschedulepanel.ts
+AV-012839	add	business-web	renderer	mountFiscalTerms.preview	business-web/src/fiscalschedulepanel.ts
+AV-012840	add	business-web	renderer	mountFiscalTerms.ready	business-web/src/fiscalschedulepanel.ts
+AV-012841	add	business-web	renderer	mountFiscalTerms.renderTerms	business-web/src/fiscalschedulepanel.ts
+AV-012842	add	business-web	renderer	mountFiscalStock	business-web/src/fiscalstockpanel.ts
+AV-012843	add	business-web	renderer	mountFiscalStock.metric	business-web/src/fiscalstockpanel.ts
+AV-012844	add	business-web	renderer	mountFiscalStock.offer	business-web/src/fiscalstockpanel.ts
+AV-012845	add	business-web	renderer	mountFiscalStock.render	business-web/src/fiscalstockpanel.ts
+AV-012846	add	business-web	renderer	mountFiscalStock.row	business-web/src/fiscalstockpanel.ts
+AV-012847	add	business-web	renderer	mountFiscalStock.row.column	business-web/src/fiscalstockpanel.ts
+AV-012848	add	landing	css	.fi-card	landing/static/assets/fiscal.css
+AV-012849	add	landing	css	.fi-card input	landing/static/assets/fiscal.css
+AV-012850	add	landing	css	.fi-card input:disabled	landing/static/assets/fiscal.css
+AV-012851	add	landing	css	.fi-card meter	landing/static/assets/fiscal.css
+AV-012852	add	landing	css	.fi-card meter::-moz-meter-bar	landing/static/assets/fiscal.css
+AV-012853	add	landing	css	.fi-card meter::-webkit-meter-bar	landing/static/assets/fiscal.css
+AV-012854	add	landing	css	.fi-card meter::-webkit-meter-optimum-value	landing/static/assets/fiscal.css
+AV-012855	add	landing	css	.fi-card strong	landing/static/assets/fiscal.css
+AV-012856	add	landing	css	.fi-columns	landing/static/assets/fiscal.css
+AV-012857	add	landing	css	.fi-columns p:not(.fi-price)	landing/static/assets/fiscal.css
+AV-012858	add	landing	css	.fi-crumb	landing/static/assets/fiscal.css
+AV-012859	add	landing	css	.fi-demo > p	landing/static/assets/fiscal.css
+AV-012860	add	landing	css	.fi-demo h2	landing/static/assets/fiscal.css
+AV-012861	add	landing	css	.fi-ends	landing/static/assets/fiscal.css
+AV-012862	add	landing	css	.fi-example	landing/static/assets/fiscal.css
+AV-012863	add	landing	css	.fi-intro	landing/static/assets/fiscal.css
+AV-012864	add	landing	css	.fi-intro .lp-actions > a	landing/static/assets/fiscal.css
+AV-012865	add	landing	css	.fi-number	landing/static/assets/fiscal.css
+AV-012866	add	landing	css	.fi-operations .fi-columns	landing/static/assets/fiscal.css
+AV-012867	add	landing	css	.fi-price	landing/static/assets/fiscal.css
+AV-012868	add	landing	css	.fi-pricing .lp-lead	landing/static/assets/fiscal.css
+AV-012869	add	landing	css	.fi-pricing article	landing/static/assets/fiscal.css
+AV-012870	add	landing	css	.fi-receipt	landing/static/assets/fiscal.css
+AV-012871	add	landing	css	.fi-receipt output	landing/static/assets/fiscal.css
+AV-012872	add	landing	css	.fi-receipt p	landing/static/assets/fiscal.css
+AV-012873	add	landing	css	.fi-remaining	landing/static/assets/fiscal.css
+AV-012874	add	landing	css	.fi-row	landing/static/assets/fiscal.css
+AV-012875	add	landing	css	.fiscal	landing/static/assets/fiscal.css
+AV-012876	add	landing	css	.fiscal .fi-disclaimer	landing/static/assets/fiscal.css
+AV-012877	add	landing	css	.fiscal .lp-title	landing/static/assets/fiscal.css
+AV-012878	add	landing	css	.fiscal :is(h2, h3)	landing/static/assets/fiscal.css
+AV-012879	add	landing	css	.fiscal h3	landing/static/assets/fiscal.css
+AV-012880	add	landing	css	.fiscal section.fi-demo	landing/static/assets/fiscal.css
+AV-012881	add	landing	css	.fiscal section.fi-operations	landing/static/assets/fiscal.css
+AV-012882	add	landing	css	.fiscal section.fi-pricing	landing/static/assets/fiscal.css
+AV-012883	add	landing	element	#conteudo	landing/static/fiscal/index.html
+AV-012884	add	landing	element	#fi-faq-title	landing/static/fiscal/index.html
+AV-012885	add	landing	element	#fi-level	landing/static/fiscal/index.html
+AV-012886	add	landing	element	#fi-operations-title	landing/static/fiscal/index.html
+AV-012887	add	landing	element	#fi-prices-title	landing/static/fiscal/index.html
+AV-012888	add	landing	element	#fi-sold	landing/static/fiscal/index.html
+AV-012889	add	landing	element	#fi-stock	landing/static/fiscal/index.html
+AV-012890	add	landing	element	#fi-title	landing/static/fiscal/index.html
+AV-012891	add	landing	element	#fi-total	landing/static/fiscal/index.html
+AV-012892	add	landing	element	#fiscal-quantity	landing/static/fiscal/index.html
+AV-012893	add	landing	element	#planos	landing/static/fiscal/index.html
+AV-012894	add	landing	element	article	landing/static/fiscal/index.html
+AV-012895	add	landing	element	header	landing/static/fiscal/index.html
+AV-012896	add	landing	element	nav.fi-crumb	landing/static/fiscal/index.html
+AV-012897	add	landing	element	section.fi-demo	landing/static/fiscal/index.html
+AV-012898	add	landing	element	section.fi-faq.faq-split	landing/static/fiscal/index.html
+AV-012899	add	landing	element	section.fi-operations	landing/static/fiscal/index.html
+AV-012900	add	landing	page	static/fiscal/index.html	landing/static/fiscal/index.html
+AV-012901	add	landing	renderer	enableSimulation	landing/src/fiscal.ts
+AV-012902	add	landing	renderer	enableSimulation.update	landing/src/fiscal.ts
+AV-012903	add	landing	token	--fi-space	landing/static/assets/fiscal.css
