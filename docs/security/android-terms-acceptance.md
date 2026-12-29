@@ -32,7 +32,9 @@ its confirmation step is refined here.
   on the public documents: the Terms of Use "Última atualização" month
   (`2026-12` for Revendas, the pilot and Abastevo Pauta, previously `2026-11`
   since the 2026-11-15 objectionable-content and report/block update,
-  B-BR-SAFE-09; `2026-10` before) and the Privacy Policy version (`1.6` for
+  B-BR-SAFE-09; `2026-10` before) and the Privacy Policy version (`1.7` for
+  optional private OCR evaluation, which still requires separate consent and an
+  individual photo selection, previously `1.6` for
   the 12 months of the repeated-photo record and what the auditor of a company
   sees, previously `1.5` for the city price radar, B-BR-NOTIF-11, and help reports and their files,
   previously `1.4` for Abastevo Coins, `1.3` for Pauta billing and the regional

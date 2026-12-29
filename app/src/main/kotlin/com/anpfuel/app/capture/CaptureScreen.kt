@@ -73,6 +73,7 @@ import com.anpfuel.app.R
 import com.anpfuel.app.location.openAppSettings
 import com.anpfuel.app.location.rememberLocationPermissionRequest
 import com.anpfuel.app.mapper.FuelProductI18n
+import com.anpfuel.app.settings.TrainingPhotoOptInRow
 import com.anpfuel.app.ui.coins.PriceSending
 import com.anpfuel.app.ui.coins.PriceSentScreen
 import com.anpfuel.app.ui.coins.PriceSentViewModel
@@ -124,6 +125,9 @@ fun CaptureScreen(
     val fuelErrors by viewModel.fuelErrors.collectAsStateWithLifecycle()
     val unassignedAmounts by viewModel.unassignedAmounts.collectAsStateWithLifecycle()
     val submit by viewModel.submit.collectAsStateWithLifecycle()
+    val restoringReview by viewModel.restoringReview.collectAsStateWithLifecycle()
+    val confirmedReview = submit is CaptureOcrViewModel.SubmitState.Queued ||
+        submit is CaptureOcrViewModel.SubmitState.Sent || submit is CaptureOcrViewModel.SubmitState.Partial
     val pickedStation by viewModel.pickedStationId.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -140,7 +144,7 @@ fun CaptureScreen(
     // A rotation may cancel a composable between authorization, file creation and delivery.
     // Persist the transition, never the bytes, and resume it in the new composition.
     val phase by viewModel.cameraPhase.collectAsStateWithLifecycle()
-    val liveCamera = phase == CameraPhase.LIVE
+    val liveCamera = phase == CameraPhase.LIVE && !restoringReview && !confirmedReview
     val finishCamera: (Boolean) -> Unit = { success ->
         val uri = viewModel.pendingUri()?.let(Uri::parse)
         if (success && uri != null) {
@@ -188,7 +192,12 @@ fun CaptureScreen(
         }
     }
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(phase, lifecycleOwner) {
+    LaunchedEffect(phase, lifecycleOwner, restoringReview, confirmedReview) {
+        if (restoringReview) return@LaunchedEffect
+        if (confirmedReview && phase != CameraPhase.IDLE) {
+            finishCamera(false)
+            return@LaunchedEffect
+        }
         try {
             when (phase) {
                 CameraPhase.OPENING -> {
@@ -273,7 +282,15 @@ fun CaptureScreen(
         }
     }
     val shownSubmit = if (celebration?.waiting == true) CaptureOcrViewModel.SubmitState.Submitting else submit
-    val editable = reviewEditable(submit, processing, cameraBusy = gateBusy || phase != CameraPhase.IDLE)
+    val editable = reviewEditable(submit, processing, cameraBusy = restoringReview || gateBusy || phase != CameraPhase.IDLE)
+    val photoEvaluation by viewModel.photoEvaluation.collectAsStateWithLifecycle()
+    LaunchedEffect(lifecycleOwner, reviewing, editable, photoId, reviewUri) {
+        if (reviewing && editable && photoId != null) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                viewModel.loadPhotoEvaluation()
+            }
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         AnpScaffold(
             modifier = Modifier.fillMaxSize(),
@@ -366,6 +383,13 @@ fun CaptureScreen(
                                 { confirmChange = true }
                             } else null,
                         )
+                        val choice = photoEvaluation
+                        if (editable && choice != null && choice.photoId == photoId) {
+                            TrainingPhotoOptInRow(
+                                allowed = choice.selected,
+                                onChange = viewModel::setPhotoEvaluation,
+                            )
+                        }
                     }
                 }
                 if (reviewing) {
@@ -379,6 +403,7 @@ fun CaptureScreen(
                         onConfirmDefault = viewModel::confirmDefaultPrice,
                         submit = shownSubmit,
                         onSubmit = viewModel::submitContributions,
+                        retryReviewRecovery = restoringReview && submit is CaptureOcrViewModel.SubmitState.Failed,
                     )
                 }
             }

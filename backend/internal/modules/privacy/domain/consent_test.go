@@ -270,6 +270,7 @@ func TestConsentCarriesIdentifiersOnly(t *testing.T) {
 		"ContributorID": true, "ContributorRef": true, "Purpose": true,
 		"TermsVersion": true, "TermsDigest": true, "State": true,
 		"Revision": true, "GrantedAt": true, "RevokedAt": true, "DecidedAt": true,
+		"BindingInvalidated": true, // Derived status only.
 	}
 	typ := reflect.TypeOf(Consent{})
 	for i := 0; i < typ.NumField(); i++ {

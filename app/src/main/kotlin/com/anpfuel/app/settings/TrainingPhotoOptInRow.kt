@@ -1,9 +1,11 @@
 package com.anpfuel.app.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -11,53 +13,37 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 
-/**
- * CS11C — Per-photo training opt-in row (B-BR-CS06).
- *
- * Explicit per-photo permission at review: unchecked by default,
- * checkable only while server consent is granted. Without granted
- * consent the box stays disabled with the gate explanation and
- * [onChange] never fires a check. State hoists to the caller (the
- * review screen owns [TrainingPhotoOptInState]); this row renders
- * one photo decision with its TalkBack description and no fixed
- * heights.
- */
+/** One optional decision for a photo that already passed the account-consent gate. */
 @Composable
 fun TrainingPhotoOptInRow(
-    photoLabel: String,
     allowed: Boolean,
-    consentGranted: Boolean,
     onChange: (allowed: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val description = trainingPhotoOptInTalkBackDescription(photoLabel, allowed, consentGranted)
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .toggleable(allowed, role = Role.Checkbox, onValueChange = onChange)
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        Checkbox(
-            checked = allowed && consentGranted,
-            onCheckedChange = if (consentGranted) onChange else null,
-            enabled = consentGranted,
-            modifier = Modifier.semantics { contentDescription = description },
-        )
-        Text(
-            text = if (consentGranted) {
-                stringResource(R.string.training_photo_opt_in)
-            } else {
-                stringResource(R.string.training_photo_opt_in_locked)
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Checkbox(checked = allowed, onCheckedChange = null)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = stringResource(R.string.training_photo_opt_in),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = stringResource(R.string.training_photo_evaluation_details),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

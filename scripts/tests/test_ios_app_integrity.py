@@ -945,7 +945,7 @@ class IosAppIntegrityTests(unittest.TestCase):
         expected_sha = hashlib.sha256(backend_terms).hexdigest()
         models_text = (IOS_ROOT / "Sources/AnpFuelCore/DomainModels.swift").read_text(encoding="utf-8")
         self.assertIn(expected_sha, models_text)
-        self.assertIn("training-terms-v1", models_text)
+        self.assertIn("training-terms-v2", models_text)
 
         http_text = (IOS_ROOT / "Sources/AnpFuelCore/AbastevoBackendClient.swift").read_text(encoding="utf-8")
         self.assertIn("https://abastevo.com.br", http_text)

@@ -7,7 +7,7 @@ import (
 	"encoding/hex"
 )
 
-const Version = "training-terms-v1"
+const Version = "training-terms-v2"
 
 //go:embed text/training-consent-pt-BR.txt
 var Text string

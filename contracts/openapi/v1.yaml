@@ -5883,13 +5883,13 @@ paths:
           $ref: '#/components/responses/Unavailable'
   /v1/privacy/training-terms:
     get:
-      summary: Read the complete current optional training terms anonymously.
+      summary: Read the complete current optional OCR evaluation terms anonymously.
       operationId: getTrainingTerms
       tags: [privacy]
       security: []
       responses:
         '200':
-          description: Exact UTF-8 document; SHA-256 binds its text bytes. Collection remains disabled.
+          description: Exact UTF-8 disclosure for private OCR evaluation. SHA-256 binds its text bytes. Training collection remains disabled.
           headers:
             Cache-Control:
               schema: {type: string, example: 'no-store'}
@@ -5900,7 +5900,7 @@ paths:
                 additionalProperties: false
                 required: [version, digest, locale, text, collection_available]
                 properties:
-                  version: {type: string, example: training-terms-v1}
+                  version: {type: string, example: training-terms-v2}
                   digest: {type: string, pattern: '^[a-f0-9]{64}$'}
                   locale: {type: string, enum: [pt-BR]}
                   text: {type: string, maxLength: 65536}
@@ -5909,20 +5909,20 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /v1/privacy/training-consent/grant:
     post:
-      summary: Grant training-image consent for future disclosed images (signed, idempotent).
+      summary: Grant optional consent to private OCR evaluation for future selected photos (signed, idempotent).
       operationId: grantTrainingConsent
       tags: [privacy]
       security: []
       requestBody:
         required: true
-        description: Explicit ON decision on the current terms pair; revision orders per-owner decisions and makes retries safe. Never authorizes already-captured images.
+        description: Explicit decision on the current terms pair, signed by a contributor bound to an active account. Each future capture also requires a signed per-photo selection in the upload reservation. The grant never authorizes already captured images.
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/TrainingConsentGrant'
             example:
-              terms_version: training-terms-v1
-              terms_digest: 4a9763192620d267311f49fd43c9f4502144fa3bf78edc04b4112982e87bf8ce
+              terms_version: training-terms-v2
+              terms_digest: 4ecc34fb9228f6c186c15e7f0e97d43b4042c4b223912071db1198af4fa5996d
               revision: 1
       responses:
         '200':
@@ -5936,9 +5936,10 @@ paths:
                 $ref: '#/components/schemas/TrainingConsentReceipt'
               example:
                 state: GRANTED
+                purpose: OCR_EVALUATION
                 revision: 1
-                terms_version: training-terms-v1
-                decided_at: '2026-10-11T00:00:00Z'
+                terms_version: training-terms-v2
+                decided_at: '2026-12-28T20:01:00Z'
                 replayed: false
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -5952,7 +5953,7 @@ paths:
           $ref: '#/components/responses/Unavailable'
   /v1/privacy/training-consent/revoke:
     post:
-      summary: Revoke training-image consent and request owned training-asset deletion (signed, idempotent).
+      summary: Withdraw private OCR evaluation consent or revoke a legacy training decision (signed, idempotent).
       operationId: revokeTrainingConsent
       tags: [privacy]
       security: []
@@ -5977,9 +5978,10 @@ paths:
                 $ref: '#/components/schemas/TrainingConsentReceipt'
               example:
                 state: REVOKED
+                purpose: OCR_EVALUATION
                 revision: 2
-                terms_version: training-terms-v1
-                decided_at: '2026-10-11T00:00:00Z'
+                terms_version: training-terms-v2
+                decided_at: '2026-12-28T20:01:00Z'
                 replayed: false
                 delete_owned_training_assets: true
         '400':
@@ -5994,7 +5996,7 @@ paths:
           $ref: '#/components/responses/Unavailable'
   /v1/privacy/training-consent:
     get:
-      summary: Own training-consent state (signed, owner only).
+      summary: Own consent decision and whether it is current (signed, owner only).
       operationId: trainingConsentStatus
       tags: [privacy]
       security: []
@@ -6011,10 +6013,11 @@ paths:
               example:
                 granted: true
                 state: GRANTED
-                terms_version: training-terms-v1
-                terms_digest: 4a9763192620d267311f49fd43c9f4502144fa3bf78edc04b4112982e87bf8ce
+                purpose: OCR_EVALUATION
+                terms_version: training-terms-v2
+                terms_digest: 4ecc34fb9228f6c186c15e7f0e97d43b4042c4b223912071db1198af4fa5996d
                 revision: 1
-                decided_at: '2026-10-11T00:00:00Z'
+                decided_at: '2026-12-28T20:01:00Z'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '503':
@@ -63374,13 +63377,13 @@ components:
           type: string
           minLength: 1
           description: Reviewed terms revision; must equal the server current version.
-          example: training-terms-v1
+          example: training-terms-v2
         terms_digest:
           type: string
           minLength: 1
           maxLength: 128
           description: Digest of the reviewed terms text; must equal the server current digest.
-          example: 4a9763192620d267311f49fd43c9f4502144fa3bf78edc04b4112982e87bf8ce
+          example: 4ecc34fb9228f6c186c15e7f0e97d43b4042c4b223912071db1198af4fa5996d
         revision:
           type: integer
           minimum: 1
@@ -63403,6 +63406,10 @@ components:
       type: object
       required: [state, revision, decided_at, replayed]
       properties:
+        purpose:
+          type: string
+          enum: [TRAINING, OCR_EVALUATION]
+          description: The purpose recorded for the consent decision.
         state:
           type: string
           enum: [GRANTED, REVOKED]
@@ -63415,7 +63422,7 @@ components:
           example: 1
         terms_version:
           type: string
-          example: training-terms-v1
+          example: training-terms-v2
         decided_at:
           type: string
           format: date-time
@@ -63433,6 +63440,10 @@ components:
       type: object
       required: [granted]
       properties:
+        purpose:
+          type: string
+          enum: [TRAINING, OCR_EVALUATION]
+          description: The purpose recorded for the consent decision.
         granted:
           type: boolean
           example: true
@@ -63442,10 +63453,10 @@ components:
           example: GRANTED
         terms_version:
           type: string
-          example: training-terms-v1
+          example: training-terms-v2
         terms_digest:
           type: string
-          example: 4a9763192620d267311f49fd43c9f4502144fa3bf78edc04b4112982e87bf8ce
+          example: 4ecc34fb9228f6c186c15e7f0e97d43b4042c4b223912071db1198af4fa5996d
         revision:
           type: integer
           minimum: 0
@@ -63458,7 +63469,7 @@ components:
           example: '2026-10-11T00:00:00Z'
         needs_regrant:
           type: boolean
-          description: True when granted on superseded terms; the owner must grant again explicitly.
+          description: True when a recorded grant no longer applies, including after terms rotation or a change of account binding. The owner must grant again explicitly.
           example: false
     UploadReserveRequest:
       description: Upload intent; the object key is server-generated, never client-supplied.
@@ -63499,6 +63510,12 @@ components:
           format: date-time
           description: Original camera capture time inside the receipt window, immutable on retries.
           example: '2026-10-07T12:00:00.123Z'
+        ocr_evaluation_consent_revision:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740990
+          description: Optional signed selection for private OCR evaluation of this photo. Requires the revision of the current grant and a camera receipt issued after that grant. An omitted selection or an ineligible photo keeps its ordinary contribution flow. An upload retry can withdraw a selection. Only the initial reservation can record one.
+          example: 3
     UploadReservation:
       description: Reserved session with a short bounded API PUT capability.
       type: object

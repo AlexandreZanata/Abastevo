@@ -1,0 +1,444 @@
+package com.anpfuel.domain.portable
+
+import com.anpfuel.domain.portable.FuelBoardOcr.Token
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.tan
+
+/** Prepare a bounded second OCR pass when several price boxes show the same raised-last-digit layout. */
+object FuelBoardRaisedDigits {
+    private const val MAX_SIDE = 2048
+    private const val MAX_TOKENS = 512
+    private const val MAX_BOXES = 10
+    private const val MAX_TILES = 6
+    private const val MAX_RECT_PIXELS = 200_000
+    private const val TILE_WIDTH = 240
+    private const val TILE_HEIGHT = 96
+    private const val BLACK = -0x1000000
+    private const val WHITE = -1
+
+    private val sourcePrice = Regex("""[1-9][.,][0-9]{2}[0-9*]?""")
+    private val fullPrice = Regex("""[1-9][.,][0-9]{3}""")
+    private val words = Regex("""\s+""")
+
+    class Tile internal constructor(
+        val source: Token,
+        val width: Int,
+        val height: Int,
+        val pixels: IntArray,
+        private val extent: Token,
+        private val confirmedMark: Char?,
+    ) {
+        /** On the isolated strip a line break may split off the last digit. Require its own ink box. */
+        fun splitReplacement(parts: List<Token>): Token? {
+            if (parts.size != 2) return null
+            val (prefix, digit) = parts.sortedBy { it.left }
+            if (digit.text.length != 1 || prefix.text.length != 4 || prefix.right > digit.left + 2 ||
+                prefix.height !in height / 3..height || digit.height !in height / 3..height ||
+                abs(prefix.cy - digit.cy) > height * 0.20
+            ) return null
+            fun ink(x: Int) = (0 until height).any { pixels[it * width + x] == BLACK }
+            val last = (width - 1 downTo 0).firstOrNull(::ink) ?: return null
+            val left = ((last downTo 0).firstOrNull { !ink(it) } ?: -1) + 1
+            val margin = maxOf(2, (last - left) / 3)
+            if (digit.cx !in left.toDouble()..last.toDouble() || digit.left < left - margin ||
+                digit.right > last + margin + 1 || digit.right - digit.left < (last - left) * 0.6 ||
+                prefix.right !in (left - height / 4)..(left + margin)
+            ) return null
+            return replacement(prefix.text + digit.text)
+        }
+
+        /** The reread must see the separator and repeat every previously observed digit. */
+        fun replacement(recognized: String): Token? {
+            val read = recognized.trim()
+            val prefix = source.text.trim().take(4)
+            if (!fullPrice.matches(read) || read[0] != prefix[0] || read.substring(2, 4) != prefix.substring(2)) {
+                return null
+            }
+            if (confirmedMark != null && read.last() != confirmedMark) return null
+            return extent.copy(text = prefix + read.last())
+        }
+    }
+
+    /**
+     * Requests upright, axis-aligned ARGB rectangles only after spatial OCR reports a price family.
+     * Already complete amounts may corroborate the layout when their pixels also show a raised digit.
+     */
+    fun find(
+        width: Int,
+        height: Int,
+        tokens: List<Token>,
+        pixels: (x: Int, y: Int, w: Int, h: Int) -> IntArray,
+    ): List<Tile> {
+        if (width !in 1..MAX_SIDE || height !in 1..MAX_SIDE || tokens.size !in 4..MAX_TOKENS) return emptyList()
+        val valid = tokens.filter {
+            it.left in 0 until width && it.top in 0 until height &&
+                it.right in it.left + 1..width && it.bottom in it.top + 1..height &&
+                it.text.length in 1..256 && it.angle.isFinite()
+        }.distinct()
+        val amounts = valid.filter {
+            it.text.length <= 12 && sourcePrice.matches(it.text.trim()) &&
+                it.height in 22..240 && it.right - it.left <= it.height * 3.5 && abs(it.angle) <= 8f
+        }
+        if (amounts.size !in 2..MAX_BOXES || amounts.none(::fewerDecimals)) {
+            return emptyList()
+        }
+        if (valid.count { FuelBoardOcr.isFuelLabel(it.text) } < 2) return emptyList()
+
+        // Reuse the board's tax, quantity and other non-price context checks.
+        val admissible = FuelBoardOcr.priceBoardTokens(valid).toSet()
+        val repeatedLines = valid.filter { line ->
+            val parts = line.text.trim().split(words)
+            if (parts.size !in 2..MAX_BOXES || parts.any { !sourcePrice.matches(it) }) return@filter false
+            val children = amounts.filter { box ->
+                box.left >= line.left - 2 && box.right <= line.right + 2 &&
+                    box.top >= line.top - 2 && box.bottom <= line.bottom + 2
+            }.sortedBy { it.left }
+            children.map { it.text.trim() } == parts
+        }.toSet()
+        val observations = amounts.filter { it in admissible }.mapNotNull { source ->
+            observe(source, width, height, fewerDecimals(source), valid, repeatedLines, pixels)
+        }
+        val plain = observations.filter { !it.source.text.trim().endsWith('*') }
+        val families = plain.map { anchor -> plain.filter { it == anchor || shareLayout(anchor, it) } }
+            .distinct().filter { group ->
+                group.size >= 2 && group.indices.all { i ->
+                    (i + 1 until group.size).all { j -> shareLayout(group[i], group[j]) }
+                }
+            }
+        val votes = families.maxOfOrNull { it.size } ?: return emptyList()
+        val family = families.singleOrNull { it.size == votes } ?: return emptyList()
+        val retries = family.mapNotNull { it.tile(null) }.toMutableList()
+        for (mark in observations.filter { it.source.text.trim().endsWith('*') }) {
+            if (family.any { !shareLayout(mark, it) }) continue
+            // A recognized footnote marker needs the shape of an already read numeral as well.
+            val support = family.filter { !fewerDecimals(it.source) && mark.shape.matches(it.shape) }
+                .map { it.source.text.trim().last() }.distinct().singleOrNull() ?: continue
+            mark.tile(support)?.let(retries::add)
+        }
+        return retries.sortedWith(compareBy<Tile> { it.source.top }.thenBy { it.source.left }).take(MAX_TILES)
+    }
+
+    /** Drop only exact parent echoes, keeping contradictory lines and any extra words for the parser. */
+    fun corrected(raw: List<Token>, changes: Map<Token, Token>): List<Token> {
+        if (changes.isEmpty() || raw.size > MAX_TOKENS) return raw
+        val amounts = raw.filter { sourcePrice.matches(it.text.trim()) }.distinct()
+        return raw.mapNotNull { line ->
+            changes[line]?.let { return@mapNotNull it }
+            val parts = line.text.trim().split(words)
+            if (parts.size !in 2..MAX_BOXES || parts.any { !sourcePrice.matches(it) }) return@mapNotNull line
+            val children = amounts.filter { box ->
+                box.left >= line.left - 2 && box.right <= line.right + 2 &&
+                    box.top >= line.top - 2 && box.bottom <= line.bottom + 2
+            }.sortedBy { it.left }
+            if (children.any { it in changes } && children.map { it.text.trim() } == parts) null else line
+        }
+    }
+
+    private fun fewerDecimals(token: Token): Boolean {
+        val text = token.text.trim()
+        return text.length == 4 || text.endsWith('*')
+    }
+
+    private data class Rect(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+        val width get() = right - left
+        val height get() = bottom - top
+        val cx get() = (left + right) * 0.5
+    }
+
+    private data class Glyph(val box: Rect, val area: Int, val label: Int)
+    private data class Shape(val rows: IntArray) {
+        /** Compare sampled ink, allowing small quantization and print differences. */
+        fun matches(other: Shape): Boolean {
+            val overlap = rows.indices.sumOf { (rows[it] and other.rows[it]).countOneBits() }
+            val union = rows.indices.sumOf { (rows[it] or other.rows[it]).countOneBits() }
+            return overlap >= union * 0.82
+        }
+    }
+
+    private data class Observation(
+        val source: Token,
+        val extent: Token,
+        val left: Int,
+        val base: Double,
+        val capHeight: Int,
+        val raisedRatio: Double,
+        val lift: Double,
+        val lightForeground: Boolean,
+        val shape: Shape,
+        val normalized: IntArray?,
+    ) {
+        fun tile(mark: Char?) = normalized?.let { Tile(source, TILE_WIDTH, TILE_HEIGHT, it, extent, mark) }
+    }
+
+    private fun shareLayout(a: Observation, b: Observation): Boolean {
+        val height = maxOf(a.capHeight, b.capHeight)
+        if (minOf(a.capHeight, b.capHeight) < height * 0.8 ||
+            abs(a.raisedRatio - b.raisedRatio) > 0.11 || abs(a.lift - b.lift) > 0.15 ||
+            a.lightForeground != b.lightForeground || abs(a.source.angle - b.source.angle) > 4f
+        ) return false
+        val deltaX = b.left - a.left
+        val deltaY = b.base - a.base
+        val tilt = tan(Math.toRadians((a.source.angle + b.source.angle) * 0.5))
+        val stacked = abs(deltaX) <= height * 0.32 && abs(deltaY) in height * 1.12..height * 10.0
+        val sideBySide = abs(deltaX).toDouble() in height * 2.5..height * 12.0 &&
+            abs(deltaY - tilt * deltaX) <= height * 0.26 &&
+            (a.extent.right <= b.left || b.extent.right <= a.left)
+        return stacked || sideBySide
+    }
+
+    private fun observe(
+        source: Token,
+        width: Int,
+        height: Int,
+        needsRetry: Boolean,
+        tokens: List<Token>,
+        repeatedLines: Set<Token>,
+        pixels: (Int, Int, Int, Int) -> IntArray,
+    ): Observation? {
+        val h = source.height
+        val region = Rect(
+            (source.left - (h * 0.49).roundToInt()).coerceAtLeast(0),
+            (source.top - (h * 0.19).roundToInt()).coerceAtLeast(0),
+            (source.right + (h * if (needsRetry) 0.67 else 0.32).roundToInt()).coerceAtMost(width),
+            (source.bottom + (h * 0.14).roundToInt()).coerceAtMost(height),
+        )
+        if (region.width * region.height > MAX_RECT_PIXELS) return null
+        val patch = Patch.create(region, pixels(region.left, region.top, region.width, region.height)) ?: return null
+        val glyphs = patch.glyphs((h * h * 0.003).roundToInt().coerceAtLeast(4)) ?: return null
+        val slope = tan(Math.toRadians(source.angle.toDouble()))
+        val runs = glyphs.windowed(5).mapNotNull { run -> candidate(source, patch, glyphs, run, slope) }
+        val run = runs.singleOrNull() ?: return null
+        val first = run.glyphs.first().box
+        val last = run.glyphs.last().box
+        val bounds = Rect(first.left, run.glyphs.minOf { it.box.top }, run.glyphs.maxOf { it.box.right },
+            run.glyphs.maxOf { it.box.bottom })
+        if (tokens.any { it != source && it !in repeatedLines && interferes(it, bounds, run.capHeight) }) return null
+        val extent = source.copy(
+            left = minOf(source.left, bounds.left),
+            top = minOf(source.top, bounds.top),
+            right = maxOf(source.right, bounds.right),
+            bottom = maxOf(source.bottom, bounds.bottom),
+        )
+        return Observation(
+            source, extent, first.left, run.base + (first.cx - source.cx) * slope, run.capHeight,
+            last.height / run.capHeight.toDouble(), run.lift, patch.lightForeground, patch.shape(run.glyphs.last()),
+            if (needsRetry) patch.render(run, slope, source.cx) else null,
+        )
+    }
+
+    private fun interferes(other: Token, bounds: Rect, capHeight: Int): Boolean =
+        other.right > bounds.left - capHeight * 0.09 && other.left < bounds.right + capHeight * 0.23 &&
+            other.cy in bounds.top - capHeight * 0.08..bounds.bottom + capHeight * 0.03
+
+    private data class Run(val glyphs: List<Glyph>, val capHeight: Int, val base: Double, val lift: Double)
+
+    private fun candidate(
+        source: Token,
+        patch: Patch,
+        glyphs: List<Glyph>,
+        run: List<Glyph>,
+        slope: Double,
+    ): Run? {
+        val (first, separator, second, third, raised) = run.map { it.box }
+        val main = listOf(first, second, third)
+        val height = main.map { it.height }.sorted()[1]
+        fun baseline(box: Rect) = box.bottom - (box.cx - source.cx) * slope
+        val baselines = main.map(::baseline).sorted()
+        val base = baselines[1]
+        if (height.toDouble() !in source.height * 0.53..source.height * 1.08 ||
+            main.any { it.height.toDouble() !in height * 0.84..height * 1.16 || it.width.toDouble() !in height * 0.25..height * 1.05 } ||
+            baselines.last() - baselines.first() > height * 0.15 ||
+            (source.left - first.left).toDouble() !in -height * 0.22..source.height * 0.45 ||
+            source.right - third.right < -height * 0.17 || source.right - raised.right > height * 0.28 ||
+            (!fewerDecimals(source) && raised.right - source.right > height * 0.12) ||
+            first.top < source.top - height * 0.14 || abs(base - source.bottom) > height * 0.42
+        ) return null
+        if (separator.height.toDouble() !in height * 0.10..height * 0.61 || separator.width.toDouble() !in height * 0.07..height * 0.39 ||
+            baseline(separator) - base !in -height * 0.15..height * 0.37
+        ) return null
+        val lift = (base - baseline(raised)) / height
+        if (raised.height.toDouble() !in height * 0.43..height * 0.76 || lift !in 0.26..0.84 ||
+            raised.width.toDouble() !in raised.height * 0.35..raised.height * 0.91 ||
+            !patch.digitShape(run.last())
+        ) return null
+        if (run.zipWithNext().any { (a, b) -> (b.box.left - a.box.right).toDouble() !in -height * 0.11..height * 0.24 }) {
+            return null
+        }
+        val crop = patch.rect
+        if (run.any { it.box.left <= crop.left || it.box.right >= crop.right ||
+                it.box.top <= crop.top || it.box.bottom >= crop.bottom } ||
+            glyphs.any { it !in run && it.box.right > first.left - height * 0.22 &&
+                it.box.left < raised.right + height * 0.28 }
+        ) return null
+        return Run(run, height, base, lift)
+    }
+
+    private class Patch(val rect: Rect, val lightForeground: Boolean, private val labels: IntArray) {
+        private val width = rect.width
+        private val height = rect.height
+
+        fun glyphs(minArea: Int): List<Glyph>? {
+            val components = mutableListOf<Glyph>()
+            val queue = IntArray(labels.size)
+            var label = 1
+            for (start in labels.indices) {
+                if (labels[start] != FOREGROUND) continue
+                label++
+                queue[0] = start
+                labels[start] = label
+                var head = 0
+                var tail = 1
+                var left = width
+                var top = height
+                var right = 0
+                var bottom = 0
+                while (head < tail) {
+                    val at = queue[head++]
+                    val x = at % width
+                    val y = at / width
+                    left = minOf(left, x)
+                    top = minOf(top, y)
+                    right = maxOf(right, x + 1)
+                    bottom = maxOf(bottom, y + 1)
+                    for (v in maxOf(0, y - 1)..minOf(height - 1, y + 1)) {
+                        for (u in maxOf(0, x - 1)..minOf(width - 1, x + 1)) {
+                            val next = v * width + u
+                            if (labels[next] == FOREGROUND) {
+                                labels[next] = label
+                                queue[tail++] = next
+                            }
+                        }
+                    }
+                }
+                if (tail < minArea) continue
+                components += Glyph(Rect(rect.left + left, rect.top + top, rect.left + right, rect.top + bottom),
+                    tail, label)
+                if (components.size > 18) return null
+            }
+            return components.sortedBy { it.box.cx }
+        }
+
+        private fun hasInk(glyph: Glyph, x: Int, y: Int): Boolean =
+            labels[(glyph.box.top + y - rect.top) * width + glyph.box.left + x - rect.left] == glyph.label
+
+        fun digitShape(glyph: Glyph): Boolean {
+            val box = glyph.box
+            if (glyph.area / (box.width * box.height).toDouble() !in 0.22..0.76) return false
+            fun longestStroke(rows: IntRange): Int {
+                var longest = 0
+                for (y in rows) {
+                    var connected = 0
+                    for (x in 0 until box.width) {
+                        connected = if (hasInk(glyph, x, y)) connected + 1 else 0
+                        longest = maxOf(longest, connected)
+                    }
+                }
+                return longest
+            }
+            // Asterisks often have long strokes only in the middle of the raised box.
+            val upper = longestStroke(0 until box.height / 3)
+            val lower = longestStroke(box.height * 2 / 3 until box.height)
+            return minOf(upper, lower) >= box.width * 0.28 && maxOf(upper, lower) >= box.width * 0.36
+        }
+
+        fun shape(glyph: Glyph) = Shape(IntArray(16) { y ->
+            var row = 0
+            for (x in 0 until 12) {
+                if (hasInk(glyph, (2 * x + 1) * glyph.box.width / 24, (2 * y + 1) * glyph.box.height / 32)) {
+                    row = row or (1 shl x)
+                }
+            }
+            row
+        })
+
+        fun render(run: Run, slope: Double, origin: Double): IntArray {
+            val boxes = run.glyphs.map { it.box }
+            val ratios = boxes.mapIndexed { i, box -> box.width / (if (i == 4) box.height else run.capHeight).toDouble() }
+            val cap = minOf(57, ((TILE_WIDTH - 52) / ratios.sum()).toInt())
+            val widths = ratios.map { (it * cap).roundToInt().coerceAtLeast(1) }
+            val gap = 6
+            val baseline = 70
+            var destinationX = (TILE_WIDTH - widths.sum() - gap * 4) / 2
+            val result = IntArray(TILE_WIDTH * TILE_HEIGHT) { WHITE }
+            for ((i, glyph) in run.glyphs.withIndex()) {
+                val box = glyph.box
+                val drawHeight = if (i == 4) cap else (cap * box.height.toDouble() / run.capHeight).roundToInt()
+                val bottom = if (i == 1) {
+                    val relative = box.bottom - (box.cx - origin) * slope - run.base
+                    baseline + (relative * cap / run.capHeight).roundToInt()
+                } else baseline
+                for (y in 0 until drawHeight) {
+                    for (x in 0 until widths[i]) {
+                        if (hasInk(glyph, x * box.width / widths[i], y * box.height / drawHeight)) {
+                            result[(bottom - drawHeight + y) * TILE_WIDTH + destinationX + x] = BLACK
+                        }
+                    }
+                }
+                destinationX += widths[i] + gap
+            }
+            return result
+        }
+
+        companion object {
+            private const val FOREGROUND = 1
+
+            fun create(rect: Rect, colors: IntArray): Patch? {
+                if (colors.size != rect.width * rect.height) return null
+                val levels = IntArray(colors.size)
+                val histogram = IntArray(256)
+                var sum = 0
+                for (i in colors.indices) {
+                    val color = colors[i]
+                    val luma = ((color ushr 16 and 255) * 77 + (color ushr 8 and 255) * 150 + (color and 255) * 29) ushr 8
+                    levels[i] = luma
+                    histogram[luma]++
+                    sum += luma
+                }
+                fun percentile(rank: Int): Int {
+                    var remaining = rank
+                    for (level in histogram.indices) {
+                        remaining -= histogram[level]
+                        if (remaining < 0) return level
+                    }
+                    return 255
+                }
+                if (percentile(colors.size * 95 / 100) - percentile(colors.size * 5 / 100) < 40) return null
+
+                // Otsu separates the two dominant luminance levels. The perimeter identifies the background.
+                var count = 0
+                var total = 0
+                var threshold = 0
+                var maximum = 0.0
+                for (level in histogram.indices) {
+                    count += histogram[level]
+                    total += level * histogram[level]
+                    val rest = colors.size - count
+                    if (count == 0 || rest == 0) continue
+                    val difference = total.toDouble() / count - (sum - total).toDouble() / rest
+                    val variance = difference * difference * count * rest
+                    if (variance > maximum) {
+                        maximum = variance
+                        threshold = level
+                    }
+                }
+                var outside = 0
+                var light = 0
+                val w = rect.width
+                val h = rect.height
+                for (i in levels.indices) {
+                    if (i < w || i >= (h - 1) * w || i % w == 0 || i % w == w - 1) {
+                        outside++
+                        if (levels[i] > threshold) light++
+                    }
+                }
+                if (light.toDouble() in outside * 0.28..outside * 0.72) return null
+                val lightForeground = light * 2 < outside
+                for (i in levels.indices) {
+                    levels[i] = if ((levels[i] > threshold) == lightForeground) FOREGROUND else 0
+                }
+                return Patch(rect, lightForeground, levels)
+            }
+        }
+    }
+}

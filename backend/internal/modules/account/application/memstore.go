@@ -860,24 +860,28 @@ func (m *MemStore) ListErasureIntents(_ context.Context, accountID string) ([]st
 // BindContributor records a verified contributor binding, refusing
 // stolen-ID binds. Same-account relinks converge idempotently; every
 // accepted bind appends an audit row.
-func (m *MemStore) BindContributor(_ context.Context, binding domain.ContributorBinding, auditID string) error {
+func (m *MemStore) BindContributor(_ context.Context, binding domain.ContributorBinding, auditID string) (domain.ContributorBinding, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if binding.AccountID == "" || binding.ContributorID == "" || binding.KeyFingerprint == "" {
-		return domain.ErrBindingInvalid
+		return domain.ContributorBinding{}, domain.ErrBindingInvalid
 	}
 	acc, ok := m.accountsByID[binding.AccountID]
 	if !ok {
-		return domain.ErrAccountNotFound
+		return domain.ContributorBinding{}, domain.ErrAccountNotFound
 	}
 	if err := accountUsable(acc); err != nil {
-		return err
+		return domain.ContributorBinding{}, err
 	}
 	if owner, ok := m.byContributor[binding.ContributorID]; ok && owner != binding.AccountID {
-		return domain.ErrBindingCrossAccount
+		return domain.ContributorBinding{}, domain.ErrBindingCrossAccount
 	}
 	if m.bindings[binding.AccountID] == nil {
 		m.bindings[binding.AccountID] = map[string]domain.ContributorBinding{}
+	}
+	occurredAt := binding.BoundAt
+	if prior, ok := m.bindings[binding.AccountID][binding.ContributorID]; ok && prior.KeyFingerprint == binding.KeyFingerprint {
+		binding.BoundAt = prior.BoundAt
 	}
 	m.bindings[binding.AccountID][binding.ContributorID] = binding
 	m.byContributor[binding.ContributorID] = binding.AccountID
@@ -886,9 +890,9 @@ func (m *MemStore) BindContributor(_ context.Context, binding domain.Contributor
 		AccountID:     binding.AccountID,
 		ContributorID: binding.ContributorID,
 		Action:        domain.BindingActionBind,
-		OccurredAt:    binding.BoundAt,
+		OccurredAt:    occurredAt,
 	})
-	return nil
+	return binding, nil
 }
 
 // UnbindContributor removes one binding, auditing the removal.

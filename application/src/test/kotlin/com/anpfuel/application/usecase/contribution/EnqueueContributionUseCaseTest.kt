@@ -214,4 +214,26 @@ class EnqueueContributionUseCaseTest {
         assertEquals(0, outbox.calls)
     }
 
+    @Test
+    fun reviewPersistsOnlyTheExplicitConsentRevision() = runTest {
+        val outbox = InMemoryOutbox()
+        val useCase = EnqueueContributionUseCase(FakeFlags(true), outbox, nowMillis = { 2_000_000L })
+        val context = PhotoContributionContext(
+            "c0000000-0000-4000-8000-000000000001", 3_000_000L, "account:synthetic:key", "https://example.invalid",
+        )
+        val request = request(capturedAt = 1_900_000L).copy(photoId = "photo", photoContext = context)
+        val ordinary = useCase.invokeReview(listOf(request)) as EnqueueReviewOutcome.Queued
+        assertTrue(!ordinary.commands.single().payloadJson.contains("ocr_evaluation_consent_revision"))
+        val selected = request.copy(
+            clientSubmissionId = "another-photo",
+            photoId = "photo-2",
+            photoContext = context.copy(
+                captureId = "c0000000-0000-4000-8000-000000000002",
+                ocrEvaluationConsentRevision = 12,
+            ),
+        )
+        val optionalUse = useCase.invokeReview(listOf(selected)) as EnqueueReviewOutcome.Queued
+        assertTrue(optionalUse.commands.single().payloadJson.contains("\"ocr_evaluation_consent_revision\":12"))
+    }
+
 }

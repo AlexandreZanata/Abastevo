@@ -1,0 +1,419 @@
+{
+  "schema_version": 1,
+  "locale": "pt-BR",
+  "provenance": "Synthetic challenge only. Google Nano Banana via Antigravity CLI, manual visual transcription.",
+  "samples": [
+    {
+      "file": "synth-01.jpg",
+      "sha256": "d0394966ba157b90247b6b8dcd4c4fc145e0214c52488934dfebff1720a54dfa",
+      "width": 864,
+      "height": 1152,
+      "bytes": 667327,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "offers",
+        "totem",
+        "sunlight",
+        "rows"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 5890
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3790
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6290
+        },
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 6090
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null
+    },
+    {
+      "file": "synth-02.jpg",
+      "sha256": "7cd90dfe4706a65ba4189755bf987999a9fcb0a90021e6dd217e836ace1412e9",
+      "width": 864,
+      "height": 1152,
+      "bytes": 755024,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "offers",
+        "easel",
+        "hand-lettered",
+        "perspective"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 4080
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 6190
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6370
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null
+    },
+    {
+      "file": "synth-03.jpg",
+      "sha256": "ea161c56918fb19f3ad521e95c26746694627c2d2bec4a695339d3622bcdd1c1",
+      "width": 864,
+      "height": 1152,
+      "bytes": 691521,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "offers",
+        "night",
+        "led",
+        "rain",
+        "multiline"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3970
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 6420
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 6220
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6530
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null
+    },
+    {
+      "file": "synth-04.jpg",
+      "sha256": "c44b10f37b70b6d351ea2d7d1e9041d3b14a9c74da1fcc385f0d5fe78f22595c",
+      "width": 864,
+      "height": 1152,
+      "bytes": 690706,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "offers",
+        "mechanical",
+        "condensed",
+        "perspective"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 6270
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6390
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 5960
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null
+    },
+    {
+      "file": "synth-05.jpg",
+      "sha256": "f79f24b2c58246a707acbd7c8f6b0cb98c244bf492f5f49093567ad456e3d289",
+      "width": 1344,
+      "height": 756,
+      "bytes": 705212,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "offers",
+        "banner",
+        "columns",
+        "multiline"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 6170
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 4330
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 6340
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null
+    },
+    {
+      "file": "synth-06.jpg",
+      "sha256": "aee064ae80e5d14d0207ad0b488dbad1fa9753b63a8cec5475af69775ae039d5",
+      "width": 864,
+      "height": 1152,
+      "bytes": 807628,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "offers",
+        "pix",
+        "italic",
+        "mechanical"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3620
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 5490
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 5810
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": true,
+      "payment_hint": "PIX"
+    },
+    {
+      "file": "synth-07.jpg",
+      "sha256": "78c21b6063c09927006a832fcb830d04e16b305de785212f0ce27a28c04bdaee",
+      "width": 1152,
+      "height": 864,
+      "bytes": 857708,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "offers",
+        "chalk",
+        "handwriting",
+        "underline"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 6050
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 4120
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null
+    },
+    {
+      "file": "synth-08.jpg",
+      "sha256": "855acdc111c897e163357534ada635ffc73b69e1713efed02a775c422ce7a3b9",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 717489,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "offers",
+        "sunset",
+        "serif",
+        "roadside"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 6590
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 6280
+        },
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 6220
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3910
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null
+    },
+    {
+      "file": "synth-09.jpg",
+      "sha256": "1100442cf634f5c95609e6b2bcad3b7902a8815c31d0116c9691621346248318",
+      "width": 1152,
+      "height": 864,
+      "bytes": 798526,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "offers",
+        "split-flap",
+        "multiline",
+        "large-digits"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6240
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 6070
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 4260
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null
+    },
+    {
+      "file": "synth-10.jpg",
+      "sha256": "ef3893affad89cfdef8a318049b1c3a1ddd4f07b13416ca57ad7ff82fbbd44fb",
+      "width": 864,
+      "height": 1152,
+      "bytes": 846349,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "offers",
+        "shade",
+        "alternating",
+        "stacked"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 5710
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3650
+        },
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 6150
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null
+    },
+    {
+      "file": "synth-11.jpg",
+      "sha256": "bb5a896b455ac7d1b12bce583b5fc305785e66819cd65204dc397e6e7b319986",
+      "width": 1152,
+      "height": 864,
+      "bytes": 811904,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "offers",
+        "cash",
+        "skew",
+        "stencil"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6320
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 5680
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3480
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": true,
+      "payment_hint": "DINHEIRO"
+    },
+    {
+      "file": "synth-12.jpg",
+      "sha256": "54584ef4d0e2315cafcd0a8eb55e78199ca293ca158d91fc9b1576acf5213ba9",
+      "width": 864,
+      "height": 1152,
+      "bytes": 800412,
+      "split": "challenge",
+      "class": "negative",
+      "tags": [
+        "synthetic-scene",
+        "negative",
+        "car-wash",
+        "vinyl",
+        "services"
+      ],
+      "expected_rows": [],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null
+    },
+    {
+      "file": "synth-13.jpg",
+      "sha256": "b07d6a21fbaf936071292576ddc1d7e45602cdf61dfd342850585a8a54843f63",
+      "width": 864,
+      "height": 1152,
+      "bytes": 878182,
+      "split": "challenge",
+      "class": "negative",
+      "tags": [
+        "synthetic-scene",
+        "negative",
+        "workshop",
+        "hand-lettered",
+        "services"
+      ],
+      "expected_rows": [],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null
+    }
+  ]
+}

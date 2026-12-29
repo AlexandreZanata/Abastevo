@@ -1174,7 +1174,7 @@ func TestAccountExportOfATakenIdentityTellsNothingAboutTheEarlierHolder(t *testi
 	if err := store.UnbindContributor(ctx, first, exportID(1, 2), exportID(3, 1), now); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.BindContributor(ctx, accountdomain.ContributorBinding{
+	if _, err := store.BindContributor(ctx, accountdomain.ContributorBinding{
 		AccountID: second, ContributorID: exportID(1, 2), KeyFingerprint: "SECRET-fingerprint-1", BoundAt: now,
 	}, exportID(3, 2)); err != nil {
 		t.Fatal(err)

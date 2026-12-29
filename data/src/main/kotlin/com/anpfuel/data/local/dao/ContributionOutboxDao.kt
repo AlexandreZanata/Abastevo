@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import com.anpfuel.domain.exception.DomainException
 import com.anpfuel.data.local.entity.ContributionOutboxEntity
+import org.json.JSONObject
 
 /**
  * SEC06-C bounded keyset for dispatch selection: identifiers only,
@@ -78,7 +79,7 @@ interface ContributionOutboxDao {
     suspend fun freezeReview(rows: List<ContributionOutboxEntity>): List<ContributionOutboxEntity> {
         val frozen = rows.map { row ->
             val existing = findById(row.commandId)
-            if (existing != null && (existing.payload != row.payload || existing.kind != row.kind)) {
+            if (existing != null && (existing.kind != row.kind || !sameReviewIntent(existing.payload, row.payload))) {
                 throw DomainException("confirmed review cannot change")
             }
             existing ?: row
@@ -121,4 +122,17 @@ interface ContributionOutboxDao {
 
     @Query("DELETE FROM contribution_outbox")
     suspend fun clear()
+}
+
+/** A replay preserves the first accepted choice. The worker still checks for withdrawal before dispatch. */
+private fun sameReviewIntent(original: String, replay: String): Boolean {
+    if (original == replay) return true
+    return runCatching {
+        val first = JSONObject(original)
+        val second = JSONObject(replay)
+        val key = "ocr_evaluation_consent_revision"
+        val oldChoice = first.optJSONObject("photo_capture")?.remove(key)
+        val newChoice = second.optJSONObject("photo_capture")?.remove(key)
+        (oldChoice != null || newChoice != null) && first.toString() == second.toString()
+    }.getOrDefault(false)
 }

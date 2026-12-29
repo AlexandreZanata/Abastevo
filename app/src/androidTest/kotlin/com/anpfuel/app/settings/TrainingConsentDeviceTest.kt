@@ -31,7 +31,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class TrainingConsentDeviceTest {
     @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
-    private val document=TrainingTermsDocument("training-terms-v1","a".repeat(64),"Synthetic complete offline document.")
+    private val document=TrainingTermsDocument("training-terms-v2","a".repeat(64),"Synthetic complete offline document.")
     private val caller=TrainingConsentCaller("synthetic",ContributionScope("account:synthetic:key","https://test.invalid"))
     private fun text(id:Int)=compose.activity.getString(id)
 
@@ -103,9 +103,9 @@ class TrainingConsentDeviceTest {
     }
     @Test fun completeBundledTermsAreReadableWithoutGrantingPermission() {
         val bundled=TrainingTermsSource(ApplicationProvider.getApplicationContext()).read()
-        assertEquals("training-terms-v1",bundled.version)
-        assertEquals("4a9763192620d267311f49fd43c9f4502144fa3bf78edc04b4112982e87bf8ce",bundled.digest)
-        assertTrue(bundled.text.contains("8. Segurança e alterações"))
+        assertEquals("training-terms-v2",bundled.version)
+        assertEquals("4ecc34fb9228f6c186c15e7f0e97d43b4042c4b223912071db1198af4fa5996d",bundled.digest)
+        assertTrue(bundled.text.contains("7. Direitos e alterações"))
         val host=mutableStateOf(ConsentHostState(true,caller,bundled))
         var decisions=0
         compose.setContent {AnpFuelTheme(dynamicColor=false) {
@@ -167,6 +167,20 @@ class TrainingConsentDeviceTest {
         compose.onNodeWithText(text(R.string.privacy_finish_reading)).performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText(document.text).assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, decisions) }
+    }
+
+    @Test fun perPhotoCheckboxAnnouncesItsLocalizedPurposeAndCanBeCleared() {
+        val selected = mutableStateOf(false)
+        compose.setContent {
+            AnpFuelTheme(dynamicColor = false) {
+                TrainingPhotoOptInRow(allowed = selected.value, onChange = { selected.value = it })
+            }
+        }
+        val purpose = compose.onNodeWithText(text(R.string.training_photo_opt_in))
+        purpose.assertIsOff().performClick()
+        purpose.assertIsOn().performClick()
+        purpose.assertIsOff()
+        compose.onNodeWithText(text(R.string.training_photo_evaluation_details)).assertIsDisplayed()
     }
 
     private fun containsDialogWindow(view:View):Boolean {

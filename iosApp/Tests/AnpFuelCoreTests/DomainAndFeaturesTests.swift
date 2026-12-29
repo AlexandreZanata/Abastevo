@@ -207,7 +207,7 @@ final class DomainAndFeaturesTests: XCTestCase {
     }
 
     func testTrainingTermsSha256MatchesExactBackendContract() {
-        XCTAssertEqual(TrainingTermsContract.version, "training-terms-v1")
+        XCTAssertEqual(TrainingTermsContract.version, "training-terms-v2")
         XCTAssertTrue(TrainingTermsContract.verifiedDigestMatches())
     }
 
@@ -295,7 +295,7 @@ extension DomainAndFeaturesTests {
 
     func testFirstUseRequiresExplicitAcceptanceOfBothPublishedDocuments() throws {
         XCTAssertEqual(TermsAcceptance.currentTerms, "2026-12")
-        XCTAssertEqual(TermsAcceptance.currentPrivacy, "1.6")
+        XCTAssertEqual(TermsAcceptance.currentPrivacy, "1.7")
         #if SWIFT_PACKAGE
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<4 { root.deleteLastPathComponent() }

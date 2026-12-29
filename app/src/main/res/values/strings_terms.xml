@@ -22,7 +22,7 @@
     <string name="terms_revoke_body">The app returns to the terms screen and can only be used after a new acceptance. Your account and server data are not deleted; use account deletion for that.</string>
     <string name="terms_revoke_confirm">Revoke</string>
     <string name="terms_revoke_failed">The record could not be removed. Try again.</string>
-    <string name="privacy_accept_record">Accept and record preference</string>
+    <string name="privacy_accept_record">Record permission</string>
     <string name="privacy_recorded_details">Terms %1$s · decision recorded by the server on %2$s</string>
-    <string name="privacy_modal_hint">Tick the box below and tap accept to record. Closing without accepting records nothing.</string>
+    <string name="privacy_modal_hint">To grant permission, check the box and tap Record permission. You can also close the document without granting permission.</string>
 </resources>

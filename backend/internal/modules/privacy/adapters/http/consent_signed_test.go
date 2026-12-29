@@ -109,7 +109,7 @@ func signedConsentFixtureFor(t *testing.T, authority string, terms privacyapp.Te
 			if err != nil {
 				return privacyapp.Caller{}, err
 			}
-			return privacyapp.Caller{ContributorID: id.ContributorID}, nil
+			return privacyapp.Caller{ContributorID: id.ContributorID, KeyFingerprint: id.Fingerprint}, nil
 		},
 		GrantConsent: func(ctx context.Context, caller privacyapp.Caller, dto privacyapp.GrantDTO) (privacyapp.ConsentResult, error) {
 			return privacyapp.GrantConsent(ctx, ports, caller, dto)

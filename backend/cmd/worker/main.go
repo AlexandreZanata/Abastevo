@@ -112,9 +112,8 @@ type idFunc func() string
 
 func (f idFunc) NewID() string { return f() }
 
-// trainingTermsWorker serves the current training-terms pair the
-// consent grants must present (CS10C; same provisional digest as the
-// API until the verified terms text lands in CS11).
+// trainingTermsWorker pins the legacy derivative pipeline to training terms.
+// The published OCR evaluation terms do not authorize that pipeline.
 type trainingTermsWorker struct {
 	digest string
 }

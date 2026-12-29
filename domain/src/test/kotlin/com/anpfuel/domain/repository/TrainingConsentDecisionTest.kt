@@ -41,4 +41,31 @@ class TrainingConsentDecisionTest {
         assertEquals(101L,state.grant("on","v1","digest",100).pending!!.revision)
     }
 
+
+    @Test
+    fun photoEvaluationRequiresTheExactGrantAndAStrictlyLaterCapture() {
+        val terms = TrainingTermsDocument("training-terms-v2", "current-digest", "Synthetic terms")
+        val decided = "2026-12-28T20:00:00.123Z"
+        val grantedAt = java.time.Instant.parse(decided).toEpochMilli()
+        val grant = TrainingConsentStatus(
+            true, "GRANTED", terms.version, terms.digest, 7, false, decided, TrainingConsentPurpose.OCR_EVALUATION,
+        )
+        val future = grantedAt + 1
+        org.junit.jupiter.api.Assertions.assertEquals(7L, grant.photoEvaluationRevision(terms, future, future + 1))
+        for (incompatible in listOf(
+            grant.copy(purpose = null),
+            grant.copy(purpose = TrainingConsentPurpose.TRAINING),
+            grant.copy(termsVersion = "training-terms-v1"),
+            grant.copy(termsDigest = "other"),
+            grant.copy(decidedAt = null),
+            grant.copy(needsRegrant = true),
+            grant.copy(granted = false),
+            grant.copy(revision = 0),
+        )) {
+            org.junit.jupiter.api.Assertions.assertNull(incompatible.photoEvaluationRevision(terms, future, future + 1))
+        }
+        org.junit.jupiter.api.Assertions.assertNull(grant.photoEvaluationRevision(terms, grantedAt, future))
+        org.junit.jupiter.api.Assertions.assertNull(grant.photoEvaluationRevision(terms, grantedAt - 1, future))
+        org.junit.jupiter.api.Assertions.assertNull(grant.photoEvaluationRevision(terms, future, grantedAt))
+    }
 }

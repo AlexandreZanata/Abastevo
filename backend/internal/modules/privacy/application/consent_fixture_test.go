@@ -2,6 +2,7 @@ package application
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -37,6 +38,15 @@ func TestConsentGoldenVectors(t *testing.T) {
 		t.Fatal("runtime caller unavailable")
 	}
 	dir := filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "..", "contracts", "testdata", "privacy-consent")
+	rawGrant, err := os.ReadFile(filepath.Join(dir, "..", "api", "training-consent-grant-valid.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var current consentVector
+	if err := json.Unmarshal(rawGrant, &current); err != nil || !current.Valid ||
+		current.Value.TermsVersion != domain.OCREvaluationTermsV2 || current.Value.TermsDigest == "" {
+		t.Fatalf("current signed grant must pin the OCR evaluation terms: %v", err)
+	}
 	matches, err := filepath.Glob(filepath.Join(dir, "consent-*.json"))
 	if err != nil || len(matches) != 4 {
 		t.Fatalf("expected 4 consent vectors, got %d (%v)", len(matches), err)
@@ -57,12 +67,12 @@ func TestConsentGoldenVectors(t *testing.T) {
 				ContributorID: "c1111111-0000-4000-8000-000000000001", ContributorRef: "tok-owner",
 				TermsVersion: v.Value.TermsVersion, TermsDigest: v.Value.TermsDigest,
 				Revision: v.Value.Revision, DecidedAt: now,
-			}, domain.TrainingTermsV1, "digest-v1")
+			}, current.Value.TermsVersion, current.Value.TermsDigest)
 			if v.Valid && err != nil {
 				t.Fatalf("%s must construct: %v", v.ID, err)
 			}
-			if !v.Valid && err == nil {
-				t.Fatalf("%s must refuse", v.ID)
+			if !v.Valid && !errors.Is(err, domain.ErrTermsOutdated) {
+				t.Fatalf("%s must refuse superseded terms: %v", v.ID, err)
 			}
 			if v.Valid && (c.Purpose != v.Value.Purpose || c.State != v.Value.State) {
 				t.Fatalf("%s shape mismatch: %+v", v.ID, c)
@@ -70,6 +80,9 @@ func TestConsentGoldenVectors(t *testing.T) {
 		case "consent-status-granted", "consent-status-off":
 			if v.Value.Granted != (v.ID == "consent-status-granted") {
 				t.Fatalf("%s granted flag mismatch", v.ID)
+			}
+			if v.Value.Granted && v.Value.TermsVersion != current.Value.TermsVersion {
+				t.Fatalf("%s must display the current revision", v.ID)
 			}
 			if v.Value.NeedsRegrant {
 				t.Fatalf("%s must not need re-grant", v.ID)

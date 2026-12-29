@@ -40,10 +40,11 @@ func TestAndroidConsentInteroperability(t *testing.T) {
 	authority := server.Listener.Addr().String()
 	router, pool := signedConsentFixtureFor(t, authority, publishedConsentTerms{})
 	owner := enrollSignedCaller(t, pool)
+	bindEvaluationAccount(t, pool, owner)
 	other := enrollSignedCaller(t, pool)
 	registrar := identityadapters.NewRegistrar(pool)
 	ports := privacyapp.ConsentPorts{Clock: time.Now, Store: privacyadapters.NewConsentStore(pool), Terms: publishedConsentTerms{}, Attribution: registrar.AttributionToken}
-	if _, err := privacyapp.GrantConsent(context.Background(), ports, privacyapp.Caller{ContributorID: owner.id}, privacyapp.GrantDTO{TermsVersion: legal.Version, TermsDigest: legal.Digest, Revision: 100}); err != nil {
+	if _, err := privacyapp.GrantConsent(context.Background(), ports, privacyapp.Caller{ContributorID: owner.id, KeyFingerprint: owner.fp}, privacyapp.GrantDTO{TermsVersion: legal.Version, TermsDigest: legal.Digest, Revision: 100}); err != nil {
 		t.Fatal(err)
 	}
 	router.Get("/fixture/challenge/{owner}", func(w http.ResponseWriter, r *http.Request) {
@@ -53,7 +54,7 @@ func TestAndroidConsentInteroperability(t *testing.T) {
 		}
 		challenge, err := registrar.IssueChallenge(r.Context(), fp, identitydomain.PurposeSign)
 		if err != nil {
-			http.Error(w, "challenge unavailable", 503)
+			http.Error(w, "challenge unavailable", http.StatusServiceUnavailable)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -75,7 +76,7 @@ func TestAndroidConsentInteroperability(t *testing.T) {
 		enc := base64.RawURLEncoding.EncodeToString
 		return map[string]string{"key": base64.StdEncoding.EncodeToString(raw), "x": enc(pub[1:33]), "y": enc(pub[33:65]), "fingerprint": c.fp}
 	}
-	fixture := map[string]any{"origin": server.URL, "owner": key(owner), "other": key(other), "certificate": string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})), "digest": legal.Digest}
+	fixture := map[string]any{"origin": server.URL, "owner": key(owner), "other": key(other), "certificate": string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})), "digest": legal.Digest, "version": legal.Version}
 	raw, err := json.Marshal(fixture)
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +99,7 @@ func TestAndroidConsentInteroperability(t *testing.T) {
 		t.Fatalf("Android interoperability failed: %v\n%s", err, log)
 	}
 	t.Log("Kotlin transport: real TLS grant/read/revoke/replay/stale/other-owner/unsigned proof passed")
-	view, err := privacyapp.ReadConsent(context.Background(), ports, privacyapp.Caller{ContributorID: owner.id})
+	view, err := privacyapp.ReadConsent(context.Background(), ports, privacyapp.Caller{ContributorID: owner.id, KeyFingerprint: owner.fp})
 	if err != nil {
 		t.Fatal(err)
 	}

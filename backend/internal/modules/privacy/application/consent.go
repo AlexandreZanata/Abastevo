@@ -36,6 +36,14 @@ type ConsentStore interface {
 	Put(ctx context.Context, c domain.Consent) (stored bool, replayed bool, err error)
 }
 
+// evaluationConsentStore anchors a decision to the authenticated key and the
+// binding instance observed at the start of its request.
+type evaluationConsentStore interface {
+	EvaluationBinding(context.Context, Caller) (string, error)
+	PutEvaluationGrant(context.Context, domain.Consent, Caller, string) (domain.Consent, bool, error)
+	EvaluationGrantCurrent(context.Context, Caller, uint64) (bool, error)
+}
+
 // ConsentPorts wires consent decisions through the server clock,
 // owner attribution, the guarded store and current terms.
 type ConsentPorts struct {
@@ -73,6 +81,7 @@ type ImageSelectionDTO struct {
 // whether owned training assets must now be purged (CS10 owns the
 // purge; repeated OFF converges without a duplicate signal).
 type ConsentResult struct {
+	Purpose                   string
 	State                     string
 	Revision                  uint64
 	TermsVersion              string
@@ -88,6 +97,7 @@ type ConsentResult struct {
 // the current pair back on grant; it identifies the reviewed text,
 // never owner material.
 type ConsentView struct {
+	Purpose      string
 	Granted      bool
 	State        string
 	TermsVersion string
@@ -111,6 +121,23 @@ func GrantConsent(ctx context.Context, p ConsentPorts, caller Caller, dto GrantD
 	if strings.TrimSpace(caller.ContributorID) == "" {
 		return ConsentResult{}, ErrUnauthorized
 	}
+	var evaluation evaluationConsentStore
+	var bindingID string
+	termsVersion, termsDigest := p.Terms.CurrentVersion(), p.Terms.CurrentDigest()
+	if termsVersion == domain.OCREvaluationTermsV2 &&
+		strings.TrimSpace(dto.TermsVersion) == termsVersion &&
+		strings.TrimSpace(dto.TermsDigest) == termsDigest {
+		var ok bool
+		evaluation, ok = p.Store.(evaluationConsentStore)
+		if !ok {
+			return ConsentResult{}, errors.New("privacy: OCR evaluation grant store unavailable")
+		}
+		var err error
+		bindingID, err = evaluation.EvaluationBinding(ctx, caller)
+		if err != nil {
+			return ConsentResult{}, err
+		}
+	}
 	token, err := p.Attribution(ctx, caller.ContributorID)
 	if err != nil {
 		return ConsentResult{}, err
@@ -127,13 +154,23 @@ func GrantConsent(ctx context.Context, p ConsentPorts, caller Caller, dto GrantD
 		ContributorID: caller.ContributorID, ContributorRef: token,
 		TermsVersion: strings.TrimSpace(dto.TermsVersion), TermsDigest: strings.TrimSpace(dto.TermsDigest),
 		Revision: dto.Revision, DecidedAt: now,
-	}, p.Terms.CurrentVersion(), p.Terms.CurrentDigest())
+	}, termsVersion, termsDigest)
 	if err != nil {
 		return ConsentResult{}, err
 	}
+	if evaluation != nil {
+		saved, replayed, err := evaluation.PutEvaluationGrant(ctx, next, caller, bindingID)
+		if err != nil {
+			return ConsentResult{}, err
+		}
+		return ConsentResult{
+			Purpose: saved.Purpose, State: saved.State, Revision: saved.Revision,
+			TermsVersion: saved.TermsVersion, DecidedAt: saved.DecidedAt, Replayed: replayed,
+		}, nil
+	}
 	if receipt.Replayed {
 		return ConsentResult{
-			State: next.State, Revision: next.Revision,
+			Purpose: next.Purpose, State: next.State, Revision: next.Revision,
 			TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt, Replayed: true,
 		}, nil
 	}
@@ -141,12 +178,12 @@ func GrantConsent(ctx context.Context, p ConsentPorts, caller Caller, dto GrantD
 		return ConsentResult{}, err
 	} else if replayed {
 		return ConsentResult{
-			State: next.State, Revision: next.Revision,
+			Purpose: next.Purpose, State: next.State, Revision: next.Revision,
 			TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt, Replayed: true,
 		}, nil
 	}
 	return ConsentResult{
-		State: next.State, Revision: next.Revision,
+		Purpose: next.Purpose, State: next.State, Revision: next.Revision,
 		TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt,
 	}, nil
 }
@@ -179,7 +216,7 @@ func RevokeConsent(ctx context.Context, p ConsentPorts, caller Caller, dto Revok
 	}
 	if receipt.Replayed {
 		return ConsentResult{
-			State: next.State, Revision: dto.Revision,
+			Purpose: next.Purpose, State: next.State, Revision: dto.Revision,
 			TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt, Replayed: true,
 		}, nil
 	}
@@ -187,12 +224,12 @@ func RevokeConsent(ctx context.Context, p ConsentPorts, caller Caller, dto Revok
 		return ConsentResult{}, err
 	} else if replayed {
 		return ConsentResult{
-			State: next.State, Revision: dto.Revision,
+			Purpose: next.Purpose, State: next.State, Revision: dto.Revision,
 			TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt, Replayed: true,
 		}, nil
 	}
 	return ConsentResult{
-		State: next.State, Revision: dto.Revision,
+		Purpose: next.Purpose, State: next.State, Revision: dto.Revision,
 		TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt,
 		DeleteOwnedTrainingAssets: true,
 	}, nil
@@ -215,16 +252,26 @@ func ReadConsent(ctx context.Context, p ConsentPorts, caller Caller) (ConsentVie
 		return ConsentView{}, err
 	}
 	out := ConsentView{
-		State: stored.State, TermsVersion: stored.TermsVersion, TermsDigest: stored.TermsDigest,
+		Purpose: stored.Purpose, State: stored.State, TermsVersion: stored.TermsVersion, TermsDigest: stored.TermsDigest,
 		Revision: min(stored.Revision, domain.MaxConsentRevision-1), DecidedAt: stored.DecidedAt,
 	}
-	if stored.State == domain.StateGranted &&
+	if stored.State == domain.StateGranted && !stored.BindingInvalidated &&
 		stored.TermsVersion == p.Terms.CurrentVersion() &&
 		stored.TermsDigest == p.Terms.CurrentDigest() {
 		out.Granted = true
-		return out, nil
+		if stored.Purpose == domain.OCREvaluationPurpose {
+			evaluation, ok := p.Store.(evaluationConsentStore)
+			if !ok {
+				return ConsentView{}, errors.New("privacy: OCR evaluation grant store unavailable")
+			}
+			current, err := evaluation.EvaluationGrantCurrent(ctx, caller, stored.Revision)
+			if err != nil {
+				return ConsentView{}, err
+			}
+			out.Granted = current
+		}
 	}
-	if stored.State == domain.StateGranted {
+	if stored.State == domain.StateGranted && !out.Granted {
 		out.NeedsReGrant = true
 	}
 	return out, nil

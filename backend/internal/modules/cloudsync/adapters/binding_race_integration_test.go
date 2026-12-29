@@ -23,9 +23,10 @@ func TestBindAndUnbindRaceSignedCloudWrites(t *testing.T) {
 	bindings := account.NewPGStore(pool)
 	ctx := context.Background()
 	bind := func() error {
-		return bindings.BindContributor(ctx, accountdomain.ContributorBinding{
+		_, err := bindings.BindContributor(ctx, accountdomain.ContributorBinding{
 			AccountID: p.AccountID, ContributorID: p.ContributorID, KeyFingerprint: "synthetic", BoundAt: time.Now().Unix(),
 		}, newid(t))
+		return err
 	}
 	for name, change := range map[string]func() error{
 		"bind": bind,

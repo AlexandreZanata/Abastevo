@@ -1,5 +1,6 @@
 package com.anpfuel.data.remote
 
+import com.anpfuel.application.port.TrainingConsentLocalStore
 import com.anpfuel.application.portable.PhotoCache
 import com.anpfuel.data.local.dao.PhotoUploadSessionDao
 import com.anpfuel.data.local.entity.PhotoUploadSessionEntity
@@ -22,12 +23,13 @@ class ContributionUploadHttpClientTest {
     private val evidence = "e0000000-0000-4000-8000-000000000002"
     private val observation = "e0000000-0000-4000-8000-000000000003"
     private val station = "d6c74c23-63db-4c24-a2e5-408cb23bad26"
-    private val owner = "synthetic-owner"
+    private val owner = "account:synthetic-owner:key"
     private val origin = "https://api.example.invalid"
     private val proof = mockk<PhotoProofTransport>()
     private val cache = mockk<PhotoCache>()
     private val sessions = mockk<PhotoUploadSessionDao>()
     private var saved: PhotoUploadSessionEntity? = null
+    private val journal = mockk<TrainingConsentLocalStore>()
     private val puts = mutableListOf<Request>()
     private var putCode = 200
     private val client = OkHttpClient.Builder().addInterceptor { chain ->
@@ -36,6 +38,7 @@ class ContributionUploadHttpClientTest {
             .message("synthetic").body(ByteArray(0).toResponseBody()).build()
     }.build()
     init {
+        every { journal.load(any()) } returns TrainingConsentLocalState()
         every { proof.origin } returns origin
         coEvery { proof.localScope() } returns owner
         every { cache.get("photo-1") } returns ByteArray(16) { 7 }
@@ -51,7 +54,7 @@ class ContributionUploadHttpClientTest {
         coEvery { proof.post("/v1/uploads", "photo:$capture", any(), owner) } returns reservation()
         coEvery { proof.post("/v1/uploads/$upload/complete", "complete:$capture", any(), owner) } returns status("READY")
     }
-    private fun gateway() = ContributionUploadHttpClient(proof, cache, sessions, client) { now }
+    private fun gateway() = ContributionUploadHttpClient(proof, cache, sessions, client, trainingConsent = journal) { now }
     private fun reservation() = JSONObject().put("upload_id",upload).put("method","PUT")
         .put("url","https://storage.example.invalid/private/object?signature=synthetic")
         .put("required_headers",JSONObject().put("content-type","image/jpeg"))
@@ -100,6 +103,30 @@ class ContributionUploadHttpClientTest {
         assertFalse(wire.last().has("scope")); assertFalse(wire.last().has("photo_id"))
         coVerify(exactly=1) { proof.post("/v1/uploads",any(),any(),owner) }
     }
+    @Test fun explicitCurrentChoiceOnlyReachesSignedUploadReservation() = runTest {
+        val doc = JSONObject(payload())
+        doc.getJSONObject("photo_capture").put("ocr_evaluation_consent_revision", 12)
+        val received = gateway().submit("row", 1, doc.toString(), "attempt")
+        assertEquals(ContributionRemoteStatus.RECEIVED, received.status)
+        coVerify(exactly = 1) {
+            proof.post("/v1/uploads", "photo:$capture", match { it.getLong("ocr_evaluation_consent_revision") == 12L }, owner)
+        }
+        coVerify(exactly = 1) {
+            proof.post("/v1/observations", "row", match { !it.has("ocr_evaluation_consent_revision") }, owner)
+        }
+        assertNull(puts.single().header("ocr_evaluation_consent_revision"))
+    }
+
+    @Test fun pendingWithdrawalDropsQueuedEvaluationWithoutDroppingTheContribution() = runTest {
+        every { journal.load(any()) } returns TrainingConsentLocalState().revoke("offline-withdrawal")
+        val doc = JSONObject(payload())
+        doc.getJSONObject("photo_capture").put("ocr_evaluation_consent_revision", 12)
+        assertEquals(ContributionRemoteStatus.RECEIVED, gateway().submit("row", 1, doc.toString(), "attempt").status)
+        coVerify(exactly = 1) {
+            proof.post("/v1/uploads", "photo:$capture", match { !it.has("ocr_evaluation_consent_revision") }, owner)
+        }
+    }
+
     @Test fun `missing photo and changed owner or origin never become metadata observations`() = runTest {
         every { cache.get(any()) } returns null
         assertThrows(ContributionPhotoExpired::class.java) { kotlinx.coroutines.runBlocking { gateway().submit("row",1,payload(),"a") } }
