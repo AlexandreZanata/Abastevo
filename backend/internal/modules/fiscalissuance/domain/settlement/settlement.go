@@ -15,12 +15,26 @@ func (f Fact) GoString() string { return f.String() }
 const (
 	Unpaid = "UNPAID"
 	Active = "ACTIVE"
+	Grace  = "GRACE"
 	Review = "REVIEW"
 	Ended  = "ENDED"
+	// Abandoned closes one reservation. It is never a company status.
+	Abandoned = "ABANDONED"
 
 	ReferenceLifetimeSeconds = 30 * 60
-	checkoutType             = "checkout.session.completed"
-	paymentType              = "invoice_payment.paid"
+	// AbandonAfterSeconds lets a session opened at the last second of the
+	// window reach the provider's 24-hour expiry.
+	AbandonAfterSeconds = ReferenceLifetimeSeconds + 24*60*60
+	// RenewalGraceSeconds is PENDING OWNER APPROVAL (B-BR-FIS-112). This is
+	// the only place that sets the length.
+	RenewalGraceSeconds = 6 * 60 * 60
+
+	checkoutType = "checkout.session.completed"
+	expiredType  = "checkout.session.expired"
+	paymentType  = "invoice_payment.paid"
+	paidType     = "invoice.paid"
+	failedType   = "invoice.payment_failed"
+	refundType   = "charge.refunded"
 )
 
 type instant struct {
@@ -46,9 +60,10 @@ func Resolve(now, issued int64, ref, plan string, amount int64, facts []Fact) st
 	return state
 }
 
-// ResolveTerm returns the same state as Resolve. Only Active carries the
-// current paid subscription's [start, end) in Unix seconds. All other
-// states return two zeros, even when a previous term was paid.
+// ResolveTerm returns the same state as Resolve. Active carries the current
+// paid subscription's [start, end) in Unix seconds and Grace the term that
+// just ended. All other states return two zeros, even when a previous term
+// was paid.
 func ResolveTerm(now, issued int64, ref, plan string, amount int64, facts []Fact) (string, int64, int64) {
 	if ref == "" || plan == "" || amount <= 0 || issued <= 0 || now < issued {
 		return Review, 0, 0
@@ -65,26 +80,38 @@ func ResolveTerm(now, issued int64, ref, plan string, amount int64, facts []Fact
 	if bound.Type == "" {
 		// The reference window limits checkout completion. It says nothing
 		// about delivery time or whether the provider accepted payment.
-		if now-issued >= ReferenceLifetimeSeconds {
-			return Review, 0, 0
+		if now-issued < ReferenceLifetimeSeconds {
+			return Unpaid, 0, 0
 		}
-		return Unpaid, 0, 0
+		if expired(now, issued, ref, plan, amount, facts) {
+			return Abandoned, 0, 0
+		}
+		return Review, 0, 0
 	}
 	if bound.CreatedUnix < issued || bound.CreatedUnix-issued >= ReferenceLifetimeSeconds ||
 		bound.Plan != plan || bound.Amount != amount || bound.Status != "complete" ||
 		bound.Session == "" || bound.Subscription == "" || bound.Customer == "" || bound.Invoice == "" {
 		return Review, 0, 0
 	}
-	e := evidence{checkout: bound, now: now, issued: issued, seen: make(map[string]Fact),
+	e, ok := read(now, issued, bound, facts)
+	if ok {
+		if state := e.state(); state == Active {
+			return Active, e.subscription.StartUnix, e.subscription.EndUnix
+		} else if state != Review {
+			return state, 0, 0
+		}
+	}
+	if start, end, ok := renewalGrace(now, issued, bound, facts); ok {
+		return Grace, start, end
+	}
+	return Review, 0, 0
+}
+
+func read(now, issued int64, bound Fact, facts []Fact) (*evidence, bool) {
+	e := &evidence{checkout: bound, now: now, issued: issued, seen: make(map[string]Fact),
 		invoices: make(map[string]Fact), links: make(map[string]string),
 		invoiceStatus: make(map[instant]string), paidAt: make(map[string]int64)}
-	if !e.accept(bound) || !e.readSubscription(facts) || !e.readPayments(facts) {
-		return Review, 0, 0
-	}
-	if state := e.state(); state != Active {
-		return state, 0, 0
-	}
-	return Active, e.subscription.StartUnix, e.subscription.EndUnix
+	return e, e.accept(bound) && e.readSubscription(facts) && e.readPayments(facts)
 }
 
 func (e *evidence) accept(f Fact) bool {
@@ -149,7 +176,7 @@ func (e *evidence) readSubscription(facts []Fact) bool {
 			if f.CreatedUnix > e.subscription.CreatedUnix {
 				e.subscription = f
 			}
-		case "invoice.paid", "invoice.payment_failed":
+		case paidType, failedType:
 			if !e.readInvoice(f) {
 				return false
 			}
@@ -198,7 +225,7 @@ func (e *evidence) readInvoice(f Fact) bool {
 	if f.Initial && (f.StartUnix > e.checkout.CreatedUnix || f.EndUnix <= e.checkout.CreatedUnix) {
 		return false
 	}
-	if f.Type == "invoice.paid" {
+	if f.Type == paidType {
 		if f.Status != "paid" || f.PaidUnix < f.StartUnix || f.PaidUnix < e.issued ||
 			f.PaidUnix >= f.EndUnix || f.PaidUnix > f.CreatedUnix {
 			return false
@@ -232,7 +259,7 @@ func (e *evidence) readInvoice(f Fact) bool {
 func (e *evidence) readPayments(facts []Fact) bool {
 	intents := make(map[string]string)
 	for _, f := range facts {
-		if f.Type == checkoutType && f.Session == e.checkout.Session && f != e.checkout {
+		if (f.Type == checkoutType || f.Type == expiredType) && f.Session == e.checkout.Session && f != e.checkout {
 			return false
 		}
 		if _, ok := e.invoices[f.Invoice]; !ok {
@@ -255,6 +282,7 @@ func (e *evidence) readPayments(facts []Fact) bool {
 	}
 	disputes := make(map[string]Fact)
 	disputeStatus := make(map[instant]string)
+	refunds := make(map[string]Fact)
 	for _, f := range facts {
 		invoice, linked := intents[f.PaymentIntent]
 		if !linked {
@@ -274,9 +302,20 @@ func (e *evidence) readPayments(facts []Fact) bool {
 			if !e.accept(f) || !e.readDispute(disputes, f) {
 				return false
 			}
+		case refundType:
+			if !e.accept(f) || !e.readRefund(refunds, f) {
+				return false
+			}
 		default:
-			// Any refund, including a partial refund, or an unrecognized
-			// observation against a linked payment needs manual review.
+			// An unrecognized observation against a linked payment needs
+			// manual review.
+			return false
+		}
+	}
+	for _, f := range refunds {
+		// Only a terminal subscription can close with its money returned.
+		// Any partial refund, or a refund of a live one, needs review.
+		if !terminal(e.subscription) || f.Refunded != f.Amount {
 			return false
 		}
 	}
@@ -284,6 +323,22 @@ func (e *evidence) readPayments(facts []Fact) bool {
 		if f.Disputed || f.Type != "charge.dispute.closed" || (f.Status != "won" && f.Status != "warning_closed") {
 			return false
 		}
+	}
+	return true
+}
+
+// Refunded is cumulative per charge. Keep the latest observation, and the
+// larger one when the provider stamped two in the same second.
+func (e *evidence) readRefund(refunds map[string]Fact, f Fact) bool {
+	if f.Charge == "" || f.Amount != e.checkout.Amount || f.Refunded <= 0 || f.Refunded > f.Amount {
+		return false
+	}
+	old, ok := refunds[f.PaymentIntent]
+	if ok && old.Charge != f.Charge {
+		return false
+	}
+	if !ok || f.CreatedUnix > old.CreatedUnix || f.CreatedUnix == old.CreatedUnix && f.Refunded > old.Refunded {
+		refunds[f.PaymentIntent] = f
 	}
 	return true
 }
@@ -311,20 +366,23 @@ func (e *evidence) state() string {
 	if terminal(s) {
 		return Ended
 	}
-	for _, i := range e.invoices {
-		if i.StartUnix > s.StartUnix || i.Status != "paid" || e.links[i.Invoice] == "" {
-			return Review
-		}
-	}
-	if s.EndUnix <= e.now {
-		// The cancellation could have been withdrawn or scheduled for a
-		// later term. Wait for a terminal snapshot or a settled renewal.
-		return Review
-	}
-	initial, current := e.invoices[e.checkout.Invoice], e.invoices[s.Invoice]
-	if s.Status != "active" || e.now < s.StartUnix || !initial.Initial || !sameTerm(current, s) ||
-		!current.Initial && current.StartUnix < initial.EndUnix {
+	// After the end, the cancellation could have been withdrawn or scheduled
+	// for a later term. Wait for a terminal snapshot or a settled renewal.
+	if !e.settled() || e.now < s.StartUnix || s.EndUnix <= e.now {
 		return Review
 	}
 	return Active
+}
+
+// settled says that every observed term up to the last snapshot was paid.
+func (e *evidence) settled() bool {
+	s := e.subscription
+	for _, i := range e.invoices {
+		if i.StartUnix > s.StartUnix || i.Status != "paid" || e.links[i.Invoice] == "" {
+			return false
+		}
+	}
+	initial, current := e.invoices[e.checkout.Invoice], e.invoices[s.Invoice]
+	return s.Status == "active" && initial.Initial && sameTerm(current, s) &&
+		(current.Initial || current.StartUnix >= initial.EndUnix)
 }

@@ -41,7 +41,7 @@ func assertState(t *testing.T, at int64, want string, facts []Fact) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 	state, from, until := ResolveTerm(at, issued, ref, plan, price, facts)
-	if state != want || state != Active && (from != 0 || until != 0) {
+	if state != want || state != Active && state != Grace && (from != 0 || until != 0) {
 		t.Fatalf("invalid term for %s: got %s [%d,%d)", want, state, from, until)
 	}
 	if !slices.Equal(original, facts) {
@@ -73,12 +73,15 @@ func TestResolveTermRequiresPaidHalfOpenSubscriptionInterval(t *testing.T) {
 	}{
 		{"initial", now, initial(), Active, start, end},
 		{"last paid second", end - 1, initial(), Active, start, end},
-		{"expired without renewal", end, initial(), Review, 0, 0},
+		{"expired without renewal", end, initial(), Grace, start, end},
+		{"grace over without renewal", end + RenewalGraceSeconds, initial(), Review, 0, 0},
 		{"first renewal second", end, onTime, Active, end, nextEnd},
 		{"late renewal evidence", end + 100, renewal(), Active, end, nextEnd},
 		{"last renewal second", nextEnd - 1, onTime, Active, end, nextEnd},
-		{"expired renewal", nextEnd, onTime, Review, 0, 0},
-		{"incomplete renewal", end, onTime[:6], Review, 0, 0},
+		{"expired renewal", nextEnd, onTime, Grace, end, nextEnd},
+		{"grace over after renewal", nextEnd + RenewalGraceSeconds, onTime, Review, 0, 0},
+		{"incomplete renewal", end, onTime[:6], Grace, start, end},
+		{"grace over with incomplete renewal", end + RenewalGraceSeconds, onTime[:6], Review, 0, 0},
 		{"contradictory renewal", end, append(slices.Clone(onTime), conflict), Review, 0, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -197,8 +200,8 @@ func TestRejectCompetingCheckoutAndReusedPayment(t *testing.T) {
 
 func TestSnapshotOrderAndExpiry(t *testing.T) {
 	// A missing renewal event does not end the upstream subscription.
-	assertState(t, end, "REVIEW", initial())
-	assertState(t, end+3600, "REVIEW", initial())
+	assertState(t, end, "GRACE", initial())
+	assertState(t, end+RenewalGraceSeconds, "REVIEW", initial())
 	all := initial()
 	change := all[1]
 	change.Type, change.EventID = "customer.subscription.updated", "s2"
@@ -221,8 +224,14 @@ func TestSnapshotOrderAndExpiry(t *testing.T) {
 func TestRenewalNeedsNewSettlementAndInitialProof(t *testing.T) {
 	all := renewal()
 	assertState(t, end+100, "ACTIVE", all)
-	for _, i := range []int{2, 3, 5, 6} {
+	for _, i := range []int{2, 3} {
 		assertState(t, end+100, "REVIEW", slices.Delete(renewal(), i, i+1))
+	}
+	// Without its own settlement the new term never starts. Only the paid
+	// one continues, until the grace ends.
+	for _, i := range []int{5, 6} {
+		assertState(t, end+100, "GRACE", slices.Delete(renewal(), i, i+1))
+		assertState(t, end+RenewalGraceSeconds, "REVIEW", slices.Delete(renewal(), i, i+1))
 	}
 	all[6].PaymentIntent = "pi"
 	assertState(t, end+100, "REVIEW", all)

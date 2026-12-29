@@ -158,7 +158,7 @@ secret. Do not log the output. Confirm the sandbox's default API version is
 `2026-09-30.endive` before the drill. Keep other product listeners isolated.
 
 ```sh
-stripe listen --events checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed,invoice_payment.paid,charge.refunded,charge.dispute.created,charge.dispute.closed \
+stripe listen --events checkout.session.completed,checkout.session.expired,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed,invoice_payment.paid,charge.refunded,charge.dispute.created,charge.dispute.closed \
   --forward-to http://127.0.0.1:8080/v1/fiscal/webhook
 ```
 
@@ -234,11 +234,12 @@ authorized hosted sandbox before acceptance.
   that link while pending and sales remain open. Reuse the original request
   on a lost response. A second command cannot open another checkout.
 - At expiry, an unresolved reservation enters `REVIEW`. It prevents new
-  checkouts, link replay and paid writes. A signed checkout completed inside
-  the window can still settle after delayed delivery. Completion at or after
-  the deadline requires review. A scheduled cancellation alone cannot
-  reopen checkout after the paid period. Wait for a signed terminal state
-  or a confirmed renewal.
+  checkouts, link replay and paid writes until it is
+  [closed](#abandoned-checkouts-renewal-grace-and-closure). A signed
+  checkout completed inside the window can still settle after delayed
+  delivery. Completion at or after the deadline requires review. A
+  scheduled cancellation alone cannot reopen checkout after the paid
+  period. Wait for a signed terminal state or a confirmed renewal.
 - Verify the signature over the exact received bytes before comparing
   retries. For the same event ID, object key order, insignificant JSON
   whitespace and the top-level `pending_webhooks` count do not change
@@ -252,9 +253,8 @@ authorized hosted sandbox before acceptance.
   with the private audit record. Request redelivery of missing genuine
   events to the correct receiver, then recheck the company overview. Never
   edit the journal, insert a fabricated webhook, delete a reservation or
-  grant access from a screenshot. An abandoned attempt without authoritative
-  evidence stays blocked. The beta has no manual override. For another drill
-  use separate synthetic fixtures after reconciling the existing attempt.
+  grant access from a screenshot. An abandoned attempt without a signed
+  expiry stays blocked until the audited operator resolution below.
 - The provider should deactivate a link on its first completed session.
   A local sales stop or reference timeout cannot invalidate an already
   opened page. Test two simultaneous tabs with the provider. Keep links private.
@@ -269,7 +269,7 @@ authorized hosted sandbox before acceptance.
   to one pending intent, price, organization and environment. Reject missing,
   reused or wrong references. Use [Stripe test data](https://docs.stripe.com/testing)
   only. Check that the browser return alone grants nothing.
-- Match the endpoint version `2026-09-30.endive` and the ten events below.
+- Match the endpoint version `2026-09-30.endive` and the eleven events below.
   [Verify signatures](https://docs.stripe.com/webhooks) on the raw request.
   Test duplicate and reordered deliveries, foreign scopes and live payloads.
   Verify exact currency, gross amount, subscription, customer, link, price
@@ -281,6 +281,7 @@ authorized hosted sandbox before acceptance.
 | Events | Check |
 | --- | --- |
 | `checkout.session.completed` | Match the reserved checkout once. |
+| `checkout.session.expired` | Close only a matching, unpaid reservation. Never grant or revoke a paid term. |
 | `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted` | Reconcile identity, cancellation and term without granting an unpaid extension. |
 | `invoice.paid`, `invoice_payment.paid`, `invoice.payment_failed` | Correlate settlement evidence, renewal and failure without double credit. |
 | `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed` | Reconcile refunds and dispute outcomes with the original payment. |
@@ -289,6 +290,99 @@ To stop, close new checkouts and deactivate the specific Fiscal links in
 the sandbox. Preserve the endpoint, portal, records and existing evidence
 during reconciliation. Recheck the purpose and ownership of each resource
 before any provider action. Never test by charging a customer.
+
+## Abandoned checkouts, renewal grace and closure
+
+The rules are [B-BR-FIS-110 to 114](../modules/fiscal-issuance.md#13-subscription-recovery-renewal-and-quota-rules).
+All evaluation is on read from the immutable inbox, with the database clock.
+
+### Close an abandoned reservation
+
+| Evidence for an unbound reservation | Result |
+| --- | --- |
+| Younger than 1,800 seconds | `UNPAID`, the original owner may resume it |
+| Older, with no matching expiry or resolution | `REVIEW` |
+| Signed expiry for the same link, reference, plan and amount, 88,200 seconds after the reservation | Closed. The company may start again |
+| Audited operator resolution, same age | Closed. The company may start again |
+| Any signed completion for that link, before or after closure | The closure has no effect. Settle or review the completion |
+
+The waiting time is the 1,800-second window plus 24 hours, so a session
+opened in another tab during the window has also expired. The 24-hour
+session lifetime is the provider's documented default as known on
+2026-12-29. It is **UNCONFIRMED** here because no provider page was opened
+in this work. Confirm it in the sandbox before any commercial use.
+
+An expired session never affects a completed one. A session that is both
+expired and completed is contradictory and stays in `REVIEW`. The closed
+reservation keeps its provider link, so each new attempt still consumes
+another slot of the finite pool. A completion that arrives after a
+replacement was started puts the company in `REVIEW`, because two payments
+may exist.
+
+Use the operator command only when no signed expiry arrived, for example
+because the owner never opened the page. First deactivate the link in the
+sandbox Dashboard, then check that it shows zero completed sessions and no
+open session. Run it inside the API container with the ordinary runtime
+login. `show` lists only the operation ID, plan, age and state.
+
+```sh
+ops enterprise fiscal-checkout show --org "$ORG" --operator "$OPERATOR"
+ops enterprise fiscal-checkout resolve --org "$ORG" --checkout "$CHECKOUT" \
+  --reason LINK_UNUSED --operation-id "$NEW_UUID" --operator "$OPERATOR"
+```
+
+`LINK_UNUSED` means the provider shows no session for the link.
+`SESSION_EXPIRED` means it shows only expired sessions whose event was not
+delivered. Reuse the operation ID only to retry the same command. The
+resolution is append-only and has no undo. It cannot be used when a
+completion, a refund or any other payment evidence exists: those cases
+stay in `REVIEW` for reconciliation.
+
+### Renewal grace
+
+The provider closes a renewal some time after the term ends, and events may
+arrive in any order. `GRACE` keeps the previous paid access for
+`RenewalGraceSeconds` in the [settlement policy](../../../backend/internal/modules/fiscalissuance/domain/settlement/settlement.go).
+**The value of six hours is pending owner approval.** Change it in that one
+constant.
+
+- The paid chain must be complete up to the term that just ended, with its
+  last subscription snapshot active and not cancelling.
+- Any refund, dispute (even one won) or failed charge for that term or for
+  the renewal refuses grace. So does a terminal, past-due or contradictory
+  snapshot.
+- Partial, consistent renewal evidence is compatible with grace. Complete
+  evidence replaces it with the new `ACTIVE` term.
+- Signed calls and web writes continue. Calls count against the ended term
+  and its remaining allowance. `X-Fiscal-Term-End` still names the paid
+  term. No new checkout is offered.
+
+### Refund after termination
+
+A terminal subscription whose refunded payments were all returned in full
+is `ENDED`, and the company may subscribe again. The latest cumulative
+refund decides. A later smaller amount, another charge for the same intent
+or a partial refund stays in `REVIEW`. A lost dispute also stays there.
+
+### Archive and closure
+
+Archive, closure request and the scheduled closure job refuse a company
+whose Fiscal subscription may still be charged. The check reads the stored
+evidence and does not depend on the Fiscal sales or mode settings. Schedule
+the cancellation in the provider portal and wait for its signed event, then
+repeat. If a cancellation is withdrawn during the closure period, the job
+fails and the company stays archived until an operator reviews it.
+
+### Open owner decisions
+
+1. Approve the grace length.
+2. Replace the static, single-use links with server-side Checkout Sessions.
+   That gives each reservation its own expiry and removes the limit of 16
+   attempts per plan, but it needs a restricted merchant key on the server.
+   Until the owner decides, no merchant key belongs on this API and
+   abandoned attempts keep consuming links.
+3. Decide how a lost dispute or a partial refund on an ended subscription
+   is settled with the customer.
 
 ## Incomplete renewal evidence
 
