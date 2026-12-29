@@ -25,7 +25,7 @@ func NewGoods(active uint32, keys map[uint32][]byte) (*GoodsVault, error) {
 	return &GoodsVault{ring: ring}, nil
 }
 
-// Seal binds one UNSIGNED, SIGNED or MATCHED artifact to its reservation.
+// Seal binds one UNSIGNED, SIGNED, MATCHED, REJECTED or OBSERVED artifact to its reservation.
 func (v *GoodsVault) Seal(org, operation, kind string, raw []byte) ([]byte, error) {
 	if v == nil {
 		return nil, ErrInvalid

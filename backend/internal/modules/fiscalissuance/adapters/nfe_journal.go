@@ -17,11 +17,14 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const nfeReserveAction = "fiscal.nfe.reserved"
+const (
+	nfeTarget        = "fiscal.nfe"
+	nfeReserveAction = nfeTarget + ".reserved"
+)
 
 // NFeDefinitions belongs to the private operator catalog only.
 func NFeDefinitions() []audit.Definition {
-	return []audit.Definition{{Action: nfeReserveAction, TargetType: "fiscal.nfe"}}
+	return append(commandDefinitions(nfeTarget), audit.Definition{Action: nfeReserveAction, TargetType: nfeTarget})
 }
 
 // NFeWorker is never installed by the serving application. Authorize and
@@ -37,7 +40,9 @@ type NFeWorker struct {
 	LeafDER   []byte
 	Sign      func(context.Context, goods.Snapshot, []byte) ([]byte, error)
 	Submit    func(context.Context, []byte) ([]byte, error)
-	Lookup    func(context.Context, string, string) ([]byte, [32]byte, error)
+	// Lookup may return a correlated reply together with an error. The
+	// journal keeps it as private evidence, never as a match.
+	Lookup func(context.Context, string, string) ([]byte, [32]byte, error)
 }
 
 func (w NFeWorker) scoped(ctx context.Context, p app.Principal, work func(pgx.Tx) error) error {
@@ -100,8 +105,13 @@ func (w NFeWorker) Reserve(ctx context.Context, p app.Principal, a NFeApproval, 
 		if w.Authorize(ctx, tx, p, a, in, "RESERVE") != nil {
 			return app.ErrLegalDenied
 		}
+		if a.Supersedes != "" {
+			if err := w.superseded(ctx, tx, p, a.Supersedes, in.DraftID); err != nil {
+				return err
+			}
+		}
 		org := p.Scope.OrgID().String()
-		event := audit.Event{OperationID: a.OperationID, ActorID: p.Actor.AccountID, Action: nfeReserveAction, TargetType: "fiscal.nfe", TargetID: in.DraftID, RequestHash: src.binding(org, p.Member, p.Actor.AccountID)}
+		event := audit.Event{OperationID: a.OperationID, ActorID: p.Actor.AccountID, Action: nfeReserveAction, TargetType: nfeTarget, TargetID: in.DraftID, RequestHash: src.binding(org, p.Member, p.Actor.AccountID)}
 		replay, err = w.Store.Audit.RecordChangeTx(ctx, tx, p.Scope, event, func(ctx context.Context, tx pgx.Tx) error {
 			return w.claim(ctx, db.New(tx), org, p.Member, src)
 		})
@@ -139,8 +149,14 @@ func (w NFeWorker) claim(ctx context.Context, q *db.Queries, org, member string,
 	if err != nil {
 		return app.ErrUnavailable
 	}
-	if err = q.ReserveFiscalNFe(ctx, db.ReserveFiscalNFeParams{OrgID: org, OperationID: a.OperationID, DraftID: in.DraftID, MemberID: member,
-		IssuerKey: key, Series: series.Series, NfeNo: pair.NextNo, LotNo: pair.NextLot, SourceBox: box}); err != nil {
+	if a.Supersedes == "" {
+		err = q.ReserveFiscalNFe(ctx, db.ReserveFiscalNFeParams{OrgID: org, OperationID: a.OperationID, DraftID: in.DraftID, MemberID: member,
+			IssuerKey: key, Series: series.Series, NfeNo: pair.NextNo, LotNo: pair.NextLot, SourceBox: box})
+	} else {
+		err = oneRow(q.ReserveFiscalNFeSuccessor(ctx, db.ReserveFiscalNFeSuccessorParams{OrgID: org, OperationID: a.OperationID, DraftID: in.DraftID, MemberID: member,
+			IssuerKey: key, Series: series.Series, NfeNo: pair.NextNo, LotNo: pair.NextLot, SourceBox: box, PriorOperationID: a.Supersedes}))
+	}
+	if err != nil {
 		return err
 	}
 	_, err = q.BeginFiscalNFe(ctx, db.BeginFiscalNFeParams{OrgID: org, OperationID: a.OperationID, MemberID: member, Expiry: a.Expires})
@@ -168,9 +184,20 @@ func (j nfeJob) progress() NFeProgress {
 	return NFeProgress{Stage: dispatch.State(j.row.Stage), Revision: int(j.row.Revision), Checks: int(j.row.Checks)}
 }
 
-// read reconstructs from authenticated artifacts, never from a mutable sale.
+// superseded reopens the sealed refusal of the predecessor. The database
+// links the same REJECTED step and draft once more (B-BR-FIS-123).
+func (w NFeWorker) superseded(ctx context.Context, tx pgx.Tx, p app.Principal, op, draft string) error {
+	prior, err := w.read(ctx, tx, p, op)
+	if err == nil && (prior.progress().Stage != dispatch.Rejected || prior.row.DraftID != draft) {
+		return app.ErrConflict
+	}
+	return err
+}
+
+// load reconstructs from authenticated artifacts, never from a mutable sale.
 // Recheck every join key and the original actor binding before returning.
-func (w NFeWorker) read(ctx context.Context, tx pgx.Tx, p app.Principal, op string) (nfeJob, error) {
+// Abandoning needs only this part of the record.
+func (w NFeWorker) load(ctx context.Context, tx pgx.Tx, p app.Principal, op string) (nfeJob, error) {
 	org := p.Scope.OrgID().String()
 	r, err := db.New(tx).ReadFiscalNFe(ctx, db.ReadFiscalNFeParams{OrgID: org, OperationID: op})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -186,7 +213,7 @@ func (w NFeWorker) read(ctx context.Context, tx pgx.Tx, p app.Principal, op stri
 	}
 	encoded, err := src.privateBytes()
 	a, in := src.Approval, src.Input
-	if err != nil || !bytes.Equal(raw, encoded) || a.OperationID != op || in.DraftID != r.DraftID || in.EstablishmentID != r.EstablishmentID ||
+	if err != nil || !bytes.Equal(raw, encoded) || a.OperationID != op || in.DraftID != r.DraftID || a.Supersedes != r.PriorOperationID || in.EstablishmentID != r.EstablishmentID ||
 		src.issuer() != r.IssuerKey || in.Series != int(r.Series) || int64(in.Number) != r.NfeNo || a.Lot != r.LotNo ||
 		a.FirstNumber != r.FirstNo || a.FirstLot != r.FirstLot || src.binding(org, r.MemberID, r.ActorID) != r.RequestHash {
 		return nfeJob{}, app.ErrUnavailable
@@ -195,14 +222,24 @@ func (w NFeWorker) read(ctx context.Context, tx pgx.Tx, p app.Principal, op stri
 	if err != nil {
 		return nfeJob{}, err
 	}
-	j := nfeJob{row: r, source: src, snapshot: snapshot}
+	return nfeJob{row: r, source: src, snapshot: snapshot}, nil
+}
+
+func (w NFeWorker) read(ctx context.Context, tx pgx.Tx, p app.Principal, op string) (nfeJob, error) {
+	j, err := w.load(ctx, tx, p, op)
+	if err != nil {
+		return nfeJob{}, err
+	}
+	org, r := p.Scope.OrgID().String(), j.row
 	switch j.progress().Stage {
+	case dispatch.Abandoned:
+		return j, nil
 	case dispatch.Reserved, dispatch.Signing:
 		if len(r.SignedBox) != 0 {
 			return nfeJob{}, app.ErrUnavailable
 		}
 		return j, nil
-	case dispatch.Signed, dispatch.Sending, dispatch.Checking, dispatch.Uncertain, dispatch.Matched, dispatch.Review:
+	case dispatch.Signed, dispatch.Sending, dispatch.Checking, dispatch.Uncertain, dispatch.Matched, dispatch.Rejected, dispatch.Review:
 	default:
 		return nfeJob{}, app.ErrUnavailable
 	}
@@ -214,11 +251,14 @@ func (w NFeWorker) read(ctx context.Context, tx pgx.Tx, p app.Principal, op stri
 	if err != nil {
 		return nfeJob{}, app.ErrUnavailable
 	}
-	if j.progress().Stage == dispatch.Matched {
-		receipt, e := w.Vault.Open(org, op, "MATCHED", r.EvidenceBox)
-		if e != nil || !validNFeReceipt(ctx, j.batch, r.Checks > 0, receipt) {
-			return nfeJob{}, app.ErrUnavailable
-		}
+	stage := j.progress().Stage
+	kind := nfeEvidenceKind(stage)
+	if kind == "" || stage == dispatch.Uncertain && len(r.EvidenceBox) == 0 {
+		return j, nil
+	}
+	raw, err := w.Vault.Open(org, op, kind, r.EvidenceBox)
+	if err != nil || !validNFeEvidence(ctx, j, stage, raw) {
+		return nfeJob{}, app.ErrUnavailable
 	}
 	return j, nil
 }

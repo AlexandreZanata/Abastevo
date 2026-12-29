@@ -3,10 +3,8 @@ package nfse
 import (
 	"bytes"
 	"crypto/sha256"
-	"encoding/json"
 	"encoding/xml"
 	"strings"
-	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/dispatch"
 )
@@ -16,29 +14,24 @@ import (
 // authority validation. Refusals rely on the original submission correlation
 // and the store's binding of the authenticated record to the dispatch.
 func ValidEvidence(signed []byte, state dispatch.State, raw []byte) bool {
-	if (state != dispatch.Matched && state != dispatch.Rejected) || len(raw) == 0 || len(raw) > maxXML {
-		return false
-	}
+	_, ok := ReadEvidence(signed, state, raw)
+	return ok
+}
+
+// boundEvidence compares a document with the exact signed declaration.
+func boundEvidence(signed []byte, state dispatch.State, xml []byte) bool {
 	want, ok := inspect(signed, "")
 	if !ok || want.content != sha256.Sum256(signed) {
 		return false
 	}
-	if state == dispatch.Rejected {
-		var stored struct {
-			Codes       []string  `json:"codes"`
-			ProcessedAt time.Time `json:"processed_at"`
-		}
-		if json.Unmarshal(raw, &stored) != nil {
-			return false
-		}
-		// Re-encoding also rejects duplicate or unknown fields and aliases.
-		return bytes.Equal(raw, rejectionEvidence(&Rejection{Codes: stored.Codes, ProcessedAt: stored.ProcessedAt}))
+	if state != dispatch.Matched {
+		return len(xml) == 0
 	}
-	key := evidenceKey(raw)
+	key := evidenceKey(xml)
 	if !keyPattern.MatchString(key) {
 		return false
 	}
-	actual, ok := inspect(raw, key)
+	actual, ok := inspect(xml, key)
 	return ok && actual == want
 }
 

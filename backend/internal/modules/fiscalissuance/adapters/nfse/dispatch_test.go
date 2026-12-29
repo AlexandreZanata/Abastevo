@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -77,15 +78,23 @@ func TestExchangeDPSRecovery(t *testing.T) {
 				t.Fatal("submission must stop after one POST")
 			}
 			if kind != "created" {
-				if state != dispatch.Uncertain || evidence != nil {
-					t.Fatal("ambiguous response produced evidence")
+				want := ""
+				if kind == "duplicate" {
+					want = `{"kind":"UNRESOLVED","route":"SUBMIT","http_status":400,"processed_at":"` + fakeTime + `","codes":["E0014"]}`
+				}
+				if state != dispatch.Uncertain || string(evidence) != framed(want) {
+					t.Fatal("ambiguous response decided or lost its code")
 				}
 				state, evidence = c.ExchangeDPS(t.Context(), raw, true)
 				if calls.Load() != 3 {
 					t.Fatal("unexpected recovery requests")
 				}
 			}
-			if state != dispatch.Matched || string(evidence) != xml || !bytes.Equal(raw, signed.Bytes()) || key.calls.Load() != 1 {
+			route := `"route":"DOCUMENT","http_status":200`
+			if kind == "created" {
+				route = `"route":"SUBMIT","http_status":201`
+			}
+			if state != dispatch.Matched || string(evidence) != framed(`{"kind":"DOCUMENT",`+route+`,"processed_at":"`+fakeTime+`"}`)+xml || !bytes.Equal(raw, signed.Bytes()) || key.calls.Load() != 1 {
 				t.Fatal("did not preserve exact validated document and proof")
 			}
 		})
@@ -103,17 +112,21 @@ func TestExchangeDPSOnlyCorrelatedSubmitCanReject(t *testing.T) {
 		status int
 		body   string
 		want   dispatch.State
+		header string
 	}{
-		{"reviewed refusal", false, 400, refusal, dispatch.Rejected},
-		{"unknown code", false, 400, strings.Replace(refusal, "E1235", "E9999", 1), dispatch.Uncertain},
-		{"mixed duplicate", false, 400, strings.Replace(refusal, "E0714", "E0014", 1), dispatch.Uncertain},
-		{"wrong declaration", false, 400, strings.ReplaceAll(refusal, fakeID, fakeID[:44]+"2"), dispatch.Uncertain},
-		{"no time", false, 400, strings.Replace(refusal, fakeTime, "0001-01-01T00:00:00Z", 1), dispatch.Uncertain},
-		{"proxy refusal", false, 502, refusal, dispatch.Uncertain},
-		{"lookup refusal", true, 400, refusal, dispatch.Uncertain},
-		{"missing lookup", true, 404, "", dispatch.Uncertain},
-		{"missing document", false, 201, "", dispatch.Uncertain},
-		{"untrusted document", false, 201, success(t, true), dispatch.Uncertain},
+		{"reviewed refusal", false, 400, refusal, dispatch.Rejected,
+			`{"kind":"REFUSAL","route":"SUBMIT","http_status":400,"processed_at":"` + fakeTime + `","codes":["E0714","E1235"]}`},
+		{"unknown code", false, 400, strings.Replace(refusal, "E1235", "E9999", 1), dispatch.Uncertain, unresolved("SUBMIT", 400, "E0714", "E9999")},
+		{"mixed duplicate", false, 400, strings.Replace(refusal, "E0714", "E0014", 1), dispatch.Uncertain, unresolved("SUBMIT", 400, "E0014", "E1235")},
+		{"free text code", false, 400, strings.Replace(refusal, "E1235", fakeIssuer, 1), dispatch.Uncertain,
+			strings.Replace(unresolved("SUBMIT", 400, "E0714"), "]}", `],"omitted_codes":1}`, 1)},
+		{"wrong declaration", false, 400, strings.ReplaceAll(refusal, fakeID, fakeID[:44]+"2"), dispatch.Uncertain, ""},
+		{"no time", false, 400, strings.Replace(refusal, fakeTime, "0001-01-01T00:00:00Z", 1), dispatch.Uncertain, ""},
+		{"proxy refusal", false, 502, refusal, dispatch.Uncertain, unresolved("SUBMIT", 502, "E0714", "E1235")},
+		{"lookup refusal", true, 400, refusal, dispatch.Uncertain, unresolved("DPS", 400, "E0714", "E1235")},
+		{"missing lookup", true, 404, "", dispatch.Uncertain, `{"kind":"UNRESOLVED","route":"DPS","http_status":404}`},
+		{"missing document", false, 201, "", dispatch.Uncertain, ""},
+		{"untrusted document", false, 201, success(t, true), dispatch.Uncertain, unresolved("SUBMIT", 201)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var calls atomic.Int32
@@ -128,12 +141,12 @@ func TestExchangeDPSOnlyCorrelatedSubmitCanReject(t *testing.T) {
 			if state != tc.want || calls.Load() != 1 {
 				t.Fatal("wrong state or attempt count")
 			}
-			if tc.want == dispatch.Rejected {
-				if string(evidence) != `{"codes":["E0714","E1235"],"processed_at":"`+fakeTime+`"}` {
-					t.Fatal("rejection must retain only reviewed codes and timestamp")
-				}
-			} else if evidence != nil {
-				t.Fatal("uncertain exchange exposed private evidence")
+			// The exact bytes prove that no description, key or identifier stays.
+			if string(evidence) != framed(tc.header) {
+				t.Fatal("evidence must hold only reviewed codes and authority time")
+			}
+			if evidence != nil && !ValidEvidence([]byte(fixtureDPS()), state, evidence) {
+				t.Fatal("the journal cannot reopen its own evidence")
 			}
 		})
 	}
@@ -187,4 +200,20 @@ func TestExchangeDPSRejectionEvidenceBounds(t *testing.T) {
 	if raw := rejectionEvidence(valid); len(raw) > maxXML || json.Unmarshal(raw, &result) != nil || len(result.Codes) != len(valid.Codes) {
 		t.Fatal("truncated a valid set of codes")
 	}
+}
+
+// framed writes the version 2 envelope by hand, independently of seal.
+func framed(header string) string {
+	if header == "" {
+		return ""
+	}
+	return string([]byte{2, 0, 0, byte(len(header) >> 8), byte(len(header))}) + header
+}
+
+func unresolved(route string, status int, codes ...string) string {
+	raw := fmt.Sprintf(`{"kind":"UNRESOLVED","route":"%s","http_status":%d,"processed_at":"%s"`, route, status, fakeTime)
+	if len(codes) > 0 {
+		raw += `,"codes":["` + strings.Join(codes, `","`) + `"]`
+	}
+	return raw + "}"
 }

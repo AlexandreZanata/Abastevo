@@ -126,6 +126,10 @@ func (c *Client) Close() { c.http.CloseIdleConnections() }
 
 // Submit makes one POST. A negative or missing reply never triggers a retry.
 func (c *Client) Submit(ctx context.Context, signedDPS []byte) (Result, error) {
+	return c.submit(ctx, signedDPS, nil)
+}
+
+func (c *Client) submit(ctx context.Context, signedDPS []byte, seen *header) (Result, error) {
 	if len(signedDPS) > maxXML {
 		return Result{}, ErrInvalid
 	}
@@ -138,7 +142,7 @@ func (c *Client) Submit(ctx context.Context, signedDPS []byte) (Result, error) {
 	if err != nil {
 		return Result{}, ErrInvalid
 	}
-	r, err := c.exchange(ctx, "/nfse", body, dps.id)
+	r, err := c.exchange(ctx, "/nfse", body, dps.id, seen)
 	if err != nil {
 		return Result{}, err
 	}
@@ -148,18 +152,22 @@ func (c *Client) Submit(ctx context.Context, signedDPS []byte) (Result, error) {
 // Reconcile resolves the original identity with GETs only. A 404 does not
 // establish that the operation can safely be resubmitted.
 func (c *Client) Reconcile(ctx context.Context, signedDPS []byte) (Result, error) {
+	return c.reconcile(ctx, signedDPS, nil)
+}
+
+func (c *Client) reconcile(ctx context.Context, signedDPS []byte, seen *header) (Result, error) {
 	dps, err := c.prepare(ctx, signedDPS)
 	if err != nil {
 		return Result{}, err
 	}
-	r, err := c.exchange(ctx, "/dps/"+dps.id[3:], nil, dps.id)
+	r, err := c.exchange(ctx, "/dps/"+dps.id[3:], nil, dps.id, seen)
 	if err != nil {
 		return Result{}, err
 	}
 	if r.XML != "" {
 		return Result{}, ErrUncertain
 	}
-	return c.lookup(ctx, r.Key, dps)
+	return c.lookup(ctx, r.Key, dps, seen)
 }
 
 // Lookup is limited to an authorized access key in the caller's private scope.
@@ -167,11 +175,11 @@ func (c *Client) Lookup(ctx context.Context, key string) (Result, error) {
 	if !keyPattern.MatchString(key) {
 		return Result{}, ErrInvalid
 	}
-	return c.lookup(ctx, key, declaration{})
+	return c.lookup(ctx, key, declaration{}, nil)
 }
 
-func (c *Client) lookup(ctx context.Context, key string, dps declaration) (Result, error) {
-	r, err := c.exchange(ctx, "/nfse/"+key, nil, "")
+func (c *Client) lookup(ctx context.Context, key string, dps declaration, seen *header) (Result, error) {
+	r, err := c.exchange(ctx, "/nfse/"+key, nil, "", seen)
 	if err != nil {
 		return Result{}, err
 	}

@@ -83,6 +83,43 @@ func TestNFePrivateSourceFrozenV1(t *testing.T) {
 	}
 }
 
+// B-BR-FIS-123. A successor names its predecessor inside the sealed and
+// audited record. The key is absent from every first attempt.
+func TestSuccessorIsBound(t *testing.T) {
+	first, second := nfeSource{}, nfeSource{Approval: NFeApproval{Supersedes: "a0000000-0000-4000-8000-000000000003"}}
+	one, _ := first.privateBytes()
+	two, _ := second.privateBytes()
+	var back nfeSource
+	if strings.Contains(string(one), "Supersedes") || json.Unmarshal(two, &back) != nil || back.Approval != second.Approval ||
+		first.binding("o", "m", "a") == second.binding("o", "m", "a") {
+		t.Fatal("NF-e predecessor not bound")
+	}
+	service, next := dpsSource{}, dpsSource{Approval: DPSApproval{Supersedes: second.Approval.Supersedes}}
+	one, _ = service.privateBytes()
+	two, _ = next.privateBytes()
+	var stored dpsSource
+	if strings.Contains(string(one), "Supersedes") || json.Unmarshal(two, &stored) != nil || stored.Approval != next.Approval ||
+		service.binding("o", "m", "a") == next.binding("o", "m", "a") {
+		t.Fatal("DPS predecessor not bound")
+	}
+}
+
+// B-BR-FIS-126. A report with missing rows is refused, never rounded.
+func TestSeriesAccount(t *testing.T) {
+	s, err := series("site", 1, 7, 11, 5, 2, 2, []int64{8, 9})
+	if err != nil || s.Open != 1 || s.Reserved != s.Used+s.Open+s.Unused {
+		t.Fatal("complete series", err)
+	}
+	if s, err = series("site", 1, 7, 6, 0, 0, 0, nil); err != nil || s.Open != 0 {
+		t.Fatal("series without a number", err)
+	}
+	for _, bad := range [][5]int64{{7, 11, 4, 0, 0}, {7, 11, 6, 0, 0}, {7, 11, 5, 4, 2}} {
+		if _, err := series("site", 1, bad[0], bad[1], bad[2], bad[3], bad[4], nil); err == nil {
+			t.Error("incomplete series reported", bad)
+		}
+	}
+}
+
 const frozenNFeSourceV1 = `{"Approval":{"OperationID":"op","ReviewerID":"rev","PreviewHash":"ph","LeafHash":"lh","FirstNumber":7,"FirstLot":41,"Lot":42,"Expires":1800000000},"Input":{"draft_id":"d","sale_id":"s","legal_entity_id":"e","entity_revision":1,"establishment_id":"p","establishment_revision":2,"product_revision":3,"sku":"MESA-01","model":"55","scenario":"SIMPLES_RESALE_CASH_2026","issued_at":"2026-12-22T11:00:00-04:00","series":1,"number":8,"numeric_code":"48261537","issuer_ie":"000000001","issuer_postal_code":"78890000","issuer_street":"Rua \u003cA\u003e","issuer_number":"1","issuer_district":"Centro","buyer_cnpj":"ZZBUYER0000140","buyer_postal_code":"78890001","buyer_street":"Rua B","buyer_number":"2","buyer_district":"Sul"},"Product":{"sku":"MESA-01","unit":"UN","revision":3,"status":"DECLARED","issuance":"BLOCKED","profile":{"description":"Mesa","ncm":"94033000","origin":"0","gtin":"SEM GTIN","cest":""},"ncm_reference":{"edition":"2026","listed":true},"draft":{"draft_id":"d","sale_id":"s","model":"55","quantity_milli":1250,"amount_centavos":2561}},"CNPJ":"ZZTEST00000101","Name":"Teste \u0026 Cia","XML":"PE5GZS8+"}`
 
 func TestNFeApprovalGuard(t *testing.T) {
@@ -101,6 +138,8 @@ func TestNFeApprovalGuard(t *testing.T) {
 		func(a *NFeApproval) { a.PreviewHash = "bad" },
 		func(a *NFeApproval) { a.LeafHash = "" },
 		func(a *NFeApproval) { a.Expires = at.Unix() },
+		func(a *NFeApproval) { a.Supersedes = a.OperationID },
+		func(a *NFeApproval) { a.Supersedes = "not an operation" },
 	} {
 		bad := a
 		edit(&bad)

@@ -66,6 +66,10 @@ public lookup, autonomous AI submission or universal fallback is included.
 - **BR-FIS-012 — Containment.** Keep issuing off for every unapproved combination. A pause must preserve authorized recovery, statutory deadlines and archive access under an independent mandate.
 - **B-BR-FIS-150 to 159. Tax calculation.** The [offline engine](../fiscal/tax-calculation.md) calculates only from supplied facts and dated, evidenced rates. It keeps displayed and collectible tax separate, traces each rounding and refuses every unsupported profile. It contains no rate and approves nothing.
 
+The private journals add B-BR-FIS-120 to 127 and BUC-FIS-120 to 126 for
+abandoned, rejected, reopened and succeeded attempts. See
+[journal outcomes](../fiscal/journal-outcomes.md).
+
 ## 5. Use cases
 
 | Case | Preconditions and main path | Alternative and observable result |

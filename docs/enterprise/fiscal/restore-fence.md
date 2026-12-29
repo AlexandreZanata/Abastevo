@@ -66,7 +66,8 @@ has to match when appending a recovery step.
 | CHECKING | Record MATCHED or UNCERTAIN from the approved inquiry, or follow the stale claim rules. |
 | UNCERTAIN | Reuse the original identity and remaining lookup budget. |
 | CHECKING or UNCERTAIN with three checks consumed | The current operator may only escalate the expired work to REVIEW or finish a live observation. No new admission from an exhausted checkpoint. |
-| MATCHED, REJECTED or REVIEW | No sending or automatic restart. A retained permit can see its existing terminal result. |
+| CHECKING or UNCERTAIN after a reopened review | Finish a live observation only. Escalate with a primary permit. |
+| MATCHED, REJECTED, ABANDONED or REVIEW | No sending or automatic restart. A retained permit can see its existing terminal result. It cannot use a [journal command](journal-outcomes.md), because the restored copy may lack a later step. |
 
 The [restrictive INSERT and SELECT policies](https://www.postgresql.org/docs/18/sql-createpolicy.html)
 intersect the existing forced organization policies on all seven journal

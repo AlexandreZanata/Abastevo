@@ -19,7 +19,11 @@ const (
 	Matched   State = "MATCHED"
 	Rejected  State = "REJECTED"
 	Review    State = "REVIEW"
+	Abandoned State = "ABANDONED"
 )
+
+// Closed reports a stage without a successor. Review stays open.
+func (s State) Closed() bool { return s == Matched || s == Rejected || s == Abandoned }
 
 type Action string
 
@@ -32,25 +36,36 @@ const (
 	Wait     Action = "WAIT"
 )
 
-const maxChecks = 3
+// The worker decides three lookups alone. An operator can add three more,
+// one audited command at a time (B-BR-FIS-122).
+const (
+	maxChecks = 3
+	maxTotal  = 6
+)
 
 var errInvalid = errors.New("dispatch: inconsistent state, lookup count or clock")
 
 func valid(state State, checks int) bool {
-	if checks < 0 || checks > maxChecks {
+	if checks < 0 || checks > maxTotal {
 		return false
 	}
 	switch state {
-	case Reserved, Signing, Signed, Sending, Rejected:
+	case Reserved, Signing, Signed, Sending, Rejected, Abandoned:
 		return checks == 0
 	case Checking:
 		return checks > 0
 	case Matched, Uncertain:
 		return true
 	case Review:
-		return checks == maxChecks
+		return checks >= maxChecks
 	}
 	return false
+}
+
+// Delay is the minimum wait after the last step. Reopened lookups keep the
+// longest automatic interval.
+func Delay(checks int) time.Duration {
+	return time.Minute << max(0, min(checks, maxChecks))
 }
 
 // Next evaluates the last persisted event at the current database time.
@@ -69,16 +84,16 @@ func Next(state State, checks int, at, now time.Time) (Action, error) {
 		return Sign, nil
 	case Signed:
 		return Submit, nil
-	case Matched, Rejected, Review:
+	case Matched, Rejected, Review, Abandoned:
 		return Stop, nil
 	}
-	if now.Sub(at) < time.Minute<<checks {
+	if now.Sub(at) < Delay(checks) {
 		return Wait, nil
 	}
 	if state == Signing {
 		return Sign, nil
 	}
-	if checks == maxChecks {
+	if checks >= maxChecks {
 		return Escalate, nil
 	}
 	return Lookup, nil
@@ -87,17 +102,19 @@ func Next(state State, checks int, at, now time.Time) (Action, error) {
 // CanAppend checks an edge using the lookup count before the append.
 // The caller enforces timing with Next and increments checks atomically
 // with each Checking event. A lookup cannot establish a POST rejection.
+// Next never selects Abandoned or the edge out of Review: both need an
+// audited operator command.
 func CanAppend(from, to State, checks int) bool {
 	if !valid(from, checks) {
 		return false
 	}
 	switch from {
 	case Reserved:
-		return to == Signing
+		return to == Signing || to == Abandoned
 	case Signing:
-		return to == Signing || to == Signed
+		return to == Signing || to == Signed || to == Abandoned
 	case Signed:
-		return to == Sending
+		return to == Sending || to == Abandoned
 	case Sending:
 		return to == Matched || to == Rejected || to == Uncertain || to == Checking
 	case Checking, Uncertain:
@@ -107,8 +124,10 @@ func CanAppend(from, to State, checks int) bool {
 		case Checking:
 			return checks < maxChecks
 		case Review:
-			return checks == maxChecks
+			return checks >= maxChecks
 		}
+	case Review:
+		return to == Checking && checks < maxTotal
 	}
 	return false
 }

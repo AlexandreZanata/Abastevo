@@ -18,7 +18,9 @@ real transmission, release, legal effect or second posting of the sale.
    Exclude cNF, issue month, draft and organization from the natural key.
    Pin the independently approved initial numbers and consume only each
    next number. Stop at the limit without wrapping or recycling. Refuse
-   a second reservation for any draft, operation, number or lot.
+   a second reservation for any operation, number or lot. A draft gets a
+   second one only as the [linked successor](journal-outcomes.md) of a
+   proven rejection.
 3. Keep immutable encrypted source, signed bytes and matched evidence in
    separate authenticated contexts isolated from DPS. Persist each intent
    before external I/O. A stale signing lease can be replaced, but at most
@@ -88,7 +90,9 @@ and fences stale completions. No ledger or stock correction runs here.
 | `SIGNED` | Recheck authority and the frozen original. Commit the sole `SENDING` before invoking the synthetic submitter. Even a crash before the first byte consumes this intent. |
 | `SENDING`, `UNCERTAIN`, `CHECKING` | Permit at most three lookups with minimum waits of one, two and four minutes from the last step. Append `CHECKING` first. Use only the original access key and digest. An interrupted check consumes its slot. |
 | Three checks without a match | Wait at least eight more minutes, then record `REVIEW`. Quarantine for authorized reconciliation. Never release the number, retry the batch or infer rejection. |
-| `MATCHED`, `REVIEW` | Stop. Revalidate a matched receipt before returning progress. No legal or accounting status follows from a simulation. |
+| `RESERVED`, `SIGNING`, `SIGNED` with an operator command | Record `ABANDONED` under [B-BR-FIS-120](journal-outcomes.md#rules). |
+| `REVIEW` with an operator command | Up to three more audited lookups under [B-BR-FIS-122](journal-outcomes.md#rules). Never a submission. |
+| `MATCHED`, `REJECTED`, `ABANDONED`, `REVIEW` | Stop. Revalidate the sealed receipt or refusal before returning progress. No legal or accounting status follows from a simulation. |
 
 Authorize `WAIT`, `STOP`, `ESCALATE`, `LOOKUP` and `OBSERVE` independently,
 including when the sale has since closed. Company access is still required.
@@ -126,6 +130,7 @@ envelope overhead in storage.
 | `UNSIGNED` | Exact private v1 JSON projection of the approval, input, product, issuer and XML. Rebuild the preview, check the audit hash and every binding on read. Preserve the original serializer for queued work. |
 | `SIGNED` | Exact signed document, up to 16 KiB. Require the approved signing leaf and independent verification of the signature, trust and dated layout. |
 | `MATCHED` | Version byte 1, 32-byte transport certificate digest for a lookup (zeros for synchronous capture), four-byte big-endian SOAP length, original SOAP and exact `nfeProc`. Rebuild and compare the complete receipt on read. |
+| `REJECTED`, `OBSERVED` | The [version 2 reply](journal-outcomes.md#storage) without an `nfeProc`. |
 
 Run from `backend` with disposable local PostGIS databases only. Configure
 `ANPFUEL_TEST_DATABASE_URL` for the source fixture. For the second command
