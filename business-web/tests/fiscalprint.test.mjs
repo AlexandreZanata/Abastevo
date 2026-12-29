@@ -18,13 +18,13 @@ function det(n,{sku='MESA-01',text='Mesa',price='20.4880000000'}={}) {
     '<imposto><ICMS><ICMSSN102><orig>0</orig><CSOSN>102</CSOSN></ICMSSN102></ICMS></imposto></det>';
 }
 function goods(model,items=[det(1)]) {
-  const key='512612ZZTEST00000101'+model+'0010000000071482615370';
+  const key='512612ZZTEST00000101'+model+'0010000000071482615370', total=(2528731*items.length/100).toFixed(2);
   return '<NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe versao="4.00" Id="NFe'+key+'"><ide><natOp>VENDA DE MERCADORIA</natOp><mod>'+model+
     '</mod><serie>1</serie><nNF>7</nNF><dhEmi>2026-12-22T11:00:09-04:00</dhEmi><tpNF>1</tpNF><tpEmis>1</tpEmis><tpAmb>2</tpAmb></ide>'+
     '<emit><CNPJ>ZZTEST00000101</CNPJ><xNome>Oficina sintética</xNome>'+place('enderEmit')+'<IE>000000001</IE></emit>'+
     (model==='55'?'<dest><CNPJ>ZZBUYER0000140</CNPJ><xNome>NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL</xNome>'+place('enderDest','Rua do comprador')+'</dest>':'')+
-    items.join('')+'<total><ICMSTot>'+zero+'<vProd>1234567.89</vProd><vNF>1234567.89</vNF></ICMSTot></total><transp><modFrete>9</modFrete></transp>'+
-    '<pag><detPag><tPag>01</tPag><vPag>1234567.89</vPag></detPag></pag></infNFe>'+
+    items.join('')+'<total><ICMSTot>'+zero+'<vProd>'+total+'</vProd><vNF>'+total+'</vNF></ICMSTot></total><transp><modFrete>9</modFrete></transp>'+
+    '<pag><detPag><tPag>01</tPag><vPag>'+total+'</vPag></detPag></pag></infNFe>'+
     (model==='65'?'<infNFeSupl><qrCode>https://example.invalid/qr?p='+key+'|3|2</qrCode><urlChave>https://example.invalid/consulta</urlChave></infNFeSupl>':'')+'</NFe>';
 }
 function dps({text='Manutenção &lt;teste&gt; &amp; revisão',competence='2026-11-01',rtc=true}={}) {
@@ -70,7 +70,7 @@ test('B-BR-FIS-181 reads each DANFE value from the XML and keeps absent fields a
   assert.equal(sheets.length,1);
   const [sheet]=sheets, text=flat(sheet);
   for(const value of ['Oficina sintética','Rua <teste> & apoio, S/N','ZZ.TES.T00/0001-01','ZZ.BUY.ER0/0001-40','78.890-000','SORRISO',
-    '1.234.567,89','22/12/2026','000.000.007','001','9 - Sem Ocorrência de Transporte','5126 12ZZ TEST 0000 0101 5500 1000 0000 0714 8261 5370']) {
+    '25.287,31','22/12/2026','000.000.007','001','9 - Sem Ocorrência de Transporte','5126 12ZZ TEST 0000 0101 5500 1000 0000 0714 8261 5370']) {
     assert.ok(text.includes(JSON.stringify(value).slice(1,-1)),value);
   }
   assert.equal(cell(sheet,'Transportador / volumes transportados','Placa do veículo'),'-');
@@ -166,6 +166,52 @@ test('B-BR-FIS-264 prints each service variant from its own fields only',()=>{
   }
 });
 
+// B-BR-FIS-274. Bytes of the Go serializer, compared there on every run.
+const sample=name=>fs.readFileSync(new URL('../../contracts/testdata/enterprise/fiscal/goods-document-'+name+'.xml',import.meta.url),'utf8');
+test('B-BR-FIS-274 prints several items, shares and payments exactly as serialized',()=>{
+  const [invoice]=printout(sample('55-3')).sheets, tax='Cálculo do imposto';
+  assert.deepEqual(invoice.parts.find(p=>p.kind==='items').rows,[
+    ['MESA-01','Mesa <A> & sintética','94033000','0102','5102','UN','2,500','49,38','123,45','-','-','-'],
+    ['CAD-02',"Cadeira 'B' \"sintética\"",'94033000','0102','5102','KG','3,000','0,3333333333','1,00','-','-','-'],
+    ['MESA-01','Mesa <A> & sintética','94033000','0102','5102','UN','1,000','70,00','70,00','-','-','-']]);
+  for(const [name,value] of [['Valor total dos produtos','194,45'],['Valor do frete','7,77'],['Desconto','10,01'],['Valor total da nota','192,21']]) assert.equal(cell(invoice,tax,name),value);
+  assert.equal(cell(invoice,'Transportador / volumes transportados','Frete por conta'),'0 - Remetente (CIF)');
+  for(const width of [80,58]) {
+    const {sheets}=printout(sample('65-3'),width);
+    assert.equal(sheets.length,1);
+    assert.deepEqual(sheets[0].parts.find(p=>p.title==='Totais e pagamento').rows,[['Qtde. total de itens','3'],['Valor total R$','194,45'],['Desconto R$','10,01'],
+      ['Valor a pagar R$','184,44'],['Forma de pagamento','Valor pago R$'],['Dinheiro','4,44'],['Pix','100,00'],['Cartão de crédito','50,00'],['Cartão de débito','30,00'],['Troco R$','-']]);
+    assert.equal(sheets[0].parts.find(p=>p.kind==='pairs').rows.length,3);
+  }
+  for(const [name,width] of [['55-20',80],['65-20',80],['65-20',58]]) {
+    const {sheets}=printout(sample(name),width), text=flat(sheets);
+    assert.ok(sheets.length>1,name);
+    assert.deepEqual([...text.matchAll(/X(\d{4})X/g)].map(m=>Number(m[1])),Array.from({length:20},(_,i)=>i+1));
+    assert.doesNotMatch(text,/ZZADQUIRENTE|SIMULADO|https?:/);
+  }
+  // Without a discount the two extra lines do not appear.
+  assert.doesNotMatch(flat(printout(goods('65'))),/Desconto R|Valor a pagar/);
+});
+
+test('B-BR-FIS-274 refuses shares, payments or acquirers that do not belong to the document',()=>{
+  const cases=[['55-3','<vFrete>4.93','<vFrete>4.94'],['55-3','<vDesc>6.36</vDesc>',''],['55-3','<modFrete>0','<modFrete>9'],['55-3','<vNF>192.21','<vNF>192.22'],['55-3','<vProd>1.00','<vProd>1.01'],['55-3','<vProd>194.45','<vProd>194.46'],
+    ['65-3','<vPag>100.00','<vPag>100.01'],['65-3','<vDesc>10.01','<vDesc>10.02'],['65-3','ZZADQUIRENTE04','ZZTEST00000101'],['65-3','SIMULADO-2','123456'],['65-3','<tBand>99','<tBand>01'],
+    ['65-3','<tPag>17','<tPag>03'],['65-3','<tPag>17','<tPag>15'],['65-3','<tPag>17','<tPag>01'],['65-3','<tpIntegra>1','<tpIntegra>2'],['65-3','<vPag>4.44','<vPag>4.4'],
+    ['65-3','</pag>','</pag><pag><detPag><tPag>01</tPag><vPag>1.00</vPag></detPag></pag>'],['65-3','</vProd><cEANTrib>','</vProd><vFrete>1.00</vFrete><cEANTrib>'],
+    // The assessed layout has groups that no reviewed paper shows.
+    ['65-3','<ICMSSN102><orig>0</orig><CSOSN>102</CSOSN></ICMSSN102>','<ICMS40><orig>0</orig><CST>41</CST></ICMS40>'],['65-3','</ICMSTot>','</ICMSTot><IBSCBSTot></IBSCBSTot>']];
+  for(const [name,a,b] of cases) {
+    const xml=sample(name), altered=xml.replace(a,b);
+    assert.notEqual(altered,xml,a);
+    assert.throws(()=>printout(altered),e=>!/ZZTEST|ZZADQ|<|Teste/.test(e.message),a+' '+b);
+  }
+  // Nothing to pay still needs one payment line, and a fifth is not in the rules.
+  const free=goods('65').replaceAll('25287.31','0.00'), line=/<detPag>.*<\/detPag>/;
+  assert.equal(printout(free).sheets.length,1);
+  assert.throws(()=>printout(free.replace(line,'')));
+  assert.throws(()=>printout(free.replace(line,all=>all.repeat(5))));
+});
+
 test('refuses real, signed, authorized, incomplete or unsupported documents',()=>{
   const cases=[];
   for(const model of ['55','65']) {
@@ -173,7 +219,7 @@ test('refuses real, signed, authorized, incomplete or unsupported documents',()=
     cases.push(...[['<tpAmb>2','<tpAmb>1'],['<tpAmb>2</tpAmb>',''],['</NFe>','<Signature>x</Signature></NFe>'],['</infNFe>','</infNFe><protNFe>1</protNFe>'],
       ['<modFrete>9','<modFrete>1'],['<tPag>01','<tPag>17'],['<mod>'+model,'<mod>57'],['</emit>','</emit><emit><CNPJ>x</CNPJ></emit>'],
       ['ICMSSN102>','ICMS00>'],['<xProd>','<infAdProd>x</infAdProd><xProd>'],['<vUnTrib>20','<vUnTrib>21'],['<tpEmis>1','<tpEmis>9'],
-      ['<vProd>1234567.89','<vProd>1e6'],['-04:00','Z'],['<vDesc>0.00','<vDesc>1.00'],['<nNF>7','<nNF>a'],['</prod>','</prod><!-- x -->'],
+      ['<vProd>25287.31','<vProd>1e6'],['-04:00','Z'],['<vDesc>0.00','<vDesc>1.00'],['<nNF>7','<nNF>a'],['</prod>','</prod><!-- x -->'],
       ['<NFe ','<!DOCTYPE x><NFe '],['</det>','</det> tail'],['</NFe>','']].map(([a,b])=>[xml,xml.replaceAll(a,b)]));
     cases.push([xml,xml.replace(/<det[^]*<\/det>/,'')],[xml,'<nfeProc>'+xml+'</nfeProc>'],[xml,xml+xml]);
   }
@@ -196,6 +242,7 @@ test('B-BR-FIS-183 numbers pages, keeps whole items in order and repeats the ide
   const texts=Array.from({length:60},(_,i)=>det(i+1,{sku:'A'.repeat(34)+'-'+String(i+1).padStart(4,'0'),text:'W'.repeat(120),price:'99999999999.1234567891'}));
   const {sheets}=printout(goods('55',texts));
   assert.ok(sheets.length>3);
+  assert.equal(cell(sheets[0],'Cálculo do imposto','Valor total da nota'),'1.517.238,60');
   const rows=sheets.flatMap(s=>s.parts.filter(p=>p.kind==='items').flatMap(p=>p.rows.map(r=>r[0].slice(-4))));
   assert.deepEqual(rows,texts.map((_,i)=>String(i+1).padStart(4,'0')));
   for(const [i,sheet] of sheets.entries()) {

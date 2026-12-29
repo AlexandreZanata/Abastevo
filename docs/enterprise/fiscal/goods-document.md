@@ -47,6 +47,9 @@ sales. They reserve nothing, sign nothing and approve no tax treatment.
   not a treatment for a real sale. No reviewed rate table exists, so only
   tests can build this layout.
 
+The [printable rehearsal](print-preview.md) shows the Simples layout with several
+items (B-BR-FIS-274) and refuses the assessed one.
+
 ## Sources
 
 Read on 2026-12-29 at the [MOC validation rules](https://moc.sped.fazenda.pr.gov.br/NFe_NFCe/RegrasDeValida%C3%A7%C3%A3o.html).

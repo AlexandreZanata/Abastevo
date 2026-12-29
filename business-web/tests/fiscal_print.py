@@ -8,6 +8,8 @@ from playwright.sync_api import expect
 
 MARK = "SEM VALOR FISCAL"
 ASSETS = Path(__file__).resolve().parents[1] / "dist/assets"
+# Bytes of the Go serializer with 3 and 20 items (B-BR-FIS-274).
+SAMPLES = Path(__file__).resolve().parents[2] / "contracts/testdata/enterprise/fiscal"
 A4, ROLL80, ROLL58 = (210, 297), (80, 297), (58, 297)
 # Labels of the workspace around the preview. None may reach the paper.
 PANEL_ONLY = ("SHA-256", "Imprimir representação", "Fechar", "Rascunho", "Empresas", "Estoque", "Gerar prévia", "<infNFe", "<infDPS")
@@ -151,7 +153,10 @@ def many_pages(page, origin, goods, retail, service, screenshots=None):
             row = re.sub(r"<cProd>[^<]*", f"<cProd>X{n:04}X{'W' * 34}", xml[start:end])
             row = re.sub(r"<xProd>[^<]*", "<xProd>" + "W" * 120, row)
             rows.append(re.sub(r"<(vUnCom|vUnTrib)>[^<]*", r"<\1>99999999999.1234567891", row))
-        return xml[:start] + "".join(rows) + xml[end:]
+        # The page refuses items that do not add up to the totals.
+        cents = count * int(re.search(r"<vProd>(\d+)\.(\d\d)<", xml).expand(r"\1\2"))
+        rest = re.sub(r"<(vProd|vNF|vPag)>[^<]*", rf"<\g<1>>{cents // 100}.{cents % 100:02}", xml[end:])
+        return xml[:start] + "".join(rows) + rest
 
     def named(xml):
         # The longest names and addresses the two declarations accept.
@@ -161,7 +166,25 @@ def many_pages(page, origin, goods, retail, service, screenshots=None):
     wide = service.replace(re.search(r"<xDescServ>([^<]*)", service).group(1), "W" * 2000)
     wide = re.sub(r"(<toma>.*?<xNome>)[^<]*", lambda m: m.group(1) + "W" * 300, wide)
     wide = re.sub(r"<xLgr>[^<]*", "<xLgr>" + "W" * 255, wide)
+    def sample(name):
+        return (SAMPLES / f"goods-document-{name}.xml").read_text(encoding="utf-8")
+
     before = page.url
+    for name, width, size, count, wanted in (
+            ("55-3", None, A4, 1, ("0 - Remetente (CIF)", "192,21", "Cadeira 'B' \"sintética\"")),
+            ("65-3", "80", ROLL80, 1, ("Desconto R$", "Valor a pagar R$", "184,44", "Cartão de crédito", "Pix")),
+            ("65-3", "58", ROLL58, 1, ("Desconto R$", "Valor a pagar R$", "184,44", "Cartão de débito", "Pix")),
+            ("55-20", None, A4, 2, ()), ("65-20", "80", ROLL80, 3, ("Valor a pagar R$",)), ("65-20", "58", ROLL58, 4, ("Valor a pagar R$",))):
+        page.evaluate(MOUNT, [origin + "/empresas/assets/", module("privatepanel"), module("fiscalprintpanel"), sample(name)])
+        page.locator("#sheet-goods-print-open").click()
+        if width:
+            page.locator("#sheet-goods-print-width").select_option(width)
+        assert page.locator("#sheet-goods-print-sheets article").count() == count, f"pages of {name}"
+        pages = paper(page, size, count, wanted, ("ZZADQUIRENTE", "SIMULADO"))
+        if name.endswith("-20"):
+            assert [int(n) for text in pages for n in re.findall(r"X(\d{4})X", "".join(text.split()))] == list(range(1, 21))
+        on_screen(page, "#sheet-goods", screenshots, f"itens-{name}-{width or 'a4'}")
+        page.locator("#sheet-goods-print-close").click()
     for xml, width, size, least in ((named(repeated(goods, 45)), None, A4, 3), (named(repeated(retail, 40)), "80", ROLL80, 3),
                                     (named(repeated(retail, 40)), "58", ROLL58, 4), (named(retail), "58", ROLL58, 1), (wide, None, A4, 1)):
         page.evaluate(MOUNT, [origin + "/empresas/assets/", module("privatepanel"), module("fiscalprintpanel"), xml])
