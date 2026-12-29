@@ -15,7 +15,7 @@ import (
 func TestOCREvaluationMigrationRollbackAndUpgradeKeepOldPhotosUnselected(t *testing.T) {
 	ctx := t.Context()
 	dsn := freshDB(t, testDSN(t))
-	const migration = "000523_ocr_evaluation_consent.sql"
+	const migration = "000526_ocr_evaluation_consent.sql"
 	files, err := fs.Glob(dbmigrations.Files, "*.sql")
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +55,7 @@ func TestOCREvaluationMigrationRollbackAndUpgradeKeepOldPhotosUnselected(t *test
 	}
 	var clean bool
 	if err := conn.QueryRow(ctx, `SELECT
-		NOT EXISTS(SELECT FROM schema_migrations WHERE version = '000523')
+		NOT EXISTS(SELECT FROM schema_migrations WHERE version = '000526')
 		AND NOT EXISTS(SELECT FROM information_schema.columns WHERE table_name = 'evidence_sessions'
 			AND column_name = 'ocr_evaluation_consent_revision')`).Scan(&clean); err != nil || !clean {
 		t.Fatalf("partial migration: %v, %v", clean, err)
@@ -71,7 +71,7 @@ func TestOCREvaluationMigrationRollbackAndUpgradeKeepOldPhotosUnselected(t *test
 		FROM evidence_sessions WHERE client_session_id = 'prior-photo'`).Scan(&unchanged); err != nil || !unchanged {
 		t.Fatalf("upgrade selected old photo: %v, %v", unchanged, err)
 	}
-	const bindingMigration = "000524_ocr_evaluation_binding.sql"
+	const bindingMigration = "000527_ocr_evaluation_binding.sql"
 	if _, err := conn.Exec(ctx, `INSERT INTO privacy_training_consents
 		(contributor_id, contributor_ref, state, terms_version, terms_digest, revision, granted_at, decided_at)
 		VALUES ('legacy-v1', 'test-v1', 'GRANTED', 'training-terms-v1', repeat('a', 64), 1, now(), now()),
@@ -87,7 +87,7 @@ func TestOCREvaluationMigrationRollbackAndUpgradeKeepOldPhotosUnselected(t *test
 		t.Fatal("injected binding migration failure ignored")
 	}
 	if err := conn.QueryRow(ctx, `SELECT
-		NOT EXISTS(SELECT FROM schema_migrations WHERE version = '000524')
+		NOT EXISTS(SELECT FROM schema_migrations WHERE version = '000527')
 		AND NOT EXISTS(SELECT FROM information_schema.columns WHERE table_name = 'account_contributor_bindings'
 			AND column_name = 'binding_instance_id')`).Scan(&clean); err != nil || !clean {
 		t.Fatalf("partial binding migration: %v, %v", clean, err)
