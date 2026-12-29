@@ -62,6 +62,8 @@ and the grants of a release only add. Migration 640 therefore:
 | `org_fiscal_dps_*`, `org_fiscal_nfe_*` | Nothing. The [restricted operator](restore-fence.md) reads and appends. |
 | `org_fiscal_usage` | Read, append and update. It holds counters, not history. |
 | `org_fiscal_attempts` | Read, append, lock and prune expired reservations. |
+| `org_fiscal_parties`, `org_fiscal_draft_parties` | Read and append |
+| `org_fiscal_party_details` | Read and append. It holds the values of a person, so it also allows `DELETE`, and its row policy limits that to a party with an `ERASED` revision. |
 | `fiscal_journal_permits` | Nothing. Administrator only. |
 
 A migration that creates a Fiscal table must place it in one of these rows. The
@@ -69,7 +71,10 @@ test `TestFiscalHistoryRefusesChangesUnderDefaultPrivileges` fails until it
 does. A later migration that rewrites history, for example a backfill, runs as
 the owner and must say so in its own rule.
 
-**Erasure exception.** No product flow erases these tables today, neither
+**Erasure exception.** One product flow erases:
+[the erasure of a party](parties.md#erasure) deletes the values of a person from
+`org_fiscal_party_details` and leaves a revision that says so. Nothing erases the
+other tables today, neither
 [account erasure](../../security/retention.md) nor company closure. They hold
 membership identifiers, digests, amounts and public keys, not names. Only the
 schema owner can delete, in a reviewed migration or an operator transaction with
@@ -101,8 +106,8 @@ whole, cannot take the database connections that every other product shares.
 | Time of one statement | 4 s instead of 15 s | A slow statement gives the place back. |
 
 Limited reads: `overview/read`, `report/read`, `stock/history`, `cash/read`,
-`cash/movements`, `cash/history`, `cash/agenda` and `cash/compare`, by the panel
-or signed. Writes, `stock/read`, `cash/terms`, drafts and the operation status
+`cash/movements`, `cash/history`, `cash/agenda`, `cash/compare` and
+`parties/list`, by the panel or, except the last, signed. Writes, `stock/read`, `cash/terms`, drafts and the operation status
 take no place. A write of the same company still waits for its reads in
 progress, because both lock the company record.
 
@@ -208,7 +213,19 @@ under the [restore fence](restore-fence.md), whatever happens here.
    that the backup lost the write: send it again **with the same operation
    identifier**. `RECORDED` needs nothing. For what a person typed, the company
    compares the last entries on the panel with its own papers.
-7. **Record** the instant of the snapshot, the last write known of the old side,
+7. **Repeat the erasures.** As soon as step 6 opens the panel, have each
+   company erase again the [customers and suppliers](parties.md#erasure) it
+   erased after the snapshot. The copy holds those people again and has no
+   record of the erasure. If the old side can still be read, an administrator
+   that bypasses row security finds the identifiers there:
+
+   ```sql
+   SELECT org_id, party_id, recorded_at FROM org_fiscal_parties WHERE state='ERASED' ORDER BY recorded_at;
+   ```
+
+   Without it, ask each company. No ledger of erasures is kept outside the
+   database yet; it is [required before real data](parties.md#erasure).
+8. **Record** the instant of the snapshot, the last write known of the old side,
    how long each step took and what each company had to repeat.
 
 Used request proofs that the copy lacks do not reopen a door: a signed request

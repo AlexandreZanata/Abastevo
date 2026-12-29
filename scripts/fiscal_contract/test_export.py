@@ -71,6 +71,19 @@ def without_everyday(spec):
     return result
 
 
+def without_parties(spec):
+    """Drop the registry of customers and suppliers, B-BR-FIS-230 to 236."""
+    result = deepcopy(spec)
+    for path in ("list", "read", "save", "erase", "draft", "choose"):
+        del result["paths"][BASE + "parties/" + path]
+    schemas = result["components"]["schemas"]
+    for name in [key for key in schemas if key.startswith("EnterpriseFiscalPart")]:
+        del schemas[name]
+    error = schemas["EnterpriseError"]["allOf"][1]["properties"]["error"]
+    error["properties"]["code"]["enum"].remove("PARTY_DOCUMENT_TAKEN")
+    return result
+
+
 def without_openings(node):
     """Drop the correction and opening kinds, and branches only about them."""
     if isinstance(node, dict):
@@ -102,7 +115,7 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 24)
+        self.assertEqual(len(spec["paths"]), 30)
         self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
@@ -119,6 +132,9 @@ class FiscalSpec(unittest.TestCase):
         self.assertIn("EnterpriseFiscalReport", spec["components"]["schemas"])
         # Budget each extension separately so growth in one cannot mask
         # regressions in the original 20 operations or statement review.
+        whole = len(json.dumps(spec))
+        spec = without_parties(spec)
+        self.assertLess(whole - len(json.dumps(spec)), 26 * 1024)
         existing = without_everyday(spec)
         before_everyday = len(json.dumps(existing))
         # The whole block of rules 130 to 149 shares this one.

@@ -5,6 +5,8 @@ remains proposed under [CX-13 and OQ-17](../decisions.md). No issuer enabled.**
 See the [implemented workspace](../fiscal/workspace.md) and [cash controls](../fiscal/cash.md) for operations available today.
 [Fiscal operations](../fiscal/operations.md) has the switch, limits, health check and recovery steps (B-BR-FIS-190 to 197).
 Mistakes found later follow [everyday corrections](../fiscal/corrections.md), B-BR-FIS-130 to 149.
+The people and companies on the other side of a document are in the
+[customer and supplier registry](../fiscal/parties.md), B-BR-FIS-230 to 236.
 This is the entry point for an agent evaluating issuance. Read the
 [regulatory calendar](../fiscal/regulatory-calendar.md), [official sources and interfaces](../fiscal/official-sources.md)
 and [implementation and acceptance guide](../fiscal/implementation.md) in that order.

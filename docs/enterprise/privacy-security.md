@@ -138,6 +138,7 @@ Produced: `priv.item.purged`, `priv.hold.created`, `priv.hold.released`, `priv.r
 | Simplified track and trip summary | Operational history, findings | Same as the trip | — | With the trip |
 | Trips, logbook, fuelings, expenses, work orders | Operational and cost history | 5 years after the end of the calendar year | 2 to 10 years | Deleted |
 | Receipts and fiscal documents | Support for costs | Pending legal review by category. Five years after calendar-year end is a hypothesis for review. | Pending legal review | Files deleted or reduced to approved minimal metadata under the recorded policy |
+| Customers and suppliers of the Fiscal beta | Name the other side of a document | Until the organization [erases the party](fiscal/parties.md#erasure). The period of a frozen revision after real issuance is an open decision. | Pending legal review | Every value of the person deleted; the identifier, revision numbers and times stay |
 | Meter readings | Consumption and maintenance | Same as the asset's records | — | With the asset's records |
 | Employee record | Employment relation with the organization | While any membership or open record exists, then 5 years | 2 to 10 years | Contact data removed first; name and registration number kept only inside retained records |
 | Driving licence data and other personal documents | Eligibility control | Until membership ends plus 90 days | 0 to 365 days | Deleted |

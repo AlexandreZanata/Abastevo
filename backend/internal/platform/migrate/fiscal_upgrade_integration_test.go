@@ -776,7 +776,8 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 	// FORCE also applies to a non-superuser owner. Change ownership only after
 	// checking the production privileges, on the disposable database.
 	run("RESET ROLE")
-	for _, name := range []string{"org_fiscal_attempts", "org_fiscal_clients", "org_fiscal_requests", "org_fiscal_client_revocations", "org_fiscal_usage"} {
+	for _, name := range []string{"org_fiscal_attempts", "org_fiscal_clients", "org_fiscal_requests", "org_fiscal_client_revocations", "org_fiscal_usage",
+		"org_fiscal_parties", "org_fiscal_party_details", "org_fiscal_draft_parties"} {
 		run("ALTER TABLE " + pgx.Identifier{name}.Sanitize() + " OWNER TO " + quoted)
 	}
 	run("ALTER TABLE org_fiscal_schedules OWNER TO " + quoted)

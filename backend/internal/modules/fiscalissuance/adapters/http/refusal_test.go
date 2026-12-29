@@ -25,6 +25,9 @@ func TestSpecificRefusals(t *testing.T) {
 		{app.ErrUnit, 422, "STOCK_PRODUCT_MISMATCH"},
 		{app.ErrOpening, 409, "OPENING_UNAVAILABLE"},
 		{app.ErrDraftReserved, 409, "DRAFT_RESERVED"},
+		{app.ErrPartyDiffers, 422, "VALIDATION_FAILED"},
+		{app.ErrPartyErased, 422, "VALIDATION_FAILED"},
+		{app.ErrPartySupplier, 422, "VALIDATION_FAILED"},
 		{cash.ErrReference, 409, "BANK_REFERENCE_IN_USE"},
 		{cash.ErrConflict, 409, "CONFLICT"},
 		{app.ErrConflict, 409, "CONFLICT"},
@@ -42,5 +45,16 @@ func TestSpecificRefusals(t *testing.T) {
 				t.Fatalf("%v answered %d %s", c.err, w.Code, w.Body)
 			}
 		}
+	}
+}
+
+// B-BR-FIS-231/232. Only the panel names this refusal. A signed client has no
+// party operation, so there it stays an unexpected failure.
+func TestPartyDocumentRefusal(t *testing.T) {
+	panel, signed := httptest.NewRecorder(), httptest.NewRecorder()
+	orgapi.WriteError(panel, httptest.NewRequest("POST", "/", nil), mapped(app.ErrPartyDocument, ""))
+	machineError(signed, app.ErrPartyDocument)
+	if panel.Code != 409 || !strings.Contains(panel.Body.String(), `"code":"PARTY_DOCUMENT_TAKEN"`) || signed.Code != 503 {
+		t.Fatal(panel.Code, panel.Body, signed.Code)
 	}
 }

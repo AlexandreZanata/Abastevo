@@ -35,6 +35,8 @@ type 4 and the required first item test label. It omits the buyer only for
 a simulated anonymous consumer without a request for identification, below
 BRL 1,000, no delivery or credit. See the
 [consumer rule](#consumer-on-model-65). Other cases require independent review.
+A draft with a [chosen party](parties.md#what-a-preview-compares) refuses a
+different buyer.
 Always check the [jurisdiction](sorriso-mt.md) and
 [applicable dates](regulatory-calendar.md) separately.
 

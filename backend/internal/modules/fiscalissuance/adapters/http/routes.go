@@ -183,6 +183,9 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 	if err := registerProducts(router, service, gateway, auth); err != nil {
 		return err
 	}
+	if err := registerParties(router, service, gateway, auth); err != nil {
+		return err
+	}
 	if err := registerClients(router, service, gateway, auth); err != nil {
 		return err
 	}
@@ -302,6 +305,12 @@ func mapped(err error, permission string) error {
 		return orgapi.GoodsPreviewValidation("consumer_document", "REQUIRED_FROM_BRL_1000")
 	case errors.Is(err, app.ErrConsumerDocument):
 		return orgapi.GoodsPreviewValidation("consumer_document", "INVALID_DOCUMENT")
+	case errors.Is(err, app.ErrPartyDiffers):
+		return orgapi.PartyValidation("buyer", "DIFFERS_FROM_PARTY")
+	case errors.Is(err, app.ErrPartyErased):
+		return orgapi.PartyValidation("buyer", "PARTY_ERASED")
+	case errors.Is(err, app.ErrPartySupplier):
+		return orgapi.PartyValidation("supplier_id", "NOT_MATCHING")
 	case errors.Is(err, app.ErrInvalid), errors.Is(err, ledger.ErrInvalid), errors.Is(err, cash.ErrInvalid):
 		return orgapi.ValidationFailed
 	// These come first because most of them are also conflicts (B-BR-FIS-148).
@@ -313,6 +322,8 @@ func mapped(err error, permission string) error {
 		return orgapi.StockProductMismatch
 	case errors.Is(err, app.ErrOpening):
 		return orgapi.OpeningUnavailable
+	case errors.Is(err, app.ErrPartyDocument):
+		return orgapi.PartyDocumentTaken
 	case errors.Is(err, app.ErrDraftReserved):
 		return orgapi.DraftReserved
 	case errors.Is(err, cash.ErrReference):

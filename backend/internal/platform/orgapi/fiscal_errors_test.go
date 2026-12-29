@@ -7,6 +7,22 @@ import (
 )
 
 // B-BR-FIS-100/101: closed reasons, never the refused value.
+// B-BR-FIS-230/234.
+func TestPartyRefusalIsRegistered(t *testing.T) {
+	for _, pair := range [][2]string{{"buyer", "DIFFERS_FROM_PARTY"}, {"buyer", "PARTY_ERASED"}, {"supplier_id", "NOT_MATCHING"}} {
+		w := httptest.NewRecorder()
+		WriteError(w, httptest.NewRequest("POST", "/", nil), PartyValidation(pair[0], pair[1]))
+		if want := `"details":[{"field":"` + pair[0] + `","code":"` + pair[1] + `"}]`; w.Code != 422 || !strings.Contains(w.Body.String(), want) {
+			t.Fatal(pair, w.Code, w.Body.String())
+		}
+	}
+	for _, pair := range [][2]string{{"buyer", "52998224725"}, {"name", "NOT_MATCHING"}, {"", ""}} {
+		if PartyValidation(pair[0], pair[1]) != Unavailable {
+			t.Fatal("an unregistered refusal was accepted")
+		}
+	}
+}
+
 func TestGoodsPreviewRefusalIsRegistered(t *testing.T) {
 	for _, pair := range [][2]string{{"issued_at", "OUTSIDE_SCENARIO_PERIOD"},
 		{"consumer_document", "REQUIRED_FROM_BRL_1000"}, {"consumer_document", "INVALID_DOCUMENT"}} {

@@ -27,6 +27,8 @@ var pilotPrivate = map[string]bool{
 	"work_phone": true, "work_email": true, "contact": true, "document": true, "plate": true, "serial_number": true,
 	"invoice_document_id": true, "document_id": true, "photo_on_not_ok": true, "is_cover_photo": true,
 	"licence_category": true, "licence_categories": true, "licence_expiry_day": true, "licence_enabled": true, "policy_number": true, "insurer_name": true,
+	// The registration and the address of a Fiscal party (B-BR-FIS-232).
+	"state_registration": true, "street": true, "street_number": true, "complement": true, "district": true, "postal_code": true,
 	"latitude": true, "longitude": true, "lat": true, "lng": true, "lon": true,
 	"latitude_e7": true, "longitude_e7": true, "lat_e7": true, "lng_e7": true, "lon_e7": true,
 }

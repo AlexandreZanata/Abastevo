@@ -9,6 +9,8 @@ A partial collection never changes the service value. This action does
 not sign, submit, reserve, store, bill, determine tax or modify a ledger.
 There is no machine grant, pilot or production access. Use invented data
 only. A declared company does not prove registration or accreditation.
+A draft with a [chosen party](parties.md#what-a-preview-compares) refuses a
+different buyer.
 
 ## Contract
 

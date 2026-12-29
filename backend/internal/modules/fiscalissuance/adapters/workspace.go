@@ -46,6 +46,9 @@ func Definitions() []audit.Definition {
 		{Action: reconcileAction, TargetType: "fiscal.cash"},
 		{Action: scheduleAction, TargetType: "fiscal.schedule"},
 		{Action: draftAction, TargetType: "fiscal.draft"},
+		{Action: partyAction, TargetType: "fiscal.party"},
+		{Action: partyEraseAction, TargetType: "fiscal.party"},
+		{Action: partyChoiceAction, TargetType: "fiscal.draft"},
 	}
 }
 
@@ -106,7 +109,9 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 	target := "fiscal.entry"
 	if action == productAction {
 		target = "fiscal.product"
-	} else if action == draftAction {
+	} else if action == partyAction {
+		target = "fiscal.party"
+	} else if action == draftAction || action == partyChoiceAction {
 		target = "fiscal.draft"
 	} else if action == cashAction || action == reconcileAction {
 		policy, target = app.CashPolicy(true), "fiscal.cash"

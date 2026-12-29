@@ -35,6 +35,13 @@ func (s Store) PreviewGoods(ctx context.Context, p app.Principal, in app.GoodsPr
 		if err != nil {
 			return err
 		}
+		chosen, err := draftPartyTx(ctx, db.New(tx), p.Scope.OrgID().String(), in.DraftID)
+		if err != nil {
+			return err
+		}
+		if err := chosen.AgreesGoods(in); err != nil {
+			return err
+		}
 		snapshot, err := in.Snapshot(issuer, v, at)
 		if err != nil {
 			return err

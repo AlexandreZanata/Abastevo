@@ -216,6 +216,12 @@ func TestFiscalPilotAdmission(t *testing.T) {
 	if productView(t, x, productBody{"sku": productSKU})["revision"] != float64(1) {
 		t.Fatal("missing synthetic pilot declaration")
 	}
+	// B-BR-FIS-232. A pilot company names a party and keeps the person out.
+	bare := productBody{"document": "", "street": "", "street_number": "", "district": "", "postal_code": ""}
+	for field, value := range (productBody{"document": partyCPF, "state_registration": "01"}) {
+		x.call(t, x.owner, partySavePath, partyCommand(t, onboardingID(t), 0, mergeParty(productBody{field: value}, bare)), 400, "MALFORMED", "")
+	}
+	x.call(t, x.owner, partySavePath, partyCommand(t, onboardingID(t), 0, bare), 200, "", "")
 }
 
 const fiscalDraftReview = "/fiscal/drafts/review"

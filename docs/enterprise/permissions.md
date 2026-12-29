@@ -555,6 +555,11 @@ may read the current declaration by stock SKU or open 55/65 draft.
 Saving requires fresh authentication and write entitlement. These
 two operations grant no integration client access or issuance rights.
 
+The registry of [customers and suppliers](fiscal/parties.md) uses the same
+permission in its six operations. Saving, choosing and erasing require fresh
+authentication; saving and choosing also need write entitlement. No
+integration client reaches it.
+
 The [DPS preview](fiscal/nfse-preview.md) and the [NF-e and NFC-e
 preview](fiscal/goods-preview.md) are private company reads for synthetic
 data. Each checks both `fiscal.ledger.manage` and

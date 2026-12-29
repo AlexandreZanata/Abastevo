@@ -26,6 +26,11 @@ var (
 		"fiscal_checkouts", "fiscal_stripe_events", "org_fiscal_cash", "org_fiscal_client_revocations", "org_fiscal_clients",
 		"org_fiscal_drafts", "org_fiscal_entries", "org_fiscal_products", "org_fiscal_requests", "org_fiscal_schedules",
 	}
+	// Histories younger than migration 000640. Each one's own migration ends
+	// the inherited grants.
+	fiscalLater = []string{
+		"org_fiscal_draft_parties", "org_fiscal_parties",
+	}
 	fiscalClosed = []string{ // their own migration already removed inherited grants
 		"fiscal_checkout_resolutions",
 		"org_fiscal_dps_jobs", "org_fiscal_dps_series", "org_fiscal_dps_steps",
@@ -35,6 +40,8 @@ var (
 		"fiscal_journal_permits", // administrator only, B-BR-FIS-042
 		"org_fiscal_attempts",    // expired reservations are pruned, B-BR-FIS-019
 		"org_fiscal_usage",       // counters of one term, B-BR-FIS-037
+		// Values of a person, deleted only by an erasure, B-BR-FIS-236.
+		"org_fiscal_party_details",
 	}
 )
 
@@ -183,10 +190,22 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal(err)
 	}
+	checkLater := func(when string) {
+		t.Helper()
+		for _, table := range fiscalLater {
+			if got := answer(rights, role, table); got != "r,a" {
+				t.Errorf("%s: %s keeps %s", when, table, got)
+			}
+		}
+		if got := answer(rights, role, "org_fiscal_party_details"); got != "r,a,d" {
+			t.Errorf("%s: the party values keep %s", when, got)
+		}
+	}
+	checkLater("before the role script")
 	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	known := slices.Sorted(slices.Values(slices.Concat(fiscalHistory, fiscalClosed, fiscalState)))
+	known := slices.Sorted(slices.Values(slices.Concat(fiscalHistory, fiscalLater, fiscalClosed, fiscalState)))
 	rows, err := conn.Query(ctx, `SELECT relname::text FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind IN ('r','p')
 		AND relname ~ '^(org_)?fiscal_' ORDER BY relname`)
 	if err != nil {
@@ -203,6 +222,14 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	for _, table := range fiscalHistory {
 		if got := answer(rights, role, table); got != "r,a" {
 			t.Errorf("a later release gave %s back to %s", got, table)
+		}
+	}
+
+	checkLater("after the role script")
+	for table, want := range map[string]string{"org_fiscal_parties": "truetruear", "org_fiscal_draft_parties": "truetruear", "org_fiscal_party_details": "truetrueadr"} {
+		if got := answer(`SELECT relrowsecurity::text||relforcerowsecurity||(SELECT string_agg(DISTINCT polcmd::text,'' ORDER BY polcmd::text)
+			FROM pg_policy WHERE polrelid=c.oid) FROM pg_class c WHERE oid=$1::text::regclass`, table); got != want {
+			t.Errorf("%s has the policies %s", table, got)
 		}
 	}
 
@@ -239,7 +266,7 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 		t.Fatal("appended to another company", got)
 	}
 	scope(org)
-	for _, table := range fiscalHistory {
+	for _, table := range slices.Concat(fiscalHistory, fiscalLater) {
 		name := pgx.Identifier{table}.Sanitize()
 		column := "org_id"
 		if table == "fiscal_stripe_events" {
