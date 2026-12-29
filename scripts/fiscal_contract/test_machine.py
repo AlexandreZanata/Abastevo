@@ -43,7 +43,9 @@ class FiscalMachineSpec(unittest.TestCase):
         spec = self.spec
         self.assertFalse(any(path.startswith(PREFIX) for path in self.source["paths"]))
         self.assertEqual(spec["openapi"], "3.1.0")
-        self.assertEqual(set(spec["paths"]), {PREFIX + name for name in (*ROUTES, STATUS)})
+        self.assertEqual(
+            set(spec["paths"]), {PREFIX + name for name in (*ROUTES, STATUS)}
+        )
         self.assertEqual(len(spec["paths"]), 14)
         self.assertNotIn("servers", spec)
         security = spec["components"]["securitySchemes"]
@@ -224,9 +226,7 @@ class FiscalMachineSpec(unittest.TestCase):
         self.assertIn("61 seconds", op["description"])
         other = self.spec["paths"][PREFIX + "stock/read"]["post"]["responses"]
         self.assertEqual(set(op["responses"]), set(other))
-        self.assertEqual(
-            op["responses"]["200"]["headers"], other["200"]["headers"]
-        )
+        self.assertEqual(op["responses"]["200"]["headers"], other["200"]["headers"])
 
     def test_owner_resume_never_reaches_machine_clients(self):
         path = export.BASE + "overview/read"
@@ -410,7 +410,8 @@ class FiscalMachineSpec(unittest.TestCase):
                     if status == "429":
                         self.assertNotIn("required", err["headers"][key])
                         self.assertIn(
-                            "only with QUOTA_EXCEEDED", err["headers"][key]["description"]
+                            "only with QUOTA_EXCEEDED",
+                            err["headers"][key]["description"],
                         )
                 schema = err["content"]["application/json"]["schema"]
                 self.assertEqual(schema["required"], ["code"])

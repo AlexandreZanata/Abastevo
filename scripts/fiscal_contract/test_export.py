@@ -11,7 +11,6 @@ from copy import deepcopy
 
 from export import BASE, ROUTES, load, project
 
-
 REFUSALS = {
     "STOCK_INSUFFICIENT",
     "STOCK_CHANGED",
@@ -71,10 +70,14 @@ def without_everyday(spec):
 
 
 def without_openings(node):
-    """Drop the opening kinds, and each branch that only describes them."""
+    """Drop the correction and opening kinds, and branches only about them."""
     if isinstance(node, dict):
         if isinstance(node.get("enum"), list):
-            node["enum"] = [v for v in node["enum"] if not str(v).startswith("OPENING")]
+            node["enum"] = [
+                value
+                for value in node["enum"]
+                if value != "CORRECTION" and not str(value).startswith("OPENING")
+            ]
         for value in node.values():
             without_openings(value)
         if "oneOf" in node:
@@ -119,13 +122,19 @@ class FiscalSpec(unittest.TestCase):
         # The whole block of rules 130 to 149 shares this one.
         self.assertLess(len(json.dumps(spec)) - before_everyday, 8 * 1024)
         schemas = existing["components"]["schemas"]
+        # B-BR-FIS-112: the short renewal grace of the subscription.
+        state = schemas["EnterpriseFiscalBilling"]["properties"]["state"]
+        del state["description"]
+        state["enum"].remove("GRACE")
+        before_grace = len(json.dumps(existing))
+        self.assertLess(before_everyday - before_grace, 128)
         # B-BR-FIS-100/101: the scenario periods and the consumer on model 65.
         goods = schemas["EnterpriseFiscalGoodsPreviewRequest"]
         del goods["anyOf"], goods["properties"]["consumer_document"]
         del goods["oneOf"][0]["not"], goods["properties"]["scenario"]["description"]
         del schemas["EnterpriseFiscalGoodsPreview"]["oneOf"][2]
         before_goods = len(json.dumps(existing))
-        self.assertLess(before_everyday - before_goods, 2 * 1024)
+        self.assertLess(before_grace - before_goods, 2 * 1024)
         for suffix in ("ExpenseCategory", "ExpenseBreakdownRow"):
             del schemas["EnterpriseFiscal" + suffix]
         for suffix, field in (
