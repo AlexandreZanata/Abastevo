@@ -240,6 +240,114 @@ def batch_review(page, field, base, headers, response, before, payments, shots, 
         assert all(r["reference"] not in page.url for r in selected)
 
 
+def movement_review(page, field, dsn, base, headers, response, shots):
+    """A closed account from a different month still needs statement review."""
+    assert urlparse(dsn).path.startswith("/emp_web_browser_")
+    print("Checking movement month, cross-month account, filters and navigation", flush=True)
+    org = base.split("/")[-3]
+    entry = str(uuid.uuid4())
+    client = page.context.request
+    sale = client.post(base + "entries/post", headers=headers, max_redirects=0, data={
+        "schema_version": 1, "operation_id": entry, "kind": "SERVICE", "amount_centavos": 8350})
+    assert sale.status == 200
+    # Seed a previous reporting month only in the disposable database. The
+    # API deliberately does not allow clients to change a posting date.
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        origin_day = db.execute("""UPDATE org_fiscal_entries SET
+            recorded_at = (date_trunc('month',reporting_day::timestamp)-interval '15 days') AT TIME ZONE reporting_zone,
+            reporting_day = (date_trunc('month',reporting_day::timestamp)-interval '15 days')::date
+            WHERE org_id=%s AND operation_id=%s RETURNING reporting_day""", (org, entry)).fetchone()[0]
+    operation = str(uuid.uuid4())
+    ref = "TEST-" + secrets.token_hex(8).upper()
+    posted = client.post(base + "cash/record", headers=headers, max_redirects=0, data={
+        "schema_version": 1, "operation_id": operation, "entry_id": entry, "revision": 1,
+        "kind": "SETTLE", "amount_centavos": 8350, "method": "PIX", "reference": ref})
+    assert posted.status == 200
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        day = db.execute("SELECT reporting_day FROM org_fiscal_cash WHERE org_id=%s AND operation_id=%s",
+                         (org, operation)).fetchone()[0]
+    month = day.strftime("%Y-%m")
+    assert origin_day.strftime("%Y-%m") != month
+    field("cash-back").click()
+    field("cash-month").fill(month)
+    with page.expect_response(base + "cash/read") as previous:
+        field("cash-load").click()
+    totals = response(previous)
+    assert all(row["entry_id"] != entry for row in totals["items"]) and totals["unmatched"] == 0
+    field("cash-view").select_option("MOVEMENTS")
+    field("cash-month").fill(month)
+
+    def load(query, button="cash-load"):
+        with page.expect_response(base + "cash/movements") as read:
+            field(button).click()
+        assert read.value.request.post_data_json == {"month": month, **query}
+        data = response(read)
+        expect(field("movements-items").get_by_role("button")).to_have_count(len(data["items"]))
+        assert "TEST-" not in field("movements").inner_text()
+        return data
+
+    rows = load({})
+    for key in ("inflow_centavos", "outflow_centavos", "net_centavos"):
+        assert rows[key] == totals[key]
+    assert rows["unmatched"] == 1 and all(item["event"]["kind"] != "MATCH" for item in rows["items"])
+    assert rows["items"][0]["entry_id"] == entry
+    if shots:
+        from fiscal_review import capture
+        capture(page, shots, "cash", "movimentos")
+    viewport_checks(page, "fiscal", None)
+    page.emulate_media(media="print")
+    expect(field("movements")).to_be_hidden()
+    page.emulate_media(media="screen")
+    field("movement-status").select_option("PENDING")
+    field("movement-method").select_option("PIX")
+    field("movement-direction").select_option("IN")
+    query = {"status": "PENDING", "method": "PIX", "direction": "IN"}
+    filtered = load(query)
+    assert filtered["net_centavos"] == "8350" and len(filtered["items"]) == 1
+    row = filtered["items"][0]
+    assert row["origin_day"] == origin_day.isoformat() and row["reporting_day"] == day.isoformat()
+    assert row["event"]["operation_id"] == operation
+    with page.expect_response(base + "cash/history") as opened:
+        field("movements-items").get_by_role("button").click()
+    current = response(opened)["item"]
+    assert current["entry_id"] == entry and current["state"] == "SETTLED" and current["unmatched"] == 1
+    expect(field("cash-events")).to_contain_text("Conferir no extrato")
+    field("cash-back").click()
+    expect(field("movements-title")).to_be_focused()
+    assert load(query, "movements-refresh") == filtered
+    # Confirm against the same account and prove that only the pending
+    # selection changes. No MATCH amount may enter the unfiltered flow.
+    field("movements-items").get_by_role("button").click()
+    field("cash-events").get_by_role("button", name="Conferir no extrato").click()
+    field("cash-check-amount").fill("83,50")
+    field("cash-direction").select_option("IN")
+    field("cash-check-reference").fill(ref)
+    with (
+        page.expect_response(base + "cash/record") as matched,
+        page.expect_response(base + "cash/movements") as updated,
+        page.expect_response(base + "cash/history") as detail,
+    ):
+        field("cash-match").click()
+    assert response(matched)["replayed"] is False
+    assert matched.value.request.post_data_json["original_id"] == operation
+    assert updated.value.request.post_data_json == {"month": month, **query}
+    cleared = response(updated)
+    assert cleared["unmatched"] == 0 and cleared["items"] == [] and cleared["net_centavos"] == "0"
+    assert response(detail)["item"]["unmatched"] == 0
+    expect(field("cash-events")).to_contain_text("Conferido manualmente")
+    field("cash-back").click()
+    expect(field("movements-items")).to_contain_text("Nenhum movimento com esses filtros")
+    for key in ("movement-method", "movement-status", "movement-direction"):
+        field(key).select_option("")
+    after = load({})
+    assert after["unmatched"] == 0 and after["items"][0]["event"]["matched"] is True
+    for key in ("inflow_centavos", "outflow_centavos", "net_centavos"):
+        assert after[key] == rows[key]
+    assert page.evaluate("localStorage.length + sessionStorage.length") == 0
+
+
 def exercise(page, origin, dsn, shots=None, drop_ack=False):
     base, headers = setup(page, origin, dsn)
 
@@ -421,6 +529,8 @@ def exercise(page, origin, dsn, shots=None, drop_ack=False):
     assert all(e["matched"] for e in history["events"] if e["kind"] in ("SETTLE", "REFUND") and not e["reversed"])
     assert page.evaluate("localStorage.length + sessionStorage.length") == 0
 
+    movement_review(page, field, dsn, base, headers, response, shots)
+
     print("Checking a real ADMIN with delegated FINANCE, refusal and ledger recovery", flush=True)
     delegate_to_admin(page, origin, dsn, base.split("/")[-3], headers)
     refresh()
@@ -442,7 +552,7 @@ def exercise(page, origin, dsn, shots=None, drop_ack=False):
 def checks(origin, dsn, channel, scenario=exercise):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=channel, headless=True, args=[
-            "--disable-background-networking", "--no-proxy-server",
+            "--disable-background-networking", "--no-proxy-server", "--lang=pt-BR",
             "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"])
         try:
             context = browser.new_context(ignore_https_errors=True, service_workers="block", locale="pt-BR")
@@ -480,7 +590,7 @@ def main():
     with disposable_database() as dsn:
         run(dsn, lambda host, db: checks(host, db, "chrome" if args.chrome else None,
                                        lambda page, origin, target: exercise(page, origin, target, args.screenshots, args.drop_ack)))
-    print("PASS: Fiscal cash, real local Chrome, Go, PostGIS, partial settlement, CSV, manual and batch matches, reversal, conflict, refund and delegation denial")
+    print("PASS: Fiscal cash, real local Chrome, Go, PostGIS, partial settlement, CSV, manual and batch matches, reversal, conflict, refund, cross-month movements and delegation denial")
 
 
 def private_error(kind, _value, trace):

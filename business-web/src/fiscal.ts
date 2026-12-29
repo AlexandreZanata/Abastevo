@@ -3,6 +3,7 @@ import { type Authority, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, instant, known } from './reviewqueue.js';
 import { type CashHistory, type CashInput, type CashPage, type Comparison, type Proof, type StatementLine,
+  type MovementInput, type MovementFilters, type MovementPage, movementFilters, parseMovements, sameFilters,
   cashCommand, parseCash, parseComparison, parseHistory, selectedLines } from './fiscalcash.js';
 import { type Agenda, type Proposal, type Terms, parseAgenda, parseTerms, scheduleCommand, validPeriod, verifyAgenda } from './fiscalschedule.js';
 import { CLIENT_LIMIT, type Client, type ClientList, type ClientReview, type GrantInput, grantInput, parseClients, publicFingerprint } from './fiscalclients.js';
@@ -203,7 +204,7 @@ type PreviewKind = 'preview' | 'goods';
 interface State {
   stockItem: StockItem | null; stock: StockPage | null;
   view: Overview | null; cursors: string[]; report: ReturnType<typeof parseReport> | null;
-  cash: CashPage | null; history: CashHistory | null; cashBlocked: boolean; comparison: Comparison | null;
+  cash: CashPage | null; movements: MovementPage | null; history: CashHistory | null; cashBlocked: boolean; comparison: Comparison | null;
   agenda: Agenda | null; terms: Terms | null; clients: ClientList | null;
   review: ReturnType<typeof parseReview> | null;
   reviewInput: ReviewInput | null; preview: Preview | null;
@@ -212,11 +213,12 @@ interface State {
 }
 export class Fiscal extends CompanyPanel<State> {
   private batchGeneration = 0;
+  private moving: AbortController | null = null;
   private reviewGeneration = 0;
   private readonly previewGeneration = {preview:0,goods:0};
   constructor(api: CompanyTransport, render: (state: Fiscal['state']) => void, lost: (message: string) => void,
     private readonly navigate: (link: string) => void) {
-    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, history: null, agenda: null, terms: null, comparison:null, cashBlocked: false, clients: null,
+    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, movements:null, history: null, agenda: null, terms: null, comparison:null, cashBlocked: false, clients: null,
       review: null, reviewInput: null, preview: null, productSelection: null, product: null, productEdited:false, goods:null, stockItem:null, stock:null}));
   }
   override select(authority?: Authority) {
@@ -231,7 +233,7 @@ export class Fiscal extends CompanyPanel<State> {
     const view = parseOverview(raw, this.owner, cursors);
     // An overview can reflect a refund or a new term without exposing the
     // term identity. Require a fresh owner read before showing counters again.
-    return { view, cursors, clients:null, cash: null, history: null, agenda: null, terms: null, comparison:null, review: null, reviewInput: null, preview: null,
+    return { view, cursors, clients:null, cash: null, movements:null, history: null, agenda: null, terms: null, comparison:null, review: null, reviewInput: null, preview: null,
       productSelection: null, product: null, productEdited:false, goods:null, stockItem:null, stock:null };
   }
   async load() {
@@ -565,14 +567,16 @@ export class Fiscal extends CompanyPanel<State> {
     this.state.history = this.state.terms = null;
     this.message('');
   }
+  get movementLoading() { return !!this.moving; }
   clearCash() {
-    if (this.locked) return;
-    this.state.cash = this.state.history = this.state.terms = this.state.agenda = this.state.comparison = null;
+    if (this.locked && !this.moving) return;
+    this.moving?.abort();
+    this.state.cash = this.state.movements = this.state.history = this.state.terms = this.state.agenda = this.state.comparison = null;
     this.message('');
   }
   // Permission hints can include delegated rights. The cash endpoint
   // requires both grants directly and can refuse an otherwise valid user.
-  private async cashRequest(base: string, action: 'read' | 'history' | 'record' | 'terms' | 'schedule' | 'agenda' | 'compare' | 'reconcile', body: object, signal: AbortSignal) {
+  private async cashRequest(base: string, action: 'read' | 'movements' | 'history' | 'record' | 'terms' | 'schedule' | 'agenda' | 'compare' | 'reconcile', body: object, signal: AbortSignal) {
     try { return await this.api.privatePost(base + 'fiscal/cash/' + action, body, signal); }
     catch (e) {
       if (e instanceof ApiError && e.kind === 'denied' && e.code === 'FORBIDDEN') throw new CashForbidden('denied', e.code);
@@ -605,7 +609,7 @@ export class Fiscal extends CompanyPanel<State> {
     if (next && (!previous?.next || period !== previous.period)) return;
     await this.run(async (base, signal) => {
       const agenda = await this.agendaPage(base,signal,period,next && previous ? previous : undefined);
-      return {agenda, cash:null, history:null, terms:null, comparison:null, message:'Agenda de vencimentos atualizada.'};
+      return {agenda, cash:null, movements:null, history:null, terms:null, comparison:null, message:'Agenda de vencimentos atualizada.'};
     });
   }
   private async paymentTerms(base: string, signal: AbortSignal, history: CashHistory, agenda: Agenda | null) {
@@ -624,17 +628,57 @@ export class Fiscal extends CompanyPanel<State> {
       const cash = await this.positions(base, signal, month, cursors);
       if (next && current) check(current.receivable === cash.receivable && current.payable === cash.payable &&
         current.inflow === cash.inflow && current.outflow === cash.outflow && current.unmatched === cash.unmatched);
-      return {cash, history:null, terms:null, agenda:null, comparison:null, message:'Recebimentos e pagamentos atualizados.'};
+      return {cash, movements:null, history:null, terms:null, agenda:null, comparison:null, message:'Recebimentos e pagamentos atualizados.'};
+    });
+  }
+  private async movementPage(base:string, signal:AbortSignal, filters:MovementFilters, previous?:MovementPage, step=0) {
+    const trail = !previous ? [] : step > 0 ? [...previous.trail,previous.end] : previous.trail.slice(0,-1);
+    const cursor = trail.at(-1)?.cursor;
+    const body = cursor ? {...filters,cursor} : filters;
+    check(new TextEncoder().encode(JSON.stringify(body)).length <= 8192);
+    const raw = await this.cashRequest(base,'movements',body,signal);
+    return parseMovements(raw,filters,trail,previous);
+  }
+  async cashMovements(input:MovementInput, step:0|1|-1=0) {
+    if (this.locked || !this.cashAccess) return;
+    let filters;
+    try { filters = movementFilters(input); }
+    catch { this.message('Confira o mês, a situação, o meio de pagamento e o sentido.'); return; }
+    const current = this.state.movements;
+    if (step && (!current || !sameFilters(current.filters,filters) ||
+      (step > 0 ? !current.end.cursor : !current.trail.length))) return;
+    const task = new AbortController();
+    this.moving = task;
+    await this.run(async (base,signal) => {
+      const stop = () => {
+        task.abort();
+        if (this.moving === task) this.moving = null;
+      };
+      signal.addEventListener('abort',stop,{once:true});
+      try {
+        const movements = await this.movementPage(base,task.signal,filters,step && current || undefined,step);
+        if (task.signal.aborted) return {message:''};
+        if (!this.cashAccess) throw new CashForbidden('denied','FORBIDDEN');
+        return {movements,cash:null,history:null,terms:null,agenda:null,comparison:null,message:'Movimentos do mês atualizados.'};
+      } catch (e) {
+        if (task.signal.aborted) return {message:''};
+        throw e;
+      } finally {
+        signal.removeEventListener('abort',stop);
+        if (this.moving === task) this.moving = null;
+      }
     });
   }
   async cashOpen(id: string, next = false) {
-    const {cash, agenda, history:current} = this.state;
+    const {cash, agenda, movements, history:current} = this.state;
     if (this.locked || !this.cashAccess || !isUuid(id) ||
-      !(cash ?? agenda)?.items.some(i => i.id === id) && current?.item.id !== id) return;
+      !(cash ?? agenda ?? movements)?.items.some(i => i.id === id) && current?.item.id !== id) return;
     if (next && (!current?.next || current.item.id !== id)) return;
     const cursors = next && current ? [...current.cursors, current.next] : [];
     await this.run(async (base, signal) => {
       const history = await this.transactions(base, signal, id, cash, cursors);
+      const origin = movements?.items.find(i => i.id === id);
+      if (origin && (origin.sku !== history.item.sku || origin.kind !== history.item.kind)) throw new ApiError('conflict','CONFLICT');
       if (next && current?.item.revision !== history.item.revision) throw new ApiError('conflict', 'CONFLICT');
       if (signal.aborted) return {message:''};
       const terms = await this.paymentTerms(base,signal,history,agenda);
@@ -649,8 +693,8 @@ export class Fiscal extends CompanyPanel<State> {
     }
   }
   async cashCompare(selection: StatementLine[]) {
-    const {cash,agenda,history} = this.state;
-    if (this.locked || !this.cashAccess || !cash && !agenda || history || this.state.comparison) return;
+    const {cash,agenda,movements,history} = this.state;
+    if (this.locked || !this.cashAccess || !cash && !agenda && !movements || history || this.state.comparison) return;
     const version = ++this.batchGeneration;
     let lines;
     try { lines = selectedLines(selection); }
@@ -664,8 +708,8 @@ export class Fiscal extends CompanyPanel<State> {
     });
   }
   async cashReconcile(selection: number[], operation: string, consent: (proof: Proof) => boolean) {
-    const {cash,agenda,history,comparison} = this.state;
-    if (!this.writable || !this.cashAccess || !cash && !agenda || history || !comparison || !isUuid(operation)) return;
+    const {cash,agenda,movements,history,comparison} = this.state;
+    if (!this.writable || !this.cashAccess || !cash && !agenda && !movements || history || !comparison || !isUuid(operation)) return;
     let batch;
     try { batch = comparison.choose(selection); }
     catch { this.message('Selecione as correspondências que você conferiu.'); return; }
@@ -685,7 +729,8 @@ export class Fiscal extends CompanyPanel<State> {
       received();
       if (signal.aborted) return {message:''};
       return {cash:cash && await this.positions(base,signal,cash.month),
-        agenda:agenda && await this.agendaPage(base,signal,agenda.period),message};
+        agenda:agenda && await this.agendaPage(base,signal,agenda.period),
+        movements:movements && await this.movementPage(base,signal,movements.filters),message};
     },true);
   }
   async cashSchedule(proposal: Proposal[] | null, operation: string, consent: (command: ReturnType<typeof scheduleCommand>) => boolean) {
@@ -714,8 +759,8 @@ export class Fiscal extends CompanyPanel<State> {
     await this.changeCash('record',{schema_version:1,operation_id:operation,...command});
   }
   private async changeCash(action: 'record' | 'schedule', body: Record<string,unknown>) {
-    const {cash,agenda,history} = this.state;
-    if (!history || !cash && !agenda) return;
+    const {cash,agenda,movements,history} = this.state;
+    if (!history || !cash && !agenda && !movements) return;
     await this.run(async (base, signal, received) => {
       const result = await this.cashRequest(base, action, body, signal);
       check(result.operation_id === body.operation_id && typeof result.replayed === 'boolean');
@@ -723,13 +768,14 @@ export class Fiscal extends CompanyPanel<State> {
       if (signal.aborted) return {message:''};
       const refreshed = cash && action === 'record' ? await this.positions(base,signal,cash.month) : cash;
       const updated = agenda && await this.agendaPage(base,signal,agenda.period);
+      const flows = movements && action === 'record' ? await this.movementPage(base,signal,movements.filters) : movements;
       if (signal.aborted) return {message:''};
       const detail = await this.transactions(base,signal,history.item.id,refreshed);
       if (signal.aborted) return {message:''};
       const terms = await this.paymentTerms(base,signal,detail,updated);
       const message = action === 'schedule' ? 'Vencimentos atualizados. Confira as parcelas e os saldos.'
         : 'Registro confirmado. Confira o saldo e o histórico atualizados.';
-      return {cash:refreshed,agenda:updated,history:detail,terms,message};
+      return {cash:refreshed,agenda:updated,movements:flows,history:detail,terms,message};
     },true);
   }
   get clientAccess() { return this.active && this.owner && this.whole(ACCESS); }

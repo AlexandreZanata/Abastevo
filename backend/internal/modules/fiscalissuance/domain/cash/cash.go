@@ -72,7 +72,7 @@ func opposite(direction string) string {
 
 func amountValid(n int64) bool { return n >= 1 && n <= ledger.MaxValueCentavos }
 
-func methodValid(method string) bool {
+func ValidMethod(method string) bool {
 	switch method {
 	case "PIX", "CASH", "CARD", "TRANSFER", "OTHER":
 		return true
@@ -129,7 +129,7 @@ func Apply(a Account, c Command) (Event, error) {
 	}
 	switch c.Kind {
 	case "SETTLE", "REFUND":
-		if c.Original != nil || c.Direction != "" || !amountValid(c.Amount) || !methodValid(c.Method) || !digest.MatchString(c.Digest) {
+		if c.Original != nil || c.Direction != "" || !amountValid(c.Amount) || !ValidMethod(c.Method) || !digest.MatchString(c.Digest) {
 			return Event{}, ErrInvalid
 		}
 		if (c.Kind == "REFUND") != a.Corrected || c.Amount > p.Balance {
@@ -157,7 +157,7 @@ func (a Account) link(c Command) (Event, error) {
 	if o == nil || o.Reversed || (o.Kind != "SETTLE" && o.Kind != "REFUND") {
 		return Event{}, ErrConflict
 	}
-	if !amountValid(o.Amount) || o.Amount > a.Face || !methodValid(o.Method) || !digest.MatchString(o.Digest) ||
+	if !amountValid(o.Amount) || o.Amount > a.Face || !ValidMethod(o.Method) || !digest.MatchString(o.Digest) ||
 		(o.Direction != "IN" && o.Direction != "OUT") {
 		return Event{}, ErrUnavailable
 	}

@@ -336,8 +336,9 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       previous = s.view;
     }
     renderClients(s);
-    renderCash(s);
+    const cancelMovements = renderCash(s);
     update(s, c.retryable);
+    cancelMovements.disabled = !c.movementLoading;
     review.render(s);
     card.render(s);
     product.render(s);

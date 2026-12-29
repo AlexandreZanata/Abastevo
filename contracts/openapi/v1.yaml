@@ -22135,6 +22135,137 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/cash/movements:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalCashMovements
+      summary: List cash movements by local payment month
+      description: >-
+        Select the company's reporting month of each cash event, including payments on older entries.
+        Include matched and reversed originals unless filtering for PENDING. REVERSE contributes the
+        opposite flow using the original method. MATCH never contributes a movement. Only active
+        unmatched settlements and refunds are pending at the snapshot, even when follow-ups occurred
+        in later months. Order by reporting_day, event.recorded_at and event.operation_id, all descending.
+        The transaction also requires fiscal.ledger.manage for the same company.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      x-abastevo-additional-permissions: [fiscal.ledger.manage]
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Omit unused filters. Repeat the same month and filters with the private cursor to continue.
+        required: true
+        x-max-bytes: 8192
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalCashMovementsRequest'
+            example: {month: '2027-02'}
+      responses:
+        '200':
+          description: Up to 50 movements with totals for all filtered pages at the same cutoff.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalCashMovements'
+              example:
+                month: '2027-02'
+                items:
+                - entry_id: 7b0e2a54-0000-4000-8000-000000002380
+                  entry_kind: SERVICE
+                  sku: ''
+                  origin_day: '2027-01-30'
+                  reporting_day: '2027-02-06'
+                  event:
+                    operation_id: 7b0e2a54-0000-4000-8000-000000002384
+                    kind: REFUND
+                    original_id: ''
+                    amount_centavos: 700
+                    direction: OUT
+                    method: PIX
+                    recorded_at: '2027-02-06T12:00:00-04:00'
+                    matched: false
+                    reversed: false
+                - entry_id: 7b0e2a54-0000-4000-8000-000000002380
+                  entry_kind: SERVICE
+                  sku: ''
+                  origin_day: '2027-01-30'
+                  reporting_day: '2027-02-04'
+                  event:
+                    operation_id: 7b0e2a54-0000-4000-8000-000000002383
+                    kind: SETTLE
+                    original_id: ''
+                    amount_centavos: 2500
+                    direction: IN
+                    method: PIX
+                    recorded_at: '2027-02-04T12:00:00-04:00'
+                    matched: true
+                    reversed: false
+                - entry_id: 7b0e2a54-0000-4000-8000-000000002380
+                  entry_kind: SERVICE
+                  sku: ''
+                  origin_day: '2027-01-30'
+                  reporting_day: '2027-02-03'
+                  event:
+                    operation_id: 7b0e2a54-0000-4000-8000-000000002382
+                    kind: REVERSE
+                    original_id: '7b0e2a54-0000-4000-8000-000000002381'
+                    amount_centavos: 2500
+                    direction: OUT
+                    method: PIX
+                    recorded_at: '2027-02-03T12:00:00-04:00'
+                    matched: false
+                    reversed: false
+                - entry_id: 7b0e2a54-0000-4000-8000-000000002380
+                  entry_kind: SERVICE
+                  sku: ''
+                  origin_day: '2027-01-30'
+                  reporting_day: '2027-02-02'
+                  event:
+                    operation_id: 7b0e2a54-0000-4000-8000-000000002381
+                    kind: SETTLE
+                    original_id: ''
+                    amount_centavos: 2500
+                    direction: IN
+                    method: PIX
+                    recorded_at: '2027-02-02T12:00:00-04:00'
+                    matched: false
+                    reversed: true
+                more: false
+                next_cursor: ''
+                inflow_centavos: '5000'
+                outflow_centavos: '3200'
+                net_centavos: '1800'
+                unmatched: 1
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fiscal/cash/record:
     post:
       tags:
@@ -70656,7 +70787,7 @@ components:
       - properties: {more: {type: boolean, enum: [false]}, next_cursor: {type: string, maxLength: 0}}
       - properties: {more: {type: boolean, enum: [true]}, next_cursor: {type: string, minLength: 1}}
     EnterpriseFiscalMonth:
-      description: Reporting month of the original local posting date.
+      description: Company-local reporting month of the posting or cash event selected by this operation.
       type: string
       pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'
     EnterpriseFiscalAmount:
@@ -70679,6 +70810,19 @@ components:
       properties:
         entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         cursor: {type: string, maxLength: 2048}
+    EnterpriseFiscalCashMovementsRequest:
+      description: >-
+        Use the local payment month. Combine filters by intersection and omit unused ones.
+        An absent or empty cursor starts a fresh snapshot. Empty or null filters are invalid.
+      type: object
+      additionalProperties: false
+      required: [month]
+      properties:
+        month: {$ref: '#/components/schemas/EnterpriseFiscalMonth'}
+        cursor: {type: string, maxLength: 2048}
+        status: {type: string, enum: [PENDING]}
+        method: {$ref: '#/components/schemas/EnterpriseFiscalCashMethod'}
+        direction: {$ref: '#/components/schemas/EnterpriseFiscalCashDirection'}
     EnterpriseFiscalCashRevision:
       description: One plus the number of cash events and source corrections.
       type: integer
@@ -70878,6 +71022,53 @@ components:
         events: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/EnterpriseFiscalCashEvent'}}
         more: {type: boolean}
         next_cursor: {type: string, maxLength: 2048, description: Private continuation. Empty only on the last page.}
+      oneOf:
+      - properties: {more: {type: boolean, enum: [false]}, next_cursor: {type: string, maxLength: 0}}
+      - properties: {more: {type: boolean, enum: [true]}, next_cursor: {type: string, minLength: 1}}
+    EnterpriseFiscalCashMovementEvent:
+      description: Cash history event with a monetary effect. MATCH is excluded.
+      allOf:
+      - $ref: '#/components/schemas/EnterpriseFiscalCashEvent'
+      - properties:
+          kind: {type: string, enum: [SETTLE, REFUND, REVERSE]}
+    EnterpriseFiscalCashMovement:
+      description: >-
+        The company-local origin_day identifies the source posting day. The company-local
+        reporting_day identifies the movement day and determines which month contains the flow.
+      type: object
+      additionalProperties: false
+      required: [entry_id, entry_kind, sku, origin_day, reporting_day, event]
+      properties:
+        entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        entry_kind: {type: string, enum: [SALE, SERVICE, PURCHASE, EXPENSE]}
+        sku: {type: string, maxLength: 40}
+        origin_day: {$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}
+        reporting_day: {$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}
+        event: {$ref: '#/components/schemas/EnterpriseFiscalCashMovementEvent'}
+      oneOf:
+      - properties:
+          entry_kind: {type: string, enum: [SALE, PURCHASE]}
+          sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$'}
+      - properties:
+          entry_kind: {type: string, enum: [SERVICE, EXPENSE]}
+          sku: {type: string, maxLength: 0}
+    EnterpriseFiscalCashMovements:
+      description: >-
+        Exact totals for every movement matching the filters, including subsequent pages.
+        Net equals inflow less outflow. The unmatched count uses the payment month even
+        when the source posting belongs to a different month.
+      type: object
+      additionalProperties: false
+      required: [month, items, more, next_cursor, inflow_centavos, outflow_centavos, net_centavos, unmatched]
+      properties:
+        month: {$ref: '#/components/schemas/EnterpriseFiscalMonth'}
+        items: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/EnterpriseFiscalCashMovement'}}
+        more: {type: boolean}
+        next_cursor: {type: string, maxLength: 2048, description: Private filtered snapshot continuation. Empty on the final page.}
+        inflow_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashTotal'}
+        outflow_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashTotal'}
+        net_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        unmatched: {type: integer, format: int64, minimum: 0}
       oneOf:
       - properties: {more: {type: boolean, enum: [false]}, next_cursor: {type: string, maxLength: 0}}
       - properties: {more: {type: boolean, enum: [true]}, next_cursor: {type: string, minLength: 1}}

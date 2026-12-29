@@ -356,6 +356,21 @@ substitute for the documents in the
    delivery use the existing retry action with the original command.
    Close the view to clear transient rows. Never print or cache them.
 
+## BUC-FIS-WEB-13 — Explain monthly cash flow
+
+1. Open **Recebimentos e pagamentos**. Choose movements and the company
+   month of **payment**, which can differ from the sale or purchase month.
+   With all filters clear, check the three amounts against the same
+   month's flows in the origin view. The pending count follows the
+   movements here, including payments against older accounts.
+2. Filter by method, direction or pending status. Totals cover all pages
+   of that selection. A reversal flows in its own direction. A matched
+   payment and a reversed payment both leave the pending selection.
+3. Open **Ver conta** to review the current source and history, even for
+   a fully paid account. Use the existing manual statement checks.
+   Return to the list or refresh to see newly committed changes.
+   [Movement rules](cash.md#movements-by-payment-month) govern the cutoff.
+
 ## Private transport
 
 The shared [company API](../../../business-web/src/api.ts) handles session
@@ -375,6 +390,7 @@ are used by this panel.
 | `fiscal/drafts/goods-preview` | Exact [goods fields](goods-preview.md#private-api) and source revisions |
 | `fiscal/products/read` | Exactly one stock code or goods draft ID |
 | `fiscal/products/save` | Version 1, operation ID, stock code, observed profile revision and five declared fields |
+| [`fiscal/cash/movements`](cash.md#movements-by-payment-month) | Payment month, optional pending, method and direction filters and opaque cursor |
 | `fiscal/cash/read` | Origin month and optional opaque cursor |
 | `fiscal/cash/history` | Selected entry ID and optional opaque cursor |
 | `fiscal/cash/compare` | 1–20 selected reference, direction and centavo triples |

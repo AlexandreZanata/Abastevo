@@ -21,7 +21,7 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 22)
+        self.assertEqual(len(spec["paths"]), 23)
         self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
@@ -36,9 +36,14 @@ class FiscalSpec(unittest.TestCase):
         self.assertNotIn("servers", spec["paths"][BASE + "overview/read"]["post"])
         self.assertIn("EnterprisePrivateError", spec["components"]["responses"])
         self.assertIn("EnterpriseFiscalReport", spec["components"]["schemas"])
-        # Preserve the original 20-operation budget including both XML
-        # previews. Only the statement operations get the additional space.
+        # Budget each extension separately so growth in one cannot mask
+        # regressions in the original 20 operations or statement review.
         existing = deepcopy(spec)
+        del existing["paths"][BASE + "cash/movements"]
+        for name in ("MovementsRequest", "Movements", "Movement", "MovementEvent"):
+            del existing["components"]["schemas"]["EnterpriseFiscalCash" + name]
+        previous = len(json.dumps(existing))
+        self.assertLess(len(json.dumps(spec)) - previous, 12 * 1024)
         for path in ("cash/compare", "cash/reconcile"):
             del existing["paths"][BASE + path]
         for name in (
@@ -53,7 +58,7 @@ class FiscalSpec(unittest.TestCase):
             del existing["components"]["schemas"]["EnterpriseFiscalCash" + name]
         size = len(json.dumps(existing))
         self.assertLess(size, 144 * 1024)
-        self.assertLess(len(json.dumps(spec)) - size, 16 * 1024)
+        self.assertLess(previous - size, 16 * 1024)
 
     def test_xml_examples_stay_complete_without_a_third_copy(self):
         schemas = project(self.source)["components"]["schemas"]
@@ -484,6 +489,11 @@ class FiscalSpec(unittest.TestCase):
                 "EnterpriseFiscalCashHistoryRequest",
                 "EnterpriseFiscalCashHistory",
             ),
+            (
+                "cash/movements",
+                "EnterpriseFiscalCashMovementsRequest",
+                "EnterpriseFiscalCashMovements",
+            ),
             ("cash/record", "EnterpriseFiscalCashRecord", "EnterpriseFiscalReceipt"),
             (
                 "cash/compare",
@@ -552,6 +562,7 @@ class FiscalSpec(unittest.TestCase):
         for suffix in (
             "cash/history",
             "cash/read",
+            "cash/movements",
             "cash/record",
             "cash/compare",
             "cash/reconcile",
@@ -576,6 +587,69 @@ class FiscalSpec(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     project(spec)
 
+    def test_cash_movements_filters_and_history_shape(self):
+        spec = project(self.source)
+        op = spec["paths"][BASE + "cash/movements"]["post"]
+        self.assertEqual(op["operationId"], "enterpriseFiscalCashMovements")
+        prefix = "EnterpriseFiscalCash"
+        ref = "#/components/schemas/" + prefix
+        schemas = spec["components"]["schemas"]
+        request = schemas[prefix + "MovementsRequest"]
+        page = schemas[prefix + "Movements"]
+        row = schemas[prefix + "Movement"]
+        for schema in (request, page, row):
+            self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(request["required"], ["month"])
+        fields = request["properties"]
+        self.assertEqual(
+            set(fields), {"month", "cursor", "status", "method", "direction"}
+        )
+        for key in ("month", "cursor"):
+            self.assertEqual(
+                fields[key], schemas[prefix + "OverviewRequest"]["properties"][key]
+            )
+        self.assertEqual(fields["status"], {"type": "string", "enum": ["PENDING"]})
+        for key, choices in (
+            ("direction", ["IN", "OUT"]),
+            ("method", ["PIX", "CASH", "CARD", "TRANSFER", "OTHER"]),
+        ):
+            self.assertEqual(fields[key], {"$ref": ref + key.title()})
+            shape = schemas[prefix + key.title()]
+            self.assertEqual(shape["type"], "string")
+            self.assertCountEqual(shape["enum"], choices)
+        self.assertCountEqual(row["required"], row["properties"])
+        self.assertEqual(
+            set(row["properties"]),
+            {"entry_id", "entry_kind", "sku", "origin_day", "reporting_day", "event"},
+        )
+        for day in ("origin_day", "reporting_day"):
+            self.assertEqual(row["properties"][day], {"$ref": ref + "DueDate"})
+        self.assertEqual(row["properties"]["event"], {"$ref": ref + "MovementEvent"})
+        history, constraint = schemas[prefix + "MovementEvent"]["allOf"]
+        self.assertEqual(history, {"$ref": ref + "Event"})
+        self.assertCountEqual(
+            constraint["properties"]["kind"]["enum"], ["SETTLE", "REFUND", "REVERSE"]
+        )
+        self.assertCountEqual(page["required"], page["properties"])
+        overview = schemas[prefix + "Overview"]
+        self.assertEqual(page["oneOf"], overview["oneOf"])
+        self.assertEqual(
+            set(page["properties"]),
+            set(overview["properties"]) - {"receivable_centavos", "payable_centavos"},
+        )
+        items = page["properties"]["items"]
+        self.assertEqual(items["maxItems"], 50)
+        self.assertEqual(items["items"], {"$ref": ref + "Movement"})
+        for field in (
+            "inflow_centavos",
+            "outflow_centavos",
+            "net_centavos",
+            "unmatched",
+        ):
+            for key, value in overview["properties"][field].items():
+                if key != "example":
+                    self.assertEqual(page["properties"][field][key], value)
+
     def test_private_statement_review(self):
         spec = project(self.source)
         schemas = spec["components"]["schemas"]
@@ -587,7 +661,7 @@ class FiscalSpec(unittest.TestCase):
                 token[key], schemas[prefix + "Record"]["properties"]["reference"][key]
             )
         bindings = {}
-        for action in ("compare", "reconcile"):
+        for action in ("compare", "reconcile", "movements"):
             path = BASE + "cash/" + action
             op = spec["paths"][path]["post"]
             secondary = "x-abastevo-additional-permissions"

@@ -154,6 +154,7 @@ func TestCallSignsExactBytesOfEachAllowedOperationOverTLS(t *testing.T) {
 		{"entries/post", `{"schema_version":1,"operation_id":"10000000-0000-4000-8000-000000000001","kind":"SERVICE","amount_centavos":100}`},
 		{"drafts/create", `{"schema_version":1,"operation_id":"10000000-0000-4000-8000-000000000002","sale_id":"10000000-0000-4000-8000-000000000001","model":"NFSE"}`},
 		{"cash/read", `{"month":"2027-01"}`},
+		{"cash/movements", `{"month":"2027-01","method":"PIX","status":"PENDING"}`},
 		{"cash/history", `{"entry_id":"10000000-0000-4000-8000-000000000001"}`},
 		{"cash/terms", `{"entry_id":"10000000-0000-4000-8000-000000000001"}`},
 		{"cash/schedule", `{"schema_version":1,"operation_id":"10000000-0000-4000-8000-000000000004","entry_id":"10000000-0000-4000-8000-000000000001","revision":1,"schedule_revision":0,"installments":[{"due_date":"2027-01-31","amount_centavos":50},{"due_date":"2027-02-28","amount_centavos":50}]}`},

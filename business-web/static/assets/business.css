@@ -600,7 +600,7 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
   #fiscal-cash-batch-lines p { grid-column:2; }
 }
 @media print {
-  #fiscal-cash-batch, #fiscal-cash-payment, #fiscal-cash-check { display:none; }
+  #fiscal-cash-batch, #fiscal-cash-payment, #fiscal-cash-check, #fiscal-movements { display:none; }
 }
 @media (max-width:600px) {
   #fiscal-cash .record-fields { grid-template-columns:minmax(0,1fr); }
@@ -611,6 +611,29 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 #fiscal-cash-filter { align-items:end; gap:1rem; }
 #fiscal-cash-view { max-width:100%; }
 #fiscal-cash-filter > div { flex:1 1 14rem; }
+#fiscal-cash-filter[data-view="MOVEMENTS"] { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+#fiscal-cash-filter[data-view="MOVEMENTS"] :is(input,select,button) { width:100%; min-width:0; max-width:100%; }
+#fiscal-movements-title { margin:0; font:750 1.35rem/1.3 var(--font-display); letter-spacing:-.025em; scroll-margin-top:6rem; }
+#fiscal-movements-summary dl { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem; margin-block:1.25rem .75rem; }
+#fiscal-movements-summary dl > div { padding:.75rem 0; border-block:1px solid var(--portal-line); overflow-wrap:anywhere; }
+#fiscal-movements-summary dt { color:var(--portal-muted); font-size:.9375rem; }
+#fiscal-movements-summary dd { margin:.3rem 0 0; font:750 1.25rem/1.25 var(--font-display); font-variant-numeric:tabular-nums; }
+#fiscal-movements-items li:has(button) { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); align-items:center; gap:1.25rem; }
+#fiscal-movements-items .section-heading { gap:.5rem; }
+#fiscal-movements-items .section-heading:first-child { flex-direction:column; align-items:start; font-variant-numeric:tabular-nums; }
+#fiscal-movements-items .section-heading > div { flex:1 1 14rem; }
+#fiscal-movements-items p { margin:0 0 .25rem; }
+#fiscal-movements-items button { margin:0; }
+@media (max-width:950px) {
+  #fiscal-cash-filter[data-view="MOVEMENTS"], #fiscal-movements-summary dl { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #fiscal-movements-items li:has(button) { grid-template-columns:minmax(0,1fr); gap:.65rem; }
+  #fiscal-movements-items .section-heading:first-child { flex-direction:row; align-items:center; }
+}
+@media (max-width:600px) {
+  #fiscal-cash-filter[data-view="MOVEMENTS"] { grid-template-columns:minmax(0,1fr); }
+  #fiscal-movements-items button, #fiscal-movements-refresh { width:100%; }
+  #fiscal-movements-summary dd { font-size:1.125rem; }
+}
 #fiscal-agenda-summary { border-block:1px solid var(--portal-line); padding-block:1rem; }
 #fiscal-agenda-summary strong { display:block; font-size:1.4rem; font-variant-numeric:tabular-nums; }
 #fiscal-agenda-items > li, #fiscal-terms-lines > li {

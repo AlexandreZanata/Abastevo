@@ -30,7 +30,7 @@ func TestFiscalMachineRouteInventory(t *testing.T) {
 	expected := map[string]string{
 		"overview/read": "ledger.read", "report/read": "ledger.read", "stock/history": "ledger.read",
 		"entries/post": "ledger.write", "drafts/create": "ledger.write",
-		"cash/read": "cash.read", "cash/history": "cash.read", "cash/record": "cash.write",
+		"cash/read": "cash.read", "cash/movements": "cash.read", "cash/history": "cash.read", "cash/record": "cash.write",
 		"cash/terms": "schedule.read", "cash/schedule": "schedule.write", "cash/agenda": "schedule.read",
 	}
 	router := chi.NewRouter()
@@ -60,8 +60,8 @@ func TestFiscalMachineRouteInventory(t *testing.T) {
 			count++
 		}
 	}
-	if count != 22 {
-		t.Fatalf("expected twenty-two private Fiscal operations, got %d", count)
+	if count != 23 {
+		t.Fatalf("expected twenty-three private Fiscal operations, got %d", count)
 	}
 	for _, path := range []string{"cash/compare", "cash/reconcile"} {
 		if grants.RequiredScope(path) != "" {
@@ -134,6 +134,7 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 		{"report/read", "EnterpriseFiscalReportRequest", "EnterpriseFiscalReport", false},
 		{"stock/history", "EnterpriseFiscalStockHistoryRequest", "EnterpriseFiscalStockHistory", false},
 		{"cash/read", "EnterpriseFiscalCashOverviewRequest", "EnterpriseFiscalCashOverview", false},
+		{"cash/movements", "EnterpriseFiscalCashMovementsRequest", "EnterpriseFiscalCashMovements", false},
 		{"cash/history", "EnterpriseFiscalCashHistoryRequest", "EnterpriseFiscalCashHistory", false},
 		{"cash/record", "EnterpriseFiscalCashRecord", "EnterpriseFiscalReceipt", true},
 		{"cash/compare", "EnterpriseFiscalCashCompareRequest", "EnterpriseFiscalCashCompare", false},

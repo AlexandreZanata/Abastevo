@@ -16,6 +16,7 @@ OPERATIONS = {
     "drafts/create": ("ledger.write", "Prepare", "Receipt"),
     "cash/read": ("cash.read", "CashOverviewRequest", "CashOverview"),
     "cash/history": ("cash.read", "CashHistoryRequest", "CashHistory"),
+    "cash/movements": ("cash.read", "CashMovementsRequest", "CashMovements"),
     "cash/record": ("cash.write", "CashRecord", "Receipt"),
     "cash/terms": ("schedule.read", "CashTermsRequest", "CashTerms"),
     "cash/schedule": ("schedule.write", "CashSchedule", "Receipt"),
@@ -33,6 +34,8 @@ SHARED = {
     "CashInstallment",
     "CashItem",
     "CashMethod",
+    "CashMovement",
+    "CashMovementEvent",
     "CashRevision",
     "CashScheduleLine",
     "CashScheduleRevision",
@@ -88,9 +91,9 @@ Send HTTPS POST with exactly one Content-Type header set to application/json
 and at most 8192 UTF-8 body bytes. Disable redirects. Omit cookies, browser
 Origin, content encoding and X-HTTP-Method-Override.
 
-Each operation requires its stated scope. Existing cash grants retain their
-original access. Installment reads require schedule.read and changing a plan
-requires schedule.write. Each scope must be granted independently.
+Each operation requires its stated scope. Existing cash.read grants can
+list monthly cash movements. Installment reads require schedule.read and
+changing a plan requires schedule.write. Grant each scope independently.
 
 Each accepted page or command counts once against the company's shared term
 allowance. Failed calls and identical command replays consume no units.

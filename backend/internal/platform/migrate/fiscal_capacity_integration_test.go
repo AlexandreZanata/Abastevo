@@ -118,6 +118,30 @@ func BenchmarkFiscalReads(b *testing.B) {
 			}
 		}
 	})
+	// B-BR-FIS-043. The API authenticates totals on the first page and
+	// continues at the last visible sorting key, even deep in the month.
+	for _, later := range []bool{false, true} {
+		params := fiscal.FiscalCashMovementsParams{OrgID: org, MonthStart: start, AsOf: at,
+			BeforeDay: "2026-03-01", BeforeAt: at, BeforeID: base.BeforeID, Continuation: later,
+			Direction: "OUT", Method: "PIX", PendingOnly: true}
+		name, first := "cash-movements-month", "00000000-0000-4000-8000-000000020000"
+		if later {
+			name, first = "cash-movements-page-201", "00000000-0000-4000-8000-000000010000"
+			params.BeforeDay, params.BeforeID = "2026-02-01", "00000000-0000-4000-8001-000000010001"
+			params.BeforeAt.Time = start.Time.Add(10002 * time.Second)
+		}
+		b.Run(name, func(b *testing.B) {
+			for b.Loop() {
+				rows, err := q.FiscalCashMovements(ctx, params)
+				if err != nil || len(rows) != 51 || rows[0].EntryID != first || rows[0].Reversed || rows[0].Matched || rows[0].AmountCentavos != 250 {
+					b.Fatal("movement order or status", err)
+				}
+				if !later && (rows[0].Net != "-5000000" || rows[0].Inflow != "0" || rows[0].Outflow != "5000000" || rows[0].Unmatched != 20000) {
+					b.Fatal("movement totals")
+				}
+			}
+		})
+	}
 	b.Run("cash-month", func(b *testing.B) {
 		for b.Loop() {
 			rows, err := q.FiscalCashAccounts(ctx, base)
@@ -139,6 +163,39 @@ func BenchmarkFiscalReads(b *testing.B) {
 			rows, err := q.FiscalCashAccounts(ctx, params)
 			if err != nil || len(rows) != 51 || rows[0].EntryID != "00000000-0000-4000-8000-000000010000" || rows[0].Paid != 250 || rows[0].Unmatched != 1 {
 				b.Fatal("cash continuation", err)
+			}
+		}
+	})
+	// Leave only 1% open for review. Check the sparse path without
+	// changing balances or source rows for the other benchmarks.
+	b.Run("cash-movements-sparse", func(b *testing.B) {
+		run("BEGIN")
+		defer run("ROLLBACK")
+		run("RESET ROLE")
+		run(`INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+            SELECT $1,op,$2,'fiscal.cash.recorded','fiscal.cash',op,repeat('c',64)
+            FROM (SELECT ('00000000-0000-4000-8002-'||lpad(i::text,12,'0'))::uuid op
+             FROM generate_series(1,20000) i WHERE i%100<>0) audits`, org, member)
+		run(`INSERT INTO org_fiscal_cash(org_id,operation_id,entry_id,actor_membership_id,source_revision,kind,original_id,
+             method,direction,amount_centavos,reference_digest,recorded_at,reporting_day,reporting_zone)
+             SELECT org_id,replace(operation_id::text,'-8001-','-8002-')::uuid,entry_id,$2,2,'MATCH',operation_id,
+             method,direction,amount_centavos,'',recorded_at+interval '7 hours',reporting_day,reporting_zone
+             FROM org_fiscal_cash WHERE org_id=$1 AND right(operation_id::text,2)<>'00'`, org, member)
+		run("ANALYZE org_fiscal_cash")
+		run("SET ROLE " + quoted)
+		params := fiscal.FiscalCashMovementsParams{OrgID: org, MonthStart: start, AsOf: at, BeforeDay: "2026-03-01",
+			BeforeAt: at, BeforeID: base.BeforeID, PendingOnly: true}
+		first, e := q.FiscalCashMovements(ctx, params)
+		if e != nil || len(first) != 51 || first[0].Unmatched != 200 || first[0].Net != "-50000" {
+			b.Fatal("sparse movement totals", e)
+		}
+		last := first[49]
+		params.Continuation = true
+		params.BeforeDay, params.BeforeAt, params.BeforeID = last.MovementDay, last.RecordedAt, last.OperationID
+		for b.Loop() {
+			page, e := q.FiscalCashMovements(ctx, params)
+			if e != nil || len(page) != 51 || page[0].EntryID != "00000000-0000-4000-8000-000000015000" || page[0].Matched {
+				b.Fatal("sparse continuation", e)
 			}
 		}
 	})

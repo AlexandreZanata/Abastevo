@@ -20,7 +20,7 @@ signed proof, current direct owner mandate, active organization and verified
 Fiscal test subscription for every call. Recheck under the same locks as
 the corresponding ledger operation. No company cookie, Data API key,
 station proof or web entitlement can invoke a machine route. Only the
-eleven listed operating routes are available. No Stripe administration,
+twelve listed operating routes are available. No Stripe administration,
 legal emission, plan, credential or organization management via machine
 proof. Bind requests to the exact body, path, account scope and a short
 validity window. Reject duplicate signed requests. Preserve the original
@@ -96,11 +96,14 @@ Use HTTPS POST under `/v1/fiscal/organizations/{org_id}/`. The body is
 JSON with the same payload and success schema as the private workspace
 except `overview/read` omits billing. Use `ledger.read` for `report/read`,
 `overview/read` and [`stock/history`](stock-card.md), `ledger.write` for `entries/post` and `drafts/create`,
-`cash.read` for `cash/read` and `cash/history`, `cash.write` for `cash/record`,
+`cash.read` for `cash/read`, `cash/history` and `cash/movements`,
+`cash.write` for `cash/record`,
 `schedule.read` for `cash/terms` and `cash/agenda`, and `schedule.write` for
 `cash/schedule`. A grant created with only the older four scopes keeps
 its original scope names after upgrade. Existing `ledger.read` grants
-can now read the full history of a selected SKU. Review these grants before rollout. Register a new public key with explicit
+can read the full history of a selected SKU. Existing `cash.read` grants
+can list payments by month across source accounts. Review both grants
+before rollout. Register a new public key with explicit
 permission to view account balances and forecast dates or change payment
 terms if that access is needed. Verify it before revoking the old grant.
 Use the
@@ -165,6 +168,32 @@ Each authenticated attempt prunes up to 32 expired reservations in its
 own organization. A pre-admission refusal or an aborted outer transaction
 may not reserve anything. Always generate a new request ID for a retry.
 
+### Cash movements by payment month
+
+**B-BR-FIS-043 / BUC-FIS-MOVEMENTS.** To reconcile cash flow across
+accounts, sign a POST to `/v1/fiscal/organizations/{org_id}/cash/movements`.
+The normal `cash.read` grant, active test subscription and charge of
+one unit per successful page apply. For all movements send only the
+company-local reporting month, for example `{"month":"2027-02"}`.
+To find pending outgoing PIX movements, send the following body.
+
+```json
+{"month":"2027-02","status":"PENDING","method":"PIX","direction":"OUT"}
+```
+
+Omit unused filters. Empty strings and nulls are invalid filters. The
+[payment-month contract](cash.md#movements-by-payment-month) defines
+which movements count as pending. Use `reporting_day` to group cash and
+`origin_day` to locate the associated posting. A reversal adds an opposite
+flow on its own day. A match changes the pending count without adding a
+movement. Never add the repeated page totals together.
+
+Repeat the same month and filters with `cursor` set to `next_cursor`
+and a fresh signed proof until `more` is false. Each page returns up to
+50 rows at the same cutoff, newest first. Keep the same client and
+organization throughout. Browser and integration cursors are separate.
+Restart without a cursor to refresh the snapshot or change the filters.
+
 ## Acceptance and recovery
 
 For a two-company TLS exercise with real PostGIS accounting, see the
@@ -174,7 +203,8 @@ Use the [workspace checks](workspace.md#reproduce-the-beta-checks) with
 a disposable database only. The [HTTP test](../../../backend/internal/modules/organization/adapters/fiscal_machine_integration_test.go)
 uses an independent signer. Together with the
 [stock card test](../../../backend/internal/modules/organization/adapters/fiscal_stock_integration_test.go)
-it covers eleven operations. Check the failure cases below.
+and the [movement test](../../../backend/internal/modules/organization/adapters/fiscal_machine_movements_integration_test.go)
+it covers twelve operations. Check the failure cases below.
 
 | Risk | Required outcome |
 |---|---|
@@ -184,6 +214,7 @@ it covers eleven operations. Check the failure cases below.
 | Two purchases compete for one unit | Exactly one stock entry, audit receipt and charged request commit. |
 | Response lost at the quota boundary | Recover the receipt twice with fresh proofs. The next replay in the same minute is rate limited. Another operation retains its own recovery window. |
 | Read submitted at full quota | Stop before invoking the operation, preserve the attempt and reject the same proof on retry. |
+| 51 matching cash movements | Return 50 rows and then one row, with identical totals and two charges. Refuse a changed filter or foreign cursor without charging. |
 | Paid term ends | Stop until a full matched renewal. A replay in the new term creates its meter at zero. |
 | Refund puts the subscription in review | Stop external access. Preserve ledger history and let an owner revoke credentials. |
 

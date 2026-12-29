@@ -293,6 +293,7 @@
     "POST /v1/orgs/{org_id}/fiscal/cash/agenda",
     "POST /v1/orgs/{org_id}/fiscal/cash/compare",
     "POST /v1/orgs/{org_id}/fiscal/cash/history",
+    "POST /v1/orgs/{org_id}/fiscal/cash/movements",
     "POST /v1/orgs/{org_id}/fiscal/cash/read",
     "POST /v1/orgs/{org_id}/fiscal/cash/reconcile",
     "POST /v1/orgs/{org_id}/fiscal/cash/record",

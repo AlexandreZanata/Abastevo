@@ -37,7 +37,7 @@ func RequiredScope(path string) string {
 		return "ledger.read"
 	case "entries/post", "drafts/create":
 		return "ledger.write"
-	case "cash/read", "cash/history":
+	case "cash/read", "cash/movements", "cash/history":
 		return "cash.read"
 	case "cash/terms", "cash/agenda":
 		return "schedule.read"

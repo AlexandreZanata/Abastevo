@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/cash"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 )
@@ -50,12 +51,7 @@ func (c CashInput) Valid() bool {
 	if c.Kind != "SETTLE" && c.Kind != "REFUND" || c.OriginalID != "" || c.Direction != "" {
 		return false
 	}
-	switch c.Method {
-	case "PIX", "CARD", "CASH", "TRANSFER", "OTHER":
-		return true
-	default:
-		return false
-	}
+	return cash.ValidMethod(c.Method)
 }
 
 type CashItem struct {
@@ -99,6 +95,7 @@ type CashTotals struct {
 type CashPosition struct {
 	Totals       CashTotals
 	AsOf, Before time.Time
+	BeforeDay    string `json:",omitempty"`
 	ID           string
 	Revision     int64
 }
@@ -123,6 +120,7 @@ type CashHistory struct {
 }
 
 type CashWorkspace interface {
+	CashMovements(context.Context, Principal, MovementFilter, CashPosition) (CashMovements, error)
 	CashRead(context.Context, Principal, string, CashPosition) (CashOverview, error)
 	CashHistory(context.Context, Principal, string, CashPosition) (CashHistory, error)
 	RecordCash(context.Context, Principal, string, int64, CashInput) (bool, error)

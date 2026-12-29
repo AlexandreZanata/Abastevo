@@ -53,7 +53,7 @@ export function parseCash(raw: unknown, month: string, cursors: readonly string[
   return {month, items, receivable, payable, inflow, outflow, net, unmatched, ...page(r, items.length, cursors)};
 }
 
-function cashEvent(raw: unknown, item: Position) {
+function cashEvent(raw: unknown, item: Pick<Position,'id'|'kind'|'face'>) {
   const r = record(raw);
   check(isUuid(r.operation_id) && r.operation_id !== item.id && known(EVENTS, r.kind) && known(DIRECTIONS, r.direction) &&
     known(METHODS, r.method) && typeof r.matched === 'boolean' && typeof r.reversed === 'boolean' &&
@@ -211,4 +211,96 @@ export function cashCommand(input: CashInput, history: CashHistory) {
   requireInput(kind === (item.state === 'OVERPAID' ? 'REFUND' : 'SETTLE') && amount <= item.balance &&
     known(METHODS, method));
   return {...common, kind, amount_centavos:amount, method, reference};
+}
+
+// B-BR-FIS-043. The payment month and the month of the originating
+// account are independent. Never infer either from the device clock.
+export interface MovementInput { month:string; status?:string; method?:string; direction?:string }
+export function movementFilters(input: MovementInput) {
+  const {month,status='',method='',direction=''} = input;
+  requireInput(Object.keys(input).every(k => ['month','status','method','direction'].includes(k)) &&
+    typeof month === 'string' && monthPattern.test(month) && (status === '' || status === 'PENDING') &&
+    (method === '' || known(METHODS,method)) && (direction === '' || known(DIRECTIONS,direction)));
+  return Object.freeze({month,...(status ? {status} : {}),...(method ? {method} : {}),...(direction ? {direction} : {})});
+}
+export type MovementFilters = ReturnType<typeof movementFilters>;
+export const MOVEMENT_STATES = {
+  PENDING:'A conferir', MATCHED:'Conferido manualmente', REVERSED:'Estornado', REVERSAL:'Estorno registrado',
+};
+
+function movementLine(raw: unknown, filters: MovementFilters) {
+  const r = record(raw);
+  check(Object.keys(r).length === 6 && isUuid(r.entry_id) && known(origins,r.entry_kind) &&
+    day(r.origin_day) && day(r.reporting_day) && r.reporting_day.slice(0,7) === filters.month &&
+    Object.keys(record(r.event)).length === 9);
+  check(r.entry_kind === 'SALE' || r.entry_kind === 'PURCHASE' ? validCode(r.sku) : r.sku === '');
+  const event = cashEvent(r.event,{id:r.entry_id,kind:r.entry_kind,face:1_000_000_000_000});
+  const status: keyof typeof MOVEMENT_STATES = event.kind === 'REVERSE' ? 'REVERSAL' :
+    event.reversed ? 'REVERSED' : event.matched ? 'MATCHED' : 'PENDING';
+  check(event.kind !== 'MATCH' && (!filters.method || filters.method === event.method) &&
+    (!filters.direction || filters.direction === event.direction) && (!filters.status || status === filters.status));
+  return {id:r.entry_id,kind:r.entry_kind,sku:r.sku as string,origin:r.origin_day,day:r.reporting_day,event,status};
+}
+
+type Movement = ReturnType<typeof movementLine>;
+type Boundary = {cursor:string; inflow:bigint; outflow:bigint; pending:number; last:string};
+export interface MovementPage {
+  filters:MovementFilters; items:Movement[]; inflow:bigint; outflow:bigint; net:bigint; unmatched:number;
+  trail:readonly Boundary[]; end:Boundary;
+}
+
+// Preserve sub-millisecond order even across offsets. Comparing only the
+// device's Date value would incorrectly break ties using the operation ID.
+function orderKey(line: Movement) {
+  const {at,id} = line.event;
+  const fraction = at.match(/\.(\d+)/)?.[1] ?? '';
+  check(fraction.length <= 9);
+  return line.day + new Date(at).toISOString().slice(0,19) + fraction.padEnd(9,'0') + id;
+}
+
+export function sameFilters(a:MovementFilters,b:MovementFilters) {
+  return a.month === b.month && a.status === b.status && a.method === b.method && a.direction === b.direction;
+}
+
+// Keep one cursor and the running boundary per page, not previous rows.
+// Returning to the first page always obtains a new snapshot.
+export function parseMovements(raw:unknown, filters:MovementFilters, trail:readonly Boundary[] = [], previous?:MovementPage): MovementPage {
+  const r = record(raw);
+  check(Object.keys(r).length === 8 && r.month === filters.month && monthPattern.test(filters.month) &&
+    Array.isArray(r.items) && r.items.length <= 50);
+  const inflow = signedCents(r.inflow_centavos), outflow = signedCents(r.outflow_centavos), net = signedCents(r.net_centavos);
+  const unmatched = tally(r.unmatched);
+  check(inflow >= 0n && outflow >= 0n && net === inflow - outflow &&
+    !(filters.direction === 'IN' && outflow || filters.direction === 'OUT' && inflow));
+  if (trail.length) check(previous && sameFilters(filters,previous.filters) && r.items.length &&
+    previous.inflow === inflow && previous.outflow === outflow && previous.unmatched === unmatched);
+  const {next} = page(r,r.items.length,trail.map(b=>b.cursor));
+  check(!next || !!next.trim());
+  const before = trail.at(-1) ?? {inflow:0n,outflow:0n,pending:0,last:''};
+  const end = {...before,cursor:next};
+  const items = r.items.map(value => movementLine(value,filters));
+  const events = new Map(items.map(i => [i.event.id,i]));
+  const entries = new Map(items.map(i => [i.id,i]));
+  const reversed = new Set<string>();
+  check(events.size === items.length);
+  for (const line of items) {
+    const key = orderKey(line), e = line.event, entry = entries.get(line.id)!;
+    check((!end.last || key < end.last) && !events.has(line.id) &&
+      entry.kind === line.kind && entry.sku === line.sku && entry.origin === line.origin);
+    end.last = key;
+    if (e.original) {
+      check(!entries.has(e.original) && !reversed.has(e.original));
+      reversed.add(e.original);
+      const original = events.get(e.original);
+      if (original) check(original.id === line.id && original.event.reversed && original.event.amount === e.amount &&
+        original.event.method === e.method && original.event.direction !== e.direction);
+    }
+    if (e.direction === 'IN') end.inflow += BigInt(e.amount);
+    else end.outflow += BigInt(e.amount);
+    if (line.status === 'PENDING') end.pending++;
+  }
+  check(end.inflow <= inflow && end.outflow <= outflow && end.pending <= unmatched &&
+    !!next === (end.inflow < inflow || end.outflow < outflow) &&
+    (next ? !filters.status || end.pending < unmatched : end.pending === unmatched));
+  return {filters,items,inflow,outflow,net,unmatched,trail,end};
 }

@@ -16,6 +16,7 @@ ROUTES = {
     "drafts/create": "ledger.write",
     "cash/read": "cash.read",
     "cash/history": "cash.read",
+    "cash/movements": "cash.read",
     "cash/record": "cash.write",
     "cash/terms": "schedule.read",
     "cash/schedule": "schedule.write",
@@ -41,7 +42,7 @@ class FiscalMachineSpec(unittest.TestCase):
         self.assertFalse(any(path.startswith(PREFIX) for path in self.source["paths"]))
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {PREFIX + name for name in ROUTES})
-        self.assertEqual(len(spec["paths"]), 11)
+        self.assertEqual(len(spec["paths"]), 12)
         self.assertNotIn("servers", spec)
         security = spec["components"]["securitySchemes"]
         self.assertEqual(set(security), {"FiscalEd25519"})
@@ -164,6 +165,50 @@ class FiscalMachineSpec(unittest.TestCase):
         changed = {**components, "schemas": {**components["schemas"], key: schema}}
         with self.assertRaises(ValueError):
             machine.project({**self.source, "components": changed})
+
+    def test_cash_movements_count_flows_across_origin_months(self):
+        op = self.spec["paths"][PREFIX + "cash/movements"]["post"]
+        self.assertEqual(op["operationId"], "fiscalMachineCashMovements")
+        request = op["requestBody"]["content"]["application/json"]["example"]
+        page = op["responses"]["200"]["content"]["application/json"]["example"]
+        self.assertEqual(request, {"month": page["month"]})
+        self.assertFalse(page["more"])
+        self.assertEqual(page["next_cursor"], "")
+        totals = {"IN": 0, "OUT": 0}
+        order = []
+        events = {}
+        pending = 0
+        for row in page["items"]:
+            self.assertEqual(row["reporting_day"][:7], page["month"])
+            event = row["event"]
+            self.assertNotIn(event["operation_id"], events)
+            events[event["operation_id"]] = event
+            order.append(
+                (row["reporting_day"], event["recorded_at"], event["operation_id"])
+            )
+            self.assertIn(event["kind"], ("SETTLE", "REFUND", "REVERSE"))
+            totals[event["direction"]] += event["amount_centavos"]
+            if event["kind"] != "REVERSE" and not (
+                event["matched"] or event["reversed"]
+            ):
+                pending += 1
+        self.assertTrue(
+            any(row["origin_day"][:7] < page["month"] for row in page["items"])
+        )
+        self.assertEqual(order, sorted(order, reverse=True))
+        self.assertTrue(any(event["matched"] for event in events.values()))
+        reverse = next(event for event in events.values() if event["kind"] == "REVERSE")
+        original = events[reverse["original_id"]]
+        self.assertTrue(original["reversed"])
+        self.assertFalse(original["matched"])
+        for key in ("method", "amount_centavos"):
+            self.assertEqual(reverse[key], original[key])
+        self.assertNotEqual(reverse["direction"], original["direction"])
+        self.assertEqual(page["inflow_centavos"], str(totals["IN"]))
+        self.assertEqual(page["outflow_centavos"], str(totals["OUT"]))
+        self.assertEqual(page["net_centavos"], str(totals["IN"] - totals["OUT"]))
+        self.assertGreater(pending, 0)
+        self.assertEqual(page["unmatched"], pending)
 
     def test_scheduled_cash_examples(self):
         def example(name, request=False):

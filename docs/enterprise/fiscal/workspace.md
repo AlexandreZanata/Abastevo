@@ -119,10 +119,10 @@ Use the [isolated company setup](../../operations/enterprise-activation.md)
 and a synthetic active company. The beta uses the private Empresas API.
 It does not accept Commercial Data keys or disclose organization data through
 the developer site. For a server integration, follow the [signed API](clients.md)
-and [CLI setup](client-cli.md). That interface has eleven operational routes
+and [CLI setup](client-cli.md). That interface has twelve operational routes
 on a separate prefix. It never receives the owner's cookie, a company
 session token or access to checkout. It requires the isolated Fiscal
-billing service. The web gateway has twenty-two routes including the three
+billing service. The web gateway has twenty-three routes including the three
 [owner controls](clients.md#private-owner-interface).
 
 Use `POST /v1/orgs/{org_id}/fiscal/` followed by the operation below. Use
@@ -191,7 +191,9 @@ A declaration leaves issuance blocked.
 ### Recording an external receipt and checking its statement
 
 Before closing the period, use an owner or finance member with direct
-whole-company rights. Read `cash/read` for the posting month. The three
+whole-company rights. Read `cash/read` for the posting month. Use
+[`cash/movements`](cash.md#movements-by-payment-month) to explain the flow
+for the payment month across all source months. The three
 entries above create 1,500 receivable and 2,200 payable centavos. Check
 `cash/history` for the sale. Starting at revision 1, post each object to
 `cash/record` separately. Use MATCH only after comparing the corresponding
@@ -248,10 +250,17 @@ back to the customer into the UNDATED filter. See the
   [531](../../../backend/db/migrations/000531_fiscal_products.sql),
   [532](../../../backend/db/migrations/000532_fiscal_stock_history.sql),
   [533](../../../backend/db/migrations/000533_fiscal_dps_recovery.sql),
-  [534](../../../backend/db/migrations/000534_fiscal_activity.sql) and
-  [535](../../../backend/db/migrations/000535_fiscal_nfe_recovery.sql)
+  [534](../../../backend/db/migrations/000534_fiscal_activity.sql),
+  [535](../../../backend/db/migrations/000535_fiscal_nfe_recovery.sql),
+  [536](../../../backend/db/migrations/000536_fiscal_journal_permits.sql) and
+  [537](../../../backend/db/migrations/000537_fiscal_cash_movements.sql)
   require regenerated least-privilege grants. The three DPS and four NF-e tables are
-  reserved for a dedicated operator. The web login has no grants on them.
+  reserved for a dedicated operator. The web login has no grants on them
+  or on the [local permit table](restore-fence.md). Migration 537 adds an
+  ordered index and extends the signed read constraint. Allow for index
+  creation and constraint validation locks before upgrading a populated
+  database. Deploy the schema and its runtime grants before enabling
+  signed movements. Disable the new route on rollback and retain receipts.
   The new operating rows and checkouts use forced RLS. The provider inbox stores restricted test event
   facts and digests, separate from company rows. Digests remain sensitive.
 - User writes hold the existing organization root lock. This serializes
@@ -326,7 +335,10 @@ PostGIS test DSN configured as in the [test instructions](../../../backend/READM
 The benchmark creates and drops its own database. It seeds 20,000 journal
 entries over 1,000 SKUs and 20,000 partial payments. Under the ordinary
 runtime role, sub-benchmarks check stock and journal reads, the opening
-cash page with exact totals, page 201 and the lifecycle payable count. Then add 2,000 services and
+cash page with exact totals, page 201 and the lifecycle payable count.
+Test movement totals and page 201 independently. Match 19,800 payments
+in a separate transaction, page through pending movements, then roll
+back the matches. Then add 2,000 services and
 15,000 [schedule versions](schedules.md#local-load-sample). Exercise three
 filters at opening and at page 111, checking balances before and after
 two late-arriving payments. The benchmark excludes gateway costs,
@@ -350,7 +362,7 @@ key or a duplicated key is always malformed, even if values agree.
 
 Generate a narrow OpenAPI 3.1 JSON document for offline tooling with Python
 and the existing PyYAML tooling. The [generator](../../../scripts/fiscal_contract/export.py)
-accepts the twenty-two documented same-origin operations only. It follows local
+accepts the twenty-three documented same-origin operations only. It follows local
 references from the canonical contract. It refuses missing guards, changes to
 proof or permission requirements, unreviewed paths and external references.
 The output contains no active server, login key, issuer, client token or
@@ -358,7 +370,7 @@ Stripe endpoint. Inspect it offline in a trusted tool. Do not publish the
 private API as a service for third-party keys.
 
 The [second generator](../../../scripts/fiscal_contract/machine.py) exports
-the eleven server integration operations separately. Its authentication
+the twelve server integration operations separately. Its authentication
 scheme, refusal format, usage headers and cursor scope are specific to this
 transport. The external overview excludes all billing fields. Run both
 projections after changing the canonical contract or operating vocabulary.

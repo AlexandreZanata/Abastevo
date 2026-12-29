@@ -12730,3 +12730,26 @@ AV-012683	add	business-web	css	.fiscal-offers p	business-web/static/assets/busin
 AV-012684	add	business-web	css	.fiscal-offers small	business-web/static/assets/business.css
 AV-012685	add	business-web	css	.fiscal-subscription	business-web/static/assets/business.css
 AV-012686	add	business-web	css	.fiscal-subscription h3	business-web/static/assets/business.css
+AV-012687	add	business-web	renderer	Fiscal.cashMovements	business-web/src/fiscal.ts
+AV-012688	add	business-web	renderer	movementFilters	business-web/src/fiscalcash.ts
+AV-012689	add	business-web	renderer	parseMovements	business-web/src/fiscalcash.ts
+AV-012690	add	business-web	renderer	parseMovements.reversed	business-web/src/fiscalcash.ts
+AV-012691	add	business-web	renderer	mountFiscalMovements	business-web/src/fiscalcashpanel.ts
+AV-012692	add	business-web	renderer	mountFiscalMovements.draw	business-web/src/fiscalcashpanel.ts
+AV-012693	add	business-web	renderer	mountFiscalMovements.draw.metric	business-web/src/fiscalcashpanel.ts
+AV-012694	add	business-web	renderer	mountFiscalMovements.render	business-web/src/fiscalcashpanel.ts
+AV-012695	add	business-web	css	#fiscal-cash-filter[data-view="MOVEMENTS"]	business-web/static/assets/business.css
+AV-012696	add	business-web	css	#fiscal-cash-filter[data-view="MOVEMENTS"] :is(input,select,button)	business-web/static/assets/business.css
+AV-012697	add	business-web	css	#fiscal-movements	business-web/static/assets/business.css
+AV-012698	add	business-web	css	#fiscal-movements-items .section-heading	business-web/static/assets/business.css
+AV-012699	add	business-web	css	#fiscal-movements-items .section-heading > div	business-web/static/assets/business.css
+AV-012700	add	business-web	css	#fiscal-movements-items .section-heading:first-child	business-web/static/assets/business.css
+AV-012701	add	business-web	css	#fiscal-movements-items button	business-web/static/assets/business.css
+AV-012702	add	business-web	css	#fiscal-movements-items li:has(button)	business-web/static/assets/business.css
+AV-012703	add	business-web	css	#fiscal-movements-items p	business-web/static/assets/business.css
+AV-012704	add	business-web	css	#fiscal-movements-refresh	business-web/static/assets/business.css
+AV-012705	add	business-web	css	#fiscal-movements-summary dd	business-web/static/assets/business.css
+AV-012706	add	business-web	css	#fiscal-movements-summary dl	business-web/static/assets/business.css
+AV-012707	add	business-web	css	#fiscal-movements-summary dl > div	business-web/static/assets/business.css
+AV-012708	add	business-web	css	#fiscal-movements-summary dt	business-web/static/assets/business.css
+AV-012709	add	business-web	css	#fiscal-movements-title	business-web/static/assets/business.css

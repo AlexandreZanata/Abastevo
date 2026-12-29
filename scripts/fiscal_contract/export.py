@@ -15,6 +15,7 @@ ROUTES = {
     "stock/history": False,
     "cash/read": False,
     "cash/history": False,
+    "cash/movements": False,
     "cash/record": True,
     "cash/compare": False,
     "cash/reconcile": True,
@@ -36,6 +37,7 @@ ROUTES = {
 SECONDARY = {
     "drafts/preview": "org.legal_entity.manage",
     "drafts/goods-preview": "org.legal_entity.manage",
+    "cash/movements": "fiscal.ledger.manage",
     "cash/compare": "fiscal.ledger.manage",
     "cash/reconcile": "fiscal.ledger.manage",
 }

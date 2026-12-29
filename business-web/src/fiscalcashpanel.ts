@@ -1,7 +1,7 @@
 import { CASH_AUTHORITY, type Fiscal, KINDS } from './fiscal.js';
 import { mountFiscalBatch } from './fiscalbatchpanel.js';
 import { canReverse, type CashEvent, type CashHistory, type CashInput, type CashPage, DIRECTIONS, EVENTS, METHODS,
-  type Position, POSITIONS, statementCandidates, statementLimit } from './fiscalcash.js';
+  type MovementPage, MOVEMENT_STATES, type Position, POSITIONS, statementCandidates, statementLimit } from './fiscalcash.js';
 import { mountFiscalAgenda, mountFiscalTerms } from './fiscalschedulepanel.js';
 import { count, dateTime, exactMoney, money } from './format.js';
 import type { controls } from './privatepanel.js';
@@ -27,29 +27,47 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   const {make, area, form, button, input, select} = ui;
   const box = make(host, 'details', 'cash');
   make(box, 'summary', '', 'Recebimentos e pagamentos').dataset.find =
-    'caixa contas a receber contas a pagar recebíveis conciliação extrato em lote planilha CSV baixa parcelas parcelamento vencimentos agenda atraso sem vencimento';
+    'caixa movimentos do mês entradas saídas fluxo líquido pix contas a receber contas a pagar recebíveis conciliação extrato em lote planilha CSV baixa parcelas parcelamento vencimentos agenda atraso sem vencimento';
   make(box, 'p', '', 'Registre pagamentos já realizados e confira o extrato manualmente. Nenhum dinheiro será movimentado. Evite repetir despesas da frota ou contas já cadastradas.', 'field-help');
   make(box, 'p', 'cash-access', CASH_AUTHORITY, 'field-help');
   const filter = form(box, 'cash-filter', 'inline-form');
-  make(box,'p','cash-help','Consulte o caixa ou a agenda para conferir um extrato em lote. A agenda mostra saldos por vencimento. Abra uma conta para definir parcelas ou registrar uma baixa.','field-help');
-  const view = select(filter,'cash-view','Consulta',{ORIGIN:'Caixa por mês de origem',MONTH:'Agenda por vencimento',OVERDUE:'Em atraso',UNDATED:'Sem vencimento'});
+  const help = make(box,'p','cash-help','','field-help');
+  const view = select(filter,'cash-view','Consulta',{ORIGIN:'Caixa por mês de origem',MOVEMENTS:'Movimentos do mês',
+    MONTH:'Agenda por vencimento',OVERDUE:'Em atraso',UNDATED:'Sem vencimento'});
   const month = input(filter, 'cash-month', 'Mês dos lançamentos', 'month');
   month.min = '2000-01';
   month.max = '2099-12';
   month.placeholder = 'AAAA-MM';
+  const condition = select(filter,'movement-status','Conferência',{'':'Todos os movimentos',PENDING:'Só a conferir'},false);
+  const medium = select(filter,'movement-method','Meio de pagamento',{'':'Todos os meios',...METHODS},false);
+  const flow = select(filter,'movement-direction','Sentido',{'':'Entradas e saídas',...DIRECTIONS},false);
   const load = button(filter, 'cash-load', 'Consultar caixa');
+  const cancel = button(filter,'movements-cancel','Cancelar consulta',() => c.clearCash());
+  cancel.hidden = true;
+  const movementFilters = [condition,medium,flow];
   function filterType() {
-    const dated = view.value === 'MONTH' || view.value === 'ORIGIN';
+    filter.dataset.view = view.value;
+    const paid = view.value === 'MOVEMENTS';
+    const dated = paid || view.value === 'MONTH' || view.value === 'ORIGIN';
+    for (const choice of movementFilters) {
+      choice.parentElement!.hidden = !paid;
+      if (!paid) choice.value = '';
+    }
+    help.textContent = paid ? 'Consulte as entradas e saídas registradas no mês da empresa, inclusive de contas de outros meses. Abra a conta para conferir o pagamento.'
+      : 'Consulte o caixa ou a agenda para conferir um extrato em lote. A agenda mostra saldos por vencimento. Abra uma conta para definir parcelas ou registrar uma baixa.';
     month.parentElement!.hidden = !dated;
     month.required = dated;
-    month.labels![0].textContent = view.value === 'MONTH' ? 'Mês de vencimento' : 'Mês dos lançamentos';
-    load.textContent = view.value === 'ORIGIN' ? 'Consultar caixa' : 'Consultar agenda';
+    month.labels![0].textContent = paid ? 'Mês dos movimentos' : view.value === 'MONTH' ? 'Mês de vencimento' : 'Mês dos lançamentos';
+    load.textContent = paid ? 'Consultar movimentos' : view.value === 'ORIGIN' ? 'Consultar caixa' : 'Consultar agenda';
   }
+  filterType();
   view.onchange = () => { month.value = ''; filterType(); c.clearCash(); };
+  for (const choice of movementFilters) choice.onchange = () => c.clearCash();
   month.oninput = () => c.clearCash();
   filter.onsubmit = event => {
     event.preventDefault();
     if (view.value === 'ORIGIN') void c.cashRead(month.value);
+    else if (view.value === 'MOVEMENTS') void c.cashMovements({month:month.value,status:condition.value,method:medium.value,direction:flow.value});
     else void c.cashAgenda(view.value === 'MONTH' ? month.value : view.value);
   };
 
@@ -60,6 +78,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   make(balances, 'p', 'cash-zone', 'Datas e horários seguem o fuso deste dispositivo. Os totais usam o mês da empresa. Na virada do mês, a data exibida pode cair no mês anterior ou seguinte.', 'field-help');
   const totals = area(balances, 'field-grid');
   const status = make(box, 'p', 'cash-status', '', 'field-help');
+  status.setAttribute('role','status');
   const listing = area(result);
   const listTitle = make(listing, 'h4', 'cash-page');
   listTitle.tabIndex = -1;
@@ -67,10 +86,12 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   const next = button(listing, 'cash-next', 'Próxima página', () => { void c.cashRead(month.value, true); });
 
   const agenda = mountFiscalAgenda(ui,result,c);
+  const flows = mountFiscalMovements(ui,result,c);
+  box.addEventListener('toggle', () => { if (!box.open && c.movementLoading) c.clearCash(); });
   const detail = make(result, 'div', 'cash-detail');
   const title = make(detail, 'h4', 'cash-title');
   title.tabIndex = -1;
-  button(detail, 'cash-back', 'Voltar à lista', () => { c.cashClose(); (c.state.agenda ? agenda.heading : listTitle).focus(); });
+  button(detail, 'cash-back', 'Voltar à lista', () => { c.cashClose(); (c.state.movements ? flows.heading : c.state.agenda ? agenda.heading : listTitle).focus(); });
   const facts = make(detail, 'dl', 'cash-facts', '', 'record-fields');
   const notice = make(detail, 'p', 'cash-notice', '', 'field-help');
 
@@ -306,13 +327,16 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
       filterType();
     }
     const {cash, history} = state;
-    result.hidden = !cash && !state.agenda;
+    load.hidden = c.movementLoading;
+    cancel.hidden = !c.movementLoading;
+    result.hidden = !cash && !state.agenda && !state.movements;
     balances.hidden = !cash;
     listing.hidden = !cash || !!history;
     detail.hidden = !history;
-    status.textContent = (cash || state.agenda) && !state.busy ? state.message : '';
+    status.textContent = c.movementLoading ? 'Consultando movimentos…' : (cash || state.agenda || state.movements) && !state.busy ? state.message : '';
     renderBatch(state);
     agenda.render(state);
+    flows.render(state);
     renderTerms(state);
     if (cash !== previous) {
       totals.replaceChildren();
@@ -333,5 +357,93 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
       }
       last = history;
     }
+    return cancel;
   };
+}
+
+// The feed contains observed flows. Only the existing, freshly read
+// account history may authorize a reconciliation or reversal.
+function mountFiscalMovements(ui: ReturnType<typeof controls>, host: HTMLElement, c: Fiscal) {
+  const {make,area,button} = ui;
+  const section = make(host,'section','movements');
+  const header = area(section,'section-heading');
+  const heading = make(header,'h3','movements-title');
+  heading.tabIndex = -1;
+  section.setAttribute('aria-labelledby',heading.id);
+  const refresh = button(header,'movements-refresh','Atualizar movimentos',() => turn(0));
+  const summary = make(section,'div','movements-summary');
+  const basis = make(section,'p','movements-basis','','field-help');
+  make(section,'p','','Os estornos entram no sentido contrário. Conferir um movimento não altera o fluxo. A conta mostra a situação atual.','field-help');
+  const page = make(section,'h4','movements-page');
+  const list = make(section,'ol','movements-items','','record-list');
+  list.setAttribute('aria-labelledby',page.id);
+  const actions = area(section,'state-actions');
+  const previous = button(actions,'movements-previous','Página anterior',() => turn(-1));
+  const next = button(actions,'movements-next','Próxima página',() => turn(1));
+  button(actions,'movements-top','Voltar ao início',() => heading.focus());
+  const calendar = (value:string) => value.split('-').reverse().join('/');
+  let shown:MovementPage | null = null;
+  function turn(step:-1|0|1) {
+    if (shown && c.state.movements === shown && !section.hidden) void c.cashMovements(shown.filters,step);
+  }
+  function draw(data:MovementPage) {
+    const {filters,items} = data;
+    heading.textContent = 'Movimentos do mês · ' + calendar(filters.month);
+    const labels = [filters.status && 'A conferir', filters.method && METHODS[filters.method],
+      filters.direction && DIRECTIONS[filters.direction]].filter(Boolean);
+    basis.textContent = 'Totais de todas as páginas' + (labels.length ? ' · ' + labels.join(' · ') : '') +
+      '. As datas de origem e de movimento seguem o calendário da empresa.';
+    const metrics = make(summary,'dl');
+    function metric(key:string, title:string, value:string) {
+      const pair = area(metrics);
+      make(pair,'dt','',title);
+      make(pair,'dd','movements-' + key,value);
+    }
+    metric('inflow','Entradas',exactMoney(data.inflow));
+    metric('outflow','Saídas',exactMoney(data.outflow));
+    metric('net','Fluxo líquido',exactMoney(data.net));
+    metric('pending','A conferir',count(data.unmatched));
+    const number = data.trail.length + 1;
+    page.textContent = 'Do mais recente ao mais antigo · página ' + count(number);
+    previous.hidden = number === 1;
+    next.hidden = !data.end.cursor;
+    refresh.setAttribute('aria-label','Atualizar movimentos de ' + calendar(filters.month) + ' e voltar à primeira página');
+    if (!items.length) make(list,'li','',labels.length ?
+      'Nenhum movimento com esses filtros. Altere a consulta para ver outros registros.' :
+      'Nenhuma entrada ou saída registrada neste mês.');
+    for (const line of items) {
+      const e = line.event;
+      const row = make(list,'li');
+      const group = area(row,'section-heading');
+      const label = [DIRECTIONS[e.direction],money(e.amount),METHODS[e.method]].join(' · ');
+      make(group,'strong','',label);
+      const chip = make(group,'span','',MOVEMENT_STATES[line.status],'portal-chip');
+      if (line.status === 'MATCHED' || line.status === 'PENDING') chip.dataset.tone = line.status === 'MATCHED' ? 'ok' : 'wait';
+      const account = [KINDS[line.kind],line.sku,'origem em ' + calendar(line.origin),'conta ' + line.id.slice(-8)].filter(Boolean).join(' · ');
+      const details = area(row,'section-heading');
+      const info = area(details);
+      make(info,'p','',[EVENTS[e.kind] + ' em ' + calendar(line.day),'movimento ' + e.id.slice(-8),
+        e.original && 'estorno de ' + e.original.slice(-8)].filter(Boolean).join(' · '));
+      make(info,'span','',account,'field-help');
+      const open = button(details,'','Ver conta',() => {
+        if (row.isConnected && c.state.movements === data && !section.hidden) void c.cashOpen(line.id);
+      });
+      open.setAttribute('aria-label',['Ver conta',account,label,'movimento ' + e.id.slice(-8)].join(' · '));
+    }
+  }
+  function render(state:Fiscal['state']) {
+    const data = state.movements;
+    section.hidden = !data || !!state.history;
+    if (shown === data) return;
+    shown = data;
+    list.replaceChildren();
+    summary.replaceChildren();
+    heading.textContent = basis.textContent = page.textContent = '';
+    refresh.removeAttribute('aria-label');
+    if (data) {
+      draw(data);
+      if (!state.history) heading.focus();
+    }
+  }
+  return {render,heading};
 }

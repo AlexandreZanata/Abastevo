@@ -140,6 +140,9 @@ func (c cashCursors) seal(page *app.CashPage) error {
 }
 
 func registerCash(router chi.Router, service app.CashWorkspace, gateway orgapi.Gateway, auth access.Authorization) error {
+	if err := registerMovements(router, service, gateway, auth); err != nil {
+		return err
+	}
 	const list = "cash/read"
 	const history = "cash/history"
 	if err := register(router, list, gateway, auth, app.CashPolicy(false), func(ctx context.Context, p app.Principal, in cashOverview) (any, error) {

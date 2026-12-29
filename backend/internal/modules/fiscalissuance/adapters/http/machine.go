@@ -25,7 +25,7 @@ func RegisterMachine(r chi.Router, service app.ClientWorkspace, g orgapi.Gateway
 	if service == nil || !g.Enabled || !strings.HasPrefix(g.Origin, "https://") || len(g.CursorSecret) < 32 {
 		return app.ErrUnavailable
 	}
-	for _, action := range []string{"overview/read", "report/read", "stock/history", "entries/post", "drafts/create", "cash/read", "cash/history", "cash/record", "cash/terms", "cash/schedule", "cash/agenda"} {
+	for _, action := range []string{"overview/read", "report/read", "stock/history", "entries/post", "drafts/create", "cash/read", movementsPath, "cash/history", "cash/record", "cash/terms", "cash/schedule", "cash/agenda"} {
 		r.Post("/v1/fiscal/organizations/{org_id}/"+action, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "private, no-store")
 			w.Header().Set("Content-Type", "application/json")
@@ -239,6 +239,22 @@ func invoke(ctx context.Context, ops app.Operations, p app.Principal, req app.Si
 		}
 		replay, err := ops.RecordCash(ctx, p, in.OperationID, *in.Revision, in.CashInput)
 		return receipt{in.OperationID, replay}, err
+	case movementsPath:
+		var in movementsRequest
+		var pos app.CashPosition
+		if httpapi.DecodeJSON(raw, &in) != nil {
+			return nil, orgapi.Malformed
+		}
+		c := cursor(in.filter())
+		if c.open(in.Cursor, &pos) != nil {
+			return nil, orgapi.Malformed
+		}
+		v, err := ops.CashMovements(ctx, p, in.MovementFilter, pos)
+		if err != nil {
+			return nil, err
+		}
+		v.Cursor, err = c.seal(v.More, v.Next)
+		return v, err
 	case "cash/read":
 		var in cashOverview
 		var pos app.CashPosition

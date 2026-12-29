@@ -168,9 +168,9 @@ export function mountFiscalBatch(ui: ReturnType<typeof controls>, host: HTMLDeta
     updateSelection();
   }
 
-  let last: Fiscal['state']['cash'] | Fiscal['state']['agenda'] = null;
+  let last: Fiscal['state']['cash'] | Fiscal['state']['agenda'] | Fiscal['state']['movements'] = null;
   return function render(state: Fiscal['state']) {
-    const current = state.cash ?? state.agenda;
+    const current = state.cash ?? state.agenda ?? state.movements;
     box.hidden = !c.cashAccess || !current || !!state.history;
     if (box.hidden || current !== last || reviewed && reviewed !== state.comparison) {
       reset();

@@ -55,6 +55,31 @@ Reject new postings if database time does not advance beyond the latest
 company entry, draft or cash event. Never hide existing corrections or
 create a backdated posting during a clock regression.
 
+## Movements by payment month
+
+**B-BR-FIS-043 / BUC-FIS-MOVEMENTS.** Finance must be able to explain
+every centavo of monthly cash flow even when an account originates in a
+different month or has already closed. Use the stored company reporting
+day of each cash event. Show the source posting day independently and link
+to the current account. A November sale paid in December contributes one
+December inflow. A January match clears its pending flag on a fresh
+December read without adding a flow. A February reversal is a February
+outflow and leaves the original December inflow visible as reversed.
+
+Apply the same direct finance and Fiscal grants as `cash/read`. Signed
+clients with `cash.read` pay for each successful page. Filter on the
+effective direction and method of the movement. Count as pending only
+SETTLE and REFUND without MATCH or REVERSE at the snapshot. MATCH has
+zero flow and never appears here. REVERSE keeps the original method and
+its own opposite direction. Never expose a statement reference, digest
+or actor. No filter changes a posting, a match or the account balance.
+
+Use one cutoff across all months for events and their follow-ups. Bind
+the month, all filters, the last sorting key and the exact totals to the
+authenticated cursor. A new page in the same traversal must neither
+lose pending rows after concurrent reconciliation nor gain new postings.
+Restart from the first page to refresh after any correction.
+
 ## Company HTTP contract
 
 Use POST under `/v1/orgs/{org_id}/fiscal/`. All IDs are canonical UUIDs.
@@ -80,6 +105,17 @@ cursor or omit it on first read. Every response below is a JSON object.
   EXPENSE. Direction is IN or OUT, the original direction unless overpaid,
   when it flips. Balance is the absolute difference of due and paid.
   States OPEN, PARTIAL, SETTLED, OVERPAID, CANCELLED. Unmatched is a count.
+- `cash/movements` accepts `{month,status?,method?,direction?,cursor?}`.
+  Use `PENDING` for status, any history method, and `IN` or `OUT` for
+  direction. Omit unused filters. Reject empty or null filters. Return
+  `{month,items,more,next_cursor,inflow_centavos,outflow_centavos,net_centavos,unmatched}`.
+  The three canonical integer strings and pending count cover **all**
+  filtered movements. With no filters the three amounts equal `cash/read`
+  flows at the same cutoff. Its count instead follows the origin month.
+  Return up to 50 `{entry_id,entry_kind,sku,origin_day,reporting_day,event}`
+  rows ordered by reporting day, event instant and operation UUID, all
+  descending. Days are company-local YYYY-MM-DD. Entry kind and SKU
+  follow the source account. Event has the history shape excluding MATCH.
 - `cash/history` accepts `{entry_id,cursor?}`. Response
   `{item,events,more,next_cursor}`. Each of up to 50 newest-first events
   is `{operation_id,kind,original_id,amount_centavos,direction,method,
@@ -201,8 +237,8 @@ With a disposable local PostGIS database and the test environment set,
 run these commands from the repository root.
 
 ```sh
-(cd backend && go test -race -tags=integration -count=1 -run '^TestFiscalStatement|^TestFiscalCash' ./internal/modules/organization/adapters)
-(cd backend && go test -tags=integration -run '^$' -bench '^BenchmarkFiscalReads$/(statement-20|cash-month|cash-page-201)$' -benchtime=12x -benchmem ./internal/platform/migrate)
+(cd backend && go test -race -tags=integration -count=1 -run '^TestFiscalStatement|^TestFiscalCash|^TestFiscalMachineMovements' ./internal/modules/organization/adapters)
+(cd backend && go test -tags=integration -run '^$' -bench '^BenchmarkFiscalReads$/(statement-20|cash-month|cash-page-201|cash-movements-.*)$' -benchtime=12x -benchmem ./internal/platform/migrate)
 (cd business-web && npm run build && EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_cash.py --chrome)
 ```
 
@@ -216,6 +252,11 @@ screens at 390 and 1440 pixels. Keep private forms out of print.
 Exercise the last-line failure, overlapping batches, stale review,
 independent company with the same token, closed period, proof expiry and
 denied delegated finance role. The query benchmark uses twenty thousand
-synthetic payments with forced RLS. It excludes gateway work, authorization,
+synthetic payments with forced RLS. For movements, compare the first
+page, page 201 and the next page after matching 99% of the inputs.
+The 51-row limit includes a continuation sentinel and bounds source
+lookups. A sparse filter can still require scanning many cash events.
+The first page computes totals for the full selection.
+The benchmark excludes gateway work, authorization,
 the company lock and all writes. Test hosted concurrency and sustained
 throughput separately before making a latency commitment.

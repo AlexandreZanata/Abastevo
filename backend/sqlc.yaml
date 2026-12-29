@@ -1490,6 +1490,7 @@ sql:
       - db/migrations/000534_fiscal_activity.sql
       - db/migrations/000535_fiscal_nfe_recovery.sql
       - db/migrations/000536_fiscal_journal_permits.sql
+      - db/migrations/000537_fiscal_cash_movements.sql
     gen:
       go:
         package: fiscal
