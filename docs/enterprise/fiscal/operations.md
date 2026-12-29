@@ -170,10 +170,11 @@ see no company, so the function refuses to answer instead of answering zero.
 private journal by itself, and only for a synthetic company of a development
 database. It does nothing unless all three switches below have the exact value.
 Its database, its authority and its exchange must be literal loopback
-addresses; no setting names another host. It is not in the server image. The
-serving binaries do not contain the code that submits:
-`TestServingBinariesCannotSubmit` reads the build graph of `api`, `worker` and
-`ops`.
+addresses; no setting names another host. It is not in the server image. No
+command of that image contains an exchange, a signing credential or the
+composition that gives them to a journal worker, and a worker without them
+refuses to sign or submit. `TestServingBinariesCannotSubmit` reads the image
+recipe and the build graph of each of its commands.
 
 **B-BR-FIS-241 / BUC-FIS-241 — Bounded polling.** One process serves one
 company. Every 5 seconds it reads at most 20 open attempts of each journal,

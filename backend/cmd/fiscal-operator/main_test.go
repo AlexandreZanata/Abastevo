@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -129,7 +131,24 @@ func TestServingBinariesCannotSubmit(t *testing.T) {
 		return string(raw)
 	}
 	private := []string{"internal/modules/fiscalissuance/adapters/process", "internal/modules/fiscalissuance/adapters/rehearsal"}
-	for _, command := range []string{"api", "worker", "ops"} {
+	recipe, err := os.ReadFile("../../../infra/docker/Dockerfile")
+	if err != nil {
+		t.Fatal("read the image recipe", err)
+	}
+	served := regexp.MustCompile(`go build .* \./cmd/([a-z-]+)`).FindAllStringSubmatch(string(recipe), -1)
+	names := make([]string, 0, len(served))
+	for _, m := range served {
+		names = append(names, m[1])
+	}
+	for _, needed := range []string{"api", "worker", "ops"} {
+		if !slices.Contains(names, needed) {
+			t.Fatal("the check no longer finds the command", needed)
+		}
+	}
+	for _, command := range names {
+		if command == "fiscal-operator" {
+			t.Fatal("the operator process is in the server image")
+		}
 		deps := graph(command)
 		for _, p := range private {
 			if strings.Contains(deps, module+p) {
