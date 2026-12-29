@@ -44,7 +44,7 @@ func TestAndroidConsentInteroperability(t *testing.T) {
 	other := enrollSignedCaller(t, pool)
 	registrar := identityadapters.NewRegistrar(pool)
 	ports := privacyapp.ConsentPorts{Clock: time.Now, Store: privacyadapters.NewConsentStore(pool), Terms: publishedConsentTerms{}, Attribution: registrar.AttributionToken}
-	if _, err := privacyapp.GrantConsent(context.Background(), ports, privacyapp.Caller{ContributorID: owner.id}, privacyapp.GrantDTO{TermsVersion: legal.Version, TermsDigest: legal.Digest, Revision: 100}); err != nil {
+	if _, err := privacyapp.GrantConsent(context.Background(), ports, privacyapp.Caller{ContributorID: owner.id, KeyFingerprint: owner.fp}, privacyapp.GrantDTO{TermsVersion: legal.Version, TermsDigest: legal.Digest, Revision: 100}); err != nil {
 		t.Fatal(err)
 	}
 	router.Get("/fixture/challenge/{owner}", func(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +54,7 @@ func TestAndroidConsentInteroperability(t *testing.T) {
 		}
 		challenge, err := registrar.IssueChallenge(r.Context(), fp, identitydomain.PurposeSign)
 		if err != nil {
-			http.Error(w, "challenge unavailable", 503)
+			http.Error(w, "challenge unavailable", http.StatusServiceUnavailable)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -99,7 +99,7 @@ func TestAndroidConsentInteroperability(t *testing.T) {
 		t.Fatalf("Android interoperability failed: %v\n%s", err, log)
 	}
 	t.Log("Kotlin transport: real TLS grant/read/revoke/replay/stale/other-owner/unsigned proof passed")
-	view, err := privacyapp.ReadConsent(context.Background(), ports, privacyapp.Caller{ContributorID: owner.id})
+	view, err := privacyapp.ReadConsent(context.Background(), ports, privacyapp.Caller{ContributorID: owner.id, KeyFingerprint: owner.fp})
 	if err != nil {
 		t.Fatal(err)
 	}

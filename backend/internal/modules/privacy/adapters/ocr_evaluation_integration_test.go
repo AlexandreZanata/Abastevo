@@ -86,7 +86,7 @@ func evaluationPhoto(t *testing.T, pool *pgxpool.Pool, issued time.Time) {
 func TestOCREvaluationRequiresFutureProvenSelectedPhotoWithinOriginalDeadline(t *testing.T) {
 	store, pool, ports := evaluationFixture(t)
 	ctx := t.Context()
-	caller := privacyapp.Caller{ContributorID: evaluationOwner}
+	caller := privacyapp.Caller{ContributorID: evaluationOwner, KeyFingerprint: "synthetic-evaluation-key"}
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	grantAt := now.Add(-15 * time.Minute)
 	ports.Clock = func() time.Time { return grantAt }
@@ -176,7 +176,7 @@ func TestOCREvaluationRequiresFutureProvenSelectedPhotoWithinOriginalDeadline(t 
 func TestOCREvaluationAccountDeletionWinsAgainstGrantAndSelection(t *testing.T) {
 	store, pool, ports := evaluationFixture(t)
 	ctx := t.Context()
-	caller := privacyapp.Caller{ContributorID: evaluationOwner}
+	caller := privacyapp.Caller{ContributorID: evaluationOwner, KeyFingerprint: "synthetic-evaluation-key"}
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	ports.Clock = func() time.Time { return now.Add(-20 * time.Minute) }
 	current := privacyapp.GrantDTO{TermsVersion: legal.Version, TermsDigest: legal.Digest, Revision: 1}
@@ -216,7 +216,7 @@ func TestOCREvaluationAccountDeletionWinsAgainstGrantAndSelection(t *testing.T) 
 func TestOCREvaluationSurvivesSameBindingProofButRequiresFreshGrantAfterRealRebind(t *testing.T) {
 	store, pool, ports := evaluationFixture(t)
 	ctx := t.Context()
-	caller := privacyapp.Caller{ContributorID: evaluationOwner}
+	caller := privacyapp.Caller{ContributorID: evaluationOwner, KeyFingerprint: "synthetic-evaluation-key"}
 	accounts := accountpg.NewPGStore(pool)
 	now := time.Now().UTC().Truncate(time.Second)
 	grantAt := now.Add(-20 * time.Minute)
@@ -322,7 +322,7 @@ func TestOCREvaluationGrantDoesNotCoverCaptureIssuedWhileTheGrantWasBlocked(t *t
 	}
 	grantResult := make(chan result, 1)
 	go func() {
-		caller := privacyapp.Caller{ContributorID: evaluationOwner}
+		caller := privacyapp.Caller{ContributorID: evaluationOwner, KeyFingerprint: "synthetic-evaluation-key"}
 		grant := privacyapp.GrantDTO{TermsVersion: legal.Version, TermsDigest: legal.Digest, Revision: 1}
 		receipt, err := privacyapp.GrantConsent(ctx, ports, caller, grant)
 		grantResult <- result{receipt, err}
@@ -344,5 +344,64 @@ func TestOCREvaluationGrantDoesNotCoverCaptureIssuedWhileTheGrantWasBlocked(t *t
 	}
 	if ok, err := store.CanEvaluateOCR(ctx, evaluationCapture); err != nil || ok {
 		t.Fatalf("grant covered capture issued during its wait: %v, %v", ok, err)
+	}
+}
+
+func TestOCREvaluationGrantRejectsBindingChangeDuringRequest(t *testing.T) {
+	_, pool, ports := evaluationFixture(t)
+	accounts := accountpg.NewPGStore(pool)
+	caller := privacyapp.Caller{ContributorID: evaluationOwner, KeyFingerprint: "synthetic-evaluation-key"}
+	ports.Attribution = func(ctx context.Context, _ string) (string, error) {
+		at := time.Now().Unix()
+		if err := accounts.UnbindContributor(ctx, evaluationAccount, evaluationOwner, "00000000-0000-4000-8000-000000000131", at); err != nil {
+			return "", err
+		}
+		binding := accountdomain.ContributorBinding{
+			AccountID: evaluationAccount, ContributorID: evaluationOwner,
+			KeyFingerprint: "synthetic-evaluation-key", BoundAt: at,
+		}
+		if _, err := accounts.BindContributor(ctx, binding, "00000000-0000-4000-8000-000000000132"); err != nil {
+			return "", err
+		}
+		return evaluationOwnerRef, nil
+	}
+	grant := privacyapp.GrantDTO{TermsVersion: legal.Version, TermsDigest: legal.Digest, Revision: 1}
+	if _, err := privacyapp.GrantConsent(t.Context(), ports, caller, grant); !errors.Is(err, privacyapp.ErrUnauthorized) {
+		t.Fatalf("grant spanning a binding change: %v", err)
+	}
+}
+
+func TestOCREvaluationGrantRequiresCurrentBindingKeyButWithdrawalDoesNot(t *testing.T) {
+	_, pool, ports := evaluationFixture(t)
+	ctx := t.Context()
+	current := privacyapp.Caller{ContributorID: evaluationOwner, KeyFingerprint: "synthetic-evaluation-key"}
+	other := privacyapp.Caller{ContributorID: evaluationOwner, KeyFingerprint: "synthetic-other-evaluation-key"}
+	evaluationFixtureExec(t, pool, `INSERT INTO identity_keys (id, contributor_id, algorithm, public_jwk, fingerprint)
+		VALUES (gen_random_uuid(), $1, 'ecdsa-p256-sha512', '{}', $2)`, evaluationOwner, other.KeyFingerprint)
+	grant := privacyapp.GrantDTO{TermsVersion: legal.Version, TermsDigest: legal.Digest, Revision: 1}
+
+	if _, err := privacyapp.GrantConsent(ctx, ports, other, grant); !errors.Is(err, privacyapp.ErrUnauthorized) {
+		t.Fatalf("unbound signing key grant: %v", err)
+	}
+	first, err := privacyapp.GrantConsent(ctx, ports, current, grant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replay, err := privacyapp.GrantConsent(ctx, ports, current, grant)
+	if err != nil || !replay.Replayed || !replay.DecidedAt.Equal(first.DecidedAt) {
+		t.Fatalf("same-binding replay = %+v, %v", replay, err)
+	}
+	if _, err := privacyapp.GrantConsent(ctx, ports, other, grant); !errors.Is(err, privacyapp.ErrUnauthorized) {
+		t.Fatalf("unbound signing key replay: %v", err)
+	}
+	if view, err := privacyapp.ReadConsent(ctx, ports, other); err != nil ||
+		view.Granted || !view.NeedsReGrant || view.Revision != grant.Revision {
+		t.Fatalf("unbound signing key status = %+v, %v", view, err)
+	}
+	if _, err := privacyapp.RevokeConsent(ctx, ports, other, privacyapp.RevokeDTO{Revision: 2}); err != nil {
+		t.Fatalf("withdrawal on unbound signing key: %v", err)
+	}
+	if view, err := privacyapp.ReadConsent(ctx, ports, current); err != nil || view.Granted || view.State != domain.StateRevoked {
+		t.Fatalf("withdrawn status = %+v, %v", view, err)
 	}
 }

@@ -1838,7 +1838,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			if err != nil {
 				return privacyapp.Caller{}, proofError(err)
 			}
-			return privacyapp.Caller{ContributorID: id.ContributorID}, nil
+			return privacyapp.Caller{ContributorID: id.ContributorID, KeyFingerprint: id.Fingerprint}, nil
 		},
 		GrantConsent: func(ctx context.Context, caller privacyapp.Caller, dto privacyapp.GrantDTO) (privacyapp.ConsentResult, error) {
 			return privacyapp.GrantConsent(ctx, consentPorts, caller, dto)

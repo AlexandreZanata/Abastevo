@@ -83,6 +83,9 @@ reservation may carry `ocr_evaluation_consent_revision` identifying the
 current v2 grant. The recorded purpose is `OCR_EVALUATION`. Reaffirming
 the same identity binding across app restarts preserves the decision. A
 different binding instance requires a new decision even on the same key.
+A grant or retry must use the active key of the same binding instance from
+request validation through persistence. Status only presents effective consent
+to the current binding key. Withdrawal stays available to the signed contributor.
 The server records grant time after locking the owner and binding. A retry cannot add permission to a session. Replacing a
 photo requires a new selection. An offline withdrawal blocks new local
 selection immediately. Server confirmation is required to stop eligibility

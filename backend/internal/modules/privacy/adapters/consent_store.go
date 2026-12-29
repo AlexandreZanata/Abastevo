@@ -80,18 +80,47 @@ func (s *ConsentStore) Get(ctx context.Context, contributorID string) (domain.Co
 // undo a revocation. The recorded revocations hold grants back, never
 // an OFF.
 func (s *ConsentStore) Put(ctx context.Context, c domain.Consent) (bool, bool, error) {
-	_, stored, replayed, err := s.persist(ctx, c)
+	_, stored, replayed, err := s.persist(ctx, c, privacyapp.Caller{}, "")
 	return stored, replayed, err
 }
 
+// EvaluationBinding resolves the active binding of the verified signing key.
+func (s *ConsentStore) EvaluationBinding(ctx context.Context, caller privacyapp.Caller) (string, error) {
+	var owner pgtype.UUID
+	if err := owner.Scan(caller.ContributorID); err != nil || !owner.Valid || caller.KeyFingerprint == "" {
+		return "", privacyapp.ErrUnauthorized
+	}
+	id, err := dbprivacy.New(s.pool).OCREvaluationBinding(ctx, dbprivacy.OCREvaluationBindingParams{
+		ContributorID: owner, KeyFingerprint: caller.KeyFingerprint,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", privacyapp.ErrUnauthorized
+	}
+	if err != nil {
+		return "", err
+	}
+	return id.String(), nil
+}
+
+// EvaluationGrantCurrent checks effective status for the verified key.
+func (s *ConsentStore) EvaluationGrantCurrent(ctx context.Context, caller privacyapp.Caller, revision uint64) (bool, error) {
+	if caller.KeyFingerprint == "" {
+		return false, nil
+	}
+	return dbprivacy.New(s.pool).OCREvaluationGrantBindingCurrent(ctx, dbprivacy.OCREvaluationGrantBindingCurrentParams{
+		ContributorID: caller.ContributorID, Revision: int64(revision),
+		KeyFingerprint: pgtype.Text{String: caller.KeyFingerprint, Valid: true},
+	})
+}
+
 // PutEvaluationGrant returns the persisted decision, including the database
-// timestamp taken while the contributor and binding are locked.
-func (s *ConsentStore) PutEvaluationGrant(ctx context.Context, c domain.Consent) (domain.Consent, bool, error) {
-	saved, _, replayed, err := s.persist(ctx, c)
+// timestamp taken while the contributor, key and binding are locked.
+func (s *ConsentStore) PutEvaluationGrant(ctx context.Context, c domain.Consent, caller privacyapp.Caller, bindingID string) (domain.Consent, bool, error) {
+	saved, _, replayed, err := s.persist(ctx, c, caller, bindingID)
 	return saved, replayed, err
 }
 
-func (s *ConsentStore) persist(ctx context.Context, c domain.Consent) (domain.Consent, bool, bool, error) {
+func (s *ConsentStore) persist(ctx context.Context, c domain.Consent, caller privacyapp.Caller, expectedBinding string) (domain.Consent, bool, bool, error) {
 	if c.Revision > math.MaxInt64 {
 		return domain.Consent{}, false, false, domain.ErrInvalidRequest
 	}
@@ -106,12 +135,15 @@ func (s *ConsentStore) persist(ctx context.Context, c domain.Consent) (domain.Co
 	}
 	var bindingID pgtype.UUID
 	if c.State == domain.StateGranted && c.Purpose == domain.OCREvaluationPurpose {
-		var owner pgtype.UUID
-		if err := owner.Scan(c.ContributorID); err != nil || !owner.Valid {
+		var owner, expected pgtype.UUID
+		if caller.ContributorID != c.ContributorID || caller.KeyFingerprint == "" ||
+			owner.Scan(c.ContributorID) != nil || !owner.Valid ||
+			expected.Scan(expectedBinding) != nil || !expected.Valid {
 			return domain.Consent{}, false, false, privacyapp.ErrUnauthorized
 		}
 		bindingID, err = q.LockOCREvaluationOwner(ctx, dbprivacy.LockOCREvaluationOwnerParams{
 			ContributorID: owner, ContributorRef: pgtype.Text{String: c.ContributorRef, Valid: true},
+			BindingInstanceID: expected, KeyFingerprint: caller.KeyFingerprint,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Consent{}, false, false, privacyapp.ErrUnauthorized

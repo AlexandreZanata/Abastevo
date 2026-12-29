@@ -61,22 +61,58 @@ SELECT b.binding_instance_id
 FROM account_contributor_bindings b
 JOIN accounts a ON a.id = b.account_id AND a.status = 'active'
 JOIN identity_contributors i ON i.id = $1::uuid AND i.status = 'active'
+JOIN identity_keys k ON k.contributor_id = i.id AND k.fingerprint = b.key_fingerprint
+    AND k.revoked_at IS NULL
 WHERE b.contributor_id = $1::text
   AND i.attribution_token = $2
+  AND b.binding_instance_id = $3
+  AND k.fingerprint = $4
   AND NOT EXISTS (SELECT 1 FROM account_erasure_intents e WHERE e.contributor_id = b.contributor_id)
-FOR SHARE OF a, b, i
+FOR SHARE OF a, b, i, k
 `
 
 type LockOCREvaluationOwnerParams struct {
-	ContributorID  pgtype.UUID `json:"contributor_id"`
-	ContributorRef pgtype.Text `json:"contributor_ref"`
+	ContributorID     pgtype.UUID `json:"contributor_id"`
+	ContributorRef    pgtype.Text `json:"contributor_ref"`
+	BindingInstanceID pgtype.UUID `json:"binding_instance_id"`
+	KeyFingerprint    string      `json:"key_fingerprint"`
 }
 
 // The current disclosure applies to an active account's signed contributor.
 // Hold the existing owner rows until the grant commits so a concurrent
 // account deletion or unbind cannot leave an authorized decision behind.
 func (q *Queries) LockOCREvaluationOwner(ctx context.Context, arg LockOCREvaluationOwnerParams) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, lockOCREvaluationOwner, arg.ContributorID, arg.ContributorRef)
+	row := q.db.QueryRow(ctx, lockOCREvaluationOwner,
+		arg.ContributorID,
+		arg.ContributorRef,
+		arg.BindingInstanceID,
+		arg.KeyFingerprint,
+	)
+	var binding_instance_id pgtype.UUID
+	err := row.Scan(&binding_instance_id)
+	return binding_instance_id, err
+}
+
+const oCREvaluationBinding = `-- name: OCREvaluationBinding :one
+SELECT b.binding_instance_id
+FROM account_contributor_bindings b
+JOIN accounts a ON a.id = b.account_id AND a.status = 'active'
+JOIN identity_contributors i ON i.id = $1::uuid AND i.status = 'active'
+JOIN identity_keys k ON k.contributor_id = i.id AND k.fingerprint = b.key_fingerprint
+    AND k.revoked_at IS NULL
+WHERE b.contributor_id = $1::text
+  AND k.fingerprint = $2
+  AND NOT EXISTS (SELECT 1 FROM account_erasure_intents e WHERE e.contributor_id = b.contributor_id)
+`
+
+type OCREvaluationBindingParams struct {
+	ContributorID  pgtype.UUID `json:"contributor_id"`
+	KeyFingerprint string      `json:"key_fingerprint"`
+}
+
+// Capture the active account binding for the already verified signing key.
+func (q *Queries) OCREvaluationBinding(ctx context.Context, arg OCREvaluationBindingParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, oCREvaluationBinding, arg.ContributorID, arg.KeyFingerprint)
 	var binding_instance_id pgtype.UUID
 	err := row.Scan(&binding_instance_id)
 	return binding_instance_id, err
@@ -103,7 +139,10 @@ SELECT EXISTS (
     JOIN accounts a ON a.id = b.account_id AND a.status = 'active'
     JOIN identity_contributors i ON i.id::text = c.contributor_id
         AND i.attribution_token = c.contributor_ref AND i.status = 'active'
+    JOIN identity_keys k ON k.contributor_id = i.id AND k.fingerprint = b.key_fingerprint
+        AND k.revoked_at IS NULL
     WHERE c.contributor_id = $1 AND c.revision = $2
+      AND ($3::text IS NULL OR k.fingerprint = $3)
       AND c.state = 'GRANTED' AND c.purpose = 'OCR_EVALUATION'
       AND NOT EXISTS (SELECT 1 FROM privacy_training_revocations r
                       WHERE r.contributor_id = c.contributor_id AND r.revision >= c.revision)
@@ -112,15 +151,16 @@ SELECT EXISTS (
 `
 
 type OCREvaluationGrantBindingCurrentParams struct {
-	ContributorID string `json:"contributor_id"`
-	Revision      int64  `json:"revision"`
+	ContributorID  string      `json:"contributor_id"`
+	Revision       int64       `json:"revision"`
+	KeyFingerprint pgtype.Text `json:"key_fingerprint"`
 }
 
 // Status must fail closed after a real rebind even when the grant and
 // the new binding have the same timestamp. Its revision remains usable for
 // withdrawal or a fresh decision.
 func (q *Queries) OCREvaluationGrantBindingCurrent(ctx context.Context, arg OCREvaluationGrantBindingCurrentParams) (bool, error) {
-	row := q.db.QueryRow(ctx, oCREvaluationGrantBindingCurrent, arg.ContributorID, arg.Revision)
+	row := q.db.QueryRow(ctx, oCREvaluationGrantBindingCurrent, arg.ContributorID, arg.Revision, arg.KeyFingerprint)
 	var current bool
 	err := row.Scan(&current)
 	return current, err

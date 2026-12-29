@@ -1,3 +1,15 @@
+-- Capture the active account binding for the already verified signing key.
+-- name: OCREvaluationBinding :one
+SELECT b.binding_instance_id
+FROM account_contributor_bindings b
+JOIN accounts a ON a.id = b.account_id AND a.status = 'active'
+JOIN identity_contributors i ON i.id = @contributor_id::uuid AND i.status = 'active'
+JOIN identity_keys k ON k.contributor_id = i.id AND k.fingerprint = b.key_fingerprint
+    AND k.revoked_at IS NULL
+WHERE b.contributor_id = @contributor_id::text
+  AND k.fingerprint = @key_fingerprint
+  AND NOT EXISTS (SELECT 1 FROM account_erasure_intents e WHERE e.contributor_id = b.contributor_id);
+
 -- The current disclosure applies to an active account's signed contributor.
 -- Hold the existing owner rows until the grant commits so a concurrent
 -- account deletion or unbind cannot leave an authorized decision behind.
@@ -6,10 +18,14 @@ SELECT b.binding_instance_id
 FROM account_contributor_bindings b
 JOIN accounts a ON a.id = b.account_id AND a.status = 'active'
 JOIN identity_contributors i ON i.id = @contributor_id::uuid AND i.status = 'active'
+JOIN identity_keys k ON k.contributor_id = i.id AND k.fingerprint = b.key_fingerprint
+    AND k.revoked_at IS NULL
 WHERE b.contributor_id = @contributor_id::text
   AND i.attribution_token = @contributor_ref
+  AND b.binding_instance_id = @binding_instance_id
+  AND k.fingerprint = @key_fingerprint
   AND NOT EXISTS (SELECT 1 FROM account_erasure_intents e WHERE e.contributor_id = b.contributor_id)
-FOR SHARE OF a, b, i;
+FOR SHARE OF a, b, i, k;
 
 -- The owner and binding locks are held when this clock is read.
 -- name: OCREvaluationDecisionAt :one
@@ -27,7 +43,10 @@ SELECT EXISTS (
     JOIN accounts a ON a.id = b.account_id AND a.status = 'active'
     JOIN identity_contributors i ON i.id::text = c.contributor_id
         AND i.attribution_token = c.contributor_ref AND i.status = 'active'
+    JOIN identity_keys k ON k.contributor_id = i.id AND k.fingerprint = b.key_fingerprint
+        AND k.revoked_at IS NULL
     WHERE c.contributor_id = @contributor_id AND c.revision = @revision
+      AND (sqlc.narg(key_fingerprint)::text IS NULL OR k.fingerprint = sqlc.narg(key_fingerprint))
       AND c.state = 'GRANTED' AND c.purpose = 'OCR_EVALUATION'
       AND NOT EXISTS (SELECT 1 FROM privacy_training_revocations r
                       WHERE r.contributor_id = c.contributor_id AND r.revision >= c.revision)

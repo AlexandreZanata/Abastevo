@@ -36,6 +36,14 @@ type ConsentStore interface {
 	Put(ctx context.Context, c domain.Consent) (stored bool, replayed bool, err error)
 }
 
+// evaluationConsentStore anchors a decision to the authenticated key and the
+// binding instance observed at the start of its request.
+type evaluationConsentStore interface {
+	EvaluationBinding(context.Context, Caller) (string, error)
+	PutEvaluationGrant(context.Context, domain.Consent, Caller, string) (domain.Consent, bool, error)
+	EvaluationGrantCurrent(context.Context, Caller, uint64) (bool, error)
+}
+
 // ConsentPorts wires consent decisions through the server clock,
 // owner attribution, the guarded store and current terms.
 type ConsentPorts struct {
@@ -113,6 +121,23 @@ func GrantConsent(ctx context.Context, p ConsentPorts, caller Caller, dto GrantD
 	if strings.TrimSpace(caller.ContributorID) == "" {
 		return ConsentResult{}, ErrUnauthorized
 	}
+	var evaluation evaluationConsentStore
+	var bindingID string
+	termsVersion, termsDigest := p.Terms.CurrentVersion(), p.Terms.CurrentDigest()
+	if termsVersion == domain.OCREvaluationTermsV2 &&
+		strings.TrimSpace(dto.TermsVersion) == termsVersion &&
+		strings.TrimSpace(dto.TermsDigest) == termsDigest {
+		var ok bool
+		evaluation, ok = p.Store.(evaluationConsentStore)
+		if !ok {
+			return ConsentResult{}, errors.New("privacy: OCR evaluation grant store unavailable")
+		}
+		var err error
+		bindingID, err = evaluation.EvaluationBinding(ctx, caller)
+		if err != nil {
+			return ConsentResult{}, err
+		}
+	}
 	token, err := p.Attribution(ctx, caller.ContributorID)
 	if err != nil {
 		return ConsentResult{}, err
@@ -129,30 +154,24 @@ func GrantConsent(ctx context.Context, p ConsentPorts, caller Caller, dto GrantD
 		ContributorID: caller.ContributorID, ContributorRef: token,
 		TermsVersion: strings.TrimSpace(dto.TermsVersion), TermsDigest: strings.TrimSpace(dto.TermsDigest),
 		Revision: dto.Revision, DecidedAt: now,
-	}, p.Terms.CurrentVersion(), p.Terms.CurrentDigest())
+	}, termsVersion, termsDigest)
 	if err != nil {
 		return ConsentResult{}, err
 	}
-	if receipt.Replayed {
-		return ConsentResult{
-			Purpose: next.Purpose, State: next.State, Revision: next.Revision,
-			TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt, Replayed: true,
-		}, nil
-	}
-	if next.Purpose == domain.OCREvaluationPurpose {
-		store, ok := p.Store.(interface {
-			PutEvaluationGrant(context.Context, domain.Consent) (domain.Consent, bool, error)
-		})
-		if !ok {
-			return ConsentResult{}, errors.New("privacy: OCR evaluation grant store unavailable")
-		}
-		saved, replayed, err := store.PutEvaluationGrant(ctx, next)
+	if evaluation != nil {
+		saved, replayed, err := evaluation.PutEvaluationGrant(ctx, next, caller, bindingID)
 		if err != nil {
 			return ConsentResult{}, err
 		}
 		return ConsentResult{
 			Purpose: saved.Purpose, State: saved.State, Revision: saved.Revision,
 			TermsVersion: saved.TermsVersion, DecidedAt: saved.DecidedAt, Replayed: replayed,
+		}, nil
+	}
+	if receipt.Replayed {
+		return ConsentResult{
+			Purpose: next.Purpose, State: next.State, Revision: next.Revision,
+			TermsVersion: next.TermsVersion, DecidedAt: next.DecidedAt, Replayed: true,
 		}, nil
 	}
 	if _, replayed, err := p.Store.Put(ctx, next); err != nil {
@@ -240,9 +259,19 @@ func ReadConsent(ctx context.Context, p ConsentPorts, caller Caller) (ConsentVie
 		stored.TermsVersion == p.Terms.CurrentVersion() &&
 		stored.TermsDigest == p.Terms.CurrentDigest() {
 		out.Granted = true
-		return out, nil
+		if stored.Purpose == domain.OCREvaluationPurpose {
+			evaluation, ok := p.Store.(evaluationConsentStore)
+			if !ok {
+				return ConsentView{}, errors.New("privacy: OCR evaluation grant store unavailable")
+			}
+			current, err := evaluation.EvaluationGrantCurrent(ctx, caller, stored.Revision)
+			if err != nil {
+				return ConsentView{}, err
+			}
+			out.Granted = current
+		}
 	}
-	if stored.State == domain.StateGranted {
+	if stored.State == domain.StateGranted && !out.Granted {
 		out.NeedsReGrant = true
 	}
 	return out, nil
