@@ -319,6 +319,7 @@ internal fun SignedInAccountContent(
     state.keyBackup?.let { backup ->
         AccountKeyCard(backup = backup)
     }
+    AssistantConnectionsCard(hasLocalKey = state.keyBackup != null)
     val actionContainer = MaterialTheme.colorScheme.surface
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -346,7 +347,7 @@ internal fun SignedInAccountContent(
 }
 
 @Composable
-private fun ProfileFieldsCard(content: @Composable () -> Unit) {
+internal fun ProfileFieldsCard(content: @Composable () -> Unit) {
     val fill = MaterialTheme.colorScheme.surfaceContainerLow
     Card(
         modifier = Modifier.fillMaxWidth(),

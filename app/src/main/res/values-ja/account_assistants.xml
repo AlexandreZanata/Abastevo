@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_assistants_title">AI アシスタント</string>
+    <string name="account_assistants_guide">ChatGPT、Gemini、Claude の接続方法</string>
+    <string name="account_assistants_access">サービスが接続に対応している場合、州別・燃料別の ANP 週間平均価格の照会を最長 10 分間許可できます。予算の見積もりには追加の許可が必要です。アクセスは管理画面で取り消せます。</string>
+    <string name="account_assistants_key_path">Abastevo のキーを確認するには、%1$s → %2$s → %3$s → %4$s の順に開きます。</string>
+    <string name="account_assistants_key_missing">この端末にキーは保存されていません。このアカウントのキーのコピーがあれば、キーを変更せずにそのまま使えます。</string>
+    <string name="account_assistants_key_warning">Google でログインした場合も、管理画面には Abastevo のキーが必要です。ブラウザでは %1$s でのみキーを入力してください。チャットには絶対に送信しないでください。</string>
+    <string name="account_assistants_manage">ブラウザで接続を管理</string>
+</resources>

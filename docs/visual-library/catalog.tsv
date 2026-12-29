@@ -12246,3 +12246,4 @@ AV-012201	add	landing	renderer	setupConsultar.setAddressCity	landing/src/search.
 AV-012202	add	landing	renderer	addChatNotice	landing/scripts/build.mjs
 AV-012203	add	landing	renderer	addChatNotice.end	landing/scripts/build.mjs
 AV-012204	add	landing	renderer	addChatNotice.paragraphs	landing/scripts/build.mjs
+AV-012205	add	android	compose	AssistantConnectionsCard	app/src/main/kotlin/com/anpfuel/app/ui/account/AssistantConnectionsCard.kt

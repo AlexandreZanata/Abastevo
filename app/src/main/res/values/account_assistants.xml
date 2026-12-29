@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_assistants_title">AI assistants</string>
+    <string name="account_assistants_guide">How to connect ChatGPT, Gemini or Claude</string>
+    <string name="account_assistants_access">If your service supports connections, you can grant access to weekly ANP averages by state and fuel for up to 10 minutes. Budget estimates require extra permission. You can revoke access in the portal.</string>
+    <string name="account_assistants_key_path">To view your Abastevo account key, go to %1$s → %2$s → %3$s → %4$s.</string>
+    <string name="account_assistants_key_missing">No key is saved on this device. If you have a copy of this account’s key, you can use it without replacing the key.</string>
+    <string name="account_assistants_key_warning">Even if you signed in with Google, the portal requires your Abastevo key. Enter it only at %1$s in your browser. Never send it in a chat.</string>
+    <string name="account_assistants_manage">Manage connections in the browser</string>
+</resources>

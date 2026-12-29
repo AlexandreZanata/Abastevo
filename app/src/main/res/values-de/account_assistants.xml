@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_assistants_title">KI-Assistenten</string>
+    <string name="account_assistants_guide">ChatGPT, Gemini oder Claude verbinden</string>
+    <string name="account_assistants_access">Wenn dein Dienst Verbindungen unterstützt, kannst du bis zu 10 Minuten lang Zugriff auf die wöchentlichen ANP-Durchschnittspreise je Bundesstaat und Kraftstoff erlauben. Kostenschätzungen erfordern eine zusätzliche Berechtigung. Im Portal kannst du den Zugriff widerrufen.</string>
+    <string name="account_assistants_key_path">Deinen Abastevo-Schlüssel findest du unter %1$s → %2$s → %3$s → %4$s.</string>
+    <string name="account_assistants_key_missing">Auf diesem Gerät ist kein Schlüssel gespeichert. Wenn du eine Kopie des Schlüssels für dieses Konto hast, kannst du sie verwenden, ohne den Schlüssel zu ändern.</string>
+    <string name="account_assistants_key_warning">Auch bei einer Anmeldung über Google benötigst du im Portal deinen Abastevo-Schlüssel. Gib ihn im Browser nur auf %1$s ein. Sende ihn niemals im Chat.</string>
+    <string name="account_assistants_manage">Verbindungen im Browser verwalten</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_assistants_title">Assistentes de IA</string>
+    <string name="account_assistants_guide">Como conectar ChatGPT, Gemini ou Claude</string>
+    <string name="account_assistants_access">Se o serviço aceitar conexões, você pode autorizar a consulta à média semanal da ANP por estado e combustível por até 10 minutos. Preparar orçamentos exige permissão extra. Você pode revogar o acesso no painel.</string>
+    <string name="account_assistants_key_path">Para ver a chave do Abastevo, acesse %1$s → %2$s → %3$s → %4$s.</string>
+    <string name="account_assistants_key_missing">A chave não está salva neste aparelho. Se você guardou uma cópia da chave desta conta, pode usá-la sem trocar a chave.</string>
+    <string name="account_assistants_key_warning">Mesmo que você tenha entrado pelo Google, o painel exige a chave do Abastevo. No navegador, digite-a só em %1$s. Nunca a envie na conversa.</string>
+    <string name="account_assistants_manage">Gerenciar conexões no navegador</string>
+</resources>
