@@ -116,6 +116,25 @@ def exercise(page, origin, dsn, shots):
     expect(rows.first).to_contain_text("20 L")
     expect(rows.last).to_contain_text("20 un")
 
+    print("Counting an item that changed unit", flush=True)
+    refresh()
+    field("kind").select_option("COUNT")
+    field("sku").fill(oil)
+    with page.expect_response(base + "stock/read") as lookup:
+        field("count-find").click()
+    assert lookup.value.status == 200
+    expect(field("quantity")).to_be_focused()
+    expect(field("available")).to_contain_text("Saldo consultado")
+    expect(field("help")).to_contain_text("último lançamento do produto")
+    fits(field("create"))
+    field("quantity").fill("20")
+    today = datetime.now(ZoneInfo(ZONE))
+    field("occurred").fill((today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m-%d"))
+    with page.expect_response(base + "entries/post") as sent:
+        field("post").click()
+    assert sent.value.status == 422 and sent.value.request.post_data_json["kind"] == "COUNT"
+    expect(field("status")).to_contain_text("último lançamento do produto")
+
     print("Dividing one bank transaction between two accounts", flush=True)
     freight = post("EXPENSE", amount_centavos=3000)
     parts = post("EXPENSE", amount_centavos=5000)

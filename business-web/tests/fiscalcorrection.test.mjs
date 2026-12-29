@@ -289,14 +289,19 @@ test('a declared day is optional, strict and shown beside the record', () => {
 });
 
 test('a refused day keeps the reason of the server', async () => {
+  let reason = 'AFTER_TODAY';
   const f = new Fiscal({ privatePost: async path => {
     if (path.endsWith('overview/read')) return { ...view, entries: [sale, buy], items: [{ ...item, value_centavos: 6000, revision: 2 }] };
-    throw new ApiError('invalid', 'VALIDATION_FAILED', ['occurred_on'], null, {reasons: {occurred_on: 'AFTER_TODAY'}});
+    throw new ApiError('invalid', 'VALIDATION_FAILED', ['occurred_on'], null, {reasons: {occurred_on: reason}});
   } }, () => {}, () => {}, () => {});
   f.select(who);
   await f.load();
   await f.post({kind: 'EXPENSE', amount: '10', occurred: '2026-12-22'}, uuid(90));
   assert.match(f.state.message, /ainda não chegou esse dia/);
+  reason = 'TOO_EARLY';
+  await f.load();
+  await f.post({kind: 'COUNT', sku: 'FIX-1', unit: 'UN', quantity: '1', occurred: '2026-12-01'}, uuid(92));
+  assert.match(f.state.message, /contagem.*último lançamento do produto/);
 });
 
 test('each specific refusal has its own explanation', async () => {

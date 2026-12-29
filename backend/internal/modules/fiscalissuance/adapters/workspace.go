@@ -307,6 +307,16 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 		if in.ExpectedRevision != nil && last.SequenceNo != *in.ExpectedRevision {
 			return ledger.ErrStale
 		}
+		if in.Kind == ledger.Count && in.OccurredOn != "" {
+			// The quantity is absolute. Before a later movement it would undo it.
+			latest, err := q.FiscalLatestDay(ctx, db.FiscalLatestDayParams{OrgID: org, Sku: in.SKU})
+			if err != nil {
+				return err
+			}
+			if err := afterSource(in.OccurredOn, latest); err != nil {
+				return err
+			}
+		}
 		if last.SequenceNo > 0 && (last.Unit != in.Unit || in.Kind == ledger.Opening) {
 			// B-BR-FIS-135 and 141. Only a fully undone item can start again.
 			refusal := app.ErrUnit

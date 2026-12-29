@@ -101,3 +101,64 @@ func TestFiscalOccurrenceDay(t *testing.T) {
 	x.fiscalEntry(t, rent)
 	wantFields(t, x.fiscalResult(t, old), fiscalBody{"expense_centavos": "7000"})
 }
+
+// B-BR-FIS-145. A late count never turns later movements into a loss.
+func TestFiscalOccurrenceCount(t *testing.T) {
+	x := expenseSplitFixture(t)
+	month, day := x.fiscalMonth(t)
+	start, err := time.Parse("2006-01", month)
+	if err != nil {
+		t.Fatal(err)
+	}
+	past := start.AddDate(0, -1, 0)
+	old, on := past.Format("2006-01"), func(n int) string { return past.AddDate(0, 0, n-1).Format("2006-01-02") }
+	buy := func(sku string, quantity, amount int, day string) string {
+		return x.fiscalEntry(t, fiscalBody{"kind": "PURCHASE", "sku": sku, "unit": "UN", "quantity_milli": quantity, "amount_centavos": amount, "occurred_on": day})
+	}
+	count := func(sku string, quantity, revision int, day any, status int, code, field string) string {
+		t.Helper()
+		fields := fiscalBody{"kind": "COUNT", "sku": sku, "unit": "UN", "quantity_milli": quantity, "expected_revision": revision}
+		if day != nil {
+			fields["occurred_on"] = day
+		}
+		c := fiscalCommand(t, fields)
+		x.call(t, x.owner, fiscalPost, c, status, code, field)
+		return c["operation_id"].(string)
+	}
+	const early = "occurred_on:TOO_EARLY"
+	buy("C-1", 100000, 10000, on(5))
+	buy("C-1", 50000, 5000, day)
+	count("C-1", 90000, 2, on(20), 422, "VALIDATION_FAILED", early)
+	count("C-1", 90000, 1, on(20), 409, "STOCK_CHANGED", "")
+	wantFields(t, x.fiscalStock(t, "C-1"), fiscalBody{"quantity_milli": 150000.0, "value_centavos": 15000.0, "revision": 2.0})
+	wantFields(t, x.fiscalResult(t, old), fiscalBody{"adjustment_centavos": "0"})
+	count("C-1", 140000, 2, day, 200, "", "")
+	wantFields(t, x.fiscalStock(t, "C-1"), fiscalBody{"quantity_milli": 140000.0, "value_centavos": 14000.0})
+
+	// The count of the last day, typed the next morning with nothing in between.
+	buy("C-2", 100000, 10000, on(20))
+	count("C-2", 90000, 1, on(19), 422, "VALIDATION_FAILED", early)
+	typo := count("C-2", 9000, 1, on(28), 200, "", "")
+	x.fiscalEntry(t, fiscalBody{"kind": "REVERSAL", "original_id": typo}) // Dated today, as in the panel.
+	count("C-2", 90000, 3, on(20), 200, "", "")
+	wantFields(t, x.fiscalStock(t, "C-2"), fiscalBody{"quantity_milli": 90000.0, "value_centavos": 9000.0, "revision": 4.0})
+	// The typo of 91 units stays in its month and its undo in this one, with the count of C-1.
+	wantFields(t, x.fiscalResult(t, old), fiscalBody{"adjustment_centavos": "-10100"})
+	wantFields(t, x.fiscalResult(t, month), fiscalBody{"adjustment_centavos": "8100"})
+
+	// Records out of order: the latest day counts, not the latest record. A return is a real movement.
+	buy("C-3", 10000, 1000, on(15))
+	sale := x.fiscalEntry(t, fiscalBody{"kind": "SALE", "sku": "C-3", "unit": "UN", "quantity_milli": 2000, "amount_centavos": 900, "occurred_on": on(3)})
+	count("C-3", 8000, 2, on(14), 422, "VALIDATION_FAILED", early)
+	x.fiscalEntry(t, fiscalBody{"kind": "RETURN", "original_id": sale})
+	count("C-3", 10000, 3, on(15), 422, "VALIDATION_FAILED", early)
+	count("C-3", 10000, 3, nil, 200, "", "")
+
+	// The first count of an item has nothing before it.
+	first := fiscalCommand(t, fiscalBody{"kind": "COUNT", "sku": "C-4", "unit": "UN", "quantity_milli": 1000, "amount_centavos": 100, "expected_revision": 0, "occurred_on": on(1)})
+	x.call(t, x.owner, fiscalPost, first, 200, "", "")
+	buy("C-4", 1000, 100, on(9))
+	if x.call(t, x.owner, fiscalPost, first, 200, "", "")["replayed"] != true {
+		t.Fatal("a later movement changed an old receipt")
+	}
+}

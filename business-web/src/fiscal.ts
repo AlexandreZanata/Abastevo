@@ -358,7 +358,7 @@ export class Fiscal extends CompanyPanel<State> {
     if (error instanceof ClientConflict) return 'Atualize a lista de clientes e confira o limite de acessos e a chave pública antes de continuar.';
     if (error instanceof CashForbidden) return 'Acesso ao caixa recusado. ' + CASH_AUTHORITY + ' Consulte os dados do Fiscal novamente ou reabra a empresa se seu cargo mudou.';
     if (error.fields.includes('occurred_on')) return error.reasons.occurred_on === 'TOO_EARLY'
-      ? 'A data não pode ser anterior ao registro de origem.' : 'Na empresa ainda não chegou esse dia. Confira a data deste aparelho.';
+      ? 'A data não pode ser anterior ao registro de origem nem, em uma contagem, ao último lançamento do produto.' : 'Na empresa ainda não chegou esse dia. Confira a data deste aparelho.';
     if (REFUSALS[error.code]) return REFUSALS[error.code];
     if (error.kind === 'conflict' && error.code === 'CONFLICT') {
       return 'Atualize os dados e confira o saldo, a revisão e os registros anteriores antes de confirmar novamente.';

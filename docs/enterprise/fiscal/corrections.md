@@ -162,10 +162,17 @@ is not available.
 the company. `recorded_at` stays the server instant of the record and never changes.
 The day goes from 1 January 2000, or from the day of the record it depends on, to today
 in the company. That record is the original of a return or reversal, the purchase of a
-correction, the account of a payment and the payment of a cash reversal. A later day
+correction, the account of a payment, the payment of a cash reversal and, for a `COUNT`,
+the latest movement of the item. A later day
 returns `422` with `AFTER_TODAY`, an earlier one with `TOO_EARLY`. Without the field
 the day is the local day of the record, as before. A `MATCH`, a draft and a payment
 plan have no declared day.
+
+A `COUNT` is compared with the current balance, so a day before another movement would
+post that movement as a loss or a gain. The latest movement is the greatest day among the
+records of the item, without the undone ones and their reversals. A count made at the end
+of the month can be typed the next morning while nothing else moved. Otherwise count again
+and record it with a day from the latest movement on.
 
 **B-BR-FIS-146 / BUC-FIS-146 — Follow the day of the fact.** The reporting day is the
 declared day. The [period gate](workspace.md) therefore checks that month, and a

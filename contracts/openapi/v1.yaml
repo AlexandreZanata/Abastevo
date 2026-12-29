@@ -70132,8 +70132,8 @@ components:
         occurred_on:
           allOf: [{$ref: '#/components/schemas/EnterpriseFiscalCashDueDate'}]
           description: >-
-            Company-local day of the fact, from the source record day to today. It selects the reporting month and the
-            period that must be open. Omit it for today. Another day returns 422 with AFTER_TODAY or TOO_EARLY.
+            Company-local day of the fact, up to today, which is the default. It selects the reporting month. A day before
+            the source record, or for a COUNT before the latest movement of the item, returns 422 TOO_EARLY.
         corrects_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         quantity_delta_milli: {type: integer, format: int64, minimum: -1000000000, maximum: 1000000000}
         value_delta_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}

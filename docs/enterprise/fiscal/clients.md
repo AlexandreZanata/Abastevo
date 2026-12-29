@@ -256,7 +256,8 @@ account with the same reference, method and total. See the
 
 **B-BR-FIS-145 / BUC-FIS-145.** `entries/post` and `cash/record` accept an optional
 `occurred_on`. See the [rules](corrections.md#day-of-the-fact). A refused day returns
-`VALIDATION_FAILED`. Reads include it only on a record that declared one.
+`VALIDATION_FAILED`. Reads include it only on a record that declared one. A `COUNT`
+accepts no day before the latest movement of the item.
 
 ### Monthly operating expenses
 
