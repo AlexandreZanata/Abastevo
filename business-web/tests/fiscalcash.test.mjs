@@ -233,3 +233,169 @@ test('refuse the full synthetic statement on malformed, ambiguous, repeated or e
     assert.throws(()=>statementCandidates(bytes,source),e=>!String(e).includes('TEST-123')&&!String(e).includes('PRIVATE'));
   }
 });
+
+const {statementLines, selectedLines, parseComparison}=await load('fiscalcash');
+const rows=[
+  {line:2,reference,direction:'IN',amount_centavos:2500},
+  {line:5,reference:'TEST-456',direction:'IN',amount_centavos:300},
+  {line:6,reference:'TEST-789',direction:'IN',amount_centavos:2500},
+];
+const compared=rows.map(({line,...fields})=>fields);
+const shared={...item,revision:3,unmatched:2,paid_centavos:5000,balance_centavos:5000};
+const candidate={status:'READY',item:shared,event};
+const second={...candidate,event:{...event,operation_id:uuid(7)}};
+const unresolved={status:'UNRESOLVED'};
+const result={items:[candidate,unresolved,second]};
+
+test('batch uses the same strict local CSV, strips all metadata and accepts at most twenty distinct selections',()=>{
+  const bytes=csv(['\ufeff'+header,sample,'TEST-000;SAIDA;1000000000000',''].join('\r\n'));
+  assert.deepEqual(statementLines(bytes),[rows[0],{line:3,reference:'TEST-000',direction:'OUT',amount_centavos:1e12}]);
+  assert.throws(()=>statementLines(csv(header+'\n'+sample+';EXTRA')));
+  const maximum=Array.from({length:20},(_,i)=>({...rows[0],line:501-i,reference:'SYNTH-'+i}));
+  assert.equal(selectedLines(maximum).length,20);
+  assert.deepEqual(selectedLines(rows.map(row=>({...row,filename:'private.csv'}))),compared);
+  for(const input of [[],[...maximum,rows[0]],[rows[0],rows[0]], ...[
+    {line:2},{line:1},{line:502},{line:2.5},{reference},{reference:'not valid'},{direction:'ENTRADA'},
+    {amount_centavos:0},{amount_centavos:1.2},{amount_centavos:1e12+1}
+  ].map(patch=>[rows[0],{...rows[1],...patch}])])assert.throws(()=>selectedLines(input),{kind:'invalid'});
+});
+
+test('batch comparison accepts only active original payments with consistent snapshots and strict private shapes',()=>{
+  const parsed=parseComparison(result,rows);
+  assert.deepEqual(parsed.items.map(row=>[row.line,row.status]),[[2,'READY'],[5,'UNRESOLVED'],[6,'READY']]);
+  assert.ok(!JSON.stringify(parsed).includes(reference));
+  const refund={...candidate,item:{...item,due_centavos:0,paid_centavos:0,balance_centavos:0,state:'CANCELLED',revision:4},
+    event:{...event,kind:'REFUND',direction:'OUT'}};
+  assert.equal(parseComparison({items:[refund]},[{...rows[0],direction:'OUT'}]).items[0].event.kind,'REFUND');
+  const same=[rows[0],rows[2]];
+  for(const raw of [
+    {...result,extra:1},{items:[candidate]},{items:[candidate,unresolved,second]},
+    ...[{...unresolved,reference},{...unresolved,event},{status:'UNKNOWN'},{...candidate,reference_digest:'bad'},
+    {...candidate,item:{...shared,reference}},...[
+      {matched:true},{reversed:true},{amount_centavos:2501},{original_id:uuid(8),kind:'MATCH'},
+      {direction:'OUT'},{reference},{reference_digest:'bad'},{arbitrary:true}
+    ].map(patch=>({...candidate,event:{...event,...patch}}))].map(bad=>({items:[bad,unresolved]})),
+    {items:[candidate,candidate]},{items:[candidate,{...second,item:{...shared,revision:4}}]},
+    {items:[candidate,{...second,item:{...shared,entry_id:tx}}]},
+    {items:[{...candidate,item},{...second,item}]},{items:[{...candidate,item:{...shared,unmatched:0}},unresolved]},
+    {items:[candidate,{...second,item:{...shared,recorded_at:'2026-12-28T18:01:00Z'}}]},
+  ])assert.throws(()=>parseComparison(raw,same),{kind:'unavailable'});
+});
+
+async function compare(c, selection=rows){
+  await c.load();await c.cashRead(month);await c.cashCompare(selection);
+}
+
+test('batch requires two explicit subsets, positive per-entry revision, separate consent and exact ordered retry',async()=>{
+  let attempts=0;
+  const {c,calls}=fixture(body=>{
+    if(!body.operation_id)return result;
+    if(!attempts++)throw new ApiError('unavailable');
+    return {operation_id:op,replayed:true};
+  });
+  const selection=structuredClone(rows);
+  await compare(c,selection);
+  assert.deepEqual(calls[2].body,{lines:compared});
+  assert.ok(calls[2].path.endsWith('/cash/compare'));
+  assert.ok(!JSON.stringify(c.state.comparison).includes(reference));
+  selection[0].reference='MODIFIED';
+  for(const invalid of [[],[5],[2,5],[2,2],[2,8]])await c.cashReconcile(invalid,op,()=>assert.fail('invalid selection'));
+  await c.cashReconcile([6],op,proof=>{assert.deepEqual(proof.map(r=>r.line),[6]);return false;});
+  assert.equal(calls.length,3);
+  await c.cashReconcile([6,2],op,proof=>{
+    assert.deepEqual(proof.map(r=>r.line),[2,6]);
+    assert.ok(!JSON.stringify(proof).includes(reference));
+    return true;
+  });
+  const expected={schema_version:1,operation_id:op,lines:[
+    {...compared[0],entry_id:id,original_id:tx,revision:3},
+    {...compared[2],entry_id:id,original_id:uuid(7),revision:3}
+  ]};
+  assert.equal(c.state.comparison,null);
+  assert.equal(c.retryable,true);
+  await c.cashCompare(rows);await c.cashReconcile([2],uuid(8),()=>true);
+  await c.retry();await c.retry();
+  assert.deepEqual(calls.slice(3).map(r=>r.path.split('/').at(-1)),['reconcile','reconcile','read']);
+  assert.deepEqual(calls.slice(3).map(r=>r.body),[expected,expected,{month}]);
+  assert.ok(calls.every(r=>!r.path.includes(reference)));
+  assert.equal(c.retryable,false);
+});
+
+test('batch discards failed or stale reviews, refreshes once on 409 and never retries a completed write',async()=>{
+  for(const mode of ['stale','lost refresh','stale lost refresh','closed','forbidden','bad receipt']){
+    const {c,calls}=fixture(body=>{
+      if(!body.operation_id)return result;
+      if(mode.startsWith('stale'))throw new ApiError('conflict','CONFLICT');
+      if(mode==='closed')throw new ApiError('conflict','PERIOD_LOCKED');
+      if(mode==='forbidden')throw new ApiError('denied','FORBIDDEN');
+      if(mode==='bad receipt')return {operation_id:uuid(28),replayed:false};
+      return {operation_id:op,replayed:false};
+    });
+    await compare(c);
+    if(mode.endsWith('lost refresh')){
+      const send=c.api.privatePost;
+      c.api.privatePost=async (...args)=>{if(args[0].endsWith('/cash/read'))throw new ApiError('unavailable');return send(...args);};
+    }
+    await c.cashReconcile([6],op,()=>true);
+    assert.equal(c.state.comparison,null);
+    assert.equal(c.retryable,mode==='bad receipt');
+    if(!c.retryable)await c.retry();
+    assert.equal(calls.filter(r=>r.path.endsWith('/cash/reconcile')).length,1);
+    assert.deepEqual(calls[3].body.lines,[{...compared[2],entry_id:id,original_id:uuid(7),revision:3}]);
+    if(mode==='stale'){assert.equal(calls.length,5);assert.deepEqual(calls[4].body,{month});assert.match(c.state.message,/compare novamente/i);}
+    if(mode==='closed')assert.match(c.state.message,/fechado/);
+    if(mode==='forbidden')assert.equal(c.state.cashBlocked,true);
+  }
+});
+
+test('batch cannot leak across cancellations, cash navigation, read-only authority or a company change',async()=>{
+  for(const mode of ['cancel','close','select','reload','change during consent','read only']){
+    const wait=deferred();
+    const {c,calls}=fixture(()=>wait.promise,undefined,mode==='read only'?{...overview,billing:{...overview.billing,can_write:false}}:overview);
+    await c.load();await c.cashRead(month);
+    const pending=c.cashCompare(rows);
+    if(mode==='cancel')c.cancelComparison();
+    if(mode==='select')c.select(actor(ledger,finance));
+    wait.resolve(result);await pending;
+    if(mode==='close')c.cancelComparison();
+    if(mode==='reload')await c.cashRead(month);
+    await c.cashReconcile([2],op,()=>{if(mode==='change during consent'){c.select(actor(ledger,finance));return true;}assert.fail('stale consent');});
+    assert.equal(calls.length,mode==='reload'?4:3);
+    if(mode!=='read only')assert.equal(c.state.comparison,null);
+  }
+  const blocked=fixture(()=>result,actor(ledger));
+  await compare(blocked.c);
+  assert.equal(blocked.calls.length,1);
+  const refused=fixture(()=>{throw new ApiError('denied','FORBIDDEN');});
+  await compare(refused.c);
+  assert.equal(refused.c.state.cashBlocked,true);
+  assert.equal(refused.c.retryable,false);
+});
+
+test('matching from the agenda refreshes that period without exposing the statement in the agenda body',async()=>{
+  const agenda={period:'OVERDUE',today:'2026-12-28',items:[],receivable_centavos:'0',payable_centavos:'0',more:false,next_cursor:''};
+  const {c,calls}=fixture(body=>body.period?agenda:body.operation_id?{operation_id:op,replayed:false}:result);
+  await c.load();
+  await c.cashAgenda(agenda.period);
+  await c.cashCompare(rows);
+  await c.cashReconcile([2],op,()=>true);
+  assert.deepEqual(calls.slice(1).map(r=>r.path.split('/').at(-1)),['agenda','compare','reconcile','agenda']);
+  assert.deepEqual(calls.at(-1).body,{period:'OVERDUE'});
+  assert.equal(c.state.cash,null);
+  assert.equal(c.state.comparison,null);
+  assert.equal(c.state.agenda.period,agenda.period);
+});
+
+test('changing company releases the only retry for an uncertain batch',async()=>{
+  const {c,calls}=fixture(body=>{if(!body.operation_id)return result;throw new ApiError('unavailable');});
+  await compare(c);
+  await c.cashReconcile([2],op,()=>true);
+  assert.equal(c.retryable,true);
+  const other=actor(ledger,finance);
+  other.organization.id=uuid(26);
+  c.select(other);
+  await c.retry();
+  assert.equal(c.retryable,false);
+  assert.equal(c.state.comparison,null);
+  assert.equal(calls.length,4);
+});

@@ -126,6 +126,9 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 	if err := registerSchedules(router, service, gateway, auth); err != nil {
 		return err
 	}
+	if err := registerStatement(router, service, gateway, auth); err != nil {
+		return err
+	}
 	if err := registerCash(router, service, gateway, auth); err != nil {
 		return err
 	}
@@ -203,7 +206,7 @@ func Register(r chi.Router, service app.Workspace, cookies company.Handler, gate
 func register[T orgapi.Request](router chi.Router, path string, gateway orgapi.Gateway, auth access.Authorization, policy access.Policy, run func(context.Context, app.Principal, T) (any, error)) error {
 	resource := records{policy}
 	auth.Records = resource
-	return guarded.Register(router, prefix+path, gateway, orgapi.Rule{Permission: string(policy.Permission), Write: policy.Effect.Write(), Fresh: policy.Fresh, RequireRevision: policy == app.CashPolicy(true), CompanyOnly: true, Success: http.StatusOK}, auth, policy, resource, func(ctx context.Context, p orgapi.Principal, _ access.Decision, v T) (any, error) {
+	return guarded.Register(router, prefix+path, gateway, orgapi.Rule{Permission: string(policy.Permission), Write: policy.Effect.Write(), Fresh: policy.Fresh, RequireRevision: policy == app.CashPolicy(true) && path != reconcilePath, CompanyOnly: true, Success: http.StatusOK}, auth, policy, resource, func(ctx context.Context, p orgapi.Principal, _ access.Decision, v T) (any, error) {
 		actor, err := organization.CurrentCompanyActor(ctx)
 		if err != nil {
 			return nil, orgapi.Unauthenticated

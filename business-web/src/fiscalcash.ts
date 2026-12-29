@@ -108,28 +108,88 @@ function requireInput(condition: unknown): asserts condition {
 }
 const referencePattern = /^[A-Z0-9][A-Z0-9_-]{5,63}$/;
 export const statementLimit = 64 * 1024;
+export const batchLimit = 20;
+export interface StatementLine {
+  line: number; reference: string; direction: keyof typeof DIRECTIONS; amount_centavos: number;
+}
 
 // Only the normalized three-column profile is supported. Do not infer
 // delimiters, discard unknown columns, coerce cells or skip malformed rows.
-export function statementCandidates(bytes: Uint8Array, event: CashEvent) {
-  requireInput(bytes.byteLength <= statementLimit && !event.original && !event.matched && !event.reversed);
+export function statementLines(bytes: Uint8Array) {
+  requireInput(bytes.byteLength <= statementLimit);
   const rows = new TextDecoder('utf-8', {fatal:true}).decode(bytes).split(/\r?\n/);
   if (rows.at(-1) === '') rows.pop();
   requireInput(rows[0] === 'referencia;sentido;valor_centavos' && rows.length >= 2 && rows.length <= 501);
   const used = new Set<string>();
-  const candidates: {line:number; reference:string}[] = [];
+  const lines: StatementLine[] = [];
   for (let i = 1; i < rows.length; i++) {
     const cells = rows[i].split(';');
     const [reference, sign, amount] = cells;
     requireInput(cells.length === 3 && referencePattern.test(reference) && !used.has(reference) &&
       (sign === 'ENTRADA' || sign === 'SAIDA') && /^[1-9][0-9]{0,12}$/.test(amount) && Number(amount) <= 1_000_000_000_000);
     used.add(reference);
-    if ((sign === 'ENTRADA' ? 'IN' : 'OUT') === event.direction && Number(amount) === event.amount) {
-      candidates.push({line:i + 1, reference});
-    }
+    lines.push({line:i + 1, reference, direction:sign === 'ENTRADA' ? 'IN' : 'OUT', amount_centavos:Number(amount)});
   }
-  return candidates;
+  return lines;
 }
+
+export function statementCandidates(bytes: Uint8Array, event: CashEvent) {
+  requireInput(!event.original && !event.matched && !event.reversed);
+  return statementLines(bytes).filter(row => row.direction === event.direction && row.amount_centavos === event.amount)
+    .map(({line,reference}) => ({line,reference}));
+}
+
+export function selectedLines(rows: StatementLine[]) {
+  requireInput(rows.length > 0 && rows.length <= batchLimit &&
+    new Set(rows.map(r => r.reference)).size === rows.length && new Set(rows.map(r => r.line)).size === rows.length);
+  return rows.map(({line,reference,direction,amount_centavos}) => {
+    requireInput(Number.isInteger(line) && line >= 2 && line <= 501 && typeof reference === 'string' &&
+      referencePattern.test(reference) && known(DIRECTIONS,direction) && Number.isSafeInteger(amount_centavos) &&
+      amount_centavos > 0 && amount_centavos <= 1_000_000_000_000);
+    return {reference,direction,amount_centavos};
+  });
+}
+
+// Keep the references out of renderable state. A second, independent selection
+// may only narrow the reviewed snapshot, never replace its order or revisions.
+export function parseComparison(raw: unknown, rows: StatementLine[]) {
+  const lines = selectedLines(rows);
+  const result = record(raw), answers = result.items;
+  check(Object.keys(result).length === 1 && Array.isArray(answers) && answers.length === rows.length);
+  const events = new Set<string>(), entries = new Map<string,{item:Position; count:number}>();
+  const items = rows.map(({line,direction,amount_centavos:amount},index) => {
+    const r = record(answers[index]);
+    if (r.status === 'UNRESOLVED') {
+      check(Object.keys(r).length === 1);
+      return Object.freeze({line,direction,amount,status:'UNRESOLVED' as const});
+    }
+    check(r.status === 'READY' && Object.keys(r).length === 3 &&
+      Object.keys(record(r.item)).length === 12 && Object.keys(record(r.event)).length === 9);
+    const item = Object.freeze(position(r.item)), event = Object.freeze(cashEvent(r.event,item));
+    check(!event.original && !event.matched && !event.reversed && event.direction === direction && event.amount === amount &&
+      !events.has(event.id) && !entries.has(event.id) && !events.has(item.id));
+    const entry = entries.get(item.id) ?? {item,count:0};
+    entry.count++;
+    check(entry.count <= item.unmatched && Object.entries(item).every(([key,v]) => v === entry.item[key as keyof Position]));
+    entries.set(item.id,entry);
+    events.add(event.id);
+    return Object.freeze({line,direction,amount,status:'READY' as const,item,event});
+  });
+  function choose(selection: number[]) {
+    const selected = new Set(selection);
+    requireInput(selected.size > 0 && selected.size === selection.length);
+    const matches = items.flatMap((row,i) => {
+      if (!selected.has(row.line)) return [];
+      requireInput(row.status === 'READY');
+      return [{row,command:{...lines[i],entry_id:row.item.id,original_id:row.event.id,revision:row.item.revision}}];
+    });
+    requireInput(matches.length === selected.size);
+    return {proof:matches.map(m => m.row),lines:matches.map(m => m.command)};
+  }
+  return Object.freeze({items:Object.freeze(items),choose});
+}
+export type Comparison = ReturnType<typeof parseComparison>;
+export type Proof = ReturnType<Comparison['choose']>['proof'];
 
 export function cashCommand(input: CashInput, history: CashHistory) {
   const {kind, original, method, direction, reference} = input;

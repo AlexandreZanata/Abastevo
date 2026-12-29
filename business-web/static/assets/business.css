@@ -562,6 +562,24 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 #fiscal-cash-check summary { font-weight:650; cursor:pointer; padding-block:.75rem; }
 #fiscal-cash-statement { max-width:100%; }
 #fiscal-cash-status:empty { display:none; }
+#fiscal-cash-batch { margin-block:1rem 1.5rem; border-block:1px solid var(--portal-line); padding-bottom:.25rem; }
+#fiscal-cash-batch > summary { padding-block:.85rem; font-size:1.1rem; }
+#fiscal-cash-batch[open] { padding-bottom:1.25rem; }
+#fiscal-cash-batch code { overflow-wrap:anywhere; }
+#fiscal-cash-batch-step { margin:.75rem 0 .35rem; font:750 1.25rem/1.3 var(--font-display); scroll-margin-top:6rem; }
+#fiscal-cash-batch-lines > li { display:grid; align-items:center; padding:.75rem; gap:.35rem 1.25rem; font-variant-numeric:tabular-nums; }
+#fiscal-cash-batch-lines :is(label,p) { margin:0; }
+#fiscal-cash-batch-lines label { cursor:pointer; min-height:44px; }
+#fiscal-cash-batch-lines li:has(:checked) { background:var(--subtle); box-shadow:inset 3px 0 var(--ink); }
+#fiscal-cash-batch-totals { font-weight:700; font-variant-numeric:tabular-nums; margin:1rem 0; }
+@media (min-width:840px) {
+  #fiscal-cash-batch-lines > li:has(p) { grid-template-columns:minmax(0,2fr) minmax(0,3fr); }
+  #fiscal-cash-batch-lines :is(label,strong) { grid-row:1 / span 2; }
+  #fiscal-cash-batch-lines p { grid-column:2; }
+}
+@media print {
+  #fiscal-cash-batch, #fiscal-cash-payment, #fiscal-cash-check { display:none; }
+}
 @media (max-width:600px) {
   #fiscal-cash .record-fields { grid-template-columns:minmax(0,1fr); }
   #fiscal-cash-items li > div, #fiscal-cash-items button { width:100%; }

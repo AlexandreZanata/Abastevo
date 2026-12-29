@@ -93,6 +93,31 @@ func BenchmarkFiscalReads(b *testing.B) {
 		}
 	})
 	base := fiscal.FiscalCashAccountsParams{OrgID: org, MonthStart: start, AsOf: at, BeforeAt: at, BeforeID: "00000000-0000-0000-0000-000000000000"}
+	// B-BR-FIS-036. Match twenty distinct obligations out of twenty
+	// thousand without rescanning every monthly account for each one.
+	b.Run("statement-20", func(b *testing.B) {
+		params := fiscal.FiscalStatementCandidatesParams{OrgID: org, AsOf: at}
+		for i := 1; i <= 20; i++ {
+			params.Digests = append(params.Digests, fmt.Sprintf("%064d", i*999))
+		}
+		for b.Loop() {
+			events, err := q.FiscalStatementCandidates(ctx, params)
+			if err != nil || len(events) != 20 {
+				b.Fatal("statement candidates", err)
+			}
+			sources := fiscal.FiscalCashAccountsParams{OrgID: org, AsOf: at, BeforeAt: at, BeforeID: base.BeforeID}
+			for _, event := range events {
+				if event.Kind != "SETTLE" || event.Direction != "OUT" || event.AmountCentavos != 250 {
+					b.Fatal("statement flow")
+				}
+				sources.EntryIds = append(sources.EntryIds, event.EntryID)
+			}
+			items, err := q.FiscalCashAccounts(ctx, sources)
+			if err != nil || len(items) != 20 || items[0].Payable != "5000" || items[0].AllUnmatched != 20 {
+				b.Fatal("statement positions", err)
+			}
+		}
+	})
 	b.Run("cash-month", func(b *testing.B) {
 		for b.Loop() {
 			rows, err := q.FiscalCashAccounts(ctx, base)

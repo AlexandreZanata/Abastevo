@@ -326,6 +326,26 @@ substitute for the documents in the
    refreshing or losing authority clears the transient rows. Exclude them
    from printing and browser storage. No posting or correction is made.
 
+## BUC-FIS-WEB-12 — Compare a selection and confirm a batch
+
+1. In Fiscal, load the cash month or the due-date agenda without opening
+   a single entry. Open **Conferir extrato em lote**. Only the synthetic
+   [statement profile](cash.md#synthetic-statement-import) is supported.
+   Select 1–20 lines across local pages of ten. The initial display uses
+   line number, amount, direction and the final four reference characters.
+   Loading, paging, selection and cancellation do not contact the server.
+2. **Comparar linhas** sends only the selected observations. This lookup
+   spans the whole company even when the cash view filters one month.
+   Read the original method, date, source and revision for every exact
+   match. An unresolved line has no action. Choose the matches to record.
+   Check incoming and outgoing subtotals separately. The server must never
+   receive a filename or an unselected statement observation.
+3. **Registrar conferências** opens a separate confirmation for the current
+   company. Review each event before accepting. The [batch](cash.md#reviewed-statement-batches)
+   succeeds or fails as one unit. Restart review on conflict. On ambiguous
+   delivery use the existing retry action with the original command.
+   Close the view to clear transient rows. Never print or cache them.
+
 ## Private transport
 
 The shared [company API](../../../business-web/src/api.ts) handles session
@@ -347,6 +367,8 @@ are used by this panel.
 | `fiscal/products/save` | Version 1, operation ID, stock code, observed profile revision and five declared fields |
 | `fiscal/cash/read` | Origin month and optional opaque cursor |
 | `fiscal/cash/history` | Selected entry ID and optional opaque cursor |
+| `fiscal/cash/compare` | 1–20 selected reference, direction and centavo triples |
+| `fiscal/cash/reconcile` | Version 1, batch operation ID and confirmed observations with entry, event and reviewed revision |
 | `fiscal/cash/terms` | Selected entry ID |
 | `fiscal/cash/schedule` | Version 1, operation and entry IDs, cash and schedule revisions, reviewed installments or an explicit empty array to remove |
 | `fiscal/cash/agenda` | Due month, `OVERDUE` or `UNDATED`, and optional opaque cursor |

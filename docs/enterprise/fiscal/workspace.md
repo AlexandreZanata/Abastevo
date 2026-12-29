@@ -102,6 +102,7 @@ The count of open drafts is a current view of records opened in the month.
 | How does a client authenticate? | [Company gateway](../../../backend/internal/modules/fiscalissuance/adapters/http/routes.go), [versioned API](../../../contracts/openapi/v1.yaml), [role matrix](../permissions.md) |
 | Where is authority checked at commit? | [Fiscal authority](../../../backend/internal/modules/organization/adapters/fiscal_authority.go), [transaction adapter](../../../backend/internal/modules/fiscalissuance/adapters/workspace.go), [period gate](../../../backend/internal/modules/review/adapters/periods.go) |
 | How can an operator resume a restricted Sorriso DPS? | [Reservation and recovery](dps-recovery.md), [operator tests](../../../backend/internal/modules/organization/adapters/fiscal_dps_integration_test.go) |
+| How can finance review a whole statement? | [Batch contract](cash.md#reviewed-statement-batches), [transaction rules](../../../backend/internal/modules/fiscalissuance/domain/cash/statement.go), [failure and concurrency tests](../../../backend/internal/modules/organization/adapters/fiscal_statement_integration_test.go) |
 | How did a SKU reach its current value? | [Stock card](stock-card.md), [movement checks](../../../backend/internal/modules/fiscalissuance/domain/ledger/card.go), [indexed page](../../../backend/db/queries/fiscal/stock.sql) |
 | What has the company collected or paid? | [Cash rules](cash.md), [payment decisions](../../../backend/internal/modules/fiscalissuance/domain/cash/cash.go), [account and event queries](../../../backend/db/queries/fiscal/cash.sql) |
 | What is due across all posting months? | [Terms and agenda](schedules.md), [allocation rules](../../../backend/internal/modules/fiscalissuance/domain/schedule/schedule.go), [time-bounded queries](../../../backend/db/queries/fiscal/schedules.sql) |
@@ -118,7 +119,7 @@ the developer site. For a server integration, follow the [signed API](clients.md
 and [CLI setup](client-cli.md). That interface has eleven operational routes
 on a separate prefix. It never receives the owner's cookie, a company
 session token or access to checkout. It requires the isolated Fiscal
-billing service. The web gateway has twenty routes including the three
+billing service. The web gateway has twenty-two routes including the three
 [owner controls](clients.md#private-owner-interface).
 
 Use `POST /v1/orgs/{org_id}/fiscal/` followed by the operation below. Use
@@ -207,6 +208,10 @@ the 500 becomes payable until the customer receives a refund. Follow the
 [cash contract](cash.md) to record that refund. None of these actions
 transfers funds or creates a legal invoice.
 
+For multiple payments or refunds, see [reviewed statement batches](cash.md#reviewed-statement-batches).
+Use `cash/compare` before `cash/reconcile`. Do not reconcile an event that
+was already matched individually. A digest stays reserved after reversal.
+
 ### Scheduling the outstanding amount
 
 Before the return, read `cash/terms` for the example sale. At cash revision
@@ -240,8 +245,7 @@ back to the customer into the UNDATED filter. See the
   [533](../../../backend/db/migrations/000533_fiscal_dps_recovery.sql)
   require regenerated least-privilege grants. The three DPS tables are
   reserved for a dedicated operator. The web login has no grants on them.
-  The new operating rows and
-  checkouts use forced RLS. The provider inbox stores restricted test event
+  The new operating rows and checkouts use forced RLS. The provider inbox stores restricted test event
   facts and digests, separate from company rows. Digests remain sensitive.
 - User writes hold the existing organization root lock. This serializes
   conflicting stock effects per company. There is no external I/O inside
@@ -338,7 +342,7 @@ key or a duplicated key is always malformed, even if values agree.
 
 Generate a narrow OpenAPI 3.1 JSON document for offline tooling with Python
 and the existing PyYAML tooling. The [generator](../../../scripts/fiscal_contract/export.py)
-accepts the twenty documented same-origin operations only. It follows local
+accepts the twenty-two documented same-origin operations only. It follows local
 references from the canonical contract. It refuses missing guards, changes to
 proof or permission requirements, unreviewed paths and external references.
 The output contains no active server, login key, issuer, client token or

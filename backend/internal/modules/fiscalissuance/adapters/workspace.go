@@ -26,11 +26,12 @@ import (
 )
 
 const (
-	productAction  = "fiscal.product.declared"
-	cashAction     = "fiscal.cash.recorded"
-	scheduleAction = "fiscal.schedule.recorded"
-	entryAction    = "fiscal.entry.posted"
-	draftAction    = "fiscal.draft.prepared"
+	productAction   = "fiscal.product.declared"
+	reconcileAction = "fiscal.cash.reconciled"
+	cashAction      = "fiscal.cash.recorded"
+	scheduleAction  = "fiscal.schedule.recorded"
+	entryAction     = "fiscal.entry.posted"
+	draftAction     = "fiscal.draft.prepared"
 )
 
 func Definitions() []audit.Definition {
@@ -41,6 +42,7 @@ func Definitions() []audit.Definition {
 		{Action: "fiscal.checkout.started", TargetType: "fiscal.checkout"},
 		{Action: entryAction, TargetType: "fiscal.entry"},
 		{Action: cashAction, TargetType: "fiscal.cash"},
+		{Action: reconcileAction, TargetType: "fiscal.cash"},
 		{Action: scheduleAction, TargetType: "fiscal.schedule"},
 		{Action: draftAction, TargetType: "fiscal.draft"},
 	}
@@ -104,7 +106,7 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 		target = "fiscal.product"
 	} else if action == draftAction {
 		target = "fiscal.draft"
-	} else if action == cashAction {
+	} else if action == cashAction || action == reconcileAction {
 		policy, target = app.CashPolicy(true), "fiscal.cash"
 	} else if action == scheduleAction {
 		policy, target = app.CashPolicy(true), "fiscal.schedule"

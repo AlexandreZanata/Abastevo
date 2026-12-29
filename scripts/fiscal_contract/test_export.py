@@ -21,7 +21,7 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 20)
+        self.assertEqual(len(spec["paths"]), 22)
         self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
@@ -36,9 +36,24 @@ class FiscalSpec(unittest.TestCase):
         self.assertNotIn("servers", spec["paths"][BASE + "overview/read"]["post"])
         self.assertIn("EnterprisePrivateError", spec["components"]["responses"])
         self.assertIn("EnterpriseFiscalReport", spec["components"]["schemas"])
-        # The unsigned NF-e adds a closed schema and a full XML example
-        # propagated to both the response schema and its XML property.
-        self.assertLess(len(json.dumps(spec)), 144 * 1024)
+        # Preserve the original 20-operation budget including both XML
+        # previews. Only the statement operations get the additional space.
+        existing = deepcopy(spec)
+        for path in ("cash/compare", "cash/reconcile"):
+            del existing["paths"][BASE + path]
+        for name in (
+            "Reference",
+            "CompareLine",
+            "CompareRequest",
+            "CompareResult",
+            "Compare",
+            "ReconcileLine",
+            "Reconcile",
+        ):
+            del existing["components"]["schemas"]["EnterpriseFiscalCash" + name]
+        size = len(json.dumps(existing))
+        self.assertLess(size, 144 * 1024)
+        self.assertLess(len(json.dumps(spec)) - size, 16 * 1024)
 
     def test_stock_history(self):
         path = BASE + "stock/history"
@@ -402,6 +417,16 @@ class FiscalSpec(unittest.TestCase):
             ),
             ("cash/record", "EnterpriseFiscalCashRecord", "EnterpriseFiscalReceipt"),
             (
+                "cash/compare",
+                "EnterpriseFiscalCashCompareRequest",
+                "EnterpriseFiscalCashCompare",
+            ),
+            (
+                "cash/reconcile",
+                "EnterpriseFiscalCashReconcile",
+                "EnterpriseFiscalReceipt",
+            ),
+            (
                 "cash/terms",
                 "EnterpriseFiscalCashTermsRequest",
                 "EnterpriseFiscalCashTerms",
@@ -418,7 +443,8 @@ class FiscalSpec(unittest.TestCase):
             ),
         ):
             op = spec["paths"][BASE + path]["post"]
-            command = path in ("cash/record", "cash/schedule")
+            revision = path in ("cash/record", "cash/schedule")
+            command = revision or path == "cash/reconcile"
             self.assertEqual(
                 op["x-abastevo-organization"],
                 {
@@ -426,12 +452,12 @@ class FiscalSpec(unittest.TestCase):
                     "company_only": True,
                     "write": command,
                     "fresh": command,
-                    "require_revision": command,
+                    "require_revision": revision,
                     "success": 200,
                 },
             )
             self.assertTrue(op["requestBody"]["required"])
-            if path in ("cash/terms", "cash/schedule", "cash/agenda"):
+            if path not in ("cash/read", "cash/history", "cash/record"):
                 self.assertEqual(op["requestBody"]["x-max-bytes"], 8192)
             examples = {}
             for key, body in (
@@ -458,25 +484,107 @@ class FiscalSpec(unittest.TestCase):
             "cash/history",
             "cash/read",
             "cash/record",
+            "cash/compare",
+            "cash/reconcile",
             "cash/terms",
             "cash/schedule",
             "cash/agenda",
         ):
             path = BASE + suffix
-            command = suffix in ("cash/record", "cash/schedule")
+            revision = suffix in ("cash/record", "cash/schedule")
+            command = revision or suffix == "cash/reconcile"
             for field, wrong in (
                 ("company_only", False),
                 ("permission", "fiscal.ledger.manage"),
                 ("write", not command),
                 ("fresh", not command),
                 ("success", 201),
-                ("require_revision", not command),
+                ("require_revision", not revision),
             ):
                 spec = {**self.source, "paths": dict(self.source["paths"])}
                 spec["paths"][path] = deepcopy(self.source["paths"][path])
                 spec["paths"][path]["post"]["x-abastevo-organization"][field] = wrong
                 with self.assertRaises(ValueError):
                     project(spec)
+
+    def test_private_statement_review(self):
+        spec = project(self.source)
+        schemas = spec["components"]["schemas"]
+        prefix = "EnterpriseFiscalCash"
+        token = schemas[prefix + "Reference"]
+        self.assertTrue(token["writeOnly"])
+        for key in ("type", "writeOnly", "pattern"):
+            self.assertEqual(
+                token[key], schemas[prefix + "Record"]["properties"]["reference"][key]
+            )
+        bindings = {}
+        for action in ("compare", "reconcile"):
+            path = BASE + "cash/" + action
+            op = spec["paths"][path]["post"]
+            secondary = "x-abastevo-additional-permissions"
+            self.assertEqual(op[secondary], ["fiscal.ledger.manage"])
+            response = op["responses"]["200"]
+            self.assertEqual(
+                response["headers"]["Cache-Control"],
+                {"$ref": "#/components/headers/EnterpriseNoStore"},
+            )
+            bindings[action] = [
+                body["content"]["application/json"]["example"]
+                for body in (op["requestBody"], response)
+            ]
+            for change in (
+                {secondary: []},
+                {secondary: ["org.legal_entity.manage"]},
+                {"requestBody": {**op["requestBody"], "x-max-bytes": 8193}},
+                {"responses": {**op["responses"], "200": {**response, "headers": {}}}},
+            ):
+                source = {**self.source, "paths": dict(self.source["paths"])}
+                source["paths"][path] = {"post": {**op, **change}}
+                with self.assertRaises(ValueError):
+                    project(source)
+        query, results = bindings["compare"]
+        command, receipt = bindings["reconcile"]
+        self.assertEqual(set(query), {"lines"})
+        self.assertEqual(set(command), {"schema_version", "operation_id", "lines"})
+        self.assertEqual(
+            receipt, {"operation_id": command["operation_id"], "replayed": False}
+        )
+        self.assertEqual(set(results), {"items"})
+        self.assertNotIn("reference", json.dumps(results))
+        self.assertIn({"status": "UNRESOLVED"}, results["items"])
+        self.assertEqual(len(query["lines"]), len(results["items"]))
+        reviewed = []
+        for line, result in zip(query["lines"], results["items"]):
+            if result["status"] == "READY":
+                item, event = result["item"], result["event"]
+                self.assertFalse(event["matched"] or event["reversed"])
+                self.assertIn(event["kind"], ("SETTLE", "REFUND"))
+                for key in ("direction", "amount_centavos"):
+                    self.assertEqual(line[key], event[key])
+                reviewed.append(
+                    {
+                        **line,
+                        "entry_id": item["entry_id"],
+                        "original_id": event["operation_id"],
+                        "revision": item["revision"],
+                    }
+                )
+        self.assertTrue(reviewed)
+        self.assertEqual(command["lines"], reviewed)
+        for shape, field in (
+            ("CompareRequest", "lines"),
+            ("Reconcile", "lines"),
+            ("Compare", "items"),
+        ):
+            rows = schemas[prefix + shape]["properties"][field]
+            self.assertEqual((rows["minItems"], rows["maxItems"]), (1, 20))
+            self.assertEqual(rows.get("uniqueItems", False), field == "lines")
+        result = schemas[prefix + "CompareResult"]
+        for field in ("item", "event"):
+            self.assertEqual(
+                result["properties"][field],
+                {"$ref": "#/components/schemas/" + prefix + field.title()},
+            )
 
     def test_schedule_dates_follow_the_company_calendar(self):
         schema = project(self.source)["components"]["schemas"][

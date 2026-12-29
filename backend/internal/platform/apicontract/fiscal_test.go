@@ -2,6 +2,7 @@ package apicontract
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"net/http"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	fiscalweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfse"
 	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/cash"
 	grants "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/client"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/schedule"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
@@ -58,8 +60,13 @@ func TestFiscalMachineRouteInventory(t *testing.T) {
 			count++
 		}
 	}
-	if count != 20 {
-		t.Fatalf("expected twenty private Fiscal operations, got %d", count)
+	if count != 22 {
+		t.Fatalf("expected twenty-two private Fiscal operations, got %d", count)
+	}
+	for _, path := range []string{"cash/compare", "cash/reconcile"} {
+		if grants.RequiredScope(path) != "" {
+			t.Fatal("private statement review mapped to a machine scope", path)
+		}
 	}
 }
 
@@ -75,6 +82,8 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 		{"cash/read", "EnterpriseFiscalCashOverviewRequest", "EnterpriseFiscalCashOverview", false},
 		{"cash/history", "EnterpriseFiscalCashHistoryRequest", "EnterpriseFiscalCashHistory", false},
 		{"cash/record", "EnterpriseFiscalCashRecord", "EnterpriseFiscalReceipt", true},
+		{"cash/compare", "EnterpriseFiscalCashCompareRequest", "EnterpriseFiscalCashCompare", false},
+		{"cash/reconcile", "EnterpriseFiscalCashReconcile", "EnterpriseFiscalReceipt", true},
 		{"cash/terms", "EnterpriseFiscalCashTermsRequest", "EnterpriseFiscalCashTerms", false},
 		{"cash/schedule", "EnterpriseFiscalCashSchedule", "EnterpriseFiscalReceipt", true},
 		{"cash/agenda", "EnterpriseFiscalCashAgendaRequest", "EnterpriseFiscalCashAgenda", false},
@@ -551,6 +560,83 @@ func TestFiscalCashContracts(t *testing.T) {
 			check("Event", false, change(linked, flag, true))
 		}
 	}
+	// B-BR-FIS-036. Statement observations are inputs only. Every READY
+	// result identifies one active unmatched flow, never a prior match.
+	line := obj{"reference": "TEST-1", "direction": "OUT", "amount_centavos": float64(450)}
+	reviewed := maps.Clone(line)
+	reviewed["entry_id"], reviewed["original_id"], reviewed["revision"] = entry, original, float64(2)
+	compare := obj{"lines": []any{line}}
+	reconcile := obj{"schema_version": float64(1), "operation_id": operation, "lines": []any{reviewed}}
+	for name, row := range map[string]obj{"CompareLine": line, "ReconcileLine": reviewed} {
+		closed(name, row)
+		for field, bad := range map[string][]any{
+			"reference":       {"short", "ABC12", "test-1", "-FIRST", "TEST 1", strings.Repeat("X", 65)},
+			"amount_centavos": {float64(0), 0.5, float64(1000000000001), "450"},
+			"direction":       {"", "CASH"}, "operation_id": {operation}, "kind": {"MATCH"},
+			"entry_id": {strings.ToUpper(entry)}, "original_id": {""},
+			"revision": {float64(0), 1.5, float64(9007199254740992), "2"},
+		} {
+			for _, value := range bad {
+				check(name, false, change(row, field, value))
+			}
+		}
+		check(name, true, change(row, "reference", strings.Repeat("A", 64)))
+		check(name, true, change(row, "amount_centavos", float64(1e12)))
+	}
+	check("CompareRequest", false, change(compare, "lines", []any{reviewed}))
+	check("Reconcile", false, change(reconcile, "lines", []any{line}))
+	check("Reconcile", false, change(reconcile, "schema_version", float64(2)))
+	check("Reconcile", false, change(reconcile, "operation_id", "not-a-uuid"))
+	for name, body := range map[string]obj{"CompareRequest": compare, "Reconcile": reconcile} {
+		closed(name, body)
+		check(name, false, change(body, "revision", float64(2)))
+		row := body["lines"].([]any)[0].(obj)
+		for _, invalid := range []any{[]any{}, []any{nil}, []any{row, row}, row} {
+			check(name, false, change(body, "lines", invalid))
+		}
+		// Several payments can belong to the same reviewed entry.
+		rows := make([]any, 21)
+		for i := range rows {
+			next := change(row, "reference", fmt.Sprintf("TEST-%02d", i))
+			if name == "Reconcile" {
+				next["original_id"] = fmt.Sprintf("7b0e2a54-0000-4000-8000-%012d", 2400+i)
+			}
+			rows[i] = next
+		}
+		check(name, true, change(body, "lines", rows[:20]))
+		check(name, false, change(body, "lines", rows))
+	}
+	unresolved := obj{"status": "UNRESOLVED"}
+	ready := obj{"status": "READY", "item": item, "event": event}
+	closed("CompareResult", unresolved)
+	closed("CompareResult", ready)
+	for _, row := range []obj{unresolved, ready} {
+		check("CompareResult", false, change(row, "reference", "TEST-1"))
+		check("CompareResult", false, change(row, "status", "REVERSED"))
+	}
+	for _, field := range []string{"item", "event"} {
+		check("CompareResult", false, change(unresolved, field, ready[field]))
+	}
+	check("CompareResult", false, change(ready, "status", "UNRESOLVED"))
+	check("CompareResult", false, change(ready, "item", change(item, "unmatched", float64(0))))
+	check("CompareResult", true, obj{"status": "READY", "item": change(overpaid, "revision", float64(4)),
+		"event": change(change(event, "kind", "REFUND"), "direction", "IN")})
+	for _, bad := range []obj{
+		change(event, "matched", true), change(event, "reversed", true),
+		change(event, "reference", "TEST-1"), change(event, "reference_digest", "private"),
+		change(change(event, "kind", "MATCH"), "original_id", operation),
+		change(change(event, "kind", "REVERSE"), "original_id", operation),
+	} {
+		check("CompareResult", false, change(ready, "event", bad))
+	}
+	closed("Compare", obj{"items": []any{ready, unresolved}})
+	results := make([]any, 21)
+	for i := range results {
+		results[i] = unresolved
+	}
+	for _, size := range []int{0, 1, 20, 21} {
+		check("Compare", size == 1 || size == 20, obj{"items": results[:size]})
+	}
 	overview := obj{
 		"month": "2027-01", "items": []any{item}, "more": false, "next_cursor": "",
 		"receivable_centavos": "0", "payable_centavos": "450", "inflow_centavos": "0",
@@ -680,6 +766,77 @@ func TestFiscalCashContracts(t *testing.T) {
 		check("Agenda", false, change(agenda, "payable_centavos", "-1"))
 		check("Agenda", false, change(agenda, "receivable_centavos", "01"))
 		check("Agenda", false, change(agenda, "today", "2027-02-29"))
+	}
+}
+
+// The two selected payments share a reviewed revision on a corrected
+// purchase, even though their historical cash directions are opposite.
+func TestFiscalStatementExamples(t *testing.T) {
+	doc := loadSpec(t)
+	type request struct {
+		Version   int                    `json:"schema_version"`
+		Operation string                 `json:"operation_id"`
+		Lines     []fiscal.StatementLine `json:"lines"`
+	}
+	var compare, reconcile request
+	var review fiscal.StatementReview
+	for action, target := range map[string]*request{"compare": &compare, "reconcile": &reconcile} {
+		path := doc.Paths.Value("/v1/orgs/{org_id}/fiscal/cash/" + action)
+		if path == nil || path.Post == nil {
+			t.Fatal("missing private statement operation", action)
+		}
+		op := path.Post
+		extra, _ := json.Marshal(op.Extensions["x-abastevo-additional-permissions"])
+		limit, _ := json.Marshal(op.RequestBody.Value.Extensions["x-max-bytes"])
+		if string(extra) != `["fiscal.ledger.manage"]` || string(limit) != "8192" {
+			t.Fatal("missing fiscal permission or statement limit")
+		}
+		b, err := json.Marshal(op.RequestBody.Value.Content.Get("application/json").Example)
+		if err != nil || len(b) > grants.MaxBody || httpapi.DecodeJSON(b, target) != nil || !fiscal.ValidStatement(target.Lines, action == "reconcile") {
+			t.Fatal("statement example incompatible with server", action)
+		}
+		if action == "compare" {
+			media := op.Responses.Value("200").Value.Content.Get("application/json")
+			b, err = json.Marshal(media.Example)
+			if err != nil || httpapi.DecodeJSON(b, &review) != nil || len(review.Items) != len(compare.Lines) {
+				t.Fatal("invalid comparison response")
+			}
+			var body map[string]any
+			b, err = json.Marshal(review)
+			if err != nil || json.Unmarshal(b, &body) != nil || media.Schema.Value.VisitJSON(body) != nil {
+				t.Fatal("server response shape drift")
+			}
+		}
+	}
+	var rows []cash.Observation
+	for i, result := range review.Items {
+		if result.Status == "UNRESOLVED" {
+			continue
+		}
+		if result.Item == nil || result.Event == nil || len(rows) >= len(reconcile.Lines) {
+			t.Fatal("missing comparison evidence")
+		}
+		item, event := result.Item, result.Event
+		line := compare.Lines[i]
+		line.EntryID, line.OriginalID, line.Revision = item.EntryID, event.ID, item.Revision
+		if line != reconcile.Lines[len(rows)] {
+			t.Fatal("reconciliation differs from the ordered comparison")
+		}
+		account := cash.Account{Kind: item.Kind, Face: item.Face, Paid: item.Paid, Revision: item.Revision, Unmatched: item.Unmatched, Corrected: item.Due == 0}
+		position, err := account.Position()
+		if err != nil || position.Balance != item.Balance || position.State != item.State || position.Direction != item.Direction {
+			t.Fatal("example position disagrees with cash ledger")
+		}
+		// Distinct synthetic digests stand in for the server-side scoped lookup.
+		digest := fmt.Sprintf("%064x", i+1)
+		original := cash.Event{Kind: event.Kind, Method: event.Method, Direction: event.Direction, Amount: event.Amount, Digest: digest, Matched: event.Matched, Reversed: event.Reversed}
+		rows = append(rows, cash.Observation{EntryID: item.EntryID, OriginalID: event.ID, Account: account,
+			Command: cash.Command{Kind: "MATCH", Direction: line.Direction, Amount: line.Amount, Digest: digest, Revision: line.Revision, Original: &original}})
+	}
+	plan, err := cash.PlanMatches(rows)
+	if err != nil || len(plan) != 2 || len(reconcile.Lines) != 2 || plan[0].Revision != 4 || plan[1].Revision != 5 ||
+		rows[0].EntryID != rows[1].EntryID || rows[0].Account.Paid != plan[0].Event.Amount-plan[1].Event.Amount {
+		t.Fatal("statement example lost the shared revision, refund or net paid amount")
 	}
 }
 

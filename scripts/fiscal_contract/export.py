@@ -16,6 +16,8 @@ ROUTES = {
     "cash/read": False,
     "cash/history": False,
     "cash/record": True,
+    "cash/compare": False,
+    "cash/reconcile": True,
     "cash/terms": False,
     "cash/schedule": True,
     "cash/agenda": False,
@@ -30,6 +32,12 @@ ROUTES = {
     "clients/list": False,
     "clients/grant": True,
     "clients/revoke": True,
+}
+SECONDARY = {
+    "drafts/preview": "org.legal_entity.manage",
+    "drafts/goods-preview": "org.legal_entity.manage",
+    "cash/compare": "fiscal.ledger.manage",
+    "cash/reconcile": "fiscal.ledger.manage",
 }
 LOCAL = re.compile(
     r"#/components/(headers|responses|parameters|schemas)/([A-Za-z0-9_.-]+)"
@@ -66,22 +74,23 @@ def project(source):
             or "x-abastevo-additional-permissions" in op
         ):
             raise ValueError("review the stock history permission and body limit")
-        if name in ("drafts/preview", "drafts/goods-preview"):
+        if name in SECONDARY:
             responses = op.get("responses", {})
             headers = responses.get("200", {}).get("headers", {})
             no_store = (
                 source["components"].get("headers", {}).get("EnterpriseNoStore", {})
             )
             if (
-                op.get("x-abastevo-additional-permissions")
-                != ["org.legal_entity.manage"]
+                op.get("x-abastevo-additional-permissions") != [SECONDARY[name]]
                 or op.get("requestBody", {}).get("x-max-bytes") != 8192
                 or "403" not in responses
                 or headers.get("Cache-Control")
                 != {"$ref": "#/components/headers/EnterpriseNoStore"}
                 or no_store.get("schema") != {"type": "string", "enum": ["no-store"]}
             ):
-                raise ValueError("review the private preview boundary")
+                raise ValueError(
+                    "review secondary permission and private body controls"
+                )
         if (
             set(item) != {"post"}
             or auth.get("permission") != role

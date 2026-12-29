@@ -123,3 +123,99 @@ The server verifies the reference against the original payment. Do not send
 file bytes, filenames, unselected lines or CSV errors to any endpoint.
 Clear the selection on context change, cancellation, replacement or
 submission. This is assisted manual review, with no bank connection.
+
+## Reviewed statement batches
+
+**B-BR-FIS-036 / BUC-FIS-STATEMENT.** A direct company finance member or
+owner can reconcile multiple observed settlements or refunds in one
+transaction. Reuse the strict synthetic CSV format above. Keep the file
+local. Require explicit selection of 1–20 distinct references for comparison
+and separate confirmation of the exact matches to record. Never upload
+unselected lines, file metadata, credentials or account details. No default
+selection, implicit writes, bank confirmation, real banking integration or
+money movement. Preserve single-payment review as a separate operation.
+
+- Company-only POST `cash/compare` takes `{lines}`. Each line has exactly
+  `reference`, `direction` (IN or OUT) and `amount_centavos` as in MATCH.
+  Resolve only active unmatched original cash flows by company-scoped
+  digest, amount and direction. Return `{items}` in request order. Each
+  result is exactly `{status:"UNRESOLVED"}` or
+  `{status:"READY",item,event}` with the same item and event shapes as
+  `cash/history`. Never echo references or digests. Unrelated, missing,
+  changed, matched and reversed observations are indistinguishable. A
+  comparison moves nothing and creates no receipt.
+- Company-only POST `cash/reconcile` takes exactly
+  `{schema_version:1,operation_id,lines}`. Each line has the three comparison
+  fields plus `entry_id`, `original_id` (the cash event) and `revision` of
+  that entry at review. Require 1–20 distinct references and original IDs.
+  Several payments of one entry must carry the same reviewed revision.
+  Check all current revisions before applying the first match. Recompute
+  every match against the original evidence under the organization lock.
+  Any stale, incorrect or repeated match fails the entire batch with 409.
+  Invalid shapes or inconsistent input use 400. A batch requires fresh
+  company proof, writable access and an open recording period, as for
+  `cash/record`. Both routes require direct cash and Fiscal permissions.
+- Record one parent receipt and one attributable MATCH per line in order,
+  increasing the source revision for each match even within one batch.
+  Use one posting time and period. Bind the parent receipt to actor,
+  membership and all ordered fields using only scoped reference digests.
+  Return the standard `{operation_id,replayed}` receipt. An identical retry
+  must return the same receipt without adding any rows. A changed order,
+  subset or parameter with the same ID conflicts. Refresh after success
+  or a stale comparison. Pending delivery can be retried only as the same
+  operation. Cancel or change company to clear private review state.
+- Do not expose either operation to machine clients, statement references
+  in logs or new bank exports. Compare and record do not change paid
+  balances, reported flows, stock, tax, billing or issuance status.
+
+### Client and operator checks
+
+Use JSON integer literals without decimal points or exponents. Keep each
+request within 8192 bytes. Use distinct entry and event IDs per line.
+For example, after recording two separate synthetic PIX receipts, compare
+only the two chosen observations.
+
+```json
+{"lines":[
+  {"reference":"SYNTHETIC-A001","direction":"IN","amount_centavos":3000},
+  {"reference":"SYNTHETIC-B002","direction":"IN","amount_centavos":7000}
+]}
+```
+
+Check the length and pair the results with the local observations by
+index. Only for a confirmed READY line, copy `item.entry_id` to `entry_id`,
+`event.operation_id` to `original_id` and `item.revision` to `revision`.
+Keep all three original fields. For two settlements on one otherwise
+unchanged service both input revisions are 3. The final revision is 5.
+The paid amount stays 10000 centavos. No third payment exists.
+
+The [adapter](../../../backend/internal/modules/fiscalissuance/adapters/statement.go)
+uses [two set queries](../../../backend/db/queries/fiscal/cash.sql), with
+no account read when every reference is absent. The transaction retains
+the original company lock and writes a `fiscal.cash.reconciled` receipt.
+Each `fiscal.cash.recorded` child has its own internal operation ID and
+targets that parent. No new schema or grant is needed. The statement
+token is low entropy. Treat even the scoped digest as sensitive.
+
+With a disposable local PostGIS database and the test environment set,
+run these commands from the repository root.
+
+```sh
+(cd backend && go test -race -tags=integration -count=1 -run '^TestFiscalStatement|^TestFiscalCash' ./internal/modules/organization/adapters)
+(cd backend && go test -tags=integration -run '^$' -bench '^BenchmarkFiscalReads$/(statement-20|cash-month|cash-page-201)$' -benchtime=12x -benchmem ./internal/platform/migrate)
+(cd business-web && npm run build && EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_cash.py --chrome)
+```
+
+Repeat the Chrome command with `--drop-ack` to forward the final batch
+to the local API, verify its committed receipt, then drop the reply. The
+browser retry must send identical bytes and recover `replayed=true` with
+the same operation ID. Check the final event count and unchanged money
+totals. `--screenshots` accepts a local directory for synthetic review
+screens at 390 and 1440 pixels. Keep private forms out of print.
+
+Exercise the last-line failure, overlapping batches, stale review,
+independent company with the same token, closed period, proof expiry and
+denied delegated finance role. The query benchmark uses twenty thousand
+synthetic payments with forced RLS. It excludes gateway work, authorization,
+the company lock and all writes. Test hosted concurrency and sustained
+throughput separately before making a latency commitment.

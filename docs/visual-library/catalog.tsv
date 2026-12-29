@@ -12684,3 +12684,27 @@ AV-012639	add	business-web	renderer	mountFiscalStock.offer	business-web/src/fisc
 AV-012640	add	business-web	renderer	mountFiscalStock.render	business-web/src/fiscalstockpanel.ts
 AV-012641	add	business-web	renderer	mountFiscalStock.row	business-web/src/fiscalstockpanel.ts
 AV-012642	add	business-web	renderer	mountFiscalStock.row.column	business-web/src/fiscalstockpanel.ts
+AV-012460	move	business-web	renderer	statementLines	business-web/src/fiscalcash.ts
+AV-012461	move	business-web	renderer	statementLines.used	business-web/src/fiscalcash.ts
+AV-012643	add	business-web	css	#fiscal-cash-batch	business-web/static/assets/business.css
+AV-012644	add	business-web	css	#fiscal-cash-batch > summary	business-web/static/assets/business.css
+AV-012645	add	business-web	css	#fiscal-cash-batch code	business-web/static/assets/business.css
+AV-012646	add	business-web	css	#fiscal-cash-batch-lines :is(label,p)	business-web/static/assets/business.css
+AV-012647	add	business-web	css	#fiscal-cash-batch-lines :is(label,strong)	business-web/static/assets/business.css
+AV-012648	add	business-web	css	#fiscal-cash-batch-lines > li	business-web/static/assets/business.css
+AV-012649	add	business-web	css	#fiscal-cash-batch-lines > li:has(p)	business-web/static/assets/business.css
+AV-012650	add	business-web	css	#fiscal-cash-batch-lines label	business-web/static/assets/business.css
+AV-012651	add	business-web	css	#fiscal-cash-batch-lines li:has(:checked)	business-web/static/assets/business.css
+AV-012652	add	business-web	css	#fiscal-cash-batch-lines p	business-web/static/assets/business.css
+AV-012653	add	business-web	css	#fiscal-cash-batch-step	business-web/static/assets/business.css
+AV-012654	add	business-web	css	#fiscal-cash-batch-totals	business-web/static/assets/business.css
+AV-012655	add	business-web	css	#fiscal-cash-batch[open]	business-web/static/assets/business.css
+AV-012656	add	business-web	renderer	mountFiscalBatch	business-web/src/fiscalbatchpanel.ts
+AV-012657	add	business-web	renderer	mountFiscalBatch.choice	business-web/src/fiscalbatchpanel.ts
+AV-012658	add	business-web	renderer	mountFiscalBatch.chosen	business-web/src/fiscalbatchpanel.ts
+AV-012659	add	business-web	renderer	mountFiscalBatch.draw	business-web/src/fiscalbatchpanel.ts
+AV-012660	add	business-web	renderer	mountFiscalBatch.render	business-web/src/fiscalbatchpanel.ts
+AV-012661	add	business-web	renderer	mountFiscalBatch.reset	business-web/src/fiscalbatchpanel.ts
+AV-012662	add	business-web	renderer	mountFiscalBatch.updateSelection	business-web/src/fiscalbatchpanel.ts
+AV-012663	add	business-web	renderer	parseComparison	business-web/src/fiscalcash.ts
+AV-012664	add	business-web	renderer	parseComparison.events	business-web/src/fiscalcash.ts

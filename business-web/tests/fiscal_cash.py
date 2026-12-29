@@ -9,6 +9,7 @@ import secrets
 import sys
 import uuid
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
@@ -107,7 +108,139 @@ def select_statement_line(page, field, expected):
         page.remove_listener("request", observe)
 
 
-def exercise(page, origin, dsn):
+def batch_review(page, field, base, headers, response, before, payments, shots, drop_ack):
+    """Compare across local pages, race a manual match, then re-review both flows."""
+    field("cash-back").click()
+    batch = field("cash-batch")
+    file = field("cash-batch-file")
+    submit = field("cash-batch-reconcile")
+    lines = field("cash-batch-lines")
+    filename = "private-fixture.csv"
+    selected = [{"reference": ref, "direction": sign, "amount_centavos": amount}
+                for ref, sign, amount in payments]
+    source = ["referencia;sentido;valor_centavos"]
+    for index, (ref, sign, amount) in enumerate(payments):
+        if index == 3:
+            source.extend(f"PRIVATE-{i};ENTRADA;77" for i in range(7))
+        source.append(f"{ref};{'ENTRADA' if sign == 'IN' else 'SAIDA'};{amount}")
+
+    def load():
+        file.set_input_files({"name": filename, "mimeType": "text/csv", "buffer": "\n".join(source).encode("utf-8")})
+        expect(field("cash-batch-status")).to_contain_text("11 linhas lidas")
+        expect(file).to_have_value("")
+        expect(field("cash-batch-compare")).to_be_hidden()
+        expect(batch.locator("input:checked")).to_have_count(0)
+        assert filename not in batch.inner_text() and all(p["reference"] not in batch.inner_text() for p in selected)
+
+    sent, lost = [], []
+    for stale, revision in [(True, 8), (False, 9)]:
+        batch.locator("summary").click()
+        sent.clear()
+
+        def observe(request):
+            if request.method == "POST":
+                sent.append(request.url)
+
+        page.on("request", observe)
+        try:
+            if stale:
+                load()
+                field("cash-batch-pick-2").check()
+                field("cash-batch-cancel").click()
+                expect(lines).to_be_empty()
+            load()
+            for number in (2, 3, 4):
+                field(f"cash-batch-pick-{number}").check()
+            field("cash-batch-next").click()
+            field("cash-batch-pick-12").check()
+            field("cash-batch-prev").click()
+            expect(field("cash-batch-pick-2")).to_be_checked()
+            assert not sent
+            with page.expect_response(base + "cash/compare") as compared:
+                field("cash-batch-compare").click()
+            items = response(compared)["items"]
+            assert compared.value.request.post_data_json == {"lines": selected}
+            assert [r["status"] for r in items] == ["READY", "READY" if stale else "UNRESOLVED", "UNRESOLVED", "READY"]
+            assert items[2] == {"status": "UNRESOLVED"}
+            expect(lines).to_contain_text("Sem correspondência")
+            expect(batch.locator("input:checked")).to_have_count(0)
+            expect(field("cash-batch-match-4")).to_have_count(0)
+            expect(submit).to_be_hidden()
+            for number in (12, 2):
+                field(f"cash-batch-match-{number}").check()
+            expect(field("cash-batch-totals")).to_contain_text("Selecionadas 2")
+            expect(submit).to_be_visible()
+            assert sent == [base + "cash/compare"]
+        finally:
+            page.remove_listener("request", observe)
+        if stale:
+            # A separate confirmation changes the common revision after comparison.
+            other = page.context.request.post(base + "cash/record", headers=headers, max_redirects=0, data={
+                "schema_version": 1, "operation_id": str(uuid.uuid4()), "kind": "MATCH", **selected[1],
+                "entry_id": items[1]["item"]["entry_id"], "original_id": items[1]["event"]["operation_id"],
+                "revision": revision})
+            assert other.status == 200
+        else:
+            if shots:
+                from fiscal_review import capture
+                capture(page, shots, "cash-batch", "lote")
+            viewport_checks(page, "fiscal", None)
+            page.emulate_media(media="print")
+            expect(batch).to_be_hidden()
+            page.emulate_media(media="screen")
+        interrupted = drop_ack and not stale
+        lost.clear()
+
+        def lose_ack(route):
+            # Exact same-origin test path only. Complete a genuine request
+            # to the loopback API but withhold its receipt from the browser.
+            try:
+                result = route.fetch(max_redirects=0, max_retries=0)
+                lost.append((route.request.post_data_buffer, result.status, result.json(),
+                             result.headers.get("cache-control")))
+            finally:
+                route.abort("failed")
+
+        if interrupted:
+            print("Withholding the committed batch receipt, then retrying the identical request", flush=True)
+            page.route(base + "cash/reconcile", lose_ack, times=1)
+        with (
+            page.expect_response(base + "cash/read") as refreshed,
+            page.expect_response(base + "cash/reconcile") as posted,
+            page.expect_event("dialog") as consent,
+        ):
+            submit.click()
+            if interrupted:
+                expect(field("retry")).to_be_visible()
+                expect(lines).to_be_empty()
+                assert len(lost) == 1 and lost[0][1] == 200 and lost[0][3] == "no-store"
+                field("retry").click()
+        outcome = response(posted, 409 if stale else 200)
+        body = posted.value.request.post_data_json
+        assert set(body) == {"schema_version", "operation_id", "lines"} and body["schema_version"] == 1
+        assert body["lines"] == [{**selected[i], "entry_id": items[i]["item"]["entry_id"],
+                                  "original_id": items[i]["event"]["operation_id"], "revision": revision} for i in (0, 3)]
+        assert "TEST-" not in consent.value.message and "Nenhum dinheiro" in consent.value.message
+        current = response(refreshed)
+        assert current["unmatched"] == (2 if stale else 0)
+        for name in ("receivable_centavos", "payable_centavos", "inflow_centavos", "outflow_centavos", "net_centavos"):
+            assert current[name] == before[name]
+        if stale:
+            assert outcome["error"]["code"] == "CONFLICT"
+            expect(field("cash-status")).to_contain_text("compare novamente")
+        else:
+            if interrupted:
+                assert posted.value.request.post_data_buffer == lost[0][0]
+                assert lost[0][2] == {"operation_id": body["operation_id"], "replayed": False}
+            assert outcome == {"operation_id": body["operation_id"], "replayed": interrupted}
+            expect(field("cash-status")).to_contain_text("Conferências registradas")
+        expect(field("retry")).to_be_hidden()
+        expect(lines).to_be_empty()
+        expect(file).to_have_value("")
+        assert all(r["reference"] not in page.url for r in selected)
+
+
+def exercise(page, origin, dsn, shots=None, drop_ack=False):
     base, headers = setup(page, origin, dsn)
 
     def field(key):
@@ -202,6 +335,9 @@ def exercise(page, origin, dsn):
     print("Checking partial settlement and manual statement matching", flush=True)
     first = reference()
     fill("25,00", first)
+    page.emulate_media(media="print")
+    expect(field("cash-payment")).to_be_hidden()
+    page.emulate_media(media="screen")
     totals, history = record(field("cash-post"), "SETTLE", 1)
     assert totals["receivable_centavos"] == "9500" and totals["unmatched"] == 1
     assert history["item"]["state"] == "PARTIAL" and history["events"][0]["direction"] == "IN"
@@ -212,6 +348,9 @@ def exercise(page, origin, dsn):
     field("cash-check-amount").fill("25,00")
     field("cash-direction").select_option("OUT")
     field("cash-check-reference").fill(first)
+    page.emulate_media(media="print")
+    expect(field("cash-check")).to_be_hidden()
+    page.emulate_media(media="screen")
     field("cash-match").click()
     expect(field("cash-status")).to_contain_text("Confira o valor")
     print("Checking local CSV filtering, privacy and explicit selection", flush=True)
@@ -229,9 +368,10 @@ def exercise(page, origin, dsn):
 
     print("Checking stale revision refusal and independent balance recovery", flush=True)
     fill("120,00", reference())
+    first_payment, last_payment, refund = reference(), reference(), reference()
     other = page.context.request.post(base + "cash/record", headers=headers, max_redirects=0, data={
         "schema_version": 1, "operation_id": str(uuid.uuid4()), "entry_id": service["operation_id"],
-        "revision": 4, "kind": "SETTLE", "amount_centavos": 10000, "method": "PIX", "reference": reference()})
+        "revision": 4, "kind": "SETTLE", "amount_centavos": 10000, "method": "PIX", "reference": first_payment})
     assert other.status == 200
     with page.expect_response(base + "cash/record") as attempt:
         field("cash-post").click()
@@ -241,7 +381,7 @@ def exercise(page, origin, dsn):
     refresh()
     totals, history = cash(service)
     assert totals["receivable_centavos"] == "2000" and history["item"]["revision"] == 5
-    fill("20,00", reference())
+    fill("20,00", last_payment)
     totals, history = record(field("cash-post"), "SETTLE", 5)
     assert history["item"]["state"] == "SETTLED" and totals["receivable_centavos"] == "0"
     expect(field("cash-payment")).to_be_hidden()
@@ -265,7 +405,7 @@ def exercise(page, origin, dsn):
     totals, history = cash(service)
     assert history["item"]["state"] == "OVERPAID" and totals["payable_centavos"] == "12000"
     expect(field("cash-post")).to_have_text("Confirmar devolução")
-    fill("120,00", reference())
+    fill("120,00", refund)
     totals, history = record(field("cash-post"), "REFUND", 7)
     assert history["item"]["state"] == "CANCELLED" and totals["payable_centavos"] == "0"
     assert history["events"][0]["direction"] == "OUT"
@@ -273,6 +413,12 @@ def exercise(page, origin, dsn):
     if len({datetime.fromisoformat(e["recorded_at"].replace("Z", "+00:00")).astimezone(ZoneInfo(ZONE)).strftime("%Y-%m")
             for e in history["events"] + [expense, service]} | {totals["month"]}) == 1:
         assert (totals["inflow_centavos"], totals["outflow_centavos"], totals["net_centavos"]) == ("14500", "18500", "-4000")
+    print("Checking private statement batches, stale review and atomic matching", flush=True)
+    batch_review(page, field, base, headers, response, totals, [
+        (first_payment, "IN", 10000), (last_payment, "IN", 2000), (outgoing, "OUT", 4000), (refund, "OUT", 12000)], shots, drop_ack)
+    totals, history = cash(service)
+    assert history["item"]["revision"] == 11 and history["item"]["unmatched"] == 0
+    assert all(e["matched"] for e in history["events"] if e["kind"] in ("SETTLE", "REFUND") and not e["reversed"])
     assert page.evaluate("localStorage.length + sessionStorage.length") == 0
 
     print("Checking a real ADMIN with delegated FINANCE, refusal and ledger recovery", flush=True)
@@ -324,13 +470,17 @@ def checks(origin, dsn, channel, scenario=exercise):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chrome", action="store_true")
+    parser.add_argument("--screenshots", type=Path)
+    parser.add_argument("--drop-ack", action="store_true", help="Lose the HTTP reply after a real local batch commit")
     args = parser.parse_args()
-    if not __debug__ or EXPORT_STORAGE or any(key.startswith("ANPFUEL_") and key != "ANPFUEL_TEST_DATABASE_URL"
-                                             or key in {"PWDEBUG", "DEBUG", "PGHOSTADDR", "PGSERVICE"} for key in os.environ):
+    if not __debug__ or EXPORT_STORAGE or any(key.startswith(("ANPFUEL_", "STRIPE_", "FISCAL_")) and key != "ANPFUEL_TEST_DATABASE_URL"
+                                             or key in {"PWDEBUG", "DEBUG", "PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE"} for key in os.environ):
         raise SystemExit("Require a clean local environment, assertions enabled, tracing and services disabled")
+    os.environ.update(GOPROXY="off", GOFLAGS="-p=2", GOMAXPROCS="2")
     with disposable_database() as dsn:
-        run(dsn, lambda host, db: checks(host, db, "chrome" if args.chrome else None))
-    print("PASS: Fiscal cash, real local Chrome, Go, PostGIS, partial settlement, CSV and manual matches, reversal, conflict, refund and delegation denial")
+        run(dsn, lambda host, db: checks(host, db, "chrome" if args.chrome else None,
+                                       lambda page, origin, target: exercise(page, origin, target, args.screenshots, args.drop_ack)))
+    print("PASS: Fiscal cash, real local Chrome, Go, PostGIS, partial settlement, CSV, manual and batch matches, reversal, conflict, refund and delegation denial")
 
 
 def private_error(kind, _value, trace):

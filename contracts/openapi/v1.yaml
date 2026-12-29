@@ -22205,6 +22205,202 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/cash/compare:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalCashCompare
+      summary: Compare selected synthetic statement lines against unmatched cash flows
+      description: >-
+        A direct finance member or owner needs both fin.payment.record and fiscal.ledger.manage in this
+        company. Return one result per selected line in order. Only an active unmatched settlement or
+        refund with the same company-scoped reference, amount and direction can be READY. All other
+        cases return UNRESOLVED without a reason. This read creates no receipt and moves no money.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      x-abastevo-additional-permissions: [fiscal.ledger.manage]
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Keep the file local. Send only explicitly selected synthetic observations, without account details or file metadata.
+        required: true
+        x-max-bytes: 8192
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalCashCompareRequest'
+            example:
+              lines:
+              - {reference: SYNTHETIC-02362, direction: OUT, amount_centavos: 600}
+              - {reference: TEST-UNKNOWN, direction: IN, amount_centavos: 100}
+              - {reference: SYNTHETIC-02363, direction: IN, amount_centavos: 150}
+      responses:
+        '200':
+          description: >-
+            Review each candidate before separately confirming any matches. The example shows a corrected
+            purchase with a partial refund. No references or digests are returned.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalCashCompare'
+              example:
+                items:
+                - status: READY
+                  item:
+                    entry_id: 7b0e2a54-0000-4000-8000-000000002361
+                    kind: PURCHASE
+                    sku: TEST-01
+                    recorded_at: '2027-01-04T12:00:00-04:00'
+                    face_centavos: 900
+                    due_centavos: 0
+                    paid_centavos: 450
+                    balance_centavos: 450
+                    direction: IN
+                    state: OVERPAID
+                    revision: 4
+                    unmatched: 2
+                  event:
+                    operation_id: 7b0e2a54-0000-4000-8000-000000002362
+                    kind: SETTLE
+                    original_id: ''
+                    amount_centavos: 600
+                    direction: OUT
+                    method: PIX
+                    recorded_at: '2027-01-05T12:00:00-04:00'
+                    matched: false
+                    reversed: false
+                - status: UNRESOLVED
+                - status: READY
+                  item:
+                    entry_id: 7b0e2a54-0000-4000-8000-000000002361
+                    kind: PURCHASE
+                    sku: TEST-01
+                    recorded_at: '2027-01-04T12:00:00-04:00'
+                    face_centavos: 900
+                    due_centavos: 0
+                    paid_centavos: 450
+                    balance_centavos: 450
+                    direction: IN
+                    state: OVERPAID
+                    revision: 4
+                    unmatched: 2
+                  event:
+                    operation_id: 7b0e2a54-0000-4000-8000-000000002363
+                    kind: REFUND
+                    original_id: ''
+                    amount_centavos: 150
+                    direction: IN
+                    method: TRANSFER
+                    recorded_at: '2027-01-06T12:00:00-04:00'
+                    matched: false
+                    reversed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/cash/reconcile:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalCashReconcile
+      summary: Record a reviewed batch of cash matches atomically
+      description: >-
+        Require fresh company proof, writable access, an open recording period and the same direct
+        fin.payment.record and fiscal.ledger.manage permissions as comparison. Confirm selected READY
+        results explicitly. Verify all positions before recording one MATCH per line in order at the
+        same posting time. Inconsistent input returns 400. Stale, incorrect or already matched evidence
+        rejects the entire batch with 409. Refresh after success or conflict. No funds are transferred.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      x-abastevo-additional-permissions: [fiscal.ledger.manage]
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        description: Supply each reviewed revision on its line. Retry uncertain delivery with the same operation ID and identical ordered lines.
+        required: true
+        x-max-bytes: 8192
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalCashReconcile'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002364
+              lines:
+              - reference: SYNTHETIC-02362
+                direction: OUT
+                amount_centavos: 600
+                entry_id: 7b0e2a54-0000-4000-8000-000000002361
+                original_id: 7b0e2a54-0000-4000-8000-000000002362
+                revision: 4
+              - reference: SYNTHETIC-02363
+                direction: IN
+                amount_centavos: 150
+                entry_id: 7b0e2a54-0000-4000-8000-000000002361
+                original_id: 7b0e2a54-0000-4000-8000-000000002363
+                revision: 4
+      responses:
+        '200':
+          description: One batch receipt. An identical retry adds no matches. Reusing the operation ID with changed lines or order conflicts.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalReceipt'
+              example:
+                operation_id: 7b0e2a54-0000-4000-8000-000000002364
+                replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fiscal/cash/terms:
     post:
       tags:
@@ -70656,6 +70852,98 @@ components:
       oneOf:
       - properties: {more: {type: boolean, enum: [false]}, next_cursor: {type: string, maxLength: 0}}
       - properties: {more: {type: boolean, enum: [true]}, next_cursor: {type: string, minLength: 1}}
+    EnterpriseFiscalCashReference:
+      type: string
+      writeOnly: true
+      description: Case-sensitive synthetic token for comparison. Keep account details and personal data out of the request.
+      pattern: '^[A-Z0-9][A-Z0-9_-]{5,63}$'
+    EnterpriseFiscalCashCompareLine:
+      description: One selected synthetic statement observation in the company's cash direction. Encode centavos as decimal digits without fractions or exponents.
+      type: object
+      additionalProperties: false
+      required: [reference, direction, amount_centavos]
+      properties:
+        reference: {$ref: '#/components/schemas/EnterpriseFiscalCashReference'}
+        direction: {$ref: '#/components/schemas/EnterpriseFiscalCashDirection'}
+        amount_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
+    EnterpriseFiscalCashCompareRequest:
+      description: Select one to twenty distinct references. The server checks uniqueness across all lines.
+      type: object
+      additionalProperties: false
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/EnterpriseFiscalCashCompareLine'}
+    EnterpriseFiscalCashCompareResult:
+      description: Only an active unmatched settlement or refund exposes the original event and current position.
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {type: string, enum: [UNRESOLVED, READY]}
+        item: {$ref: '#/components/schemas/EnterpriseFiscalCashItem'}
+        event: {$ref: '#/components/schemas/EnterpriseFiscalCashEvent'}
+      oneOf:
+      - properties:
+          status: {type: string, enum: [UNRESOLVED]}
+        not:
+          anyOf:
+          - required: [item]
+          - required: [event]
+      - required: [item, event]
+        properties:
+          status: {type: string, enum: [READY]}
+          item:
+            properties:
+              unmatched: {type: integer, minimum: 1}
+          event:
+            properties:
+              kind: {type: string, enum: [SETTLE, REFUND]}
+              matched: {type: boolean, enum: [false]}
+              reversed: {type: boolean, enum: [false]}
+    EnterpriseFiscalCashCompare:
+      description: Exactly one result for each selected reference, in request order. Multiple observations may be unresolved.
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: {$ref: '#/components/schemas/EnterpriseFiscalCashCompareResult'}
+    EnterpriseFiscalCashReconcileLine:
+      description: Copy the selected observation and the READY item entry ID, event operation ID and observed item revision. The entry and event IDs must differ. Encode integers as decimal digits without fractions or exponents.
+      type: object
+      additionalProperties: false
+      required: [reference, direction, amount_centavos, entry_id, original_id, revision]
+      properties:
+        reference: {$ref: '#/components/schemas/EnterpriseFiscalCashReference'}
+        direction: {$ref: '#/components/schemas/EnterpriseFiscalCashDirection'}
+        amount_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
+        entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        original_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        revision: {$ref: '#/components/schemas/EnterpriseFiscalCashRevision'}
+    EnterpriseFiscalCashReconcile:
+      description: >-
+        The server requires distinct references and distinct original event IDs. Lines for one entry must
+        all carry the same reviewed revision. Each accepted match advances that revision by one.
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, lines]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/EnterpriseFiscalCashReconcileLine'}
     EnterpriseFiscalCashDueDate:
       type: string
       format: date

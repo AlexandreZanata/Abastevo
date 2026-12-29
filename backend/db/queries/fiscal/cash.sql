@@ -6,7 +6,7 @@ VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(operation_id)::text::uuid,sqlc.arg(
  sqlc.arg(amount_centavos),sqlc.arg(reference_digest),sqlc.arg(recorded_at),sqlc.arg(reporting_day)::text::date,sqlc.arg(reporting_zone));
 
 -- name: FiscalCashAccounts :many
--- Resolve a single source or a full origin month under the same watermark.
+-- Resolve selected sources or a full origin month under the same watermark.
 -- Calculate full totals on the first page. Later pages use authenticated
 -- totals and limit sources before joining. Positive and negative net flow
 -- follow the original obligation's direction even on a refund reversal.
@@ -17,8 +17,8 @@ WITH sources AS (
  FROM org_fiscal_entries e
  WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.recorded_at<=sqlc.arg(as_of)::timestamptz
  AND e.kind IN ('PURCHASE','EXPENSE','SALE','SERVICE')
- AND ((sqlc.arg(entry_id)::text<>'' AND e.operation_id=NULLIF(sqlc.arg(entry_id)::text,'')::uuid)
-    OR (sqlc.arg(entry_id)::text='' AND date_trunc('month',e.reporting_day::timestamp)=sqlc.arg(month_start)::date))
+ AND (e.operation_id=ANY(sqlc.arg(entry_ids)::text[]::uuid[])
+    OR (sqlc.arg(entry_ids)::text[] IS NULL AND date_trunc('month',e.reporting_day::timestamp)=sqlc.arg(month_start)::date))
  AND (e.recorded_at,e.operation_id)<(sqlc.arg(before_at)::timestamptz,sqlc.arg(before_id)::text::uuid)
  ORDER BY e.recorded_at DESC,e.operation_id DESC
  LIMIT CASE WHEN sqlc.arg(continuation)::boolean THEN 51 END
@@ -86,3 +86,17 @@ WITH source_net AS (
  GROUP BY e.org_id,e.operation_id,r.operation_id
 )
 SELECT count(*)::bigint AS obligations FROM source_net WHERE outgoing>0;
+
+-- name: FiscalStatementCandidates :many
+-- B-BR-FIS-036. Only the company digest crosses the storage boundary.
+-- Any later MATCH or REVERSE removes this payment from consideration.
+SELECT e.reference_digest,e.entry_id::text AS entry_id,e.operation_id::text AS operation_id,
+ e.kind,e.method,e.direction,e.amount_centavos,e.recorded_at
+FROM org_fiscal_cash e
+WHERE e.org_id=sqlc.arg(org_id)::text::uuid
+ AND e.reference_digest<>'' AND e.reference_digest=ANY(sqlc.arg(digests)::text[])
+ AND e.original_id IS NULL AND e.recorded_at<=sqlc.arg(as_of)::timestamptz
+ AND NOT EXISTS (
+   SELECT 1 FROM org_fiscal_cash f WHERE f.org_id=e.org_id
+    AND f.original_id=e.operation_id AND f.recorded_at<=sqlc.arg(as_of)::timestamptz
+ );

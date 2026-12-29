@@ -19,8 +19,8 @@ WITH sources AS (
  FROM org_fiscal_entries e
  WHERE e.org_id=$2::text::uuid AND e.recorded_at<=$1::timestamptz
  AND e.kind IN ('PURCHASE','EXPENSE','SALE','SERVICE')
- AND (($3::text<>'' AND e.operation_id=NULLIF($3::text,'')::uuid)
-    OR ($3::text='' AND date_trunc('month',e.reporting_day::timestamp)=$4::date))
+ AND (e.operation_id=ANY($3::text[]::uuid[])
+    OR ($3::text[] IS NULL AND date_trunc('month',e.reporting_day::timestamp)=$4::date))
  AND (e.recorded_at,e.operation_id)<($5::timestamptz,$6::text::uuid)
  ORDER BY e.recorded_at DESC,e.operation_id DESC
  LIMIT CASE WHEN $7::boolean THEN 51 END
@@ -52,7 +52,7 @@ ORDER BY recorded_at DESC,operation_id DESC LIMIT 51
 type FiscalCashAccountsParams struct {
 	AsOf         pgtype.Timestamptz `json:"as_of"`
 	OrgID        string             `json:"org_id"`
-	EntryID      string             `json:"entry_id"`
+	EntryIds     []string           `json:"entry_ids"`
 	MonthStart   pgtype.Date        `json:"month_start"`
 	BeforeAt     pgtype.Timestamptz `json:"before_at"`
 	BeforeID     string             `json:"before_id"`
@@ -74,7 +74,7 @@ type FiscalCashAccountsRow struct {
 	AllUnmatched int64              `json:"all_unmatched"`
 }
 
-// Resolve a single source or a full origin month under the same watermark.
+// Resolve selected sources or a full origin month under the same watermark.
 // Calculate full totals on the first page. Later pages use authenticated
 // totals and limit sources before joining. Positive and negative net flow
 // follow the original obligation's direction even on a refund reversal.
@@ -82,7 +82,7 @@ func (q *Queries) FiscalCashAccounts(ctx context.Context, arg FiscalCashAccounts
 	rows, err := q.db.Query(ctx, fiscalCashAccounts,
 		arg.AsOf,
 		arg.OrgID,
-		arg.EntryID,
+		arg.EntryIds,
 		arg.MonthStart,
 		arg.BeforeAt,
 		arg.BeforeID,
@@ -292,4 +292,65 @@ func (q *Queries) FiscalOpenPayables(ctx context.Context, orgID string) (int64, 
 	var obligations int64
 	err := row.Scan(&obligations)
 	return obligations, err
+}
+
+const fiscalStatementCandidates = `-- name: FiscalStatementCandidates :many
+SELECT e.reference_digest,e.entry_id::text AS entry_id,e.operation_id::text AS operation_id,
+ e.kind,e.method,e.direction,e.amount_centavos,e.recorded_at
+FROM org_fiscal_cash e
+WHERE e.org_id=$1::text::uuid
+ AND e.reference_digest<>'' AND e.reference_digest=ANY($2::text[])
+ AND e.original_id IS NULL AND e.recorded_at<=$3::timestamptz
+ AND NOT EXISTS (
+   SELECT 1 FROM org_fiscal_cash f WHERE f.org_id=e.org_id
+    AND f.original_id=e.operation_id AND f.recorded_at<=$3::timestamptz
+ )
+`
+
+type FiscalStatementCandidatesParams struct {
+	OrgID   string             `json:"org_id"`
+	Digests []string           `json:"digests"`
+	AsOf    pgtype.Timestamptz `json:"as_of"`
+}
+
+type FiscalStatementCandidatesRow struct {
+	ReferenceDigest string             `json:"reference_digest"`
+	EntryID         string             `json:"entry_id"`
+	OperationID     string             `json:"operation_id"`
+	Kind            string             `json:"kind"`
+	Method          string             `json:"method"`
+	Direction       string             `json:"direction"`
+	AmountCentavos  int64              `json:"amount_centavos"`
+	RecordedAt      pgtype.Timestamptz `json:"recorded_at"`
+}
+
+// B-BR-FIS-036. Only the company digest crosses the storage boundary.
+// Any later MATCH or REVERSE removes this payment from consideration.
+func (q *Queries) FiscalStatementCandidates(ctx context.Context, arg FiscalStatementCandidatesParams) ([]FiscalStatementCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, fiscalStatementCandidates, arg.OrgID, arg.Digests, arg.AsOf)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FiscalStatementCandidatesRow
+	for rows.Next() {
+		var i FiscalStatementCandidatesRow
+		if err := rows.Scan(
+			&i.ReferenceDigest,
+			&i.EntryID,
+			&i.OperationID,
+			&i.Kind,
+			&i.Method,
+			&i.Direction,
+			&i.AmountCentavos,
+			&i.RecordedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

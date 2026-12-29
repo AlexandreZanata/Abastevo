@@ -108,7 +108,7 @@ func (s Store) CashRead(ctx context.Context, p app.Principal, month string, pos 
 // The same query resolves single entries for commit and history. A
 // correction can reduce an obligation to zero without removing the source.
 func cashSource(ctx context.Context, q *db.Queries, org, entryID string, asOf time.Time) (db.FiscalCashAccountsRow, error) {
-	rows, err := q.FiscalCashAccounts(ctx, db.FiscalCashAccountsParams{OrgID: org, EntryID: entryID,
+	rows, err := q.FiscalCashAccounts(ctx, db.FiscalCashAccountsParams{OrgID: org, EntryIds: []string{entryID},
 		AsOf: cashAt(asOf), BeforeAt: cashAt(asOf.Add(time.Microsecond)), BeforeID: zeroUUID})
 	if err != nil {
 		return db.FiscalCashAccountsRow{}, err
@@ -159,6 +159,11 @@ func (s Store) CashHistory(ctx context.Context, p app.Principal, entryID string,
 	return out, nil
 }
 
+func statementDigest(org, reference string) string {
+	h := sha256.Sum256([]byte("fiscal.statement.v1:" + org + ":" + reference))
+	return hex.EncodeToString(h[:])
+}
+
 func (s Store) RecordCash(ctx context.Context, p app.Principal, id string, revision int64, in app.CashInput) (bool, error) {
 	if !in.Valid() || revision < 1 || revision >= afterLastRevision {
 		return false, app.ErrInvalid
@@ -169,8 +174,7 @@ func (s Store) RecordCash(ctx context.Context, p app.Principal, id string, revis
 		cmd.Amount = *in.Amount
 	}
 	if in.Reference != "" {
-		h := sha256.Sum256([]byte("fiscal.statement.v1:" + org + ":" + in.Reference))
-		cmd.Digest = hex.EncodeToString(h[:])
+		cmd.Digest = statementDigest(org, in.Reference)
 	}
 	// Bind every caller-controlled field to the receipt without passing the
 	// raw reference to the audit or database layer.

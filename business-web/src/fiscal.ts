@@ -2,7 +2,8 @@ import { ApiError, type CompanyTransport } from './api.js';
 import { type Authority, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, instant, known } from './reviewqueue.js';
-import { type CashHistory, type CashInput, type CashPage, cashCommand, parseCash, parseHistory } from './fiscalcash.js';
+import { type CashHistory, type CashInput, type CashPage, type Comparison, type Proof, type StatementLine,
+  cashCommand, parseCash, parseComparison, parseHistory, selectedLines } from './fiscalcash.js';
 import { type Agenda, type Proposal, type Terms, parseAgenda, parseTerms, scheduleCommand, validPeriod, verifyAgenda } from './fiscalschedule.js';
 import { CLIENT_LIMIT, type Client, type ClientList, type ClientReview, type GrantInput, grantInput, parseClients, publicFingerprint } from './fiscalclients.js';
 import { integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
@@ -195,7 +196,7 @@ type PreviewKind = 'preview' | 'goods';
 interface State {
   stockItem: StockItem | null; stock: StockPage | null;
   view: Overview | null; cursors: string[]; report: ReturnType<typeof parseReport> | null;
-  cash: CashPage | null; history: CashHistory | null; cashBlocked: boolean;
+  cash: CashPage | null; history: CashHistory | null; cashBlocked: boolean; comparison: Comparison | null;
   agenda: Agenda | null; terms: Terms | null; clients: ClientList | null;
   review: ReturnType<typeof parseReview> | null;
   reviewInput: ReviewInput | null; preview: Preview | null;
@@ -203,11 +204,12 @@ interface State {
   goods: Preview | null; productEdited: boolean;
 }
 export class Fiscal extends CompanyPanel<State> {
+  private batchGeneration = 0;
   private reviewGeneration = 0;
   private readonly previewGeneration = {preview:0,goods:0};
   constructor(api: CompanyTransport, render: (state: Fiscal['state']) => void, lost: (message: string) => void,
     private readonly navigate: (link: string) => void) {
-    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, history: null, agenda: null, terms: null, cashBlocked: false, clients: null,
+    super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, history: null, agenda: null, terms: null, comparison:null, cashBlocked: false, clients: null,
       review: null, reviewInput: null, preview: null, productSelection: null, product: null, productEdited:false, goods:null, stockItem:null, stock:null}));
   }
   override select(authority?: Authority) {
@@ -220,7 +222,7 @@ export class Fiscal extends CompanyPanel<State> {
     const cursor = cursors.at(-1);
     const raw = await this.api.privatePost(base + 'fiscal/overview/read', cursor ? { cursor } : {}, signal);
     const view = parseOverview(raw, this.owner, cursors);
-    return { view, cursors, cash: null, history: null, agenda: null, terms: null, review: null, reviewInput: null, preview: null,
+    return { view, cursors, cash: null, history: null, agenda: null, terms: null, comparison:null, review: null, reviewInput: null, preview: null,
       productSelection: null, product: null, productEdited:false, goods:null, stockItem:null, stock:null };
   }
   async load() {
@@ -556,12 +558,12 @@ export class Fiscal extends CompanyPanel<State> {
   }
   clearCash() {
     if (this.locked) return;
-    this.state.cash = this.state.history = this.state.terms = this.state.agenda = null;
+    this.state.cash = this.state.history = this.state.terms = this.state.agenda = this.state.comparison = null;
     this.message('');
   }
   // Permission hints can include delegated rights. The cash endpoint
   // requires both grants directly and can refuse an otherwise valid user.
-  private async cashRequest(base: string, action: 'read' | 'history' | 'record' | 'terms' | 'schedule' | 'agenda', body: object, signal: AbortSignal) {
+  private async cashRequest(base: string, action: 'read' | 'history' | 'record' | 'terms' | 'schedule' | 'agenda' | 'compare' | 'reconcile', body: object, signal: AbortSignal) {
     try { return await this.api.privatePost(base + 'fiscal/cash/' + action, body, signal); }
     catch (e) {
       if (e instanceof ApiError && e.kind === 'denied' && e.code === 'FORBIDDEN') throw new CashForbidden('denied', e.code);
@@ -594,7 +596,7 @@ export class Fiscal extends CompanyPanel<State> {
     if (next && (!previous?.next || period !== previous.period)) return;
     await this.run(async (base, signal) => {
       const agenda = await this.agendaPage(base,signal,period,next && previous ? previous : undefined);
-      return {agenda, cash:null, history:null, terms:null, message:'Agenda de vencimentos atualizada.'};
+      return {agenda, cash:null, history:null, terms:null, comparison:null, message:'Agenda de vencimentos atualizada.'};
     });
   }
   private async paymentTerms(base: string, signal: AbortSignal, history: CashHistory, agenda: Agenda | null) {
@@ -613,7 +615,7 @@ export class Fiscal extends CompanyPanel<State> {
       const cash = await this.positions(base, signal, month, cursors);
       if (next && current) check(current.receivable === cash.receivable && current.payable === cash.payable &&
         current.inflow === cash.inflow && current.outflow === cash.outflow && current.unmatched === cash.unmatched);
-      return {cash, history:null, terms:null, agenda:null, message:'Recebimentos e pagamentos atualizados.'};
+      return {cash, history:null, terms:null, agenda:null, comparison:null, message:'Recebimentos e pagamentos atualizados.'};
     });
   }
   async cashOpen(id: string, next = false) {
@@ -627,8 +629,55 @@ export class Fiscal extends CompanyPanel<State> {
       if (next && current?.item.revision !== history.item.revision) throw new ApiError('conflict', 'CONFLICT');
       if (signal.aborted) return {message:''};
       const terms = await this.paymentTerms(base,signal,history,agenda);
-      return {history, terms, message:'Histórico e vencimentos atualizados.'};
+      return {history, terms, comparison:null, message:'Histórico e vencimentos atualizados.'};
     });
+  }
+  cancelComparison() {
+    this.batchGeneration++;
+    if (this.state.comparison) {
+      this.state.comparison = null;
+      this.message('');
+    }
+  }
+  async cashCompare(selection: StatementLine[]) {
+    const {cash,agenda,history} = this.state;
+    if (this.locked || !this.cashAccess || !cash && !agenda || history || this.state.comparison) return;
+    const version = ++this.batchGeneration;
+    let lines;
+    try { lines = selectedLines(selection); }
+    catch { this.message('Escolha de uma a 20 linhas diferentes do extrato.'); return; }
+    const rows = lines.map((fields,i) => ({...fields,line:selection[i].line}));
+    await this.run(async (base,signal) => {
+      const raw = await this.cashRequest(base,'compare',{lines},signal);
+      if (signal.aborted || version !== this.batchGeneration) return {message:''};
+      const comparison = parseComparison(raw,rows);
+      return {comparison,message:'Comparação concluída. Nenhuma conferência foi registrada.'};
+    });
+  }
+  async cashReconcile(selection: number[], operation: string, consent: (proof: Proof) => boolean) {
+    const {cash,agenda,history,comparison} = this.state;
+    if (!this.writable || !this.cashAccess || !cash && !agenda || history || !comparison || !isUuid(operation)) return;
+    let batch;
+    try { batch = comparison.choose(selection); }
+    catch { this.message('Selecione as correspondências que você conferiu.'); return; }
+    if (!consent(batch.proof) || comparison !== this.state.comparison || !this.writable || !this.cashAccess) return;
+    const body = {schema_version:1,operation_id:operation,lines:batch.lines};
+    this.state.comparison = null;
+    await this.run(async (base,signal,received) => {
+      let message = 'Conferências registradas. O saldo e o fluxo de caixa não mudaram.';
+      try {
+        const receipt = await this.cashRequest(base,'reconcile',body,signal);
+        check(Object.keys(receipt).length === 2 && receipt.operation_id === operation && typeof receipt.replayed === 'boolean');
+      } catch (error) {
+        if (!(error instanceof ApiError && error.kind === 'conflict' && error.code === 'CONFLICT')) throw error;
+        message = 'O lote não foi confirmado. Confira a situação atual e compare novamente.';
+      }
+      // A definitive conflict also ends delivery, even if the refresh fails.
+      received();
+      if (signal.aborted) return {message:''};
+      return {cash:cash && await this.positions(base,signal,cash.month),
+        agenda:agenda && await this.agendaPage(base,signal,agenda.period),message};
+    },true);
   }
   async cashSchedule(proposal: Proposal[] | null, operation: string, consent: (command: ReturnType<typeof scheduleCommand>) => boolean) {
     const {terms,history} = this.state;

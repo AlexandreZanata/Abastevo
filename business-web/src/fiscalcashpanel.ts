@@ -1,4 +1,5 @@
 import { CASH_AUTHORITY, type Fiscal, KINDS } from './fiscal.js';
+import { mountFiscalBatch } from './fiscalbatchpanel.js';
 import { canReverse, type CashEvent, type CashHistory, type CashInput, type CashPage, DIRECTIONS, EVENTS, METHODS,
   type Position, POSITIONS, statementCandidates, statementLimit } from './fiscalcash.js';
 import { mountFiscalAgenda, mountFiscalTerms } from './fiscalschedulepanel.js';
@@ -26,11 +27,11 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   const {make, area, form, button, input, select} = ui;
   const box = make(host, 'details', 'cash');
   make(box, 'summary', '', 'Recebimentos e pagamentos').dataset.find =
-    'caixa contas a receber contas a pagar recebíveis conciliação extrato baixa parcelas parcelamento vencimentos agenda atraso sem vencimento';
+    'caixa contas a receber contas a pagar recebíveis conciliação extrato em lote planilha CSV baixa parcelas parcelamento vencimentos agenda atraso sem vencimento';
   make(box, 'p', '', 'Registre pagamentos já realizados e confira o extrato manualmente. Nenhum dinheiro será movimentado. Evite repetir despesas da frota ou contas já cadastradas.', 'field-help');
   make(box, 'p', 'cash-access', CASH_AUTHORITY, 'field-help');
   const filter = form(box, 'cash-filter', 'inline-form');
-  make(box,'p','cash-help','Use a agenda para ver saldos em aberto pelo vencimento. Abra uma conta para definir parcelas ou registrar uma baixa.','field-help');
+  make(box,'p','cash-help','Consulte o caixa ou a agenda para conferir um extrato em lote. A agenda mostra saldos por vencimento. Abra uma conta para definir parcelas ou registrar uma baixa.','field-help');
   const view = select(filter,'cash-view','Consulta',{ORIGIN:'Caixa por mês de origem',MONTH:'Agenda por vencimento',OVERDUE:'Em atraso',UNDATED:'Sem vencimento'});
   const month = input(filter, 'cash-month', 'Mês dos lançamentos', 'month');
   month.min = '2000-01';
@@ -52,6 +53,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
     else void c.cashAgenda(view.value === 'MONTH' ? month.value : view.value);
   };
 
+  const renderBatch = mountFiscalBatch(ui,box,browser,c);
   const result = area(box);
   const balances = area(result);
   const heading = make(balances, 'h3', 'cash-period');
@@ -309,6 +311,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
     listing.hidden = !cash || !!history;
     detail.hidden = !history;
     status.textContent = (cash || state.agenda) && !state.busy ? state.message : '';
+    renderBatch(state);
     agenda.render(state);
     renderTerms(state);
     if (cash !== previous) {
