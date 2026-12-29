@@ -71,6 +71,15 @@ AUDITOR keeps audit.event.read and org.ownership.respond. The regression compare
 both files and the compiled source; consumers (route inventory, HTTP matrix,
 export gating) read v10.
 
+## Authorization catalog v11
+
+The [version 11 oracle](authorization-catalog-v11.psv) preserves the v10 rows
+and appends fiscal.ledger.manage for a total of 86 permissions. OWNER, ADMIN and
+FINANCE receive organization-wide access to the Fiscal beta ledger, monthly
+reports and drafts. The existing subs.plan.manage permission keeps test checkout
+exclusive to OWNER. No role may authorize or transmit a tax document in this beta.
+The current route inventory, HTTP permission matrix and export checks use v11.
+
 ## Identity lifecycle v1
 
 EMP-IDN-001 executes all 29 rows of identity-lifecycle-v1.psv in Go. The

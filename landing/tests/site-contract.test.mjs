@@ -63,7 +63,7 @@ test('the price portal draws the breadcrumb and the current mark with the same r
   assert.deepEqual(reserve(portal), reserve(site));
   for (const css of [site, portal]) assert.match(css, /\.topbar \{ --(?:font-)?display: 'Manrope', 'Topbar reserve',/);
   // No page keeps a private copy of the breadcrumb.
-  for (const file of ['revendas.css', 'pauta.css', 'chamados.css', 'roads.css']) {
+  for (const file of ['revendas.css', 'pauta.css', 'chamados.css', 'roads.css', 'fiscal.css']) {
     const css = fs.readFileSync(path.join(root, 'static/assets', file), 'utf8');
     assert.deepEqual(rulesFor(css, 'crumb').filter((rule) => !rule.includes('body:has(.road-facts)')), [], file);
   }

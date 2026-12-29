@@ -10,6 +10,7 @@ import (
 	"time"
 
 	accountpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
+	fiscalbilling "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/billing"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters"
 	exportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/enterprisesuite"
@@ -143,7 +144,7 @@ VALUES($1,$2,$3,'Synthetic fleet','PROPOSED',clock_timestamp(),clock_timestamp()
 		t.Fatalf("closure reminder did not reach the owner exactly once: %d %v", ownerNotices, err)
 	}
 	matrixCall(t, fx, router, owner, changePath, command("RESTORE", pending["revision"]), 409, "CONFLICT", "", nil)
-	jobHandler := adapters.OrganizationClosureWorker{Pool: fx.f.Runtime}
+	jobHandler := adapters.OrganizationClosureWorker{Pool: fx.f.Runtime, Renewals: fiscalbilling.Renewals{}}
 	queue := jobs.NewQueue(fx.f.Runtime)
 	if _, err := queue.Claim(ctx, jobHandler.Kind(), "closure-fixture", time.Minute); !errors.Is(err, jobs.ErrNoJob) {
 		t.Fatalf("closure was claimable before the scheduled instant: %v", err)
@@ -211,6 +212,27 @@ VALUES($1,$2,$3,'Synthetic fleet','PROPOSED',clock_timestamp(),clock_timestamp()
 VALUES($1,$2,$3,'Synthetic fleet','PROPOSED',clock_timestamp(),clock_timestamp()+interval '30 days',$4)`, org, late, station, owner.member)
 	refusedReplay(t, replay, request, adapters.ErrClosureReplayOpenItems)
 	inScope(`UPDATE org_station_agreements SET state='ENDED',revision=revision+1 WHERE org_id=$1 AND id=$2`, org, late)
+	// B-BR-FIS-114. The switch of Fiscal billing is off in this suite. The
+	// stored reservation must still stop the job and its replay.
+	reservation := onboardingID(t)
+	inScope(`WITH e AS (INSERT INTO org_audit_events(org_id,operation_id,actor_id,action,target_type,target_id,request_hash)
+ VALUES($1,$2,$2,'fiscal.checkout.started','fiscal.checkout',$2,repeat('a',64)))
+INSERT INTO fiscal_checkouts(org_id,operation_id,actor_membership_id,plan,reference_digest,nonce,link_digest,link_url_digest)
+VALUES($1,$2,$3,'STARTER',repeat('1',64),decode(repeat('1',64),'hex'),repeat('2',64),repeat('3',64))`, org, reservation, owner.member)
+	refusedReplay(t, replay, request, adapters.ErrClosureReplayFiscal)
+	var queued jobs.Job
+	if err := fx.f.Admin.QueryRow(ctx, "SELECT id::text,kind,payload FROM job_queue WHERE id=$1", dueJob).Scan(&queued.ID, &queued.Kind, &queued.Payload); err != nil {
+		t.Fatal(err)
+	}
+	queued.LeaseToken = 1
+	var held string
+	if jobHandler.Handle(ctx, queued) == nil {
+		t.Fatal("the scheduled closure ignored a Fiscal subscription")
+	}
+	if err := fx.f.Admin.QueryRow(ctx, "SELECT state FROM organizations WHERE org_id=$1", org).Scan(&held); err != nil || held != "ARCHIVED" {
+		t.Fatal("a refused closure changed the company", held, err)
+	}
+	inScope(`DELETE FROM fiscal_checkouts WHERE org_id=$1 AND operation_id=$2`, org, reservation)
 	disabled := replay
 	disabled.Enabled = false
 	refusedReplay(t, disabled, request, enterprisesuite.ErrJobRecoveryDisabled)

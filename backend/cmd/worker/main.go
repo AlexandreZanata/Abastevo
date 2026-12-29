@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	fiscalbilling "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/billing"
 	revendas "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/revendas/adapters"
 	usageadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/adapters"
 
@@ -1189,7 +1190,7 @@ func run() error {
 		handlers[webhookHandler.Kind()] = webhookHandler
 	}
 	if cfg.EnterpriseEnabled {
-		closure := orgpg.OrganizationClosureWorker{Pool: raw}
+		closure := orgpg.OrganizationClosureWorker{Pool: raw, Renewals: fiscalbilling.Renewals{}}
 		handlers[closure.Kind()] = closure
 	}
 	// EMP-GPS-005 (EDR-298): track processing runs on the general dispatcher.

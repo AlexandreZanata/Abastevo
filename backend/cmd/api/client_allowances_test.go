@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -22,7 +23,11 @@ func TestEachKindOfWorkHasItsOwnAllowance(t *testing.T) {
 		r.RemoteAddr = address
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
-		if w.Code == http.StatusTooManyRequests && (w.Header().Get("Retry-After") != "1" || w.Header().Get("Cache-Control") != "no-store") {
+		cache := "no-store"
+		if strings.HasPrefix(path, fiscalProbe) {
+			cache = "private, no-store"
+		}
+		if w.Code == http.StatusTooManyRequests && (w.Header().Get("Retry-After") != "1" || w.Header().Get("Cache-Control") != cache) {
 			t.Fatalf("%s %s refused without advice: %v", method, path, w.Header())
 		}
 		return w.Code
@@ -38,6 +43,7 @@ func TestEachKindOfWorkHasItsOwnAllowance(t *testing.T) {
 		{"transfers", 200, [][2]string{{"PUT", "/v1/helpdesk/files/x/parts/0"}, {"GET", "/v1/helpdesk/content/x"}}},
 		{"counts", 100, [][2]string{{"POST", "/v1/usage/web"}}},
 		{"datasets", 100, [][2]string{{"POST", "/v1/data/orgs/x/datasets/y/regional-series"}}},
+		{"fiscal", 100, [][2]string{{"POST", fiscalProbe + "report/read"}, {"POST", fiscalProbe + "cash/record"}}},
 		{"maps", 200, [][2]string{{"GET", "/v1/map/packages/x"}, {"GET", "/v1/map/regions/x/manifest"}}},
 		{"screens", 120, [][2]string{{"GET", "/v1/stations"}, {"GET", "/v1/stations/nearby"}, {"GET", "/v1/prices/ranking"}, {"GET", "/v1/community/feed"},
 			{"GET", "/v1/community/goal"}, {"GET", "/v1/community/missions"}, {"GET", "/v1/community/drivers/monthly"}}},

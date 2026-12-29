@@ -10,6 +10,10 @@ import (
 	"errors"
 	budgetpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/adapters"
 	budgetweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/adapters/http"
+	fiscalpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters"
+	fiscalbilling "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/billing"
+	fiscalweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/http"
+	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	supportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsupport/adapters"
 	supportweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsupport/adapters/http"
 	"net/netip"
@@ -102,7 +106,11 @@ import (
 )
 
 type Options struct {
-	Enabled bool
+	// Fiscal mounts the beta workspace and signed routes and announces them
+	// to the panel (B-BR-FIS-190).
+	Fiscal        bool
+	FiscalBilling fiscal.Billing
+	Enabled       bool
 	// PilotOnly refuses new demonstration organizations (see org.Onboarding).
 	PilotOnly      bool
 	BillingEnabled bool
@@ -201,6 +209,7 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, expensepg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, expensepg.SplitAuditDefinitions()...)
 	definitions = append(definitions, expensepg.CategoryAuditDefinitions()...)
+	definitions = append(definitions, fiscalpg.Definitions()...)
 	definitions = append(definitions, expensepg.ReimbursementAuditDefinitions()...)
 	definitions = append(definitions, expensepg.AdvanceAuditDefinitions()...)
 	definitions = append(definitions, expensepg.PayableAuditDefinitions()...)
@@ -250,6 +259,7 @@ func Register(router chi.Router, o Options) error {
 		{Class: "integ.connection", Permissions: []string{"integ.connection.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Company connector configuration inherits the identity v1 write allowance. Reviewed connector payload and execution budgets are independent."},
 		{Class: "import.batch", Permissions: []string{"import.batch.run"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Previews, confirmations and undoings of fuel card statements and of fueling history inherit the identity v1 write allowance. Each connection has a separate approved statement size, and a history sheet has at most 500 lines."},
 		{Class: "data.key", Permissions: []string{"data.key.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Scoped key lifecycle inherits the identity v1 write allowance on each current organization/account/web axis; dataset request limits are independent."},
+		{Class: "fiscal.ledger", Permissions: []string{"fiscal.ledger.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Beta ledger entries and draft preparation share the existing company write limit on all axes."},
 		{Class: "org.setup", Permissions: []string{"org.settings.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic setup/settings only: share identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
 		{Class: "org.legal", Permissions: []string{"org.legal_entity.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic declarations only: inherit identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
 		{Class: "org.structure", Permissions: []string{"org.structure.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic structure only: inherit identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
@@ -303,6 +313,20 @@ func Register(router chi.Router, o Options) error {
 		flags.PlanWrites = plans
 	}
 	authorization := access.Authorization{Source: roles, Capabilities: entitlements, Records: orgweb.SetupRecords{}, Now: time.Now}
+	// The company lifecycle reads the same store with the routes closed.
+	workspace := fiscalpg.Store{Reads: fiscalpg.NewReadSlots(), Periods: reviewpg.PeriodGate{}, Pool: o.Pool, Audit: auditStore, Billing: o.FiscalBilling, BetaWrites: !o.PilotOnly, Authority: orgpg.FiscalAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
+	var features []string
+	if o.Fiscal {
+		features = append(features, "fiscal")
+		if o.FiscalBilling != nil {
+			if err := fiscalweb.RegisterMachine(router, workspace, gateway); err != nil {
+				return err
+			}
+		}
+		if err := fiscalweb.Register(router, workspace, cookies, gateway, authorization); err != nil {
+			return err
+		}
+	}
 	billingOverview := billpg.OverviewStore{Pool: o.Pool, Capabilities: capabilities, BillingEnabled: o.BillingEnabled,
 		Authority: orgpg.SubscriptionAuthority{Memberships: memberStore, Roles: roles}}
 	if err := billweb.RegisterPlanOverview(router, billingOverview, cookies, gateway, authorization); err != nil {
@@ -457,7 +481,7 @@ func Register(router chi.Router, o Options) error {
 	if o.BillingEnabled {
 		contexts.Plans = plans
 	}
-	if err := orgweb.RegisterAccountContexts(router, true, contexts, cookies); err != nil {
+	if err := orgweb.RegisterAccountContexts(router, true, contexts, cookies, features...); err != nil {
 		return err
 	}
 	settingsAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: orgweb.SettingsRecords{}, Now: time.Now}
@@ -776,7 +800,7 @@ func Register(router chi.Router, o Options) error {
 	if err := expenseweb.RegisterPayables(router, reimbursed, cookies, gateway, budgetAuthorization); err != nil {
 		return err
 	}
-	lifecycle := orgpg.LifecycleStore{Pool: o.Pool, Roots: roots, Memberships: memberStore, Roles: roles, Capabilities: flags, Audit: auditStore, Notices: noticeStore}
+	lifecycle := orgpg.LifecycleStore{Fiscal: workspace, Renewals: fiscalbilling.Renewals{}, Pool: o.Pool, Roots: roots, Memberships: memberStore, Roles: roles, Capabilities: flags, Audit: auditStore, Notices: noticeStore}
 	lifecycleAuth := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: orgweb.LifecycleRecords{}, Now: time.Now}
 	if err := orgweb.RegisterLifecycle(router, lifecycle, cookies, gateway, lifecycleAuth, roots); err != nil {
 		return err

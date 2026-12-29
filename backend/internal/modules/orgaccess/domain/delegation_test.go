@@ -41,7 +41,7 @@ func TestEveryPermissionIsDecidedForDelegation(t *testing.T) {
  doc.document.read doc.document.view_content doc.document.confer doc.document.allocate exp.expense.read exp.expense.review exp.category.manage
  budg.budget.read budg.budget.manage fin.payable.read fin.payment.record fin.period.close maint.workorder.manage maint.workorder.review maint.plan.manage
  stock.tank.manage stock.movement.record stock.reconcile kpi.dashboard.read find.finding.read find.finding.resolve agree.authorization.issue`)
-	stays := strings.Fields(`org.settings.manage org.structure.manage org.legal_entity.manage org.ownership.transfer org.ownership.respond org.lifecycle.manage org.group.manage
+	stays := strings.Fields(`fiscal.ledger.manage org.settings.manage org.structure.manage org.legal_entity.manage org.ownership.transfer org.ownership.respond org.lifecycle.manage org.group.manage
  idn.employee.manage idn.invitation.manage idn.credential.manage idn.membership.manage auth.role.read auth.role.assign auth.delegation.manage
  meter.reading.record trip.trip.start check.checklist.execute check.incident.report fuel.fueling.record doc.document.attach exp.expense.record maint.request.create
  appr.policy.manage fin.period.reopen rpt.export.run audit.event.read import.batch.run notif.rule.manage integ.connection.manage subs.plan.read subs.plan.manage

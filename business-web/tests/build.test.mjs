@@ -8,7 +8,7 @@ import {build,root} from '../scripts/build.mjs';
 import {checkDist,caddyfile} from '../scripts/check.mjs';
 import {companyShell} from '../scripts/portal.mjs';
 const images = Object.keys(JSON.parse(fs.readFileSync(path.join(root,'guide/captures/index.json'),'utf8'))).length;
-const files = 161 + images;
+const files = 185 + images;
 test('build is deterministic, self-contained under /empresas, content-hashed and rejects artifact drift',()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-artifact-'));
  try{
@@ -24,6 +24,28 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
   assert.ok(assets['subscriptions.js']);
   assert.ok(assets['subscriptionpanel.js']);
   assert.ok(assets['format.js']);
+  assert.ok(assets['fiscal.js']);
+  assert.ok(assets['fiscalpanel.js']);
+  assert.ok(assets['fiscalvalues.js']);
+  assert.ok(assets['fiscalreview.js']);
+  assert.ok(assets['fiscalreviewpanel.js']);
+  assert.ok(assets['fiscalpreview.js']);
+  assert.ok(assets['fiscalpreviewpanel.js']);
+  assert.ok(assets['fiscalstock.js']);
+  assert.ok(assets['fiscalstockpanel.js']);
+  assert.ok(assets['fiscalproducts.js']);
+  assert.ok(assets['fiscalproductpanel.js']);
+  assert.ok(assets['fiscalgoods.js']);
+  assert.ok(assets['fiscalgoodspanel.js']);
+  assert.ok(assets['fiscalcorrection.js']);
+  assert.ok(assets['fiscalcorrectionpanel.js']);
+  assert.ok(assets['fiscalcash.js']);
+  assert.ok(assets['fiscalcashpanel.js']);
+  assert.ok(assets['fiscalbatchpanel.js']);
+  assert.ok(assets['fiscalschedule.js']);
+  assert.ok(assets['fiscalschedulepanel.js']);
+  assert.ok(assets['fiscalclients.js']);
+  assert.ok(assets['fiscalclientpanel.js']);
   assert.ok(assets['data.js']);
   assert.ok(assets['datapanel.js']);
   assert.equal(fs.existsSync(path.join(outDir,'_headers')),false);

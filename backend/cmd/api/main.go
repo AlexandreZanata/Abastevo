@@ -75,6 +75,7 @@ import (
 	feedbackhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/adapters/http"
 	feedbackapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/application"
 	feedbackdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/domain"
+	fiscalbilling "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/billing"
 	forumadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters"
 	forumhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters/http"
 	forumstream "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters/stream"
@@ -287,6 +288,11 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	}
 	router.Use(defense.middleware)
 	router.Use(clientAllowances(cfg.PublicReadsPerSecond, clientIP, refused("client"), nil)...)
+	// Keep the private machine budget active in isolated testing, including
+	// deployments with anonymous read budgets switched off.
+	if cfg.PublicReadsPerSecond <= 0 && cfg.Fiscal.Mode == "test" {
+		router.Use(fiscalAllowance(clientIP, refused("client"), nil))
+	}
 	router.Use(loadshed.New(readRooms, readRoomWait, readRoom, refused("busy")).Middleware)
 	// Innermost, so that it names the slow routes and not those that queued
 	// behind them.
@@ -760,7 +766,16 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		defer accountingKeys.Close()
 	}
-	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, PilotOnly: cfg.Env != config.EnvDevelopment, BillingEnabled: cfg.EnterpriseBillingEnabled, ScheduledWork: cfg.EnterpriseScheduledWorkEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
+	fiscalService, fiscalHook, err := fiscalbilling.Register(pool.Underlying(), cfg.Fiscal)
+	if err != nil {
+		return err
+	}
+	// A configured sandbox keeps receiving delayed signed events while the
+	// workspace is closed (B-BR-FIS-190).
+	if cfg.Fiscal.Enabled || cfg.Fiscal.Mode != "" {
+		router.Method(http.MethodPost, "/v1/fiscal/webhook", fiscalWebhookGuard(fiscalHook, clientIP, refused("client"), nil))
+	}
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{Fiscal: cfg.Fiscal.Enabled, FiscalBilling: fiscalService, Enabled: cfg.EnterpriseEnabled, PilotOnly: cfg.Env != config.EnvDevelopment, BillingEnabled: cfg.EnterpriseBillingEnabled, ScheduledWork: cfg.EnterpriseScheduledWorkEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
 		return err
 	}
 	// Station/fuel feedback (P14-T03). Same closure rule: session

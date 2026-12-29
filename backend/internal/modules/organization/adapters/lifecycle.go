@@ -40,7 +40,19 @@ func OrganizationLifecycleAuditDefinitions() []audit.Definition {
 	return out
 }
 
+type FiscalOpenPayables interface {
+	OpenPayablesTx(context.Context, pgx.Tx, kernel.OrgScope) (int64, error)
+}
+
+// FiscalRenewals says whether the Fiscal subscription of a company may still
+// be charged. It must fail rather than guess.
+type FiscalRenewals interface {
+	RenewsTx(context.Context, pgx.Tx, kernel.OrgScope) (bool, error)
+}
+
 type LifecycleStore struct {
+	Fiscal       FiscalOpenPayables
+	Renewals     FiscalRenewals
 	Pool         *pgxpool.Pool
 	Roots        *Store
 	Memberships  members.TransactionRepository
@@ -84,13 +96,13 @@ func (s LifecycleStore) LifecycleReport(ctx context.Context, scope kernel.OrgSco
 		if err != nil {
 			return err
 		}
-		status, err = readLifecycleStatus(ctx, tx, scope, current)
+		status, err = s.readLifecycleStatus(ctx, tx, scope, current)
 		return err
 	})
 	return status, lifecycleError(ctx, err)
 }
 
-func readLifecycleStatus(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, current d.Snapshot) (app.LifecycleStatus, error) {
+func (s LifecycleStore) readLifecycleStatus(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, current d.Snapshot) (app.LifecycleStatus, error) {
 	org := scope.OrgID().String()
 	status := app.LifecycleStatus{State: current.State, Revision: current.Revision}
 	pending, err := q.New(tx).ReadOrganizationClosure(ctx, org)
@@ -101,7 +113,18 @@ func readLifecycleStatus(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, 
 		return app.LifecycleStatus{}, err
 	}
 	status.Items, err = organizationOpenItems(ctx, tx, org)
-	return status, err
+	if err != nil {
+		return app.LifecycleStatus{}, err
+	}
+	if s.Fiscal == nil {
+		return app.LifecycleStatus{}, app.ErrUnavailable
+	}
+	payables, err := s.Fiscal.OpenPayablesTx(ctx, tx, scope)
+	if err != nil {
+		return app.LifecycleStatus{}, err
+	}
+	status.Items.OpenPayables += payables
+	return status, nil
 }
 
 func organizationOpenItems(ctx context.Context, tx pgx.Tx, org string) (app.OpenOrganizationItems, error) {
@@ -188,7 +211,7 @@ func (s LifecycleStore) change(ctx context.Context, tx pgx.Tx, scope kernel.OrgS
 	if current.Revision != command.ExpectedRevision {
 		return app.LifecycleStatus{}, d.ErrConflict
 	}
-	status, err := readLifecycleStatus(ctx, tx, scope, current)
+	status, err := s.readLifecycleStatus(ctx, tx, scope, current)
 	if err != nil {
 		return app.LifecycleStatus{}, err
 	}
@@ -202,8 +225,16 @@ func (s LifecycleStore) change(ctx context.Context, tx pgx.Tx, scope kernel.OrgS
 		if status.ClosesAt != nil {
 			return app.LifecycleStatus{}, d.ErrConflict
 		}
-		if status.Items.Trips > 0 || status.Items.Agreements > 0 {
-			return app.LifecycleStatus{}, app.OrganizationOpenWork{Trips: status.Items.Trips, Agreements: status.Items.Agreements}
+		if s.Renewals == nil {
+			return app.LifecycleStatus{}, app.ErrUnavailable
+		}
+		// Assign the outer err: the transition below must not be shadowed.
+		var renews bool
+		if renews, err = s.Renewals.RenewsTx(ctx, tx, scope); err != nil {
+			return app.LifecycleStatus{}, err
+		}
+		if status.Items.Trips > 0 || status.Items.Agreements > 0 || renews {
+			return app.LifecycleStatus{}, app.OrganizationOpenWork{Trips: status.Items.Trips, Agreements: status.Items.Agreements, FiscalRenews: renews}
 		}
 		if command.Action == app.ScheduleClosure && current.State == d.Archived {
 			next, err = root.ReviseArchivedClosure(scope, command.ExpectedRevision)
@@ -261,7 +292,7 @@ func (s LifecycleStore) change(ctx context.Context, tx pgx.Tx, scope kernel.OrgS
 			return app.LifecycleStatus{}, err
 		}
 	}
-	return readLifecycleStatus(ctx, tx, scope, after)
+	return s.readLifecycleStatus(ctx, tx, scope, after)
 }
 
 func scheduleOrganizationClosure(ctx context.Context, tx pgx.Tx, org, operation string, revision int64, now pgtype.Timestamptz, deadline time.Time) error {

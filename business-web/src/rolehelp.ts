@@ -30,6 +30,7 @@ export const PERMISSION_LABEL: Record<string, string> = {
   'exp.expense.record': 'Registrar despesas',
   'exp.expense.review': 'Analisar despesas',
   'fin.payable.read': 'Ver contas a pagar',
+  'fiscal.ledger.manage': 'Gerir lançamentos e rascunhos fiscais',
   'fin.payment.record': 'Registrar pagamentos',
   'fin.period.close': 'Fechar período',
   'fin.period.reopen': 'Reabrir período',

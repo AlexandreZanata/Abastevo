@@ -1,6 +1,10 @@
 # Issuing Brazilian invoices for Abastevo Empresas
 
-**PROPOSED · blocked by [CX-13 and OQ-17](../decisions.md) · no issuer enabled.**
+**Management beta in [Sorriso, MT](../fiscal/sorriso-mt.md). Official issuance
+remains proposed under [CX-13 and OQ-17](../decisions.md). No issuer enabled.**
+See the [implemented workspace](../fiscal/workspace.md) and [cash controls](../fiscal/cash.md) for operations available today.
+[Fiscal operations](../fiscal/operations.md) has the switch, limits, health check and recovery steps (B-BR-FIS-190 to 197).
+Mistakes found later follow [everyday corrections](../fiscal/corrections.md), B-BR-FIS-130 to 149.
 This is the entry point for an agent evaluating issuance. Read the
 [regulatory calendar](../fiscal/regulatory-calendar.md), [official sources and interfaces](../fiscal/official-sources.md)
 and [implementation and acceptance guide](../fiscal/implementation.md) in that order.
@@ -30,7 +34,7 @@ the sector rules and the applicable local law before selecting an adapter.
 | Freight, transport of own goods, travel, electricity or piped gas | Evaluate CT-e/CT-e OS, MDF-e, BP-e, NF3e or NFGas separately. A freight estimate, mission, charging stop or pump label is insufficient to choose a document. |
 | Abastevo charges for its own software or intermediates a sale | Separate supplier, municipality, classification, platform-liability and billing decisions. [Subscriptions](subscriptions.md) and payment webhooks grant no issuance power. |
 
-Proposed first slice for review is one regular-regime service provider,
+The first candidate for review is one eligible Simples Nacional ME/EPP service provider,
 one municipality using the national issuer, one domestic service and one
 recipient class in restricted production. It exercises the legal and technical
 chain without a pump, retail contingency or a state POS. Select a different
@@ -62,6 +66,17 @@ public lookup, autonomous AI submission or universal fallback is included.
 - **BR-FIS-010 — Privacy and delivery.** Give the legally required files to the entitled parties, audit each access, preserve originals through applicable holds and destroy expired copies under the approved schedule.
 - **BR-FIS-011 — Separation.** Issuance, inbound consultation, accounting, payment, physical stock, review, entitlement and community trust are independent facts. A fiscal event cannot silently duplicate or reverse an expense.
 - **BR-FIS-012 — Containment.** Keep issuing off for every unapproved combination. A pause must preserve authorized recovery, statutory deadlines and archive access under an independent mandate.
+- **B-BR-FIS-150 to 159. Tax calculation.** The [offline engine](../fiscal/tax-calculation.md) calculates only from supplied facts and dated, evidenced rates. It keeps displayed and collectible tax separate, traces each rounding and refuses every unsupported profile. It contains no rate and approves nothing.
+
+The private journals add B-BR-FIS-120 to 127 and BUC-FIS-120 to 126 for
+abandoned, rejected, reopened and succeeded attempts. See
+[journal outcomes](../fiscal/journal-outcomes.md).
+
+The rehearsal rules with dates or limits live beside their feature. Read
+[B-BR-FIS-100 and 101](../fiscal/goods-preview.md) for the goods scenario
+periods and the consumer on model 65, [B-BR-FIS-102 and 103](../fiscal/nfe-integration.md)
+for the accepted NF-e replies and clock tolerance, and [B-BR-FIS-104](../fiscal/nfse-preview.md)
+for the RTC group of the DPS. None of them enables issuance.
 
 ## 5. Use cases
 
@@ -74,6 +89,10 @@ public lookup, autonomous AI submission or universal fallback is included.
 | **UC-FIS-05 — Correct** | Authorized operator selects the original, reason and permitted event or linked successor. Recheck deadline and register the outcome. | Reject a forbidden correction or late ordinary cancellation. Original remains available with its full history. |
 | **UC-FIS-06 — Deliver and reconcile** | Recipient or authorized accountant gets the permitted package. A reconciliation worker links the result to the supply and existing entries. | Foreign reads reveal nothing. Delivery failure retries delivery alone. Account closure preserves the legal archive and reviewed exit path. |
 
+**BUC-FIS-150 to 154** admit rates, calculate an operation, service or Simples
+payment and reconcile a document. See the [offline engine](../fiscal/tax-calculation.md#use-cases).
+No screen or API exposes them.
+
 ## 6. States and transitions
 
 | From → to | Actor, guard and effect |
@@ -84,6 +103,11 @@ public lookup, autonomous AI submission or universal fallback is included.
 | Submitted / processing / uncertain → authorized / rejected | Verified authority evidence for that attempt. Query results follow the same guard. A rejection can lead only to an explicitly allowed correction path. |
 | Any non-final attempt → manual review | Contradictory responses, missed deadline, revoked mandate or unsupported status. An operator may attach evidence and resume reconciliation, never force authorization. |
 | Authorized → cancelled / replaced | Registered cancellation or substitution with linked successor. Event pending, failure or rejection leaves the prior legal state visible. Other registered events append history without rewriting XML. |
+
+**B-BR-FIS-160 to 167 and 170 to 174.** The [offline event and trust
+library](../fiscal/nfe-events.md) decides 110110, 110111, 110112 and number
+disposal from reviewed rules, and verifies or signs with operator anchors. Its
+profile is `UNSUPPORTED`, with no route, journal or credential.
 
 Model contingency as a separate mode with a pending transmission obligation.
 Track delivery, retention, payment, event processing and reconciliation separately.
@@ -156,3 +180,19 @@ homologation and explicit release authority. The [ordered work and negative test
 define the review units before any backlog allocation. The critical risks are
 wrong supplier, duplicate liability, missed deadlines, inaccessible originals
 and unauthorized signing. A successful test for one route enables no other route.
+
+## 13. Subscription recovery, renewal and quota rules
+
+These rules govern the test-mode Fiscal subscription, never a tax document.
+[Sandbox billing](../fiscal/stripe-operations.md#abandoned-checkouts-renewal-grace-and-closure)
+has the operating detail. Values marked **pending owner approval** are beta
+settings chosen by the implementation, not a commercial decision.
+
+- **B-BR-FIS-110 / BUC-FIS-110 — Abandoned checkout with signed evidence.** An unbound reservation closes when a signed `checkout.session.expired` event matches its provider link, reference, plan and amount, and every session opened inside the reservation window has had time to expire. The company may then start again. The closed reservation keeps its record and its link. A signed completion that arrives later always takes precedence over the closure.
+- **B-BR-FIS-111 / BUC-FIS-111 — Operator resolution.** Without that event, an accountable operator may close the same kind of reservation once, after the same waiting time and after checking at the provider that its link is inactive with zero completed sessions. One append-only row and one audit event commit together. The command cannot close a reservation with any payment evidence, grant access or erase history.
+- **B-BR-FIS-112 / BUC-FIS-112 — Renewal grace.** After the end of a fully paid term, access continues as `GRACE` for `RenewalGraceSeconds` (six hours, **pending owner approval**) while renewal evidence is incomplete. Require an active subscription without a scheduled cancellation and no refund, dispute or failed charge for the paid term or its renewal. Calls consume the allowance of the paid term. Grace ends at the exact second and becomes `REVIEW`.
+- **B-BR-FIS-113 / BUC-FIS-113 — Full refund after termination.** When the subscription is terminal, a payment refunded in full closes the attempt as `ENDED`. It never becomes `ACTIVE`. A partial refund, an unresolved or lost dispute, or a full refund while the subscription is not terminal stays in `REVIEW`.
+- **B-BR-FIS-114 / BUC-FIS-114 — Closure while a term renews.** Refuse company archive and closure while a checkout is pending or a Fiscal term is `ACTIVE`, `GRACE` or `REVIEW` without a signed scheduled cancellation. Check again when the scheduled closure runs. Restore and closure cancellation stay available.
+- **B-BR-FIS-115 / BUC-FIS-115 — Quota refusal.** `QUOTA_EXCEEDED` states the limit, the use, the end of the paid term and the seconds until a new term can start. No other refusal discloses usage.
+- **B-BR-FIS-116 / BUC-FIS-116 — Webhook admission.** Bound the provider endpoint by network address and by concurrent deliveries before reading the body or checking its signature. A refusal asks for a retry and records nothing.
+- **B-BR-FIS-117 / BUC-FIS-117 — Offer text.** Every offer and confirmation states the enforced signed-call allowance. Document volume is described as planned until it is metered.

@@ -46,9 +46,14 @@ Stripe and Asaas screens, test cards, company charges and sandbox replay.
 8. Notifications: provider email/SMS/WhatsApp and application
    notifications are configured explicitly and never duplicated
    automatically; Asaas customers are created with notifications disabled.
-9. Fiscal: provider invoices/receipts are billing references only. No tax
-   engine, fiscal document or CNPJ flow exists — fiscal issuance is a
-   named owner workflow, not a code path.
+9. Fiscal: provider invoices and receipts are billing references only, never
+   fiscal documents. These channels issue nothing and calculate no tax. The
+   separate [Fiscal beta](../enterprise/modules/fiscal-issuance.md) previews
+   documents and keeps private journals, with issuance and billing closed. Its
+   test subscription uses its own
+   [Stripe sandbox](../enterprise/fiscal/stripe-operations.md) and webhook, so
+   never reuse the keys, links or secrets of this page there. The invoice for a
+   subscription sold here stays a workflow of the owner.
 
 ## Read-only preflight
 

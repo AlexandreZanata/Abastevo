@@ -267,6 +267,8 @@ function validateManifest(manifest, errors) {
   }
 }
 
+export const FISCAL_ROUTE = '/fiscal/';
+
 function resolveRouteLabel(registry, route, locales) {
   const entry = registry.get(route);
   if (entry) return entry.indexable === false && !entry.stale && !entry.legal ? null : entry.title || entry.label || '';
@@ -310,6 +312,8 @@ export function loadSite(root, options = {}) {
   };
 
   for (const page of manifest.staticPages) {
+    // B-BR-FIS-190: a closed beta has no page, sitemap entry or link.
+    if (page.route === FISCAL_ROUTE && !options.fiscal) continue;
     add({
       route: page.route,
       kind: page.guide ? 'html-guide' : 'static',

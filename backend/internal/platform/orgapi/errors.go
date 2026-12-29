@@ -76,6 +76,11 @@ const (
 	ExportTooLarge       Code = "EXPORT_TOO_LARGE"
 	StockInsufficient    Code = "STOCK_INSUFFICIENT"
 	StockProductMismatch Code = "STOCK_PRODUCT_MISMATCH"
+	// Fiscal refusals the operator can solve (B-BR-FIS-148).
+	StockChanged       Code = "STOCK_CHANGED"
+	BankReferenceInUse Code = "BANK_REFERENCE_IN_USE"
+	OpeningUnavailable Code = "OPENING_UNAVAILABLE"
+	DraftReserved      Code = "DRAFT_RESERVED"
 )
 
 func (code Code) Error() string { return string(code) }
@@ -99,15 +104,19 @@ var statuses = map[Code]int{
 	MeterRequired: 422, QuoteRequired: 409, QuoteExpired: 409, OverrunNotApproved: 409,
 	HoldOpen: 409, InvoiceRequired: 409, ControlDisabled: 409, FindingClosed: 409,
 	StockInsufficient: 409, StockProductMismatch: 422,
+	StockChanged: 409, BankReferenceInUse: 409, OpeningUnavailable: 409, DraftReserved: 409,
 }
 
-type organizationOpenOperations struct{ trips, agreements int64 }
+type organizationOpenOperations struct {
+	trips, agreements int64
+	fiscalRenews      bool
+}
 
 func (organizationOpenOperations) Error() string { return string(OrgHasOpenOperations) }
 func (organizationOpenOperations) Unwrap() error { return OrgHasOpenOperations }
 
-func OrganizationOpenOperations(trips, agreements int64) error {
-	return organizationOpenOperations{trips: trips, agreements: agreements}
+func OrganizationOpenOperations(trips, agreements int64, fiscalRenews bool) error {
+	return organizationOpenOperations{trips: trips, agreements: agreements, fiscalRenews: fiscalRenews}
 }
 
 type permissionFailure struct{ key string }
@@ -174,13 +183,24 @@ func DelegationValidation(field, reason string) error {
 }
 
 // EntryDayValidation exposes only the frozen refusals of the day of a payment,
-// an advance or a return (B-BR-EMP-846), never the day itself.
+// an advance, a return (B-BR-EMP-846) or a Fiscal record (B-BR-FIS-145), never
+// the day itself.
 func EntryDayValidation(field, reason string) error {
 	switch field {
-	case "given_on", "returned_on", "paid_on":
+	case "given_on", "returned_on", "paid_on", "occurred_on":
 		if reason == "AFTER_TODAY" || reason == "TOO_EARLY" {
 			return fieldFailure{field, reason}
 		}
+	}
+	return Unavailable
+}
+
+// GoodsPreviewValidation exposes the closed refusals of the merchandise
+// rehearsal (B-BR-FIS-100/101), never a date, a document or an amount.
+func GoodsPreviewValidation(field, reason string) error {
+	switch field + ":" + reason {
+	case "issued_at:OUTSIDE_SCENARIO_PERIOD", "consumer_document:REQUIRED_FROM_BRL_1000", "consumer_document:INVALID_DOCUMENT":
+		return fieldFailure{field, reason}
 	}
 	return Unavailable
 }
@@ -402,6 +422,9 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		}
 		if openOrg.agreements > 0 {
 			details = append(details, httpapi.Detail{Field: "agreements", Code: "IN_USE", Count: strconv.FormatInt(openOrg.agreements, 10)})
+		}
+		if openOrg.fiscalRenews {
+			details = append(details, httpapi.Detail{Field: "fiscal_subscription", Code: "IN_USE"})
 		}
 	}
 	var open assetOpenOperationsFailure

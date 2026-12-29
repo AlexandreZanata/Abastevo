@@ -4,8 +4,28 @@ import (
 	"strings"
 	"testing"
 
+	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/roles"
 )
+
+func TestEmbeddedRuntimeGrantsMatchMigrationHead(t *testing.T) {
+	chain, err := loadMigrations(dbmigrations.Files)
+	if err != nil || len(chain) == 0 {
+		t.Fatal("missing migration chain", err)
+	}
+	header := grantsSchema.FindStringSubmatch(roles.RuntimeGrants)
+	if len(header) != 2 || header[1] != chain[len(chain)-1].version {
+		t.Fatal("release grants do not match the embedded migration head")
+	}
+}
+
+func TestFiscalProductGrantIsAppendOnly(t *testing.T) {
+	const table = " ON TABLE public.org_fiscal_products "
+	if strings.Count(roles.RuntimeGrants, table) != 1 ||
+		!strings.Contains(roles.RuntimeGrants, "GRANT SELECT, INSERT"+table+"TO :\"runtime_role\";") {
+		t.Fatal("expected only SELECT and INSERT on declared product profiles")
+	}
+}
 
 // Only a GRANT to the runtime login may ever run in the migration job; a
 // refused script never opens a connection.

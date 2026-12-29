@@ -22,10 +22,10 @@ export class ApiError extends Error {
     this.noAnswer = detail.noAnswer === true;
   }
 }
-const SAFE_CODES = new Set(['ORG_SETUP_INCOMPLETE','OWNER_REQUIRES_PERSONAL_ACCOUNT','OPERATION_ID_REUSED','CONFLICT','ENTITLEMENT_REQUIRED','ORG_SUSPENDED','ORG_ARCHIVED','VALIDATION_FAILED','FRESH_AUTH_REQUIRED','FORBIDDEN','NOT_FOUND','UNAUTHENTICATED','RATE_LIMITED','DUPLICATE_REVIEW_REQUIRED','SELF_APPROVAL','PERIOD_LOCKED','BUDGET_EXCEEDED','SUPPLIER_DOCUMENT_TAKEN','ROUTE_POINT_LIMIT','GEOFENCE_INVALID_GEOMETRY','METER_REQUIRED','QUOTE_REQUIRED','QUOTE_EXPIRED','OVERRUN_NOT_APPROVED','HOLD_OPEN','INVOICE_REQUIRED','CONTROL_DISABLED','FINDING_CLOSED','EXPORT_TOO_LARGE','EXPORT_FORMAT_UNAVAILABLE','EXPORT_QUEUE_FULL','EXPORT_NOT_READY','EXPORT_EXPIRED','STOCK_INSUFFICIENT','STOCK_PRODUCT_MISMATCH','ASSET_HAS_OPEN_OPERATIONS','ASSET_IDENTIFIER_TAKEN','RESERVATION_CONFLICT','MERGE_CONFLICT','ORG_HAS_OPEN_OPERATIONS','TRANSFER_PENDING','ASSIGNMENT_OVERLAP','METER_ALREADY_IN_SERVICE','READING_ALREADY_SUPERSEDED','AMENDMENT_REQUIRED','LAST_OWNER','LAST_UNIT','STRUCTURE_IN_USE','OPEN_RESPONSIBILITIES','MANAGED_ACCOUNT_RESTRICTED','LIMIT_REACHED','EMPLOYEE_HAS_ACCESS','MEMBERSHIP_SUSPENDED',
+const SAFE_CODES = new Set(['ORG_SETUP_INCOMPLETE','OWNER_REQUIRES_PERSONAL_ACCOUNT','OPERATION_ID_REUSED','CONFLICT','ENTITLEMENT_REQUIRED','ORG_SUSPENDED','ORG_ARCHIVED','VALIDATION_FAILED','FRESH_AUTH_REQUIRED','FORBIDDEN','NOT_FOUND','UNAUTHENTICATED','RATE_LIMITED','DUPLICATE_REVIEW_REQUIRED','SELF_APPROVAL','PERIOD_LOCKED','BUDGET_EXCEEDED','SUPPLIER_DOCUMENT_TAKEN','ROUTE_POINT_LIMIT','GEOFENCE_INVALID_GEOMETRY','METER_REQUIRED','QUOTE_REQUIRED','QUOTE_EXPIRED','OVERRUN_NOT_APPROVED','HOLD_OPEN','INVOICE_REQUIRED','CONTROL_DISABLED','FINDING_CLOSED','EXPORT_TOO_LARGE','EXPORT_FORMAT_UNAVAILABLE','EXPORT_QUEUE_FULL','EXPORT_NOT_READY','EXPORT_EXPIRED','STOCK_INSUFFICIENT','STOCK_PRODUCT_MISMATCH','STOCK_CHANGED','BANK_REFERENCE_IN_USE','OPENING_UNAVAILABLE','DRAFT_RESERVED','ASSET_HAS_OPEN_OPERATIONS','ASSET_IDENTIFIER_TAKEN','RESERVATION_CONFLICT','MERGE_CONFLICT','ORG_HAS_OPEN_OPERATIONS','TRANSFER_PENDING','ASSIGNMENT_OVERLAP','METER_ALREADY_IN_SERVICE','READING_ALREADY_SUPERSEDED','AMENDMENT_REQUIRED','LAST_OWNER','LAST_UNIT','STRUCTURE_IN_USE','OPEN_RESPONSIBILITIES','MANAGED_ACCOUNT_RESTRICTED','LIMIT_REACHED','EMPLOYEE_HAS_ACCESS','MEMBERSHIP_SUSPENDED',
   'account.key-invalid','account.account-suspended','account.account-deleted','account.session-budget-exhausted']);
 const SAFE_REASON = /^(?:RANGE_\d{1,3}_\d{1,3}|LENGTH_1_120|IANA_TIME_ZONE_REQUIRED|DISTINCT_SCOPED_MEMBER_OR_EMPTY|REQUIRED|DUPLICATE|AFTER_TODAY|TOO_EARLY)$/;
-const safeField = (value: string): boolean => ['name','registration_number','code','identifier','cnpj','time_zone','unit_id','tanks','meters','active_unit','active_owner','terms','reason','given_on','returned_on','paid_on','valid_to','membership_id','consumption_display','approval_levels_default','closure_period_days','review_required.trips','review_required.fuelings','review_required.expenses','policies.intake_window_days','policies.clock_skew_limit_seconds','policies.delegation_maximum_days','policies.invitation_validity_days','policies.activation_validity_hours','policies.require_invitation_confirmation'].includes(value) || /^responsibilities\.(?:review_fallback|platform_notices|data_protection|billing)\.(?:primary|substitute)$/.test(value);
+const safeField = (value: string): boolean => ['name','registration_number','code','identifier','cnpj','time_zone','unit_id','tanks','meters','active_unit','active_owner','terms','reason','given_on','returned_on','paid_on','occurred_on','valid_to','membership_id','consumption_display','approval_levels_default','closure_period_days','trips','agreements','fiscal_subscription','review_required.trips','review_required.fuelings','review_required.expenses','policies.intake_window_days','policies.clock_skew_limit_seconds','policies.delegation_maximum_days','policies.invitation_validity_days','policies.activation_validity_hours','policies.require_invitation_confirmation'].includes(value) || /^responsibilities\.(?:review_fallback|platform_notices|data_protection|billing)\.(?:primary|substitute)$/.test(value);
 export interface SessionView { accountId: string; authenticatedAt: string; expiresAt: string }
 export interface SessionPort {
   readonly authenticated: boolean;
@@ -59,6 +59,9 @@ function successLimit(path: string): number {
   if (path.endsWith('/tracking/geofences/list')) return 2 * 1024 * 1024;
   // Replay returns the whole retained track, including its gaps and logbook.
   if (path.endsWith('/track/replay')) return 4 * 1024 * 1024;
+  if (path.endsWith('/fiscal/stock/read')) return 8192;
+  // At most 100 items, 100 postings and 100 draft references.
+  if (path.endsWith('/fiscal/overview/read')) return 2 * JSON_LIMIT;
   // A preview names every problem of up to 500 lines.
   if (path.endsWith('/fueling-imports/preview')) return 4 * JSON_LIMIT;
   return JSON_LIMIT;
@@ -150,7 +153,12 @@ export class CompanyApi implements SessionPort {
       answered = true;
       if (!response.ok) {
         if (response.status === 401) throw await this.#refusal(response);
-        if (response.status === 403 || response.status === 404) throw await this.#businessError(response, 'denied');
+        if (response.status === 403 || response.status === 404) {
+          const denial = await this.#businessError(response, 'denied');
+          // Only a real 404 permits retaining the inventory page on an exact miss.
+          if (response.status === 403 && denial.code === 'NOT_FOUND' && path.endsWith('/fiscal/stock/read')) throw new ApiError('denied');
+          throw denial;
+        }
         if (response.status === 429) throw await this.#businessError(response, 'limited');
         if (response.status === 410 && path.includes('/reports/exports/')) throw await this.#businessError(response, 'conflict');
         if (response.status === 410 && path === KEY_LOGIN) throw await this.#businessError(response, 'denied');
@@ -283,6 +291,7 @@ export class CompanyApi implements SessionPort {
         // Company billing overview and an explicit fleet plan selection.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/subscriptions\/(?:plan\/read|vehicles\/select)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/data\/(?:usage\/read|keys\/(?:list|issue|[0-9a-f-]{36}\/(?:rotate|revoke))|watchlists\/(?:list|create|[0-9a-f-]{36}\/disable))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fiscal\/(?:overview\/read|stock\/(?:read|history)|report\/read|entries\/post|drafts\/(?:create|review|preview|goods-preview)|products\/(?:read|save)|checkout\/start|cash\/(?:read|movements|history|record|agenda|schedule|terms|compare|reconcile)|clients\/(?:list|grant|revoke))$/.test(path) &&
         // Management, maintenance and intelligence commands.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:intelligence\/(?:kpis\/overview|consumption\/read|findings\/(?:list|decide)|settings\/(?:read|save))|approvals\/policy\/(?:read|save)|expense-categories\/(?:list|save)|audit\/events\/list|maintenance\/(?:plans\/(?:list|save)|work-orders\/(?:list|save|review\/(?:list|decide)))|stock\/(?:tanks\/(?:list|save)|movements\/(?:list|record))|consolidation\/grants\/list)$/.test(path) &&
         // Station agreements panel: exactly the reads and commands agreements.ts sends.

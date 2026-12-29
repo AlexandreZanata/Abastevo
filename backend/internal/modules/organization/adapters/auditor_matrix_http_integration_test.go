@@ -80,7 +80,7 @@ func auditorRouter(t *testing.T, fx deviceFixtureState) (chi.Router, *jobs.Dispa
 		Credentials: storage.Credentials{AccessKeyID: required("ANPFUEL_TEST_STORAGE_ACCESS_KEY_ID"), SecretAccessKey: required("ANPFUEL_TEST_STORAGE_SECRET_ACCESS_KEY")}, AllowLoopback: true}
 	runtimeAccounts := *fx.accounts
 	runtimeAccounts.Store = accountpg.NewPGStore(fx.f.Runtime)
-	options := enterprisesuite.Options{Enabled: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{67}, 32), Pool: fx.f.Runtime, Accounts: &runtimeAccounts,
+	options := enterprisesuite.Options{Enabled: true, Fiscal: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{67}, 32), Pool: fx.f.Runtime, Accounts: &runtimeAccounts,
 		DocumentStorage: &documents, ScheduledWork: true, ExportStorage: exportStorageConfig(t), ExportFormats: []exportapp.Format{syntheticExportRows{}, syntheticPlanRows{}}}
 	router := chi.NewRouter()
 	if err := enterprisesuite.Register(router, options); err != nil {

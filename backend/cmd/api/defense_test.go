@@ -45,6 +45,7 @@ var defensePosts = map[string]defensehttp.Kind{
 	"/v1/payments/asaas/webhook":          defensehttp.Webhook,
 	"/v1/pauta/webhook":                   defensehttp.Webhook,
 	"/v1/revendas/webhook":                defensehttp.Webhook,
+	"/v1/fiscal/webhook":                  defensehttp.Webhook,
 }
 
 func TestDefenseKnowsEveryRoute(t *testing.T) {
@@ -55,7 +56,7 @@ func TestDefenseKnowsEveryRoute(t *testing.T) {
 		seen[pattern] = true
 		kind := defenseKind(method, parameter.ReplaceAllString(pattern, "c0000000-0000-4000-8000-000000000001"))
 		private := strings.HasPrefix(pattern, "/v1/orgs/") || strings.HasPrefix(pattern, "/v1/org-access/") || strings.HasPrefix(pattern, "/v1/admin/") || strings.HasPrefix(pattern, "/v1/data/") ||
-			strings.HasPrefix(pattern, "/v1/developer/") || !strings.HasPrefix(pattern, "/v1/")
+			strings.HasPrefix(pattern, "/v1/developer/") || strings.HasPrefix(pattern, "/v1/fiscal/organizations/") || !strings.HasPrefix(pattern, "/v1/")
 		want := defensehttp.Write
 		switch {
 		case strings.HasPrefix(pattern, "/health/") || method == http.MethodOptions:

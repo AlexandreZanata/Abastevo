@@ -1486,3 +1486,47 @@ sql:
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true
+
+  - engine: postgresql
+    queries: db/queries/fiscal
+    schema:
+      - db/migrations/000004_identity.sql
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000165_org_audit_events.sql
+      - db/migrations/000169_organization_roots.sql
+      - db/migrations/000170_membership_periods.sql
+      - db/migrations/000600_fiscal_workspace.sql
+      - db/migrations/000601_fiscal_billing.sql
+      - db/migrations/000602_fiscal_access_indexes.sql
+      - db/migrations/000603_fiscal_cash.sql
+      - db/migrations/000171_role_assignments.sql
+      - db/migrations/000604_fiscal_clients.sql
+      - db/migrations/000605_fiscal_schedules.sql
+      - db/migrations/000606_fiscal_replay_index.sql
+      - db/migrations/000607_fiscal_link_reservations.sql
+      - db/migrations/000608_fiscal_products.sql
+      - db/migrations/000609_fiscal_stock_history.sql
+      - db/migrations/000610_fiscal_dps_recovery.sql
+      - db/migrations/000611_fiscal_activity.sql
+      - db/migrations/000612_fiscal_nfe_recovery.sql
+      - db/migrations/000613_fiscal_journal_permits.sql
+      - db/migrations/000614_fiscal_cash_movements.sql
+      - db/migrations/000615_fiscal_stock_lookup.sql
+      - db/migrations/000616_fiscal_expense_category.sql
+      - db/migrations/000620_fiscal_checkout_resolution.sql
+      - db/migrations/000625_fiscal_journal_outcomes.sql
+      - db/migrations/000630_fiscal_purchase_correction.sql
+      - db/migrations/000631_fiscal_draft_replacement.sql
+      - db/migrations/000632_fiscal_bank_transactions.sql
+      - db/migrations/000633_fiscal_openings.sql
+      - db/migrations/000634_fiscal_occurrence_day.sql
+      - db/migrations/000640_fiscal_append_only.sql
+      - db/migrations/000641_fiscal_operation_status.sql
+      - db/migrations/000642_fiscal_health.sql
+    gen:
+      go:
+        package: fiscal
+        out: db/queries/fiscal
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true

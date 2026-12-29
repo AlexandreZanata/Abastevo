@@ -16,7 +16,7 @@ export const PRODUCTS: Record<string, string> = {
   GASOLINE_PREMIUM_GRADE: 'Gasolina Podium', ETHANOL: 'Etanol', CNG: 'GNV', ELECTRICITY: 'Energia elétrica',
   ELECTRIC_AC: 'Energia elétrica (AC)', ELECTRIC_DC: 'Energia elétrica (DC)', ARLA_32: 'ARLA 32',
 };
-const UNITS: Record<string, string> = { L: 'L', M3: 'm³', KWH: 'kWh' };
+const UNITS: Record<string, string> = { L: 'L', M3: 'm³', KWH: 'kWh', UN: 'un.', KG: 'kg', M: 'm' };
 
 function finite(value: unknown): number | null {
   const n = typeof value === 'bigint' ? Number(value) : typeof value === 'string' && value.trim() !== '' ? Number(value) : typeof value === 'number' ? value : NaN;
@@ -55,7 +55,11 @@ export function money(centavos: unknown): string {
   if (!['string', 'number', 'bigint'].includes(typeof centavos)) return '—';
   const value = String(centavos);
   if (!/^-?\d{1,19}$/.test(value)) return '—';
-  const cents = BigInt(value), whole = cents / 100n;
+  return exactMoney(BigInt(value));
+}
+// Already validated report sums can exceed the per-record digit limit.
+export function exactMoney(cents: bigint): string {
+  const whole = cents / 100n;
   const fraction = String((cents < 0n ? -cents : cents) % 100n).padStart(2, '0');
   return MONEY.formatToParts(whole === 0n && cents < 0n ? -0 : whole)
     .map(part => part.type === 'fraction' ? fraction : part.value).join('');

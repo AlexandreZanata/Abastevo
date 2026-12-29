@@ -18,9 +18,10 @@ import (
 const AccountContextPrefix = "/v1/org-access/contexts/"
 
 type accountContextEndpoint struct {
-	source  app.AccountContextReader
-	cookies company.Handler
-	action  string
+	source   app.AccountContextReader
+	cookies  company.Handler
+	action   string
+	features []string
 }
 
 func (e accountContextEndpoint) AccountContextRule() orgapi.AccountContextRule {
@@ -128,12 +129,19 @@ func (e accountContextEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request
 			if slices.Contains(v.Permissions, "auth.role.assign") {
 				response["role_guide"] = roleGuide()
 			}
+			// Absent when nothing optional is mounted, as before.
+			if len(e.features) > 0 {
+				response["features"] = e.features
+			}
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(response)
 	})).ServeHTTP(w, r)
 }
-func RegisterAccountContexts(router chi.Router, enabled bool, source app.AccountContextReader, cookies company.Handler) error {
+
+// RegisterAccountContexts serves the own companies. features are the optional
+// surfaces that this process mounts: a display hint, never authority.
+func RegisterAccountContexts(router chi.Router, enabled bool, source app.AccountContextReader, cookies company.Handler, features ...string) error {
 	if !enabled {
 		return nil
 	}
@@ -141,7 +149,7 @@ func RegisterAccountContexts(router chi.Router, enabled bool, source app.Account
 		return app.ErrUnavailable
 	}
 	for _, action := range []string{"list", "read"} {
-		router.Method(http.MethodPost, AccountContextPrefix+action, accountContextEndpoint{source, cookies, action})
+		router.Method(http.MethodPost, AccountContextPrefix+action, accountContextEndpoint{source, cookies, action, features})
 	}
 	return nil
 }

@@ -14,7 +14,7 @@ import (
 func TestAuditorHoldsOnlyTheAuditTrail(t *testing.T) {
 	documented := []d.Permission{"audit.event.read", "org.ownership.respond"}
 	catalog := d.SystemCatalog()
-	if roles, permissions := catalog.Versions(); roles != "org-roles-v1" || permissions != "org-permissions-v10" {
+	if roles, permissions := catalog.Versions(); roles != "org-roles-v1" || permissions != "org-permissions-v11" {
 		t.Fatal("catalog version changed: revisit the auditor column", roles, permissions)
 	}
 	rules, err := catalog.Rules(d.Auditor)

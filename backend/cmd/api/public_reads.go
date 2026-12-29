@@ -9,6 +9,7 @@ import (
 	helpdeskdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/domain"
 	privacyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpserver"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 )
@@ -29,11 +30,11 @@ const boardLifetime = 5 * time.Second
 // unseenWrite names the frequent requests that change no shared answer: a
 // counted page view, the challenge before a signed request, the renewal of a
 // session, the reads of an account export, which are POSTs, and everything
-// about help reports, which only their owner and support see.
+// about help reports and private Fiscal integrations.
 func unseenWrite(path string) bool {
 	return path == "/v1/diagnostics/crashes" || path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh" ||
 		path == privacyhttp.AccountExportStatusPath || path == privacyhttp.AccountExportDownloadPath ||
-		strings.HasPrefix(path, "/v1/helpdesk/")
+		strings.HasPrefix(path, "/v1/helpdesk/") || httpserver.IsFiscalMachinePath(path)
 }
 
 // sharedPublicRead selects the anonymous reads of the edge cache allowlist.
@@ -87,7 +88,7 @@ func clientAllowances(perSecond int, client func(*http.Request) (string, error),
 	if perSecond <= 0 {
 		return nil
 	}
-	var chain []func(http.Handler) http.Handler
+	chain := []func(http.Handler) http.Handler{fiscalAllowance(client, refused, now)}
 	for kind, limiter := range map[string]*readlimit.Limiter{
 		"screens": readlimit.New(perSecond, client, costlyPublicRead, now),
 		// A new pair of cities costs up to 60 ms of the only processor.
@@ -110,6 +111,36 @@ func clientAllowances(perSecond int, client func(*http.Request) (string, error),
 		chain = append(chain, limiter.Middleware) // each request is of one kind, so the order is free
 	}
 	return chain
+}
+
+// Share one pre-lookup budget across all signed Fiscal operations and all
+// claimed client and organization IDs. Use the dataset rate in an independent
+// bucket so neither integration can spend the other's allowance.
+func fiscalAllowance(client func(*http.Request) (string, error), refused func(string), now func() time.Time) func(http.Handler) http.Handler {
+	subject := clientSubject(client)
+	limit := readlimit.NewAllowance[string](100, time.Second/10, now)
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost || !httpserver.IsFiscalMachinePath(r.URL.Path) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			id := subject(r)
+			if id == "" {
+				httpserver.WriteFiscalFailure(w, http.StatusServiceUnavailable)
+				return
+			}
+			if wait := limit.Spend(id); wait > 0 {
+				if refused != nil {
+					refused("fiscal")
+				}
+				w.Header().Set("Retry-After", readlimit.RetryAfter(wait))
+				httpserver.WriteFiscalFailure(w, http.StatusTooManyRequests)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 func routeCalculation(r *http.Request) bool { return readRoom(r) == roomRoutes }

@@ -413,7 +413,10 @@ class StagingManifests(unittest.TestCase):
         self.assertTrue(container["resources"]["limits"] and container["resources"]["requests"])
         role=(ROOT.parent.parent/"db"/"monitoring-role.sql").read_text()
         grants=re.findall(r"^GRANT (.+?) ON",role,re.M)
-        self.assertEqual(grants,["USAGE","SELECT (id, kind, status, attempts, lease_token, created_at)","SELECT (job_id, lease_token)","SELECT (state, pilot, approved, requested_at)","SELECT (review_state, review_deadline)","SELECT (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until)","SELECT (source, checked_on, state, reason, detail, checked_at)"])
+        self.assertEqual(grants,["USAGE","SELECT (id, kind, status, attempts, lease_token, created_at)","SELECT (job_id, lease_token)","SELECT (state, pilot, approved, requested_at)","SELECT (review_state, review_deadline)","SELECT (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until)","SELECT (source, checked_on, state, reason, detail, checked_at)","EXECUTE"])
+        # Counts only: the one function it may call, and no Fiscal table.
+        self.assertEqual(role.count("ON FUNCTION public.fiscal_health() TO"),1)
+        self.assertNotRegex(role,r"GRANT[^;]*(org_fiscal|fiscal_checkouts|fiscal_stripe)")
         self.assertIn("default_transaction_read_only = on",role)
 
     def test_daily_backup_cronjob_is_bounded_and_isolated(self):
@@ -504,7 +507,8 @@ class StagingManifests(unittest.TestCase):
     def test_backups_leave_out_the_data_of_short_lived_tables(self):
         # B-BR-EXP-05 and security-privacy.md: export documents, challenges, codes
         # and IP rate windows live hours at most, so no dump keeps them.
-        tables=("account_export_chunks","identity_challenges","identity_rate_windows","account_email_codes","helpdesk_web_codes")
+        # B-BR-FIS-042: a restored journal must never inherit authority to send.
+        tables=("account_export_chunks","identity_challenges","identity_rate_windows","account_email_codes","helpdesk_web_codes","fiscal_journal_permits")
         infra=Path(__file__).resolve().parents[2]
         for name in ("k8s/staging/daily-backup-cronjob.yaml","scripts/backup.sh","deploy/agent/runtime/k8s.sh"):
             dumps=[line for line in (infra/name).read_text().replace("\\n","\n").splitlines()

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -59,6 +60,11 @@ func headScript(t *testing.T, admin *pgxpool.Pool) (runtimegrants.Inventory, []b
 	catalog, err := runtimegrants.LoadCatalog(t.Context(), admin)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// UNLOGGED changes persistence, not relkind. Omission from the
+	// inventory must not be mistaken for an explicit privilege denial.
+	if !slices.Contains(catalog.Relations, runtimegrants.Relation{Name: "fiscal_journal_permits", Kind: "r"}) {
+		t.Fatal("journal permits missing from migrated catalog")
 	}
 	backend := filepath.Join(repositoryRoot(t), "backend")
 	packages, err := runtimegrants.Closure(runtimegrants.ProductionContext(), backend, modulePath(t, backend), "cmd/api", "cmd/worker")
@@ -138,6 +144,9 @@ func TestRuntimeScriptProvisionsOrdinaryRoleAndRefusesUnsafeUse(t *testing.T) {
 	if _, err := f.Admin.Exec(ctx, "GRANT TRUNCATE, DELETE ON org_audit_events TO "+name+"; GRANT UPDATE(checksum) ON schema_migrations TO "+name); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := f.Admin.Exec(ctx, "GRANT SELECT(login_name), INSERT(family), UPDATE(expires_at) ON public.fiscal_journal_permits TO "+name); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := f.Admin.Exec(ctx, again); err != nil {
 		t.Fatal("convergent application", err)
 	}
@@ -191,6 +200,10 @@ func TestRuntimeScriptProvisionsOrdinaryRoleAndRefusesUnsafeUse(t *testing.T) {
 	refused("truncate accounts", `TRUNCATE accounts`)
 	refused("write migration ledger", `INSERT INTO schema_migrations(version, checksum) VALUES('999999','x')`)
 	refused("delete migration ledger", `DELETE FROM schema_migrations`)
+	refused("read permit login", `SELECT login_name FROM public.fiscal_journal_permits LIMIT 0`)
+	refused("write permit family", `INSERT INTO public.fiscal_journal_permits(family) VALUES ('DPS')`)
+	refused("extend permit", `UPDATE public.fiscal_journal_permits SET expires_at=now() WHERE false`)
+	refused("delete permits", `DELETE FROM public.fiscal_journal_permits WHERE false`)
 	refused("operator-only projection rebuild", `SELECT org_meter_current_rebuild($1::uuid)`, f.Organizations[0].ID)
 	refused("closed owner-count function", `SELECT org_pending_owner_count($1::uuid,$1::uuid)`, f.Organizations[0].ID)
 	refused("ddl in public", `CREATE TABLE public.runtime_probe(id int)`)

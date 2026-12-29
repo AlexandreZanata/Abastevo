@@ -183,7 +183,7 @@ spec:
               mkfifo "\$tmp/check"
               { pg_restore --list > /dev/null && cat > /dev/null; } < "\$tmp/check" &
               check=\$!
-              pg_dump "\$ANPFUEL_DATABASE_URL" -Fc --exclude-table-data=public.account_export_chunks --exclude-table-data=public.identity_challenges --exclude-table-data=public.identity_rate_windows --exclude-table-data=public.account_email_codes --exclude-table-data=public.helpdesk_web_codes | tee "\$tmp/check" | encrypt > "\$out"
+              pg_dump "\$ANPFUEL_DATABASE_URL" -Fc --exclude-table-data=public.account_export_chunks --exclude-table-data=public.identity_challenges --exclude-table-data=public.identity_rate_windows --exclude-table-data=public.account_email_codes --exclude-table-data=public.helpdesk_web_codes --exclude-table-data=public.fiscal_journal_permits | tee "\$tmp/check" | encrypt > "\$out"
               wait "\$check"
               sha256sum "\$out" | cut -d' ' -f1 > "\$out.sha256"
           volumeMounts:

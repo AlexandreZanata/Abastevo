@@ -220,6 +220,12 @@ func monitoringEval(m monitoringArgs) error {
 		rule.Check = dbCheck(rule.Check)
 		rules = append(rules, rule)
 	}
+	// Needs the grant of migration 000642, so it stands after all of them.
+	fiscal := fiscalRule(cfg.FiscalAlertsEnabled, func(ctx context.Context) ([]fiscalSignal, error) {
+		return readFiscalHealth(ctx, pool.Underlying())
+	})
+	fiscal.Check = dbCheck(fiscal.Check)
+	rules = append(rules, fiscal)
 
 	notices, firing, evalErr := runChecks(ctx, rules, notifier, ledger, m.repeat, time.Now)
 	for _, a := range notices {

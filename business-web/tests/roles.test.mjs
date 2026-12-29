@@ -218,6 +218,8 @@ test('termination is an explicit offboarding choice, bound to the reviewed emplo
 test('the activity guide labels every permission of the system catalog', async () => {
   const { readFileSync } = await import('node:fs');
   const { PERMISSION_LABEL } = await load('rolehelp');
-  const catalog = readFileSync(new URL('../../contracts/testdata/enterprise/authorization-catalog-v10.psv', import.meta.url), 'utf8');
+  const catalog = readFileSync(new URL('../../contracts/testdata/enterprise/authorization-catalog-v11.psv', import.meta.url), 'utf8');
+  assert.match(catalog, /^fiscal\.ledger\.manage\|/m);
+  assert.match(PERMISSION_LABEL['fiscal.ledger.manage'], /lançamentos e rascunhos fiscais/);
   for (const line of catalog.trim().split('\n').slice(1)) assert.ok(PERMISSION_LABEL[line.split('|')[0]], line);
 });

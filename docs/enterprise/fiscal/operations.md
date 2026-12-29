@@ -1,0 +1,293 @@
+# Fiscal operations: switch, limits, health and recovery
+
+Who runs the servers starts here. None of these controls opens issuance or
+billing; those keep the gates of [issuance](../modules/fiscal-issuance.md) and
+[Stripe operations](stripe-operations.md).
+
+## Switch
+
+**B-BR-FIS-190 / BUC-FIS-190.** Fiscal has a switch of its own, separate from
+Empresas. It is closed unless somebody opens it, or the process runs in an
+environment explicitly named `development`.
+
+| `ANPFUEL_FISCAL_ENABLED` | Result |
+| --- | --- |
+| absent | Open only with `ANPFUEL_ENV=development` written out and Empresas on. An unnamed environment, staging and production stay closed. |
+| `false` | Closed everywhere, development included. |
+| `true` | Open where Empresas is on. The process refuses to start without Empresas. |
+| anything else | The process refuses to start. |
+
+Closed means:
+
+- The panel routes under `/v1/orgs/{org_id}/fiscal/` and the signed routes
+  under `/v1/fiscal/organizations/` do not exist and answer 404.
+- The company context omits `features`. The panel then hides Fiscal, leaves it
+  out of the search and requests nothing from it. `features` is a display
+  hint: every route still checks role, capability and proof.
+- The webhook exists only when isolated test billing is configured. It keeps
+  recording delayed signed events, because closing a screen must not lose the
+  record of a payment.
+- Company closure still checks an open Fiscal subscription.
+
+The public page is a build choice, not a server one. `npm run build` leaves out
+`/fiscal/`, its files, its links and its sitemap entry. Add `-- --fiscal`, or
+set `ABASTEVO_FISCAL=1`, to publish them. The release workflow passes neither.
+
+Close it: set `false` for the API on both servers, restart, then confirm that
+`POST /v1/fiscal/organizations/{org_id}/overview/read` answers 404 and that the
+context answer has no `features`. Data stays as it is and needs no migration.
+
+## Append-only history
+
+**B-BR-FIS-191 / BUC-FIS-191.** Fiscal history is corrected by a new row, never
+by changing or removing an old one. The database enforces it for every login
+except the owner of the schema, from the moment
+[migration 640](../../../backend/db/migrations/000640_fiscal_append_only.sql)
+ends. It does not wait for an operator to apply the runtime role again.
+
+The [runtime role](../../../infra/db/runtime-role.sql) gives the serving login
+`SELECT, INSERT, UPDATE, DELETE` on each table that a later migration creates,
+and the grants of a release only add. Migration 640 therefore:
+
+1. revokes `UPDATE`, `DELETE` and `TRUNCATE`, on tables and columns, from every
+   login and from `PUBLIC`, and fails if any remains;
+2. replaces the single policy for all commands by one for `SELECT` and one for
+   `INSERT`, so that a mistaken grant later still changes zero rows;
+3. forces row security on `fiscal_stripe_events`. That provider inbox names no
+   company, so the policies limit the command and not the rows.
+
+| Relations | Allowed to the serving login |
+| --- | --- |
+| `org_fiscal_entries`, `org_fiscal_drafts`, `org_fiscal_cash`, `org_fiscal_schedules`, `org_fiscal_products`, `org_fiscal_clients`, `org_fiscal_client_revocations`, `org_fiscal_requests`, `fiscal_checkouts`, `fiscal_checkout_resolutions`, `fiscal_stripe_events` | Read and append |
+| `org_fiscal_dps_*`, `org_fiscal_nfe_*` | Nothing. The [restricted operator](restore-fence.md) reads and appends. |
+| `org_fiscal_usage` | Read, append and update. It holds counters, not history. |
+| `org_fiscal_attempts` | Read, append, lock and prune expired reservations. |
+| `fiscal_journal_permits` | Nothing. Administrator only. |
+
+A migration that creates a Fiscal table must place it in one of these rows. The
+test `TestFiscalHistoryRefusesChangesUnderDefaultPrivileges` fails until it
+does. A later migration that rewrites history, for example a backfill, runs as
+the owner and must say so in its own rule.
+
+**Erasure exception.** No product flow erases these tables today, neither
+[account erasure](../../security/retention.md) nor company closure. They hold
+membership identifiers, digests, amounts and public keys, not names. Only the
+schema owner can delete, in a reviewed migration or an operator transaction with
+a recorded reason, after the legal retention of the record was confirmed. The
+retention period of Fiscal records is an open decision for the owner and an
+accountant. Do not grant `DELETE` to the serving login to implement it.
+
+## Confirming an uncertain write
+
+**B-BR-FIS-193** is in the [client contract](clients.md#confirm-an-operation).
+[Migration 641](../../../backend/db/migrations/000641_fiscal_operation_status.sql)
+adds the action to the receipt vocabulary by extending the current constraint.
+A later migration that replaces `org_fiscal_requests_action_check` must keep
+`operations/read`. After a restore, use this read to learn which writes the
+backup lost.
+
+## Bounded journal reads
+
+**B-BR-FIS-192 / BUC-FIS-192.** A read that walks the journal of a company has
+a limited number of places and a limited time. One company, or Fiscal as a
+whole, cannot take the database connections that every other product shares.
+
+| Limit | Value | Reason |
+| --- | --- | --- |
+| Journal reads at once, one company | 2 | A person and an integration can read together. |
+| Journal reads at once, one API process | 6 of 18 request connections | Public reads and other companies keep the rest. |
+| Wait of a company session | 2 s, before opening a connection | A short queue costs less than a refusal. |
+| Wait of a signed request | 500 ms, at most 4 waiting | Its proof is only verified inside the transaction, so it waits with a connection. |
+| Time of one statement | 4 s instead of 15 s | A slow statement gives the place back. |
+
+Limited reads: `overview/read`, `report/read`, `stock/history`, `cash/read`,
+`cash/movements`, `cash/history`, `cash/agenda` and `cash/compare`, by the panel
+or signed. Writes, `stock/read`, `cash/terms`, drafts and the operation status
+take no place. A write of the same company still waits for its reads in
+progress, because both lock the company record.
+
+A refused read answers `429 RATE_LIMITED` with `Retry-After: 2`. For a signed
+request nothing ran: no charge, no counted refusal, and the same signed request
+may be sent again while its timestamp is current. A statement over its time
+answers `503 UNAVAILABLE`, spends the proof and counts one refusal, without a
+charge.
+
+The limits are per API process, so two servers allow twice as many. They are
+constants in [the store](../../../backend/internal/modules/fiscalissuance/adapters/reads.go).
+Change them only with a new measurement. `TestFiscalReadSaturation` keeps two
+reads stuck and checks the third, an exact lookup and the recovery.
+No sustained load test through the proxy was run yet, so 2, 6 and 4 s are
+starting values and not measured capacity.
+
+## Health
+
+**B-BR-FIS-195 / BUC-FIS-195.** One read tells whether a Fiscal journal or test
+billing waits for a person. `public.fiscal_health()`, from
+[migration 642](../../../backend/db/migrations/000642_fiscal_health.sql),
+answers nine rows with a signal, how many cases and the age of the oldest one
+in seconds. It returns no company, document, customer or provider identifier.
+
+| Signal | One case is | What to do |
+| --- | --- | --- |
+| `nfe_review`, `dps_review` | A job whose three checks found no answer. It never moves alone. | Do not send again and do not use another number. Follow the [goods](nfe-recovery.md) or [service](dps-recovery.md) recovery with the same identity. |
+| `nfe_stuck`, `dps_stuck` | A job not finished whose last step is older than 15 minutes, or that has no step. The longest planned wait is 8 minutes. | The private operator workflow stopped. Its original operator repeats the original command for the same operation; the journal decides the next step. No product screen or schedule does this. |
+| `billing_unmatched` | A subscription paid more than one hour ago that belongs to no reservation. | Somebody paid and has no plan. Find the event in the test account, compare its link with the [pool](stripe-operations.md), and decide on a refund there. |
+| `billing_unsettled` | A completed checkout that after one hour still lacks the paid invoice, its payment or the subscription. | Send the missing events again from the provider's panel. Do not insert a row by hand. |
+| `billing_overdue` | A paid term that ended more than 6 hours ago without a renewal or a cancellation. | Look at the renewal invoice. A failed payment and a lost webhook look the same here. |
+| `billing_rejected` | A signed event of this product refused in the last 24 hours. | Compare the offer, the amount and the mode with the configuration. |
+| `billing_abandoned` | A reservation older than one hour that nobody completed. It keeps its single-use link. | Information only, never an alert. Many of them empty the pool. |
+
+The signals call a person. They decide no access: only the settlement rules do,
+and they also check amounts, periods, refunds and disputes. An event that never
+arrived for a checkout that was never recorded is invisible here; compare the
+reports of the provider for that.
+
+Read it by hand as the owner of the schema:
+
+```sql
+SELECT signal, cases, oldest_seconds FROM public.fiscal_health();
+```
+
+Nobody else may call it, including the serving login. To let the
+[scheduled evaluator](../../operations/monitoring.md#scheduled-evaluator-staging)
+tell about it:
+
+1. apply [the monitoring role](../../../infra/db/monitoring-role.sql) again after
+   migration 642. It grants this one function and no Fiscal table;
+2. set `ANPFUEL_FISCAL_ALERTS_ENABLED=true` in the evaluator, not in the API;
+3. run it once and expect `monitoring ok` or `fiscal_attention` with the open
+   signals. `eval_failed` with `rule=fiscal_attention` means that a grant is
+   missing or the owner of the function lacks `BYPASSRLS`.
+
+Every table behind it forces row security. An owner that cannot bypass it would
+see no company, so the function refuses to answer instead of answering zero.
+
+## After a restore
+
+**B-BR-FIS-196 / BUC-FIS-196.** A restored copy is an older truth. It accepts
+an integration key that its company already revoked, and it does not know the
+last writes, payments and refunds. Fiscal therefore opens after the rest of the
+platform, and only when each step below has a result. The general steps are in
+the [recovery runbook](../../operations/recovery.md). Issuance stays closed
+under the [restore fence](restore-fence.md), whatever happens here.
+
+1. **Keep it closed.** Set `ANPFUEL_FISCAL_ENABLED=false` on every API that can
+   reach the copy, and confirm the 404 of [the switch](#switch). Keep the sales
+   switch of the [test billing](stripe-operations.md#receiver-configuration)
+   off too. The old side must not answer: a write accepted there is lost.
+2. **Write down the instant of the snapshot.** It is the start of the dump, not
+   its end nor the date of the file. Everything after it is in question.
+3. **End every integration grant.** The copy cannot say which grants were
+   revoked later, so end all of them. As the owner of the schema, with a UUID
+   that identifies you in the audit:
+
+   ```sh
+   psql -X -v operator_id="$OPERATOR_ID" -v fiscal_closed=confirmed -f infra/db/fiscal-revoke-clients.sql
+   ```
+
+   It prints how many it ended; a second run prints 0. The history stays. Tell
+   each company to grant a new key in the panel after step 6. If a trusted
+   later list of revocations exists outside the copy, it can replace this step
+   only when it is complete.
+4. **Bring the billing up to date.** In the test account of the provider, list
+   every event type of the [receiver](stripe-operations.md#acceptance-and-shutdown)
+   since the snapshot, `checkout.session.expired` included, and send them again to
+   the webhook, which records them while Fiscal is closed. Without an expiry, an
+   abandoned reservation stays in review and blocks a new checkout and the
+   closure of the company. Never insert a row by
+   hand. A payment link used after the snapshot looks free in the copy, so
+   compare the [pool](stripe-operations.md#migration-recovery-and-capacity)
+   before opening sales. A lost refund or dispute leaves paid access open.
+5. **Read [the health](#health).** `billing_unmatched`, `billing_unsettled` and
+   `billing_rejected` must be zero or explained. `nfe_*` and `dps_*` cases stay
+   for the fence; never send again from here.
+6. **Open and find the lost writes.** Set the switch to `true`, let the
+   companies grant new keys, and ask each integration to confirm the operations
+   it sent since shortly before the snapshot with
+   [`operations/read`](clients.md#confirm-an-operation). `NOT_RECORDED` means
+   that the backup lost the write: send it again **with the same operation
+   identifier**. `RECORDED` needs nothing. For what a person typed, the company
+   compares the last entries on the panel with its own papers.
+7. **Record** the instant of the snapshot, the last write known of the old side,
+   how long each step took and what each company had to repeat.
+
+Used request proofs that the copy lacks do not reopen a door: a signed request
+is valid for one minute around its timestamp, and step 3 ended its key.
+
+## Restore drill
+
+**B-BR-FIS-197 / BUC-FIS-197.** Before anybody trusts a backup of Fiscal, a
+second server rebuilds from it without any help from the first.
+[The drill](../../../scripts/fiscal-restore-drill.py) does it with synthetic data:
+
+```sh
+python3 scripts/fiscal-restore-drill.py
+```
+
+It needs Docker with the image `postgis/postgis:18-3.6` already present, Go and
+GnuPG. It downloads nothing, uses the loopback only and removes everything at
+the end, also after a failure.
+
+1. A first PostGIS server fills the signed ledger, one goods journal and one
+   service journal through the product. It is dumped with the exclusions of
+   [backup.sh](../../../infra/scripts/backup.sh) while it runs, encrypted to a
+   public key, and works on: one more write and one revoked grant.
+2. The server and its disk are destroyed. The new one starts afterwards.
+3. The copy must match its checksums, hold no clear data, refuse to open
+   without the private half and refuse a damaged byte. The keys of the document
+   journals come from a separate encrypted file, never from the copy.
+4. Every row of every table equals the source, the transient tables and the
+   journal permits are empty, and each sealed document opens with the recovered
+   key and with no other. The new login reads the ledger and no journal.
+5. The stale copy accepts the revoked key and lacks the last write. This is the
+   reason for [the steps after a restore](#after-a-restore).
+6. Those steps run: every grant ends, a new key confirms the old write, repeats
+   the lost one under its original identifier, and [the health](#health) is clean.
+
+Measured on 2026-12-29 on a shared development computer, with a dump of 3.7 MB:
+
+| Measure | Seconds |
+| --- | --- |
+| Dump, with the server running | 0.64 |
+| From the loss of the server to a checked and reopened copy | 8.02 (6.30 in the run before) |
+| of these: open the encrypted files | 0.88 |
+| of these: start a new empty server | 3.81 |
+| of these: restore | 2.37 |
+| Lost window, from the snapshot to the last write | 0.74 |
+
+These times show that the steps work, not how long a real recovery takes. Both
+servers were containers on one computer, the copy crossed no network, the
+database was almost empty, and no person had to be called. The lost window is
+the choice of the drill. With one copy a day the real one is up to a day.
+The new key was recorded by the owner of the database, because the drill has no
+session of a company. Still open before hosted use: the same run on another
+physical host with the real size, keys held by the owner, and the reconciliation
+with the provider. The [lost submission](nfe-recovery.md#storage-and-restore-drill)
+has its own drill.
+
+## Continuous checks
+
+**B-BR-FIS-194 / BUC-FIS-194.** A Fiscal check that stops running is a failure.
+The suites skip a check when its verifier or official package is absent, so a
+green result alone proves little. [The gate](../../../scripts/fiscal-checks.py)
+asks for `go`, `xmllint` and Java 21 first, runs `make test-fiscal`, and
+compares every skipped test with a declared list. One more, or one less, fails.
+It also compiles the code behind the `integration` and `fiscalrestore` tags.
+
+| Where | Command | Leaves out |
+| --- | --- | --- |
+| Pull request, [fiscal.yml](../../../.github/workflows/fiscal.yml) | `python3 scripts/fiscal-checks.py` | The 8 schema tests and the workbook comparison, which need official packages, and the 3 service contract tests |
+| Reviewed machine, before a release | `python3 scripts/fiscal-checks.py --packages` with `NFE_XSD_ZIP`, `NFSE_XSD_ZIP` and `NFSE_ANNEX_DIR` | The 3 service contract tests, which need `MT_NFE_WSDL_DIR` and `NFSE_SWAGGER_JSON` |
+
+The independent signature verification in Java runs in both. The official
+packages stay outside the workflow. Their licence to redistribute was not
+confirmed, and nobody verified that the government sites answer a runner outside
+Brazil. Do not add a download that is allowed to fail. The addresses and the
+digests that were observed are in the
+[goods](nfe-validation.md#official-snapshot) and
+[service](nfse-integration.md) contracts.
+
+The integration tests with PostGIS run in `backend.yml`. The restore drills
+need two database clusters and run by hand ([restore drill](#restore-drill)). The workflow is not one of the
+required checks of the protected branch. Making it required is a decision of
+the owner of the repository.

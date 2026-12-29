@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "roles_version": "org-roles-v1",
- "permissions_version": "org-permissions-v10",
+ "permissions_version": "org-permissions-v11",
  "permissions": [
   {
    "permission": "agree.agreement.manage",
@@ -290,6 +290,15 @@
     "POST /v1/orgs/{org_id}/advances/{advance_id}/return",
     "POST /v1/orgs/{org_id}/advances/{advance_id}/reverse",
     "POST /v1/orgs/{org_id}/advances/{advance_id}/settle",
+    "POST /v1/orgs/{org_id}/fiscal/cash/agenda",
+    "POST /v1/orgs/{org_id}/fiscal/cash/compare",
+    "POST /v1/orgs/{org_id}/fiscal/cash/history",
+    "POST /v1/orgs/{org_id}/fiscal/cash/movements",
+    "POST /v1/orgs/{org_id}/fiscal/cash/read",
+    "POST /v1/orgs/{org_id}/fiscal/cash/reconcile",
+    "POST /v1/orgs/{org_id}/fiscal/cash/record",
+    "POST /v1/orgs/{org_id}/fiscal/cash/schedule",
+    "POST /v1/orgs/{org_id}/fiscal/cash/terms",
     "POST /v1/orgs/{org_id}/payables/create",
     "POST /v1/orgs/{org_id}/payables/expenses/list",
     "POST /v1/orgs/{org_id}/payables/list",
@@ -340,6 +349,25 @@
    "routes": [
     "POST /v1/orgs/{org_id}/intelligence/findings/decide",
     "POST /v1/orgs/{org_id}/intelligence/findings/review/list"
+   ],
+   "reason": ""
+  },
+  {
+   "permission": "fiscal.ledger.manage",
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/fiscal/overview/read",
+   "routes": [
+    "POST /v1/orgs/{org_id}/fiscal/drafts/create",
+    "POST /v1/orgs/{org_id}/fiscal/drafts/goods-preview",
+    "POST /v1/orgs/{org_id}/fiscal/drafts/preview",
+    "POST /v1/orgs/{org_id}/fiscal/drafts/review",
+    "POST /v1/orgs/{org_id}/fiscal/entries/post",
+    "POST /v1/orgs/{org_id}/fiscal/overview/read",
+    "POST /v1/orgs/{org_id}/fiscal/products/read",
+    "POST /v1/orgs/{org_id}/fiscal/products/save",
+    "POST /v1/orgs/{org_id}/fiscal/report/read",
+    "POST /v1/orgs/{org_id}/fiscal/stock/history",
+    "POST /v1/orgs/{org_id}/fiscal/stock/read"
    ],
    "reason": ""
   },
@@ -893,6 +921,10 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/subscriptions/vehicles/select",
    "routes": [
+    "POST /v1/orgs/{org_id}/fiscal/checkout/start",
+    "POST /v1/orgs/{org_id}/fiscal/clients/grant",
+    "POST /v1/orgs/{org_id}/fiscal/clients/list",
+    "POST /v1/orgs/{org_id}/fiscal/clients/revoke",
     "POST /v1/orgs/{org_id}/subscriptions/vehicles/select"
    ],
    "reason": ""

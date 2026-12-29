@@ -71,6 +71,10 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		"SELECT answer FROM source_checks",
 		"SELECT source FROM source_reports",
 		"DELETE FROM source_checks",
+		"SELECT count(*) FROM fiscal_stripe_events",
+		"SELECT count(*) FROM fiscal_checkouts",
+		"SELECT stage FROM org_fiscal_nfe_steps",
+		"SELECT stage FROM org_fiscal_dps_steps",
 		"INSERT INTO job_queue (id, kind) VALUES (gen_random_uuid(), 'x')",
 		"UPDATE job_queue SET status = 'done'",
 		"INSERT INTO job_dead_acknowledgements (job_id, lease_token, kind, reason, operator_id) VALUES (gen_random_uuid(), 1, 'x', 'bypass', 'x')",
@@ -292,6 +296,36 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	}
 	if err := eval(); err == nil || count() != 20 || delivered[19].Detail != "code=check_failed rule=sources_unhealthy" {
 		t.Fatalf("without the grant of the checks: err %v, delivered %+v", err, delivered[19:])
+	}
+	if _, err := f.Admin.Exec(ctx, `GRANT SELECT (source, checked_on, state, reason, detail, checked_at) ON source_checks TO `+name); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ANPFUEL_SOURCE_ALERTS_ENABLED", "false")
+	if err := eval(); err != nil {
+		t.Fatalf("clean again: err %v, delivered %+v", err, delivered[20:])
+	}
+	// A signed event that names no company still becomes a count (B-BR-FIS-195),
+	// and only after somebody turned the rule on.
+	quiet := count()
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO fiscal_stripe_events(event_digest,payload_hash,event_type,reference_digest,session_digest,
+		subscription_digest,customer_digest,invoice_digest,intent_digest,charge_digest,dispute_digest,plan,status,created_unix,start_unix,end_unix,
+		paid_unix,amount,refunded,valid,initial,cancelling,disputed) VALUES(repeat('a',64),decode(repeat('00',32),'hex'),'invoice.paid','','',
+		repeat('b',64),'',repeat('c',64),'','','','','',1,0,0,0,0,0,false,false,false,false)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != quiet {
+		t.Fatalf("the Fiscal rule is off: err %v, delivered %+v", err, delivered[quiet:])
+	}
+	t.Setenv("ANPFUEL_FISCAL_ALERTS_ENABLED", "true")
+	if err := eval(); err == nil || count() != quiet+1 || delivered[quiet].Name != "fiscal_attention" || delivered[quiet].Detail != "billing_rejected=1" ||
+		delivered[quiet].Severity != alerts.SeverityWarning {
+		t.Fatalf("Fiscal alert: err %v, delivered %+v", err, delivered[quiet:])
+	}
+	if _, err := f.Admin.Exec(ctx, `REVOKE EXECUTE ON FUNCTION fiscal_health() FROM `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || delivered[count()-1].Detail != "code=check_failed rule=fiscal_attention" {
+		t.Fatalf("without the Fiscal grant: err %v, delivered %+v", err, delivered[quiet:])
 	}
 	info, err := os.Stat(state)
 	if err != nil || info.Mode().Perm() != 0o600 {

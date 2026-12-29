@@ -86,6 +86,7 @@ func TestChecklistRunQueueAndContentHintContractsAreExact(t *testing.T) {
 		"fin.period.reopen",
 		"find.finding.read",
 		"find.finding.resolve",
+		"fiscal.ledger.manage",
 		"fleet.asset.assign",
 		"fleet.asset.manage",
 		"fleet.asset.read",

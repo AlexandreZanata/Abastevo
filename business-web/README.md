@@ -117,6 +117,42 @@ The download and audit acceptance test in `tests/browser.py` uses
 `EMP_EXPORT_BROWSER=1` with disposable PostGIS and MinIO fixtures. It checks
 the actual worker publication, public lookup and rejection of a modified file.
 
+### Fiscal beta
+
+Open **Financeiro → Fiscal** in a selected company. The [panel](../docs/enterprise/fiscal/panel.md)
+requires organization-wide permission. The [public page](../landing/static/fiscal/index.html)
+at `/fiscal/` describes the beta. Use synthetic operations only. Entries,
+stock counts, cost summaries and draft requests have no fiscal value.
+Select **Conferir NFS-e** on a saved service draft to run the
+[transient review](../docs/enterprise/fiscal/nfse-review.md). Use
+synthetic values only. The result never authorizes issuance.
+[Checkout](../docs/enterprise/fiscal/stripe-operations.md) uses an isolated
+development sandbox. Never configure a provider or a certificate for the
+local browser scenarios.
+
+**Recebimentos e pagamentos** requires both company-wide ledger and
+payment permissions through the owner's or finance officer's own role.
+Delegation alone cannot authorize a cash read or write. The [cash workflow](../docs/enterprise/fiscal/cash.md)
+records externally observed transactions and manual statement checks.
+Device times may display a date outside the company's reporting month.
+Use only synthetic references. Never enter bank details or credentials.
+
+Use **Agenda por vencimento**, **Em atraso** or **Sem vencimento** in
+the same cash panel to review obligations across source months. Select
+an account to review [installments](../docs/enterprise/fiscal/schedules.md)
+or edit a monthly proposal before confirmation. The calendar uses the
+company's local day. A plan records expected amounts without moving funds.
+
+**Clientes da API Fiscal** lets the direct owner inspect shared usage,
+choose permissions and review an integration's public fingerprint. Use
+only the public part of an externally generated Ed25519 key pair. Rotate
+by registering and testing a different key before revoking the old one.
+Grant agenda and installment access separately from cash operations.
+Schedule reads include account balances. Schedule writes allow plan
+creation, replacement and removal. Each permission requires consent.
+The [machine API contract](../docs/enterprise/fiscal/clients.md) defines
+the signed requests and the allowance per paid test period.
+
 ### Street maps for company operations
 
 The default build names one immutable national OpenStreetMap archive on
@@ -374,6 +410,16 @@ change. `release-staging` copies `dist/` into the landing bundle's `empresas/`.
 Local-only checks (never target staging, production or a user's browser):
 
 ```sh
+python3 -B business-web/tests/fiscal.py --chrome      # synthetic API and responsive panel
+python3 -B business-web/tests/fiscal_agenda.py --chrome  # synthetic calendar, editor and responsive checks
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_schedule.py --chrome  # local plans, allocation and revision conflicts
+python3 -B business-web/tests/fiscal_clients.py --chrome  # synthetic owner, API quotas and rotation
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_api.py --chrome  # same local requirements as browser.py
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_stock.py --chrome  # stock valuation and stable pages
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_correction.py --chrome  # everyday corrections
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_review.py --chrome  # transient review and stale service draft
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_cash.py --chrome  # local receipts, matching, refund and conflict
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_billing.py --chrome  # local signed events and API proofs using Python cryptography
 python3 business-web/tests/caddy.py           # pinned Caddy image; needs Docker and PyYAML
 python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playwright/Chromium,
                                               # psycopg, Go, openssl, disposable loopback

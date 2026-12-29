@@ -250,7 +250,9 @@ export function build(options = {}) {
   const indexNowKey = readIndexNowKey(staticDir);
 
   // Validate the content manifest and Markdown sources before touching outDir.
+  const fiscal = options.fiscal ?? process.env.ABASTEVO_FISCAL === '1';
   const site = loadSite(root, {
+    fiscal,
     enableLocales: options.enableLocales,
     readingsDir: options.readingsDir,
     today: options.today,
@@ -308,6 +310,13 @@ export function build(options = {}) {
     }
     const toolsContent = fs.readFileSync(toolsSourcePath);
     const fingerprintedToolsName = `tools.${computeHash(toolsContent)}.js`;
+
+    // The Fiscal simulator runs locally on /fiscal/ only.
+    const fiscalAssets = ['fiscal.js', 'fiscal.css'].map(source => {
+      const dir = source.endsWith('.js') ? tmpDir : path.join(staticDir, 'assets');
+      const content = fs.readFileSync(path.join(dir, source), 'utf8');
+      return { source, name: source.replace('.', '.' + computeHash(content) + '.'), content };
+    });
 
     // Revendas is loaded only by its own page. Hash dependencies first.
     const storeAssets = new Map();
@@ -368,6 +377,7 @@ export function build(options = {}) {
     fs.mkdirSync(path.join(outDir, 'assets', 'brand'), { recursive: true });
 
     // 4. Write fingerprinted JS and CSS
+    if (fiscal) for (const asset of fiscalAssets) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
     for (const asset of editorAssets.values()) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
     fs.writeFileSync(path.join(outDir, 'assets', fingerprintedJsName), jsContent);
     if (searchContent && fingerprintedSearchName) {
@@ -626,6 +636,9 @@ export function build(options = {}) {
 
       // Asset reference rewrites
       if (html.includes('/assets/styles.css')) html = html.replace('</title>', '</title>\n' + fontHints);
+      if (destRel === 'fiscal/index.html') {
+        for (const { source, name } of fiscalAssets) html = html.replaceAll('/assets/' + source, '/assets/' + name);
+      }
       if (destRel === 'pauta/index.html') {
         for (const [name, asset] of editorAssets) html = html.replaceAll('/assets/' + name, '/assets/' + asset.name);
       }
@@ -741,6 +754,8 @@ if (process.argv[1] === __filename) {
       options.storeUrl = args[++i];
     } else if (args[i] === '--api-origin' && args[i + 1]) {
       options.apiOrigin = args[++i];
+    } else if (args[i] === '--fiscal') {
+      options.fiscal = true;
     } else if (args[i] === '--out-dir' && args[i + 1]) {
       options.outDir = path.resolve(args[++i]);
     }
