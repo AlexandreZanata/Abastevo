@@ -295,3 +295,41 @@ func TestOffForgetsEveryAddress(t *testing.T) {
 		t.Fatalf("%+v", i)
 	}
 }
+
+// DEF-07. Exercise the eviction selector on a small map so that the
+// recently updated counter is always in the initial sample.
+func TestFullTableSelectionKeepsTheLastCounterOnce(t *testing.T) {
+	b := start(t, Act)
+	for n := 1; n < sampled; n++ {
+		b.send(fmt.Sprintf("192.0.2.%d", n), UnknownRoute, 1)
+	}
+	const address = "203.0.113.9"
+	ip := Exemptions{}.Client(address)
+	b.send(address, Read, 1)
+	before := b.clients[ip]
+	if before == nil || len(b.clients) != sampled {
+		t.Fatal("unexpected sample size")
+	}
+	b.giveUp(b.now)
+	if len(b.clients) != sampled-1 || b.clients[ip] != before {
+		t.Fatal("immediately evicted the most recent counter")
+	}
+	// Another update makes the previous counter eligible again.
+	b.send("192.0.2.99", UnknownRoute, 1)
+	b.giveUp(b.now)
+	if len(b.clients) != sampled-1 || b.clients[ip] != nil {
+		t.Fatal("previous protection outlived a client update")
+	}
+}
+
+func TestFullTableSelectionReleasesIdleCounter(t *testing.T) {
+	b := start(t, Act)
+	b.send("203.0.113.9", Read, 1)
+	if b.recent == nil {
+		t.Fatal("missing last counter")
+	}
+	b.after(2 * time.Hour)
+	if b.recent != nil || len(b.clients) != 0 {
+		t.Fatal("stale counter retained")
+	}
+}

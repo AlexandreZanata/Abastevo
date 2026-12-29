@@ -45,8 +45,12 @@ threshold: without the private policy the defence stays off.
   limit of clients at one time and a limit of new clients per hour. Code holds
   the outer limits; the private policy can only be stricter. At a limit the
   defence takes no new client and calls the owner. When the table of clients is
-  full, the one furthest from every threshold leaves first. A contained client is
-  never dropped from memory to make room. A measure on reads says nothing about
+  full, sample eight clients and retire the one furthest from every threshold
+  in that sample. Preserve the last updated counter across the very next
+  insertion so that interleaved first requests cannot repeatedly erase the
+  same active counter. The next client update ends that protection. Sweeps
+  still remove idle entries. A contained client is never dropped from memory
+  to make room. A measure on reads says nothing about
   proofs of identity, and the other way round.
 - **DEF-08 Every action has a way back:** one button or one command releases a
   client, in both groups, or everything. A released client is not contained again
