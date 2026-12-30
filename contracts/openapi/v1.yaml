@@ -60250,7 +60250,7 @@ components:
       required: [generated_at, accounts_total, pauta_active, play_last_day, health, days, pages, regions]
       properties:
         generated_at: {type: string, format: date-time}
-        accounts_total: {type: integer, minimum: 0}
+        accounts_total: {type: integer, minimum: 0, description: Accounts that were not deleted. A suspended one counts.}
         pauta_active: {type: integer, minimum: 0}
         play_last_day: {type: string}
         health:
@@ -60264,7 +60264,7 @@ components:
             pool_busy: {type: integer, minimum: 0}
             survey_end: {type: string}
             pending_jobs: {type: integer, minimum: 0}
-            failed_jobs: {type: integer, minimum: 0}
+            failed_jobs: {type: integer, minimum: 0, description: Failed jobs and the dead ones that nobody acknowledged.}
         days:
           type: array
           items:

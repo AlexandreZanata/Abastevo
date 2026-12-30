@@ -30,9 +30,9 @@ func (q *Queries) ImportPlayDay(ctx context.Context, arg ImportPlayDayParams) er
 
 const overviewStatus = `-- name: OverviewStatus :one
 SELECT
-    (SELECT count(*) FROM accounts)::bigint AS accounts_total,
+    (SELECT count(*) FROM accounts WHERE status<>'deleted')::bigint AS accounts_total,
     (SELECT count(*) FROM job_queue WHERE status IN ('queued','leased'))::bigint AS pending_jobs,
-    (SELECT count(*) FROM job_queue WHERE status IN ('dead','failed'))::bigint AS failed_jobs,
+    (SELECT count(*) FROM job_queue WHERE status='failed')::bigint AS failed_jobs,
     coalesce((SELECT to_char(max(survey_end),'YYYY-MM-DD') FROM official_current_revisions),'')::text AS survey_end,
     coalesce((SELECT to_char(max(day),'YYYY-MM-DD') FROM usage_play_installs),'')::text AS play_last_day,
     (SELECT count(DISTINCT c.account_id) FROM pauta_checkouts c
