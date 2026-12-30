@@ -224,7 +224,7 @@ func TestIntakeCapacityBoundedPlanAndUpgrade(t *testing.T) {
 			before[name] = &fstest.MapFile{Data: raw}
 		}
 	}
-	trusted, pool := freshStoreSchema(t, before)
+	trusted, pool := earlierStoreSchema(t, before)
 	ctx := context.Background()
 	sess := testSession(newUUIDv4must(t), newUUIDv4must(t))
 	if _, _, err := trusted.ReserveSession(ctx, sess, openBudget()); err != nil {

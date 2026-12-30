@@ -168,7 +168,7 @@ func TestMetadataPurgeIndexUpgradePreservesUnconfirmedCopy(t *testing.T) {
 			before[name] = &fstest.MapFile{Data: raw}
 		}
 	}
-	s, pool := freshStoreSchema(t, before)
+	s, pool := earlierStoreSchema(t, before)
 	ctx := context.Background()
 	obj := readyFixture(t, s, "e0000000-0000-4000-8000-000000000001", "upgrade-copy")
 	backdateObject(t, pool, obj.ID, time.Now().Add(-91*24*time.Hour))

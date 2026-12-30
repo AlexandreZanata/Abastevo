@@ -91,6 +91,22 @@ func freshStoreSchema(t *testing.T, schema fs.FS) (*Store, *pgxpool.Pool) {
 	return NewStore(pool), pool
 }
 
+// earlierStoreSchema opens a schema older than the queries of the store. The
+// writer already names the column of migration 000526, so only that one is added
+// here. The migration of the test itself stays the only one that Apply runs.
+func earlierStoreSchema(t *testing.T, schema fs.FS) (*Store, *pgxpool.Pool) {
+	t.Helper()
+	s, pool := freshStoreSchema(t, schema)
+	raw, err := fs.ReadFile(dbmigrations.Files, "000526_ocr_evaluation_consent.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(context.Background(), string(raw)); err != nil {
+		t.Fatalf("add the column of the current writer: %v", err)
+	}
+	return s, pool
+}
+
 // newUUIDv4 mints test identifiers from crypto/rand.
 func newUUIDv4() (string, error) {
 	var b [16]byte
