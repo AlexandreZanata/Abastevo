@@ -832,7 +832,12 @@
         "AccountAccess",
         "AccountDataExport"
       ],
-      "acceptance": "Reautenticar, trocar e-mail, exportar e apagar a conta."
+      "acceptance": "Reautenticar, trocar e-mail, exportar e apagar a conta.",
+      "reviewed": {
+        "change": "333bb1e78c70",
+        "as": "pending",
+        "why": "Add the AI guide and browser connection portal in Manage account. Explain optional access, how to find the key and what to do without a saved copy. Never send account data to the browser."
+      }
     },
     "sign-in": {
       "android": [
@@ -3096,6 +3101,22 @@
       "what": "Bind confirmation and completion of account actions to the current session. Check pending company work against the initiating member.",
       "risk": "high",
       "since": "79cd10795"
+    },
+    {
+      "unit": "account",
+      "state": "pending",
+      "what": "Add the AI guide and browser connection portal in Manage account. Explain optional access, how to find the key and what to do without a saved copy. Never send account data to the browser.",
+      "risk": "medium",
+      "since": "65ca197f3",
+      "texts": [
+        "account_assistants_access",
+        "account_assistants_guide",
+        "account_assistants_key_missing",
+        "account_assistants_key_path",
+        "account_assistants_key_warning",
+        "account_assistants_manage",
+        "account_assistants_title"
+      ]
     },
     {
       "unit": "account",

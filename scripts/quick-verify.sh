@@ -248,6 +248,15 @@ else
         echo "== mobile static selection =="
         bash scripts/check-mobile.sh --static-only
     fi
+    if runs web && grep -Eq '^(infra/market/|tools/market-prep/|backend/internal/modules/market(pro)?/|landing/(src/|scripts/content/)market)' <<< "$CHANGED_ALL"; then
+        echo "== Senatran aggregate preparation =="
+        python3 -m unittest discover -s tools/market-prep
+        python3 -B -m unittest discover -s infra/market -p test_smoke.py
+        if [[ -f backend/internal/modules/market/snapshot/data/manifest.json ]]; then
+            python3 tools/market-prep/release.py verify
+        fi
+    fi
+
     # Bounded landing selection (P25-T02): landing-area changes run the
     # static build, check and tests. The road pages are built from the
     # road-cost snapshot, and its tests read the locale registry, the
@@ -257,7 +266,7 @@ else
     LANDING_CHANGED=0
     while IFS= read -r f || [[ -n "$f" ]]; do
         case "$f" in
-            landing/*|contracts/i18n/*|contracts/testdata/i18n/*|infra/caddy/staging-web.Caddyfile|backend/internal/modules/roadcost/snapshot/*|backend/internal/modules/enterpriseexport/portalgen/assets/*|backend/db/queries/evidence/*.sql|backend/internal/modules/evidence/application/photo_registry.go|docs/security/privacy-notice.md|backend/internal/modules/coins/domain/policy.go|backend/internal/modules/coins/domain/presence.go|domain/src/main/kotlin/com/anpfuel/domain/coins/CoinsWallet.kt|app/src/main/res/values-pt-rBR/coins.xml)
+            landing/*|contracts/i18n/*|contracts/testdata/i18n/*|infra/caddy/staging-web.Caddyfile|backend/internal/modules/roadcost/snapshot/*|backend/internal/modules/market/snapshot/*|backend/internal/modules/enterpriseexport/portalgen/assets/*|backend/db/queries/evidence/*.sql|backend/internal/modules/evidence/application/photo_registry.go|docs/security/privacy-notice.md|backend/internal/modules/coins/domain/policy.go|backend/internal/modules/coins/domain/presence.go|domain/src/main/kotlin/com/anpfuel/domain/coins/CoinsWallet.kt|app/src/main/res/values-pt-rBR/coins.xml)
                 LANDING_CHANGED=1
                 break
                 ;;

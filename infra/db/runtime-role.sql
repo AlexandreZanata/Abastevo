@@ -10,7 +10,7 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000564. Relations: 571 granted, 7 without access.
+-- Schema version: 000564. Relations: 578 granted, 7 without access.
 -- Sequences: 9. Explicit functions: 14.
 
 BEGIN;
@@ -270,6 +270,13 @@ GRANT SELECT, INSERT ON TABLE public.map_assertion_revocations TO :"runtime_role
 GRANT SELECT, INSERT ON TABLE public.map_assertions TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.map_generation_revocations TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.map_generations TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.market_pro_adjustments TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.market_pro_contracts TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.market_pro_events TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.market_pro_intents TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.market_pro_invoices TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.market_pro_orders TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.market_pro_usage TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.moderation_actions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.moderation_cases TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.official_city_week_sources TO :"runtime_role";

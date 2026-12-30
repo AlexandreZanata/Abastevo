@@ -43,6 +43,7 @@ var defensePosts = map[string]defensehttp.Kind{
 	"/v1/premium/app-store-notifications": defensehttp.Webhook,
 	"/v1/payments/stripe/webhook":         defensehttp.Webhook,
 	"/v1/payments/asaas/webhook":          defensehttp.Webhook,
+	"/v1/market/pro/webhook":              defensehttp.Webhook,
 	"/v1/pauta/webhook":                   defensehttp.Webhook,
 	"/v1/revendas/webhook":                defensehttp.Webhook,
 }

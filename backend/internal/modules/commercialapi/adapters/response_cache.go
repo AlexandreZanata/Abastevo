@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"bytes"
 	"container/list"
 	"crypto/sha256"
 	"fmt"
@@ -49,25 +50,43 @@ func NewResponseCache(maxEntries, maxBytes int, ttl time.Duration, now func() ti
 	}
 }
 
+// Get returns an independent copy for callers that need mutable bytes.
 func (c *ResponseCache) Get(key string) ([]byte, string, bool) {
-	if c == nil || c.maxEntries <= 0 {
+	item := c.lookup(key)
+	if item == nil {
 		return nil, "", false
+	}
+	return bytes.Clone(item.body), item.etag, true
+}
+
+// Open returns an independent read cursor and the matching ETag. Put copies
+// the body before publishing it. Replacement and eviction only unlink entries,
+// so readers may finish without holding the LRU lock or copying the payload.
+func (c *ResponseCache) Open(key string) (bytes.Reader, string, bool) {
+	item := c.lookup(key)
+	if item == nil {
+		return bytes.Reader{}, "", false
+	}
+	return *bytes.NewReader(item.body), item.etag, true
+}
+
+func (c *ResponseCache) lookup(key string) *cachedPayload {
+	if c == nil || c.maxEntries <= 0 {
+		return nil
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	el, ok := c.entries[key]
 	if !ok {
-		return nil, "", false
+		return nil
 	}
 	item := el.Value.(*cachedPayload)
 	if !c.now().Before(item.expiresAt) {
 		c.remove(el)
-		return nil, "", false
+		return nil
 	}
 	c.order.MoveToFront(el)
-	out := make([]byte, len(item.body))
-	copy(out, item.body)
-	return out, item.etag, true
+	return item
 }
 
 func (c *ResponseCache) Put(key string, body []byte) string {

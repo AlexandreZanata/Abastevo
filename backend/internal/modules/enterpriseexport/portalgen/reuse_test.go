@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -64,7 +65,7 @@ func TestPartialBuildMatchesFullIncludingPublicationTime(t *testing.T) {
 	cache := func() *PageReuse { return &PageReuse{Root: root, Content: r.ContentSHA256, Previous: first.Index} }
 	incremental := cache()
 	partial, got := build(snapshot, incremental, "")
-	if incremental.Reused == 0 || incremental.Reused >= got.Pages || got != full {
+	if incremental.Reused == 0 || incremental.Reused >= got.Pages || !reflect.DeepEqual(got, full) {
 		t.Fatal("partial differs", got, full, incremental.Reused)
 	}
 	if !strings.Contains(readPortal(t, partial, "postos/"+stA+"/index.html"), "17:39") {
@@ -76,7 +77,7 @@ func TestPartialBuildMatchesFullIncludingPublicationTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	damaged := cache()
-	if _, candidate := build(snapshot, damaged, ""); candidate != full || damaged.Reused >= incremental.Reused {
+	if _, candidate := build(snapshot, damaged, ""); !reflect.DeepEqual(candidate, full) || damaged.Reused >= incremental.Reused {
 		t.Fatal("damaged page reused")
 	}
 	if err := os.Remove(path); err != nil {
@@ -85,7 +86,7 @@ func TestPartialBuildMatchesFullIncludingPublicationTime(t *testing.T) {
 	if err := os.Symlink("/dev/null", path); err != nil {
 		t.Fatal(err)
 	}
-	if _, candidate := build(snapshot, cache(), ""); candidate != full {
+	if _, candidate := build(snapshot, cache(), ""); !reflect.DeepEqual(candidate, full) {
 		t.Fatal("symlink reused")
 	}
 	changed := cache()
@@ -101,5 +102,50 @@ func TestPublicationYieldsToAPIPressureAndCancellation(t *testing.T) {
 	opts := Options{Context: ctx, Pressure: func() bool { cancel(); return true }}
 	if err := opts.yieldPage(64); err == nil {
 		t.Fatal("wait ignored cancellation")
+	}
+}
+
+func TestPageReuseTracksMarketDestinations(t *testing.T) {
+	root := t.TempDir()
+	opts := Options{
+		SnapshotDir: writeSEOFixture(t), SiteURL: seoSite, LandingURL: seoSite,
+		Indexable: true, MarketRoutes: map[string]string{"MT": "/mercado/mt/"},
+	}
+	build := func(cache *PageReuse) Result {
+		t.Helper()
+		opts.Reuse = cache
+		opts.OutputDir = filepath.Join(t.TempDir(), "out")
+		result, err := Generate(opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	first := &PageReuse{}
+	before := build(first)
+	prev := releasePath(root, before.ContentSHA256)
+	if err := os.MkdirAll(filepath.Dir(prev), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(opts.OutputDir, prev); err != nil {
+		t.Fatal(err)
+	}
+	cache := func() *PageReuse {
+		return &PageReuse{Root: root, Content: before.ContentSHA256, Previous: first.Index}
+	}
+	same := cache()
+	if got := build(same); same.Reused == 0 || !reflect.DeepEqual(got, before) {
+		t.Fatal("unchanged market destinations must allow identical page reuse")
+	}
+	opts.MarketRoutes["5107925"] = "/mercado/mt/sorriso/"
+	changed := cache()
+	regional := build(changed)
+	if !strings.Contains(readPortal(t, opts.OutputDir, "precos/mt/sorriso/index.html"), `href="/mercado/mt/sorriso/"`) {
+		t.Fatal("missing new city link")
+	}
+	full := build(nil)
+	if changed.Reused != 0 || before.ContentSHA256 == full.ContentSHA256 ||
+		full.PriceRoutes["5107925"] != "/precos/mt/sorriso/" || !reflect.DeepEqual(regional, full) {
+		t.Fatal("market destination change did not produce the full artifact")
 	}
 }

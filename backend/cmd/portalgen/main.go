@@ -11,6 +11,13 @@ import (
 )
 
 func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "portalgen:", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	var snapshot, out string
 	var maxPages int
 	var maxBytes int64
@@ -26,21 +33,59 @@ func main() {
 	flag.StringVar(&searchJS, "search-js", "", "compiled portal search JavaScript (optional)")
 	flag.StringVar(&landingURL, "landing-url", "", "landing origin for shared header/footer links (optional)")
 	flag.BoolVar(&officialOnly, "official-only", false, "emit only the admitted official-records slice (no price/station/search/download routes)")
+	preview := flag.Bool("anp-preview", false, "local noindex review using the pinned ANP workbook (run from backend)")
+	marketIndex := flag.String("market-routes", "", "landing's published mercado/routes.json beside its pages")
+	priceIndex := flag.String("price-routes", "", "write v1 survey destinations outside the portal artifact")
 	flag.Parse()
+	if *preview {
+		if indexable || snapshot != "" || officialOnly || landingURL != "" || siteURL != "" {
+			return fmt.Errorf("--anp-preview requires a standalone noindex build")
+		}
+		dir, err := os.MkdirTemp("", "anp-review-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(dir)
+		raw, err := os.ReadFile("../data/samples/" + reviewWorkbook)
+		if err != nil {
+			return err
+		}
+		if err := reviewSnapshot(raw, dir); err != nil {
+			return err
+		}
+		snapshot = dir
+		siteURL, landingURL = "http://localhost", "http://localhost"
+		if searchJS == "" {
+			searchJS = "../landing/dist/portal-search.js"
+		}
+	}
 	if snapshot == "" || out == "" {
-		fmt.Fprintln(os.Stderr, "portalgen: --snapshot and --out are required")
-		os.Exit(2)
+		return fmt.Errorf("--snapshot or --anp-preview and --out are required")
+	}
+	var market map[string]string
+	if *marketIndex != "" {
+		routes, err := portalgen.ReadMarketRoutes(*marketIndex)
+		if err != nil {
+			return err
+		}
+		market = routes
 	}
 	result, err := portalgen.Generate(portalgen.Options{
-		SnapshotDir: snapshot, OutputDir: out,
+		MarketRoutes: market,
+		SnapshotDir:  snapshot, OutputDir: out,
 		MaxPages: maxPages, MaxBytes: maxBytes, Indexable: indexable,
 		SiteURL: siteURL, SearchScriptPath: searchJS, OfficialOnly: officialOnly,
 		LandingURL: landingURL,
 	})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "portalgen:", err)
-		os.Exit(1)
+		return err
+	}
+	if *priceIndex != "" {
+		if err := portalgen.WritePriceRoutes(*priceIndex, result.PriceRoutes); err != nil {
+			return err
+		}
 	}
 	fmt.Printf("portal: %d pages, %d files, %d bytes, %s\n",
 		result.Pages, result.Files, result.Bytes, result.ContentSHA256)
+	return nil
 }

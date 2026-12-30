@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the complete monthly Mercado edition each day on the primary host
+
+[Timer]
+OnCalendar=*-*-* 04:43:00 America/Cuiaba
+Persistent=yes
+RandomizedDelaySec=180
+Unit=abastevo-market-refresh.service
+
+[Install]
+WantedBy=timers.target

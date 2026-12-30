@@ -222,6 +222,7 @@ pub struct SheetRows<'a> {
     reader: XmlReader<EntryReader<'a>>,
     strings: &'a [String],
     max_columns: usize,
+    strict_cells: bool,
     inside_row: bool,
     cells: Vec<String>,
     row_number: u64,
@@ -256,6 +257,7 @@ impl<'a> SheetRows<'a> {
             reader: XmlReader::new(archive.open_entry(path)?, XmlLimits::default()),
             strings,
             max_columns,
+            strict_cells: false,
             inside_row: false,
             cells: Vec::new(),
             row_number: 0,
@@ -264,6 +266,13 @@ impl<'a> SheetRows<'a> {
             text: String::new(),
             row_index: 0,
         })
+    }
+
+    /// Require ordered, non-overlapping numeric or shared-string cells.
+    /// Opt in only for sources that pin these SpreadsheetML cell types.
+    pub fn strict_cells(mut self) -> Self {
+        self.strict_cells = true;
+        self
     }
 }
 
@@ -296,9 +305,17 @@ impl Iterator for SheetRows<'_> {
                         if column >= self.max_columns {
                             return Some(Err(XlsxError::CellRefused));
                         }
+                        let kind = attribute(&attributes, "t").unwrap_or("n");
+                        if self.strict_cells
+                            && (self.cell.is_some()
+                                || column < self.cells.len()
+                                || !matches!(kind, "n" | "s"))
+                        {
+                            return Some(Err(XlsxError::CellRefused));
+                        }
                         self.cell = Some(CellState {
                             column,
-                            kind: attribute(&attributes, "t").unwrap_or("n").to_string(),
+                            kind: kind.to_owned(),
                         });
                         self.text.clear();
                     }
@@ -451,6 +468,28 @@ mod tests {
             read_worksheets(&open(32)).unwrap_err(),
             XlsxError::ProfileRefused
         );
+    }
+
+    #[test]
+    fn strict_cells_reject_overlaps_and_unexpected_types_without_changing_default() {
+        for malformed in [
+            SHEET.replace("B1", "A1"),
+            SHEET.replace(r#"t="s""#, r#"t="b""#),
+        ] {
+            let name = "xl/worksheets/sheet1.xml";
+            let zip = ZipArchive::open(
+                crate::zip::tests::stored_archive(&[(name, malformed.as_bytes())]),
+                Default::default(),
+            )
+            .unwrap();
+            let strings = vec!["UF".to_owned(), "São Paulo".to_owned()];
+            let rows = || SheetRows::new(&zip, name, &strings, 11).unwrap();
+            assert!(rows().next().unwrap().is_ok());
+            assert_eq!(
+                rows().strict_cells().next().unwrap().unwrap_err(),
+                XlsxError::CellRefused
+            );
+        }
     }
 
     #[test]
