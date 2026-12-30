@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 )
@@ -224,7 +225,7 @@ func (w WebhookNotifier) Notify(ctx context.Context, alert Alert) error {
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.URL, bytes.NewReader(raw))
 	if err != nil {
-		return err
+		return withoutAddress(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	title, priority := noticeHeaders(alert)
@@ -232,11 +233,21 @@ func (w WebhookNotifier) Notify(ctx context.Context, alert Alert) error {
 	req.Header.Set("X-Priority", priority)
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return withoutAddress(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("alerts: webhook status %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// withoutAddress keeps the cause of a failed request. net/http puts the whole
+// address before it, and the address of a private topic is its only secret.
+func withoutAddress(err error) error {
+	var failed *url.Error
+	if errors.As(err, &failed) {
+		return failed.Err
+	}
+	return err
 }
