@@ -1,12 +1,24 @@
 # Abastevo Fiscal pricing and unit economics
 
-**Planning assumptions reviewed on 2026-12-28.** The Sorriso (MT) beta is
+**Public sources reopened and figures recomputed on 2026-12-29.** Every plan
+price here is illustrative until the owner decides. The Sorriso (MT) beta is
 test-only. Consider Starter at BRL 299.90
 per month only after [issuance approval](implementation.md), commercial
 review, document metering and [Stripe validation](stripe-operations.md). At the
 assumed full use, each Starter customer contributes BRL 129.50 toward
 overhead. The first 46 customers together still lose money. Actual bills,
 merchant terms, tax treatment and willingness to pay remain unverified.
+
+Three findings need a decision before any price is offered.
+
+- The 10% tax reserve is an assumption, and most public tax profiles checked
+  below are higher. Starter falls under the 20% target margin once the real
+  charge passes 13.17% of gross revenue.
+- The gateway is the largest variable cost. A public multi-company list is far
+  cheaper than the per-company proxy, with no confirmed right to use it here.
+- The listed APIs offer the Starter volume for less than the illustrative
+  Starter price. At the Business volume, Webmania starts at the same
+  BRL 599.90 as Business and includes twice as many documents.
 
 ## What the customer would buy
 
@@ -46,23 +58,84 @@ Issuer eligibility and the price of a real document remain proposals. All plans 
 
 ## Evidence and assumptions
 
-| Input | Basis used for one paid term |
-| --- | --- |
-| [Stripe Brazil cards](https://stripe.com/br/payments/pricing) and [Subscriptions](https://stripe.com/br/billing/subscriptions/pricing) | One successful domestic card charge at 3.99% plus BRL 0.39 and 0.7% of subscription volume. Reconcile against the merchant's actual statement, negotiated rates, taxes and rounding. No standalone invoicing fee assumed. |
-| Loss reserve | Assumed 2% of revenue. Stripe lists an additional 2% for international cards, BRL 55 per dispute received and a further BRL 55 for manual evidence, returned on a win. Original processing fees can remain after a [refund](https://stripe.com/br/pricing). Reprice on observed exposure. |
-| [Focus NFe Solo](https://focusnfe.com.br/precos/) | Cost proxy per CNPJ of BRL 94.90 for up to 100 issued or received documents plus BRL 0.11 for each extra unit. The default model multiplies by 1.0638 using the supplier's [illustrative 2027 invoice](https://focusnfe.com.br/precos/precos-2027-reforma-tributaria/), before any credits. No contract, resale right, integration or final tax rate assumed. Obtain a written multi-issuer quote. A direct authority route needs its own cost study. |
-| Tax reserve on Abastevo revenue | Assumed 10% of gross, with no input credits. Replace with an accountant's assessment of the seller, regime, place, billing date and [transition rules](regulatory-calendar.md) for each year. Never use this reserve or a supplier simulation to calculate a customer's tax. |
-| Processing | Reserve BRL 0.0001 per request, BRL 0.01 per document for workers, signing and delivery, and BRL 0.005 per document for long-term storage. Benchmark successful and failed traffic separately. |
-| Support | BRL 60/hour loaded, with 15, 30 or 60 minutes per term respectively. Validate onboarding and exceptional support separately. |
-| Monthly overhead | BRL 6,000 comprising 500 for the [shared server pair](../../operations/two-servers.md), 500 for backups and monitoring, 36 maintenance hours at 125 and 500 for compliance review. These are allocations, with no VPS invoice or isolated capacity measurement. |
-| Initial investment | BRL 60,000 scenario equivalent to 480 hours at 125. Replace with actual engineering, review, acquisition and launch costs. |
+**Quoted** inputs come from public pages read on 2026-12-29. **Assumed** is
+a planning choice with no invoice, contract or measurement behind it. A quoted
+list price is not an accepted offer to Abastevo.
 
-Storage cross-check at the announced 2027 [R2 Standard rates](https://developers.cloudflare.com/r2/pricing/)
-uses USD 0.0185 per GB-month, USD 4.50 per million writes and USD 0.36 per
-million reads. Assume 250 kB per document bundle, two copies, 72 months,
-six writes, 12 reads and BRL 5.50 per USD. The blended reserve check is
-`5.50 × (0.00025 × 2 × 72 × 0.0185 + (6 × 4.50 + 12 × 0.36) / 1,000,000)`
-or BRL 0.00384 per document before any allowances or invoice rounding.
+### Quoted inputs
+
+| Input | Public price | Source and version |
+| --- | --- | --- |
+| Card charge | 3.99% plus BRL 0.39 per domestic charge, a further 2% for international cards | [Stripe Brazil payments](https://stripe.com/br/payments/pricing), no version date shown |
+| Subscriptions | 0.7% of subscription volume. The 0.4% Invoicing fee is listed for one-off invoices and is not in the model | [Stripe Brazil pricing](https://stripe.com/br/pricing) and [Subscriptions](https://stripe.com/br/billing/subscriptions/pricing), no version date shown |
+| Disputes and refunds | BRL 55 per dispute received and BRL 55 for manual evidence, returned on a win. Original processing costs are not returned on a refund | Same Stripe pages |
+| Fiscal gateway proxy | Solo, one CNPJ, BRL 94.90 with 100 issued or received documents, then BRL 0.11 each. No setup fee or minimum term | [Focus NFe prices](https://focusnfe.com.br/precos/), no version date shown |
+| Gateway price in 2027 | BRL 100.00 today becomes BRL 106.38 before any credits, with CBS at 10.40%, IBS at 0.10% and ISS at 2% | [Supplier simulation](https://focusnfe.com.br/precos/precos-2027-reforma-tributaria/), updated 2026-11-23. The supplier calls it an estimate |
+| Object storage | USD 0.0185 per GB-month, USD 4.50 per million writes, USD 0.36 per million reads | [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/), updated 2026-12-15. The storage rate applies to new subscriptions from 1 Jan 2027 and older ones from 15 Mar 2027. Until then the older ones pay USD 0.015 |
+| Exchange rate | BRL 5.6691 per USD, PTAX sale rate of 2026-12-28, the latest published | [Central Bank series 1](https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados/ultimos/10?formato=json) |
+
+The model multiplies the gateway list by 1.0638. The supplier's unrounded
+factor changes a plan by at most BRL 0.03. Its page gives both 1 January and
+March 2027 for the new price, and the [transition calendar](regulatory-calendar.md)
+places collection of the new taxes in March. Before the change, use
+`--gateway-bps 10000`. No contract, resale right or integration is assumed.
+Obtain a written multi-issuer quote. A direct authority route needs its own
+cost study.
+
+### Assumed inputs
+
+| Input | Planning value for one paid term |
+| --- | --- |
+| Payment | One successful domestic card charge. Reconcile against the merchant's statement, negotiated rates, taxes and rounding |
+| Loss reserve | 2% of revenue. At 100 Starter customers this is BRL 600, enough for one lost dispute with manual evidence (BRL 409.90) but not two. Reprice on observed exposure |
+| Tax on Abastevo revenue | 10% of gross, with no input credits. See the [comparison](#tax-reserve-against-public-rates). Never use this reserve or a supplier simulation to calculate a customer's tax |
+| Processing | BRL 0.0001 per request, BRL 0.01 per document for workers, signing and delivery, and BRL 0.005 per document for long-term storage. Benchmark successful and failed traffic separately |
+| Support | BRL 60/hour loaded, with 15, 30 or 60 minutes per term respectively. Validate onboarding and exceptional support separately |
+| Monthly overhead | BRL 6,000 comprising 500 for the [shared server pair](../../operations/two-servers.md), 500 for backups and monitoring, 36 maintenance hours at 125 and 500 for compliance review. These are allocations, with no server invoice read |
+| Initial investment | BRL 60,000 scenario equivalent to 480 hours at 125. Replace with actual engineering, review, acquisition and launch costs |
+
+The [signature benchmark](#signed-api-cost-and-retry-exposure) measures
+one operation. Its results do not set prices.
+
+### Tax reserve against public rates
+
+An accountant must choose the seller's regime, annex, municipality and billing
+date. These public rates only show whether 10% is prudent. They are not a
+classification of Abastevo's activity.
+
+| Profile | Share of gross revenue | Basis |
+| --- | ---: | --- |
+| Simples Annex III, twelve-month revenue of BRL 359,880 | 8.60% | 11.20% less BRL 9,360, second bracket |
+| Simples Annex III, twelve-month revenue of BRL 623,880 | 10.67% | 13.50% less BRL 17,640, third bracket |
+| Presumed profit on general services, until the CBS transition | 13.33% to 16.33% | 32% presumed base at 15% IRPJ and 9% CSLL, 3.65% PIS and Cofins, 2% to 5% ISS |
+| Simples Annex V, twelve-month revenue of BRL 359,880 | 16.75% | 18.00% less BRL 4,500, second bracket |
+| Simples Annex V, twelve-month revenue of BRL 623,880 | 17.91% | 19.50% less BRL 9,900, third bracket |
+
+The two revenues are twelve months of 100 Starter customers and of the 60/30/10
+mix. Simples counts all revenue of the company, so other products raise the
+bracket. The brackets used are the same in the tables for [2026](https://www2.camara.leg.br/legin/fed/leicom/2006/leicomplementar-123-14-dezembro-2006-548099-normaatualizada-pl.html)
+and for [2027 and 2028](https://www2.camara.leg.br/legin/fed/leicom/2025/leicomplementar-214-16-janeiro-2025-796905-normaatualizada-pl.html)
+(LC 214/2025 Annexes XX and XXII). The presumed profit row uses
+[Law 9,249](https://www.planalto.gov.br/ccivil_03/leis/l9249.htm) arts. 3, 15 and 20,
+[Law 7,689](https://www.planalto.gov.br/ccivil_03/leis/l7689.htm) art. 3,
+[LC 116](https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp116.htm) arts. 8 and 8-A
+and the PIS and Cofins rates on the supplier page above. It omits the 10%
+IRPJ surcharge above BRL 20,000 of presumed profit a month and the
+[LC 224/2025](https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp224.htm) increase
+above BRL 5 million a year. Neither is reached here on Fiscal revenue alone.
+After the transition, the supplier's simulation carries BRL 12.03 of CBS, IBS
+and ISS in a BRL 106.38 invoice, or 11.31% before any income tax.
+
+### Storage check
+
+Take the R2 rates and exchange rate above. Assume 250 kB per document bundle,
+two copies, 72 months, six writes and 12 reads. The blended reserve check is
+`5.6691 × (0.00025 × 2 × 72 × 0.0185 + (6 × 4.50 + 12 × 0.36) / 1,000,000)`
+or BRL 0.00395 per document before any allowances or invoice rounding.
+The BRL 0.005 reserve covers it up to BRL 7.17 per USD. Card tax on foreign
+purchases is outside the check. The [IOF regulation](https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2007/decreto/d6306.htm)
+prints 3.5% for card purchases abroad with notes on a legislative suspension
+and a court case, so its current effect here is **UNCONFIRMED**.
 This is a cost comparison only. The retention schedule requires legal review.
 Do not put fiscal evidence in the [photo store](../../operations/photo-storage.md).
 Recheck storage location, access, retention after churn, legal holds, versioning
@@ -98,8 +171,22 @@ return of `(12 × 6,950 − 60,000) / 60,000 = 39%`. This excludes ramp time,
 churn, financing, new sales expense and other unmodeled costs. A 10-customer
 Starter pilot loses BRL 4,705 monthly.
 
+### Margin sensitivity
+
+Each row changes only what it names, at 100 paid accounts. Tests compare the
+table with the calculator.
+
 | Sensitivity at 100 paid accounts | Monthly result BRL | Margin | Break-even accounts |
 | --- | ---: | ---: | ---: |
+| Starter, baseline | 6,950 | 23.17% | 47 |
+| Starter, price 10% lower | 4,452 | 16.49% | 58 |
+| Starter, price 10% higher | 9,449 | 28.64% | 39 |
+| Starter, tax reserve 8.60% | 7,370 | 24.57% | 45 |
+| Starter, tax reserve 13.33% | 5,951 | 19.84% | 51 |
+| Starter, tax reserve 16.75% | 4,926 | 16.43% | 55 |
+| Starter, overhead of BRL 9,000 | 3,950 | 13.17% | 70 |
+| Starter, double support | 5,450 | 18.17% | 53 |
+| Starter, losses of 4% | 6,350 | 21.17% | 49 |
 | Starter, published gateway price without 2027 simulation | 7,555 | 25.19% | 45 |
 | Starter, half usage of both budgets | 7,150 | 23.84% | 46 |
 | Starter, high costs | −2,191 | −7.31% | 133 |
@@ -110,10 +197,56 @@ the gateway list price and double support. The last row models unmetered
 traffic and provider charges at unchanged revenue. Stop expansion if the
 cost of serving each new customer exceeds revenue.
 
-[Bling](https://www.bling.com.br/planos-e-precos) lists Cobalto at BRL 60
-monthly with unlimited invoices and separate order import limits. Its
-package differs materially. Our proposed Starter price is about five times
-that reference. Test actual conversion, support time and renewal with
+Customer count matters most. With the baseline costs, 10 Starter customers lose
+BRL 4,705 a month, 47 break even and 200 earn BRL 19,900 (33.18%). This keeps
+overhead at BRL 6,000, which 200 customers may exceed.
+
+The gateway contract comes next. The supplier's Growth plan lists BRL 572.00
+for unlimited CNPJs and 4,000 documents, then BRL 0.125 each. At 100 Starter
+customers and 10,000 documents that is BRL 1,322.00, or BRL 14.06 per customer
+after the 2027 multiplier instead of BRL 100.95. The monthly result would be
+BRL 15,639 (52.15%), with break-even at 29 customers because the plan fee is
+shared. The calculator spreads it evenly and prints 28. The page does not say
+that a platform may serve its own customers on this plan. Keep the Solo proxy
+until the supplier confirms it in writing.
+
+## Public market references
+
+All prices were read on 2026-12-29. Packages differ, so compare scope before
+price.
+
+| Reference | Public monthly price | Included |
+| --- | ---: | --- |
+| [Focus NFe Solo](https://focusnfe.com.br/precos/) | BRL 94.90 | 100 documents, one CNPJ, API |
+| [NFE.io Base](https://nfe.io/precos/emissao-nfse/) | BRL 190.00 | 250 service invoices. Page metadata dated 2025-04-15 |
+| [Webmania Emissor 500](https://webmania.com.br/planos/) | BRL 249.90 on an annual plan | 500 issued documents, one CNPJ, API, then BRL 0.99 each |
+| [Webmania Emissor 2,000+](https://webmania.com.br/planos/) | From BRL 599.90 | From 2,000 issued documents, several CNPJs, then BRL 0.45 each |
+| [Bling Cobalto](https://www.bling.com.br/planos-e-precos) | BRL 60.00 | Business system, unlimited invoices, up to 200 imported orders |
+
+The prices of Nuvem Fiscal and PlugNotas are **UNCONFIRMED**. The first site did
+not resolve, and the second page opened without a price list.
+
+Starter costs more than the Webmania plan that includes five times its
+documents. Business costs the same as the Webmania entry price for twice its
+documents. At 5,000 documents, Scale at BRL 1,599.90 sits between Focus NFe Solo
+(BRL 633.90 with extra documents) and Webmania (at least BRL 1,949.90). The case for
+Starter and Business would have to rest on the ledger, controls and support,
+not on document volume.
+
+| Other reference | Public price | Use here |
+| --- | --- | --- |
+| [Correios e-CNPJ A1](https://www.correios.com.br/atendimento/balcao-do-cidadao/adquira-certificado-digital) | From BRL 197.00 for 12 months | Paid by the customer, about BRL 16.42 a month outside our price |
+| [Bling A1 certificate](https://www.bling.com.br/planos-e-precos) | BRL 99.00, term not stated on the page | Same |
+| [Hostinger VPS](https://www.hostinger.com/br/servidor-vps), 4 vCPUs and 16 GB | BRL 196.99 list, BRL 59.99 on a 24-month offer, BRL 149.99 on renewal | Two servers list at BRL 393.98, within the BRL 500 allocation. Not a statement about the contracted supplier or bill |
+| [Stripe Pix](https://stripe.com/br/payments/pricing) | 1.19% per payment | With the 0.7% subscription fee, BRL 5.67 per Starter charge instead of BRL 14.46 |
+| [Asaas](https://www.asaas.com/precos-e-taxas) | Card 2.99% plus BRL 0.49, Pix BRL 1.99, without the three-month offer | BRL 9.46 by card per Starter charge |
+
+The Serpro certificate price is **UNCONFIRMED** because no official price page
+opened. The payment alternatives are comparisons only. Recurring Pix and Asaas
+are not part of the reviewed Fiscal billing path.
+
+Our proposed Starter price is about five times Bling Cobalto. Test actual
+conversion, support time and renewal with
 companies that value an integrated API and controls. If demand is weak,
 negotiate lower supplier commitments before discounting. Review realized
 margin by cohort before making an annual promise.
@@ -278,6 +411,8 @@ python3 -B -m unittest discover -s scripts/fiscal_pricing
 python3 -B scripts/fiscal_pricing/model.py
 python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0
 python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0 --gateway-bps 10000
+python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0 --gateway-bps 1482
+python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0 --tax-bps 1675
 python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0 --documents-pct 50 --requests-pct 50
 python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0 --requests-pct 5284
 python3 -B scripts/fiscal_pricing/model.py --mix 100 0 0 --fixed-brl 9000 --tax-bps 1600 --loss-bps 400 --gateway-bps 13000 --support-pct 200
