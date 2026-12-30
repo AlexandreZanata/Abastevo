@@ -58,6 +58,12 @@ func hosted(raw, host, path string) bool {
 	if err != nil || u.Scheme != "https" || u.Host != host || u.User != nil || u.RawPath != "" {
 		return false
 	}
+	// The provider selects the routing prefix. Bind the full remaining
+	// path to the issued session, including its exact Checkout ID.
+	if host == "checkout.stripe.com" {
+		return len(u.Path) >= 3 && u.Path[0] == '/' && u.Path[1] >= 'a' && u.Path[1] <= 'z' &&
+			strings.HasPrefix(path, "/pay/cs_") && u.Path[2:] == path
+	}
 	if u.Path == path {
 		return true
 	}
@@ -66,13 +72,12 @@ func hosted(raw, host, path string) bool {
 	}
 	session, ok := strings.CutPrefix(u.Path, path+"/")
 	return ok && session != "" && session != "." && session != ".." && !strings.ContainsAny(session, "/\\")
-
 }
 
 func (p provider) checkout(ctx context.Context, order string, expires int64) (string, string, error) {
 	reference := scope + "_" + order
 	fields := url.Values{
-		"mode": {"subscription"}, "client_reference_id": {reference}, "payment_method_types[0]": {"card"},
+		"mode": {"subscription"}, "client_reference_id": {reference}, "allowed_payment_method_types[0]": {"card"},
 		"line_items[0][price]": {p.cfg.PriceID}, "line_items[0][quantity]": {"1"}, "allow_promotion_codes": {"false"},
 		"expires_at": {strconv.FormatInt(expires, 10)}, "success_url": {returnURL + "sucesso"}, "cancel_url": {returnURL + "cancelado"},
 		"metadata[app]": {"abastevo"}, "metadata[abastevo_billing_scope]": {scope},
@@ -84,7 +89,8 @@ func (p provider) checkout(ctx context.Context, order string, expires int64) (st
 	}
 	if !ref(s.ID, "cs_") || s.Object != "checkout.session" || s.Livemode != p.cfg.Live || s.ClientReferenceID != reference ||
 		!ours(s.Metadata) || s.Status != "open" || s.Mode != "subscription" || s.Currency != "brl" || s.AmountTotal != domain.Price ||
-		s.ExpiresAt != expires || !hosted(s.URL, "checkout.stripe.com", "/c/pay/"+s.ID) {
+		len(s.PaymentMethodTypes) != 1 || s.PaymentMethodTypes[0] != "card" ||
+		s.ExpiresAt != expires || !hosted(s.URL, "checkout.stripe.com", "/pay/"+s.ID) {
 		return "", "", errProvider
 	}
 	return s.ID, s.URL, nil

@@ -44,7 +44,7 @@ export function hostedSession(raw: unknown, kind: 'checkout' | 'portal'): string
   const url = new URL(raw);
   check(url.protocol === 'https:' && !url.username && !url.password && !url.port);
   if (kind === 'checkout') {
-    check(url.hostname === 'checkout.stripe.com' && /^\/c\/pay\/cs_[a-zA-Z0-9_]+$/.test(url.pathname));
+    check(url.hostname === 'checkout.stripe.com' && /^\/[a-z]\/pay\/cs_[a-zA-Z0-9_]+$/.test(url.pathname));
   } else {
     check(url.hostname === 'billing.stripe.com' && /^\/p\/session(?:\/[a-zA-Z0-9_-]+)?$/.test(url.pathname));
   }

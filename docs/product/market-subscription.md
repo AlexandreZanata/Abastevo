@@ -39,6 +39,15 @@ python3 infra/stripe/market.py test --account "$STRIPE_ACCOUNT_ID" --state-dir "
 
 Use the mode of the intended account and only create a webhook on an origin that routes that mode exclusively. The destination is `https://abastevo.com.br/v1/market/pro/webhook`. Never direct a test-mode endpoint at a live application. The private `market-<mode>.json` stores `price.id`, `portal.id` and `webhook.secret`. A missing state file after provisioning requires operator recovery before retrying. The Stripe CLI key is never copied into the API. Pausing sales keeps webhooks, paid coverage and portal access running. Keep this release's webhook and cancellation route available for every active customer even during a frontend rollback.
 
+## Hosted Checkout contract
+
+For the pinned Stripe API, send `allowed_payment_method_types[0]=card`.
+Verify `payment_method_types` in the response and signed completion event.
+Stripe may vary the one-letter route prefix on its hosted Checkout. Require
+HTTPS, the exact Checkout hostname, a single lowercase routing segment and
+`/pay/` followed by the exact server-issued session ID. Never store or log
+the returned URL.
+
 ## Evidence and idempotency
 
 - A database row lock reserves one current order per owner and mode. Its unpredictable UUID determines both the client reference and [Stripe idempotency key](https://docs.stripe.com/api/idempotent_requests). No account identifier, contact or credential goes in metadata. A one-hour expiry is fixed at reservation. Concurrent attempts use identical parameters. The service records only the issued session digest before returning its hosted link. Never reuse an old idempotency key after Stripe's retention period.

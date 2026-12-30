@@ -133,11 +133,12 @@ func TestMarketProCheckoutLifecycle(t *testing.T) {
 				reference = r.Form.Get("client_reference_id")
 			}
 			if form != r.Form.Encode() || r.Header.Get("Idempotency-Key") != reference || !strings.HasPrefix(reference, "market_pro_") || strings.Contains(form, owner) ||
+				r.Form.Get("allowed_payment_method_types[0]") != "card" || r.Form.Has("payment_method_types[0]") ||
 				r.Form.Get("line_items[0][price]") != s.cfg.PriceID || r.Form.Get("line_items[0][quantity]") != "1" ||
 				r.Form.Get("subscription_data[metadata][abastevo_billing_scope]") != scope || r.Form.Get("success_url") != returnURL+"sucesso" {
 				t.Error("Checkout retries or identity")
 			}
-			body = fmt.Sprintf(`{"id":"cs_test_buy","object":"checkout.session","client_reference_id":%q,"status":"open","mode":"subscription","amount_total":4990,"currency":"brl","expires_at":%s,"url":"https://checkout.stripe.com/c/pay/cs_test_buy#hosted",%s}`, reference, r.Form.Get("expires_at"), testScope)
+			body = fmt.Sprintf(`{"id":"cs_test_buy","object":"checkout.session","client_reference_id":%q,"status":"open","mode":"subscription","payment_method_types":["card"],"amount_total":4990,"currency":"brl","expires_at":%s,"url":"https://checkout.stripe.com/c/pay/cs_test_buy#hosted",%s}`, reference, r.Form.Get("expires_at"), testScope)
 		case "/v1/billing_portal/sessions":
 			if r.Form.Get("customer") != "cus_buy" || r.Form.Get("configuration") != "bpc_month" {
 				t.Error("customer mismatch")

@@ -21,6 +21,11 @@ test('Mercado Pro never persists credentials or renders HTML from responses', ()
 
 test('Stripe redirects bind the exact host and path to their purpose', () => {
   const checkout = 'https://checkout.stripe.com/c/pay/cs_test_local#one';
+  const alternate = checkout.replace('/c/', '/a/');
+  assert.equal(hostedSession(alternate, 'checkout'), alternate);
+  for (const prefix of ['../', 'elsewhere', 'ab', '2', '%61']) {
+    assert.throws(() => hostedSession(checkout.replace('/c/', '/' + prefix + '/'), 'checkout'));
+  }
   const portal = 'https://billing.stripe.com/p/session?secret=synthetic';
   for (const [url, mode] of [[checkout, 'checkout'], [portal, 'portal']]) {
     assert.equal(hostedSession(url, mode), url);
