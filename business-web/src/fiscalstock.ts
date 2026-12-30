@@ -39,7 +39,7 @@ function movement(raw:unknown, item:StockItem, decode:(row:unknown)=>FiscalEntry
 
 function before(m:Movement): Balance {
   const b = balance(m.after.quantity - m.quantity,m.after.value - m.value);
-  if (!m.original && !m.corrects && m.quantity < 0) {
+  if (!m.original && (!m.corrects || m.kind === 'SUPPLIER_RETURN') && m.quantity < 0) {
     // Half up at the centavo. A product of the two bounds exceeds 2^53.
     const q = BigInt(b.quantity);
     check(BigInt(-m.value) === (BigInt(b.value) * BigInt(-m.quantity) + q / 2n) / q);

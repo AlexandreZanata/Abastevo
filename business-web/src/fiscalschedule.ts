@@ -38,7 +38,7 @@ export function monthlySchedule(face: number, first: string, quantity: string): 
 
 export function parseTerms(raw: unknown, item: Position) {
   const r = record(raw), pos = position(r.item), today = r.today;
-  check(Object.keys(r).length === 4 && keyCount(r.item,12,'occurred_on') &&
+  check(Object.keys(r).length === 4 && keyCount(r.item,12,'occurred_on','returned') &&
     date(today) && Array.isArray(r.installments) && r.installments.length <= MAX_LINES);
   current((Object.keys(pos) as (keyof Position)[]).every(k => pos[k] === item[k]));
   const revision = tally(r.schedule_revision);

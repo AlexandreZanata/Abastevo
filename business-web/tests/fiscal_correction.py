@@ -306,6 +306,67 @@ def exercise(page, origin, dsn, shots):
     expect(drafts.get_by_role("button", name="Trocar para NF-e")).to_be_visible()
 
 
+    print("B-BR-FIS-275 to 277: partial customer and supplier returns", flush=True)
+    code = "RETORNO-TESTE"
+    purchase = post("PURCHASE", sku=code, unit="UN", quantity_milli=3000, amount_centavos=41)
+    sale = post("SALE", sku=code, unit="UN", quantity_milli=3000, amount_centavos=100)
+    refresh()
+    today = datetime.now(ZoneInfo(ZONE)).date().isoformat()
+
+    def give_back(source, units, revision, label=None):
+        action = "Devolução do cliente" if source == sale else "Devolução ao fornecedor"
+        if not history.evaluate("host => host.open"):
+            history.locator("summary").first.click()
+        button = field("entries").locator("li", has_text=source).get_by_role("button", name=action)
+        button.click()
+        expect(field("return-title")).to_be_focused()
+        expect(field("return-facts")).to_contain_text(code)
+        if label:
+            field("return-cancel").click()
+            expect(button).to_be_focused()
+            button.click()
+            field("return-quantity").fill("3,001")
+            field("return-save").click()
+            expect(field("status")).to_contain_text("quantidade restante")
+        field("return-quantity").fill(str(units))
+        field("return-occurred").fill(today)
+        if label:
+            fits(field("return"))
+            page.emulate_media(media="print")
+            expect(field("return")).to_be_hidden()
+            page.emulate_media(media="screen")
+            if shots:
+                capture(page, shots, "return", label)
+        with page.expect_response(base + "overview/read") as fresh, page.expect_response(base + "entries/post") as sent, page.expect_event("dialog") as consent:
+            field("return-save").click()
+        assert sent.value.status == fresh.value.status == 200
+        assert code in consent.value.message and source in consent.value.message
+        body = sent.value.request.post_data_json
+        assert body == {"schema_version": 1, "operation_id": body["operation_id"], "corrects_id": source, "quantity_milli": units * 1000,
+                        "expected_revision": revision, "occurred_on": today, "kind": "CUSTOMER_RETURN" if source == sale else "SUPPLIER_RETURN"}
+        expect(field("panel")).to_have_attribute("aria-busy", "false")
+        expect(field("return")).to_be_hidden()
+        entries = {row["operation_id"]: row for row in fresh.value.json()["entries"]}
+        assert entries[source]["returned"] and "corrected" not in entries[source]
+        return entries[body["operation_id"]], entries[source]
+
+    for index, (revenue, cost, balance) in enumerate(((33, 14, 67), (34, 13, 33), (33, 14, 0))):
+        movement, source = give_back(sale, 1, index + 2, "devolucao-cliente" if not index else None)
+        assert movement["revenue_centavos"] == -revenue and movement["cost_centavos"] == -cost
+        assert source["acquired_quantity_milli"] == (2 - index) * 1000 and source["acquired_value_centavos"] == balance
+        expect(field("sale").locator(f'option[value="{sale}"]')).to_have_count(0)
+    expect(field("entries").locator("li", has_text=sale).get_by_role("button")).to_have_count(0)
+    post("PURCHASE", sku=code, unit="UN", quantity_milli=3000, amount_centavos=59)
+    refresh()
+    movement, source = give_back(purchase, 1, 6, "devolucao-fornecedor")
+    assert (movement["value_delta_centavos"], movement["adjustment_centavos"], source["acquired_value_centavos"]) == (-17, -3, 27)
+    expect(field("entries").locator("li").first).to_contain_text("Crédito do fornecedor")
+    movement, source = give_back(purchase, 2, 7)
+    assert (movement["value_delta_centavos"], movement["adjustment_centavos"]) == (-33, -6)
+    assert source["acquired_quantity_milli"] == source["acquired_value_centavos"] == 0
+    expect(field("entries").locator("li", has_text=purchase).get_by_role("button")).to_have_count(0)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chrome", action="store_true")

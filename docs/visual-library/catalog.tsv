@@ -13710,3 +13710,8 @@ AV-013550	add	business-web	renderer	FiscalArchive.select	business-web/src/fiscal
 AV-013551	add	business-web	renderer	parseArchive	business-web/src/fiscalarchive.ts
 AV-013552	add	business-web	renderer	mountFiscalArchive	business-web/src/fiscalarchivepanel.ts
 AV-013553	add	business-web	renderer	mountFiscalArchive.show	business-web/src/fiscalarchivepanel.ts
+AV-013554	add	business-web	renderer	Fiscal.returnGoods	business-web/src/fiscal.ts
+AV-013555	add	business-web	renderer	returnInput	business-web/src/fiscalcorrection.ts
+AV-013556	add	business-web	renderer	mountFiscalCorrection.offerReturn	business-web/src/fiscalcorrectionpanel.ts
+AV-013557	add	business-web	css	#fiscal-return	business-web/static/assets/business.css
+AV-013558	add	business-web	css	#fiscal-return h3	business-web/static/assets/business.css

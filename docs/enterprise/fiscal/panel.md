@@ -26,8 +26,8 @@ substitute for the documents in the
   and payable screens separate. Never repeat a cost already entered there.
 - **B-BR-FIS-WEB-003** Require the server's write capability and billing
   state `ACTIVE` or the unbilled beta state `DISABLED` before recording an
-  entry or saving a draft. Accept only whole corrections of a selected
-  original. Show the company, operation and relevant values before
+  entry or saving a draft. Select the original before a correction.
+  Show the company, operation and relevant values before
   confirmation. Honor each original's optional `corrected: true` and
   `draft_model` at the overview cutoff, including links outside this page.
   Also check visible corrections and drafts, even without these fields.
@@ -35,8 +35,18 @@ substitute for the documents in the
   draft may still be corrected. When both fields are present the draft
   is historical and has no fiscal value. Recheck eligibility on the server
   under lock before accepting a command.
+- **B-BR-FIS-275 to 277 / BUC-FIS-275 to 277** In history, offer
+  [returns by quantity](corrections.md#returns-by-quantity) for a merchandise
+  sale or purchase with units left. Show its current quantity and value,
+  the stock balance and revision, the selected establishment and the optional
+  day of the return. Ask for a positive quantity in the original unit. Send
+  the source ID, quantity and reviewed stock revision. The server apportions
+  the amounts. Display any supplier variance separately from the credit.
+  After a quantity return, show the remaining quantity and amount even at
+  zero. Disable whole reversals, purchase corrections and sale drafts on the
+  affected source. Services keep the full return only.
 - **B-BR-FIS-132 / BUC-FIS-132** Offer `Corrigir compra` beside each listed
-  purchase that is not reversed, not only while it can be reversed. Start the
+  purchase with an active balance and no supplier return. Start the
   form from the state in force and take the correct quantity and total, never
   signed differences. Compute both exact differences in the browser, show them
   with the item before confirmation and send the reviewed stock revision and

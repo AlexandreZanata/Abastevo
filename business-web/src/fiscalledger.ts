@@ -1,5 +1,5 @@
 import { ApiError } from './api.js';
-import { adjusted, correctionFacts, stockQuantity } from './fiscalcorrection.js';
+import { adjusted, correctionFacts, quantityReturn, stockQuantity } from './fiscalcorrection.js';
 import type { StockItem } from './fiscalstock.js';
 import { integer, monthPattern, occurredInput, occurrence, signedCents, tally, validCode } from './fiscalvalues.js';
 import { isUuid, record } from './model.js';
@@ -13,7 +13,8 @@ export const ACTIONS = { PURCHASE: 'Compra', SALE: 'Venda de mercadoria', SERVIC
 export const directKind = (kind: unknown) => kind === 'EXPENSE' || kind === 'SERVICE' || kind === 'OPENING_RECEIVABLE' || kind === 'OPENING_PAYABLE';
 // Offered only while another establishment can receive the stock.
 export const COMMANDS = { ...ACTIONS, TRANSFER: 'Transferência entre estabelecimentos' };
-export const KINDS = { ...COMMANDS, RETURN: 'Devolução de venda', REVERSAL: 'Estorno', CORRECTION: 'Correção de compra' };
+export const KINDS = { ...COMMANDS, RETURN: 'Devolução de venda', REVERSAL: 'Estorno', CORRECTION: 'Correção de compra',
+  CUSTOMER_RETURN: 'Devolução do cliente', SUPPLIER_RETURN: 'Devolução ao fornecedor' };
 export const EXPENSE_CATEGORIES = {
   RENT:'Aluguel', UTILITIES:'Água, luz e outros serviços essenciais', PAYROLL:'Folha de pagamento', TAXES:'Tributos',
   SERVICES:'Serviços contratados', MAINTENANCE:'Manutenção', TRANSPORT:'Transporte', OTHER:'Outras despesas',
@@ -42,7 +43,7 @@ export function entry(raw: unknown, card = false) {
   check(isUuid(r.operation_id) && known(KINDS, r.kind) && instant(r.recorded_at) && typeof r.original_id === 'string' &&
     (r.kind === 'REVERSAL' || r.kind === 'RETURN'
       ? isUuid(r.original_id) && r.original_id !== r.operation_id : r.original_id === ''));
-  const {corrects, acquired} = correctionFacts(r);
+  const {corrects, returned, acquired} = correctionFacts(r);
   const transfer = r.transfer_id;
   check(transfer === undefined ? card || r.kind !== 'TRANSFER' : !card && isUuid(transfer) && (r.kind === 'TRANSFER' || r.kind === 'REVERSAL'));
   const draftModel = r.draft_model;
@@ -70,13 +71,17 @@ export function entry(raw: unknown, card = false) {
   // One side of a move at cost. Quantity and value have the same sign and nothing reaches the result.
   const moved = !direct && !!quantity && (!value || value > 0 === quantity > 0) && !revenue && !cost && !expense && !adjustment;
   check(!opening || owed);
-  if (corrects) check(shapes.CORRECTION && !transfer);
+  if (r.kind === 'CUSTOMER_RETURN') check(!!corrects && !r.corrected && quantity > 0 && value >= 0 &&
+    revenue <= 0 && cost === -value && !expense && !adjustment);
+  else if (r.kind === 'SUPPLIER_RETURN') check(!!corrects && !r.corrected && quantity < 0 && value <= 0 &&
+    adjustment - value >= 0 && adjustment - value <= 1_000_000_000_000 && !revenue && !cost && !expense);
+  else if (corrects) check(shapes.CORRECTION && !transfer);
   else if (transfer || r.kind === 'TRANSFER') check(moved);
   else if (r.kind === 'REVERSAL') check(direct ? shapes.EXPENSE || shapes.SERVICE || owed : card && moved || Object.values(shapes).some(Boolean));
   else if (r.kind === 'RETURN') check(direct ? shapes.SERVICE : sale);
   else check(shapes[r.kind]);
   return { id: r.operation_id, kind: r.kind, original: r.original_id, at: r.recorded_at,
-    corrected: r.corrected === true, occurred: occurrence(r), draftModel, expenseCategory, corrects, acquired, transfer,
+    corrected: r.corrected === true, occurred: occurrence(r), draftModel, expenseCategory, corrects, returned, acquired, transfer,
     sku: r.sku as string, unit: r.unit as string, quantity, value, revenue, cost, expense, adjustment, opening };
 }
 export type FiscalEntry = ReturnType<typeof entry>;
@@ -144,7 +149,7 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
       check(!corrected.has(e.original) && !prepared.has(e.original));
       const source = originals.get(e.original);
       if (source) {
-        check(!source.original && !source.transfer === !e.transfer && (e.kind === 'REVERSAL' || source.kind === 'SALE' || source.kind === 'SERVICE') &&
+        check(!source.original && !source.returned && !quantityReturn(source.kind) && !source.transfer === !e.transfer && (e.kind === 'REVERSAL' || source.kind === 'SALE' || source.kind === 'SERVICE') &&
           source.sku === e.sku && source.unit === e.unit && source.quantity === -e.quantity &&
           source.value === -e.value && source.revenue === -e.revenue && source.cost === -e.cost &&
           source.expense === -e.expense && source.adjustment === -e.adjustment && source.opening === -e.opening);
@@ -153,8 +158,10 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
       corrected.add(e.original);
     }
     if (e.corrects) {
-      const purchase = originals.get(e.corrects);
-      if (purchase) check(purchase.kind === 'PURCHASE' && purchase.sku === e.sku && purchase.unit === e.unit && purchase.acquired);
+      const source = originals.get(e.corrects);
+      if (quantityReturn(e.kind)) check(!prepared.has(e.corrects) && !source?.corrected);
+      if (source) check(source.kind === (e.kind === 'CUSTOMER_RETURN' ? 'SALE' : 'PURCHASE') &&
+        source.sku === e.sku && source.unit === e.unit && source.acquired && (!quantityReturn(e.kind) || source.returned));
     }
     totals.revenue += e.revenue;
     if (!e.sku) totals.service += e.revenue;
@@ -167,11 +174,11 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
     check(!prepared.has(d.id));
     const source = originals.get(d.sale);
     if (source) {
-      check(!source.corrected && known(allowedModels(source.kind), d.model) && (!source.draftModel || source.draftModel === d.model));
+      check(!source.corrected && !source.returned && known(allowedModels(source.kind), d.model) && (!source.draftModel || source.draftModel === d.model));
       source.draftModel = d.model;
     }
   }
-  const open = entries.filter(e => !e.original && !e.corrected && !adjusted(e));
+  const open = entries.filter(e => !e.original && !e.corrected && !e.returned && !quantityReturn(e.kind) && !adjusted(e));
   const sales = open.filter(e => (e.kind === 'SALE' || e.kind === 'SERVICE') && !e.draftModel);
   return { items, entries, drafts, more: v.more, next, partial: v.more || cursors.length > 0, totals, open, sales,
     state: b.state, plan: b.plan, write: b.can_write && (b.state === 'ACTIVE' || b.state === 'GRACE' || b.state === 'DISABLED'),

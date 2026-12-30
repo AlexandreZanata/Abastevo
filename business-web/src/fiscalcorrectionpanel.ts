@@ -1,5 +1,7 @@
 import type { Fiscal, FiscalEntry } from './fiscal.js';
-import { acquiredNow } from './fiscalcorrection.js';
+import { companyDay, dayField, dayText } from './companyday.js';
+import type { StockItem } from './fiscalstock.js';
+import { acquiredNow, remaining } from './fiscalcorrection.js';
 import { dateTime, money, quantity } from './format.js';
 import type { controls } from './privatepanel.js';
 
@@ -33,10 +35,35 @@ export function mountFiscalCorrection(ui: ReturnType<typeof controls>, c: Fiscal
     close();
     from?.focus();
   });
+  const returns = form(host, 'return');
+  const heading = make(returns, 'h3', 'return-title');
+  heading.tabIndex = -1;
+  returns.setAttribute('aria-labelledby', heading.id);
+  const detail = make(returns, 'p', 'return-facts');
+  const why = make(returns, 'p', 'return-help', '', 'field-help');
+  const controls = area(returns, 'field-grid');
+  const units = input(controls, 'return-quantity', 'Quantidade a devolver');
+  units.inputMode = 'decimal';
+  units.setAttribute('aria-describedby', detail.id + ' ' + why.id);
+  const day = input(controls, 'return-occurred', 'Data da devolução (opcional)', 'date', false);
+  const calendar = dayField(day, () => companyDay(c.state.authority?.timeZone), () => ({ first:'2000-01-01', early:'Confira a data da devolução.' }));
+  const timing = make(returns, 'p', 'return-day', 'Em branco, vale o dia de hoje na empresa. O registro não transfere dinheiro nem emite uma nota.', 'field-help');
+  day.setAttribute('aria-describedby', timing.id);
+  const buttons = area(returns, 'state-actions');
+  button(buttons, 'return-save', 'Registrar devolução');
+  button(buttons, 'return-cancel', 'Cancelar', () => {
+    const from = trigger;
+    close();
+    from?.focus();
+  });
+  let reviewed: StockItem | null = null;
   let source: FiscalEntry | null = null;
   let trigger: HTMLButtonElement | null = null;
   function close() {
-    source = trigger = null;
+    source = trigger = reviewed = null;
+    returns.hidden = true;
+    returns.reset();
+    detail.textContent = why.textContent = heading.textContent = '';
     box.hidden = true;
     box.reset();
     facts.textContent = '';
@@ -48,15 +75,36 @@ export function mountFiscalCorrection(ui: ReturnType<typeof controls>, c: Fiscal
     action.setAttribute('aria-label', 'Corrigir compra de ' + entry.sku + ' de ' + dateTime(entry.at));
     action.setAttribute('aria-controls', box.id);
   }
-  async function open(entry: FiscalEntry, action: HTMLButtonElement) {
+  function offerReturn(row: HTMLElement, entry: FiscalEntry) {
+    const label = entry.kind === 'SALE' ? 'Devolução do cliente' : 'Devolução ao fornecedor';
+    const action = button(row, '', label, () => { void open(entry, action, label); });
+    action.setAttribute('aria-label', label + ' · ' + entry.sku + ' · ' + dateTime(entry.at) + ' · ' + entry.id.slice(-8));
+    action.setAttribute('aria-controls', returns.id);
+  }
+  async function open(entry: FiscalEntry, action: HTMLButtonElement, label = '') {
     const {view} = c.state;
     if (!c.writable || !view) return;
     // The item can be on another page. Read its exact revision first.
     if (!c.stockCurrent(entry.sku)) await c.stockFind(entry.sku);
     const item = c.stockCurrent(entry.sku);
     if (c.state.view !== view || !c.writable || !item) return;
+    close();
     source = entry;
     trigger = action;
+    if (label) {
+      reviewed = item;
+      const left = remaining(entry);
+      heading.textContent = label;
+      detail.textContent = [entry.sku, dateTime(entry.at), 'Restam ' + quantity(left.quantity, entry.unit) + ' por ' + money(left.value),
+        'Em estoque ' + quantity(item.quantity, item.unit), 'Revisão ' + item.revision].join(' · ');
+      why.textContent = entry.kind === 'SALE'
+        ? 'Informe quanto voltou ao estoque. A venda e o valor a receber serão reduzidos. O rascunho da venda deixará de valer.'
+        : 'Informe quanto saiu do estoque. O crédito reduz o valor a pagar. A diferença para o custo médio aparece como variação de inventário.';
+      calendar.offer('');
+      returns.hidden = false;
+      heading.focus();
+      return;
+    }
     const now = acquiredNow(entry);
     facts.textContent = entry.sku + ' · ' + dateTime(entry.at) + ' · Em vigor ' + quantity(now.quantity, entry.unit) + ' por ' + money(now.value) +
       ' · Estoque atual ' + quantity(item.quantity, item.unit);
@@ -75,10 +123,19 @@ export function mountFiscalCorrection(ui: ReturnType<typeof controls>, c: Fiscal
         '\nDiferença de valor: ' + signed(fields.value_delta_centavos, money(fields.value_delta_centavos)) +
         '\nO histórico será preservado. Confirmar a correção?'));
   };
+  returns.onsubmit = event => {
+    event.preventDefault();
+    const entry = source;
+    if (!entry || !c.writable || !reviewed || reviewed !== c.stockCurrent(entry.sku)) return;
+    void c.returnGoods({id:entry.id, quantity:units.value, occurred:day.value}, browser.crypto.randomUUID(), fields =>
+      browser.confirm([c.place, heading.textContent, detail.textContent, 'Lançamento de origem ' + entry.id,
+        'Devolver ' + quantity(fields.quantity_milli, entry.unit) + (fields.occurred_on ? ' em ' + dayText(fields.occurred_on) : ' hoje') + '?',
+        'O registro não pode ser estornado. Nenhum dinheiro será transferido.'].join('\n')));
+  };
   function render(state: Fiscal['state']) {
     // Any new reading replaces the revision the form was opened with.
-    if (source && !state.view?.entries.includes(source)) close();
-    box.dataset.denied = String(!state.view?.write);
+    if (source && (!state.view?.entries.includes(source) || reviewed && c.stockCurrent(source.sku) !== reviewed)) close();
+    box.dataset.denied = returns.dataset.denied = String(!state.view?.write);
   }
-  return {offer, render};
+  return {offer, offerReturn, render};
 }

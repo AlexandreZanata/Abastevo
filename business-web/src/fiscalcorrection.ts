@@ -1,7 +1,7 @@
 import { ApiError } from './api.js';
 import type { Fiscal, FiscalEntry } from './fiscal.js';
 import type { StockItem } from './fiscalstock.js';
-import { integer } from './fiscalvalues.js';
+import { integer, occurredInput } from './fiscalvalues.js';
 import { isUuid } from './model.js';
 import { check } from './reviewqueue.js';
 import { scaledStock } from './stock.js';
@@ -15,25 +15,50 @@ export function stockQuantity(text: string): number {
   return scaledStock(text, 3);
 }
 
-// B-BR-FIS-130. The link to the purchase and its current state are optional
+export const quantityReturn = (kind: unknown) => kind === 'CUSTOMER_RETURN' || kind === 'SUPPLIER_RETURN';
+
+// B-BR-FIS-130 and 275 to 277. The link and the remaining balance are optional
 // facts of the journal row. Any other combination is a broken answer.
 export function correctionFacts(r: Record<string, unknown>) {
   const link = r.corrects_id;
   let corrects = '';
-  if (link !== undefined || r.kind === 'CORRECTION') {
-    check((r.kind === 'CORRECTION' || r.kind === 'REVERSAL') && isUuid(link) && link !== r.operation_id && link !== r.original_id);
+  if (link !== undefined || r.kind === 'CORRECTION' || quantityReturn(r.kind)) {
+    check((r.kind === 'CORRECTION' || r.kind === 'REVERSAL' || quantityReturn(r.kind)) && isUuid(link) && link !== r.operation_id && link !== r.original_id);
     corrects = link;
   }
-  if (r.acquired_quantity_milli === undefined && r.acquired_value_centavos === undefined) return {corrects, acquired: null};
+  const returned = r.returned === true;
+  check(r.returned === undefined || returned && (r.kind === 'CORRECTION' ||
+    (r.kind === 'SALE' || r.kind === 'PURCHASE') && r.corrected === undefined));
+  if (r.acquired_quantity_milli === undefined && r.acquired_value_centavos === undefined) {
+    check(!returned || r.kind === 'CORRECTION');
+    return {corrects, returned, acquired: null};
+  }
   const acquired = {quantity:integer(r.acquired_quantity_milli, 1_000_000_000), value:integer(r.acquired_value_centavos)};
-  check(r.kind === 'PURCHASE' && acquired.quantity >= 0 && acquired.value >= 0 && !acquired.quantity === !acquired.value);
-  return {corrects, acquired};
+  // A positive remainder may have no centavos left after proportional rounding.
+  check(acquired.quantity >= 0 && acquired.value >= 0 && (acquired.quantity || !acquired.value));
+  if (r.kind === 'SALE') check(returned && acquired.quantity < -integer(r.quantity_delta_milli) && acquired.value <= integer(r.revenue_centavos));
+  else check(r.kind === 'PURCHASE' && (returned || !acquired.quantity === !acquired.value));
+  return {corrects, returned, acquired};
 }
 
 export const acquiredNow = (e: FiscalEntry): Acquired => e.acquired ?? {quantity:e.quantity, value:e.value};
 // The original can be reversed again once every correction was undone.
 export const adjusted = (e: FiscalEntry) => !!e.acquired && (e.acquired.quantity !== e.quantity || e.acquired.value !== e.value);
-export const correctable = (e: FiscalEntry) => e.kind === 'PURCHASE' && !e.corrected && acquiredNow(e).quantity > 0;
+export const correctable = (e: FiscalEntry) => e.kind === 'PURCHASE' && !e.returned && !e.corrected && acquiredNow(e).quantity > 0;
+
+export const remaining = (e: FiscalEntry): Acquired => e.kind === 'SALE'
+  ? e.acquired ?? {quantity:-e.quantity, value:e.revenue} : acquiredNow(e);
+export const returnable = (e: FiscalEntry) => (e.kind === 'SALE' || e.kind === 'PURCHASE') && !e.corrected && remaining(e).quantity > 0;
+
+export interface ReturnInput { id:string; quantity:string; occurred?:string }
+export function returnInput(source: FiscalEntry, item: StockItem, input: ReturnInput) {
+  const quantity = stockQuantity(input.quantity);
+  if (!returnable(source) || source.id !== input.id || source.sku !== item.sku || source.unit !== item.unit ||
+    !quantity || quantity > remaining(source).quantity) throw new ApiError('invalid');
+  if (source.kind === 'PURCHASE' && quantity > item.quantity) throw new ApiError('conflict','STOCK_INSUFFICIENT');
+  const kind = source.kind === 'SALE' ? 'CUSTOMER_RETURN' : 'SUPPLIER_RETURN';
+  return {kind, corrects_id:source.id, quantity_milli:quantity, expected_revision:item.revision, ...occurredInput(input.occurred)};
+}
 
 // A new observation must never silently rebase a count already in progress.
 // Undone rows can keep an earlier unit (B-BR-FIS-135).

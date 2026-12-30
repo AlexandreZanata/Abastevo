@@ -29,7 +29,9 @@ export function position(raw: unknown) {
   const balance = integer(r.balance_centavos), revision = tally(r.revision), unmatched = tally(r.unmatched);
   const normal = origins[r.kind];
   const state = paid > due ? 'OVERPAID' : !due ? 'CANCELLED' : !paid ? 'OPEN' : paid === due ? 'SETTLED' : 'PARTIAL';
-  check(face > 0 && due >= 0 && (due === 0 || due === face || r.kind === 'PURCHASE') && paid >= 0 && paid <= limit(r.kind,face) && revision > 0 &&
+  check(r.returned === undefined || r.returned === true && r.kind === 'SALE' && due <= face && revision > 1);
+  check(face > 0 && due >= 0 && (due === 0 || due === face || r.kind === 'PURCHASE' || r.returned === true) &&
+    paid >= 0 && paid <= limit(r.kind,face) && revision > 0 &&
     balance === Math.abs(due - paid) && r.state === state && unmatched < revision &&
     r.direction === (paid > due ? opposite(normal) : normal));
   return { id:r.entry_id, kind:r.kind, sku:r.sku as string, at:moment(r.recorded_at), occurred:occurrence(r), state:r.state, direction:r.direction,
@@ -194,7 +196,7 @@ export function parseComparison(raw: unknown, rows: StatementLine[]) {
       return Object.freeze({line,direction,amount,status:'UNRESOLVED' as const});
     }
     check(r.status === 'READY' && Object.keys(r).length === 3 &&
-      keyCount(r.item,12,'occurred_on') && keyCount(r.event,9,'occurred_on'));
+      keyCount(r.item,12,'occurred_on','returned') && keyCount(r.event,9,'occurred_on'));
     const item = Object.freeze(position(r.item)), event = Object.freeze(cashEvent(r.event,item));
     check(!event.original && !event.matched && !event.reversed && event.direction === direction && event.amount === amount &&
       !events.has(event.id) && !entries.has(event.id) && !events.has(item.id));

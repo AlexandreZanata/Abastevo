@@ -74,6 +74,73 @@ function fixture(answer, overview = view) {
   return {c, calls};
 }
 
+const customer = {...buy, operation_id: uuid(500), corrects_id: sale.operation_id, kind: 'CUSTOMER_RETURN',
+  quantity_delta_milli: 20000, value_delta_centavos: 2000, revenue_centavos: -4500, cost_centavos: -2000};
+const supplier = {...buy, operation_id: uuid(501), corrects_id: buy.operation_id, kind: 'SUPPLIER_RETURN',
+  quantity_delta_milli: -10000, value_delta_centavos: -600, adjustment_centavos: -500};
+const remaining = (source, qty, cents) => ({...source, returned: true, acquired_quantity_milli: qty, acquired_value_centavos: cents});
+
+test('B-BR-FIS-275 to 277 returned quantities freeze the source, preserve signs and never become draft or reversal choices', () => {
+  const first = remaining(sale, 20000, 4500), second = remaining(buy, 90000, 900);
+  const v = parseOverview({...view, entries:[supplier, customer, {...fix,returned:true}, first, second]});
+  assert.deepEqual(v.sales, []);
+  assert.deepEqual(v.open, []);
+  assert.equal(correctable(v.entries[4]), false);
+  assert.deepEqual(v.entries[3].acquired, {quantity:20000, value:4500});
+  assert.deepEqual(v.totals, {stock:600, revenue:4500, service:0, cost:2000, expense:0, adjustment:3100});
+  assert.equal(parseOverview({...view, entries:[remaining(sale,0,0)]}).entries[0].returned, true);
+  assert.equal(parseOverview({...view, entries:[remaining(buy,1,0)]}).entries[0].acquired.value, 0);
+  assert.deepEqual(parseOverview({...view, entries:[{...fix,returned:true}]}).open, []);
+  const tiny = {...customer, value_delta_centavos:0, cost_centavos:0, revenue_centavos:0};
+  assert.equal(parseOverview({...view, entries:[tiny]}).totals.cost, 0);
+  for (const entries of [[customer,sale],[supplier,buy],[{...first,corrected:true}],[{...sale,returned:true}],
+    [{...first,acquired_value_centavos:undefined}],[remaining(sale,0,1)],[remaining(sale,40000,1)],[remaining(sale,1,9001)],
+    [{...customer,corrects_id:undefined}],[{...customer,corrected:true}],[{...supplier,corrects_id:undefined}],
+    [{...customer,revenue_centavos:1}],[{...customer,cost_centavos:-3}],[{...supplier,adjustment_centavos:-601}],
+    [{...supplier,quantity_delta_milli:1}],[{...supplier,expense_centavos:1}],[{...customer,corrects_id:buy.operation_id},second]])
+    assert.throws(() => parseOverview({...view, entries}), JSON.stringify(entries));
+  assert.throws(() => parseOverview({...view,entries:[first],drafts:[{operation_id:uuid(502),sale_id:sale.operation_id,model:'55',recorded_at:sale.recorded_at}]}));
+});
+
+test('returns name the source and reviewed stock, never send inferred money and respect explicit consent and replay', async () => {
+  const first = remaining(sale, 20000, 4500), second = remaining(buy, 90000, 900);
+  const state = {...view, entries:[first,second]};
+  for (const [source,kind] of [[sale,'CUSTOMER_RETURN'],[buy,'SUPPLIER_RETURN']]) {
+    let uncertain = true;
+    const {c,calls} = fixture((_, body) => {
+      if (uncertain) { uncertain = false; throw new ApiError('unavailable'); }
+      return {operation_id:body.operation_id,replayed:true};
+    },state);
+    await c.load();
+    const op = uuid(503), input = {id:source.operation_id, quantity:'1,001', occurred:'2026-12-24'};
+    for (const quantity of ['','0','1.500','-1','1,0001',kind === 'CUSTOMER_RETURN' ? '20,001' : '60,001']) {
+      await c.returnGoods({...input,quantity}, op, () => assert.fail('invalid quantity'));
+    }
+    await c.returnGoods({...input,occurred:'2026-02-30'}, op, () => assert.fail('invalid day'));
+    await c.returnGoods(input, op, () => false);
+    await c.correct('REVERSAL',source.operation_id,op);
+    await c.correct('RETURN',source.operation_id,op);
+    await c.amend({...input,amount:'5'},op,() => assert.fail('frozen purchase'));
+    await c.draft(source.operation_id,'55',op);
+    assert.equal(calls.length,1);
+    await c.returnGoods(input, op, fields => fields.quantity_milli === 1001);
+    assert.deepEqual(calls[1], {path:base+'entries/post',body:{schema_version:1,operation_id:op,kind,
+      corrects_id:source.operation_id,quantity_milli:1001,expected_revision:3,occurred_on:'2026-12-24'}});
+    assert.equal(c.retryable,true);
+    await c.retry();
+    assert.deepEqual(calls[2],calls[1]);
+    assert.equal(calls[3].path,base+'overview/read');
+  }
+});
+
+test('B-BR-FIS-277 cash allows partial sale credit and a refund only in the opposite direction', () => {
+  const row = {entry_id:sale.operation_id,kind:'SALE',sku:sale.sku,recorded_at:sale.recorded_at,face_centavos:9000, returned:true,
+    due_centavos:4500,paid_centavos:6000,balance_centavos:1500,direction:'OUT',state:'OVERPAID',revision:3,unmatched:1};
+  assert.equal(position(row).balance,1500);
+  for (const patch of [{direction:'IN'},{returned:undefined},{returned:false},{kind:'PURCHASE'},{kind:'SERVICE',sku:''},{due_centavos:9001,paid_centavos:0,balance_centavos:9001,direction:'IN',state:'OPEN'}])
+    assert.throws(() => position({...row,...patch}));
+});
+
 test('a correction is sent once after an explicit confirmation', async () => {
   const {c, calls} = fixture((_, body) => ({operation_id: body.operation_id, replayed: false}));
   await c.load();

@@ -84,7 +84,7 @@ export function parseProduct(raw: unknown, selection: ProductSelection, view: Ov
     Object.keys(d).length === 5 && d.draft_id === source.id && d.sale_id === source.sale &&
     (d.model === '55' || d.model === '65') && d.model === source.model && quantity > 0 && amount > 0);
   const sale = view.entries.find(e => e.id === source.sale);
-  check(!sale || sale.kind === 'SALE' && !sale.corrected && sale.sku === sku && sale.unit === unit &&
+  check(!sale || sale.kind === 'SALE' && !sale.corrected && !sale.returned && sale.sku === sku && sale.unit === unit &&
     sale.quantity === -quantity && sale.revenue === amount);
   return {sku,unit,revision,profile,ncmReference,draft:{id:source.id,sale:source.sale,model:d.model,quantity,amount}};
 }

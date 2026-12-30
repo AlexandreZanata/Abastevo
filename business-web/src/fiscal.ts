@@ -17,7 +17,7 @@ import { type Product, type ProductInput, type ProductSelection, parseProduct, p
 import { type GoodsInput, eligible, goodsRequest, parseGoods, validIssuer } from './fiscalgoods.js';
 import { BuyerRefused, buyerRefusal, draftParty } from './fiscalparties.js';
 import { type StockItem, type StockPage, StockTrace } from './fiscalstock.js';
-import { type CorrectionInput, correctable, correctionInput, sameStock } from './fiscalcorrection.js';
+import { type CorrectionInput, type ReturnInput, correctable, correctionInput, returnable, returnInput, sameStock } from './fiscalcorrection.js';
 import { COMPANY, RANGES, type Site, type Sites, destinations, grantSites, parseSites, pick, unnamed } from './fiscalsites.js';
 import { scaledStock } from './stock.js';
 
@@ -62,6 +62,7 @@ const REFUSALS: Record<string, string> = {
 // B-BR-FIS-145. Each kind of record has its own first possible day.
 function earlyDay(kind: unknown) {
   if (kind === 'COUNT') return 'A data da contagem não pode ser anterior ao último lançamento do produto.';
+  if (kind === 'CUSTOMER_RETURN' || kind === 'SUPPLIER_RETURN') return 'A devolução não pode ser anterior ao lançamento de origem nem à última contagem do produto.';
   const moved = kind === 'TRANSFER';
   if (!moved && kind !== 'PURCHASE' && kind !== 'SALE' && kind !== 'WITHDRAWAL') return 'A data não pode ser anterior ao registro de origem.';
   return 'Este produto tem uma contagem ou um saldo inicial com data posterior' + (moved ? ' na origem ou no destino' : '') + ', que já inclui o que aconteceu antes. ' +
@@ -283,6 +284,21 @@ export class Fiscal extends CompanyPanel<State> {
       return;
     }
     if (confirm(fields)) await this.write('entries/post', fields, operation);
+  }
+  async returnGoods(input: ReturnInput, operation: string, confirm: (fields: ReturnType<typeof returnInput>) => boolean) {
+    const source = this.state.view?.entries.find(e => e.id === input.id);
+    const item = source && this.stockCurrent(source.sku);
+    if (!this.writable || !isUuid(operation) || !source || !item || !returnable(source)) return;
+    let fields;
+    try { fields = returnInput(source, item, input); }
+    catch (error) {
+      this.message(error instanceof ApiError && error.code ? this.refused(error)
+        : 'Confira a data e a quantidade a devolver. Use vírgula para os decimais e não ultrapasse a quantidade restante.');
+      return;
+    }
+    if (!confirm(fields)) return;
+    if (this.state.product?.draft?.sale === source.id) this.closeProduct();
+    await this.write('entries/post', fields, operation);
   }
   async draft(sale: string, model: string, operation: string) {
     const source = this.state.view?.sales.find(s => s.id === sale);

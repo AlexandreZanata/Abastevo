@@ -11,7 +11,7 @@ import { mountFiscalParties } from './fiscalpartypanel.js';
 import { mountFiscalReview } from './fiscalreviewpanel.js';
 import { mountFiscalSites } from './fiscalsitepanel.js';
 import { mountFiscalStock } from './fiscalstockpanel.js';
-import { correctable, adjusted } from './fiscalcorrection.js';
+import { correctable, adjusted, quantityReturn, returnable } from './fiscalcorrection.js';
 import { mountFiscalCorrection } from './fiscalcorrectionpanel.js';
 import type { StockItem } from './fiscalstock.js';
 import { mountFiscalProduct } from './fiscalproductpanel.js';
@@ -26,8 +26,9 @@ function describe(e: FiscalEntry): string {
   const fields = [KINDS[e.kind], e.transfer && (e.quantity > 0 ? 'Entrada' : 'Saída'), e.sku, e.unit && quantity(e.quantity, e.unit)];
   if (e.kind === 'EXPENSE') fields.push(EXPENSE_BUCKETS[e.expenseCategory ?? 'UNCLASSIFIED']);
   if (e.value) fields.push('Estoque ' + money(e.value));
-  if (e.revenue) fields.push('Receita ' + money(e.revenue));
-  if (e.cost) fields.push('Custo da venda ' + money(e.cost));
+  if (e.kind === 'SUPPLIER_RETURN') fields.push('Crédito do fornecedor ' + money(e.adjustment - e.value));
+  if (e.revenue || e.kind === 'CUSTOMER_RETURN') fields.push('Receita ' + money(e.revenue));
+  if (e.cost || e.kind === 'CUSTOMER_RETURN') fields.push('Custo da venda ' + money(e.cost));
   if (e.expense) fields.push('Despesa ' + money(e.expense));
   if (e.adjustment) fields.push('Variação ' + money(e.adjustment));
   if (e.occurred) fields.push('Aconteceu em ' + dayText(e.occurred));
@@ -434,19 +435,22 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     for (const e of v.entries) {
       const li = make(entries, 'li');
       make(li, 'strong', '', describe(e));
-      make(li, 'p', '', dateTime(e.at) + ' · ' + e.id + (e.original ? ' · Origem ' + e.original : '') + (e.corrects ? ' · Compra corrigida ' + e.corrects : '') +
+      make(li, 'p', '', dateTime(e.at) + ' · ' + e.id + (e.original ? ' · Origem ' + e.original : '') + (e.corrects ? (quantityReturn(e.kind) ? ' · Origem ' : ' · Compra corrigida ') + e.corrects : '') +
         (e.transfer ? ' · Transferência ' + e.transfer : ''), 'field-help');
       if (e.corrected) make(li, 'p', '', 'Lançamento já corrigido.', 'field-help');
-      if (e.acquired && !e.corrected) make(li, 'p', '', (adjusted(e) ? 'Compra corrigida para ' : 'Correções desfeitas. Compra em ') +
+      if (e.returned && e.kind === 'CORRECTION') make(li, 'p', '', 'A compra já teve devolução ao fornecedor.', 'field-help');
+      if (e.acquired && !e.corrected) make(li, 'p', '', (e.returned ? 'Saldo após devolução ' : adjusted(e) ? 'Compra corrigida para ' : 'Correções desfeitas. Compra em ') +
         quantity(e.acquired.quantity, e.unit) + ' · ' + money(e.acquired.value), 'field-help');
       if (e.draftModel) {
-        const status = e.corrected ? 'Rascunho histórico' : 'Rascunho já preparado';
+        const status = e.corrected || e.returned ? 'Rascunho histórico' : 'Rascunho já preparado';
         make(li, 'p', '', status + ' · ' + MODELS[e.draftModel] + ' · SEM VALOR FISCAL', 'field-help');
       }
       const reversible = v.write && openIDs.has(e.id), fixable = v.write && correctable(e);
-      if (!reversible && !fixable) continue;
+      const canReturn = v.write && returnable(e);
+      if (!reversible && !fixable && !canReturn) continue;
       const actions = area(li, 'state-actions');
       if (fixable) correction.offer(actions, e);
+      if (canReturn) correction.offerReturn(actions, e);
       if (reversible) {
         if (e.kind === 'SALE' || e.kind === 'SERVICE') {
           button(actions, '', e.kind === 'SERVICE' ? 'Registrar devolução de serviço' : 'Devolver venda', () => correct(e, 'RETURN'));

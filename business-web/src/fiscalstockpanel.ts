@@ -1,4 +1,5 @@
 import { type Fiscal, KINDS } from './fiscal.js';
+import { quantityReturn } from './fiscalcorrection.js';
 import type { StockItem, StockPage } from './fiscalstock.js';
 import { count, moment, money, quantity } from './format.js';
 import type { controls } from './privatepanel.js';
@@ -75,12 +76,13 @@ export function mountFiscalStock(ui:ReturnType<typeof controls>, c:Fiscal, host:
     column('Movimento',m.quantity,m.value,true);
     column('Saldo após o lançamento',m.after.quantity,m.after.value);
     const effects = [];
-    if (m.revenue) effects.push('Receita '+signed(m.revenue,money(m.revenue)), 'Custo da venda '+signed(m.cost,money(m.cost)));
+    if (m.kind === 'SUPPLIER_RETURN') effects.push('Crédito do fornecedor '+money(m.adjustment-m.value));
+    if (m.revenue || m.kind === 'CUSTOMER_RETURN') effects.push('Receita '+signed(m.revenue,money(m.revenue)), 'Custo da venda '+signed(m.cost,money(m.cost)));
     if (m.expense || m.kind === 'WITHDRAWAL') effects.push('Despesa de consumo '+signed(m.expense,money(m.expense)));
     if (m.adjustment || m.kind === 'COUNT') effects.push('Variação de inventário '+signed(m.adjustment,money(m.adjustment)));
     if (effects.length) make(li,'p','',effects.join(' · '),'stock-effects');
     make(li,'p','','Registro em '+moment(m.at)+' (horário do dispositivo) · Operação '+m.id+
-      (m.original ? ' · Operação original '+m.original : '')+(m.corrects ? ' · Compra corrigida '+m.corrects : ''),'stock-reference field-help');
+      (m.original ? ' · Operação original '+m.original : '')+(m.corrects ? (quantityReturn(m.kind) ? ' · Origem ' : ' · Compra corrigida ')+m.corrects : ''),'stock-reference field-help');
   }
   function render(state:Fiscal['state']) {
     const {stock,stockItem} = state;
