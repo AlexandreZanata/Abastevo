@@ -128,6 +128,11 @@ Order per release (any failure stops and rolls back what changed):
    search shard; on failure roll back images and landing pointer.
 7. Write the receipt (no secrets) and keep the previous release for rollback.
 
+The smoke asks whether the service answers, not whether each module works. After the
+agent accepted a release, a person runs `ops modules check` and `ops modules probe`
+([look after each release](rollback.md#look-after-each-release)). A broken contract
+that was healthy before is a reason to go back.
+
 Code change required first: the API/worker schema check accepts a newer
 **additive** schema within a declared window (`schema_min_supported` ..
 current), so rollback after a migration works.

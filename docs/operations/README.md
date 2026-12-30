@@ -52,6 +52,7 @@
 | Restore and recovery | [recovery.md](recovery.md) |
 | Going back one release, and until when | [rollback.md](rollback.md) |
 | Monitoring, host check and outside check | [monitoring.md](monitoring.md) |
+| Health of the modules: contracts, incidents, look after a release | [module-health.md](module-health.md), its proofs in [rule contracts](../architecture/rule-contracts.md) |
 | Cloudflare: DNS, cache rules, TLS settings as adopted | [cloudflare.md](cloudflare.md) |
 | Edge cache | [edge-cache.md](edge-cache.md) |
 | Capacity, database settings and scaling order | [capacity.md](capacity.md) |
