@@ -70,7 +70,7 @@ type Command struct {
 
 // Posting records signed effects. Cost is COGS, Expense covers withdrawals
 // and direct expenses, and Adjustment keeps count and purchase variances
-// separate. Only a correction and its reversal carry the acquired states.
+// separate. Corrections, their reversals and quantity returns carry acquired states.
 type Posting struct {
 	Kind               Kind
 	Before, After      Balance

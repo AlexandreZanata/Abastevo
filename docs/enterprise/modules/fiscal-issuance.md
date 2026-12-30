@@ -70,6 +70,7 @@ public lookup, autonomous AI submission or universal fallback is included.
 - **BR-FIS-011 — Separation.** Issuance, inbound consultation, accounting, payment, physical stock, review, entitlement and community trust are independent facts. A fiscal event cannot silently duplicate or reverse an expense.
 - **BR-FIS-012 — Containment.** Keep issuing off for every unapproved combination. A pause must preserve authorized recovery, statutory deadlines and archive access under an independent mandate.
 - **B-BR-FIS-150 to 159. Tax calculation.** The [offline engine](../fiscal/tax-calculation.md) calculates only from supplied facts and dated, evidenced rates. It keeps displayed and collectible tax separate, traces each rounding and refuses every unsupported profile. It contains no rate and approves nothing.
+- **B-BR-FIS-275 to 277 / BUC-FIS-275 to 277. Returns.** [Returns by quantity](../fiscal/corrections.md#returns-by-quantity) adjust remaining receivables and payables at the original establishment and keep supplier variances separate.
 - **B-BR-FIS-200 to 209. Establishments.** Each posting belongs to one [declared establishment](../fiscal/establishments.md) with its own stock, average cost, cash and drafts. A transfer between two of them keeps quantity and value and never changes the result.
 
 The private journals add B-BR-FIS-120 to 127 and BUC-FIS-120 to 126 for

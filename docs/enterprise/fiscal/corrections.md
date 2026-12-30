@@ -60,6 +60,49 @@ revision. A payment plan holds only while its total equals the amount due. An
 older plan stops applying, the balance appears without a due date, and a new plan
 must add up to the amount due.
 
+## Returns by quantity
+
+**B-BR-FIS-275 / BUC-FIS-275 — Customer return.** For a merchandise sale,
+post `CUSTOMER_RETURN` with `corrects_id` pointing to the original sale,
+a positive `quantity_milli` and the reviewed stock `expected_revision`.
+The server resolves the item, unit and establishment under the company lock.
+Apply the same access, day, count, period and receipt checks as for an ordinary
+return. Refuse a changed revision, an exhausted or reversed source, a different
+place or more than the remaining quantity. A full `RETURN` still works on an
+untouched sale or service. A service has no quantity.
+
+Use cumulative round-half-up on each original total. For quantity Q, total V
+and returned quantities A before and B after this operation, the share is
+`round(V × B / Q) − round(V × A / Q)`. Calculate revenue and cost separately.
+Restore units and original cost to stock, even when the current average differs.
+Subtract the shares from revenue and cost of sales. Three equal returns of
+a sale for 100 centavos costing 41 restore 33, 34, 33 of revenue and 14, 13,
+14 of cost. A share can round to zero. The final one absorbs the residual.
+
+**B-BR-FIS-276 / BUC-FIS-276 — Supplier return.** Use `SUPPLIER_RETURN`
+with the same fields, naming a purchase. Freeze the latest corrected purchase
+quantity and value at the first return. Reduce the payable by the share of that
+value. Remove units at the pool's current moving average, refusing insufficient
+stock. Report the credit less the removed carrying value as a separate signed
+inventory adjustment. For a credit of 50 against 60 of stock this is −10.
+Leave cost of sales and expenses unchanged.
+
+**B-BR-FIS-277 / BUC-FIS-277 — Remaining obligation.** Each return is a
+new immutable posting. Store the remaining quantity and face after it. The
+overview marks the source with `returned: true` and gives the remaining
+`acquired_quantity_milli` and `acquired_value_centavos` even at zero.
+After a quantity return, accept further quantities only against the remainder.
+Block a second full compensation, a change of basis by purchase correction
+or undo, and preparation or use of a sale draft. Keep any earlier evidence.
+Advance the original account revision once, preserving payments. An excess
+becomes a refund in the opposite direction. Recheck plans, outstanding amounts
+and closure against the reduced amount. Two commands reviewed at the same
+revision can commit only once. An exact authorized retry recovers its receipt.
+A failure leaves neither stock, audit nor account effects.
+
+These are management calculations on synthetic records. Statutory handling
+of returned goods remains UNCONFIRMED. No payment or tax event is sent.
+
 ## Draft model
 
 **B-BR-FIS-133 / BUC-FIS-133 — Replace a draft.** A merchandise sale prepared
@@ -182,7 +225,7 @@ such a fact would move the same units and cost twice. Only active ones matter. A
 count or opening contains nothing. Each [establishment](establishments.md) has its own
 counts, so a count in one never holds a fact of another.
 
-- A `PURCHASE`, `SALE`, `WITHDRAWAL` or `RETURN` with a declared day before the latest day
+- A `PURCHASE`, `SALE`, `WITHDRAWAL` or return of any kind with a declared day before the latest day
   among those records returns `TOO_EARLY`. On that same day the order of the records
   decides: the new one happened after the count.
 - A `CORRECTION` that changes the quantity of a purchase recorded before an active count

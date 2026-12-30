@@ -34,12 +34,13 @@ alone establishes neither an expense nor revenue. Keep the reason,
 authority and evidence with the operation.
 
 **B-BR-FIS-LED-004 — Corrections.** Append a compensating posting.
-A customer return restores the full original merchandise sale quantity
-and cost and negates its revenue, even after later receipts changed the
-average. A full service refund negates only the original service revenue.
+A full customer return restores the original merchandise quantity and
+cost and negates its revenue, even after later receipts changed the average.
+[Returns by quantity](corrections.md#returns-by-quantity) can do this in
+several steps or send merchandise back to a supplier. A full service refund negates only the original service revenue.
 A reversal corrects one original posting using the recorded amounts.
 Require the original closing balance for an inventory reversal. Do not
-undo another correction, accept a partial return or guess a replacement
+undo another correction or guess a replacement
 value. Never cancel a tax document, move money or alter the original as
 a side effect. After later movements use the
 [compensating purchase correction](corrections.md#purchases) instead.
@@ -67,6 +68,8 @@ to issue or assign a tax classification.
 | `OPENING` | Held, positive | Positive carrying value | [Start the stock of an item](corrections.md#openings) with no result |
 | `OPENING_RECEIVABLE`, `OPENING_PAYABLE`, `OPENING_CASH` | Zero | Positive amount | Record an earlier account or the cash held, with no result |
 | `TRANSFER` | Moved, positive | Zero | [Move stock at cost to another establishment](establishments.md#rules) with no result |
+| `CUSTOMER_RETURN` | Positive part of a sale | Omitted | Restore the original proportional cost and reduce revenue |
+| `SUPPLIER_RETURN` | Positive part of a purchase | Omitted | Remove stock at current cost and record the credit difference |
 | `RETURN` | Zero | Zero | Compensate a stored goods or service sale in full |
 | `REVERSAL` | Zero | Zero | Compensate an eligible stored original in full |
 
@@ -95,8 +98,9 @@ or aggregate figures in an unchecked integer type.
    stored result for an identical retry. Refuse a different request
    reusing that ID. Keep each source unique within its organization.
 3. For a correction load the immutable original under the same scope
-   and pool, verify eligibility and reserve the original for **one**
-   correction across both kinds. A caller supplies only a reference.
+   and pool, verify eligibility and allow **one** full compensation
+   or successive portions up to the source quantity. A caller supplies
+   the source and, for a portion, the quantity and reviewed stock revision.
    The arithmetic check in `Apply` cannot establish provenance, freshness
    or uniqueness.
 4. Apply the command to the locked balance. On error, roll back. Store
