@@ -36,6 +36,12 @@ func optional(at *time.Time) pgtype.Timestamptz {
 	return stamp(*at)
 }
 
+// ended reports a person whose end date passed: no key and no invitation of
+// theirs works (B-BR-BO-08).
+func ended(until pgtype.Timestamptz, now time.Time) bool {
+	return until.Valid && !until.Time.After(now)
+}
+
 func (s *Store) Team(ctx context.Context, now time.Time) (app.Team, error) {
 	if s == nil || s.Pool == nil {
 		return app.Team{}, domain.ErrUnavailable
@@ -180,7 +186,7 @@ func (s *Store) Reinvite(ctx context.Context, m app.Mutation, id string) (app.In
 		if err != nil {
 			return "", app.AuditEvent{}, missing(err)
 		}
-		if current.State != domain.MemberInvited && current.State != domain.MemberActive {
+		if current.State == domain.MemberRemoved || ended(current.AccessUntil, m.Now) {
 			return "", app.AuditEvent{}, domain.ErrState
 		}
 		if err := q.ReinviteMember(ctx, qadmin.ReinviteMemberParams{InviteHash: text(hash), InviteExpiresAt: stamp(expires), Now: stamp(m.Now), ID: current.ID}); err != nil {
@@ -274,7 +280,7 @@ func (s *Store) SetMemberState(ctx context.Context, m app.Mutation, id, state st
 			domain.MemberActive:    {domain.MemberSuspended},
 			domain.MemberRemoved:   {domain.MemberInvited, domain.MemberActive, domain.MemberSuspended},
 		}[state]
-		if !slices.Contains(from, current.State) {
+		if !slices.Contains(from, current.State) || (state == domain.MemberActive && ended(current.AccessUntil, m.Now)) {
 			return app.MutationResult{}, nil, domain.ErrState
 		}
 		if err := q.SetMemberState(ctx, qadmin.SetMemberStateParams{State: state, Now: stamp(m.Now), ID: current.ID}); err != nil {

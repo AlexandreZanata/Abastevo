@@ -52,7 +52,9 @@ only.
 - **BO-05** The owner invites a person by name. The answer shows a single-use
   invitation (`abv_invite_` + 43 base64url characters, 32 random bytes) once.
   It expires after 72 hours; a new invitation cancels the earlier one. A retry
-  of the same command answers without the value.
+  of the same command answers without the value. A person whose end date has
+  passed cannot be invited again (`409 team.state`): the owner changes the date
+  first, because nobody could use that invitation.
 - **BO-06** The person exchanges the invitation for a personal key
   (`abv_staff_` + 43 characters) shown once to them only. The owner never sees
   it, so an audited action belongs to that person. The server stores SHA-256 of
@@ -61,8 +63,11 @@ only.
   and refusals are those of ADM-03 to ADM-09, with the same answer for an
   unknown, suspended, expired or removed person.
 - **BO-08** Suspending, removing or re-inviting a person ends their sessions in
-  the same transaction. A person can have an end date. Removal is final and
-  keeps the name for the audit.
+  the same transaction. A person can have an end date; past it they cannot
+  return from a suspension (`409 team.state`) until the owner changes the date.
+  A suspended person comes back in one of two ways: a return keeps the personal
+  key, and a new invitation cancels it for good, for a key that somebody else
+  may have. Removal is final and keeps the name for the audit.
 - **BO-09** Role names are unique; a role has 1 to 32 permissions of the
   catalog. Editing uses the revision that was read; a stale one is `409`. A role
   in use can be archived, and then opens nothing.

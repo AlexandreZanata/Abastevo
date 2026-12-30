@@ -289,6 +289,91 @@ func TestTeam_BO08_EndDateStopsTheSession(t *testing.T) {
 	}
 }
 
+// An invitation or a return after the end date gives nothing that works, so both
+// are refused and the person stays as they were.
+func TestTeam_BO05_BO08_NoWayBackAfterTheEndDate(t *testing.T) {
+	h := newTeam(t)
+	ctx := context.Background()
+	id, key := h.member("Elisa", h.role("Auditoria", "audit.read"))
+	end := func(until string) {
+		t.Helper()
+		if _, err := h.pool.Exec(ctx, "UPDATE backoffice_members SET access_until = "+until+" WHERE id = $1", id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stored := func() (state, hash string, revision int) {
+		t.Helper()
+		if err := h.pool.QueryRow(ctx, "SELECT state, COALESCE(key_hash, ''), revision FROM backoffice_members WHERE id = $1", id).Scan(&state, &hash, &revision); err != nil {
+			t.Fatal(err)
+		}
+		return state, hash, revision
+	}
+	refused := func(state string, call func() error) {
+		t.Helper()
+		_, _, before := stored()
+		if err := call(); !errors.Is(err, domain.ErrState) {
+			t.Fatalf("%s: %v", state, err)
+		}
+		if got, hash, revision := stored(); got != state || hash != domain.HashKey(key) || revision != before {
+			t.Fatalf("%s became %s, same key %t, revision %d after %d", state, got, hash == domain.HashKey(key), revision, before)
+		}
+	}
+	reinvite := func() error {
+		_, err := h.service.ReinviteMember(ctx, h.own("reinvite"), id)
+		return err
+	}
+	comeBack := func() error {
+		_, err := h.service.SetMemberState(ctx, h.own("return"), id, domain.MemberActive)
+		return err
+	}
+	end("now() - interval '1 second'")
+	refused(domain.MemberActive, reinvite)
+	if _, err := h.service.SetMemberState(ctx, h.own("suspend"), id, domain.MemberSuspended); err != nil {
+		t.Fatalf("suspension after the end date: %v", err)
+	}
+	refused(domain.MemberSuspended, reinvite)
+	refused(domain.MemberSuspended, comeBack)
+	end("now() + interval '1 hour'")
+	if err := comeBack(); err != nil {
+		t.Fatalf("return before the end date: %v", err)
+	}
+	h.login(key)
+}
+
+// A key that somebody else may have stays dead: the suspended person comes back
+// with a new one (docs/security/incident-response.md, "Employee key taken").
+func TestTeam_BO08_ASuspendedPersonReturnsWithANewKey(t *testing.T) {
+	h := newTeam(t)
+	ctx := context.Background()
+	id, taken := h.member("Davi", h.role("Suporte", "companies.read"))
+	if _, err := h.service.SetMemberState(ctx, h.own("suspend"), id, domain.MemberSuspended); err != nil {
+		t.Fatal(err)
+	}
+	invited, err := h.service.ReinviteMember(ctx, h.own("reinvite"), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused := func(when string) {
+		t.Helper()
+		if _, err := h.service.Login(ctx, taken, hashIP("198.51.100.9"), "req"); !errors.Is(err, domain.ErrDenied) {
+			t.Fatalf("taken key %s: %v", when, err)
+		}
+	}
+	refused("while invited")
+	// A return would bring the old key back, so it needs a suspended person.
+	if _, err := h.service.SetMemberState(ctx, h.own("return"), id, domain.MemberActive); !errors.Is(err, domain.ErrState) {
+		t.Fatalf("return of an invited person: %v", err)
+	}
+	accepted, err := h.service.AcceptInvite(ctx, invited.Invitation, hashIP("198.51.100.8"), "req")
+	if err != nil || accepted.Key == taken {
+		t.Fatalf("new key expected: %v", err)
+	}
+	refused("after the return")
+	if session := h.login(accepted.Key); !slices.Equal(session.Permissions, []domain.Permission{domain.CompaniesRead}) {
+		t.Fatalf("session=%+v", session)
+	}
+}
+
 // A refused request is not activity (ADM-05): a session that its person could
 // not use goes idle, and a later end date does not bring it back.
 func TestTeam_BO08_RefusedRequestsDoNotKeepASessionAlive(t *testing.T) {
