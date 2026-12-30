@@ -780,7 +780,7 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 	run("RESET ROLE")
 	for _, name := range []string{"org_fiscal_attempts", "org_fiscal_clients", "org_fiscal_requests", "org_fiscal_client_revocations", "org_fiscal_usage",
 		"org_fiscal_parties", "org_fiscal_party_details", "org_fiscal_draft_parties",
-		"org_fiscal_archive", "org_fiscal_archive_holds"} {
+		"org_fiscal_archive", "org_fiscal_archive_holds", "org_fiscal_orders", "org_fiscal_order_lines", "org_fiscal_order_payments"} {
 		run("ALTER TABLE " + pgx.Identifier{name}.Sanitize() + " OWNER TO " + quoted)
 	}
 	run("ALTER TABLE org_fiscal_schedules OWNER TO " + quoted)

@@ -77,6 +77,7 @@ and the grants of a release only add. Migration 640 therefore:
 | `org_fiscal_documents`, `org_fiscal_document_states` | Read only. A reservation of the restricted operator appends the first. The trigger of each journal step writes the second, in the same transaction. |
 | `org_fiscal_archive` | Read. The restricted operator [registers a stored document](archive.md#rules). |
 | `org_fiscal_archive_holds` | Read and append |
+| `org_fiscal_orders`, `org_fiscal_order_lines`, `org_fiscal_order_payments` | Read and append [commercial documents](commercial.md) |
 | `org_fiscal_attempts` | Read, append, lock and prune expired reservations. |
 | `org_fiscal_parties`, `org_fiscal_draft_parties` | Read and append |
 | `org_fiscal_party_details` | Read and append. It holds the values of a person, so it also allows `DELETE`, and its row policy limits that to a party with an `ERASED` revision. |

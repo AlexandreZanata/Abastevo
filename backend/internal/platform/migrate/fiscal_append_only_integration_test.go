@@ -38,6 +38,9 @@ var (
 	// migrations end, and after the grants of a release. Their own migration
 	// removes the inherited grants.
 	fiscalLater = map[string][2]string{
+		"org_fiscal_orders":                 {"", "r,a"},
+		"org_fiscal_order_lines":            {"", "r,a"},
+		"org_fiscal_order_payments":         {"", "r,a"},
 		"org_fiscal_archive":                {"r", "r"}, // B-BR-FIS-251
 		"org_fiscal_archive_holds":          {"r,a", "r,a"},
 		"org_fiscal_document_states":        {"", "r"}, // B-BR-FIS-246

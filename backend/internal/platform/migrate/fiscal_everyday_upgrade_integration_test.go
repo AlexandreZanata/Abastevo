@@ -232,6 +232,13 @@ func TestFiscalEverydayUpgrade(t *testing.T) {
 	refuse("23514", correction+"7,'CUSTOMER_RETURN',2500,1250,3000,1500,-450,-250,0,0,$4,500,450)", org, id(34), member, sale)
 	run(correction+"7,'CUSTOMER_RETURN',2500,1250,3000,1500,-450,-250,0,0,$4,0,0)", org, id(34), member, sale)
 
+	upgrade("000696_fiscal_commercial.sql", "SELECT to_regclass('org_fiscal_orders') IS NOT NULL")
+	upgrade("000697_fiscal_commercial_integrity.sql", "SELECT to_regprocedure('org_fiscal_check_order()') IS NOT NULL")
+	// A header cannot commit without the linked postings and payments.
+	refuse("23514", `INSERT INTO org_fiscal_orders(org_id,order_id,establishment_id,draft_id,external_number,model,
+      discount_centavos,freight_centavos,total_centavos,line_count,payment_count)
+      VALUES($1,$2,'00000000-0000-0000-0000-000000000000',$3,'1','55',0,0,900,1,1)`, org, sale, id(30))
+
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal("later migrations", err)
 	}
