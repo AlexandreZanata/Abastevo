@@ -110,6 +110,7 @@ jobs_dead
 | `sources_unhealthy` | warning | the [daily check](source-health.md) found sources that changed, are away, are late or hold a file (`name=STATE,…`) | `ops sources` says why, and [the table](source-health.md#look-at-it) what to do. Repeats only when the list changes, or after 30 days |
 | `survey_held` | warning | an ANP week waits for a decision (first day and codes) | [Decide on the week](anp-source-drift.md#accept-a-held-week): its prices are not published meanwhile. Reminds once a day |
 | `source_health_stale` | warning | no source was checked for 30 hours (`age_hours=N`, `code=never_checked`) | Look for the `source-health` job in the worker log and whether its schedule is on |
+| `forum_agenda_problems` | warning | scheduled forum posts that need a person (`problems=N`): refused, changed after the approval, or more than 5 minutes late. The same count as the start screen of the backoffice (B-BR-FOR-20) | [Posts of the agenda](#posts-of-the-agenda). Reminds once a day |
 | `backup_stale` | critical | newest manifest older than 26 h | Repair the backup pipeline and key custody before accepting production writes; repeat the restore drill |
 | `eval_failed` | critical | a check could not run (`code=check_failed rule=<name>`) | Read the evaluator log for the raw error (grants, schema, connectivity); the named rule and the rules after it are unknown, never green |
 
@@ -118,10 +119,10 @@ when `db_down` fires, the database rules after it are skipped without
 `eval_failed`. The three rules of the sources are off until
 `ANPFUEL_SOURCE_ALERTS_ENABLED=true` in the CronJob
 ([steps](source-health.md#turn-it-on)). A one-shot run with `--state` keeps a ledger file, so
-scheduled runs notify a rule when it starts firing, when the `jobs_dead`
-or `pilots_waiting` count or the list of `sources_unhealthy` or `survey_held`
-changes, again every `--repeat` (default 4 h, or the longer time in the table)
-while it keeps firing, and once with a resolved notice when it stops. Without `--state`, a
+scheduled runs notify a rule when it starts firing, when the `jobs_dead`,
+`pilots_waiting` or `forum_agenda_problems` count or the list of
+`sources_unhealthy` or `survey_held` changes, again every `--repeat` (default
+4 h, or the longer time in the table) while it keeps firing, and once with a resolved notice when it stops. Without `--state`, a
 15-minute cooldown lives in the process only.
 
 ### Waiting coin visits
@@ -153,6 +154,27 @@ More waiting visits do not notify again before the next reminder. The resolved
 notice means that no visit waits after three failures; when `jobs_dead` fires in
 the same run, the visits died instead: follow the [dead-job review](#dead-job-review)
 and replay them within 24 hours of the photo.
+
+### Posts of the agenda
+
+`forum_agenda_problems` says how many posts, never which ones
+([B-BR-FOR-20](../product/forum/contract.md)). Dates live in
+`forum_post_schedules` and not in `job_queue`, so no other rule sees them.
+
+1. Open "Agenda" in the administration panel. It shows each post with its reason.
+   When the panel answers `404`, your address is outside its
+   [fence](../../infra/k8s/staging/README.md). The worker log names each refused
+   post by reference and code, once, at its date:
+
+   ```sh
+   kubectl -n abastevo-temp logs deploy/abastevo-temp-api -c worker --since=24h | grep '"forum.schedule-'
+   ```
+
+2. A text that changed after its approval: read it and schedule it again. This
+   also fires while the date is still ahead.
+3. A refused post: solve the reason and schedule it again, or remove the date.
+4. A late post: the worker tries again every minute, so look at the worker first
+   (`forum.schedule-unavailable`). It goes out by itself once the cause is gone.
 
 ## Notification route
 
@@ -190,7 +212,7 @@ daily copies, so the host check below watches them.
 
 | Piece | Where |
 |---|---|
-| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, kind, status, attempts, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` and `org_platform_index (state, pilot, approved, requested_at)` and `coin_visits (review_state, review_deadline)` and `helpdesk_files (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until)` and `source_checks (source, checked_on, state, reason, detail, checked_at)` only, `default_transaction_read_only` |
+| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, kind, status, attempts, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` and `org_platform_index (state, pilot, approved, requested_at)` and `coin_visits (review_state, review_deadline)` and `helpdesk_files (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until)` and `source_checks (source, checked_on, state, reason, detail, checked_at)` and `forum_post_schedules (post_id, state, approved_revision, publish_at)` and `forum_posts (id, revision)` only, `default_transaction_read_only` |
 | Secret `abastevo-monitoring` | `ANPFUEL_DATABASE_URL` (that login), `ANPFUEL_MONITORING_WEBHOOK` (the topic URL); nothing else, never in Git |
 | Ledger | host directory `/var/lib/abastevo-monitoring` (owner 65532, mode 700), mounted at `/state` |
 | Image | `MONITORING_IMAGE`: the API image digest live when provisioned; the deploy agent does not patch it |
@@ -263,12 +285,18 @@ Operate:
   re-pin the image. It comes after the rules above, so an older login loses only
   it and the ones that follow.
 - `sources_unhealthy`, `survey_held` and `source_health_stale` came with migration
-  000501. They are the last rules and read nothing while their switch is off, so
-  re-pin the image at any time, but re-apply the role script before
+  000501. They stand after the rules above and read nothing while their switch is
+  off, so re-pin the image at any time, but re-apply the role script before
   [turning them on](source-health.md#turn-it-on).
+- `forum_agenda_problems` came without a migration and has no switch: after the
+  release that brings it, re-apply the role script, which now also grants four
+  columns of `forum_post_schedules` and two of `forum_posts`, and then re-pin the
+  image. It is the last rule, so an older login loses only it and says so with
+  `eval_failed`.
 - After a schema change to `job_queue`, `job_dead_acknowledgements`,
-  `org_platform_index`, `coin_visits`, `helpdesk_files` or `source_checks`, re-apply
-  the role script before re-pinning the image; `eval_failed` names a missing grant.
+  `org_platform_index`, `coin_visits`, `helpdesk_files`, `source_checks`,
+  `forum_post_schedules` or `forum_posts`, re-apply the role script before
+  re-pinning the image; `eval_failed` names a missing grant.
 
 ## Worker process
 

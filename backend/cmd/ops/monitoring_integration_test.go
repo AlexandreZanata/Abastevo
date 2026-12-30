@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	qviews "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/backoffice"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/alerts"
@@ -71,6 +73,13 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		"SELECT answer FROM source_checks",
 		"SELECT source FROM source_reports",
 		"DELETE FROM source_checks",
+		"SELECT title FROM forum_posts",
+		"SELECT body_text FROM forum_posts",
+		"SELECT author_account_id FROM forum_posts",
+		"SELECT failure_code FROM forum_post_schedules",
+		"SELECT admin_audit_ref FROM forum_post_schedules",
+		"DELETE FROM forum_post_schedules",
+		"UPDATE forum_posts SET revision = 1",
 		"INSERT INTO job_queue (id, kind) VALUES (gen_random_uuid(), 'x')",
 		"UPDATE job_queue SET status = 'done'",
 		"INSERT INTO job_dead_acknowledgements (job_id, lease_token, kind, reason, operator_id) VALUES (gen_random_uuid(), 1, 'x', 'bypass', 'x')",
@@ -292,6 +301,88 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	}
 	if err := eval(); err == nil || count() != 20 || delivered[19].Detail != "code=check_failed rule=sources_unhealthy" {
 		t.Fatalf("without the grant of the checks: err %v, delivered %+v", err, delivered[19:])
+	}
+	if _, err := f.Admin.Exec(ctx, `GRANT SELECT (source, checked_on, state, reason, detail, checked_at) ON source_checks TO `+name+`;
+		UPDATE source_checks SET checked_at = now()`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 22 {
+		t.Fatalf("sources well again: err %v, delivered %+v", err, delivered[20:])
+	}
+	// A scheduled post that needs a person is told with the number that the start
+	// screen of the backoffice shows (B-BR-FOR-20), and never with its text.
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO forum_posts(id,kind,category,title,source_id,revision)
+		SELECT ('00000000-0000-4000-8000-00000000010'||n)::uuid,'EDITORIAL','FUELS','Synthetic title '||n,'00000000-0000-0000-0000-000000000001',2 FROM generate_series(1,5) n;
+		INSERT INTO forum_post_schedules(post_id,publish_at,approved_revision,format,state,failure_code,admin_audit_ref,created_at,updated_at)
+		SELECT ('00000000-0000-4000-8000-00000000010'||n)::uuid, now()+delay::interval, approved, 'NEWS', state, code, 'audit', now(), now()
+		FROM (VALUES (1,'1 day',2,'SCHEDULED',NULL),    -- waits as approved
+		             (2,'-4 minutes',2,'SCHEDULED',NULL), -- the worker may still take it
+		             (3,'-1 day',1,'PUBLISHED',NULL)    -- went out and was edited later
+		) v(n,delay,approved,state,code)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 22 {
+		t.Fatalf("an agenda in order: err %v, delivered %+v", err, delivered[22:])
+	}
+	for i, needs := range []struct{ name, stmt string }{
+		{"late", `UPDATE forum_post_schedules SET publish_at=now()-interval '6 minutes' WHERE post_id='00000000-0000-4000-8000-000000000102'`},
+		{"edited after the approval", `INSERT INTO forum_post_schedules(post_id,publish_at,approved_revision,format,admin_audit_ref,created_at,updated_at)
+			VALUES('00000000-0000-4000-8000-000000000104',now()+interval '1 day',1,'NEWS','audit',now(),now())`},
+		{"refused", `INSERT INTO forum_post_schedules(post_id,publish_at,approved_revision,format,state,failure_code,admin_audit_ref,created_at,updated_at)
+			VALUES('00000000-0000-4000-8000-000000000105',now()-interval '1 day',2,'NEWS','FAILED','missing-rights','audit',now(),now())`},
+	} {
+		if _, err := f.Admin.Exec(ctx, needs.stmt); err != nil {
+			t.Fatal(err)
+		}
+		backoffice, err := qviews.New(f.Admin).CountForumAgendaProblems(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := fmt.Sprintf("problems=%d", backoffice)
+		if err := eval(); err == nil || backoffice != int64(i+1) || count() != 23+i || delivered[22+i].Name != "forum_agenda_problems" ||
+			delivered[22+i].State != alerts.StateFiring || delivered[22+i].Severity != alerts.SeverityWarning || delivered[22+i].Detail != want {
+			t.Fatalf("%s: err %v, want %s, delivered %+v", needs.name, err, want, delivered[22:])
+		}
+	}
+	if err := eval(); err == nil || count() != 25 {
+		t.Fatalf("the same posts again: err %v, delivered %+v", err, delivered[25:])
+	}
+	// A login without the new grant loses this rule only: a dead job and a held
+	// week are still told.
+	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (post_id, state, approved_revision, publish_at) ON forum_post_schedules FROM `+name+`;
+		REVOKE SELECT (id, revision) ON forum_posts FROM `+name+`;
+		INSERT INTO job_queue(id,kind,status,attempts,max_attempts) VALUES(gen_random_uuid(),'anp-import','dead',8,8);
+		UPDATE source_checks SET state='HELD',reason='price-jump' WHERE source='anp-survey'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 28 || delivered[25].Name != "jobs_dead" || delivered[26].Name != "survey_held" ||
+		delivered[27].Name != evalFailedRule || delivered[27].Detail != "code=check_failed rule=forum_agenda_problems" {
+		t.Fatalf("without the grant of the agenda: err %v, delivered %+v", err, delivered[25:])
+	}
+	if _, err := f.Admin.Exec(ctx, provision+`;
+		DELETE FROM job_queue; UPDATE source_checks SET state='HEALTHY',reason='';
+		DELETE FROM forum_post_schedules WHERE state<>'PUBLISHED'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 32 {
+		t.Fatalf("an agenda without problems: err %v, delivered %+v", err, delivered[28:])
+	}
+	for _, notice := range delivered[28:] {
+		if notice.State != alerts.StateResolved {
+			t.Errorf("not resolved: %+v", notice)
+		}
+	}
+	// The role script refuses a login that could change the agenda.
+	for _, table := range []string{"forum_posts", "forum_post_schedules"} {
+		if _, err := f.Admin.Exec(ctx, "GRANT UPDATE ON "+table+" TO "+name); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Admin.Exec(ctx, provision); err == nil {
+			t.Errorf("the role script accepted a login that writes %s", table)
+		}
+		if _, err := f.Admin.Exec(ctx, "REVOKE UPDATE ON "+table+" FROM "+name); err != nil {
+			t.Fatal(err)
+		}
 	}
 	info, err := os.Stat(state)
 	if err != nil || info.Mode().Perm() != 0o600 {
