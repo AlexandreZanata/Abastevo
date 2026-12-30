@@ -108,7 +108,7 @@ see the weekly survey inside the app:
 The captures show the app in Portuguese: the ANP reference in São Paulo, SP,
 for the week of November 8 to 14, 2026; the "Survey week" panel on the home
 screen in Sorriso, MT; and the weeks available to download, with the week of
-November 8 to 14, 2026 marked as current and downloaded.
+December 13 to 19, 2026 marked as current and downloaded.
 
 The full walkthrough is in the tutorials
 [Check the ANP table](/en/how-to/check-anp-prices/) and

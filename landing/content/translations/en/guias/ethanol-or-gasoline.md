@@ -106,12 +106,12 @@ by Pix or card is common.
 Use the
 [ethanol or gasoline calculator](/en/tools/ethanol-or-gasoline-calculator/)
 with the prices you find. To measure consumption, follow
-[how to calculate average consumption](/guias/como-calcular-consumo-medio/)
-(in Portuguese) or use the
+[how to calculate average consumption](/en/guides/measure-fuel-economy/)
+or use the
 [fuel consumption calculator](/en/tools/fuel-consumption-calculator/). For the
 official regional reference, check
 [prices by state and city](/en/fuel-prices/), always with the
-collection date.
+survey date.
 
 ## In the app
 

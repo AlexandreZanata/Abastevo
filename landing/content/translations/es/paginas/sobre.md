@@ -27,7 +27,7 @@ frentes:
   combustibles.
 - **Guías y herramientas:** [guías sobre combustibles](/es/guias/) y
   [calculadoras gratuitas](/es/herramientas/) que explican cómo se forma el
-  precio, cómo elegir el combustible y cómo leer los precios en la estación.
+  precio, cómo elegir el combustible y cuáles son tus derechos en la estación.
 - **En la aplicación para Android**, consulta los precios de referencia de la
   ANP y, en una sección aparte, los precios que comparte la comunidad. Descubre
   [cómo usar la aplicación](/es/como-usar/).

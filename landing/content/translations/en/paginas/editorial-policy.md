@@ -40,8 +40,8 @@ follows in every guide, tool and data page of this site.
   where the current value can be checked.
 - **Examples marked as examples.** Calculations with fictitious prices are
   identified as illustrative.
-- **How to cite abastevo.** Cite the original source with its date, say when the
-  average was calculated by abastevo and use the ready text in the guide
+- **How to cite abastevo.** Cite the original source with its date. If you use an
+  average, say that abastevo calculated it. The ready text is in the guide
   [research with AI](/pesquisa-com-ia/#como-citar) (in Portuguese).
 
 ## How we show prices and dates

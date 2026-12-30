@@ -89,7 +89,7 @@ This contract does not cover a blog, dashboards, forms or a newsletter. Guides, 
   its licence. A line says that other sources are named on the page that uses
   them, so the table never reads as complete. No logo of an agency is shown and
   the independence sentence stays.
-- The editorial policy gives the citation rule in one sentence and links the
+- The editorial policy gives the citation rule in short and links the
   guide, which owns the text (B-BR-SEO-79).
 - The app has paid features. A page says so in the present and repeats that no
   payment changes the trust of a price.

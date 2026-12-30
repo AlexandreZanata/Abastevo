@@ -114,7 +114,7 @@ La captura del paso 1 muestra la referencia de la ANP en São Paulo, SP, en la
 semana del 8 al 14 de noviembre de 2026, con tarjetas de etanol, gasolina
 regular y gasolina con aditivos. La del paso 2 muestra la pantalla inicial en
 Sorriso, MT, con el panel de la semana de encuesta abierto. La del paso 3
-muestra la semana del 8 al 14 de noviembre de 2026 marcada como actual y
+muestra la semana del 13 al 19 de diciembre de 2026 marcada como actual y
 descargada, y el botón de descarga en las semanas anteriores.
 
 El paso a paso completo está en los tutoriales

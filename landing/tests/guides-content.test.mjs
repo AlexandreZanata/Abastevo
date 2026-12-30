@@ -143,6 +143,19 @@ test('authored guides open with dates and the answer, and end with their officia
   }
 });
 
+test('translated guides describe the captures of the Portuguese page with the same dates', () => {
+  const tmpOut = path.join(root, '.test-guides-captures-' + Math.random().toString(36).slice(2, 8));
+  try {
+    buildSite({ projectRoot: root, outDir: tmpOut, canonicalOrigin: 'https://abastevo.com.br', storeState: 'prelaunch' });
+    const read = (route) => fs.readFileSync(path.join(tmpOut, route, 'index.html'), 'utf8').replace(/\s+/g, ' ');
+    const [, from, to] = read('guias/pesquisa-anp').match(/alt="[^"]*semana (\d+)–(\d+) dez\. 2026 marcada como atual/);
+    assert.match(read('en/guides/anp-weekly-price-survey'), new RegExp(`week of December ${from} to ${to}, 2026 marked as current`));
+    assert.match(read('es/guias/encuesta-semanal-anp'), new RegExp(`semana del ${from} al ${to} de diciembre de 2026 marcada como actual`));
+  } finally {
+    fs.rmSync(tmpOut, { recursive: true, force: true });
+  }
+});
+
 test('the ethanol guide states only sourced figures, equal in every language', () => {
   const tmpOut = path.join(root, '.test-guides-ethanol-' + Math.random().toString(36).slice(2, 8));
   const { vehicles, edition } = JSON.parse(fs.readFileSync(path.join(root, '../backend/internal/modules/roadcost/snapshot/vehicles.json'), 'utf8'));
@@ -165,6 +178,7 @@ test('the ethanol guide states only sourced figures, equal in every language', (
       assert.doesNotMatch(text, /MJ|RON|75 ?%|66 ?%/, `${route} keeps no figure without a source`);
       for (const source of ['https://www.gov.br/anp/', 'https://www.gov.br/inmetro/', 'https://www.gov.br/mme/pt-br/assuntos/conselhos-e-comites/cnpe/']) assert.ok(html.includes(`href="${source}`), `${route} links ${source}`);
       assert.doesNotMatch(html, /boletins-anp\/boletins\//, `${route} uses the address of the bulletin that answers every client`);
+      if (route !== '/guias/etanol-ou-gasolina/') assert.ok(!html.includes('href="/guias/como-calcular-consumo-medio/"'), `${route} links the translated consumption guide`);
       assert.match(html, /<meta name="robots" content="index,follow/, `${route} stays indexable`);
     }
     for (const route of ['/guias/etanol-ou-gasolina/', '/ferramentas/etanol-ou-gasolina/']) {

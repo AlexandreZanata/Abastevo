@@ -26,7 +26,7 @@ date and condition always in view**. It brings together three fronts:
   published by ANP, Brazil's oil and fuels regulator.
 - **Guides and tools:** [fuel guides](/en/guides/) and
   [free calculators](/en/tools/) that explain how the price is formed, how to
-  choose a fuel and how to read the prices at the station.
+  choose a fuel and what your rights are at the station.
 - **In the Android app**, you can check ANP reference prices and, in a separate
   section, prices reported by the community. Learn
   [how to use the app](/en/how-to/).

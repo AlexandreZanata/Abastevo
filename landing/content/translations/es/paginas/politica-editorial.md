@@ -40,8 +40,8 @@ de datos de este sitio.
   concepto e indicamos dónde consultar el valor vigente.
 - **Ejemplos marcados como ejemplos.** Las cuentas con precios ficticios
   aparecen identificadas como ilustrativas.
-- **Cómo citar a abastevo.** Cita la fuente original con su fecha, indica cuándo
-  el promedio fue calculado por abastevo y usa el texto listo de la guía
+- **Cómo citar a abastevo.** Cita la fuente original con su fecha. Si usas un
+  promedio, indica que lo calculó abastevo. El texto listo está en la guía
   [investigación con IA](/pesquisa-com-ia/#como-citar) (en portugués).
 
 ## Cómo mostramos precios y fechas

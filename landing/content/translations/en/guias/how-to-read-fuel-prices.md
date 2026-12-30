@@ -126,10 +126,10 @@ check the source and the date of a price inside the app:
    card warns when there is no recent submission.
 
 The captures show the app in Portuguese: the sheet of a station in Sorriso,
-MT, with ANP as the price source, the survey week of November 8 to 14, 2026
-and the collection of November 10, 2026; the community and ANP cards, kept
-separate, with no recent community price; and the ANP reference collected on
-November 10, 2026.
+MT, with ANP as the price source, regular gasoline with a price per liter and
+the date of November 10, 2026; the community and ANP cards, kept separate, with
+no recent community price; and the ANP reference collected on November 10, 2026,
+with the survey week of November 8 to 14, 2026.
 
 The full walkthrough is in the tutorials
 [Understand the prices of a station](/en/how-to/understand-station-prices/) and

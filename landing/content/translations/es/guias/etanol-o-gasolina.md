@@ -110,12 +110,11 @@ surtidor. Es habitual pagar con Pix o tarjeta.
 Usa la
 [calculadora de etanol o gasolina](/es/herramientas/calculadora-etanol-o-gasolina/)
 con los precios que encuentres. Para medir el consumo, sigue la guía
-[cómo calcular el consumo medio](/guias/como-calcular-consumo-medio/) (en
-portugués) o usa la
+[cómo calcular el consumo medio](/es/guias/calcular-consumo-medio/) o usa la
 [calculadora de consumo medio](/es/herramientas/calculadora-consumo-medio/).
 Para la referencia oficial de tu región, consulta los
 [precios por estado y ciudad](/es/precios/), siempre con la fecha
-de recolección.
+de la encuesta.
 
 ## En la app
 

@@ -141,12 +141,12 @@ verificar la fuente y la fecha de un precio dentro de la app:
    la comunidad avisa cuando no hay un envío reciente.
 
 La captura del paso 1 muestra la ficha de una estación en Sorriso, MT, con la
-fuente del precio en ANP, gasolina regular con valor por litro, la semana de
-encuesta del 8 al 14 de noviembre de 2026 y recolección del
+fuente del precio en ANP y la gasolina regular con valor por litro y fecha del
 10 de noviembre de 2026. La del paso 2 muestra la tarjeta de precios de la
 comunidad sin precio reciente y, separada, la del precio de referencia de la
 ANP. La del paso 3 muestra la referencia de la ANP con recolección del
-10 de noviembre de 2026.
+10 de noviembre de 2026 y la semana de encuesta del 8 al 14 de noviembre de
+2026.
 
 El paso a paso completo está en los tutoriales
 [Entender los precios de una estación](/es/como-usar/entender-los-precios-de-una-estacion/) y
