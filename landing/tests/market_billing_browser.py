@@ -10,6 +10,7 @@ import http.client
 import json
 import os
 import secrets
+import shutil
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -172,8 +173,11 @@ def verify(root, port):
             route.fulfill(status=404)
 
     with sync_playwright() as client:
+        chrome = os.getenv("CHROME_BIN")
+        if not chrome and not os.getenv("PANEL_PYTHON"):
+            chrome = shutil.which("google-chrome")
         browser = client.chromium.launch(
-            executable_path=os.getenv("CHROME_BIN", "/usr/bin/google-chrome"),
+            executable_path=chrome,
             args=[
                 "--disable-background-networking",
                 "--host-resolver-rules=MAP * ~NOTFOUND",

@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import shutil
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -110,7 +111,10 @@ def journey(page):
     expect(page.locator(".market-history tbody tr")).to_have_count(
         len(local["history"])
     )
-    page.locator(".market .road-button").click()
+    prices = page.locator(".market .road-button")
+    prices.scroll_into_view_if_needed()
+    expect(prices).to_have_attribute("href", PRICE)
+    prices.click()
     expect(page).to_have_url(origin + PRICE)
     page.locator('a[href="/mercado/mt/sorriso/"]').first.click()
     expect(page).to_have_url(origin + ROUTES["sorriso"])
@@ -155,13 +159,19 @@ def find(page):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=4178)
+    parser.add_argument(
+        "--runtime-prices",
+        action="store_true",
+        help="Test an independent landing with a served price index",
+    )
     parser.add_argument("--capture", type=Path)
     args = parser.parse_args()
     origin = f"http://127.0.0.1:{args.port}"
     with sync_playwright() as client:
-        browser = client.chromium.launch(
-            executable_path=os.getenv("CHROME_BIN", "/usr/bin/google-chrome")
-        )
+        chrome = os.getenv("CHROME_BIN")
+        if not chrome and not os.getenv("PANEL_PYTHON"):
+            chrome = shutil.which("google-chrome")
+        browser = client.chromium.launch(executable_path=chrome)
         page = browser.new_page(base_url=origin, reduced_motion="reduce")
         failures = []
         page.on("pageerror", lambda error: failures.append(str(error)))
@@ -176,6 +186,11 @@ if __name__ == "__main__":
         journey(page)
         print("Home, price portal, API, 404 and history passed", flush=True)
         find(page)
+        if args.runtime_prices:
+            page.goto("/mercado/mg/serra-da-saudade/")
+            prices = page.locator(".market .road-button")
+            prices.scroll_into_view_if_needed()
+            expect(prices).to_have_attribute("href", "/precos/mg/")
         assert not failures, failures
         plain = browser.new_page(
             base_url=origin,
@@ -193,7 +208,7 @@ if __name__ == "__main__":
         expect(plain.locator(".market-history table")).to_be_visible()
         plain.goto("/mercado/mg/serra-da-saudade/")
         expect(plain.locator(".market .road-button")).to_have_attribute(
-            "href", "/precos/mg/"
+            "href", "/consultar/" if args.runtime_prices else "/precos/mg/"
         )
         print(
             "Search, keyboard, no-script navigation, unsampled municipality and failed index passed"

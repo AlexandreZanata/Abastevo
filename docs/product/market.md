@@ -43,6 +43,17 @@ and the [primary host package](../../infra/market/README.md). The static
 preview can display all 28 public maps and the example comparison without a database. The custom
 queries and account lifecycle require the account API and PostGIS.
 
+BUC-MARKET-03. The public site check runs the map without a database.
+The separate Mercado browser check starts its own loopback preview, price
+portal, account API and disposable PostGIS. With an independent landing,
+JavaScript must resolve the sampled municipality or its state from the served
+price index. Without JavaScript the independent build retains the search link.
+The paired review below must instead retain its pinned state link even without
+JavaScript. Neither check uses an existing account, live database or payment
+provider. After building `landing/dist` without a price index, run
+`python3 -B scripts/market-browser-tests.py` with Docker, Go and the browser
+dependencies from `business-web/tests/requirements.txt`.
+
 ## Read the same edition locally
 
 The static landing owns `/mercado/`, `/mercado/{uf}/` and

@@ -4,12 +4,39 @@ import argparse
 import gzip
 import json
 import os
+import shutil
+import threading
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+class StaticLanding(SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+
+@contextmanager
+def preview(port):
+    """Reuse an explicit preview or serve only the CI landing on a free port."""
+    if port is not None:
+        yield port
+        return
+    handler = partial(StaticLanding, directory=ROOT / "landing/dist")
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield server.server_port
+        finally:
+            server.shutdown()
+            thread.join()
 
 
 def fleet_by_region():
@@ -201,18 +228,22 @@ def run(page, directory):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=4179)
+    parser.add_argument("--port", type=int, help="Use an existing loopback preview")
     parser.add_argument("--capture", type=Path)
     args = parser.parse_args()
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(
-            executable_path=os.getenv("CHROME_BIN", "/usr/bin/google-chrome")
-        )
-        page = browser.new_page(
-            base_url=f"http://127.0.0.1:{args.port}", reduced_motion="reduce"
-        )
-        run(page, args.capture)
-        browser.close()
+    with preview(args.port) as port, sync_playwright() as playwright:
+        # The panel workflow installs a pinned Playwright headless shell.
+        chrome = os.getenv("CHROME_BIN")
+        if not chrome and not os.getenv("PANEL_PYTHON"):
+            chrome = shutil.which("google-chrome")
+        browser = playwright.chromium.launch(executable_path=chrome)
+        try:
+            page = browser.new_page(
+                base_url=f"http://127.0.0.1:{port}", reduced_motion="reduce"
+            )
+            run(page, args.capture)
+        finally:
+            browser.close()
         print(
             "Public maps for all 27 states and Brazil, trial, comparison and chart passed."
         )
