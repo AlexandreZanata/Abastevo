@@ -37,12 +37,12 @@ func TestPositions(t *testing.T) {
 			account Account
 			want    Position
 		}{
-			{Account{kind, 400, 0, 1, 0, false, 0, 0}, Position{400, 400, dir, "OPEN"}},
-			{Account{kind, 400, 125, 2, 1, false, 0, 0}, Position{400, 275, dir, "PARTIAL"}},
-			{Account{kind, 400, 400, 3, 0, false, 0, 0}, Position{400, 0, dir, "SETTLED"}},
-			{Account{kind, 400, 125, 3, 1, true, 0, 0}, Position{0, 125, other, "OVERPAID"}},
-			{Account{kind, 400, 0, 2, 0, true, 0, 0}, Position{0, 0, dir, "CANCELLED"}},
-			{Account{kind, 400, 0, 4, 2, true, 0, 0}, Position{0, 0, dir, "CANCELLED"}},
+			{Account{kind, 400, 0, 1, 0, false, 0, 0, false}, Position{400, 400, dir, "OPEN"}},
+			{Account{kind, 400, 125, 2, 1, false, 0, 0, false}, Position{400, 275, dir, "PARTIAL"}},
+			{Account{kind, 400, 400, 3, 0, false, 0, 0, false}, Position{400, 0, dir, "SETTLED"}},
+			{Account{kind, 400, 125, 3, 1, true, 0, 0, false}, Position{0, 125, other, "OVERPAID"}},
+			{Account{kind, 400, 0, 2, 0, true, 0, 0, false}, Position{0, 0, dir, "CANCELLED"}},
+			{Account{kind, 400, 0, 4, 2, true, 0, 0, false}, Position{0, 0, dir, "CANCELLED"}},
 		} {
 			got, err := row.account.Position()
 			if got != row.want || err != nil {
@@ -54,20 +54,20 @@ func TestPositions(t *testing.T) {
 
 func TestStoredDataFailures(t *testing.T) {
 	for _, a := range []Account{
-		{}, {"COUNT", 1, 0, 1, 0, false, 0, 0}, {"SALE", 0, 0, 1, 0, false, 0, 0}, {"SALE", ceiling + 1, 0, 1, 0, false, 0, 0},
-		{"EXPENSE", 100, -1, 2, 0, false, 0, 0}, {"PURCHASE", 99, 100, 2, 1, false, 0, 0},
-		{"SALE", 1, 0, 0, 0, false, 0, 0}, {"SALE", 1, 0, safe + 1, 0, false, 0, 0},
-		{"SERVICE", 1, 0, 1, 0, true, 0, 0}, {"SALE", 1, 1, 1, 0, false, 0, 0},
-		{"SALE", 100, 50, 2, 0, false, 0, 0}, {"SALE", 100, 1, 4, 2, false, 0, 0},
-		{"SALE", 1, 1, 2, -1, false, 0, 0}, {"SALE", 1, 1, 2, 2, false, 0, 0},
-		{"SALE", 1, 0, 2, 1, true, 0, 0},
+		{}, {"COUNT", 1, 0, 1, 0, false, 0, 0, false}, {"SALE", 0, 0, 1, 0, false, 0, 0, false}, {"SALE", ceiling + 1, 0, 1, 0, false, 0, 0, false},
+		{"EXPENSE", 100, -1, 2, 0, false, 0, 0, false}, {"PURCHASE", 99, 100, 2, 1, false, 0, 0, false},
+		{"SALE", 1, 0, 0, 0, false, 0, 0, false}, {"SALE", 1, 0, safe + 1, 0, false, 0, 0, false},
+		{"SERVICE", 1, 0, 1, 0, true, 0, 0, false}, {"SALE", 1, 1, 1, 0, false, 0, 0, false},
+		{"SALE", 100, 50, 2, 0, false, 0, 0, false}, {"SALE", 100, 1, 4, 2, false, 0, 0, false},
+		{"SALE", 1, 1, 2, -1, false, 0, 0, false}, {"SALE", 1, 1, 2, 2, false, 0, 0, false},
+		{"SALE", 1, 0, 2, 1, true, 0, 0, false},
 	} {
 		if got, err := a.Position(); err != ErrUnavailable || got != (Position{}) {
 			t.Fatalf("accepted impossible aggregate %+v", a)
 		}
 		result(t, a, Command{Kind: "SETTLE", Amount: 1, Method: "PIX", Digest: reference, Revision: 1}, Event{}, ErrUnavailable)
 	}
-	a := Account{"SALE", 100, 50, 2, 1, false, 0, 0}
+	a := Account{"SALE", 100, 50, 2, 1, false, 0, 0, false}
 	original := Event{Kind: "SETTLE", Amount: 50, Method: "CASH", Direction: "IN", Digest: reference}
 	for _, change := range []func(*Event){
 		func(o *Event) { o.Amount = 0 }, func(o *Event) { o.Amount = 101 },
@@ -81,7 +81,7 @@ func TestStoredDataFailures(t *testing.T) {
 }
 
 func TestInvalidCommandsAndStaleRevision(t *testing.T) {
-	a := Account{"SERVICE", 500, 200, 2, 1, false, 0, 0}
+	a := Account{"SERVICE", 500, 200, 2, 1, false, 0, 0, false}
 	original := Event{Kind: "SETTLE", Amount: 200, Method: "CASH", Direction: "IN", Digest: reference}
 	cmd := Command{Kind: "SETTLE", Amount: 300, Method: "PIX", Digest: another, Revision: 2}
 	for _, change := range []func(*Command){
@@ -127,7 +127,7 @@ func TestInvalidCommandsAndStaleRevision(t *testing.T) {
 
 func TestSettlementRefundAndReversalLimits(t *testing.T) {
 	for _, method := range []string{"PIX", "CASH", "CARD", "TRANSFER", "OTHER"} {
-		a := Account{"PURCHASE", ceiling, 0, 1, 0, false, 0, 0}
+		a := Account{"PURCHASE", ceiling, 0, 1, 0, false, 0, 0, false}
 		pay := Command{Kind: "SETTLE", Amount: ceiling, Method: method, Digest: reference, Revision: 1}
 		settle := Event{Kind: "SETTLE", Amount: ceiling, Method: method, Digest: reference, Direction: "OUT"}
 		result(t, a, pay, settle, nil)
@@ -152,7 +152,7 @@ func TestSettlementRefundAndReversalLimits(t *testing.T) {
 }
 
 func TestStatementEvidenceAndCompensation(t *testing.T) {
-	a := Account{"SERVICE", 500, 200, 2, 1, false, 0, 0}
+	a := Account{"SERVICE", 500, 200, 2, 1, false, 0, 0, false}
 	o := Event{Kind: "SETTLE", Method: "CARD", Direction: "IN", Digest: reference, Amount: 200}
 	match := Command{Kind: "MATCH", Direction: "IN", Amount: 200, Digest: reference, Revision: 2, Original: &o}
 	result(t, a, match, Event{Kind: "MATCH", Method: "CARD", Amount: 200, Direction: "IN"}, nil)

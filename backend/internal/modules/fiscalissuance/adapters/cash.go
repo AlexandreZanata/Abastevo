@@ -44,7 +44,7 @@ func cashAt(t time.Time) pgtype.Timestamptz {
 
 func cashAccount(row db.FiscalCashAccountsRow) cash.Account {
 	return cash.Account{Kind: row.Kind, Face: row.Face, Paid: row.Paid, Revision: row.Revision, Unmatched: row.Unmatched, Corrected: row.Corrected,
-		Adjustments: row.Adjustments, Current: row.CurrentFace}
+		Adjustments: row.Adjustments, Current: row.CurrentFace, CustomerReturns: row.CustomerReturns}
 }
 
 func cashItem(row db.FiscalCashAccountsRow) (app.CashItem, error) {
@@ -54,7 +54,7 @@ func cashItem(row db.FiscalCashAccountsRow) (app.CashItem, error) {
 	}
 	return app.CashItem{OccurredOn: row.OccurredOn, EntryID: row.EntryID, Kind: row.Kind, SKU: row.Sku, At: row.RecordedAt.Time.UTC(),
 		Face: row.Face, Due: state.Due, Paid: row.Paid, Balance: state.Balance, Direction: state.Direction,
-		State: state.State, Revision: row.Revision, Unmatched: row.Unmatched}, nil
+		State: state.State, Revision: row.Revision, Unmatched: row.Unmatched, Returned: row.CustomerReturns}, nil
 }
 
 func (s Store) CashRead(ctx context.Context, p app.Principal, in app.CashQuery, pos app.CashPosition) (app.CashOverview, error) {

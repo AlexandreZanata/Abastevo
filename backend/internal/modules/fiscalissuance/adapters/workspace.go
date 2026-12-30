@@ -242,6 +242,9 @@ func withAcquired(p ledger.Posting, correctsID string, quantity, value int64) le
 	if correctsID != "" {
 		p.AcquiredAfter = ledger.Balance{QuantityMilli: quantity, ValueCentavos: value}
 		p.AcquiredBefore = ledger.Balance{QuantityMilli: quantity - p.QuantityDeltaMilli, ValueCentavos: value - p.ValueDeltaCentavos + p.AdjustmentCentavos}
+		if p.Kind == ledger.CustomerReturn {
+			p.AcquiredBefore = ledger.Balance{QuantityMilli: quantity + p.QuantityDeltaMilli, ValueCentavos: value - p.RevenueCentavos}
+		}
 	}
 	return p
 }
@@ -322,6 +325,9 @@ func (s Store) PrepareDraft(ctx context.Context, p app.Principal, id string, in 
 		r, err := original(ctx, q, dir, org, in.SaleID)
 		if err != nil {
 			return err
+		}
+		if r.Returned {
+			return app.ErrConflict
 		}
 		if err := s.mayPrepare(ctx, tx, p, r.EstablishmentID); err != nil {
 			return err
@@ -426,7 +432,7 @@ func (s Store) Read(ctx context.Context, p app.Principal, establishment string, 
 			out.Items = append(out.Items, app.Item{Revision: r.SequenceNo, SKU: r.Sku, Unit: r.Unit, Quantity: r.QuantityAfter, Value: r.ValueAfter})
 		}
 		for _, r := range entries[:min(limit, len(entries))] {
-			entry := app.Entry{ID: r.OperationID, ExpenseCategory: r.ExpenseCategory, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, Opening: r.Opening, OccurredOn: r.OccurredOn, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID, TransferID: r.TransferID, Corrected: r.Corrected, DraftModel: r.DraftModel, CorrectsID: r.CorrectsID}
+			entry := app.Entry{ID: r.OperationID, ExpenseCategory: r.ExpenseCategory, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, Opening: r.Opening, OccurredOn: r.OccurredOn, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID, TransferID: r.TransferID, Corrected: r.Corrected, Returned: r.Returned, DraftModel: r.DraftModel, CorrectsID: r.CorrectsID}
 			if r.Adjusted {
 				entry.AcquiredQuantity, entry.AcquiredValue = &r.AcquiredQuantity, &r.AcquiredValue
 			}

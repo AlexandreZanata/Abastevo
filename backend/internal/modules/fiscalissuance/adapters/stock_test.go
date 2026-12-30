@@ -74,3 +74,78 @@ func TestStockWindowUnitChange(t *testing.T) {
 		}
 	}
 }
+
+// B-BR-FIS-275. A quantity return names a sale via corrects_id. Revenue,
+// cost and the remaining face must all match the secured journal row.
+func TestStockWindowCustomerReturn(t *testing.T) {
+	type row = db.FiscalStockWindowRow
+	at := func(n int64) pgtype.Timestamptz { return pgtype.Timestamptz{Time: time.Unix(n, 0), Valid: true} }
+	data := []row{
+		{CardUnit: "UN", Unit: "UN", Kind: "CUSTOMER_RETURN", SequenceNo: 3, CorrectsID: "sale", RecordedAt: at(3),
+			QuantityAfter: 1, ValueAfter: 14, Revenue: -33, Cost: -14, AcquiredQuantity: 2, AcquiredValue: 67,
+			SourceKind: "SALE", SourceQuantityBefore: 3, SourceValueBefore: 41, SourceRevenue: 100, SourceCost: 41},
+		{CardUnit: "UN", Unit: "UN", Kind: "SALE", OperationID: "sale", SequenceNo: 2, QuantityBefore: 3, ValueBefore: 41, Revenue: 100, Cost: 41, RecordedAt: at(2)},
+		{CardUnit: "UN", Unit: "UN", Kind: "PURCHASE", SequenceNo: 1, QuantityAfter: 3, ValueAfter: 41, RecordedAt: at(1)},
+	}
+	q := app.StockQuery{SKU: "A", Revision: 3}
+	page, err := stockWindow(q, 3, data)
+	if err != nil || page.Movements[0].CorrectsID != "sale" || page.Movements[0].OriginalID != "" {
+		t.Fatal("customer return rejected", page, err)
+	}
+	for name, mutate := range map[string]func(*row){
+		"cost":       func(r *row) { r.Cost-- },
+		"face":       func(r *row) { r.Revenue++ },
+		"source":     func(r *row) { r.SourceKind = "" },
+		"remaining":  func(r *row) { r.AcquiredValue-- },
+		"wrong link": func(r *row) { r.OriginalID, r.CorrectsID = r.CorrectsID, "" },
+		"both links": func(r *row) { r.OriginalID = r.CorrectsID },
+	} {
+		altered := append([]row(nil), data...)
+		mutate(&altered[0])
+		if got, err := stockWindow(q, 3, altered); err != app.ErrUnavailable || len(got.Movements) != 0 {
+			t.Error(name)
+		}
+	}
+}
+
+// B-BR-FIS-276 and 277. A purchase of three for 137 was corrected to two
+// for 100. Two more units at 140 bring the average cost to 60 per unit.
+func TestStockWindowSupplierReturn(t *testing.T) {
+	type row = db.FiscalStockWindowRow
+	data := []row{
+		{Kind: "SUPPLIER_RETURN", CorrectsID: "buy", QuantityBefore: 3, ValueBefore: 180, QuantityAfter: 2, ValueAfter: 120, Adjustment: -10,
+			SourceKind: "PURCHASE", SourceQuantityAfter: 3, SourceValueAfter: 137, HasBasis: true, BasisQuantity: 2, BasisValue: 100,
+			HasPrior: true, PriorQuantity: 1, PriorValue: 50},
+		{Kind: "SUPPLIER_RETURN", CorrectsID: "buy", QuantityBefore: 4, ValueBefore: 240, QuantityAfter: 3, ValueAfter: 180, Adjustment: -10,
+			SourceKind: "PURCHASE", SourceQuantityAfter: 3, SourceValueAfter: 137, HasBasis: true, BasisQuantity: 2, BasisValue: 100,
+			AcquiredQuantity: 1, AcquiredValue: 50},
+		{Kind: "PURCHASE", QuantityBefore: 2, ValueBefore: 100, QuantityAfter: 4, ValueAfter: 240},
+		{Kind: "CORRECTION", CorrectsID: "buy", QuantityBefore: 3, ValueBefore: 137, QuantityAfter: 2, ValueAfter: 100, AcquiredQuantity: 2, AcquiredValue: 100},
+		{Kind: "PURCHASE", OperationID: "buy", QuantityAfter: 3, ValueAfter: 137},
+	}
+	for i := range data {
+		r := &data[i]
+		r.CardUnit, r.Unit, r.SequenceNo = "UN", "UN", int64(len(data)-i)
+		r.RecordedAt = pgtype.Timestamptz{Time: time.Unix(r.SequenceNo, 0), Valid: true}
+	}
+	q := app.StockQuery{SKU: "A", Revision: 5}
+	page, err := stockWindow(q, 5, data)
+	if err != nil || page.ClosingQuantity != 2 || page.ClosingValue != 120 || page.Movements[0].Adjustment != -10 {
+		t.Fatal("corrected supplier return rejected", page, err)
+	}
+	for name, mutate := range map[string]func(*row){
+		"missing correction":     func(r *row) { r.HasBasis = false },
+		"wrong basis":            func(r *row) { r.BasisValue += 2 },
+		"missing earlier return": func(r *row) { r.HasPrior = false },
+		"earlier return changed": func(r *row) { r.PriorValue-- },
+		"wrong variance":         func(r *row) { r.Adjustment++ },
+		"wrong direction":        func(r *row) { r.Kind = "CUSTOMER_RETURN" },
+		"double counting":        func(r *row) { r.Cost = 60 },
+	} {
+		altered := append([]row(nil), data...)
+		mutate(&altered[0])
+		if got, err := stockWindow(q, 5, altered); err != app.ErrUnavailable || len(got.Movements) != 0 {
+			t.Error(name)
+		}
+	}
+}

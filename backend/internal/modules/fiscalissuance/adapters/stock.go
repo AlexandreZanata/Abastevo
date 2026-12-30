@@ -86,8 +86,8 @@ func stockWindow(q app.StockQuery, newest int64, rows []db.FiscalStockWindowRow)
 		ClosingValue: head.ValueAfter, Movements: make([]app.StockMovement, 0, n), More: newest > n, Next: newest - n}
 	for i, r := range rows {
 		p := stockPosting(r)
-		if r.SequenceNo != newest-int64(i) || !stockUnit(r.Unit) || !r.RecordedAt.Valid || !p.ValidStockMovement(correctionSource(r)) ||
-			(r.OriginalID != "") != (r.SourceKind != "") || r.SequenceNo == 1 && p.Before != (ledger.Balance{}) ||
+		if r.SequenceNo != newest-int64(i) || !stockUnit(r.Unit) || !r.RecordedAt.Valid || !validStockPosting(r, p) ||
+			r.SequenceNo == 1 && p.Before != (ledger.Balance{}) ||
 			i > 0 && (rows[i-1].QuantityBefore != r.QuantityAfter || rows[i-1].ValueBefore != r.ValueAfter ||
 				rows[i-1].Unit != r.Unit && !unitChange(rows[i-1])) {
 			return app.StockHistory{}, app.ErrUnavailable
@@ -123,6 +123,35 @@ func stockPosting(r db.FiscalStockWindowRow) ledger.Posting {
 		After: ledger.Balance{QuantityMilli: r.QuantityAfter, ValueCentavos: r.ValueAfter}, QuantityDeltaMilli: r.QuantityAfter - r.QuantityBefore,
 		ValueDeltaCentavos: r.ValueAfter - r.ValueBefore, RevenueCentavos: r.Revenue, CostCentavos: r.Cost, ExpenseCentavos: r.Expense, AdjustmentCentavos: r.Adjustment},
 		r.CorrectsID, r.AcquiredQuantity, r.AcquiredValue)
+}
+
+// For a quantity return, validate the immutable source, the basis in force
+// and the previous remainder independently of the recorded stock effects.
+func validStockPosting(r db.FiscalStockWindowRow, p ledger.Posting) bool {
+	if !p.Kind.QuantityReturn() {
+		return (r.OriginalID != "") == (r.SourceKind != "") && p.ValidStockMovement(correctionSource(r))
+	}
+	if r.CorrectsID == "" || r.OriginalID != "" || r.SourceKind == "" || r.HasBasis && p.Kind != ledger.SupplierReturn {
+		return false
+	}
+	// The source is the unmodified sale or purchase. Only the return
+	// itself carries the link and the resulting remainder.
+	r.CorrectsID = ""
+	source := correctionSource(r)
+	base := ledger.Balance{QuantityMilli: source.QuantityDeltaMilli, ValueCentavos: source.ValueDeltaCentavos}
+	quantity := -p.QuantityDeltaMilli
+	if p.Kind == ledger.CustomerReturn {
+		base = ledger.Balance{QuantityMilli: -source.QuantityDeltaMilli, ValueCentavos: source.RevenueCentavos}
+		quantity = p.QuantityDeltaMilli
+	} else if r.HasBasis {
+		base = ledger.Balance{QuantityMilli: r.BasisQuantity, ValueCentavos: r.BasisValue}
+	}
+	remaining := base
+	if r.HasPrior {
+		remaining = ledger.Balance{QuantityMilli: r.PriorQuantity, ValueCentavos: r.PriorValue}
+	}
+	expected, err := ledger.ReturnByQuantity(p.Before, *source, base, remaining, quantity)
+	return err == nil && expected == p
 }
 
 func correctionSource(r db.FiscalStockWindowRow) *ledger.Posting {

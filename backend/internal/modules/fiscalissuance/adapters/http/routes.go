@@ -117,6 +117,15 @@ func (v *posting) UnmarshalJSON(raw []byte) error {
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		return err
 	}
+	if parsed.Kind.QuantityReturn() {
+		required := placed(parsed.EstablishmentID, "schema_version", "operation_id", "kind", "corrects_id", "quantity_milli", "expected_revision")
+		if parsed.OccurredOn != "" {
+			required = append(required, "occurred_on")
+		}
+		if checkFields(raw, false, required...) != nil {
+			return orgapi.Malformed
+		}
+	}
 	if parsed.Kind == ledger.Correction {
 		required := []string{"schema_version", "operation_id", "kind", "corrects_id", "quantity_delta_milli", "value_delta_centavos", "expected_revision"}
 		if parsed.OccurredOn != "" {
@@ -140,7 +149,7 @@ func (v *posting) UnmarshalJSON(raw []byte) error {
 				return orgapi.Malformed
 			}
 		case "corrects_id", "quantity_delta_milli", "value_delta_centavos", "expected_acquired_quantity_milli", "expected_acquired_value_centavos":
-			if parsed.Kind != ledger.Correction {
+			if parsed.Kind != ledger.Correction && !(parsed.Kind.QuantityReturn() && key == "corrects_id") {
 				return orgapi.Malformed
 			}
 		case "sku", "unit", "original_id", "occurred_on", placeField, "destination_id":

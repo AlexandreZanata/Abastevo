@@ -54,7 +54,11 @@ actual invoice, collection, stock and accounting records separately.
   100 journal entries and 100 open drafts at the watermark from the first
   page. Later writes appear on refresh. An invalid or foreign cursor cannot
   select another organization's records. Each entry carries optional
-  `corrected: true` if a return or reversal exists at the cutoff and
+  `corrected: true` after a full return or reversal. A
+  [return by quantity](corrections.md#returns-by-quantity) marks the
+  sale or purchase and its purchase corrections with `returned: true`.
+  Either flag blocks another full compensation. The source alone carries
+  the remaining quantity and amount. A sale can also include
   `draft_model` (55, 65 or NFSE as a string) if a draft was prepared at
   that cutoff. Omission means no such fact. On a corrected sale the
   model, if present, is historical. Never offer correction of an already

@@ -1532,6 +1532,8 @@ sql:
       - db/migrations/000670_fiscal_parties.sql
       - db/migrations/000680_fiscal_documents.sql
       - db/migrations/000690_fiscal_archive.sql
+      - db/migrations/000694_fiscal_quantity_returns.sql
+      - db/migrations/000695_fiscal_return_balance.sql
     gen:
       go:
         package: fiscal

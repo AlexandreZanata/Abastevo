@@ -15,8 +15,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// owed is the amount a plan must add up to. A corrected purchase owes its
-// adjusted value, and an older plan stops applying (B-BR-FIS-131).
+// owed is the amount a plan must add up to after purchase corrections
+// and quantity returns (B-BR-FIS-131 and 277).
 func owed(row db.FiscalCashAccountsRow) int64 {
 	if row.Adjustments > 0 {
 		return row.CurrentFace
@@ -73,7 +73,7 @@ func (s Store) Terms(ctx context.Context, p app.Principal, entryID string) (app.
 		}
 		out.Revision = rev
 		if len(lines) == 0 {
-			// Nothing is planned, including on a purchase corrected to zero.
+			// Nothing is planned, including when nothing remains due after a return.
 			out.Installments = []schedule.Installment{}
 			return nil
 		}

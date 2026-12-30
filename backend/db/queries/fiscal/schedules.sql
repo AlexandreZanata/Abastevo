@@ -38,6 +38,7 @@ WITH adjusted AS (
 ), accounts AS (
  SELECT e.operation_id,e.kind,e.sku,p.due_dates,p.amounts,p.cumulative,COALESCE(c.amount,0)::bigint AS net_paid,
   CASE WHEN r.operation_id IS NOT NULL THEN 0 WHEN e.kind='PURCHASE' THEN COALESCE(a.acquired_value,e.value_after-e.value_before)
+   WHEN e.kind='SALE' THEN COALESCE(a.acquired_value,e.revenue)
    WHEN e.kind='EXPENSE' THEN e.expense WHEN e.kind IN ('OPENING_RECEIVABLE','OPENING_PAYABLE') THEN e.opening ELSE e.revenue END::bigint AS face,
   CASE WHEN e.kind IN ('SALE','SERVICE','OPENING_RECEIVABLE') THEN 1 ELSE -1 END AS polarity
  FROM org_fiscal_entries e

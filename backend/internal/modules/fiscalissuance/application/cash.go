@@ -73,6 +73,7 @@ type CashItem struct {
 	State     string    `json:"state"`
 	Revision  int64     `json:"revision"`
 	Unmatched int64     `json:"unmatched"`
+	Returned  bool      `json:"returned,omitempty"`
 	// OccurredOn is the declared day of the source, when it has one.
 	OccurredOn string `json:"occurred_on,omitempty"`
 }

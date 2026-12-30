@@ -205,6 +205,33 @@ func TestFiscalEverydayUpgrade(t *testing.T) {
 	refuse("23514", move, org, id(29), id(26), member, 2, "MATCH", id(28), "", "2026-01-02", "2026-01-02")
 	run(move, org, id(29), id(26), member, 2, "MATCH", id(28), "", "2026-01-31", nil)
 
+	// B-BR-FIS-275..277. Use the same populated journal and force each
+	// migration to roll back before retrying it.
+	for _, file := range files {
+		if file >= "000694" {
+			break
+		}
+		if _, exists := chain[file]; !exists {
+			data, err := fs.ReadFile(dbmigrations.Files, file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			chain[file] = &fstest.MapFile{Data: data}
+		}
+	}
+	if _, err := Apply(ctx, dsn, chain); err != nil {
+		t.Fatal(err)
+	}
+	upgrade("000694_fiscal_quantity_returns.sql", "SELECT EXISTS(SELECT FROM pg_constraint WHERE conname='org_fiscal_entries_return_balance')")
+	upgrade("000695_fiscal_return_balance.sql", "SELECT to_regprocedure('org_fiscal_return_balance()') IS NOT NULL")
+	const returned = "6,'CUSTOMER_RETURN',2000,1000,2500,1250,-450,-250,0,0,$4,"
+	refuse("23514", correction+returned+"500,450)", org, id(33), member, buy)
+	refuse("23514", correction+returned+"499,450)", org, id(33), member, sale)
+	refuse("23514", correction+returned+"500,451)", org, id(33), member, sale)
+	run(correction+returned+"500,450)", org, id(33), member, sale)
+	refuse("23514", correction+"7,'CUSTOMER_RETURN',2500,1250,3000,1500,-450,-250,0,0,$4,500,450)", org, id(34), member, sale)
+	run(correction+"7,'CUSTOMER_RETURN',2500,1250,3000,1500,-450,-250,0,0,$4,0,0)", org, id(34), member, sale)
+
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal("later migrations", err)
 	}

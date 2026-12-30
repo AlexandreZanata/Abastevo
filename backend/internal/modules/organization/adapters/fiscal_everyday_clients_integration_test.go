@@ -80,5 +80,14 @@ func (x splitFixture) testEverydayClients(t *testing.T) {
 	feed := c.check(t, c.sign(t, "cash/movements", fiscalBody{"month": day[:7]}, 0), 200, "", used+1)
 	used++
 	wantFields(t, feed["items"].([]any)[0].(fiscalBody)["event"].(fiscalBody), fiscalBody{"occurred_on": day})
+	// The customer sends back half the sale. A different operation
+	// cannot use that revision, even for a supplier return.
+	post(fiscalBody{"kind": "CUSTOMER_RETURN", "corrects_id": sale, "quantity_milli": 250, "expected_revision": 5})
+	wantFields(t, x.fiscalAccount(t, sale), fiscalBody{"due_centavos": 450.0, "returned": true})
+	back := fiscalBody{"kind": "SUPPLIER_RETURN", "corrects_id": buy, "quantity_milli": 500, "expected_revision": 5}
+	refuse(posting, back, 409, "STOCK_CHANGED")
+	back["expected_revision"] = 6
+	post(back)
+	wantFields(t, x.fiscalAccount(t, buy), fiscalBody{"due_centavos": 200.0, "state": "OVERPAID"})
 	x.clients(t, used, true)
 }

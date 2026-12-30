@@ -23,13 +23,15 @@ const maxRevision = 1<<53 - 1
 
 // Account is a snapshot of one original posting. Paid already includes all
 // compensations. Revision counts the original, any correction and each event.
-// Adjustments counts purchase corrections and their reversals. Current then
-// replaces Face as the amount owed, down to zero (B-BR-FIS-131).
+// Adjustments counts purchase corrections, their reversals and quantity
+// returns. Current then replaces Face as the amount owed. CustomerReturns
+// means every adjustment was a customer return (B-BR-FIS-131 and 277).
 type Account struct {
 	Kind                            string
 	Face, Paid, Revision, Unmatched int64
 	Corrected                       bool
 	Adjustments, Current            int64
+	CustomerReturns                 bool
 }
 
 type Position struct {
@@ -122,13 +124,23 @@ func (a Account) due() int64 {
 	return a.Face
 }
 
-// An adjustment can lower the amount owed below money already paid, so only
-// an account that never had one is bounded by its original face.
+// A purchase may have been corrected upwards before a return. Customer
+// returns can only lower the original sale price.
 func (a Account) ceiling() int64 {
-	if a.Adjustments > 0 {
+	if a.Adjustments > 0 && ledger.Kind(a.Kind) == ledger.Purchase {
 		return ledger.MaxValueCentavos
 	}
 	return a.Face
+}
+
+func (a Account) validAdjustments() bool {
+	if a.Adjustments == 0 {
+		return a.Current == 0 && !a.CustomerReturns
+	}
+	if a.CustomerReturns {
+		return ledger.Kind(a.Kind) == ledger.Sale && !a.Corrected && a.Current <= a.Face
+	}
+	return ledger.Kind(a.Kind) == ledger.Purchase
 }
 
 func amountValid(n int64) bool { return n >= 1 && n <= ledger.MaxValueCentavos }
@@ -147,7 +159,7 @@ func (a Account) Position() (Position, error) {
 	dir := a.direction()
 	if dir == "" || !amountValid(a.Face) || a.Paid < 0 || a.Paid > a.ceiling() || a.Revision < 1 || a.Revision > maxRevision ||
 		a.Adjustments < 0 || a.Adjustments >= a.Revision || a.Current < 0 || a.Current > ledger.MaxValueCentavos ||
-		a.Adjustments == 0 && a.Current != 0 || a.Adjustments > 0 && ledger.Kind(a.Kind) != ledger.Purchase {
+		!a.validAdjustments() {
 		return Position{}, ErrUnavailable
 	}
 	events := a.Revision - 1 - a.Adjustments

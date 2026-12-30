@@ -257,6 +257,14 @@ only together. Without them, a correction by someone else can go unnoticed. Read
 {"schema_version":1,"operation_id":"7b0e2a54-0000-4000-8000-000000002397","kind":"CORRECTION","corrects_id":"7b0e2a54-0000-4000-8000-000000002390","quantity_delta_milli":0,"value_delta_centavos":-9000,"expected_revision":2,"expected_acquired_quantity_milli":100000,"expected_acquired_value_centavos":10000}
 ```
 
+### Quantity returns
+
+With `ledger.write`, use `entries/post` with the sale or purchase in
+`corrects_id`, the observed stock revision in `expected_revision` and a
+positive `quantity_milli`. Use `CUSTOMER_RETURN` for a sale and
+`SUPPLIER_RETURN` for a purchase. Recheck the [remaining quantity](corrections.md#returns-by-quantity)
+and refresh the stock before retrying a conflict.
+
 ### Draft replacement
 
 **B-BR-FIS-133 / BUC-FIS-133.** `drafts/create` accepts an optional

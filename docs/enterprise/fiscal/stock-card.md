@@ -80,8 +80,9 @@ Every movement has exactly the following fields.
   the reporting day is the immutable local YYYY-MM-DD at posting.
 - `unit` only on an undone movement in an [earlier unit](corrections.md#item-unit)
   of the item.
-- `corrects_id` only on a `CORRECTION` and on its reversal, with the
-  UUID of the [corrected purchase](corrections.md#purchases).
+- `corrects_id` names the purchase on a `CORRECTION` or its reversal.
+  On a [return by quantity](corrections.md#returns-by-quantity) it names
+  the original sale or purchase.
 - `quantity_delta_milli`, `value_delta_centavos`,
   `quantity_after_milli`, `value_after_centavos`.
 - `revenue_centavos`, `cost_centavos`, `expense_centavos`,

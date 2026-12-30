@@ -4,7 +4,7 @@
 -- and reversed add up to the net revenue of the monthly report.
 SELECT to_char(m.month,'YYYY-MM')::text AS month,count(e.operation_id)::bigint AS entries,
  COALESCE(sum(e.revenue) FILTER(WHERE e.kind IN ('SALE','SERVICE')),0)::text AS gross,
- COALESCE(-sum(e.revenue) FILTER(WHERE e.kind='RETURN'),0)::text AS returned,
+ COALESCE(-sum(e.revenue) FILTER(WHERE e.kind IN ('RETURN','CUSTOMER_RETURN')),0)::text AS returned,
  COALESCE(-sum(e.revenue) FILTER(WHERE e.kind='REVERSAL'),0)::text AS reversed,
  COALESCE(sum(e.revenue),0)::text AS revenue,COALESCE(sum(e.cost),0)::text AS cost,
  COALESCE(sum(e.expense),0)::text AS expense,COALESCE(sum(e.adjustment),0)::text AS adjustment
@@ -33,6 +33,7 @@ WITH adjusted AS (
 ), accounts AS (
  SELECT e.operation_id,e.kind,e.sku,e.reporting_day,p.due_dates,p.amounts,p.cumulative,COALESCE(c.amount,0)::bigint AS net_paid,v.polarity,
   CASE WHEN r.operation_id IS NOT NULL THEN 0 WHEN e.kind='PURCHASE' THEN COALESCE(a.acquired_value,e.value_after-e.value_before)
+   WHEN e.kind='SALE' THEN COALESCE(a.acquired_value,e.revenue)
    WHEN e.kind='EXPENSE' THEN e.expense WHEN e.kind IN ('OPENING_RECEIVABLE','OPENING_PAYABLE') THEN e.opening ELSE e.revenue END::bigint AS face,
   -- The conditions of the agenda: a corrected account, a plan that no longer
   -- adds up to the amount owed and a removed plan have no due date.

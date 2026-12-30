@@ -41,6 +41,39 @@ CHOOSERS = {
 }
 
 
+def without_quantity_returns(spec):
+    """Remove only B-BR-FIS-275..277 before measuring the earlier blocks."""
+    result = deepcopy(spec)
+    schemas = result["components"]["schemas"]
+    kinds = ["CUSTOMER_RETURN", "SUPPLIER_RETURN"]
+    post = schemas["EnterpriseFiscalPost"]
+    post["oneOf"] = [
+        branch for branch in post["oneOf"]
+        if branch["properties"]["kind"]["enum"] != kinds
+    ]
+    entry = schemas["EnterpriseFiscalEntry"]
+    del entry["properties"]["returned"]
+    del entry["allOf"][0]["oneOf"][2]
+    del entry["allOf"][1]
+    item = schemas["EnterpriseFiscalCashItem"]
+    del item["properties"]["returned"]
+    del item["allOf"][0]
+
+    def drop(node):
+        if isinstance(node, dict):
+            if "enum" in node:
+                node["enum"] = [k for k in node["enum"] if k not in kinds]
+            for value in node.values():
+                drop(value)
+        elif isinstance(node, list):
+            for value in node:
+                drop(value)
+
+    for key in ("Post", "Entry", "StockMovement"):
+        drop(schemas["EnterpriseFiscal" + key])
+    return result
+
+
 def without_establishments(spec):
     """Drop the establishments, B-BR-FIS-200 to 209, from a copy."""
     result = deepcopy(spec)
@@ -198,7 +231,10 @@ class FiscalSpec(unittest.TestCase):
         # Budget each extension separately so growth in one cannot mask
         # regressions in the original 20 operations or statement review.
         spec = deepcopy(spec)
+        with_returns = len(json.dumps(spec))
+        spec = without_quantity_returns(spec)
         before_accountant = len(json.dumps(spec))
+        self.assertLess(with_returns - before_accountant, 2 * 1024)
         # B-BR-FIS-257 and 258: the income statement and the open balance.
         for name in [n for n in spec["paths"] if n.startswith(BASE + "accountant/")]:
             del spec["paths"][name]
@@ -397,6 +433,24 @@ class FiscalSpec(unittest.TestCase):
         self.assertNotIn(
             "expense_category", schemas["EnterpriseFiscalStockMovement"]["properties"]
         )
+
+    def test_quantity_returns_bind_a_stock_revision_and_the_source(self):
+        schemas = project(self.source)["components"]["schemas"]
+        kinds = ["CUSTOMER_RETURN", "SUPPLIER_RETURN"]
+        for key in ("Post", "Entry", "StockMovement"):
+            allowed = schemas["EnterpriseFiscal" + key]["properties"]["kind"]["enum"]
+            self.assertTrue(set(kinds) <= set(allowed))
+        for key in ("Entry", "CashItem"):
+            flag = schemas["EnterpriseFiscal" + key]["properties"]["returned"]
+            self.assertEqual(flag["enum"], [True])
+        post = schemas["EnterpriseFiscalPost"]
+        rule, = [r for r in post["oneOf"] if r["properties"]["kind"]["enum"] == kinds]
+        self.assertEqual(set(rule["required"]), {"corrects_id", "quantity_milli", "expected_revision"})
+        for field in ("expected_revision", "quantity_milli"):
+            self.assertEqual(rule["properties"][field]["minimum"], 1)
+        forbidden = {r["required"][0] for r in rule["not"]["anyOf"]}
+        self.assertEqual(forbidden, {"sku", "unit", "amount_centavos", "original_id",
+                                     "quantity_delta_milli", "value_delta_centavos"})
 
     def test_expense_detail_is_an_opt_in_closed_report_extension(self):
         schemas = project(self.source)["components"]["schemas"]

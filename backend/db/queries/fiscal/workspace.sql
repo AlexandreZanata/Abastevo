@@ -54,6 +54,12 @@ SELECT e.establishment_id::text AS establishment_id,COALESCE(e.transfer_id::text
   AND a.corrects_id=COALESCE(e.corrects_id,e.operation_id) ORDER BY a.sequence_no DESC LIMIT 1),e.value_after-e.value_before)::bigint AS current_value,
  (SELECT count(*) FILTER(WHERE a.kind='CORRECTION')-count(*) FILTER(WHERE a.kind='REVERSAL') FROM org_fiscal_entries a
   WHERE a.org_id=e.org_id AND a.corrects_id=COALESCE(e.corrects_id,e.operation_id))::bigint AS active_corrections,
+ EXISTS(SELECT 1 FROM org_fiscal_entries a WHERE a.org_id=e.org_id AND a.corrects_id=COALESCE(e.corrects_id,e.operation_id)
+  AND a.kind IN ('CUSTOMER_RETURN','SUPPLIER_RETURN')) AS returned,
+ COALESCE((SELECT a.acquired_quantity FROM org_fiscal_entries a WHERE a.org_id=e.org_id AND a.corrects_id=e.operation_id
+  AND a.kind IN ('CORRECTION','REVERSAL') ORDER BY a.sequence_no DESC LIMIT 1),e.quantity_after-e.quantity_before)::bigint AS basis_quantity,
+ COALESCE((SELECT a.acquired_value FROM org_fiscal_entries a WHERE a.org_id=e.org_id AND a.corrects_id=e.operation_id
+  AND a.kind IN ('CORRECTION','REVERSAL') ORDER BY a.sequence_no DESC LIMIT 1),e.value_after-e.value_before)::bigint AS basis_value,
  EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id) AS corrected
 FROM org_fiscal_entries e WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.operation_id=sqlc.arg(id)::text::uuid;
 
@@ -140,13 +146,16 @@ SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,e.expense_catego
    AND c.recorded_at<=sqlc.arg(as_of)::timestamptz) AS corrected,
  COALESCE(e.corrects_id::text,'')::text AS corrects_id,
  (a.operation_id IS NOT NULL)::boolean AS adjusted,
+ (e.kind IN ('SALE','PURCHASE','CORRECTION') AND EXISTS(
+  SELECT 1 FROM org_fiscal_entries x WHERE x.org_id=e.org_id AND x.corrects_id=COALESCE(e.corrects_id,e.operation_id)
+   AND x.kind IN ('CUSTOMER_RETURN','SUPPLIER_RETURN') AND x.recorded_at<=sqlc.arg(as_of)::timestamptz))::boolean AS returned,
  COALESCE(a.acquired_quantity,0)::bigint AS acquired_quantity,COALESCE(a.acquired_value,0)::bigint AS acquired_value,
  COALESCE((SELECT d.model FROM org_fiscal_drafts d WHERE d.org_id=e.org_id AND d.sale_id=e.operation_id
    AND d.recorded_at<=sqlc.arg(as_of)::timestamptz ORDER BY d.recorded_at DESC LIMIT 1),'')::text AS draft_model
 FROM org_fiscal_entries e
 LEFT JOIN LATERAL (SELECT x.operation_id,x.acquired_quantity,x.acquired_value FROM org_fiscal_entries x
   WHERE x.org_id=e.org_id AND x.corrects_id=e.operation_id AND x.recorded_at<=sqlc.arg(as_of)::timestamptz
-  ORDER BY x.sequence_no DESC LIMIT 1) a ON e.kind='PURCHASE'
+  ORDER BY x.sequence_no DESC LIMIT 1) a ON e.kind IN ('PURCHASE','SALE')
 -- Only the finance reads show the cash balance or its reversal.
 WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.establishment_id=sqlc.arg(establishment_id)::text::uuid AND e.kind<>'OPENING_CASH'
  AND NOT (e.kind='REVERSAL' AND e.opening<0 AND EXISTS(SELECT 1 FROM org_fiscal_entries o
@@ -159,7 +168,7 @@ SELECT d.operation_id::text AS operation_id,d.sale_id::text AS sale_id,d.model,d
 FROM org_fiscal_drafts d WHERE d.org_id=sqlc.arg(org_id)::text::uuid
  AND EXISTS (SELECT 1 FROM org_fiscal_entries s WHERE s.org_id=d.org_id AND s.operation_id=d.sale_id AND s.establishment_id=sqlc.arg(establishment_id)::text::uuid)
  AND (d.recorded_at,d.operation_id)<(sqlc.arg(before_at)::timestamptz,sqlc.arg(before_id)::text::uuid)
- AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND (c.original_id=d.sale_id OR c.corrects_id=d.sale_id AND c.kind='CUSTOMER_RETURN')
   AND c.recorded_at<=sqlc.arg(as_of)::timestamptz)
  AND NOT EXISTS (SELECT 1 FROM org_fiscal_drafts n WHERE n.org_id=d.org_id AND n.replaces_id=d.operation_id AND n.recorded_at<=sqlc.arg(as_of)::timestamptz)
 ORDER BY d.recorded_at DESC,d.operation_id DESC LIMIT 101;
@@ -195,7 +204,7 @@ SELECT t.entries,t.sales,t.revenue::text AS revenue,t.cost::text AS cost,t.expen
  (SELECT count(*) FROM org_fiscal_drafts d WHERE d.org_id=b.org_id AND d.reporting_day>=b.since AND d.reporting_day<b.until_at
   AND (sqlc.arg(every)::boolean OR EXISTS (SELECT 1 FROM org_fiscal_entries s WHERE s.org_id=d.org_id AND s.operation_id=d.sale_id
    AND s.establishment_id=sqlc.arg(establishment_id)::text::uuid))
-  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id)
+  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND (c.original_id=d.sale_id OR c.corrects_id=d.sale_id AND c.kind='CUSTOMER_RETURN'))
   AND NOT EXISTS (SELECT 1 FROM org_fiscal_drafts n WHERE n.org_id=d.org_id AND n.replaces_id=d.operation_id))::bigint AS open_drafts,
  (SELECT COALESCE(json_agg(json_build_object(
     'category',category,'charges_centavos',charges::text,'reversed_centavos',reversed::text,

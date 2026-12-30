@@ -167,7 +167,7 @@ SELECT d.operation_id::text AS operation_id,d.sale_id::text AS sale_id,d.model,d
 FROM org_fiscal_drafts d WHERE d.org_id=$1::text::uuid
  AND EXISTS (SELECT 1 FROM org_fiscal_entries s WHERE s.org_id=d.org_id AND s.operation_id=d.sale_id AND s.establishment_id=$2::text::uuid)
  AND (d.recorded_at,d.operation_id)<($3::timestamptz,$4::text::uuid)
- AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND (c.original_id=d.sale_id OR c.corrects_id=d.sale_id AND c.kind='CUSTOMER_RETURN')
   AND c.recorded_at<=$5::timestamptz)
  AND NOT EXISTS (SELECT 1 FROM org_fiscal_drafts n WHERE n.org_id=d.org_id AND n.replaces_id=d.operation_id AND n.recorded_at<=$5::timestamptz)
 ORDER BY d.recorded_at DESC,d.operation_id DESC LIMIT 101
@@ -352,6 +352,12 @@ SELECT e.establishment_id::text AS establishment_id,COALESCE(e.transfer_id::text
   AND a.corrects_id=COALESCE(e.corrects_id,e.operation_id) ORDER BY a.sequence_no DESC LIMIT 1),e.value_after-e.value_before)::bigint AS current_value,
  (SELECT count(*) FILTER(WHERE a.kind='CORRECTION')-count(*) FILTER(WHERE a.kind='REVERSAL') FROM org_fiscal_entries a
   WHERE a.org_id=e.org_id AND a.corrects_id=COALESCE(e.corrects_id,e.operation_id))::bigint AS active_corrections,
+ EXISTS(SELECT 1 FROM org_fiscal_entries a WHERE a.org_id=e.org_id AND a.corrects_id=COALESCE(e.corrects_id,e.operation_id)
+  AND a.kind IN ('CUSTOMER_RETURN','SUPPLIER_RETURN')) AS returned,
+ COALESCE((SELECT a.acquired_quantity FROM org_fiscal_entries a WHERE a.org_id=e.org_id AND a.corrects_id=e.operation_id
+  AND a.kind IN ('CORRECTION','REVERSAL') ORDER BY a.sequence_no DESC LIMIT 1),e.quantity_after-e.quantity_before)::bigint AS basis_quantity,
+ COALESCE((SELECT a.acquired_value FROM org_fiscal_entries a WHERE a.org_id=e.org_id AND a.corrects_id=e.operation_id
+  AND a.kind IN ('CORRECTION','REVERSAL') ORDER BY a.sequence_no DESC LIMIT 1),e.value_after-e.value_before)::bigint AS basis_value,
  EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id) AS corrected
 FROM org_fiscal_entries e WHERE e.org_id=$1::text::uuid AND e.operation_id=$2::text::uuid
 `
@@ -384,6 +390,9 @@ type FiscalOriginalRow struct {
 	CurrentQuantity   int64  `json:"current_quantity"`
 	CurrentValue      int64  `json:"current_value"`
 	ActiveCorrections int64  `json:"active_corrections"`
+	Returned          bool   `json:"returned"`
+	BasisQuantity     int64  `json:"basis_quantity"`
+	BasisValue        int64  `json:"basis_value"`
 	Corrected         bool   `json:"corrected"`
 }
 
@@ -414,6 +423,9 @@ func (q *Queries) FiscalOriginal(ctx context.Context, arg FiscalOriginalParams) 
 		&i.CurrentQuantity,
 		&i.CurrentValue,
 		&i.ActiveCorrections,
+		&i.Returned,
+		&i.BasisQuantity,
+		&i.BasisValue,
 		&i.Corrected,
 	)
 	return i, err
@@ -503,13 +515,16 @@ SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,e.expense_catego
    AND c.recorded_at<=$1::timestamptz) AS corrected,
  COALESCE(e.corrects_id::text,'')::text AS corrects_id,
  (a.operation_id IS NOT NULL)::boolean AS adjusted,
+ (e.kind IN ('SALE','PURCHASE','CORRECTION') AND EXISTS(
+  SELECT 1 FROM org_fiscal_entries x WHERE x.org_id=e.org_id AND x.corrects_id=COALESCE(e.corrects_id,e.operation_id)
+   AND x.kind IN ('CUSTOMER_RETURN','SUPPLIER_RETURN') AND x.recorded_at<=$1::timestamptz))::boolean AS returned,
  COALESCE(a.acquired_quantity,0)::bigint AS acquired_quantity,COALESCE(a.acquired_value,0)::bigint AS acquired_value,
  COALESCE((SELECT d.model FROM org_fiscal_drafts d WHERE d.org_id=e.org_id AND d.sale_id=e.operation_id
    AND d.recorded_at<=$1::timestamptz ORDER BY d.recorded_at DESC LIMIT 1),'')::text AS draft_model
 FROM org_fiscal_entries e
 LEFT JOIN LATERAL (SELECT x.operation_id,x.acquired_quantity,x.acquired_value FROM org_fiscal_entries x
   WHERE x.org_id=e.org_id AND x.corrects_id=e.operation_id AND x.recorded_at<=$1::timestamptz
-  ORDER BY x.sequence_no DESC LIMIT 1) a ON e.kind='PURCHASE'
+  ORDER BY x.sequence_no DESC LIMIT 1) a ON e.kind IN ('PURCHASE','SALE')
 WHERE e.org_id=$2::text::uuid AND e.establishment_id=$3::text::uuid AND e.kind<>'OPENING_CASH'
  AND NOT (e.kind='REVERSAL' AND e.opening<0 AND EXISTS(SELECT 1 FROM org_fiscal_entries o
   WHERE o.org_id=e.org_id AND o.operation_id=e.original_id AND o.kind='OPENING_CASH')) AND e.recorded_at<=$1::timestamptz
@@ -547,6 +562,7 @@ type FiscalRecentRow struct {
 	Corrected        bool               `json:"corrected"`
 	CorrectsID       string             `json:"corrects_id"`
 	Adjusted         bool               `json:"adjusted"`
+	Returned         bool               `json:"returned"`
 	AcquiredQuantity int64              `json:"acquired_quantity"`
 	AcquiredValue    int64              `json:"acquired_value"`
 	DraftModel       string             `json:"draft_model"`
@@ -592,6 +608,7 @@ func (q *Queries) FiscalRecent(ctx context.Context, arg FiscalRecentParams) ([]F
 			&i.Corrected,
 			&i.CorrectsID,
 			&i.Adjusted,
+			&i.Returned,
 			&i.AcquiredQuantity,
 			&i.AcquiredValue,
 			&i.DraftModel,
@@ -635,7 +652,7 @@ SELECT t.entries,t.sales,t.revenue::text AS revenue,t.cost::text AS cost,t.expen
  (SELECT count(*) FROM org_fiscal_drafts d WHERE d.org_id=b.org_id AND d.reporting_day>=b.since AND d.reporting_day<b.until_at
   AND ($1::boolean OR EXISTS (SELECT 1 FROM org_fiscal_entries s WHERE s.org_id=d.org_id AND s.operation_id=d.sale_id
    AND s.establishment_id=$2::text::uuid))
-  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND c.original_id=d.sale_id)
+  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND (c.original_id=d.sale_id OR c.corrects_id=d.sale_id AND c.kind='CUSTOMER_RETURN'))
   AND NOT EXISTS (SELECT 1 FROM org_fiscal_drafts n WHERE n.org_id=d.org_id AND n.replaces_id=d.operation_id))::bigint AS open_drafts,
  (SELECT COALESCE(json_agg(json_build_object(
     'category',category,'charges_centavos',charges::text,'reversed_centavos',reversed::text,

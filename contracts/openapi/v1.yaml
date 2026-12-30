@@ -71376,7 +71376,7 @@ components:
       properties:
         schema_version: {type: integer, enum: [1]}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL, CORRECTION, OPENING, OPENING_RECEIVABLE, OPENING_PAYABLE, OPENING_CASH, TRANSFER]}
+        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL, CORRECTION, CUSTOMER_RETURN, SUPPLIER_RETURN, OPENING, OPENING_RECEIVABLE, OPENING_PAYABLE, OPENING_CASH, TRANSFER]}
         sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$'}
         unit: {type: string, enum: [UN, KG, L, M]}
         quantity_milli: {type: integer, format: int64, minimum: 0, maximum: 1000000000}
@@ -71412,7 +71412,7 @@ components:
             - required: [expected_acquired_quantity_milli]
             - required: [expected_acquired_value_centavos]
       - anyOf:
-        - properties: {kind: {type: string, enum: [CORRECTION]}}
+        - properties: {kind: {type: string, enum: [CORRECTION, CUSTOMER_RETURN, SUPPLIER_RETURN]}}
         - not:
             anyOf:
             - required: [corrects_id]
@@ -71516,6 +71516,20 @@ components:
             properties:
               quantity_delta_milli: {type: integer, enum: [0]}
               value_delta_centavos: {type: integer, enum: [0]}
+      - required: [corrects_id, quantity_milli, expected_revision]
+        description: Return a portion of the named merchandise sale or purchase against the reviewed stock revision.
+        properties:
+          kind: {type: string, enum: [CUSTOMER_RETURN, SUPPLIER_RETURN]}
+          quantity_milli: {type: integer, minimum: 1}
+          expected_revision: {type: integer, minimum: 1}
+        not:
+          anyOf:
+          - required: [sku]
+          - required: [unit]
+          - required: [amount_centavos]
+          - required: [original_id]
+          - required: [quantity_delta_milli]
+          - required: [value_delta_centavos]
       - required: [original_id]
         properties:
           kind: {type: string, enum: [RETURN, REVERSAL]}
@@ -72414,7 +72428,7 @@ components:
         corrects_id:
           allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
           description: Purchase changed by this correction or by the reversal of one.
-        kind: {type: string, enum: [PURCHASE, SALE, WITHDRAWAL, COUNT, RETURN, REVERSAL, CORRECTION, OPENING, TRANSFER], example: PURCHASE}
+        kind: {type: string, enum: [PURCHASE, SALE, WITHDRAWAL, COUNT, RETURN, REVERSAL, CORRECTION, CUSTOMER_RETURN, SUPPLIER_RETURN, OPENING, TRANSFER], example: PURCHASE}
         recorded_at: {type: string, format: date-time, example: '2026-12-22T02:30:00Z'}
         reporting_day: {type: string, format: date, example: '2026-12-21'}
         quantity_delta_milli: {type: integer, minimum: -1000000000, maximum: 1000000000, example: 2000}
@@ -72429,7 +72443,7 @@ components:
       - properties: {kind: {enum: [RETURN, REVERSAL]}, original_id: {$ref: '#/components/schemas/EnterpriseUUID'}}
       - properties: {kind: {enum: [PURCHASE, SALE, WITHDRAWAL, COUNT, OPENING, TRANSFER]}, original_id: {enum: ['']}}
       - required: [corrects_id]
-        properties: {kind: {enum: [CORRECTION]}, original_id: {enum: ['']}}
+        properties: {kind: {enum: [CORRECTION, CUSTOMER_RETURN, SUPPLIER_RETURN]}, original_id: {enum: ['']}}
       not:
         properties: {quantity_after_milli: {type: integer, maximum: 0}, value_after_centavos: {type: integer, minimum: 1}}
     EnterpriseFiscalStockHistory:
@@ -72477,7 +72491,7 @@ components:
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         sku: {type: string, maxLength: 40}
         unit: {type: string, enum: ['', UN, KG, L, M]}
-        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL, CORRECTION, OPENING, OPENING_RECEIVABLE, OPENING_PAYABLE, TRANSFER]}
+        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL, CORRECTION, CUSTOMER_RETURN, SUPPLIER_RETURN, OPENING, OPENING_RECEIVABLE, OPENING_PAYABLE, TRANSFER]}
         quantity_delta_milli: {type: integer, format: int64, minimum: -1000000000, maximum: 1000000000}
         value_delta_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
         revenue_centavos: {type: integer, format: int64, minimum: -1000000000000, maximum: 1000000000000}
@@ -72488,13 +72502,13 @@ components:
         original_id: {type: string, maxLength: 36}
         corrects_id:
           allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
-          description: Purchase changed by this CORRECTION or by the REVERSAL of one.
+          description: Source of a quantity return, purchase correction or its undo.
         acquired_quantity_milli:
           type: integer
           format: int64
           minimum: 0
           maximum: 1000000000
-          description: State in force of a corrected PURCHASE. Both are zero if it never happened.
+          description: Remaining units after a correction or quantity return, including zero.
         acquired_value_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
         opening_centavos:
           type: integer
@@ -72509,6 +72523,7 @@ components:
         transfer_id:
           allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
           description: Command that moved this stock between establishments, on each side of a TRANSFER and of its REVERSAL.
+        returned: {type: boolean, enum: [true], description: Source or purchase correction locked by a quantity return.}
         corrected:
           type: boolean
           enum: [true]
@@ -72528,11 +72543,19 @@ components:
             - {type: object, required: [acquired_value_centavos]}
         - required: [acquired_quantity_milli, acquired_value_centavos]
           properties: {kind: {type: string, enum: [PURCHASE]}}
+        - required: [returned, acquired_quantity_milli, acquired_value_centavos]
+          properties: {kind: {type: string, enum: [SALE]}}
+      - anyOf:
+        - not: {required: [returned]}
+        - properties: {kind: {type: string, enum: [CORRECTION]}}
+        - required: [acquired_quantity_milli, acquired_value_centavos]
+          properties: {kind: {type: string, enum: [SALE, PURCHASE]}}
+          not: {required: [corrected]}
       - oneOf:
         - not: {type: object, required: [corrects_id]}
           properties: {kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL, OPENING, OPENING_RECEIVABLE, OPENING_PAYABLE, TRANSFER]}}
         - required: [corrects_id]
-          properties: {kind: {type: string, enum: [CORRECTION, REVERSAL]}}
+          properties: {kind: {type: string, enum: [CORRECTION, REVERSAL, CUSTOMER_RETURN, SUPPLIER_RETURN]}}
       anyOf:
       - not: {type: object, required: [expense_category]}
       - properties: {kind: {type: string, enum: [EXPENSE]}}
@@ -72835,6 +72858,7 @@ components:
       additionalProperties: false
       required: [entry_id, kind, sku, recorded_at, face_centavos, due_centavos, paid_centavos, balance_centavos, direction, state, revision, unmatched]
       properties:
+        returned: {type: boolean, enum: [true], description: This sale has quantity returns. The remaining face is due.}
         entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         kind: {type: string, enum: [SALE, SERVICE, PURCHASE, EXPENSE, OPENING_RECEIVABLE, OPENING_PAYABLE]}
         sku: {type: string, maxLength: 40}
@@ -72852,6 +72876,9 @@ components:
           description: >-
             Declared day, if any.
       allOf:
+      - anyOf:
+        - not: {required: [returned]}
+        - properties: {kind: {type: string, enum: [SALE]}}
       - oneOf:
         - properties:
             kind: {type: string, enum: [SALE, PURCHASE]}

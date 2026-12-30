@@ -149,6 +149,12 @@ func (i Input) Valid() bool {
 	if i.Kind == ledger.Transfer || i.DestinationID != "" {
 		return i.validTransfer()
 	}
+	if i.Kind.QuantityReturn() {
+		return audit.ValidID(i.CorrectsID) && i.Quantity != nil && *i.Quantity > 0 && *i.Quantity <= ledger.MaxQuantityMilli &&
+			i.ExpectedRevision != nil && *i.ExpectedRevision > 0 && *i.ExpectedRevision < 1<<53 &&
+			i.Unit == "" && i.SKU == "" && i.OriginalID == "" && i.Amount == nil && i.ExpenseCategory == "" &&
+			i.QuantityDelta == nil && i.ValueDelta == nil && i.AcquiredQuantity == nil && i.AcquiredValue == nil
+	}
 	if i.Kind == ledger.Correction || i.CorrectsID != "" || i.QuantityDelta != nil || i.ValueDelta != nil || i.AcquiredQuantity != nil || i.AcquiredValue != nil {
 		return i.validCorrection()
 	}
@@ -197,6 +203,7 @@ type Item struct {
 }
 type Entry struct {
 	ExpenseCategory string      `json:"expense_category,omitempty"`
+	Returned        bool        `json:"returned,omitempty"`
 	Corrected       bool        `json:"corrected,omitempty"`
 	DraftModel      string      `json:"draft_model,omitempty"`
 	ID              string      `json:"operation_id"`
@@ -215,7 +222,7 @@ type Entry struct {
 	OriginalID      string      `json:"original_id"`
 	TransferID      string      `json:"transfer_id,omitempty"`
 	CorrectsID      string      `json:"corrects_id,omitempty"`
-	// Purchases only, once corrected: what the company really acquired.
+	// Remaining quantity and face after a correction or a quantity return.
 	AcquiredQuantity *int64 `json:"acquired_quantity_milli,omitempty"`
 	AcquiredValue    *int64 `json:"acquired_value_centavos,omitempty"`
 }

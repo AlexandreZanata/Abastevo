@@ -40,7 +40,7 @@ func balance(row db.FiscalBalanceRow) ledger.Balance {
 // stock twice (B-BR-FIS-145). The source is the position of the record whose
 // units a reversal or a correction changes, or zero.
 func (j journalist) afterCount(ctx context.Context, place string, in app.Input, source int64) error {
-	dated := in.OccurredOn != "" && (in.Kind == ledger.Purchase || in.Kind == ledger.Sale || in.Kind == ledger.Withdrawal || in.Kind == ledger.Return || in.Kind == ledger.Transfer)
+	dated := in.OccurredOn != "" && (in.Kind == ledger.Purchase || in.Kind == ledger.Sale || in.Kind == ledger.Withdrawal || in.Kind == ledger.Return || in.Kind.QuantityReturn() || in.Kind == ledger.Transfer)
 	if !dated && source == 0 {
 		return nil
 	}
@@ -101,6 +101,7 @@ func (s Store) post(ctx context.Context, tx pgx.Tx, p app.Principal, dir site.Di
 	if in.Amount != nil {
 		cmd.AmountCentavos = *in.Amount
 	}
+	var sourceRow db.FiscalOriginalRow
 	var place string
 	var err error
 	switch source := in.OriginalID + in.CorrectsID; {
@@ -126,6 +127,16 @@ func (s Store) post(ctx context.Context, tx pgx.Tx, p app.Principal, dir site.Di
 		}
 		place = r.EstablishmentID
 		in.SKU, in.Unit = r.Sku, r.Unit
+		if in.Kind.QuantityReturn() {
+			if in.Kind == ledger.CustomerReturn && ledger.Kind(r.Kind) != ledger.Sale || in.Kind == ledger.SupplierReturn && ledger.Kind(r.Kind) != ledger.Purchase {
+				return app.ErrInvalid
+			}
+			sourceRow = r
+			break
+		}
+		if r.Returned {
+			return app.ErrConflict
+		}
 		if in.Kind == ledger.Correction {
 			if ledger.Kind(r.Kind) != ledger.Purchase {
 				return app.ErrInvalid
@@ -201,11 +212,31 @@ func (s Store) post(ctx context.Context, tx pgx.Tx, p app.Principal, dir site.Di
 	if err := j.admitItem(ctx, place, last, in); err != nil {
 		return err
 	}
-	post, err := ledger.Apply(balance(last), cmd)
+	var post ledger.Posting
+	if in.Kind.QuantityReturn() {
+		post, err = returnPortion(balance(last), sourceRow, cmd.QuantityMilli)
+	} else {
+		post, err = ledger.Apply(balance(last), cmd)
+	}
 	if err != nil {
 		return err
 	}
 	return j.write(ctx, id, place, "", last, in, post)
+}
+
+// The first return freezes the basis. Later returns use the remaining
+// quantity and face without repricing earlier units (B-BR-FIS-275..277).
+func returnPortion(before ledger.Balance, r db.FiscalOriginalRow, quantity int64) (ledger.Posting, error) {
+	source := originalPosting(r)
+	base := ledger.Balance{QuantityMilli: r.BasisQuantity, ValueCentavos: r.BasisValue}
+	if source.Kind == ledger.Sale {
+		base = ledger.Balance{QuantityMilli: -source.QuantityDeltaMilli, ValueCentavos: source.RevenueCentavos}
+	}
+	remaining := base
+	if r.Returned {
+		remaining = ledger.Balance{QuantityMilli: r.CurrentQuantity, ValueCentavos: r.CurrentValue}
+	}
+	return ledger.ReturnByQuantity(before, source, base, remaining, quantity)
 }
 
 // admitItem keeps one unit per item in the company and an opening before any

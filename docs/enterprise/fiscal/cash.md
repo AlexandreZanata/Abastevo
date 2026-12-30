@@ -36,6 +36,15 @@ the amount due, or a new settlement on a reversed source. A
 Revision is one plus the number of cash events and the number of source corrections.
 A stale revision conflicts even if the original amount comes back.
 
+**B-BR-FIS-277 / BUC-FIS-277.** A [return by quantity](corrections.md#returns-by-quantity)
+changes the amount due on its sale or purchase. Each return advances the
+account revision once, even when the share rounds to zero. The original face,
+payments and matches stay on the account. Only the excess over the new due
+amount can be refunded. A customer refund is payable and counts for closure.
+A supplier refund is receivable. A plan that no longer adds up to the due
+amount leaves the agenda and the remaining balance becomes undated. A
+replacement plan uses the reduced amount, including what was already paid.
+
 **B-BR-FIS-013 / BUC-FIS-MATCH.** Record an opaque, synthetic external
 reference per transaction. Persist only its company-scoped digest. Never
 store bank credentials, names, account details or the clear reference.
@@ -115,6 +124,8 @@ With two or more [establishments](establishments.md#requests), `cash/read`,
   SKU. Direction is IN or OUT, the original direction unless overpaid,
   when it flips. Balance is the absolute difference of due and paid.
   States OPEN, PARTIAL, SETTLED, OVERPAID, CANCELLED. Unmatched is a count.
+  A sale with one or more customer returns by quantity adds `returned: true`,
+  even when their shares of revenue round to zero. All other accounts omit it.
 - `cash/movements` accepts `{month,status?,method?,direction?,cursor?}`.
   Use `PENDING` for status, any history method, and `IN` or `OUT` for
   direction. Omit unused filters. Reject empty or null filters. Return
