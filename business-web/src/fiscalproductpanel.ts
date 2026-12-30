@@ -1,4 +1,5 @@
 import type { Fiscal } from './fiscal.js';
+import { orderLines, paymentLines } from './fiscalcommercialpanel.js';
 import { mountFiscalGoods } from './fiscalgoodspanel.js';
 import { type Product, type Profile, type ProductSelection, NO_GTIN, validDescription, validGTIN } from './fiscalproducts.js';
 import { money, quantity } from './format.js';
@@ -197,9 +198,23 @@ export function mountFiscalProduct(ui: ReturnType<typeof controls>, c: Fiscal, s
     status.textContent = profile ? 'Perfil declarado · Revisão ' + revision : 'Perfil ainda não declarado · Revisão 0';
     if (draft) {
       row(summary,'Rascunho',draft.id);
-      row(summary,'Quantidade vendida',quantity(draft.quantity,unit));
-      row(summary,'Valor original da venda',money(draft.amount));
-      row(summary,'Base da conferência','Perfil atual do SKU. O rascunho não guarda a classificação da data da venda.');
+      const order = draft.document;
+      if (order) {
+        row(summary,'Número comercial',order.external_number);
+        for (const [n,[label,value]] of orderLines(order).entries()) {
+          const detail = product.products?.get(order.items[n].sku);
+          const version = detail?.profile ? detail.profile.description + ' · NCM ' + detail.profile.ncm + ' · Revisão ' + detail.revision
+            : 'Perfil pendente. Declare este produto no estoque antes da prévia.';
+          row(summary,label,value + ' · ' + version);
+        }
+        row(summary,'Total da venda',money(order.total_centavos));
+        row(summary,'Pagamentos',paymentLines(order).join(' · '));
+        row(summary,'Perfil em edição','Primeiro item · ' + sku + '. Confira os outros produtos no estoque.');
+      } else {
+        row(summary,'Quantidade vendida',quantity(draft.quantity,unit));
+        row(summary,'Valor original da venda',money(draft.amount));
+        row(summary,'Base da conferência','Perfil atual do SKU. O rascunho não guarda a classificação da data da venda.');
+      }
     }
     if (profile) {
       for (const [label,value] of profileRows(profile,product.ncmReference)) row(summary,label,value);

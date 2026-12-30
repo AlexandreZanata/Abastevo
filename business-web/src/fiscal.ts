@@ -8,12 +8,13 @@ import { type CashHistory, type CashInput, type CashPage, type Comparison, type 
 import { type Agenda, type Proposal, type Terms, parseAgenda, parseTerms, scheduleCommand, validPeriod, verifyAgenda } from './fiscalschedule.js';
 import { CLIENT_LIMIT, type Client, type ClientList, type ClientReview, type GrantInput, grantInput, parseClients, publicFingerprint } from './fiscalclients.js';
 import { type FiscalInput, type Overview, type StockLookup, PLANS, allowedModels, currentItem, entry, entryInput, item, otherModel, parseOverview, parseReport, stripeLink } from './fiscalledger.js';
+import { type CommercialInput, type CommercialReview, commercialInput } from './fiscalcommercial.js';
 import { type Journal, parseJournal } from './fiscaljournal.js';
 import { monthPattern, validCode } from './fiscalvalues.js';
 import { type ReviewInput, parseReview, reviewRequest } from './fiscalreview.js';
 import { type CodeList, codeQuery, parseCodes } from './fiscalcodes.js';
 import { type Preview, type PreviewInput, companies, establishments, parsePreview, previewRequest } from './fiscalpreview.js';
-import { type Product, type ProductInput, type ProductSelection, parseProduct, productProfile, productSelection, verifySavedProduct } from './fiscalproducts.js';
+import { type Product, type ProductInput, type ProductSelection, parseProduct, readProducts, productProfile, productSelection, verifySavedProduct } from './fiscalproducts.js';
 import { type GoodsInput, eligible, goodsRequest, parseGoods, validIssuer } from './fiscalgoods.js';
 import { BuyerRefused, buyerRefusal, draftParty } from './fiscalparties.js';
 import { type StockItem, type StockPage, StockTrace } from './fiscalstock.js';
@@ -64,7 +65,7 @@ function earlyDay(kind: unknown) {
   if (kind === 'COUNT') return 'A data da contagem não pode ser anterior ao último lançamento do produto.';
   if (kind === 'CUSTOMER_RETURN' || kind === 'SUPPLIER_RETURN') return 'A devolução não pode ser anterior ao lançamento de origem nem à última contagem do produto.';
   const moved = kind === 'TRANSFER';
-  if (!moved && kind !== 'PURCHASE' && kind !== 'SALE' && kind !== 'WITHDRAWAL') return 'A data não pode ser anterior ao registro de origem.';
+  if (!moved && kind !== 'PURCHASE' && kind !== 'SALE' && kind !== 'WITHDRAWAL' && kind !== 'COMMERCIAL') return 'A data não pode ser anterior ao registro de origem.';
   return 'Este produto tem uma contagem ou um saldo inicial com data posterior' + (moved ? ' na origem ou no destino' : '') + ', que já inclui o que aconteceu antes. ' +
     'Se for contagem, estorne, lance o fato e conte de novo. ' +
     'Se for saldo inicial, estorne e registre outro com a data e a quantidade de antes do fato. ' +
@@ -251,6 +252,17 @@ export class Fiscal extends CompanyPanel<State> {
     }
     if (!confirm || confirm(fields)) await this.write('entries/post', fields, operation);
   }
+  get commercialAccess() {
+    return this.state.authority?.organization.dataMode === 'SYNTHETIC' && this.whole('fiscal.document.prepare') &&
+      this.whole('fin.payment.record') && this.whole(ACCESS) && this.active && !!this.state.view?.write;
+  }
+  async commercial(input: CommercialInput, operation:string, confirm:(review:CommercialReview)=>boolean) {
+    if (!this.writable || !this.commercialAccess || !isUuid(operation)) return;
+    let parsed;
+    try { parsed = commercialInput(input); }
+    catch { this.message('Confira os produtos, os valores e os pagamentos do documento.'); return; }
+    if (confirm(parsed.review)) await this.write('entries/post',parsed.command,operation);
+  }
   async correct(kind: 'RETURN' | 'REVERSAL', id: string, operation: string) {
     if (!this.writable || !isUuid(operation)) return;
     const original = this.state.view?.open.find(e => e.id === id);
@@ -297,7 +309,7 @@ export class Fiscal extends CompanyPanel<State> {
       return;
     }
     if (!confirm(fields)) return;
-    if (this.state.product?.draft?.sale === source.id) this.closeProduct();
+    if (this.state.product?.draft?.sale === (source.document ?? source.id)) this.closeProduct();
     await this.write('entries/post', fields, operation);
   }
   async draft(sale: string, model: string, operation: string) {
@@ -307,7 +319,7 @@ export class Fiscal extends CompanyPanel<State> {
   }
   async replaceDraft(id: string, operation: string) {
     const draft = this.state.view?.drafts.find(d => d.id === id), model = draft && otherModel(draft.model);
-    if (!draft || !model || !this.writable || !isUuid(operation)) return;
+    if (!draft || draft.document || !model || !this.writable || !isUuid(operation)) return;
     if (this.state.product?.draft?.id === id) this.closeProduct();
     await this.write('drafts/create', {sale_id:draft.sale, model, replaces_id:id}, operation);
   }
@@ -406,7 +418,9 @@ export class Fiscal extends CompanyPanel<State> {
     await this.run(async (base, signal) => {
       const raw = await this.lookupProduct(base, signal, selection);
       if (signal.aborted || this.state.productSelection !== selection) return {message:''};
-      return {product:parseProduct(raw, selection, view), message:'Perfil fiscal consultado. A emissão continua bloqueada.'};
+      const product = await readProducts(parseProduct(raw, selection, view), view, sku => this.lookupProduct(base,signal,{sku}));
+      if (signal.aborted || this.state.productSelection !== selection) return {message:''};
+      return {product, message:'Perfil fiscal consultado. A emissão continua bloqueada.'};
     });
   }
   async productSave(input: ProductInput, operation: string) {
@@ -426,7 +440,8 @@ export class Fiscal extends CompanyPanel<State> {
         if (signal.aborted || this.state.productSelection !== selection) return {message};
         const raw = await this.lookupProduct(base, signal, selection, true);
         if (signal.aborted || this.state.productSelection !== selection) return {message};
-        const current = parseProduct(raw, selection, view);
+        const current = await readProducts(parseProduct(raw, selection, view), view, sku => this.lookupProduct(base,signal,{sku}));
+        if (signal.aborted || this.state.productSelection !== selection) return {message};
         verifySavedProduct(current, product, profile);
         return {product:current, productEdited:false, goods:null, message:current.revision === product.revision + 1 ? message
           : 'Declaração registrada. Já existe uma revisão posterior. Confira o perfil atual.'};

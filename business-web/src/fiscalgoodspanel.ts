@@ -1,5 +1,5 @@
 import type { Fiscal } from './fiscal.js';
-import { SCENARIOS, consumerDocument, consumerRequired, scenarioAt, validNumericCode } from './fiscalgoods.js';
+import { SCENARIOS, consumerDocument, consumerRequired, saleAmount, scenarioAt, validNumericCode } from './fiscalgoods.js';
 import { type Preview, cnpj, line } from './fiscalpreview.js';
 import { localDateCaption, mountProvider } from './fiscalpreviewpanel.js';
 import { mountBuyerFill } from './fiscalpartypanel.js';
@@ -19,8 +19,9 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
   form.spellcheck = false;
   const source = make(form,'p','goods-source');
   const scenario = select(form,'goods-scenario','Cenário de teste',{'':'Escolha um cenário',...Object.fromEntries(SCENARIOS.map(row => [row.id,row.label]))});
-  make(form,'p','','Venda presencial de mercadoria nacional comum a consumidor final não contribuinte. Sem entrega, frete, desconto, crédito, retenção, substituição tributária ou outros ajustes. Combustíveis e setores especiais ficam fora do teste.','field-help');
-  make(form,'p','','O ensaio simula o valor integral em dinheiro, sem movimentar o caixa. Usa CRT 1, CFOP 5102, CSOSN 102 e CST 49 para PIS e Cofins com valores zerados. Não inclui detalhes de IBS e CBS nem determina a tributação aplicável.','field-help');
+  const simple = make(form,'p','','Venda presencial de mercadoria nacional comum a consumidor final não contribuinte. Sem entrega, frete, desconto, crédito, retenção, substituição tributária ou outros ajustes. Combustíveis e setores especiais ficam fora do teste.','field-help');
+  const commercial = make(form,'p','','Simulação com todos os itens, valores rateados e pagamentos de teste do documento comercial. Confira as revisões dos produtos. Nenhuma cobrança será feita.','field-help');
+  const cash = make(form,'p','','O ensaio simula o valor integral em dinheiro, sem movimentar o caixa. Usa CRT 1, CFOP 5102, CSOSN 102 e CST 49 para PIS e Cofins com valores zerados. Não inclui detalhes de IBS e CBS nem determina a tributação aplicável.','field-help');
   function group(label: string, hint: string, id = '') {
     const box = make(form,'fieldset',id);
     make(box,'legend','',label);
@@ -156,12 +157,14 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
     const place = current?.place ?? null, value = current?.result ?? null;
     const product = state.product, draft = product?.draft;
     const identified = draft?.model === '55';
+    simple.hidden = cash.hidden = !!draft?.document;
+    commercial.hidden = !draft?.document;
     close.disabled = false;
     form.hidden = !place;
     buyer.box.hidden = buyer.box.disabled = !identified;
     anonymous.hidden = identified;
     consumer.box.hidden = consumer.box.disabled = identified;
-    consumerId.required = !identified && !!draft && consumerRequired(draft.amount);
+    consumerId.required = !identified && !!draft && consumerRequired(saleAmount(draft));
     if (!current || previousPlace !== place) {
       form.reset();
       validate();
@@ -170,7 +173,8 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
     fillBuyer(state);
     source.textContent = place && current?.entity && draft && product ?
       (identified ? 'NF-e · 55' : 'NFC-e · 65') + ' · ' + current.entity.name + ' · ' + (place.name || 'Estabelecimento') +
-      ' · ' + product.sku + ' · Revisão ' + product.revision + ' · Venda ' + draft.sale.slice(-8) : '';
+      (draft.document ? ' · Venda ' + draft.document.external_number + ' · ' + money(saleAmount(draft)) :
+        ' · ' + product.sku + ' · Revisão ' + product.revision + ' · Venda ' + draft.sale.slice(-8)) : '';
     error.textContent = place && !value && !state.busy ? state.message : '';
     result.hidden = !value;
     qr.hidden = !value || draft?.model !== '65';
@@ -180,7 +184,7 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
       print(value?.xml ?? null);
       xml.textContent = value?.xml ?? '';
       sha.textContent = value?.sha256 ?? '';
-      summary.textContent = value && draft && product ? quantity(draft.quantity,product.unit) + ' · ' + money(draft.amount) +
+      summary.textContent = value && draft && product ? (draft.document ? 'Venda ' + draft.document.external_number : quantity(draft.quantity,product.unit)) + ' · ' + money(saleAmount(draft)) +
         ' · Simulação de ' + value.day.split('-').reverse().join('/') + ' (MT)' : '';
       if (value) outcome.focus();
     }

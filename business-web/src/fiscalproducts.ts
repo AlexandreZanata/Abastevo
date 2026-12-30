@@ -1,4 +1,5 @@
 import type { Fiscal } from './fiscal.js';
+import { type CommercialDocument, net, parseDocument } from './fiscalcommercial.js';
 import { integer, validCode } from './fiscalvalues.js';
 import { isUuid, record } from './model.js';
 import { check } from './reviewqueue.js';
@@ -11,7 +12,8 @@ const NCM_EDITION = '2026-12-10';
 export interface Product {
   sku: string; unit: string; revision: number; profile: Profile | null;
   ncmReference: {edition: typeof NCM_EDITION; listed: boolean} | null;
-  draft: {id: string; sale: string; model: '55' | '65'; quantity: number; amount: number} | null;
+  draft: {id: string; sale: string; model: '55' | '65'; quantity: number; amount: number; document?: CommercialDocument} | null;
+  products?: ReadonlyMap<string,Product>;
 }
 export const NO_GTIN = 'SEM GTIN';
 export function validGTIN(value: string): boolean {
@@ -59,7 +61,7 @@ function parseNcmReference(raw: unknown): NonNullable<Product['ncmReference']> {
   return {edition:ref.edition,listed:ref.listed};
 }
 
-export function parseProduct(raw: unknown, selection: ProductSelection, view: Overview): Product {
+export function parseProduct(raw: unknown, selection: ProductSelection, view: Overview, expectedUnit?:string): Product {
   const p = record(raw);
   const {sku,unit} = p;
   const revision = integer(p.revision,Number.MAX_SAFE_INTEGER);
@@ -73,7 +75,7 @@ export function parseProduct(raw: unknown, selection: ProductSelection, view: Ov
   const stock = view.items.find(i => i.sku === sku);
   check(!stock || stock.unit === unit);
   if (!byDraft) {
-    check(stock && sku === selection.sku);
+    check((stock || expectedUnit === unit) && sku === selection.sku);
     return {sku,unit,revision,profile,ncmReference,draft:null};
   }
   // The sale or inventory can be outside this page of the journal.
@@ -81,12 +83,39 @@ export function parseProduct(raw: unknown, selection: ProductSelection, view: Ov
   const d = record(p.draft);
   const quantity = integer(d.quantity_milli,1_000_000_000), amount = integer(d.amount_centavos);
   check(source && !view.drafts.some(other => other.id === source.sale) &&
-    Object.keys(d).length === 5 && d.draft_id === source.id && d.sale_id === source.sale &&
+    Object.keys(d).length === 5 + Number(!!source.document) && d.draft_id === source.id && d.sale_id === source.sale &&
     (d.model === '55' || d.model === '65') && d.model === source.model && quantity > 0 && amount > 0);
   const sale = view.entries.find(e => e.id === source.sale);
   check(!sale || sale.kind === 'SALE' && !sale.corrected && !sale.returned && sale.sku === sku && sale.unit === unit &&
     sale.quantity === -quantity && sale.revenue === amount);
-  return {sku,unit,revision,profile,ncmReference,draft:{id:source.id,sale:source.sale,model:d.model,quantity,amount}};
+  const document = source.document && parseDocument(d.document);
+  if (document) {
+    const first = document.items[0];
+    check(document.model === d.model && first.sale_id === source.sale && first.sku === sku && first.unit === unit &&
+      first.product_revision === revision && first.quantity_milli === quantity && net(first) === amount);
+    for (const [n,item] of document.items.entries()) {
+      const entry = view.entries.find(e => e.id === item.sale_id);
+      check(!entry || entry.document === source.sale && entry.line === n + 1 && entry.sku === item.sku && entry.unit === item.unit &&
+        entry.quantity === -item.quantity_milli && entry.revenue === net(item) && !entry.returned);
+    }
+    for (const e of view.entries) if (e.document === source.sale) check(e.line && document.items[e.line-1]?.sale_id === e.id);
+  } else check(!Object.hasOwn(d,'document'));
+  return {sku,unit,revision,profile,ncmReference,draft:{id:source.id,sale:source.sale,model:d.model,quantity,amount,...(document && {document})}};
+}
+
+// The draft supplies the ordered references, including products outside the
+// current stock page. Fetch each profile once and bind it to that revision.
+export async function readProducts(first:Product, view:Overview, read:(sku:string)=>Promise<unknown>) {
+  const doc = first.draft?.document;
+  if (!doc) return first;
+  const products = new Map<string,Product>([[first.sku,{...first,draft:null}]]);
+  for (const item of doc.items) {
+    if (products.has(item.sku)) continue;
+    const current = parseProduct(await read(item.sku), {sku:item.sku}, view, item.unit);
+    check(current.revision === item.product_revision && current.unit === item.unit);
+    products.set(current.sku,current);
+  }
+  return {...first,products};
 }
 
 export function verifySavedProduct(current: Product, previous: Product, submitted: Profile) {

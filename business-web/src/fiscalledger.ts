@@ -44,6 +44,10 @@ export function entry(raw: unknown, card = false) {
     (r.kind === 'REVERSAL' || r.kind === 'RETURN'
       ? isUuid(r.original_id) && r.original_id !== r.operation_id : r.original_id === ''));
   const {corrects, returned, acquired} = correctionFacts(r);
+  const document = r.document_id, line = r.line_number;
+  check(document === undefined && line === undefined || !card && isUuid(document) && r.kind === 'SALE' &&
+    !r.corrected && typeof line === 'number' && Number.isInteger(line) && line >= 1 && line <= 20 &&
+    (line === 1) === (document === r.operation_id));
   const transfer = r.transfer_id;
   check(transfer === undefined ? card || r.kind !== 'TRANSFER' : !card && isUuid(transfer) && (r.kind === 'TRANSFER' || r.kind === 'REVERSAL'));
   const draftModel = r.draft_model;
@@ -81,7 +85,7 @@ export function entry(raw: unknown, card = false) {
   else if (r.kind === 'RETURN') check(direct ? shapes.SERVICE : sale);
   else check(shapes[r.kind]);
   return { id: r.operation_id, kind: r.kind, original: r.original_id, at: r.recorded_at,
-    corrected: r.corrected === true, occurred: occurrence(r), draftModel, expenseCategory, corrects, returned, acquired, transfer,
+    ...(document && {document,line}), corrected: r.corrected === true, occurred: occurrence(r), draftModel, expenseCategory, corrects, returned, acquired, transfer,
     sku: r.sku as string, unit: r.unit as string, quantity, value, revenue, cost, expense, adjustment, opening };
 }
 export type FiscalEntry = ReturnType<typeof entry>;
@@ -100,7 +104,9 @@ export function otherModel(model: keyof typeof MODELS) {
 function draft(raw: unknown) {
   const r = record(raw);
   check(isUuid(r.operation_id) && isUuid(r.sale_id) && known(MODELS, r.model) && instant(r.recorded_at));
-  return { id: r.operation_id, sale: r.sale_id, model: r.model, at: r.recorded_at };
+  const document = r.document_id;
+  check(document === undefined || document === r.sale_id && r.model !== 'NFSE');
+  return { id: r.operation_id, sale: r.sale_id, model: r.model, at: r.recorded_at, ...(document && {document}) };
 }
 
 // Beta accepts only provider-hosted test pages, with no user-supplied destinations.
@@ -131,6 +137,7 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
   const units = new Map(items.map(i => [i.sku, i.unit]));
   const ids = new Set([...entries, ...drafts].map(e => e.id));
   const originals = new Map(entries.map(e => [e.id, e]));
+  const lines = new Set<string>();
   const corrected = new Set<string>(), prepared = new Set(drafts.map(d => d.sale));
   check(units.size === items.length && ids.size === entries.length + drafts.length && prepared.size === drafts.length);
   let resume = '';
@@ -145,11 +152,17 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
   for (const e of entries) {
     // Movements in an earlier unit are only history: undone, or the undoing.
     check(!units.has(e.sku) || units.get(e.sku) === e.unit || e.corrected || e.kind === 'REVERSAL');
+    if (e.document) {
+      const key = e.document + '/' + e.line;
+      check(!lines.has(key) && (!originals.has(e.document) || originals.get(e.document)?.document === e.document));
+      check(!e.returned || !prepared.has(e.document));
+      lines.add(key);
+    }
     if (e.original) {
       check(!corrected.has(e.original) && !prepared.has(e.original));
       const source = originals.get(e.original);
       if (source) {
-        check(!source.original && !source.returned && !quantityReturn(source.kind) && !source.transfer === !e.transfer && (e.kind === 'REVERSAL' || source.kind === 'SALE' || source.kind === 'SERVICE') &&
+        check(!source.original && !source.document && !source.returned && !quantityReturn(source.kind) && !source.transfer === !e.transfer && (e.kind === 'REVERSAL' || source.kind === 'SALE' || source.kind === 'SERVICE') &&
           source.sku === e.sku && source.unit === e.unit && source.quantity === -e.quantity &&
           source.value === -e.value && source.revenue === -e.revenue && source.cost === -e.cost &&
           source.expense === -e.expense && source.adjustment === -e.adjustment && source.opening === -e.opening);
@@ -174,11 +187,11 @@ export function parseOverview(raw: unknown, owner = false, cursors: readonly str
     check(!prepared.has(d.id));
     const source = originals.get(d.sale);
     if (source) {
-      check(!source.corrected && !source.returned && known(allowedModels(source.kind), d.model) && (!source.draftModel || source.draftModel === d.model));
+      check(source.document === d.document && !source.corrected && !source.returned && known(allowedModels(source.kind), d.model) && (!source.draftModel || source.draftModel === d.model));
       source.draftModel = d.model;
     }
   }
-  const open = entries.filter(e => !e.original && !e.corrected && !e.returned && !quantityReturn(e.kind) && !adjusted(e));
+  const open = entries.filter(e => !e.original && !e.document && !e.corrected && !e.returned && !quantityReturn(e.kind) && !adjusted(e));
   const sales = open.filter(e => (e.kind === 'SALE' || e.kind === 'SERVICE') && !e.draftModel);
   return { items, entries, drafts, more: v.more, next, partial: v.more || cursors.length > 0, totals, open, sales,
     state: b.state, plan: b.plan, write: b.can_write && (b.state === 'ACTIVE' || b.state === 'GRACE' || b.state === 'DISABLED'),

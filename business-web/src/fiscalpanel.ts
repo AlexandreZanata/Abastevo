@@ -3,6 +3,7 @@ import { ACTIONS, COMMANDS, EXPENSE_BUCKETS, EXPENSE_CATEGORIES, type ExpenseAmo
   KINDS, directKind, MODELS, PLANS, STATES, UNITS, allowedModels, otherModel, unitOpen } from './fiscal.js';
 import { companyDay, dayField, dayText } from './companyday.js';
 import { count, dateTime, exactMoney, money, quantity } from './format.js';
+import { mountCommercial } from './fiscalcommercialpanel.js';
 import { mountFiscalCash } from './fiscalcashpanel.js';
 import { mountFiscalClients } from './fiscalclientpanel.js';
 import { DOCUMENTS, LIMITS } from './fiscalclients.js';
@@ -115,6 +116,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
   category.setAttribute('aria-describedby',hint.id);
   button(create, 'post', 'Registrar lançamento');
 
+  const renderCommercial = mountCommercial(ui,content,browser,c);
   const stock = make(content, 'details', 'inventory');
   const stockTitle = make(stock, 'summary');
   const search = form(stock, 'stock-search', 'inline-form');
@@ -420,11 +422,11 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
     for (const d of v.drafts) {
       const li = make(drafts, 'li');
       make(li, 'strong', '', MODELS[d.model] + ' · SEM VALOR FISCAL');
-      make(li, 'p', '', dateTime(d.at) + ' · Venda ' + d.sale);
+      make(li, 'p', '', dateTime(d.at) + (d.document ? ' · Documento comercial ' : ' · Venda ') + d.sale);
       review.offer(li, d);
       product.offer(li,d);
       parties.offer(li,d);
-      const model = v.write && otherModel(d.model);
+      const model = v.write && !d.document && otherModel(d.model);
       if (model) button(li, '', 'Trocar para ' + MODELS[model], () => {
         if (browser.confirm(c.place + '\n' + dateTime(d.at) + ' · Venda ' + d.sale + '\nTrocar o rascunho de ' + MODELS[d.model] + ' para ' + MODELS[model] +
           '?\nO rascunho atual sai da lista e continua no histórico. SEM VALOR FISCAL.')) void c.replaceDraft(d.id, operation());
@@ -437,15 +439,16 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       make(li, 'strong', '', describe(e));
       make(li, 'p', '', dateTime(e.at) + ' · ' + e.id + (e.original ? ' · Origem ' + e.original : '') + (e.corrects ? (quantityReturn(e.kind) ? ' · Origem ' : ' · Compra corrigida ') + e.corrects : '') +
         (e.transfer ? ' · Transferência ' + e.transfer : ''), 'field-help');
+      if (e.document) make(li, 'p', '', 'Documento comercial ' + e.document + ' · Item ' + e.line, 'field-help');
       if (e.corrected) make(li, 'p', '', 'Lançamento já corrigido.', 'field-help');
       if (e.returned && e.kind === 'CORRECTION') make(li, 'p', '', 'A compra já teve devolução ao fornecedor.', 'field-help');
       if (e.acquired && !e.corrected) make(li, 'p', '', (e.returned ? 'Saldo após devolução ' : adjusted(e) ? 'Compra corrigida para ' : 'Correções desfeitas. Compra em ') +
         quantity(e.acquired.quantity, e.unit) + ' · ' + money(e.acquired.value), 'field-help');
       if (e.draftModel) {
-        const status = e.corrected || e.returned ? 'Rascunho histórico' : 'Rascunho já preparado';
+        const status = e.document ? 'Rascunho original' : e.corrected || e.returned ? 'Rascunho histórico' : 'Rascunho já preparado';
         make(li, 'p', '', status + ' · ' + MODELS[e.draftModel] + ' · SEM VALOR FISCAL', 'field-help');
       }
-      const reversible = v.write && openIDs.has(e.id), fixable = v.write && correctable(e);
+      const reversible = v.write && !e.document && openIDs.has(e.id), fixable = v.write && correctable(e);
       const canReturn = v.write && returnable(e);
       if (!reversible && !fixable && !canReturn) continue;
       const actions = area(li, 'state-actions');
@@ -526,6 +529,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
       previous = s.view;
     }
     renderSites(s);
+    renderCommercial(s);
     renderClients(s);
     renderJournal(s);
     const cancelMovements = renderCash(s);

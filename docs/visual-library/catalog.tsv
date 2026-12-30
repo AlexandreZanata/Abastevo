@@ -13715,3 +13715,31 @@ AV-013555	add	business-web	renderer	returnInput	business-web/src/fiscalcorrectio
 AV-013556	add	business-web	renderer	mountFiscalCorrection.offerReturn	business-web/src/fiscalcorrectionpanel.ts
 AV-013557	add	business-web	css	#fiscal-return	business-web/static/assets/business.css
 AV-013558	add	business-web	css	#fiscal-return h3	business-web/static/assets/business.css
+AV-013559	add	business-web	css	#fiscal-commercial	business-web/static/assets/business.css
+AV-013560	add	business-web	css	#fiscal-commercial fieldset	business-web/static/assets/business.css
+AV-013561	add	business-web	css	#fiscal-commercial fieldset .field-grid	business-web/static/assets/business.css
+AV-013562	add	business-web	css	#fiscal-commercial legend	business-web/static/assets/business.css
+AV-013563	add	business-web	css	#fiscal-commercial-shares	business-web/static/assets/business.css
+AV-013564	add	business-web	renderer	Fiscal.commercial	business-web/src/fiscal.ts
+AV-013565	add	business-web	renderer	Fiscal.replaceDraft	business-web/src/fiscal.ts
+AV-013566	add	business-web	renderer	commercialInput	business-web/src/fiscalcommercial.ts
+AV-013567	add	business-web	renderer	mountCommercial	business-web/src/fiscalcommercialpanel.ts
+AV-013568	add	business-web	renderer	mountCommercial.decimal	business-web/src/fiscalcommercialpanel.ts
+AV-013569	add	business-web	renderer	mountCommercial.render	business-web/src/fiscalcommercialpanel.ts
+AV-013570	add	business-web	renderer	mountCommercial.repeat	business-web/src/fiscalcommercialpanel.ts
+AV-013571	add	business-web	renderer	mountCommercial.repeat.append	business-web/src/fiscalcommercialpanel.ts
+AV-013572	add	business-web	renderer	mountCommercial.repeat.refresh	business-web/src/fiscalcommercialpanel.ts
+AV-013573	add	business-web	renderer	mountCommercial.repeat.reset	business-web/src/fiscalcommercialpanel.ts
+AV-013574	add	business-web	renderer	mountCommercial.update	business-web/src/fiscalcommercialpanel.ts
+AV-013575	add	business-web	renderer	eligible	business-web/src/fiscalgoods.ts
+AV-013576	add	business-web	renderer	saleAmount	business-web/src/fiscalgoods.ts
+AV-013577	add	business-web	renderer	verifyDocument	business-web/src/fiscalgoods.ts
+AV-013578	add	business-web	renderer	verifyDocument.payments	business-web/src/fiscalgoods.ts
+AV-013579	add	business-web	renderer	verifyDocument.payments.brand	business-web/src/fiscalgoods.ts
+AV-013580	add	business-web	renderer	verifyDocument.payments.card	business-web/src/fiscalgoods.ts
+AV-013581	add	business-web	renderer	verifyLine	business-web/src/fiscalgoods.ts
+AV-013582	add	business-web	renderer	draft	business-web/src/fiscalledger.ts
+AV-013583	add	business-web	renderer	entry	business-web/src/fiscalledger.ts
+AV-013584	add	business-web	renderer	parseOverview.lines	business-web/src/fiscalledger.ts
+AV-013585	add	business-web	renderer	parseProduct	business-web/src/fiscalproducts.ts
+AV-013586	add	business-web	renderer	readProducts	business-web/src/fiscalproducts.ts

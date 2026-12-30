@@ -123,6 +123,34 @@ test('goods filters incompatible legal names without removing DPS providers or l
   assert.deepEqual(c.state.goods.entities.items.map(v=>v.name),valid);
 });
 
+test('B-BR-FIS-280 the whole document, all item shares and each payment agree even with a fresh digest',async()=>{
+  const model='55', ids=[sale,uuid(40)];
+  const document={external_number:'180',model,total_centavos:5002,discount_centavos:2,freight_centavos:4,
+    items:ids.map(sale_id=>({sale_id,sku,unit:'UN',amount_centavos:2500,quantity_milli:1250,product_revision:2,
+      discount_centavos:1,freight_centavos:2})),
+    payments:[{method:'CASH',amount_centavos:2500},{method:'PIX',amount_centavos:2502}]};
+  const view={items:[item],drafts:[{operation_id:draft,sale_id:sale,document_id:sale,model,recorded_at:at}],
+    entries:ids.map((operation_id,n)=>({...entry,operation_id,document_id:sale,line_number:n+1,revenue_centavos:2501})),
+    billing:{state:'DISABLED',can_write:true,plan:'',sales:false,portal_url:''},more:false,next_cursor:''};
+  const product={draft:{draft_id:draft,sale_id:sale,model,quantity_milli:1250,amount_centavos:2501,document}};
+  const xml=fixtureXML(model)
+    .replace('<vProd>25.00</vProd><vFrete>0.00','<vProd>50.00</vProd><vFrete>0.04')
+    .replace('<vDesc>0.00','<vDesc>0.02').replace('<vNF>25.00','<vNF>50.02').replace('<modFrete>9','<modFrete>0')
+    .replace('<indTot>','<vFrete>0.02</vFrete><vDesc>0.01</vDesc><indTot>')
+    .replace(/<det nItem="1">.*?<\/det>/,v=>v+v.replace('nItem="1"','nItem="2"'))
+    .replace('</pag>','<detPag><indPag>0</indPag><tPag>17</tPag><vPag>25.02</vPag><card><tpIntegra>1</tpIntegra>'+
+      '<CNPJ>ZZADQUIRENTE04</CNPJ><cAut>SIMULADO-2</cAut></card></detPag></pag>');
+  for(const [before,after] of [['',''],['nItem="2"','nItem="1"'],['<vFrete>0.02','<vFrete>0.01'],['<vNF>50.02','<vNF>50.00'],
+    ['<vDesc>0.01','<vDesc>0.00'],['<vPag>25.02','<vPag>25.00'],['SIMULADO-2','SIMULADO-3'],['<tpIntegra>1','<tpIntegra>2']]){
+    const changed=xml.replace(before,after);
+    const response={...result(model,changed),amount_centavos:5002,document};
+    const {c,calls}=await ready({product,routes:{'fiscal/overview/read':view,[path]:response}});
+    await c.prepareGoods(form);
+    assert.deepEqual(calls.at(-1).body.document_items,ids.map(sale_id=>({sale_id,sku,product_revision:2})));
+    assert.equal(!!c.state.goods?.result,!before,before);
+  }
+});
+
 test('B-BR-FIS-048 adds the QR rehearsal flag only to the 24 model 65 fields, with 19 response fields and no entitlement',async()=>{
   for(const model of ['55','65']){
     const {c,calls}=await ready({model});

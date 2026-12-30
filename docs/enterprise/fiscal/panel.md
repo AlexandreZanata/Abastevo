@@ -35,6 +35,15 @@ substitute for the documents in the
   draft may still be corrected. When both fields are present the draft
   is historical and has no fiscal value. Recheck eligibility on the server
   under lock before accepting a command.
+- **B-BR-FIS-278 to 280 / BUC-FIS-278 to 280** Offer
+  [a commercial sale](commercial.md) only to a synthetic company with direct
+  ledger, payment and draft rights. Show up to 20 ordered items and four
+  payments. Verify each centavo of the discount and freight allocation,
+  then ask for confirmation before posting the document in one command.
+  Its lines support quantity returns only. The first sale holds the only
+  draft and account. The product view names each SKU, revision, gross amount,
+  discount, freight and net amount. The preview checks the ordered references,
+  profiles, net total and simulated payments. Hide the form from print.
 - **B-BR-FIS-275 to 277 / BUC-FIS-275 to 277** In history, offer
   [returns by quantity](corrections.md#returns-by-quantity) for a merchandise
   sale or purchase with units left. Show its current quantity and value,
@@ -530,6 +539,13 @@ reference edition and preservation of leading zeros.
 Run `node --test tests/fiscalcash.test.mjs` for cash rules and
 `python3 -B tests/fiscal_cash.py --chrome` for the local API flow with
 disposable PostGIS and the same prerequisites.
+
+Run `node --test tests/fiscalcommercial.test.mjs tests/fiscalgoods.test.mjs`
+for commercial documents and the existing single-sale preview. Use
+`EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_commercial.py --chrome` with
+a disposable database on loopback to check both models with repeated SKUs,
+split payments and a single draft. Add `--screenshots` and a directory to
+capture the commercial form and product review at 390 and 1440 pixels.
 
 Run `node --test tests/fiscalarchive.test.mjs` and
 `python3 -B tests/fiscal_archive.py --chrome` for the stored documents, on a

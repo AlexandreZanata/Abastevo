@@ -110,7 +110,12 @@ export class CurrentMemberships implements MembershipSource {
     // A server without Fiscal announces none: its activities have no screen (B-BR-FIS-190).
     const fiscal = ((raw.features ?? []) as string[]).includes('fiscal');
     const usable = (key: string) => (selected.dataMode !== 'PILOT' || !/^(gps|route|doc)\./.test(key)) && (fiscal || !key.startsWith('fiscal.'));
-    const permissions = (raw.permissions as string[]).filter(usable), scoped = ((raw.scoped_permissions ?? []) as string[]).filter(usable);
+    // B-BR-FIS-278. Only this fresh signal can enable preparation in an open Fiscal panel.
+    if (raw.fiscal_document_preparation !== undefined && typeof raw.fiscal_document_preparation !== 'boolean') throw new ApiError('denied');
+    const preparation = 'fiscal.document.prepare';
+    const granted = (key:string) => key !== preparation && usable(key);
+    const permissions = (raw.permissions as string[]).filter(granted), scoped = ((raw.scoped_permissions ?? []) as string[]).filter(granted);
+    if (fiscal && raw.fiscal_document_preparation === true) permissions.push(preparation);
     const roleGuide: RoleGuide = {};
     if (permissions.includes('auth.role.assign') && raw.role_guide !== undefined) {
       for (const [role, rule] of Object.entries(record(raw.role_guide))) {

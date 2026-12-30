@@ -1,4 +1,5 @@
 import { type Preview, SORRISO, cnpj, code, line, validLocalTime, verifyPreviewDigest } from './fiscalpreview.js';
+import { type CommercialDocument, parseDocument, references } from './fiscalcommercial.js';
 import type { Product } from './fiscalproducts.js';
 import { record } from './model.js';
 import { check } from './reviewqueue.js';
@@ -38,15 +39,24 @@ type Eligible = Product & {draft:Draft; profile:NonNullable<Product['profile']>}
 
 // Price is BRL per unit. The journal records centavos and thousandths of
 // units. Preserve all ten decimal places and round ties up with integers.
-function scaledPrice(draft: Draft) {
+function scaledPrice(draft: Pick<Draft,'quantity'|'amount'>) {
   const q = BigInt(draft.quantity);
   return (BigInt(draft.amount) * 100_000_000_000n + q / 2n) / q;
 }
+export const saleAmount = (draft:Draft) => draft.document?.total_centavos ?? draft.amount;
+function suitable(product: Product | undefined) {
+  return !!(product?.profile && product.ncmReference?.listed && product.revision > 0 &&
+    product.profile.origin === '0' && !product.profile.cest && !product.profile.ncm.startsWith('27'));
+}
 export function eligible(product: Product | null): product is Eligible {
-  return !!(product?.draft && product.profile && product.ncmReference?.listed && product.revision > 0 &&
-    product.profile.origin === '0' && !product.profile.cest && !product.profile.ncm.startsWith('27') &&
-    (product.draft.model === '55' || product.draft.model === '65' && product.draft.amount < 1_000_000) &&
-    scaledPrice(product.draft) < 10n ** 21n);
+  if (!product?.draft || !suitable(product) || !(product.draft.model === '55' ||
+    product.draft.model === '65' && saleAmount(product.draft) < 1_000_000)) return false;
+  if (!product.draft.document) return scaledPrice(product.draft) < 10n ** 21n;
+  return product.draft.document.items.every(i => {
+    const line = product.products?.get(i.sku);
+    return suitable(line) && line?.revision === i.product_revision && line.unit === i.unit &&
+      scaledPrice({quantity:i.quantity_milli,amount:i.amount_centavos}) < 10n ** 21n;
+  });
 }
 
 export function validNumericCode(value: string, number: string) {
@@ -71,10 +81,11 @@ export function goodsRequest(input: GoodsInput, product: Product, entity: Entity
       address(v.buyer_postal_code,v.buyer_street,v.buyer_number,v.buyer_district));
   } else {
     check(buyerFields.every(key => v[key] === '') &&
-      (document ? consumerDocument(document,place.cnpj) : !consumerRequired(product.draft.amount)));
+      (document ? consumerDocument(document,place.cnpj) : !consumerRequired(saleAmount(product.draft))));
   }
   const body = {...v, draft_id:product.draft.id, sale_id:product.draft.sale, sku:product.sku, model:product.draft.model,
     ...(product.draft.model === '65' ? {include_qr_preview:true} : {}),
+    ...(product.draft.document ? {document_items:references(product.draft.document)} : {}),
     ...(document ? {consumer_document:document} : {}),
     product_revision:product.revision, legal_entity_id:entity.id, entity_revision:entity.revision,
     establishment_id:place.id, establishment_revision:place.revision, series:Number(v.series), number:Number(v.number),
@@ -118,8 +129,8 @@ export async function parseGoods(raw: unknown, body: Request, product: Product, 
   const {xml,sha256} = r;
   check(eligible(product) && body.model === product.draft.model &&
     (body.model === '65' ? body.include_qr_preview === true : !Object.hasOwn(body,'include_qr_preview')) &&
-    Object.keys(r).length === 19 && identifiers.every(key => r[key] === body[key]) &&
-    r.unit === product.unit && r.quantity_milli === product.draft.quantity && r.amount_centavos === product.draft.amount &&
+    Object.keys(r).length === (product.draft.document ? 20 : 19) && identifiers.every(key => r[key] === body[key]) &&
+    r.unit === product.unit && r.quantity_milli === product.draft.quantity && r.amount_centavos === saleAmount(product.draft) &&
     r.layout === '4.00' && r.environment === 2 && r.issuance === 'BLOCKED' && r.signed === false && r.reserved === false &&
     typeof xml === 'string' && typeof sha256 === 'string' && /^[0-9a-f]{64}$/.test(sha256));
   const envelope = /^<NFe xmlns="http:\/\/www\.portalfiscal\.inf\.br\/nfe"><infNFe (?:versao="4\.00" Id="NFe([0-9A-Z]{44})"|Id="NFe([0-9A-Z]{44})" versao="4\.00")>/.exec(xml);
@@ -155,12 +166,36 @@ export async function parseGoods(raw: unknown, body: Request, product: Product, 
     const dest = document ? '<dest><' + tag + '>' + document + '</' + tag + '><xNome>' + recipient + '</xNome><indIEDest>9</indIEDest></dest>' : '';
     check(data.includes('</emit>' + dest + '<det ') && data.split(/<dest\b/).length === (dest ? 2 : 1));
   }
-  check(data.includes('<det nItem="1">') && data.split('<det ').length === 2);
-  const {profile,draft} = product;
-  const qty = decimal(draft.quantity,3), total = decimal(draft.amount,2), price = decimal(scaledPrice(draft),10);
-  matches(single(data,'prod'),{cProd:product.sku,cEAN:profile.gtin,cEANTrib:profile.gtin,CFOP:'5102',NCM:profile.ncm,
-    xProd:body.model === '55' ? profile.description : anonymousLabel,uCom:product.unit,uTrib:product.unit,
-    qCom:qty,qTrib:qty,vUnCom:price,vUnTrib:price,vProd:total,indTot:'1'});
+  const {draft} = product;
+  if (draft.document) {
+    const doc = parseDocument(r.document);
+    check(JSON.stringify(doc) === JSON.stringify(draft.document) &&
+      JSON.stringify(body.document_items) === JSON.stringify(references(doc)));
+    verifyDocument(data,doc,product);
+  } else {
+    check(!Object.hasOwn(body,'document_items') && !Object.hasOwn(r,'document') &&
+      data.includes('<det nItem="1">') && data.split('<det ').length === 2);
+    verifyLine(data,product,draft,body.model === '65',0,0);
+    const total = decimal(draft.amount,2);
+    matches(single(data,'ICMSTot'),{vProd:total,vNF:total,vPIS:'0.00',vCOFINS:'0.00',vFrete:'0.00',vDesc:'0.00'});
+    matches(single(data,'transp'),{modFrete:'9'});
+    matches(single(data,'detPag'),{indPag:'0',tPag:'01',vPag:total});
+  }
+  await verifyPreviewDigest(xml,sha256);
+  return {xml,sha256,day:body.issued_at.slice(0,10)};
+}
+
+function verifyLine(data:string, product:Product, item:Pick<Draft,'quantity'|'amount'>, anonymous:boolean, discount:number, freight:number) {
+  const {profile} = product;
+  check(profile);
+  const qty = decimal(item.quantity,3), price = decimal(scaledPrice(item),10), prod = single(data,'prod');
+  matches(prod,{cProd:product.sku,cEAN:profile.gtin,cEANTrib:profile.gtin,CFOP:'5102',NCM:profile.ncm,
+    xProd:anonymous ? anonymousLabel : profile.description,uCom:product.unit,uTrib:product.unit,
+    qCom:qty,qTrib:qty,vUnCom:price,vUnTrib:price,vProd:decimal(item.amount,2),indTot:'1'});
+  for (const [tag,value] of Object.entries({vDesc:discount,vFrete:freight})) {
+    if (value) matches(prod,{[tag]:decimal(value,2)});
+    else check(!prod.includes('<' + tag));
+  }
   // Bind each zero to the right contribution. A matching total or digest
   // alone cannot show that both item-level groups use the selected scenario.
   const tax = single(data,'imposto');
@@ -170,9 +205,29 @@ export async function parseGoods(raw: unknown, body: Request, product: Product, 
     check(group === '<' + name + 'Outr><CST>49</CST><vBC>0.00</vBC><p' + name + '>0.00</p' + name +
       '><v' + name + '>0.00</v' + name + '></' + name + 'Outr>');
   }
-  matches(single(data,'ICMSTot'),{vProd:total,vNF:total,vPIS:'0.00',vCOFINS:'0.00',vFrete:'0.00',vDesc:'0.00'});
-  matches(single(data,'transp'),{modFrete:'9'});
-  matches(single(data,'detPag'),{indPag:'0',tPag:'01',vPag:total});
-  await verifyPreviewDigest(xml,sha256);
-  return {xml,sha256,day:body.issued_at.slice(0,10)};
+}
+
+// Compare each ordered line and simulated payment with the reviewed document.
+function verifyDocument(data:string, doc:CommercialDocument, product:Product) {
+  const rows = Array.from(data.matchAll(/<det nItem="([0-9]+)">([\s\S]*?)<\/det>/g));
+  check(rows.length === doc.items.length && data.match(/<det\b/g)?.length === rows.length);
+  for (const [n,i] of doc.items.entries()) {
+    const p = product.products?.get(i.sku);
+    check(p && rows[n][1] === String(n+1));
+    verifyLine(rows[n][2],p,{quantity:i.quantity_milli,amount:i.amount_centavos},doc.model === '65' && n === 0,
+      i.discount_centavos,i.freight_centavos);
+  }
+  const gross = doc.items.reduce((sum,i) => sum+i.amount_centavos,0);
+  matches(single(data,'ICMSTot'),{vProd:decimal(gross,2),vNF:decimal(doc.total_centavos,2),vPIS:'0.00',vCOFINS:'0.00',
+    vFrete:decimal(doc.freight_centavos,2),vDesc:decimal(doc.discount_centavos,2)});
+  matches(single(data,'transp'),{modFrete:doc.freight_centavos ? '0' : '9'});
+  const methods = {CASH:'01', CREDIT_CARD:'03', DEBIT_CARD:'04', PIX:'17'};
+  const payments = doc.payments.map((p,n) => {
+    const brand = p.method === 'PIX' ? '' : '<tBand>99</tBand>';
+    const card = p.method === 'CASH' ? '' : '<card><tpIntegra>1</tpIntegra><CNPJ>ZZADQUIRENTE04</CNPJ>' +
+      brand + '<cAut>SIMULADO-' + (n+1) + '</cAut></card>';
+    return '<detPag><indPag>0</indPag><tPag>' + methods[p.method] + '</tPag><vPag>' + decimal(p.amount_centavos,2) +
+      '</vPag>' + card + '</detPag>';
+  });
+  check(single(data,'pag') === payments.join('') && data.match(/<detPag>/g)?.length === payments.length);
 }

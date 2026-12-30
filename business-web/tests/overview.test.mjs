@@ -36,6 +36,16 @@ test('B-BR-EMP-701 keeps partial permissions apart, opens lists with them and re
  // B-BR-FIS-190: only the server announces an optional surface.
  assert.equal('features' in whole,false); assert.deepEqual((await read({features:['fiscal']})).features,['fiscal']);
  for (const bad of ['fiscal',[1],['fiscal','fiscal'],null]) await assert.rejects(read({features:bad}));
+ // B-BR-FIS-278. The fresh preparation signal is separate from the read permissions.
+ const prepare='fiscal.document.prepare', enabled={features:['fiscal'],permissions:['fiscal.ledger.manage',prepare]};
+ for (const signal of [false,undefined]) {
+  const result=await read({...enabled,fiscal_document_preparation:signal});
+  assert.deepEqual(result.permissions,['fiscal.ledger.manage']);
+ }
+ assert.deepEqual((await read({...enabled,fiscal_document_preparation:true})).permissions,['fiscal.ledger.manage',prepare]);
+ assert.deepEqual((await read({...enabled,permissions:[],fiscal_document_preparation:true})).permissions,[prepare]);
+ assert.deepEqual((await read({...enabled,features:[],fiscal_document_preparation:true})).permissions,[]);
+ for (const malformed of [1,'true',null,{}]) await assert.rejects(read({...enabled,fiscal_document_preparation:malformed}));
  const fiscal=['fiscal.ledger.manage','fiscal.ledger.read','fiscal.document.read','fiscal.document.export','fiscal.document.approve'];
  const grants={permissions:['auth.role.assign',...fiscal],scoped_permissions:fiscal,role_guide:{FINANCE:{assigned:[...fiscal,'fin.payment.record'],own:[]}}};
  for (const mode of [undefined,'PILOT']) {
