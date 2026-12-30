@@ -14,7 +14,7 @@ const help: Record<Format, string> = {
   'fin.accounting_cash.csv': 'CSV de despesas aprovadas no período por caixa. Informe as duas datas.',
   'rpt.period_summary.pdf': 'O período filtra os custos. As ordens de serviço e os achados abertos refletem a empresa. Preencha as duas datas ou deixe ambas em branco.',
   'rpt.trip_logbook.pdf': 'Use as duas datas de referência para emitir um índice com todas as viagens concluídas e aprovadas e solicitar os volumes. Sem filtros, o PDF mostra as 200 mais recentes.',
-  'rpt.fueling_statement.pdf': 'Use as duas datas no horário da empresa para emitir um índice do período e solicitar os volumes. Sem filtros, o PDF mostra os 200 abastecimentos aprovados mais recentes.',
+  'rpt.fueling_statement.pdf': 'O período usa o dia de referência de cada abastecimento. Informe as duas datas para emitir o índice e solicitar os volumes. Sem filtros, veja os 200 aprovados mais recentes.',
   'org.full_export.zip': 'Inclui tanques, ordens de serviço, achados e todos os eventos de auditoria até o pedido. Os proprietários da empresa recebem um aviso a cada pedido.',
   'data.market_comparison.json': 'Informe duas séries e suas revisões disponíveis no seu plano. O arquivo usa o formato JSON.',
 };

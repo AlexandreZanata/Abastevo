@@ -13036,3 +13036,4 @@ AV-012986	add	business-web	renderer	mountTrackers.renderQuality	business-web/src
 AV-012987	add	business-web	renderer	signalRows	business-web/src/trackers.ts
 AV-012988	add	business-web	renderer	signalRows.seen	business-web/src/trackers.ts
 AV-012989	add	android	compose	eventDescription	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt
+AV-012990	add	business-web	asset	fueling-period	business-web/guide/captures/fueling-period.jpg

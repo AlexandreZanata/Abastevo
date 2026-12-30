@@ -21,7 +21,7 @@ test('every panel has steps, outcomes, recovery and a real annotated capture, wi
     }
   }
   const steps = catalog.filter(l=>!l.mobile).flatMap(l=>l.steps);
-  assert.equal(steps.length,247);
+  assert.equal(steps.length,248);
   for (const step of steps) {
     assert.match(step.image,/^\/empresas\/assets\/guide-.*\.jpg$/);
     assert.equal(step.focus.length,2);
@@ -32,8 +32,16 @@ test('every panel has steps, outcomes, recovery and a real annotated capture, wi
   for (const l of android) assert.ok(l.steps.every(s=>!s.image||s.image.endsWith('access.png')));
   const gallery = new Set(catalog.flatMap(l=>l.steps.flatMap(s=>s.image?[s.image.split('/').pop()]:[])));
   assert.deepEqual(gallery,new Set(seen.keys()));
-  assert.equal(gallery.size,245);
+  assert.equal(gallery.size,246);
   assert.doesNotMatch(JSON.stringify(catalog),/\.kt\b|\/home\/|data:|https?:|[?]key=/);
+});
+
+test('the fueling guide explains both issuance modes and how to resolve a pending day',()=>{
+  const catalog=guide(root, (name) => name);
+  const statement=catalog.find(l=>l.key==='exports').steps.find(step=>step.image.endsWith('fueling-period.jpg'));
+  assert.match(statement.instruction,/Sem filtros.+200/);
+  assert.match(statement.expected,/dia de referência/);
+  assert.match(statement.recovery,/Dia pendente/);
 });
 
 test('every Android company Compose source has a reviewed lesson reference',()=>{

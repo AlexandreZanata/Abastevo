@@ -508,7 +508,7 @@
       487,
       388
     ],
-    "sha256": "f6528df74c71fbd353399d909b60fed1433552ce23c8b435bb74dcaf5f575ddf"
+    "sha256": "8904b0e7ca6d0a636516d4c2ffe58b5c8dbea686ec60fbf1452228b778c1e820"
   },
   "fence": {
     "focus": [
@@ -642,6 +642,13 @@
       702
     ],
     "sha256": "d3468ed56ef9dd010d9fb760d41479f7976ef51634e3fec27f118c86cf6c83c5"
+  },
+  "fueling-period": {
+    "focus": [
+      852,
+      548
+    ],
+    "sha256": "8369772ca9a4d7f9f45f268f97ab2f7f62bf9c36d7cf90d9aeda5afdf78d48d7"
   },
   "fuels": {
     "focus": [
@@ -795,7 +802,7 @@
       397,
       635
     ],
-    "sha256": "0c5084b3d62399394d39df791e44e7566d844ca1afe102568148991c468af70d"
+    "sha256": "572cd7853cc0ae615d1434187ead2a36fb70d410d430210fc66e143aa988d2ff"
   },
   "issue-action": {
     "focus": [

@@ -121,10 +121,12 @@ The download and audit acceptance test in `tests/browser.py` uses
 `EMP_EXPORT_BROWSER=1` with disposable PostGIS and MinIO fixtures. It checks
 the actual worker publication, public lookup and rejection of a modified file.
 For a dated fuel ledger or trip log, first issue the index, then choose a
-numbered volume from the completed index. The same requester needs current
-access for each operation. If the set changes across the original cutoff,
-generate a fresh index. A pending job never offers its temporary object for
-download. Verify the index and each volume independently.
+numbered volume from the completed index. Fuel statements use the reporting
+day recorded for each purchase or tank withdrawal. The timestamp displayed
+in the company's time zone may fall on a different day. The same requester
+needs current access for each operation. If the set changes across the
+original cutoff, generate a fresh index. A pending job never offers its
+temporary object for download. Verify the index and each volume independently.
 
 ### Street maps for company operations
 

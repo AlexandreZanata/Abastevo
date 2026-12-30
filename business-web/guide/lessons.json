@@ -1600,6 +1600,13 @@
         "image": "exports"
       },
       {
+        "title": "Confira o dia do abastecimento",
+        "instruction": "No Extrato de abastecimentos, informe a Data inicial e a Data final para obter o período completo. Se quiser, indique o ID do veículo. Sem filtros, o extrato traz até 200 dos abastecimentos aprovados mais recentes.",
+        "expected": "O extrato usa o dia de referência registrado na compra ou na retirada do tanque. Por exemplo, um abastecimento de 1º de novembro na unidade entra em novembro mesmo que o relógio da sede ainda marque 31 de outubro.",
+        "recovery": "Se faltar um registro, confira a aprovação e o veículo. Se aparecer “Dia pendente” no extrato recente, peça ao financeiro para conferir a data da despesa. Aguarde a atribuição do dia de referência antes de emitir o índice.",
+        "image": "fueling-period"
+      },
+      {
         "title": "Acompanhe o pedido",
         "instruction": "Confira os filtros e informe as datas quando disponíveis. Use Solicitar exportação e confirme. Em Consultar pedidos, filtre por situação, abra o pedido e escolha Atualizar pedido.",
         "expected": "Após a confirmação, o painel identifica o pedido e permite acompanhar o processamento e a disponibilidade do arquivo.",
@@ -1609,7 +1616,7 @@
       {
         "title": "Emita todos os volumes do período",
         "instruction": "No diário de viagens ou extrato de abastecimentos, preencha as datas e, se preciso, o veículo. Emita o índice, atualize a situação e solicite cada volume pelo número indicado.",
-        "expected": "Cada volume tem serial e verificação próprios. O índice identifica a sequência e permite conferir os totais do período.",
+        "expected": "O índice mostra a sequência e os totais do período. Cada volume tem série e verificação próprias. Se você filtrou por veículo, o identificador aparece em todas as páginas.",
         "recovery": "Se os registros mudarem ou o índice expirar, emita outro índice. Evite misturar volumes de índices diferentes.",
         "image": "volume"
       },
