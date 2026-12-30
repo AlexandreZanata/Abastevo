@@ -365,6 +365,43 @@ func TestCoinReviews_COIN13_Decisions(t *testing.T) {
 	}
 }
 
+// B-BR-BO-40: whoever compares a photo sees that the team already found fraud,
+// without learning whose account it is.
+func TestCoinReviews_BO40_EarlierFraudOfTheDriver(t *testing.T) {
+	p, photos := newCoins(t)
+	driver, other := p.collector(1, 20), p.collector(2, 0)
+	for n := 1; n <= 3; n++ {
+		p.waiting(photos, n, driver, 300, "new-member")
+	}
+	p.waiting(photos, 4, other, 300, "new-member")
+	reviewer := p.employee("Moedas", "", "coins.review")
+	facts := func(n int) string {
+		detail := p.call(reviewer, "GET", coinReviews+"/"+visitID(n), nil, 200)
+		contract(t, "AdminCoinReview", detail)
+		who := detail["driver"].(map[string]any)
+		return fmt.Sprint(who["account_id"], " ", who["approved_visits"], " ", who["rejected_visits"], " ", who["fraud_visits"])
+	}
+	decide := func(n int, body map[string]any) {
+		p.call(reviewer, "POST", coinReviews+"/"+visitID(n)+"/decide", because(body), 200)
+	}
+	decide(1, map[string]any{"decision": "reject"})
+	if got := facts(3); got != "<nil> 1 1 0" {
+		t.Fatalf("before the fraud %q", got)
+	}
+	// Fraud also closes the other visits, but only one was decided as such.
+	decide(2, map[string]any{"decision": "fraud", "suspension_days": 1})
+	if got := facts(3); got != "<nil> 1 1 1" {
+		t.Fatalf("after the fraud %q", got)
+	}
+	p.waiting(photos, 5, driver, 300, "sample")
+	if got := facts(5); got != "<nil> 1 1 1" {
+		t.Fatalf("a later visit %q", got)
+	}
+	if got := facts(4); got != "<nil> 0 0 0" {
+		t.Fatalf("another driver %q", got)
+	}
+}
+
 func TestCoinAccounts_COIN13_Suspension(t *testing.T) {
 	p, photos := newCoins(t)
 	driver := p.collector(1, 40)

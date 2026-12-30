@@ -100,6 +100,7 @@ type coinDriverView struct {
 	JoinedAt  time.Time `json:"joined_at"`
 	Approved  int32     `json:"approved_visits"`
 	Rejected  int32     `json:"rejected_visits"`
+	Fraud     int32     `json:"fraud_visits"`
 }
 
 type coinSuspensionView struct {
@@ -198,7 +199,7 @@ func (s Suite) coinReview(ctx context.Context, session adminapp.Session, id stri
 		ExternalCamera: row.ExternalCamera, ReceivedAt: row.ReceivedAt.Time.UTC(), DecidedAt: timeOrNil(row.DecidedAt),
 		PhotoUntil: row.ReviewDeadline.Time.UTC(), PhotoAvailable: open && row.PhotoStored && row.State == string(coinsdomain.Pending),
 		Prices: []coinPriceView{}, Allowed: []string{},
-		Driver: coinDriverView{Alias: row.PublicAlias, JoinedAt: row.JoinedAt.Time.UTC(), Approved: row.ApprovedVisits, Rejected: row.RejectedVisits}}
+		Driver: coinDriverView{Alias: row.PublicAlias, JoinedAt: row.JoinedAt.Time.UTC(), Approved: row.ApprovedVisits, Rejected: row.RejectedVisits, Fraud: row.FraudVisits}}
 	if row.Reason != "" {
 		out.Reason = &row.Reason
 	}
