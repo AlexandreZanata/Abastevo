@@ -56,6 +56,7 @@ func LookupPolicy() access.Policy {
 }
 
 type Input struct {
+	Document         *Order      `json:"document,omitempty"`
 	Kind             ledger.Kind `json:"kind"`
 	SKU              string      `json:"sku,omitempty"`
 	Unit             string      `json:"unit,omitempty"`
@@ -146,6 +147,13 @@ func (i Input) Valid() bool {
 	if !validDay(i.OccurredOn) || !ValidEstablishment(i.EstablishmentID, false) || !ValidEstablishment(i.DestinationID, false) {
 		return false
 	}
+	if i.Document != nil || i.Kind == Commercial {
+		if i.Document == nil || i.Kind != Commercial || i != (Input{Kind: Commercial, Document: i.Document, OccurredOn: i.OccurredOn, EstablishmentID: i.EstablishmentID}) {
+			return false
+		}
+		_, _, err := i.Document.Allocate()
+		return err == nil
+	}
 	if i.Kind == ledger.Transfer || i.DestinationID != "" {
 		return i.validTransfer()
 	}
@@ -202,6 +210,8 @@ type Item struct {
 	Value    int64  `json:"value_centavos"`
 }
 type Entry struct {
+	DocumentID      string      `json:"document_id,omitempty"`
+	LineNumber      int32       `json:"line_number,omitempty"`
 	ExpenseCategory string      `json:"expense_category,omitempty"`
 	Returned        bool        `json:"returned,omitempty"`
 	Corrected       bool        `json:"corrected,omitempty"`
@@ -227,7 +237,8 @@ type Entry struct {
 	AcquiredValue    *int64 `json:"acquired_value_centavos,omitempty"`
 }
 type Draft struct {
-	ID string `json:"operation_id"`
+	DocumentID string `json:"document_id,omitempty"`
+	ID         string `json:"operation_id"`
 	Prepare
 	At time.Time `json:"recorded_at"`
 }
