@@ -68,9 +68,18 @@ type MutationRunner interface {
 	Mutate(context.Context, adminapp.Mutation, func(context.Context, pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error)) (adminapp.MutationResult, error)
 }
 
+// PendingComment is a comment of the review queue with what the reviewer needs
+// to understand it (B-BR-FOR-08). ParentText is nil for a comment that answers
+// the post, and empty when the answered comment was removed.
+type PendingComment struct {
+	domain.Comment
+	PostTitle  string
+	ParentText *string
+}
+
 // CommentReviewStore is the persistence port for the comment review queue.
 type CommentReviewStore interface {
-	ListCommentsPendingReview(ctx context.Context, cursorCreatedAt *time.Time, cursorID *string, limit int) ([]domain.Comment, error)
+	ListCommentsPendingReview(ctx context.Context, cursorCreatedAt *time.Time, cursorID *string, limit int) ([]PendingComment, error)
 	ReviewCommentTx(ctx context.Context, tx pgx.Tx, commentID string, expectedRevision int, approve bool, auditRef string) (*domain.Comment, error)
 	GetCommentByID(ctx context.Context, id string) (*domain.Comment, error)
 }
@@ -89,6 +98,9 @@ type AdminCommentView struct {
 	CreatedAt        time.Time               `json:"created_at"`
 	UpdatedAt        time.Time               `json:"updated_at"`
 	PublishedAt      *time.Time              `json:"published_at,omitempty"`
+	// Only the queue fills these two.
+	PostTitle  string  `json:"post_title,omitempty"`
+	ParentText *string `json:"parent_text,omitempty"`
 }
 
 func adminCommentView(c domain.Comment) AdminCommentView {
@@ -124,7 +136,9 @@ func (s *AdminService) ListPendingComments(ctx context.Context, cursorCreatedAt 
 	}
 	out := make([]AdminCommentView, 0, len(comments))
 	for _, c := range comments {
-		out = append(out, adminCommentView(c))
+		view := adminCommentView(c.Comment)
+		view.PostTitle, view.ParentText = c.PostTitle, c.ParentText
+		out = append(out, view)
 	}
 	return out, nil
 }

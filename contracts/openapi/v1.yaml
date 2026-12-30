@@ -64340,6 +64340,8 @@ components:
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
         published_at: {type: string, format: date-time}
+        post_title: {type: string, description: 'Only in the queue: title of the post.'}
+        parent_text: {type: string, description: 'Only in the queue, for a reply: the comment it answers; empty when that one was removed.'}
     AdminForumCommentPage:
       type: object
       additionalProperties: false

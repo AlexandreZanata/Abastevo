@@ -70,6 +70,9 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   or joins an existing case, leaving a legitimate post visible until a reviewed
   decision. Hide/restore is audited; removal and account erasure cannot be undone
   by restore. Report text is not copied into public responses or logs.
+  The review queue of comments shows the title of the post and, for a reply,
+  the text it answers, empty when that comment was removed. The answer of a
+  review has neither, and neither names an account.
 - **B-BR-FOR-09 — Owner controls.** Owners can edit/remove their live topics and
   comments. Expected revision is mandatory for edits. An edited published topic
   or comment returns to review and is temporarily absent from public reads;

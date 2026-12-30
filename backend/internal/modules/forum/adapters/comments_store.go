@@ -692,7 +692,7 @@ func (s *Store) notifyReply(ctx context.Context, qtx *forumsql.Queries, tx pgx.T
 
 // ListCommentsPendingReview returns the oldest unreviewed comments after an
 // optional (created_at, id) keyset cursor.
-func (s *Store) ListCommentsPendingReview(ctx context.Context, cursorCreatedAt *time.Time, cursorID *string, limit int) ([]domain.Comment, error) {
+func (s *Store) ListCommentsPendingReview(ctx context.Context, cursorCreatedAt *time.Time, cursorID *string, limit int) ([]application.PendingComment, error) {
 	params := forumsql.ListCommentsPendingReviewParams{PageLimit: int32(limit)}
 	if cursorCreatedAt != nil && cursorID != nil {
 		uid, err := mustUUID(*cursorID)
@@ -706,9 +706,13 @@ func (s *Store) ListCommentsPendingReview(ctx context.Context, cursorCreatedAt *
 	if err != nil {
 		return nil, fmt.Errorf("forum: list comments pending review: %w", err)
 	}
-	out := make([]domain.Comment, 0, len(rows))
+	out := make([]application.PendingComment, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, *mapCommentRowToDomain(r))
+		item := application.PendingComment{Comment: *mapCommentRowToDomain(r.ForumComment), PostTitle: r.PostTitle}
+		if r.ParentText.Valid {
+			item.ParentText = &r.ParentText.String
+		}
+		out = append(out, item)
 	}
 	return out, nil
 }
