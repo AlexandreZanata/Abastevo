@@ -1,7 +1,8 @@
 # NF-e and NFC-e events, number disposal and signature trust
 
 **Offline library only. Profile status: `UNSUPPORTED`.** Nothing here has a
-route, a stored event, a credential, a trust anchor or a transport. No
+route, a stored event, a credential, a trust anchor or a transport. The
+[event journal](event-journal.md) uses this library in loopback tests only. No
 invoice is cancelled, corrected or voided by these packages. Read
 [Sorriso admission](sorriso-mt.md) and the [deadline table](regulatory-calendar.md#corrections-and-deadlines)
 first. The [NFS-e cancellation](nfse-cancellation.md) is a separate profile.
@@ -180,6 +181,8 @@ same signatures with the JDK canonicalizer, independently of the Go code.
 
 ## Not built here
 
-No event journal, number journal link, dispatch, recovery of a lost event reply,
-`procEventoNFe` archive, ledger return or panel. Until those exist, the
+The [event journal](event-journal.md) keeps, submits and recovers the events of
+invoices, closed by the profile above. Still missing: official validation, a
+journal for the disposal of numbers, a `procEventoNFe` archive, a contingency
+document in the invoice journal and a panel. Until those exist, the
 [sale return](ledger.md) stays a management record with no fiscal event.

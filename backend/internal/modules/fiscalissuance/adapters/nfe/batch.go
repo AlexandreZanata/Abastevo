@@ -33,11 +33,20 @@ type BatchPolicy interface {
 	VerifyEvidence(ctx context.Context, scope Scope, lot uint64, lookup bool, soap, processed []byte) error
 }
 
+// SupplementPolicy is the part of BatchPolicy that model 65 also requires
+// (B-BR-FIS-212). infNFeSupl is outside the signature, so an independent
+// check must approve its QR text and address. A policy without this method
+// admits no model 65 document.
+type SupplementPolicy interface {
+	VerifySupplement(ctx context.Context, sale goods.Snapshot, signed []byte) error
+}
+
 // BatchPolicyPresent rejects a nil interface and an interface holding a
 // nil implementation before a durable number is consumed.
 func BatchPolicyPresent(p BatchPolicy) bool { return present(p) }
 
-// Batch55 is immutable after admission. It has no submission method.
+// Batch55 is immutable after admission. It has no submission method. It also
+// carries a model 65 document admitted by NewBatch65 with the same protocol.
 type Batch55 struct {
 	sale     goods.Snapshot
 	lot      uint64
@@ -61,7 +70,22 @@ func (Archive55) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, "[privat
 // NewBatch55 admits one frozen 4.00 document, without allocating a number.
 // leafPin is the SHA-256 of the DER leaf from the independent approval.
 func NewBatch55(ctx context.Context, sale goods.Snapshot, lot uint64, signed []byte, frozen, leafPin [32]byte, policy BatchPolicy) (*Batch55, error) {
-	if sale.Model != "55" || lot == 0 || lot > 999_999_999_999_999 || len(signed) == 0 || len(signed) > maxSigned55 || !BatchPolicyPresent(policy) {
+	if sale.Model != "55" {
+		return nil, ErrInvalid
+	}
+	return newBatch(ctx, sale, lot, signed, frozen, leafPin, policy)
+}
+
+// NewBatch65 admits one frozen NFC-e with its supplement (B-BR-FIS-212).
+func NewBatch65(ctx context.Context, sale goods.Snapshot, lot uint64, signed []byte, frozen, leafPin [32]byte, policy BatchPolicy) (*Batch55, error) {
+	if sale.Model != "65" {
+		return nil, ErrInvalid
+	}
+	return newBatch(ctx, sale, lot, signed, frozen, leafPin, policy)
+}
+
+func newBatch(ctx context.Context, sale goods.Snapshot, lot uint64, signed []byte, frozen, leafPin [32]byte, policy BatchPolicy) (*Batch55, error) {
+	if lot == 0 || lot > 999_999_999_999_999 || len(signed) == 0 || len(signed) > maxSigned55 || !BatchPolicyPresent(policy) {
 		return nil, ErrInvalid
 	}
 	b := &Batch55{sale: sale, lot: lot, original: bytes.Clone(signed), frozen: frozen, leafPin: leafPin, policy: policy}
@@ -79,16 +103,22 @@ func (b *Batch55) approved(ctx context.Context) (Scope, error) {
 	if err != nil {
 		return Scope{}, ErrInvalid
 	}
-	ref, err := VerifyCompact55(b.sale, b.original, leaf)
+	ref, err := verifyCompact(b.sale, b.original, leaf)
 	if err != nil {
 		return Scope{}, ErrInvalid
+	}
+	if b.sale.Model == "65" {
+		extra, ok := b.policy.(SupplementPolicy)
+		if !ok || extra.VerifySupplement(ctx, b.sale, bytes.Clone(b.original)) != nil {
+			return Scope{}, ErrInvalid
+		}
 	}
 	d, err := b.policy.VerifyOriginal(ctx, b.sale, b.lot, bytes.Clone(b.original))
 	if err != nil || ctx.Err() != nil || d != ref {
 		return Scope{}, ErrInvalid
 	}
 	key := b.sale.AccessKey()
-	return Scope{Issuer: b.sale.IssuerCNPJ, Municipality: "5107925", Model: "55", AccessKey: key, Digest: d}, nil
+	return Scope{Issuer: b.sale.IssuerCNPJ, Municipality: "5107925", Model: b.sale.Model, AccessKey: key, Digest: d}, nil
 }
 
 // Prepare returns private enviNFe bytes, never an instruction to send.

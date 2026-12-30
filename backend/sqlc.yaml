@@ -1525,6 +1525,9 @@ sql:
       - db/migrations/000642_fiscal_health.sql
       - db/migrations/000650_fiscal_establishments.sql
       - db/migrations/000651_fiscal_client_establishments.sql
+      - db/migrations/000660_fiscal_nfce_journal.sql
+      - db/migrations/000661_fiscal_event_journal.sql
+      - db/migrations/000662_fiscal_event_health.sql
     gen:
       go:
         package: fiscal

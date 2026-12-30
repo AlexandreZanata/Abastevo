@@ -19,7 +19,11 @@ func (w NFeWorker) checkedBatch(ctx context.Context, j nfeJob, signed []byte) (*
 	if err != nil || len(pin) != sha256.Size || len(signed) > 16<<10 {
 		return nil, app.ErrUnavailable
 	}
-	return nfe.NewBatch55(ctx, j.snapshot, uint64(j.source.Approval.Lot), signed, sha256.Sum256(signed), [32]byte(pin), w.Policy)
+	admit := nfe.NewBatch55
+	if j.snapshot.Model == "65" {
+		admit = nfe.NewBatch65
+	}
+	return admit(ctx, j.snapshot, uint64(j.source.Approval.Lot), signed, sha256.Sum256(signed), [32]byte(pin), w.Policy)
 }
 
 const receiptHeader = 1 + sha256.Size + 4

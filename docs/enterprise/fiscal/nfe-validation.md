@@ -133,6 +133,7 @@ status and exit code and rejects unexpected output. Both models require
 rejection of a second leaf and eleven edits, including a changed total,
 external reference, duplicate target, supplemental group and modified proof.
 A one-cent edit still passes the XSD and fails the signature check.
+A consumer of model 65 is absent or the one pinned document of the fixture.
 The [model 65 supplement](goods-preview.md#nfc-e-online-qr-rehearsal)
 adds ten independent edits outside the signed target. Both verifiers
 reject them even without a change to the original signature. The pinned
@@ -200,8 +201,10 @@ The [independent Java test](../../../backend/internal/modules/fiscalissuance/ada
 selects `--nfe-proc` explicitly. Verify the signed subtrees in place with
 their actual ancestors. Pin the simulated protocol separately because
 it is outside the signed target. Refuse swapped roots, unexpected namespace
-bindings, wrong model, credential, reference, amount, signature and
-protocol edits. The standalone verifier continues to require an NFe root.
+bindings, a key of another model, credential, reference, amount, signature and
+protocol edits. The same mode checks the processed form of the [65
+journal](nfce-journal.md), where it also refuses an edited QR text or address.
+The standalone verifier continues to require an NFe root.
 
 From the repository root with the pinned ZIP available outside Git, run
 the local controls. Confirm that the Java and schema cases both executed.
@@ -225,8 +228,8 @@ private key or application state is passed to the validators.
 
 For B-BR-FIS-041, also run `TestGoodsSignatureSOAPJava` under the same
 environment. The Java verifier accepts the explicit `--soap-batch` mode
-only for the synthetic service, synchronous lot 42 and original model 55
-profile. It keeps the invoice in its SOAP document during C14N. Check the
+only for the synthetic service, synchronous lot 42 and the original model 55
+or 65 profile. It keeps the invoice in its SOAP document during C14N. Check the
 default-namespace envelope and reject a new inherited prefix, a changed
 lot, another service, an extra body or an extracted batch. The restore
 test passes the actual bytes read by the test server to this same mode.

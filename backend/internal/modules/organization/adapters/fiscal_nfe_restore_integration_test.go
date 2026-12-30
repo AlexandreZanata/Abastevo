@@ -18,7 +18,6 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/roles"
 	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/dpsvault"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfe"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfe/testdata/verifygoods"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/dispatch"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/goods"
@@ -33,38 +32,21 @@ import (
 // B-BR-FIS-039, B-BR-FIS-041 and B-BR-FIS-042. Explicit opt-in with two isolated local PostGIS
 // containers. The destination must be disposable and empty. Use a new
 // operator, session and connection pool, retaining only the synthetic key.
-func TestFiscalNFeJournalRestore(t *testing.T) {
+func TestFiscalNFeJournalRestore(t *testing.T) { fiscalNFeJournalRestore(t, "55") }
+
+// The same scenario must hold for a consumer invoice (B-BR-FIS-210).
+func TestFiscalNFCeJournalRestore(t *testing.T) { fiscalNFeJournalRestore(t, "65") }
+
+func fiscalNFeJournalRestore(t *testing.T, model string) {
+	t.Helper()
 	if os.Getenv("NFE_XSD_ZIP") == "" || os.Getenv("NFE_JAVA_VERIFY") != "1" {
 		t.Fatal("explicit NFE_XSD_ZIP and NFE_JAVA_VERIFY=1 required")
 	}
 	invoiceSchema, batchSchema := verifygoods.Schema(t), verifygoods.BatchSchema(t)
-	sourceID, targetID := os.Getenv("NFE_SOURCE_CONTAINER"), os.Getenv("NFE_RESTORE_CONTAINER")
-	dsn := os.Getenv("NFE_RESTORE_DATABASE_URL")
-	ids := regexp.MustCompile(`^[a-f0-9]{64}$`)
-	if !ids.MatchString(sourceID) || !ids.MatchString(targetID) || sourceID == targetID || dsn == "" {
-		t.Fatal("two distinct local container IDs and a disposable restore URL required")
-	}
-	target, err := pgxpool.ParseConfig(dsn)
-	if err != nil || target.ConnConfig.Host != "127.0.0.1" || target.ConnConfig.User != "postgres" ||
-		target.ConnConfig.Database != "nfj_restored" || len(target.ConnConfig.Fallbacks) != 0 {
-		t.Fatal("isolated IPv4 restore database required")
-	}
 	x := expenseSplitFixture(t)
-	source := x.f.Admin.Config().ConnConfig
-	if source.Host != "127.0.0.1" || source.Port == target.ConnConfig.Port || source.User != "postgres" ||
-		!regexp.MustCompile(`^emp_isolation_[0-9a-f]{16}$`).MatchString(source.Database) {
-		t.Fatal("isolated orgtest database required")
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
-	defer cancel()
-	admin, err := pgxpool.NewWithConfig(ctx, target)
-	if err != nil {
-		t.Fatal("opening restore database")
-	}
-	t.Cleanup(admin.Close)
-	nfeClone := checkNFeRestoreTarget(t, ctx, x.f.Admin, admin, sourceID, targetID)
+	ctx, admin, dsn, targetID, nfeClone := fiscalRestoreLab(t, x)
 
-	in := goodsRequest(t, x, "55")
+	in := goodsRequest(t, x, model)
 	goodsDeclaration(t, x, 0, "94033000", "Mesa & suporte")
 	w, observer, p, key := nfeWorkers(t, x)
 	c := nfeUnsignedApproval(t, x, in, 42)
@@ -82,7 +64,7 @@ func TestFiscalNFeJournalRestore(t *testing.T) {
 		if e != nil {
 			t.Fatal("synthetic signing failed")
 		}
-		ref, e := nfe.VerifyCompact55(s, signed, leaf)
+		ref, e := nfeTestVerify(s, signed, leaf)
 		if e != nil {
 			t.Fatal("invalid synthetic signature")
 		}
@@ -109,7 +91,7 @@ func TestFiscalNFeJournalRestore(t *testing.T) {
 		stop()
 		return nil, context.Canceled
 	}
-	if _, err = w.Advance(interrupted, p, id); err == nil || sends != 1 {
+	if _, err := w.Advance(interrupted, p, id); err == nil || sends != 1 {
 		t.Fatal("missing interrupted intent")
 	}
 	nfeProgress(t, w, p, id, dispatch.Sending)
@@ -197,14 +179,14 @@ func TestFiscalNFeJournalRestore(t *testing.T) {
 	}
 	journalRevoke(t, admin, login, "NFE")
 	nfeRestoreClosed(t, ctx, restored, p)
-	signed, err := vault.Open(org, id, "SIGNED", signedBox)
+	signed, err := vault.ForModel(model).Open(org, id, "SIGNED", signedBox)
 	if err != nil || !bytes.Equal(signed, c.signed) {
 		t.Fatal("original changed during recovery")
 	}
-	if d, e := nfe.VerifyCompact55(sale, signed, leaf); e != nil || d != c.ref {
+	if d, e := nfeTestVerify(sale, signed, leaf); e != nil || d != c.ref {
 		t.Fatal("restored signature mismatch")
 	}
-	receipt, err := vault.Open(org, id, "MATCHED", matchedBox)
+	receipt, err := vault.ForModel(model).Open(org, id, "MATCHED", matchedBox)
 	soap := nfeTestSOAP(c.key, c.ref, true)
 	const header = 1 + 32 + 4
 	if err != nil || len(receipt) <= header+len(soap) || receipt[0] != 1 || !bytes.Equal(receipt[1:33], pin[:]) ||
@@ -219,6 +201,36 @@ func TestFiscalNFeJournalRestore(t *testing.T) {
 	checkRestored55(t, invoiceSchema, batchSchema, leaf, signed, transmitted, proc)
 	verifygoods.Java(t, leaf, wire, true, "--soap-batch")
 	t.Logf("Restored signed=%d batch=%d request=%d soap=%d processed=%d bytes. First sale: one signing, one complete mTLS submission, one inquiry, zero resubmissions. Source SENDING, destination MATCHED. Second sale sent only on source after backup. Destination SIGNED and RESERVED jobs quarantined.", len(signed), len(transmitted), len(wire), len(soap), len(proc))
+}
+
+// fiscalRestoreLab opens the empty destination of one drill. It accepts two
+// distinct loopback clusters only.
+func fiscalRestoreLab(t *testing.T, x splitFixture) (context.Context, *pgxpool.Pool, string, string, func()) {
+	t.Helper()
+	sourceID, targetID := os.Getenv("NFE_SOURCE_CONTAINER"), os.Getenv("NFE_RESTORE_CONTAINER")
+	dsn := os.Getenv("NFE_RESTORE_DATABASE_URL")
+	ids := regexp.MustCompile(`^[a-f0-9]{64}$`)
+	if !ids.MatchString(sourceID) || !ids.MatchString(targetID) || sourceID == targetID || dsn == "" {
+		t.Fatal("two distinct local container IDs and a disposable restore URL required")
+	}
+	target, err := pgxpool.ParseConfig(dsn)
+	if err != nil || target.ConnConfig.Host != "127.0.0.1" || target.ConnConfig.User != "postgres" ||
+		target.ConnConfig.Database != "nfj_restored" || len(target.ConnConfig.Fallbacks) != 0 {
+		t.Fatal("isolated IPv4 restore database required")
+	}
+	source := x.f.Admin.Config().ConnConfig
+	if source.Host != "127.0.0.1" || source.Port == target.ConnConfig.Port || source.User != "postgres" ||
+		!regexp.MustCompile(`^emp_isolation_[0-9a-f]{16}$`).MatchString(source.Database) {
+		t.Fatal("isolated orgtest database required")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+	t.Cleanup(cancel)
+	admin, err := pgxpool.NewWithConfig(ctx, target)
+	if err != nil {
+		t.Fatal("opening restore database")
+	}
+	t.Cleanup(admin.Close)
+	return ctx, admin, dsn, targetID, checkNFeRestoreTarget(t, ctx, x.f.Admin, admin, sourceID, targetID)
 }
 
 func checkRestored55(t *testing.T, invoiceSchema, batchSchema string, leaf, signed, batch, proc []byte) {

@@ -148,3 +148,46 @@ func TestNFeApprovalGuard(t *testing.T) {
 		}
 	}
 }
+
+// B-BR-FIS-211. Version 2 exists only for model 65. The consumer document is
+// part of the sealed bytes and of the audit hash.
+func TestNFePrivateSourceV2(t *testing.T) {
+	var s nfeSource
+	if json.Unmarshal([]byte(frozenNFeSourceV1), &s) != nil {
+		t.Fatal("v1 fixture")
+	}
+	v1 := s.binding("org", "member", "actor")
+	s.Input.Model, s.Product.Draft.Model = "65", "65"
+	s.Version, s.Consumer = retailRecord, "ZZBUYER0000140"
+	raw, err := s.privateBytes()
+	if err != nil || !strings.HasPrefix(string(raw), `{"Version":2,"Approval":{"OperationID":"op",`) || !strings.Contains(string(raw), `"Consumer":"ZZBUYER0000140","Product":{`) {
+		t.Fatal("sealed v2 record changed", err)
+	}
+	if got := nfeHash(raw); got != "54ca27811d7635696e20247694c8b643319b2d8ecfd1c08ca5cbeb89feee5d8c" {
+		t.Fatal("sealed v2 record changed", got)
+	}
+	var back nfeSource
+	if json.Unmarshal(raw, &back) != nil || !reflect.DeepEqual(s, back) || !back.versioned() {
+		t.Fatal("lost frozen fields")
+	}
+	one := s.binding("org", "member", "actor")
+	if one == v1 || s.issuer() != nfeHash([]byte("NFE:2:51:65:ZZTEST00000101")) {
+		t.Fatal("65 shares the audit hash or the numbering of 55")
+	}
+	back.Consumer = ""
+	if one == back.binding("org", "member", "actor") {
+		t.Fatal("consumer document not bound")
+	}
+	for name, edit := range map[string]func(*nfeSource){
+		"unversioned 65":       func(s *nfeSource) { s.Version = 0 },
+		"future version":       func(s *nfeSource) { s.Version = 3 },
+		"versioned 55":         func(s *nfeSource) { s.Input.Model = "55" },
+		"consumer beside a 55": func(s *nfeSource) { s.Input.Model, s.Version = "55", 0 },
+	} {
+		bad := s
+		edit(&bad)
+		if bad.versioned() {
+			t.Error("accepted", name)
+		}
+	}
+}

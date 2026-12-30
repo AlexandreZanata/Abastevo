@@ -245,7 +245,8 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	quoted := pgx.Identifier{role}.Sanitize()
 	run("CREATE ROLE " + quoted + " NOLOGIN NOSUPERUSER NOBYPASSRLS")
 	defer func() {
-		if _, err := conn.Exec(context.Background(), "RESET ROLE; DROP OWNED BY "+quoted+"; DROP ROLE "+quoted); err != nil {
+		// The forged ownership below includes tables that later journals reference.
+		if _, err := conn.Exec(context.Background(), "RESET ROLE; DROP OWNED BY "+quoted+" CASCADE; DROP ROLE "+quoted); err != nil {
 			t.Error(err)
 		}
 	}()

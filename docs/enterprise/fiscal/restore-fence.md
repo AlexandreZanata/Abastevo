@@ -4,8 +4,8 @@
 send. Never infer permission to issue, sign, allocate or send from the
 absence of that event on the restored database. Keep the source and the
 destination fenced from external issuance throughout reconciliation.
-This applies to the private [NF-e](nfe-recovery.md) and [DPS](dps-recovery.md)
-journals. Keep beta traffic and signed commercial API traffic outside both.
+This applies to the private [NF-e](nfe-recovery.md), [DPS](dps-recovery.md) and
+[event](event-journal.md) journals. Keep beta traffic and signed commercial API traffic outside both.
 
 - Default to closed on upgrade and on restore. Establish operator permissions
   separately on the database and omit them from every logical backup.
@@ -27,7 +27,7 @@ journals. Keep beta traffic and signed commercial API traffic outside both.
   fresh number or timestamp override. Any newly appended observation must
   follow a lookup. Old RESERVED, SIGNING and SIGNED snapshots require
   quarantine, even if a later send is known to have occurred elsewhere.
-- Test both journals against real PostgreSQL with PostGIS. Exercise direct
+- Test every journal against real PostgreSQL with PostGIS. Exercise direct
   SQL, wrong credentials or scope, expired permission, missing permission,
   primary contention, a stale pre-send copy, a positive post-send inquiry
   and verified replay. Prove that restored grants alone cannot issue.
@@ -70,7 +70,7 @@ has to match when appending a recovery step.
 | MATCHED, REJECTED, ABANDONED or REVIEW | No sending or automatic restart. A retained permit can see its existing terminal result. It cannot use a [journal command](journal-outcomes.md), because the restored copy may lack a later step. |
 
 The [restrictive INSERT and SELECT policies](https://www.postgresql.org/docs/18/sql-createpolicy.html)
-intersect the existing forced organization policies on all seven journal
+intersect the existing forced organization policies on all ten journal
 relations. [The explicit preflight](../../../backend/db/queries/fiscal/permits.sql)
 also checks for primary authority before a reservation replay, signing or
 submission. A compromised database administrator, a live process holding
@@ -109,7 +109,9 @@ cannot establish that no send took place.
    application authority. The NF-e test includes synthetic baseline
    application grants for these checks. Review a minimum production
    authority profile separately. The DPS script test uses a journal-only
-   observer without baseline application grants.
+   observer without baseline application grants. An event observer reads the event
+   jobs and steps only. The script refuses one that can read the return links or
+   the invoice journal.
 3. As the permit table owner in a private, non-interactive psql session,
    use [the admission script](../../../infra/db/fiscal-recovery.sql).
    Disable startup files, tracing, command history and echo. Supply
@@ -121,7 +123,7 @@ cannot establish that no send took place.
 
 | Input | Required source |
 | --- | --- |
-| `operator_login`, `target_database`, `family` | Authorized local login, independently verified destination and NFE or DPS |
+| `operator_login`, `target_database`, `family` | Authorized local login, independently verified destination and NFE, DPS or EVENT |
 | `org_id`, `operation_id`, `member_id` | Approved company, original operation and active recovery member |
 | `request_hash` | The original reservation audit hash |
 | `signed_sha256` | Lowercase hexadecimal SHA-256 of the exact sealed SIGNED evidence box in the independent checkpoint |
@@ -155,8 +157,11 @@ go test -race -count=1 -tags=integration -run '^TestFiscal|^TestRuntimeScript|^T
 NFE_JAVA_VERIFY=1 go test -race -count=1 -v -tags=integration,fiscalrestore -run '^TestFiscal(NFeJournalRestore|DPSRecoveryAdmission)$' ./internal/modules/organization/adapters
 ```
 
-The DPS script test uses an isolated source fixture. Only the NF-e drill
-copies between clusters. Both run locally, with synthetic keys in one test
+The [NFC-e](nfce-journal.md) and [event](event-journal.md#checks) drills use the same
+two containers. Run each one alone, with an empty destination.
+
+The DPS script test uses an isolated source fixture. The other drills copy
+between clusters. All run locally, with synthetic keys in one test
 process. No independent key recovery, off-host continuity, real provider
 authorization, legal review or hosted operation follows from these checks.
 The [synthetic restore drill](operations.md#restore-drill) covers the encrypted

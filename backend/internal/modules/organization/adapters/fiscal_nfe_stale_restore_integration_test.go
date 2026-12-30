@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfe"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/dispatch"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/goods"
@@ -24,7 +23,7 @@ import (
 func nfeBeforeSnapshot(t *testing.T, x splitFixture, w, observer fiscal.NFeWorker, p app.Principal, first nfeCommand) (nfeCommand, nfeCommand) {
 	t.Helper()
 	reserve := func(number int, lot int64) nfeCommand {
-		in := goodsAt(t, x, "55", first.in.EntityID, first.in.EstablishmentID)
+		in := goodsAt(t, x, first.in.Model, first.in.EntityID, first.in.EstablishmentID)
 		in["number"] = number
 		c := nfeUnsignedApproval(t, x, in, lot)
 		nfeReserve(t, w, p, c)
@@ -41,7 +40,7 @@ func nfeBeforeSnapshot(t *testing.T, x splitFixture, w, observer fiscal.NFeWorke
 		if err != nil {
 			t.Fatal("second synthetic signature failed")
 		}
-		ref, err := nfe.VerifyCompact55(s, signed, w.LeafDER)
+		ref, err := nfeTestVerify(s, signed, w.LeafDER)
 		if err != nil {
 			t.Fatal("invalid second synthetic signature")
 		}
@@ -156,7 +155,7 @@ func nfeStaleRecovery(t *testing.T, ctx context.Context, admin *pgxpool.Pool, r 
 		id := c.a.OperationID
 		journalPermit(t, admin, login, "NFE", org, id, p.Member)
 		nfeRestoreHistory(t, ctx, pool, p, id, from, rev)
-		if replay, err := r.Reserve(ctx, p, c.a, c.in); replay || !errors.Is(err, app.ErrLegalDenied) {
+		if replay, err := c.reserve(ctx, r, p); replay || !errors.Is(err, app.ErrLegalDenied) {
 			t.Fatal("recovery login admitted a reservation replay")
 		}
 		if _, err := r.Advance(ctx, p, id); !errors.Is(err, app.ErrLegalDenied) {

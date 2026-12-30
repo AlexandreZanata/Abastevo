@@ -25,7 +25,7 @@ func nfeRace(t *testing.T, p app.Principal, a, b fiscal.NFeWorker, left, right n
 	done := make(chan result, 2)
 	run := func(w fiscal.NFeWorker, c nfeCommand) {
 		<-ready
-		replay, err := w.Reserve(t.Context(), p, c.a, c.in)
+		replay, err := c.reserve(t.Context(), w, p)
 		done <- result{replay, err}
 	}
 	go run(a, left)
@@ -43,9 +43,15 @@ func nfeRace(t *testing.T, p app.Principal, a, b fiscal.NFeWorker, left, right n
 
 // B-BR-FIS-039. A failed first step rolls back the issuer, both counters,
 // the audited command and the job. Two independent operators then compete.
-func TestFiscalNFeReservation(t *testing.T) {
+func TestFiscalNFeReservation(t *testing.T) { fiscalNFeReservation(t, "55") }
+
+// The same scenario must hold for a consumer invoice (B-BR-FIS-210).
+func TestFiscalNFCeReservation(t *testing.T) { fiscalNFeReservation(t, "65") }
+
+func fiscalNFeReservation(t *testing.T, model string) {
+	t.Helper()
 	x := expenseSplitFixture(t)
-	m := goodsRequest(t, x, "55")
+	m := goodsRequest(t, x, model)
 	goodsDeclaration(t, x, 0, "94033000", "Mesa & suporte")
 	w, other, p, _ := nfeWorkers(t, x)
 	ctx := t.Context()
@@ -53,13 +59,17 @@ func TestFiscalNFeReservation(t *testing.T) {
 	finance := x
 	finance.owner = x.finance
 	_, accountant := previewAuthority(finance)
-	if replay, err := w.Reserve(ctx, accountant, first.a, first.in); replay || !errors.Is(err, app.ErrLegalDenied) {
+	if replay, err := first.reserve(ctx, w, accountant); replay || !errors.Is(err, app.ErrLegalDenied) {
 		t.Fatal("ledger access substituted for legal authority", err)
 	}
-	receipt := first.in
-	receipt.Model = "65"
-	if replay, err := w.Reserve(ctx, p, first.a, receipt); replay || !errors.Is(err, app.ErrInvalid) {
-		t.Fatal("NFC-e reached model 55 custody", err)
+	// Each entry point refuses the declarations of the other model.
+	crossed := first
+	crossed.in.Model = map[string]string{"55": "65", "65": "55"}[model]
+	if replay, err := w.Reserve(ctx, p, first.a, app.GoodsPreviewInput{Model: "65"}); replay || !errors.Is(err, app.ErrInvalid) {
+		t.Fatal("NFC-e reached the model 55 entry", err)
+	}
+	if replay, err := crossed.reserve(ctx, w, p); replay || err == nil {
+		t.Fatal("reservation crossed models", err)
 	}
 	for _, change := range []func(*fiscal.NFeWorker, *nfeCommand){
 		func(w *fiscal.NFeWorker, _ *nfeCommand) { w.Store.BetaWrites = false },
@@ -79,7 +89,7 @@ func TestFiscalNFeReservation(t *testing.T) {
 	} {
 		bad, c := w, first
 		change(&bad, &c)
-		if replay, err := bad.Reserve(ctx, p, c.a, c.in); replay || !errors.Is(err, app.ErrLegalDenied) {
+		if replay, err := c.reserve(ctx, bad, p); replay || !errors.Is(err, app.ErrLegalDenied) {
 			t.Fatal("unapproved reservation admitted", err)
 		}
 	}
@@ -88,7 +98,7 @@ func TestFiscalNFeReservation(t *testing.T) {
 	if _, err := x.f.Admin.Exec(ctx, "REVOKE INSERT ON public.org_fiscal_nfe_steps FROM "+login); err != nil {
 		t.Fatal("inject journal write failure")
 	}
-	if replay, err := w.Reserve(ctx, p, first.a, first.in); replay || !errors.Is(err, app.ErrUnavailable) {
+	if replay, err := first.reserve(ctx, w, p); replay || !errors.Is(err, app.ErrUnavailable) {
 		t.Fatal("partial reservation survived a journal write failure", err)
 	}
 	nfeJournalCounts(t, x, [5]int{})
@@ -99,7 +109,7 @@ func TestFiscalNFeReservation(t *testing.T) {
 	nfeJournalCounts(t, x, [5]int{1, 1, 1, 1, 1})
 	conflict := func(actor app.Principal, c nfeCommand) {
 		t.Helper()
-		if replay, err := other.Reserve(ctx, actor, c.a, c.in); replay || !errors.Is(err, app.ErrConflict) {
+		if replay, err := c.reserve(ctx, other, actor); replay || !errors.Is(err, app.ErrConflict) {
 			t.Fatal("reused operation, number, draft or lot", err)
 		}
 	}
@@ -114,7 +124,7 @@ func TestFiscalNFeReservation(t *testing.T) {
 	duplicated["number"] = 8
 	conflict(p, nfeApproval(t, x, duplicated, 43))
 	next := func() productBody {
-		return goodsAt(t, x, "55", first.in.EntityID, first.in.EstablishmentID)
+		return goodsAt(t, x, model, first.in.EntityID, first.in.EstablishmentID)
 	}
 	order := next()
 	order["issued_at"] = "2026-11-21T10:00:00-04:00"
@@ -144,7 +154,7 @@ func TestFiscalNFeReservation(t *testing.T) {
 		"schema_version": 1, "operation_id": onboardingID(t), "revision": 1, "cnpj": previewBranch,
 		"declared_role": "BRANCH", "municipality_code": "5107925"}, 201, "", "")
 	site := branch["establishment_id"].(string)
-	branchSale := goodsAt(t, x, "55", first.in.EntityID, site)
+	branchSale := goodsAt(t, x, model, first.in.EntityID, site)
 	nfeReserve(t, w, p, nfeApproval(t, x, branchSale, 42))
 	nfeJournalCounts(t, x, [5]int{2, 3, 4, 4, 4})
 
@@ -152,7 +162,7 @@ func TestFiscalNFeReservation(t *testing.T) {
 	// namespace, even through a different establishment ID and new series.
 	foreign := secondCheckoutCompany(t, x)
 	foreign.finance = foreign.as(t, "FINANCE", "ORG")
-	cross := goodsRequest(t, foreign, "55")
+	cross := goodsRequest(t, foreign, model)
 	cross["series"] = 4
 	goodsDeclaration(t, foreign, 0, "94033000", "Mesa & suporte")
 	_, foreignActor := previewAuthority(foreign)

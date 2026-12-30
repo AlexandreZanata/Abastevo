@@ -78,7 +78,7 @@ func TestFiscalHealthCountsOnlyWhatWaits(t *testing.T) {
 		}
 	}
 
-	names := []string{"nfe_review", "nfe_stuck", "dps_review", "dps_stuck",
+	names := []string{"nfe_review", "nfe_stuck", "dps_review", "dps_stuck", "event_review", "event_stuck",
 		"billing_unmatched", "billing_unsettled", "billing_overdue", "billing_rejected", "billing_abandoned"}
 	health := func(step string, want map[string]int64) {
 		t.Helper()
@@ -171,6 +171,33 @@ func TestFiscalHealthCountsOnlyWhatWaits(t *testing.T) {
 	remove("org_fiscal_nfe_steps")
 	remove("org_fiscal_nfe_jobs")
 	health("no journal", nil)
+
+	// B-BR-FIS-222. The replica role skips the references of this event.
+	pending := func(stage string, checks int, minutes int) {
+		t.Helper()
+		run("SET session_replication_role=replica")
+		run("DELETE FROM org_fiscal_event_steps")
+		run(`INSERT INTO org_fiscal_event_jobs(org_id,operation_id,actor_membership_id,document_operation_id,document_revision,document_stage,document_checks,
+			issuer_key,model,kind,sequence,attempt,lot_no,source_box) VALUES($1,$2,$2,$1,5,'MATCHED',0,repeat('a',64),'65','110111',1,1,1,$3) ON CONFLICT DO NOTHING`, org, member, sealed)
+		if stage != "" {
+			prior := map[string]string{"SENDING": "SIGNED", "REVIEW": "CHECKING", "ABANDONED": "SIGNED"}[stage]
+			run(`INSERT INTO org_fiscal_event_steps(org_id,operation_id,actor_membership_id,revision,stage,checks,prior_revision,prior_stage,prior_checks,command_id,recorded_at)
+				VALUES($1,$2,$2,4,$3,$4,3,$5,$4,CASE WHEN $3::text='ABANDONED' THEN gen_random_uuid() END,now()-make_interval(mins=>$6))`, org, member, stage, checks, prior, minutes)
+		}
+		run("RESET session_replication_role")
+	}
+	pending("SENDING", 0, 10)
+	health("event inside the planned wait", nil)
+	pending("SENDING", 0, 16)
+	health("event past it", map[string]int64{"event_stuck": 1})
+	pending("REVIEW", 3, 1)
+	health("event waits for a person", map[string]int64{"event_review": 1})
+	pending("ABANDONED", 0, 60)
+	health("abandoned event does not wait", nil)
+	pending("", 0, 0)
+	health("an event without any step", map[string]int64{"event_stuck": 1})
+	remove("org_fiscal_event_jobs")
+	health("no event", nil)
 
 	digest := func(value string) string {
 		if value == "" {

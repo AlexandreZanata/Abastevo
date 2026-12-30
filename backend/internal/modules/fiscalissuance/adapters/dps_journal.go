@@ -19,6 +19,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/dispatch"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/dps"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/site"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/jackc/pgx/v5"
@@ -215,13 +216,13 @@ func journalError(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case errors.As(err, &pg) && pg.Code == "23505", errors.Is(err, audit.ErrReused), errors.Is(err, app.ErrConflict):
+	case errors.As(err, &pg) && pg.Code == "23505", errors.Is(err, audit.ErrReused), errors.Is(err, app.ErrConflict), errors.Is(err, site.ErrUndecided):
 		return app.ErrConflict
 	case errors.Is(err, app.ErrLegalDenied):
 		return app.ErrLegalDenied
 	case errors.Is(err, app.ErrInvalid):
 		return app.ErrInvalid
-	case errors.Is(err, app.ErrMissing):
+	case errors.Is(err, app.ErrMissing), errors.Is(err, site.ErrUnknown):
 		return app.ErrMissing
 	default:
 		return app.ErrUnavailable

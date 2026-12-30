@@ -95,8 +95,12 @@ func nfeLoopback(t *testing.T, c nfeCommand) (
 		path, contentType string
 		body              []byte
 	}
-	batch := message{"/nfews/v2/services/NfeAutorizacao4", media + `; action="` + batchNS + `/nfeAutorizacaoLote"`, envelope(batchNS, c.batch())}
-	check := message{"/nfews/v2/services/NfeConsulta4", media + `; action="` + queryNS + `/nfeConsultaNF"`, envelope(queryNS, query)}
+	base := "/nfews/v2/services/"
+	if c.in.Model == "65" {
+		base = "/nfcews/services/"
+	}
+	batch := message{base + "NfeAutorizacao4", media + `; action="` + batchNS + `/nfeAutorizacaoLote"`, envelope(batchNS, c.batch())}
+	check := message{base + "NfeConsulta4", media + `; action="` + queryNS + `/nfeConsultaNF"`, envelope(queryNS, query)}
 	reply := nfeTestSOAP(c.key, c.ref, true)
 	failed := errors.New("synthetic NF-e exchange unavailable")
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")

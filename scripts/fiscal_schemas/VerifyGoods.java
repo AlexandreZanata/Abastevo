@@ -95,7 +95,10 @@ class VerifyGoods {
         String model = field(info, "mod");
         boolean invoice = "55".equals(model);
         require(invoice || "65".equals(model));
-        var parts = children(info, (invoice ? "ide emit dest det total transp pag" : "ide emit det total transp pag").split(" "));
+        // A consumer is absent or named by the document alone (B-BR-FIS-101).
+        boolean named = info.getElementsByTagName("dest").getLength() == 1;
+        require(named || !invoice);
+        var parts = children(info, (named ? "ide emit dest det total transp pag" : "ide emit det total transp pag").split(" "));
         var ide = parts[0];
         String digit = invoice ? "7" : "0";
         String id = "NFe512612" + ISSUER + model + "001000000007148261537" + digit;
@@ -107,7 +110,8 @@ class VerifyGoods {
         require("48261537".equals(field(ide, "cNF")) && digit.equals(field(ide, "cDV")));
         require((invoice ? "1" : "4").equals(field(ide, "tpImp")) && "1".equals(field(ide, "finNFe")));
         require(ISSUER.equals(field(parts[1], "CNPJ")) && "1".equals(field(parts[1], "CRT")));
-        if (invoice) require("ZZBUYER0000140".equals(field(parts[2], "CNPJ")));
+        if (named) require("ZZBUYER0000140".equals(field(parts[2], "CNPJ")));
+        if (named && !invoice) children(parts[2], "CNPJ", "xNome", "indIEDest");
         for (int i = 1; i <= (invoice ? 2 : 1); i++)
             require("5107925".equals(field(parts[i], "cMun")) && "MT".equals(field(parts[i], "UF")));
         for (var tag : List.of("infNFeSupl", "qrCode", "urlChave", "IBSCBS", "CEST"))
@@ -218,7 +222,6 @@ class VerifyGoods {
             require(doc.getElementsByTagNameNS("*", tag).getLength() == 1);
         String id = checkGoods(parts[0]);
         require(withQR == "65".equals(field(parts[0], "mod")));
-        if (processed || soap) require(!withQR);
         if (withQR) checkSupplement(parts[1], id, raw, offset);
         var sig = children(signature, "SignedInfo", "SignatureValue", "KeyInfo");
         var signed = children(sig[0], "CanonicalizationMethod", "SignatureMethod", "Reference");

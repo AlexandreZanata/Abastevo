@@ -26,7 +26,13 @@ func (p nfeAlertPolicy) VerifyEvidence(ctx context.Context, s nfe.Scope, lot uin
 
 // B-BR-FIS-102. Codes 120 and 150 end the same journal state as 100. The v1
 // receipt keeps its layout, so evidence stored before this rule still opens.
-func TestFiscalNFeAuthorizedReplies(t *testing.T) {
+func TestFiscalNFeAuthorizedReplies(t *testing.T) { fiscalNFeAuthorizedReplies(t, "55") }
+
+// The same scenario must hold for a consumer invoice (B-BR-FIS-210).
+func TestFiscalNFCeAuthorizedReplies(t *testing.T) { fiscalNFeAuthorizedReplies(t, "65") }
+
+func fiscalNFeAuthorizedReplies(t *testing.T, model string) {
+	t.Helper()
 	const alert = "<cMsg>0123</cMsg><xMsg>Alerta sintético</xMsg>"
 	const plain = "<cStat>100</cStat><xMotivo>Teste</xMotivo></infProt>"
 	for _, tc := range []struct {
@@ -41,7 +47,7 @@ func TestFiscalNFeAuthorizedReplies(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			x := expenseSplitFixture(t)
-			m := goodsRequest(t, x, "55")
+			m := goodsRequest(t, x, model)
 			goodsDeclaration(t, x, 0, "94033000", "Mesa & suporte")
 			w, other, p, _ := nfeWorkers(t, x)
 			policy := nfeAlertPolicy{edit: strings.NewReplacer(tc.reply, plain)}
@@ -77,7 +83,7 @@ func TestFiscalNFeAuthorizedReplies(t *testing.T) {
 				WHERE org_id=$1 AND operation_id=$2 AND stage='MATCHED'`, org, id).Scan(&box); err != nil {
 				t.Fatal("missing receipt")
 			}
-			got, err := w.Vault.Open(org, id, "MATCHED", box)
+			got, err := w.Vault.ForModel(model).Open(org, id, "MATCHED", box)
 			soap := answer(tc.lookup)
 			want := append([]byte{1}, pin[:]...)
 			want = binary.BigEndian.AppendUint32(want, uint32(len(soap)))
@@ -94,7 +100,7 @@ func TestFiscalNFeAuthorizedReplies(t *testing.T) {
 			code, _, _ := strings.Cut(tc.reply, "</cStat>")
 			for _, status := range []string{"101", "110", "151"} {
 				edited := bytes.ReplaceAll(got, []byte(code+"</cStat>"), []byte("<cStat>"+status+"</cStat>"))
-				sealed, err := w.Vault.Seal(org, id, "MATCHED", edited)
+				sealed, err := w.Vault.ForModel(model).Seal(org, id, "MATCHED", edited)
 				if err != nil || bytes.Equal(edited, got) {
 					t.Fatal("prepare unlisted code")
 				}

@@ -98,11 +98,14 @@ list. A signed client never reads `ALL`. The state of an operation in another
 establishment answers `USED_ELSEWHERE`.
 
 **B-BR-FIS-209 / BUC-FIS-209 — Documents and withdrawn establishments.** A draft
-preview and a rehearsal journal accept only the establishment that made the sale. An
-establishment whose declaration was withdrawn keeps its history and stays readable.
-It accepts payments, corrections, returns, counts, withdrawals and transfers out. It
-refuses purchases, sales, services, expenses, openings and transfers in with
-`ESTABLISHMENT_CLOSED`.
+preview and the [55](nfe-recovery.md), [65](nfce-journal.md) and
+[DPS](dps-recovery.md) journals accept only the establishment that made the sale. The
+[event journal](event-journal.md) acts on a stored invoice and so on its
+establishment. The previews and the journals need the role for the whole company, and
+the reports of the journals cover it. An establishment whose declaration was withdrawn
+keeps its history and stays readable. It accepts payments, corrections, returns,
+counts, withdrawals and transfers out. It refuses purchases, sales, services,
+expenses, openings and transfers in with `ESTABLISHMENT_CLOSED`.
 
 ## Requests
 

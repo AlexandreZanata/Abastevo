@@ -24,12 +24,15 @@ type Refusal55 struct {
 	ReceivedAt time.Time
 }
 
-// definitive is closed. Each code is mandatory for model 55 in the MOC read
-// on 2026-12-29 and judges only the submitted document. Codes that reveal an
-// earlier use of the number (204, 205, 206, 218, 539) must stay out.
-func definitive(code string) bool {
+// definitive is closed. Each code is mandatory for the model in the MOC read
+// on 2026-12-29 and judges only the submitted document. Rule B09-20 (228)
+// names model 55 only (B-BR-FIS-213). Codes that reveal an earlier use of the
+// number (204, 205, 206, 218, 539) must stay out.
+func definitive(model, code string) bool {
 	switch code {
-	case "207", "209", "213", "228", "297", "298", "502", "503", "564", "703", "778":
+	case "228":
+		return model == "55"
+	case "207", "209", "213", "297", "298", "502", "503", "564", "703", "778":
 		return true
 	}
 	return false
@@ -81,7 +84,7 @@ func (b *Batch55) Refused(ctx context.Context, soap []byte) (Refusal55, error) {
 	code := v[protocol+"cStat"]
 	if !ok || !valid || at.After(processed) || v["@versao"] != "4.00" || v["protNFe/@versao"] != "4.00" ||
 		v["tpAmb"] != "2" || v[protocol+"tpAmb"] != "2" || v["cUF"] != "51" || v["cStat"] != "104" ||
-		v[protocol+"chNFe"] != s.AccessKey || signed && digest != s.Digest || !definitive(code) {
+		v[protocol+"chNFe"] != s.AccessKey || signed && digest != s.Digest || !definitive(s.Model, code) {
 		return Refusal55{}, ErrUncertain
 	}
 	if policy.VerifyRefusal(ctx, s, b.lot, code, bytes.Clone(soap)) != nil || ctx.Err() != nil {
@@ -144,7 +147,16 @@ func Observe55(soap []byte, key string, lookup bool) (Reply55, bool) {
 // Inquire55 is Lookup55 for a journal that also keeps undecided replies.
 // A nonempty reply with an error is unverified and can never prove a match.
 func (c *Client) Inquire55(ctx context.Context, key, digest string) ([]byte, [32]byte, error) {
-	if c == nil || c.scope.Model != "55" || !present(ctx) || ctx.Err() != nil {
+	return c.inquire(ctx, "55", key, digest)
+}
+
+// Inquire65 is the same read operation for a client of model 65.
+func (c *Client) Inquire65(ctx context.Context, key, digest string) ([]byte, [32]byte, error) {
+	return c.inquire(ctx, "65", key, digest)
+}
+
+func (c *Client) inquire(ctx context.Context, model, key, digest string) ([]byte, [32]byte, error) {
+	if c == nil || c.scope.Model != model || !present(ctx) || ctx.Err() != nil {
 		return nil, [32]byte{}, ErrInvalid
 	}
 	s, request, err := c.inquiry(key, digest)

@@ -27,9 +27,15 @@ func denyNFeLookup(_ context.Context, _ pgx.Tx, _ app.Principal, _ fiscal.NFeApp
 
 // B-BR-FIS-039. Lose the response after the only submission. An independent
 // operator can recover from the original key and digest after source reversal.
-func TestFiscalNFeRecovery(t *testing.T) {
+func TestFiscalNFeRecovery(t *testing.T) { fiscalNFeRecovery(t, "55") }
+
+// The same scenario must hold for a consumer invoice (B-BR-FIS-210).
+func TestFiscalNFCeRecovery(t *testing.T) { fiscalNFeRecovery(t, "65") }
+
+func fiscalNFeRecovery(t *testing.T, model string) {
+	t.Helper()
 	x := expenseSplitFixture(t)
-	m := goodsRequest(t, x, "55")
+	m := goodsRequest(t, x, model)
 	goodsDeclaration(t, x, 0, "94033000", "Mesa & suporte")
 	w, other, p, key := nfeWorkers(t, x)
 	c := nfeApproval(t, x, m, 42)
@@ -116,6 +122,7 @@ func TestFiscalNFeRecovery(t *testing.T) {
 func checkNFeArchive(t *testing.T, x splitFixture, w fiscal.NFeWorker, p app.Principal, c nfeCommand, key []byte) {
 	t.Helper()
 	ctx, id, org := t.Context(), c.a.OperationID, p.Scope.OrgID().String()
+	vault := w.Vault.ForModel(c.in.Model)
 	var source, signed, matched []byte
 	err := x.f.Admin.QueryRow(ctx, `SELECT j.source_box,s.evidence_box,m.evidence_box
 		FROM org_fiscal_nfe_jobs j JOIN org_fiscal_nfe_steps s USING(org_id,operation_id)
@@ -130,13 +137,16 @@ func checkNFeArchive(t *testing.T, x splitFixture, w fiscal.NFeWorker, p app.Pri
 			t.Fatal("private NF-e data persisted in plaintext")
 		}
 	}
-	frozen, e1 := w.Vault.Open(org, id, "UNSIGNED", source)
-	original, e2 := w.Vault.Open(org, id, "SIGNED", signed)
-	evidence, e3 := w.Vault.Open(org, id, "MATCHED", matched)
+	frozen, e1 := vault.Open(org, id, "UNSIGNED", source)
+	original, e2 := vault.Open(org, id, "SIGNED", signed)
+	evidence, e3 := vault.Open(org, id, "MATCHED", matched)
 	if e1 != nil || e2 != nil || e3 != nil || !bytes.Contains(frozen, []byte(c.in.DraftID)) || !bytes.Contains(frozen, []byte("94033000")) ||
 		!bytes.Equal(original, c.signed) || !bytes.Contains(evidence, nfeTestSOAP(c.key, c.ref, true)) ||
 		!bytes.Contains(evidence, c.processed()) || !bytes.Contains(evidence, nfeTestPeer[:]) {
 		t.Fatal("lost frozen source, original, lookup peer, SOAP or nfeProc")
+	}
+	if _, err = w.Vault.ForModel(map[string]string{"55": "65", "65": "55"}[c.in.Model]).Open(org, id, "SIGNED", signed); err == nil {
+		t.Fatal("both models shared an authenticated context")
 	}
 	dps, err := dpsvault.New(1, map[uint32][]byte{1: key})
 	if err != nil {
@@ -174,7 +184,7 @@ func checkNFeArchive(t *testing.T, x splitFixture, w fiscal.NFeWorker, p app.Pri
 		if bytes.Equal(evidence, edited) {
 			t.Fatal("missing status mutation")
 		}
-		box, err := w.Vault.Seal(org, id, "MATCHED", edited)
+		box, err := vault.Seal(org, id, "MATCHED", edited)
 		if err != nil {
 			t.Fatal("prepare inconsistent NF-e evidence")
 		}

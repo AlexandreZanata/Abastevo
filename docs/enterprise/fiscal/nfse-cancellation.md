@@ -75,6 +75,29 @@ Resolve differences between descriptions and schema explicitly.
   The original invoice's status 100 records generation. It cannot
   establish whether this later event was registered.
 
+### Request builder
+
+**B-BR-FIS-223 / BUC-FIS-223.** [`PrepareCancellation`](../../../backend/internal/modules/fiscalissuance/adapters/nfse/cancellation.go)
+renders the unsigned request 101101 of one invoice for a private review. It is
+an offline function without a route, record, signature or transport.
+
+- The [request](../../../backend/internal/modules/fiscalissuance/domain/dps/cancellation.go)
+  names the access key, the provider CNPJ, a whole second in MT time, one of the
+  reasons 1, 2 or 9 and a text of 15 to 255 characters. Nothing is trimmed,
+  shortened or replaced.
+- The key must start with Sorriso, generator 2, registration type 2 and that same
+  CNPJ. A key of another issuer, city or generator is refused.
+- It checks form only. It does not know the deadline, the amount ceiling, a
+  municipal block, the payment of the tax or an earlier event, so its output is
+  no permission to cancel.
+- Event 105102 has no builder. The schema says that its reason comes from the
+  `subst` group of the replacement DPS. We read this as an event that the
+  national system creates, not the provider: **UNCONFIRMED** without the service
+  contract. The [service rehearsal](nfse-preview.md) has no `subst` group.
+- The signature is not built. The submission, the lookup after a lost reply and
+  a journal are **blocked**: the restricted OpenAPI export is not on file, so the
+  paths and replies of the event service are not verified.
+
 ### Checks that remain outside this exercise
 
 Use the ordinary national column K of `RN EVENTO_PED.REG.EVENTO`.
@@ -91,15 +114,15 @@ Keep the exceptional decision and municipal sharing columns separate.
 ## Reproduce offline
 
 From `backend/`, set `NFSE_XSD_ZIP` to the reviewed local ZIP outside Git.
-The binding test runs even without an archive. The two archive tests
+The binding and builder tests run even without an archive. The archive tests
 skip when the variable is unset, so require a nonempty path for evidence.
 
 ```sh
 pkg=./internal/modules/fiscalissuance/adapters/nfse
 go vet "$pkg"
-go test -race -count=1 -run '^TestCancellationBindings$' "$pkg"
+go test -race -count=1 -run '^TestCancellationBindings$|^TestPrepareCancellation$' "$pkg"
 NFSE_XSD_ZIP="${NFSE_XSD_ZIP:?set the pinned local archive}" \
-  go test -race -count=1 -v -run '^TestOfficialRestricted(Cancellation)?XSD$' "$pkg"
+  go test -race -count=1 -v -run '^TestOfficialRestricted(Cancellation(Request)?)?XSD$' "$pkg"
 ```
 
 The schemas must accept the [synthetic request and event](../../../backend/internal/modules/fiscalissuance/adapters/nfse/cancellation_test.go)

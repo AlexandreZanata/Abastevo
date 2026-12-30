@@ -39,6 +39,9 @@ var (
 	// removes the inherited grants.
 	fiscalLater = map[string][2]string{
 		"org_fiscal_default_establishments": {"", "r,a"}, // B-BR-FIS-201
+		"org_fiscal_event_jobs":             {"", ""},    // the restricted operator only, B-BR-FIS-215
+		"org_fiscal_event_returns":          {"", ""},
+		"org_fiscal_event_steps":            {"", ""},
 	}
 	fiscalState = []string{
 		"fiscal_journal_permits", // administrator only, B-BR-FIS-042

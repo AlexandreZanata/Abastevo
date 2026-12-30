@@ -28,7 +28,8 @@ func fiscalRecoveryScript(t *testing.T, ctx context.Context, admin *pgxpool.Pool
 	nfe := family == "NFE" && c.Database == "nfj_restored" && regexp.MustCompile(`^nfe_restore_[0-9a-f]{16}$`).MatchString(login)
 	dps := family == "DPS" && regexp.MustCompile(`^emp_isolation_[0-9a-f]{16}$`).MatchString(c.Database) &&
 		regexp.MustCompile(`^dps_observer_[0-9a-f]{16}$`).MatchString(login)
-	if !nfe && !dps || c.Host != "127.0.0.1" || c.Port == 0 || c.User != "postgres" ||
+	event := family == "EVENT" && c.Database == "nfj_restored" && regexp.MustCompile(`^event_restore_[0-9a-f]{16}$`).MatchString(login)
+	if !nfe && !dps && !event || c.Host != "127.0.0.1" || c.Port == 0 || c.User != "postgres" ||
 		len(c.Fallbacks) != 0 || !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(container) {
 		t.Fatal("isolated recovery lab required")
 	}
@@ -87,10 +88,8 @@ func fiscalSourceReview(t *testing.T, ctx context.Context, source, target *pgxpo
 		!regexp.MustCompile(`^emp_isolation_[0-9a-f]{16}$`).MatchString(c.Database) {
 		t.Fatal("isolated source required")
 	}
-	steps := "public.org_fiscal_nfe_steps"
-	if family == "DPS" {
-		steps = "public.org_fiscal_dps_steps"
-	} else if family != "NFE" {
+	steps := map[string]string{"NFE": "public.org_fiscal_nfe_steps", "DPS": "public.org_fiscal_dps_steps", "EVENT": "public.org_fiscal_event_steps"}[family]
+	if steps == "" {
 		t.Fatal("unknown journal")
 	}
 	var request, digest, stage, revision, checks, expires string
@@ -162,7 +161,7 @@ func fiscalRecoveryAdmission(t *testing.T, ctx context.Context, source, target *
 		return "0" + s[1:]
 	}
 	otherDB, otherFamily := "nfj_restored", "NFE"
-	if family == "NFE" {
+	if family != "DPS" {
 		otherDB, otherFamily = source.Config().ConnConfig.Database, "DPS"
 	}
 	for _, mutation := range []struct{ field, value string }{

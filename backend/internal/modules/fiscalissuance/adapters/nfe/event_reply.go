@@ -63,7 +63,11 @@ func MatchEventReply(e event.Event, lot uint64, soap []byte) (EventReply, error)
 	if !ok || outer["idLote"] != strconv.FormatUint(lot, 10) || outer["tpAmb"] != "2" || outer["cOrgao"] != "51" || outer["cStat"] != "128" {
 		return EventReply{}, ErrUncertain
 	}
-	result := root.Children[6]
+	return eventResult(e, root.Children[6])
+}
+
+// eventResult correlates one retEvento, whichever service returned it.
+func eventResult(e event.Event, result *strictxml.Node) (EventReply, error) {
 	if v, _ := result.Attr("versao"); v != eventVersion || len(result.Attrs) != 1 || len(result.Children) != 1 || !result.Children[0].Is(nfeNS, "infEvento") {
 		return EventReply{}, ErrUncertain
 	}

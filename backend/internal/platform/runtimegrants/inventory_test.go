@@ -79,7 +79,8 @@ func TestNFeJournalExcludedFromRuntime(t *testing.T) {
 			c.Relations = append(c.Relations, Relation{limit.Table, "r"})
 		}
 	}
-	for _, table := range []string{"org_fiscal_nfe_issuers", "org_fiscal_nfe_series", "org_fiscal_nfe_jobs", "org_fiscal_nfe_steps"} {
+	for _, table := range []string{"org_fiscal_nfe_issuers", "org_fiscal_nfe_series", "org_fiscal_nfe_jobs", "org_fiscal_nfe_steps",
+		"org_fiscal_event_jobs", "org_fiscal_event_steps", "org_fiscal_event_returns"} {
 		u.AddSQL("INSERT INTO " + table + " (org_id) VALUES ($1)")
 		if !u.Insert[table] {
 			t.Fatal("missing operator reference", table)

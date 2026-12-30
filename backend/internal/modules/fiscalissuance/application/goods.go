@@ -59,8 +59,8 @@ type GoodsPreviewInput struct {
 
 // GoodsPreviewRequest is the private HTTP rehearsal of those declarations.
 // The QR option (B-BR-FIS-048) and the consumer CPF or CNPJ (B-BR-FIS-101)
-// belong to model 65 only and have no path to the numbering worker, its
-// sealed record or its recovery.
+// belong to model 65 only. The private numbering worker receives them through
+// ReserveConsumer and seals them in its version 2 record (B-BR-FIS-211).
 type GoodsPreviewRequest struct {
 	GoodsPreviewInput
 	IncludeQRPreview bool   `json:"include_qr_preview"`

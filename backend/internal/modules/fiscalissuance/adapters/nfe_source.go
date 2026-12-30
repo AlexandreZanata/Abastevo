@@ -63,6 +63,18 @@ type nfeSource struct {
 	Product    app.Product
 	CNPJ, Name string
 	XML        []byte
+	// Version is absent for the frozen model 55 record and 2 for model 65,
+	// which also seals the optional consumer document (B-BR-FIS-211).
+	Version  int
+	Consumer string
+}
+
+const retailRecord = 2
+
+// versioned reports the only record version of each model.
+func (s nfeSource) versioned() bool {
+	return s.Input.Model == "65" && s.Version == retailRecord ||
+		s.Input.Model != "65" && s.Version == 0 && s.Consumer == ""
 }
 
 // Explicit v1 projection. The ordinary JSON encoders intentionally redact
@@ -97,19 +109,31 @@ func (s nfeSource) privateBytes() ([]byte, error) {
 		BuyerDistrict         string `json:"buyer_district"`
 	}
 	i := s.Input
+	input := storedInput{
+		DraftID: i.DraftID, SaleID: i.SaleID, EntityID: i.EntityID, EntityRevision: i.EntityRevision,
+		EstablishmentID: i.EstablishmentID, EstablishmentRevision: i.EstablishmentRevision, ProductRevision: i.ProductRevision,
+		SKU: i.SKU, Model: i.Model, Scenario: i.Scenario, IssuedAt: i.IssuedAt, Series: i.Series, Number: i.Number, NumericCode: i.NumericCode,
+		IssuerIE: i.IssuerIE, IssuerPostalCode: i.IssuerPostalCode, IssuerStreet: i.IssuerStreet, IssuerNumber: i.IssuerNumber, IssuerDistrict: i.IssuerDistrict,
+		BuyerCNPJ: i.BuyerCNPJ, BuyerPostalCode: i.BuyerPostalCode, BuyerStreet: i.BuyerStreet, BuyerNumber: i.BuyerNumber, BuyerDistrict: i.BuyerDistrict,
+	}
+	if s.Version != 0 {
+		return json.Marshal(struct {
+			Version    int
+			Approval   approvalValue
+			Input      storedInput
+			Consumer   string
+			Product    app.Product
+			CNPJ, Name string
+			XML        []byte
+		}{s.Version, approvalValue(s.Approval), input, s.Consumer, s.Product, s.CNPJ, s.Name, s.XML})
+	}
 	return json.Marshal(struct {
 		Approval   approvalValue
 		Input      storedInput
 		Product    app.Product
 		CNPJ, Name string
 		XML        []byte
-	}{approvalValue(s.Approval), storedInput{
-		DraftID: i.DraftID, SaleID: i.SaleID, EntityID: i.EntityID, EntityRevision: i.EntityRevision,
-		EstablishmentID: i.EstablishmentID, EstablishmentRevision: i.EstablishmentRevision, ProductRevision: i.ProductRevision,
-		SKU: i.SKU, Model: i.Model, Scenario: i.Scenario, IssuedAt: i.IssuedAt, Series: i.Series, Number: i.Number, NumericCode: i.NumericCode,
-		IssuerIE: i.IssuerIE, IssuerPostalCode: i.IssuerPostalCode, IssuerStreet: i.IssuerStreet, IssuerNumber: i.IssuerNumber, IssuerDistrict: i.IssuerDistrict,
-		BuyerCNPJ: i.BuyerCNPJ, BuyerPostalCode: i.BuyerPostalCode, BuyerStreet: i.BuyerStreet, BuyerNumber: i.BuyerNumber, BuyerDistrict: i.BuyerDistrict,
-	}, s.Product, s.CNPJ, s.Name, s.XML})
+	}{approvalValue(s.Approval), input, s.Product, s.CNPJ, s.Name, s.XML})
 }
 
 func nfeHash(raw []byte) string {
@@ -122,24 +146,54 @@ func (s nfeSource) binding(org, member, actor string) string {
 	if err != nil {
 		return ""
 	}
-	return nfeHash([]byte("nfe55.v1:" + org + ":" + member + ":" + actor + ":" + nfeHash(raw)))
+	prefix := "nfe55.v1:"
+	if s.Version == retailRecord {
+		prefix = "nfe65.v2:"
+	}
+	return nfeHash([]byte(prefix + org + ":" + member + ":" + actor + ":" + nfeHash(raw)))
 }
 
 // The full issuer owns the lot sequence across series and organizations.
 // The database pairs this key with series and nNF for invoice uniqueness.
 func (s nfeSource) issuer() string {
-	return nfeHash([]byte("NFE:2:51:55:" + s.CNPJ))
+	model := "55"
+	if s.Input.Model == "65" {
+		model = "65"
+	}
+	return nfeIssuer(model, s.CNPJ)
+}
+
+func nfeIssuer(model, cnpj string) string {
+	return nfeHash([]byte("NFE:2:51:" + model + ":" + cnpj))
+}
+
+// prepareNFe renders the unsigned document of one numbered model. Model 65
+// always carries the supplement of the rehearsal (B-BR-FIS-212).
+func prepareNFe(s goods.Snapshot) ([]byte, error) {
+	if s.Model == "65" {
+		return nfe.PrepareGoodsWithQR(s)
+	}
+	return nfe.PrepareGoods(s)
+}
+
+// joinNFe keeps the two declaration contracts apart. Only model 65 may name a
+// consumer outside the buyer fields.
+func joinNFe(i app.GoodsPreviewInput, consumer string, p app.Provider, v app.Product, at time.Time) (goods.Snapshot, error) {
+	if i.Model == "65" {
+		return app.GoodsPreviewRequest{GoodsPreviewInput: i, IncludeQRPreview: true, ConsumerDocument: consumer}.Snapshot(p, v, at)
+	}
+	return i.Snapshot(p, v, at)
 }
 
 func (s nfeSource) snapshot(at time.Time) (goods.Snapshot, error) {
 	i := s.Input
 	p := app.Provider{EntityID: i.EntityID, EntityRevision: i.EntityRevision, EstablishmentID: i.EstablishmentID, EstablishmentRevision: i.EstablishmentRevision,
 		CNPJ: s.CNPJ, Name: s.Name, City: "5107925"}
-	snap, err := i.Snapshot(p, s.Product, at)
-	if err != nil || snap.Model != "55" {
+	snap, err := joinNFe(i, s.Consumer, p, s.Product, at)
+	if err != nil || !s.versioned() || snap.Model != i.Model {
 		return goods.Snapshot{}, app.ErrUnavailable
 	}
-	raw, err := nfe.PrepareGoods(snap)
+	raw, err := prepareNFe(snap)
 	if err != nil || !bytes.Equal(raw, s.XML) || nfeHash(raw) != s.Approval.PreviewHash {
 		return goods.Snapshot{}, app.ErrUnavailable
 	}
