@@ -57,6 +57,16 @@ test('keeps others and unidentified apart from the ranking', () => {
   assert.equal(own.reduce((sum, row) => sum + Number(row.veiculos_renavam.number), 0), 990);
 });
 
+test('gives each file its own reason for an empty value', () => {
+  const rows = parse(writeSheet(dictionary(sheets(analyze(readComparison(reply(city(), city({ id: '1300002', name: 'Beta', uf: 'AM' }))))))));
+  const text = (file, column) => rows.find((row) => row.arquivo.text === file && row.coluna.text === column).descricao.text;
+  assert.match(text('resumo.csv', 'situacao_variacao'), /base_ausente: a fonte não tem o mês da base$/);
+  assert.match(text('tipos.csv', 'situacao_variacao'), /base_ausente: a edição não traz a contagem do tipo no mês da base$/);
+  assert.match(text('marcas.csv', 'grupo'), /nao_identificado: registros sem descrição ou de marcas fora da lista de equivalências do Abastevo$/);
+  assert.match(text('modelos.csv', 'grupo'), /nao_identificado: registros sem descrição de modelo$/);
+  assert.match(text('marcas.csv', 'marca'), /^Marca identificada pelo Abastevo/);
+});
+
 test('disarms formulas in text only', () => {
   for (const value of ['=1+1', '+1', '-1', '@SUM(A1)', ' =1', "'=1", '"=1', '＝1', '\t=1', '\rx']) assert.ok(textCell(value).startsWith(`"'`), value);
   for (const value of ['Sorriso', "Alta Floresta d'Oeste", 'HONDA/CG 160', 'A=B', 'Semi-reboque', '5107925']) assert.equal(textCell(value), `"${value}"`);

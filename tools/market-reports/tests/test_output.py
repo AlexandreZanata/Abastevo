@@ -19,11 +19,11 @@ from playwright.sync_api import sync_playwright
 
 TOOL = Path(__file__).resolve().parents[1]
 EXAMPLES = ("norte-de-mt", "manaus-cuiaba", "cinco-ufs")
-HARD = ("empate", "lacunas", "vazio")
+HARD = ("empate", "lacunas", "quedas", "vazio")
 MM = 72 / 25.4
 
-# Text outside a scrolling region must stay inside the viewport, and no text
-# may be cut by its own box.
+# Text outside a scrolling region must stay inside the viewport, no cell text
+# may leave its cell and no number may continue on a second line.
 OVERFLOW = """() => {
   const width = document.documentElement.clientWidth, bad = [];
   if (document.documentElement.scrollWidth > width) bad.push(['page', document.documentElement.scrollWidth]);
@@ -31,6 +31,8 @@ OVERFLOW = """() => {
   for (let node; (node = walk.nextNode());) {
     if (!node.data.trim() || node.parentElement.closest('.skip, svg title')) continue;
     const range = document.createRange(); range.selectNodeContents(node);
+    const lines = new Set([...range.getClientRects()].map((box) => Math.round(box.top)));
+    if (/^[\\s+−<\\d.,%]+$/.test(node.data) && lines.size > 1) bad.push(['broken number', node.data.trim()]);
     for (const box of range.getClientRects()) {
       if (!box.width || (box.width <= 1 && box.height <= 1)) continue;
       const scroll = node.parentElement.closest('.scroll');
@@ -178,6 +180,12 @@ class Preview(unittest.TestCase):
             """() => getComputedStyle(document.querySelector('.summary td:last-child'), '::before').content"""
         )
         self.assertEqual(label, '"Variação em %"')
+        # A city name uses the whole width of its block.
+        widths = page.evaluate(
+            """() => [...document.querySelectorAll('.cities-list tbody th')]
+              .map((e) => e.offsetWidth - e.closest('.scroll').clientWidth)"""
+        )
+        self.assertEqual(set(widths), {0})
 
     def test_keyboard_reaches_every_control_and_region(self):
         page = self.open(PACKAGE / "cinco-ufs/relatorio.html", 360)
@@ -201,9 +209,13 @@ class Preview(unittest.TestCase):
         region = page.locator("#tipos .scroll")
         region.focus()
         page.keyboard.press("ArrowRight")
-        page.wait_for_function(
-            "document.querySelector('#tipos .scroll').scrollLeft > 0"
-        )
+        # The policy of the page forbids eval, so wait_for_function cannot poll.
+        for _ in range(100):
+            if page.evaluate("document.querySelector('#tipos .scroll').scrollLeft"):
+                break
+            page.wait_for_timeout(50)
+        else:
+            self.fail("the arrow key did not scroll the table")
         # The row name stays in place while the numbers scroll.
         page.evaluate("document.querySelector('#tipos .scroll').scrollLeft = 400")
         fixed = page.evaluate(
@@ -299,7 +311,7 @@ class Printed(unittest.TestCase):
                     "Maior frota",
                     "Frota e variação por município",
                     "Perfil de cada cidade",
-                    "Percentuais e variações calculados pelo Abastevo.",
+                    "Cálculos do Abastevo.",
                 ):
                     self.assertIn(text, first)
                 self.assertTrue(

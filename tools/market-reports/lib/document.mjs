@@ -4,7 +4,7 @@ import { panels } from './charts.mjs';
 import { html, raw } from './markup.mjs';
 import { capital, count, dayText, list, monthName, monthShort, percent, signedCount } from './numbers.mjs';
 import { stylesheet } from './style.mjs';
-import { cards, place } from './wording.mjs';
+import { cards, place, UNLISTED_BRAND } from './wording.mjs';
 
 /**
  * @typedef {import('./analysis.mjs').Analysis} Analysis
@@ -28,11 +28,18 @@ const bar = (part, whole) => html`<span class="bar" aria-hidden="true"><i style=
 /** @param {number} part @param {number} whole */
 const share = (part, whole) => (!whole ? none('base 0') : part === whole ? '100%' : percent({ part, whole }));
 
-/** Leading name and share, with every tie. @param {{ name: string, count: number }[]} rows @param {number} whole */
-function leader(rows, whole) {
+/**
+ * Leading name and share, with every tie. A long tie is counted. When all the
+ * listed rows tie and others remain, the tie goes beyond the list.
+ * @param {{ name: string, count: number }[]} rows @param {number} whole @param {string} plural @param {number} [other]
+ */
+function leader(rows, whole, plural, other = 0) {
   const best = Math.max(0, ...rows.map((row) => row.count));
   if (best === 0) return none('sem registros');
-  return html`${list(rows.filter((row) => row.count === best).map((row) => row.name))}, ${share(best, whole)}`;
+  const tied = rows.filter((row) => row.count === best).map((row) => row.name);
+  if (tied.length === 1) return html`${tied[0]}, ${share(best, whole)}`;
+  const beyond = tied.length === rows.length && other > 0 ? 'mais de ' : '';
+  return html`${tied.length > 3 || beyond ? `Empate entre ${beyond}${tied.length} ${plural}` : list(tied)}, ${share(best, whole)} cada`;
 }
 
 /** @param {Analysis} analysis @param {unknown} jump */
@@ -58,13 +65,13 @@ function summary(analysis, jump) {
       <p class="value">${card.value}${card.unit ? html`<small>${card.unit}</small>` : ''}</p>
       ${card.notes.map((note) => html`<p class="why">${note}</p>`)}</div>`)}</div>
     ${scroll('Frota e variação por município', html`<table class="cities-list summary">${caption('Frota e variação por município', `A variação compara ${monthName(month)} com ${monthName(baseMonth)}. As barras usam a maior frota como referência.`)}
-      <thead><tr><th scope="col">Município</th><th scope="col">Frota em ${monthShort(month)}</th><th scope="col">Base em ${monthShort(baseMonth)}</th><th scope="col">Variação em veículos</th><th scope="col">Variação em %</th></tr></thead>
+      <thead><tr><th scope="col">Município</th><th scope="col">Frota em ${monthShort(month)}</th><th scope="col">Base em ${monthShort(baseMonth)}</th><th scope="col">Variação em veículos</th><th scope="col">Variação em&nbsp;%</th></tr></thead>
       <tbody>${rows}</tbody></table>`)}
     ${scroll('Perfil de cada cidade', html`<table class="cities-list profile">${caption('Perfil de cada cidade')}
       <thead><tr><th scope="col">Município</th><th scope="col">Tipo mais comum<small>% da frota com placa</small></th><th scope="col">Marca mais registrada<small>% da base do RENAVAM</small></th><th scope="col">Modelo mais registrado<small>% da base do RENAVAM</small></th></tr></thead>
-      <tbody>${cities.map((city) => html`<tr><th scope="row">${place(city)}</th><td data-label="Tipo, % da frota">${leader(city.types, city.total)}</td><td data-label="Marca, % do RENAVAM">${leader(city.brands.top, city.modelTotal)}</td><td data-label="Modelo, % do RENAVAM">${leader(city.models.top, city.modelTotal)}</td></tr>`)}</tbody></table>`)}
+      <tbody>${cities.map((city) => html`<tr><th scope="row">${place(city)}</th><td data-label="Tipo, % da frota">${leader(city.types, city.total, 'tipos')}</td><td data-label="Marca, % do RENAVAM">${leader(city.brands.top, city.modelTotal, 'marcas', city.brands.other)}</td><td data-label="Modelo, % do RENAVAM">${leader(city.models.top, city.modelTotal, 'modelos', city.models.other)}</td></tr>`)}</tbody></table>`)}
     <div class="limits"><p><strong>Como ler estes números.</strong> A frota registrada muda com entradas, transferências e baixas. O estoque de veículos não permite estimar faturamento, vendas, demanda, circulação nem a viabilidade de uma filial.</p>
-      <p>Marcas e modelos vêm da base do RENAVAM, contada à parte da frota com placa e com totais próprios. Fonte: ${PUBLISHER}. Percentuais e variações calculados pelo Abastevo.</p></div>
+      <p>Marcas e modelos vêm do RENAVAM, contado à parte da frota com placa. A marca mais registrada considera as que o Abastevo identifica. Fonte: ${PUBLISHER}. Cálculos do Abastevo.</p></div>
   </section>`;
 }
 
@@ -124,21 +131,22 @@ function brands({ cities, month }) {
   /** @param {string} name @param {(city: Studied) => number} read */
   const foot = (name, read) => html`<tr><th scope="row">${name}</th>${cities.map((city) => html`<td class="start">${count(read(city))}</td><td>${share(read(city), city.modelTotal)}</td>`)}</tr>`;
   return html`<section id="marcas" class="sheet"><h2>Marcas</h2>
-    <p>As marcas usam o total da base do RENAVAM de cada cidade, que é contado separadamente da frota com placa. A tabela reúne as dez primeiras marcas de cada cidade.</p>
+    <p>As marcas usam o total da base do RENAVAM de cada cidade, que é contado separadamente da frota com placa. A tabela reúne as primeiras marcas de cada cidade, até dez.</p>
     ${scroll('Marcas na base do RENAVAM', html`<table class="wide n${n}${rows.length > 28 ? ' long' : ''}">${caption('Marcas na base do RENAVAM', `${capital(monthName(month))}. Participação sobre o total do RENAVAM da cidade.`)}
       ${paired(cities, 'Marca', 'Veículos', '% da base')}
       <tbody>${rows.map(({ name, cells }) => html`<tr><th scope="row">${name}</th>${cells.map((cell, i) => (cell
     ? html`<td class="start">${count(cell.count)}</td><td>${share(cell.count, cities[i].modelTotal)}${bar(cell.count, top * cities[i].modelTotal)}</td>`
     : html`<td class="start" colspan="2">${none('fora das 10')}</td>`))}</tr>`)}</tbody>
       <tfoot>${foot('Outras marcas', (city) => city.brands.other)}${foot('Não identificadas', (city) => city.brands.unknown)}${foot('Total no RENAVAM', (city) => city.modelTotal)}</tfoot></table>`)}
-    <p class="note"><b>Fora das 10:</b> a marca não está entre as dez primeiras da cidade. Seus veículos, se houver, estão em outras marcas. GM e Chevrolet aparecem separadas como na identificação de origem.</p>
+    ${rows.some(({ cells }) => cells.includes(null)) ? html`<p class="note"><b>Fora das 10:</b> a marca não está entre as dez primeiras da cidade. Seus veículos, se houver, estão em outras marcas.</p>` : ''}
+    <p class="note"><b>Não identificadas:</b> ${UNLISTED_BRAND}.${rows.some(({ name }) => name === 'GM' || name === 'Chevrolet') ? ' GM e Chevrolet permanecem separadas porque o código GM também aparece em outras marcas.' : ''}</p>
   </section>`;
 }
 
 /** @param {Analysis} analysis */
 function models({ cities, month }) {
   return html`<section id="modelos" class="sheet"><h2>Modelos</h2>
-    <p>As dez primeiras descrições de marca, modelo e versão de cada cidade em ${monthName(month)}. Percentuais sobre o total do RENAVAM da cidade.</p>
+    <p>As primeiras descrições de marca, modelo e versão de cada cidade em ${monthName(month)}, até dez. Percentuais sobre o total do RENAVAM da cidade.</p>
     <div class="ranks">${cities.map(({ models: { top, other, unknown }, modelTotal, ...city }) => {
     /** @param {string} name @param {number} value */
     const foot = (name, value) => html`<tr><th scope="row" colspan="2">${name}</th><td>${count(value)}</td><td>${share(value, modelTotal)}</td></tr>`;
@@ -159,13 +167,13 @@ function method({ cities, month, baseMonth }, edition) {
     <h3>Frota com placa</h3>
     <p>Frota por município e tipo da ${PUBLISHER}, competência de ${monthName(month)}. ${links((city) => city.source)}</p>
     <h3>Marcas e modelos</h3>
-    <p>Base de marca e modelo do RENAVAM na mesma competência. É uma contagem independente e a fonte não explica a diferença para a frota com placa. ${links((city) => city.modelSource)}</p>
+    <p>Base de marca e modelo do RENAVAM na mesma competência. É uma contagem independente e a fonte não explica a diferença para a frota com placa. O Abastevo identifica as marcas com uma lista de equivalências. Os modelos mantêm a descrição da Senatran. ${links((city) => city.modelSource)}</p>
     <h3>Cálculos do Abastevo</h3>
     <ul><li>A variação subtrai a contagem de ${monthName(baseMonth)} da contagem de ${monthName(month)}. Nenhum outro mês substitui uma base ausente.</li>
       <li>O percentual divide a variação pela base. Com base zero, ele é indefinido.</li>
       <li>Zero é uma contagem informada pela fonte. Dado ausente aparece como sem dado, sem base ou não informado.</li>
       <li>Participações são arredondadas em duas casas e a soma pode diferir de 100%.</li>
-      <li>Os rankings têm dez posições por cidade e não são somados entre cidades.</li></ul>
+      <li>Os rankings têm até dez posições por cidade e não são somados entre cidades.</li></ul>
     ${edition ? html`<p class="note">Edição de dados revisada em ${dayText(edition.reviewed)}. Identificação da edição: <span class="url">${edition.sha256}</span></p>` : ''}
   </section>`;
 }

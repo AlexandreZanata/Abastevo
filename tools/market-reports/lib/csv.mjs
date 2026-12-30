@@ -1,8 +1,8 @@
 // Spreadsheets for Brazilian Excel, LibreOffice and Google Sheets
 // (B-BR-MREP-08). Every empty number has a status column that explains it.
-import { position } from './analysis.mjs';
-import { changeFrom } from './analysis.mjs';
+import { changeFrom, position } from './analysis.mjs';
 import { percentDigits } from './numbers.mjs';
+import { UNLISTED_BRAND } from './wording.mjs';
 
 /**
  * @typedef {import('./analysis.mjs').Analysis} Analysis
@@ -44,19 +44,20 @@ const CITY = [
   ['municipio', 'Nome do município'],
   ['uf', 'Sigla da unidade da Federação'],
 ];
-const CHANGE_STATUS = 'calculada: há base e percentual. base_zero: a base é zero e o percentual é indefinido. base_ausente: a fonte não tem o mês da base';
+/** @param {string} absent */
+const changeStatus = (absent) => `calculada: há base e percentual. base_zero: a base é zero e o percentual é indefinido. base_ausente: ${absent}`;
 
 /** @param {Analysis} analysis @returns {Sheet[]} */
 export function sheets({ month, months, baseMonth, cities }) {
   /** @param {import('./analysis.mjs').Studied} city @returns {Cell[]} */
   const key = (city) => [month, city.id, city.name, city.uf];
-  /** @param {'brands' | 'models'} field @param {string} name @param {string} title @param {string} column @param {string} what @returns {Sheet} */
-  const rankingSheet = (field, name, title, column, what) => ({
+  /** @param {'brands' | 'models'} field @param {string} name @param {string} title @param {string} column @param {string} what @param {string} meaning @param {string} unidentified @returns {Sheet} */
+  const rankingSheet = (field, name, title, column, what, meaning, unidentified) => ({
     name, title,
     columns: [...CITY,
-      ['grupo', `ranking: uma das dez primeiras posições. outros: ${what} identificados fora das dez. nao_identificado: registros sem identificação`],
+      ['grupo', `ranking: uma das dez primeiras posições. outros: ${what} identificados fora das dez. nao_identificado: ${unidentified}`],
       ['posicao', 'Posição no município. Empates repetem a posição. Vazia nos grupos outros e nao_identificado'],
-      [column, 'Descrição publicada. Vazia nos grupos outros e nao_identificado'],
+      [column, `${meaning}. Vazia nos grupos outros e nao_identificado`],
       ['veiculos_renavam', 'Quantidade na base de marca e modelo do RENAVAM'],
       ['base_renavam', 'Total do município na base do RENAVAM, denominador da participação. Não é a frota com placa'],
       ['participacao_renavam_pct', 'veiculos_renavam dividido por base_renavam, em %. Vazia quando a base é zero']],
@@ -79,7 +80,7 @@ export function sheets({ month, months, baseMonth, cities }) {
         ['frota_base', 'Veículos com placa no mês da base. Vazia quando a fonte não tem esse mês'],
         ['variacao_12m', 'frota_com_placa menos frota_base, em veículos'],
         ['variacao_12m_pct', 'variacao_12m dividida por frota_base, em %'],
-        ['situacao_variacao', CHANGE_STATUS],
+        ['situacao_variacao', changeStatus('a fonte não tem o mês da base')],
         ['base_renavam', 'Total do município na base de marca e modelo do RENAVAM. Contagem separada da frota com placa'],
         ['fonte_frota', 'Página oficial da frota por município e tipo'],
         ['fonte_renavam', 'Página oficial da base de marca e modelo']],
@@ -106,12 +107,12 @@ export function sheets({ month, months, baseMonth, cities }) {
         ['veiculos_base', 'Quantidade do tipo no mês da base'],
         ['variacao_12m', 'veiculos menos veiculos_base'],
         ['variacao_12m_pct', 'variacao_12m dividida por veiculos_base, em %'],
-        ['situacao_variacao', CHANGE_STATUS]],
+        ['situacao_variacao', changeStatus('a edição não traz a contagem do tipo no mês da base')]],
       rows: cities.flatMap((city) => city.types.map((row) =>
         [...key(city), row.name, row.count, city.total, rate(row.count, city.total), baseMonth, ...changeCells(changeFrom(row.count, row.previous))])),
     },
-    rankingSheet('brands', 'marcas.csv', 'Dez primeiras marcas de cada município', 'marca', 'veículos de marcas'),
-    rankingSheet('models', 'modelos.csv', 'Dez primeiros modelos de cada município', 'modelo', 'veículos de modelos'),
+    rankingSheet('brands', 'marcas.csv', 'Dez primeiras marcas de cada município', 'marca', 'veículos de marcas', 'Marca identificada pelo Abastevo a partir da descrição da Senatran', UNLISTED_BRAND),
+    rankingSheet('models', 'modelos.csv', 'Dez primeiros modelos de cada município', 'modelo', 'veículos de modelos', 'Descrição de marca, modelo e versão da Senatran', 'registros sem descrição de modelo'),
   ];
 }
 

@@ -10,7 +10,8 @@ a session. The access rules stay in
 ## B-BR-MREP-01 · Authorized input only
 
 The one input is the reply of `POST /v1/market/pro/compare`, `{month, rows}`,
-in the order the reader chose. Copy the listed fields into a new object and
+The API sorts the rows by city code, so the caller puts them back in the order
+the reader chose, as Mercado Pro does on screen. Copy the listed fields into a new object and
 drop everything else, so an account, a token or billing state in the document
 cannot reach an output. The library performs no I/O and imports no platform
 module. The caller supplies fonts, logo and the optional edition reference.
@@ -65,7 +66,9 @@ larger than the best increase. Name the cities left out for lack of a base.
 
 Types use the plated total of the city. Brands and models use the RENAVAM total
 of the city. Show both totals and never add, subtract or mix them in one share.
-Always show others and unidentified beside a ranking. A brand missing from a
+Always show others and unidentified beside a ranking. Unidentified brands are records
+outside the equivalence list of [the model rules](../../docs/product/market-models.md)
+or without a description, so never blame the source for them. A brand missing from a
 city's ten rows is "outside the ten", which is neither zero nor absent from the
 fleet. Never add truncated rankings into a regional one, and never infer a type
 that a city did not report.

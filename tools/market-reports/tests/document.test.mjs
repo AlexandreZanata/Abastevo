@@ -56,12 +56,36 @@ test('separates zero, missing, outside the ranking and undefined rates', () => {
   assert.equal(cells('Bonde', 'tipos'), '0 0% não informado');
   assert.equal(cells('Bonde', 'variacao-tipos'), '0 base 0 não informado');
   assert.equal(cells('Honda', 'marcas'), '990 100% fora das 10');
+  assert.ok(html.includes('<b>Fora das 10:</b>'));
   assert.equal(cells('Não identificadas', 'marcas'), '0 0% 100 10,10%');
   assert.equal(cells('Total no RENAVAM', 'marcas'), '990 100% 990 100%');
   const gap = page(city({ total: 7, base: 0 }), beta({ base: null }));
   const summary = words(gap.slice(gap.indexOf('class="cities-list summary"'), gap.indexOf('class="cities-list profile"')));
   assert.match(summary, /7 0 \+7 base zero/);
   assert.match(summary, /1\.000 sem dado sem base sem base/);
+});
+
+test('states how brands are identified and only the notes that apply', () => {
+  const plain = words(page(...pair().rows));
+  assert.ok(plain.includes('Não identificadas: registros sem descrição ou de marcas fora da lista de equivalências do Abastevo.'));
+  assert.ok(plain.includes('até dez posições por cidade'));
+  assert.ok(!plain.includes('GM e Chevrolet') && !plain.includes('Fora das 10'));
+  const general = words(page(city({ brands: ranking(990, [['GM', 990]]) }), beta()));
+  assert.ok(general.includes('GM e Chevrolet permanecem separadas porque o código GM também aparece em outras marcas.'));
+});
+
+test('says so when a tie for first goes beyond the ten rows', () => {
+  const tied = 'abcdefghij'.split('').map((name) => [`Modelo ${name}`, 1]);
+  const small = { total: 24, base: 24 };
+  const first = (models) => words(page(city({ ...small, models }), beta(small))).match(/Alfa \(MT\) Automóvel, 58,33% Honda, 100% (.*?) Beta/)[1].trim();
+  assert.equal(first(ranking(14, tied)), 'Empate entre mais de 10 modelos, 7,14% cada');
+  assert.equal(first(ranking(10 + 4, tied.slice(0, 7).map(([name]) => [name, 2]))), 'Empate entre 7 modelos, 14,29% cada');
+  assert.equal(first(ranking(14, [['A', 7], ['B', 7]])), 'A e B, 50,00% cada');
+});
+
+test('agrees one vehicle in the chart text', () => {
+  const html = page(city({ total: 1, base: 1 }), beta());
+  assert.ok(html.includes('Frota de Alfa (MT): 1 veículo em out/25 e 1 em out/26.') && !/\b1 veículos/.test(html));
 });
 
 test('breaks the line at a missing month and lists it', () => {

@@ -31,6 +31,9 @@ export function percentDigits(rate, digits) {
 export const count = (value) => integer.format(value);
 
 /** @param {number} value */
+export const vehicles = (value) => (Math.abs(value) === 1 ? 'veículo' : 'veículos');
+
+/** @param {number} value */
 export const signedCount = (value) => (value > 0 ? '+' : value < 0 ? MINUS : '') + integer.format(Math.abs(value));
 
 /**

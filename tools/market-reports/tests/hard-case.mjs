@@ -21,6 +21,13 @@ const cases = {
     if (i === 0) for (const month of ['2026-01', '2026-02', '2026-07']) row.history[month] = null;
     return row;
   }),
+  // The fullest first page: four falls, the largest one above the increase,
+  // names on two lines and two tied models with long descriptions.
+  quedas: places.map(([id, uf], i) => city({
+    id, uf, name: ['São Geraldo do Baixio', 'Santa Rita do Itueto', 'São José da Tapera', 'Santana do Deserto', 'Vila Bela da Santíssima Trindade'][i],
+    total: [1023, 7023, 7051, 1793, 8167][i], base: [1026, 7537, 7084, 1795, 7798][i],
+    ...(i ? {} : { models: ranking(1013, [['HONDA/NXR160 BROS ESD', 43], ['HONDA/NXR160 BROS ESDD', 43], ...'abcdefgh'.split('').map((name) => [name, 9])]) }),
+  })),
   // The smallest valid report, without any vehicle.
   vazio: places.slice(0, 2).map(([id, uf]) => city({ id, uf, name: 'Alfa', total: 0, base: 0 })),
 };

@@ -58,6 +58,20 @@ test('reports stability as neither growth nor a fall', () => {
   assert.deepEqual([growth.value, growth.notes[1]], ['0%', 'Queda em Beta (AM), −10,00%.']);
 });
 
+test('denies growth only for the cities it could compare', () => {
+  const flat = { total: 100, base: 100 };
+  const [, change, growth] = text(city(flat), city({ id: '1300002', name: 'Beta', uf: 'AM', total: 40, base: 0 }));
+  assert.deepEqual([change.cities, change.value], ['Beta (AM)', '+40']);
+  assert.equal(growth.label, 'Nenhuma cidade com base válida cresceu. Maior variação percentual');
+  const [, unknown] = text(city(flat), city({ id: '1300002', name: 'Beta', uf: 'AM', total: 500, base: null }));
+  assert.equal(unknown.label, 'Nenhuma cidade comparada teve aumento. Maior variação em veículos');
+});
+
+test('separates every pair of rates, not only the best one', () => {
+  const [, , growth] = three({ total: 99000, base: 100000 }, { total: 94819, base: 100000 }, { total: 94817, base: 100000 });
+  assert.equal(growth.notes[0], 'Maior queda: Alfa (PR), −5,183%.');
+});
+
 test('prints close rates with enough digits', () => {
   const [, , growth] = text(city({ total: 1051810, base: 1000000 }), city({ id: '1300002', name: 'Beta', uf: 'AM', total: 1051830, base: 1000000 }));
   assert.equal(growth.value, '+5,183%');

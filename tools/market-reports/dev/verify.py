@@ -275,7 +275,8 @@ def expected_tables(cities, month):
         def leader(items, whole):
             best = max(item["count"] for item in items)
             names = [item["name"] for item in items if item["count"] == best]
-            return " e ".join(names) + ", " + rate(best, whole)
+            tied = " cada" if len(names) > 1 else ""
+            return " e ".join(names) + ", " + rate(best, whole) + tied
 
         tables["resumo"][f"{city['name']} ({city['uf']})"] = [
             leader(city["types"], city["total"]),

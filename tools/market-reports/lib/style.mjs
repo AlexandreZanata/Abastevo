@@ -46,7 +46,7 @@ section + section { margin-top:3.25rem; }
 .jump a:hover,.files a:hover { background:var(--soft); }
 .files { margin-top:1rem; padding-top:1rem; border-top:1px solid var(--line); }
 .files h2 { font-size:1rem; margin-bottom:.625rem; }
-.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:1.5rem 0; margin:1.75rem 0; padding:1.25rem 0; border-block:2px solid var(--ink); }
+.cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.5rem 0; margin:1.75rem 0; padding:1.25rem 0; border-block:2px solid var(--ink); }
 .cards > div { padding-inline:1.25rem; border-left:1px solid var(--line); }
 .cards > div:first-child { padding-left:0; border-left:0; }
 .cards h3 { font:600 .9375rem/1.3 var(--sans); letter-spacing:0; color:var(--muted); }
@@ -65,23 +65,27 @@ th,td { padding:.5rem .625rem; text-align:right; vertical-align:top; font-weight
 thead th { vertical-align:bottom; font-weight:700; border-bottom:1.5px solid var(--ink); }
 thead tr.units th { padding-top:.125rem; font-weight:600; font-size:.875em; color:var(--muted); }
 thead tr.cities th { border-bottom:0; padding-bottom:.125rem; }
-tr:not(.units) > th:first-child { text-align:left; padding-left:0; }
+tr:not(.units) > th:first-child { text-align:left; padding-left:0 !important; }
 tbody th,tfoot th { font-weight:600; }
 th small { display:block; font-weight:400; font-size:.875em; color:var(--muted); }
 tfoot :is(th,td) { background:var(--soft); }
 tfoot tr:last-child :is(th,td) { font-weight:700; border-bottom:1.5px solid var(--ink); }
-tfoot tr > th:first-child { padding-left:.375rem; }
+tfoot tr > th:first-child { padding-left:.375rem !important; }
 .start { border-left:1px solid var(--line); }
 .none { color:var(--muted); font-style:italic; }
 .bar { display:block; height:.3rem; margin-top:.2rem; background:var(--track); }
 .bar i { display:block; height:100%; background:var(--mark); }
+/* Widths leave room for 9.999.999 in bold, so no number continues below. */
 .wide { table-layout:fixed; }
-.wide tr:not(.units) > th:first-child { width:18%; }
-.n2 { min-width:32rem; } .n3 { min-width:42rem; } .n4 { min-width:52rem; } .n5 { min-width:62rem; }
+.wide :is(th,td) { padding-inline:.5rem; }
+.wide td { white-space:nowrap; }
+.wide tr:not(.units) > th:first-child { width:16%; }
+.wide:is(.n2,.n3) tr:not(.units) > th:first-child { width:20%; }
+.n2 { min-width:32rem; } .n3 { min-width:42rem; } .n4 { min-width:54rem; } .n5 { min-width:68rem; }
 @container (max-width:31.99rem) { .n2 .hint { display:block; } }
 @container (max-width:41.99rem) { .n3 .hint { display:block; } }
-@container (max-width:51.99rem) { .n4 .hint { display:block; } }
-@container (max-width:61.99rem) { .n5 .hint { display:block; } }
+@container (max-width:53.99rem) { .n4 .hint { display:block; } }
+@container (max-width:67.99rem) { .n5 .hint { display:block; } }
 .panels { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:1.5rem 2rem; margin-top:1.25rem; }
 .panel { margin:0; max-width:32rem; }
 .panel svg { display:block; width:100%; height:auto; margin-top:.375rem; overflow:visible; }
@@ -115,7 +119,7 @@ tfoot tr > th:first-child { padding-left:.375rem; }
   .cards { grid-template-columns:minmax(0,1fr); gap:1.25rem; }
   .cards > div { padding:0; border:0; }
   .cards > div + div { padding-top:1.25rem; border-top:1px solid var(--line); }
-  .wide tr:not(.units) > th:first-child { position:sticky; left:0; z-index:1; width:8rem; background:#fff; border-right:1px solid var(--line); }
+  .wide tr:not(.units) > th:first-child { position:sticky; left:0; z-index:1; width:8rem !important; background:#fff; border-right:1px solid var(--line); }
   .wide tfoot tr > th:first-child { background:var(--soft); }
 }
 @media screen and (max-width:47.99rem) {
@@ -125,6 +129,7 @@ tfoot tr > th:first-child { padding-left:.375rem; }
   .cities-list tr { padding:.75rem 0; border-bottom:1px solid var(--line); }
   .cities-list tbody :is(th,td) { padding:0; border:0; }
   .cities-list tbody th { margin-bottom:.25rem; font:700 1.0625rem/1.3 var(--display); }
+  .cities-list th { width:auto !important; }
   .cities-list td { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:0 .75rem; padding-block:.1875rem !important; text-align:right !important; }
   .cities-list td::before { content:attr(data-label); text-align:left; color:var(--muted); }
   .cities-list .bar { grid-column:2; }
@@ -139,10 +144,11 @@ tfoot tr > th:first-child { padding-left:.375rem; }
   .wrap { max-width:none; padding-inline:0; }
   .skip,.jump,.files { display:none; }
   .band { border-radius:.5rem; }
-  .band .wrap { min-height:3.25rem; padding-inline:1rem; }
-  main { padding-block:1rem 0; }
+  .band .wrap { min-height:2.75rem; padding-inline:1rem; }
+  main { padding-block:.875rem 0; }
   .cards { margin:.875rem 0; padding:.75rem 0; }
-  .limits { margin-top:.875rem; padding:.5rem 1rem; }
+  .limits { margin-top:.75rem; padding:.5rem 1rem; line-height:1.4; }
+  .limits p + p { margin-top:.25rem; }
   /* The first sheet must hold five cities with the longest names. */
   #resumo .scroll { margin-top:.75rem; }
   #resumo :is(th,td) { padding-block:.25rem; }
@@ -151,7 +157,6 @@ tfoot tr > th:first-child { padding-left:.375rem; }
   h2 { font-size:1.625rem; }
   h1,h2,h3,caption,figcaption { break-after:avoid; }
   p,li { orphans:3; widows:3; }
-  .cards { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .cards .value { font-size:2.125rem; }
   section + section { margin-top:2.25rem; }
   .sheet { break-before:page; margin-top:0 !important; }

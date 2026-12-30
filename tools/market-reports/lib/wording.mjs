@@ -1,11 +1,14 @@
 // The three highlights in Portuguese (B-BR-MREP-04 and 07). Plain text only.
-import { count, list, monthName, percent, signedCount } from './numbers.mjs';
+import { count, list, monthName, percent, signedCount, vehicles } from './numbers.mjs';
 
 /**
  * @typedef {import('./analysis.mjs').Analysis} Analysis
  * @typedef {import('./analysis.mjs').Studied} Studied
  * @typedef {{ label: string, cities: string, value: string, unit: string, notes: string[] }} Card
  */
+
+/** What the unidentified group of the brand ranking holds. */
+export const UNLISTED_BRAND = 'registros sem descrição ou de marcas fora da lista de equivalências do Abastevo';
 
 /** @param {{ name: string, uf: string }} city */
 export const place = (city) => `${city.name} (${city.uf})`;
@@ -19,8 +22,6 @@ const tie = (winners) => (winners.length < 2 ? [] : [`Empate entre ${winners.len
 const drops = (falls, all, value) => (!falls.length ? []
   : falls.length > 2 ? [`Queda em ${falls.length} das ${all} cidades, com valores na tabela.`]
     : [`Queda em ${list(falls.map((city) => `${place(city)}, ${value(city)}`))}.`]);
-/** @param {number} value */
-const vehicles = (value) => (Math.abs(value) === 1 ? 'veículo' : 'veículos');
 
 /** @param {Analysis} analysis @returns {Card} */
 function largestCard({ cities, highlights: { largest } }) {
@@ -46,7 +47,7 @@ function changeCard({ cities, baseMonth, highlights: { change } }) {
   }
   const fell = drops(falls, cities.length, (city) => signedCount(city.annual.delta ?? 0));
   if (state === 'flat') {
-    return { ...shared, label: 'Nenhuma cidade teve aumento. Maior variação em veículos', notes: [...tie(winners), ...fell, ...left] };
+    return { ...shared, label: `Nenhuma cidade ${excluded.length ? 'comparada ' : ''}teve aumento. Maior variação em veículos`, notes: [...tie(winners), ...fell, ...left] };
   }
   const only = winners.length === 1 ? [`De ${count(winners[0].annual.base ?? 0)} para ${count(winners[0].total)}.`] : [];
   const warning = change.fallIsLargest ? [`A maior mudança em número de veículos foi a queda de ${places(worst)}.`] : [];
@@ -68,7 +69,7 @@ function growthCard({ cities, baseMonth, highlights: { growth } }) {
     return { label: 'Maior variação percentual', cities: 'Sem comparação possível', value: '—', unit: '', notes: left };
   }
   const compared = cities.length - excluded.length;
-  const close = indistinct ? ['Há outra cidade com diferença menor que a precisão exibida.'] : [];
+  const close = indistinct ? ['Há cidades com diferença menor que a precisão exibida.'] : [];
   const shared = { cities: holders(winners, cities), value: text(value), unit: 'em doze meses' };
   if (state === 'down') {
     return { ...shared, label: 'Todas as cidades comparadas tiveram queda. Menor queda percentual',
@@ -76,7 +77,7 @@ function growthCard({ cities, baseMonth, highlights: { growth } }) {
   }
   const fell = drops(falls, cities.length, (city) => (city.annual.rate ? text(city.annual.rate) : ''));
   if (state === 'flat') {
-    return { ...shared, label: 'Nenhuma cidade cresceu. Maior variação percentual', notes: [...tie(winners), ...fell, ...close, ...left] };
+    return { ...shared, label: `Nenhuma cidade ${excluded.length ? 'com base válida ' : ''}cresceu. Maior variação percentual`, notes: [...tie(winners), ...fell, ...close, ...left] };
   }
   const base = winners.length === 1 ? [`Base de ${count(winners[0].annual.base ?? 0)} ${vehicles(winners[0].annual.base ?? 0)} em ${monthName(baseMonth)}.`] : [];
   return { ...shared, label: 'Maior crescimento percentual', notes: [...tie(winners), ...base, ...fell, ...close, ...left] };

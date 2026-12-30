@@ -11,6 +11,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from playwright.sync_api import Error as BrowserError
 from playwright.sync_api import sync_playwright
 
 STAMP = re.compile(rb"/(CreationDate|ModDate) \(D:\d{14}\+00'00'\)")
@@ -71,4 +72,9 @@ def print_jobs(jobs, day):
 if __name__ == "__main__":
     os.umask(0o077)
     request = json.load(sys.stdin)
-    print_jobs(request["jobs"], request["date"])
+    try:
+        print_jobs(request["jobs"], request["date"])
+    except OSError as error:
+        sys.exit(f"PDF not written: {error.strerror}")
+    except (BrowserError, ValueError) as error:
+        sys.exit(f"PDF not printed: {str(error).splitlines()[0]}")

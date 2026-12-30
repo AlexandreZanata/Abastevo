@@ -59,12 +59,12 @@ function growthOf(cities) {
   const outcome = rank(cities, (city) => city.annual.rate, compareRates, (rate) => rate.part);
   let digits = 2;
   let indistinct = false;
-  // A rate printed like the best one would look like a tie that is not there.
-  const { value } = outcome;
-  if (value !== null) {
-    for (const { annual: { rate } } of cities) {
-      if (rate === null || compareRates(rate, value) === 0) continue;
-      const needed = distinctDigits(rate, value);
+  // Two rates printed alike would look like a tie that is not there.
+  const rates = cities.flatMap(({ annual: { rate } }) => rate ?? []);
+  for (const [i, one] of rates.entries()) {
+    for (const other of rates.slice(i + 1)) {
+      if (compareRates(one, other) === 0) continue;
+      const needed = distinctDigits(one, other);
       indistinct ||= needed === null;
       digits = Math.max(digits, needed ?? 6);
     }
