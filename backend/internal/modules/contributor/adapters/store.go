@@ -296,17 +296,19 @@ func (s *Store) InsertProfileEdit(ctx context.Context, tx pgx.Tx, accountID stri
 	return qcon.New(tx).InsertProfileEdit(ctx, qcon.InsertProfileEditParams{AccountID: uid(accountID), EditedAt: stamp(at)})
 }
 
-func (s *Store) SetProfileHidden(ctx context.Context, tx pgx.Tx, accountID string, hidden bool, reason string) (domain.Profile, error) {
-	row, err := qcon.New(tx).SetProfileHidden(ctx, qcon.SetProfileHiddenParams{
-		Hidden: hidden, Reason: text(reason), AccountID: uid(accountID),
-	})
+func (s *Store) SetProfileHidden(ctx context.Context, tx pgx.Tx, accountID string, hidden bool, reason string) (bool, error) {
+	q := qcon.New(tx)
+	before, err := q.LockProfileHidden(ctx, uid(accountID))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.Profile{}, domain.ErrNotFound
+		return false, domain.ErrNotFound
 	}
 	if err != nil {
-		return domain.Profile{}, domain.ErrUnavailable
+		return false, domain.ErrUnavailable
 	}
-	return profile(row), nil
+	if err := q.SetProfileHidden(ctx, qcon.SetProfileHiddenParams{Hidden: hidden, Reason: text(reason), AccountID: uid(accountID)}); err != nil {
+		return false, domain.ErrUnavailable
+	}
+	return before, nil
 }
 
 func (s *Store) GetActiveLinkByLogin(ctx context.Context, tx pgx.Tx, login string) (string, bool, error) {

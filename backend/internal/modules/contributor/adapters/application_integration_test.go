@@ -12,6 +12,7 @@ import (
 	entdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/entitlement/domain"
 	"net/url"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -728,5 +729,63 @@ func TestHide_CTB12(t *testing.T) {
 	m.Key = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	if _, err := service.HideProfile(context.Background(), m, newID(t), true); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("missing profile err=%v", err)
+	}
+}
+
+// TestHide_CTB12_StoresNoPublicName: the name of a hidden profile is in neither
+// the audit nor the stored result, so an erased account leaves none behind. The
+// answer still shows the profile, also when the command is repeated.
+func TestHide_CTB12_StoresNoPublicName(t *testing.T) {
+	pool, ctx := freshDB(t), context.Background()
+	const name = "Ana Sintetica"
+	accountID := seedAccount(t, pool, "active")
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	session, adminStore := adminSession(t, pool, now)
+	service := testService(t, pool, fakeGitHub{}, now)
+	service.Runner = adminStore
+	if err := service.Store.RunInTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := service.Store.UpsertProfile(ctx, tx, accountID, name, domain.VisibilityPublic, true, true)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	command := func(action string) adminapp.Mutation {
+		m := mutation(session.ID)
+		m.Action, m.TargetType, m.TargetID = action, "contributor_profile", accountID
+		return m
+	}
+	hide, unhide := command("contributor.profile.hide"), command("contributor.profile.unhide")
+	first, err := service.HideProfile(ctx, hide, accountID, true)
+	if err != nil || first.DisplayName != name || !first.HiddenByAdmin || first.Visibility != domain.VisibilityPublic || first.Links == nil || first.CreatedAt.IsZero() {
+		t.Fatalf("hide=%+v err=%v", first, err)
+	}
+	if again, err := service.HideProfile(ctx, hide, accountID, true); err != nil || !reflect.DeepEqual(again, first) {
+		t.Fatalf("repeated hide=%+v, first %+v, err=%v", again, first, err)
+	}
+	if shown, err := service.HideProfile(ctx, unhide, accountID, false); err != nil || shown.DisplayName != name || shown.HiddenByAdmin {
+		t.Fatalf("unhide=%+v err=%v", shown, err)
+	}
+	// The repeated command answers what it did, not what somebody did later.
+	if again, err := service.HideProfile(ctx, hide, accountID, true); err != nil || !again.HiddenByAdmin {
+		t.Fatalf("hide repeated after the unhide=%+v err=%v", again, err)
+	}
+	var names int
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM admin_audit_events e WHERE e::text LIKE '%'||$1||'%') +
+		(SELECT count(*) FROM admin_idempotency WHERE convert_from(response_body,'UTF8') LIKE '%'||$1||'%')`, name).Scan(&names); err != nil || names != 0 {
+		t.Fatalf("%d stored rows have the name, err=%v", names, err)
+	}
+	var trail string
+	if err := pool.QueryRow(ctx, `SELECT string_agg(concat_ws(' ',action,before::text,after::text),'; ' ORDER BY id) FROM admin_audit_events WHERE target_id=$1`, accountID).Scan(&trail); err != nil {
+		t.Fatal(err)
+	}
+	if want := `contributor.profile.hide {"hidden_by_admin": false} {"hidden_by_admin": true}; contributor.profile.unhide {"hidden_by_admin": true} {"hidden_by_admin": false}`; trail != want {
+		t.Fatalf("audit %s", trail)
+	}
+	// An erased account has no profile to answer with.
+	if _, err := pool.Exec(ctx, "UPDATE accounts SET status='deleted' WHERE id=$1", accountID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.HideProfile(ctx, hide, accountID, true); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("repeated after the erasure err=%v", err)
 	}
 }

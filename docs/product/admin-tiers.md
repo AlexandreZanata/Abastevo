@@ -203,6 +203,9 @@ Catalog `tier-catalog-v1` (Go constant in `entitlement/domain`, golden JSON in
   `ANPFUEL_PUBLIC_WEB_ORIGINS`; no credentials; no other route gains CORS.
 - **CTB-12** Profile edits: max 10 per account per 24 h. Admin can `hide`
   (reason) and `unhide`; hidden profiles keep the data but are not listed.
+  The audit keeps only whether the profile was hidden before and after, and the
+  stored command result only the account and that state: the public name is
+  personal data that CTB-13 deletes. The answer reads the profile again.
 - **CTB-13** Account erasure deletes the profile, links and claim codes and
   revokes the GitHub link; the public list stops showing it immediately.
 - **CTB-14** Contributor status never alters trust, moderation, ranking or

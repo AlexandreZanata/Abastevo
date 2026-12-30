@@ -36,7 +36,8 @@ type Store interface {
 	ListLinks(context.Context, pgx.Tx, string) ([]domain.Link, error)
 	CountProfileEditsSince(context.Context, pgx.Tx, string, time.Time) (int, error)
 	InsertProfileEdit(context.Context, pgx.Tx, string, time.Time) error
-	SetProfileHidden(context.Context, pgx.Tx, string, bool, string) (domain.Profile, error)
+	// SetProfileHidden answers whether the profile was hidden before.
+	SetProfileHidden(context.Context, pgx.Tx, string, bool, string) (bool, error)
 	GetActiveLinkByLogin(context.Context, pgx.Tx, string) (string, bool, error)
 	GetActiveLinkByAccount(context.Context, pgx.Tx, string) (string, bool, error)
 	InsertGitHubLink(context.Context, pgx.Tx, string, string, time.Time) (string, error)
